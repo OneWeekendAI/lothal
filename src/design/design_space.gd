@@ -15,6 +15,8 @@ extends Control
 
 signal dismissed
 signal back_requested
+## Top-left "\u2039 Projects": save and leave for the projects list (the DesignApp does both).
+signal projects_requested
 ## "Fly it" and "Field": the shell opens the sim / Field room on this design's build.
 signal fly_requested
 signal field_requested
@@ -97,6 +99,7 @@ var _drawn_label_alpha := -1.0
 var redraw_requests := 0
 var _idle_s := 0.0
 var back_button: Button
+var projects_button: Button
 var panel: VBoxContainer
 var panel_alpha := 1.0
 var value_labels: Dictionary = {}
@@ -1479,13 +1482,31 @@ func _build_panel() -> void:
 	labels_button.pressed.connect(toggle_labels)
 	add_child(labels_button)
 
+	projects_button = Button.new()
+	projects_button.name = "Projects"
+	projects_button.text = "\u2039 Projects"
+	projects_button.tooltip_text = "Save, and go to the list of all your drones"
+	projects_button.flat = true
+	projects_button.focus_mode = Control.FOCUS_NONE
+	projects_button.offset_left = 32
+	projects_button.offset_right = 140
+	projects_button.offset_top = 20
+	projects_button.offset_bottom = 52
+	projects_button.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_BODY)
+	projects_button.add_theme_color_override("font_color", INK_MUTED)
+	projects_button.add_theme_color_override("font_hover_color", INK)
+	projects_button.add_theme_color_override("font_pressed_color", INK)
+	projects_button.pressed.connect(func(): projects_requested.emit())
+	add_child(projects_button)
+
 	back_button = Button.new()
 	back_button.name = "Back"
 	back_button.text = "\u2039 Classes"
+	back_button.tooltip_text = "Change this drone's class"
 	back_button.flat = true
 	back_button.focus_mode = Control.FOCUS_NONE
-	back_button.offset_left = 32
-	back_button.offset_right = 140
+	back_button.offset_left = 148
+	back_button.offset_right = 256
 	back_button.offset_top = 20
 	back_button.offset_bottom = 52
 	back_button.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_BODY)
@@ -2956,7 +2977,7 @@ func silhouette_polys() -> Array:
 ## minimum sizes, so it holds headless (where containers never lay out) as well as in the window.
 func callout_avoid_rects() -> Array:
 	var out: Array = []
-	for b in [back_button, home_button, labels_button]:
+	for b in [projects_button, back_button, home_button, labels_button]:
 		var c := b as Control
 		var y0 := c.offset_top + (size.y if c.anchor_top == 1.0 else 0.0)
 		out.append(Rect2(c.offset_left, y0, c.offset_right - c.offset_left, c.offset_bottom - c.offset_top))

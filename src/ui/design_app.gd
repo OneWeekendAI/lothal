@@ -556,6 +556,7 @@ func show_design_space() -> DesignSpace:
 			break
 	design_space.dismissed.connect(_close_design_space)
 	design_space.back_requested.connect(back_to_class_picker)
+	design_space.projects_requested.connect(func() -> void: _on_project_action("projects"))
 	design_space.fly_requested.connect(_on_fly_requested)
 	design_space.field_requested.connect(open_field_from_design)
 	design_space.mission_requested.connect(open_mission_picker)
