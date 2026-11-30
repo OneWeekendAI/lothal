@@ -7,7 +7,7 @@ Build an FPV drone from real parts. Fly it. Feel the difference.
 [![Roadmap](https://img.shields.io/badge/Roadmap-Kriya-7c3aed.svg)](https://kriya.meetdev.in/p/683ae810575172a0f270cd0b970d091e)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink.svg)](https://github.com/sponsors/datasciritwik)
 
-![Lothal: the garage turning the build, the Motors and Battery pages, then a run through the first gate](preview.gif)
+![Lothal: a drone built from real parts and flown through the first gate](preview.gif)
 
 [![Watch the Lothal demo on YouTube](https://img.youtube.com/vi/Ck5stAytwQQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=Ck5stAytwQQ)
 
@@ -20,26 +20,27 @@ the difference.
 
 ## What it does
 
-- **Design Space:** pick a drone class (Tiny Whoop up to X-Class), then build in one 3D view.
-  Drag parts from the **Parts** drawer onto the drone, and the **Readouts** column recomputes
-  weight, thrust : weight, hover, flight time and top speed as you go. Warnings show up as amber
-  pins on the drone. Part sheets, designers for your own packs, motors and props, and the frame
-  tools sit one click away, and the frame is drawn from real dimensions, so it doubles as a fit
-  check: put 7" props on a 3" frame and you see them collide.
-- **Fly it:** press **Fly it** (or F) to fly exactly what you built through the gate circuit. Your
-  best lap is saved. The **⋯** menu opens Field (courses, sites, weather), Mission, and Flights
-  (flight logs).
+- **Design Space:** a 3D stage where the drone is the interface. Start from one of eleven
+  classes (Tiny Whoop to X-Class), click a part to select it, and swap it in place from the
+  parts shelf. Every readout (weight, thrust : weight, hover, flight time, top speed) recomputes
+  as you change something, and the frame is drawn from real dimensions, so it doubles as a fit
+  check: put 7" props on a 3" frame and you see them collide. Each part has a sheet with its
+  numbers and its own tabs: frame designer, motor and ESC benches, prop designer, pack designer,
+  flight controller setup, printed parts, camera uptilt and more.
+- **Sim and Field:** press **Fly it** and fly exactly what you built through an eight-gate
+  circuit, or open the Field for sites, courses and weather, and pick a mission. Your best lap
+  is saved, and recorded flights can be read back in Flights.
 - **Real physics:** a custom 1 kHz flight model driven by measured manufacturer thrust data.
   Packs sag under load, motors are current-limited, and inertia comes from where each part sits.
 - **Open parts catalog:** plain JSON in `data/parts/`, every number with a source.
 
 A gamepad is strongly recommended. The keyboard works (arrows, W/S/A/D, Space for
-self-levelling/acro) but only as a fallback.
+angle/acro, T for turtle mode) but only as a fallback.
 
 ## Documentation
 
 The user manual lives at **[lothal.meetdev.in](https://lothal.meetdev.in)**. It covers
-installing, a first flight, every part of the app, the concepts behind the physics, and a
+installing, a first flight, every screen of the Design Space, the concepts behind the physics, and a
 reference for parts data, file formats and controls.
 
 ## Download
