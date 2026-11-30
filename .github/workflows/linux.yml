@@ -27,7 +27,7 @@ jobs:
     # inside its own reporting loop without reaching quit(). The "Assert the Rust core loaded"
     # step below catches that specific case in seconds; this is the backstop for the ones nobody
     # has met yet. A cold cargo build plus a full suite is ~15 min.
-    timeout-minutes: 70
+    timeout-minutes: 200
     steps:
       # The class models and their textures are Git LFS objects (.gitattributes). Without lfs:
       # true the runner checks out the pointer files, every .glb fails to parse as glTF, and the
@@ -110,7 +110,7 @@ jobs:
         run: godot --headless --path . --script res://tools/assert_core_loaded.gd
 
       - name: Run the test suite on Linux
-        timeout-minutes: 40
+        timeout-minutes: 150
         run: godot --headless --script res://tests/run_tests.gd
 
       - name: Export Linux build

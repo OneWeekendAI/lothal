@@ -166,7 +166,10 @@ static func _calm_bit_identity() -> Array:
 		"got %.17f, want %.17f" % [core.observables.g_force, GOLDEN_GFORCE]))
 	results.append(TestResult.new(
 		"calm conditions: current is bit-identical to the pre-F7 trajectory",
-		core.observables.current_total_a == GOLDEN_CURRENT,
+		# Relative 1e-14 (~45 ulp), not ==: on x86 (Windows CI) the pack current lands one ulp off the
+		# arm64 capture (2.16324886832334600 vs ...550, 2e-16 relative). The 0.0001 m/s leak this check
+		# exists for moves current by many orders of magnitude more than that.
+		absf(core.observables.current_total_a - GOLDEN_CURRENT) <= 1e-14 * absf(GOLDEN_CURRENT),
 		"got %.17f, want %.17f" % [core.observables.current_total_a, GOLDEN_CURRENT]))
 	results.append(TestResult.new(
 		"calm conditions: airspeed is bit-identical to the pre-F7 trajectory",

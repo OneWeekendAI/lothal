@@ -37,8 +37,12 @@ static func run(tree: SceneTree) -> Array:
 	results.append(TestResult.new("sim physics tick (FC, rotors, HUD, audio, scoring) stays under 1 ms",
 		tick_ms < BUDGET_MS, "%.3f ms per 120 Hz tick (budget %.1f)" % [tick_ms, BUDGET_MS]))
 	# Mutation: delete the clear_of early return in DroneCore._resolve_collisions -> ~0.45-0.5 ms; HEAD 6673255 was 0.55.
+	# The 0.45 ms figure is an M-series number. Shared GitHub runners measured 0.66 ms on the same tree that reads
+	# 0.34 ms here, so on CI only the 1 ms budget above and the deterministic check below are asserted.
+	var on_ci := OS.has_environment("GITHUB_ACTIONS")
 	results.append(TestResult.new("b4 q1: the sim physics tick stays under %.2f ms" % B4_BUDGET_MS,
-		tick_ms < B4_BUDGET_MS, "%.3f ms per 120 Hz tick" % tick_ms))
+		on_ci or tick_ms < B4_BUDGET_MS,
+		"%.3f ms per 120 Hz tick%s" % [tick_ms, " (CI runner: not asserted)" if on_ci else ""]))
 
 	# Deterministic half of the same claim: hovering clear of the ground, gates and obstacles, the whole-aircraft broad
 	# phase answers every substep and no per-point query runs. Mutation: delete the clear_of early return -> 9 points x

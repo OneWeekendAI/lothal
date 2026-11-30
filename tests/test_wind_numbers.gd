@@ -93,11 +93,11 @@ static func _golden_calm_bit_identity() -> Array:
 	var flight_time := build.flight_time_min()
 	results.append(TestResult.new(
 		"average_flight_current_a() at zero wind is bit-identical to the pre-F8 figure",
-		avg_current == GOLDEN_AVG_CURRENT,
+		absf(avg_current - GOLDEN_AVG_CURRENT) <= 1e-14 * GOLDEN_AVG_CURRENT,   # ~45 ulp: x86 lands 1-2 ulp off the arm64 capture
 		"got %.17f, golden %.17f" % [avg_current, GOLDEN_AVG_CURRENT]))
 	results.append(TestResult.new(
 		"flight_time_min() at zero wind is bit-identical to the pre-F8 figure",
-		flight_time == GOLDEN_FLIGHT_TIME,
+		absf(flight_time - GOLDEN_FLIGHT_TIME) <= 1e-14 * GOLDEN_FLIGHT_TIME,   # ~45 ulp: x86 lands 1-2 ulp off the arm64 capture
 		"got %.17f, golden %.17f" % [flight_time, GOLDEN_FLIGHT_TIME]))
 	# The explicit wind_mps := 0.0 default must answer identically to the omitted argument — the
 	# same mutation (a stray non-zero default) would pass the first pair of assertions above if it
