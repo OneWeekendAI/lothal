@@ -20,23 +20,27 @@ the difference.
 
 ## What it does
 
-- **Lab (the garage):** nine sections (Airframe, Propulsion, Power, Control, Video, Printed,
-  Config, Ground kit and Field) take you from a frame to a flyable build, using a catalog of
-  real parts. The airframe is drawn from their real dimensions, so it doubles as a fit check:
-  put 7" props on a 3" frame and you see them collide.
-- **Sim (the field):** fly exactly what you built through an eight-gate circuit. Your best lap
-  is saved.
+- **Design Space:** a 3D stage where the drone is the interface. Start from one of eleven
+  classes (Tiny Whoop to X-Class), click a part to select it, and swap it in place from the
+  parts shelf. Every readout (weight, thrust : weight, hover, flight time, top speed) recomputes
+  as you change something, and the frame is drawn from real dimensions, so it doubles as a fit
+  check: put 7" props on a 3" frame and you see them collide. Each part has a sheet with its
+  numbers and its own tabs: frame designer, motor and ESC benches, prop designer, pack designer,
+  flight controller setup, printed parts, camera uptilt and more.
+- **Sim and Field:** press **Fly it** and fly exactly what you built through an eight-gate
+  circuit, or open the Field for sites, courses and weather, and pick a mission. Your best lap
+  is saved, and recorded flights can be read back in Flights.
 - **Real physics:** a custom 1 kHz flight model driven by measured manufacturer thrust data.
   Packs sag under load, motors are current-limited, and inertia comes from where each part sits.
 - **Open parts catalog:** plain JSON in `data/parts/`, every number with a source.
 
 A gamepad is strongly recommended. The keyboard works (arrows, W/S/A/D, Space for
-angle/acro, Tab to hide the build panel) but only as a fallback.
+angle/acro, T for turtle mode) but only as a fallback.
 
 ## Documentation
 
 The user manual lives at **[lothal.meetdev.in](https://lothal.meetdev.in)**. It covers
-installing, a first flight, every section of the app, the concepts behind the physics, and a
+installing, a first flight, every screen of the Design Space, the concepts behind the physics, and a
 reference for parts data, file formats and controls.
 
 ## Download

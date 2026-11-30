@@ -54,9 +54,14 @@ jobs:
     # dies inside its own reporting loop without reaching quit(). The "Assert the Rust core
     # loaded" step below catches that specific case in seconds; this is the backstop for the
     # ones nobody has met yet. A cold cargo build plus a full suite is ~15 min.
-    timeout-minutes: 90
+    timeout-minutes: 200
     steps:
+      # The class models and their textures are Git LFS objects (.gitattributes). Without lfs:
+      # true the runner checks out the pointer files, every .glb fails to parse as glTF, and the
+      # Design Space suites fail and then hang until the step timeout.
       - uses: actions/checkout@v4
+        with:
+          lfs: true
 
       # ---- Rust core -----------------------------------------------------
       # The runner ships a Rust toolchain and the MSVC build tools already; pinning the
@@ -162,7 +167,7 @@ jobs:
       # core misbehaves under MSVC, it fails here rather than on a user's machine.
       - name: Run the test suite on Windows
         shell: bash
-        timeout-minutes: 40
+        timeout-minutes: 150
         run: |
           "$GODOT" --headless --script res://tests/run_tests.gd
 

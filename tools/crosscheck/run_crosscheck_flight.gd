@@ -326,7 +326,14 @@ func _check_rate_tune() -> void:
 				RTune.d_noise_fraction(build, kd), d)
 		var a := RateTune.derive(build)
 		var b: RateTune = RTune.derive(build)
-		for f in ["scale", "plant_alpha", "derived_kp", "derived_ki", "derived_kd", "kp", "ki", "kd"]:
+		# B1/R1.4 layered per-class pilot trims (whoop roll/pitch I trim and master, frame yaw_pi_trim) onto
+		# the law's gains in GDScript, after FlightLaw.derive_gains. The reference is the law the port
+		# replaced and has no trims, so trimmed builds compare only what the reference describes.
+		var trimmed := RateTune.rp_i_trim_for(build) != 1.0 or RateTune.rp_master_for(build) != 1.0 \
+			or float(build.frame.get("tuning", {}).get("yaw_pi_trim", 1.0)) != 1.0
+		var fields := ["scale", "plant_alpha"] if trimmed else \
+			["scale", "plant_alpha", "derived_kp", "derived_ki", "derived_kd", "kp", "ki", "kd"]
+		for f in fields:
 			_cmp("RateTune.derive." + f, a.get(f), b.get(f), d)
 		_cmp("RateTune.derive.kd_ceiling", a.kd_ceiling, b.kd_ceiling, d)
 		_cmp("RateTune.derive.d_limited", a.d_limited, b.d_limited, d)
