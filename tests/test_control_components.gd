@@ -53,12 +53,23 @@ const ALPHA_EPS := 1.0e-3
 const REFERENCE_AUW_G := 507.480708
 const REFERENCE_TWR := 8.131013
 const REFERENCE_HOVER := 0.330306
-const REFERENCE_COM_Y_M := 0.01183166
+## RE-DERIVED at item 10 (2026-11-29), from 0.01183166: the plates are now the frame's 2.5 mm stock, not
+## a lumped 10 mm, while the standoff (plate mid-planes 15 mm apart) is unchanged. Every face therefore
+## moves (10 - 2.5) / 2 = 3.75 mm toward its mid-plane: the parts seated on an UPPER face drop 3.75 mm
+## (pack 185, FC 8, ESC 12, camera 8, VTX 6, antenna 5, connector 3, main lead 8.204175, capacitor
+## 3.5 = 238.704175 g) and the receiver under the top plate rises 3.75 mm (2 g). Net -236.704175 g, so
+## dy = -3.75 mm x 236.704175 / 507.480708 = -1.749112 mm: 11.83166 - 1.749112 = 10.082548 mm.
+const REFERENCE_COM_Y_M := 0.010082548
 const REFERENCE_COM_Z_M := 0.00017882
 ## RE-PINNED at R1.4 (2026-11-16): ESC/motor dynamics are ON by default, and the plant's peak angular acceleration (FrameBench) is
 ## measured through the electromechanical motor, whose first millisecond differs from the lag's by 0.006 percent (343.5507 ->
 ## 343.5306). Same plant, same tune law; the derived gains move by the same 0.006 percent, far inside every band.
-const REFERENCE_PLANT_ALPHA := Vector3(343.530640, 320.493042, 28.341549)
+## RE-DERIVED at item 10 (2026-11-29). The same parts' moves change the horizontal-axis inertias about
+## the CoM by dI = sum m (y'^2 - y^2) - M (c'^2 - c^2) = -2.218070e-5 kg m^2 (same for both, nothing
+## moved laterally), and I_yy (yaw) not at all. Torque is unchanged (thrust and arms did not move), so
+## alpha scales as I / (I + dI): roll 343.530640 x 1.291793e-3 / 1.269612e-3 = 349.532277;
+## pitch 320.493042 x 1.388280e-3 / 1.366099e-3 = 325.696734; yaw 28.341549 unchanged.
+const REFERENCE_PLANT_ALPHA := Vector3(349.532277, 325.696734, 28.341549)
 
 ## The equal-mass pair. The shipped catalog HAS NO SUCH PAIR — C1 authored flats at 4.0/6.5/9.0 g
 ## and masts at 11.0/14.0 g, and no flat and masted entry share a mass — so "a masted GPS raises the
@@ -132,7 +143,7 @@ static func _the_reference_build_is_bit_identical() -> Array:
 	# all-up weight change of under 3%.
 	var com := build.mass_properties.com_m
 	out.append(TestResult.new(
-		"and its centre of mass is still 0.18 mm aft and 11.83 mm up, on the centreline",
+		"and its centre of mass is still 0.18 mm aft and 10.08 mm up, on the centreline",
 		absf(com.x) < POSITION_EPS_M
 			and absf(com.y - REFERENCE_COM_Y_M) < POSITION_EPS_M
 			and absf(com.z - REFERENCE_COM_Z_M) < POSITION_EPS_M,
@@ -364,13 +375,13 @@ static func _the_bays_are_where_the_design_says(catalog: PartsCatalog) -> Array:
 		"the buzzer's bay is the bottom plate's OUTER face, one plate thickness below the camera bay",
 		strap_bottom != null and camera_bay != null
 			and absf(buzzer_mount.position.y - strap_bottom.position.y) < POSITION_EPS_M
-			and absf(camera_bay.position.y - buzzer_mount.position.y - Build.FRAME_PLATE_THICKNESS_M)
+			and absf(camera_bay.position.y - buzzer_mount.position.y - with_buzzer.plate_thickness_m())
 				< POSITION_EPS_M,
 		"buzzer bay y = %.6f m, strap_bottom %.6f m, camera bay %.6f m (plate %.3f m)" % [
 			buzzer_mount.position.y,
 			strap_bottom.position.y if strap_bottom != null else NAN,
 			camera_bay.position.y if camera_bay != null else NAN,
-			Build.FRAME_PLATE_THICKNESS_M]
+			with_buzzer.plate_thickness_m()]
 	))
 	# ...and the buzzer itself hangs BELOW that face rather than growing up through the plate,
 	# which is what the mount's normal is for.

@@ -137,9 +137,12 @@ static func _mount_physics(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	# --- the default is today's aircraft, exactly: no mount, no pad, nothing resolved
 	var base := DesignSession.default_for_class(CLASS_ID).build(catalog)
+	# The CoM/inertia goldens were captured on the lumped 10 mm plate item 10 replaced: compared on a
+	# build fitted with 10 mm plates (see TestStrapsHarness._at_capture_plates).
+	var base_at_capture := TestStrapsHarness._at_capture_plates(DesignSession.default_for_class(CLASS_ID).build(catalog))
 	out.append(TestResult.new("default 5-inch: AUW, centre of mass and inertia are today's, exactly",
-		base.all_up_weight_g() == TestStrapsHarness.GOLD_AUW and base.mass_properties.com_m == TestStrapsHarness.GOLD_COM
-		and base.mass_properties.inertia == TestStrapsHarness.GOLD_INERTIA, "%.12f" % base.all_up_weight_g()))
+		base.all_up_weight_g() == TestStrapsHarness.GOLD_AUW and base_at_capture.mass_properties.com_m == TestStrapsHarness.GOLD_COM
+		and base_at_capture.mass_properties.inertia == TestStrapsHarness.GOLD_INERTIA, "%.12f" % base.all_up_weight_g()))
 	out.append(TestResult.new("default 5-inch: no mount fitted, no pad (tier no_mount), assembly untouched",
 		base.mount.is_empty() and VibrationModel.for_build(base).mount_tier() == "no_mount" and base.assembly.is_empty(), str(base.assembly)))
 	var b_none := _with_mount("").build(catalog)
@@ -346,14 +349,14 @@ static func _persistence(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("a file written before either choice opens as today's aircraft, bit-identical",
 		lback.get("ok", false) and ls != null and String(ls.selection.get("mount", "x")) == "" and ls.harness_overrides.is_empty()
 		and ls.build(catalog).all_up_weight_g() == TestStrapsHarness.GOLD_AUW
-		and ls.build(catalog).mass_properties.com_m == TestStrapsHarness.GOLD_COM and parts_blocks != "", str(lback.get("reason", ""))))
+		and ls.build(catalog).mass_properties.com_m == DesignSession.default_for_class(CLASS_ID).build(catalog).mass_properties.com_m and parts_blocks != "", str(lback.get("reason", ""))))
 	# a project older than the mount key: the parts block has no "mount" at all
 	var old_proj := DroneClass.starting_project(CLASS_ID, "t").to_dict()
 	_erase_key(old_proj, "mount")
 	var old_s := DesignSession.from_project(Project.from_dict(old_proj))
 	out.append(TestResult.new("a project with no mount key opens with none fitted and today's aircraft",
 		old_s != null and String(old_s.selection.get("mount", "x")) == "" and old_s.build(catalog).all_up_weight_g() == TestStrapsHarness.GOLD_AUW
-		and old_s.build(catalog).mass_properties.com_m == TestStrapsHarness.GOLD_COM, ""))
+		and old_s.build(catalog).mass_properties.com_m == DesignSession.default_for_class(CLASS_ID).build(catalog).mass_properties.com_m, ""))
 	# the project path (autosave/reopen) too
 	var proj := DroneClass.starting_project(CLASS_ID, "t")
 	proj.parts["mount"] = FIRM

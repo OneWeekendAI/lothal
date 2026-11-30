@@ -217,8 +217,10 @@ static func _test_mounts_sit_on_the_surfaces_they_name(catalog: PartsCatalog) ->
 	var model := FrameModel.new()
 	model.rebuild(frame)
 
-	var gap := FrameModel.default_plate_gap_m()
-	var thickness := Build.FRAME_PLATE_THICKNESS_M
+	# The standoff is the labelled 15 mm typical; the plates are this frame's own 2.5 mm stock
+	# (frames.json frame_5in_freestyle.specs.plate_thickness_mm), not the old lumped 10 mm.
+	var gap := MountLayout.DEFAULT_PLATE_GAP_M
+	var thickness := 0.0025
 	var expected := {
 		"strap_top": gap * 0.5 + thickness * 0.5,
 		"strap_bottom": -(gap * 0.5 + thickness * 0.5),

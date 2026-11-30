@@ -74,8 +74,10 @@ static func _reference_is_unmoved() -> Array:
 		"fitted %s, bays empty %s" % [com, ReferenceBuild.fore_aft_symmetric().mass_properties.com_m]
 	))
 	out.append(TestResult.new(
-		"and sits 11.8 mm up, because the pack is strapped to the top plate",
-		absf(com.y - 0.011832) < 1e-5,
+		# 11.832 mm on the lumped 10 mm plate; item 10's real 2.5 mm stock drops the upper faces 3.75 mm,
+		# -3.75 x 236.704 g net / 507.481 g = -1.749 mm (see test_control_components REFERENCE_COM_Y_M).
+		"and sits 10.1 mm up, because the pack is strapped to the top plate",
+		absf(com.y - 0.010083) < 1e-5,
 		"got %.4f mm up" % (com.y * 1000.0)
 	))
 	out.append(TestResult.new(

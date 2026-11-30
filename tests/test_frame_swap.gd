@@ -91,7 +91,15 @@ static func _test_shipped(catalog: PartsCatalog) -> Array:
 ## The shipped 3.5-inch class swapped to the 4-inch frame: the physics follows the FITTED frame. Figures measured
 ## from the real catalog: frame 58 -> 70 g (+12.0), arm 88 -> 96 mm, and the four motor leads grow with the arm
 ## (0.7808 -> 0.9109 g each, +0.5205 g in all), so AUW rises by 12.5205 g (241.589 -> 254.110). Centre of mass
-## drops 0.415 mm (8.434 -> 8.019), roll inertia rises (4.22e-4 -> 5.11e-4 kg m2).
+## drops 0.227 mm, roll inertia rises (4.22e-4 -> 5.11e-4 kg m2).
+## RE-DERIVED at item 10 (2026-11-29). On the lumped 10 mm plate the drop was 0.415 mm (8.434 -> 8.019): 12.52 g
+## added at the plate mid-plane. Now each frame's plates are its own stock, so every face sits (10 - t)/2 nearer
+## its mid-plane: 4.0 mm on the 3.5" (t = 2.0), 3.75 mm on the 4" (t = 2.5). The parts on upper faces (pack 78,
+## FC 5, ESC 5, camera 3, VTX 6, antenna 2, connector 1, main lead 2.1662, capacitor 3.5 g) less the 1 g
+## receiver under the top plate net N = 104.666 g, the same parts before and after. So
+##   com0 = 8.434 - 4.00 x 104.666 / 241.589 = 8.434 - 1.7330 = 6.7010 mm
+##   com1 = 8.019 - 3.75 x 104.666 / 254.110 = 8.019 - 1.5446 = 6.4744 mm
+## and the drop is 0.2266 mm: the thicker 4" plates lift the top-face pack back by a quarter millimetre.
 static func _test_shipped_readouts(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	DesignSession.extra_documents = {}
@@ -117,8 +125,8 @@ static func _test_shipped_readouts(catalog: PartsCatalog) -> Array:
 		and ro1["flight_time_min"] != ro0["flight_time_min"], str(ro1)))
 	var com1 := b1.mass_properties.com_m
 	var i1 := b1.mass_properties.inertia
-	out.append(TestResult.new("shipped swap: the centre of mass drops 0.415 mm and roll and yaw inertia rise (the longer arms)",
-		absf((com1.y - com0.y) * 1000.0 + 0.415) < 0.02 and i1.x.x > inertia0.x.x * 1.15 and i1.z.z > inertia0.z.z * 1.15
+	out.append(TestResult.new("shipped swap: the centre of mass drops 0.227 mm and roll and yaw inertia rise (the longer arms)",
+		absf((com1.y - com0.y) * 1000.0 + 0.2266) < 0.02 and i1.x.x > inertia0.x.x * 1.15 and i1.z.z > inertia0.z.z * 1.15
 		and absf(b1.mass_properties.total_mass_kg - b0.mass_properties.total_mass_kg - d_auw / 1000.0) < 1e-9,
 		"%s %s" % [com1, i1]))
 	out.append(TestResult.new("shipped swap: the swapped frame's own drawing is weighed with no edit applied (catalog mass, not a delta)",

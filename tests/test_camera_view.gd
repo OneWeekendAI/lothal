@@ -464,7 +464,16 @@ static func _the_two_five_inch_guards_are_not_separated(catalog: PartsCatalog) -
 	for pair in [["frame_5in_cinewhoop", "guard_duct_5in_cinewhoop"],
 			["frame_5in_freestyle", "guard_bumper_5in_abs"]]:
 		var airframe := AirframeModel.new()
-		airframe.rebuild(_build(catalog, pair[0], pair[1]), _level())
+		var build := _build(catalog, pair[0], pair[1])
+		# LIKE FOR LIKE ON PLATE STOCK (item 10, 2026-11-29). The freestyle's plates are its stated 2.5 mm;
+		# the cinewhoop states none and falls to the 10 mm typical, which would sit its camera 3.75 mm
+		# higher and open a 2.3 deg gap that is the fallback's, not the guards'. So both fly 2.5 mm.
+		# Cinewhoop: the nearest duct point (11.34, 22.20, -68.76) mm from the eye at 10 mm becomes
+		# (11.34, 25.95, -68.76): acos(68.76 / 74.36) = 22.4 deg. Freestyle bumper at its own 2.5 mm: 22.3.
+		if not build.frame["specs"].has("plate_thickness_mm"):
+			build.set_frame_edit({"part_id": str(build.frame["part_id"]), "mass_g": float(build.frame["mass_g"]),
+				"arm_mm": float(build.frame["specs"]["arm_mm"]), "specs": {"plate_thickness_mm": 2.5}})
+		airframe.rebuild(build, _level())
 		var warnings := airframe.camera_view_warnings()
 		angles[pair[0]] = float(warnings[0].values["closest_deg"]) if warnings.size() == 1 else NAN
 		# And on both builds the nearest thing is the guard, not the frame.

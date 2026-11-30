@@ -80,7 +80,7 @@ static func run() -> Array:
 	return results
 
 
-## The VideoPlausibility warning is on the panel the slider is on. A nano camera behind 28 mm
+## The VideoPlausibility warning is on the panel the slider is on. A nano camera behind 20.5 mm
 ## standoffs fits level and not at 25° — test_video_warnings.gd's fixture — and at 0° the same
 ## panel is silent, so the text is there because of the tilt and not because of the build.
 static func _the_panel_shows_the_warning_the_tilt_causes() -> TestResult:
@@ -91,7 +91,7 @@ static func _the_panel_shows_the_warning_the_tilt_causes() -> TestResult:
 			ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, Build.DEFAULT_ESC_ID,
 			Build.DEFAULT_FC_ID, {"camera": "cam_nano_analog"})
 		var tweaks := AssemblyTweaks.new()
-		tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 28.0)
+		tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 20.5)
 		tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, tilt)
 		build.set_assembly(tweaks.resolved_m(build))
 		var panel := CameraPanel.new()

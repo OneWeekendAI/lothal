@@ -18,7 +18,11 @@ const EPS := 1e-9
 const CLASS_ID := "five_inch"
 const THE_END := "the straps harness checks ran to their last line"
 
-## Captured on dev 5e265b6 (before this change) with tests/_base5.gd.
+## Captured on dev 5e265b6 (before this change) with tests/_base5.gd. The CoM and inertia goldens were
+## captured on the lumped 10 mm plate that item 10 (2026-11-29) replaced with the frame's own stock, so
+## they are compared on a build fitted with 10 mm plates (`_at_capture_plates`): this suite is about
+## the harness reproducing today, and the plate stock's own move is pinned and derived in
+## test_control_components (REFERENCE_COM_Y_M, REFERENCE_PLANT_ALPHA) and test_frame_constants.
 const GOLD_AUW := 507.480708465516
 const GOLD_COM := Vector3(0, 0.01183166, 0.00017882453)
 const GOLD_INERTIA := Basis(Vector3(0.0013882801, 0, 0), Vector3(0, 0.0024081008, -1.0602207e-07),
@@ -54,6 +58,13 @@ static func _pos(b: Build, label: String) -> Vector3:
 	return p.position_m if p != null else Vector3(1e9, 1e9, 1e9)
 
 
+## The build as the goldens above were captured: same parts, plates at the old lumped 10 mm.
+static func _at_capture_plates(b: Build) -> Build:
+	b.set_frame_edit({"part_id": str(b.frame["part_id"]), "mass_g": float(b.frame["mass_g"]),
+		"arm_mm": float(b.frame["specs"]["arm_mm"]), "specs": {"plate_thickness_mm": 10.0}})
+	return b
+
+
 static func _cine(catalog: PartsCatalog) -> Build:
 	return Build.from_ids(catalog, "frame_10in_long_range", "motor_2808_1300kv", "prop_10x5x2",
 		"battery_6s_1300", "esc_4in1_80a_30x30", Build.DEFAULT_FC_ID, Build.no_components())
@@ -83,14 +94,15 @@ static func run(tree: SceneTree) -> Array:
 	var base := _with({}).build(catalog)
 	out.append(TestResult.new("default 5-inch: AUW is today's 507.480708465516 g, exactly", base.all_up_weight_g() == GOLD_AUW,
 		"%.12f" % base.all_up_weight_g()))
-	out.append(TestResult.new("default 5-inch: centre of mass is today's, exactly", base.mass_properties.com_m == GOLD_COM,
-		str(base.mass_properties.com_m)))
-	out.append(TestResult.new("default 5-inch: inertia tensor is today's, exactly", base.mass_properties.inertia == GOLD_INERTIA,
-		str(base.mass_properties.inertia)))
-	var cine := _cine(catalog)
+	var base_at_capture := _at_capture_plates(_with({}).build(catalog))
+	out.append(TestResult.new("default 5-inch: centre of mass is today's, exactly", base_at_capture.mass_properties.com_m == GOLD_COM,
+		str(base_at_capture.mass_properties.com_m)))
+	out.append(TestResult.new("default 5-inch: inertia tensor is today's, exactly", base_at_capture.mass_properties.inertia == GOLD_INERTIA,
+		str(base_at_capture.mass_properties.inertia)))
+	var cine := _at_capture_plates(_cine(catalog))
 	out.append(TestResult.new("default 10-inch long range: AUW, centre of mass and inertia are today's, exactly",
 		cine.all_up_weight_g() == GOLD_CINE_AUW and cine.mass_properties.com_m == GOLD_CINE_COM
-		and cine.mass_properties.inertia == GOLD_CINE_INERTIA, "%.12f" % cine.all_up_weight_g()))
+		and cine.mass_properties.inertia == GOLD_CINE_INERTIA, "%.12f %s" % [cine.all_up_weight_g(), cine.mass_properties.com_m]))
 	var lump := _part(base, "Harness remainder")
 	out.append(TestResult.new("by default the 5 g is one entry at the origin and no strap entry exists",
 		lump != null and lump.position_m == Vector3.ZERO and absf(lump.mass_kg * 1000.0 - 5.0) < EPS
@@ -302,7 +314,7 @@ static func run(tree: SceneTree) -> Array:
 		b_count.pressed.emit()
 	out.append(TestResult.new("Default on strap and count drops both overrides; the 5 g lump and today's AUW are back",
 		not ds.session.harness_overrides.has(Harness.STRAP) and not ds.session.harness_overrides.has(Harness.STRAP_COUNT)
-		and ds.session.build(catalog).all_up_weight_g() == GOLD_AUW and ds.session.build(catalog).mass_properties.com_m == GOLD_COM, str(ds.session.harness_overrides)))
+		and ds.session.build(catalog).all_up_weight_g() == GOLD_AUW and ds.session.build(catalog).mass_properties.com_m == base.mass_properties.com_m, str(ds.session.harness_overrides)))
 	hs._strap_picker.select(0)
 	hs._strap_picker.item_selected.emit(0)
 	out.append(TestResult.new("None writes an empty strap id and removes the strap's mass",

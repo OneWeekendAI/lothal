@@ -128,7 +128,14 @@ static func run() -> Array:
 ## comparison below is exact equality against full-precision literals, not `is_equal_approx`.
 static func _calm_bit_identity() -> Array:
 	var results: Array = []
-	var core := ReferenceBuild.build_drone_core({"off": true})
+	# The literals were captured on the lumped 10 mm plate that item 10 (2026-11-29) replaced with the
+	# frame's own 2.5 mm stock; that moves the CoM 1.75 mm and the trajectory with it, which is not what
+	# this check is about (wind). So it flies the reference build fitted with 10 mm plates, the geometry
+	# the literals were captured on. The plate's own effect is pinned in test_control_components.
+	var at_capture := ReferenceBuild.build()
+	at_capture.set_frame_edit({"part_id": str(at_capture.frame["part_id"]), "mass_g": float(at_capture.frame["mass_g"]),
+		"arm_mm": float(at_capture.frame["specs"]["arm_mm"]), "specs": {"plate_thickness_mm": 10.0}})
+	var core := at_capture.build_drone_core({"off": true})
 	var calm := Conditions.new()   # wind_speed_mps, wind_from_deg, gustiness_mps all 0.0 by default
 	core.wind = Wind.new(calm)
 	var hover := ReferenceBuild.hover_throttle()
@@ -167,7 +174,7 @@ static func _calm_bit_identity() -> Array:
 		"got %.17f, want %.17f" % [core.observables.airspeed_mps, GOLDEN_AIRSPEED]))
 	# A core nobody ever hands a Wind to (wind == null, every caller before F7 and most tests
 	# after it) must be the SAME calm flight, not a different code path that happens to agree.
-	var bare_core := ReferenceBuild.build_drone_core({"off": true})
+	var bare_core := at_capture.build_drone_core({"off": true})   # same geometry as `core` above
 	bare_core.prime_motors(hover)
 	for _i in int(5.0 / DT):
 		bare_core.step(cmds, DT)
