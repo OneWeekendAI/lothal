@@ -755,6 +755,9 @@ func apply_project(project: Project) -> Array:
 	# one that moved. Invisible while every drone opened onto the same rails; a reload of a file whose
 	# battery had been changed outside (TestDiskChanges) kept the old battery on screen.
 	var parts := project.parts.duplicate(true)
+	# One render of the Lab for all of the steps below, not one per step and per rail moved: each
+	# render re-derives every panel's stats, and a project opened through here paid about fourteen.
+	lab.begin_render_batch()
 	# Printing first, so the rebuild the selection triggers already describes this drone's parts.
 	lab.set_printing(project.printing)
 	# Before the selection too, for the same reason printing is: the rebuild the selection triggers
@@ -767,6 +770,7 @@ func apply_project(project: Project) -> Array:
 	# After the selection, so the drawing lands on THIS drone's fitted frame — and always, so a drone
 	# with no drawing does not inherit the previous drone's on the same catalogue frame.
 	lab.set_drawn_frame(drawn)
+	lab.end_render_batch()
 	project.airframe = lab.drawn_frame()
 	return missing
 

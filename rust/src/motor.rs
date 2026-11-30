@@ -804,7 +804,8 @@ mod tests {
     #[test]
     fn a_lumped_coaxial_thruster_draws_every_motors_current_at_the_same_rpm() {
         let mut m = MotorModel { kv: KV, max_throttle: 1.0, tau_s: 0.03, dc_rm_ohm: RM, dc_io_a: IO,
-                                 dc_io_v: IOV, dc_k_q: KQ, dc_count: 1.0, esc_r_ohm: 0.0, esc_sw_frac: 0.0, rm_temp_scale: 1.0 };
+                                 dc_io_v: IOV, dc_k_q: KQ, dc_count: 1.0, esc_r_ohm: 0.0, esc_sw_frac: 0.0, rm_temp_scale: 1.0,
+                                 dyn_j_kg_m2: 0.0, esc_i_limit_a: 0.0, esc_active_braking: true };
         let one = m.dc_current_at_rpm(15000.0);
         let rpm_one = m.target_rpm(0.6, 22.2);
         m.set_dc_count(2.0);
@@ -827,7 +828,8 @@ mod tests {
     #[test]
     fn legacy_motor_target_is_throttle_kv_voltage() {
         let m = MotorModel { kv: KV, max_throttle: 0.9, tau_s: 0.03, dc_rm_ohm: 0.0, dc_io_a: 0.0,
-                             dc_io_v: 0.0, dc_k_q: 0.0, dc_count: 1.0, esc_r_ohm: 0.0, esc_sw_frac: 0.0, rm_temp_scale: 1.0 };
+                             dc_io_v: 0.0, dc_k_q: 0.0, dc_count: 1.0, esc_r_ohm: 0.0, esc_sw_frac: 0.0, rm_temp_scale: 1.0,
+                                 dyn_j_kg_m2: 0.0, esc_i_limit_a: 0.0, esc_active_braking: true };
         assert!(!m.uses_dc());
         assert!((m.target_rpm(1.0, 20.0) - 0.9 * KV * 20.0).abs() < 1e-9);
     }

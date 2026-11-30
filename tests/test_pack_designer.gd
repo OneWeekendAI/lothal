@@ -15,10 +15,12 @@ const SCRATCH := "user://test_pack_designer_parts.json"
 const CHARGE := "user://test_pack_designer_charge.json"
 
 ## Named buttons of the Design Space, shelf open on batteries, before the pack designer existed.
+## "Projects" is the Design Space's top-left "Projects" link (7fdb519, covered by
+## tests/test_projects_nav.gd): deliberate and unrelated to the pack tile, added after this list was taken.
 const BEFORE_NAMES := ["Back", "Cat_antenna", "Cat_battery", "Cat_buzzer", "Cat_camera", "Cat_esc",
 	"Cat_flight_controller", "Cat_frame", "Cat_gps", "Cat_guard", "Cat_motor", "Cat_mount", "Cat_propeller", "Cat_receiver", "Cat_vtx",
 	"Chip_cells_n1", "Chip_cells_n2", "Chip_cells_n3", "Chip_cells_n4", "Chip_cells_n5",
-	"Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "ShelfHeader", "mark_auw_g", "mark_flight_time_min",
+	"Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "Projects", "ShelfHeader", "mark_auw_g", "mark_flight_time_min",
 	"mark_hover_throttle", "mark_thrust_to_weight", "mark_top_speed_kmh"]
 ## And its unnamed ("@Button@N") buttons.
 ## 17 = 15 plus the design file bar's "Fly it" and "Field" buttons (src/design/design_file_bar.gd,

@@ -548,12 +548,18 @@ func _init(p_catalog: PartsCatalog, p_tweaks: AssemblyTweaks = null,
 	# greet somebody with, and the reference build is the one combination the project's own
 	# oracles describe. Selected BEFORE the handlers are connected so the first paint happens
 	# once, from a complete selection, rather than three times through partial ones.
+	# THAT WAS NO LONGER TRUE: the rails' handlers are connected above, so each of these six fired a
+	# full render (about 2 s each headless, every DesignApp paid them). Held in a render batch now,
+	# so the one paint below is the only one, as this comment always meant.
+	begin_render_batch()
 	picker.select_id(ReferenceBuild.FRAME_ID)
 	motor_picker.select_id(ReferenceBuild.MOTOR_ID)
 	propeller_picker.select_id(ReferenceBuild.PROPELLER_ID)
 	battery_picker.select_id(ReferenceBuild.BATTERY_ID)
 	esc_picker.select_id(ReferenceBuild.ESC_ID)
 	fc_picker.select_id(ReferenceBuild.FC_ID)
+	_render_owed = false
+	end_render_batch()
 
 	_on_selection_changed()
 
@@ -897,11 +903,44 @@ func drawn_frame() -> Dictionary:
 	return now
 
 
+## Held by `apply_selection` while it moves several rails at once: each rail it moves fires
+## `_on_selection_changed`, and every one of those re-derived the whole screen (about thirty panels,
+## each solving the build's flight time, top speed and warnings) for a selection that was still
+## half-applied. A new project moved about fourteen rails, so opening one drone cost fourteen full
+## renders, some 23 s headless; TestOneDoor opens ten and ran past the full-suite watchdog. While
+## this is set the handler only notes that a render is owed, and `apply_selection` pays it once.
+## Nested (a counter), so `DesignApp.apply_project` can hold one batch over its printing, config,
+## selection and drawing steps and pay a single render at the end of all four.
+var _render_batch_depth := 0
+var _render_owed := false
+
+
+## Starts holding renders back; pair every call with `end_render_batch`.
+func begin_render_batch() -> void:
+	_render_batch_depth += 1
+
+
+## Ends one batch level; the outermost one pays the owed render, once.
+func end_render_batch() -> void:
+	_render_batch_depth = maxi(_render_batch_depth - 1, 0)
+	if _render_batch_depth == 0 and _render_owed:
+		_render_owed = false
+		_on_selection_changed()
+
+
 ## The single path from a selection to everything that shows it. Geometry, all three panels'
 ## spec rows and the five derived stats are rebuilt from ONE Build in ONE call, so there is no
 ## ordering in which a panel could be showing one component while the viewport shows another —
 ## the failure this project has already been bitten by.
 func _on_selection_changed() -> void:
+	if _render_batch_depth > 0:
+		_render_owed = true
+		# The frame document is NOT deferred: it is data, not drawing. `DesignApp._sync_project`
+		# runs on every rail move and stores `drawn_frame()`, which reads this document; left on the
+		# previous frame mid-batch it would hand back that frame's drawing for the new one.
+		if picker != null:
+			_refresh_frame_document(picker.selected_part())
+		return
 	var build := current_build()
 	# The day's wind is stamped inside current_build() rather than here — see its own comment, and
 	# F8 fix round 2. It used to be set on this local, which meant every OTHER caller of
@@ -1216,6 +1255,8 @@ func apply_selection(selection_by_category: Dictionary) -> Array:
 		"esc": esc_picker,
 		"flight_controller": fc_picker,
 	}
+	# One render for the whole selection, not one per rail (see `_render_batch_depth`).
+	begin_render_batch()
 	for category in pickers:
 		var part_id := String(selection_by_category.get(category, ""))
 		if part_id == "":
@@ -1245,6 +1286,7 @@ func apply_selection(selection_by_category: Dictionary) -> Array:
 		var mount_id := String(selection_by_category["mount"])
 		if not motor_details.select_mount(mount_id):
 			failed.append({"category": "mount", "part_id": mount_id})
+	end_render_batch()
 	return failed
 
 

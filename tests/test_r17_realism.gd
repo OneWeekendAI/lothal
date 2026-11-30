@@ -61,6 +61,11 @@ static func _booted() -> Node:
 	m.conditions_path = SCRATCH_COND
 	m.sites_path = SCRATCH_SITES
 	m.conditions_library = ConditionsLibrary.with_default()
+	# A full pack, not the developer's user://pack_charge.json: Main seeds the pack from that store, and a
+	# nearly-flat 4S 1500 (1394 of 1500 mAh used, a real file on the owner's machine) sags as it drains and the
+	# spawn hover sank 1.08 m against the 1.0 m bound. With an empty store it sinks 0.56 m. Same pinning as
+	# conditions and sites above: the suite must not read whatever flying was last done on this machine.
+	m.pack_charge = PackCharge.new()
 	m.notification(Node.NOTIFICATION_READY)
 	return m
 
