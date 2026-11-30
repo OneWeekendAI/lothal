@@ -56,7 +56,12 @@ jobs:
     # ones nobody has met yet. A cold cargo build plus a full suite is ~15 min.
     timeout-minutes: 90
     steps:
+      # The class models and their textures are Git LFS objects (.gitattributes). Without lfs:
+      # true the runner checks out the pointer files, every .glb fails to parse as glTF, and the
+      # Design Space suites fail and then hang until the step timeout.
       - uses: actions/checkout@v4
+        with:
+          lfs: true
 
       # ---- Rust core -----------------------------------------------------
       # The runner ships a Rust toolchain and the MSVC build tools already; pinning the
