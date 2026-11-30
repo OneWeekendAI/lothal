@@ -47,6 +47,7 @@ static func run() -> Array:
 	results.append(_the_domain_covers_the_flight_envelope())
 	results.append_array(_beyond_the_domain_it_clamps_rather_than_extrapolates(ratios))
 	results.append(_descent_is_declined(ratios))
+	results.append_array(_a_gentle_descent_in_fast_flight_is_continuous(ratios))
 	results.append(_a_stopped_rotor_is_not_a_division(ratios))
 	results.append(_the_cache_returns_the_same_surface(d_m, p_m, blades, doc.chord))
 
@@ -329,25 +330,72 @@ static func _beyond_the_domain_it_clamps_rather_than_extrapolates(ratios: BemtRa
 # The refusals
 # ---------------------------------------------------------------------------
 
-## Descent is out of domain — vortex ring below the windmill-brake threshold, energy extraction
-## above it — and the table declines it rather than reading a surface that has no negative side.
-## Returning 1.0 is the static answer, which is the model saying "outside the model" in the only
-## currency the tick understands.
+## Pure descent is modelled since R1.5 (vortex ring and windmill brake, see tests/test_vrs.gd for the model's own checks).
+## What this check still owns is the DOMAIN BOUNDARY: a descent whose relative flow is not near-vertical (the in-plane
+## speed sweeps the wake away) must read the static 1.0 exactly as before, so no existing flight moved, and a pure
+## descent must read a finite positive answer at every speed (a pack that charges itself is still a defect).
 ##
-## TO MAKE THIS FAIL: drop the `v_axial_mps < 0.0` branch in `BemtRatios::read`. A negative velocity
-## clamps to mu = 0 and the descent silently reads as a hover — the same number, arrived at without
-## the refusal, which is the difference between declining and guessing.
+## TO MAKE THIS FAIL: drop the `wf == 0.0` early return in `BemtRatios::read` (the flat-descent half goes red), or
+## let `descent_power_ratio` skip its floor (the positive half goes red at 4 vh and beyond).
 static func _descent_is_declined(ratios: BemtRatios) -> TestResult:
 	var worst_thrust := 1.0
+	var best_thrust := 1.0
 	var worst_power := 1.0
+	var worst_edge := 1.0
+	var best_edge := 1.0
 	for i in range(1, 61):
-		worst_thrust = minf(worst_thrust, ratios.thrust_ratio(8500.0, -float(i), 5.0))
-		worst_power = minf(worst_power, ratios.power_ratio(8500.0, -float(i), 5.0))
+		var t := ratios.thrust_ratio(8500.0, -float(i), 0.0)
+		worst_thrust = minf(worst_thrust, t)
+		best_thrust = maxf(best_thrust, t)
+		worst_power = minf(worst_power, ratios.power_ratio(8500.0, -float(i), 0.0))
+		if i >= 12:
+			# 40 m/s of edgewise flow keeps the descent angle under 70 degrees up to 60 m/s of descent.
+			var e := ratios.power_ratio(8500.0, -float(i), 40.0)
+			var et := ratios.thrust_ratio(8500.0, -float(i), 40.0)
+			worst_edge = minf(worst_edge, minf(e, et))
+			best_edge = maxf(best_edge, maxf(e, et))
+	# B2/T5: bounds tied to the model's own constants, not a copied 2.2. The windmill brake must reach a real thrust GAIN
+	# (best > 1) that stays under the stall soft cap 1 + THRUST_GAIN_CAP, and the descent power must bottom out ON the
+	# no-regeneration floor (fast descent drives the momentum power negative; the floor is what holds it).
+	# MUTATIONS: THRUST_GAIN_CAP's tanh removed (gain grows unbounded past 2.0) fails the cap half; DESCENT_POWER_FLOOR
+	# skipped fails the floor half (worst power goes to or below zero).
+	var cap := 1.0 + BemtRatios.thrust_gain_cap()
+	var floor_p := BemtRatios.descent_power_floor()
 	return TestResult.new(
-		"no descent, however fast and whatever the edgewise flow, moves either ratio off 1.0",
-		worst_thrust == 1.0 and worst_power == 1.0,
-		"1-60 m/s descent with 5 m/s edgewise: worst thrust %.6f, worst power %.6f" % [
-			worst_thrust, worst_power])
+		"a pure descent reads finite ratios at every speed: thrust gain > 1 and under the soft cap 1 + %.2f, power bottoms out exactly on the %.2f floor; a shallow descent in 40 m/s of edgewise flow still reads exactly 1.0" % [cap - 1.0, floor_p],
+		worst_thrust > 0.0 and is_finite(best_thrust) and best_thrust > 1.0 and best_thrust < cap
+			and absf(worst_power - floor_p) < 1.0e-12 and worst_edge == 1.0 and best_edge == 1.0,
+		"1-60 m/s pure descent: thrust %.3f..%.3f (cap %.3f), worst power %.4f (floor %.4f); shallow descent in 40 m/s edgewise: %.6f..%.6f" % [
+			worst_thrust, best_thrust, cap, worst_power, floor_p, worst_edge, best_edge])
+
+
+## DIAGNOSED 2026-11-11 (CropMerge, mapper at 20 mph with gusts): the body-frame axial velocity of an aircraft in fast
+## forward flight wanders either side of zero (a few degrees of lean, a vertical gust). `read` returned the static 1.0
+## for ANY negative axial velocity, so at 18 m/s edgewise the thrust ratio jumped from about 1.8 to exactly 1.0 as the
+## axial component crossed zero: 45 percent of the thrust gone in one tick, the altitude loop answered, the attitude
+## loop lost authority and the aircraft flipped. The descent refusal exists for vortex ring and windmill brake, which
+## need a descent speed comparable to the hover inflow; a descent of 0.1 m/s is the same flow as a climb of 0.1 m/s.
+## The ratio is now continuous through zero and fades to the static answer once the descent speed reaches the hover
+## inflow (0.08 omega R, ESTIMATED, the same figure the rotor-rotor interference window uses).
+##
+## TO MAKE THESE FAIL: restore `|| v_axial_mps < 0.0` in the first guard of `BemtRatios::read` (red observed 2026-11-11).
+static func _a_gentle_descent_in_fast_flight_is_continuous(ratios: BemtRatios) -> Array:
+	var rpm := 4300.0
+	var up_t := ratios.thrust_ratio(rpm, 0.02, 18.0)
+	var down_t := ratios.thrust_ratio(rpm, -0.02, 18.0)
+	var up_p := ratios.power_ratio(rpm, 0.02, 18.0)
+	var down_p := ratios.power_ratio(rpm, -0.02, 18.0)
+	var fast := ratios.thrust_ratio(rpm, -30.0, 40.0)
+	return [
+		TestResult.new("a 0.02 m/s climb and a 0.02 m/s descent at 18 m/s edgewise give the same thrust ratio (no step through zero axial)",
+			up_t > 1.1 and absf(up_t - down_t) < 0.02,
+			"+0.02: %.4f  -0.02: %.4f" % [up_t, down_t]),
+		TestResult.new("and the same power ratio",
+			absf(up_p - down_p) < 0.02,
+			"+0.02: %.4f  -0.02: %.4f" % [up_p, down_p]),
+		TestResult.new("a 30 m/s descent in 40 m/s of edgewise flow (a shallow angle) still reads the static 1.0",
+			fast == 1.0, "thrust ratio %.4f" % fast),
+	]
 
 
 ## A rotor that has stopped has no inflow ratio — mu is a division by Omega. It reads 1.0, which
@@ -409,7 +457,14 @@ const REFERENCE_DUCT_CLOSURE := 0.56152690342056
 ## Where the tabulated ratios move when the closure changes. Measured, not chosen — see
 ## `_the_ratio_surface_moves_enough_to_need_the_closure_in_its_key` for what the number means
 ## and why it is asserted as a FLOOR.
-const RATIO_CLOSURE_SENSITIVITY := 0.012169
+##
+## RE-MEASURED 2026-11-09 at 0.019145 (was 0.012169), at mu = (0.10, 0.40), closure 1.0. TWO things moved, both named:
+##  1. The four ratio reads in this check (and the two in the closure-anchor check) had rpm and velocities in the wrong
+##     ORDER (thrust_ratio takes rpm first); every cell clamped to the table's far corner, so the old 0.012169 was one
+##     corner read and its reported location was just the first loop cell. Fixed; the reads now cover the grid.
+##  2. The surface is no longer clamped to 1.0 (SR1, translational lift), so the closure's effect on edgewise thrust above 1 shows.
+## Direction is unchanged (the closure still moves the surface by well over the 0.01 floor), so the key still needs it.
+const RATIO_CLOSURE_SENSITIVITY := 0.019145
 
 
 ## THE ANCHOR AT CLOSURE = 0.0, and it is the check every P4/P5/P6 oracle in the project now
@@ -458,11 +513,11 @@ static func _the_closure_anchor_is_exact(d_m: float, p_m: float, blades: float,
 	for mu_ax in [0.0, 0.05, 0.2, 0.45]:
 		for mu_ed in [0.0, 0.1, 0.35]:
 			var omega_r: float = (20000.0 * TAU / 60.0) * (d_m * 0.5)
-			if open_surface.thrust_ratio(mu_ax * omega_r, mu_ed * omega_r, 20000.0) \
-					!= zero_surface.thrust_ratio(mu_ax * omega_r, mu_ed * omega_r, 20000.0):
+			if open_surface.thrust_ratio(20000.0, mu_ax * omega_r, mu_ed * omega_r) \
+					!= zero_surface.thrust_ratio(20000.0, mu_ax * omega_r, mu_ed * omega_r):
 				surface_same = false
-			if open_surface.power_ratio(mu_ax * omega_r, mu_ed * omega_r, 20000.0) \
-					!= zero_surface.power_ratio(mu_ax * omega_r, mu_ed * omega_r, 20000.0):
+			if open_surface.power_ratio(20000.0, mu_ax * omega_r, mu_ed * omega_r) \
+					!= zero_surface.power_ratio(20000.0, mu_ax * omega_r, mu_ed * omega_r):
 				surface_same = false
 
 	return [
@@ -492,7 +547,7 @@ static func _the_closure_anchor_is_exact(d_m: float, p_m: float, blades: float,
 ## Measured on the reference `prop_5x43x3` at the reference duct's closure of 0.5615:
 ##
 ##     static thrust   x 1.00999      (+1.0%)
-##     static torque   x 0.99472      (-0.53%)
+##     static torque   x 0.99559      (-0.44%)
 ##
 ## So the thrust rise is 1%, at the small end of the range §4.0 was ready for — but the
 ## INTERESTING motion is in the other channel and it points the other way. Closing the tip leak
@@ -522,8 +577,8 @@ static func _a_duct_raises_thrust_and_lowers_torque(d_m: float, p_m: float, blad
 			thrust_factor > 1.0 and absf(thrust_factor - 1.00999) < 5.0e-5,
 			"thrust factor %.8f at closure %.6f" % [thrust_factor, REFERENCE_DUCT_CLOSURE]),
 		TestResult.new(
-			"[P10b] and LOWERS static torque — less induced velocity, less induced drag, -0.53%",
-			torque_factor < 1.0 and absf(torque_factor - 0.99472) < 5.0e-5,
+			"[P10b] and LOWERS static torque — less induced velocity, less induced drag, -0.44%",
+			torque_factor < 1.0 and absf(torque_factor - 0.99559) < 5.0e-5,
 			"torque factor %.8f at closure %.6f" % [torque_factor, REFERENCE_DUCT_CLOSURE]),
 		TestResult.new(
 			"[P10b] and both are off 1.0 by more than a rounding, so the directions above can fail",
@@ -619,10 +674,10 @@ static func _the_ratio_surface_moves_enough_to_need_the_closure_in_its_key(d_m: 
 			for mu_ed in [0.0, 0.1, 0.4]:
 				var v_ax: float = mu_ax * omega_r
 				var v_ed: float = mu_ed * omega_r
-				var d_t: float = absf(surface.thrust_ratio(v_ax, v_ed, 20000.0)
-					- open_surface.thrust_ratio(v_ax, v_ed, 20000.0))
-				var d_p: float = absf(surface.power_ratio(v_ax, v_ed, 20000.0)
-					- open_surface.power_ratio(v_ax, v_ed, 20000.0))
+				var d_t: float = absf(surface.thrust_ratio(20000.0, v_ax, v_ed)
+					- open_surface.thrust_ratio(20000.0, v_ax, v_ed))
+				var d_p: float = absf(surface.power_ratio(20000.0, v_ax, v_ed)
+					- open_surface.power_ratio(20000.0, v_ax, v_ed))
 				if maxf(d_t, d_p) > worst:
 					worst = maxf(d_t, d_p)
 					worst_where = "closure %.4f at mu = (%.2f, %.2f)" % [

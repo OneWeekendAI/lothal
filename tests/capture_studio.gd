@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool, not a test: builds a scratch log directory, constructs StudioScreen over it directly
-## (no AppShell — the closest precedent, capture_field_editor.gd, boots the shell because a course
+## (no DesignApp — the closest precedent, capture_field_editor.gd, boots the shell because a course
 ## has to cross the door into Sim; a log never crosses anywhere), and writes two PNGs so a human can
 ## look at the redesigned room. The companion to capture_lab.gd and capture_field_editor.gd.
 ##
@@ -105,7 +105,7 @@ func _write_log(name: String, rows: int, jumps: int = 0) -> String:
 	recorder.discontinuities = jumps
 
 	for _i in rows:
-		var cmds := fc.update(core.rigid_body.orientation, core.gyro.rate_rad_s, rc, 0.001)
+		var cmds := fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, rc, 0.001)
 		core.step(cmds, 0.001)
 		recorder.capture(core.observables)
 

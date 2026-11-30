@@ -12,9 +12,10 @@ extends RefCounted
 ##
 ## Design §3 says a tilted camera's vertical extent, l·sin θ + h·cos θ, against the plate gap
 ## MountLayout computes, "both from published dimensions — no invented spec". Half of that is wrong.
-## The camera box is published; THE GAP IS NOT. MountLayout's default standoff is 1.5 times the
-## lumped `Build.FRAME_PLATE_THICKNESS_M` of 10 mm, which leaves 5 mm between the plates' faces on
-## every frame — shorter than every camera in the catalog stands LEVEL, the 15 mm nano included.
+## The camera box is published; THE GAP IS NOT. MountLayout's default standoff is a labelled
+## typical 15 mm between plate mid-planes (`MountLayout.DEFAULT_PLATE_GAP_M`), which leaves 12.5 mm
+## between a 5" frame's 2.5 mm plates' faces — shorter than every camera in the catalog stands LEVEL,
+## the 15 mm nano included.
 ##
 ## So a warning on the absolute comparison would fire on the reference build and on every aircraft
 ## in the app, and the ceiling it quoted would be a ratio wearing a measurement's confidence. That is

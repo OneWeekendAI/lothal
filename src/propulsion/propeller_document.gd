@@ -35,6 +35,7 @@ extends RefCounted
 ## rather than approximately.
 
 const SCHEMA_VERSION := 1
+const EXACT_AGREEMENT := 1.0e-9
 
 ## The top-level keys this version reads. Everything else is unknown and is kept verbatim — the
 ## JsonStore.unknown_fields mechanism, unchanged from `airframe.md` §2.
@@ -43,7 +44,7 @@ const KNOWN_KEYS := [
 	"diameter_mm", "pitch_mm", "blades",
 	"chord", "twist_mode", "twist",
 	"material_id", "thickness_ratio", "chord_is_assumed",
-	"published_mass_g",
+	"published_mass_g", "chord_exact", "twist_exact",
 ]
 
 ## §3.2's discriminator. Default is `geometric`: `β(r) = atan(P / 2πr)` derives from pitch, which is
@@ -169,7 +170,7 @@ func chord_at(r_frac: float) -> float:
 ## the mesh already draws and §3.2 says is the default; for `authored` it interpolates the table.
 ## The ONE place the blade angle is defined — mesh, integral and Campbell line all read it here.
 func beta_rad(r_frac: float) -> float:
-	if twist_mode == TWIST_MODE_AUTHORED:
+	if not flown_twist().is_empty():
 		return _twist_at(r_frac, twist)
 	if r_frac <= 0.0 or pitch_mm <= 0.0:
 		return 0.0
@@ -213,6 +214,14 @@ func section_corners_mm(r_frac: float) -> PackedVector2Array:
 	for corner in [Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2(-0.5, -0.5), Vector2(0.5, -0.5)]:
 		out.append(chordwise * (chord_mm * corner.x) + face * (thickness_mm * corner.y))
 	return out
+
+
+## The table the solve flies, or empty for the helix. Empty also for `authored` with no pair to read,
+## so `beta_rad` and `bemt.rs::beta_at` take the helix together and cannot disagree.
+func flown_twist() -> PackedFloat64Array:
+	if twist_mode == TWIST_MODE_AUTHORED and twist.size() >= 2:
+		return twist
+	return PackedFloat64Array()
 
 
 static func _twist_at(r_frac: float, twist_table: PackedFloat64Array) -> float:
@@ -307,6 +316,31 @@ static func material_id_for_catalog(description: String) -> String:
 	if text.contains("glass-filled") or text.contains("glass filled"):
 		return "glass_filled_nylon"
 	return "polycarbonate"
+
+
+## The prop's static torque-to-thrust ratio Q/T in metres, from the blade-element integral on THIS
+## planform (`BemtModel.static_torque_to_thrust_m`). `PropellerModel.fit_k_q(k_t, this)` is then the
+## prop's k_q: it follows diameter, pitch and blade count, where the old rule followed diameter only.
+## Memoised on the geometry and the planform, because the motor fit asks for it in a loop.
+static var _q_over_t_cache: Dictionary = {}
+
+func torque_to_thrust_m() -> float:
+	var key := "%s|%s|%s|%s|%s" % [diameter_mm, pitch_mm, blades, str(chord).hash(), str(flown_twist()).hash()]
+	if not _q_over_t_cache.has(key):
+		_q_over_t_cache[key] = BemtModel.static_torque_to_thrust_m(
+			diameter_mm * 0.001, pitch_mm * 0.001, float(blades), chord, flown_twist())
+	return float(_q_over_t_cache[key])
+
+
+## The prop's static thrust coefficient (N per (rad/s)^2, sea level) and hover figure of merit, both
+## from the blade-element integral on THIS planform. k_t and k_q (via `torque_to_thrust_m`) share
+## one solve, so they are mutually consistent.
+func static_k_t() -> float:
+	return BemtModel.static_k_t(diameter_mm * 0.001, pitch_mm * 0.001, float(blades), chord, flown_twist())
+
+
+func static_figure_of_merit() -> float:
+	return BemtModel.static_figure_of_merit(diameter_mm * 0.001, pitch_mm * 0.001, float(blades), chord, flown_twist())
 
 
 ## A PropellerDocument for one entry of `data/parts/propellers.json`. See the block above for what is
@@ -414,9 +448,9 @@ static func from_dictionary(document: Dictionary) -> PropellerDocument:
 	doc.diameter_mm = float(document.get("diameter_mm", 0.0))
 	doc.pitch_mm = float(document.get("pitch_mm", 0.0))
 	doc.blades = maxi(int(document.get("blades", 2)), 1)
-	doc.chord = _flat_from_json(document.get("chord", []))
+	doc.chord = _exact_or(_flat_from_json(document.get("chord", [])), document.get("chord_exact", ""))
 	doc.twist_mode = str(document.get("twist_mode", TWIST_MODE_GEOMETRIC))
-	doc.twist = _flat_from_json(document.get("twist", []))
+	doc.twist = _exact_or(_flat_from_json(document.get("twist", [])), document.get("twist_exact", ""))
 	doc.material_id = str(document.get("material_id", "polycarbonate"))
 	doc.thickness_ratio = float(document.get("thickness_ratio", DEFAULT_THICKNESS_RATIO))
 	doc.chord_is_assumed = bool(document.get(CHORD_ASSUMED, false))
@@ -443,7 +477,23 @@ func to_dictionary() -> Dictionary:
 	out["thickness_ratio"] = thickness_ratio
 	out[CHORD_ASSUMED] = chord_is_assumed
 	out["published_mass_g"] = published_mass_g
+	out["chord_exact"] = chord.to_byte_array().hex_encode()
+	out["twist_exact"] = twist.to_byte_array().hex_encode()
 	return out
+
+
+## Godot's JSON parser lands about one double in nine a unit in the last place away, whatever the
+## writer prints, so the decimals alone cannot hold a blade bit for bit. `*_exact` is the same list
+## as raw bytes. The decimals stay what a person reads and edits: a hex that no longer agrees with
+## them is stale, and the decimals win.
+static func _exact_or(decimals: PackedFloat64Array, hex: Variant) -> PackedFloat64Array:
+	var exact: PackedFloat64Array = str(hex).hex_decode().to_float64_array()
+	if exact.size() != decimals.size():
+		return decimals
+	for i in exact.size():
+		if absf(exact[i] - decimals[i]) > EXACT_AGREEMENT:
+			return decimals
+	return exact
 
 
 ## A bad file loads as an empty propeller rather than as a crash — json_store.gd's first rule.

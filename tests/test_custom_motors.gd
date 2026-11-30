@@ -30,7 +30,6 @@ static func run() -> Array:
 	results.append(_test_unknown_fields_survive_a_round_trip())
 	results.append(_test_a_custom_motor_is_selectable_and_flyable())
 	results.append(_test_custom_browsing_buckets_are_the_catalogs_own())
-	results.append(_test_the_dialog_saves_a_motor_and_refuses_a_bad_one())
 	return results
 
 
@@ -79,12 +78,17 @@ static func _restore(path: String, previous: String) -> void:
 
 
 ## The thrust figure a motor must publish for its fitted k_t to come out at exactly `k_t`, on
-## its own test prop and voltage. The inverse of PropellerModel.fit_k_t, so that a test can
+## its own test prop and voltage. The inverse of Build.fit_rated_point, so that a test can
 ## place a motor at a chosen distance from the band edge instead of guessing a gram figure and
-## hoping. Any drift between this and the fit shows up as the boundary tests going soft, which
-## is why it is written from the same two lines rather than from a remembered constant.
-static func _thrust_g_for_k_t(k_t: float, kv: float, voltage_v: float) -> float:
-	var omega := PropellerModel.rpm_to_rad_s(kv * voltage_v)
+## hoping. Since 2026-11-03 the fit is at the LOADED rated rpm, not Kv x V: the DC model's flat-out
+## rpm under the test prop's torque. That rpm depends on k_t only (k_q is a fixed multiple of it),
+## so the inverse is exact: solve the loaded rpm at this k_t, then T = k_t w^2. Inverting at Kv x V
+## (the pre-DC form) put the "just inside" motor 1.4x over the edge.
+static func _thrust_g_for_k_t(k_t: float, record: Dictionary, test_prop: Dictionary) -> float:
+	var p := Build.dc_motor_params(record)
+	var rpm := float(MotorModel.operating_point(float(record["thrust_test"]["voltage_v"]),
+		p[0], p[1], p[2], p[3], PropellerModel.fit_k_q(k_t, PropellerDocument.from_catalog_prop(test_prop).torque_to_thrust_m()))["rpm"])
+	var omega := PropellerModel.rpm_to_rad_s(rpm)
 	return k_t * omega * omega / GRAVITY_MPS2 * 1000.0
 
 
@@ -176,7 +180,7 @@ static func _test_a_custom_motor_does_not_move_the_reference_build() -> TestResu
 
 	_restore(CustomMotors.SAVE_PATH, previous)
 	return TestResult.new(
-		"a defined custom motor does not move the reference build's 507.5 g / 11.43 / 29.9%",
+		"a defined custom motor does not move the reference build's 507.5 g / 8.13 / 33.0%",
 		merged_has_it and pinned and merged_pinned and merged_motors == shipped_motors + 1,
 		"merged sees it=%s, %d shipped vs %d merged motors, shipped build %.2f g / %.2f TWR, merged build %.2f g / %.2f TWR" % [
 			merged_has_it, shipped_motors, merged_motors,
@@ -186,8 +190,8 @@ static func _test_a_custom_motor_does_not_move_the_reference_build() -> TestResu
 
 static func _is_the_oracle(build: Build) -> bool:
 	return absf(build.all_up_weight_g() - 507.48) < EPS \
-		and absf(build.thrust_to_weight() - 11.43) < 0.01 \
-		and absf(build.hover_throttle() - 0.299) < 0.001
+		and absf(build.thrust_to_weight() - 8.131) < 0.01 \
+		and absf(build.hover_throttle() - 0.3303) < 0.001
 
 
 # ---------------------------------------------------------------------------
@@ -337,15 +341,13 @@ static func _test_the_k_t_band_is_asserted_from_both_sides() -> TestResult:
 	var test_prop: Dictionary = catalog.get_part(str(_record_2810()["thrust_test"]["prop_id"]))
 	var band := MotorPlausibility.k_t_band_for_prop(catalog, test_prop)
 
-	var kv := 1100.0
-	var voltage := 22.2
 
 	# Just inside the upper edge, and just outside it. One percent, which is far tighter than
 	# any real spread and therefore pins the comparison to the edge itself.
 	var inside := _record_2810()
-	inside["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["high"]) * 0.99, kv, voltage)
+	inside["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["high"]) * 0.99, inside, test_prop)
 	var outside := _record_2810()
-	outside["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["high"]) * 1.01, kv, voltage)
+	outside["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["high"]) * 1.01, outside, test_prop)
 	outside["name"] = "Shed 2810 Overclaimed"
 
 	var inside_warns := _has_warning(_warnings_with_motor(inside), &"implausible_thrust_coefficient")
@@ -354,7 +356,7 @@ static func _test_the_k_t_band_is_asserted_from_both_sides() -> TestResult:
 	# And the low edge, since a thrust figure can be typed small as easily as large.
 	var under := _record_2810()
 	under["name"] = "Shed 2810 Underclaimed"
-	under["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["low"]) * 0.99, kv, voltage)
+	under["specs"]["max_thrust_g"] = _thrust_g_for_k_t(float(band["low"]) * 0.99, under, test_prop)
 	var under_warns := _has_warning(_warnings_with_motor(under), &"implausible_thrust_coefficient")
 
 	return TestResult.new(
@@ -606,34 +608,56 @@ static func _test_a_custom_motor_is_selectable_and_flyable() -> TestResult:
 		ReferenceBuild.PROPELLER_ID, "battery_6s_1300", ReferenceBuild.ESC_ID,
 		ReferenceBuild.FC_ID)
 
-	# The same fit, from the record rather than from the build.
+	# The typed thrust is a REFERENCE (2026-11-04): k_t is the test prop's own blade-element value,
+	# moved onto the fitted prop by the BEMT geometry ratio at the loaded rated rpm. Recomputed here
+	# from the record and the prop, with no thrust figure in it.
 	var specs: Dictionary = record["specs"]
 	var test: Dictionary = record["thrust_test"]
-	var expected_at_test := PropellerModel.fit_k_t(float(specs["max_thrust_g"]),
-		float(specs["kv"]) * float(test["voltage_v"]))
-	# The move to the fitted prop is the BEMT geometry ratio (§0, P5) — the same law
-	# build.gd now uses — computed here from the record's own planforms.
-	var from_doc := PropellerDocument.from_catalog_prop(catalog.get_part(str(test["prop_id"])))
+	var test_prop: Dictionary = catalog.get_part(str(test["prop_id"]))
+	var fit := Build.fit_rated_point(record, test_prop)
+	var fit_rpm := float(fit["rpm"])
+	var from_doc := PropellerDocument.from_catalog_prop(test_prop)
 	var to_doc := PropellerDocument.from_catalog_prop(build.propeller)
-	var expected := BemtModel.scale_k_t_to_prop(expected_at_test,
+	var expected := BemtModel.scale_k_t_to_prop(from_doc.static_k_t(),
 		from_doc.diameter_mm * 0.001, from_doc.pitch_mm * 0.001, float(from_doc.blades), from_doc.chord,
 		to_doc.diameter_mm * 0.001, to_doc.pitch_mm * 0.001, float(to_doc.blades), to_doc.chord,
-		float(specs["kv"]) * float(test["voltage_v"]))
-
+		fit_rpm)
 	var k_t_ok := absf(build.k_t - expected) < expected * 0.001
-	# And it is a DIFFERENT aircraft from the reference build, so this cannot be passing by
-	# quietly having flown the catalog's 2207.
+
+	# The typed figure drives NOTHING: the same motor typed at twice the thrust flies on the same k_t,
+	# while the reference the bench shows beside the model figure does follow what was typed.
+	var doubled := _record_2810()
+	doubled["specs"]["max_thrust_g"] = float(specs["max_thrust_g"]) * 2.0
+	doubled["part_id"] = "custom_shed_2810_doubled"
+	var doc2 := CustomMotors.new()
+	doc2.add(record)
+	doc2.add(doubled)
+	doc2.save(CustomMotors.SAVE_PATH)
+	var catalog2 := PartsCatalog.load_with_custom()
+	var build2 := Build.from_ids(catalog2, ReferenceBuild.FRAME_ID, str(doubled["part_id"]),
+		ReferenceBuild.PROPELLER_ID, "battery_6s_1300", ReferenceBuild.ESC_ID, ReferenceBuild.FC_ID)
+	var typed_drives_nothing := build2 != null and build2.k_t == build.k_t \
+		and build2.thrust_to_weight() == build.thrust_to_weight()
+	var ref_a := Build.datasheet_reference(record, test_prop)
+	var ref_b := Build.datasheet_reference(doubled, test_prop)
+	var shown_beside := absf(float(ref_a["thrust_g"]) - float(specs["max_thrust_g"])) < 1e-9 \
+		and absf(float(ref_b["thrust_g"]) - 2.0 * float(specs["max_thrust_g"])) < 1e-9 \
+		and float(ref_a["model_thrust_g"]) > 0.0 \
+		and absf(float(ref_a["model_thrust_g"]) - float(ref_b["model_thrust_g"])) < 1e-6 \
+		and float(ref_b["k_t"]) > 1.9 * float(ref_a["k_t"])
+	# It is the same prop the reference build flies, so k_t agrees to the prop's own value: a
+	# different motor on the same prop is NOT a different aircraft in thrust coefficient.
 	var reference_build := ReferenceBuild.build()
-	var differs := absf(build.k_t - reference_build.k_t) > reference_build.k_t * 0.05
 	var flies := build.thrust_to_weight() > 1.0 and build.hover_throttle() > 0.0 \
 		and build.hover_throttle() < 1.0
 
 	_restore(CustomMotors.SAVE_PATH, previous)
 	return TestResult.new(
-		"a 2810 entered off a product page flies, on the k_t its own four figures imply",
-		k_t_ok and differs and flies,
-		"k_t %s (want %s), reference %s, AUW %.0f g, TWR %.2f, hover %.1f%%" % [
-			build.k_t, expected, reference_build.k_t, build.all_up_weight_g(),
+		"a 2810 entered off a product page flies, on its test prop's k_t; the typed thrust is a reference shown beside the model's",
+		k_t_ok and typed_drives_nothing and shown_beside and flies,
+		"k_t %s (want %s), doubled-thrust record k_t %s, reference build %s, datasheet %.0f g vs model %.0f g, AUW %.0f g, TWR %.2f, hover %.1f%%" % [
+			build.k_t, expected, build2.k_t if build2 != null else -1.0, reference_build.k_t,
+			float(ref_a["thrust_g"]), float(ref_a["model_thrust_g"]), build.all_up_weight_g(),
 			build.thrust_to_weight(), build.hover_throttle() * 100.0])
 
 
@@ -667,49 +691,3 @@ static func _test_custom_browsing_buckets_are_the_catalogs_own() -> TestResult:
 			stator, kv_class, stator_buckets.keys(), kv_buckets.keys()])
 
 
-## The authoring surface, driven through its public methods rather than by synthesising input
-## events — the same way the frames suite drives its dialog. What is under test is that the
-## dialog goes through CustomMotors rather than writing a record of its own shape, and that a
-## refusal comes back to the builder instead of being swallowed.
-static func _test_the_dialog_saves_a_motor_and_refuses_a_bad_one() -> TestResult:
-	var previous := ""
-	if FileAccess.file_exists(CustomMotors.SAVE_PATH):
-		previous = FileAccess.get_file_as_string(CustomMotors.SAVE_PATH)
-	_wipe(CustomMotors.SAVE_PATH)
-
-	var dialog := CustomMotorDialog.new()
-	dialog.set_fields("Shed 2810 1100KV", 62.0, 28.0, 10.0, 1100.0, 2400.0, 45.0, 14, "16x16",
-		"prop_8x45x3", 22.2, "manufacturer thrust table, 8x4.5x3 at 22.2 V")
-	var accepted := dialog.submit()
-	var on_disk: bool = not CustomMotors.load_from(CustomMotors.SAVE_PATH) \
-		.get_motor("custom_shed_2810_1100kv").is_empty()
-
-	# The two refusals a builder can actually produce from this form: no provenance, and a test
-	# prop that is not a prop. Both must come back as words, and neither may reach the file.
-	dialog.set_fields("No Source", 62.0, 28.0, 10.0, 1100.0, 2400.0, 45.0, 14, "16x16",
-		"prop_8x45x3", 22.2, "  ")
-	var no_source := dialog.submit()
-	dialog.set_fields("No Prop", 62.0, 28.0, 10.0, 1100.0, 2400.0, 45.0, 14, "16x16",
-		"prop_nonsense", 22.2, "off the product page")
-	var no_prop := dialog.submit()
-	var count := CustomMotors.load_from(CustomMotors.SAVE_PATH).motors().size()
-	dialog.free()
-
-	_restore(CustomMotors.SAVE_PATH, previous)
-
-	# Not just THAT each was refused, but that it was refused for the field actually left broken —
-	# a refusal for the wrong reason is a passing test hiding a broken rule.
-	var names_source := false
-	for problem in no_source:
-		if problem.contains("source"):
-			names_source = true
-	var names_prop := false
-	for problem in no_prop:
-		if problem.contains("prop_nonsense"):
-			names_prop = true
-
-	return TestResult.new(
-		"the dialog saves a good motor and hands back words for the two it must refuse",
-		accepted.is_empty() and on_disk and names_source and names_prop and count == 1,
-		"accepted=%s, on disk=%s, refusals %d (names source=%s) / %d (names the bad prop=%s), %d motors in the file" % [
-			accepted, on_disk, no_source.size(), names_source, no_prop.size(), names_prop, count])

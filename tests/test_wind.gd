@@ -33,14 +33,60 @@ const DT := 0.001   # 1 kHz, matching physics.md §6
 ## than "close". A golden value taken from the implementation it is guarding is a test that cannot
 ## fail — this project has paid for that mistake three times — so these are frozen from the OLD
 ## code, which never heard of `Wind`.
-const GOLDEN_POS := Vector3(0.00000000000000000, -48.30846786499023438, 21.69212913513183594)
-const GOLDEN_VEL := Vector3(0.00000000000000000, -21.41524314880371094, -1.71378135681152344)
-const GOLDEN_ANGVEL := Vector3(2.43456506729125977, 0.00000000000000000, 0.00000000000000000)
-const GOLDEN_ORIENT := Quaternion(-0.06778866052627563, 0.00000000000000000, 0.00000000000000000,
-	-0.99769967794418335)
-const GOLDEN_GFORCE := 1.50548096947470689
-const GOLDEN_CURRENT := 11.13983036513683267
-const GOLDEN_AIRSPEED := 21.48370742797851562
+## RE-FROZEN at the DC-law motor re-baseline (per-motor spin-up tau changed, hover throttle 29.9% -> 25.0%,
+## pack current = ESC duty x winding current): the same open-loop 5 s trajectory, re-captured at %.17f from the
+## live code. The pre-F7 claim now reads "identical to the code as of the motor re-baseline".
+## RE-FROZEN again at the prop chapter (k_t and k_q from BEMT, 2026-11-04), same capture; MOTOR_REBASELINE.md.
+## And once more the same day when R_winding became the plant's own Rm (tau 0802/2808 fixed): ~1e-5 relative moves.
+## RE-FROZEN at SR1 bucket-depth terms (2026-11-09): the 17 m/s forward pass now pays the published induced-power
+## factor, profile growth with advance ratio and rear-rotor interference (more current: 4.152 -> 4.440 A), so it
+## decelerates and sinks a little differently (z 18.319 -> 18.317).
+## RE-FROZEN at B1 (2026-11-17): per-rotor H-force + blade flapping at each hub (RotorHForce), the TPP power path and the
+## body Cd*A recalibrated so body + rotor drag reproduce the 108.2 km/h top speed (0.009 -> 0.002648 m^2). The 5 s open-loop
+## tumble now loses speed through rotor drag and the hub-height H torque tips it out of the pure roll: pos y -44.52 -> -27.75,
+## angvel picks up y/z (the H acts at each hub with v + omega x r, and the rotors' spin senses differ). With
+## rotor_h_force_enabled = false the tumble returns to a pure roll (x, y, z angvel 2.685, 0, 0), the residual difference from
+## the old literals being the recalibrated body Cd*A and the TPP power path.
+const GOLDEN_POS := Vector3(0.13471812009811401, -27.75299835205078125, -4.89381885528564453)
+const GOLDEN_VEL := Vector3(0.09535618871450424, -17.97195434570312500, -0.65904575586318970)
+const GOLDEN_ANGVEL := Vector3(7.96936941146850586, 0.13895927369594574, -0.63562572002410889)
+const GOLDEN_ORIENT := Quaternion(0.98120480775833130, 0.00291153672151268, -0.01736800931394100,
+	0.19216442108154297)
+const GOLDEN_GFORCE := 0.29985775884381372
+const GOLDEN_CURRENT := 2.16324886832334551
+const GOLDEN_AIRSPEED := 17.98428726196289062
+## RE-FROZEN at R1.5 (2026-11-16): vortex ring state and windmill braking are modelled. The open-loop 5 s tumble passes
+## through near-vertical descent at 0.25 to 1.5 hover inflows, where the rotors now carry the mean thrust deficit and the
+## seeded fluctuation (rust/src/bemt_ratios.rs, R1.5 block; powertrain.rs vrs_fluctuation). CAUSE CONFIRMED, not assumed:
+## with the inflow-angle gate forced to zero (VRS off) the previous literals reproduce bit for bit (47/47 green). OLD -> NEW:
+## pos y -44.71037 -> -44.52102, z 18.10927 -> 18.13431; vel y -16.94856 -> -15.59248, z -2.77851 -> -2.52507; angvel x
+## 2.677968 -> 2.780854; orient x -0.26003 -> -0.26655; g 1.78043 -> 1.65642; current 4.43824 -> 4.45925 A; airspeed
+## 17.17480 -> 15.79562 m/s (the tumbling airframe sheds speed faster once its descending rotors brake in the windmill state).
+## RE-FROZEN at R1.4 A2 (2026-11-16): the motor sub-step is now trapezoidal (second order) in rpm and in pack charge, removing the 1.3 percent
+## charge truncation. CAUSE CONFIRMED: the previous literals reproduce with the old motor.rs. OLD -> NEW: pos y -44.71035 -> -44.71037,
+## z 18.10926 -> 18.10927; vel y -16.94854 -> -16.94856, z -2.77848 -> -2.77851; angvel x 2.677972 -> 2.677968; current 4.43822 -> 4.43824 A.
+## RE-FROZEN at R1.4 (2026-11-16), same capture, because ESC/motor dynamics are now ON by default (Build.esc_dynamics): the motor is
+## the electromechanical model (back-EMF, winding resistance, current limit, braking) instead of a first-order lag, so the 5 s tumble's
+## rpm history, and with it the thrust, differ in the fifth digit. CAUSE CONFIRMED, not assumed: with Build.esc_dynamics = false the
+## previous literals are reproduced bit for bit. OLD -> NEW: pos y -44.71038 -> -44.71035, z 18.10928 -> 18.10926; vel y -16.94857
+## -> -16.94854, z -2.77856 -> -2.77848; angvel x 2.677966 -> 2.677972; current 4.43917 -> 4.43822 A (-0.02 percent: the lag's
+## smoothing of the command is the dynamic model's real response).
+## RE-FROZEN a fifth time (2026-11-11), commit 75bdf06 (BemtRatios::read no longer returns the static 1.0 for ANY negative axial
+## velocity; the edgewise ratio fades to 1.0 as descent speed reaches 0.08 omega R). CAUSE CONFIRMED, not assumed: the same suite
+## on a dylib built from the pre-75bdf06 bemt_ratios.rs reproduces the old literals bit for bit (7/7 green), and on the fixed dylib
+## gives the new ones. The open-loop 17 m/s tumble has a body axial velocity that wanders through small negative values, which used
+## to read thrust ratio 1.0 and now reads the edgewise ratio. OLD -> NEW: pos y -44.71458 -> -44.71038, z 18.31676 -> 18.10928;
+## vel y -16.95838 -> -16.94857, z -2.64328 -> -2.77856; angvel x 2.65770 -> 2.67797; orient x -0.25129 -> -0.26003;
+## g 1.78211 -> 1.78043; current 4.43964 -> 4.43917 A; airspeed 17.16315 -> 17.17481 m/s.
+## RE-FROZEN at the kappa decision (2026-11-09): induced-power factor 1.15 in hover AND forward flight (was 1.10 / 1.15), so the
+## open-loop tumble no longer pays the 1.045 forward-over-hover penalty on its induced power in the sheared flow. The trajectory
+## shifts by under 0.01 percent (z 18.31693 -> 18.31676, current 4.439589 -> 4.439641 A, airspeed 17.1637 -> 17.1631 m/s); the
+## current moved UP by 1e-5 relative because the slightly different trajectory has a slightly different airspeed history, not
+## because of the penalty (which can only lower it): the pin is on the trajectory, and this is the trajectory the new physics flies.
+## RE-FROZEN a fourth time at SR1 (2026-11-09), same capture, for two physical changes: the forward-flight
+## thrust ratio is no longer capped at 1.0 (edgewise flow now raises thrust at a fixed rpm, which is the
+## translational-lift term the cap had removed) and drag is directional (the tumbling airframe presents
+## its top area to the air). The tumble is a different, equally calm, trajectory.
 
 static func run() -> Array:
 	var results: Array = []
@@ -82,7 +128,14 @@ static func run() -> Array:
 ## comparison below is exact equality against full-precision literals, not `is_equal_approx`.
 static func _calm_bit_identity() -> Array:
 	var results: Array = []
-	var core := ReferenceBuild.build_drone_core()
+	# The literals were captured on the lumped 10 mm plate that item 10 (2026-11-29) replaced with the
+	# frame's own 2.5 mm stock; that moves the CoM 1.75 mm and the trajectory with it, which is not what
+	# this check is about (wind). So it flies the reference build fitted with 10 mm plates, the geometry
+	# the literals were captured on. The plate's own effect is pinned in test_control_components.
+	var at_capture := ReferenceBuild.build()
+	at_capture.set_frame_edit({"part_id": str(at_capture.frame["part_id"]), "mass_g": float(at_capture.frame["mass_g"]),
+		"arm_mm": float(at_capture.frame["specs"]["arm_mm"]), "specs": {"plate_thickness_mm": 10.0}})
+	var core := at_capture.build_drone_core({"off": true})
 	var calm := Conditions.new()   # wind_speed_mps, wind_from_deg, gustiness_mps all 0.0 by default
 	core.wind = Wind.new(calm)
 	var hover := ReferenceBuild.hover_throttle()
@@ -121,7 +174,7 @@ static func _calm_bit_identity() -> Array:
 		"got %.17f, want %.17f" % [core.observables.airspeed_mps, GOLDEN_AIRSPEED]))
 	# A core nobody ever hands a Wind to (wind == null, every caller before F7 and most tests
 	# after it) must be the SAME calm flight, not a different code path that happens to agree.
-	var bare_core := ReferenceBuild.build_drone_core()
+	var bare_core := at_capture.build_drone_core({"off": true})   # same geometry as `core` above
 	bare_core.prime_motors(hover)
 	for _i in int(5.0 / DT):
 		bare_core.step(cmds, DT)
@@ -218,7 +271,7 @@ static func _holding_station_in_wind() -> Array:
 
 	# Check 4: stationary, level, 7 m/s headwind — the powertrain must read exactly 7 m/s.
 	var core := ReferenceBuild.build_drone_core()
-	core.wind = Wind.new(_headwind_conditions(7.0))
+	core.wind = Wind.new(_headwind_conditions(7.0), Wind.DEFAULT_GUST_TAU_S, Wind.DEFAULT_SEED, Wind.Model.FIRST_ORDER)
 	core.rigid_body.velocity_mps = Vector3.ZERO
 	core.prime_motors(hover)
 	core.step(cmds, DT)
@@ -231,7 +284,7 @@ static func _holding_station_in_wind() -> Array:
 	# Check 5: moving downwind at exactly the wind's own speed — zero airspeed.
 	var downwind_vec := Wind.steady_vector(7.0, 0.0)   # the direction and speed the air moves
 	var core2 := ReferenceBuild.build_drone_core()
-	core2.wind = Wind.new(_headwind_conditions(7.0))
+	core2.wind = Wind.new(_headwind_conditions(7.0), Wind.DEFAULT_GUST_TAU_S, Wind.DEFAULT_SEED, Wind.Model.FIRST_ORDER)
 	core2.rigid_body.velocity_mps = downwind_vec
 	core2.prime_motors(hover)
 	core2.step(cmds, DT)
@@ -246,14 +299,19 @@ static func _holding_station_in_wind() -> Array:
 	# moderate headwinds draw LESS current (translational lift), and only past the power curve's
 	# minimum does the extra thrust demanded to hold station against drag start to dominate.
 	var build := ReferenceBuild.build()
-	var hover_current := build.hover_current_a(build.hover_throttle())
-	var ceiling: float = build.peak_thrust()["throttle"]
+	# DroneCore flies a FRESH pack, so the oracle is asked at that same open-circuit voltage. Since
+	# the DC current law, pack current = electrical power / pack voltage: the nominal-voltage oracle
+	# read 14.8/16.8 = 0.880 of DroneCore's figure on every speed, a voltage mismatch, not a wiring
+	# fault (re-baseline 2026-11-03).
+	var fresh_v: float = build.battery_model().resting_voltage_v()
+	var hover_current := build.hover_current_a(build.hover_throttle(fresh_v), fresh_v)
+	var ceiling: float = build.peak_thrust(fresh_v)["throttle"]
 	var speeds := [15.0, 18.0, 22.0]
 	var currents: Array[float] = []
 	var oracle_currents: Array[float] = []
 	for speed in speeds:
 		currents.append(_trimmed_current_holding_station(build, speed, ceiling))
-		oracle_currents.append(build.flight_current_at_a(speed, 1.0, ceiling))
+		oracle_currents.append(build.flight_current_at_a(speed, 1.0, ceiling, fresh_v))
 
 	var all_above_hover := true
 	for c in currents:
@@ -297,12 +355,13 @@ static func _holding_station_in_wind() -> Array:
 static func _trimmed_current_holding_station(build: Build, wind_speed: float,
 		throttle_ceiling: float) -> float:
 	var weight_n := build.weight_n()
-	var drag_n: float = build.drag_coefficient * wind_speed * wind_speed
+	# SR1: the lean and thrust come from the build's own directional trim (the oracle's decomposition).
+	var trim := build.trim_lean(wind_speed, weight_n)
 	# Negative: this codebase's lean-right-of-north sign for a Vector3(1,0,0)-axis rotation cancels
 	# a +Z drag force (the direction a from_deg = 0 wind blows an object) rather than adding to it
 	# — checked by hand against a probe run, not derived here a second time.
-	var lean_rad: float = -atan2(drag_n, weight_n)
-	var target_n: float = sqrt(weight_n * weight_n + drag_n * drag_n)
+	var lean_rad: float = -float(trim["lean_rad"])
+	var target_n: float = trim["thrust_n"]
 
 	var conditions := _headwind_conditions(wind_speed)
 	var cmds_at := func(throttle: float) -> Dictionary:
@@ -313,8 +372,8 @@ static func _trimmed_current_holding_station(build: Build, wind_speed: float,
 	var current := 0.0
 	for _i in 30:
 		var mid := (low + high) * 0.5
-		var core := ReferenceBuild.build_drone_core()
-		core.wind = Wind.new(conditions)
+		var core := ReferenceBuild.build_drone_core({"off": true})
+		core.wind = Wind.new(conditions, Wind.DEFAULT_GUST_TAU_S, Wind.DEFAULT_SEED, Wind.Model.FIRST_ORDER)
 		core.rigid_body.orientation = Quaternion(Vector3(1, 0, 0), lean_rad)
 		core.rigid_body.velocity_mps = Vector3.ZERO
 		core.prime_motors(mid)
@@ -394,7 +453,7 @@ static func _gust_statistics() -> Array:
 ## separate sample arrays — [xs, ys, zs].
 static func _sample_axes(conditions: Conditions, gust_tau_s: float, dt: float,
 		steps: int) -> Array:
-	var wind := Wind.new(conditions, gust_tau_s)
+	var wind := Wind.new(conditions, gust_tau_s, Wind.DEFAULT_SEED, Wind.Model.FIRST_ORDER)
 	var xs: Array[float] = []
 	var ys: Array[float] = []
 	var zs: Array[float] = []
@@ -597,7 +656,7 @@ const FORBIDDEN_WIND_WORDS := ["too windy", "strong for this build", "dangerous"
 
 static func _hud_line() -> Array:
 	var results: Array = []
-	var hud := Hud.new()
+	var hud := DsHud.new()
 	var core := ReferenceBuild.build_drone_core()
 	var conditions := Conditions.new()
 	conditions.wind_speed_mps = 6.3

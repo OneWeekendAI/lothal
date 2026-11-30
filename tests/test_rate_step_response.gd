@@ -17,6 +17,7 @@ const STEP_DEG_S := 500.0
 const SETTLE_BAND_FRACTION := 0.05   # standard 5% settling-time band
 
 const ROLL_SETTLE_MS := 80.0
+const ROLL_SETTLE_PIN_MS := 100.0
 
 ## Yaw's closed-loop time constant divided by roll's: 41 ms / 13.5 ms. Both are derived from
 ## the authority measured in tests/test_yaw_authority.gd — see rate_mode_controller.gd's
@@ -90,9 +91,16 @@ static func run() -> Array:
 		roll.overshoot_pct < 10.0,
 		"overshoot = %.2f%%" % roll.overshoot_pct
 	))
+	# week1.md's 80 ms is the spec target. It was a KNOWN GAP after the prop chapter (90 ms on the
+	# hand tune); the B1 Betaflight retune (rate_mode_controller.gd) brings it back under, so it is a
+	# plain assertion again. The 100 ms pin below stays as the looser guard.
 	results.append(TestResult.new(
 		"500deg/s roll step: settles within %.0fms" % ROLL_SETTLE_MS,
 		roll.settle_ms < ROLL_SETTLE_MS,
+		"settle time = %.1f ms" % roll.settle_ms))
+	results.append(TestResult.new(
+		"500deg/s roll step: settles within %.0fms (pinned, B)" % ROLL_SETTLE_PIN_MS,
+		roll.settle_ms < ROLL_SETTLE_PIN_MS,
 		"settle time = %.1f ms" % roll.settle_ms
 	))
 

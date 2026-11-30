@@ -31,10 +31,13 @@ extends RefCounted
 ## show was invisible. A real 5" frame carries roughly a 60 mm centre plate on a 110 mm arm.
 const CENTRE_PLATE_TO_ARM_RATIO := 0.55
 
-## Vertical gap between the top and bottom centre plates (standoff height), not a parts.md spec
-## field. Expressed relative to the plate thickness Build already derives, rather than as a fresh
-## authored number.
-const PLATE_STACK_GAP_TO_THICKNESS_RATIO := 1.5
+## Standoff height when nobody has chosen one: the spacing between the top and bottom centre plates'
+## MID-PLANES (every position below is measured from them), not a parts.md spec field. A labelled
+## TYPICAL, and a HEIGHT, not a plate: it was once 1.5 x a lumped 10 mm "plate thickness" that was
+## really a body height, and the 15 mm it came to is kept as its own number so that reading a frame's
+## real 2.5 mm stock does not collapse the default standoff to 3.75 mm, which no flight stack fits.
+## Between 2.5 mm plates it leaves 12.5 mm of clear height between the faces.
+const DEFAULT_PLATE_GAP_M := 0.015
 
 ## The tallest standoffs a frame can sensibly take, as a fraction of the centre plate's own side
 ## length. Past this the stack is taller than the plate is wide and the thing has stopped being a
@@ -47,16 +50,26 @@ const MAX_PLATE_GAP_TO_PLATE_SIDE_RATIO := 0.5
 const MIN_STRAP_SLOT_M := 0.010
 
 
-## Standoff height when nobody has chosen one: the ratio above, applied to the plate thickness
-## Build already derives.
-static func default_plate_gap_m() -> float:
-	return Build.FRAME_PLATE_THICKNESS_M * PLATE_STACK_GAP_TO_THICKNESS_RATIO
+## Standoff height when nobody has chosen one. The same for every frame: a standoff is a height and
+## no frame in the catalogue publishes it. `frame` is accepted so callers can ask a frame the
+## question; the plate stock deliberately does not enter it.
+static func default_plate_gap_m(_frame: Dictionary = {}) -> float:
+	return DEFAULT_PLATE_GAP_M
+
+
+## The frame's centre-plate stock in metres. SOURCE ORDER: the frame as fitted (a drawn document's
+## measured thickness reaches `specs` through FittedFrame), then the catalogue's `plate_thickness_mm`,
+## else the frame has no plate model (a moulded frame states none by construction) and its parts sit
+## on the faces of the lumped body box, Build.FRAME_BODY_HEIGHT_M.
+static func plate_thickness_m(frame: Dictionary = {}) -> float:
+	var stated := float(frame.get("specs", {}).get("plate_thickness_mm", 0.0))
+	return stated / 1000.0 if stated > 0.0 else Build.FRAME_BODY_HEIGHT_M
 
 
 ## The shortest standoff that still leaves two plates: one plate thickness. Below that the gap is
 ## thinner than the parts either side of it and the stack reads as a single slab.
-static func min_plate_gap_m() -> float:
-	return Build.FRAME_PLATE_THICKNESS_M
+static func min_plate_gap_m(frame: Dictionary = {}) -> float:
+	return plate_thickness_m(frame)
 
 
 static func max_plate_gap_m(arm_m: float) -> float:
@@ -90,10 +103,10 @@ static func centre_plate_side_m(arm_m: float) -> float:
 static func for_frame(frame: Dictionary, plate_gap_m: float) -> Array[MountPoint]:
 	var arm_m: float = float(frame.get("specs", {}).get("arm_mm", 0.0)) / 1000.0
 	var side := centre_plate_side_m(arm_m)
-	var thickness: float = Build.FRAME_PLATE_THICKNESS_M
+	var thickness: float = plate_thickness_m(frame)
 	var gap: float = plate_gap_m
 	if gap < 0.0:
-		gap = default_plate_gap_m()
+		gap = default_plate_gap_m(frame)
 
 	var span := Vector2(side, side)
 	var reach := reach_m(arm_m)

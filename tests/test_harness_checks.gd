@@ -20,8 +20,10 @@ extends RefCounted
 ##   - the reference 5" is the build that must stay CLEAN on ampacity. If it warns, the check is
 ##     noise.
 ##   - `_six_s_cinelifter` is a 10" on 6S — the only build in the catalog whose sustained draw is
-##     large enough that 22 AWG motor leads are genuinely under-rated. A 7" on 6S is not: it draws
-##     17 A sustained, 4.3 A per lead, and 22 AWG clears that. The plan's row-one wording ("a 6S
+##     large enough that thin motor leads are genuinely under-rated. A 7" on 6S is not: it draws
+##     17 A sustained, 4.3 A per lead, and 22 AWG clears that. (24 AWG since the 2026-11-03 DC-law
+##     re-baseline: the 10" now draws 26.3 A sustained, 6.6 A per lead, under 22 AWG's 7 A but over
+##     24 AWG's 3.5 A.) The plan's row-one wording ("a 6S
 ##     build") is satisfied by both and only one of them can actually fail, which is the difference
 ##     between a fixture and a decoration.
 
@@ -45,6 +47,7 @@ static func run() -> Array:
 	results.append(_test_the_capacitor_rule_speaks_in_the_guess_voice())
 	results.append(_test_every_warning_carries_the_current_it_was_computed_from())
 	results.append(_test_the_current_is_the_powertrains_own_published_figure())
+	results.append(_test_field_losses_add_to_the_published_peak_draw())
 
 	return results
 
@@ -80,7 +83,7 @@ static func _test_the_reference_build_has_no_ampacity_complaint() -> TestResult:
 ## MUTATION CONFIRMED RED: widen the ampacity threshold (`segment_a <= rating_a * 4.0`).
 static func _test_thin_motor_leads_on_a_six_s_build_name_the_segment_and_a_fix() -> TestResult:
 	var build := _six_s_cinelifter()
-	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 22)
+	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
 	var entry := _find(HarnessChecks.warnings_for(build), &"harness_ampacity")
 
 	var passed := entry != null
@@ -88,7 +91,7 @@ static func _test_thin_motor_leads_on_a_six_s_build_name_the_segment_and_a_fix()
 		passed = entry.severity == BuildWarning.Severity.LIMITING
 		# The SEGMENT, by name, and not merely "a wire somewhere".
 		passed = passed and String(entry.values["segment"]) == "motor_lead"
-		passed = passed and int(entry.values["awg"]) == 22
+		passed = passed and int(entry.values["awg"]) == 24
 		# And a gauge that CLEARS it, which is the half that turns a complaint into a shopping
 		# list — asserted by re-checking the named gauge against the same rating table.
 		var clears := int(entry.values["gauge_that_clears"])
@@ -101,7 +104,7 @@ static func _test_thin_motor_leads_on_a_six_s_build_name_the_segment_and_a_fix()
 				passed = passed and other.severity != BuildWarning.Severity.IMPOSSIBLE
 
 	return TestResult.new(
-		"22 AWG motor leads on a 6S build name the segment and a gauge that clears it, at limiting",
+		"24 AWG motor leads on a 6S build name the segment and a gauge that clears it, at limiting",
 		passed,
 		"no ampacity warning at all" if entry == null else "\"%s\"" % entry.message
 	)
@@ -446,7 +449,7 @@ static func _test_the_capacitor_severity_scales_with_cell_count() -> TestResult:
 ## mismatch warning).
 static func _test_every_warning_carries_the_current_it_was_computed_from() -> TestResult:
 	var build := _six_s_cinelifter()
-	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 22)
+	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
 	build.harness.set_value(Harness.CONNECTOR, "connector_xt30")
 	build.harness.set_value(Harness.CAPACITOR, "")
 	var reading := HarnessChecks.draw(build)
@@ -492,7 +495,11 @@ static func _test_every_warning_carries_the_current_it_was_computed_from() -> Te
 ## build.rpm_at_throttle(throttle))` instead of reading `last_current_total_a`.
 static func _test_the_current_is_the_powertrains_own_published_figure() -> TestResult:
 	var build := ReferenceBuild.build()
-	var core := build.build_drone_core()
+	# SR1 (2026-11-09): the core is built with field physics OFF, because Build.fresh_draw_at_a prices the
+	# motors alone. With avionics and ESC loss ON the powertrain also draws their current (106.44 A against
+	# 105.35 A at full throttle on the reference build), which is a different, larger claim and is checked
+	# by _test_field_losses_add_to_the_published_peak_draw below.
+	var core := build.build_drone_core({"off": true})
 	core.prime_motors(build.max_throttle_fraction())
 	var published: float = core.powertrain.last_current_total_a
 	var published_v: float = core.powertrain.last_voltage_v
@@ -516,12 +523,30 @@ static func _test_the_current_is_the_powertrains_own_published_figure() -> TestR
 	)
 
 
+## The powertrain the sim flies (avionics + ESC loss on) draws MORE than the motors alone: the extra is the
+## avionics watts over the pack voltage (about 0.5 A) plus the ESC's switching/conduction share, so a band of
+## +0.3 % to +3 % over the motors-only figure (measured +1.03 %). Direction and size are the claim; a draw that
+## fell, or doubled, fails.
+static func _test_field_losses_add_to_the_published_peak_draw() -> TestResult:
+	var build := ReferenceBuild.build()
+	var motors_only := build.fresh_draw_at_a(build.max_throttle_fraction())
+	var core := build.build_drone_core()
+	core.prime_motors(build.max_throttle_fraction())
+	var with_losses: float = core.powertrain.last_current_total_a
+	var extra := with_losses / motors_only - 1.0
+	return TestResult.new(
+		"with avionics and ESC loss on, the powertrain's peak draw is 0.3-3 % above the motors-only figure",
+		extra > 0.003 and extra < 0.03,
+		"%.4f A against %.4f A motors-only (%+.2f %%)" % [with_losses, motors_only, extra * 100.0]
+	)
+
+
 # ---------------------------------------------------------------------------
 # Fixtures and helpers
 # ---------------------------------------------------------------------------
 
-## A 10" long-range on 6S — 33 A sustained, which is the only build in the shipped catalog that
-## draws enough for 22 AWG motor leads to be genuinely under-rated. See the header.
+## A 10" long-range on 6S — 26.3 A sustained since the DC-law re-baseline (was 33 A), the largest
+## draw in the shipped catalog; 24 AWG motor leads (3.5 A) are genuinely under-rated on it. See the header.
 static func _six_s_cinelifter() -> Build:
 	return Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
 		"motor_2808_1300kv", "prop_10x5x2", "battery_6s_1300", "esc_4in1_80a_30x30",

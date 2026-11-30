@@ -46,7 +46,7 @@ const PROCESSORS := ["F411", "F405", "F722", "H743"]
 
 ## The IMUs Lothal holds a density for, plus the escape hatch. Read off
 ## CustomFlightControllers rather than written again here, for the same reason
-## CustomBatteryDialog reads its chemistries off CustomBatteries: an option this dialog offered
+## the retired pack dialog read its chemistries off the model: an option this dialog offered
 ## that the model had no figure for would derive a noise floor from nothing.
 const OTHER_IMU := "Other (enter density)"
 
@@ -124,7 +124,7 @@ func _init() -> void:
 
 	_problems.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_problems.custom_minimum_size = Vector2(460, 0)
-	_problems.theme_type_variation = &"WarnLabel"
+	DsUi.warn(_problems)
 	_problems.add_theme_color_override("font_color", LothalTheme.WARNING)
 	_problems.visible = false
 	root.add_child(_problems)

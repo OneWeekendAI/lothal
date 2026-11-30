@@ -6,7 +6,7 @@ extends RefCounted
 ## ## Why this file exists at all, given P10e already shipped five overlays
 ##
 ## The overlays answer for the fitted aircraft: they read `Build.operating_rpm()` and the prop the
-## drone currently carries, they live on `GlassShell`, and `set_blade_room_open` HIDES them while
+## drone currently carries, they live on `DesignApp`, and `set_blade_room_open` HIDES them while
 ## the Propulsion room is up (`OverlayTray`'s defect 1 is about exactly that plumbing). So the one
 ## screen where a builder is drawing a planform was the one screen with no aerodynamic answer on
 ## it: you could author a blade nothing had an opinion about, and the first opinion arrived after
@@ -118,9 +118,9 @@ static func analyse(doc: PropellerDocument, rpm: float,
 
 	var solved: PackedFloat64Array = BemtModel.solve_with_guard(
 		rho, diameter_m, pitch_m, blades, rpm, doc.chord,
-		polar[0], polar[1], polar[2], polar[3], guard_closure)
+		polar[0], polar[1], polar[2], polar[3], guard_closure, doc.flown_twist())
 	var stations: PackedFloat64Array = BemtModel.station_distribution(
-		rho, diameter_m, pitch_m, blades, rpm, doc.chord, guard_closure)
+		rho, diameter_m, pitch_m, blades, rpm, doc.chord, guard_closure, doc.flown_twist())
 	if stations.is_empty() or solved.size() < 5 or solved[0] <= 0.0:
 		return out
 

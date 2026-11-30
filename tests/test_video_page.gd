@@ -434,7 +434,7 @@ static func _camera_sheet_rows(build: Build) -> TestResult:
 		"'%s' '%s' '%s'" % [part, box, sensor])
 
 
-## Rendered on a build that HAS a camera warning (a nano behind 28 mm standoffs, tipped 25° into
+## Rendered on a build that HAS a camera warning (a nano behind 20.5 mm standoffs, tipped 25° into
 ## the top plate — test_video_panel's fixture), or an empty list would be hidden anyway.
 static func _camera_sheet_prose_and_warnings_go(_build: Build) -> TestResult:
 	var catalog := PartsCatalog.load_default()
@@ -442,7 +442,7 @@ static func _camera_sheet_prose_and_warnings_go(_build: Build) -> TestResult:
 		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, Build.DEFAULT_ESC_ID,
 		Build.DEFAULT_FC_ID, {"camera": "cam_nano_analog"})
 	var tweaks := AssemblyTweaks.new()
-	tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 28.0)
+	tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 20.5)
 	tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, 25.0)
 	build.set_assembly(tweaks.resolved_m(build))
 	var panel := CameraPanel.new()

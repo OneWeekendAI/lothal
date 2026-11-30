@@ -49,7 +49,7 @@ extends Control
 
 ## The two levels of the rail, and the three panels of §5.2, named ONCE.
 ##
-## `GlassShell.SYSTEMS`' Field entry points at these constants rather than repeating the words.
+## `DesignApp.SYSTEMS`' Field entry points at these constants rather than repeating the words.
 ## P10f's finding was two lists that had to be the same list and were never checked to be; a
 ## reference is the version of that which cannot drift.
 const RAIL_TITLES := ["Sites", "Courses"]
@@ -120,6 +120,13 @@ const WIND_SPEED_STEP_MPS := 0.5
 const WIND_FROM_STEP_DEG := 5.0
 const MAX_GUSTINESS_MPS := 15.0
 const GUSTINESS_STEP_MPS := 0.5
+const HUMIDITY_STEP_PCT := 5.0
+## Roughness length range: open water (0.0002 m) up to dense suburb (2 m), Wieringa 1992 classes (values recalled, not re-fetched).
+const MIN_ROUGHNESS_M := 0.0002
+const MAX_ROUGHNESS_M := 2.0
+const ROUGHNESS_STEP_M := 0.005
+const MIN_REF_HEIGHT_M := 2.0
+const MAX_REF_HEIGHT_M := 50.0
 
 const MIN_GUST_TAU_S := 0.5
 const MAX_GUST_TAU_S := 10.0
@@ -242,17 +249,31 @@ var gust_tau_s: float:
 		var now := conditions.selected()
 		return now.gust_tau_s if now != null else Conditions.DEFAULT_GUST_TAU_S
 
-var site_list: ItemList
-var course_list: ItemList
+var site_list: DsList
+var course_list: DsList
 var name_field: LineEdit
-var elevation_field: SpinBox
-var temperature_field: SpinBox
-var width_field: SpinBox
-var length_field: SpinBox
-var gust_tau_field: SpinBox
-var wind_speed_field: SpinBox
-var wind_from_field: SpinBox
-var gustiness_field: SpinBox
+var elevation_field: DsStepper
+var temperature_field: DsStepper
+var width_field: DsStepper
+var length_field: DsStepper
+var gust_tau_field: DsStepper
+var wind_speed_field: DsStepper
+var wind_from_field: DsStepper
+var gustiness_field: DsStepper
+## SR3: the controls SR2 left out (humidity, surface roughness, wind reference height) and the world picker.
+var humidity_field: DsStepper
+var roughness_field: DsStepper
+var ref_height_field: DsStepper
+var world_picker: DsList
+var edit_world_button: Button
+## SR3.3: the world last applied (its id), the button that re-imports its ground from USGS 3DEP, and the last result.
+var applied_world_id := ""
+## The world ids behind `world_picker`'s rows, in row order.
+var _world_ids: Array[String] = []
+var reimport_button: Button
+var reimport_status: Label
+var worlds: WorldLibrary
+var worlds_dir := WorldLibrary.DEFAULT_DIR
 ## The label a check reads the word "guess" off. The LIVE control's text, not the source file — a
 ## grep for "guess" would also match this file's own comments, which is a check that cannot fail.
 var gust_tau_label: Label
@@ -265,7 +286,7 @@ var _viewport: SubViewport
 ## Held so `rail()`, `rail_scroll()` and `panels_scroll()` can hand them to a check by name — a
 ## check that walks `site_list.get_parent().get_parent()` to find the rail silently starts
 ## measuring something else the day a container is inserted, which is exactly what just happened.
-var _rail: PanelContainer
+var _rail: DsDrawer
 var _rail_scroll: ScrollContainer
 var _panels_scroll: ScrollContainer
 var _orbit: Node3D
@@ -303,6 +324,9 @@ signal course_changed
 ## air in step — the whole of §5.3's "every quoted number names its conditions" depends on the
 ## garage hearing about it.
 signal selection_changed
+
+## L2.5: the builder pressed Edit world; the shell opens a WorldEditor for this world id (the room does not build one itself).
+signal edit_world_requested(world_id: String)
 
 
 func _init(p_sites: SiteLibrary, p_courses: CourseLibrary, p_conditions: ConditionsLibrary,
@@ -359,6 +383,7 @@ func _init(p_sites: SiteLibrary, p_courses: CourseLibrary, p_conditions: Conditi
 	row.add_child(_build_panels())
 	_collect_rail_groups()
 	set_dock_page("")
+	resized.connect(func() -> void: (_rail as RailDrawer).refit.call_deferred())
 
 	refresh()
 
@@ -417,7 +442,7 @@ func _scroller(node_name: String, visible_floor: float) -> ScrollContainer:
 
 
 ## The rail itself, and the two scrollers, by name. See `_rail`.
-func rail_panel() -> PanelContainer:
+func rail_panel() -> DsDrawer:
 	return _rail
 
 
@@ -430,27 +455,25 @@ func panels_scroll() -> ScrollContainer:
 
 
 func _build_rail() -> Control:
-	var rail := PanelContainer.new()
+	# THE RAIL IS A DESIGN SPACE DRAWER (R1): the same box, small-caps title and scrolling column the Mission and Parts
+	# drawers use. Its close mark is hidden: the way out of the room is the bar's Back, not hiding half of it.
+	var rail := RailDrawer.new("Field")
 	rail.name = "Rail"
-	rail.custom_minimum_size = Vector2(RAIL_WIDTH, 0)
-	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.close_button.visible = false
+	rail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
-	_rail_scroll = _scroller("RailScroll", RAIL_VISIBLE_FLOOR)
-	rail.add_child(_rail_scroll)
+	_rail_scroll = rail.scroll
+	_rail_scroll.name = "RailScroll"
+	# A scrollbar you can see (Ruling 78): the theme's grabber has no content margin, so give it pixels.
+	_rail_scroll.get_v_scroll_bar().custom_minimum_size.x = SCROLLBAR_WIDTH
+	# ...and a gutter, so the bar is not standing on the buttons.
+	var gutter := StyleBoxEmpty.new()
+	gutter.content_margin_right = SCROLLBAR_WIDTH + 10.0
+	_rail_scroll.add_theme_stylebox_override("panel", gutter)
 
-	var column := VBoxContainer.new()
+	var column := rail.content
 	column.name = "RailColumn"
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# TIGHTER THAN THE THEME'S DEFAULT, and it is a budget. This column holds fourteen controls in
-	# 588 px of room; at the theme's own separation it needs 591 and an `HBoxContainer` expands to
-	# its combined minimum whatever its offsets say, so those three pixels are drawn over the dock
-	# rather than dropped. One pixel off each gap buys thirteen back.
-	#
-	# The scroller above is what keeps that budget from being a cliff (see `_scroller`): the tight
-	# separation still means fewer builders ever have to scroll, which is worth three pixels.
-	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
-	_rail_scroll.add_child(column)
+	column.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	_rail = rail
 
 	site_list = _titled_list(column, RAIL_TITLES[0])
@@ -458,25 +481,24 @@ func _build_rail() -> Control:
 	course_list = _titled_list(column, RAIL_TITLES[1])
 	course_list.item_selected.connect(choose_course)
 
-	# NAMING, ADDING AND DELETING A COURSE, under the list they are about. The old screen's three
-	# controls, carried across unchanged in behaviour.
+	# NAMING, ADDING AND DELETING A COURSE, under the list they are about.
 	name_field = LineEdit.new()
 	name_field.name = "CourseName"
 	name_field.placeholder_text = "Course name"
+	DsUi.style_field(name_field)
 	name_field.text_submitted.connect(func(text: String) -> void: rename_course(text))
 	column.add_child(name_field)
 
 	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 6)
 	column.add_child(buttons)
-	var new_button := Button.new()
+	var new_button := DsUi.button("New")
 	new_button.name = "NewCourse"
-	new_button.text = "New"
 	new_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	new_button.pressed.connect(func() -> void: new_course(_next_course_name()))
 	buttons.add_child(new_button)
-	_delete_button = Button.new()
+	_delete_button = DsUi.button("Delete")
 	_delete_button.name = "DeleteCourse"
-	_delete_button.text = "Delete"
 	_delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_delete_button.pressed.connect(func() -> void: delete_course())
 	buttons.add_child(_delete_button)
@@ -500,18 +522,14 @@ func _build_rail() -> Control:
 ## is a different course to fly, and the fingerprint says so — so it needs a control and not only
 ## a method.
 func _build_gate_buttons(column: VBoxContainer) -> void:
-	var title := Label.new()
-	title.text = "GATE"
-	title.theme_type_variation = &"TitleLabel"
-	title.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
-	column.add_child(title)
+	column.add_child(DsUi.section("Gate"))
 
 	var buttons := HBoxContainer.new()
 	buttons.name = "GateButtons"
+	buttons.add_theme_constant_override("separation", 6)
 	for spec in [["Add", 0], ["Remove", 1], ["Earlier", 2], ["Later", 3]]:
-		var button := Button.new()
+		var button := DsUi.button(str(spec[0]))
 		button.name = "Gate%d" % int(spec[1])
-		button.text = str(spec[0])
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var which := int(spec[1])
 		button.pressed.connect(func() -> void: _on_gate_button(which))
@@ -539,12 +557,9 @@ func _on_gate_button(which: int) -> void:
 ## field beside it. This room is the first authoring surface the field has ever had, so it is the
 ## first place that debt can be paid.
 func _build_field_section(column: VBoxContainer) -> void:
-	var title := Label.new()
-	title.text = "THE FIELD"
-	title.theme_type_variation = &"TitleLabel"
-	title.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
-	column.add_child(title)
+	column.add_child(DsUi.section("The field"))
 
+	_build_world_picker(column)
 	elevation_field = _add_field(column, "Elevation", "m",
 		AirDensity.MIN_ELEVATION_M, AirDensity.MAX_ELEVATION_M, ELEVATION_STEP_M,
 		func(v: float) -> void: set_field_elevation_m(v))
@@ -571,7 +586,17 @@ func _build_field_section(column: VBoxContainer) -> void:
 		0.0, MAX_GUSTINESS_MPS, GUSTINESS_STEP_MPS,
 		func(v: float) -> void: set_field_gustiness_mps(v))
 
-	gust_tau_label = Label.new()
+	humidity_field = _add_field(column, "Humidity", "%",
+		0.0, 100.0, HUMIDITY_STEP_PCT,
+		func(v: float) -> void: set_field_humidity_pct(v))
+	roughness_field = _add_field(column, "Surface z0", "m",
+		MIN_ROUGHNESS_M, MAX_ROUGHNESS_M, ROUGHNESS_STEP_M,
+		func(v: float) -> void: set_field_roughness_m(v))
+	ref_height_field = _add_field(column, "Wind at", "m",
+		MIN_REF_HEIGHT_M, MAX_REF_HEIGHT_M, 1.0,
+		func(v: float) -> void: set_field_wind_ref_height_m(v))
+
+	gust_tau_label = DsUi.label("", DsUi.INK_FAINT)
 	gust_tau_label.name = "GustGuess"
 	# The literal string a check reads: labelled a guess, not measured. SHORT ENOUGH TO SET ON ONE
 	# LINE at this rail width, which is not a style preference — the second line it wrapped onto
@@ -579,7 +604,6 @@ func _build_field_section(column: VBoxContainer) -> void:
 	gust_tau_label.text = "A guess, not measured."
 	gust_tau_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gust_tau_label.custom_minimum_size = Vector2(RAIL_WIDTH - 24.0, 0)
-	gust_tau_label.theme_type_variation = &"MutedLabel"
 	column.add_child(gust_tau_label)
 
 	gust_tau_field = _add_field(column, "Gust settle", "s",
@@ -595,23 +619,16 @@ func _build_field_section(column: VBoxContainer) -> void:
 ## A labelled numeric entry. A SpinBox is for a number you KNOW; the sliders on the Course panel
 ## are for one you are choosing by eye, and the split is the whole of §2.4 read literally.
 func _add_field(column: VBoxContainer, label_text: String, suffix: String,
-		minimum: float, maximum: float, step: float, on_change: Callable) -> SpinBox:
+		minimum: float, maximum: float, step: float, on_change: Callable) -> DsStepper:
 	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(_field_label("%s  (%s)" % [label_text, suffix]))
 
-	var field := SpinBox.new()
+	var field := DsStepper.new(minimum, maximum, step)
 	field.name = label_text.replace(" ", "")
-	field.min_value = minimum
-	field.max_value = maximum
-	field.step = step
-	field.suffix = suffix
-	field.custom_minimum_size = Vector2(96, 0)
-	field.select_all_on_focus = true
-	# A SpinBox is a Range, so `value_changed` does not fire for a value set from code — but the
-	# guard is still what stops the room writing its own controls from reading back as an edit.
+	field.custom_minimum_size = Vector2(150, 0)
+	field.size_flags_horizontal = Control.SIZE_SHRINK_END
+	# `value` set from code never emits, but the guard still stops the room writing its OWN controls reading back as an edit.
 	field.value_changed.connect(func(v: float) -> void:
 		if not _updating:
 			on_change.call(v))
@@ -620,27 +637,20 @@ func _add_field(column: VBoxContainer, label_text: String, suffix: String,
 	return field
 
 
-func _titled_list(column: VBoxContainer, title_text: String) -> ItemList:
-	var title := Label.new()
-	title.text = title_text.to_upper()
-	title.theme_type_variation = &"TitleLabel"
-	title.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
-	column.add_child(title)
+## The caption of a typed field: quiet ink, taking the row's slack so the stepper sits flush right.
+func _field_label(text: String) -> Label:
+	var label := DsUi.label(text, DsUi.INK_MUTED)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.clip_text = true
+	return label
 
-	var list := ItemList.new()
+
+func _titled_list(column: VBoxContainer, title_text: String) -> DsList:
+	column.add_child(DsUi.section(title_text))
+	# Design Space toggle rows (the ItemList replacement): one row per site or course, the picked one lit.
+	var list := DsList.new()
 	list.name = title_text
-	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.auto_height = false
-	# A FLOOR RATHER THAN A SHARE: the rail's fixed controls below take what they need first, and
-	# an `ItemList` with no floor collapses to nothing when they do.
-	#
-	# 44 px, not 76, and the difference is measured rather than chosen. The rail carries two lists,
-	# a name field, four gate buttons, five numeric fields and a wrapped label, and an
-	# `HBoxContainer` expands to its combined minimum whatever its offsets say — at 76 the rail ran
-	# 43 px into the strip the dock stands in. Found by LOOKING at the 1280x720 photograph, and
-	# held by `test_shell_layout._the_rail_itself_stays_out_of_the_bottom_keepout` since — which is
-	# also what said 52 was still 3 px short.
-	list.custom_minimum_size = Vector2(0, 44)
 	column.add_child(list)
 	return list
 
@@ -814,13 +824,24 @@ func silhouette() -> MeshInstance3D:
 
 
 func _build_world() -> void:
+	# R2.1: the room shows the same field the sim flies over: a sky, a sun that casts shadows, ACES, aerial-perspective fog.
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.22, 0.42, 0.72)
+	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+	sky_material.ground_bottom_color = Color(0.22, 0.32, 0.18)
+	sky_material.ground_horizon_color = Color(0.55, 0.64, 0.66)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.16, 0.17, 0.20)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.52, 0.57, 0.66)
-	env.ambient_light_energy = 1.0
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.66, 0.76, 0.86)
+	env.fog_density = 0.0009
+	env.fog_aerial_perspective = 0.7
 
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = env
@@ -831,12 +852,10 @@ func _build_world() -> void:
 	# editor drew and which cannot show a slope, a bowl or a wall.
 	_terrain = MeshInstance3D.new()
 	_terrain.name = TERRAIN_NAME
-	var ground := StandardMaterial3D.new()
-	ground.albedo_color = Color(0.24, 0.27, 0.24)
-	# Both faces, because a bowl and an enclosure are seen from inside as well as from above and a
-	# back-face-culled wall vanishes exactly when you are standing in the field it encloses.
-	ground.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_terrain.material_override = ground
+	# The sim's own ground shader (GroundGrid): grass, dirt and rock by slope, with the flight grid. It draws both faces, which
+	# a bowl and an enclosure need (seen from inside as well as from above, and a back-face-culled wall vanishes exactly when
+	# you are standing in the field it encloses) and it flips the normal on the back face.
+	_terrain.material_override = GroundGrid.build_material(120.0)
 	_viewport.add_child(_terrain)
 
 	renderer = CourseRenderer.new(course())
@@ -854,8 +873,11 @@ func _build_world() -> void:
 	_viewport.add_child(_silhouette)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -34.0, 0.0)
-	sun.light_energy = 1.2
+	sun.rotation_degrees = Vector3(-32.0, -34.0, 0.0)
+	sun.light_energy = 2.2
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 600.0
 	_viewport.add_child(sun)
 
 	_orbit = Node3D.new()
@@ -1174,6 +1196,131 @@ func set_field_gustiness_mps(gustiness_mps: float) -> void:
 	_changed(true)
 
 
+## SR3: humidity, surface roughness and wind reference height onto the SELECTED conditions, saved like the other weather fields.
+func set_field_humidity_pct(pct: float) -> void:
+	var now := conditions.selected()
+	if now == null:
+		return
+	now.humidity_pct = clampf(pct, 0.0, 100.0)
+	_changed(true)
+
+
+func set_field_roughness_m(z0_m: float) -> void:
+	var now := conditions.selected()
+	if now == null:
+		return
+	now.roughness_z0_m = clampf(z0_m, MIN_ROUGHNESS_M, MAX_ROUGHNESS_M)
+	_changed(true)
+
+
+func set_field_wind_ref_height_m(h_m: float) -> void:
+	var now := conditions.selected()
+	if now == null:
+		return
+	now.wind_ref_height_m = clampf(h_m, MIN_REF_HEIGHT_M, MAX_REF_HEIGHT_M)
+	_changed(true)
+
+
+## SR3 world picker. The worlds live in a directory beside the courses file (`user://worlds` for the real one); presets are seeded
+## in on first use. Choosing one copies its weather (wind, gust, temperature, humidity, z0, reference height) onto the SELECTED
+## conditions and its ground (elevation, terrain, obstacles) onto the SELECTED site, then saves both: the Field room still flies
+## sites and conditions, the world is how a real place and day are loaded into them. The legacy files are backed up first (once).
+func _build_world_picker(column: VBoxContainer) -> void:
+	worlds_dir = WorldLibrary.DEFAULT_DIR if save_path == CourseLibrary.SAVE_PATH else "%s_worlds" % save_path.get_basename()
+	worlds = WorldLibrary.load_dir(worlds_dir)
+	if worlds.count() == 0:
+		worlds.ensure_presets()
+	# The worlds as Design Space chips (the OptionButton replacement): pick one and its weather and ground are applied.
+	world_picker = DsList.new(true)
+	world_picker.name = "World"
+	_world_ids.clear()
+	for id in worlds.ids():
+		world_picker.add_item(worlds.world(id).world_name)
+		_world_ids.append(str(id))
+	world_picker.select(-1)
+	world_picker.item_selected.connect(func(index: int) -> void:
+		if index >= 0 and index < _world_ids.size():
+			apply_world(_world_ids[index]))
+	column.add_child(world_picker)
+	var world_buttons := HBoxContainer.new()
+	world_buttons.add_theme_constant_override("separation", 6)
+	edit_world_button = DsUi.button("Edit world")
+	edit_world_button.name = "EditWorld"
+	edit_world_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit_world_button.pressed.connect(func() -> void: edit_world_requested.emit(applied_world_id))
+	world_buttons.add_child(edit_world_button)
+	reimport_button = DsUi.button("Re-import elevation")
+	reimport_button.name = "ReimportElevation"
+	reimport_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reimport_button.pressed.connect(func() -> void: reimport_elevation())
+	world_buttons.add_child(reimport_button)
+	column.add_child(world_buttons)
+	reimport_status = DsUi.label("", DsUi.INK_FAINT)
+	reimport_status.name = "ReimportStatus"
+	reimport_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reimport_status.custom_minimum_size = Vector2(RAIL_WIDTH - 24.0, 0)
+	reimport_status.visible = false
+	column.add_child(reimport_status)
+
+
+## SR3.3. Coroutine (`await room.reimport_elevation()`): fetches the applied world's ground (cache first, then USGS 3DEP),
+## replaces the world's heightfield and the selected site's ground with it. On any failure the world and the site are left
+## exactly as they were (the flat fallback stays) and the reason is shown in `reimport_status`.
+func reimport_elevation() -> Dictionary:
+	var w := worlds.world(applied_world_id) if worlds != null and applied_world_id != "" else null
+	if w == null:
+		return _reimport_result({"ok": false, "error": "pick a world first"})
+	var got: Dictionary = await ElevationImport.fetch(self, ElevationImport.request_url(w))
+	return finish_reimport(w, got)
+
+
+## The synchronous half of `reimport_elevation`, split out so a test can hand it a fetch result (cache bytes) with no network:
+## applies the bytes to the world, then pushes the world's ground to the selected site. A failed fetch or a tile that does not
+## parse leaves the world and the site exactly as they were.
+func finish_reimport(w: World, got: Dictionary) -> Dictionary:
+	if not bool(got.get("ok", false)):
+		return _reimport_result({"ok": false, "error": String(got.get("error", "fetch failed"))})
+	var res := ElevationImport.apply_bytes(w, got["bytes"], ElevationImport.DEFAULT_STEP_M, ElevationImport.DEFAULT_PAD_M,
+		"re-imported from the Field room")
+	if not bool(res["ok"]):
+		return _reimport_result(res)
+	worlds.put(w)
+	apply_world(w.world_id)
+	return _reimport_result(res)
+
+
+func _reimport_result(res: Dictionary) -> Dictionary:
+	if reimport_status != null:
+		reimport_status.visible = true
+		reimport_status.text = "Ground updated from USGS 3DEP" if bool(res["ok"]) else "Elevation import failed: %s (flat ground kept)" % String(res["error"])
+	return res
+
+
+func apply_world(id: String) -> bool:
+	var w := worlds.world(id) if worlds != null else null
+	var here := site()
+	var now := conditions.selected()
+	if w == null or here == null or now == null:
+		return false
+	var c := w.to_conditions()
+	now.wind_speed_mps = c.wind_speed_mps
+	now.wind_from_deg = c.wind_from_deg
+	now.gustiness_mps = c.gustiness_mps
+	now.gust_tau_s = c.gust_tau_s
+	now.temperature_c = c.temperature_c
+	now.humidity_pct = c.humidity_pct
+	now.roughness_z0_m = c.roughness_z0_m
+	now.wind_ref_height_m = c.wind_ref_height_m
+	here.elevation_m = w.origin_elevation_m
+	here.terrain = w.terrain
+	here.obstacles = w.obstacles
+	applied_world_id = id
+	if world_picker != null:
+		world_picker.select(_world_ids.find(id))
+	_changed(true)
+	return true
+
+
 ## HOW WIDE THE FIELD IS, and the preview redraws from the same description `height_at` answers
 ## over. `Terrain.shaped` rebuilds the block rather than assigning a member, so the shape's own
 ## dims come with it and nothing here has to know which keys a bowl has.
@@ -1265,6 +1412,10 @@ func _render_controls() -> void:
 		wind_speed_field.value = weather.wind_speed_mps
 		wind_from_field.value = weather.wind_from_deg
 		gustiness_field.value = weather.gustiness_mps
+		if humidity_field != null:
+			humidity_field.value = weather.humidity_pct
+			roughness_field.value = clampf(weather.roughness_z0_m, MIN_ROUGHNESS_M, MAX_ROUGHNESS_M)
+			ref_height_field.value = clampf(weather.wind_ref_height_m, MIN_REF_HEIGHT_M, MAX_REF_HEIGHT_M)
 	_updating = false
 
 
@@ -1513,11 +1664,6 @@ func _project_ray(camera_transform: Transform3D, point: Vector2) -> Vector3:
 ## Which panel is each dock page's own.
 const DOCK_PANELS := {"site": "Site", "course": "Course", "conditions": "Conditions"}
 
-## How tall a rail list stands on a dock page, where the list no longer shares the rail with every
-## other control and would otherwise stretch to the rail's full height over nothing. A drawing
-## dimension (four rows of the theme's ItemList), not a claim about anything.
-const DOCK_LIST_HEIGHT := 96.0
-
 
 ## The rail's controls, grouped by the page whose settings they are. Read off the built column —
 ## each field's row is its SpinBox's parent, each list's title the child before it.
@@ -1573,16 +1719,14 @@ func set_dock_page(page: String) -> void:
 			wanted_parent.add_child(each)
 			if wanted_parent == panels_column:
 				panels_column.move_child(each, PANEL_TITLES.find(title))
+			# Inside the rail's drawer a panel is content, not a second box.
+			each.use_design_space_look(wanted_parent == panels_column)
 	_panels_scroll.visible = page == ""
 	var shown := rail_controls_for(page)
 	for child in column.get_children():
 		if child is SpecPanel:
 			continue
 		(child as Control).visible = shown.has(child)
-	for list in [site_list, course_list]:
-		(list as ItemList).size_flags_vertical = Control.SIZE_EXPAND_FILL if page == "" \
-			else Control.SIZE_FILL
-		(list as ItemList).custom_minimum_size.y = 44.0 if page == "" else DOCK_LIST_HEIGHT
 	# The page's warnings are the head's, short + Why?; the Course panel's full list is the room's.
 	(panel(PANEL_TITLES[1]) as CoursePanel).warnings.visible = page == ""
 	page_view.set_head_visible(page != "")
@@ -1609,6 +1753,24 @@ func width_for_site(site_floor: float) -> float:
 # The panels themselves
 # ---------------------------------------------------------------------------
 
+## The Field rail's drawer. A `DsDrawer` bounds its scrolling column by the WINDOW; the rail lives in a room that is
+## laid out inside the shell, so it is bounded by the ROOM instead — what the room has, less the drawer's own head and box
+## and a row of slack — and scrolls past that.
+class RailDrawer extends DsDrawer:
+	const SLACK := 24.0
+
+	## The room changed size: re-bound the column (deferred, so the room's own layout has run first).
+	func refit() -> void:
+		_fit()
+
+	func _max_h() -> float:
+		var room := get_parent().get_parent() as Control if get_parent() != null else null
+		var h := room.size.y if room != null and room.size.y > 0.0 else 560.0
+		# The drawer's own head, gaps and box, measured (its minimum less the column's), plus a row of slack.
+		var chrome := get_combined_minimum_size().y - scroll.custom_minimum_size.y + SLACK
+		return maxf(FieldSystem.RAIL_VISIBLE_FLOOR, h - chrome)
+
+
 ## §5.2's Site panel: name, shape, its typed dimensions, elevation datum, obstacle list — all five,
 ## in three rows and a title.
 ##
@@ -1631,6 +1793,7 @@ class SitePanel extends SpecPanel:
 			{"key": "elevation", "label": "Elevation"},
 			{"key": "obstacles", "label": "Obstacles"},
 		])
+		use_design_space_look()
 
 	## No footer, only the width floor — see `PANEL_CONTENT_WIDTH`.
 	func _build_footer(root: VBoxContainer) -> void:
@@ -1672,6 +1835,7 @@ class CoursePanel extends SpecPanel:
 	var height_slider: HSlider
 	var heading_slider: HSlider
 	var radius_slider: HSlider
+	var sliders: Array = []
 	var height_value: Label
 	var heading_value: Label
 	var radius_value: Label
@@ -1681,59 +1845,44 @@ class CoursePanel extends SpecPanel:
 		super([
 			{"key": "gate", "label": "Selected gate"},
 		])
+		use_design_space_look()
 
 	func _build_footer(root: VBoxContainer) -> void:
 		root.custom_minimum_size = Vector2(FieldSystem.PANEL_CONTENT_WIDTH, 0)
-		height_slider = _add_slider(root, "Height",
+		var height_row := _add_slider(root, "Height", " m",
 			FieldSystem.MIN_HEIGHT_M, FieldSystem.MAX_HEIGHT_M, FieldSystem.HEIGHT_STEP_M,
 			func(v: float) -> void: room.set_gate_height_m(v))
-		height_value = root.get_child(root.get_child_count() - 1).get_child(2) as Label
-		heading_slider = _add_slider(root, "Heading",
+		height_slider = height_row.slider
+		height_value = height_row.value_label
+		var heading_row := _add_slider(root, "Heading", "°",
 			-180.0, 180.0, FieldSystem.HEADING_STEP_DEG,
 			func(v: float) -> void: room.set_gate_heading_deg(v))
-		heading_value = root.get_child(root.get_child_count() - 1).get_child(2) as Label
-		radius_slider = _add_slider(root, "Radius",
+		heading_slider = heading_row.slider
+		heading_value = heading_row.value_label
+		var radius_row := _add_slider(root, "Radius", " m",
 			FieldSystem.MIN_RADIUS_M, FieldSystem.MAX_RADIUS_M, FieldSystem.RADIUS_STEP_M,
 			func(v: float) -> void: room.set_gate_radius_m(v))
-		radius_value = root.get_child(root.get_child_count() - 1).get_child(2) as Label
+		radius_slider = radius_row.slider
+		radius_value = radius_row.value_label
+		sliders = [height_row, heading_row, radius_row]
 
 		warnings = WarningList.new(260.0)
 		root.add_child(warnings)
 
-	## One line: what it is, the control, what it reads. The value label is the row's third child,
-	## which is what lets the caller pick it up without this helper returning two things.
-	func _add_slider(root: VBoxContainer, label_text: String, minimum: float, maximum: float,
-			step: float, on_change: Callable) -> HSlider:
-		var row := HBoxContainer.new()
+	## One Design Space slider (caption, value with its unit, thin slider under). `value_changed` fires only for a user
+	## move, which is what lets the model update live in a plain method this calls.
+	func _add_slider(root: VBoxContainer, label_text: String, unit: String, minimum: float, maximum: float,
+			step: float, on_change: Callable) -> DsSlider:
+		var row := DsSlider.new(label_text, unit, minimum, maximum, step)
 		row.name = "%sRow" % label_text
-		var label := Label.new()
-		label.text = label_text
-		label.custom_minimum_size = Vector2(62, 0)
-		row.add_child(label)
-
-		var slider := HSlider.new()
-		slider.name = label_text
-		slider.min_value = minimum
-		slider.max_value = maximum
-		slider.step = step
-		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		# `Range.value_changed` does not fire for a value set from code, so the model update lives
-		# in a plain method this signal calls — which is also what keeps the room drivable from a
-		# headless test with no sliders to move.
-		slider.value_changed.connect(func(v: float) -> void:
+		row.slider.name = label_text
+		# No provenance tag on a gate: the value is the builder's own.
+		row.tag_label.get_parent().visible = false
+		row.value_changed.connect(func(v: float) -> void:
 			if not _updating and room != null:
 				on_change.call(v))
-		row.add_child(slider)
-
-		var value := Label.new()
-		value.theme_type_variation = &"ReadoutLabel"
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.custom_minimum_size = Vector2(62, 0)
-		row.add_child(value)
-
 		root.add_child(row)
-		return slider
+		return row
 
 	## `p_room` rather than a `Site`, because the height this panel shows is a height ABOVE THE
 	## GROUND and only the room knows what the ground is — see `FieldSystem.set_gate_height_m`.
@@ -1754,14 +1903,11 @@ class CoursePanel extends SpecPanel:
 		var radius := float(gate["radius"])
 
 		_updating = true
-		height_slider.value = above
-		heading_slider.value = heading
-		radius_slider.value = radius
+		# The DsSlider's own `value` shows the number and moves the thumb without emitting.
+		(sliders[0] as DsSlider).value = above
+		(sliders[1] as DsSlider).value = heading
+		(sliders[2] as DsSlider).value = radius
 		_updating = false
-
-		height_value.text = "%.1f m" % above
-		heading_value.text = "%.0f°" % heading
-		radius_value.text = "%.2f m" % radius
 
 	func row_text(key: String) -> String:
 		if course == null or course.gates.is_empty():
@@ -1797,6 +1943,7 @@ class ConditionsPanel extends SpecPanel:
 			{"key": "gust", "label": "Gustiness"},
 			{"key": "temperature", "label": "Temperature"},
 		])
+		use_design_space_look()
 
 	## No footer, only the width floor — see `PANEL_CONTENT_WIDTH`.
 	func _build_footer(root: VBoxContainer) -> void:

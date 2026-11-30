@@ -188,7 +188,7 @@ func _build_throttle(stage: VBoxContainer) -> void:
 
 	var caption := Label.new()
 	caption.text = "THROTTLE"
-	caption.theme_type_variation = &"MutedLabel"
+	DsUi.quiet(caption, LothalTheme.FONT_SIZE_BODY)
 	controls.add_child(caption)
 
 	_slider = HSlider.new()
@@ -204,7 +204,7 @@ func _build_throttle(stage: VBoxContainer) -> void:
 	_throttle_label.text = "0 %"
 	_throttle_label.custom_minimum_size = Vector2(56, 0)
 	_throttle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_throttle_label.theme_type_variation = &"ReadoutLabel"
+	DsUi.readout(_throttle_label)
 	controls.add_child(_throttle_label)
 
 	_sweep_button = Button.new()
@@ -225,7 +225,7 @@ func _rebuild() -> void:
 		_build.motor_model(), _build.k_t, _build.k_q, _build.battery_model(),
 		_build.effective_max_amps, _build.rated_rpm(),
 		_build.pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, geometry.pitch_m,
-		_build.air.kgm3(), _build.blade_chord()
+		_build.air.kgm3(), _build.blade_chord(), _build.blade_twist()
 	)
 
 	if pack_charge != null:
@@ -293,7 +293,7 @@ func camera_transform() -> Transform3D:
 
 
 ## Writes what this run took out of the pack back to the persistent store. Called when the room
-## is left rather than every frame — see BatteryBenchScreen.persist_pack_charge.
+## is left rather than every frame — see PackCharge.
 func persist_pack_charge() -> void:
 	if pack_charge != null:
 		pack_charge.record_from(battery_id, powertrain.battery)

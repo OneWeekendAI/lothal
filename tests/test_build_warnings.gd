@@ -28,7 +28,9 @@ const CINELIFTER := ["frame_7in_cinelifter", "motor_2808_1300kv", "prop_5x43x2",
 	"battery_4s_650", "esc_4in1_80a_30x30"]
 ## A build that genuinely cannot hold itself up: a 700 g 6S Li-ion on a 3" toothpick, through a
 ## whoop's 5 A board. Nothing about this one is a matter of taste.
-const CANNOT_FLY := ["frame_3in_toothpick", "motor_1103_8000kv", "prop_3x3x3",
+## PROP CHAPTER (2026-11-04): the 1103 on a 3x3x3 now makes 5.9:1 and hovers on the 700 g pack, so the
+## fixture's props shrank to a whoop's 1.6x1.2x4 (reachable thrust under the pack's weight, can_hover false).
+const CANNOT_FLY := ["frame_3in_toothpick", "motor_1103_8000kv", "prop_16x12x4",
 	"battery_6s_4000_liion", "esc_aio_5a_whoop"]
 ## THE ALTITUDE CAME DOWN FROM 3500 m TO 3000 m IN PW2, and the reason is the whole slice: the
 ## harness stopped being a flat 14 g lump and became real parts, which put 11.5 g on this aircraft.
@@ -45,8 +47,13 @@ const CANNOT_FLY := ["frame_3in_toothpick", "motor_1103_8000kv", "prop_3x3x3",
 ## pack — hovers at 3500 m at 100% throttle (can_hover still true, "almost nothing in hand")
 ## and is impossible at 5000 m (flips at 3600 m), which is exactly the boundary the field test
 ## needs to walk.
+##
+## THE PACK WENT FROM 4S 650 TO 4S 1500 IN THE 2026-11-03 RE-BASELINE (DC motor law, k_t fitted at
+## the loaded rated point): on the 650 the build reached 2.33:1 and hovered even at 5000 m, so the
+## boundary walk had nothing to find. On the 1500 it is 1.84:1 at sea level, hovers at 3000 m/35 °C
+## at ~92% throttle and stops hovering at 4300 m — the same job, the same parts otherwise.
 const FIELD_VEHICLE := ["frame_5in_deadcat", "motor_f60proii_2207_1750kv", "prop_35x28x3",
-	"battery_4s_650", "esc_4in1_45a_30x30"]
+	"battery_4s_1500", "esc_4in1_45a_30x30"]
 
 
 static func run() -> Array:
@@ -67,6 +74,7 @@ static func run() -> Array:
 	results.append_array(_test_the_field_is_described_and_only_physics_warns(catalog))
 	results.append(_test_the_readout_is_accountable_to_the_sim(catalog))
 	results.append_array(_test_the_panels_show_severity(catalog))
+	results.append_array(_test_the_sim_build_facts(catalog))
 	results.append_array(_test_vibration_is_described_never_blocked(catalog))
 
 	return results
@@ -127,8 +135,8 @@ static func _test_what_merely_binds_is_limiting() -> TestResult:
 			limiting.append(String(entry.id))
 
 	return TestResult.new(
-		"the reference build's current cap and pack sag are limiting, and nothing about it is impossible",
-		impossible.is_empty() and limiting.has("current_limit") and limiting.has("pack_sag"),
+		"the reference build's motor current cap is limiting (its pack no longer sags), and nothing about it is impossible",
+		impossible.is_empty() and limiting.has("current_limit") and not limiting.has("pack_sag"),
 		"impossible: %s; limiting: %s" % [str(impossible), str(limiting)]
 	)
 
@@ -252,8 +260,13 @@ static func _test_the_cinelifter_is_described_not_scolded(catalog: PartsCatalog)
 		# The wording is only right if the numbers under it did not move to make it right.
 		TestResult.new(
 			"...and the figures it is described by are the ones the pilot flew",
-			absf(build.thrust_to_weight() - 1.504) < 0.02
-				and absf(build.hover_throttle() - 0.822) < 0.005
+			# Re-pinned 2026-11-04 (prop chapter, k_t and k_q from BEMT): 2.575:1 / 62.5% -> 2.82:1 / 59.7%,
+			# parts and AUW unchanged.
+			# Re-pinned 2026-11-03 (DC motor law, k_t fitted at the loaded rated point): 1.504:1 /
+			# 82.2% -> 2.575:1 / 62.5%. The T:W move is the k_t refit on a non-test prop; the parts
+			# and AUW are unchanged, and the tolerances are the same.
+			absf(build.thrust_to_weight() - 2.82) < 0.02
+				and absf(build.hover_throttle() - 0.597) < 0.005
 				and build.can_hover(),
 			"%.2f:1, hover %.1f%%, can_hover=%s" % [build.thrust_to_weight(),
 				build.hover_throttle() * 100.0, build.can_hover()]
@@ -272,7 +285,7 @@ static func _test_climb_margin_is_the_acceleration_it_actually_has(catalog: Part
 		"climb margin is g(TWR - 1), reported as an acceleration and not as a verdict",
 		entry != null and entry.severity == BuildWarning.Severity.CHARACTERISTIC
 			and absf(float(entry.values.get("climb_accel_mps2", -1.0)) - expected) < 1e-6
-			and absf(expected - 4.94) < 0.05
+			and absf(expected - 17.86) < 0.05  # 15.45 before the 2026-11-04 prop chapter, 4.94 before 2026-11-03
 			and entry.message.contains("m/s"),
 		"expected %.2f m/s^2; %s" % [expected, "absent" if entry == null else entry.message]
 	)
@@ -296,7 +309,7 @@ static func _test_manoeuvre_headroom_comes_from_the_mixer(catalog: PartsCatalog)
 		"manoeuvre headroom is the mixer's own clipping point, not a threshold typed into a branch",
 		entry != null and entry.severity == BuildWarning.Severity.CHARACTERISTIC
 			and absf(float(entry.values.get("attitude_demand_fraction", -1.0)) - expected) < 0.005
-			and absf(expected - 0.297) < 0.02,
+			and absf(expected - 0.672) < 0.02,  # 0.624 before the 2026-11-04 prop chapter, 0.297 before 2026-11-03
 		"expected %.3f of full demand; %s" % [expected, "absent" if entry == null else entry.message]
 	)
 
@@ -320,28 +333,34 @@ static func _test_both_facts_are_told_every_time(catalog: PartsCatalog) -> TestR
 	)
 
 
-## Hover throttle and thrust-to-weight are ONE quantity, not two: thrust goes as the square of RPM
-## and RPM as the throttle command, so hover sits at sqrt(1 / TWR) of the way up. TWR 2.0 IS hover
-## 70.7%. The old block cut that single continuum in two places, at 2.0:1 and at 60%, and the two
-## constants could be edited into disagreeing with each other about the same aircraft.
+## Hover and thrust-to-weight are ONE quantity, not two: thrust goes as the square of RPM, so the
+## hover RPM sits at sqrt(1 / TWR) of the flat-out RPM. TWR 2.0 IS hover at 70.7% of full RPM. The old
+## block cut that single continuum in two places, at 2.0:1 and at 60%, and the two constants could be
+## edited into disagreeing with each other about the same aircraft.
 ##
-## The residual against real builds is pack sag, which lifts the real hover a little above the
-## square-law figure — a percent or so on these two, and it is a physical effect rather than slack
-## in the identity.
+## IN RPM, NOT IN THROTTLE, SINCE THE DC MOTOR LAW (2026-11-03). Under the legacy law rpm was
+## throttle x Kv x V, so the identity held for the throttle too (to a percent of sag). On the DC law
+## duty x V = rpm/Kv + I x Rm: at hover I x Rm is small, flat out it is not, so the flat-out rpm is
+## well under Kv x V and the hover THROTTLE sits below sqrt(1/TWR) (reference: 25.0% against 29.6%;
+## the 2.6:1 cinelifter 62.5% against 62.3%). The premise "rpm is proportional to throttle" is false
+## now; the square law in rpm is not, and it is exact here because hover thrust and the T:W bench
+## thrust are both k_t w^2 on the same rotors.
 static func _test_hover_throttle_and_thrust_to_weight_are_one_fact(catalog: PartsCatalog) -> TestResult:
 	var worst := 0.0
 	var details: Array = []
 	for build in [ReferenceBuild.build(), _build(catalog, CINELIFTER)]:
 		var ideal := sqrt(1.0 / build.thrust_to_weight())
-		var error := absf(build.hover_throttle() - ideal) / ideal
+		var hover_rpm: float = build.rpm_at_throttle(build.hover_throttle())
+		var fraction: float = hover_rpm / build.max_rpm_at_nominal()
+		var error := absf(fraction - ideal) / ideal
 		worst = maxf(worst, error)
-		details.append("%.1f:1 -> %.1f%% against sqrt(1/TWR) = %.1f%%" % [
-			build.thrust_to_weight(), build.hover_throttle() * 100.0, ideal * 100.0])
+		details.append("%.1f:1 -> hover at %.2f%% of flat-out rpm against sqrt(1/TWR) = %.2f%% (throttle %.1f%%)" % [
+			build.thrust_to_weight(), fraction * 100.0, ideal * 100.0, build.hover_throttle() * 100.0])
 
 	return TestResult.new(
-		"hover throttle is sqrt(1 / thrust-to-weight): one fact, so it cannot be cut twice",
-		worst < 0.03 and absf(sqrt(1.0 / 2.0) - 0.707) < 0.001,
-		"worst deviation %.1f%% (%s)" % [worst * 100.0, "; ".join(details)]
+		"hover RPM is sqrt(1 / thrust-to-weight) of flat-out RPM: one fact, so it cannot be cut twice",
+		worst < 0.002 and absf(sqrt(1.0 / 2.0) - 0.707) < 0.001,
+		"worst deviation %.3f%% (%s)" % [worst * 100.0, "; ".join(details)]
 	)
 
 
@@ -408,10 +427,12 @@ static func _test_the_panels_show_severity(catalog: PartsCatalog) -> Array:
 	var mixed := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
 		"prop_7x4x3", ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID)
 
-	var panel := BuildPanel.new(catalog, {"propeller": "prop_7x4x3"})
-	panel._rebuild()
-	results.append_array(_assert_panel_shows_severity("build panel", panel._warnings))
-	panel.free()
+	# The list Sim's removed BuildPanel fed: WarningList.show_warnings(build.warnings()) on the
+	# Build Sim flies. Severity ordering and colour are the WarningList's, so they are asserted there.
+	var sim_list := WarningList.new(300)
+	sim_list.show_warnings(mixed.warnings())
+	results.append_array(_assert_panel_shows_severity("sim build warnings", sim_list))
+	sim_list.free()
 
 	var details := PartDetails.new([])
 	details.render(catalog.list_category("frame")[0], mixed)
@@ -619,3 +640,34 @@ static func _find(warnings: Array[BuildWarning], id: StringName) -> BuildWarning
 		if warning.id == id:
 			return warning
 	return null
+
+
+## Facts the Sim's BuildPanel (since deleted; tests/test_build_panel.gd) asserted, restated against
+## what remains: Build.from_ids, which is what Main's standalone boot calls.
+static func _test_the_sim_build_facts(catalog: PartsCatalog) -> Array:
+	var results: Array = []
+	var ref := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
+		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID)
+	results.append(TestResult.new("the reference selection builds the 507 g aircraft",
+		absf(ref.all_up_weight_g() - 507.48) < 1.0, "%.1f g" % ref.all_up_weight_g()))
+
+	# The flight time the HUD and Lab quote names the conditions it was computed under (F8/F11):
+	# the number reads the Build's own wind and name, which Main stamps on in _on_build_changed.
+	ref.field_conditions_name = "A Very Distinctive Conditions Name"
+	results.append(TestResult.new("a Build carries the conditions its flight time was computed under",
+		ref.can_hover() and ref.field_conditions_name == "A Very Distinctive Conditions Name"
+			and ref.flight_time_min() > 0.0, "%.1f min" % ref.flight_time_min()))
+
+	var six_s := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
+		ReferenceBuild.PROPELLER_ID, "battery_6s_1300", ReferenceBuild.ESC_ID)
+	results.append(TestResult.new("changing the pack by id gives a different aircraft with a different hover",
+		six_s.battery["part_id"] == "battery_6s_1300"
+			and absf(six_s.hover_throttle() - ref.hover_throttle()) > 1e-6,
+		"hover %.3f -> %.3f" % [ref.hover_throttle(), six_s.hover_throttle()]))
+
+	var big := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
+		"prop_7x4x3", ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID)
+	results.append(TestResult.new("an over-sized prop warns and stays selected (warn, never block)",
+		big.propeller["part_id"] == "prop_7x4x3" and not big.warnings().is_empty(),
+		"%d warning(s)" % big.warnings().size()))
+	return results

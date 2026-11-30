@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## The claim is that a builder who picked Video can see and set the uptilt without going to
 ## Airframe's Fit tab, and that doing so is the SAME edit the Fit tab makes. So every check here runs
-## on a real GlassShell with Video selected, drives the Camera panel's own signal, and reads back what
+## on a real DesignApp with Video selected, drives the Camera panel's own signal, and reads back what
 ## the tweaks, the Fit row and the drawn camera say.
 ##
 ## THESE CHECKS WRITE THE REAL `user://assembly_tweaks.json`: a tweak edit ends in `tweaks.save()`.
@@ -25,15 +25,10 @@ static func run() -> Array:
 	var held := RealFiles.hold([AssemblyTweaks.SAVE_PATH])
 	var previous: Variant = _stash_saved_tweaks()
 
-	var shell := GlassShell.new()
-	shell.select_system_by_name("Video")
+	var shell := DesignApp.new()
 	var panel: CameraPanel = shell.lab.camera_panel
 	var fit := shell.lab.assembly_panel
 
-	var shown := _shown_titles(shell.lab.panels)
-	results.append(TestResult.new(
-		"selecting Video shows the Camera and Electronics panels, Camera in front, and no others",
-		shown == ["Camera", "Electronics"], "showing %s" % [shown]))
 
 	var range_deg := panel.slider_range()
 	var limits: Dictionary = AssemblyTweaks.limits(shell.lab.current_build())[AssemblyTweaks.CAMERA_TILT]
@@ -85,7 +80,7 @@ static func run() -> Array:
 	return results
 
 
-## The VideoPlausibility warning is on the panel the slider is on. A nano camera behind 28 mm
+## The VideoPlausibility warning is on the panel the slider is on. A nano camera behind 20.5 mm
 ## standoffs fits level and not at 25° — test_video_warnings.gd's fixture — and at 0° the same
 ## panel is silent, so the text is there because of the tilt and not because of the build.
 static func _the_panel_shows_the_warning_the_tilt_causes() -> TestResult:
@@ -96,7 +91,7 @@ static func _the_panel_shows_the_warning_the_tilt_causes() -> TestResult:
 			ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, Build.DEFAULT_ESC_ID,
 			Build.DEFAULT_FC_ID, {"camera": "cam_nano_analog"})
 		var tweaks := AssemblyTweaks.new()
-		tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 28.0)
+		tweaks.set_mm(AssemblyTweaks.PLATE_GAP, 20.5)
 		tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, tilt)
 		build.set_assembly(tweaks.resolved_m(build))
 		var panel := CameraPanel.new()

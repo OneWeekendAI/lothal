@@ -145,6 +145,9 @@ var _generated_frame: Dictionary = {}
 var _pending_drawn: Dictionary = {}
 ## The document was regenerated because the FITTED frame changed. The shell reopens the designer
 ## on it, so the Frame page is always the frame that is fitted.
+## The rail's "New custom propeller…". Forwarded here because a catalog reload rebuilds the rail.
+signal new_prop_requested()
+
 signal frame_document_replaced(document: AirframeDocument)
 var motor_details: MotorDetails
 var propeller_details: PropellerDetails
@@ -185,21 +188,21 @@ var rates_panel: ConfigRatesPanel
 var sheet_panel: ConfigSheetPanel
 
 ## THIS drone's name, for the sheet's header and its file name. A working copy the way `config` and
-## `printing` are — GlassShell hands it over when a project is opened, and nothing here writes it
+## `printing` are — DesignApp hands it over when a project is opened, and nothing here writes it
 ## back. A sheet with no name on it is indistinguishable from the next one on the same bench.
 var drone_name: String = "Untitled build"
 ## THIS drone's printing decisions — a working copy of `Project.printing`, kept the way the rails keep
-## the part selection. GlassShell hands it in on open (`set_printing`) and copies it back out on
+## the part selection. DesignApp hands it in on open (`set_printing`) and copies it back out on
 ## autosave; nothing here writes a file. Per drone by design (PrintSettings' header).
 var printing: Dictionary = {}
 ## THIS drone's configuration decisions — a working copy of `Project.config`, kept exactly the way
-## `printing` above is kept: GlassShell hands it in on open (`set_config`) and copies it back out
+## `printing` above is kept: DesignApp hands it in on open (`set_config`) and copies it back out
 ## on sync. Per drone, never per app (design §6): a motor map describes THIS aircraft.
 var config: Dictionary = {}
 ## The charger. Lab's, because charging is a garage activity — there is a charger in the garage
 ## and there is not one in the field (labs-and-sim.md §5).
 var charge_panel: PackChargePanel
-## How much charge is in each pack. Injected by AppShell so every room shares one set of packs;
+## How much charge is in each pack. Injected by DesignApp so every room shares one set of packs;
 ## tests pass their own, so the suite never depends on or overwrites the packs of whoever runs it.
 var pack_charge: PackCharge
 var assembly_panel: AssemblyPanel
@@ -385,7 +388,7 @@ func _init(p_catalog: PartsCatalog, p_tweaks: AssemblyTweaks = null,
 	# every ampere from cell to motor lead. PW4 held this place with a stub that said the view was
 	# PW5's; PW5 is here, so the stub is gone and the panel summarises the current path and opens
 	# the room that draws it. A named panel in SYSTEMS with no tab behind it routes to nothing and
-	# hides silently; see GlassShell._show_only_tabs.
+	# hides silently; see DesignApp._show_only_tabs.
 	harness_panel = HarnessPanel.new()
 	panels.add_child(harness_panel)
 
@@ -397,7 +400,7 @@ func _init(p_catalog: PartsCatalog, p_tweaks: AssemblyTweaks = null,
 	# Video is chosen — `_show_only_tabs` fronts the first named tab in container order: the camera's uptilt, where a builder looking at the
 	# camera looks for it. Named for routing, like Electronics. Its slider writes nothing — the edit
 	# is routed into the Fit panel's `set_tweak_mm`, the single path every tweak takes, which emits
-	# the `tweaks_changed` this screen rebuilds and saves on. See CameraPanel's header, and GlassShell's
+	# the `tweaks_changed` this screen rebuilds and saves on. See CameraPanel's header, and DesignApp's
 	# pack-offset routing for the same shape one room over. Resolved at call time, so the Fit panel
 	# being built a few lines below is not an ordering problem.
 	camera_panel = CameraPanel.new()
@@ -524,7 +527,7 @@ func _init(p_catalog: PartsCatalog, p_tweaks: AssemblyTweaks = null,
 	#
 	# BY TITLE, NOT BY INDEX. The two columns stopped being the same list the moment Airframe's
 	# four panels landed between Frame and Motor: seven rails against fourteen panels, so the ESC
-	# rail used to route to the Layout panel. GlassShell.SYSTEMS already matches rails to panels by
+	# rail used to route to the Layout panel. DesignApp.SYSTEMS already matches rails to panels by
 	# tab title for exactly this reason, and this is the same arrangement one layer down.
 	_rails.tab_changed.connect(func(index: int) -> void:
 		if index < 0:
@@ -545,12 +548,18 @@ func _init(p_catalog: PartsCatalog, p_tweaks: AssemblyTweaks = null,
 	# greet somebody with, and the reference build is the one combination the project's own
 	# oracles describe. Selected BEFORE the handlers are connected so the first paint happens
 	# once, from a complete selection, rather than three times through partial ones.
+	# THAT WAS NO LONGER TRUE: the rails' handlers are connected above, so each of these six fired a
+	# full render (about 2 s each headless, every DesignApp paid them). Held in a render batch now,
+	# so the one paint below is the only one, as this comment always meant.
+	begin_render_batch()
 	picker.select_id(ReferenceBuild.FRAME_ID)
 	motor_picker.select_id(ReferenceBuild.MOTOR_ID)
 	propeller_picker.select_id(ReferenceBuild.PROPELLER_ID)
 	battery_picker.select_id(ReferenceBuild.BATTERY_ID)
 	esc_picker.select_id(ReferenceBuild.ESC_ID)
 	fc_picker.select_id(ReferenceBuild.FC_ID)
+	_render_owed = false
+	end_render_batch()
 
 	_on_selection_changed()
 
@@ -633,11 +642,7 @@ func _build_rails() -> void:
 	# thrust_test may name the prop that just appeared, so the MOTOR list is what a merge changes.
 	# PartsCatalog.load_with_custom merges props before motors precisely so that resolves.
 	propeller_picker.custom_propellers_changed.connect(reload_catalog)
-
-	# A pack added or deleted needs the same rebuild, and it is the category where a stale screen
-	# would mislead most: the pack is usually the largest single mass in the build, so mass, CG and
-	# every hover-throttle figure hanging off them move with it.
-	battery_picker.custom_batteries_changed.connect(reload_catalog)
+	propeller_picker.new_prop_requested.connect(func() -> void: new_prop_requested.emit())
 
 	# The two halves of the stack. Neither rail cross-references anything else, so neither needs the
 	# ordering note the prop rail carries — but both reload for the same reason all six do: the
@@ -714,7 +719,7 @@ func viewport() -> SubViewport:
 ## be MOVED, not to let its tabs be rebuilt from outside — reload_catalog() is the only thing
 ## permitted to swap its children, and that stays in this file.
 ##
-## GlassShell reparents this and `panels` out of the row on the way in, which is what leaves the
+## DesignApp reparents this and `panels` out of the row on the way in, which is what leaves the
 ## SubViewportContainer alone in an HBox and therefore full-bleed. Nothing else here changes.
 func rails() -> TabContainer:
 	return _rails
@@ -898,11 +903,44 @@ func drawn_frame() -> Dictionary:
 	return now
 
 
+## Held by `apply_selection` while it moves several rails at once: each rail it moves fires
+## `_on_selection_changed`, and every one of those re-derived the whole screen (about thirty panels,
+## each solving the build's flight time, top speed and warnings) for a selection that was still
+## half-applied. A new project moved about fourteen rails, so opening one drone cost fourteen full
+## renders, some 23 s headless; TestOneDoor opens ten and ran past the full-suite watchdog. While
+## this is set the handler only notes that a render is owed, and `apply_selection` pays it once.
+## Nested (a counter), so `DesignApp.apply_project` can hold one batch over its printing, config,
+## selection and drawing steps and pay a single render at the end of all four.
+var _render_batch_depth := 0
+var _render_owed := false
+
+
+## Starts holding renders back; pair every call with `end_render_batch`.
+func begin_render_batch() -> void:
+	_render_batch_depth += 1
+
+
+## Ends one batch level; the outermost one pays the owed render, once.
+func end_render_batch() -> void:
+	_render_batch_depth = maxi(_render_batch_depth - 1, 0)
+	if _render_batch_depth == 0 and _render_owed:
+		_render_owed = false
+		_on_selection_changed()
+
+
 ## The single path from a selection to everything that shows it. Geometry, all three panels'
 ## spec rows and the five derived stats are rebuilt from ONE Build in ONE call, so there is no
 ## ordering in which a panel could be showing one component while the viewport shows another —
 ## the failure this project has already been bitten by.
 func _on_selection_changed() -> void:
+	if _render_batch_depth > 0:
+		_render_owed = true
+		# The frame document is NOT deferred: it is data, not drawing. `DesignApp._sync_project`
+		# runs on every rail move and stores `drawn_frame()`, which reads this document; left on the
+		# previous frame mid-batch it would hand back that frame's drawing for the new one.
+		if picker != null:
+			_refresh_frame_document(picker.selected_part())
+		return
 	var build := current_build()
 	# The day's wind is stamped inside current_build() rather than here — see its own comment, and
 	# F8 fix round 2. It used to be set on this local, which meant every OTHER caller of
@@ -1048,7 +1086,7 @@ func show_panel(panel_name: String) -> bool:
 
 ## The build currently selected across the four rails. Public because it is what crosses the
 ## boundary into Sim (labs-and-sim.md §4) — the field flies exactly the Build the garage
-## assembled, and AppShell hands this one over rather than rebuilding it.
+## assembled, and DesignApp hands this one over rather than rebuilding it.
 ##
 ## The pack used to be pinned here to ReferenceBuild.BATTERY_ID, which was honest while there was
 ## no battery rail and is the single line this slice existed to delete: every number Lab reported
@@ -1217,6 +1255,8 @@ func apply_selection(selection_by_category: Dictionary) -> Array:
 		"esc": esc_picker,
 		"flight_controller": fc_picker,
 	}
+	# One render for the whole selection, not one per rail (see `_render_batch_depth`).
+	begin_render_batch()
 	for category in pickers:
 		var part_id := String(selection_by_category.get(category, ""))
 		if part_id == "":
@@ -1246,6 +1286,7 @@ func apply_selection(selection_by_category: Dictionary) -> Array:
 		var mount_id := String(selection_by_category["mount"])
 		if not motor_details.select_mount(mount_id):
 			failed.append({"category": "mount", "part_id": mount_id})
+	end_render_batch()
 	return failed
 
 

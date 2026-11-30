@@ -227,6 +227,13 @@ const BLADE_PASS_EQUIVALENT_KG := 0.00003
 var rpm := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 
 var imbalance_kg := DEFAULT_IMBALANCE_KG
+## B5: R1.1 prop damage as imbalance. A hit that costs a prop the fraction d of its thrust is taken to have
+## knocked off the fraction d of ONE blade's mass, at DAMAGE_CHIP_RADIUS_FRAC of the radius: an extra 1x
+## imbalance of d * prop_mass / blades * that fraction, per motor (set_damage). ESTIMATE: a chipped tip is
+## the common case; nobody publishes mass-lost-per-thrust-lost.
+const DAMAGE_CHIP_RADIUS_FRAC := 0.8
+var prop_mass_kg := 0.0045
+var damage_imbalance_kg := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 var blade_pass_kg := BLADE_PASS_EQUIVALENT_KG
 var soft_mount_m := 0.0
 ## Optional per-mount overrides passed through to `SoftMount.compute`. Empty means the
@@ -277,7 +284,16 @@ static func for_build(build: Build) -> VibrationModel:
 	var mount_mass := SoftMount.mount_mass_kg(model.soft_mount_m, model.soft_mount_spec)
 	model.resonance_hz = resonance_hz_for(build.arm_m, model.tip_load_kg + mount_mass)
 	model.imbalance_kg = float(build.assembly_value("prop_imbalance_g")) / 1000.0
+	var pm := float(build.propeller.get("mass_g", 0.0)) / 1000.0
+	if pm > 0.0:
+		model.prop_mass_kg = pm
 	return model
+
+
+## B5: per-motor prop damage (DroneCore.prop_damage, 0..1) into extra 1x imbalance. See DAMAGE_CHIP_RADIUS_FRAC.
+func set_damage(damage: PackedFloat64Array) -> void:
+	for i in mini(4, damage.size()):
+		damage_imbalance_kg[i] = clampf(damage[i], 0.0, 1.0) * prop_mass_kg / maxf(blades, 1.0) * DAMAGE_CHIP_RADIUS_FRAC
 
 
 ## What hangs off the end of one arm: the motor and its prop. Both masses are published, which is
@@ -406,19 +422,85 @@ func set_rpm(motor_rpm: PackedFloat64Array) -> void:
 ## Called once per SENSOR SAMPLE (see vibration_source.gd), so anything here above the sensor's
 ## Nyquist folds down on its own — which is exactly what happens to blade passage at high throttle
 ## on a 1 kHz gyro, and is a real reason firmware runs gyros faster than the loop.
+## mount_hz() and its damping ratio, kept until the pad's inputs change. SoftMount.compute builds a dictionary and
+## this ran once per gyro sample (1 kHz) with the same four inputs every time.
+var _mount_f_n := INF
+var _mount_zeta := 0.0
+var _mount_key_m := NAN
+var _mount_key_tip := NAN
+var _mount_key_spec: Dictionary = {}
+var _mount_valid := false
+
+
+func _refresh_mount_terms() -> void:
+	if _mount_valid and soft_mount_m == _mount_key_m and tip_load_kg == _mount_key_tip \
+			and soft_mount_spec == _mount_key_spec:
+		return
+	_mount_key_m = soft_mount_m
+	_mount_key_tip = tip_load_kg
+	_mount_key_spec = soft_mount_spec.duplicate(true)
+	_mount_f_n = mount_hz()
+	_mount_zeta = 0.0 if is_inf(_mount_f_n) else SoftMount.damping_ratio_for(soft_mount_spec)
+	_mount_valid = true
+
+
 func angular_rate_at(t_s: float) -> Vector3:
 	var dt := t_s - _last_t
 	_last_t = t_s
 	# The pad's two numbers are pure functions of the fitted mount, so they are read once here
 	# rather than once per harmonic per motor; the forcing loop itself is FlightLaw.vibration_rate.
-	var f_n := mount_hz()
-	var zeta := 0.0 if is_inf(f_n) else SoftMount.damping_ratio_for(soft_mount_spec)
+	_refresh_mount_terms()
+	var f_n := _mount_f_n
+	var zeta := _mount_zeta
 	var r := FlightLaw.vibration_rate(dt, rpm, _phase, _axis_packed, _yaw_sign,
 		PackedFloat64Array([prop_radius_m, blades, imbalance_kg, blade_pass_kg, resonance_hz,
 			damping_ratio, f_n, zeta]))
+	# A damaged prop's extra 1x line: the law is linear in imbalance mass, so it is the same law again for
+	# that motor alone with only the extra mass, at the same phases (the returned phases are discarded).
+	for i in 4:
+		if damage_imbalance_kg[i] > 0.0:
+			var only := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+			only[i] = rpm[i]
+			var e := FlightLaw.vibration_rate(dt, only, _phase.duplicate(), _axis_packed, _yaw_sign,
+				PackedFloat64Array([prop_radius_m, blades, damage_imbalance_kg[i], 0.0, resonance_hz,
+					damping_ratio, f_n, zeta]))
+			r[0] += e[0]
+			r[1] += e[1]
+			r[2] += e[2]
 	for i in 4:
 		_phase[i] = r[3 + i]
 	return Vector3(r[0], r[1], r[2])
+
+## R2.3: the airframe's vibration as TONES, for the camera mount. Each motor contributes a 1x
+## (imbalance) and a blade-pass line; for each, `hz` and `angle` — the body-axis rotation (rad) that
+## line holds the frame at RIGHT NOW (the model's own current phase). A READ: no phase advances.
+##
+## Why tones and not the sampled rate: the camera shake is a displacement, the integral of the rate,
+## and integrating 1 kHz samples of a 1450 Hz line integrates the ALIAS (vibration_source.gd). Per tone
+## it is exact: a rate A sin(h(theta + phi)) has angle -(A / omega) cos(...), and cos(x) = sin(x + pi/2),
+## so the angle is -(1 / omega) times the SAME law evaluated with theta advanced by pi / (2h). The law is
+## FlightLaw.vibration_rate itself (dt = 0, one motor, one harmonic's mass), so there is one forcing law.
+func tone_angles(advance_rad: float = 0.0) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var f_n := mount_hz()
+	var zeta := 0.0 if is_inf(f_n) else SoftMount.damping_ratio_for(soft_mount_spec)
+	for i in 4:
+		var hz := rpm[i] / 60.0
+		if hz <= 0.0:
+			continue
+		for h: float in [1.0, blades]:
+			var only := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+			only[i] = rpm[i]
+			var ph := _phase.duplicate()
+			ph[i] += PI / (2.0 * h) + advance_rad / h
+			var imb := imbalance_kg + damage_imbalance_kg[i] if h == 1.0 else 0.0
+			var bp := blade_pass_kg if h != 1.0 else 0.0
+			var r := FlightLaw.vibration_rate(0.0, only, ph, _axis_packed, _yaw_sign,
+				PackedFloat64Array([prop_radius_m, blades, imb, bp, resonance_hz, damping_ratio, f_n, zeta]))
+			var w := TAU * hz * h
+			out.append({"hz": hz * h, "angle": -Vector3(r[0], r[1], r[2]) / w})
+	return out
+
 
 ## Back to t = 0 with every phase where it started. Gyro.reset() calls this, and without it a
 ## respawn would continue the previous flight's shake — which would break "the same flight twice"
@@ -427,6 +509,7 @@ func reset() -> void:
 	_last_t = 0.0
 	for i in 4:
 		_phase[i] = 0.0
+		damage_imbalance_kg[i] = 0.0
 
 
 ## The direction each arm's bending shows up along, in body axes.

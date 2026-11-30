@@ -3,7 +3,7 @@ extends RefCounted
 ## `VideoPlausibility` — video-room design §3, slice V4.
 ##
 ## THE CLEARANCE FIXTURE IS CHOSEN SO ONLY THE TILT CAN EXPLAIN IT. A nano camera (14 mm long,
-## 15 mm tall) behind standoffs raised to 28 mm, which leaves 18 mm between the plates' faces: level
+## 15 mm tall) behind standoffs raised to 20.5 mm, which leaves 18 mm between the plates' faces: level
 ## it stands 15 mm and fits, at 25° it stands 14·sin 25° + 15·cos 25° = 19.5 mm and does not. So a
 ## check that measured the camera untilted — design §3's own mutation — reads 15 mm, fits, and goes
 ## silent. The oracle below is that sin/cos, written out, so it is not the AABB transform checking
@@ -13,8 +13,9 @@ extends RefCounted
 ## into a dictionary and the last check asserts none came back empty.
 
 const NANO := "cam_nano_analog"
-## 28 mm standoffs less one 10 mm lumped plate thickness: 18 mm between the faces.
-const RAISED_GAP_M := 0.028
+## 18 mm between the faces: plate mid-planes 20.5 mm apart less one of the reference frame's 2.5 mm
+## plates (half of each). Was 28 mm when the plate was a lumped 10 mm (item 10, 2026-11-29).
+const RAISED_GAP_M := 0.0205
 
 
 static func run() -> Array:

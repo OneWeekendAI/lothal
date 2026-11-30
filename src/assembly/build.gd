@@ -9,6 +9,14 @@ extends RefCounted
 ##   all-up weight · thrust-to-weight · hover throttle % · est. flight time · top speed
 
 const INCH_M := 0.0254
+## Thrust of a coaxial pair's LOWER rotor relative to an isolated rotor at the same RPM, because it
+## works in the upper rotor's accelerated wake. Roughly a 20% coaxial loss is reported in the
+## literature (e.g. Theys et al. 2016, ICUAS, "Influence of propeller configuration on propulsion
+## system efficiency of multi-rotor UAVs"); this is an APPROXIMATE figure, not measured for any
+## motor in the catalog. Applies only where a frame's `motors_per_arm` exceeds 1.
+const COAXIAL_LOWER_ROTOR_THRUST := 0.8
+## Gap between the upper and lower rotor of a coaxial pair beyond the stator height (m).
+const COAXIAL_EXTRA_GAP_M := 0.010
 const GRAVITY_MPS2 := 9.81
 ## Standard sea-level air, and no longer "the air". It is the DEFAULT and the ORACLE's value —
 ## what a Build is flown in when nobody says where they fly, which is what keeps ReferenceBuild
@@ -70,7 +78,8 @@ const ELECTRONICS_BUDGET_G := 55.0
 ## since come out of the lump carries the difference honestly in its own box.
 ##
 ## It used to hold camera, VTX, antenna, receiver and wiring; LTHL-11 took the first four out and
-## PW2 took the wiring, the connector and the capacitor. What is left is `Harness.REMAINDER_MASS_G`.
+## PW2 took the wiring, the connector and the capacitor. What is left is the sundries estimate
+## (`Harness.SUNDRIES_G`) and, until a strap is chosen, the default strap.
 const ELECTRONICS_SIZE_M := Vector3(0.030, 0.015, 0.030)
 
 ## The FC/ESC stack's share of that budget, straight off parts.md's published breakdown of the
@@ -166,7 +175,7 @@ const COMPONENT_MOUNTS := {
 ## OPTIONAL_COMPONENTS through this table instead, and a seventh component that is not named here
 ## does not land quietly on one rail or the other.
 ##
-## The system names are `GlassShell.SYSTEMS`' own, and C4 asserts that rather than trusting it.
+## The system names are `DesignApp.SYSTEMS`' own, and C4 asserts that rather than trusting it.
 const COMPONENT_SYSTEM := {
 	"camera": "Video",
 	"vtx": "Video",
@@ -391,16 +400,45 @@ static func stack_mounting(pattern: String = STACK_MOUNT_PATTERN) -> Dictionary:
 ## The frame's centre plate, as a box, derived from arm length rather than authored — a
 ## body dimension is not in parts.md's spec-field table, so it does not belong in the JSON.
 const FRAME_PLATE_TO_ARM_RATIO := 1.364   # 110 mm arm -> 150 mm plate
-const FRAME_PLATE_THICKNESS_M := 0.010
+## The lumped airframe box's HEIGHT: the y extent of the "Frame" inertia box (whose 150 mm side is
+## likewise a lumped stand-in for the whole airframe, arms included) and the frame's share of the
+## drag body height. This is what the old 10 mm FRAME_PLATE_THICKNESS_M actually was — a body
+## height, not a plate — and it stays 10 mm so the inertia and the B1 drag calibration, both fitted
+## with it, are unchanged. Plate stock lives in `plate_thickness_m()`.
+## It is ALSO what a frame with no plate model sits on. The moulded frames (both 65 mm whoops, the 5"
+## cinewhoop's ducted body) state no `plate_thickness_mm` BY CONSTRUCTION (frames.json, airframe.md
+## section 0): there is no plate to be thick, so their mount faces are the faces of this same lumped body
+## box the inertia already uses, not a guessed plate stock. That is the pre-item-10 geometry for them.
+const FRAME_BODY_HEIGHT_M := 0.010
 
 ## Drag area (Cd*A) of the reference 5" build, scaled by frame size. Calibrated so the
 ## reference build's top speed lands inside physics.md §8's real-world 100-130 km/h band;
 ## the previous hard-coded lumped coefficient capped it at ~56 km/h.
-const REFERENCE_DRAG_AREA_M2 := 0.009
+## B1 (2026-11-17): recalibrated from 0.009 (which assumed a 45 degree lean and no rotor drag) so that body drag PLUS the
+## rotors H-force (RotorHForce: BET profile + induced + blade flapping) hold 108.2 km/h at TOP_SPEED_LEAN_DEG = 62. There the rotors carry
+## 3.71 N of in-plane H-force (1.74 N of it horizontal) of 4.97 N total horizontal drag (0.005185 before flapping, with an
+## rpm solve that under-read the unloaded rotor at speed). The sim, flown to terminal speed at 62 deg, agrees (r17).
+## Reproduce with tools/b1_drag_cal.gd.
+const REFERENCE_DRAG_AREA_M2 := 0.002648
 const REFERENCE_ARM_M := 0.110
+## SR1 directional drag (all ESTIMATED): a shelled body presents 0.4 of an open frame's frontal Cd*A;
+## the centre stack adds 30 mm of body height over pack + plate; the smallest body box is 40 mm; an arm
+## is 16 mm wide seen from above; flat-ish top Cd is 1.1 against 1.0 for the front.
+const DRAG_STREAMLINED_FRONT := 0.4
+const DRAG_STACK_HEIGHT_M := 0.030
+const DRAG_MIN_BODY_M := 0.040
+const DRAG_ARM_WIDTH_M := 0.016
+const DRAG_TOP_CD_RATIO := 1.1
 
-## Top speed is quoted at a sustained 45-degree lean: the lean a speed run actually sits at.
+## Top speed is quoted at a sustained lean of TOP_SPEED_LEAN_DEG, the lean a speed run actually sits at.
 ##
+## B1 (2026-11-17): 62 degrees, a LABELLED ESTIMATE. 5" speed runs are flown at 60-70 degrees of lean (onboard
+## footage and the Betaflight angle limits racers set; no measured source in this repo), and 45 was too shallow:
+## at 45 degrees the whole calibrated drag at 108.2 km/h is only W tan 45 = 3.5 N, less than the rotors' own
+## in-plane drag under the old tuned law. The body Cd*A (REFERENCE_DRAG_AREA_M2) is calibrated at THIS lean,
+## together with the rotors' BET H-force (RotorHForce), to the same 108.2 km/h.
+##
+## History, kept because it records why the lean is a pilot's number and not a computed one:
 ## This constant's ORIGINAL justification has expired and is worth recording, because the obvious
 ## reading of the new physics is the wrong one. It used to say that the geometric maximum lean was
 ## about 85 degrees and that a model with no prop unloading would badly over-predict there — the
@@ -415,7 +453,8 @@ const REFERENCE_ARM_M := 0.110
 ## PILOT holds, which is a different kind of claim and one the propeller model has nothing to say
 ## about. It stays. What the model adds is a ceiling it can now be checked against, and an honest
 ## thrust cap below.
-const TOP_SPEED_LEAN_RAD := 0.7853982
+const TOP_SPEED_LEAN_DEG := 62.0
+const TOP_SPEED_LEAN_RAD := TOP_SPEED_LEAN_DEG * PI / 180.0
 
 ## Passed as `open_circuit_v` to mean "at the pack's NOMINAL voltage" — the datum every figure on
 ## the stats panel is quoted at, and the one the 11.7:1 and 29% oracles are defined at
@@ -465,6 +504,10 @@ var frame: Dictionary
 var _frame_edit: Dictionary = {}
 ## throttle_limit_for's memo, amps -> throttle. Cleared wherever what it is solved from changes.
 var _throttle_limits: Dictionary = {}
+var _ceiling_rpm_cache := -1.0
+## The same memo for the bench form (`throttle_limit_for`), kept apart: a supply limit and a bench
+## limit asked for the same amps are different numbers.
+var _bench_limits: Dictionary = {}
 var motor: Dictionary
 var propeller: Dictionary
 var battery: Dictionary
@@ -569,6 +612,17 @@ var mass_properties: MassProperties
 ## new surface rather than flying the previous fit's, which would be a silent regression the
 ## Rust-side cache key alone cannot save.
 var _forward_ratios: BemtRatios = null
+var _h_coeffs_cache: Array = []
+
+## SR1 (PUBLISHED, editable field): fraction of thrust the REAR rotors of an X quadcopter lose to the
+## front rotors' wake in forward flight, 0.11 at 5-15 m/s and negligible in hover and at 25 m/s
+## (CFD, Aerospace 8(11):349, 2021). Costs shaft power, not thrust: see BemtRatios.interference_power_factor.
+## 0 turns it off. Applied when the aircraft has 4 or more rotors; read when forward_ratios() is built.
+var rotor_interference_loss: float = 0.11
+## SR1.5, OPT-IN (default false): fly the rear-rotor loss as a per-rotor thrust loss at equal rpm instead of the mean
+## power factor. Off by default because turning it on moves the open-loop wind goldens (tests/test_wind.gd) and the
+## DroneCore-vs-oracle current cross-check to 1.8 percent; see SR_TRACKER SR1.5 for what must be decided first.
+var rear_thrust_loss_in_sim := false
 ## The tip-loss suppression the fitted guard earns (§4.0). 0.0 when no guard is fitted, positive
 ## when a duct's `tip_gap_mm` is small compared with the blade's tip chord. Derived once in
 ## `_recompute` from `PropellerDocument.chord_at(1.0)` — the physics's own length scale, per
@@ -595,7 +649,20 @@ var k_q: float
 ## that demands more torque at a given RPM also draws more current than the one the
 ## motor's amp figure was measured with.
 var effective_max_amps: float
+## k_q of the motor's own THRUST-TEST prop, open rotor, standard air: the load its amp rating was
+## measured on. `motor_rated_draw_a` reads it.
+var _k_q_at_test_prop: float = 0.0
 var drag_coefficient: float
+## SR1 directional drag. 0.5 * rho * Cd * A per BODY axis, in m^2 * kg/m^3 (so F = k * |v| * v_axis):
+## x = side-on (flow across the aircraft, along body X), y = top (flow along the rotor axis, body Y),
+## z = frontal (flow along the nose, body Z). `drag_coefficient` is the frontal one, kept because
+## level head-on flight (top-speed, wind, the harness trim) reads it.
+var drag_axes: Vector3
+## Cd*A per axis (m^2), x side, y top, z frontal: the same numbers before the 0.5*rho.
+var drag_cda_m2: Vector3
+## The FIELD: a component > 0 replaces the derived Cd*A on that axis (m^2); zero keeps the default.
+## Labelled ESTIMATED until a wind-tunnel or coast-down number replaces it.
+var drag_field_m2: Vector3 = Vector3.ZERO
 
 ## How this builder assembled the aircraft, in the same resolved form AssemblyTweaks hands the
 ## geometry (AssemblyTweaks.resolved_m) and AirframeModel draws from. Empty means "whatever the
@@ -794,6 +861,11 @@ func at_air(p_air: AirDensity) -> Build:
 	# And the designer's edit to the frame: a twin at another field is the same drawn frame.
 	twin.set_frame_edit(_frame_edit)
 	twin.set_assembly(assembly)
+	# The payload part, for the twin's own reason: "would it lift at sea level" is about THIS aircraft,
+	# and one without its payload would say yes to a drone that cannot.
+	if not payload_part.is_empty():
+		twin.payload_part = payload_part.duplicate()
+		twin._recompute()
 	return twin
 
 
@@ -878,6 +950,12 @@ func assembly_value(key: String) -> Variant:
 	return assembly.get(key, DEFAULT_ASSEMBLY[key])
 
 
+## The frame's centre-plate thickness in metres: the fitted frame's own (a drawn document's, else the
+## catalogue's `plate_thickness_mm`), else, for a frame with no plate model, FRAME_BODY_HEIGHT_M.
+func plate_thickness_m() -> float:
+	return MountLayout.plate_thickness_m(frame)
+
+
 ## The frame's mount table at the standoff height currently fitted. Both the mass model below and
 ## Lab's drawing resolve mounts through MountLayout; this is Build's way in.
 func mount_points() -> Array[MountPoint]:
@@ -886,6 +964,8 @@ func mount_points() -> Array[MountPoint]:
 
 func _recompute() -> void:
 	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	_bench_limits.clear()
 	arm_m = float(frame["specs"]["arm_mm"]) / 1000.0
 
 	# The guard's tip-loss closure and static thrust boost — computed first, before k_t, because
@@ -921,6 +1001,7 @@ func _recompute() -> void:
 	# _forward_ratios cleared here even when nothing changed, so the check does not have to know
 	# what changed — a stale surface is what §4.0's third bullet warns against.
 	_forward_ratios = null
+	_h_coeffs_cache = []
 
 	# --- Thrust coefficient, fit from the manufacturer table, then moved to this prop ---
 	# physics.md §4 is explicit that C_T must be fit from published thrust tables rather
@@ -934,9 +1015,11 @@ func _recompute() -> void:
 	# (the reference build), the ratio short-circuits to 1.0 bit-exact — the anchor the
 	# 496 g / 11.69:1 / 29.6% oracles hang on.
 	var test_prop: Dictionary = catalog.get_part(motor["thrust_test"]["prop_id"])
-	var test_voltage: float = float(motor["thrust_test"]["voltage_v"])
-	var test_max_rpm: float = float(motor["specs"]["kv"]) * test_voltage
-	var k_t_at_test_prop := PropellerModel.fit_k_t(float(motor["specs"]["max_thrust_g"]), test_max_rpm)
+	# Fitted at the LOADED rated point (fit_rated_point), so flat out on the test prop at the test
+	# voltage the DC model reproduces the datasheet thrust; the geometry move runs at that rpm.
+	var rated_fit := fit_rated_point(motor, test_prop)
+	var test_max_rpm: float = float(rated_fit["rpm"])
+	var k_t_at_test_prop: float = float(rated_fit["k_t"])
 
 	var test_doc := PropellerDocument.from_catalog_prop(test_prop)
 	var prop_doc := PropellerDocument.from_catalog_prop(propeller)
@@ -944,7 +1027,7 @@ func _recompute() -> void:
 		k_t_at_test_prop,
 		test_doc.diameter_mm * 0.001, test_doc.pitch_mm * 0.001, float(test_doc.blades), test_doc.chord,
 		prop_doc.diameter_mm * 0.001, prop_doc.pitch_mm * 0.001, float(prop_doc.blades), prop_doc.chord,
-		test_max_rpm)
+		test_max_rpm, test_doc.flown_twist(), prop_doc.flown_twist())
 	# --- And then moved to the AIR THIS BUILD IS FLOWN IN ---
 	# T = C_T * rho * n^2 * D^4, so k_t is linear in density. Without this line the whole air slice
 	# is decoration: thrust_n is k_t * omega^2 with no rho in it, and fit_k_t has none either, so
@@ -987,7 +1070,7 @@ func _recompute() -> void:
 	if guard_closure > 0.0:
 		var prop_g := prop_geometry()
 		var closure_factors := BemtModel.static_closure_factors(
-			prop_g.diameter_m, prop_g.pitch_m, prop_g.blades, blade_chord(), guard_closure)
+			prop_g.diameter_m, prop_g.pitch_m, prop_g.blades, blade_chord(), guard_closure, blade_twist())
 		_static_closure_factor = closure_factors[0]
 		_static_closure_torque_factor = closure_factors[1]
 		k_t *= _static_closure_factor
@@ -996,18 +1079,92 @@ func _recompute() -> void:
 	# steps are needed: fitting from the closed k_t would double the closure into torque with
 	# the wrong sign, and skipping the torque factor would leave a duct's current draw — the
 	# number a duct is actually fitted for — untouched by the duct.
-	k_q = PropellerModel.fit_k_q(k_t_open_rotor, _prop_geometry(propeller).diameter_m) \
+	k_q = PropellerModel.fit_k_q(k_t_open_rotor, PropellerDocument.from_catalog_prop(propeller).torque_to_thrust_m()) \
 		* _static_closure_torque_factor
 
-	var k_q_at_test_prop := PropellerModel.fit_k_q(k_t_at_test_prop, _prop_geometry(test_prop).diameter_m)
+	var k_q_at_test_prop: float = float(rated_fit["k_q"])
+	_k_q_at_test_prop = k_q_at_test_prop
 	effective_max_amps = float(motor["specs"]["max_amps"]) * (k_q / k_q_at_test_prop)
 	# Every current limit is solved against effective_max_amps; one set before this line is stale.
 	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	_bench_limits.clear()
 
-	var drag_area_m2: float = REFERENCE_DRAG_AREA_M2 * pow(arm_m / REFERENCE_ARM_M, 2.0)
-	drag_coefficient = 0.5 * air.kgm3() * drag_area_m2
+	drag_cda_m2 = _derived_drag_cda_m2()
+	# The frontal value is also kept as a plain double: a Vector3 holds single floats, and every figure
+	# written before directional drag (flight time, wind numbers, preset pins) read this one at full precision.
+	var front_cda: float = _derived_front_cda_m2()
+	for axis in 3:
+		if drag_field_m2[axis] > 0.0:
+			drag_cda_m2[axis] = drag_field_m2[axis]
+	if drag_field_m2.z > 0.0:
+		front_cda = drag_field_m2.z
+	drag_axes = 0.5 * air.kgm3() * drag_cda_m2
+	drag_coefficient = 0.5 * air.kgm3() * front_cda
 
 	mass_properties = MassProperties.compute(mass_parts())
+
+
+## SR1 directional drag, DEFAULT. The frontal Cd*A is the legacy calibrated value (REFERENCE_DRAG_AREA_M2
+## scaled by arm length squared, calibrated to physics.md section 8's top speed) for a bare frame,
+## and DRAG_STREAMLINED_FRONT of it for a shelled airframe (frame_type "harness": a Mavic-style
+## body, not an open quad). The side and top values scale that frontal one by the ratio of the
+## PROJECTED SOLID AREAS of the build's own bounding geometry (pack box, centre stack, four arms and
+## motors), so a longer pack or longer arms moves them. Every constant here is ESTIMATED.
+func drag_projected_areas_m2() -> Vector3:
+	var pack := battery_size_m()
+	var motor_d := float(motor["specs"]["stator_diameter_mm"]) / 1000.0 * 1.15
+	var motor_h := float(motor["specs"]["stator_height_mm"]) / 1000.0 * 1.6
+	var arm_t := float(frame["specs"].get("arm_thickness_mm", 4.0)) / 1000.0
+	var body_h := pack.y + FRAME_BODY_HEIGHT_M + DRAG_STACK_HEIGHT_M
+	var body_w := maxf(pack.x, DRAG_MIN_BODY_M)
+	var body_l := maxf(pack.z, DRAG_MIN_BODY_M)
+	var arm_run := arm_m * 0.7071
+	# front view (looking along -Z): body, four arms seen end-on at their thickness, two motor columns
+	var a_front := body_w * body_h + 4.0 * arm_run * arm_t + 2.0 * motor_d * motor_h
+	var a_side := body_l * body_h + 4.0 * arm_run * arm_t + 2.0 * motor_d * motor_h
+	# top view (looking down the rotor axis): body footprint, four arms, four motor bells
+	var a_top := body_w * body_l + 4.0 * arm_m * DRAG_ARM_WIDTH_M + 4.0 * PI * 0.25 * motor_d * motor_d
+	return Vector3(a_side, a_top, a_front)
+
+
+func drag_class() -> String:
+	return "streamlined" if String(frame.get("catalog", {}).get("frame_type", "")) == "harness" else "open frame"
+
+
+## Drag-area range for the frontal Cd*A (SR drag item, 2026-11-10). A streamlined (shelled) body has a SOURCED upper
+## bound and an ESTIMATED lower one; an open frame has no range data and returns the single calibrated value.
+## Upper bound: NASA Ames, Russell et al., AHS 72nd Forum 2016, paper 72-2016-374, Fig. 30: DJI Phantom 3 bare airframe
+## (rotors off) drag/q about 0.21-0.22 ft2 = 0.020 m2 at 0 deg pitch, read off a plot, tunnel-mount drag not subtracted,
+## and it includes legs, arms, motors and a gimbal that a Mavic 3-class body does not have. So it is a ceiling, not the body.
+## Lower bound: half the nominal (ESTIMATED, no source). Nominal is unchanged (REFERENCE_DRAG_AREA_M2 scaled by arm^2 x 0.4).
+const DRAG_FRONT_CEILING_M2 := 0.020
+const DRAG_FRONT_FLOOR_RATIO := 0.5
+
+
+func drag_front_range_m2() -> Dictionary:
+	var nominal := _derived_front_cda_m2()
+	if drag_class() != "streamlined":
+		return {"low": nominal, "nominal": nominal, "high": nominal, "tag": "estimated", "source": "calibrated to physics.md section 8 top speed; no range data"}
+	return {
+		"low": nominal * DRAG_FRONT_FLOOR_RATIO, "nominal": nominal, "high": maxf(DRAG_FRONT_CEILING_M2, nominal), "tag": "estimated",
+		"source": "high: NASA Ames AHS 72-2016-374 Fig. 30, Phantom 3 airframe 0.020 m2 (published plot, whole airframe, a ceiling); low: half nominal (estimated)",
+	}
+
+
+func _derived_front_cda_m2() -> float:
+	var front := REFERENCE_DRAG_AREA_M2 * pow(arm_m / REFERENCE_ARM_M, 2.0)
+	if drag_class() == "streamlined":
+		front *= DRAG_STREAMLINED_FRONT
+	return front
+
+
+func _derived_drag_cda_m2() -> Vector3:
+	var front := _derived_front_cda_m2()
+	var a := drag_projected_areas_m2()
+	var side := clampf(a.x / a.z, 0.5, 4.0)
+	var top := clampf(DRAG_TOP_CD_RATIO * a.y / a.z, 0.5, 6.0)
+	return Vector3(front * side, front * top, front)
 
 
 ## The FITTED prop's geometry in SI. Public because anything assembling a powertrain needs
@@ -1024,6 +1181,12 @@ func prop_geometry() -> Dictionary:
 ## document and into the powertrain.
 func blade_chord() -> PackedFloat64Array:
 	return PropellerDocument.from_catalog_prop(propeller).chord
+
+
+## The fitted blade's authored twist as `bemt.rs` reads it, or empty for the helix. Travels beside
+## `blade_chord()` everywhere that one goes, so a drawn twist is a flown twist.
+func blade_twist() -> PackedFloat64Array:
+	return PropellerDocument.from_catalog_prop(propeller).flown_twist()
 
 
 ## The forward-flight ratio surface for the fitted prop (P6's closure). Cached on the build,
@@ -1044,7 +1207,9 @@ func forward_ratios() -> BemtRatios:
 		# different surfaces, one solve each, cached forever after.
 		_forward_ratios = BemtRatios.for_prop_with_guard(
 			geometry.diameter_m, geometry.pitch_m, geometry.blades, blade_chord(),
-			guard_closure)
+			guard_closure, blade_twist())
+		# SR1: rotor-rotor interference applies to a multirotor with a rear rank (4 or more rotors).
+		_forward_ratios.interference_loss = rotor_interference_loss if motor_count() >= 4 else 0.0
 	return _forward_ratios
 
 
@@ -1072,6 +1237,14 @@ func mass_parts() -> Array:
 	for name in MotorLayout.MOTOR_NAMES:
 		parts.append(PartMass.new(motor_prop_mass_kg, MotorLayout.motor_position(name, arm_m),
 			motor_inertia, "Motor + prop %s" % name))
+		# Coaxial: each extra motor sits at the same plan position, lower by its stator height plus
+		# COAXIAL_EXTRA_GAP_M (an approximation of the real mounting stack).
+		for level in range(1, motors_per_arm()):
+			var drop := Vector3(0.0, -float(level) * (
+				float(motor["specs"]["stator_height_mm"]) / 1000.0 + COAXIAL_EXTRA_GAP_M), 0.0)
+			parts.append(PartMass.new(motor_prop_mass_kg,
+				MotorLayout.motor_position(name, arm_m) + drop,
+				motor_inertia, "Motor + prop %s lower" % name))
 
 	# THE FRAME STAYS ONE LUMPED BOX AT THE ORIGIN, and that is a decision rather than the
 	# leftover it looks like next to the four entries below that just gained positions.
@@ -1092,7 +1265,7 @@ func mass_parts() -> Array:
 	# arms, and belongs in the slice whose subject is arms.
 	var frame_mass_kg := float(frame["mass_g"]) / 1000.0
 	var plate := arm_m * FRAME_PLATE_TO_ARM_RATIO
-	var frame_size := Vector3(plate, FRAME_PLATE_THICKNESS_M, plate)
+	var frame_size := Vector3(plate, FRAME_BODY_HEIGHT_M, plate)
 	parts.append(PartMass.new(frame_mass_kg, Vector3.ZERO,
 		InertiaPrimitives.box(frame_mass_kg, frame_size), "Frame"))
 
@@ -1173,6 +1346,21 @@ func mass_parts() -> Array:
 		parts.append(PartMass.new(component_mass_kg, component_centre_m(category, mounts),
 			InertiaPrimitives.box(component_mass_kg, component_size),
 			str(component.get("name", category))))
+
+	# The payload (SR1.4): a box at its own seat, omitted at 0 g so default builds are bit-for-bit unchanged.
+	if payload_mass_g > 0.0:
+		var payload_kg := payload_mass_g / 1000.0
+		parts.append(PartMass.new(payload_kg, payload_seat_m(),
+			InertiaPrimitives.box(payload_kg, PAYLOAD_SIZE_M), "Payload"))
+
+	# The payload PART (PayloadPart): its own entry at its own seat under the belly, so it moves AUW, the
+	# centre of mass and the inertia tensor by exactly what it weighs and where it hangs. Separate from the
+	# lump above, which survey kits feed; a build that has both carries both.
+	if payload_part_mass_g() > 0.0:
+		var part_kg := PayloadPart.mass_kg(payload_part)
+		parts.append(PartMass.new(part_kg, payload_centre_m(),
+			InertiaPrimitives.box(part_kg, PayloadPart.size_m(payload_part)),
+			"Payload (%s)" % String(payload_part["name"])))
 
 	# THE HARNESS, and this is the block PW2 exists for. It was ONE 14 g lump at the origin — the
 	# budget's remainder, standing for wiring, connector, capacitor, solder, heat-shrink and straps,
@@ -1261,6 +1449,11 @@ func mass_parts() -> Array:
 				Harness.rod_diag_kg_m2(harness_motor_lead_kg, motor_lead_length_m,
 					lead_position),
 				"Motor lead %s" % motor_name))
+			for level in range(1, motors_per_arm()):
+				parts.append(PartMass.new(harness_motor_lead_kg, lead_position,
+					Harness.rod_diag_kg_m2(harness_motor_lead_kg, motor_lead_length_m,
+						lead_position),
+					"Motor lead %s lower" % motor_name))
 
 	# The capacitor, standing on the ESC's pads — the same seat and the same height StackMesh draws
 	# the board at, so the can is where the picture puts it. A real object with published body
@@ -1271,12 +1464,21 @@ func mass_parts() -> Array:
 			stack_position + Vector3(0.0, StackMesh.esc_centre_height_m(), 0.0),
 			InertiaPrimitives.box(harness_cap_kg, cap_size), "Capacitor"))
 
-	# What is genuinely everywhere: straps, tape, solder and heat-shrink, at the origin. The
-	# honest remainder rather than the entry that got forgotten, and — unlike the 14 g it replaces —
-	# AUTHORED at what those things weigh instead of being whatever a budget had left over.
-	var remainder_kg := Harness.REMAINDER_MASS_G / 1000.0
-	parts.append(PartMass.new(remainder_kg, Vector3.ZERO,
-		InertiaPrimitives.box(remainder_kg, ELECTRONICS_SIZE_M), "Harness remainder"))
+	# The battery straps, once the builder has chosen them: at the pack, which is where a strap is. The
+	# box is the pack's own (a strap wraps it); a hollow loop would differ by a rounding error at 2-5 g.
+	# Until a strap is chosen the default strap rides in the origin lump below, unchanged.
+	var strap_kg := harness.strap_pack_mass_g(self) / 1000.0
+	if strap_kg > 0.0:
+		parts.append(PartMass.new(strap_kg, battery_position,
+			InertiaPrimitives.box(strap_kg, battery_size_m()), "Battery straps"))
+
+	# What is genuinely everywhere: the sundries (solder, heat-shrink, tape, zip ties), at the origin,
+	# an explicit labelled estimate; plus the default strap while the builder has not chosen one. With
+	# the defaults this is the 5 g it always was, one entry, so every golden is bit-identical.
+	var remainder_kg := harness.origin_mass_g(self) / 1000.0
+	if remainder_kg > 0.0:
+		parts.append(PartMass.new(remainder_kg, Vector3.ZERO,
+			InertiaPrimitives.box(remainder_kg, ELECTRONICS_SIZE_M), "Harness remainder"))
 
 	# Prop guards, one ring at each motor — the P10a `as_part_mass` finally has a caller
 	# (§3.4 shipped in P10b). PartMass carries the guard's mass at the motor's plan position
@@ -1486,7 +1688,22 @@ func max_throttle_fraction() -> float:
 ## this ceiling draws at most its rated max_amps. Priced at the test voltage without sag it let a
 ## 6S pack (25.2 V fresh) drive 1404s rated 12 A to 29.5 A each at a "100%" motor ceiling.
 func motor_throttle_limit() -> float:
-	return supply_limit_for(4.0 * float(motor["specs"]["max_amps"]))
+	return supply_limit_for(float(motor_count()) * motor_rated_draw_a())
+
+
+## What ONE motor's amp rating means on this model: the DC draw of the motor on its own thrust-test
+## prop at 100% throttle on the test voltage (no sag). A rating is "this motor, this prop, this
+## voltage, flat out"; reading the catalog amps as a hard clamp instead made the ceiling bind
+## BELOW 100% on the very prop the rating was measured with, because the prop's aero k_q (a fixed
+## Q/T ratio) loads the est. Rm/Io motor 1.15-1.7x harder than the datasheet amps
+## (MOTOR_REBASELINE.md). So the motors' ceiling is exactly 1.0 on the rated prop at the test
+## voltage, as it was under the legacy law, and binds only on a prop that loads them harder.
+func motor_rated_draw_a() -> float:
+	var a := _dc_args()
+	if a.is_empty() or _k_q_at_test_prop <= 0.0:
+		return float(motor["specs"]["max_amps"])
+	return Fitting.dc_pack_draw_a(1.0, a[0], a[1], a[2], a[3], _k_q_at_test_prop,
+		float(motor["thrust_test"]["voltage_v"]), 0.0, 1.0)
 
 
 ## The motors' limit as their SPEC SHEET means it: max_amps at the motor's own test voltage, no sag
@@ -1494,7 +1711,7 @@ func motor_throttle_limit() -> float:
 ## the per-channel demand the ESC bench sweeps to — which describe the motor-and-prop pairing, not
 ## the pack it happens to be flown on. Flight uses `motor_throttle_limit`.
 func motor_bench_limit() -> float:
-	return throttle_limit_for(4.0 * float(motor["specs"]["max_amps"]))
+	return throttle_limit_for(float(motor_count()) * motor_rated_draw_a())
 
 
 ## The pack's maximum continuous discharge: capacity in amp-hours times its C-rating. The number
@@ -1512,7 +1729,7 @@ func pack_throttle_limit() -> float:
 	return supply_limit_for(pack_max_amps())
 
 
-## The throttle at which the four motors together draw `total_amps`. Current tracks shaft torque
+## The throttle at which every motor together draw `total_amps`. Current tracks shaft torque
 ## and torque goes as RPM^2, so the current at a throttle is quadratic in it — which is why this
 ## is a square root and not a ratio, and why an oversized prop or an undersized pack bites much
 ## harder than the headline numbers suggest.
@@ -1520,11 +1737,31 @@ func pack_throttle_limit() -> float:
 ## One expression, used by both limits, so the pack limit cannot end up meaning something subtly
 ## different from the motor limit that has been in the project since day one.
 func throttle_limit_for(total_amps: float) -> float:
-	# The arithmetic lives in Rust (rust/src/fitting.rs) — the current-limit expression, one
-	# copy in the codebase, and the part of the fitting pipeline the compiled core exists for.
 	# The BENCH form only (`motor_bench_limit`): a motor's max_amps at its own test voltage, which
 	# the spec-sheet T:W is quoted at on purpose. Every flight ceiling uses `supply_limit_for`.
-	return Fitting.throttle_limit_for(total_amps, 4.0 * effective_max_amps)
+	# One motor law: the throttle at which ONE motor on the DC model, straight off a pack at the
+	# thrust-test voltage with no sag, draws its share of `total_amps` (1.0 if it never gets there).
+	var a := _dc_args()
+	var n := float(motor_count())
+	if a.is_empty() or total_amps <= 0.0 or n <= 0.0:
+		return 1.0
+	if _bench_limits.has(total_amps):
+		return float(_bench_limits[total_amps])
+	var each := total_amps / n
+	var test_v := float(motor["thrust_test"]["voltage_v"])
+	var limit := 1.0
+	if Fitting.dc_pack_draw_a(1.0, a[0], a[1], a[2], a[3], a[4], test_v, 0.0, 1.0) > each:
+		var low := 0.0
+		var high := 1.0
+		for _i in 50:
+			var mid := (low + high) * 0.5
+			if Fitting.dc_pack_draw_a(mid, a[0], a[1], a[2], a[3], a[4], test_v, 0.0, 1.0) > each:
+				high = mid
+			else:
+				low = mid
+		limit = low
+	_bench_limits[total_amps] = limit
+	return limit
 
 
 ## The throttle a SUPPLY-side rating (the pack's, the ESC's) allows: the highest throttle at which
@@ -1540,7 +1777,7 @@ func throttle_limit_for(total_amps: float) -> float:
 ## Memoised per recompute: `rpm_at_throttle` reads the ceiling on every call, and peak_thrust asks
 ## it 400 times.
 func supply_limit_for(total_amps: float) -> float:
-	if total_amps <= 0.0 or effective_max_amps <= 0.0:
+	if total_amps <= 0.0 or _dc_args().is_empty():
 		return 1.0   # "no limit stated" — the unrated-part rule `limiting_component` relies on
 	if _throttle_limits.has(total_amps):
 		return float(_throttle_limits[total_amps])
@@ -1567,27 +1804,12 @@ func supply_limit_for(total_amps: float) -> float:
 ## fixed-point loop in `rpm_at_throttle` oscillates on a high-resistance pack — the Li-ion reads
 ## anywhere in its cycle after twelve steps, which is the divergence `thrust_at_throttle_n` warns of.
 func fresh_draw_at_a(throttle: float) -> float:
-	var rated := rated_rpm()
-	if rated <= 0.0 or throttle <= 0.0:
+	var a := _dc_args()
+	if a.is_empty() or throttle <= 0.0:
 		return 0.0
-	var rest_v := battery_model().resting_voltage_v()
-	var r := float(battery["specs"]["internal_r_ohm"])
-	var kv := float(motor["specs"]["kv"])
-	var t := clampf(throttle, 0.0, 1.0)
-	var low := 0.0
-	var high := rest_v / r if r > 0.0 else 4.0 * Fitting.current_at_rpm(t * kv * rest_v,
-		effective_max_amps, rated)
-	if r <= 0.0:
-		return high
-	for _i in 60:
-		var amps := (low + high) * 0.5
-		var demand := 4.0 * Fitting.current_at_rpm(t * kv * maxf(rest_v - amps * r, 0.0),
-			effective_max_amps, rated)
-		if demand > amps:
-			low = amps
-		else:
-			high = amps
-	return (low + high) * 0.5
+	return Fitting.dc_pack_draw_a(throttle, a[0], a[1], a[2], a[3], a[4],
+		battery_model().resting_voltage_v(), float(battery["specs"]["internal_r_ohm"]),
+		float(motor_count()))
 
 
 ## WHICH component is holding this build back, by name, with the ceiling it imposes.
@@ -1608,7 +1830,7 @@ func limiting_component() -> Dictionary:
 		{
 			"name": "motors",
 			"label": str(motor["name"]),
-			"amps": 4.0 * float(motor["specs"]["max_amps"]),
+			"amps": float(motor_count()) * motor_rated_draw_a(),
 			"throttle": motor_throttle_limit(),
 		},
 		{
@@ -1635,8 +1857,37 @@ func motor_model() -> MotorModel:
 	# MotorModel without this — the pre-P7 shared 0.03 s constant is gone; MotorModel's own
 	# fallback matches it identically so a probe that skips the derivation reproduces the
 	# old numbers rather than a silent zero.
-	return MotorModel.create_with_tau(float(motor["specs"]["kv"]), max_throttle_fraction(),
+	var mm := MotorModel.create_with_tau(float(motor["specs"]["kv"]), max_throttle_fraction(),
 		_tau_s())
+	if uses_dc_motor():
+		var a := _dc_args()
+		mm.set_dc(a[1], a[2], a[3], a[4])
+		# R1.4: the electromechanical response replaces the first-order lag on the DC model. J is the
+		# same J_rotor + J_blades P7 divided into tau; the current limit and braking mode are the
+		# ESC settings below. A build whose J cannot be computed keeps the P7 lag (identity).
+		var j_total := float(spin_up().get("j_total_kg_m2", 0.0)) if esc_dynamics else 0.0
+		if j_total > 0.0:
+			mm.set_dynamics(j_total, esc_current_limit_a(), ESC_ACTIVE_BRAKING)
+	return mm
+
+
+## R1.4: fly the electromechanical ESC/motor model instead of P7's first-order lag. ON by default since 2026-11-16. Set false
+## to get the lag back (identity: every pre-R1.4 golden reproduces bit for bit). Switching it on re-pinned the F7 trajectory
+## goldens and the reference plant alpha, re-based the SR4 250-vs-500 Hz energy bound onto the command-variance law, and moved
+## two catalog frames' yaw to a pilot trim. See REALISM_TRACKER.md R1.4.
+var esc_dynamics := true
+
+## R1.4 ESC setting: active braking (damped light). ESTIMATED default ON; the common FPV ESC default.
+const ESC_ACTIVE_BRAKING := true
+## R1.4 ESTIMATE, no data: the ESC's phase-current limit as a multiple of the motor's rated amps.
+## Real ESCs are rated near the motor's burst figure; 2x is a class-typical guess (1.5x slows a 500 deg/s roll step past its 100 ms pin). The limit never
+## clips below the commanded steady-state current (see MotorModel.esc_i_limit_a).
+const ESC_LIMIT_PER_RATED_AMPS := 2.0
+
+
+## ESC current limit per motor, A. 0 (no limit) when the motor lists no rated amps.
+func esc_current_limit_a() -> float:
+	return ESC_LIMIT_PER_RATED_AMPS * float(motor["specs"].get("max_amps", 0.0))
 
 
 ## The τ this build hands to MotorModel. Derived at the hover operating point when the build
@@ -1647,13 +1898,21 @@ func motor_model() -> MotorModel:
 func spin_up() -> Dictionary:
 	var prop_doc := PropellerDocument.from_catalog_prop(propeller)
 	var test_prop: Dictionary = catalog.get_part(motor["thrust_test"]["prop_id"])
-	var k_t_at_test_prop := PropellerModel.fit_k_t(float(motor["specs"]["max_thrust_g"]),
-		float(motor["specs"]["kv"]) * float(motor["thrust_test"]["voltage_v"]))
-	var k_q_at_test_prop := PropellerModel.fit_k_q(k_t_at_test_prop,
-		_prop_geometry(test_prop).diameter_m)
+	var fit := fit_rated_point(motor, test_prop)
+	var k_q_at_test_prop: float = float(fit["k_q"])
 	var omega_ref: float = _omega_hover_rad_s()
+	# The loaded rated rpm the k_t fit solved: the recovery's Omega_loaded, so R comes from the
+	# datasheet amps at the same rated point as k_t, not through the prop's aero k_q.
+	var omega_rated := 0.0 if dc_motor_params(motor).is_empty() \
+		else PropellerModel.rpm_to_rad_s(float(fit["rpm"]))
 	return MotorSpinUp.compute(motor, prop_doc, _spin_up_materials(), k_q, k_q_at_test_prop,
-		omega_ref)
+		omega_ref, omega_rated, _model_rm_ohm())
+
+
+## The winding resistance the flight model drives this motor with; 0 when it has no DC parameters.
+func _model_rm_ohm() -> float:
+	var p := dc_motor_params(motor)
+	return 0.0 if p.is_empty() else float(p[1])
 
 
 func _tau_s() -> float:
@@ -1666,22 +1925,27 @@ func _omega_hover_rad_s() -> float:
 	return PropellerModel.rpm_to_rad_s(operating_rpm())
 
 
-## The RPM this aircraft is judged at: hover if it hovers, rated if it does not.
+## The RPM this aircraft is judged at: hover if it hovers, flat out if it does not.
 ##
-## rated_rpm() is the RPM at max throttle at the test voltage. Multiply by hover_throttle when the
-## build actually hovers so the linearisation lands where a stick input actually operates; fall
-## back to rated_rpm otherwise, since 0.5 · rated is the wrong number when the aircraft cannot
-## hover at all.
+## THE LOADED RPM ON THE DC MODEL (2026-11-03). It used to be rated_rpm() x hover_throttle(), which
+## was exact while rpm was linear in throttle off Kv x V. Under the DC law it is not: rpm/Kv =
+## duty x V - I x Rm, and k_t is now fitted at the LOADED rated rpm, so Kv x V x hover_throttle
+## sat ~19% above the rpm whose thrust actually holds the aircraft up (reference: 7840 vs 6590 rpm).
+## Now it is `rpm_at_throttle(hover_throttle())`, the rpm whose k_t w^2 IS the hover thrust; and,
+## for a build that cannot hover, the rpm at its throttle ceiling (`reachable_rpm`), since 0.5 x
+## anything is the wrong number when the aircraft cannot hover at all.
 ##
 ## Public and named because P10e's thrust-distribution overlay needs the SAME operating point the
 ## spin-up linearisation uses. Two definitions of "the RPM this drone sits at" would let the
-## overlay draw a blade loading the τ nobody flies, and the disagreement would be invisible —
-## both numbers are plausible and neither is labelled.
+## overlay draw a blade loading the tau nobody flies, and the disagreement would be invisible —
+## both numbers are plausible and neither is labelled. Falls back to rated_rpm() only for a build
+## with no DC model at all (no k_q), where there is no loaded rpm to solve.
 func operating_rpm() -> float:
-	var rated := rated_rpm()
+	if _dc_args().is_empty():
+		return rated_rpm()
 	if not can_hover():
-		return rated
-	return rated * hover_throttle()
+		return reachable_rpm()
+	return rpm_at_throttle(hover_throttle())
 
 
 ## The static thrust the fitted blade makes at each annulus of the solve, at `operating_rpm()`.
@@ -1697,7 +1961,7 @@ func thrust_distribution() -> PackedFloat64Array:
 	var geometry := prop_geometry()
 	return BemtModel.thrust_distribution(
 		air.kgm3(), geometry.diameter_m, geometry.pitch_m, geometry.blades,
-		operating_rpm(), blade_chord(), guard_closure)
+		operating_rpm(), blade_chord(), guard_closure, blade_twist())
 
 
 ## The per-rev orders the airframe is excited at, name → multiples of one revolution.
@@ -1757,15 +2021,353 @@ func battery_model() -> BatteryModel:
 		str(battery["specs"].get("chemistry", BATTERY_DEFAULT_CHEMISTRY))
 	)
 
-func build_drone_core() -> DroneCore:
+## The three powertrain constants of ONE plan-position thruster, with a coaxial pair lumped into
+## it: thrust is the pair's rotor-equivalents, reaction torque and current are each rotor's, summed
+## (motors_per_arm times one). The lower rotor's reduced thrust does not reduce its torque or
+## current (it still turns the same RPM). For a quad all three are exactly the single motor's.
+func lumped_k_t() -> float:
+	return k_t * (thrust_rotor_equivalents() / 4.0)
+
+
+func lumped_k_q() -> float:
+	return k_q * float(motors_per_arm())
+
+
+func lumped_max_amps() -> float:
+	return effective_max_amps * float(motors_per_arm())
+
+
+## The motor model of the lumped thruster `build_drone_core` flies: `motor_model()`, with its current
+## scaled by the motors on the arm position (a coaxial pair draws twice one motor's current at the
+## same rpm). Exactly `motor_model()` for a quad.
+func lumped_motor_model() -> MotorModel:
+	var mm := motor_model()
+	mm.set_dc_count(float(motors_per_arm()))
+	return mm
+
+
+## SR1 FIELD PHYSICS: what the sim adds to a core so a long flight is believable. Every number here
+## is tagged: "estimated" until a measurement replaces it, and every one is a plain field or key a
+## caller can override. Items are switchable one by one (option keys below) so each can be shown to
+## matter: a test that turns an item off must see the flight change.
+##
+## Avionics: constant electrical power of everything that is not a motor, by size class of the
+## aircraft (prop diameter) and by what is fitted. Estimated from typical board and module
+## consumption (flight controller 3.3-5 V at 100-300 mA; analogue VTX 0.6-3 W; HD VTX 5-9 W);
+## no measured per-part table is in the repo.
+const AVIONICS_W := {
+	"small": {"fc": 0.8, "receiver": 0.3, "vtx": 1.5, "camera": 0.8, "gps": 0.4},    # prop <= 3 in
+	"mid":   {"fc": 1.2, "receiver": 0.5, "vtx": 5.0, "camera": 1.5, "gps": 0.5},    # 3-6 in
+	"large": {"fc": 1.5, "receiver": 0.5, "vtx": 6.0, "camera": 2.0, "gps": 0.6},    # > 6 in
+}
+## Extra constant payload power (gimbal camera, RTK, radios, vision sensors), W. A FIELD, default 0.
+## SR1.1: separate from the avionics table (it is not a board or a VTX; it is whatever is bolted on), editable,
+## tagged ESTIMATED. The default is 0 W for every size class because the catalog has no payload part to read a
+## figure from; a reference or a user sets it (the Mavic 3M reference carries 12 W, an estimate, not tuned to
+## its published flight time). Reaches the powertrain as constant power beside avionics, so a sagging pack
+## draws more amps for it.
+const PAYLOAD_W_DEFAULT := {"small": 0.0, "mid": 0.0, "large": 0.0}
+var payload_w := 0.0
+
+## SR1.8. Capacity lost to cycling, fraction of rated (0 = a new pack). A FIELD, default 0, tagged ESTIMATED: no
+## cycle data is wired, so the builder states the age. Reaches the pack through `apply_field_physics`.
+var pack_fade_fraction := 0.0
+
+## Payload MASS and POSITION (a nose gimbal, a belly sensor), fields beside the electrical load. Default 0 g, so
+## nothing moves unless the builder fits one. Tagged ESTIMATED: the catalog has no payload part, so mass, size
+## and seat are the builder's numbers. Position is body frame metres from the frame origin (nose = -Z, up = +Y);
+## the default seat is on the nose, half an arm length forward and slightly below the plate. The part goes into
+## `mass_parts()` as a box, so the centre of mass, the weight and the inertia tensor all move through the one
+## parallel-axis step (no second copy of the arithmetic).
+const PAYLOAD_SIZE_M := Vector3(0.05, 0.05, 0.05)
+var payload_mass_g := 0.0
+var payload_position_m := Vector3.INF   # INF = "use the nose seat"
+
+## Apply a class payload (DroneClass.payload_for): sets the electrical load and the mass fields.
+func apply_class_payload(payload: Dictionary) -> void:
+	payload_w = float(payload.get("w", 0.0))
+	payload_mass_g = float(payload.get("mass_g", 0.0))
+	_recompute()
+
+
+func payload_seat_m() -> Vector3:
+	if payload_position_m.is_finite():
+		return payload_position_m
+	return Vector3(0.0, -0.02, -0.5 * arm_m)
+
+
+## THE PAYLOAD PART (Project.payload, PayloadPart): a box on a hook, gimbal or plate, hung under the belly of
+## whatever airframe this is. `{}` is none. It is separate from the lump above, which survey kits and the
+## class payloads still feed: both can be present and the aircraft carries BOTH (`total_payload_mass_g`),
+## each its own entry in `mass_parts()`, so nothing is counted twice and nothing is dropped.
+var payload_part: Dictionary = {}
+
+
+## Fits the payload a project saved (`{kind, mass_g?, size_mm?}`, PayloadPart.resolve) and recomputes the mass
+## properties. `{}` removes it.
+func set_payload_part(saved: Dictionary) -> void:
+	payload_part = PayloadPart.resolve(saved)
+	_recompute()
+
+
+## The payload part's mass, grams. Zero when none is fitted.
+func payload_part_mass_g() -> float:
+	return float(payload_part.get("mass_g", 0.0))
+
+
+## Everything the aircraft carries as payload: the class/survey lump plus the payload part. This is the
+## figure the "plus" in AUW is made of, stated once.
+func total_payload_mass_g() -> float:
+	return payload_mass_g + payload_part_mass_g()
+
+
+## The mean of the four motor positions in the horizontal plane (x, z), metres: where the thrust acts on
+## average. A payload centred here shifts the centre of mass fore-aft and sideways by nothing.
+func thrust_centroid_xz_m() -> Vector2:
+	var sum := Vector2.ZERO
+	for name in MotorLayout.MOTOR_NAMES:
+		var p := MotorLayout.motor_position(name, arm_m)
+		sum += Vector2(p.x, p.z)
+	return sum / float(MotorLayout.MOTOR_NAMES.size())
+
+
+## The airframe's own solid bodies as boxes in body axes, [{name, centre, size}]: both centre plates, the
+## pack, the two stack boards and every fitted optional component, each where mass_parts() weighs it.
+## The payload hangs below the lowest of these, and the tests ask this list whether anything overlaps it.
+## Motors and props are not here: they sit at the arm tips in the y = 0 plane and the payload is always
+## below the plates, so they cannot reach it.
+func body_boxes() -> Array:
+	var boxes: Array = []
+	var mounts := mount_points()
+	var side := MountLayout.centre_plate_side_m(arm_m)
+	var t := plate_thickness_m()
+	var stack := MountLayout.by_id(mounts, "stack")
+	var top := MountLayout.by_id(mounts, "strap_top")
+	var plate_size := Vector3(side, t, side)
+	# The bottom plate's UPPER face is the stack's seat; the plate hangs below it.
+	boxes.append({"name": "Bottom plate", "centre": Vector3(0.0, stack.position.y - t * 0.5, 0.0), "size": plate_size})
+	boxes.append({"name": "Top plate", "centre": Vector3(0.0, top.position.y - t * 0.5, 0.0), "size": plate_size})
+	boxes.append({"name": "Pack", "centre": battery_seat()["position"], "size": battery_size_m()})
+	boxes.append({"name": "Flight controller", "centre": stack.position + Vector3(0.0, StackMesh.fc_centre_height_m(), 0.0),
+		"size": StackMesh.size_m(fc_mount_pattern())})
+	boxes.append({"name": "ESC", "centre": stack.position + Vector3(0.0, StackMesh.esc_centre_height_m(), 0.0),
+		"size": StackMesh.size_m(esc_mount_pattern())})
+	for category in OPTIONAL_COMPONENTS:
+		if components.has(category):
+			boxes.append({"name": category, "centre": component_centre_m(category, mounts),
+				"size": component_size_of(components[category])})
+	return boxes
+
+
+## The y of the lowest face among `body_boxes()`.
+func lowest_body_y_m() -> float:
+	var low := INF
+	for b in body_boxes():
+		low = minf(low, (b["centre"] as Vector3).y - (b["size"] as Vector3).y * 0.5)
+	return low
+
+
+## The y of the lowest point of the whole aircraft: the payload's underside when one hangs, else the lowest body part.
+func lowest_point_y_m() -> float:
+	var low := lowest_body_y_m()
+	if not payload_part.is_empty():
+		low = minf(low, payload_centre_m().y - PayloadPart.size_m(payload_part).y * 0.5)
+	return low
+
+
+## How high the centre of mass is above the lowest point, metres: what the sim rests the aircraft at on the ground.
+func rest_height_m() -> float:
+	return mass_properties.com_m.y - lowest_point_y_m()
+
+
+## Where the payload's mount starts, metres in body axes: on the thrust centroid, on the underside of the
+## lowest body part. ZERO with no payload.
+func payload_attach_m() -> Vector3:
+	if payload_part.is_empty():
+		return Vector3.ZERO
+	var c := thrust_centroid_xz_m()
+	return Vector3(c.x, lowest_body_y_m(), c.y - payload_fore_m())
+
+
+## How far the payload may slide fore or aft of the thrust centroid, metres: the box stays within the front-to-rear
+## motor span of THIS frame (the front motor's |z| is the half-span, MotorLayout.motor_position on this arm), so
+## the half-length of the box is taken off it. ZERO with no payload, and zero for a box as long as the span.
+func payload_fore_limit_m() -> float:
+	if payload_part.is_empty():
+		return 0.0
+	var half_span := absf(MotorLayout.motor_position("M2", arm_m).z)
+	return maxf(0.0, half_span - PayloadPart.size_m(payload_part).z * 0.5)
+
+
+## The payload's fore-aft slide actually applied, metres, positive toward the nose (-Z): the saved figure held
+## to the frame's limit, so a payload saved on a long frame and fitted to a short one cannot hang off the end.
+func payload_fore_m() -> float:
+	if payload_part.is_empty():
+		return 0.0
+	var lim := payload_fore_limit_m()
+	return clampf(float(payload_part.get("fore_mm", 0.0)) / 1000.0, -lim, lim)
+
+
+## The payload box's centre: the attach point, then the mount's gap, then half the box's height further
+## down. ZERO with no payload.
+func payload_centre_m() -> Vector3:
+	if payload_part.is_empty():
+		return Vector3.ZERO
+	var attach := payload_attach_m()
+	var size := PayloadPart.size_m(payload_part)
+	return attach - Vector3(0.0, PayloadPart.mount_gap_m(payload_part) + size.y * 0.5, 0.0)
+
+
+func payload_mass_breakdown() -> Dictionary:
+	return {"g": payload_mass_g, "position_m": payload_seat_m(), "tag": "estimated", "edited": payload_mass_g != 0.0 or payload_position_m.is_finite()}
+
+
+## Pitch torque about the centre of mass if all four motors share the hover thrust equally, N*m about +X (positive
+## = nose-up by the physics.md convention, so a nose-heavy aircraft reads negative). A balanced build reads 0. The
+## mixer has to cancel this with a front/rear thrust difference; `hover_pitch_trim_thrust_delta_n` is that difference.
+## Uses MotorLayout.thrust_torque with the composite centre of mass, the same call the sim makes.
+func hover_pitch_trim_nm() -> float:
+	var each := weight_n() / 4.0
+	var tau := Vector3.ZERO
+	for name in MotorLayout.MOTOR_NAMES:
+		tau += MotorLayout.thrust_torque(name, each, arm_m, mass_properties.com_m)
+	return tau.x
+
+
+## Front-minus-rear thrust difference per motor (N) that cancels `hover_pitch_trim_nm`: front motors carry +delta/2,
+## rear -delta/2, so the extra torque about +X is 2 * d * delta with d the motor's fore/aft distance.
+func hover_pitch_trim_thrust_delta_n() -> float:
+	var d: float = absf(MotorLayout.motor_position("M2", arm_m).z)
+	return -hover_pitch_trim_nm() / (2.0 * d)
+
+
+## The payload load as a labelled field: value, source tag, class default and whether it was edited.
+func payload_breakdown() -> Dictionary:
+	var default_w: float = PAYLOAD_W_DEFAULT[avionics_size_class()]
+	return {"w": payload_w, "tag": "estimated", "default_w": default_w, "edited": not is_equal_approx(payload_w, default_w)}
+
+
+func payload_load_w() -> float:
+	return maxf(payload_w, 0.0)
+
+
+## Everything that draws power and is not a motor: the avionics parts plus the payload.
+func non_motor_load_w() -> float:
+	return avionics_w() + payload_load_w()
+
+func avionics_size_class() -> String:
+	var d_in := float(propeller["specs"]["diameter_inches"])
+	return "small" if d_in <= 3.0 else ("mid" if d_in <= 6.0 else "large")
+
+
+## The non-motor load by part, W, each tagged. A part's own `specs.power_w` wins over the class default.
+func avionics_breakdown() -> Dictionary:
+	var table: Dictionary = AVIONICS_W[avionics_size_class()]
+	var out := {}
+	out["fc"] = {"w": float(fc.get("specs", {}).get("power_w", table["fc"])), "tag": "estimated"}
+	for cat in ["receiver", "vtx", "camera", "gps"]:
+		if not components.has(cat):
+			continue
+		var c: Variant = components[cat]
+		if (c is String and c == "") or (c is Dictionary and c.is_empty()):
+			continue
+		var specs: Dictionary = c.get("specs", {}) if c is Dictionary else {}
+		out[cat] = {"w": float(specs.get("power_w", table[cat])), "tag": "estimated"}
+	return out
+
+
+func avionics_w() -> float:
+	var total := 0.0
+	for k in avionics_breakdown():
+		total += float(avionics_breakdown()[k]["w"])
+	return total
+
+
+## ESC conduction resistance (ohm) and switching loss fraction. Estimated: Rds(on) scales inversely
+## with the board's continuous rating (about 4 mohm at 35 A per channel: two FETs plus traces); the
+## switching loss is a flat fraction of motor input power. `specs.r_on_ohm` / `specs.sw_loss_frac`
+## on the part win. Not measured; the MQTB held-out test bounds the sum of ESC and motor error.
+const ESC_R_OHM_AMP := 0.14
+const ESC_SW_LOSS_FRAC := 0.015
+
+func esc_r_ohm() -> float:
+	var specs: Dictionary = esc.get("specs", {})
+	if specs.has("r_on_ohm"):
+		return float(specs["r_on_ohm"])
+	return ESC_R_OHM_AMP / maxf(esc_continuous_a(), 5.0)
+
+
+func esc_sw_loss_frac() -> float:
+	return float(esc.get("specs", {}).get("sw_loss_frac", ESC_SW_LOSS_FRAC))
+
+
+## Copper / stator-iron / bell split of a catalog motor's mass, ESTIMATED (outrunner class-typical):
+## copper 20 %, stator iron incl. base and shaft 40 %, bell from the part's own bell_mass_fraction.
+func motor_thermal_masses_g() -> Dictionary:
+	var m := float(motor.get("mass_g", 30.0))
+	var specs: Dictionary = motor.get("specs", {})
+	return {
+		"mass_g": m, "copper_g": 0.20 * m, "stator_g": 0.40 * m,
+		"bell_g": float(specs.get("bell_mass_fraction", 0.4)) * m,
+		"stator_d_mm": float(specs.get("stator_diameter_mm", 22.0)),
+		"stator_h_mm": float(specs.get("stator_height_mm", 7.0)),
+	}
+
+
+## Applies the field-physics items to a core. `opts` keys (all default true unless stated):
+## avionics, esc, thermal, battery; pack_temp_c (default 25), ambient_c (default: the air's).
+func apply_field_physics(core: DroneCore, opts: Dictionary = {}) -> void:
+	var pt := core.powertrain
+	# SR1 ground effect: off unless a caller that has a ground asks for it ("ground_effect": true).
+	core.ground_effect_enabled = bool(opts.get("ground_effect", false))
+	core.ground_y_m = float(opts.get("ground_y_m", 0.0))
+	if opts.get("avionics", true):
+		pt.avionics_w = avionics_w()
+	if opts.get("payload", true):
+		pt.avionics_w += payload_load_w()
+	if opts.get("esc", true):
+		var mm := pt.motor_model
+		mm.esc_r_ohm = esc_r_ohm()
+		mm.esc_sw_frac = esc_sw_loss_frac()
+	if opts.get("battery", true):
+		pt.battery.enable_field_realism(float(opts.get("pack_temp_c", 25.0)))
+		pt.battery.fade_fraction = clampf(pack_fade_fraction, 0.0, 0.95)
+		# A pack part may publish its own delivered/rated capacity at 1C (SR1.7); it replaces the chemistry constant.
+		if battery["specs"].has("delivered_1c_factor"):
+			pt.battery.delivered_1c_factor = float(battery["specs"]["delivered_1c_factor"])
+	if opts.get("thermal", true) and dc_motor_params(motor).size() > 0:
+		var f := motor_thermal_masses_g()
+		pt.set_thermal(f["mass_g"], f["copper_g"], f["stator_g"], f["bell_g"], f["stator_d_mm"],
+			f["stator_h_mm"], float(opts.get("ambient_c", air.temperature_c)))
+
+
+func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
 	var geometry := _prop_geometry(propeller)
-	var core := DroneCore.new(mass_properties, motor_model(), arm_m, k_t, k_q, battery_model(),
-		effective_max_amps, rated_rpm(), drag_coefficient,
+	# A coaxial pair is flown as ONE thruster at its plan position (the sim has four): see
+	# lumped_k_t / lumped_k_q / lumped_max_amps. FrameBench and RateTune's plant read the SAME
+	# three, so the gains are derived for the aircraft the sim flies. All exactly the single-motor
+	# values for a quad.
+	var core := DroneCore.new(mass_properties, lumped_motor_model(), arm_m, lumped_k_t(), lumped_k_q(),
+		battery_model(), lumped_max_amps(), rated_rpm(), drag_coefficient,
 		pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, gyro(), geometry.pitch_m,
-		air.kgm3(), blade_chord(), guard_closure)
+		air.kgm3(), blade_chord(), guard_closure, blade_twist())
+	core.drag_axes = drag_axes
+	# A payload hangs below everything, so an aircraft that cannot lift it must sit ON it, not sink through the
+	# floor (and into the sim's crash-and-respawn). Opt-in: no payload leaves the core exactly as it was.
+	core.rest_height_m = rest_height_m()
+	core.ground_contact_enabled = not payload_part.is_empty()
 	# The aircraft the sim flies is the aircraft the builder configured, including a spin map
 	# Lothal has warned about: design §5.3 — fly it badly, do not refuse it.
 	core.config = config
+	# `rear_thrust_loss` in `field_opts` turns the SR1.5 thrust-loss form on for THIS core without touching
+	# the Build, so a free-flight caller (the interactive sim) can fly it while every harness, mission and
+	# golden that builds from the same Build keeps the mean power factor it was frozen with.
+	if bool(field_opts.get("rear_thrust_loss", rear_thrust_loss_in_sim)):
+		core.powertrain.apply_rear_thrust_loss(rotor_interference_loss if motor_count() >= 4 else 0.0)
+	else:
+		core.powertrain.set_interference_loss(rotor_interference_loss if motor_count() >= 4 else 0.0)
+	if not field_opts.get("off", false):
+		apply_field_physics(core, field_opts)
 	return core
 
 ## Electrical frequency is per POLE PAIR, not per pole — a 14-pole motor turns through
@@ -1782,8 +2384,46 @@ func pole_pairs() -> float:
 func all_up_weight_g() -> float:
 	return mass_properties.total_mass_kg * 1000.0
 
+## The pack's own mass, as the catalogue gives it (the Design Space battery callout reads this).
+func battery_mass_g() -> float:
+	return float(battery["mass_g"])
+
+
+## The frame's mass with any designer edit applied (`set_frame_edit` refits `frame`), as the mass
+## properties use it (the Design Space frame callout reads this).
+func frame_mass_g() -> float:
+	return float(frame["mass_g"])
+
+
+## Thrust-to-weight IN THE AIR: the peak thrust the pack can actually reach (sag and the current
+## cap included, `peak_thrust`) over the weight, where `thrust_to_weight` is the bench figure at
+## nominal volts. The same ratio `pack_sag` and `cannot_hover` carry as `reachable_twr`; the Design
+## Space's readout mark for a current-capped build reads it from here.
+func reachable_thrust_to_weight() -> float:
+	return float(peak_thrust()["thrust_n"]) / weight_n()
+
+
 func weight_n() -> float:
 	return mass_properties.total_mass_kg * GRAVITY_MPS2
+
+## Motors on each arm position: 2 for a coaxial pair (frame specs `motors_per_arm`), 1 for every
+## other frame. Clamped to at least 1 so a malformed catalog entry cannot zero the thrust.
+func motors_per_arm() -> int:
+	return maxi(int(frame.get("specs", {}).get("motors_per_arm", 1)), 1)
+
+
+## Every motor on the aircraft: the plan positions times the motors on each.
+func motor_count() -> int:
+	return MotorLayout.MOTOR_NAMES.size() * motors_per_arm()
+
+
+## Thrust of the whole aircraft in units of one motor's thrust. A quad is exactly 4.0. In a coaxial
+## pair the lower rotor works in the upper rotor's wake and gives only COAXIAL_LOWER_ROTOR_THRUST of
+## an isolated rotor's thrust at the same RPM. Current is NOT scaled the same way: both motors draw
+## their full share (see motor_count), which is what makes coaxial inefficient.
+func thrust_rotor_equivalents() -> float:
+	return 4.0 * (1.0 + COAXIAL_LOWER_ROTOR_THRUST * float(motors_per_arm() - 1))
+
 
 ## Quoted at NOMINAL pack voltage, deliberately. This is the bench figure — the same
 ## convention every manufacturer thrust table and every spec sheet uses, and the one
@@ -1804,14 +2444,19 @@ func weight_n() -> float:
 ## builder finds out that the bench figure is not the flying figure. Naming the gap is worth more
 ## than hiding it inside a single number that then explains nothing.
 func max_total_thrust_n() -> float:
-	return 4.0 * PropellerModel.thrust_n(k_t, max_rpm_at_nominal())
+	return thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, max_rpm_at_nominal())
 
 
 ## The RPM behind the bench figure above: KV at nominal volts, capped by what the motors' own
 ## current limit lets them reach. Factored out because top_speed_kmh() asks the same question at a
 ## non-zero airspeed, and two spellings of one RPM ceiling is one edit away from two answers.
 func max_rpm_at_nominal() -> float:
-	return float(motor["specs"]["kv"]) * float(battery["specs"]["nominal_v"]) * motor_bench_limit()
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	# Loaded rpm on the DC model at the bench limit, straight off nominal volts (no sag).
+	return Fitting.dc_rpm_at_throttle(motor_bench_limit(), 1.0, a[0], a[1], a[2], a[3], a[4],
+		float(battery["specs"]["nominal_v"]), 0.0, 1.0)
 
 func thrust_to_weight() -> float:
 	return max_total_thrust_n() / weight_n()
@@ -1823,7 +2468,15 @@ func thrust_to_weight() -> float:
 ## it is why hover is solved by bracketing rather than by iterating a fixed point — the
 ## fixed point diverges on exactly the packs the catalog includes to be interesting.
 func thrust_at_throttle_n(throttle: float, open_circuit_v: float = AT_NOMINAL) -> float:
-	return 4.0 * PropellerModel.thrust_n(k_t, rpm_at_throttle(throttle, open_circuit_v))
+	return _thrust_at_throttle_capped_n(throttle, max_throttle_fraction(), open_circuit_v)
+
+
+## `thrust_at_throttle_n` with the throttle ceiling passed in. peak_thrust and hover_throttle ask
+## ~460 throttles per call; re-deriving the ceiling (three limit chains) each time was most of
+## their cost once every motor went onto the DC law. Same answer, computed once per call.
+func _thrust_at_throttle_capped_n(throttle: float, cap: float, open_circuit_v: float) -> float:
+	return thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t,
+		_rpm_at_throttle_capped(throttle, cap, open_circuit_v))
 
 ## Steady-state RPM at a throttle command. RPM and pack sag depend on each other, but the
 ## loop converges quickly: more sag means less RPM means less current means less sag.
@@ -1835,19 +2488,200 @@ func resolve_open_circuit_v(open_circuit_v: float) -> float:
 	return open_circuit_v
 
 
-func rpm_at_throttle(throttle: float, open_circuit_v: float = AT_NOMINAL) -> float:
-	# The 12-iteration sag fixed point lives in Rust (rust/src/fitting.rs) — it is the same
-	# convergence Powertrain reaches dynamically by integrating the lag.
-	var kv: float = float(motor["specs"]["kv"])
-	var rest_v := resolve_open_circuit_v(open_circuit_v)
-	var internal_r: float = float(battery["specs"]["internal_r_ohm"])
-	return Fitting.rpm_at_throttle(throttle, max_throttle_fraction(), kv, rest_v,
-		internal_r, effective_max_amps, rated_rpm())
+## The one motor law (owner decision 2026-11-03): EVERY motor draws current from the DC model --
+## Kv, Rm, Io and the prop's torque. The legacy rated-amps law and the `specs.current_model == "dc"`
+## gate that kept the 16 presets on it are retired. A motor record that carries Rm and Io (all
+## presets, designer motors) uses them; one that does not (a Lab-form custom motor) gets the same
+## est. values the preset table was derived from, off its stator size and KV. This is false only
+## for a motor with no stator size to derive from, which the custom-motor validator already rejects.
+func uses_dc_motor() -> bool:
+	return not _dc_args().is_empty()
 
-## Current drawn by one motor at a given RPM — see DroneCore.current_at_rpm, which this
-## must agree with exactly, or the HUD's numbers and the flight model's numbers diverge.
-func current_at_rpm(rpm: float) -> float:
-	return Fitting.current_at_rpm(rpm, effective_max_amps, rated_rpm())
+
+static var _motor_cfg: MotorConfigs = null
+
+
+## The DC model's arguments for this build's motor and prop, in Fitting's order: kv, rm, io, io_v, k_q.
+## Empty when there is no k_q or no way to know Rm and Io.
+func _dc_args() -> Array:
+	if k_q <= 0.0:
+		return []
+	var p := dc_motor_params(motor)
+	if p.is_empty():
+		return []
+	return p + [k_q]
+
+
+## A motor record's DC parameters, [kv, rm, io, io_v]: its own Rm/Io when it carries them, else the
+## est. values the preset table was derived from, off its stator size and KV. Empty when there is
+## nothing to derive from. Static because the k_t fit (`fit_rated_point`) needs them before any
+## Build exists — ThrustValidation and MotorPlausibility fit a motor with no frame or pack.
+static func dc_motor_params(m: Dictionary) -> Array:
+	var sp: Dictionary = m.get("specs", {})
+	var kv := float(sp.get("kv", 0.0))
+	var rm := float(sp.get("rm_ohm", 0.0))
+	var io := float(sp.get("io_a", 0.0))
+	var io_v := float(sp.get("io_voltage_v", 0.0))
+	if rm <= 0.0 or not sp.has("io_a") or io_v <= 0.0:
+		if _motor_cfg == null:
+			_motor_cfg = MotorConfigs.load_default()
+		io_v = float(m.get("thrust_test", {}).get("voltage_v", 0.0))
+		var d := _motor_cfg.derive_stator(float(sp.get("stator_diameter_mm", 0.0)),
+			float(sp.get("stator_height_mm", 0.0)), kv, io_v)
+		if d.is_empty():
+			return []
+		rm = float(d["rm_ohm"])
+		io = float(d["io_a"])
+	return [kv, rm, io, io_v]
+
+
+## The motor's thrust coefficient on its own test prop, fitted at the LOADED rated point, plus that
+## point: {k_t, k_q, rpm}. A thrust table is "this motor, this prop, this voltage, flat out": the
+## datasheet thrust happens at the rpm the motor actually reaches under that prop's torque, not at
+## the no-load Kv x V. Fitting at Kv x V (the pre-2026-11-03 fit) put full-throttle thrust at
+## 0.67-0.79x the datasheet once the DC model solved the real, lower rpm (MOTOR_REBASELINE.md).
+##
+## Solved jointly with the prop torque: k_q is the fixed aero multiple of k_t, so each k_t moves
+## the load, which moves the loaded rpm, which moves k_t. Fixed-point iteration on
+## k_t = T / omega_loaded(k_q(k_t))^2; it settles in a handful of steps because the torque at the
+## fitted point is k_q w^2 = (k_q/k_t) T, independent of w. No sag: the spec-sheet form, like
+## `motor_rated_draw_a`. A motor with no DC parameters keeps the no-load fit.
+##
+## MEMOISED: `_recompute` and every `spin_up()` (so every `motor_model()`) ask for it, and each solve is
+## up to 100 operating-point bisections. Uncached it pushed the full suite past its 1200 s watchdog.
+## The key is every input the solve reads, so an edited motor (the designer) gets a fresh fit.
+static var _rated_fit_cache: Dictionary = {}
+
+static func fit_rated_point(m: Dictionary, test_prop: Dictionary) -> Dictionary:
+	var sp: Dictionary = m.get("specs", {})
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [sp.get("kv"), sp.get("rm_ohm"), sp.get("io_a"),
+		sp.get("io_voltage_v"), sp.get("stator_diameter_mm"), sp.get("stator_height_mm"),
+		sp.get("max_thrust_g"), m.get("thrust_test", {}).get("voltage_v"),
+		test_prop.get("part_id", test_prop.get("specs", {}).get("diameter_inches")), m.has("specs")]
+	if _rated_fit_cache.has(key):
+		return (_rated_fit_cache[key] as Dictionary).duplicate()
+	var fit := _fit_rated_point_uncached(m, test_prop)
+	_rated_fit_cache[key] = fit
+	return fit.duplicate()
+
+
+static func _fit_rated_point_uncached(m: Dictionary, test_prop: Dictionary) -> Dictionary:
+	# k_t AND k_q come from the same blade-element integral on the test prop (2026-11-04), so they
+	# are consistent: hover figure of merit is an output of the prop, not of a datasheet table.
+	# The datasheet `max_thrust_g` / `thrust_test` stay as a REFERENCE (thrust_validation reports
+	# the gap); they no longer set k_t. `rpm` is the loaded DC operating point flat out at the
+	# test voltage on that prop.
+	var v := float(m["thrust_test"]["voltage_v"])
+	var kv := float(m["specs"]["kv"])
+	var doc := PropellerDocument.from_catalog_prop(test_prop)
+	var kt := doc.static_k_t()
+	var q_over_t := doc.torque_to_thrust_m()
+	var kq := PropellerModel.fit_k_q(kt, q_over_t)
+	var rpm := kv * v
+	var p := dc_motor_params(m)
+	if not p.is_empty() and kt > 0.0:
+		var r := float(MotorModel.operating_point(v, p[0], p[1], p[2], p[3], kq)["rpm"])
+		if r > 0.0:
+			rpm = r
+	return {"k_t": kt, "k_q": kq, "rpm": rpm}
+
+
+## What the DATASHEET thrust figure alone would imply, kept as a REFERENCE (2026-11-04). It never
+## drives k_t: `fit_rated_point` takes k_t and k_q from the test prop's blade-element integral.
+## This is the old fit (k_t = datasheet thrust / w^2 at the loaded rated rpm, solved with k_q tied
+## to that k_t) and exists so the typed figure can be compared with the model's own and shown
+## beside it: {k_t, rpm, thrust_g} are the datasheet's; `model_thrust_g` is what the model makes
+## the same prop and motor produce flat out at the test voltage.
+static func datasheet_reference(m: Dictionary, test_prop: Dictionary) -> Dictionary:
+	var thrust_g := float(m.get("specs", {}).get("max_thrust_g", 0.0))
+	var v := float(m.get("thrust_test", {}).get("voltage_v", 0.0))
+	var kv := float(m.get("specs", {}).get("kv", 0.0))
+	var model := fit_rated_point(m, test_prop)
+	var model_g := PropellerModel.thrust_n(float(model["k_t"]), float(model["rpm"])) / GRAVITY_MPS2 * 1000.0
+	var out := {"k_t": 0.0, "rpm": 0.0, "thrust_g": thrust_g, "model_thrust_g": model_g}
+	if thrust_g <= 0.0 or v <= 0.0 or kv <= 0.0:
+		return out
+	var q_over_t := PropellerDocument.from_catalog_prop(test_prop).torque_to_thrust_m()
+	var rpm := kv * v
+	var kt := PropellerModel.fit_k_t(thrust_g, rpm)
+	var p := dc_motor_params(m)
+	if not p.is_empty():
+		for _i in 100:
+			var r := float(MotorModel.operating_point(v, p[0], p[1], p[2], p[3],
+				PropellerModel.fit_k_q(kt, q_over_t))["rpm"])
+			if r <= 0.0:
+				break
+			var next_kt := PropellerModel.fit_k_t(thrust_g, r)
+			rpm = r
+			var done := absf(next_kt - kt) <= 1e-10 * next_kt
+			kt = next_kt
+			if done:
+				break
+	out["k_t"] = kt
+	out["rpm"] = rpm
+	return out
+
+
+## The rpm at the build's own throttle ceiling, at the nominal pack: what the flying HUD scales its throttle bar by,
+## every tick. Solved once and kept until the build recomputes (same lifetime as the throttle limits it comes from).
+func throttle_ceiling_rpm() -> float:
+	if _ceiling_rpm_cache < 0.0:
+		_ceiling_rpm_cache = rpm_at_throttle(max_throttle_fraction())
+	return _ceiling_rpm_cache
+
+
+func rpm_at_throttle(throttle: float, open_circuit_v: float = AT_NOMINAL) -> float:
+	return _rpm_at_throttle_capped(throttle, max_throttle_fraction(), open_circuit_v)
+
+
+## One steady operating point at a throttle with NO ceiling applied, on a pack resting at
+## `open_circuit_v`: what the Motor Designer's bench sweeps, so it can show a motor past its own
+## rating instead of a flat line at the limit. Same DC law and the same pack solve as
+## `rpm_at_throttle` and `hover_current_a` (cap 1.0), nothing new in the physics. Returns rpm,
+## thrust_n (all rotors), pack_current_a (all motors) and winding_current_a (one motor).
+func uncapped_point(throttle: float, open_circuit_v: float = AT_NOMINAL) -> Dictionary:
+	var a := _dc_args()
+	if a.is_empty():
+		return {}
+	var t := clampf(throttle, 0.0, 1.0)
+	var v := resolve_open_circuit_v(open_circuit_v)
+	var rpm := _rpm_at_throttle_capped(t, 1.0, v)
+	var pack_a := 0.0
+	if t > 0.0:
+		pack_a = Fitting.dc_pack_draw_a(t, a[0], a[1], a[2], a[3], a[4], v,
+			float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
+	return {"rpm": rpm, "pack_current_a": pack_a,
+		"thrust_n": thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, rpm),
+		"winding_current_a": Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3], a[4])}
+
+
+func _rpm_at_throttle_capped(throttle: float, cap: float, open_circuit_v: float) -> float:
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	return Fitting.dc_rpm_at_throttle(throttle, cap, a[0], a[1], a[2], a[3],
+		a[4], resolve_open_circuit_v(open_circuit_v),
+		float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
+
+## PACK current drawn by one motor at a given RPM on a supply of `supply_v` volts (default: the
+## pack's nominal) — see DroneCore.current_at_rpm, which this must agree with exactly at the same
+## supply voltage, or the HUD's numbers and the flight model's numbers diverge. Pack-side, not the
+## winding current: the ESC's duty (rpm/Kv + I*Rm over the supply) scales one into the other.
+func current_at_rpm(rpm: float, supply_v: float = AT_NOMINAL) -> float:
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	return Fitting.dc_pack_current_at_rpm(rpm, resolve_open_circuit_v(supply_v), a[0], a[1], a[2],
+		a[3], a[4])
+
+
+## The current in ONE motor's winding at a given RPM: Io(rpm) + prop torque / Kt. What the motor's
+## copper and its rated amps are about; the pack sees this times the ESC duty (`current_at_rpm`).
+func winding_current_at_rpm(rpm: float) -> float:
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	return Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3], a[4])
 
 ## The RPM at which this motor draws its rated amps with the prop actually fitted: KV times
 ## the pack voltage the manufacturer's amp figure was measured at.
@@ -1863,7 +2697,7 @@ func peak_thrust(open_circuit_v: float = AT_NOMINAL) -> Dictionary:
 	var samples := 400
 	for i in range(samples + 1):
 		var t := cap * float(i) / float(samples)
-		var thrust := thrust_at_throttle_n(t, open_circuit_v)
+		var thrust := _thrust_at_throttle_capped_n(t, cap, open_circuit_v)
 		if thrust > best_thrust:
 			best_thrust = thrust
 			best_throttle = t
@@ -1889,9 +2723,10 @@ func hover_throttle(open_circuit_v: float = AT_NOMINAL) -> float:
 
 	var low := 0.0
 	var high: float = peak["throttle"]
+	var cap := max_throttle_fraction()
 	for _i in 60:
 		var mid := (low + high) * 0.5
-		if thrust_at_throttle_n(mid, open_circuit_v) < target_n:
+		if _thrust_at_throttle_capped_n(mid, cap, open_circuit_v) < target_n:
 			low = mid
 		else:
 			high = mid
@@ -1995,11 +2830,15 @@ func esc_burst_a() -> float:
 ## builder finds out that the money is better spent there.
 ##
 ## Equal to the motor's rated max_amps whenever the fitted prop is heavy enough to reach that
-## rating, and less on a prop too small to load the motor that far — which is why this bench, like
+## rating (DC model, at the thrust-test voltage), and less on a prop too small to load the motor that far — which is why this bench, like
 ## the thrust stand, is testing a PAIRING and not a board against a datasheet.
 func motor_demand_per_channel_a() -> float:
 	var ceiling := motor_bench_limit()
-	return effective_max_amps * ceiling * ceiling
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	return Fitting.dc_pack_draw_a(ceiling, a[0], a[1], a[2], a[3], a[4],
+		float(motor["thrust_test"]["voltage_v"]), 0.0, 1.0)
 
 
 ## Continuous amps available on one channel, less what one motor will ask of it. Negative means the
@@ -2017,8 +2856,16 @@ func esc_has_channel_headroom() -> bool:
 
 
 ## Total pack current at a throttle command, via the RPM that throttle actually reaches.
+##
+## The PACK's current: the same series solve `rpm_at_throttle` makes (winding current times the ESC
+## duty, summed over the motors, with the pack sagging under it), at the throttle clamped to the ceiling.
 func hover_current_a(throttle: float, open_circuit_v: float = AT_NOMINAL) -> float:
-	return 4.0 * current_at_rpm(rpm_at_throttle(throttle, open_circuit_v))
+	var a := _dc_args()
+	if a.is_empty():
+		return 0.0
+	return Fitting.dc_pack_draw_a(clampf(throttle, 0.0, max_throttle_fraction()), a[0], a[1], a[2],
+		a[3], a[4], resolve_open_circuit_v(open_circuit_v),
+		float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
 
 
 ## The hover throttle for a pack in the state it is ACTUALLY in, rather than at the nominal datum.
@@ -2036,6 +2883,18 @@ func hover_current_a(throttle: float, open_circuit_v: float = AT_NOMINAL) -> flo
 func hover_throttle_for(pack: BatteryModel) -> float:
 	return hover_throttle(pack.resting_voltage_v())
 
+
+## Electrical power a hovering aircraft draws from THIS pack in its present state, from the same powertrain model
+## the flying sim steps: the motors' pack current at the hover throttle AND the resting voltage that throttle was
+## solved at (hover_current_a(thr) alone prices the current at the NOMINAL voltage, a different supply from the one
+## the throttle was found on, and reads 20 percent low on a fresh pack), plus the avionics load the sim adds
+## (avionics_w / V), then the terminal power V_rest*I - R*I^2 with the pack's own internal resistance.
+func hover_power_w(pack: BatteryModel) -> float:
+	var v := pack.resting_voltage_v()
+	var i_motors := hover_current_a(hover_throttle(v), v)
+	var i_total := i_motors + non_motor_load_w() / maxf(v, 1.0)
+	return v * i_total - pack.internal_r_ohm * i_total * i_total
+
 ## Total pack current holding a trimmed flight at one airspeed and load factor.
 ##
 ## The aircraft leans until the horizontal component of thrust balances drag, so both the lean and
@@ -2049,22 +2908,28 @@ func hover_throttle_for(pack: BatteryModel) -> float:
 ## the airspeed unloads the prop and how much of it is the edgewise flow that makes the rotor
 ## cheaper. Both come out of the one angle; neither is a separate assumption.
 func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceiling: float,
-		open_circuit_v: float = AT_NOMINAL) -> float:
+		open_circuit_v: float = AT_NOMINAL, side_on: bool = false) -> float:
 	var ratios := forward_ratios()
 
 	var lift_n := load_factor * weight_n()
-	var drag_n := drag_coefficient * airspeed_mps * airspeed_mps
-	var lean_rad := atan2(drag_n, lift_n)
-	var v_axial := airspeed_mps * sin(lean_rad)
-	var v_edge := airspeed_mps * cos(lean_rad)
-	var target_n := sqrt(lift_n * lift_n + drag_n * drag_n)
+	var trim := trim_lean(airspeed_mps, lift_n, side_on)
+	var lean_rad: float = trim["lean_rad"]
+	# B1: the rotor works in its TIP-PATH PLANE, tilted back from the shaft by the flap angle a1. Flapping is a tilt
+	# of the thrust, not a dissipation: the extra shaft lean it needs is cancelled by the disc tilting back, so the
+	# axial flow the blades see (and hence the power) is V sin(lean - a1). Reading it at the shaft would charge the
+	# flapping H-force as H x V of extra climb power, which is what erased the power bucket.
+	var flow := RotorHForce.tpp_flow(airspeed_mps * sin(lean_rad), airspeed_mps * cos(lean_rad),
+		float(trim.get("flap_tilt_rad", 0.0)))
+	var v_axial := flow.x
+	var v_edge := flow.y
+	var target_n: float = trim["thrust_n"]
 
 	var low := 0.0
 	var high := throttle_ceiling
 	for _i in 40:
 		var mid := (low + high) * 0.5
 		var mid_rpm := rpm_at_throttle(mid, open_circuit_v)
-		var thrust_n := 4.0 * PropellerModel.thrust_n(k_t, mid_rpm) \
+		var thrust_n := thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, mid_rpm) \
 			* ratios.thrust_ratio(mid_rpm, v_axial, v_edge)
 		if thrust_n < target_n:
 			low = mid
@@ -2074,8 +2939,135 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	# `high` is the ceiling itself when this segment is unreachable, which reads as "flat out and
 	# still not holding it" — the same convention hover_throttle() uses for a build that cannot
 	# hold itself up, rather than a number quietly clamped into looking achievable.
+	# Pack current = duty x winding current: the duty is the throttle (clamped to the ceiling, as
+	# rpm_at_throttle clamps it), the winding carries the airspeed-scaled torque.
 	var rpm := rpm_at_throttle(high, open_circuit_v)
-	return 4.0 * current_at_rpm(rpm) * ratios.power_ratio(rpm, v_axial, v_edge)
+	var duty := clampf(high, 0.0, max_throttle_fraction())
+	return float(motor_count()) * duty * winding_current_at_rpm(rpm) \
+		* ratios.power_ratio(rpm, v_axial, v_edge)
+
+
+## SR1: the steady lean for level flight at one airspeed, with DIRECTIONAL drag. The body is leaned
+## by `lean_rad` about its lateral axis, so the air arrives with a component along the rotor axis
+## (v sin lean, which meets the TOP area) and one along the nose (v cos lean, FRONTAL area). With
+## k = 0.5 rho V, ay/az the top/frontal Cd*A halves:
+##   horizontal drag  D_h = k V (ay sin^2 + az cos^2)
+##   vertical  drag   D_v = k V (ay - az) sin cos          (up is negative: it presses down if ay > az)
+## and the thrust T balances  T sin = D_h,  T cos = W + D_v.  Fixed-point on the lean (it converges in
+## a few passes: the drag terms are small beside the weight at the leans a mapper flies).
+## `side_on` flies the same speed with the SIDE area in the frontal role (a crab or a beam wind).
+##
+## B1: the rotors' own in-plane H-force (RotorHForce, blade-element theory) enters the same balance. It acts in the
+## rotor plane against the edgewise airspeed v cos(lean), so it adds h cos(lean) of horizontal drag and h sin(lean) of
+## lift, and it depends on the thrust through the rpm and the inflow, so it rides the same fixed point. This is the
+## same law DroneCore flies, which is what keeps top_speed_kmh() and the flown terminal speed one number.
+func trim_lean(airspeed_mps: float, lift_n: float, side_on: bool = false) -> Dictionary:
+	var az := drag_axes.x if side_on else drag_axes.z
+	var ay := drag_axes.y
+	var v2 := airspeed_mps * airspeed_mps
+	var lean := atan2(az * v2, lift_n)
+	var thrust := lift_n
+	var h := 0.0
+	var a1 := 0.0
+	for _i in 60:
+		var s := sin(lean)
+		var c := cos(lean)
+		var hf := rotor_h_and_flap(airspeed_mps, lean, thrust)
+		h = hf.x
+		a1 = hf.y
+		var d_h := v2 * (ay * s * s + az * c * c) + h * c
+		var d_v := v2 * (ay - az) * s * c - h * s
+		var next := atan2(d_h, maxf(lift_n + d_v, 1e-6))
+		var next_t := sqrt(d_h * d_h + (lift_n + d_v) * (lift_n + d_v))
+		if absf(next - lean) < 1e-9 and absf(next_t - thrust) < 1e-7:
+			lean = next
+			thrust = next_t
+			break
+		lean = next
+		thrust = next_t
+	var s2 := sin(lean)
+	var c2 := cos(lean)
+	var d_h2 := v2 * (ay * s2 * s2 + az * c2 * c2) + h * c2
+	var d_v2 := v2 * (ay - az) * s2 * c2 - h * s2
+	return {"lean_rad": lean, "thrust_n": sqrt(d_h2 * d_h2 + (lift_n + d_v2) * (lift_n + d_v2)), "drag_h_n": d_h2,
+		"rotor_h_n": h, "flap_tilt_rad": a1}
+
+
+## B1: (P, I) of RotorHForce for the fitted blade at this build's air density. Same inputs as the core gets.
+func rotor_h_coeffs() -> Vector2:
+	var g := _prop_geometry(propeller)
+	return RotorHForce.coefficients(g.blades, g.diameter_m * 0.5, g.pitch_m, blade_chord(), blade_twist(), air.kgm3())
+
+
+## B1: the whole aircraft's rotor H-force (N, in the rotor plane) in level flight at `airspeed_mps` and `lean_rad`
+## making `thrust_n` in total: each rotor equivalent at its share of the thrust, at the rpm that makes that share at
+## this flow (the BEMT ratio surface), with Glauert inflow. Zero when still.
+func rotor_h_force_n(airspeed_mps: float, lean_rad: float, thrust_n: float) -> float:
+	return rotor_h_and_flap(airspeed_mps, lean_rad, thrust_n).x
+
+
+## B1: (H in N, flap tilt a1 in rad) for the whole aircraft. The rotor's flow is read in its TIP-PATH PLANE, which
+## the flapping tilts back from the shaft by a1 (see `tpp_flow`), and a1 itself depends on that flow's rpm, so three
+## passes settle it (the change after the second is under 0.1 percent). DroneCore does the same with the previous
+## tick's a1, so the analytic and flown numbers stay one law.
+func rotor_h_and_flap(airspeed_mps: float, lean_rad: float, thrust_n: float) -> Vector2:
+	if airspeed_mps <= 0.0 or thrust_n <= 0.0:
+		return Vector2.ZERO
+	if _h_coeffs_cache.is_empty():
+		_h_coeffs_cache = [rotor_h_coeffs()]
+	var coeffs: Vector2 = _h_coeffs_cache[0]
+	if coeffs == Vector2.ZERO:
+		return Vector2.ZERO
+	var n := thrust_rotor_equivalents()
+	var per := thrust_n / n
+	var v_ax := airspeed_mps * sin(lean_rad)
+	var v_e := airspeed_mps * cos(lean_rad)
+	var g := _prop_geometry(propeller)
+	var r: float = g.diameter_m * 0.5
+	var th75 := RotorHForce.theta_75(r, g.pitch_m, blade_twist())
+	var a1 := 0.0
+	var h := 0.0
+	for _p in 3:
+		var flow := RotorHForce.tpp_flow(v_ax, v_e, a1)
+		var rpm := rpm_for_rotor_thrust(per, flow.x, flow.y)
+		var inflow := RotorHForce.inflow_mps(per, v_ax, v_e, air.kgm3(), r)
+		var omega := rpm * TAU / 60.0
+		var flap := RotorHForce.flap_per_mps(per, omega, r, inflow, v_e, th75)
+		a1 = flap * v_e / per
+		h = n * (RotorHForce.per_mps(coeffs, omega, inflow) + flap) * v_e
+	return Vector2(h, a1)
+
+
+## B1: the rpm at which one rotor makes `thrust_n` at this axial/edgewise airspeed (static k_t x the BEMT ratio).
+func rpm_for_rotor_thrust(thrust_n: float, v_axial: float, v_edge: float) -> float:
+	var t1 := PropellerModel.thrust_n(k_t, 1000.0)
+	if t1 <= 0.0 or thrust_n <= 0.0:
+		return 0.0
+	var ratios := forward_ratios()
+	# Bisection, not a fixed point: at speed the ratio is ZERO at the static rpm (the blade is fully unloaded), and a
+	# fixed point stopped there, under-reading the rpm by ~40 percent at 108 km/h. Thrust rises with rpm at a given flow.
+	var low := 1000.0 * sqrt(thrust_n / t1)
+	var high := low
+	for _i in 30:
+		if PropellerModel.thrust_n(k_t, high) * ratios.thrust_ratio(high, v_axial, v_edge) >= thrust_n:
+			break
+		low = high
+		high *= 1.25
+	# And DOWNWARD: in edgewise flow at a low axial inflow the ratio exceeds 1 (translational lift), so the rpm that makes
+	# the thrust is BELOW the static one. Without this bracket the bisection returned the static rpm there (9 percent
+	# high at 15 m/s on the reference build, which under-read the flap tilt a1 ~ 1/(Omega R)).
+	for _i in 30:
+		if PropellerModel.thrust_n(k_t, low) * ratios.thrust_ratio(low, v_axial, v_edge) < thrust_n:
+			break
+		high = low
+		low *= 0.8
+	for _i in 40:
+		var mid := 0.5 * (low + high)
+		if PropellerModel.thrust_n(k_t, mid) * ratios.thrust_ratio(mid, v_axial, v_edge) < thrust_n:
+			low = mid
+		else:
+			high = mid
+	return high
 
 
 ## The current a pack actually sees over a flight: the model's answer at each row of
@@ -2190,20 +3182,24 @@ func remaining_flight_time_min(pack: BatteryModel) -> float:
 ## aircraft, or a high-pitch prop whose thrust runs out early, is where the cap actually binds, and
 ## for those the previous figure was an over-estimate.
 func top_speed_kmh() -> float:
-	var lean_horizontal_n := weight_n() * tan(TOP_SPEED_LEAN_RAD)
+	var weight := weight_n()
 	var max_rpm := max_rpm_at_nominal()
 	var ratios := forward_ratios()
 
-	# The drag-only answer, which is an upper bound: unloading can only ever take thrust away.
-	var high := sqrt(lean_horizontal_n / drag_coefficient)
+	# SR1.3: the lean-capped answer, which is an upper bound. At the 45 degree cap the top-area term
+	# cancels exactly (see trim_lean), so only the frontal Cd*A sets it: v = sqrt(W tan(cap) / front).
+	# An upper bound: the horizontal drag at any lean is at least the smaller of the top and frontal Cd*A terms.
+	var high := sqrt(weight * tan(TOP_SPEED_LEAN_RAD) / maxf(minf(drag_coefficient, minf(drag_axes.y, drag_axes.z)), 1e-9))
 	var low := 0.0
 	for _i in 40:
 		var mid := (low + high) * 0.5
-		var available_n := 4.0 * PropellerModel.thrust_n(k_t, max_rpm) \
-			* ratios.thrust_ratio(max_rpm, mid * sin(TOP_SPEED_LEAN_RAD),
-				mid * cos(TOP_SPEED_LEAN_RAD))
-		var horizontal_n := minf(lean_horizontal_n, available_n * sin(TOP_SPEED_LEAN_RAD))
-		if drag_coefficient * mid * mid < horizontal_n:
+		# The lean the aircraft actually settles at (directional drag, so the top area enters), and
+		# the thrust that lean needs, against what the rotors make at that lean and that speed.
+		var trim := trim_lean(mid, weight)
+		var lean: float = trim["lean_rad"]
+		var available_n := thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, max_rpm) \
+			* ratios.thrust_ratio(max_rpm, mid * sin(lean), mid * cos(lean))
+		if lean <= TOP_SPEED_LEAN_RAD and float(trim["thrust_n"]) <= available_n:
 			low = mid
 		else:
 			high = mid
@@ -2254,8 +3250,8 @@ func warnings() -> Array[BuildWarning]:
 					limit_values))
 			"esc":
 				out.append(BuildWarning.limiting(&"current_limit",
-					"The %s runs out of current first — %.0f A across four channels caps this build at %.0f%% throttle, where the %s would take %.0f%% and the %s would pass %.0f A." % [
-						limit["label"], limit["amps"], throttle_cap * 100.0,
+					"The %s runs out of current first — %.0f A across %d channels caps this build at %.0f%% throttle, where the %s would take %.0f%% and the %s would pass %.0f A." % [
+						limit["label"], limit["amps"], esc_channels(), throttle_cap * 100.0,
 						motor["name"], motor_throttle_limit() * 100.0,
 						battery["name"], pack_max_amps()],
 					limit_values))
@@ -2542,9 +3538,11 @@ func _prop_unloading() -> Array[BuildWarning]:
 
 	var geometry := prop_geometry()
 	var top_mps := top_speed_kmh() / 3.6
-	var v_axial := top_mps * sin(TOP_SPEED_LEAN_RAD)
+	# SR1.3: the lean the aircraft actually flies at its top speed (45 degrees only when lean-capped).
+	var top_lean: float = trim_lean(top_mps, weight_n())["lean_rad"]
+	var v_axial := top_mps * sin(top_lean)
 	var max_rpm := max_rpm_at_nominal()
-	var v_edge := top_mps * cos(TOP_SPEED_LEAN_RAD)
+	var v_edge := top_mps * cos(top_lean)
 	var remaining := forward_ratios().thrust_ratio(max_rpm, v_axial, v_edge)
 
 	if remaining >= UNLOADING_WORTH_NAMING:

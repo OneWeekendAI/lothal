@@ -51,7 +51,7 @@
 ## USAGE
 ##   tools/run_tests_safe.sh                              # full suite (tests/run_tests.gd)
 ##   tools/run_tests_safe.sh --suite TestSomeSuite         # one suite (tools/run_one_suite.gd)
-##   tools/run_tests_safe.sh --layout                      # the shell-layout suite (tools/run_layout_suite.gd)
+##   tools/run_tests_safe.sh --sr                          # only the SR suites (tests/sim_reality/run_suites.gd prefix=sr)
 ##
 ## RULING 71 — `--suite TestShellLayout` USED TO HANG FOR EVER, and it is the spelling everybody
 ## reaches for. That suite's `run()` takes a `SceneTree` and awaits frames; the generic runner
@@ -111,7 +111,10 @@ cd "$REPO_ROOT"
 # Overridable from the environment ONLY so that the watchdog can be TRIPPED on purpose: a guard
 # nobody has fired is a claim, not evidence. `WATCHDOG_SECONDS=20 tools/run_tests_safe.sh ...` is
 # how this was proven to fire (see the F12 report). It is not a knob for routine use.
-WATCHDOG_SECONDS="${WATCHDOG_SECONDS:-1200}"
+# 2026-11-10 (SR-A): the full run is now ~7000 checks and took ~13 min before the warnings sweep was
+# parallelised; the old 1200 s bound was tripping on a slow-but-alive run, with no output, which read
+# as a hang. Raised to 3000 s; the real fix is in tests/test_warnings.gd.
+WATCHDOG_SECONDS="${WATCHDOG_SECONDS:-3000}"
 
 run_bounded() {
 	local limit="$1"
@@ -143,37 +146,33 @@ run_bounded() {
 
 mode="full"
 target=""
-if [[ "${1:-}" == "--layout" ]]; then
-	mode="layout"
+if [[ "${1:-}" == "--sr" ]]; then
+	mode="sr"
 elif [[ "${1:-}" == "--suite" ]]; then
 	if [[ -z "${2:-}" ]]; then
 		echo "usage: tools/run_tests_safe.sh --suite <SuiteClass>" >&2
 		exit 2
 	fi
 	target="$2"
-	if [[ "$target" == "TestShellLayout" ]]; then
-		# RULING 71. Routed, not run: see the note at the top of this file. Said out loud so the
-		# next person learns the right spelling rather than silently getting a different runner.
-		echo "[ROUTED] TestShellLayout takes a SceneTree and awaits frames, so tools/run_one_suite.gd" >&2
-		echo "[ROUTED] cannot call it - that invocation hangs for ever (Ruling 71)." >&2
-		echo "[ROUTED] Running tools/run_layout_suite.gd instead. Use --layout directly next time." >&2
-		mode="layout"
-	else
-		mode="suite"
-	fi
+	mode="suite"
 fi
 
 echo "Relocated HOME: $scratch_home (real ~/Library/Application Support/Godot untouched)"
 status=0
 case "$mode" in
-	layout)
-		run_bounded "$WATCHDOG_SECONDS" env HOME="$scratch_home" godot --headless --script res://tools/run_layout_suite.gd || status=$?
-		;;
 	suite)
 		run_bounded "$WATCHDOG_SECONDS" env HOME="$scratch_home" godot --headless --script res://tools/run_one_suite.gd -- "$target" || status=$?
 		;;
+	sr)
+		run_bounded "$WATCHDOG_SECONDS" env HOME="$scratch_home" godot --headless --script res://tests/sim_reality/run_suites.gd -- prefix=sr || status=$?
+		;;
 	*)
 		run_bounded "$WATCHDOG_SECONDS" env HOME="$scratch_home" godot --headless --script res://tests/run_tests.gd || status=$?
+		# SR-C: the Sim Reality suites (sr1 physics, sr4 mission, ...) are not in run_tests.gd; run just
+		# those after it, so a full run covers them without repeating the suites both runners share.
+		sr_status=0
+		run_bounded "$WATCHDOG_SECONDS" env HOME="$scratch_home" godot --headless --script res://tests/sim_reality/run_suites.gd -- prefix=sr || sr_status=$?
+		if [[ "$sr_status" -ne 0 ]]; then status="$sr_status"; fi
 		;;
 esac
 exit "$status"

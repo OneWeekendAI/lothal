@@ -42,6 +42,33 @@ use godot::prelude::*;
 /// fallback for a non-positive rho (air_density_or_default's second line).
 const AIR_DENSITY_KGM3: f64 = 1.225;
 
+/// SR1 bucket-depth terms, each a labelled constant (never fitted to any aircraft).
+///
+/// Induced-power factor kappa (non-uniform inflow: induced power = kappa times the ideal). OWNER DECISION 2026-11-09:
+/// kappa = 1.15 in hover AND in forward flight. Sources: Un et al., "Analysis and flight test comparison for hover
+/// performance" (Turkish Aerospace; https://dspace-erf.nlr.nl/bitstreams/390cf546-70b6-4770-a169-09b4c318bb1a/download):
+/// "Leishman states that kappa is between 1.15 and 1.25 for main rotors in hover condition" - 1.15 is the LOW bound;
+/// best fit to their flight test 1.16. Zongo & Wei, arXiv 2604.06093: "kappa = 1.15 captures non-uniform inflow, tip
+/// losses ... in cruise [Johnson, Leishman]". The earlier 1.10 hover / 1.15 forward pair (ratio 1.045) was not
+/// supported by either source and is removed. Bangura & Mahony, arXiv 1601.00733 sec 3.7, say kappa is larger for
+/// high-disc-loading quadrotor blades (no number reachable), so 1.15 is a floor for small props, not a ceiling.
+/// Hover absolute power is anchored to measured prop data (MQTB torque), which already contains whatever kappa
+/// the real prop has, so the hover value is not applied a second time; the BEMT's forward-over-hover power RATIO
+/// is what carries kappa, and with equal hover and forward kappa that ratio is 1.0: the forward induced term gets
+/// no extra penalty over the BEMT's own hover-consistent value.
+pub const KAPPA_HOVER: f64 = 1.15;
+pub const KAPPA_FORWARD: f64 = 1.15;
+pub const KAPPA_FORWARD_OVER_HOVER: f64 = KAPPA_FORWARD / KAPPA_HOVER;
+/// Profile-power growth with advance ratio. PUBLISHED: Leishman (2006) ch. 5 / Johnson, Helicopter
+/// Theory (1980): P_0 = P_0,hover (1 + K mu^2), K = 4.65 with the reverse-flow region (4.5 without,
+/// 3 for a simple blade-element mean). RE-CHECK 2026-11-09: 4.65 confirmed only secondhand, Zongo & Wei arXiv 2604.06093:
+/// "k_mu = 4.65 accounts for advancing blade effects [Johnson, Rotorcraft Aeromechanics]" in P = ... (1 + k_mu mu^2); the 4.5 and 3
+/// variants are unverified. Helicopter-rotor form; no small-propeller source found. The BEMT's own U^2 term already contains (1 + 2 mu^2) (it
+/// adds the full edgewise speed squared to the dynamic pressure), so the correction applied is the
+/// ratio (1 + K mu^2) / (1 + 2 mu^2), exactly 1 at mu = 0.
+pub const PROFILE_MU2_K: f64 = 4.65;
+const PROFILE_MU2_K_IMPLICIT: f64 = 2.0;
+
 /// The fixed induced-velocity iteration count. 20, not 12: see the FINDING in the module docs.
 const BEMT_ITERATIONS: i64 = 20;
 /// The forward-flight iteration count (P6). 40, not 20, and it is a SEPARATE constant rather
@@ -72,6 +99,33 @@ const POLAR_A0_EFF: f64 = 5.5;
 const POLAR_C_D0: f64 = 0.03;
 const POLAR_K: f64 = 0.02;
 const POLAR_C_L_MAX: f64 = 1.0;
+
+/// Low-Reynolds profile-drag correction (added 2026-11-04). Below `LOW_RE_REF` the section drag
+/// rises: C_d0 is scaled by (LOW_RE_REF / Re)^LOW_RE_EXPONENT, never below 1, so props at or above
+/// the reference are unchanged. The exponent 0.5 is the laminar flat-plate skin-friction law
+/// (Blasius, C_f = 1.328 Re^-0.5; Schlichting, Boundary-Layer Theory), which is the regime of
+/// sub-1e5 blades; measured low-Re sections show the same direction and a steeper rise below
+/// Re ~ 5e4 (Selig, Donovan & Fraser, Airfoils at Low Speeds, SoarTech 8, 1989), so this is the
+/// conservative end. Re is built from the local chord and a FIXED reference tip speed
+/// (`LOW_RE_TIP_MPS`), not the commanded rpm: that keeps every static ratio (Q/T, closure
+/// factors, k_t per rpm^2) rpm-invariant, which their self-similarity argument depends on.
+const LOW_RE_REF: f64 = 500_000.0;
+const LOW_RE_EXPONENT: f64 = 0.5;
+const LOW_RE_TIP_MPS: f64 = 150.0;
+const AIR_MU_PAS: f64 = 1.81e-5;
+
+fn low_re_cd0(c_d0: f64, rho: f64, chord_m: f64, r_frac: f64, radius_m: f64) -> f64 {
+    // Re is built at the FIXED sea-level density, not the commanded one: thrust and torque must
+    // stay exactly linear in rho (the closure factors, the Rust/GDScript density cancellation and
+    // every cached sea-level ratio depend on it). The altitude Re effect is ~0.03% of C_d0.
+    let _ = (rho, radius_m);
+    let u = LOW_RE_TIP_MPS * r_frac.max(0.05);
+    let re = AIR_DENSITY_KGM3 * u * chord_m / AIR_MU_PAS;
+    if re >= LOW_RE_REF || re <= 0.0 {
+        return c_d0;
+    }
+    c_d0 * (LOW_RE_REF / re).powf(LOW_RE_EXPONENT)
+}
 
 #[derive(GodotClass)]
 #[class(no_init, base=RefCounted)]
@@ -165,7 +219,7 @@ impl BemtModel {
         // Delegates with guard_closure = 0.0 through the same code path — bit-identity is a
         // property of the code path, not a promise the wrapper repeats.
         solve_impl(rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, 0.0)
+            a0_eff, c_d0, k_polar, c_l_max, 0.0, &PackedFloat64Array::new())
     }
 
     /// The P10b closure-aware form. `guard_closure ∈ [0, 1]` post-processes Prandtl's tip-loss
@@ -188,9 +242,11 @@ impl BemtModel {
         k_polar: f64,
         c_l_max: f64,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> PackedFloat64Array {
         solve_impl(rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, guard_closure)
+            a0_eff, c_d0, k_polar, c_l_max, guard_closure, &twist_points)
     }
 
     /// The per-annulus thrust the static solve integrates — P10e's thrust-distribution overlay.
@@ -220,11 +276,13 @@ impl BemtModel {
         rpm: f64,
         chord_points_mm: PackedFloat64Array,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> PackedFloat64Array {
         let mut dist: Vec<f64> = Vec::new();
         solve_impl_collecting(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure, Some(&mut dist), None);
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure, Some(&mut dist), None, None, &twist_points);
         PackedFloat64Array::from(dist.as_slice())
     }
 
@@ -259,13 +317,44 @@ impl BemtModel {
         rpm: f64,
         chord_points_mm: PackedFloat64Array,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> PackedFloat64Array {
         let mut stations: Vec<f64> = Vec::new();
         solve_impl_collecting(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
             POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure, None,
-            Some(&mut stations));
+            Some(&mut stations), None, &twist_points);
         PackedFloat64Array::from(stations.as_slice())
+    }
+
+    /// PD3: the forward path's station tap, one row per annulus at stride 8:
+    /// `[r_m, alpha_rad, phi_rad, cl, cd, dT_N, dQ_Nm, U_mps]`. Same fixed point as `solve_forward`,
+    /// including its V = 0 short circuit onto the hover path. A descent is declined with an EMPTY
+    /// array, not the static rows `solve_forward` falls back to: stations with no total to warn
+    /// about them would render as a result.
+    #[func]
+    pub fn forward_stations(
+        rho: f64,
+        diameter_m: f64,
+        pitch_m: f64,
+        blades: f64,
+        rpm: f64,
+        chord_points_mm: PackedFloat64Array,
+        v_axial_mps: f64,
+        v_edge_mps: f64,
+        guard_closure: f64,
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        if v_axial_mps < 0.0 {
+            return PackedFloat64Array::new();
+        }
+        let mut rows: Vec<f64> = Vec::new();
+        solve_forward_collecting(
+            rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX,
+            v_axial_mps, v_edge_mps, guard_closure, Some(&mut rows), &twist_points);
+        PackedFloat64Array::from(rows.as_slice())
     }
 
     /// P6 — §4.1 with V_ax ≠ 0 and edgewise flow. Extends `solve` with an axial freestream
@@ -310,7 +399,7 @@ impl BemtModel {
         v_edge_mps: f64,
     ) -> PackedFloat64Array {
         solve_forward_impl(rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, v_axial_mps, v_edge_mps, 0.0)
+            a0_eff, c_d0, k_polar, c_l_max, v_axial_mps, v_edge_mps, 0.0, &PackedFloat64Array::new())
     }
 
     /// The P10b closure-aware forward solve. See `solve_with_guard` for what `guard_closure`
@@ -331,9 +420,11 @@ impl BemtModel {
         v_axial_mps: f64,
         v_edge_mps: f64,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> PackedFloat64Array {
         solve_forward_impl(rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, v_axial_mps, v_edge_mps, guard_closure)
+            a0_eff, c_d0, k_polar, c_l_max, v_axial_mps, v_edge_mps, guard_closure, &twist_points)
     }
 
 
@@ -360,7 +451,7 @@ impl BemtModel {
     ) -> f64 {
         Self::thrust_ratio_forward_with_guard(
             rho, diameter_m, pitch_m, blades, rpm, chord_points_mm,
-            v_axial_mps, v_edge_mps, 0.0)
+            v_axial_mps, v_edge_mps, 0.0, PackedFloat64Array::new())
     }
 
     /// The P10b closure-aware form. Ratio of forward-flight thrust to STATIC thrust with the
@@ -380,21 +471,27 @@ impl BemtModel {
         v_axial_mps: f64,
         v_edge_mps: f64,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> f64 {
         if (v_axial_mps == 0.0 && v_edge_mps == 0.0) || v_axial_mps < 0.0 {
             return 1.0;
         }
         let static_t = solve_impl(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure)[0];
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure, &twist_points)[0];
         if static_t <= 0.0 {
             return 1.0;
         }
         let flight_t = solve_forward_impl(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
             POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX,
-            v_axial_mps, v_edge_mps, guard_closure)[0];
-        (flight_t / static_t).max(0.0).min(1.0)
+            v_axial_mps, v_edge_mps, guard_closure, &twist_points)[0];
+        // SR1: NOT capped at 1.0 any more. The cap threw away the edgewise term: in forward flight the
+        // momentum flow through the disc grows with airspeed (|V_total|), the induced velocity falls, and
+        // the same rpm makes MORE thrust. That is translational lift, and without it the sim could not show
+        // a cruise cheaper than hover (the power bucket). Axial unloading still takes the ratio below 1.
+        (flight_t / static_t).max(0.0)
     }
 
     /// The P10b static closure factors — what a fitted guard does to STATIC thrust and to
@@ -434,6 +531,8 @@ impl BemtModel {
         blades: f64,
         chord_points_mm: PackedFloat64Array,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> PackedFloat64Array {
         let closure = sanitize_closure(guard_closure);
         if closure <= 0.0 {
@@ -446,14 +545,95 @@ impl BemtModel {
         let reference_rho = AIR_DENSITY_KGM3;
         let base = solve_impl(
             reference_rho, diameter_m, pitch_m, blades, reference_rpm, &chord_points_mm,
-            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0);
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &twist_points);
         if base[0] <= 0.0 || base[1] <= 0.0 {
             return PackedFloat64Array::from([1.0, 1.0]);
         }
         let closed = solve_impl(
             reference_rho, diameter_m, pitch_m, blades, reference_rpm, &chord_points_mm,
-            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, closure);
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, closure, &twist_points);
         PackedFloat64Array::from([closed[0] / base[0], closed[1] / base[1]])
+    }
+
+    /// The static torque-to-thrust ratio Q/T of a prop, in metres, from the blade-element
+    /// integral: `solve`'s torque over its thrust at the sea-level reference. This is what
+    /// `PropellerModel::fit_k_q` multiplies k_t by, so k_q = k_t * Q/T follows the prop's own
+    /// diameter, pitch (twist) and blade count (solidity, tip loss) instead of a diameter-only
+    /// rule of thumb.
+    ///
+    /// It is RPM- and rho-invariant (the same self-similarity `static_closure_factors` rests
+    /// on: phi, alpha, C_l, C_d and F do not change when V_i and Omega*r scale together, and
+    /// both integrals are linear in rho and quadratic in Omega), so the reference rpm and rho
+    /// below are a scale for the arithmetic, not modelling constants. Returns 0.0 for a
+    /// degenerate prop the solve refuses (no thrust).
+    ///
+    /// Why it replaced the old 0.02 m x D/5" rule: against the catalog's 11 test props the
+    /// rule is 2.0-2.4x this integral's Q/T (BEMT 0.0031-0.0134 m), and Q/T implied by the
+    /// catalog max_amps (MOTOR_REBASELINE.md, 0.0059-0.0133 m) tracks the integral, not the rule.
+    #[func]
+    pub fn static_torque_to_thrust_m(
+        diameter_m: f64,
+        pitch_m: f64,
+        blades: f64,
+        chord_points_mm: PackedFloat64Array,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
+    ) -> f64 {
+        let r = solve_impl(
+            AIR_DENSITY_KGM3, diameter_m, pitch_m, blades, 20_000.0, &chord_points_mm,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &twist_points);
+        if r[0] <= 0.0 || r[1] <= 0.0 {
+            return 0.0;
+        }
+        r[1] / r[0]
+    }
+
+    /// The static thrust coefficient of a prop, N per (rad/s)^2 at sea level, from the blade-element
+    /// integral. Same rpm-invariance as `static_torque_to_thrust_m`. This is the k_t the motor
+    /// model flies with: thrust follows the PROP's geometry, not a generic datasheet table.
+    /// Returns 0.0 for a degenerate prop.
+    #[func]
+    pub fn static_k_t(
+        diameter_m: f64,
+        pitch_m: f64,
+        blades: f64,
+        chord_points_mm: PackedFloat64Array,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
+    ) -> f64 {
+        let rpm = 20_000.0;
+        let r = solve_impl(
+            AIR_DENSITY_KGM3, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &twist_points);
+        if r[0] <= 0.0 {
+            return 0.0;
+        }
+        let omega = rpm * std::f64::consts::TAU / 60.0;
+        r[0] / (omega * omega)
+    }
+
+    /// Hover figure of merit at the static point: momentum-ideal power over the blade-element
+    /// shaft power, both at the thrust the integral gives. Independent of rpm.
+    #[func]
+    pub fn static_figure_of_merit(
+        diameter_m: f64,
+        pitch_m: f64,
+        blades: f64,
+        chord_points_mm: PackedFloat64Array,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
+    ) -> f64 {
+        let rpm = 20_000.0;
+        let r = solve_impl(
+            AIR_DENSITY_KGM3, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &twist_points);
+        if r[0] <= 0.0 || r[1] <= 0.0 {
+            return 0.0;
+        }
+        let omega = rpm * std::f64::consts::TAU / 60.0;
+        let area = std::f64::consts::PI * diameter_m * diameter_m * 0.25;
+        let ideal = r[0].powf(1.5) / (2.0 * AIR_DENSITY_KGM3 * area).sqrt();
+        ideal / (r[1] * omega)
     }
 
     /// The thrust half of `static_closure_factors`, for a caller that wants one number. Kept
@@ -466,7 +646,7 @@ impl BemtModel {
         chord_points_mm: PackedFloat64Array,
         guard_closure: f64,
     ) -> f64 {
-        Self::static_closure_factors(diameter_m, pitch_m, blades, chord_points_mm, guard_closure)[0]
+        Self::static_closure_factors(diameter_m, pitch_m, blades, chord_points_mm, guard_closure, PackedFloat64Array::new())[0]
     }
 
     /// The BEMT-native replacement for PropellerModel::power_factor. The anchored-at-1 ratio
@@ -491,7 +671,7 @@ impl BemtModel {
     ) -> f64 {
         Self::power_ratio_forward_with_guard(
             rho, diameter_m, pitch_m, blades, rpm, chord_points_mm,
-            v_axial_mps, v_edge_mps, 0.0)
+            v_axial_mps, v_edge_mps, 0.0, PackedFloat64Array::new())
     }
 
     /// The P10b closure-aware form of `power_ratio_forward`. Same posture as
@@ -507,13 +687,15 @@ impl BemtModel {
         v_axial_mps: f64,
         v_edge_mps: f64,
         guard_closure: f64,
+    
+        #[opt(default = &PackedFloat64Array::new())] twist_points: PackedFloat64Array,
     ) -> f64 {
         if (v_axial_mps == 0.0 && v_edge_mps == 0.0) || v_axial_mps < 0.0 {
             return 1.0;
         }
         let static_r = solve_impl(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
-            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure);
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, guard_closure, &twist_points);
         let static_p = static_r[2] + static_r[3];
         if static_p <= 0.0 {
             return 1.0;
@@ -521,7 +703,7 @@ impl BemtModel {
         let flight_r = solve_forward_impl(
             rho, diameter_m, pitch_m, blades, rpm, &chord_points_mm,
             POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX,
-            v_axial_mps, v_edge_mps, guard_closure);
+            v_axial_mps, v_edge_mps, guard_closure, &twist_points);
         // NO REGENERATION, AND NO DISCONTINUITY EITHER. Past the geometric advance the rotor
         // is unloaded and BEMT's INDUCED power term goes negative — the physically correct
         // statement that a windmilling rotor gives energy back, which this powertrain has no
@@ -541,7 +723,24 @@ impl BemtModel {
         // — the blades' own drag — is unconditionally real and stays. So an unloaded rotor
         // costs its blade drag and nothing less, the ratio is continuous through the crossing,
         // and no energy comes back.
-        let flight_p = flight_r[2].max(0.0) + flight_r[3];
+        // SR1 bucket-depth terms (see KAPPA_FORWARD_OVER_HOVER, PROFILE_MU2_K). Both act on POWER only,
+        // after the thrust solve, so no thrust, rpm or hover anchor moves. They are skipped
+        // (factor 1) when the rotor is unloaded or the caller turned them off via the globals.
+        let flight_t_n = flight_r[0];
+        let omega_r = rpm * std::f64::consts::TAU / 60.0 * diameter_m * 0.5;
+        let mu_edge = if omega_r > 0.0 { v_edge_mps / omega_r } else { 0.0 };
+        let profile_factor = (1.0 + PROFILE_MU2_K * mu_edge * mu_edge)
+            / (1.0 + PROFILE_MU2_K_IMPLICIT * mu_edge * mu_edge);
+        let mut induced = flight_r[2].max(0.0);
+        let static_t = static_r[0];
+        if flight_t_n > 0.0 && static_t > 0.0 {
+            let excess = KAPPA_FORWARD_OVER_HOVER - 1.0;
+            let climb = flight_t_n * v_axial_mps;
+            let v_i = ((flight_r[2] - climb) / flight_t_n).max(0.0);
+            let skew_sin = v_edge_mps / ((v_axial_mps + v_i).powi(2) + v_edge_mps * v_edge_mps).sqrt().max(1e-9);
+            induced = climb + (flight_r[2] - climb).max(0.0) * (1.0 + excess * skew_sin);
+        }
+        let flight_p = induced + flight_r[3] * profile_factor;
         if flight_p <= 0.0 {
             return 1.0;
         }
@@ -621,6 +820,8 @@ impl BemtModel {
         to_blades: f64,
         to_chord: PackedFloat64Array,
         rpm: f64,
+        #[opt(default = &PackedFloat64Array::new())] from_twist: PackedFloat64Array,
+        #[opt(default = &PackedFloat64Array::new())] to_twist: PackedFloat64Array,
     ) -> f64 {
         // Identity: same geometry AND same planform. The chord comparison is what makes the
         // short-circuit honest — two props with the same diameter/pitch/blades but different
@@ -629,36 +830,19 @@ impl BemtModel {
             && from_pitch == to_pitch
             && from_blades == to_blades
             && chords_equal(&from_chord, &to_chord)
+            && chords_equal(&from_twist, &to_twist)
         {
             return k_t_from;
         }
-        let from_t = Self::solve(
-            AIR_DENSITY_KGM3,
-            from_d,
-            from_pitch,
-            from_blades,
-            rpm,
-            from_chord,
-            POLAR_A0_EFF,
-            POLAR_C_D0,
-            POLAR_K,
-            POLAR_C_L_MAX,
-        )[0];
+        let from_t = solve_impl(
+            AIR_DENSITY_KGM3, from_d, from_pitch, from_blades, rpm, &from_chord,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &from_twist)[0];
         if from_t <= 0.0 {
             return 0.0;
         }
-        let to_t = Self::solve(
-            AIR_DENSITY_KGM3,
-            to_d,
-            to_pitch,
-            to_blades,
-            rpm,
-            to_chord,
-            POLAR_A0_EFF,
-            POLAR_C_D0,
-            POLAR_K,
-            POLAR_C_L_MAX,
-        )[0];
+        let to_t = solve_impl(
+            AIR_DENSITY_KGM3, to_d, to_pitch, to_blades, rpm, &to_chord,
+            POLAR_A0_EFF, POLAR_C_D0, POLAR_K, POLAR_C_L_MAX, 0.0, &to_twist)[0];
         k_t_from * to_t / from_t
     }
 }
@@ -736,9 +920,10 @@ fn solve_impl(
     k_polar: f64,
     c_l_max: f64,
     guard_closure: f64,
+    twist_points: &PackedFloat64Array,
 ) -> PackedFloat64Array {
     solve_impl_collecting(rho, diameter_m, pitch_m, blades, rpm, chord_points_mm,
-        a0_eff, c_d0, k_polar, c_l_max, guard_closure, None, None)
+        a0_eff, c_d0, k_polar, c_l_max, guard_closure, None, None, None, twist_points)
 }
 
 /// `solve_impl` with an optional per-annulus tap (P10e's thrust-distribution overlay).
@@ -766,6 +951,8 @@ fn solve_impl_collecting(
     guard_closure: f64,
     mut dist: Option<&mut Vec<f64>>,
     mut stations: Option<&mut Vec<f64>>,
+    mut rows: Option<&mut Vec<f64>>,
+    twist_points: &PackedFloat64Array,
 ) -> PackedFloat64Array {
     let guard_closure = sanitize_closure(guard_closure);
     if blades <= 0.0 || diameter_m <= 0.0 || rpm <= 0.0 || chord_points_mm.len() < 4 {
@@ -805,9 +992,13 @@ fn solve_impl_collecting(
                 st.push(0.0);
                 st.push(0.0);
             }
+            if let Some(out) = rows.as_mut() {
+                out.extend_from_slice(&[r, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            }
             continue;
         }
-        let beta = (pitch_m / (std::f64::consts::TAU * r)).atan();
+        let c_d0 = low_re_cd0(c_d0, rho, chord_m, r_frac, radius_m);
+        let beta = beta_at(pitch_m, r, r_frac, twist_points);
 
         let mut v_i = 0.0f64;
         for _ in 0..iters {
@@ -854,6 +1045,9 @@ fn solve_impl_collecting(
             st.push(cl);
             st.push(cd);
         }
+        if let Some(out) = rows.as_mut() {
+            out.extend_from_slice(&[r, alpha, phi, cl, cd, d_t, d_q, u2.sqrt()]);
+        }
 
         thrust += d_t;
         torque += d_q;
@@ -884,21 +1078,46 @@ fn solve_forward_impl(
     v_axial_mps: f64,
     v_edge_mps: f64,
     guard_closure: f64,
+    twist_points: &PackedFloat64Array,
+) -> PackedFloat64Array {
+    solve_forward_collecting(
+        rho, diameter_m, pitch_m, blades, rpm, chord_points_mm, a0_eff, c_d0, k_polar, c_l_max,
+        v_axial_mps, v_edge_mps, guard_closure, None, twist_points)
+}
+
+/// `solve_forward_impl` with the PD3 station tap. `None` costs one branch per annulus and moves no
+/// arithmetic. Rows are written from the values that make `thrust`, so a station sum is the total.
+fn solve_forward_collecting(
+    rho: f64,
+    diameter_m: f64,
+    pitch_m: f64,
+    blades: f64,
+    rpm: f64,
+    chord_points_mm: &PackedFloat64Array,
+    a0_eff: f64,
+    c_d0: f64,
+    k_polar: f64,
+    c_l_max: f64,
+    v_axial_mps: f64,
+    v_edge_mps: f64,
+    guard_closure: f64,
+    mut rows: Option<&mut Vec<f64>>,
+    twist_points: &PackedFloat64Array,
 ) -> PackedFloat64Array {
     let guard_closure = sanitize_closure(guard_closure);
     if v_axial_mps < 0.0 {
         let mut res = solve_impl(
             rho, diameter_m, pitch_m, blades, rpm, chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, guard_closure);
+            a0_eff, c_d0, k_polar, c_l_max, guard_closure, twist_points);
         if res.len() == 5 {
             res[4] = -1.0;
         }
         return res;
     }
     if v_axial_mps == 0.0 && v_edge_mps == 0.0 {
-        return solve_impl(
+        return solve_impl_collecting(
             rho, diameter_m, pitch_m, blades, rpm, chord_points_mm,
-            a0_eff, c_d0, k_polar, c_l_max, guard_closure);
+            a0_eff, c_d0, k_polar, c_l_max, guard_closure, None, None, rows, twist_points);
     }
 
     if blades <= 0.0 || diameter_m <= 0.0 || rpm <= 0.0 || chord_points_mm.len() < 4 {
@@ -926,9 +1145,13 @@ fn solve_forward_impl(
         let r_frac = r / radius_m;
         let chord_m = chord_at_m(chord_points_mm, r_frac);
         if chord_m <= 0.0 {
+            if let Some(out) = rows.as_mut() {
+                out.extend_from_slice(&[r, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            }
             continue;
         }
-        let beta = (pitch_m / (std::f64::consts::TAU * r)).atan();
+        let c_d0 = low_re_cd0(c_d0, rho, chord_m, r_frac, radius_m);
+        let beta = beta_at(pitch_m, r, r_frac, twist_points);
 
         let mut v_i = 0.0f64;
         let a = 4.0 * std::f64::consts::PI * rho * r * dr;
@@ -973,6 +1196,9 @@ fn solve_forward_impl(
         let d_q = 0.5 * rho * u2 * blades * chord_m * (cl * sin_phi + cd * cos_phi) * r * dr;
         let magnitude = (axial * axial + v_edge_sq).sqrt();
         let d_t_mom = 4.0 * std::f64::consts::PI * rho * r * v_i * magnitude * f * dr;
+        if let Some(out) = rows.as_mut() {
+            out.extend_from_slice(&[r, alpha, phi, cl, cd, d_t, d_q, u2.sqrt()]);
+        }
 
         thrust += d_t;
         torque += d_q;
@@ -984,6 +1210,31 @@ fn solve_forward_impl(
     }
 
     PackedFloat64Array::from([thrust, torque, power_ind, power_prof, max_residual])
+}
+
+/// The blade angle at one annulus. An EMPTY table is the helix, by exactly the expression the solve
+/// has always used, so a blade with no authored twist takes the old path bit for bit. A table is
+/// `[r/R, beta_rad, ...]`, clamped at its ends and linear between, the same reading as
+/// `PropellerDocument._twist_at`, so the mesh and the integral draw and fly one blade.
+fn beta_at(pitch_m: f64, r: f64, r_frac: f64, twist: &PackedFloat64Array) -> f64 {
+    let n = twist.len() / 2;
+    if n == 0 {
+        return (pitch_m / (std::f64::consts::TAU * r)).atan();
+    }
+    if r_frac <= twist[0] {
+        return twist[1];
+    }
+    let last = 2 * (n - 1);
+    if r_frac >= twist[last] {
+        return twist[last + 1];
+    }
+    for i in 0..(n - 1) {
+        let (x0, b0, x1, b1) = (twist[2 * i], twist[2 * i + 1], twist[2 * i + 2], twist[2 * i + 3]);
+        if r_frac >= x0 && r_frac <= x1 {
+            return b0 + (b1 - b0) * (r_frac - x0) / (x1 - x0);
+        }
+    }
+    twist[last + 1]
 }
 
 /// c(r) at a stated fraction of radius, piecewise-linear over the planform, mm → m. Linear

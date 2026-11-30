@@ -49,6 +49,11 @@ var updated_at: String = ""
 ## not pinned: a project opened after a measured thrust table lands should get the truer number.
 var lothal_version: String = ""
 var notes: String = ""
+## The drone class chosen on the class picker (DroneClass ids), "" when none was chosen — every
+## project written before the picker existed, and one created outside it. A label of intent: it
+## decides nothing by itself. The parts it seeded are in `parts`, and a builder who then swaps
+## them keeps the class they started from.
+var drone_class: String = ""
 
 ## category -> part_id. Written dense (ProjectSchema rule 2): every known category appears, and ""
 ## means the builder said no. An ABSENT category is one the writer had never heard of.
@@ -72,6 +77,13 @@ var config: Dictionary = {}
 ## (FittedFrame.edit_of) and the Airframe room reopens on it, so nothing reads the catalogue frame's
 ## numbers in its place.
 var airframe: Dictionary = {}
+## The payload part (PayloadPart): `{kind, mass_g?, size_mm?}`, sparse. EMPTY means no payload, which is every
+## project written before this block existed: nothing is added to the aircraft the day it appears. `to_build`
+## hangs it under the belly (Build.set_payload_part).
+var payload: Dictionary = {}
+## Sparse. The authored harness (`Harness.overrides()`): connector, capacitor, lead gauges and lengths.
+## Absent means the frame's own harness, which is every file saved before this block existed.
+var harness: Dictionary = {}
 
 ## Named versions (⌘S), newest last. Each is {version_id, label, saved_at, decisions}.
 var versions: Array = []
@@ -131,6 +143,7 @@ static func from_dict(document: Dictionary, ladder: Array = ProjectSchema.MIGRAT
 	project.updated_at = _string_or(doc, "updated_at", project.created_at)
 	project.lothal_version = _string_or(doc, "lothal_version", "")
 	project.notes = _string_or(doc, "notes", "")
+	project.drone_class = _string_or(doc, "drone_class", "")
 
 	if project.project_id == "":
 		project.project_id = ProjectSchema.new_id()
@@ -150,6 +163,8 @@ static func from_dict(document: Dictionary, ladder: Array = ProjectSchema.MIGRAT
 	project.printing = project._read_block(decisions as Dictionary, "printing")
 	project.config = project._read_block(decisions as Dictionary, "config")
 	project.airframe = project._read_block(decisions as Dictionary, "airframe")
+	project.payload = project._read_block(decisions as Dictionary, "payload")
+	project.harness = project._read_block(decisions as Dictionary, "harness")
 
 	project.versions = _array_or(doc, "versions")
 	project.print_records = _array_or(doc, "prints")
@@ -213,6 +228,8 @@ func to_dict() -> Dictionary:
 	decisions["printing"] = printing.duplicate(true)
 	decisions["config"] = config.duplicate(true)
 	decisions["airframe"] = airframe.duplicate(true)
+	decisions["payload"] = payload.duplicate(true)
+	decisions["harness"] = harness.duplicate(true)
 
 	var out: Dictionary = (_unknown.get("", {}) as Dictionary).duplicate(true)
 	out["schema"] = ProjectSchema.current_version()
@@ -225,6 +242,7 @@ func to_dict() -> Dictionary:
 	out["versions"] = versions.duplicate(true)
 	out["prints"] = print_records.duplicate(true)
 	out["notes"] = notes
+	out["drone_class"] = drone_class
 	return out
 
 
@@ -277,6 +295,8 @@ func restore_version(version_id: String) -> bool:
 		printing = _read_block(decisions as Dictionary, "printing")
 		config = _read_block(decisions as Dictionary, "config")
 		airframe = _read_block(decisions as Dictionary, "airframe")
+		payload = _read_block(decisions as Dictionary, "payload")
+		harness = _read_block(decisions as Dictionary, "harness")
 		touch()
 		return true
 	return false
@@ -333,7 +353,11 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 		var drawn := airframe_document()
 		if drawn != null:
 			var frame := catalog.get_part(String(parts["frame"]))
-			build.set_frame_edit(FittedFrame.edit_of(frame, drawn, FittedFrame.baseline(frame)))
+			build.set_frame_edit(FittedFrame.edit_of(frame, drawn, DesignSession.frame_baseline(frame)))
+		# Last, so it hangs under the belly of the frame as flown. A payload is not a catalog part, so it
+		# is set rather than passed to `from_ids`; none of it exists when the block is empty.
+		if not payload.is_empty():
+			build.set_payload_part(payload)
 	return build
 
 

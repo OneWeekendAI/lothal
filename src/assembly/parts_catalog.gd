@@ -45,6 +45,9 @@ const CATEGORY_FILES := {
 	# compares two strings that never match and passes on every build forever.
 	"connector": "res://data/parts/connectors.json",
 	"capacitor": "res://data/parts/capacitors.json",
+	# The battery strap: what the harness's old flat 5 g "remainder" mostly was. A builder picks the
+	# type and count in the Harness tab; see Harness.STRAP.
+	"strap": "res://data/parts/straps.json",
 	# C1 (plans/2026-09-12-control-room-design.md §2.3, §2.4). The two things on the aircraft that
 	# TALK BACK — one to the flight controller, one to the person walking through long grass looking
 	# for it — and Control's membership rule (§1) is what puts them here rather than under Video
@@ -126,6 +129,15 @@ static func load_default() -> PartsCatalog:
 ## One loop per category rather than one document read: each CustomParts subclass owns its own
 ## array key and refuses records its category cannot use, so a motor with no thrust test is gone
 ## before it reaches here.
+## The saved motors as a dependency check needs them: read against the shipped parts and the custom
+## props only. Handing CustomMotors the full load_with_custom catalog reads zero motors, because
+## each one finds itself already there and is refused as a duplicate.
+static func saved_motors(path: String = CustomParts.SAVE_PATH) -> CustomMotors:
+	var catalog := load_default()
+	catalog._merge_custom(path, CustomPropellers.load_from(path))
+	return CustomMotors.load_from(path, catalog)
+
+
 static func load_with_custom(path: String = CustomParts.SAVE_PATH) -> PartsCatalog:
 	var catalog := load_default()
 	# Propellers FIRST: a custom motor's thrust_test.prop_id may name a custom prop, and
@@ -137,7 +149,7 @@ static func load_with_custom(path: String = CustomParts.SAVE_PATH) -> PartsCatal
 	catalog._merge_custom(path, custom_props)
 	catalog._merge_custom(path, CustomFrames.load_from(path))
 	catalog._merge_custom(path, CustomMotors.load_from(path, catalog))
-	catalog._merge_custom(path, CustomBatteries.load_from(path))
+	catalog._merge_custom(path, DesignedPacks.load_from(path))
 	# The two halves of the stack. Order between them does not matter — neither cross-references the
 	# other, and neither cross-references anything else — but they come after the four above so that
 	# the merged catalog is assembled in the same order the categories were built.
@@ -155,6 +167,9 @@ static func load_with_custom(path: String = CustomParts.SAVE_PATH) -> PartsCatal
 	# changes no aircraft, the reference build included.
 	catalog._merge_custom(path, CustomGps.load_from(path))
 	catalog._merge_custom(path, CustomBuzzers.load_from(path))
+	# Item 7: the prop guards a builder entered. Nothing cross-references them (the ring is sized to
+	# whatever prop it is fitted to), so they merge last with the other leaf categories.
+	catalog._merge_custom(path, CustomGuards.load_from(path))
 	return catalog
 
 

@@ -60,9 +60,12 @@ static func run() -> Array:
 	# harness being real: the 14 g lump sat at the origin, and what replaced it is 8 g of lead lying
 	# in the plane of the frame and 5 g of straps at the origin against only 3 g of plug up at the
 	# pack and 3.5 g of capacitor on the ESC. The bound is unchanged.
+	# Item 10 moved it to 10.083 mm: the plates are the frame's 2.5 mm stock, not a lumped 10 mm, so
+	# every face sits 3.75 mm nearer its mid-plane; 236.70 g net is on upper faces, and
+	# -3.75 x 236.70 / 507.48 = -1.749 mm (derivation in test_control_components REFERENCE_COM_Y_M).
 	results.append(TestResult.new(
 		"COM sits above the plates, because the pack is strapped on top of them",
-		absf(mp.com_m.y - 0.011832) < 1e-5,
+		absf(mp.com_m.y - 0.010083) < 1e-5,
 		"got %.5f m up" % mp.com_m.y
 	))
 

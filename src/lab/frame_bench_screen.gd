@@ -97,7 +97,7 @@ var bench: FrameBench
 var yardstick: FrameBench
 var pack_charge: PackCharge = null
 ## The builder's own assembly configuration, or null for whatever the parts imply. Handed over by
-## AppShell rather than re-read from disk, the same way the catalog and the pack charge are: Lab is
+## DesignApp rather than re-read from disk, the same way the catalog and the pack charge are: Lab is
 ## the only writer of it, and a second copy read here could disagree with the one Lab is editing.
 ##
 ## The bench NEEDS it, which it did not before this slice. Where the pack is strapped now decides
@@ -171,7 +171,7 @@ func _init(p_catalog: PartsCatalog, p_frame_id: String = "", p_motor_id: String 
 	stage_pad.add_child(stage)
 
 	_title = Label.new()
-	_title.theme_type_variation = &"MutedLabel"
+	DsUi.quiet(_title, LothalTheme.FONT_SIZE_BODY)
 	stage.add_child(_title)
 
 	var viewport_container := SubViewportContainer.new()
@@ -296,7 +296,7 @@ func _build_controls(stage: VBoxContainer) -> void:
 
 	var caption := Label.new()
 	caption.text = "AXIS"
-	caption.theme_type_variation = &"MutedLabel"
+	DsUi.quiet(caption, LothalTheme.FONT_SIZE_BODY)
 	controls.add_child(caption)
 
 	# Three axes rather than roll alone. Roll is where the arm-length result lives, but yaw is in a
@@ -466,7 +466,7 @@ func _process(delta: float) -> void:
 
 
 ## Writes what this run took out of the pack back to the persistent store. Called when the room is
-## left rather than every frame — see BatteryBenchScreen.persist_pack_charge. Only the bench's own
+## left rather than every frame — see PackCharge. Only the bench's own
 ## pack: the yardstick's is not the user's.
 func persist_pack_charge() -> void:
 	if pack_charge != null:

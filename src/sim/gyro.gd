@@ -14,11 +14,8 @@ extends RefCounted
 ## rigid_body.angular_velocity_rad_s. That single rule is the whole point of the class.
 ##
 ## WHAT IS NOT MODELLED, deliberately: scale-factor error, axis misalignment, temperature
-## drift, and rate saturation (a real ICM-42688 clips around 2000 deg/s). Attitude, too,
-## is still taken straight from the integrator rather than estimated — a real FC fuses an
-## accelerometer to correct gyro drift, and Lothal has no accelerometer fusion yet. All of
-## that is a later slice; the seam built here is what makes it a later slice rather than a
-## rewrite.
+## drift, and rate saturation (a real ICM-42688 clips around 2000 deg/s). Attitude is
+## now ESTIMATED, not read from the integrator: see Accelerometer and AttitudeEstimator (R1.2).
 
 ## --- The filter ---
 ## PT1 (single-pole IIR), not a biquad. Chosen because it is what Betaflight's default
@@ -67,9 +64,16 @@ const DEFAULT_SEED := 0x10FA1
 
 var sample_rate_hz: float
 var cutoff_hz: float
+## FlightLaw.lowpass_alpha(period, cutoff_hz), kept while neither changes (it crossed into Rust once per sample).
+var _alpha_period := -1.0
+var _alpha_cutoff_hz := -1.0
+var _alpha := 0.0
 ## Standard deviation of the per-sample white noise, rad/s, applied independently per axis.
 var noise_rad_s: float
 var bias_rad_s: Vector3
+## What a power-up calibration has taken back out of `bias_rad_s` (R1.7). Zero until `calibrate()` runs, so every
+## sensor built without it reads exactly as before.
+var trim_rad_s := Vector3.ZERO
 
 ## The most recent reading. Held between samples, which is what a consumer polling faster
 ## than the sensor actually gets.
@@ -85,6 +89,10 @@ var rate_rad_s := Vector3.ZERO
 ## every gyro in the project to produce a vector of zeroes. Build.gyro() is what fits a real
 ## one, because what an airframe shakes with is a property of the airframe.
 var vibration: VibrationSource = null
+## The shake added at the most recent sample, rad/s. The accelerometer on the same IMU is shaken by
+## the same airframe, and the vibration source is stateful (phase advances per call), so it is read
+## ONCE here and handed on rather than asked a second time.
+var last_vibration_rad_s := Vector3.ZERO
 
 var _rng := RandomNumberGenerator.new()
 var _seed: int
@@ -154,6 +162,7 @@ func update(true_rate_rad_s: Vector3, dt: float) -> Vector3:
 
 func reset() -> void:
 	rate_rad_s = Vector3.ZERO
+	last_vibration_rad_s = Vector3.ZERO
 	_time_since_sample = 0.0
 	_sample_time_s = 0.0
 	if vibration != null:
@@ -162,9 +171,32 @@ func reset() -> void:
 	# Without this, "the same flight twice" would not be the same flight.
 	_rng.seed = _seed
 
+## Power-up gyro calibration, as every flight controller does on arming (B1, review P8): the aircraft is still and the
+## motors are off, so the firmware AVERAGES `CALIBRATION_SAMPLES` raw readings and takes that mean as the offset. What it
+## cannot remove is what the average itself carries: the sensor's own white noise over N samples, sigma / sqrt(N). That
+## residue is drawn, not assumed, from a calibration RNG kept apart from the flight's noise stream, so a calibrated flight
+## replays the same noise as an uncalibrated one. Betaflight's default gyro_calibration_duration is 1.25 s; at the
+## 1 kHz sample rate here that is 1250 samples, rounded to 1000.
+const CALIBRATION_SAMPLES := 1000
+
+func calibrate() -> void:
+	trim_rad_s = still_average(bias_rad_s, noise_rad_s, _seed ^ 0xCA1B, CALIBRATION_SAMPLES)
+
+## The mean of `n` still readings whose truth is zero: the offset plus the average of n noise draws. Shared by the gyro
+## and the accelerometer, which calibrate the same way.
+static func still_average(bias: Vector3, noise_sigma: float, cal_seed: int, n: int) -> Vector3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = cal_seed
+	var sum := Vector3.ZERO
+	for _i in n:
+		sum += bias
+		if noise_sigma > 0.0:
+			sum += Vector3(rng.randfn(0.0, noise_sigma), rng.randfn(0.0, noise_sigma), rng.randfn(0.0, noise_sigma))
+	return sum / float(maxi(n, 1))
+
 ## One sensor sample: truth, plus bias, plus vibration, plus noise, through the PT1.
 func _sample(true_rate_rad_s: Vector3, period: float) -> void:
-	var raw := true_rate_rad_s + bias_rad_s
+	var raw := true_rate_rad_s + bias_rad_s - trim_rad_s
 
 	# Vibration is read at THIS SAMPLE INSTANT and at no other, which is the whole mechanism.
 	# Everything interesting about it follows from that one line and needs no further code:
@@ -182,7 +214,8 @@ func _sample(true_rate_rad_s: Vector3, period: float) -> void:
 	# Stated at this length because aliasing that emerges from a correct sample-and-hold and
 	# aliasing that happens because nobody thought about it look identical in the output.
 	if vibration != null:
-		raw += vibration.angular_rate_at(_sample_time_s)
+		last_vibration_rad_s = vibration.angular_rate_at(_sample_time_s)
+		raw += last_vibration_rad_s
 	_sample_time_s += period
 
 	if noise_rad_s > 0.0:
@@ -199,7 +232,11 @@ func _sample(true_rate_rad_s: Vector3, period: float) -> void:
 	# alpha = dt / (RC + dt), RC = 1 / (2*pi*fc). This form has unity DC gain by
 	# construction — a filter that changed the steady-state reading would be a scale error
 	# on every rate the FC ever sees.
-	rate_rad_s += (raw - rate_rad_s) * FlightLaw.lowpass_alpha(period, cutoff_hz)
+	if period != _alpha_period or cutoff_hz != _alpha_cutoff_hz:
+		_alpha_period = period
+		_alpha_cutoff_hz = cutoff_hz
+		_alpha = FlightLaw.lowpass_alpha(period, cutoff_hz)
+	rate_rad_s += (raw - rate_rad_s) * _alpha
 
 ## The standard deviation of the DIFFERENCE between two successive readings, rad/s — the signal a
 ## derivative term is actually differentiating when the aircraft is perfectly still.
