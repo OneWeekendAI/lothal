@@ -27,6 +27,13 @@
 		"thrust_to_weight": 8.676003602403995,
 		"top_speed_kmh": 123.19362038977789
 	},
+	"class/heavy_lift_x8": {
+		"auw_g": 28402.6507927803,
+		"flight_time_min": 11.2019019038805,
+		"hover_throttle": 0.503958311880259,
+		"thrust_to_weight": 3.67513268922744,
+		"top_speed_kmh": 110.613263460369
+	},
 	"class/mapper": {
 		"auw_g": 1261.8988851578035,
 		"flight_time_min": 30.008472764782567,
@@ -187,6 +194,13 @@
 		"hover_throttle": 0.269323972365152,
 		"thrust_to_weight": 11.565520675931856,
 		"top_speed_kmh": 109.07393930302584
+	},
+	"motor/motor_u12ii_kv120": {
+		"auw_g": 4273.48070846552,
+		"flight_time_min": 2.03218965708029,
+		"hover_throttle": 0.770369690715369,
+		"thrust_to_weight": 1.74019214501797,
+		"top_speed_kmh": 55.8311894217826
 	},
 	"motor/motor_xing2_2207_1750kv": {
 		"auw_g": 499.08070846551595,

@@ -411,6 +411,27 @@
         "size_class": "harness"
       },
       "source": "Mavic 3M-like body (L4.1): 380.1 mm diagonal (published) halved for the motor radius, an ESTIMATE as the real frame is not square. Other dimensions ESTIMATED. Mass 362 g is ESTIMATED: the lumped frame mass that makes the mapper_ build (with esc_4in1_20a_20x20, fc_f405_20x20, mapper_battery_4s_5000) weigh the published 951 g all-up, rounded."
+    },
+    {
+      "part_id": "heavy_lift_frame_x8_1200",
+      "name": "Heavy Lift X8 1200 mm",
+      "category": "frame",
+      "mass_g": 9700.0,
+      "specs": {
+        "arm_mm": 600.0,
+        "plate_thickness_mm": 6.0,
+        "arm_thickness_mm": 12.0,
+        "max_prop_inches": 32.0,
+        "motors_per_arm": 2,
+        "motor_mount": "50x50",
+        "stack_mount": "30.5x30.5"
+      },
+      "catalog": {
+        "frame_type": "heavy lift",
+        "material": "carbon fibre tube arms, carbon plates",
+        "size_class": "30-32\""
+      },
+      "source": "ESTIMATED, class-typical civil heavy-lift coaxial X8, not a specific product. Layout and size follow the Tarot X8 (TL8X000, motor-to-motor 1058 mm, a retailer figure, page not fetched) and the Foxtech D130 X8 V2 ('1300mm diameter', retailer rcdrone.top); Freefly Alta X (freeflysystems.com/alta-x/specs, unfolded 1415 mm excl. props) is the published size anchor for a 30+ kg lifter. 600 mm arm (centre to motor) gives the 1200 mm wheelbase. MASS 9700 g is the research budget landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5: 6.0 kg for frame, four carbon arms and centre plates plus 1.5 kg for landing gear plus the research's 2.2 kg margin (mounts, gimbal plate, harness) that no catalog part carries. THE LANDING GEAR IS FOLDED INTO THIS FRAME MASS (no separate gear part exists): the 1.5 kg is an estimate with no source found, and its mass sits on the arms/plates in the model rather than below the body, so pitch and roll inertia are a little off. 6.0 kg is itself scaled from the Alta X (10.86 kg empty incl. motors, ESC, props) and the Foxtech D130 combo (12 kg, listed, may be shipping weight). plate_thickness_mm 6, arm_thickness_mm 12 (tube wall stock), motor_mount 50x50 and stack_mount 30.5x30.5 are ESTIMATED; no arm tube diameter was found in any source, and no arm width, so arm_width_mm is absent. motors_per_arm 2: coaxial, a motor above and below each of four arm tips."
     }
   ]
 }

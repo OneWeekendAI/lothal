@@ -566,6 +566,38 @@
         "intended_use": "harness"
       },
       "source": "DJI publishes only 'Motor Model Number 2008'. kv 700, Rm 0.10 ohm, Io 0.35 A, mass 38 g and max current are ESTIMATES chosen from 20 mm-stator class norms before any run; thrust_test is a placeholder (max_thrust_g is read by no sim path at this commit). Model number 2008 is published; kv, mass and max current (14 A) are ESTIMATED; Rm 0.4955 ohm and Io 0.5825 A are the codebase's M2 stator formula values for this stator and kv (ESTIMATED, not DJI figures). Promoted from the SR0 reference ref_dji_2008."
+    },
+    {
+      "part_id": "motor_u12ii_kv120",
+      "name": "T-Motor U12 II KV120",
+      "category": "motor",
+      "mass_g": 778.0,
+      "mount_pattern": "50x50",
+      "specs": {
+        "kv": 120,
+        "stator_diameter_mm": 90,
+        "stator_height_mm": 12,
+        "max_thrust_g": 20000.0,
+        "max_amps": 83.0,
+        "poles": 42,
+        "bell_diameter_ratio": 1.27,
+        "bell_height_ratio": 2.6,
+        "bell_mass_fraction": 0.4,
+        "rm_ohm": 0.05702,
+        "io_a": 9.4540,
+        "io_voltage_v": 48.0,
+        "rm_io_basis": "est."
+      },
+      "thrust_test": {
+        "prop_id": "prop_30x105x2",
+        "voltage_v": 48.0
+      },
+      "catalog": {
+        "stator_class": "12xx",
+        "kv_class": "under 1500KV",
+        "intended_use": "heavy lift"
+      },
+      "source": "T-Motor U12 II KV120 (store.tmotor.com / robotshop.com/products/tmotor-uav-brushless-motor-u12ii-kv120). PUBLISHED: KV 120, mass 778 g incl. cable (retailer), 10-14S, max power 4000 W (T-Motor sheet; a Made-in-China listing says 4560 W, sources conflict), max thrust about 20 kg (retailer, prop and voltage not stated). THRUST TABLE the model is anchored to, from the datasheet's G30x10.5 rows at 48 V, read from a garbled table because the PDF table is an image: 50% throttle ~5500 g at 14.5 A; 60% ~8800 g at 28.3 A (g/W 7.9 and 6.5, derived). max_thrust_g 20000 is the retailer's flat-out figure and max_amps 83 = 4000 W / 48 V, both ESTIMATED as a pair since the sheet's full-throttle row was not machine-read. ESTIMATED: stator 90 x 12 mm (the real stator was not found; it is sized so the formula Rm/Io and a 778 g mass agree, the product name suggests a larger stator), poles 42 (unverified), mount 50x50, bell ratios are the catalog's uniform defaults. rm_ohm and io_a are the M2 formula values for that stator and KV, marked est.; they are not the datasheet's. Research: landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2."
     }
   ]
 }

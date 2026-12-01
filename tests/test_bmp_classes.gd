@@ -39,18 +39,24 @@ const CLASS_ENVELOPE := {
 	# mapper (L4.4): typical line "4S", 9.4" props (typed again from DroneClass: the seed pack is 4S Li-ion despite its id, on the 9.4x5.3 mapper prop).
 	"mapper": {"cells": [4, 4], "prop": [9.4, 9.4]},
 	"x_class": {"cells": [8, 12], "prop": [10.0, 13.0]},
+	"heavy_lift_x8": {"cells": [12, 14], "prop": [28.0, 32.0]},
 }
 ## Classes whose catalog offers NO second class-fit part that mounts, per section. These are catalog
 ## gaps (no part to invent), listed so the swap check says so instead of passing on nothing; a part
 ## added to the catalog makes the matching "still a gap" check fail and this table shrink.
 ## mapper (L4.4) is a gap in props only: one mapper_prop (9.4"), no other 9.4" prop fits. Its motor stopped being a gap 2026-11-10 (class seed is motor_2807_1300kv, mapper_motor_2008 is the second).
 const CATALOG_GAPS := {
-	"motor": ["tiny_whoop", "toothpick", "cinelifter", "x_class"],
-	"propeller": ["tiny_whoop", "cinelifter", "mapper", "x_class"],
+	"motor": ["tiny_whoop", "toothpick", "cinelifter", "x_class", "heavy_lift_x8"],
+	"propeller": ["tiny_whoop", "cinelifter", "mapper", "x_class", "heavy_lift_x8"],
 }
 ## L4.4: classes whose GLB is a labelled STAND-IN (a byte copy of another class's), so its drawn motor count (8) is the copy's and not the build's (4).
 ## The two count checks then assert the mismatch still holds AND the file is still the copy; a real model fails that and the entry must be deleted.
 const STAND_IN_MODELS := {"mapper": "cinelifter"}
+## Heavy Lift X8: the in-app designers stop short of it. The Pack Designer's series range tops out below 12S and the
+## Motor Designer's stator grid below the U12 II's 90 mm, and a designed motor keeps the grid's own 19x19 mount which the
+## 50x50 frame refuses. The three designer checks assert the gap still holds (a widened designer fails them, and this
+## entry and its three branches have to be deleted so the full checks run).
+const DESIGNER_GAPS := ["heavy_lift_x8"]
 const PROP_SLACK_IN := 0.5
 const MOTOR_TEST_SLACK_IN := 1.0
 ## The 5" is 0.277 m across and its reach is 6 cm.
@@ -281,7 +287,11 @@ static func _battery(id: String, catalog: PartsCatalog) -> Array:
 		var f: Variant = pd.figures()[k]
 		if (f is float or f is int) and (is_nan(float(f)) or is_inf(float(f))):
 			fig_ok = false
-	out.append(_t(p + "pack designer opens on this class's cell count", pd != null and ((cells_open >= env["cells"][0] and cells_open <= env["cells"][1]) or cells_open == int(catalog.get_part(seed_id)["specs"]["cells"])), "series=%d" % cells_open))
+	if DESIGNER_GAPS.has(id):
+		out.append(_t(p + "designer gap: the pack designer's series range stops below this class's cells (still true)",
+			pd != null and PackDesign.S_RANGE.y < int(env["cells"][0]) and cells_open == PackDesign.S_RANGE.y, "series=%d max %d" % [cells_open, PackDesign.S_RANGE.y]))
+	else:
+		out.append(_t(p + "pack designer opens on this class's cell count", pd != null and ((cells_open >= env["cells"][0] and cells_open <= env["cells"][1]) or cells_open == int(catalog.get_part(seed_id)["specs"]["cells"])), "series=%d" % cells_open))
 	out.append(_t(p + "pack designer figures are finite", fig_ok))
 	var pid := pd.save() if pd != null else ""
 	var sv2 := ds.choose("battery", pid) if pid != "" else {"ok": false, "reason": "no id"}
@@ -347,7 +357,10 @@ static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var drone_motor := catalog.get_part(seed_id)
 	var want_d := float(drone_motor["specs"]["stator_diameter_mm"])
 	var got_d := float(md.cfg.get_size(md.design.size).get("stator_diameter_mm", -99.0)) if md != null else -99.0
-	out.append(_t(p + "motor designer opens on this drone's stator size", md != null and absf(got_d - want_d) <= 1.0, "want %.1f got %.1f (%s)" % [want_d, got_d, md.design.size if md != null else ""]))
+	if DESIGNER_GAPS.has(id):
+		out.append(_t(p + "designer gap: the motor designer's grid stops short of this drone's stator (still true)", md != null and got_d < want_d - 1.0, "want %.1f got %.1f" % [want_d, got_d]))
+	else:
+		out.append(_t(p + "motor designer opens on this drone's stator size", md != null and absf(got_d - want_d) <= 1.0, "want %.1f got %.1f (%s)" % [want_d, got_d, md.design.size if md != null else ""]))
 	var figs_ok := md != null and not md.figures().is_empty()
 	for k in (md.figures() if md != null else {}):
 		var f: Variant = md.figures()[k]
@@ -358,7 +371,10 @@ static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var base := ds.session.readouts(ds._catalog)
 	var sv2 := ds.choose("motor", mid) if mid != "" else {"ok": false, "reason": "not saved"}
 	var aft := ds.session.readouts(ds._catalog)
-	out.append(_t(p + "a designed motor saves, fits, and the readouts stay finite", mid != "" and bool(sv2["ok"]) and _finite(aft), str(sv2.get("reason", ""))))
+	if DESIGNER_GAPS.has(id):
+		out.append(_t(p + "designer gap: a designed motor saves but its 19x19 mount is refused by the 50x50 frame (still true)", mid != "" and not bool(sv2["ok"]) and _finite(aft), str(sv2.get("reason", ""))))
+	else:
+		out.append(_t(p + "a designed motor saves, fits, and the readouts stay finite", mid != "" and bool(sv2["ok"]) and _finite(aft), str(sv2.get("reason", ""))))
 	# Swap with whatever else the shelf offers (a catalog alternative), if the catalog has one.
 	ds.undo()
 	var alt := _alternative(ds, rows, "motor")

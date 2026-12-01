@@ -163,6 +163,10 @@ var file_bar: DesignFileBar
 var side_drawer: DsDrawer
 ## The name this design is saved under ("" until first saved or opened).
 var design_name := ""
+## The open project's own name, set by the shell. The identity chip and sheet show it until the design has a
+## SAVED design-file name (`design_name`), so a named drone no longer reads "Untitled · Cinelifter". It is
+## display only: it is never a save target (the file bar and Save as still start at "Untitled").
+var project_name := ""
 ## Where the design came from (DsIdentity.SOURCES): the class seed until opened from or saved to a design file.
 var design_source := "class seed"
 ## The identity sheet (B5), a left drawer opened by the chip in the top bar.
@@ -295,7 +299,7 @@ func _after_change() -> void:
 
 ## The identity of what is on the stage (DsIdentity.describe with this design's name and source).
 func identity() -> Dictionary:
-	return DsIdentity.describe(session, _catalog, design_name, design_source)
+	return DsIdentity.describe(session, _catalog, design_name if design_name != "" else project_name, design_source)
 
 
 ## Rewrites the chip and the sheet from `identity()`.

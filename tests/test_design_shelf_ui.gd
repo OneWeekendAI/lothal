@@ -180,7 +180,7 @@ static func _test_shelf(catalog: PartsCatalog) -> Array:
 	var last_big := -1
 	var first_1s := cells.size()
 	for i in cells.size():
-		if int(cells[i]) >= 4:
+		if int(cells[i]) >= 4 and int(cells[i]) <= 6:  # the 12S heavy-lift pack is a misfit of this 5", listed last
 			last_big = i
 		if int(cells[i]) == 1 and first_1s == cells.size():
 			first_1s = i

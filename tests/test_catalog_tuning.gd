@@ -153,9 +153,14 @@ static func _frame_builds() -> Array:
 	var catalog := PartsCatalog.load_default()
 	var out: Array = []
 	for frame in catalog.list_category("frame"):
-		out.append(Build.from_ids(catalog, frame["part_id"], ReferenceBuild.MOTOR_ID,
+		var build := Build.from_ids(catalog, frame["part_id"], ReferenceBuild.MOTOR_ID,
 			ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID,
-			ReferenceBuild.FC_ID, Build.no_components()))
+			ReferenceBuild.FC_ID, Build.no_components())
+		# A frame too heavy for the reference 2207s and 5" prop to lift (the 9.7 kg Heavy Lift X8 frame) has no hover
+		# throttle to step from; its own response is flown by tests/test_heavy_lift.gd on its own parts instead.
+		if not build.can_hover():
+			continue
+		out.append(build)
 	return out
 
 

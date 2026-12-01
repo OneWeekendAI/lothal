@@ -156,6 +156,32 @@
         ]
       },
       "source": "representative budget F405 board on the BMI270, which is what a lot of cheap boards moved to when the MPU-6000 went scarce; class-typical, not a specific product. Noise from the BMI270's published 0.007 deg/s/sqrt(Hz) rate noise density in performance mode (Bosch BST-BMI270-DS000 rev 1.6) across a 3.2 kHz sample rate: 0.007 * sqrt(3200) = 0.396 deg/s = 0.0069 rad/s. The noisiest board in the file, and about 2.5x the ICM-42688-P's density — this is the board that shows what a noise floor costs you in usable D. Bias is a class-typical calibration residue, NOT a datasheet figure. loop_rate_hz is carried and read by nothing; see _schema. uart_range is a CLASS-TYPICAL serial port count for this kind of board (3-4 UARTs), NOT read off a product — no entry in this file is a product, and the port count varies across the class each one is typical of. It is a labelled guess in the sense of gyro_bias_rad_s, and every build carries an editable override that replaces it."
+    },
+    {
+      "part_id": "fc_heavy_cube_orange",
+      "name": "Cube Orange class (30.5x30.5 carrier)",
+      "category": "flight_controller",
+      "mass_g": 76.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "gyro_sample_rate_hz": 8000.0,
+        "gyro_cutoff_hz": 150.0,
+        "gyro_noise_rad_s": 0.0044,
+        "gyro_bias_rad_s": 0.0012
+      },
+      "catalog": {
+        "processor": "H743",
+        "imu": "ICM-42688-P",
+        "loop_rate_hz": 8000,
+        "uart_range": [
+          6,
+          8
+        ]
+      },
+      "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry."
     }
   ]
 }

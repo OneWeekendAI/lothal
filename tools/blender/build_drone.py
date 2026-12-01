@@ -11,7 +11,7 @@ from math import pi, radians, sin, cos, sqrt, atan2
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 ORDER = ["tiny_whoop", "toothpick", "cinewhoop_3", "sub250_35", "four_inch",
-         "five_inch", "six_inch", "seven_lr", "cinelifter", "x_class"]
+         "five_inch", "six_inch", "seven_lr", "cinelifter", "x_class", "heavy_lift_x8"]
 
 
 def _args():
@@ -91,6 +91,14 @@ CFGS = {
                        arm_k=1.0, arm_t=0.0060, tube_r=0.0095, cam=1.4, cine=3.0, gear=True,
                        batt=dict(seed="battery_6s_5600", cells="6S", mah="5600", col=(0.80, 0.10, 0.10)),
                        zmin=-0.15, batt_dy=-0.030),
+    # Heavy Lift X8: a REAL 1200 mm coaxial X8 (frame heavy_lift_frame_x8_1200, arm 600 mm), 30" G30x10.5 props,
+    # U12 II KV120 motors (bell about 126 mm, ESTIMATED), the 12S 32 Ah pack of two Tattu Plus 16 Ah. Arm tubes, motor
+    # plates, body plates and pack are drawn at this size, NOT a scaled cinelifter, so the 762 mm props clear each other
+    # (adjacent motor centres are 849 mm apart).
+    "heavy_lift_x8": dict(wb=1.200, prop_d=0.762, blades=2, motor=(0.126, 0.058), frame="tube", kb=3.6, layout="x8",
+                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True,
+                          batt=dict(seed="battery_12s_32000_heavy", cells="12S", mah="32000", col=(0.10, 0.30, 0.65)),
+                          zmin=-0.45, batt_dy=-0.090),
     # X-Class is a QUAD racing class (and its seed is a quad), so the model is x4, not the cinelifter's x8.
     "x_class": dict(wb=0.700, prop_d=0.3302, blades=2, motor=(0.0680, 0.0420), frame="tube", kb=2.0,
                     arm_k=1.0, arm_t=0.0090, tube_r=0.0165, cam=2.0, cine=4.2, gear=True,

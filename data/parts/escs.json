@@ -147,6 +147,27 @@
         "protocol": "DShot600"
       },
       "source": "an X8 needs eight ESC channels: two of the catalog's 80 A 4-in-1 boards (esc_4in1_80a_30x30, after the HGLRC Thor 80A's published 80 A continuous / 100 A burst per channel, ~18 g each) stacked on one 30.5 mm pattern. The Taurus X8 V3 that the cinelifter seed follows lists an iFlight BLITZ E80 80 A stack"
+    },
+    {
+      "part_id": "esc_x8_8x80a_heavy",
+      "name": "8x 80A 12S ESC (X8, 8 channels)",
+      "category": "esc",
+      "mass_g": 2000.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 80.0,
+        "burst_a": 100.0,
+        "channels": 8
+      },
+      "catalog": {
+        "board_class": "8 single",
+        "cell_range": "12-14S",
+        "protocol": "DShot600"
+      },
+      "source": "ESTIMATED, class-typical: eight single 80 A 12S ESCs of 250 g each = 2.0 kg (research landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5, 'estimate 250 g each'), carried as one 8-channel part like esc_x8_2x80a. In the real aircraft they sit on the arms; here the 2.0 kg is at the stack pattern, so inertia is slightly under-stated. The 80 A continuous / 100 A burst per channel follow the research's '~80 A 12S' sizing against the motor's 83 A flat-out; no product was sourced."
     }
   ]
 }

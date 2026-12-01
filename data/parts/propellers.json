@@ -378,6 +378,24 @@
         "material": "polycarbonate"
       },
       "source": "DJI 'Propeller Model Number 9453F Enterprise Edition' (published). 9.4 in diameter and 5.3 in pitch are read from the model number, two blades assumed; mass ESTIMATED. Promoted from the SR0 reference ref_dji_9453f."
+    },
+    {
+      "part_id": "prop_30x105x2",
+      "name": "30x10.5x2",
+      "category": "propeller",
+      "mass_g": 200.0,
+      "specs": {
+        "diameter_inches": 30.0,
+        "pitch_inches": 10.5,
+        "blades": 2
+      },
+      "catalog": {
+        "blade_count": "2-blade",
+        "diameter_class": "30\"",
+        "intended_use": "heavy lift",
+        "material": "carbon fibre"
+      },
+      "source": "T-Motor G30x10.5 carbon prop, the prop of the U12 II KV120 bench rows in landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2 (T-Motor U12 II datasheet, table image, garbled read). Diameter and pitch are the published name. Mass 200 g is ESTIMATED (research section 5: 'estimate 200 g each', no weight source found); blade count 2 is the usual form of the G-series."
     }
   ]
 }

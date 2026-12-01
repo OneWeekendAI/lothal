@@ -190,6 +190,27 @@ const CLASSES: Array[Dictionary] = [
 			"camera": "cam_digital_hd", "vtx": "vtx_digital_hd",
 		},
 	},
+	{
+		"id": "heavy_lift_x8", "name": "Heavy Lift X8", "use": "Cargo and industrial",
+		"props": "28–32\"", "wheelbase": "1100–1300 mm", "battery": "12–14S", "auw": "20–45 kg",
+		"wheelbase_mm": 1200.0,
+		"cells": Vector2i(12,14), "prop_in": Vector2(28.0,32.0),
+		# A civil heavy-lift COAXIAL X8, sized from landingpage/docs/lothal/heavy-lift-research.md (Freefly Alta X,
+		# Foxtech D130 X8, Tarot X8 as size anchors). Seed: the T-Motor U12 II KV120 (778 g) on the G30x10.5, 12S,
+		# one 32 Ah pack standing for two Tattu Plus 16 Ah in parallel (8.5 kg, 1421 Wh), eight 80 A ESCs as one
+		# 8-channel part, a Cube-class FC, a CAN GNSS and a diversity 900 MHz link. Every part is class-typical or
+		# ESTIMATED where its source says so; the landing gear and the research's 2.2 kg margin are folded into the frame's 9.7 kg. The frame
+		# says motors_per_arm 2, so Build weighs and drives eight motors.
+		# MODEL: heavy_lift_x8.glb is built by tools/blender/build_drone.py at the REAL 1200 mm wheelbase with 30"
+		# props (its own arm length, motor plates and pack), not a scaled stand-in.
+		# PAYLOAD: 10 kg generic cargo, ESTIMATED (the research's 40 kg MTOW build); set it to 0 for the ~30 kg case.
+		"seed": {
+			"frame": "heavy_lift_frame_x8_1200", "motor": "motor_u12ii_kv120", "propeller": "prop_30x105x2",
+			"battery": "battery_12s_32000_heavy", "esc": "esc_x8_8x80a_heavy", "flight_controller": "fc_heavy_cube_orange",
+			"gps": "gps_heavy_cangnss", "receiver": "rx_diversity_900",
+		},
+		"payload": {"w": 0.0, "mass_g": 10000.0, "note": "ESTIMATED generic cargo block, the research's 10 kg payload (40 kg MTOW case); no catalog part carries a payload figure"},
+	},
 ]
 
 

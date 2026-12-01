@@ -525,6 +525,31 @@
         "connector": "XT60"
       },
       "source": "ESTIMATED survey pack for the mapper (cross-check phase C, 2026-11-13), no published product, derived exactly as the 4S3P 15 Ah pack: 6S3P of 21700 cells, 3.6 V per cell nominal x 6 = 21.6 V, 3 x 5000 mAh = 15000 mAh = 324 Wh. MASS 1305 g ESTIMATED = 18 cells x 69 g (Samsung 50S class; maker figure for capacity, cell mass from memory and unchecked) = 1242 g, plus holder, strip, BMS and wrap at roughly 5 percent = 1304 g, rounded; 248 Wh/kg at pack level. Internal resistance 53.0 mOhm ESTIMATED = the 4S2P pack's 53 mOhm scaled by 6/4 series and 2/3 parallel. C-rating 5 = 75 A: 3 parallel cells at 25 A, Samsung INR21700-50S cell rated 25 A continuous (Samsung SDI product introduction, 2021, https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf); c_rating PUBLISHED (cell datasheet), the pack itself is estimated. 100 x 95 x 75 mm ESTIMATED (cell grid of 21 mm cells, 70 mm cell length, plus holder). "
+    },
+    {
+      "part_id": "battery_12s_32000_heavy",
+      "name": "12S 32000mAh (2x16Ah parallel)",
+      "category": "battery",
+      "mass_g": 8500.0,
+      "mounting": {
+        "attachment": "strap"
+      },
+      "specs": {
+        "cells": 12,
+        "nominal_v": 44.4,
+        "mah": 32000.0,
+        "internal_r_ohm": 0.0075,
+        "chemistry": "LiPo",
+        "c_rating": 15.0,
+        "length_mm": 280.0,
+        "width_mm": 190.0,
+        "height_mm": 85.0
+      },
+      "catalog": {
+        "cell_class": "12S",
+        "connector": "AS150"
+      },
+      "source": "Two Tattu Plus 1.0 12S 16000 mAh smart batteries (compact version) in parallel, modelled as ONE 12S 32000 mAh pack because the catalog has no packs in parallel. PUBLISHED per pack: 12S, 44.4 V, 16 Ah = 710.4 Wh, 4250 g (+/-20) (grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html, manual cdn.shopify.com/s/files/1/0836/7770/8622/files/6_Tattu_Plus_1.0_Manual.pdf); pair = 8500 g, 1421 Wh (research landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 3 and 5; the Freefly Alta X 12S 16Ah pair is the same size). ESTIMATED: internal_r 7.5 mOhm (two packs of about 15 mOhm in parallel, no published figure), c_rating 15 (conservative; 15C x 32 Ah = 480 A against about 8 x 83 A = 664 A absolute motor ceiling, a flat-out burst the pack would sag under, hover draw is about 100 A), and the 280 x 190 x 85 mm box (two packs side by side, about 1.9 kg/L, no dimensions found)."
     }
   ]
 }

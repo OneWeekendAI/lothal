@@ -21,7 +21,7 @@ extends RefCounted
 ## Size order, smallest first. Written out rather than read from DroneClass, so a reordered table
 ## is a failure here rather than a new truth.
 const SIZE_ORDER := ["tiny_whoop", "toothpick", "sub250_35", "cinewhoop_3", "four_inch", "five_inch",
-	"six_inch", "seven_lr", "cinelifter", "mapper", "x_class"]  # mapper (L4.4): 400 mm like the Cinelifter, drawn right after it
+	"six_inch", "seven_lr", "cinelifter", "mapper", "x_class", "heavy_lift_x8"]  # mapper (L4.4): 400 mm like the Cinelifter, drawn right after it
 
 
 static func run() -> Array:
@@ -256,7 +256,7 @@ static func _test_arrows_walk_in_size_order(catalog: PartsCatalog) -> Array:
 			break
 		walked.append(picker.current_id)
 	results.append(TestResult.new("→ walks up through every bigger class in order, then stops",
-		walked == SIZE_ORDER.slice(start + 1) and picker.current_id == "x_class",
+		walked == SIZE_ORDER.slice(start + 1) and picker.current_id == "heavy_lift_x8",
 		str(walked)))
 
 	picker.show_class("five_inch")
@@ -448,9 +448,9 @@ static func _test_sizes_are_true_and_monotonic(catalog: PartsCatalog) -> Array:
 	var ratio_ok := true
 	for entry in row:
 		var wb := float(DroneClass.by_id(String(entry["id"]))["wheelbase_mm"])
-		if absf(float(entry["diameter_px"]) / (wb / 700.0) - ClassPicker.SIZE_ROW_MAX_PX) > 0.01:
+		if absf(float(entry["diameter_px"]) / (wb / 1200.0) - ClassPicker.SIZE_ROW_MAX_PX) > 0.01:
 			ratio_ok = false
-	results.append(TestResult.new("the size row is at true relative wheelbase (X-Class 700 mm is the widest)",
+	results.append(TestResult.new("the size row is at true relative wheelbase (Heavy Lift X8 1200 mm is the widest)",
 		ratio_ok, ""))
 
 	# The picker's default build and the model agree about the pack: the label baked into each
