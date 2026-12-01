@@ -62,10 +62,15 @@ const STRAND_PACKING_FACTOR := 0.75
 ## of the standard table — free air, single conductor, not the far lower power-transmission column,
 ## because a motor lead is chassis wiring in the literal sense.
 ##
-## Range: 12 AWG at the 6S cinelifter end down to 28 AWG at the whoop end. Nothing in this catalog
+## Range: 6 AWG at the heavy-lift end, 12 AWG at the 6S cinelifter end down to 28 AWG at the whoop end. Nothing in this catalog
 ## needs anything outside it, and a gauge that is absent refuses (see _row) rather than being
 ## interpolated into existence.
 const GAUGES := {
+	# 6-10 AWG: the heavy-lift mains. Areas are the standard series; ampacity is the chassis-wiring
+	# column (6: 101 A, 8: 73 A, 10: 55 A); jacket ODs are CLASS-TYPICAL silicone figures, not anchored.
+	6: [13.30, 101.0, 8.6],
+	8: [8.366, 73.0, 7.1],
+	10: [5.261, 55.0, 5.9],
 	12: [3.309, 41.0, 5.0],
 	14: [2.081, 32.0, 4.4],
 	16: [1.309, 22.0, 3.9],

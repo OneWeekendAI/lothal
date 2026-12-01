@@ -9,7 +9,7 @@
       "specs": {
         "continuous_a": 5.0,
         "burst_a": 8.0,
-        "contact_resistance_ohm": 0.0020,
+        "contact_resistance_ohm": 0.002,
         "pigtail_mass_g": 0.0
       },
       "catalog": {
@@ -126,6 +126,60 @@
         "typical_use": "6S, where the inrush into a large capacitor bank would otherwise arc"
       },
       "source": "AMASS XT90-S: the XT90 above with a series resistor on a leading pin that pre-charges the ESC's capacitors before the main contacts meet. Ratings are the XT90's published ones — the anti-spark pin carries nothing once seated, so it does not change the continuous rating and is NOT modelled as extra resistance. The extra ~2 g over the plain XT90 is a ROUGH figure. shipped_on_packs is false, for the XT90's reason."
+    },
+    {
+      "part_id": "connector_as150",
+      "name": "AS150 pair (anti-spark)",
+      "category": "connector",
+      "mass_g": 40.0,
+      "specs": {
+        "continuous_a": 70.0,
+        "burst_a": 150.0,
+        "contact_resistance_ohm": 0.0001,
+        "pigtail_mass_g": 0.0
+      },
+      "catalog": {
+        "family": "AS150",
+        "shipped_on_packs": true,
+        "typical_use": "12-14S heavy-lift packs"
+      },
+      "source": "AMASS AS150, 7 mm anti-spark. The '150' is the burst nameplate: retailer listings (overlander.co.uk) quote 70 A constant and 150 A burst, and one distributor table lists 60 A; no AMASS datasheet was reachable, so continuous is carried at the 70 A listing and the figures disagree between sellers. Burst is never read as a limit. Pair mass ~40 g and contact resistance are ROUGH class-typical values, unpublished."
+    },
+    {
+      "part_id": "connector_xt150",
+      "name": "XT150 pair",
+      "category": "connector",
+      "mass_g": 24.0,
+      "specs": {
+        "continuous_a": 75.0,
+        "burst_a": 130.0,
+        "contact_resistance_ohm": 0.0001,
+        "pigtail_mass_g": 0.0
+      },
+      "catalog": {
+        "family": "XT150",
+        "shipped_on_packs": false,
+        "typical_use": "heavy-lift packs, 6 mm bullets"
+      },
+      "source": "AMASS XT150, 6 mm gold bullets. A retailer listing gives 75 A continuous (8 AWG) and 130 A peak; another quotes 150 A continuous for the same name, which is likely the nameplate, so the lower published figure is used. No AMASS datasheet was reachable. Pair mass ~24 g and contact resistance are ROUGH class-typical values."
+    },
+    {
+      "part_id": "connector_qs8s",
+      "name": "QS8-S pair (anti-spark)",
+      "category": "connector",
+      "mass_g": 45.0,
+      "specs": {
+        "continuous_a": 110.0,
+        "burst_a": 300.0,
+        "contact_resistance_ohm": 0.0001,
+        "pigtail_mass_g": 0.0
+      },
+      "catalog": {
+        "family": "QS8-S",
+        "shipped_on_packs": false,
+        "typical_use": "heavy-lift packs, 8 mm bullets"
+      },
+      "source": "QS8-S anti-spark 8 mm. Most seller listings (Blue Robotics, D-MAX) quote 110 A continuous and 300 A for 10 s (D-MAX 500 A max peak); a few listings claim 130-200 A. Carried at the 110 A majority figure; no AMASS datasheet was reachable. Pair mass ~45 g and contact resistance are ROUGH class-typical values."
     }
   ]
 }

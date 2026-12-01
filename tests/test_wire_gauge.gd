@@ -149,8 +149,8 @@ static func _test_table_is_monotonic_and_covers_the_range() -> TestResult:
 	var gauges := WireGauge.gauges()
 	var problems: Array[String] = []
 
-	if gauges.front() != 12 or gauges.back() != 28:
-		problems.append("range is %s..%s, want 12..28" % [gauges.front(), gauges.back()])
+	if gauges.front() != 6 or gauges.back() != 28:
+		problems.append("range is %s..%s, want 6..28" % [gauges.front(), gauges.back()])
 
 	# AWG counts DOWN as wire gets thicker, so ascending gauge number must mean falling area,
 	# falling ampacity and falling mass per metre. All three, because a typo usually hits one.
@@ -172,7 +172,7 @@ static func _test_table_is_monotonic_and_covers_the_range() -> TestResult:
 				thin, float(WireGauge.GAUGES[thin][2]), bundle_d])
 
 	return TestResult.new(
-		"the AWG table covers 12-28 and area, ampacity and mass per metre all fall as gauge rises",
+		"the AWG table covers 6-28 and area, ampacity and mass per metre all fall as gauge rises",
 		problems.is_empty(),
 		"%d gauges checked, %s" % [gauges.size(),
 			"no problems" if problems.is_empty() else "; ".join(problems)]

@@ -20,7 +20,7 @@ const CHARGE := "user://test_pack_designer_charge.json"
 const BEFORE_NAMES := ["Back", "Cat_antenna", "Cat_battery", "Cat_buzzer", "Cat_camera", "Cat_esc",
 	"Cat_flight_controller", "Cat_frame", "Cat_gps", "Cat_guard", "Cat_motor", "Cat_mount", "Cat_propeller", "Cat_receiver", "Cat_vtx",
 	"Chip_cells_n1", "Chip_cells_n2", "Chip_cells_n3", "Chip_cells_n4", "Chip_cells_n5",
-	"Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "Projects", "ShelfHeader", "mark_auw_g", "mark_flight_time_min",
+	"Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Chip_cells_n10", "Chip_cells_n12", "Chip_cells_n14", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "Projects", "ShelfHeader", "mark_auw_g", "mark_flight_time_min",
 	"mark_hover_throttle", "mark_thrust_to_weight", "mark_top_speed_kmh"]
 ## And its unnamed ("@Button@N") buttons.
 ## 17 = 15 plus the design file bar's "Fly it" and "Field" buttons (src/design/design_file_bar.gd,
@@ -436,9 +436,9 @@ static func _test_range(catalog: PartsCatalog) -> Array:
 	d.open_new()
 	d.set_series(20)
 	d.set_parallel(20)
-	out.append(_t("the steppers reach 8S and 6P and stop there",
-		d.design.series == 8 and d.design.parallel == 6 and d.series_label.text == "8S"
-		and d.parallel_label.text == "6P" and float(d.figures().nominal_v) > 29.0, d.series_label.text))
+	out.append(_t("the steppers reach 14S and 6P and stop there",
+		d.design.series == 14 and d.design.parallel == 6 and d.series_label.text == "14S"
+		and d.parallel_label.text == "6P" and float(d.figures().nominal_v) > 50.0, d.series_label.text))
 	d.free()
 	return out
 

@@ -27,14 +27,14 @@ const CHEMISTRIES := ["LiPo", "LiPo HV", "Li-ion", "LiFePO4"]
 const STEADY_DEFAULT_A := 10.0
 ## The custom-cell fields a builder may type (and so the only typed numbers that reach the figures).
 const CUSTOM_FIELDS := [
-	["mah", "Capacity", "mAh", 50.0, 20000.0, 50.0],
-	["max_cont_a", "Steady current", "A", 1.0, 400.0, 1.0],
-	["max_burst_a", "Burst current", "A", 1.0, 800.0, 1.0],
+	["mah", "Capacity", "mAh", 50.0, 50000.0, 50.0],
+	["max_cont_a", "Steady current", "A", 1.0, 1000.0, 1.0],
+	["max_burst_a", "Burst current", "A", 1.0, 2000.0, 1.0],
 	["r_mohm", "Resistance", "mΩ", 1.0, 200.0, 0.5],
-	["mass_g", "Mass", "g", 1.0, 200.0, 0.5],
-	["length_mm", "Length", "mm", 5.0, 150.0, 0.5],
-	["width_mm", "Width", "mm", 5.0, 100.0, 0.5],
-	["thickness_mm", "Thickness", "mm", 2.0, 40.0, 0.1],
+	["mass_g", "Mass", "g", 1.0, 2000.0, 0.5],
+	["length_mm", "Length", "mm", 5.0, 400.0, 0.5],
+	["width_mm", "Width", "mm", 5.0, 250.0, 0.5],
+	["thickness_mm", "Thickness", "mm", 2.0, 100.0, 0.1],
 	["diameter_mm", "Diameter", "mm", 5.0, 40.0, 0.1],
 ]
 const FIGURE_ROWS := ["voltage", "capacity", "mass_g", "size", "current", "resistance"]

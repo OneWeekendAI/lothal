@@ -21,8 +21,9 @@ const LEGACY_BASIS := "legacy (typed figures)"
 ## Nickel strip, solder and heat-shrink per cell. A guess, shown to the user as an estimate.
 const INTERCONNECT_WRAP_G_PER_CELL := 1.0
 
-## Matches the shelf's CELLS chips.
-const S_RANGE := Vector2i(1, 8)
+## Series up to 14S: the Heavy Lift X8 class flies 12-14S (DroneClass `cells`). 6S fits are a
+## shelf-chip matter, not a limit here.
+const S_RANGE := Vector2i(1, 14)
 const P_RANGE := Vector2i(1, 6)
 
 const PIGTAIL_CONDUCTORS := 2
