@@ -74,7 +74,7 @@ static func _test_size_limits_kv(cfg: MotorConfigs, catalog: PartsCatalog) -> Ar
 		if d.kv_on_screen() != want or not want.has(d.design.kv):
 			bad.append("%s: screen %s kv %s" % [n, d.kv_on_screen(), d.design.kv])
 	out.append(_t("for every size the KV chips on screen are exactly that size's options, and KV is one of them",
-		bad.is_empty() and names.size() == 15, str(bad)))
+		bad.is_empty() and names.size() == 19, str(bad)))
 
 	d.set_stator("2207")
 	var ok_2207 := d.set_kv(2400.0)
@@ -87,7 +87,7 @@ static func _test_size_limits_kv(cfg: MotorConfigs, catalog: PartsCatalog) -> Ar
 
 	d.set_stator("0802")
 	var down := d.step_size(-1)
-	d.set_stator("3115")
+	d.set_stator("10028")
 	var up := d.step_size(1)
 	d.set_stator("2207")
 	d.step_size(1)

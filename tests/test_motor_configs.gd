@@ -3,7 +3,8 @@ extends RefCounted
 ## Motor Designer M2: the standard configuration grid and the formulas derived from it.
 
 const SIZES := ["0802", "1103", "1204", "1404", "1505", "1804", "2004", "2207", "2306", "2306.5",
-	"2407", "2507", "2806.5", "2810", "3115"]
+	"2407", "2507", "2806.5", "2810", "3115",
+	"6215", "8120", "9012", "10028"]
 
 
 static func _t(name: String, ok: bool, detail: String = "") -> TestResult:
@@ -14,7 +15,7 @@ static func run() -> Array:
 	var results: Array = []
 	var cfg := MotorConfigs.load_default()
 	var names := cfg.size_names()
-	results.append(_t("the grid holds exactly the 15 standard sizes, in order",
+	results.append(_t("the grid holds exactly the 15 standard sizes and the 4 heavy-lift ones, in order",
 		Array(names) == SIZES, str(names)))
 
 	var bad: Array = []
@@ -26,12 +27,12 @@ static func run() -> Array:
 		for i in range(1, kvs.size()):
 			if float(kvs[i]) <= float(kvs[i - 1]):
 				bad.append(n + " kv order")
-		if not ["9N12P", "12N14P"].has(String(s.config)):
+		if not ["9N12P", "12N14P", "36N42P"].has(String(s.config)):
 			bad.append(n + " config")
 		if String(s.config) != "%dN%dP" % [int(s.slots), int(s.poles)]:
 			bad.append(n + " slots/poles vs config")
-		if absf(float(s.stator_diameter_mm) - float(n.substr(0, 2))) > 1e-9 \
-				or absf(float(s.stator_height_mm) - float(n.substr(2))) > 1e-9:
+		if absf(float(s.stator_diameter_mm) - float(n.substr(0, 3 if float(s.stator_diameter_mm) >= 100.0 else 2))) > 1e-9 \
+				or absf(float(s.stator_height_mm) - float(n.substr(3 if float(s.stator_diameter_mm) >= 100.0 else 2))) > 1e-9:
 			bad.append(n + " dims vs name")
 		if String(s.kv_basis) != "est.":
 			bad.append(n + " kv_basis")

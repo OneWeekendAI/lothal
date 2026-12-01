@@ -22,8 +22,8 @@ static func run() -> Array:
 	results.append(TestResult.new("quad thrust rotor-equivalents are exactly 4",
 		quad_five.thrust_rotor_equivalents() == 4.0, str(quad_five.thrust_rotor_equivalents())))
 	var want_eq := 4.0 * (1.0 + Build.COAXIAL_LOWER_ROTOR_THRUST)
-	results.append(TestResult.new("coaxial thrust rotor-equivalents count the lower rotor at 0.8",
-		is_equal_approx(coax.thrust_rotor_equivalents(), want_eq) and is_equal_approx(want_eq, 7.2),
+	results.append(TestResult.new("coaxial thrust rotor-equivalents count the lower rotor at COAXIAL_LOWER_ROTOR_THRUST (0.75)",
+		is_equal_approx(coax.thrust_rotor_equivalents(), want_eq) and is_equal_approx(want_eq, 7.0),
 		str(coax.thrust_rotor_equivalents())))
 
 	var auw := coax.all_up_weight_g()

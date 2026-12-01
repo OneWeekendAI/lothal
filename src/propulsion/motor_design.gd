@@ -20,6 +20,20 @@ var poles := 14
 var magnet := "N52"
 var shaft_mm := 4.0
 var mount := ""
+## Figures the builder typed from a datasheet or a listing, replacing the grid's estimate for this one
+## motor: key -> value. Only the keys in OVERRIDE_LIMITS, each held to its own physical span (see
+## set_override). Empty for every grid motor, which is why no small-quad figure moves.
+var overrides: Dictionary = {}
+
+## The span each typed figure may take. These are the limits of what is physical for ANY outrunner from
+## a 0802 whoop motor to a 100 mm heavy-lift motor, not of what the grid happens to sell: the old cap
+## was the grid. mass g, Rm ohm, Io A (at the size's Io voltage), continuous max current A.
+const OVERRIDE_LIMITS := {
+	"mass_g": Vector2(1.0, 5000.0),
+	"rm_ohm": Vector2(0.0005, 5.0),
+	"io_a": Vector2(0.01, 60.0),
+	"max_current_a": Vector2(1.0, 400.0),
+}
 
 
 static func default_design(cfg: MotorConfigs) -> MotorDesign:
@@ -84,7 +98,27 @@ func set_kv(cfg: MotorConfigs, p_kv: float) -> bool:
 		if is_equal_approx(float(o), p_kv):
 			kv = float(o)
 			return true
+	# A heavy-lift size is sold in many windings: any KV inside its range is a real motor.
+	var r := cfg.kv_range(size)
+	if r != Vector2.ZERO and p_kv >= r.x and p_kv <= r.y:
+		kv = p_kv
+		return true
 	return false
+
+
+## Types a figure from the datasheet over the grid's estimate (key in OVERRIDE_LIMITS). A value of 0
+## clears it. False, and no change, for an unknown key or a value outside the physical span.
+func set_override(key: String, value: float) -> bool:
+	if not OVERRIDE_LIMITS.has(key):
+		return false
+	if value == 0.0:
+		overrides.erase(key)
+		return true
+	var lim: Vector2 = OVERRIDE_LIMITS[key]
+	if not is_finite(value) or value < lim.x or value > lim.y:
+		return false
+	overrides[key] = value
+	return true
 
 
 func set_poles(p_poles: int) -> bool:
@@ -144,7 +178,34 @@ func derive(cfg: MotorConfigs) -> Dictionary:
 	f["mount"] = mount
 	f["stator_diameter_mm"] = float(row.stator_diameter_mm)
 	f["stator_height_mm"] = float(row.stator_height_mm)
+	_apply_overrides(cfg, f)
 	return f
+
+
+## Typed figures replace the estimate and stay consistent with it: the derived power and thermal lumps
+## follow the typed mass and current, and `typed` names what was typed so the screen can say "set".
+func _apply_overrides(cfg: MotorConfigs, f: Dictionary) -> void:
+	f["typed"] = overrides.keys()
+	if overrides.is_empty():
+		return
+	if overrides.has("mass_g"):
+		var m0 := float(f["mass_g"])
+		var m1 := float(overrides["mass_g"])
+		f["mass_g"] = m1
+		for k in ["copper_g", "stator_g", "bell_g"]:
+			f[k] = float(f[k]) * m1 / m0
+	if overrides.has("rm_ohm"):
+		f["rm_ohm"] = float(overrides["rm_ohm"])
+	if overrides.has("io_a"):
+		f["io_a"] = float(overrides["io_a"])
+	if overrides.has("max_current_a"):
+		f["max_current_a"] = float(overrides["max_current_a"])
+	elif overrides.has("rm_ohm") or overrides.has("mass_g"):
+		# no typed current: the estimate follows the typed mass and Rm
+		var dia := float(f["stator_diameter_mm"])
+		f["max_current_a"] = sqrt(cfg.coefficient("loss_w_per_g23", dia) * pow(float(f["mass_g"]), 2.0 / 3.0) / float(f["rm_ohm"]))
+	f["max_continuous_loss_w"] = float(f["max_current_a"]) * float(f["max_current_a"]) * float(f["rm_ohm"])
+	f["max_power_w"] = float(f["max_current_a"]) * int(f["max_cells"]) * cfg.coefficient("nominal_cell_v")
 
 
 ## How each figure was arrived at: "set" (the builder chose it), "model" (follows exactly from a
@@ -255,6 +316,7 @@ func drone_record(cfg: MotorConfigs, catalog: PartsCatalog) -> Dictionary:
 		"magnet": magnet,
 		"shaft_mm": shaft_mm,
 		"mount": mount,
+		"overrides": overrides.duplicate(),
 		"basis": BASIS,
 		"thrust_reference": String(ref["part_id"]),
 	}
@@ -275,6 +337,10 @@ static func from_record(rec: Dictionary, cfg: MotorConfigs) -> MotorDesign:
 		d.magnet = String(block.get("magnet", d.magnet))
 		d.shaft_mm = float(block.get("shaft_mm", d.shaft_mm))
 		d.mount = String(block.get("mount", d.mount))
+		var typed: Variant = block.get("overrides", {})
+		if typed is Dictionary:
+			for k in (typed as Dictionary):
+				d.set_override(String(k), float(typed[k]))
 		return d
 	var sp: Dictionary = rec.get("specs", {})
 	var want := Vector2(float(sp.get("stator_diameter_mm", 0.0)), float(sp.get("stator_height_mm", 0.0)))

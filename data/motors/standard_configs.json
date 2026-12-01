@@ -103,9 +103,10 @@
     1.5
    ],
    "mount_options": [
-    "6.6 mm, M1.4"
-   , "9 x 9 mm, M2"],
-      "mount_note": "2026-11-09: 9 x 9 added because the catalog's own motor_1103_8000kv is drilled 9x9 (data/parts/motors.json); the designer must offer the pattern of the catalog motor it starts from."
+    "6.6 mm, M1.4",
+    "9 x 9 mm, M2"
+   ],
+   "mount_note": "2026-11-09: 9 x 9 added because the catalog's own motor_1103_8000kv is drilled 9x9 (data/parts/motors.json); the designer must offer the pattern of the catalog motor it starts from."
   },
   {
    "size": "1204",
@@ -153,9 +154,10 @@
     2.0
    ],
    "mount_options": [
-    "9 x 9 mm, M2"
-   , "12 x 12 mm, M2"],
-      "mount_note": "2026-11-09: 12 x 12 added because the catalog's own motor_1404_3800kv and motor_1404_4600kv are drilled 12x12 (data/parts/motors.json); the designer must offer the pattern of the catalog motor it starts from.",
+    "9 x 9 mm, M2",
+    "12 x 12 mm, M2"
+   ],
+   "mount_note": "2026-11-09: 12 x 12 added because the catalog's own motor_1404_3800kv and motor_1404_4600kv are drilled 12x12 (data/parts/motors.json); the designer must offer the pattern of the catalog motor it starts from.",
    "kv_note": "2026-11-03 (MOTOR_RM_IO_CHECK.md): added KVs seen in shop listings; removed 5500 (not sold). Added values from search-result titles are unverified; kept values not seen in any listing remain est."
   },
   {
@@ -429,6 +431,139 @@
     "19 x 19 mm, M3",
     "25 x 25 mm, M3"
    ]
+  },
+  {
+   "size": "6215",
+   "stator_diameter_mm": 62,
+   "stator_height_mm": 15,
+   "config": "36N42P",
+   "slots": 36,
+   "poles": 42,
+   "kv_options": [
+    120,
+    170,
+    230
+   ],
+   "kv_range": [
+    40,
+    400
+   ],
+   "kv_basis": "est.",
+   "max_cells": 12,
+   "io_voltage_v": 44.4,
+   "shaft_mm_options": [
+    8.0,
+    10.0
+   ],
+   "mount_options": [
+    "40 x 40 mm, M4",
+    "50 x 50 mm, M5"
+   ],
+   "pole_options": [
+    42
+   ],
+   "heavy_note": "2026-12-01: heavy-lift row (stator at or above heavy_coefficients.min_diameter_mm). KV options are representative of heavy-lift listings, est.; any KV in kv_range may be typed in. Mount patterns and shaft are est."
+  },
+  {
+   "size": "8120",
+   "stator_diameter_mm": 81,
+   "stator_height_mm": 20,
+   "config": "36N42P",
+   "slots": 36,
+   "poles": 42,
+   "kv_options": [
+    80,
+    100,
+    120,
+    150
+   ],
+   "kv_range": [
+    40,
+    400
+   ],
+   "kv_basis": "est.",
+   "max_cells": 12,
+   "io_voltage_v": 44.4,
+   "shaft_mm_options": [
+    10.0,
+    12.0
+   ],
+   "mount_options": [
+    "40 x 40 mm, M4",
+    "50 x 50 mm, M5",
+    "60 x 60 mm, M6"
+   ],
+   "pole_options": [
+    42
+   ],
+   "heavy_note": "2026-12-01: heavy-lift row (stator at or above heavy_coefficients.min_diameter_mm). KV options are representative of heavy-lift listings, est.; any KV in kv_range may be typed in. Mount patterns and shaft are est."
+  },
+  {
+   "size": "9012",
+   "stator_diameter_mm": 90,
+   "stator_height_mm": 12,
+   "config": "36N42P",
+   "slots": 36,
+   "poles": 42,
+   "kv_options": [
+    100,
+    120,
+    150
+   ],
+   "kv_range": [
+    40,
+    400
+   ],
+   "kv_basis": "est.",
+   "max_cells": 14,
+   "io_voltage_v": 44.4,
+   "shaft_mm_options": [
+    10.0,
+    12.0
+   ],
+   "mount_options": [
+    "40 x 40 mm, M4",
+    "50 x 50 mm, M5",
+    "60 x 60 mm, M6"
+   ],
+   "pole_options": [
+    42
+   ],
+   "heavy_note": "2026-12-01: heavy-lift row (stator at or above heavy_coefficients.min_diameter_mm). KV options are representative of heavy-lift listings, est.; any KV in kv_range may be typed in. Mount patterns and shaft are est."
+  },
+  {
+   "size": "10028",
+   "stator_diameter_mm": 100,
+   "stator_height_mm": 28,
+   "config": "36N42P",
+   "slots": 36,
+   "poles": 42,
+   "kv_options": [
+    50,
+    59,
+    70,
+    100
+   ],
+   "kv_range": [
+    30,
+    400
+   ],
+   "kv_basis": "est.",
+   "max_cells": 14,
+   "io_voltage_v": 44.4,
+   "shaft_mm_options": [
+    12.0,
+    15.0
+   ],
+   "mount_options": [
+    "40 x 40 mm, M4",
+    "50 x 50 mm, M5",
+    "60 x 60 mm, M6"
+   ],
+   "pole_options": [
+    42
+   ],
+   "heavy_note": "2026-12-01: heavy-lift row (stator at or above heavy_coefficients.min_diameter_mm). KV options are representative of heavy-lift listings, est.; any KV in kv_range may be typed in. Mount patterns and shaft are est."
   }
  ],
  "magnets": [
@@ -444,5 +579,32 @@
    "basis": "grade rating",
    "note": "NdFeB H-grade: maximum working temperature 120 C."
   }
- ]
+ ],
+ "heavy_coefficients": {
+  "min_diameter_mm": {
+   "value": 60.0,
+   "basis": "est.",
+   "note": "A stator at or above this diameter uses the heavy coefficients below instead of the small-quad ones. The small laws were fitted on 8-31 mm stators; extrapolated to 80-100 mm they put the no-load current 6x too high (the U12 II preset sat at 9.5 A against a 0.7 A datasheet idle for the smaller U8 II) and the mass 50% too high. No size below this diameter changes."
+  },
+  "rm_c": {
+   "value": 904000.0,
+   "basis": "est.",
+   "note": "Same Rm law as the small grid, scaled x0.80 so a stator 81 x 20 mm at 100 KV gives 40 mohm, the Hobbywing X8 G2 100KV estimate (user-supplied, estimate not datasheet)."
+  },
+  "io_k": {
+   "value": 0.0328,
+   "basis": "est.",
+   "note": "Io(A) = io_k * V_cm3 * (Kv * io_voltage_v / 10000). Anchored on the X8 G2 100KV estimate of 1.5 A at 44.4 V (12S nominal) on an 81 x 20 mm stator; the small-quad io_k of 0.215 is 6.6x higher. Cross-check: T-Motor U8 II KV100 idles 0.7 A at 18 V (datasheet, store.tmotor.com goods 561), the same order of magnitude once its smaller size and lower voltage are allowed for."
+  },
+  "mass_per_cm3_g": {
+   "value": 7.26,
+   "basis": "est.",
+   "note": "Large outrunners are hollow: grams per cm3 of stator volume are about two thirds of the small grid's. Anchored on 750 g for 81 x 20 mm (X8 G2 estimate)."
+  },
+  "loss_w_per_g23": {
+   "value": 2.7,
+   "basis": "est.",
+   "note": "Continuous dissipation per g^(2/3) of mass: low-rpm heavy motors shed less per surface area than small ones. Anchored on a 75 A max current at 40 mohm and 750 g (X8 G2 estimate); T-Motor U12 II 4000 W / 48 V = 83 A is the same order."
+  }
+ }
 }

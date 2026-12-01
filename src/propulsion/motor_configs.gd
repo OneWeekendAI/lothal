@@ -8,10 +8,11 @@ extends RefCounted
 
 const DEFAULT_PATH := "res://data/motors/standard_configs.json"
 ## The two slot/pole configurations in the grid, by magnet pole count.
-const POLE_CONFIGS := {12: "9N12P", 14: "12N14P"}
+const POLE_CONFIGS := {12: "9N12P", 14: "12N14P", 42: "36N42P"}
 
 var _sizes: Array = []
 var _coef: Dictionary = {}
+var _heavy: Dictionary = {}
 var _magnets: Array = []
 
 
@@ -26,6 +27,9 @@ static func load_default() -> MotorConfigs:
 	var c: Variant = doc.get("coefficients", {})
 	if c is Dictionary:
 		cfg._coef = c
+	var h: Variant = doc.get("heavy_coefficients", {})
+	if h is Dictionary:
+		cfg._heavy = h
 	var mags: Variant = doc.get("magnets", [])
 	if mags is Array:
 		cfg._magnets = mags
@@ -54,8 +58,33 @@ func kv_options(size: String) -> Array:
 	return get_size(size).get("kv_options", [])
 
 
-func coefficient(name: String) -> float:
+func coefficient(name: String, diameter_mm: float = 0.0) -> float:
+	if diameter_mm > 0.0 and is_heavy(diameter_mm) and _heavy.has(name):
+		return float(_heavy[name].get("value", 0.0))
 	return float(_coef.get(name, {}).get("value", 0.0))
+
+
+## True for a stator the small-quad laws were never fitted on (80-100 mm heavy-lift outrunners): it reads
+## the `heavy_coefficients` block. Nothing below `heavy_coefficients.min_diameter_mm` (60 mm) is touched.
+func is_heavy(diameter_mm: float) -> bool:
+	var lim := float(_heavy.get("min_diameter_mm", {}).get("value", 0.0))
+	return lim > 0.0 and diameter_mm >= lim
+
+
+## The KV span a size accepts when the builder types a KV that is not one of its listed options:
+## Vector2(lo, hi), or ZERO for a size sold only in its listed KVs (every small size).
+func kv_range(size: String) -> Vector2:
+	var r: Variant = get_size(size).get("kv_range", null)
+	if r is Array and (r as Array).size() == 2:
+		return Vector2(float(r[0]), float(r[1]))
+	return Vector2.ZERO
+
+
+func pole_options(size: String) -> Array:
+	var o: Variant = get_size(size).get("pole_options", null)
+	if o is Array and not (o as Array).is_empty():
+		return (o as Array).map(func(p): return int(p))
+	return [12, 14]
 
 
 ## Stator volume in cm3: pi/4 * D^2 * H (mm -> cm3).
@@ -65,13 +94,13 @@ static func stator_volume_cm3(diameter_mm: float, height_mm: float) -> float:
 
 ## Winding resistance (ohm) from stator volume and KV. The one place the law lives: the grid, and
 ## the shelf presets in data/parts/motors.json (M3), both read it.
-func rm_for(volume_cm3: float, kv: float) -> float:
-	return coefficient("rm_c") / (pow(volume_cm3, 5.0 / 3.0) * kv * kv)
+func rm_for(volume_cm3: float, kv: float, diameter_mm: float = 0.0) -> float:
+	return coefficient("rm_c", diameter_mm) / (pow(volume_cm3, 5.0 / 3.0) * kv * kv)
 
 
 ## No-load current (A) at `io_voltage_v` from stator volume and KV.
-func io_for(volume_cm3: float, kv: float, io_voltage_v: float) -> float:
-	return coefficient("io_k") * volume_cm3 * (kv * io_voltage_v / 10000.0)
+func io_for(volume_cm3: float, kv: float, io_voltage_v: float, diameter_mm: float = 0.0) -> float:
+	return coefficient("io_k", diameter_mm) * volume_cm3 * (kv * io_voltage_v / 10000.0)
 
 
 ## Rm and Io for a stator that need not be on the grid (a shelf 2506, 2807, 1507...): the same
@@ -82,8 +111,8 @@ func derive_stator(diameter_mm: float, height_mm: float, kv: float, io_voltage_v
 	var vol := stator_volume_cm3(diameter_mm, height_mm)
 	return {
 		"stator_volume_cm3": vol,
-		"rm_ohm": rm_for(vol, kv),
-		"io_a": io_for(vol, kv, io_voltage_v),
+		"rm_ohm": rm_for(vol, kv, diameter_mm),
+		"io_a": io_for(vol, kv, io_voltage_v, diameter_mm),
 		"io_voltage_v": io_voltage_v,
 		"basis": "est.",
 	}
@@ -135,12 +164,13 @@ func derive(size: String, kv: float, poles: int = 0) -> Dictionary:
 		return {}
 	var vol := stator_volume_cm3(float(s.stator_diameter_mm), float(s.stator_height_mm))
 	var io_v := float(s.io_voltage_v)
-	var rm := rm_for(vol, kv)
+	var dia := float(s.stator_diameter_mm)
+	var rm := rm_for(vol, kv, dia)
 	var usual_poles := int(s.poles)
 	var p := poles if poles > 0 else usual_poles
-	var io := io_for(vol, kv, io_v) * pow(float(p) / float(usual_poles), coefficient("io_pole_exponent"))
-	var mass := coefficient("mass_base_g") + coefficient("mass_per_cm3_g") * vol
-	var loss_w := coefficient("loss_w_per_g23") * pow(mass, 2.0 / 3.0)
+	var io := io_for(vol, kv, io_v, dia) * pow(float(p) / float(usual_poles), coefficient("io_pole_exponent"))
+	var mass := coefficient("mass_base_g", dia) + coefficient("mass_per_cm3_g", dia) * vol
+	var loss_w := coefficient("loss_w_per_g23", dia) * pow(mass, 2.0 / 3.0)
 	var i_max := sqrt(loss_w / rm)
 	var cells := int(s.max_cells)
 	return {

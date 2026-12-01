@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --script res://tests/capture_motor_designer.gd -- <out.png> [WxH] [state]
 ##
 ## state: "" (the default 2207) | "shelf" (no pop-up: the motor shelf with its tile) | "0802" |
-## "3115" (largest size, two mounts) | "options" (2207, 2750 KV, 9N12P, N52H, 5 mm shaft, a name) |
+## "3115" (largest small size, two mounts) | "x8g2" (heavy-lift class, the Hobbywing X8 G2 100KV typed in) | "options" (2207, 2750 KV, 9N12P, N52H, 5 mm shaft, a name) |
 ## "saved" (the options motor, saved with the Save button) | "shelf_saved" (saved, the pop-up
 ## closed, the motor shelf scrolled to the saved card) | "sweep" | "soak" | "pickers" (punch-out on a 6S 5600 pack and a 7x4x3 prop), "punch" (the default
 ## 2207 with that bench run played out; "compare" (the sweep against another motor), "punch_hot" is a 2306 2100 KV whose punch-out warns of heat and current; "burnout" is the default 2207 on a 7x4x3 prop on a 6S 1300, whose winding burns out; "sweep_current" is the sweep with the Current toggle on; "specs" is the Copy specs text laid over the screen)
@@ -26,7 +26,7 @@ func _init() -> void:
 	for i in 4:
 		await process_frame
 	shell._on_project_action("new")
-	shell.class_picker.show_class("five_inch")
+	shell.class_picker.show_class("heavy_lift_x8" if state == "x8g2" else "five_inch")
 	shell.class_picker.choose()
 	for i in 20:
 		await process_frame
@@ -47,6 +47,18 @@ func _init() -> void:
 		match state:
 			"0802", "3115", "1404", "2806.5":
 				d.set_stator(state)
+			"x8g2":
+				# The Hobbywing X8 G2 100KV typed in (tests/test_heavy_motor.gd's own steps).
+				d.set_stator("8120")
+				d.set_kv(100.0)
+				d.set_mount("50 x 50 mm, M5")
+				d.set_figure("mass_g", 750.0)
+				d.set_figure("rm_ohm", 0.040)
+				d.set_figure("io_a", 1.5)
+				d.set_figure("max_current_a", 75.0)
+				d.name_field.text = "Hobbywing X8 G2 100KV"
+				d.set_motor_name("Hobbywing X8 G2 100KV")
+				await create_timer(MotorDesigner.REVEAL_S + 0.8).timeout
 			"sweep", "soak", "punch", "punch_hot", "sweep_warn", "pickers", "burnout", "compare", "sweep_current", "specs":
 				var show_sheet := state == "specs"
 				if state == "sweep_current" or state == "specs":

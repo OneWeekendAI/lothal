@@ -28,6 +28,13 @@ const DESIGN_PACK_ITEM := "design_a_pack"
 const BENCH_NOTE := "ideal / model"
 ## The compare motor's line: a lighter ink than the chosen motor's.
 const COMPARE_INK := Color(0.62, 0.64, 0.68)
+## key, label, suffix, display-units per stored unit, step. Rm shows in milliohms, stored in ohms.
+const TYPED_FIELDS := [
+	["mass_g", "Mass", " g", 1.0, 1.0],
+	["rm_ohm", "Resistance", " mΩ", 1000.0, 0.5],
+	["io_a", "No-load", " A", 1.0, 0.05],
+	["max_current_a", "Max current", " A", 1.0, 1.0],
+]
 const FIGURE_ROWS := ["kv", "kt", "rm_ohm", "io_a", "mass_g", "max_current_a", "max_power_w", "magnet_max_c"]
 
 var cfg: MotorConfigs
@@ -56,6 +63,10 @@ var kv_row: HFlowContainer
 var kv_note: Label
 var poles_row: HFlowContainer
 var magnet_row: HFlowContainer
+var kv_spin: SpinBox
+var kv_free_row: Control
+var typed_spins: Dictionary = {}
+var typed_box: VBoxContainer
 var shaft_option: OptionButton
 var mount_option: OptionButton
 var motor_view: MotorView3D
@@ -247,6 +258,13 @@ func step_size(dir: int) -> bool:
 
 func set_kv(kv: float) -> bool:
 	var ok := design.set_kv(cfg, kv)
+	_rederive()
+	return ok
+
+
+## Types a datasheet figure (key in MotorDesign.OVERRIDE_LIMITS, stored units); 0 clears it.
+func set_figure(key: String, value: float) -> bool:
+	var ok := design.set_override(key, value)
 	_rederive()
 	return ok
 
@@ -578,12 +596,18 @@ func _build_left() -> Control:
 	kv_note = _faint("")
 	kv_note.name = "KVNote"
 	col.add_child(kv_note)
+	kv_spin = SpinBox.new()
+	kv_spin.name = "KVFree"
+	kv_spin.step = 1.0
+	kv_spin.suffix = "KV"
+	kv_spin.value_changed.connect(func(v: float): if not _syncing: set_kv(v))
+	kv_free_row = _labelled("Any KV", kv_spin)
+	col.add_child(kv_free_row)
 
 	col.add_child(_spacer(LothalTheme.SPACE_1))
 	col.add_child(_section("3 · Poles & bell"))
 	poles_row = _chip_row("Poles", "Poles_")
-	var pole_opts := MotorConfigs.POLE_CONFIGS.keys()
-	pole_opts.sort()
+	var pole_opts := cfg.pole_options(DEFAULT_SIZE_NAME)
 	var pole_labels := pole_opts.map(func(p): return String(MotorConfigs.POLE_CONFIGS[p]))
 	_set_chips(poles_row, pole_opts, pole_labels, func(p): set_poles(int(p)))
 	_tag_options(poles_row, pole_opts)
@@ -604,6 +628,23 @@ func _build_left() -> Control:
 		if not _syncing: set_mount(mount_option.get_item_text(i)))
 	col.add_child(_labelled("Mount", mount_option))
 	col.add_child(_faint("The magnet grade sets how hot the motor may run before its magnets weaken."))
+	col.add_child(_spacer(LothalTheme.SPACE_1))
+	col.add_child(_section("4 · Datasheet figures"))
+	typed_box = VBoxContainer.new()
+	typed_box.name = "TypedFigures"
+	col.add_child(typed_box)
+	for spec in TYPED_FIELDS:
+		var key := String(spec[0])
+		var sp := SpinBox.new()
+		sp.name = "Typed_" + key
+		sp.min_value = 0.0
+		sp.max_value = float(MotorDesign.OVERRIDE_LIMITS[key].y) * float(spec[3])
+		sp.step = float(spec[4])
+		sp.suffix = String(spec[2])
+		sp.value_changed.connect(func(v: float): if not _syncing: set_figure(key, v / float(spec[3])))
+		typed_box.add_child(_labelled(String(spec[1]), sp))
+		typed_spins[key] = sp
+	col.add_child(_faint("Type a figure from a datasheet or listing to replace the grid's estimate for this motor. Leave a box at 0 to keep the estimate."))
 	return scroll
 
 
@@ -750,6 +791,16 @@ func _picker(node_name: String, label: String, tip: String, row: HBoxContainer) 
 	return o
 
 
+const DEFAULT_SIZE_NAME := "2207"
+
+
+static func _typed_scale(key: String) -> float:
+	for spec in TYPED_FIELDS:
+		if String(spec[0]) == key:
+			return float(spec[3])
+	return 1.0
+
+
 static func _figure_name(key: String) -> String:
 	match key:
 		"kv": return "KV"
@@ -814,9 +865,22 @@ func _refresh() -> void:
 		_tag_options(kv_row, kvs.map(func(k): return float(k)))
 	_mark_chips(kv_row, kvs, design.kv)
 	kv_note.text = "The KV values sold for a %s." % design.size
-	var pole_opts := MotorConfigs.POLE_CONFIGS.keys()
-	pole_opts.sort()
+	var kr := cfg.kv_range(design.size)
+	kv_free_row.visible = kr != Vector2.ZERO
+	if kr != Vector2.ZERO:
+		kv_spin.min_value = kr.x
+		kv_spin.max_value = kr.y
+		kv_spin.set_value_no_signal(design.kv)
+		kv_note.text = "The KV values sold for a %s, or any KV from %d to %d." % [design.size, int(kr.x), int(kr.y)]
+	var pole_opts := cfg.pole_options(design.size)
+	var pole_kids := poles_row.get_children()
+	if pole_kids.size() != pole_opts.size() or str(poles_row.get_meta("options", [])) != str(pole_opts):
+		_set_chips(poles_row, pole_opts, pole_opts.map(func(p): return String(MotorConfigs.POLE_CONFIGS[p])), func(p): set_poles(int(p)))
+		_tag_options(poles_row, pole_opts)
+		poles_row.set_meta("options", pole_opts)
 	_mark_chips(poles_row, pole_opts, design.poles)
+	for key in typed_spins:
+		(typed_spins[key] as SpinBox).set_value_no_signal(float(design.overrides.get(key, 0.0)) * _typed_scale(String(key)))
 	_mark_chips(magnet_row, cfg.magnets().map(func(m): return String(m.get("grade", ""))), design.magnet)
 
 	shaft_option.clear()
@@ -834,9 +898,10 @@ func _refresh() -> void:
 	mount_option.disabled = mount_option.item_count < 2
 
 	var tags := MotorDesign.figure_tags()
+	var typed: Array = _figs.get("typed", [])
 	for key in FIGURE_ROWS:
 		(_figure_values[key] as Label).text = _format(key)
-		(_figure_values[key + "_tag"] as Label).text = String(tags.get(key, ""))
+		(_figure_values[key + "_tag"] as Label).text = "set" if typed.has(key) else String(tags.get(key, ""))
 	summary_label.text = "%s  ·  %d KV  ·  %s" % [design.size, int(design.kv), design.config()]
 	_refresh_bench()
 	save_as_button.visible = part_id != ""

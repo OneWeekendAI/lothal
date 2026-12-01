@@ -12,7 +12,7 @@ const SUITES := ["prop page fit", "prop capability", "prop pin", "prop gap", "tw
 	"gate course", "site", "fingerprint survival", "terrain", "terrain mesh", "obstacles", "collisions", "turtle mode", "ground authority", "real files", "conditions", "field room", "field ds", "studio ds", "no old ui", "course library", "course warnings", "hud", "keyboard throttle", "observables", "rotor synth",
 	"frame model", "mount points", "stack mesh", "battery mount", "motor mesh", "propeller mesh", "airframe", "mounting",
 	"assembly tweaks", "prop rotation", "lab", "powertrain", "bench", "validation", "build validation",
-	"battery rail", "survey kit parts", "survey matrix", "survey bom", "battery model", "preset pack pin", "cell library", "motor dc", "motor configs", "motor designer", "prop designer", "motor detail mesh", "motor bench", "motor pickers", "motor sheet", "designed motors", "motor presets", "motor current", "pack design", "designed packs", "pack bench", "pack designer", "battery audit", "battery density", "drag range", "designed pack flies", "heavy pack", "pack sheet", "hover at charge", "pack current limit", "charge readouts", "esc", "esc bench", "frame bench", "pack charge", "battery mesh", "component mesh", "fpv view", "fpv lens",
+	"battery rail", "survey kit parts", "survey matrix", "survey bom", "battery model", "preset pack pin", "cell library", "motor dc", "motor configs", "motor designer", "prop designer", "motor detail mesh", "motor bench", "motor pickers", "motor sheet", "designed motors", "motor presets", "motor current", "pack design", "designed packs", "pack bench", "pack designer", "battery audit", "battery density", "drag range", "designed pack flies", "heavy pack", "heavy motor", "heavy audit", "pack sheet", "hover at charge", "pack current limit", "charge readouts", "esc", "esc bench", "frame bench", "pack charge", "battery mesh", "component mesh", "fpv view", "fpv lens",
 	"yaw authority", "gyro", "attitude estimator", "vbat compensation", "wind", "wind numbers", "r16 wind", "r21 field look", "motor mixer", "control path", "stick release", "warnings", "build warnings", "warning rows", "section list",
 	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
 	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete",
@@ -388,6 +388,8 @@ func _run_suite(suite_name: String) -> Array:
 		"drag range": return TestDragRange.run()
 		"designed pack flies": return TestDesignedPackFlies.run()
 		"heavy pack": return TestHeavyPack.run()
+		"heavy motor": return TestHeavyMotor.run()
+		"heavy audit": return TestHeavyAudit.run()
 		"pack sheet": return TestPackSheet.run()
 		"hover at charge": return TestHoverAtCharge.run()
 		"pack current limit": return TestPackCurrentLimit.run()

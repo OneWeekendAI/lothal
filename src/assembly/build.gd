@@ -10,11 +10,14 @@ extends RefCounted
 
 const INCH_M := 0.0254
 ## Thrust of a coaxial pair's LOWER rotor relative to an isolated rotor at the same RPM, because it
-## works in the upper rotor's accelerated wake. Roughly a 20% coaxial loss is reported in the
-## literature (e.g. Theys et al. 2016, ICUAS, "Influence of propeller configuration on propulsion
-## system efficiency of multi-rotor UAVs"); this is an APPROXIMATE figure, not measured for any
-## motor in the catalog. Applies only where a frame's `motors_per_arm` exceeds 1.
-const COAXIAL_LOWER_ROTOR_THRUST := 0.8
+## works in the upper rotor's accelerated wake (its torque and current are NOT reduced). The published
+## loss in thrust-per-watt for coaxial pairs is 16-27 % (Soton aerospace-03-00032: 22 % at z/D > 0.25, 27 %
+## at 0.05; preprints 202411.1275: 16 % for unequal props), and heavy-lift-research.md section 4 takes
+## 18 % at z/D about 0.2. At equal total thrust the pair's efficiency is ((1 + x) / 2) ^ 1.5 (rpm rises
+## by sqrt(2 / (1 + x)), power by its cube): 0.8 gave only 14.6 % loss, below the published range;
+## 0.75 gives 18.1 %. APPROXIMATE, not measured for any motor in the catalog. Applies only where a
+## frame's `motors_per_arm` exceeds 1.
+const COAXIAL_LOWER_ROTOR_THRUST := 0.75
 ## Gap between the upper and lower rotor of a coaxial pair beyond the stator height (m).
 const COAXIAL_EXTRA_GAP_M := 0.010
 const GRAVITY_MPS2 := 9.81

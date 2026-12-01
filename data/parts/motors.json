@@ -583,8 +583,8 @@
         "bell_diameter_ratio": 1.27,
         "bell_height_ratio": 2.6,
         "bell_mass_fraction": 0.4,
-        "rm_ohm": 0.05702,
-        "io_a": 9.4540,
+        "rm_ohm": 0.045696,
+        "io_a": 1.4423,
         "io_voltage_v": 48.0,
         "rm_io_basis": "est."
       },
@@ -597,7 +597,7 @@
         "kv_class": "under 1500KV",
         "intended_use": "heavy lift"
       },
-      "source": "T-Motor U12 II KV120 (store.tmotor.com / robotshop.com/products/tmotor-uav-brushless-motor-u12ii-kv120). PUBLISHED: KV 120, mass 778 g incl. cable (retailer), 10-14S, max power 4000 W (T-Motor sheet; a Made-in-China listing says 4560 W, sources conflict), max thrust about 20 kg (retailer, prop and voltage not stated). THRUST TABLE the model is anchored to, from the datasheet's G30x10.5 rows at 48 V, read from a garbled table because the PDF table is an image: 50% throttle ~5500 g at 14.5 A; 60% ~8800 g at 28.3 A (g/W 7.9 and 6.5, derived). max_thrust_g 20000 is the retailer's flat-out figure and max_amps 83 = 4000 W / 48 V, both ESTIMATED as a pair since the sheet's full-throttle row was not machine-read. ESTIMATED: stator 90 x 12 mm (the real stator was not found; it is sized so the formula Rm/Io and a 778 g mass agree, the product name suggests a larger stator), poles 42 (unverified), mount 50x50, bell ratios are the catalog's uniform defaults. rm_ohm and io_a are the M2 formula values for that stator and KV, marked est.; they are not the datasheet's. Research: landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2."
+      "source": "T-Motor U12 II KV120 (store.tmotor.com / robotshop.com/products/tmotor-uav-brushless-motor-u12ii-kv120). PUBLISHED: KV 120, mass 778 g incl. cable (retailer), 10-14S, max power 4000 W (T-Motor sheet; a Made-in-China listing says 4560 W, sources conflict), max thrust about 20 kg (retailer, prop and voltage not stated). THRUST TABLE the model is anchored to, from the datasheet's G30x10.5 rows at 48 V, read from a garbled table because the PDF table is an image: 50% throttle ~5500 g at 14.5 A; 60% ~8800 g at 28.3 A (g/W 7.9 and 6.5, derived). max_thrust_g 20000 is the retailer's flat-out figure and max_amps 83 = 4000 W / 48 V, both ESTIMATED as a pair since the sheet's full-throttle row was not machine-read. ESTIMATED: stator 90 x 12 mm (the real stator was not found; it is sized so the formula Rm/Io and a 778 g mass agree, the product name suggests a larger stator), poles 42 (unverified), mount 50x50, bell ratios are the catalog's uniform defaults. rm_ohm 0.0457 ohm (was 0.05702 from the small-quad law) and io_a 1.44 A at 48 V is the heavy-motor law (heavy_coefficients.io_k in data/motors/standard_configs.json, anchored on the X8 G2 estimate and sanity-checked against the U8 II's 0.7 A at 18 V datasheet idle). It was 9.454 A (the small-quad law extrapolated 6x too high) before 2026-12-01, which made the model draw 8 A of idle current per motor and cut heavy-lift hover time by about a third. Both est., not the datasheet's. Research: landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2."
     }
   ]
 }

@@ -357,7 +357,8 @@ static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var drone_motor := catalog.get_part(seed_id)
 	var want_d := float(drone_motor["specs"]["stator_diameter_mm"])
 	var got_d := float(md.cfg.get_size(md.design.size).get("stator_diameter_mm", -99.0)) if md != null else -99.0
-	if DESIGNER_GAPS.has(id):
+	# CLOSED 2026-12-01 for the heavy lift: the grid now runs to 100 mm stators (6215 .. 10028) and offers 50x50 mounts.
+	if DESIGNER_GAPS.has(id) and id != "heavy_lift_x8":
 		out.append(_t(p + "designer gap: the motor designer's grid stops short of this drone's stator (still true)", md != null and got_d < want_d - 1.0, "want %.1f got %.1f" % [want_d, got_d]))
 	else:
 		out.append(_t(p + "motor designer opens on this drone's stator size", md != null and absf(got_d - want_d) <= 1.0, "want %.1f got %.1f (%s)" % [want_d, got_d, md.design.size if md != null else ""]))
@@ -371,7 +372,7 @@ static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var base := ds.session.readouts(ds._catalog)
 	var sv2 := ds.choose("motor", mid) if mid != "" else {"ok": false, "reason": "not saved"}
 	var aft := ds.session.readouts(ds._catalog)
-	if DESIGNER_GAPS.has(id):
+	if DESIGNER_GAPS.has(id) and id != "heavy_lift_x8":
 		out.append(_t(p + "designer gap: a designed motor saves but its 19x19 mount is refused by the 50x50 frame (still true)", mid != "" and not bool(sv2["ok"]) and _finite(aft), str(sv2.get("reason", ""))))
 	else:
 		out.append(_t(p + "a designed motor saves, fits, and the readouts stay finite", mid != "" and bool(sv2["ok"]) and _finite(aft), str(sv2.get("reason", ""))))

@@ -36,8 +36,8 @@ static func run() -> Array:
 	out.append(TestResult.new("heavy lift: the class payload is 10 kg tagged estimated", p["mass_g"] == 10000.0 and p["tag"] == "estimated", str(p)))
 
 	var b := _seed_build(catalog, float(p["mass_g"]))
-	out.append(TestResult.new("heavy lift: the build is a coaxial X8 of eight motors and 7.2 rotor-equivalents",
-		b.motors_per_arm() == 2 and b.motor_count() == 8 and is_equal_approx(b.thrust_rotor_equivalents(), 7.2),
+	out.append(TestResult.new("heavy lift: the build is a coaxial X8 of eight motors and 7.0 rotor-equivalents",
+		b.motors_per_arm() == 2 and b.motor_count() == 8 and is_equal_approx(b.thrust_rotor_equivalents(), 7.0),
 		"mpa %d count %d eq %s" % [b.motors_per_arm(), b.motor_count(), str(b.thrust_rotor_equivalents())]))
 	out.append(TestResult.new("heavy lift: the frame's arms make a 1200 mm wheelbase",
 		is_equal_approx(2.0 * b.arm_m, 1.2), "%.3f m" % (2.0 * b.arm_m)))
@@ -55,7 +55,7 @@ static func run() -> Array:
 	var amps := b.hover_current_a(thr)
 	var usable_ah := float(b.battery["specs"]["mah"]) * Build.USABLE_CAPACITY_FRACTION / 1000.0
 	var minutes := usable_ah / amps * 60.0
-	out.append(TestResult.new("heavy lift: hover time at 80 percent depth is 8-16 min at the 40 kg point (research 13 min, 11-15 min bounds; the formula Io of 9.5 A makes the model low)",
+	out.append(TestResult.new("heavy lift: hover time at 80 percent depth is 8-16 min at the 40 kg point (research 13 min, 11-15 min bounds; with the per-motor Io of 1.44 A the model sits about 10 percent under the research bounds, see tests/test_heavy_audit.gd)",
 		minutes > 8.0 and minutes < 16.0, "%.1f min at %.0f A" % [minutes, amps]))
 	var light_b := _seed_build(catalog, 0.0)
 	var light_min := usable_ah / light_b.hover_current_a(light_b.hover_throttle()) * 60.0
