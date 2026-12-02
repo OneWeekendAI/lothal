@@ -340,42 +340,47 @@ static func _drop_on(ds: DesignSpace, part: String, prefix: String) -> Dictionar
 	return v
 
 
+## A misfit dropped on its mount is ACCEPTED (policy: any part on any drone) and its fit problem shows
+## as a blocking pin, tagged from the warning's own values, tinting the part and counted as an issue.
 static func _refused_drop(ds: DesignSpace, catalog: PartsCatalog, part: String, category: String,
 		prefix: String, tag_format: String, value_key: String) -> Array:
 	var out: Array = []
-	var before: Dictionary = ds.session.selection.duplicate(true)
 	var v := _drop_on(ds, part, prefix)
 	var trial := DesignSession.from_selection(ds.session, category, part).build(catalog)
 	var by: BuildWarning = null
 	for w in trial.warnings():
 		if PartSwap.HARD_IDS.has(w.id):
 			by = w
-	var p := ds.warning_pin("w:refused")
-	var s := ds.callouts.item("w:refused")
-	var case := "refused drop of %s" % part
-	out.append(TestResult.new("%s: refused, nothing changes, and a refusal pin is shown" % case,
-		String(v.get("kind", "")) == "refused" and ds.session.selection == before and not p.is_empty()
-		and String(s.get("kind", "")) == "warning", "%s, pin %s" % [v.get("kind", "-"), not p.is_empty()]))
-	if by == null or p.is_empty():
+	var case := "misfit drop of %s" % part
+	out.append(TestResult.new("%s: snaps on and is fitted, with a blocking fit-problem pin" % case,
+		String(v.get("kind", "")) == "snap" and ds.session.selection[category] == part and by != null
+		and ds.warning_pin("w:refused").is_empty(), "%s" % v.get("kind", "-")))
+	if by == null:
 		return out
 	var raw: Variant = by.values[value_key]
 	var want := tag_format % (raw if raw is String else float(raw))
-	out.append(TestResult.new("%s: the tag reads \"%s\" (from the refusing warning's values)" % [case, want],
-		String(p["tag"]) == want, "'%s'" % p["tag"]))
-	var on := String(p["anchor"])
-	out.append(TestResult.new("%s: the pin sits on the %s mount it was dropped on" % [case, category],
-		on.begins_with(prefix) and _on_part(ds, s, on), "%s at %s" % [on, s.get("pin")]))
-	out.append(TestResult.new("%s: blocking, solid dot, the mount tinted, counted as an issue" % case,
-		String(p["severity"]) == WarningPins.BLOCKING and bool(s.get("solid", false)) and ds.tinted_parts().has(on)
-		and ds.issues_label.text == WarningPins.count_text(ds.warning_pins.size()) and ds.warning_pins.size() == 2,
+	var p: Dictionary = {}
+	for pin in ds.warning_pins:
+		if pin["warning"] == by.id:
+			p = pin
+	out.append(TestResult.new("%s: the tag reads \"%s\" (from the warning's values)" % [case, want],
+		not p.is_empty() and String(p["tag"]) == want, "'%s'" % p.get("tag", "")))
+	if p.is_empty():
+		return out
+	out.append(TestResult.new("%s: blocking, the part tinted, counted as an issue" % case,
+		String(p["severity"]) == WarningPins.BLOCKING and ds.tinted_parts().has(String(p["anchor"]))
+		and ds.issues_label.text == WarningPins.count_text(ds.warning_pins.size()),
 		"%s, %s, '%s'" % [p["severity"], ds.tinted_parts(), ds.issues_label.text]))
-	out.append(TestResult.new("%s: clicking it shows the refusing warning's full sentence" % case,
-		ds.open_warning_at(s.get("pin", Vector2(-1, -1))) and ds.inspector_lines().has(by.message), str(ds.inspector_lines())))
 	return out
 
 
-static func _refusal_clears_on_change(ds: DesignSpace, _catalog: PartsCatalog) -> TestResult:
-	_drop_on(ds, "motor_2808_1300kv", "part/motor/")
+## A part with no mount on the drone: the one kind of drop that is still refused (nothing to bolt it to).
+static func _capacitor(catalog: PartsCatalog) -> String:
+	return String(catalog.list_category("capacitor")[0]["part_id"])
+
+
+static func _refusal_clears_on_change(ds: DesignSpace, catalog: PartsCatalog) -> TestResult:
+	_drop_on(ds, _capacitor(catalog), "part/stack")
 	var had := not ds.warning_pin("w:refused").is_empty()
 	ds.choose("battery", "battery_4s_1300")
 	ds.update_callouts()
@@ -418,7 +423,7 @@ static func _geometry_state(ds: DesignSpace, g: String) -> void:
 			ds.select("part/battery")
 			ds.remove_selected()
 		"refused drop":
-			_drop_on(ds, "motor_2808_1300kv", "part/motor/")
+			_drop_on(ds, "cap_100uf_16v", "part/stack")
 	ds.go_home()
 	ds.rig.snap_home()
 	ds.update_callouts()

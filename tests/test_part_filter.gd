@@ -106,16 +106,16 @@ static func _test_view() -> Array:
 	var m2 := {"part": {"specs": {"cells": 6}}, "ok": false}
 	var entries := [a, m, b, m2]
 	var d := PartFilter.view(entries, "battery", {}, false)
-	out.append(TestResult.new("fit default: only parts that fit are listed, misfits are counted not shown",
-		d["fits"].size() == 2 and d["misfits"].is_empty() and d["hidden"] == 2,
+	out.append(TestResult.new("misfits are never hidden: fitting parts first, misfits listed after them (policy: no hidden choice)",
+		d["fits"].size() == 2 and d["misfits"].size() == 2 and d["hidden"] == 0,
 		"fits %d misfits %d hidden %d" % [d["fits"].size(), d["misfits"].size(), d["hidden"]]))
 	var s := PartFilter.view(entries, "battery", {}, true)
 	out.append(TestResult.new("fit default: showing misfits lists them after the fitting parts",
 		s["fits"].size() == 2 and s["misfits"].size() == 2 and s["hidden"] == 0,
 		"fits %d misfits %d hidden %d" % [s["fits"].size(), s["misfits"].size(), s["hidden"]]))
 	var f := PartFilter.view(entries, "battery", {"cells": "n6"}, false)
-	out.append(TestResult.new("fit default: the hidden count follows the chips (only 6S misfits count)",
-		f["fits"].size() == 1 and f["hidden"] == 1, "fits %d hidden %d" % [f["fits"].size(), f["hidden"]]))
+	out.append(TestResult.new("the chips still narrow the list; misfits matching the chip are shown, none hidden",
+		f["fits"].size() == 1 and f["misfits"].size() == 1 and f["hidden"] == 0, "fits %d misfits %d" % [f["fits"].size(), f["misfits"].size()]))
 	return out
 
 
@@ -156,16 +156,11 @@ static func _test_shelf_default(catalog: PartsCatalog) -> Array:
 	ds.shelf.toggle_category("motor")
 	var fit := _judged(ds, "motor", true)
 	var misfit := _judged(ds, "motor", false)
-	out.append(TestResult.new("the shelf's motors by default are exactly the ones that fit this drone",
-		not fit.is_empty() and not misfit.is_empty() and _sorted(_row_ids(ds)) == _sorted(fit),
-		"rows %s, fitting %s" % [_row_ids(ds).size(), fit.size()]))
-	var toggle := ds.shelf.find_child("MisfitToggle_motor", true, false) as Button
-	out.append(TestResult.new("the toggle reads 'show parts that don't fit (N)' with N the misfit count",
-		toggle != null and toggle.text == "show parts that don't fit (%d)" % misfit.size(),
-		"text '%s', misfits %d" % [toggle.text if toggle != null else "none", misfit.size()]))
-	ds.shelf.set_show_misfits("motor", true)
-	out.append(TestResult.new("pressing the toggle adds exactly the parts that don't fit",
-		_sorted(_row_ids(ds)) == _sorted(fit + misfit), "rows %d, expected %d" % [_row_ids(ds).size(), fit.size() + misfit.size()]))
+	out.append(TestResult.new("the shelf's motors by default are ALL of them: the fitting ones and the class misfits",
+		not fit.is_empty() and not misfit.is_empty() and _sorted(_row_ids(ds)) == _sorted(fit + misfit),
+		"rows %s, fitting %s, misfits %s" % [_row_ids(ds).size(), fit.size(), misfit.size()]))
+	out.append(TestResult.new("and there is no 'show parts that don't fit' toggle to press",
+		ds.shelf.find_child("MisfitToggle_motor", true, false) == null, ""))
 	return out
 
 

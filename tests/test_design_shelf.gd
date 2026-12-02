@@ -227,15 +227,14 @@ static func _test_cross(catalog: PartsCatalog, map: Dictionary, boxes: Dictionar
 static func _test_wrong_pattern(catalog: PartsCatalog, map: Dictionary, boxes: Dictionary,
 		home: Dictionary, category: String, node_name: String) -> TestResult:
 	var id := _misfit(catalog, home, category)
-	var name := "a wrong-pattern %s dropped on %s is refused with the blocking warning, nothing changes" % [category, node_name]
+	var name := "a wrong-pattern %s dropped on %s snaps on (never refused for fit) and the build carries the blocking warning" % [category, node_name]
 	if id == "":
 		return TestResult.new(name, false, "no misfit %s in the catalog" % category)
 	var s := _fresh()
 	var want := PartSwap.first_sentence(_hard(_direct(catalog, home.merged({category: id}, true)))[0].message)
 	var v := s.drop(catalog, id, _at(boxes, node_name) + NEAR, map)
-	var ok: bool = v["kind"] == "refused" and v["reason"] == want and v["reason"] != "" \
-		and v["mount"] == "" and not String(v["reason"]).contains("\n") \
-		and s.selection == home and not s.can_undo()
+	var ok: bool = v["kind"] == "snap" and v["mount"] != "" and s.selection[category] == id and s.can_undo() \
+		and want != "" and (s.build(catalog).warnings() as Array).any(func(w): return PartSwap.first_sentence(w.message) == want)
 	return TestResult.new(name, ok, "%s: %s '%s' vs '%s'" % [id, v["kind"], v["reason"], want])
 
 
@@ -349,9 +348,8 @@ static func _test_wrong_pattern_on_cannot_fly(catalog: PartsCatalog, map: Dictio
 	s.remove("battery")
 	var before := s.selection.duplicate(true)
 	var v := s.drop(catalog, _misfit(catalog, home, "motor"), _at(boxes, "motor_FL") + NEAR, map)
-	var ok: bool = v["kind"] == "refused" and String(v["reason"]).contains(String(catalog.get_part(String(home["frame"]))["specs"]["motor_mount"])) \
-		and s.selection == before
-	return TestResult.new("and a wrong-pattern motor on that drone is still refused for its bolt pattern", ok, "'%s'" % v["reason"])
+	var ok: bool = v["kind"] == "snap" and s.selection["motor"] != before["motor"] and s.selection["battery"] == ""
+	return TestResult.new("and a wrong-pattern motor on that drone is still attached (its bolt pattern is a warning once a battery is fitted)", ok, "'%s'" % v["reason"])
 
 
 static func _test_remove_at_motor(catalog: PartsCatalog, home: Dictionary) -> TestResult:

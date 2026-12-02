@@ -2,39 +2,33 @@ class_name FrameSwap
 extends RefCounted
 ## Swapping the frame from the catalog (PLAN item 8). Pure: no Node, nothing kept.
 ##
-## A frame is offered only when it can be SHOWN truthfully: the class fits it (ClassFit, same prop-size
-## class) AND a frame document draws it (`DesignSession.frame_document_path`). The catalog's specs (arm
-## length, plate and arm thickness, prop size, hole patterns) do not determine a FrameGen document (plate
-## outline, holes, arm shape, hardware positions), so a document is never generated from them, and the
-## class's own drawing is never shown under another frame's name. Today each class has exactly ONE
-## document, its own frame, so nothing else is offered anywhere; the day a second document exists for a
-## class it shows up here with no further code.
+## Every frame is offered on every class. One with a drawing (`DesignSession.frame_document_path`) shows
+## its own plates; one without keeps the class model on screen and the design says so (a callout), so
+## the class's own drawing is never shown under another frame's name.
 
 
-## Frames the session could swap to: [{id, name, mass_g}], the fitted frame excluded. Each is class-fitted
-## and has a document. The hard-misfit verdict (HARD_IDS) is `DesignSession.swap_frame`'s, as for any part.
+## Frames the session could swap to: [{id, name, mass_g, drawn, fits, reason}], the fitted frame excluded.
+## EVERY catalog frame is offered on every class (policy: any part on any drone). `drawn` says a frame
+## document draws it (the 3D shows its own plates); without one the class model stays on screen and the
+## design says so. `fits` / `reason` are ClassFit's shelf note, never a refusal.
 static func offerings(session: DesignSession, catalog: PartsCatalog) -> Array:
 	var out: Array = []
-	if not DesignSession.FRAME_DOCUMENTS.has(session.drone_class):
-		return out
 	var fitted := String(session.selection.get("frame", ""))
 	for part in catalog.list_category("frame"):
 		var id := String((part as Dictionary).get("part_id", ""))
-		if id == fitted or DesignSession.frame_document_path(id) == "":
+		if id == fitted:
 			continue
-		if not ClassFit.verdict(session.drone_class, "frame", id, catalog)["fits"]:
-			continue
-		out.append({"id": id, "name": String(part.get("name", id)), "mass_g": float(part.get("mass_g", 0.0))})
+		var fit := ClassFit.verdict(session.drone_class, "frame", id, catalog)
+		out.append({"id": id, "name": String(part.get("name", id)), "mass_g": float(part.get("mass_g", 0.0)),
+			"drawn": DesignSession.frame_document_path(id) != "", "fits": bool(fit["fits"]), "reason": String(fit["reason"])})
 	return out
 
 
-## One line saying why the frame cannot be swapped here, "" when something is on offer.
-static func why_not(session: DesignSession, catalog: PartsCatalog) -> String:
+## A line saying what a swap here does not give you. Never a reason a frame is refused.
+static func why_not(session: DesignSession, _catalog: PartsCatalog) -> String:
 	if not DesignSession.FRAME_DOCUMENTS.has(session.drone_class):
-		return "This class's frame is moulded or ducted and has no drawing, so it cannot be swapped."
-	if offerings(session, catalog).is_empty():
-		return "No other frame for this class has a drawing yet."
-	return ""
+		return "This class's frame is moulded or ducted and has no drawing: any frame can be fitted, but the class model stays on screen and its frame cannot be edited."
+	return "A frame without a drawing can be fitted too; the class model then stays on screen and says so."
 
 
 ## What leaving the frame costs: the edits made to it, which a swap discards (undo brings them back).

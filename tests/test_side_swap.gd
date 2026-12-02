@@ -326,8 +326,9 @@ static func _test_hover_preview(ds: DesignSpace) -> Array:
 	ds.shelf.set_show_misfits("motor", true)
 	var bad: Array = ds.shelf.rows.filter(func(r): return not r["ok"])
 	(bad[0]["button"] as Button).mouse_entered.emit()
-	out.append(TestResult.new("a misfit card previews nothing",
-		not bad.is_empty() and ds.previewing.is_empty() and not (ds.delta_labels["auw_g"] as Label).visible, ""))
+	out.append(TestResult.new("a class-misfit card previews like any other (nothing is refused for fit)",
+		not bad.is_empty() and not ds.previewing.is_empty() and (ds.delta_labels["auw_g"] as Label).visible, ""))
+	(bad[0]["button"] as Button).mouse_exited.emit()
 	ds.select("")
 	ds.shelf.set_show_misfits("battery", true)
 	if not ds.shelf.expanded.get("battery", false):

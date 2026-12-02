@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## THE FRAME DOCUMENT (Section 4) is the frame on screen, not a generated preset: the 5" GLB's own
 ## plates, written by tools/blender/build_drone.py as `FRAME_DOCUMENTS[class]`. A class without one
-## (tiny_whoop, cinewhoop_3, cinelifter, mapper, x_class: moulded, ducted or tube frames) has `frame_document() == null` and every frame op refuses. The
+## (tiny_whoop, cinewhoop_3, cinelifter, mapper, x_class: moulded, ducted or tube frames) has `frame_document() == null` and every frame edit says why it cannot apply, but the frame itself can still be swapped. The
 ## edit flies through `FittedFrame.edit_of` against the document as loaded, so the flown frame is
 ## the catalog's weighed mass plus what the edits removed or added.
 ##
@@ -202,6 +202,15 @@ func frame_edit(catalog: PartsCatalog) -> Dictionary:
 	return FittedFrame.edit_of(catalog.get_part(_frame_doc.id), _frame_doc, _frame_baseline)
 
 
+## True when the fitted frame is not the class's own and no document draws it: the 3D view then still
+## shows the class model, and the design says so (a callout) instead of drawing a frame it does not have.
+func frame_has_no_drawing() -> bool:
+	var id := String(selection.get("frame", ""))
+	if id == "" or id == String(DroneClass.parts_for(drone_class).get("frame", "")):
+		return false
+	return frame_document_path(id) == ""
+
+
 ## Swaps one part of the selection (the session's only edit so far). False for an unknown category.
 func set_part(category: String, part_id: String) -> bool:
 	if not selection.has(category):
@@ -246,12 +255,14 @@ func swap(catalog: PartsCatalog, category: String, part_id: String) -> Dictionar
 
 
 ## Swaps the frame for the catalog frame `frame_id`, drawn from ITS document (never the old frame's plates
-## under a new name). Refused as `swap` refuses (HARD_IDS), and when no document draws that frame. One undo
+## under a new name), or, for a frame nothing draws, with the class model left as it was. One undo
 ## step restores the selection AND the document that was on screen (edits included). The verdict carries
 ## `dropped_edits`: whether the frame being left had edits, which the swap discards.
 func swap_frame(catalog: PartsCatalog, frame_id: String) -> Dictionary:
-	if frame_document_path(frame_id) == "":
-		return FrameTools.refuse("That frame has no drawing yet, so it cannot be shown truthfully.")
+	# A frame with no drawing is still fitted (any part on any drone): the class model stays on screen
+	# and `frame_has_no_drawing` says so as a callout; only a drawing makes it editable.
+	if catalog.get_part(frame_id).is_empty():
+		return FrameTools.refuse("%s is not in the catalog." % frame_id)
 	var verdict := PartSwap.judge(self, catalog, "frame", frame_id, false)
 	verdict["dropped_edits"] = false
 	if not verdict["ok"] or String(selection.get("frame", "")) == frame_id:
@@ -385,8 +396,11 @@ func set_arm_width(plate_index: int, scale: float) -> Dictionary:
 ## refusal can leave nothing behind even if an op wrote before it refused.
 func _frame_op(op: Callable) -> Dictionary:
 	if _frame_doc == null:
-		return FrameTools.refuse("This frame has no editable drawing.")
+		return FrameTools.refuse("This frame has no drawing here, so it cannot be edited; the class model stands in for it." if frame_has_no_drawing()
+			else "This class's frame is moulded or ducted and has no editable drawing.")
 	if not frame_editable():
+		if frame_has_no_drawing():
+			return FrameTools.refuse("This frame has no drawing yet, so it cannot be edited here; the class model is shown in its place.")
 		return FrameTools.refuse("Frame edits are for the frame the drawing was made from; swap it back to edit.")
 	var trial := AirframeDocument.from_dictionary(_frame_doc.to_dictionary())
 	var verdict: Dictionary = op.call(trial)

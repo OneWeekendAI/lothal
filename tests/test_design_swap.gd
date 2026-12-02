@@ -154,7 +154,9 @@ static func _test_case(ds: DesignSpace, catalog: PartsCatalog, home: Dictionary,
 	var want_sel := home.duplicate(true)
 	want_sel[cat] = id
 	var direct := _direct(catalog, want_sel)
-	var refuse := direct == null or not _hard(direct).is_empty()
+	# Policy (any part on any drone): a hard fit problem is a warning, not a refusal. Only a selection that
+	# does not build at all is refused.
+	var refuse := direct == null
 	var before := _labels(ds)
 	var v := ds.click_card(cat, id)
 	if refuse:
@@ -202,31 +204,19 @@ static func _test_known_misfits(ds: DesignSpace, catalog: PartsCatalog, home: Di
 		var sides: Array = case[3]
 		_open(ds, slot)
 		var i := _row_index(ds, cat, String(part["part_id"]))
-		var row: Dictionary = ds.shelf.rows[i] if i >= 0 else {}
-		var before := _labels(ds)
-		var reason := String(row.get("reason", ""))
-		var names_both: bool = sides.all(func(s): return reason.contains(String(s)))
-		results.append(TestResult.new("%s (%s) is listed dimmed, its reason naming both sides, on the card itself" % [part["name"], cat],
-			i >= 0 and _dimmed(row) and not row["ok"] and names_both
-			and row["reason_label"] != null and (row["reason_label"] as Label).text == reason
-			and (row["reason_label"] as Label).visible,
-			"reason '%s', wants %s" % [reason, sides]))
+		results.append(TestResult.new("%s (%s) is listed on the shelf, hidden by nothing" % [part["name"], cat], i >= 0, ""))
 		var direct := _direct(catalog, home.merged({cat: part["part_id"]}, true))
 		var first := PartSwap.first_sentence(_hard(direct)[0].message) if not _hard(direct).is_empty() else "?"
-		results.append(TestResult.new("and the reason is the blocking warning's first sentence, word for word",
-			reason == first, "'%s' vs '%s'" % [reason, first]))
-		var live := {}
-		if i >= 0:
-			# The live path: pressed on the card, released on it.
-			var b := row["button"] as Button
-			b.position = Vector2(10, 10)
-			b.size = Vector2(60, 60)
-			ds.begin_shelf_drag(String(part["part_id"]))
-			live = ds.end_drag(b.get_global_rect().get_center())
+		results.append(TestResult.new("the direct build of it carries the fit problem, naming both sides",
+			first != "?" and sides.all(func(s2): return first.contains(String(s2))), first))
 		var v := ds.choose(cat, String(part["part_id"]))
-		results.append(TestResult.new("clicking it, or choosing it directly, applies nothing",
-			not v["ok"] and ds.session.selection == home and _labels(ds) == before
-			and not ds.session.can_undo() and not bool(live.get("ok", false)), str(v)))
+		results.append(TestResult.new("choosing it applies it (policy: any part on any drone) and the verdict lists the fit problem",
+			v["ok"] and ds.session.selection[cat] == part["part_id"] and (v["warnings"] as Array).has(first)
+			and ds.session.can_undo(), str(v.get("warnings", []))))
+		results.append(TestResult.new("the fit problem shows as a blocking warning pin on the drone",
+			ds.warning_pins.any(func(pin): return String(pin["severity"]) == WarningPins.BLOCKING), ""))
+		ds.undo()
+		results.append(TestResult.new("and undo puts the old part back", ds.session.selection == home, ""))
 	return results
 
 
@@ -273,14 +263,15 @@ static func _test_preview(ds: DesignSpace, catalog: PartsCatalog, home: Dictiona
 		ds.issues_label.visible and (ds.mark_buttons["thrust_to_weight"] as Button).visible, ""))
 	_open(ds, "motor")
 	var bad: Array = ds.shelf.rows.filter(func(r): return not r["ok"])
-	var none := bad.is_empty() or ds.hover_card(String(bad[0]["category"]), String(bad[0]["id"])).is_empty()
-	results.append(TestResult.new("hovering a refused card previews nothing",
-		not bad.is_empty() and none and not (ds.delta_labels["auw_g"] as Label).visible, ""))
-	# preview() judges on its own too, not only through the row's disabled flag.
+	# A card made for another class (dimmed, with its reason) is still a part: it previews like any other.
+	var shown_bad := {} if bad.is_empty() else ds.hover_card(String(bad[0]["category"]), String(bad[0]["id"]))
+	results.append(TestResult.new("hovering a class-misfit card previews it (nothing is refused for fit)",
+		not bad.is_empty() and not shown_bad.is_empty() and (ds.delta_labels["auw_g"] as Label).visible, ""))
+	ds.clear_preview()
 	var direct := {} if bad.is_empty() else ds.preview(String(bad[0]["category"]), String(bad[0]["id"]))
-	results.append(TestResult.new("previewing a refused part directly shows nothing",
-		not bad.is_empty() and direct.is_empty() and not (ds.delta_labels["auw_g"] as Label).visible,
-		str(direct.keys())))
+	results.append(TestResult.new("previewing a class-misfit part directly shows its readouts",
+		not bad.is_empty() and not direct.is_empty(), str(direct.keys())))
+	ds.clear_preview()
 	return results
 
 
@@ -319,7 +310,7 @@ static func _test_undo_redo(ds: DesignSpace, catalog: PartsCatalog, home: Dictio
 	ds.choose("battery", "battery_4s_1300")
 	results.append(TestResult.new("a new swap after an undo clears the redo stack",
 		not ds.session.can_redo() and not ds.redo(), ""))
-	var refused := ds.choose("propeller", "prop_7x4x3")
+	var refused := ds.choose("propeller", "battery_6s_1300")
 	results.append(TestResult.new("a refused swap adds no undo step",
 		refused["ok"] == false and ds.undo() and ds.session.selection == one, str(refused)))
 	return results

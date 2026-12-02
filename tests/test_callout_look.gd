@@ -86,14 +86,9 @@ static func run() -> Array:
 	results.append(_tinted(ds, "part/motor/FR", "16\" props, cannot hover: the motor wears the amber tint"))
 	_reset(ds, home)
 	TestWarningPins._drop_on(ds, "motor_2808_1300kv", "part/motor/")
-	var refused: Array = ds.tinted_parts()
-	results.append(_tinted(ds, String(refused[0]) if refused.size() == 1 else "?", "refused motor drop: the mount it was refused at wears the amber tint"))
-	var mount := _mesh(ds, String(refused[0]) if refused.size() == 1 else "")
-	ds.begin_shelf_drag("motor_2808_1300kv")
-	ds.cancel_drag()
-	results.append(TestResult.new("refused drop, next drag: the refusal's tint is gone",
-		mount != null and not _is_tint(ds, mount.material_overlay) and ds._tinted.is_empty(),
-		"%s" % [str(mount.material_overlay) if mount != null else "no mount mesh"]))
+	var misfit_tint: Array = ds.tinted_parts()
+	results.append(TestResult.new("misfit motor drop (accepted, never refused): its blocking fit warning tints a part",
+		ds.session.selection["motor"] == "motor_2808_1300kv" and not misfit_tint.is_empty(), str(misfit_tint)))
 	ds.free()
 	results.append(_touching_pins())
 	results.append(_leader_through_pin())

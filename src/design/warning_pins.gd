@@ -201,6 +201,14 @@ static func of_warning(w: BuildWarning, b: Build) -> Dictionary:
 		"severity": BLOCKING if blocking else CAUTION, "tint": blocking, "long": w.long()}
 
 
+## The fitted frame has no drawing, so the 3D view keeps the class model: a caution on the frame.
+static func of_no_drawing() -> Dictionary:
+	return {"id": "w:frame_no_drawing", "warning": &"frame_no_drawing", "tag": "Frame not drawn" + SEP + "class model shown",
+		"anchor": FALLBACK_ANCHOR, "slot": "frame", "readout": "", "mark_value": NAN, "mark_text": "",
+		"severity": CAUTION, "tint": false,
+		"long": "This frame has no drawing yet, so the 3D view still shows the class model. The weight, arm length and mounts are the catalog frame's and are what the build flies."}
+
+
 ## A required part that is not fitted: the drone cannot fly. Blocking, on what the part mounts to.
 static func of_missing(category: String) -> Dictionary:
 	return {"id": "w:missing:%s" % category, "warning": &"missing_required",

@@ -355,6 +355,8 @@ func _refresh_warnings(b: Build, fs: Dictionary) -> void:
 		pins.append(WarningPins.of_missing(String(cat)))
 	pins.append_array(WarningPins.of_build(b))
 	pins.append_array(WarningPins.of_pack_fit(b))
+	if session.frame_has_no_drawing():
+		pins.append(WarningPins.of_no_drawing())
 	if not _refusal.is_empty():
 		pins.append(_refusal)
 	warning_pins = pins
@@ -2676,11 +2678,8 @@ var _pending_frame := ""
 ## A frame card was chosen. A frame not on offer is refused (nothing changes). With edits on the fitted frame
 ## a confirm dialog asks first (Cancel changes nothing); otherwise it swaps at once. {} while asking.
 func choose_frame(frame_id: String) -> Dictionary:
-	var offered := false
-	for o in FrameSwap.offerings(session, _catalog):
-		offered = offered or String(o["id"]) == frame_id
-	if not offered:
-		return FrameTools.refuse("That frame is not on offer for this drone.")
+	if _catalog.get_part(frame_id).is_empty():
+		return FrameTools.refuse("%s is not in the catalog." % frame_id)
 	if not FrameSwap.drops_edits(session, _catalog):
 		return _swap_frame_now(frame_id)
 	_pending_frame = frame_id

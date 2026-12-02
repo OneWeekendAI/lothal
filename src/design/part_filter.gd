@@ -77,15 +77,15 @@ static func value_of(part: Dictionary, key: String) -> Variant:
 ## parts that fit this drone; `show_misfits` adds the rest after them. `hidden` counts the misfits
 ## held back (those that pass the chips), the N of "show parts that don't fit (N)".
 ## -> {fits: [entry], misfits: [entry] (empty unless show_misfits), hidden: int, total_misfits: int}
-static func view(entries: Array, category: String, filters: Dictionary, show_misfits: bool) -> Dictionary:
+static func view(entries: Array, category: String, filters: Dictionary, _show_misfits := false) -> Dictionary:
 	var fits: Array = []
 	var misfits: Array = []
 	for e in entries:
 		if not matches(e["part"], category, filters):
 			continue
 		(fits if bool(e["ok"]) else misfits).append(e)
-	return {"fits": fits, "misfits": misfits if show_misfits else [],
-		"hidden": 0 if show_misfits else misfits.size(), "total_misfits": misfits.size()}
+	# POLICY: a misfit is never hidden. `show_misfits` is kept for callers but no longer filters.
+	return {"fits": fits, "misfits": misfits, "hidden": 0, "total_misfits": misfits.size()}
 
 
 static func _g(key: String, label: String, options: Array) -> Dictionary:

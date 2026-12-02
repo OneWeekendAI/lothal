@@ -8,11 +8,10 @@ extends RefCounted
 ## path (`DesignSession.build`, i.e. `Project.to_build`), so the preview, the applied swap and a
 ## direct `Build.from_ids` of the same selection are the same aircraft by construction.
 ##
-## REFUSED ONLY FOR A HARD MISFIT (§4.1): bolt holes that do not line up (motor to arm pad, either
-## board to the stack), props that strike the frame, or a part of the wrong category. Everything
-## else (a pack that cannot hover the build, an ESC under the motors' peak) is applied and its
-## warnings are shown, because "what happens if" is the point of a builder. The reason is the first
-## sentence of the blocking warning, word for word; no new prose is invented for it.
+## NOTHING IS REFUSED FOR FIT (policy: any part on any drone). Bolt holes that do not line up, props
+## that strike the frame, a pack that cannot hover: the swap is applied and the build's warnings say
+## so (`fit_problems` carries the geometry ones). Only a part of the wrong category, an unknown id or
+## a required slot left empty is refused, and each says why.
 
 ## Pick slot (PickRegistry `part/<slot>`) -> the catalog categories its picker lists, in order.
 ## The receiver has no drawn mesh of its own and lives beside the stack; a guard wraps the props.
@@ -27,7 +26,7 @@ const SLOTS := {
 const CATEGORY_NAMES := {"battery": "Battery", "motor": "Motors", "propeller": "Props",
 	"mount": "Soft mounts", "guard": "Prop guards", "flight_controller": "Flight controller", "esc": "ESC",
 	"receiver": "Receiver", "buzzer": "Buzzer", "gps": "GPS", "camera": "Camera", "vtx": "Video transmitter", "antenna": "Antenna"}
-## The IMPOSSIBLE warnings that make a build not a build. Any other warning is shown, not refused.
+## The geometry warnings (shown as blocking-looking pins, never a refusal): fit problems of a swap.
 const HARD_IDS := [&"motor_mount", &"prop_clearance", &"stack_mount", &"fc_stack_mount"]
 const READOUT_KEYS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"]
 
@@ -74,13 +73,13 @@ static func judge(session: DesignSession, catalog: PartsCatalog, category: Strin
 		out["reason"] = "That selection does not build."
 		return out
 	var warnings := BuildWarning.by_severity(b.warnings())
+	# POLICY (any part on any drone): a misfit is never refused. The fit problems (HARD_IDS) are
+	# listed under "fit_problems" and shown as warnings and warning pins; the swap goes through.
+	var problems: Array = []
 	for w in warnings:
 		if w.severity == BuildWarning.Severity.IMPOSSIBLE and HARD_IDS.has(w.id):
-			out["reason"] = first_sentence(w.message)
-			# The warning itself, so a refusal shown as a warning pin (Section 8) reads its numbers
-			# and full sentence from data rather than from the reason's text.
-			out["refused_by"] = w
-			return out
+			problems.append(w)
+	out["fit_problems"] = problems
 	out["ok"] = true
 	if with_readouts:
 		out["readouts"] = DesignSession.readouts_of(b)

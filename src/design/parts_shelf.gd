@@ -83,7 +83,7 @@ var expanded := {}
 var rows: Array = []
 ## category -> {group key: option id}: the chips pressed (PartFilter).
 var filters := {}
-## category -> true while its misfits are shown (the default is to hide them).
+## Kept for callers; misfits are always shown now (policy: never hide a choice).
 var show_misfits := {}
 ## The cue under the list that it runs on below the fold.
 var more_cue: Label
@@ -261,10 +261,8 @@ func _rebuild() -> void:
 		h += _card_rows(fits.size() + (1 if tile_here else 0))
 		if empty_view:
 			h += _add_note("Nothing here fits" if int(shown["hidden"]) == 0 else "Nothing fits with these filters")
-		if int(shown["hidden"]) > 0 or int(shown["total_misfits"]) > 0:
-			h += _add_misfit_toggle(cat, int(shown["hidden"]), bool(show_misfits.get(cat, false)))
 		if not misfits.is_empty():
-			h += _add_note("Does not fit this drone")
+			h += _add_note("Made for other drones (fits as a warning, never refused)")
 			base = h
 			for k in misfits.size():
 				_add_row(cat, misfits[k]["p"], misfits[k]["v"], base + floorf(k / float(COLUMNS)) * (CARD_H + GAP))

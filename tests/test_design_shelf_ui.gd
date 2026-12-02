@@ -165,7 +165,7 @@ static func _test_shelf(catalog: PartsCatalog) -> Array:
 		# The misfits sit under their own "does not fit" line.
 		var b0 := rows[first_bad]["button"] as Button
 		var prev := ds.shelf.list.get_child(b0.get_index() - 1)
-		sorted = prev is Label and (prev as Label).text.begins_with("Does not fit")
+		sorted = prev is Label and (prev as Label).text.begins_with("Made for other drones")
 	out.append(TestResult.new("an opened category lists the motors that fit this 5\" first, then the ones that do not",
 		sorted, "%s" % [oks]))
 	var bad: Dictionary = rows[first_bad] if first_bad >= 0 else {}
@@ -242,20 +242,13 @@ static func _test_refused(catalog: PartsCatalog) -> Array:
 	var at := _px_of_node(ds, "motor_FR")
 	ds.begin_shelf_drag(id)
 	var v := ds.drag_over(at)
-	out.append(TestResult.new("a motor that cannot mount on the arm pads shows no ghost and lights nothing",
-		id != "" and String(v.get("kind", "")) == "refused" and ds.ghost_nodes().is_empty() and ds.lit_mounts().is_empty(),
+	# Policy: a motor of another class is a misfit on the shelf (dimmed, with its reason) but never refused.
+	out.append(TestResult.new("a motor made for another class still shows its ghost and lights its mounts (never refused)",
+		id != "" and reason != "" and String(v.get("kind", "")) == "snap" and not ds.ghost_nodes().is_empty() and not ds.lit_mounts().is_empty(),
 		"%s %s" % [id, v.get("kind")]))
-	out.append(TestResult.new("its one-line reason shows beside the cursor, in the warning accent",
-		ds.drop_hint_text() != "" and ds.drop_hint_text() == reason
-		and ds.drop_label.get_theme_color("font_color") == LothalTheme.WARNING
-		and _near(ds, at), "'%s'" % ds.drop_hint_text()))
-	var lab := Rect2(ds.drop_label.position, ds.drop_label.get_combined_minimum_size())
-	out.append(TestResult.new("the reason stays clear of the readouts column",
-		lab.end.x <= SIZE.x - PickerPlace.COLUMN_W and lab.position.x >= 0.0, "%s" % lab))
-	var before: Dictionary = ds.session.selection.duplicate()
 	ds.end_drag(at)
-	out.append(TestResult.new("releasing the refused motor changes nothing and clears the hint",
-		ds.session.selection == before and not ds.session.can_undo() and ds.drop_hint_text() == "", ""))
+	out.append(TestResult.new("releasing it fits the motor with one undo step, and the hint is cleared",
+		ds.session.selection["motor"] == id and ds.session.can_undo() and ds.drop_hint_text() == "", ""))
 	_done(ds)
 	return out
 

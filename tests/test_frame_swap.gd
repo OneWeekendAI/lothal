@@ -61,30 +61,47 @@ static func _test_shipped(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	DesignSession.extra_documents = {}
 	var offered := {}
+	var all_offered := true
 	for cls in DesignSession.FRAME_DOCUMENTS:
 		var ids: Array = []
-		for o in FrameSwap.offerings(DesignSession.default_for_class(cls), catalog):
-			ids.append(o["id"])
+		var o_all := FrameSwap.offerings(DesignSession.default_for_class(cls), catalog)
+		all_offered = all_offered and o_all.size() == catalog.list_category("frame").size() - 1
+		for o in o_all:
+			if o["drawn"]:
+				ids.append(o["id"])
 		offered[cls] = ids
-	out.append(TestResult.new("shipped data: only the 3.5-inch and 4-inch classes can swap, each to the other's drawn frame",
-		offered == {"toothpick": [], "sub250_35": ["frame_4in_freestyle"], "four_inch": ["frame_35in_freestyle"],
-			"five_inch": [], "six_inch": [], "seven_lr": []}, str(offered)))
+	out.append(TestResult.new("shipped data: every class offers every other frame (policy: any part on any drone)", all_offered, ""))
+	# Each class's own frame has a drawing, so every class sees the OTHER classes' frames as drawn, and only those.
+	var drawn_ok := true
+	for cls in offered:
+		var want_ids: Array = []
+		for c2 in DesignSession.FRAME_DOCUMENTS:
+			if c2 != cls:
+				want_ids.append(AirframeDocument.load_from(DesignSession.FRAME_DOCUMENTS[c2]).id)
+		want_ids.sort()
+		var got: Array = offered[cls].duplicate()
+		got.sort()
+		drawn_ok = drawn_ok and got == want_ids
+	out.append(TestResult.new("shipped data: the DRAWN offers are exactly the other classes' own frames", drawn_ok, str(offered)))
 	var shipped := DesignSession.default_for_class("sub250_35")
 	var r0 := shipped.swap_frame(catalog, "frame_4in_freestyle")
 	var want := AirframeDocument.load_from(DesignSession.FRAME_DOCUMENTS["four_inch"])
 	out.append(TestResult.new("shipped swap (3.5-inch class to the 4-inch frame) draws the 4-inch frame's own plates",
 		r0["ok"] and _text(shipped.frame_document()) == _text(want) and shipped.frame_edit(catalog).is_empty(), str(r0)))
 	var s := _session()
-	out.append(TestResult.new("the 'why not' line for a class with a document says no other frame is drawn",
-		FrameSwap.why_not(s, catalog).contains("No other frame"), FrameSwap.why_not(s, catalog)))
+	out.append(TestResult.new("the note for a class with a document says an undrawn frame can still be fitted",
+		FrameSwap.why_not(s, catalog).contains("without a drawing can be fitted"), FrameSwap.why_not(s, catalog)))
 	var moulded := true
 	for cls in ["tiny_whoop", "cinewhoop_3", "cinelifter", "x_class", "mapper"]:
 		var m := DesignSession.default_for_class(cls)
-		moulded = moulded and m != null and FrameSwap.offerings(m, catalog).is_empty() and FrameSwap.why_not(m, catalog).contains("moulded")
-	out.append(TestResult.new("classes without a frame document offer nothing and say why", moulded, ""))
+		moulded = moulded and m != null and not FrameSwap.offerings(m, catalog).is_empty() and FrameSwap.why_not(m, catalog).contains("moulded")
+	out.append(TestResult.new("classes without a frame document offer every frame and say the class model stays on screen", moulded, ""))
 	var r := s.swap_frame(catalog, OTHER)
-	out.append(TestResult.new("swapping to a frame with no drawing is refused and changes nothing",
-		not r["ok"] and r["reason"].contains("no drawing") and not s.can_undo() and s.selection["frame"] == "frame_5in_freestyle", String(r["reason"])))
+	out.append(TestResult.new("swapping to a frame with no drawing is accepted, keeps the class drawing, and says so",
+		r["ok"] and s.can_undo() and s.selection["frame"] == OTHER and s.frame_has_no_drawing() and not s.frame_editable()
+		and s.frame_document().id == "frame_5in_freestyle" and not bool(s.drill(0, Vector2.ZERO, 3.0)["ok"]), str(r)))
+	s.undo()
+	out.append(TestResult.new("and undo puts the class frame back", s.selection["frame"] == "frame_5in_freestyle" and not s.frame_has_no_drawing(), ""))
 	return out
 
 
@@ -145,11 +162,16 @@ static func _test_offerings(catalog: PartsCatalog) -> Array:
 	var ids: Array = []
 	for o in FrameSwap.offerings(s, catalog):
 		ids.append(o["id"])
-	out.append(TestResult.new("a class fitting frame with a drawing is offered; the fitted frame, an undrawn frame and a 10-inch frame are not",
-		ids.has(OTHER) and not ids.has("frame_5in_freestyle") and not ids.has("frame_5in_deadcat") and not ids.has(BIG), str(ids)))
+	out.append(TestResult.new("every frame but the fitted one is offered: drawn, undrawn and 10-inch alike",
+		ids.has(OTHER) and not ids.has("frame_5in_freestyle") and ids.has("frame_5in_deadcat") and ids.has(BIG), str(ids)))
+	var flags := {}
+	for o in FrameSwap.offerings(s, catalog):
+		flags[o["id"]] = [o["drawn"], o["fits"]]
+	out.append(TestResult.new("each offer says whether it is drawn and whether the class fits it (a note, not a gate)",
+		flags[OTHER] == [true, true] and flags["frame_5in_deadcat"][0] == false and flags[BIG] == [true, false], str(flags[BIG])))
 	out.append(TestResult.new("ClassFit judges the 10-inch frame out of a 5-inch class and the 5-inch frame in",
 		not ClassFit.verdict(CLASS_ID, "frame", BIG, catalog)["fits"] and ClassFit.verdict(CLASS_ID, "frame", OTHER, catalog)["fits"], ""))
-	out.append(TestResult.new("with something on offer, why_not is empty", FrameSwap.why_not(s, catalog) == "", FrameSwap.why_not(s, catalog)))
+	out.append(TestResult.new("the note never names a refusal", not FrameSwap.why_not(s, catalog).contains("cannot be swapped"), FrameSwap.why_not(s, catalog)))
 	return out
 
 
@@ -204,11 +226,15 @@ static func _test_refusals(catalog: PartsCatalog) -> Array:
 	var doc := _text(s.frame_document())
 	var r := s.swap_frame(catalog, BAD_STACK)
 	var verdict := PartSwap.judge(s, catalog, "frame", BAD_STACK, false)
-	out.append(TestResult.new("a frame whose stack pattern the fitted boards do not fit is refused with the existing refusal text",
-		not r["ok"] and r["reason"] != "" and not r["reason"].contains("no drawing") and r["reason"] == verdict["reason"]
-		and verdict.has("refused_by") and PartSwap.HARD_IDS.has(verdict["refused_by"].id), str(r)))
-	out.append(TestResult.new("a refused swap leaves selection, document and history untouched",
+	out.append(TestResult.new("a frame whose stack pattern the fitted boards do not fit is ACCEPTED, with the mismatch as a fit-problem warning",
+		r["ok"] and verdict["ok"] and (verdict["fit_problems"] as Array).any(func(w): return PartSwap.HARD_IDS.has(w.id))
+		and (r["warnings"] as Array).any(func(t): return String(t).contains("drilled")) and s.selection["frame"] == BAD_STACK, str(r)))
+	s.undo()
+	out.append(TestResult.new("and undoing it leaves selection, document and history as before",
 		s.selection == sel and _text(s.frame_document()) == doc and not s.can_undo(), ""))
+	var unknown := s.swap_frame(catalog, "frame_not_in_catalog")
+	out.append(TestResult.new("only a frame the catalog does not have is refused, with the reason",
+		not unknown["ok"] and String(unknown["reason"]).contains("not in the catalog") and s.selection == sel, str(unknown)))
 	return out
 
 
@@ -311,32 +337,30 @@ static func _test_ui_cards(catalog: PartsCatalog) -> Array:
 		var ds := _ds(catalog, pair[0])
 		var fitted := String(ds.session.selection["frame"])
 		var ids := _row_ids(ds)
-		out.append(TestResult.new("%s: the Frame category lists the fitted frame then the one offered frame, no why-not line" % pair[0],
-			ids == [fitted, pair[1]] and ds.shelf.row_of(fitted)["fitted"] and not ds.shelf.row_of(pair[1])["fitted"]
-			and not _note_texts(ds).has(FrameSwap.why_not(ds.session, catalog)) and FrameSwap.why_not(ds.session, catalog) == "", str(ids)))
+		out.append(TestResult.new("%s: the Frame category lists the fitted frame first, then every other frame, the drawn one among them" % pair[0],
+			ids[0] == fitted and ids.size() == catalog.list_category("frame").size() and ids.has(pair[1])
+			and ds.shelf.row_of(fitted)["fitted"] and not ds.shelf.row_of(pair[1])["fitted"], str(ids)))
 		_free(ds)
 	var ds5 := _ds(catalog, "five_inch")
 	var ids5 := _row_ids(ds5)
 	var why := FrameSwap.why_not(ds5.session, catalog)
-	out.append(TestResult.new("five_inch: only the fitted frame is shown, and the why-not line says why no other is",
-		ids5 == [String(ds5.session.selection["frame"])] and why != "" and _note_texts(ds5).has(why), "%s %s" % [ids5, _note_texts(ds5)]))
+	out.append(TestResult.new("five_inch: every frame is a card, and the note says an undrawn frame keeps the class model",
+		ids5.size() == catalog.list_category("frame").size() and why != "" and _note_texts(ds5).has(why), "%s %s" % [ids5, _note_texts(ds5)]))
 	_free(ds5)
-	# Never a card for a frame that cannot be shown: with an undrawn 5" frame registered nowhere, none is a card.
 	var ds35 := _ds(catalog, "sub250_35")
-	var all_ok := true
-	for id in _row_ids(ds35):
-		all_ok = all_ok and (id == ds35.session.selection["frame"] or DesignSession.frame_document_path(id) != "")
-	out.append(TestResult.new("every non-fitted frame card has a drawing", all_ok, ""))
-	var refused := ds35.choose_frame("frame_5in_freestyle")
-	out.append(TestResult.new("a frame that is not on offer is refused by the UI path and changes nothing",
-		not refused["ok"] and not ds35.session.can_undo(), str(refused)))
+	var undrawn := ds35.choose_frame("frame_5in_deadcat")
+	out.append(TestResult.new("an undrawn frame chosen through the UI path is fitted, and the drone says its frame is not drawn",
+		undrawn["ok"] and ds35.session.frame_has_no_drawing() and not ds35.warning_pin("w:frame_no_drawing").is_empty(), str(undrawn)))
+	var gone := ds35.choose_frame("frame_not_in_catalog")
+	out.append(TestResult.new("a frame the catalog does not have is refused by the UI path with its reason",
+		not gone["ok"] and String(gone["reason"]).contains("not in the catalog"), str(gone)))
 	_free(ds35)
-	# A drawn frame of another size class: the session would take it, the UI path must not (ClassFit).
+	# A drawn frame of another size class is fitted too (ClassFit is a note on the card, never a gate).
 	_register(BIG)
 	var ds5b := _ds(catalog, CLASS_ID)
 	var big := ds5b.choose_frame(BIG)
-	out.append(TestResult.new("a drawn frame of the wrong size class is not a card and is refused by the UI path",
-		not _row_ids(ds5b).has(BIG) and not big["ok"] and ds5b.session.selection["frame"] == "frame_5in_freestyle", str(big)))
+	out.append(TestResult.new("a drawn frame of the wrong size class is a card and is fitted by the UI path, with its own drawing",
+		_row_ids(ds5b).has(BIG) and big["ok"] and ds5b.session.selection["frame"] == BIG and ds5b.session.frame_document().id == BIG, str(big)))
 	_free(ds5b)
 	DesignSession.extra_documents = {}
 	return out
@@ -361,7 +385,7 @@ static func _test_ui_swap(catalog: PartsCatalog) -> Array:
 		and _text(ds._frame_orig) == _text(AirframeDocument.load_from(DesignSession.frame_document_path(other))), ds._frame_orig.id))
 	out.append(TestResult.new("the readouts show the swapped build", _labels(ds) == want, "%s vs %s" % [_labels(ds), want]))
 	out.append(TestResult.new("the shelf now marks the new frame fitted and offers the old one",
-		ds.shelf.row_of(other)["fitted"] and _row_ids(ds).size() == 2, str(_row_ids(ds))))
+		ds.shelf.row_of(other)["fitted"] and _row_ids(ds).size() == ds._catalog.list_category("frame").size(), str(_row_ids(ds))))
 	out.append(TestResult.new("undo restores the first frame, its drawing baseline and the readouts",
 		_undo(ds) and ds.session.selection["frame"] != other and ds._frame_orig.id == ds.session.frame_document().id
 		and ds._frame_orig.id != other and _labels(ds) == before, ""))
