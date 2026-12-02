@@ -131,6 +131,30 @@ func chemistry() -> String:
 	return String(cell.get("chemistry", "LiPo"))
 
 
+## The per-cell voltages. A typed custom chemistry (a custom cell with its own nominal / full / empty volts)
+## answers with the typed figure; every other cell answers with its chemistry's table. The curve SHAPE of a
+## typed chemistry is always its base chemistry's (the discharge tables are compiled into the Rust core), so a
+## typed chemistry offsets that curve to its typed nominal and states the borrowing (`curve_note`).
+func full_cell_v() -> float:
+	var typed := float((cell.get("specs", {}) as Dictionary).get("full_v", 0.0))
+	return typed if typed > 0.0 and not is_legacy() else BatteryModel.max_cell_v(chemistry())
+
+
+func empty_cell_v() -> float:
+	var typed := float((cell.get("specs", {}) as Dictionary).get("empty_v", 0.0))
+	return typed if typed > 0.0 and not is_legacy() else BatteryModel.min_cell_v(chemistry())
+
+
+func has_typed_voltages() -> bool:
+	var cs: Dictionary = cell.get("specs", {})
+	return not is_legacy() and (float(cs.get("full_v", 0.0)) > 0.0 or float(cs.get("empty_v", 0.0)) > 0.0)
+
+
+## The label a typed chemistry carries.
+func curve_note() -> String:
+	return "typed voltages on the %s curve shape (the discharge table of the nearest built-in chemistry)" % chemistry() if has_typed_voltages() else ""
+
+
 func derive() -> Dictionary:
 	if is_legacy():
 		return _derive_legacy()
@@ -162,8 +186,8 @@ func derive() -> Dictionary:
 	var cont := float(cs.get("max_cont_a", 0.0)) * float(p)
 	return {
 		"nominal_v": nominal_v,
-		"full_v": float(s) * BatteryModel.max_cell_v(chem),
-		"empty_v": float(s) * BatteryModel.min_cell_v(chem),
+		"full_v": float(s) * full_cell_v(),
+		"empty_v": float(s) * empty_cell_v(),
 		"mah": mah,
 		"wh": nominal_v * mah / 1000.0,
 		"mass_g": mass,
@@ -202,6 +226,10 @@ func to_record() -> Dictionary:
 			"width_mm": dims.y,
 			"height_mm": dims.z,
 		}
+		if has_typed_voltages():
+			# A typed chemistry: the pack's full and empty volts travel with it (harness checks read full_v).
+			specs["full_cell_v"] = full_cell_v()
+			specs["empty_cell_v"] = empty_cell_v()
 		mass = float(f["mass_g"])
 	var design := {
 		"series": series,

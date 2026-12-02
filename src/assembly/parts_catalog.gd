@@ -149,6 +149,7 @@ static func load_with_custom(path: String = CustomParts.SAVE_PATH) -> PartsCatal
 	catalog._merge_custom(path, custom_props)
 	catalog._merge_custom(path, CustomFrames.load_from(path))
 	catalog._merge_custom(path, CustomMotors.load_from(path, catalog))
+	catalog._merge_typed_test_props()
 	catalog._merge_custom(path, DesignedPacks.load_from(path))
 	# The two halves of the stack. Order between them does not matter — neither cross-references the
 	# other, and neither cross-references anything else — but they come after the four above so that
@@ -170,7 +171,23 @@ static func load_with_custom(path: String = CustomParts.SAVE_PATH) -> PartsCatal
 	# Item 7: the prop guards a builder entered. Nothing cross-references them (the ring is sized to
 	# whatever prop it is fitted to), so they merge last with the other leaf categories.
 	catalog._merge_custom(path, CustomGuards.load_from(path))
+	# Batch 5: the harness-side parts (capacitor, mount, strap, connector) a builder typed. Leaf categories.
+	catalog._merge_custom(path, CustomCapacitors.load_from(path))
+	catalog._merge_custom(path, CustomMounts.load_from(path))
+	catalog._merge_custom(path, CustomStraps.load_from(path))
+	catalog._merge_custom(path, CustomConnectors.load_from(path))
 	return catalog
+
+
+## The typed test props of the custom motors (batch 5): a hidden propeller row per prop, looked up by id and
+## never listed in a category, so `thrust_test.prop_id` resolves for every reader without a prop on the shelf.
+func _merge_typed_test_props() -> void:
+	for m in by_category.get("motor", []):
+		var typed: Variant = (m.get("thrust_test", {}) as Dictionary).get("typed_prop", null)
+		if typed is Dictionary:
+			var id := String((m["thrust_test"] as Dictionary).get("prop_id", ""))
+			if id != "" and not by_id.has(id):
+				by_id[id] = CustomMotors.typed_prop_record(typed as Dictionary)
 
 
 func _merge_custom(path: String, document: CustomParts) -> void:

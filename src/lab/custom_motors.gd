@@ -159,8 +159,15 @@ func _catalog_for_add() -> PartsCatalog:
 static func make_record(name: String, mass_g: float, stator_diameter_mm: float,
 		stator_height_mm: float, kv: float, max_thrust_g: float, max_amps: float, poles: int,
 		mount_pattern: String, test_prop_id: String, test_voltage_v: float,
-		source: String) -> Dictionary:
-	return {
+		source: String, test_prop: Dictionary = {}) -> Dictionary:
+	# A typed test prop ({diameter_in, pitch_in, blades}) in place of a catalogue prop id (batch 5): the
+	# column header of the manufacturer's table names a prop the builder may not have in the catalogue.
+	# The prop is materialised as a hidden catalogue row (PartsCatalog.load_with_custom) under a derived id,
+	# so every reader that resolves `thrust_test.prop_id` finds it unchanged.
+	if not test_prop.is_empty():
+		test_prop_id = typed_prop_id(float(test_prop.get("diameter_in", 0.0)),
+			float(test_prop.get("pitch_in", 0.0)), int(test_prop.get("blades", 0)))
+	var rec := {
 		"part_id": id_for(name),
 		"name": name,
 		"category": "motor",
@@ -185,6 +192,29 @@ static func make_record(name: String, mass_g: float, stator_diameter_mm: float,
 		},
 		"source": source,
 	}
+	if not test_prop.is_empty():
+		(rec["thrust_test"] as Dictionary)["typed_prop"] = {"diameter_in": float(test_prop.get("diameter_in", 0.0)),
+			"pitch_in": float(test_prop.get("pitch_in", 0.0)), "blades": int(test_prop.get("blades", 0))}
+	return rec
+
+
+## The id a typed test prop is filed under: its three figures, spelled so equal props share one row.
+static func typed_prop_id(diameter_in: float, pitch_in: float, blades: int) -> String:
+	return "custom_testprop_%s_%s_%d" % [String.num(diameter_in, 3).rstrip("0").rstrip(".").replace(".", "p"),
+		String.num(pitch_in, 3).rstrip("0").rstrip(".").replace(".", "p"), blades]
+
+
+## The hidden propeller row for a typed test prop. The mass is a class-typical ESTIMATE (a prop of this size
+## weighs about 0.13 x D^2.2 g per three blades) and says so; the thrust fit does not read the mass.
+static func typed_prop_record(typed: Dictionary) -> Dictionary:
+	var d := float(typed.get("diameter_in", 0.0))
+	var p := float(typed.get("pitch_in", 0.0))
+	var b := int(typed.get("blades", 0))
+	var rec := CustomPropellers.make_record("Test prop %s x %s, %d blades" % [String.num(d, 3), String.num(p, 3), b],
+		0.13 * pow(d, 2.2) * float(b) / 3.0, d, p, b, "typed test prop",
+		"typed with the motor's thrust test; mass is a class-typical estimate")
+	rec["part_id"] = typed_prop_id(d, p, b)
+	return rec
 
 
 static func id_for(name: String) -> String:
@@ -282,7 +312,16 @@ func _thrust_test_problems(record: Dictionary, catalog: PartsCatalog) -> Array[S
 	var test := raw_test as Dictionary
 
 	var prop_id := str(test.get("prop_id", ""))
-	if prop_id == "":
+	if test.get("typed_prop", null) is Dictionary:
+		var tp := test["typed_prop"] as Dictionary
+		for k in ["diameter_in", "pitch_in"]:
+			if not is_finite(float(tp.get(k, 0.0))) or float(tp.get(k, 0.0)) <= 0.0:
+				problems.append("thrust_test.typed_prop.%s must be positive: the test prop's size, as printed on the table" % k)
+		if int(tp.get("blades", 0)) < 1:
+			problems.append("thrust_test.typed_prop.blades must be at least 1")
+		if prop_id != typed_prop_id(float(tp.get("diameter_in", 0.0)), float(tp.get("pitch_in", 0.0)), int(tp.get("blades", 0))):
+			problems.append("thrust_test.prop_id does not match the typed prop; build it with CustomMotors.make_record(..., test_prop)")
+	elif prop_id == "":
 		problems.append("thrust_test.prop_id is required: which propeller the thrust figure was measured on. It is the heading of the column you read the figure out of")
 	elif catalog.get_part(prop_id).is_empty():
 		problems.append("thrust_test.prop_id \"%s\" is not a propeller Lothal knows about — check the id against the propeller list" % prop_id)

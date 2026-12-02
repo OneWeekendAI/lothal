@@ -39,6 +39,7 @@ var _mount_buttons: Dictionary = {}   # CHOICE_ROWS key -> OptionButton
 ## between the two changes with the frame.
 var _mount_ids: Dictionary = {}
 var _sliders: Dictionary = {}   # key -> HSlider
+var _typed: Dictionary = {}     # key -> DsStepper: the typed entry beside each slider; it may go past the slider's (usual) range
 var _values: Dictionary = {}    # key -> Label
 var _fit_values: Dictionary = {}   # FIT_ROWS key -> Label
 var _fit_warnings: WarningList
@@ -188,6 +189,12 @@ func _add_row(parent: VBoxContainer, row: Dictionary) -> void:
 	slider.value_changed.connect(func(v: float) -> void: _on_slider_moved(key, v))
 	parent.add_child(slider)
 	_sliders[key] = slider
+	var typed := DsStepper.new(-1.0e9 if AssemblyTweaks.is_open_below(key) else 0.0, 1.0, STEP_MM)
+	typed.name = "Typed_" + key
+	typed.allow_greater = true
+	typed.value_changed.connect(func(v: float) -> void: set_tweak_mm(key, v))
+	parent.add_child(typed)
+	_typed[key] = typed
 
 	var hint := Label.new()
 	hint.text = row["hint"]
@@ -233,6 +240,17 @@ func render(build: Build, airframe: AirframeModel = null) -> void:
 		slider.max_value = limits["max"]
 		var current := tweaks.value_mm(key, build)
 		slider.value = current
+		var typed: DsStepper = _typed[key]
+		typed.min_value = -1.0e9 if AssemblyTweaks.is_open_below(key) else float(limits["min"])
+		typed.max_value = float(limits["max"])
+		typed.value = current
+		# The tag follows the figure in force: amber past the usual range, with the reason on hover.
+		var note := tweaks.usual_note(key, build)
+		_values[key].tooltip_text = note
+		if note != "":
+			_values[key].add_theme_color_override("font_color", SoftRange.AMBER)
+		else:
+			_values[key].remove_theme_color_override("font_color")
 		var suffix := ""
 		if not tweaks.has_override(key):
 			suffix = "  (as built)"
@@ -315,10 +333,14 @@ static func _signed_mm(metres: float, over_word: String, clear_word: String) -> 
 ## from a test. One function, and the mouse is just one of its callers.
 func set_tweak_mm(key: String, millimetres: float) -> float:
 	var slider: HSlider = _sliders[key]
-	var applied := clampf(snappedf(millimetres, STEP_MM), slider.min_value, slider.max_value)
+	# Past the slider's (usual) top is kept as typed; the floor holds unless the row is open below. The slider only SHOWS it.
+	var applied := snappedf(millimetres, STEP_MM)
+	if not AssemblyTweaks.is_open_below(key):
+		applied = maxf(applied, slider.min_value)
 
 	_updating = true
 	slider.value = applied
+	(_typed[key] as DsStepper).value = applied
 	_updating = false
 
 	tweaks.set_mm(key, applied)

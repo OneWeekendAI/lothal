@@ -361,7 +361,10 @@ static func _capacitor_voltage(build: Build) -> Array[BuildWarning]:
 	if row.is_empty() or cells <= 0:
 		return out
 	var chemistry := String((build.battery.get("specs", {}) as Dictionary).get("chemistry", "LiPo"))
-	var full_v := float(cells) * BatteryModel.max_cell_v(chemistry)
+	var full_cell := float((build.battery.get("specs", {}) as Dictionary).get("full_cell_v", 0.0))
+	if full_cell <= 0.0:
+		full_cell = BatteryModel.max_cell_v(chemistry)
+	var full_v := float(cells) * full_cell
 	var rated_v := float((row.get("specs", {}) as Dictionary).get("voltage_v", 0.0))
 	if rated_v <= 0.0 or rated_v >= full_v:
 		return out

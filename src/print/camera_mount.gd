@@ -84,7 +84,7 @@ static func set_value(printing: Dictionary, key: String, value: Variant) -> void
 		FITTED:
 			block[FITTED] = bool(value)
 		PLATE_SPACING:
-			block[PLATE_SPACING] = clampf(float(value), MIN_PLATE_SPACING_MM, MAX_PLATE_SPACING_MM)
+			block[PLATE_SPACING] = maxf(float(value), MIN_PLATE_SPACING_MM)  # MAX is the usual top only
 		_:
 			push_warning("camera_mount has no setting '%s'" % key)
 			return
@@ -97,7 +97,7 @@ static func dimensions(camera: Dictionary, printing: Dictionary, tilt_deg: float
 	var raw: Variant = block.get(PLATE_SPACING, null)
 	var guessed := not (raw is float or raw is int)
 	var spacing := DEFAULT_PLATE_SPACING_MM if guessed \
-		else clampf(float(raw), MIN_PLATE_SPACING_MM, MAX_PLATE_SPACING_MM)
+		else maxf(float(raw), MIN_PLATE_SPACING_MM)
 	var clearance := PrintSettings.clearance_mm(printing)
 	var out := {"ok": false, "reason": "", "plate_spacing_mm": spacing, "plate_spacing_guessed": guessed,
 		"tilt_deg": tilt_deg, "clearance_mm": clearance, "hole_segments": HOLE_SEGMENTS}

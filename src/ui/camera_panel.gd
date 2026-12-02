@@ -31,6 +31,7 @@ extends PanelContainer
 signal tilt_edited(degrees: float)
 
 var _slider: HSlider
+var _typed: DsStepper   ## typed uptilt: may go past the slider's usual range (any angle, amber past it)
 var _value: Label
 var _warnings: WarningList
 var _updating := false
@@ -105,6 +106,13 @@ func _init() -> void:
 	_slider.step = AssemblyPanel.STEP_MM
 	_slider.value_changed.connect(_on_slider_moved)
 	root.add_child(_slider)
+	_typed = DsStepper.new(-1.0e9, 60.0, AssemblyPanel.STEP_MM)
+	_typed.name = "TypedTilt"
+	_typed.allow_greater = true
+	_typed.value_changed.connect(func(v: float) -> void:
+		if not _updating:
+			tilt_edited.emit(v))
+	root.add_child(_typed)
 
 	var hint := Label.new()
 	hint.text = row["hint"]
@@ -127,7 +135,15 @@ func render(build: Build, tweaks: AssemblyTweaks, airframe: AirframeModel = null
 	_slider.min_value = limits["min"]
 	_slider.max_value = limits["max"]
 	_slider.value = current
+	_typed.max_value = float(limits["max"])
+	_typed.value = current
 	_updating = false
+	var note := tweaks.usual_note(AssemblyTweaks.CAMERA_TILT, build)
+	_value.tooltip_text = note
+	if note != "":
+		_value.add_theme_color_override("font_color", SoftRange.AMBER)
+	else:
+		_value.remove_theme_color_override("font_color")
 	# The Fit panel's own format, unit and suffix, so the two rows read as one string.
 	_value.text = "%.1f %s%s" % [current, String(_row().get("unit", "mm")),
 		"" if tweaks.has_override(AssemblyTweaks.CAMERA_TILT) else "  (as built)"]

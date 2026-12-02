@@ -38,6 +38,7 @@ const DESIGN_TILES := {
 	"battery": ["AddPack", "New pack", "Design your own battery pack"],
 	"motor": ["AddMotor", "Design your own", "Design your own motor"],
 	"propeller": ["AddProp", "New prop", "Design your own prop"],
+	"mount": ["AddMount", "New mount", "Enter a motor soft mount (grommet set) the catalog does not stock"],
 	"guard": ["AddGuard", "New guard", "Enter a prop guard the catalog does not stock"],
 	"esc": ["AddEsc", "New ESC", "Enter an ESC the catalog does not stock"],
 	"flight_controller": ["AddFc", "New board", "Enter a flight controller the catalog does not stock"],

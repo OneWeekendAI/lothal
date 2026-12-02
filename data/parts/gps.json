@@ -190,6 +190,27 @@
         "protocol": "DroneCAN"
       },
       "source": "ESTIMATED, class-typical dual-band CAN GNSS with compass on a mast of the kind fitted to heavy-lift multirotors (Here3 class), not a specific product. Mass, 60 x 60 x 20 mm box and 60 mm mast are unverified class figures; no manufacturer sheet was consulted."
+    },
+    {
+      "part_id": "gps_here4_rtk",
+      "name": "Here4 multiband RTK GNSS (CAN)",
+      "category": "gps",
+      "mass_g": 60.0,
+      "mounting": {
+        "attachment": "tray"
+      },
+      "specs": {
+        "length_mm": 68.0,
+        "width_mm": 68.0,
+        "height_mm": 16.0,
+        "mast_height_mm": 0.0
+      },
+      "catalog": {
+        "constellations": "GPS + GLONASS + Galileo + BeiDou",
+        "compass": true,
+        "protocol": "DroneCAN"
+      },
+      "source": "CubePilot Here4 (https://docs.px4.io/main/en/dronecan/cubepilot_here4; u-blox NEO-F9P, DroneCAN). PUBLISHED: 60 g WITH cable and size '16 x 68 mm' (PX4 docs, repeated by retailers). ESTIMATED: the box is taken as 68 x 68 x 16 mm (a round 68 mm housing's bounding box, as for the Here3+ entry; the page gives only two numbers), mast_height_mm 0 as for the Here3+ (a builder's mast is an editable default). RTK needs a base station, not modelled. The 68 x 68 x 16 mm box and the 0 mm mast are ROUGH."
     }
   ]
 }

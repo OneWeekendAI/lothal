@@ -182,6 +182,32 @@
         ]
       },
       "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry."
+    },
+    {
+      "part_id": "fc_heavy_pixhawk_6x",
+      "name": "Pixhawk 6X class (standard baseboard)",
+      "category": "flight_controller",
+      "mass_g": 74.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "gyro_sample_rate_hz": 8000.0,
+        "gyro_cutoff_hz": 150.0,
+        "gyro_noise_rad_s": 0.0044,
+        "gyro_bias_rad_s": 0.0012
+      },
+      "catalog": {
+        "processor": "H753",
+        "imu": "ICM-42688-P",
+        "loop_rate_hz": 8000,
+        "uart_range": [
+          4,
+          8
+        ]
+      },
+      "source": "Holybro Pixhawk 6X (https://docs.px4.io/main/en/flight_controller/pixhawk6x.html). PUBLISHED: flight controller module 23 g, standard baseboard 51 g, STM32H753, 3x ICM-45686 (current Rev 8), 4 general purpose serial ports, 8 UART entries in the mapping table; module 38.8x31.8x14.6 mm, baseboard 52.4x103.4x16.7 mm. DERIVED: mass 74 g = 23 + 51 (module on the standard baseboard; the mini baseboard is 26.5 g). ESTIMATED: the 30.5x30.5 bolt pattern is the heavy frames' stack mount, the baseboard's real hole pattern was not read (the 52.4x103.4 board is not square); loop rate is a class figure. The gyro figures are COPIED from fc_h743_30x30 via fc_heavy_cube_orange (stand-in, no ICM-45686 noise figure was sourced). uart_range 4-8 spans the 4 general purpose ports to the 8 UART entries. CATALOG IMU FIELD: the real part is the ICM-45686, but the IMU noise table (custom_flight_controllers.gd IMU_DENSITY) has no sourced ICM-45686 density, so the field carries ICM-42688-P as the stand-in the gyro figures already copy; it is NOT the board's real IMU. The uart_range port figure is class-typical, not a product's."
     }
   ]
 }

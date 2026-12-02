@@ -61,7 +61,8 @@ static func clearance_mm(printing: Dictionary) -> float:
 	var raw: Variant = printing.get(CLEARANCE, null)
 	if not (raw is float or raw is int):
 		return DEFAULT_CLEARANCE_MM
-	return clampf(float(raw), MIN_CLEARANCE_MM, MAX_CLEARANCE_MM)
+	# MAX is only the USUAL top (limits batch 5): a typed clearance past it is kept.
+	return maxf(float(raw), MIN_CLEARANCE_MM)
 
 
 static func has_clearance_override(printing: Dictionary) -> bool:
@@ -69,9 +70,9 @@ static func has_clearance_override(printing: Dictionary) -> bool:
 	return raw is float or raw is int
 
 
-## Stores a clearance, clamped. Writes into the dictionary it is given — the caller owns it.
+## Stores a clearance; only the floor holds (MAX_CLEARANCE_MM is the usual top, shown amber past it). Writes into the dictionary it is given — the caller owns it.
 static func set_clearance_mm(printing: Dictionary, mm: float) -> void:
-	printing[CLEARANCE] = clampf(mm, MIN_CLEARANCE_MM, MAX_CLEARANCE_MM)
+	printing[CLEARANCE] = maxf(mm, MIN_CLEARANCE_MM)
 
 
 static func reset_clearance(printing: Dictionary) -> void:

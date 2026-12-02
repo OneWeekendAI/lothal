@@ -66,6 +66,9 @@ extends Control
 ## of mass. Carries the harness rather than the build, because the harness is what changed.
 signal document_changed(harness: Harness)
 
+## A "New capacitor / connector / strap" button was pressed: the category to enter. The Design Space opens the form.
+signal new_part_requested(category: String)
+
 ## Emitted when the pack's fore/aft slider is moved, carrying millimetres. NOT a write: the room
 ## announces the intent and the shell hands it to the path that already owns the value — see the
 ## header. What comes back is whatever that path actually stored, which is why the readout is
@@ -143,6 +146,7 @@ func _init() -> void:
 	inspector = HarnessInspector.new()
 	inspector.value_edited.connect(_on_value_edited)
 	inspector.default_restored.connect(_on_default_restored)
+	inspector.new_part_requested.connect(func(c: String) -> void: new_part_requested.emit(c))
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	body.add_child(right)
@@ -150,6 +154,7 @@ func _init() -> void:
 	straps = HarnessStraps.new()
 	straps.value_edited.connect(_on_value_edited)
 	straps.default_restored.connect(_on_default_restored)
+	straps.new_part_requested.connect(func(c: String) -> void: new_part_requested.emit(c))
 	right.add_child(straps)
 
 	_status = Label.new()

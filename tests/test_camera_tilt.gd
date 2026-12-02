@@ -119,10 +119,11 @@ static func _the_tilt_clamps_to_its_range_and_keeps_what_was_asked(catalog: Part
 	var high_resolved := float(tweaks.resolved_m(build).get("camera_tilt_deg", NAN))
 	tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, -15.0)
 	var low := tweaks.value_mm(AssemblyTweaks.CAMERA_TILT, build)
-	if high != 60.0 or high_resolved != 60.0:
-		problems.append("90 deg came back as %s (resolved %s), not 60" % [high, high_resolved])
-	if low != 0.0:
-		problems.append("-15 deg (downtilt) came back as %s, not 0" % low)
+	# LIMITS b5: 0-60 is the usual range; any typed angle is kept (amber in the panel).
+	if high != 90.0 or high_resolved != 90.0:
+		problems.append("90 deg came back as %s (resolved %s), not 90" % [high, high_resolved])
+	if low != -15.0:
+		problems.append("-15 deg (downtilt) came back as %s, not -15" % low)
 
 	tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, 90.0)
 	tweaks.save(SAVE_PATH)

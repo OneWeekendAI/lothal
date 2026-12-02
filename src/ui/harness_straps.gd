@@ -10,6 +10,10 @@ extends VBoxContainer
 
 signal value_edited(key: String, value: Variant)
 signal default_restored(key: String)
+## "New strap" was pressed: the Design Space opens its strap creator.
+signal new_part_requested(category: String)
+
+var new_strap_button: Button
 
 var _strap_picker: OptionButton
 var _count_spin: SpinBox
@@ -35,6 +39,13 @@ func _init() -> void:
 	_strap_picker.custom_minimum_size = Vector2(150, 0)
 	_strap_picker.item_selected.connect(_on_strap_selected)
 	add_child(_row("Strap", _strap_picker, Harness.STRAP))
+	new_strap_button = Button.new()
+	new_strap_button.name = "NewStrap"
+	new_strap_button.text = "New strap"
+	new_strap_button.flat = true
+	new_strap_button.tooltip_text = "Enter a strap the catalogue does not stock (any width, length and mass)."
+	new_strap_button.pressed.connect(func() -> void: new_part_requested.emit("strap"))
+	add_child(new_strap_button)
 
 	_count_spin = SpinBox.new()
 	_count_spin.name = "StrapCount"

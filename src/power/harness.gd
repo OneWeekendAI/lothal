@@ -239,6 +239,16 @@ func set_value(key: String, authored: Variant) -> void:
 		push_error("unknown harness value: %s" % key)
 		return
 	_overrides[key] = authored
+	# A catalogue pick and a typed part are two answers to the same question: the later one wins.
+	if _PAIRED.has(key):
+		_overrides.erase(_PAIRED[key])
+
+
+## Each id key and the typed-part key that answers the same question.
+const _PAIRED := {
+	"connector_id": "connector_custom", "connector_custom": "connector_id",
+	"capacitor_id": "capacitor_custom", "capacitor_custom": "capacitor_id",
+}
 
 
 func has_override(key: String) -> bool:
@@ -248,6 +258,9 @@ func has_override(key: String) -> bool:
 ## Back to what the parts imply, for one value or for all of them.
 func clear(key: String) -> void:
 	_overrides.erase(key)
+	# "Default" on the part also forgets a typed part of that kind.
+	if key == CONNECTOR or key == CAPACITOR:
+		_overrides.erase(_PAIRED[key])
 
 
 func reset() -> void:

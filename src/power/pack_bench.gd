@@ -33,7 +33,7 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 	var chem := design.chemistry()
 	var pack := BatteryModel.create(float(f.nominal_v), float(f.internal_r_ohm), float(f.mah),
 		int(lay.s), chem)
-	var floor_v := BatteryModel.min_cell_v(chem)
+	var floor_v := design.empty_cell_v()
 	var t := PackedFloat64Array()
 	var v_live := PackedFloat64Array()
 	var v_rest := PackedFloat64Array()
@@ -87,7 +87,7 @@ static func recharge(design: PackDesign, from_used_mah: float, c_rate: float, dt
 	var cap_mah := float(f.mah)
 	var ah := cap_mah / 1000.0
 	var r_total := float(f.internal_r_ohm) + float(lay.s) * CHARGE_POLARISATION_OHM_AH_PER_CELL / maxf(ah, 1e-9)
-	var v_max := float(lay.s) * BatteryModel.max_cell_v(chem)
+	var v_max := float(lay.s) * design.full_cell_v()
 	var i_cc := c_rate * ah
 	var i_end := ah * TAPER_END_C
 	var pack := BatteryModel.create(float(f.nominal_v), float(f.internal_r_ohm), cap_mah, int(lay.s), chem)
@@ -170,7 +170,7 @@ static func warnings(design: PackDesign, run: Dictionary, build: Build = null,
 		var used: PackedFloat64Array = run.used_mah
 		if used.size() > 0 and used[used.size() - 1] < Build.USABLE_CAPACITY_FRACTION * mah:
 			out.append("A cell fell below its minimum voltage (%.1f V) after only %.0f%% of the pack was used. The pack cannot hold this load." % [
-				BatteryModel.min_cell_v(chem),
+				design.empty_cell_v(),
 				100.0 * used[used.size() - 1] / maxf(mah, 1e-9)])
 	if cur > float(f.cont_a) and float(f.cont_a) > 0.0:
 		out.append("The load is %.0f A, over the pack's continuous rating of %.0f A." % [cur, float(f.cont_a)])

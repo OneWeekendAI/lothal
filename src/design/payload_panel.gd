@@ -14,6 +14,7 @@ var ds: DesignSpace
 var kind_option: OptionButton
 var mass_stepper: DsStepper
 var dim_fields: Array = []       ## LineEdit x3: length, width, height (mm)
+var fore_stepper: DsStepper      ## typed fore-aft, mm: may go past the frame's span (overhang; amber)
 var fore_slider: DsSlider        ## fore-aft seat along the frame's centreline, mm, + toward the nose
 var note_label: Label
 var _fore_dragging := false
@@ -96,10 +97,18 @@ func _init(p_ds: DesignSpace) -> void:
 	fore_slider.slider.drag_ended.connect(func(_changed: bool) -> void:
 		_fore_dragging = false
 		_on_edit())
-	fore_slider.value_changed.connect(func(_v: float) -> void:
+	fore_slider.value_changed.connect(func(v: float) -> void:
+		fore_stepper.set_value_no_signal(v)
 		if not _fore_dragging:
 			_on_edit())
 	_detail.add_child(fore_slider)
+	fore_stepper = DsStepper.new(-1.0e6, 1.0, 1.0)
+	fore_stepper.name = "PayloadForeTyped"
+	fore_stepper.allow_greater = true
+	fore_stepper.value_changed.connect(func(v: float) -> void:
+		fore_slider.value = v
+		_on_edit())
+	_detail.add_child(fore_stepper)
 
 	# No note row: the 720 px window has no room for one beside the lift line. What it would say, and the kind's
 	# source note, ride on the picker's tooltip.
@@ -135,7 +144,16 @@ func refresh() -> void:
 		fore_slider.slider.min_value = -lim_mm
 		fore_slider.slider.max_value = lim_mm
 		fore_slider.slider.editable = lim_mm > 0.0
-		fore_slider.value = clampf(float(spec["fore_mm"]), -lim_mm, lim_mm)
+		# The figure is kept exactly as saved (it may hang past the frame's span); the slider only shows it clamped.
+		fore_slider.value = float(spec["fore_mm"])
+		fore_stepper.max_value = lim_mm
+		fore_stepper.set_value_no_signal(float(spec["fore_mm"]))
+		var past := absf(float(spec["fore_mm"])) > lim_mm + 0.5
+		fore_stepper.tooltip_text = "Hangs past the frame's motor span (usual: within %.0f mm either way). Kept as typed; the box overhangs the arms." % lim_mm if past else ""
+		if past:
+			fore_stepper.edit.add_theme_color_override("font_color", SoftRange.AMBER)
+		else:
+			fore_stepper.edit.remove_theme_color_override("font_color")
 	_syncing = false
 	var verdict := LiftVerdict.of(b)
 	lift_label.text = String(verdict["text"])
@@ -163,4 +181,4 @@ func _on_edit() -> void:
 		var t := (e as LineEdit).text
 		dims.append(maxf(float(t) if t.is_valid_float() else 0.0, PayloadPart.MIN_DIM_MM))
 	ds.session.set_payload(PayloadPart.to_saved(kind, mass_stepper.value, dims[0], dims[1], dims[2],
-		roundf(fore_slider.value)))
+		roundf(fore_stepper.value)))

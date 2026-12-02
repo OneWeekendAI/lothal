@@ -371,7 +371,35 @@ func value_mm(key: String, build: Build) -> float:
 	var row: Dictionary = limits(build)[key]
 	if not _overrides.has(key):
 		return row["default"]
-	return clampf(float(_overrides[key]), row["min"], row["max"])
+	# LIMITS POLICY (batch 5): the row's max is only the USUAL top (what this hardware or the usual build allows). A typed value
+	# past it is kept and drives the geometry; `past_usual` says so for the amber tag. The floor holds, except for the two
+	# rows whose usual range is symmetric or has no physical zero (battery slide, camera tilt), which are open both ways.
+	var lo: float = row["min"]
+	if is_open_below(key):
+		lo = -INF
+	return maxf(float(_overrides[key]), lo)
+
+
+## Rows whose usual range is symmetric or has no physical zero: open in both directions.
+static func is_open_below(key: String) -> bool:
+	return key == BATTERY_OFFSET or key == CAMERA_TILT
+
+
+## True when the value in force is outside the row's usual range (past the max, or past -travel for a symmetric row).
+func past_usual(key: String, build: Build) -> bool:
+	if not _overrides.has(key):
+		return false
+	var row: Dictionary = limits(build)[key]
+	var v := value_mm(key, build)
+	return v > float(row["max"]) + 1e-9 or v < float(row["min"]) - 1e-9
+
+
+## The tooltip for a row past its usual range, or "".
+func usual_note(key: String, build: Build) -> String:
+	if not past_usual(key, build):
+		return ""
+	var row: Dictionary = limits(build)[key]
+	return "Past the usual range (%s to %s). Kept as typed and drawn as typed; check it is what you mean." % [String.num(float(row["min"]), 1), String.num(float(row["max"]), 1)]
 
 
 ## The three values in metres, under the names the geometry classes take them by. This is the only

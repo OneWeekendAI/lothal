@@ -41,6 +41,10 @@ signal value_edited(key: String, value: Variant)
 ## back as a number would freeze it at whatever the frame happened to be today.
 signal default_restored(key: String)
 
+## The "New ..." button of the capacitor, plug or strap block was pressed: the part category to enter
+## (the Design Space opens its creator form). The inspector edits nothing itself.
+signal new_part_requested(category: String)
+
 ## The width the wrapped prose is laid out to. `HarnessStub`'s constant and its reason: an
 ## autowrapping Label reports its whole unwrapped string as its minimum width, and the room's
 ## columns are fitted from minimums.
@@ -75,6 +79,21 @@ var _cap_note: Label
 var _conn_row: HBoxContainer
 var _conn_picker: OptionButton
 var _conn_note: Label
+## Typed capacitor (any uF, V and grams) and typed plug (any family, amps, mOhm and grams), set in place of a
+## catalogue row. Applying emits value_edited(capacitor_custom / connector_custom, {...}); never refused.
+var cap_typed_row: HBoxContainer
+var cap_uf_box: SpinBox
+var cap_v_box: SpinBox
+var cap_g_box: SpinBox
+var cap_apply: Button
+var cap_new: Button
+var conn_typed_row: HBoxContainer
+var conn_family_edit: LineEdit
+var conn_a_box: SpinBox
+var conn_mohm_box: SpinBox
+var conn_g_box: SpinBox
+var conn_apply: Button
+var conn_new: Button
 ## Part id behind each connector picker item, index for index ("" is None).
 var _conn_ids: Array[String] = []
 ## Part id behind each picker item, index for index ("" is None).
@@ -122,10 +141,12 @@ func _init() -> void:
 	_cap_row = _build_cap_row()
 	add_child(_cap_row)
 	_cap_note = _note()
+	_build_cap_typed()
 
 	_conn_row = _build_conn_row()
 	add_child(_conn_row)
 	_conn_note = _note()
+	_build_conn_typed()
 
 	_facts = Label.new()
 	DsUi.quiet(_facts, LothalTheme.FONT_SIZE_BODY)
@@ -155,6 +176,72 @@ func _build_cap_row() -> HBoxContainer:
 
 	row.add_child(_default_button(func() -> void: default_restored.emit(_cap_key)))
 	return row
+
+
+func _typed_box(box_name: String, minimum: float, usual_max: float, step: float, suffix: String, width := 84.0) -> SpinBox:
+	var box := SpinBox.new()
+	box.name = box_name
+	box.min_value = minimum
+	SoftRange.soften(box, usual_max)
+	box.step = step
+	box.suffix = suffix
+	box.custom_minimum_size = Vector2(width, 0)
+	return box
+
+
+func _build_cap_typed() -> void:
+	cap_typed_row = HBoxContainer.new()
+	cap_typed_row.name = "TypedCapacitor"
+	cap_typed_row.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	cap_uf_box = _typed_box("TypedUf", 0.0, 2200.0, 1.0, "uF")
+	cap_v_box = _typed_box("TypedVolts", 0.0, 63.0, 0.5, "V", 76.0)
+	cap_g_box = _typed_box("TypedGrams", 0.0, 50.0, 0.01, "g", 76.0)
+	cap_apply = Button.new()
+	cap_apply.name = "UseTypedCapacitor"
+	cap_apply.text = "Use typed"
+	cap_apply.tooltip_text = "Fit a capacitor with exactly these figures in place of a catalogue row. Any value is kept; a rating below the pack's full charge is warned about."
+	cap_apply.pressed.connect(func() -> void:
+		if _cap_key != "":
+			value_edited.emit(Harness.CAPACITOR_CUSTOM, {"name": "Typed %.0f uF %.1f V" % [cap_uf_box.value, cap_v_box.value],
+				"capacitance_uf": cap_uf_box.value, "voltage_v": cap_v_box.value, "mass_g": cap_g_box.value}))
+	cap_new = Button.new()
+	cap_new.name = "NewCapacitor"
+	cap_new.text = "New part"
+	cap_new.tooltip_text = "Enter a capacitor as a saved part (it joins the list above)."
+	cap_new.pressed.connect(func() -> void: new_part_requested.emit("capacitor"))
+	for c in [cap_uf_box, cap_v_box, cap_g_box, cap_apply, cap_new]:
+		cap_typed_row.add_child(c)
+	add_child(cap_typed_row)
+
+
+func _build_conn_typed() -> void:
+	conn_typed_row = HBoxContainer.new()
+	conn_typed_row.name = "TypedConnector"
+	conn_typed_row.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	conn_family_edit = LineEdit.new()
+	conn_family_edit.name = "TypedFamily"
+	conn_family_edit.placeholder_text = "family"
+	conn_family_edit.custom_minimum_size = Vector2(64, 0)
+	conn_a_box = _typed_box("TypedAmps", 0.0, 200.0, 1.0, "A", 76.0)
+	conn_mohm_box = _typed_box("TypedMohm", 0.0, 5.0, 0.001, "mOhm", 76.0)
+	conn_g_box = _typed_box("TypedGrams", 0.0, 60.0, 0.01, "g", 76.0)
+	conn_apply = Button.new()
+	conn_apply.name = "UseTypedConnector"
+	conn_apply.text = "Use typed"
+	conn_apply.tooltip_text = "Fit a plug with exactly these figures in place of a catalogue row. Any value is kept; a rating below the build's current is warned about."
+	conn_apply.pressed.connect(func() -> void:
+		if _conn_key != "":
+			value_edited.emit(Harness.CONNECTOR_CUSTOM, {"name": "Typed %s %.0f A" % [conn_family_edit.text, conn_a_box.value],
+				"family": conn_family_edit.text.strip_edges(), "continuous_a": conn_a_box.value,
+				"contact_resistance_ohm": conn_mohm_box.value / 1000.0, "mass_g": conn_g_box.value}))
+	conn_new = Button.new()
+	conn_new.name = "NewConnector"
+	conn_new.text = "New part"
+	conn_new.tooltip_text = "Enter a plug as a saved part (it joins the list above)."
+	conn_new.pressed.connect(func() -> void: new_part_requested.emit("connector"))
+	for c in [conn_family_edit, conn_a_box, conn_mohm_box, conn_g_box, conn_apply, conn_new]:
+		conn_typed_row.add_child(c)
+	add_child(conn_typed_row)
 
 
 func _build_conn_row() -> HBoxContainer:
@@ -263,9 +350,11 @@ func show_nothing() -> void:
 	_cap_key = ""
 	_cap_row.visible = false
 	_cap_note.visible = false
+	cap_typed_row.visible = false
 	_conn_key = ""
 	_conn_row.visible = false
 	_conn_note.visible = false
+	conn_typed_row.visible = false
 	_title.text = "Harness"
 	_subtitle.text = ""
 	_prompt.text = ("Click a wire in the schematic to change its gauge or its length. Every "
@@ -287,6 +376,7 @@ func show_capacitor(build: Build) -> void:
 	_conn_key = ""
 	_conn_row.visible = false
 	_conn_note.visible = false
+	conn_typed_row.visible = false
 	_cap_key = Harness.CAPACITOR
 	var row := build.harness.capacitor_row(build)
 	_title.text = "Capacitor"
@@ -302,6 +392,13 @@ func show_capacitor(build: Build) -> void:
 	_length_note.visible = false
 	_cap_row.visible = true
 	_cap_note.visible = true
+	cap_typed_row.visible = true
+	var cur_specs: Dictionary = row.get("specs", {})
+	cap_uf_box.set_value_no_signal(float(cur_specs.get("capacitance_uf", 0.0)))
+	cap_v_box.set_value_no_signal(float(cur_specs.get("voltage_v", 0.0)))
+	cap_g_box.set_value_no_signal(float(row.get("mass_g", 0.0)))
+	for b in [cap_uf_box, cap_v_box, cap_g_box]:
+		SoftRange.refresh(b)
 
 	_cap_picker.clear()
 	_cap_ids.clear()
@@ -346,6 +443,7 @@ func show_connector(build: Build) -> void:
 	_cap_key = ""
 	_cap_row.visible = false
 	_cap_note.visible = false
+	cap_typed_row.visible = false
 	_conn_key = Harness.CONNECTOR
 	var row := build.harness.connector_row(build)
 	_title.text = "Connector"
@@ -360,6 +458,14 @@ func show_connector(build: Build) -> void:
 	_length_note.visible = false
 	_conn_row.visible = true
 	_conn_note.visible = true
+	conn_typed_row.visible = true
+	var cs: Dictionary = row.get("specs", {})
+	conn_family_edit.text = String((row.get("catalog", {}) as Dictionary).get("family", HarnessChecks.pack_connector_family(build)))
+	conn_a_box.set_value_no_signal(float(cs.get("continuous_a", 0.0)))
+	conn_mohm_box.set_value_no_signal(float(cs.get("contact_resistance_ohm", 0.0)) * 1000.0)
+	conn_g_box.set_value_no_signal(float(row.get("mass_g", 0.0)))
+	for b in [conn_a_box, conn_mohm_box, conn_g_box]:
+		SoftRange.refresh(b)
 
 	_conn_picker.clear()
 	_conn_ids.clear()
@@ -419,9 +525,11 @@ func show_segment(build: Build, segment: Dictionary) -> void:
 	_cap_key = ""
 	_cap_row.visible = false
 	_cap_note.visible = false
+	cap_typed_row.visible = false
 	_conn_key = ""
 	_conn_row.visible = false
 	_conn_note.visible = false
+	conn_typed_row.visible = false
 
 	var awg := int(segment["awg"])
 	# `set_pressed_no_signal`'s reason, in the two shapes this panel has: rendering a state must not

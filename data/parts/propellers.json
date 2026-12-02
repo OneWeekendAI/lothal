@@ -512,6 +512,60 @@
         "twist": [],
         "twist_mode": "geometric"
       }
+    },
+    {
+      "part_id": "prop_tmotor_g30x105",
+      "name": "T-Motor G30x10.5 carbon prop",
+      "category": "propeller",
+      "mass_g": 97.0,
+      "specs": {
+        "diameter_inches": 30.0,
+        "pitch_inches": 10.5,
+        "blades": 2
+      },
+      "catalog": {
+        "blade_count": "2-blade",
+        "diameter_class": "30\"",
+        "intended_use": "heavy lift",
+        "material": "carbon fibre"
+      },
+      "source": "T-Motor G30*10.5 (762 x 266.7 mm), 2-blade integrated, CF+epoxy (https://store.tmotor.com/goods.php?id=411). PUBLISHED: weight 97 +/-5 g labelled 'Weight (Single Blade)', thrust limitation 33 kg, optimum 1300-3000 rpm. AMBIGUOUS: the page's 'single blade' may mean one prop of the pair; it is carried here as the mass of one 2-blade prop (a retailer's 729 g figure looks like a pair weight and conflicts). If it were per blade the prop would be 194 g. No C_T or blade geometry is published; the blade is generated from diameter, pitch and blades. The 33 kg limit and rpm band are not used."
+    },
+    {
+      "part_id": "prop_tmotor_g32x11",
+      "name": "T-Motor G32x11 carbon prop",
+      "category": "propeller",
+      "mass_g": 107.0,
+      "specs": {
+        "diameter_inches": 32.0,
+        "pitch_inches": 11.0,
+        "blades": 2
+      },
+      "catalog": {
+        "blade_count": "2-blade",
+        "diameter_class": "32\"",
+        "intended_use": "heavy lift",
+        "material": "carbon fibre"
+      },
+      "source": "T-Motor G32*11 (812.8 x 279.4 mm), 2-blade integrated (https://www.ligpower.com/product/g32x11-glossy-carbon-fiber-propeller.html, T-Motor's distributor). PUBLISHED: weight 107 +/-5 g labelled 'Single Blade', thrust limit 35 kg, optimum 1200-3000 rpm. AMBIGUOUS as on the G30x10.5: carried as the mass of one 2-blade prop (214 g if the figure is per blade). No C_T or blade geometry is published; the blade is generated from diameter, pitch and blades."
+    },
+    {
+      "part_id": "prop_tmotor_hepl_36x12",
+      "name": "T-Motor HEP-L 36x12 carbon prop",
+      "category": "propeller",
+      "mass_g": 106.0,
+      "specs": {
+        "diameter_inches": 36.0,
+        "pitch_inches": 12.0,
+        "blades": 2
+      },
+      "catalog": {
+        "blade_count": "2-blade",
+        "diameter_class": "36\"",
+        "intended_use": "heavy lift",
+        "material": "carbon fibre"
+      },
+      "source": "T-Motor HEP-L 36*12 (919.9 x 304.8 mm), one-piece straight prop, resin-based carbon composite with PMI foam core (https://uav-en.tmotor.com/2026/hep-l-series-carbon-fiber-prop_0430/1404.html). PUBLISHED: 'single propeller weighs about 106 g', limit thrust 35 kg (recommended max 28 kg), limit rpm 4220, recommended max rpm 3800, common range 1510-1980 rpm. The blade count is NOT stated on the page; 2 is ESTIMATED (one-piece straight prop). No C_T is published; the blade is generated from diameter, pitch and blades. This is the 36 in point of the 28-40 in range; no published 40 in prop was found, so 40 in stays open (the prop designer takes any size)."
     }
   ]
 }

@@ -2377,6 +2377,17 @@ func open_custom_part_form(category: String) -> bool:
 			var g := CustomGuardDialog.new(bench_build())
 			g.guard_saved.connect(func(_id: String): _custom_saved())
 			form = g
+		"capacitor", "mount", "strap", "connector":
+			# Batch 5: the harness-side parts. These forms write to this Design Space's own parts file.
+			var h: CustomFormBase
+			match category:
+				"capacitor": h = CustomCapacitorDialog.new()
+				"mount": h = CustomMountDialog.new()
+				"strap": h = CustomStrapDialog.new()
+				_: h = CustomConnectorDialog.new()
+			h.path = custom_parts_path
+			h.part_saved.connect(func(_id: String): _custom_saved())
+			form = h
 		"camera", "vtx", "receiver", "antenna", "buzzer", "gps":
 			var c := CustomComponentDialog.new(category)
 			c.component_saved.connect(func(_id: String): _custom_saved())

@@ -167,15 +167,15 @@ static func _limits(catalog: PartsCatalog) -> Array:
 		absf(b.payload_fore_limit_m() - want_lim) < POS_TOL, "%.9f" % b.payload_fore_limit_m()))
 	var far := _with_fore(5000.0)
 	var back := _with_fore(-5000.0)
-	out.append(_t("a figure past the frame is held to the limit, both ways, and the box ends flush with the front/rear motor line",
-		absf(far.payload_fore_m() - want_lim) < POS_TOL and absf(back.payload_fore_m() + want_lim) < POS_TOL
-		and absf((far.thrust_centroid_xz_m().y - far.payload_centre_m().z) - want_lim) < POS_TOL
-		and absf((far.payload_centre_m().z - SIZE[0] / 2000.0) - (-half_span)) < POS_TOL, "%.6f" % far.payload_fore_m()))
+	# LIMITS b5: the frame's span is only the USUAL range; a typed figure past it overhangs as typed (the panel shows amber).
+	out.append(_t("a figure past the frame is applied as typed, both ways (the frame span is only the usual range)",
+		absf(far.payload_fore_m() - 5.0) < POS_TOL and absf(back.payload_fore_m() + 5.0) < POS_TOL, "%.6f" % far.payload_fore_m()))
 	out.append(_t("inside the range the figure is applied unclamped", absf(_with_fore(20.0).payload_fore_m() - 0.020) < POS_TOL, ""))
 	# A box as long as the span cannot slide; a longer box is held at zero, never negative range.
 	var long_box := ReferenceBuild.build()
 	long_box.set_payload_part({"kind": "payload_custom", "mass_g": 100.0, "size_mm": [900.0, 70.0, 60.0], "fore_mm": 50.0})
-	out.append(_t("a box longer than the frame cannot slide at all", long_box.payload_fore_limit_m() == 0.0 and long_box.payload_fore_m() == 0.0, ""))
+	# LIMITS b5: the usual range is zero for such a box, but a typed figure is still applied (overhang).
+	out.append(_t("a box longer than the frame has a usual range of zero, and a typed slide is still applied", long_box.payload_fore_limit_m() == 0.0 and absf(long_box.payload_fore_m() - 0.050) < POS_TOL, ""))
 	# Another frame, another range: it is the frame's, not a constant.
 	var limits := {}
 	for f in catalog.list_category("frame"):

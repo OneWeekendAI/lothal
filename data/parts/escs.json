@@ -189,6 +189,90 @@
         "protocol": "CAN / PWM"
       },
       "source": "The Hobbywing X8 G2 has its ESC inside the motor, so the catalog (which wants an ESC part) carries it as four channels at 75 A, the motor's max current. MASS DERIVED: Hobbywing quotes 1095 g for the complete X8 G2 with 3011S props; minus 193 g (3011S) and 750 g (motor) = 152 g of ESC, x 4 = 608 g (the unit's own total is the published figure; the split is ESTIMATED because the motor mass is the supplied catalog figure). burst_a is set equal to the continuous rating because no separate burst rating was found. The mass sits at the stack pattern in the model, not on the arms, so inertia is slightly under-stated as for the X8's ESC part."
+    },
+    {
+      "part_id": "esc_hw_h200a_14s_4x",
+      "name": "4x Hobbywing XRotor Pro H200A 14S (100 A)",
+      "category": "esc",
+      "mass_g": 1080.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 100.0,
+        "burst_a": 200.0,
+        "channels": 4
+      },
+      "catalog": {
+        "board_class": "4 single",
+        "cell_range": "6-14S",
+        "protocol": "CAN"
+      },
+      "source": "Hobbywing XRotor Pro H200A 14S FOC (https://www.hobbywing.com/en/products/xrotorh200a14sfoc), carried as 4 single ESCs in one part. PUBLISHED per channel: 100 A continuous (\"good heat dissipation\"), 200 A peak for 3 s, 6-14S (18-63 V), 270 g WITHOUT cable, 116x56x31.5 mm, CAN. DERIVED: the part mass is 4 channels x 270 g = 1080 g (cable excluded, so the real total is a little higher). The 3 s peak is carried as burst_a and not used as a limit. ESTIMATED: the 30.5x30.5 bolt pattern and placement at the stack (real ones sit on the arms, so inertia is slightly under-stated); Hobbywing publishes no pattern for this use. A retailer listing quotes 80 A continuous for the FOC variant; the manufacturer page's 100 A is used."
+    },
+    {
+      "part_id": "esc_hw_h200a_14s_8x",
+      "name": "8x Hobbywing XRotor Pro H200A 14S (100 A)",
+      "category": "esc",
+      "mass_g": 2160.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 100.0,
+        "burst_a": 200.0,
+        "channels": 8
+      },
+      "catalog": {
+        "board_class": "8 single",
+        "cell_range": "6-14S",
+        "protocol": "CAN"
+      },
+      "source": "Hobbywing XRotor Pro H200A 14S FOC (https://www.hobbywing.com/en/products/xrotorh200a14sfoc), carried as 8 single ESCs in one part. PUBLISHED per channel: 100 A continuous (\"good heat dissipation\"), 200 A peak for 3 s, 6-14S (18-63 V), 270 g WITHOUT cable, 116x56x31.5 mm, CAN. DERIVED: the part mass is 8 channels x 270 g = 2160 g (cable excluded, so the real total is a little higher). The 3 s peak is carried as burst_a and not used as a limit. ESTIMATED: the 30.5x30.5 bolt pattern and placement at the stack (real ones sit on the arms, so inertia is slightly under-stated); Hobbywing publishes no pattern for this use. A retailer listing quotes 80 A continuous for the FOC variant; the manufacturer page's 100 A is used."
+    },
+    {
+      "part_id": "esc_hw_h200a_24s_4x",
+      "name": "4x Hobbywing XRotor Pro H200A 24S (85 A)",
+      "category": "esc",
+      "mass_g": 1680.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 85.0,
+        "burst_a": 200.0,
+        "channels": 4
+      },
+      "catalog": {
+        "board_class": "4 single",
+        "cell_range": "12-24S",
+        "protocol": "CAN"
+      },
+      "source": "Hobbywing XRotor Pro H200A 24S FOC (https://www.hobbywing.com/en/products/xrotor-pro-h200a-24s-foc), carried as 4 single ESCs in one part. PUBLISHED per channel: 85 A continuous (\"good heat dissipation\"), 200 A peak for 3 s, 36-108 V input, 420 g WITHOUT cable, 138x68x32.5 mm without mounting ears. DERIVED: the part mass is 4 channels x 420 g = 1680 g (cable excluded). The 3 s peak is carried as burst_a and not used as a limit. ESTIMATED: the 30.5x30.5 bolt pattern and placement at the stack. The input range reaches 24S, so the cell range reads 12-24S (36 V is 12S x 3.0 V)."
+    },
+    {
+      "part_id": "esc_hw_h200a_24s_8x",
+      "name": "8x Hobbywing XRotor Pro H200A 24S (85 A)",
+      "category": "esc",
+      "mass_g": 3360.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 85.0,
+        "burst_a": 200.0,
+        "channels": 8
+      },
+      "catalog": {
+        "board_class": "8 single",
+        "cell_range": "12-24S",
+        "protocol": "CAN"
+      },
+      "source": "Hobbywing XRotor Pro H200A 24S FOC (https://www.hobbywing.com/en/products/xrotor-pro-h200a-24s-foc), carried as 8 single ESCs in one part. PUBLISHED per channel: 85 A continuous (\"good heat dissipation\"), 200 A peak for 3 s, 36-108 V input, 420 g WITHOUT cable, 138x68x32.5 mm without mounting ears. DERIVED: the part mass is 8 channels x 420 g = 3360 g (cable excluded). The 3 s peak is carried as burst_a and not used as a limit. ESTIMATED: the 30.5x30.5 bolt pattern and placement at the stack. The input range reaches 24S, so the cell range reads 12-24S (36 V is 12S x 3.0 V)."
     }
   ]
 }

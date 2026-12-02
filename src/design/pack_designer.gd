@@ -36,6 +36,10 @@ const CUSTOM_FIELDS := [
 	["width_mm", "Width", "mm", 5.0, 250.0, 0.5],
 	["thickness_mm", "Thickness", "mm", 2.0, 100.0, 0.1],
 	["diameter_mm", "Diameter", "mm", 5.0, 40.0, 0.1],
+	# A typed chemistry: the cell's own volts. The curve shape stays the chosen chemistry's (labelled below).
+	["nominal_v", "Nominal volts per cell", "V", 0.1, 3.9, 0.01],
+	["full_v", "Full volts per cell", "V", 0.1, 4.4, 0.01],
+	["empty_v", "Empty volts per cell", "V", 0.1, 3.3, 0.01],
 ]
 const FIGURE_ROWS := ["voltage", "capacity", "mass_g", "size", "current", "resistance"]
 
@@ -308,6 +312,10 @@ func set_cell(cell_id: String) -> void:
 func set_custom_field(field: String, value: float) -> void:
 	if _locked() or String(design.cell.get("basis", "")) != "custom":
 		return
+	if field in ["nominal_v", "full_v", "empty_v"] and (not is_finite(value) or value <= 0.0):
+		layout_note = "A cell voltage must be above 0 V; the pack is unchanged."
+		_refresh_layout_note()
+		return
 	var specs: Dictionary = (design.cell["specs"] as Dictionary).duplicate()
 	specs[field] = value
 	var cell := design.cell.duplicate(true)
@@ -327,6 +335,10 @@ func _retype_custom(chem: String) -> void:
 		float(cs.get("mah", 1500.0)), float(cs.get("max_cont_a", 50.0)),
 		float(cs.get("max_burst_a", 100.0)), float(cs.get("r_mohm", 5.0)),
 		float(cs.get("mass_g", 30.0)), dims, "cylindrical" if cyl else "pouch")
+	# A typed chemistry keeps its typed full and empty volts when the base curve is changed.
+	for k in ["full_v", "empty_v"]:
+		if float(cs.get(k, 0.0)) > 0.0:
+			(design.cell["specs"] as Dictionary)[k] = float(cs[k])
 
 
 func set_series(n: int) -> void:
@@ -1180,11 +1192,17 @@ func _fill_custom_fields() -> void:
 		SoftRange.soften(sp, float(f[4]), "This cell figure")
 		sp.step = float(f[5])
 		sp.suffix = String(f[2])
-		sp.set_value_no_signal(float(cs.get(key, 0.0)))
+		var shown := float(cs.get(key, 0.0))
+		if shown <= 0.0 and key == "full_v":
+			shown = BatteryModel.max_cell_v(design.chemistry())
+		elif shown <= 0.0 and key == "empty_v":
+			shown = BatteryModel.min_cell_v(design.chemistry())
+		sp.set_value_no_signal(shown)
 		sp.value_changed.connect(func(v: float): if not _syncing: set_custom_field(key, v))
 		custom_box.add_child(_labelled(String(f[1]), sp))
 		_custom_spins[key] = sp
 	custom_box.add_child(_faint("Typed by you: your figures, not a datasheet's."))
+	custom_box.add_child(_faint("Typed volts offset the %s discharge curve (its shape is the nearest built-in chemistry's; pick the chip closest to yours)." % design.chemistry()))
 
 
 static func _camel(key: String) -> String:

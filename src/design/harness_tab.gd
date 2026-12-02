@@ -21,6 +21,7 @@ func _init(p_ds: DesignSpace) -> void:
 	add_child(room)
 	room.document_changed.connect(_on_document_changed)
 	room.pack_offset_edited.connect(_on_offset)
+	room.new_part_requested.connect(func(category: String) -> void: ds.open_custom_part_form(category))
 	ds.session.changed.connect(_on_session_changed)
 	tree_exiting.connect(func():
 		if ds.session.changed.is_connected(_on_session_changed):

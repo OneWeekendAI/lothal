@@ -28,6 +28,8 @@ signal battery_pad_edited(key: String, value: Variant)
 signal divergence_reprint_requested(part_id: String)
 
 var _slider: HSlider
+var _typed: DsStepper                ## typed clearance, may go past the slider's usual top (amber)
+var _gap_typed: Dictionary = {}      ## part id -> DsStepper for the camera-mount plate spacing
 var _value: Label
 var _hint: Label
 var _parts: VBoxContainer
@@ -108,6 +110,13 @@ func _init() -> void:
 	_slider.step = PrintSettings.CLEARANCE_STEP_MM
 	_slider.value_changed.connect(_on_slider_moved)
 	root.add_child(_slider)
+	_typed = DsStepper.new(PrintSettings.MIN_CLEARANCE_MM, PrintSettings.MAX_CLEARANCE_MM, PrintSettings.CLEARANCE_STEP_MM)
+	_typed.name = "TypedClearance"
+	_typed.allow_greater = true
+	_typed.value_changed.connect(func(v: float) -> void:
+		if not _updating:
+			clearance_edited.emit(v))
+	root.add_child(_typed)
 
 	_hint = Label.new()
 	_hint.text = PrintSettings.CLEARANCE_HINT
@@ -134,6 +143,7 @@ func _init() -> void:
 func render(build: Build, printing: Dictionary) -> void:
 	_updating = true
 	_slider.value = PrintSettings.clearance_mm(printing)
+	_typed.value = PrintSettings.clearance_mm(printing)
 	_updating = false
 	_value.text = PrintSettings.clearance_row_text(printing)
 
@@ -143,6 +153,7 @@ func render(build: Build, printing: Dictionary) -> void:
 	_buttons.clear()
 	_fit_toggles.clear()
 	_gap_sliders.clear()
+	_gap_typed.clear()
 	_lines.clear()
 	_rows = PrintedParts.for_build(build)
 
@@ -207,6 +218,15 @@ func render(build: Build, printing: Dictionary) -> void:
 				camera_mount_edited.emit(CameraMount.PLATE_SPACING, mm))
 			line.add_child(gap)
 			_gap_sliders[id] = gap
+			var gap_typed := DsStepper.new(CameraMount.MIN_PLATE_SPACING_MM, CameraMount.MAX_PLATE_SPACING_MM, 0.5)
+			gap_typed.name = "TypedPlateSpacing"
+			gap_typed.allow_greater = true
+			gap_typed.value = float(row["plate_spacing_mm"])
+			gap_typed.tooltip_text = CameraMount.PLATE_SPACING_HINT
+			gap_typed.value_changed.connect(func(mm: float) -> void:
+				camera_mount_edited.emit(CameraMount.PLATE_SPACING, mm))
+			line.add_child(gap_typed)
+			_gap_typed[id] = gap_typed
 		if bool(row.get("fittable", false)) and id == PrintedParts.ANTENNA_MOUNT:
 			var tube_fit := CheckBox.new()
 			tube_fit.text = "Fitted — draw it (no weight of its own)"

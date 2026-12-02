@@ -2202,13 +2202,13 @@ func payload_fore_limit_m() -> float:
 	return maxf(0.0, half_span - PayloadPart.size_m(payload_part).z * 0.5)
 
 
-## The payload's fore-aft slide actually applied, metres, positive toward the nose (-Z): the saved figure held
-## to the frame's limit, so a payload saved on a long frame and fitted to a short one cannot hang off the end.
+## The payload's fore-aft slide actually applied, metres, positive toward the nose (-Z): the saved figure as typed (it may
+## overhang the frame's span, which payload_fore_limit_m only reports).
 func payload_fore_m() -> float:
 	if payload_part.is_empty():
 		return 0.0
-	var lim := payload_fore_limit_m()
-	return clampf(float(payload_part.get("fore_mm", 0.0)) / 1000.0, -lim, lim)
+	# Any figure: the frame's span is only the USUAL range (limits batch 5), a payload may overhang and the panel says so.
+	return float(payload_part.get("fore_mm", 0.0)) / 1000.0
 
 
 ## The payload box's centre: the attach point, then the mount's gap, then half the box's height further

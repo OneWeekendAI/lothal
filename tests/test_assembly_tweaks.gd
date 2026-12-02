@@ -242,8 +242,9 @@ static func _test_values_clamp_and_reset(catalog: PartsCatalog) -> TestResult:
 	var on_small := tweaks.value_mm(AssemblyTweaks.PROP_SPACER, build_small)
 	if absf(on_large - limits_large["max"]) > 1e-6:
 		problems.append("a legal shim was not kept (%.3f vs %.3f)" % [on_large, limits_large["max"]])
-	if absf(on_small - limits_small["max"]) > 1e-6:
-		problems.append("the same shim was not clamped on an 0802 (%.3f, limit %.3f)" % [
+	# LIMITS b5: the row's max is only the USUAL top; the same shim on an 0802 is kept as typed and flagged.
+	if absf(on_small - on_large) > 1e-6 or not tweaks.past_usual(AssemblyTweaks.PROP_SPACER, build_small):
+		problems.append("the same shim was not kept and flagged on an 0802 (%.3f, usual limit %.3f)" % [
 			on_small, limits_small["max"]])
 	if absf(tweaks.value_mm(AssemblyTweaks.PROP_SPACER, build_large) - on_large) > 1e-6:
 		problems.append("clamping for a small motor destroyed the stored value")
