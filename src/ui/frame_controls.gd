@@ -140,21 +140,21 @@ func _build_layout_section() -> void:
 	box.add_child(_labelled("Type", template))
 
 	for spec in [
-		{"key": "arm_length_mm", "label": "Arm length", "min": 30.0, "max": 400.0, "step": 1.0},
-		{"key": "arm_root_width_mm", "label": "Arm width, root", "min": 4.0, "max": 60.0,
+		{"key": "arm_length_mm", "label": "Arm length", "min": 5.0, "max": 400.0, "step": 1.0},
+		{"key": "arm_root_width_mm", "label": "Arm width, root", "min": 1.0, "max": 60.0,
 			"step": 0.5},
-		{"key": "arm_tip_width_mm", "label": "Arm width, tip", "min": 4.0, "max": 60.0,
+		{"key": "arm_tip_width_mm", "label": "Arm width, tip", "min": 1.0, "max": 60.0,
 			"step": 0.5},
-		{"key": "arm_thickness_mm", "label": "Arm stock", "min": 1.0, "max": 12.0, "step": 0.5},
-		{"key": "plate_thickness_mm", "label": "Plate stock", "min": 0.5, "max": 8.0,
+		{"key": "arm_thickness_mm", "label": "Arm stock", "min": 0.1, "max": 12.0, "step": 0.5},
+		{"key": "plate_thickness_mm", "label": "Plate stock", "min": 0.1, "max": 8.0,
 			"step": 0.5},
-		{"key": "plate_side_mm", "label": "Centre plate", "min": 20.0, "max": 200.0,
+		{"key": "plate_side_mm", "label": "Centre plate", "min": 5.0, "max": 200.0,
 			"step": 1.0},
-		{"key": "standoff_len_mm", "label": "Stack height", "min": 5.0, "max": 80.0,
+		{"key": "standoff_len_mm", "label": "Stack height", "min": 1.0, "max": 80.0,
 			"step": 1.0},
-		{"key": "motor_pitch_mm", "label": "Motor pattern", "min": 6.0, "max": 30.0,
+		{"key": "motor_pitch_mm", "label": "Motor pattern", "min": 1.0, "max": 30.0,
 			"step": 0.5},
-		{"key": "stack_pitch_mm", "label": "Stack pattern", "min": 16.0, "max": 45.0,
+		{"key": "stack_pitch_mm", "label": "Stack pattern", "min": 1.0, "max": 45.0,
 			"step": 0.5},
 	]:
 		var key := str(spec["key"])
@@ -186,9 +186,9 @@ func _build_arm_section() -> void:
 	var box := _section("arm", "Selected arm")
 	for spec in [
 		{"key": "arm_angle", "label": "Angle", "min": -180.0, "max": 360.0, "step": 0.5},
-		{"key": "arm_length", "label": "Length", "min": 10.0, "max": 500.0, "step": 0.5},
-		{"key": "arm_root", "label": "Width, root", "min": 3.0, "max": 80.0, "step": 0.5},
-		{"key": "arm_tip", "label": "Width, tip", "min": 3.0, "max": 80.0, "step": 0.5},
+		{"key": "arm_length", "label": "Length", "min": 1.0, "max": 500.0, "step": 0.5},
+		{"key": "arm_root", "label": "Width, root", "min": 0.5, "max": 80.0, "step": 0.5},
+		{"key": "arm_tip", "label": "Width, tip", "min": 0.5, "max": 80.0, "step": 0.5},
 	]:
 		box.add_child(_slider_row(str(spec["key"]), str(spec["label"]), float(spec["min"]),
 			float(spec["max"]), float(spec["step"]), func(_number: float) -> void: _apply_arm()))
@@ -469,7 +469,7 @@ func _slider_row(
 
 	var box := SpinBox.new()
 	box.min_value = minimum
-	box.max_value = maximum
+	SoftRange.soften(box, maximum)
 	box.step = step
 	box.suffix = suffix
 	box.custom_minimum_size = Vector2(104, 0)
@@ -480,6 +480,7 @@ func _slider_row(
 	var slider := HSlider.new()
 	slider.min_value = minimum
 	slider.max_value = maximum
+	slider.allow_greater = true
 	slider.step = step
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DsUi.style_slider(slider)

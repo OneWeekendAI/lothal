@@ -171,4 +171,4 @@ static func modes_sentence() -> String:
 
 
 static func _is_settable(deg_s: float) -> bool:
-	return deg_s >= MIN_SETTABLE_DEG_S and deg_s <= MAX_SETTABLE_DEG_S
+	return is_finite(deg_s) and deg_s >= MIN_SETTABLE_DEG_S

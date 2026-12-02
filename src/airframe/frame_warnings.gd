@@ -100,7 +100,7 @@ static func _check_arms_measure(document: AirframeDocument, out: Array[BuildWarn
 		index += 1
 		if not plate.has("root_point") or not plate.has("tip_point"):
 			out.append(BuildWarning.new(
-				BuildWarning.Severity.IMPOSSIBLE,
+				BuildWarning.Severity.LIMITING,
 				&"arm_has_no_centreline",
 				"Arm %d has no centreline, so it cannot be analysed as a beam. "
 					% index + "Draw its root and tip.",
@@ -113,7 +113,7 @@ static func _check_arms_measure(document: AirframeDocument, out: Array[BuildWarn
 			root.x, root.y, tip.x, tip.y)
 		if not profile["errors"].is_empty():
 			out.append(BuildWarning.new(
-				BuildWarning.Severity.IMPOSSIBLE,
+				BuildWarning.Severity.LIMITING,
 				&"arm_centreline_leaves_plate",
 				"Arm %d's centreline runs outside its own outline, so its width cannot be measured."
 					% index,
@@ -154,7 +154,7 @@ static func _check_layout(document: AirframeDocument, out: Array[BuildWarning]) 
 	var rank := ControlEffectiveness.rank(b)
 	if rank < 4:
 		out.append(BuildWarning.new(
-			BuildWarning.Severity.IMPOSSIBLE,
+			BuildWarning.Severity.LIMITING,
 			&"layout_not_controllable",
 			"This layout controls only %d of the four axes (thrust, roll, pitch, yaw), so it cannot be mixed."
 				% rank,

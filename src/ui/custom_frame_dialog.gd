@@ -73,7 +73,7 @@ func _init() -> void:
 
 static func _configure(box: SpinBox, minimum: float, maximum: float, step: float) -> SpinBox:
 	box.min_value = minimum
-	box.max_value = maximum
+	SoftRange.soften(box, maximum)
 	box.step = step
 	box.custom_minimum_size = Vector2(140, 0)
 	return box

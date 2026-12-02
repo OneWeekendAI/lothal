@@ -9,9 +9,16 @@ signal value_changed(v: float)
 var min_value := 0.0
 var max_value := 100.0
 var step := 1.0
+## Limits policy: when true, max_value is only the USUAL top. A typed or stepped value past it is kept, and the
+## field turns amber with a tooltip (see usual_note). min_value still holds (it is where the number stops making sense).
+var allow_greater := false
 var value: float:
 	set(v):
-		value = clampf(snappedf(v, step) if step >= 0.01 else v, min_value, max_value)
+		if is_nan(v) or is_inf(v):
+			_show()
+			return
+		var top := INF if allow_greater else max_value
+		value = clampf(snappedf(v, step) if step >= 0.01 else v, min_value, top)
 		_show()
 var edit: LineEdit
 
@@ -56,6 +63,21 @@ func _decimals() -> int:
 func _show() -> void:
 	if edit != null:
 		edit.text = ("%." + str(_decimals()) + "f") % value
+		if is_unusual():
+			edit.add_theme_color_override("font_color", SoftRange.AMBER)
+			edit.tooltip_text = usual_note()
+		else:
+			edit.remove_theme_color_override("font_color")
+			edit.tooltip_text = ""
+
+
+func is_unusual() -> bool:
+	return allow_greater and value > max_value
+
+
+## The warning shown for a value past the usual range, or "".
+func usual_note() -> String:
+	return "Past the usual range (up to %s). Kept as typed; check it is what you mean." % String.num(max_value) if is_unusual() else ""
 
 
 func _nudge(dir: float) -> void:

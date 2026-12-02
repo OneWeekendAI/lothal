@@ -86,8 +86,8 @@ static func _resolve_and_save() -> Array:
 	out.append(_t("a saved fore figure is read back, signed",
 		PayloadPart.resolve({"kind": "payload_custom", "fore_mm": 35.0})["fore_mm"] == 35.0
 		and PayloadPart.resolve({"kind": "payload_custom", "fore_mm": -12.5})["fore_mm"] == -12.5, ""))
-	out.append(_t("a corrupt fore figure is held to the sanity bound; a non-number is ignored",
-		PayloadPart.resolve({"kind": "payload_custom", "fore_mm": 1.0e9})["fore_mm"] == PayloadPart.MAX_FORE_MM
+	out.append(_t("a huge fore figure is kept as typed (limits b2: no sanity clamp); a non-number is ignored",
+		PayloadPart.resolve({"kind": "payload_custom", "fore_mm": 1.0e9})["fore_mm"] == 1.0e9
 		and PayloadPart.resolve({"kind": "payload_custom", "fore_mm": "far"})["fore_mm"] == 0.0, ""))
 	var kind_only := PayloadPart.to_saved("payload_winch", 400.0, 100.0, 70.0, 60.0, 0.0)
 	var with_fore := PayloadPart.to_saved("payload_winch", 400.0, 100.0, 70.0, 60.0, 25.0)

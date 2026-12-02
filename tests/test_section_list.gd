@@ -401,8 +401,8 @@ static func _an_impossible_warning_turns_its_row_red() -> TestResult:
 	var build := Build.from_ids(catalog, ids[0], ids[1], ids[2], ids[3], ids[4])
 	var rows := SectionRows.rows("Propulsion", build, build.warnings())
 	var row := _row(rows, &"propellers")
-	return TestResult.new("section rows: a prop that strikes the frame turns Propellers red with ⚠",
-		row.get("status") == SectionRows.BAD and str(row.get("line3")).begins_with("⚠ props exceed"),
+	return TestResult.new("section rows: a prop that strikes the frame turns Propellers amber with ⚠ (limits b2: LIMITING, not IMPOSSIBLE)",
+		row.get("status") == SectionRows.WARN and str(row.get("line3")).begins_with("⚠ props exceed"),
 		_show(row))
 
 

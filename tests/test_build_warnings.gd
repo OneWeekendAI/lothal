@@ -115,8 +115,8 @@ static func _test_geometry_that_refuses_is_impossible(catalog: PartsCatalog) -> 
 			found = entry
 
 	return TestResult.new(
-		"props that would strike the frame are impossible, not merely worth mentioning",
-		found != null and found.severity == BuildWarning.Severity.IMPOSSIBLE,
+		"props that would strike the frame are a LIMITING warning (limits b2: any part on any drone, never IMPOSSIBLE)",
+		found != null and found.severity == BuildWarning.Severity.LIMITING,
 		"prop_clearance %s" % ("absent" if found == null else BuildWarning.severity_name(found.severity))
 	)
 
@@ -422,10 +422,13 @@ static func _entry(entries: Array[BuildWarning], id: StringName) -> BuildWarning
 static func _test_the_panels_show_severity(catalog: PartsCatalog) -> Array:
 	var results: Array = []
 
-	# A build with all three severities at once: 7" props on the 5" freestyle frame (impossible),
-	# its pack's current cap and sag (limiting), and what it flies like (characteristic).
+	# A build with all three severities at once: a 20 kg payload that cannot lift (impossible), the 7" props that
+	# strike the frame (limiting since limits b2, as are its pack's current cap and sag), and what it flies like
+	# (characteristic). The 7" props used to be the IMPOSSIBLE here; a fit misfit is now a warning, so the
+	# build-can't-hover warning carries that severity instead.
 	var mixed := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
 		"prop_7x4x3", ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID)
+	mixed.set_payload_part({"kind": "payload_custom", "mass_g": 20000.0, "size_mm": [100.0, 100.0, 100.0]})
 
 	# The list Sim's removed BuildPanel fed: WarningList.show_warnings(build.warnings()) on the
 	# Build Sim flies. Severity ordering and colour are the WarningList's, so they are asserted there.

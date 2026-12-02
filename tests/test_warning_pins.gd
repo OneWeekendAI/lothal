@@ -367,8 +367,8 @@ static func _refused_drop(ds: DesignSpace, catalog: PartsCatalog, part: String, 
 		not p.is_empty() and String(p["tag"]) == want, "'%s'" % p.get("tag", "")))
 	if p.is_empty():
 		return out
-	out.append(TestResult.new("%s: blocking, the part tinted, counted as an issue" % case,
-		String(p["severity"]) == WarningPins.BLOCKING and ds.tinted_parts().has(String(p["anchor"]))
+	out.append(TestResult.new("%s: a caution (limits b2: a fit misfit is LIMITING, never blocking), not tinted, counted as an issue" % case,
+		String(p["severity"]) == WarningPins.CAUTION and not ds.tinted_parts().has(String(p["anchor"]))
 		and ds.issues_label.text == WarningPins.count_text(ds.warning_pins.size()),
 		"%s, %s, '%s'" % [p["severity"], ds.tinted_parts(), ds.issues_label.text]))
 	return out

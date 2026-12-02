@@ -341,13 +341,13 @@ func total_mass_g(build: Build) -> float:
 ## The straps the builder has chosen, or the default's mass when none has been. See `strap_mass_g`.
 ##
 ## A strap type of "" is a real choice (a velcro-only build, a printed clip) and weighs nothing; the
-## count is read clamped to 1..2 so a hand-edited file cannot weigh nine straps.
+## count is read as 1 or more (the usual top is 2; more is kept and warned about).
 func strap_row(build: Build) -> Dictionary:
 	return _row_for(build, STRAP)
 
 
 func strap_count(build: Build) -> int:
-	return clampi(roundi(float(value(STRAP_COUNT, build))), STRAP_COUNT_MIN, STRAP_COUNT_MAX)
+	return maxi(roundi(float(value(STRAP_COUNT, build))), STRAP_COUNT_MIN)
 
 
 ## The straps' total mass: one strap's catalog mass x the count. Zero with no strap fitted.

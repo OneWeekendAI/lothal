@@ -87,8 +87,10 @@ static func run() -> Array:
 	_reset(ds, home)
 	TestWarningPins._drop_on(ds, "motor_2808_1300kv", "part/motor/")
 	var misfit_tint: Array = ds.tinted_parts()
-	results.append(TestResult.new("misfit motor drop (accepted, never refused): its blocking fit warning tints a part",
-		ds.session.selection["motor"] == "motor_2808_1300kv" and not misfit_tint.is_empty(), str(misfit_tint)))
+	results.append(TestResult.new("misfit motor drop (accepted, never refused): its fit warning is a caution pin (limits b2: LIMITING, so no tint)",
+		ds.session.selection["motor"] == "motor_2808_1300kv" and misfit_tint.is_empty()
+		and ds.warning_pins.any(func(p): return String(p["warning"]) == "motor_mount" and String(p["severity"]) == WarningPins.CAUTION),
+		str(misfit_tint) + str(ds.warning_pins.size())))
 	ds.free()
 	results.append(_touching_pins())
 	results.append(_leader_through_pin())

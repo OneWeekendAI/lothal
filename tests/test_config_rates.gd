@@ -146,8 +146,8 @@ static func _nonsense_is_not_stored() -> Array:
 	var absurd := {}
 	RateSettings.set_max_rate_deg_s(absurd, 9000.0)
 	results.append(TestResult.new(
-		"and a rate beyond anything a quad flies is refused rather than stored",
-		not absurd.has(RateSettings.MAX_RATE_KEY), "config %s" % [absurd]))
+		"and a rate beyond anything a quad flies is STORED as typed (limits b2: warned about in the panel, never refused)",
+		absurd.get(RateSettings.MAX_RATE_KEY, 0.0) == 9000.0, "config %s" % [absurd]))
 
 	var ok := {}
 	RateSettings.set_max_rate_deg_s(ok, RateSettings.MAX_SETTABLE_DEG_S)

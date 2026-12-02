@@ -67,7 +67,7 @@ func _init() -> void:
 
 	_rate_field = SpinBox.new()
 	_rate_field.min_value = 0.0
-	_rate_field.max_value = RateSettings.MAX_SETTABLE_DEG_S
+	SoftRange.soften(_rate_field, RateSettings.MAX_SETTABLE_DEG_S, "This max rate")
 	_rate_field.step = 10.0
 	_rate_field.suffix = "deg/s"
 	_rate_field.value_changed.connect(_on_rate)

@@ -3222,13 +3222,13 @@ func warnings() -> Array[BuildWarning]:
 	var prop_inches: float = float(propeller["specs"]["diameter_inches"])
 	var max_prop_inches: float = float(frame["specs"]["max_prop_inches"])
 	if prop_inches > max_prop_inches:
-		out.append(BuildWarning.impossible(&"prop_clearance",
+		out.append(BuildWarning.limiting(&"prop_clearance",
 			"%s props exceed the %s's %.1f\" clearance — they would strike the frame." % [
 				propeller["name"], frame["name"], max_prop_inches],
 			{"prop_inches": prop_inches, "max_prop_inches": max_prop_inches}))
 
 	if motor.get("mount_pattern", "") != frame["specs"].get("motor_mount", ""):
-		out.append(BuildWarning.impossible(&"motor_mount",
+		out.append(BuildWarning.limiting(&"motor_mount",
 			"%s uses a %s mount; the %s is drilled %s." % [
 				motor["name"], motor.get("mount_pattern", "?"),
 				frame["name"], frame["specs"].get("motor_mount", "?")],

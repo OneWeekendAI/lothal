@@ -72,7 +72,7 @@ func _init() -> void:
 	row.add_child(caption)
 	_field = SpinBox.new()
 	_field.min_value = NO_OVERRIDE
-	_field.max_value = COUNT_MAX
+	SoftRange.soften(_field, COUNT_MAX, "This port count")
 	_field.step = 1
 	_field.value_changed.connect(_on_count_changed)
 	_field.custom_minimum_size = Vector2(96, 0)

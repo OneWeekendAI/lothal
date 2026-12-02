@@ -112,7 +112,7 @@ func fit_warnings(part_name: String, mounting: Dictionary, size_m: Vector3 = Vec
 
 	if wants != attachment:
 		if wants == BOLT:
-			out.append(BuildWarning.impossible(&"mount_attachment",
+			out.append(BuildWarning.limiting(&"mount_attachment",
 				"%s bolts through a %s pattern, and %s has nothing to bolt into — it would have to be zip-tied or trayed." % [
 					part_name, mounting.get("pattern", "?"), label],
 				{"wants": wants, "offers": attachment, "mount": label}))
@@ -120,12 +120,12 @@ func fit_warnings(part_name: String, mounting: Dictionary, size_m: Vector3 = Vec
 			# A trayed component asked of a bolt pattern or a strap. It still mounts — a camera
 			# cable-tied to a top plate is a real Saturday afternoon — so this is the same
 			# never-block rule stated for the third attachment kind rather than a new policy.
-			out.append(BuildWarning.impossible(&"mount_attachment",
+			out.append(BuildWarning.limiting(&"mount_attachment",
 				"%s sits in a bay, and %s is not one — it would have to be adapted or held on some other way." % [
 					part_name, label],
 				{"wants": wants, "offers": attachment, "mount": label}))
 		else:
-			out.append(BuildWarning.impossible(&"mount_attachment",
+			out.append(BuildWarning.limiting(&"mount_attachment",
 				"%s straps down, and %s is a bolt pattern — a strap has nothing to pass through there." % [
 					part_name, label],
 				{"wants": wants, "offers": attachment, "mount": label}))
@@ -139,7 +139,7 @@ func fit_warnings(part_name: String, mounting: Dictionary, size_m: Vector3 = Vec
 					part_name, pattern if pattern != "" else "this mount"],
 				{"mount": label, "mount_pattern": pattern}))
 		elif (wanted - pattern_m).length() > 0.0005:
-			out.append(BuildWarning.impossible(&"mount_pattern",
+			out.append(BuildWarning.limiting(&"mount_pattern",
 				"%s is drilled %s and %s is %s — it will not bolt down, and needs an adapter plate or soft mounts." % [
 					part_name, mounting.get("pattern", "?"), label, pattern],
 				{"part_pattern": str(mounting.get("pattern", "?")), "mount_pattern": pattern}))

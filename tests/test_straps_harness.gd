@@ -130,9 +130,9 @@ static func run(tree: SceneTree) -> Array:
 		var b2 := _with({Harness.STRAP: id, Harness.STRAP_COUNT: 2}).build(catalog)
 		out.append(TestResult.new("%s: two of them weigh twice" % id,
 			absf((b2.all_up_weight_g() - none_s.all_up_weight_g()) - 2.0 * mass) < 1e-6, ""))
-	out.append(TestResult.new("count is read clamped: 0 is one, 9 is two, 1.6 is two",
+	out.append(TestResult.new("count is read as 1 or more (limits b2, no top clamp): 0 is one, 9 is nine, 1.6 is two",
 		absf(_with({Harness.STRAP_COUNT: 0}).build(catalog).harness.strap_mass_g(base) - 2.5) < EPS
-		and absf(_with({Harness.STRAP_COUNT: 9}).build(catalog).harness.strap_mass_g(base) - 5.0) < EPS
+		and absf(_with({Harness.STRAP_COUNT: 9}).build(catalog).harness.strap_mass_g(base) - 22.5) < EPS
 		and absf(_with({Harness.STRAP_COUNT: 1.6}).build(catalog).harness.strap_mass_g(base) - 5.0) < EPS, ""))
 	out.append(TestResult.new("an unknown strap id weighs nothing and does not crash",
 		absf(_with({Harness.STRAP: "strap_nope"}).build(catalog).all_up_weight_g() - none_s.all_up_weight_g()) < EPS, ""))

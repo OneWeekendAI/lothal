@@ -77,7 +77,7 @@ static func judge(session: DesignSession, catalog: PartsCatalog, category: Strin
 	# listed under "fit_problems" and shown as warnings and warning pins; the swap goes through.
 	var problems: Array = []
 	for w in warnings:
-		if w.severity == BuildWarning.Severity.IMPOSSIBLE and HARD_IDS.has(w.id):
+		if HARD_IDS.has(w.id):
 			problems.append(w)
 	out["fit_problems"] = problems
 	out["ok"] = true

@@ -161,7 +161,7 @@ func _add_axis(parent: VBoxContainer, axis: int) -> void:
 		var field := SpinBox.new()
 		field.step = row["step"]
 		field.min_value = 0.0
-		field.max_value = row["max"]
+		SoftRange.soften(field, row["max"], "This gain")
 		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# The signal calls a NAMED method rather than doing the work in a lambda, because
 		# Range.value_changed does not fire for code-set values on 4.7.1 — so a test driving this

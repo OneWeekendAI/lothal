@@ -62,8 +62,8 @@ static func _catalog_file() -> Array:
 	var gimbal := PayloadPart.resolve({"kind": "payload_gimbal_camera"})
 	out.append(_t("the gimbal camera is the 150 g class", is_equal_approx(float(gimbal["mass_g"]), 150.0), str(gimbal.get("mass_g"))))
 	var big := PayloadPart.resolve({"kind": "payload_custom", "mass_g": 25000.0, "size_mm": [5000.0, 1.0, 100.0]})
-	out.append(_t("a custom payload takes up to 20 kg and its box is clamped to 5..1000 mm",
-		is_equal_approx(float(big["mass_g"]), 20000.0) and is_equal_approx(float(big["length_mm"]), 1000.0) and is_equal_approx(float(big["width_mm"]), 5.0),
+	out.append(_t("a custom payload keeps 25 kg and a 5 m box as typed (limits b2: no top clamp; only a positive-size floor of 1 mm)",
+		is_equal_approx(float(big["mass_g"]), 25000.0) and is_equal_approx(float(big["length_mm"]), 5000.0) and is_equal_approx(float(big["width_mm"]), 1.0),
 		"%s g, %s x %s mm" % [big["mass_g"], big["length_mm"], big["width_mm"]]))
 	var override := PayloadPart.resolve({"kind": "payload_winch", "mass_g": 321.0})
 	out.append(_t("a mass typed over a catalog kind wins and is marked edited; the kind's own box stays",

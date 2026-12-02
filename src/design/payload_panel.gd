@@ -58,6 +58,7 @@ func _init(p_ds: DesignSpace) -> void:
 
 	_detail.add_child(DsUi.label("Mass, g"))
 	mass_stepper = DsStepper.new(0.0, PayloadPart.MAX_MASS_G, 1.0)
+	mass_stepper.allow_greater = true
 	mass_stepper.name = "PayloadMass"
 	mass_stepper.edit.custom_minimum_size = Vector2(40, 0)
 	mass_stepper.value_changed.connect(func(_v: float) -> void: _on_edit())
@@ -160,6 +161,6 @@ func _on_edit() -> void:
 	var dims: Array = []
 	for e in dim_fields:
 		var t := (e as LineEdit).text
-		dims.append(clampf(float(t) if t.is_valid_float() else 0.0, PayloadPart.MIN_DIM_MM, PayloadPart.MAX_DIM_MM))
+		dims.append(maxf(float(t) if t.is_valid_float() else 0.0, PayloadPart.MIN_DIM_MM))
 	ds.session.set_payload(PayloadPart.to_saved(kind, mass_stepper.value, dims[0], dims[1], dims[2],
 		roundf(fore_slider.value)))

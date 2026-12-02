@@ -761,13 +761,13 @@ func apply_conditions_edit(edit: Dictionary) -> void:
 		forked.wind_speed_mps = now.wind_speed_mps
 		now = forked
 		conditions_library.select(forked.conditions_id)
-	now.wind_speed_mps = clampf(float(edit.get("wind_speed_mps", now.wind_speed_mps)), 0.0, 40.0)
+	now.wind_speed_mps = maxf(float(edit.get("wind_speed_mps", now.wind_speed_mps)), 0.0)
 	now.wind_from_deg = fposmod(float(edit.get("wind_from_deg", now.wind_from_deg)), 360.0)
-	now.gustiness_mps = clampf(float(edit.get("gustiness_mps", now.gustiness_mps)), 0.0, 10.0)
+	now.gustiness_mps = maxf(float(edit.get("gustiness_mps", now.gustiness_mps)), 0.0)
 	now.temperature_c = AirDensity.new(0.0, float(edit.get("temperature_c", now.temperature_c))).temperature_c
 	now.humidity_pct = clampf(float(edit.get("humidity_pct", now.humidity_pct)), 0.0, 100.0)
-	now.dir_sigma_deg = clampf(float(edit.get("dir_sigma_deg", now.dir_sigma_deg)), Conditions.DIR_SIGMA_AUTO, 45.0)
-	now.speed_sigma_frac = clampf(float(edit.get("speed_sigma_frac", now.speed_sigma_frac)), 0.0, 0.4)
+	now.dir_sigma_deg = maxf(float(edit.get("dir_sigma_deg", now.dir_sigma_deg)), Conditions.DIR_SIGMA_AUTO)
+	now.speed_sigma_frac = maxf(float(edit.get("speed_sigma_frac", now.speed_sigma_frac)), 0.0)
 	var here := _course_site()
 	if here != null and edit.has("elevation_m"):
 		here.elevation_m = AirDensity.new(float(edit["elevation_m"]), 0.0).elevation_m

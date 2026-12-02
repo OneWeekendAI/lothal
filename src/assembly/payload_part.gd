@@ -25,7 +25,8 @@ const CUSTOM := "payload_custom"
 ## The heaviest payload a design can name, grams. Past this the figure is a typo, not a payload: the
 ## heaviest catalog drone here carries a few kilograms, and the brief for this part is "up to 20 kg".
 const MAX_MASS_G := 20000.0
-const MIN_DIM_MM := 5.0
+## (USUAL top only: nothing clamps to it; the panel shows an amber note past it.)
+const MIN_DIM_MM := 1.0
 const MAX_DIM_MM := 1000.0
 ## Sanity bound on the SAVED fore-aft figure, mm. The place it may really take is the frame's (Build.payload_fore_limit_m),
 ## which this class cannot know; this only keeps a typo or a corrupt file from storing a kilometre.
@@ -86,7 +87,7 @@ static func resolve(saved: Dictionary) -> Dictionary:
 	}
 	var mass: Variant = saved.get("mass_g", null)
 	if mass is float or mass is int:
-		out["mass_g"] = clampf(float(mass), 0.0, MAX_MASS_G)
+		out["mass_g"] = maxf(float(mass), 0.0)
 		out["mass_edited"] = true
 	var size: Variant = saved.get("size_mm", null)
 	if size is Array and (size as Array).size() == 3:
@@ -94,13 +95,13 @@ static func resolve(saved: Dictionary) -> Dictionary:
 		for v in size:
 			ok = ok and (v is float or v is int)
 		if ok:
-			out["length_mm"] = clampf(float(size[0]), MIN_DIM_MM, MAX_DIM_MM)
-			out["width_mm"] = clampf(float(size[1]), MIN_DIM_MM, MAX_DIM_MM)
-			out["height_mm"] = clampf(float(size[2]), MIN_DIM_MM, MAX_DIM_MM)
+			out["length_mm"] = maxf(float(size[0]), MIN_DIM_MM)
+			out["width_mm"] = maxf(float(size[1]), MIN_DIM_MM)
+			out["height_mm"] = maxf(float(size[2]), MIN_DIM_MM)
 			out["size_edited"] = true
 	var fore: Variant = saved.get("fore_mm", null)
 	if fore is float or fore is int:
-		out["fore_mm"] = clampf(float(fore), -MAX_FORE_MM, MAX_FORE_MM)
+		out["fore_mm"] = float(fore) if is_finite(float(fore)) else 0.0
 	return out
 
 

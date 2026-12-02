@@ -135,7 +135,7 @@ static func _direct(catalog: PartsCatalog, sel: Dictionary) -> Build:
 
 
 static func _hard(b: Build) -> Array:
-	return b.warnings().filter(func(w): return w.severity == BuildWarning.Severity.IMPOSSIBLE and HARD.has(w.id))
+	return b.warnings().filter(func(w): return HARD.has(w.id))
 
 
 static func _fresh() -> DesignSession:

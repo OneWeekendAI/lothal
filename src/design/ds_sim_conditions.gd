@@ -54,9 +54,9 @@ func _init(p_sim: Node) -> void:
 			world_chosen.emit(_world_ids[i]))
 	c.add_child(world_list)
 	c.add_child(DsUi.section("Air"))
-	wind_speed_field = _field(c, "Wind", "m/s", 0.0, 40.0, 0.5)
+	wind_speed_field = _field(c, "Wind", "m/s", 0.0, 40.0, 0.5, true)
 	wind_from_field = _field(c, "From", "deg", 0.0, 360.0, 5.0)
-	gust_field = _field(c, "Turbulence", "m/s", 0.0, 10.0, 0.1)
+	gust_field = _field(c, "Turbulence", "m/s", 0.0, 10.0, 0.1, true)
 	temperature_field = _field(c, "Temperature", "C", AirDensity.MIN_TEMPERATURE_C, AirDensity.MAX_TEMPERATURE_C, 1.0)
 	elevation_field = _field(c, "Altitude", "m", AirDensity.MIN_ELEVATION_M, AirDensity.MAX_ELEVATION_M, 50.0)
 	humidity_field = _field(c, "Humidity", "%", 0.0, 100.0, 5.0)
@@ -64,8 +64,8 @@ func _init(p_sim: Node) -> void:
 	pressure_label.name = "Pressure"
 	c.add_child(pressure_label)
 	c.add_child(DsUi.section("Wind variation"))
-	wander_field = _field(c, "Direction wander", "deg", -1.0, 45.0, 1.0)
-	speed_var_field = _field(c, "Speed variation", "%", 0.0, 40.0, 1.0)
+	wander_field = _field(c, "Direction wander", "deg", -1.0, 45.0, 1.0, true)
+	speed_var_field = _field(c, "Speed variation", "%", 0.0, 40.0, 1.0, true)
 	var note := DsUi.label("Direction wander -1 = automatic (labelled estimate, larger in light wind).", DsUi.INK_FAINT)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(WIDTH - 40.0, 0)
@@ -83,7 +83,7 @@ func _init(p_sim: Node) -> void:
 	footer.add_child(status_label)
 
 
-func _field(column: VBoxContainer, label_text: String, suffix: String, lo: float, hi: float, step: float) -> DsStepper:
+func _field(column: VBoxContainer, label_text: String, suffix: String, lo: float, hi: float, step: float, open_top := false) -> DsStepper:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var l := DsUi.label("%s (%s)" % [label_text, suffix], DsUi.INK_MUTED)
@@ -91,6 +91,7 @@ func _field(column: VBoxContainer, label_text: String, suffix: String, lo: float
 	l.clip_text = true
 	row.add_child(l)
 	var f := DsStepper.new(lo, hi, step)
+	f.allow_greater = open_top
 	f.name = label_text.replace(" ", "")
 	f.custom_minimum_size = Vector2(130, 0)
 	f.value_changed.connect(func(_v: float) -> void:

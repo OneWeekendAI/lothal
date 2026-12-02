@@ -210,7 +210,7 @@ func _build_length_row() -> HBoxContainer:
 
 	_length_spin = SpinBox.new()
 	_length_spin.min_value = LENGTH_MIN_MM
-	_length_spin.max_value = LENGTH_MAX_MM
+	SoftRange.soften(_length_spin, LENGTH_MAX_MM, "This lead length")
 	_length_spin.step = LENGTH_STEP_MM
 	_length_spin.suffix = "mm"
 	_length_spin.custom_minimum_size = Vector2(96, 0)

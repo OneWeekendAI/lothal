@@ -39,7 +39,7 @@ func _init() -> void:
 	_count_spin = SpinBox.new()
 	_count_spin.name = "StrapCount"
 	_count_spin.min_value = Harness.STRAP_COUNT_MIN
-	_count_spin.max_value = Harness.STRAP_COUNT_MAX
+	SoftRange.soften(_count_spin, Harness.STRAP_COUNT_MAX, "This strap count")
 	_count_spin.step = 1.0
 	_count_spin.custom_minimum_size = Vector2(96, 0)
 	_count_spin.value_changed.connect(_on_count_changed)
@@ -50,7 +50,7 @@ func _init() -> void:
 	_sundries_spin = SpinBox.new()
 	_sundries_spin.name = "SundriesMass"
 	_sundries_spin.min_value = 0.0
-	_sundries_spin.max_value = Harness.SUNDRIES_MAX_G
+	SoftRange.soften(_sundries_spin, Harness.SUNDRIES_MAX_G, "These sundries")
 	_sundries_spin.step = 0.1
 	_sundries_spin.suffix = "g est."
 	_sundries_spin.custom_minimum_size = Vector2(110, 0)

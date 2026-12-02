@@ -99,7 +99,7 @@ static func _want_labels(b: Build) -> Dictionary:
 
 
 static func _hard(b: Build) -> Array:
-	return b.warnings().filter(func(w): return w.severity == BuildWarning.Severity.IMPOSSIBLE and HARD.has(w.id))
+	return b.warnings().filter(func(w): return HARD.has(w.id))
 
 
 ## The shelf's cards for the selected slot, misfits shown (they are hidden by default).
@@ -213,8 +213,8 @@ static func _test_known_misfits(ds: DesignSpace, catalog: PartsCatalog, home: Di
 		results.append(TestResult.new("choosing it applies it (policy: any part on any drone) and the verdict lists the fit problem",
 			v["ok"] and ds.session.selection[cat] == part["part_id"] and (v["warnings"] as Array).has(first)
 			and ds.session.can_undo(), str(v.get("warnings", []))))
-		results.append(TestResult.new("the fit problem shows as a blocking warning pin on the drone",
-			ds.warning_pins.any(func(pin): return String(pin["severity"]) == WarningPins.BLOCKING), ""))
+		results.append(TestResult.new("the fit problem shows as a caution warning pin on the drone (limits b2: LIMITING, not blocking)",
+			ds.warning_pins.any(func(pin): return HARD.has(StringName(pin["warning"])) and String(pin["severity"]) == WarningPins.CAUTION), ""))
 		ds.undo()
 		results.append(TestResult.new("and undo puts the old part back", ds.session.selection == home, ""))
 	return results
