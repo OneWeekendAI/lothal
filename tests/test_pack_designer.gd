@@ -120,7 +120,7 @@ static func _test_tile(catalog: PartsCatalog) -> Array:
 	named.sort()
 	var expected: Array = BEFORE_NAMES.duplicate()
 	expected.append("AddPack")
-	expected.append("MisfitToggle_battery")  # the 5"'s 1S-3S packs are other classes' (ClassFit), held back behind it
+	# (no MisfitToggle_battery any more: other classes' packs are always listed, limits batch 1)
 	expected.append("Plug")  # the selected-battery charge chip's plug button (charge_chip.gd)
 	expected.append("PayloadKind")  # the payload panel's kind picker (payload_panel.gd)
 	expected.sort()

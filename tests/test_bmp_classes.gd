@@ -46,9 +46,12 @@ const CLASS_ENVELOPE := {
 ## gaps (no part to invent), listed so the swap check says so instead of passing on nothing; a part
 ## added to the catalog makes the matching "still a gap" check fail and this table shrink.
 ## mapper (L4.4) is a gap in props only: one mapper_prop (9.4"), no other 9.4" prop fits. Its motor stopped being a gap 2026-11-10 (class seed is motor_2807_1300kv, mapper_motor_2008 is the second).
+## 2026-12-02 (limits batch 1): a part that does not MOUNT is no longer refused (it is a warning), so a motor that is
+## class-fit but drilled differently now counts as a second part: the motor list is empty, and cinelifter left the prop
+## list (mapper_prop_94x53 is class-fit and swaps). The prop gaps left are genuinely "no second class-fit prop".
 const CATALOG_GAPS := {
-	"motor": ["tiny_whoop", "toothpick", "cinelifter", "x_class"],   # heavy_lift_x8 left the list 2026-12-02: the Hobbywing X8 G2 is a second class-fit motor
-	"propeller": ["tiny_whoop", "cinelifter", "mapper", "x_class"],   # heavy_lift_x8 left the list 2026-12-02: the Hobbywing MFP 30x11 is a second class-fit prop
+	"motor": [],
+	"propeller": ["tiny_whoop", "mapper", "x_class"],
 }
 ## L4.4: classes whose GLB is a labelled STAND-IN (a byte copy of another class's), so its drawn motor count (8) is the copy's and not the build's (4).
 ## The two count checks then assert the mismatch still holds AND the file is still the copy; a real model fails that and the entry must be deleted.
