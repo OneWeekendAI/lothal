@@ -35,7 +35,7 @@ static func run() -> Array:
 	results.append(_test_resistance_matches_the_published_ohms_per_metre())
 	results.append(_test_mass_scales_with_length_and_gauge())
 	results.append(_test_table_is_monotonic_and_covers_the_range())
-	results.append(_test_unknown_gauge_refuses_rather_than_interpolating())
+	results.append(_test_off_table_gauge_is_derived())
 
 	return results
 
@@ -149,8 +149,8 @@ static func _test_table_is_monotonic_and_covers_the_range() -> TestResult:
 	var gauges := WireGauge.gauges()
 	var problems: Array[String] = []
 
-	if gauges.front() != 6 or gauges.back() != 28:
-		problems.append("range is %s..%s, want 6..28" % [gauges.front(), gauges.back()])
+	if gauges.front() != 1 or gauges.back() != 28:
+		problems.append("range is %s..%s, want 1..28" % [gauges.front(), gauges.back()])
 
 	# AWG counts DOWN as wire gets thicker, so ascending gauge number must mean falling area,
 	# falling ampacity and falling mass per metre. All three, because a typo usually hits one.
@@ -172,7 +172,7 @@ static func _test_table_is_monotonic_and_covers_the_range() -> TestResult:
 				thin, float(WireGauge.GAUGES[thin][2]), bundle_d])
 
 	return TestResult.new(
-		"the AWG table covers 6-28 and area, ampacity and mass per metre all fall as gauge rises",
+		"the AWG table covers 1-28 and area, ampacity and mass per metre all fall as gauge rises",
 		problems.is_empty(),
 		"%d gauges checked, %s" % [gauges.size(),
 			"no problems" if problems.is_empty() else "; ".join(problems)]
@@ -182,10 +182,14 @@ static func _test_table_is_monotonic_and_covers_the_range() -> TestResult:
 ## A 19 AWG lead is not a purchase. Interpolating one would put a number nobody published behind a
 ## voltage drop that reads as exact — so the table refuses, and ampacity refuses in the direction
 ## that WARNS rather than the direction that goes quiet.
-static func _test_unknown_gauge_refuses_rather_than_interpolating() -> TestResult:
-	var passed := WireGauge.resistance_ohm(19, 1.0) == 0.0
-	passed = passed and WireGauge.mass_g(19, 1.0) == 0.0
-	passed = passed and WireGauge.ampacity_a(19) == 0.0
+static func _test_off_table_gauge_is_derived() -> TestResult:
+	# LIMITS b3: an off-table gauge is no longer refused (any part, any value). It gets a labelled
+	# estimate from the AWG formula and an ampacity interpolated between its neighbours, so it warns by
+	# its own rating rather than reading as 0 A.
+	var passed := WireGauge.resistance_ohm(19, 1.0) > WireGauge.resistance_ohm(18, 1.0) \
+		and WireGauge.resistance_ohm(19, 1.0) < WireGauge.resistance_ohm(20, 1.0)
+	passed = passed and WireGauge.mass_g(19, 1.0) > 0.0
+	passed = passed and WireGauge.ampacity_a(19) < WireGauge.ampacity_a(18) and WireGauge.ampacity_a(19) > WireGauge.ampacity_a(20)
 	# Zero and negative lengths are a shorter wire, not an error — a builder dragging a length field
 	# to nothing must not get a refusal.
 	passed = passed and WireGauge.mass_g(18, 0.0) == 0.0 and WireGauge.resistance_ohm(18, -1.0) == 0.0
@@ -193,7 +197,7 @@ static func _test_unknown_gauge_refuses_rather_than_interpolating() -> TestResul
 	passed = passed and WireGauge.mass_g(18, 1.0) > 0.0 and WireGauge.ampacity_a(18) == 16.0
 
 	return TestResult.new(
-		"an off-table gauge returns nothing rather than an interpolated number, and 0 A reads as over-rating",
+		"an off-table gauge is derived (formula area, interpolated rating), not refused",
 		passed,
 		"19 AWG: R %.4f, m %.4f, I %.1f; 18 AWG: m %.2f g/m, I %.1f A" % [
 			WireGauge.resistance_ohm(19, 1.0), WireGauge.mass_g(19, 1.0), WireGauge.ampacity_a(19),

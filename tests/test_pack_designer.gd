@@ -436,9 +436,10 @@ static func _test_range(catalog: PartsCatalog) -> Array:
 	d.open_new()
 	d.set_series(20)
 	d.set_parallel(20)
-	out.append(_t("the steppers reach 14S and 6P and stop there",
-		d.design.series == 14 and d.design.parallel == 6 and d.series_label.text == "14S"
-		and d.parallel_label.text == "6P" and float(d.figures().nominal_v) > 50.0, d.series_label.text))
+	# LIMITS b3 (was "reach 14S and 6P and stop there"): 14S/6P is the usual range, not a stop.
+	out.append(_t("the steppers keep 20S and 20P as set (14S/6P is the usual range, not a stop)",
+		d.design.series == 20 and d.design.parallel == 20 and d.series_label.text == "20S"
+		and d.parallel_label.text == "20P" and float(d.figures().nominal_v) > 70.0, d.series_label.text))
 	d.free()
 	return out
 

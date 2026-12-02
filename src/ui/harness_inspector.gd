@@ -62,6 +62,7 @@ var _title: Label
 var _subtitle: Label
 var _gauge_row: HBoxContainer
 var _gauge_picker: OptionButton
+var _gauge_spin: SpinBox
 var _gauge_note: Label
 var _length_row: HBoxContainer
 var _length_spin: SpinBox
@@ -194,6 +195,18 @@ func _build_gauge_row() -> HBoxContainer:
 		_gauge_picker.add_item("%d AWG" % int(awg), int(awg))
 	_gauge_picker.item_selected.connect(_on_gauge_selected)
 	row.add_child(_gauge_picker)
+	# Any other gauge, typed: the picker lists the common ones, but WireGauge derives the figures for
+	# any integer AWG (0 and below are the aught sizes), so a typed gauge is never refused.
+	_gauge_spin = SpinBox.new()
+	_gauge_spin.name = "AnyGauge"
+	_gauge_spin.min_value = -3
+	_gauge_spin.max_value = 28
+	_gauge_spin.allow_greater = true
+	_gauge_spin.allow_lesser = true
+	_gauge_spin.step = 1
+	_gauge_spin.custom_minimum_size = Vector2(88, 0)
+	_gauge_spin.value_changed.connect(_on_gauge_typed)
+	row.add_child(_gauge_spin)
 
 	row.add_child(_default_button(func() -> void: default_restored.emit(_awg_key)))
 	return row
@@ -417,6 +430,9 @@ func show_segment(build: Build, segment: Dictionary) -> void:
 	var index := _gauge_picker.get_item_index(awg)
 	if index >= 0:
 		_gauge_picker.select(index)
+	else:
+		_gauge_picker.select(-1)
+	_gauge_spin.set_value_no_signal(awg)
 	_length_spin.set_value_no_signal(float(segment["length_mm"]))
 
 	var harness := build.harness
@@ -457,6 +473,12 @@ func _on_gauge_selected(index: int) -> void:
 	if _awg_key == "":
 		return
 	value_edited.emit(_awg_key, _gauge_picker.get_item_id(index))
+
+
+func _on_gauge_typed(value: float) -> void:
+	if _awg_key == "":
+		return
+	value_edited.emit(_awg_key, int(value))
 
 
 func _on_length_changed(value: float) -> void:

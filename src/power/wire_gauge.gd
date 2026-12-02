@@ -62,12 +62,17 @@ const STRAND_PACKING_FACTOR := 0.75
 ## of the standard table — free air, single conductor, not the far lower power-transmission column,
 ## because a motor lead is chassis wiring in the literal sense.
 ##
-## Range: 6 AWG at the heavy-lift end, 12 AWG at the 6S cinelifter end down to 28 AWG at the whoop end. Nothing in this catalog
-## needs anything outside it, and a gauge that is absent refuses (see _row) rather than being
-## interpolated into existence.
+## Range: 1 AWG at the heavy-lift end down to 28 AWG at the whoop end. A gauge outside it (or an odd
+## one) is derived from the AWG formula by _row, never refused: any part on any drone.
 const GAUGES := {
 	# 6-10 AWG: the heavy-lift mains. Areas are the standard series; ampacity is the chassis-wiring
 	# column (6: 101 A, 8: 73 A, 10: 55 A); jacket ODs are CLASS-TYPICAL silicone figures, not anchored.
+	# 1-4 AWG: the heavy-lift and big-cinelifter mains. Areas are the standard series; ampacity is the
+	# same published chassis-wiring column (4: 135 A, 2: 181 A, 1: 211 A); jacket ODs are CLASS-TYPICAL
+	# (conductor bundle plus a silicone wall), not anchored.
+	1: [42.41, 211.0, 14.2],
+	2: [33.62, 181.0, 12.6],
+	4: [21.15, 135.0, 10.3],
 	6: [13.30, 101.0, 8.6],
 	8: [8.366, 73.0, 7.1],
 	10: [5.261, 55.0, 5.9],
@@ -82,6 +87,15 @@ const GAUGES := {
 	26: [0.1288, 2.2, 1.7],
 	28: [0.0810, 1.4, 1.4],
 }
+
+## Heavier than the table's thickest row (0000 AWG is -3 in this numbering, the usual way to write the
+## "aught" sizes as integers). Published chassis-wiring ampacities; the area comes from the AWG formula
+## and the jacket from the class-typical wall below. Not offered in the picker (gauges()), but a typed
+## gauge reaches them.
+const PUBLISHED_AMPACITY_EXTRA := {0: 245.0, -1: 283.0, -2: 328.0, -3: 380.0}
+## A jacket wall for a gauge with no authored row: class-typical silicone, a labelled rough number.
+const JACKET_WALL_BASE_MM := 0.4
+const JACKET_WALL_PER_BUNDLE_MM := 0.3
 
 const MM2_PER_M2 := 1.0e6
 const KG_TO_G := 1000.0
@@ -99,7 +113,7 @@ const KG_TO_G := 1000.0
 ## nothing should get a shorter wire, not a refusal.
 static func resistance_ohm(awg: int, length_m: float) -> float:
 	var row := _row(awg)
-	if row.is_empty() or length_m <= 0.0:
+	if length_m <= 0.0:
 		return 0.0
 	return COPPER_RESISTIVITY_OHM_M * length_m / (float(row[0]) / MM2_PER_M2)
 
@@ -116,7 +130,7 @@ static func resistance_ohm(awg: int, length_m: float) -> float:
 ## pigtail mass separately for exactly that reason.
 static func mass_g(awg: int, length_m: float) -> float:
 	var row := _row(awg)
-	if row.is_empty() or length_m <= 0.0:
+	if length_m <= 0.0:
 		return 0.0
 	var area_mm2 := float(row[0])
 	var od_mm := float(row[2])
@@ -136,11 +150,10 @@ static func mass_g(awg: int, length_m: float) -> float:
 ## the two functions the header calls the public surface. PW3's ampacity check compares a segment's
 ## share of the draw against this; it does not compute a rating.
 ##
-## An unknown gauge returns 0.0, which every comparison reads as "over its rating" — the safe
-## direction for a number that decides whether to warn.
+## Any integer gauge has a rating now (see _row); a tabulated one is the published figure, the rest
+## are labelled estimates.
 static func ampacity_a(awg: int) -> float:
-	var row := _row(awg)
-	return 0.0 if row.is_empty() else float(row[1])
+	return float(_row(awg)[1])
 
 
 ## The gauges this table covers, ascending — the order a picker wants, thickest wire last.
@@ -150,7 +163,50 @@ static func gauges() -> Array:
 	return out
 
 
-## Refuses rather than interpolating. A 19 AWG lead does not exist as a purchase, and inventing a
-## row for one would put a number nobody published behind a voltage drop that reads as exact.
+## The conductor area of ANY integer gauge, from the AWG definition: d = 0.127 mm * 92^((36 - n) / 39).
+## Matches the authored rows to within their rounding (14 AWG: 2.081 mm2). Zero and negative n are the
+## aught sizes (0 = 1/0, -1 = 2/0, ...).
+static func area_mm2_formula(awg: int) -> float:
+	var d := 0.127 * pow(92.0, (36.0 - float(awg)) / 39.0)
+	return PI / 4.0 * d * d
+
+
+## One row for any integer gauge. A tabulated gauge returns its authored row untouched (so every figure
+## that was anchored stays anchored). Any other gauge (odd sizes, thinner than 28, fatter than the
+## table) gets the formula area, a published ampacity where one exists, and otherwise an ampacity and
+## jacket interpolated in log space between the neighbouring rows (extrapolated past either end from the
+## nearest two). Those figures are a labelled estimate, a gauge nobody tabulated.
 static func _row(awg: int) -> Array:
-	return GAUGES.get(awg, [])
+	if GAUGES.has(awg):
+		return GAUGES[awg]
+	var area := area_mm2_formula(awg)
+	var amp := _log_interp(awg, 1)
+	if PUBLISHED_AMPACITY_EXTRA.has(awg):
+		amp = float(PUBLISHED_AMPACITY_EXTRA[awg])
+	var bundle := sqrt(4.0 * area / STRAND_PACKING_FACTOR / PI)
+	var od := bundle + 2.0 * (JACKET_WALL_BASE_MM + JACKET_WALL_PER_BUNDLE_MM * bundle)
+	return [area, amp, od]
+
+
+## Log-space interpolation of table column `col` (1 = ampacity) against AWG, extrapolated past the ends.
+static func _log_interp(awg: int, col: int) -> float:
+	var keys := GAUGES.keys()
+	keys.sort()
+	var lo: int = keys[0]
+	var hi: int = keys[keys.size() - 1]
+	for k in keys:
+		if k <= awg:
+			lo = k
+		if k >= awg:
+			hi = k
+			break
+	if awg < keys[0]:
+		lo = keys[0]
+		hi = keys[1]
+	elif awg > keys[keys.size() - 1]:
+		lo = keys[keys.size() - 2]
+		hi = keys[keys.size() - 1]
+	var a := log(float(GAUGES[lo][col]))
+	var b := log(float(GAUGES[hi][col]))
+	var t := float(awg - lo) / float(hi - lo)
+	return exp(a + (b - a) * t)

@@ -140,7 +140,9 @@ static func run() -> Array:
 
 	var bad := PackDesign.default_design(lib)
 	bad.series = 0
-	results.append(_t("series is clamped into the shelf's range", bad.derive().nominal_v > 0.0 and
+	# LIMITS b3: S_RANGE / P_RANGE are the USUAL range now (the amber-warning threshold), not a clamp.
+	# A series of 0 is still read as 1 (a pack with no cells in a row is the one true impossibility).
+	results.append(_t("series of 0 is read as 1 cell, and the usual range is kept as the warning threshold", bad.derive().nominal_v > 0.0 and
 		PackDesign.S_RANGE == Vector2i(1, 14) and PackDesign.P_RANGE == Vector2i(1, 6), ""))
 	var big := PackDesign.default_design(lib)
 	big.series = 14
@@ -150,10 +152,12 @@ static func run() -> Array:
 	over.series = 15
 	over.parallel = 7
 	var of := over.derive()
-	results.append(_t("14S6P derives (S 1-14, P 1-6) and anything beyond is clamped to it",
+	# LIMITS b3 (was "anything beyond is clamped to 14S6P"): beyond the usual range a pack is derived as typed.
+	results.append(_t("14S6P derives, and 15S7P beyond the usual range is derived as typed, not clamped",
 		_close(float(bf.nominal_v), 14.0 * 3.7) and _close(float(bf.mah), 9000.0)
-		and int(big.to_record().specs.cells) == 14 and _close(float(of.nominal_v), float(bf.nominal_v))
-		and _close(float(of.mah), float(bf.mah)), "%s %s" % [bf.nominal_v, bf.mah]))
+		and int(big.to_record().specs.cells) == 14 and _close(float(of.nominal_v), 15.0 * 3.7)
+		and _close(float(of.mah), 7.0 * 1500.0) and int(over.to_record().specs.cells) == 15
+		and over.unusual_layout() and not big.unusual_layout(), "%s %s" % [bf.nominal_v, bf.mah]))
 	return results
 
 

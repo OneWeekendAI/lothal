@@ -291,7 +291,8 @@ static func _battery(id: String, catalog: PartsCatalog) -> Array:
 		var f: Variant = pd.figures()[k]
 		if (f is float or f is int) and (is_nan(float(f)) or is_inf(float(f))):
 			fig_ok = false
-	if DESIGNER_GAPS.has(id):
+	# CLOSED by LIMITS b3 (2026-12-02): the pack designer takes any series count, so the X8's 12S opens at 12S.
+	if DESIGNER_GAPS.has(id) and id != "heavy_lift_x8":
 		out.append(_t(p + "designer gap: the pack designer's series range stops below this class's cells (still true)",
 			pd != null and PackDesign.S_RANGE.y < int(env["cells"][0]) and cells_open == PackDesign.S_RANGE.y, "series=%d max %d" % [cells_open, PackDesign.S_RANGE.y]))
 	else:

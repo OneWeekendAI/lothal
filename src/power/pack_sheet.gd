@@ -18,7 +18,7 @@ static func compose(design: PackDesign) -> Dictionary:
 	var f := design.derive()
 	var legacy := design.is_legacy()
 	var s := _series(design)
-	var p := 1 if legacy else clampi(design.parallel, PackDesign.P_RANGE.x, PackDesign.P_RANGE.y)
+	var p := 1 if legacy else design.parallel_count()
 	var chem := design.chemistry()
 	var cell := design.cell
 	var cs: Dictionary = cell.get("specs", {})
@@ -111,7 +111,7 @@ static func to_text(design: PackDesign) -> String:
 static func _series(design: PackDesign) -> int:
 	if design.is_legacy():
 		return maxi(int(design.legacy_specs.get("cells", design.series)), 1)
-	return clampi(design.series, PackDesign.S_RANGE.x, PackDesign.S_RANGE.y)
+	return design.series_count()
 
 
 static func _wiring_order(s: int, p: int) -> Array:

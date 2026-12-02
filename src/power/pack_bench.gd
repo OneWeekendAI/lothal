@@ -231,8 +231,8 @@ static func _layout(design: PackDesign, f: Dictionary) -> Dictionary:
 		var s := maxi(int(design.legacy_specs.get("cells", 1)), 1)
 		return {"s": s, "p": 1, "r_cell": float(f.internal_r_ohm) / float(s),
 			"m_cell": float(f.mass_g) / float(s)}
-	var s2 := clampi(design.series, PackDesign.S_RANGE.x, PackDesign.S_RANGE.y)
-	var p2 := clampi(design.parallel, PackDesign.P_RANGE.x, PackDesign.P_RANGE.y)
+	var s2 := design.series_count()
+	var p2 := design.parallel_count()
 	var cs: Dictionary = design.cell.get("specs", {})
 	return {"s": s2, "p": p2, "r_cell": float(cs.get("r_mohm", 0.0)) / 1000.0,
 		"m_cell": float(cs.get("mass_g", 0.0))}

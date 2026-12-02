@@ -65,6 +65,12 @@ const SUNDRIES_G := "sundries_mass_g"
 ## The part ids, held apart from the numbers because they are resolved through the catalog and
 ## clamped by nothing, where a gauge is checked against WireGauge's table.
 const ID_KEYS := [CONNECTOR, CAPACITOR, STRAP]
+## A part the builder typed in place of a catalogue row: a connector (any rating, resistance, mass) or
+## a capacitor (any capacitance, voltage, mass). The value is a catalogue-shaped row, so everything that
+## reads connector_row()/capacitor_row() reads it unchanged. Over-rating is a warning, never a refusal.
+const CONNECTOR_CUSTOM := "connector_custom"
+const CAPACITOR_CUSTOM := "capacitor_custom"
+const CUSTOM_KEYS := [CONNECTOR_CUSTOM, CAPACITOR_CUSTOM]
 const NUMBER_KEYS := [MAIN_LEAD_AWG, MAIN_LEAD_LENGTH_MM, MOTOR_LEAD_AWG, MOTOR_LEAD_LENGTH_MM,
 	STRAP_COUNT, SUNDRIES_G]
 
@@ -229,7 +235,7 @@ static func defaults(build: Build) -> Dictionary:
 ## same mistake in a different place. A gauge the table does not carry is caught where it is READ
 ## (WireGauge refuses rather than interpolating), not here.
 func set_value(key: String, authored: Variant) -> void:
-	if not ID_KEYS.has(key) and not NUMBER_KEYS.has(key):
+	if not ID_KEYS.has(key) and not NUMBER_KEYS.has(key) and not CUSTOM_KEYS.has(key):
 		push_error("unknown harness value: %s" % key)
 		return
 	_overrides[key] = authored
@@ -274,7 +280,7 @@ func overrides() -> Dictionary:
 static func from_overrides(stored: Dictionary) -> Harness:
 	var harness := Harness.new()
 	for key in stored:
-		if ID_KEYS.has(key) or NUMBER_KEYS.has(key):
+		if ID_KEYS.has(key) or NUMBER_KEYS.has(key) or CUSTOM_KEYS.has(key):
 			harness._overrides[key] = stored[key]
 	return harness
 
@@ -322,11 +328,11 @@ func motor_lead_mass_g(build: Build) -> float:
 ## instead would make part of the length field inert, and a slider that moves a number less than it
 ## says it does is worse than one that does not exist.
 func connector_mass_g(build: Build) -> float:
-	return float(_row_for(build, CONNECTOR).get("mass_g", 0.0)) * AIRCRAFT_SIDE_SHARE
+	return float(connector_row(build).get("mass_g", 0.0)) * AIRCRAFT_SIDE_SHARE
 
 
 func capacitor_mass_g(build: Build) -> float:
-	return float(_row_for(build, CAPACITOR).get("mass_g", 0.0))
+	return float(capacitor_row(build).get("mass_g", 0.0))
 
 
 ## Everything the harness weighs. Four motor leads, not one — the count lives here so that
@@ -382,7 +388,7 @@ func origin_mass_g(build: Build) -> float:
 ## an electrolytic stands on the ESC's pads. Falls back to a 10 mm cube for a row with no published
 ## dimensions, on `Build.component_size_of`'s precedent and for its reason.
 func capacitor_size_m(build: Build) -> Vector3:
-	var specs: Dictionary = _row_for(build, CAPACITOR).get("specs", {})
+	var specs: Dictionary = capacitor_row(build).get("specs", {})
 	var diameter := float(specs.get("diameter_mm", 0.0))
 	var height := float(specs.get("height_mm", 0.0))
 	if diameter > 0.0 and height > 0.0:
@@ -466,11 +472,45 @@ static func _capacitor_for_pack(build: Build) -> String:
 ##
 ## Empty for nothing fitted, which is a real state and not an error — see `_connector_for_pack`.
 func connector_row(build: Build) -> Dictionary:
+	if _overrides.has(CONNECTOR_CUSTOM) and not _overrides.has(CONNECTOR):
+		return custom_row(_overrides[CONNECTOR_CUSTOM], "connector")
+	# A pack designed with its own plug (any rating) carries the row in its catalog block.
+	if not _overrides.has(CONNECTOR) and build.battery != null:
+		var spec: Variant = (build.battery.get("catalog", {}) as Dictionary).get("connector_spec", null)
+		if spec is Dictionary and not (spec as Dictionary).is_empty():
+			return custom_row(spec, "connector")
 	return _row_for(build, CONNECTOR)
 
 
 func capacitor_row(build: Build) -> Dictionary:
+	if _overrides.has(CAPACITOR_CUSTOM) and not _overrides.has(CAPACITOR):
+		return custom_row(_overrides[CAPACITOR_CUSTOM], "capacitor")
 	return _row_for(build, CAPACITOR)
+
+
+## A typed connector or capacitor as a catalogue-shaped row. Connector fields: family, continuous_a,
+## burst_a, contact_resistance_ohm, mass_g. Capacitor fields: capacitance_uf, voltage_v, esr_ohm,
+## diameter_mm, height_mm, mass_g. Anything missing is a plain zero (no figure typed), never a refusal.
+static func custom_row(typed: Variant, category: String) -> Dictionary:
+	var t: Dictionary = typed if typed is Dictionary else {}
+	if category == "connector":
+		var amps := float(t.get("continuous_a", 0.0))
+		return {
+			"part_id": "custom_connector", "name": String(t.get("name", "Custom connector")),
+			"category": "connector", "mass_g": float(t.get("mass_g", 0.0)),
+			"specs": {"continuous_a": amps, "burst_a": float(t.get("burst_a", amps)),
+				"contact_resistance_ohm": float(t.get("contact_resistance_ohm", 0.0)),
+				"pigtail_mass_g": 0.0},
+			"catalog": {"family": String(t.get("family", "Custom")), "shipped_on_packs": false},
+		}
+	return {
+		"part_id": "custom_capacitor", "name": String(t.get("name", "Custom capacitor")),
+		"category": "capacitor", "mass_g": float(t.get("mass_g", 0.0)),
+		"specs": {"capacitance_uf": float(t.get("capacitance_uf", 0.0)),
+			"voltage_v": float(t.get("voltage_v", 0.0)), "esr_ohm": float(t.get("esr_ohm", 0.0)),
+			"diameter_mm": float(t.get("diameter_mm", 10.0)), "height_mm": float(t.get("height_mm", 20.0))},
+		"catalog": {},
+	}
 
 
 func _row_for(build: Build, key: String) -> Dictionary:

@@ -207,10 +207,10 @@ static func _ampacity(build: Build, reading: Dictionary) -> Array[BuildWarning]:
 		if segment_a <= rating_a:
 			continue
 		var clears := gauge_that_clears(segment_a)
-		# A draw past the thickest wire the table carries. Naming no gauge is the honest answer —
-		# the fix is a second pack lead or a different aircraft, not a gauge — and inventing a row
-		# for 10 AWG so the sentence could end tidily is the thing WireGauge._row refuses.
-		var remedy := "no gauge in the table clears it, which means this segment wants more than one run of wire" \
+		# A draw past the thickest wire the picker lists. Naming no gauge is the honest answer —
+		# the fix is a second pack lead or a different aircraft, not a gauge. (A typed heavier gauge,
+		# 0 AWG and below, still gets its own rating from WireGauge.)
+		var remedy := "no listed gauge clears it, which means this segment wants more than one run of wire" \
 			if clears == 0 else "%d AWG clears it" % clears
 		out.append(BuildWarning.limiting(&"harness_ampacity",
 			"%s is %d AWG, rated %.1f A, and carries %.1f A of this build's %.0f A sustained draw — %s. It sees %.1f A on a full-throttle punch, which is a rating this table has nothing to say about. Wire over its rating gets hot and sags voltage; it does not refuse to conduct." % [

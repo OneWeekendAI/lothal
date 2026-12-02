@@ -21,8 +21,10 @@ const LEGACY_BASIS := "legacy (typed figures)"
 ## Nickel strip, solder and heat-shrink per cell. A guess, shown to the user as an estimate.
 const INTERCONNECT_WRAP_G_PER_CELL := 1.0
 
-## Series up to 14S: the Heavy Lift X8 class flies 12-14S (DroneClass `cells`). 6S fits are a
-## shelf-chip matter, not a limit here.
+## The USUAL layout range, not a limit: the Heavy Lift X8 class flies 12-14S (DroneClass `cells`).
+## Any S >= 1 and P >= 1 is derived exactly as typed (a 24S4P pack is just 96 cells); a layout past the
+## usual top is warned about (see unusual_layout()), never clamped. Only 0 or fewer cells is refused:
+## a pack with no cells in a row or no row is not a pack.
 const S_RANGE := Vector2i(1, 14)
 const P_RANGE := Vector2i(1, 6)
 
@@ -37,6 +39,10 @@ var cell: Dictionary = {}
 var series: int = 4
 var parallel: int = 1
 var connector_family: String = "XT60"
+## The plug family name for a pack with its own plug rated however its builder says (any amps,
+## contact resistance and mass): continuous_a, burst_a, contact_resistance_ohm, mass_g.
+const CUSTOM_PLUG := "Custom"
+var custom_connector: Dictionary = {}
 var lead_awg: int = 14
 var lead_length_mm: float = 100.0
 ## Non-empty only for a migrated pack: the typed specs it keeps exactly, and its typed mass.
@@ -75,9 +81,32 @@ static func default_for_pack(lib: CellLibrary, battery: Dictionary) -> PackDesig
 				best_p = np
 	var d := PackDesign.new()
 	d.cell = best
-	d.series = clampi(cells, S_RANGE.x, S_RANGE.y)
+	d.series = maxi(cells, 1)
 	d.parallel = best_p
 	return d
+
+
+## Series count as derived: at least 1 (the one true impossibility), no top.
+func series_count() -> int:
+	return maxi(series, 1)
+
+
+func parallel_count() -> int:
+	return maxi(parallel, 1)
+
+
+## A layout past the usual range: the pack is kept as typed and the designer shows an amber note.
+func unusual_layout() -> bool:
+	return series_count() > S_RANGE.y or parallel_count() > P_RANGE.y
+
+
+func unusual_layout_note() -> String:
+	var parts: Array[String] = []
+	if series_count() > S_RANGE.y:
+		parts.append("%dS is past the usual %dS" % [series_count(), S_RANGE.y])
+	if parallel_count() > P_RANGE.y:
+		parts.append("%dP is past the usual %dP" % [parallel_count(), P_RANGE.y])
+	return "" if parts.is_empty() else ", ".join(parts) + ". Kept as typed; check it is what you mean."
 
 
 func is_legacy() -> bool:
@@ -105,8 +134,8 @@ func chemistry() -> String:
 func derive() -> Dictionary:
 	if is_legacy():
 		return _derive_legacy()
-	var s := clampi(series, S_RANGE.x, S_RANGE.y)
-	var p := clampi(parallel, P_RANGE.x, P_RANGE.y)
+	var s := series_count()
+	var p := parallel_count()
 	var chem := String(cell.get("chemistry", "LiPo"))
 	var cs: Dictionary = cell.get("specs", {})
 	var n := float(s * p)
@@ -163,7 +192,7 @@ func to_record() -> Dictionary:
 	else:
 		var ah := float(f["mah"]) / 1000.0
 		specs = {
-			"cells": clampi(series, S_RANGE.x, S_RANGE.y),
+			"cells": series_count(),
 			"nominal_v": f["nominal_v"],
 			"mah": f["mah"],
 			"internal_r_ohm": f["internal_r_ohm"],
@@ -183,10 +212,15 @@ func to_record() -> Dictionary:
 	}
 	if is_legacy():
 		design["legacy"] = true
+	if connector_family == CUSTOM_PLUG:
+		design["custom_connector"] = custom_connector.duplicate(true)
 	if String(cell.get("basis", "")) == "custom" or is_legacy():
 		design["custom_cell"] = cell.duplicate(true)
 	else:
 		design["cell_id"] = String(cell.get("cell_id", ""))
+	var cat := {"cell_class": "%dS" % int(specs.get("cells", series)), "connector": connector_family}
+	if connector_family == CUSTOM_PLUG:
+		cat["connector_spec"] = custom_connector.duplicate(true)
 	return {
 		"part_id": part_id if part_id != "" else CustomParts.id_for_name(name, "battery"),
 		"name": name,
@@ -194,10 +228,7 @@ func to_record() -> Dictionary:
 		"mass_g": mass,
 		"mounting": {"attachment": "strap"},
 		"specs": specs,
-		"catalog": {
-			"cell_class": "%dS" % int(specs.get("cells", series)),
-			"connector": connector_family,
-		},
+		"catalog": cat,
 		"source": "pack designer: %s, %s figures" % [String(cell.get("name", "custom cell")), basis_label()],
 		"design": design,
 	}
@@ -213,6 +244,8 @@ static func from_record(rec: Dictionary, lib: CellLibrary) -> PackDesign:
 	d.parallel = int(block.get("parallel", 1))
 	d.lead_awg = int(block.get("lead_awg", 14))
 	d.lead_length_mm = float(block.get("lead_length_mm", 100.0))
+	if block.get("custom_connector", null) is Dictionary:
+		d.custom_connector = (block["custom_connector"] as Dictionary).duplicate(true)
 	if block.has("custom_cell"):
 		d.cell = (block["custom_cell"] as Dictionary).duplicate(true)
 	else:
@@ -261,6 +294,8 @@ func _dims_mm(cs: Dictionary, s: int, p: int) -> Vector3:
 
 
 func _connector_row() -> Dictionary:
+	if connector_family == CUSTOM_PLUG:
+		return Harness.custom_row(custom_connector, "connector")
 	if _catalog_cache == null:
 		_catalog_cache = PartsCatalog.load_default()
 	for row in _catalog_cache.list_category("connector"):

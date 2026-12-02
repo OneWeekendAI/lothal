@@ -90,6 +90,13 @@ var cell_list: ItemList
 var custom_button: Button
 var custom_box: VBoxContainer
 var series_label: Label
+## Typed counts (the +/- buttons still step by one). Past the usual range they go amber and say so.
+var series_spin: SpinBox
+var parallel_spin: SpinBox
+var layout_note := ""
+var layout_note_label: Label
+var awg_spin: SpinBox
+var plug_spins: Dictionary = {}
 var parallel_label: Label
 var connector_option: OptionButton
 var awg_option: OptionButton
@@ -325,14 +332,39 @@ func _retype_custom(chem: String) -> void:
 func set_series(n: int) -> void:
 	if _locked():
 		return
-	design.series = clampi(n, PackDesign.S_RANGE.x, PackDesign.S_RANGE.y)
+	if n < 1:
+		# The one true impossibility: a pack with no cells in a row is not a pack. Say why.
+		layout_note = "A pack needs at least 1 cell in series."
+		_refresh_layout_note()
+		return
+	design.series = n
+	_sync_layout_widgets()
 	_rederive()
 
 
 func set_parallel(n: int) -> void:
 	if _locked():
 		return
-	design.parallel = clampi(n, PackDesign.P_RANGE.x, PackDesign.P_RANGE.y)
+	if n < 1:
+		layout_note = "A pack needs at least 1 cell in parallel."
+		_refresh_layout_note()
+		return
+	design.parallel = n
+	_sync_layout_widgets()
+	_rederive()
+
+
+## A pack's own plug, rated however its builder says: continuous amps, contact resistance (mOhm per
+## contact pair as typed here, stored in ohms) and mass. Switches the plug to Custom.
+func set_custom_plug(amps: float, contact_mohm: float, mass_g: float) -> void:
+	if _locked():
+		return
+	design.connector_family = PackDesign.CUSTOM_PLUG
+	design.custom_connector = {"continuous_a": maxf(amps, 0.0), "burst_a": maxf(amps, 0.0),
+		"contact_resistance_ohm": maxf(contact_mohm, 0.0) / 1000.0, "mass_g": maxf(mass_g, 0.0),
+		"family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
+	if not _syncing:
+		_sync_widgets()
 	_rederive()
 
 
@@ -341,7 +373,8 @@ func set_wiring(connector_family: String, awg: int, length_mm: float) -> void:
 		return
 	design.connector_family = connector_family
 	design.lead_awg = awg
-	design.lead_length_mm = clampf(length_mm, 20.0, 400.0)
+	# A negative length is not a wire; anything else is kept as typed.
+	design.lead_length_mm = maxf(length_mm, 0.0)
 	if not _syncing:
 		_sync_widgets()
 	_rederive()
@@ -370,7 +403,7 @@ func _load_build() -> Build:
 
 
 func set_charge_c(c: float) -> void:
-	charge_c = clampf(c, 0.1, 10.0)
+	charge_c = maxf(c, 0.1)
 	_rederive()
 
 
@@ -710,6 +743,15 @@ func _build_left() -> Control:
 		func(): set_series(design.series - 1), func(): set_series(design.series + 1))
 	parallel_label = _add_stepper(col, "Parallel", "Parallel  (capacity)", "side by side: sets the capacity",
 		func(): set_parallel(design.parallel - 1), func(): set_parallel(design.parallel + 1))
+	series_spin = _count_spin("SeriesInput", PackDesign.S_RANGE.y, "This series count",
+		func(v: float): if not _syncing: set_series(int(v)))
+	col.add_child(_labelled("Type series", series_spin))
+	parallel_spin = _count_spin("ParallelInput", PackDesign.P_RANGE.y, "This parallel count",
+		func(v: float): if not _syncing: set_parallel(int(v)))
+	col.add_child(_labelled("Type parallel", parallel_spin))
+	layout_note_label = _faint("")
+	layout_note_label.name = "LayoutNote"
+	col.add_child(layout_note_label)
 
 	col.add_child(_spacer(LothalTheme.SPACE_1))
 	col.add_child(_section("3 · Wiring"))
@@ -719,6 +761,7 @@ func _build_left() -> Control:
 		var fam := String((row.get("catalog", {}) as Dictionary).get("family", ""))
 		if fam != "" and _connector_index(fam) < 0:
 			connector_option.add_item(fam)
+	connector_option.add_item(PackDesign.CUSTOM_PLUG)
 	connector_option.item_selected.connect(func(_i: int): if not _syncing: _wiring_changed())
 	col.add_child(_labelled("Plug", connector_option))
 	awg_option = OptionButton.new()
@@ -727,14 +770,37 @@ func _build_left() -> Control:
 		awg_option.add_item("%d AWG" % int(g), int(g))
 	awg_option.item_selected.connect(func(_i: int): if not _syncing: _wiring_changed())
 	col.add_child(_labelled("Wire", awg_option))
+	# Any integer gauge, not only the picker's: a heavier lead (0 AWG is 1/0, -1 is 2/0) or an odd size.
+	awg_spin = SpinBox.new()
+	awg_spin.name = "WireGaugeCustom"
+	awg_spin.min_value = -3
+	awg_spin.max_value = 28
+	awg_spin.allow_greater = true
+	awg_spin.allow_lesser = true
+	awg_spin.step = 1
+	awg_spin.suffix = "AWG"
+	awg_spin.value_changed.connect(func(v: float): if not _syncing: set_wiring(_current_family(), int(v), length_spin.value))
+	col.add_child(_labelled("Any gauge", awg_spin))
 	length_spin = SpinBox.new()
 	length_spin.name = "LeadLength"
-	length_spin.min_value = 20.0
-	length_spin.max_value = 400.0
+	length_spin.min_value = 0.0
+	SoftRange.soften(length_spin, 400.0, "This lead length")
 	length_spin.step = 5.0
 	length_spin.suffix = "mm"
 	length_spin.value_changed.connect(func(_v: float): if not _syncing: _wiring_changed())
 	col.add_child(_labelled("Lead length", length_spin))
+	# A plug of any rating: pick "Custom" and type it.
+	for spec in [["PlugAmps", "Plug rating", "A", 1.0, 1000.0, 1.0], ["PlugMohm", "Plug resistance", "mΩ", 0.0, 50.0, 0.1],
+			["PlugMass", "Plug mass", "g", 0.0, 100.0, 0.1]]:
+		var ps := SpinBox.new()
+		ps.name = String(spec[0])
+		ps.min_value = float(spec[3])
+		SoftRange.soften(ps, float(spec[4]), "This plug figure")
+		ps.step = float(spec[5])
+		ps.suffix = String(spec[2])
+		ps.value_changed.connect(func(_v: float): if not _syncing: _plug_changed())
+		plug_spins[String(spec[0])] = ps
+		col.add_child(_labelled(String(spec[1]), ps))
 	col.add_child(_faint("The plug's contact resistance is counted in the Power harness, not here."))
 	return scroll
 
@@ -801,7 +867,7 @@ func _build_right() -> Control:
 	amps_spin = SpinBox.new()
 	amps_spin.name = "DischargeAmps"
 	amps_spin.min_value = 0.5
-	amps_spin.max_value = 400.0
+	SoftRange.soften(amps_spin, 400.0, "This bench current")
 	amps_spin.step = 0.5
 	amps_spin.suffix = "A"
 	amps_spin.value_changed.connect(func(v: float): if not _syncing: set_discharge_mode("constant", v))
@@ -824,7 +890,7 @@ func _build_right() -> Control:
 	charge_spin = SpinBox.new()
 	charge_spin.name = "ChargeC"
 	charge_spin.min_value = 0.1
-	charge_spin.max_value = 10.0
+	SoftRange.soften(charge_spin, 10.0, "This charge rate")
 	charge_spin.step = 0.1
 	charge_spin.suffix = "C"
 	charge_spin.value_changed.connect(func(v: float): if not _syncing: set_charge_c(v))
@@ -976,9 +1042,65 @@ func _connector_index(family: String) -> int:
 	return -1
 
 
+func _current_family() -> String:
+	return connector_option.get_item_text(connector_option.selected) if connector_option.selected >= 0 else design.connector_family
+
+
 func _wiring_changed() -> void:
-	var fam := connector_option.get_item_text(connector_option.selected) if connector_option.selected >= 0 else design.connector_family
-	set_wiring(fam, awg_option.get_selected_id(), length_spin.value)
+	var awg := awg_option.get_selected_id() if awg_option.selected >= 0 else design.lead_awg
+	if _current_family() == PackDesign.CUSTOM_PLUG:
+		if design.connector_family != PackDesign.CUSTOM_PLUG and design.custom_connector.is_empty():
+			# Switching to a custom plug starts from the plug it replaces, as figures to edit.
+			var row := design._connector_row()
+			var sp: Dictionary = row.get("specs", {})
+			design.custom_connector = {"continuous_a": float(sp.get("continuous_a", 0.0)),
+				"burst_a": float(sp.get("burst_a", 0.0)),
+				"contact_resistance_ohm": float(sp.get("contact_resistance_ohm", 0.0)),
+				"mass_g": float(row.get("mass_g", 0.0)), "family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
+		elif design.connector_family == PackDesign.CUSTOM_PLUG:
+			design.custom_connector = _typed_plug()
+	set_wiring(_current_family(), awg, length_spin.value)
+
+
+func _typed_plug() -> Dictionary:
+	var amps := (plug_spins["PlugAmps"] as SpinBox).value
+	return {"continuous_a": amps, "burst_a": amps,
+		"contact_resistance_ohm": (plug_spins["PlugMohm"] as SpinBox).value / 1000.0,
+		"mass_g": (plug_spins["PlugMass"] as SpinBox).value, "family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
+
+
+func _plug_changed() -> void:
+	var t := _typed_plug()
+	set_custom_plug(float(t["continuous_a"]), float(t["contact_resistance_ohm"]) * 1000.0, float(t["mass_g"]))
+
+
+func _count_spin(spin_name: String, usual: int, what: String, on_change: Callable) -> SpinBox:
+	var sb := SpinBox.new()
+	sb.name = spin_name
+	sb.min_value = 1
+	sb.step = 1
+	SoftRange.soften(sb, float(usual), what)
+	sb.value_changed.connect(on_change)
+	return sb
+
+
+## The typed counts follow the model, and the amber note says when the layout is past the usual range.
+func _sync_layout_widgets() -> void:
+	if series_spin == null:
+		return
+	series_spin.set_value_no_signal(design.series_count())
+	parallel_spin.set_value_no_signal(design.parallel_count())
+	SoftRange.refresh(series_spin)
+	SoftRange.refresh(parallel_spin)
+	layout_note = design.unusual_layout_note()
+	_refresh_layout_note()
+
+
+func _refresh_layout_note() -> void:
+	if layout_note_label == null:
+		return
+	layout_note_label.text = layout_note
+	layout_note_label.add_theme_color_override("font_color", SoftRange.AMBER if layout_note != "" else LothalTheme.TEXT_MUTED)
 
 
 func _on_cell_picked(index: int) -> void:
@@ -1003,6 +1125,14 @@ func _sync_widgets() -> void:
 	var gi := awg_option.get_item_index(design.lead_awg)
 	if gi >= 0:
 		awg_option.select(gi)
+	else:
+		awg_option.select(-1)
+	awg_spin.set_value_no_signal(design.lead_awg)
+	_sync_layout_widgets()
+	var cc: Dictionary = design.custom_connector
+	(plug_spins["PlugAmps"] as SpinBox).set_value_no_signal(float(cc.get("continuous_a", 0.0)))
+	(plug_spins["PlugMohm"] as SpinBox).set_value_no_signal(float(cc.get("contact_resistance_ohm", 0.0)) * 1000.0)
+	(plug_spins["PlugMass"] as SpinBox).set_value_no_signal(float(cc.get("mass_g", 0.0)))
 	length_spin.set_value_no_signal(design.lead_length_mm)
 	amps_spin.set_value_no_signal(discharge_amps)
 	charge_spin.set_value_no_signal(charge_c)
@@ -1047,7 +1177,7 @@ func _fill_custom_fields() -> void:
 		var sp := SpinBox.new()
 		sp.name = "Custom" + _camel(key)
 		sp.min_value = float(f[3])
-		sp.max_value = float(f[4])
+		SoftRange.soften(sp, float(f[4]), "This cell figure")
 		sp.step = float(f[5])
 		sp.suffix = String(f[2])
 		sp.set_value_no_signal(float(cs.get(key, 0.0)))
