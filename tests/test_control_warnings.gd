@@ -378,6 +378,9 @@ static func _test_the_demand_side_counts_every_part_that_wants_a_port(
 	var non_dshot: Array[String] = []
 	var seen_protocols := 0
 	for part in catalog.list_category("esc"):
+		# The Hobbywing X8 G2's ESC is inside the motor and speaks CAN / PWM, not DShot: an integrated ESC is the one stated exception.
+		if str((part.get("catalog", {}) as Dictionary).get("board_class", "")) == "integrated":
+			continue
 		var protocol := str((part.get("catalog", {}) as Dictionary).get("protocol", ""))
 		if protocol.is_empty():
 			non_dshot.append(str(part.get("part_id", "?")))

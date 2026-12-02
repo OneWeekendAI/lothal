@@ -20,8 +20,10 @@ extends RefCounted
 
 ## Size order, smallest first. Written out rather than read from DroneClass, so a reordered table
 ## is a failure here rather than a new truth.
+## Classes whose true wheelbase equals the class drawn before them (Heavy Lift X8 and X4 are both 1200 mm).
+const TIED_SIZE := ["heavy_lift_x8"]
 const SIZE_ORDER := ["tiny_whoop", "toothpick", "sub250_35", "cinewhoop_3", "four_inch", "five_inch",
-	"six_inch", "seven_lr", "cinelifter", "mapper", "x_class", "heavy_lift_x8"]  # mapper (L4.4): 400 mm like the Cinelifter, drawn right after it
+	"six_inch", "seven_lr", "cinelifter", "mapper", "x_class", "heavy_lift_x4", "heavy_lift_x8"]  # mapper (L4.4): 400 mm like the Cinelifter, drawn right after it
 
 
 static func run() -> Array:
@@ -437,8 +439,8 @@ static func _test_sizes_are_true_and_monotonic(catalog: PartsCatalog) -> Array:
 	for i in row.size():
 		if bool(row[i]["current"]):
 			lit.append(row[i]["id"])
-		if i > 0 and STAND_IN_MODELS.has(String(row[i]["id"])):
-			# a stand-in ties the wheelbase of the class before it: equal, never smaller
+		if i > 0 and (STAND_IN_MODELS.has(String(row[i]["id"])) or TIED_SIZE.has(String(row[i]["id"]))):
+			# a stand-in, or a class drawn at the same true wheelbase (the X8 beside the X4: 1200 mm), ties the class before it: equal, never smaller
 			if not is_equal_approx(float(row[i]["diameter_px"]), float(row[i - 1]["diameter_px"])):
 				row_ok = false
 		elif i > 0 and not (float(row[i]["diameter_px"]) > float(row[i - 1]["diameter_px"])):

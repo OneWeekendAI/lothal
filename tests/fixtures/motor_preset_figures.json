@@ -27,6 +27,13 @@
 		"thrust_to_weight": 8.676003602403995,
 		"top_speed_kmh": 123.19362038977789
 	},
+	"class/heavy_lift_x4": {
+		"auw_g": 22432.3373162592,
+		"flight_time_min": 16.0470421662326,
+		"hover_throttle": 0.625296904388143,
+		"thrust_to_weight": 2.41682624272975,
+		"top_speed_kmh": 99.4767074326343
+	},
 	"class/heavy_lift_x8": {
 		"auw_g": 28422.6507927803,
 		"flight_time_min": 12.4262155462737,
@@ -180,6 +187,13 @@
 		"hover_throttle": 0.3531701375077922,
 		"thrust_to_weight": 7.193699481062955,
 		"top_speed_kmh": 108.77431625571408
+	},
+	"motor/motor_hobbywing_x8g2_kv100": {
+		"auw_g": 4113.48070846552,
+		"flight_time_min": 2.48135518850517,
+		"hover_throttle": 0.773889747367478,
+		"thrust_to_weight": 1.68889849745968,
+		"top_speed_kmh": 117.851047352489
 	},
 	"motor/motor_speedx2_2107_1960kv": {
 		"auw_g": 494.280708465516,

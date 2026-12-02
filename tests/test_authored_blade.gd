@@ -326,6 +326,10 @@ static func _test_every_catalog_prop_still_generates_its_arch() -> TestResult:
 	var worst := 0.0
 	var assumed_everywhere := true
 	for prop in props:
+		# A catalog prop that ships an authored blade (prop_hobbywing_30x11: the generated planform scaled in chord to the datasheet's C_T)
+		# is the one resolver case this check is NOT about; it is counted separately below.
+		if PropellerDocument.authored_blade_of(prop) != null:
+			continue
 		var doc := PropellerDocument.from_catalog_prop(prop)
 		var expected := PropellerDocument.generate_chord(doc.diameter_mm, doc.blades)
 		if doc.chord.size() != expected.size():
@@ -340,7 +344,7 @@ static func _test_every_catalog_prop_still_generates_its_arch() -> TestResult:
 	# ships well over a dozen propellers, and a zero here means the category name changed.
 	return TestResult.new(
 		"every shipped propeller still generates its arch, and still says the chord is assumed",
-		checked == props.size() and checked > 10 and worst == 0.0 and assumed_everywhere,
+		checked == props.size() - 1 and checked > 10 and worst == 0.0 and assumed_everywhere,
 		"%d/%d props, worst deviation %s mm, all flagged assumed %s" % [
 			checked, props.size(), str(worst), str(assumed_everywhere)])
 

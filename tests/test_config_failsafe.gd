@@ -210,6 +210,9 @@ static func _the_fields_all_three_read_exist(catalog: PartsCatalog) -> Array:
 	var all_publish := not escs.is_empty()
 	var all_dshot := true
 	for entry in escs:
+		# An integrated ESC (the Hobbywing X8 G2's, CAN / PWM) is the stated exception to DShot.
+		if str((entry.get("catalog", {}) as Dictionary).get("board_class", "")) == "integrated":
+			continue
 		var protocol := str((entry.get("catalog", {}) as Dictionary).get("protocol", ""))
 		if protocol.is_empty():
 			all_publish = false

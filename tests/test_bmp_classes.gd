@@ -39,6 +39,7 @@ const CLASS_ENVELOPE := {
 	# mapper (L4.4): typical line "4S", 9.4" props (typed again from DroneClass: the seed pack is 4S Li-ion despite its id, on the 9.4x5.3 mapper prop).
 	"mapper": {"cells": [4, 4], "prop": [9.4, 9.4]},
 	"x_class": {"cells": [8, 12], "prop": [10.0, 13.0]},
+	"heavy_lift_x4": {"cells": [12, 14], "prop": [28.0, 32.0]},
 	"heavy_lift_x8": {"cells": [12, 14], "prop": [28.0, 32.0]},
 }
 ## Classes whose catalog offers NO second class-fit part that mounts, per section. These are catalog
@@ -46,8 +47,8 @@ const CLASS_ENVELOPE := {
 ## added to the catalog makes the matching "still a gap" check fail and this table shrink.
 ## mapper (L4.4) is a gap in props only: one mapper_prop (9.4"), no other 9.4" prop fits. Its motor stopped being a gap 2026-11-10 (class seed is motor_2807_1300kv, mapper_motor_2008 is the second).
 const CATALOG_GAPS := {
-	"motor": ["tiny_whoop", "toothpick", "cinelifter", "x_class", "heavy_lift_x8"],
-	"propeller": ["tiny_whoop", "cinelifter", "mapper", "x_class", "heavy_lift_x8"],
+	"motor": ["tiny_whoop", "toothpick", "cinelifter", "x_class"],   # heavy_lift_x8 left the list 2026-12-02: the Hobbywing X8 G2 is a second class-fit motor
+	"propeller": ["tiny_whoop", "cinelifter", "mapper", "x_class"],   # heavy_lift_x8 left the list 2026-12-02: the Hobbywing MFP 30x11 is a second class-fit prop
 }
 ## L4.4: classes whose GLB is a labelled STAND-IN (a byte copy of another class's), so its drawn motor count (8) is the copy's and not the build's (4).
 ## The two count checks then assert the mismatch still holds AND the file is still the copy; a real model fails that and the entry must be deleted.

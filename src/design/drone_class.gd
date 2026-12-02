@@ -191,6 +191,25 @@ const CLASSES: Array[Dictionary] = [
 		},
 	},
 	{
+		"id": "heavy_lift_x4", "name": "Heavy Lift X4", "use": "Cargo and industrial",
+		"props": "28–32\"", "wheelbase": "1100–1300 mm", "battery": "12–14S", "auw": "20–40 kg",
+		"wheelbase_mm": 1200.0,
+		"cells": Vector2i(12,14), "prop_in": Vector2(28.0,32.0),
+		# A civil heavy-lift X4: ONE prop per arm, on top, so no coaxial loss (the Freefly Alta X layout, quad). Same 1200 mm
+		# wheelbase, 12S, 30" props and 32 Ah pack as the X8 (kept unchanged beside it). Seed: four Hobbywing X8 G2 100KV motors
+		# (integrated ESC, carried as one 4-channel part) on the Hobbywing MFP 30x11 prop, whose mass is published and whose
+		# C_T is DERIVED from the X8 G2 load table (see the prop's source). Frame = the X8 frame minus four lower motor mounts
+		# (9300 g, ESTIMATED). A quad has no motor-out margin: lose one motor and it cannot hold attitude (4 rotors, no spare).
+		# MODEL: heavy_lift_x4.glb is built by tools/blender/build_drone.py.
+		# PAYLOAD: 10 kg generic cargo, ESTIMATED; set it to 0 for the light case.
+		"seed": {
+			"frame": "heavy_lift_frame_x4_1200", "motor": "motor_hobbywing_x8g2_kv100", "propeller": "prop_hobbywing_30x11",
+			"battery": "battery_12s_32000_heavy", "esc": "esc_x8g2_integrated_4ch", "flight_controller": "fc_heavy_cube_orange",
+			"gps": "gps_heavy_cangnss", "receiver": "rx_diversity_900",
+		},
+		"payload": {"w": 0.0, "mass_g": 10000.0, "note": "ESTIMATED generic cargo block, 10 kg; no catalog part carries a payload figure"},
+	},
+	{
 		"id": "heavy_lift_x8", "name": "Heavy Lift X8", "use": "Cargo and industrial",
 		"props": "28–32\"", "wheelbase": "1100–1300 mm", "battery": "12–14S", "auw": "20–45 kg",
 		"wheelbase_mm": 1200.0,

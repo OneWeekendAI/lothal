@@ -168,6 +168,27 @@
         "protocol": "DShot600"
       },
       "source": "ESTIMATED, class-typical: eight single 80 A 12S ESCs of 250 g each = 2.0 kg (research landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5, 'estimate 250 g each'), carried as one 8-channel part like esc_x8_2x80a. In the real aircraft they sit on the arms; here the 2.0 kg is at the stack pattern, so inertia is slightly under-stated. The 80 A continuous / 100 A burst per channel follow the research's '~80 A 12S' sizing against the motor's 83 A flat-out; no product was sourced."
+    },
+    {
+      "part_id": "esc_x8g2_integrated_4ch",
+      "name": "4x X8 G2 integrated ESC (4 channels)",
+      "category": "esc",
+      "mass_g": 608.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 75.0,
+        "burst_a": 75.0,
+        "channels": 4
+      },
+      "catalog": {
+        "board_class": "integrated",
+        "cell_range": "12-14S",
+        "protocol": "CAN / PWM"
+      },
+      "source": "The Hobbywing X8 G2 has its ESC inside the motor, so the catalog (which wants an ESC part) carries it as four channels at 75 A, the motor's max current. MASS DERIVED: Hobbywing quotes 1095 g for the complete X8 G2 with 3011S props; minus 193 g (3011S) and 750 g (motor) = 152 g of ESC, x 4 = 608 g (the unit's own total is the published figure; the split is ESTIMATED because the motor mass is the supplied catalog figure). burst_a is set equal to the continuous rating because no separate burst rating was found. The mass sits at the stack pattern in the model, not on the arms, so inertia is slightly under-stated as for the X8's ESC part."
     }
   ]
 }

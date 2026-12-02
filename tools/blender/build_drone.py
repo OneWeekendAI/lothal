@@ -11,7 +11,7 @@ from math import pi, radians, sin, cos, sqrt, atan2
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 ORDER = ["tiny_whoop", "toothpick", "cinewhoop_3", "sub250_35", "four_inch",
-         "five_inch", "six_inch", "seven_lr", "cinelifter", "x_class", "heavy_lift_x8"]
+         "five_inch", "six_inch", "seven_lr", "cinelifter", "x_class", "heavy_lift_x4", "heavy_lift_x8"]
 
 
 def _args():
@@ -91,6 +91,15 @@ CFGS = {
                        arm_k=1.0, arm_t=0.0060, tube_r=0.0095, cam=1.4, cine=3.0, gear=True,
                        batt=dict(seed="battery_6s_5600", cells="6S", mah="5600", col=(0.80, 0.10, 0.10)),
                        zmin=-0.15, batt_dy=-0.030),
+    # Heavy Lift X4: the same 1200 mm frame envelope as the X8 but a QUAD, ONE motor and prop on top of each arm (frame
+    # heavy_lift_frame_x4_1200, arm 600 mm), 30" Hobbywing MFP 30x11 props, X8 G2 motors (bell about 110 mm, ESTIMATED),
+    # the same 12S 32 Ah pack, a central pod (payload plate and cinema stand-in) and TALL landing gear (gear_drop 0.060 against
+    # the X8's 0.020, ie. 216 mm below the pod): no lower motors to protect, so the gear is what holds the pod off the ground.
+    # Adjacent motor centres are 849 mm apart, 762 mm props clear each other by 87 mm.
+    "heavy_lift_x4": dict(wb=1.200, prop_d=0.762, blades=2, motor=(0.110, 0.058), frame="tube", kb=3.6,
+                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True, gear_drop=0.060,
+                          batt=dict(seed="battery_12s_32000_heavy", cells="12S", mah="32000", col=(0.10, 0.30, 0.65)),
+                          zmin=-0.60, batt_dy=-0.090),
     # Heavy Lift X8: a REAL 1200 mm coaxial X8 (frame heavy_lift_frame_x8_1200, arm 600 mm), 30" G30x10.5 props,
     # U12 II KV120 motors (bell about 126 mm, ESTIMATED), the 12S 32 Ah pack of two Tattu Plus 16 Ah. Arm tubes, motor
     # plates, body plates and pack are drawn at this size, NOT a scaled cinelifter, so the 762 mm props clear each other
@@ -1546,7 +1555,7 @@ def build_gear(root, cam_bottom):
     b = Bld("gear")
     S = MAT["carbon"]
     rs = 0.0035 * KB
-    zs = cam_bottom - 0.020 * KB
+    zs = cam_bottom - CFG.get("gear_drop", 0.020) * KB          # heavy_lift_x4 sets a taller drop
     xs = 0.060 * KB
     ys = 0.060 * KB
     for sx in (-1, 1):

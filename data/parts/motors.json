@@ -598,6 +598,39 @@
         "intended_use": "heavy lift"
       },
       "source": "T-Motor U12 II KV120 (store.tmotor.com / robotshop.com/products/tmotor-uav-brushless-motor-u12ii-kv120). PUBLISHED: KV 120, mass 778 g incl. cable (retailer), 10-14S, max power 4000 W (T-Motor sheet; a Made-in-China listing says 4560 W, sources conflict), max thrust about 20 kg (retailer, prop and voltage not stated). THRUST TABLE the model is anchored to, from the datasheet's G30x10.5 rows at 48 V, read from a garbled table because the PDF table is an image: 50% throttle ~5500 g at 14.5 A; 60% ~8800 g at 28.3 A (g/W 7.9 and 6.5, derived). max_thrust_g 20000 is the retailer's flat-out figure and max_amps 83 = 4000 W / 48 V, both ESTIMATED as a pair since the sheet's full-throttle row was not machine-read. ESTIMATED: stator 90 x 12 mm (the real stator was not found; it is sized so the formula Rm/Io and a 778 g mass agree, the product name suggests a larger stator), poles 42 (unverified), mount 50x50, bell ratios are the catalog's uniform defaults. rm_ohm 0.0457 ohm (was 0.05702 from the small-quad law) and io_a 1.44 A at 48 V is the heavy-motor law (heavy_coefficients.io_k in data/motors/standard_configs.json, anchored on the X8 G2 estimate and sanity-checked against the U8 II's 0.7 A at 18 V datasheet idle). It was 9.454 A (the small-quad law extrapolated 6x too high) before 2026-12-01, which made the model draw 8 A of idle current per motor and cut heavy-lift hover time by about a third. Both est., not the datasheet's. Research: landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2."
+    },
+    {
+      "part_id": "motor_hobbywing_x8g2_kv100",
+      "name": "Hobbywing X8 G2 KV100",
+      "category": "motor",
+      "mass_g": 750.0,
+      "mount_pattern": "50x50",
+      "specs": {
+        "kv": 100,
+        "stator_diameter_mm": 81,
+        "stator_height_mm": 20,
+        "max_thrust_g": 15006.0,
+        "max_amps": 75.0,
+        "poles": 42,
+        "bell_diameter_ratio": 1.27,
+        "bell_height_ratio": 2.6,
+        "bell_mass_fraction": 0.4,
+        "rm_ohm": 0.081,
+        "rm_esc_ohm": 0.0411,
+        "io_a": 1.554,
+        "io_voltage_v": 46.0,
+        "rm_io_basis": "est."
+      },
+      "thrust_test": {
+        "prop_id": "prop_hobbywing_30x11",
+        "voltage_v": 46.0
+      },
+      "catalog": {
+        "stator_class": "81xx",
+        "kv_class": "under 1500KV",
+        "intended_use": "heavy lift"
+      },
+      "source": "Hobbywing XRotor X8 G2 100KV (integrated motor + ESC). PUBLISHED (hobbywing.com/en/products/xrotor-x8-g2 and the X8 G2 load tables https://www.hobbywing.com/uploads/file/20251224/b217aab2fcb0d46a50093e142e80afff.pdf): KV 100, stator 81 x 20 mm, max thrust 17.5 kg (14S, MFP 30x11, 64.7 A, 4326 rpm, 3490 W), on 12S (46 V) 15.0 kg at 57.7 A and 4132 rpm. THRUST ROW the thrust_test names: 12S, 46 V, 100% throttle, 15006 g (the class is 12S; the 17.5 kg figure is the 14S row). mass_g 750 and max_amps 75 are the supplied catalog figures (Hobbywing quotes 1095 g for the complete unit including 3011S folding props, ESC included). DERIVED: rm_ohm 0.081 is the winding estimate 0.0399 ohm (the heavy-motor formula, the supplied 0.040) PLUS rm_esc_ohm 0.0411 for the integrated ESC's FETs and leads, because the catalog's ESC part carries no resistance: the 12S 100% row turns 4132 rpm at 57.7 A, and KV 100 x 46 V = 4600 rpm no-load, so the drop 468 rpm / 100 = 4.68 V over 57.7 A is 0.081 ohm all in (the 14S row would give 0.166 ohm, so the 14S bench voltage is evidently not 54 V under load; the 12S row is the one fitted). With it the model turns 4081 rpm / 14.45 kg at 46 V flat out (sheet 4132 / 15.0 kg) and 19.3 kg at 54 V (sheet 17.5 kg). ESTIMATED, not datasheet: io_a 1.554 A at 46 V (the supplied 1.5 A at 44.4 V scaled to the thrust-test voltage; heavy-motor law in data/motors/standard_configs.json, anchored on this motor), poles 42 (unverified), bell ratios the catalogue defaults. The ESC is integrated: see esc_x8g2_integrated_4ch. Research: landingpage/docs/lothal/heavy-lift-research.md."
     }
   ]
 }

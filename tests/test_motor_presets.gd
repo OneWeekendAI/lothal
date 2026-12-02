@@ -24,7 +24,7 @@ static func run() -> Array:
 	var results: Array = []
 	var cfg := MotorConfigs.load_default()
 	var motors: Array = JsonStore.read_document("res://data/parts/motors.json").get("parts", [])
-	results.append(_t("the shelf still has its 18 presets", motors.size() == 18, str(motors.size())))
+	results.append(_t("the shelf still has its 19 presets (18 + the Hobbywing X8 G2)", motors.size() == 19, str(motors.size())))
 
 	for m in motors:
 		var id := String(m["part_id"])
@@ -40,7 +40,7 @@ static func run() -> Array:
 		var d := cfg.derive_stator(float(sp["stator_diameter_mm"]), float(sp["stator_height_mm"]),
 			float(sp["kv"]), float(sp["io_voltage_v"]))
 		results.append(_t("%s: Rm and Io are the M2 formula values for its stator and KV" % id,
-			not d.is_empty() and _close(float(sp["rm_ohm"]), float(d["rm_ohm"]), 1e-3)
+			not d.is_empty() and _close(float(sp["rm_ohm"]), float(d["rm_ohm"]) + float(sp.get("rm_esc_ohm", 0.0)), 1e-3)
 			and _close(float(sp["io_a"]), float(d["io_a"]), 1e-3),
 			"Rm %s vs %s, Io %s vs %s" % [sp["rm_ohm"], d.get("rm_ohm"), sp["io_a"], d.get("io_a")]))
 		results.append(_t("%s: Io is well below the amp rating and the stall current is above it" % id,
@@ -93,8 +93,8 @@ static func run() -> Array:
 	# at 12 m/s) outweighs the added costs. Old -> new table: sim-reality plan, SR-green section.
 	var expected: Dictionary = JsonStore.read_document(MotorPresetFigures.FIXTURE)
 	var live := MotorPresetFigures.snapshot()
-	results.append(_t("the figures snapshot covers 18 presets and 12 seed builds",
-		expected.size() == 30 and live.size() == 30, "%d / %d" % [expected.size(), live.size()]))
+	results.append(_t("the figures snapshot covers 19 presets and 13 seed builds",
+		expected.size() == 32 and live.size() == 32, "%d / %d" % [expected.size(), live.size()]))
 	for key in expected:
 		var e: Dictionary = expected[key]
 		var l: Dictionary = live.get(key, {})
