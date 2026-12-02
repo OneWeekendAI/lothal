@@ -5,6 +5,7 @@ extends VBoxContainer
 var shell: PropDesigner
 var figs: Dictionary = {}
 var shaft_value: Label
+var shaft_box: SpinBox
 var refusal_label: Label
 var result_label: Label
 var stl_button: Button
@@ -25,6 +26,7 @@ func _init(p_shell: PropDesigner) -> void:
 	add_child(grid)
 	shaft_value = shell._add_stepper(self, "MakeShaft", "Shaft", "The motor shaft this prop goes on.",
 		func(): shell.step_shaft(-PropDesigner.STEP_SHAFT_MM), func(): shell.step_shaft(PropDesigner.STEP_SHAFT_MM), 90.0)
+	shaft_box = shell._add_typed(self, "MakeShaftTyped", "Shaft", PropDesigner.MIN_SHAFT_MM, PropDesigner.SHAFT_RANGE_MM.y, 0.1, " mm", shell.set_shaft_mm)
 	refusal_label = shell._faint("")
 	refusal_label.name = "MakeRefusal"
 	refusal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -57,6 +59,7 @@ func refresh() -> void:
 	_put("thinnest", "%.2f mm" % float(last.thinnest_mm), "at %d %% of radius, needs %.1f mm" % [roundi(float(last.thinnest_r_frac) * 100.0), PropExport.MIN_SECTION_MM])
 	_put("bore", "%.2f mm" % shell.bore_mm(), "%.2f mm shaft plus fit%s" % [shell.shaft_mm(), ", shaft assumed" if shell.shaft_is_assumed() else ""])
 	shaft_value.text = "%.1f mm" % shell.shaft_mm()
+	PropDesigner.sync_typed(shaft_box, shell.shaft_mm())
 	var makeable := bool(last.ok)
 	_put("hub", "%.1f mm" % (float(last.hub_radius_mm) * 2.0), "across")
 	var rho := shell.materials.density(shell.doc.material_id)

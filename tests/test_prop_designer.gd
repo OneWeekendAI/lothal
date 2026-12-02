@@ -177,19 +177,23 @@ static func _test_name(catalog: PartsCatalog, mats: FrameMaterials) -> Array:
 static func _test_limits(catalog: PartsCatalog, mats: FrameMaterials) -> Array:
 	var out: Array = []
 	var d := _designer(catalog, mats)
+	# LIMITS B4: the old ranges are the usual ones. Past the top is kept; only a true impossibility is refused.
 	d.set_blades(99)
-	out.append(_t("blades stop at the top of the range", d.doc.blades == PropDesigner.BLADES_RANGE.y))
+	out.append(_t("blades past the usual top are kept (99)", d.doc.blades == 99))
 	d.set_blades(0)
-	out.append(_t("blades stop at the bottom of the range", d.doc.blades == PropDesigner.BLADES_RANGE.x))
+	out.append(_t("0 blades is not a propeller: refused, 99 stays", d.doc.blades == 99))
+	d.set_blades(1)
+	out.append(_t("a single blade is allowed", d.doc.blades == 1))
 	d.set_pad_mm(1000.0)
 	out.append(_t("pad stops at the motor's boss height",
 		is_equal_approx(d.pad_mm, MotorMesh.max_soft_mount_m(d.motor) * 1000.0), str(d.pad_mm)))
+	d.set_hub_g(0.0)
 	d.set_hub_g(-5.0)
-	out.append(_t("hub stops at zero", d.hub_g == 0.0))
+	out.append(_t("a negative hub mass is impossible: refused, the hub stays at 0", d.hub_g == 0.0))
 	for i in 200:
 		d.step_diameter(-PropDesigner.STEP_IN)
-	out.append(_t("diameter stops at the bottom of the range",
-		is_equal_approx(d.doc.diameter_mm, PropDesigner.DIAMETER_RANGE_IN.x * PropellerDocument.INCH_TO_MM)))
+	out.append(_t("diameter stops where a prop stops existing (MIN_DIAMETER_IN), not at the usual bottom",
+		is_equal_approx(d.doc.diameter_mm, PropDesigner.MIN_DIAMETER_IN * PropellerDocument.INCH_TO_MM)))
 	out.append(_t("the smallest prop still has figures", _num(d._figs["thrust"]) >= 0.0 and (d._figs["thrust"] as Label).text != "–",
 		(d._figs["thrust"] as Label).text))
 	d.free()
@@ -425,10 +429,10 @@ static func _test_undo(catalog: PartsCatalog, mats: FrameMaterials) -> Array:
 	d.free()
 
 	d = _designer(catalog, mats)
-	d.step_diameter(100.0)
+	d.set_diameter_in(PropDesigner.MIN_DIAMETER_IN)
 	var steps := d._undo.size()
-	d.step_diameter(1.0)
-	out.append(_t("a press at the limit leaves no step", d._undo.size() == steps))
+	d.step_diameter(-PropDesigner.STEP_IN)
+	out.append(_t("a press at the impossible limit (below MIN_DIAMETER_IN) leaves no step", d._undo.size() == steps))
 	d.free()
 	return out
 

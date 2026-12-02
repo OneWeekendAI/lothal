@@ -51,17 +51,98 @@ func get_size(size: String) -> Dictionary:
 	for s in _sizes:
 		if String(s.get("size", "")) == size:
 			return s
+	# Limits policy: any stator Ø x height is a motor. A name "45x28" (mm) is built from the nearest
+	# grid rows; the grid is the sold sizes, not the possible ones.
+	var dh := parse_custom_size(size)
+	if dh != Vector2.ZERO:
+		return custom_row(dh.x, dh.y)
 	return {}
+
+
+## "45x28" -> Vector2(45, 28); ZERO for any other spelling.
+static func parse_custom_size(size: String) -> Vector2:
+	var parts := size.split("x")
+	if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
+		return Vector2.ZERO
+	var d := float(parts[0])
+	var h := float(parts[1])
+	if not is_finite(d) or not is_finite(h) or d <= 0.0 or h <= 0.0:
+		return Vector2.ZERO
+	return Vector2(d, h)
+
+
+static func custom_size_name(diameter_mm: float, height_mm: float) -> String:
+	return "%sx%s" % [String.num(snappedf(diameter_mm, 0.01), 2).rstrip("0").rstrip("."), String.num(snappedf(height_mm, 0.01), 2).rstrip("0").rstrip(".")]
+
+
+## The name a stator of this diameter and height goes by: the grid's own name when it is a grid size.
+func size_name_for(diameter_mm: float, height_mm: float) -> String:
+	for s in _sizes:
+		if is_equal_approx(float(s.stator_diameter_mm), diameter_mm) and is_equal_approx(float(s.stator_height_mm), height_mm):
+			return String(s.size)
+	return custom_size_name(diameter_mm, height_mm)
+
+
+## The grid row nearest a stator (diameter first, as the bell and mount follow it).
+func nearest_row(diameter_mm: float, height_mm: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	for s in _sizes:
+		var dist := absf(float(s.stator_diameter_mm) - diameter_mm) * 1000.0 + absf(float(s.stator_height_mm) - height_mm)
+		if dist < best_d:
+			best_d = dist
+			best = s
+	return best
+
+
+## A row for an off-grid stator: the dimensions are the typed ones, and everything that is a choice
+## (poles, io voltage, cell count, shaft and mount options) is the nearest grid row's. Any KV is open
+## (kv_range 0..inf is spelled by an empty kv_options and kv_range [0.001, 1e9]). est.
+func custom_row(diameter_mm: float, height_mm: float) -> Dictionary:
+	var near := nearest_row(diameter_mm, height_mm)
+	if near.is_empty():
+		return {}
+	var row := near.duplicate(true)
+	row["size"] = custom_size_name(diameter_mm, height_mm)
+	row["stator_diameter_mm"] = diameter_mm
+	row["stator_height_mm"] = height_mm
+	row["kv_options"] = []
+	row["kv_range"] = [0.001, 1.0e9]
+	row["custom"] = true
+	row.erase("kv_note")
+	row.erase("mount_note")
+	row.erase("heavy_note")
+	return row
+
+
+## True for a stator that is not one of the grid's sold sizes.
+func is_custom_size(size: String) -> bool:
+	return bool(get_size(size).get("custom", false))
 
 
 func kv_options(size: String) -> Array:
 	return get_size(size).get("kv_options", [])
 
 
+## The small-quad laws were fitted on stators up to BLEND_FROM_MM and the heavy ones start at
+## `heavy_coefficients.min_diameter_mm`. A stator typed between them reads a geometric blend of the two
+## (so a 45 mm motor is neither a 45 mm quad motor at 6x the idle current nor an 81 mm hollow giant).
+## Every grid size is outside the blend: nothing already on the grid moves.
+const BLEND_FROM_MM := 31.0
+
+
 func coefficient(name: String, diameter_mm: float = 0.0) -> float:
-	if diameter_mm > 0.0 and is_heavy(diameter_mm) and _heavy.has(name):
-		return float(_heavy[name].get("value", 0.0))
-	return float(_coef.get(name, {}).get("value", 0.0))
+	var small := float(_coef.get(name, {}).get("value", 0.0))
+	if diameter_mm <= 0.0 or not _heavy.has(name):
+		return small
+	var heavy := float(_heavy[name].get("value", 0.0))
+	if is_heavy(diameter_mm):
+		return heavy
+	var lim := float(_heavy.get("min_diameter_mm", {}).get("value", 0.0))
+	if lim > BLEND_FROM_MM and diameter_mm > BLEND_FROM_MM and small > 0.0 and heavy > 0.0:
+		var t := (diameter_mm - BLEND_FROM_MM) / (lim - BLEND_FROM_MM)
+		return exp(lerpf(log(small), log(heavy), t))
+	return small
 
 
 ## True for a stator the small-quad laws were never fitted on (80-100 mm heavy-lift outrunners): it reads
@@ -85,6 +166,12 @@ func pole_options(size: String) -> Array:
 	if o is Array and not (o as Array).is_empty():
 		return (o as Array).map(func(p): return int(p))
 	return [12, 14]
+
+
+## "9N12P" for the grid's counts; any other even pole count is spelled "<n>P" (the slot count is the
+## winder's choice and the model only uses the poles).
+static func config_for_poles(poles: int) -> String:
+	return String(POLE_CONFIGS.get(poles, "%dP" % poles))
 
 
 ## Stator volume in cm3: pi/4 * D^2 * H (mm -> cm3).
@@ -176,7 +263,7 @@ func derive(size: String, kv: float, poles: int = 0) -> Dictionary:
 	return {
 		"size": size,
 		"kv": kv,
-		"config": String(s.config) if p == usual_poles else String(POLE_CONFIGS.get(p, s.config)),
+		"config": String(s.config) if p == usual_poles else config_for_poles(p),
 		"poles": p,
 		"stator_volume_cm3": vol,
 		"kt": MotorModel.kt(kv),

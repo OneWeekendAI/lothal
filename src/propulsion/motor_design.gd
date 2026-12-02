@@ -4,9 +4,12 @@ extends RefCounted
 ## plus its Bell & shaft choices. Holds choices only; every figure comes from derive(), which
 ## reads MotorConfigs, so the designer and the shelf presets share one set of laws.
 ##
-## CHOICES ARE LIMITED TO THE GRID. set_kv() takes only a KV sold for the current size, and
-## set_size() moves the KV to the nearest option of the new size (and the shaft and mount to
-## that size's own options), so no combination can exist that the grid does not list.
+## LIMITS POLICY: ANY MOTOR IS ALLOWED. The grid lists the SOLD sizes, KVs, shafts and mounts: they are
+## the usual choices, not the only ones. A stator of any diameter x height ("45x28"), any KV above 0,
+## any even pole count, any shaft diameter and any mount pattern is kept as typed; the laws are
+## extrapolated from the nearest grid rows (MotorConfigs.custom_row, coefficient blend) and the designer
+## shows off-grid choices in amber. Only a true impossibility (zero or negative size, KV, shaft; odd or
+## fewer than two poles) is refused.
 
 ## The label the figures column carries: nothing here was measured.
 const BASIS := "ideal / model"
@@ -25,15 +28,26 @@ var mount := ""
 ## set_override). Empty for every grid motor, which is why no small-quad figure moves.
 var overrides: Dictionary = {}
 
-## The span each typed figure may take. These are the limits of what is physical for ANY outrunner from
-## a 0802 whoop motor to a 100 mm heavy-lift motor, not of what the grid happens to sell: the old cap
-## was the grid. mass g, Rm ohm, Io A (at the size's Io voltage), continuous max current A.
+## The USUAL span of each typed figure (a 0802 whoop motor to a 100 mm heavy-lift motor): x is the
+## smallest and y the largest value seen on a real outrunner. A figure outside it is KEPT, and the
+## designer turns its box amber. Only a value that is not a finite number above 0 is refused.
+## mass g, Rm ohm, Io A (at the size's Io voltage), continuous max current A.
 const OVERRIDE_LIMITS := {
 	"mass_g": Vector2(1.0, 5000.0),
 	"rm_ohm": Vector2(0.0005, 5.0),
 	"io_a": Vector2(0.01, 60.0),
 	"max_current_a": Vector2(1.0, 400.0),
 }
+
+
+## "Past the usual range" text for a typed figure, "" when it is inside.
+static func override_warning(key: String, value: float) -> String:
+	if not OVERRIDE_LIMITS.has(key) or value <= 0.0:
+		return ""
+	var lim: Vector2 = OVERRIDE_LIMITS[key]
+	if value < lim.x or value > lim.y:
+		return "%s of %s is outside the usual %s to %s; kept as typed." % [key, String.num(value, 4), String.num(lim.x, 4), String.num(lim.y, 4)]
+	return ""
 
 
 static func default_design(cfg: MotorConfigs) -> MotorDesign:
@@ -72,7 +86,9 @@ func set_size(cfg: MotorConfigs, p_size: String) -> bool:
 	if row.is_empty():
 		return false
 	size = p_size
-	kv = _nearest(cfg.kv_options(size), kv)
+	# A grid size moves the KV to the nearest one it is sold in; an off-grid stator has no list and keeps it.
+	if not cfg.kv_options(size).is_empty():
+		kv = _nearest(cfg.kv_options(size), kv)
 	poles = int(row.get("poles", poles))
 	var shafts := cfg.shaft_options(size)
 	if not shafts.is_empty():
@@ -83,46 +99,113 @@ func set_size(cfg: MotorConfigs, p_size: String) -> bool:
 	return true
 
 
-## One size up or down the grid (dir +1 / -1); stops at the ends.
+## One size up or down the grid (dir +1 / -1); stops at the ends. From an off-grid stator it goes to the
+## next grid size larger (or smaller) than it.
 func step_size(cfg: MotorConfigs, dir: int) -> bool:
 	var names := cfg.size_names()
 	var i := names.find(size)
+	if i < 0:
+		var cur := cfg.get_size(size)
+		if cur.is_empty():
+			return false
+		var d0 := float(cur.stator_diameter_mm)
+		var h0 := float(cur.stator_height_mm)
+		var best := -1
+		for k in names.size():
+			var r := cfg.get_size(names[k])
+			var key := float(r.stator_diameter_mm) * 1000.0 + float(r.stator_height_mm)
+			var here := d0 * 1000.0 + h0
+			if (dir > 0 and key > here and (best < 0 or key < _row_key(cfg, names[best]))) \
+					or (dir < 0 and key < here and (best < 0 or key > _row_key(cfg, names[best]))):
+				best = k
+		return best >= 0 and set_size(cfg, names[best])
 	var j := clampi(i + dir, 0, names.size() - 1)
-	if i < 0 or j == i:
+	if j == i:
 		return false
 	return set_size(cfg, names[j])
 
 
+func _row_key(cfg: MotorConfigs, n: String) -> float:
+	var r := cfg.get_size(n)
+	return float(r.stator_diameter_mm) * 1000.0 + float(r.stator_height_mm)
+
+
+## Any stator diameter x height in mm (> 0): a grid size when it is one, else an off-grid "WxH" stator
+## with the laws extrapolated. False, and no change, for a size that is not a positive finite number.
+func set_stator(cfg: MotorConfigs, diameter_mm: float, height_mm: float) -> bool:
+	if not is_finite(diameter_mm) or not is_finite(height_mm) or diameter_mm <= 0.0 or height_mm <= 0.0:
+		return false
+	return set_size(cfg, cfg.size_name_for(diameter_mm, height_mm))
+
+
+## Any KV above 0. One outside what this size is sold in is kept, and kv_is_usual() says so.
 func set_kv(cfg: MotorConfigs, p_kv: float) -> bool:
+	if not is_finite(p_kv) or p_kv <= 0.0:
+		return false
 	for o in cfg.kv_options(size):
 		if is_equal_approx(float(o), p_kv):
 			kv = float(o)
 			return true
-	# A heavy-lift size is sold in many windings: any KV inside its range is a real motor.
-	var r := cfg.kv_range(size)
-	if r != Vector2.ZERO and p_kv >= r.x and p_kv <= r.y:
-		kv = p_kv
+	kv = p_kv
+	return true
+
+
+## True when the KV is one the size is sold in (or inside its sold span); an off-grid stator has no sold list.
+func kv_is_usual(cfg: MotorConfigs) -> bool:
+	if cfg.is_custom_size(size):
 		return true
+	if _is_listed(cfg.kv_options(size), kv):
+		return true
+	var r := cfg.kv_range(size)
+	return r != Vector2.ZERO and kv >= r.x and kv <= r.y
+
+
+static func _is_listed(options: Array, v: float) -> bool:
+	for o in options:
+		if is_equal_approx(float(o), v):
+			return true
 	return false
 
 
+## Plain-words warnings for choices outside what is sold or usual; the designer prints them. Never a refusal.
+func warnings(cfg: MotorConfigs) -> PackedStringArray:
+	var out := PackedStringArray()
+	var row := cfg.get_size(size)
+	if bool(row.get("custom", false)):
+		out.append("%s mm stator is off the standard grid: figures are extrapolated from the nearest sold sizes." % size.replace("x", " x "))
+	if not kv_is_usual(cfg):
+		out.append("%d KV is not a KV this size is sold in." % int(kv))
+	if not cfg.pole_options(size).has(poles):
+		out.append("%d poles is not a count this size is sold in; no-load current follows the pole count." % poles)
+	if not cfg.shaft_options(size).is_empty() and not _is_listed(cfg.shaft_options(size), shaft_mm):
+		out.append("%s mm shaft is not one this size is sold with." % String.num(shaft_mm, 2))
+	if not cfg.mount_options(size).has(mount):
+		out.append("Mount \"%s\" is not one this size is sold with." % mount)
+	for k in overrides:
+		var w := override_warning(String(k), float(overrides[k]))
+		if w != "":
+			out.append(w)
+	return out
+
+
 ## Types a figure from the datasheet over the grid's estimate (key in OVERRIDE_LIMITS). A value of 0
-## clears it. False, and no change, for an unknown key or a value outside the physical span.
+## clears it. Any finite value above 0 is kept (outside OVERRIDE_LIMITS only warns). False, and no
+## change, for an unknown key or a value that is not a finite positive number.
 func set_override(key: String, value: float) -> bool:
 	if not OVERRIDE_LIMITS.has(key):
 		return false
 	if value == 0.0:
 		overrides.erase(key)
 		return true
-	var lim: Vector2 = OVERRIDE_LIMITS[key]
-	if not is_finite(value) or value < lim.x or value > lim.y:
+	if not is_finite(value) or value < 0.0:
 		return false
 	overrides[key] = value
 	return true
 
 
+## Any even pole count from 2 up (magnets come in N/S pairs; an odd count cannot exist).
 func set_poles(p_poles: int) -> bool:
-	if not MotorConfigs.POLE_CONFIGS.has(p_poles):
+	if p_poles < 2 or p_poles % 2 != 0:
 		return false
 	poles = p_poles
 	return true
@@ -135,23 +218,29 @@ func set_magnet(cfg: MotorConfigs, grade: String) -> bool:
 	return true
 
 
-func set_shaft(cfg: MotorConfigs, mm: float) -> bool:
-	for o in cfg.shaft_options(size):
-		if is_equal_approx(float(o), mm):
-			shaft_mm = float(o)
-			return true
-	return false
-
-
-func set_mount(cfg: MotorConfigs, pattern: String) -> bool:
-	if not cfg.mount_options(size).has(pattern):
+## Any shaft diameter above 0 mm.
+func set_shaft(_cfg: MotorConfigs, mm: float) -> bool:
+	if not is_finite(mm) or mm <= 0.0:
 		return false
-	mount = pattern
+	shaft_mm = mm
+	return true
+
+
+## Any mount pattern with at least one number in it ("30 x 30 mm, M4", "30x30"); the grid's own
+## spellings are the usual ones. False for an empty text.
+func set_mount(_cfg: MotorConfigs, pattern: String) -> bool:
+	var has_digit := false
+	for c in pattern:
+		if c >= "0" and c <= "9":
+			has_digit = true
+	if not has_digit:
+		return false
+	mount = pattern.strip_edges()
 	return true
 
 
 func config() -> String:
-	return String(MotorConfigs.POLE_CONFIGS.get(poles, ""))
+	return MotorConfigs.config_for_poles(poles)
 
 
 ## "2207 1960KV": the name a motor gets until the builder types one.
@@ -176,6 +265,7 @@ func derive(cfg: MotorConfigs) -> Dictionary:
 	f["magnet_max_c"] = cfg.magnet_max_c(magnet)
 	f["shaft_mm"] = shaft_mm
 	f["mount"] = mount
+	f["off_grid"] = bool(row.get("custom", false))
 	f["stator_diameter_mm"] = float(row.stator_diameter_mm)
 	f["stator_height_mm"] = float(row.stator_height_mm)
 	_apply_overrides(cfg, f)

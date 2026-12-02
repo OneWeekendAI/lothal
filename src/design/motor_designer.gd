@@ -58,6 +58,12 @@ var copy_button: Button
 var save_button: Button
 var save_as_button: Button
 var size_label: Label
+var stator_d_box: SpinBox
+var stator_h_box: SpinBox
+var poles_spin: SpinBox
+var shaft_spin: SpinBox
+var mount_edit: LineEdit
+var warn_label: Label
 var size_note: Label
 var kv_row: HFlowContainer
 var kv_note: Label
@@ -249,6 +255,18 @@ func set_stator(stator: String) -> bool:
 	return ok
 
 
+## Any stator diameter and height in mm (> 0): a grid size when it is one, an off-grid stator otherwise.
+func set_stator_mm(diameter_mm: float, height_mm: float) -> bool:
+	var ok := design.set_stator(cfg, diameter_mm, height_mm)
+	if ok:
+		_rederive()
+	return ok
+
+
+func _stator_typed() -> void:
+	set_stator_mm(stator_d_box.value, stator_h_box.value)
+
+
 func step_size(dir: int) -> bool:
 	var ok := design.step_size(cfg, dir)
 	if ok:
@@ -279,6 +297,11 @@ func set_magnet(grade: String) -> bool:
 	var ok := design.set_magnet(cfg, grade)
 	_rederive()
 	return ok
+
+
+## The off-grid choices the left column lists in amber (never a refusal).
+func warnings() -> PackedStringArray:
+	return design.warnings(cfg)
 
 
 func set_shaft(mm: float) -> bool:
@@ -588,6 +611,22 @@ func _build_left() -> Control:
 	size_note = _faint("")
 	size_note.name = "SizeNote"
 	col.add_child(size_note)
+	stator_d_box = SpinBox.new()
+	stator_d_box.name = "StatorDiameter"
+	stator_d_box.min_value = 0.5
+	stator_d_box.step = 0.5
+	stator_d_box.suffix = " mm"
+	SoftRange.soften(stator_d_box, 100.0, "This stator diameter")
+	stator_d_box.value_changed.connect(func(_v: float): if not _syncing: _stator_typed())
+	col.add_child(_labelled("Stator Ø", stator_d_box))
+	stator_h_box = SpinBox.new()
+	stator_h_box.name = "StatorHeight"
+	stator_h_box.min_value = 0.5
+	stator_h_box.step = 0.5
+	stator_h_box.suffix = " mm"
+	SoftRange.soften(stator_h_box, 30.0, "This stator height")
+	stator_h_box.value_changed.connect(func(_v: float): if not _syncing: _stator_typed())
+	col.add_child(_labelled("Stator height", stator_h_box))
 
 	col.add_child(_spacer(LothalTheme.SPACE_1))
 	col.add_child(_section("2 · KV"))
@@ -599,6 +638,8 @@ func _build_left() -> Control:
 	kv_spin = SpinBox.new()
 	kv_spin.name = "KVFree"
 	kv_spin.step = 1.0
+	kv_spin.min_value = 1.0
+	kv_spin.max_value = 1.0e6
 	kv_spin.suffix = "KV"
 	kv_spin.value_changed.connect(func(v: float): if not _syncing: set_kv(v))
 	kv_free_row = _labelled("Any KV", kv_spin)
@@ -612,6 +653,13 @@ func _build_left() -> Control:
 	_set_chips(poles_row, pole_opts, pole_labels, func(p): set_poles(int(p)))
 	_tag_options(poles_row, pole_opts)
 	col.add_child(_labelled("Poles", poles_row))
+	poles_spin = SpinBox.new()
+	poles_spin.name = "PolesFree"
+	poles_spin.min_value = 2
+	poles_spin.step = 2
+	poles_spin.suffix = " poles"
+	poles_spin.value_changed.connect(func(v: float): if not _syncing: set_poles(roundi(v)))
+	col.add_child(_labelled("Any poles", poles_spin))
 	magnet_row = _chip_row("Magnet", "Magnet_")
 	var grades := cfg.magnets().map(func(m): return String(m.get("grade", "")))
 	_set_chips(magnet_row, grades, grades, func(g): set_magnet(String(g)))
@@ -622,11 +670,29 @@ func _build_left() -> Control:
 	shaft_option.item_selected.connect(func(i: int):
 		if not _syncing: set_shaft(float(shaft_option.get_item_metadata(i))))
 	col.add_child(_labelled("Shaft", shaft_option))
+	shaft_spin = SpinBox.new()
+	shaft_spin.name = "ShaftFree"
+	shaft_spin.min_value = 0.1
+	shaft_spin.step = 0.1
+	shaft_spin.suffix = " mm"
+	shaft_spin.value_changed.connect(func(v: float): if not _syncing: set_shaft(v))
+	col.add_child(_labelled("Any shaft", shaft_spin))
 	mount_option = OptionButton.new()
 	mount_option.name = "Mount"
 	mount_option.item_selected.connect(func(i: int):
 		if not _syncing: set_mount(mount_option.get_item_text(i)))
 	col.add_child(_labelled("Mount", mount_option))
+	mount_edit = LineEdit.new()
+	mount_edit.name = "MountFree"
+	mount_edit.placeholder_text = "e.g. 30 x 30 mm, M4"
+	mount_edit.text_submitted.connect(func(t: String): if not _syncing: set_mount(t))
+	mount_edit.focus_exited.connect(func(): if not _syncing and mount_edit.text != design.mount: set_mount(mount_edit.text))
+	col.add_child(_labelled("Any mount", mount_edit))
+	warn_label = _faint("")
+	warn_label.name = "OffGridNote"
+	warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn_label.add_theme_color_override("font_color", SoftRange.AMBER)
+	col.add_child(warn_label)
 	col.add_child(_faint("The magnet grade sets how hot the motor may run before its magnets weaken."))
 	col.add_child(_spacer(LothalTheme.SPACE_1))
 	col.add_child(_section("4 · Datasheet figures"))
@@ -638,9 +704,9 @@ func _build_left() -> Control:
 		var sp := SpinBox.new()
 		sp.name = "Typed_" + key
 		sp.min_value = 0.0
-		sp.max_value = float(MotorDesign.OVERRIDE_LIMITS[key].y) * float(spec[3])
 		sp.step = float(spec[4])
 		sp.suffix = String(spec[2])
+		SoftRange.soften(sp, float(MotorDesign.OVERRIDE_LIMITS[key].y) * float(spec[3]), String(spec[1]))
 		sp.value_changed.connect(func(v: float): if not _syncing: set_figure(key, v / float(spec[3])))
 		typed_box.add_child(_labelled(String(spec[1]), sp))
 		typed_spins[key] = sp
@@ -860,18 +926,28 @@ func _refresh() -> void:
 		_num(float(row.stator_height_mm)), int(row.max_cells)]
 
 	var kvs := design.kv_choices(cfg)
+	sync_typed(stator_d_box, float(row.stator_diameter_mm))
+	sync_typed(stator_h_box, float(row.stator_height_mm))
+	sync_typed(poles_spin, float(design.poles))
+	sync_typed(shaft_spin, design.shaft_mm)
+	if mount_edit.text != design.mount:
+		mount_edit.text = design.mount
+	var wl := design.warnings(cfg)
+	warn_label.text = "\n".join(wl)
+	warn_label.visible = not wl.is_empty()
 	if kv_on_screen() != kvs.map(func(k): return float(k)):
 		_set_chips(kv_row, kvs, kvs.map(func(k): return str(int(k))), func(k): set_kv(float(k)))
 		_tag_options(kv_row, kvs.map(func(k): return float(k)))
 	_mark_chips(kv_row, kvs, design.kv)
-	kv_note.text = "The KV values sold for a %s." % design.size
 	var kr := cfg.kv_range(design.size)
-	kv_free_row.visible = kr != Vector2.ZERO
-	if kr != Vector2.ZERO:
-		kv_spin.min_value = kr.x
-		kv_spin.max_value = kr.y
-		kv_spin.set_value_no_signal(design.kv)
-		kv_note.text = "The KV values sold for a %s, or any KV from %d to %d." % [design.size, int(kr.x), int(kr.y)]
+	kv_free_row.visible = true
+	kv_spin.set_value_no_signal(design.kv)
+	if cfg.is_custom_size(design.size):
+		kv_note.text = "%s mm is off the grid, so no KV list: type any KV." % design.size.replace("x", " x ")
+	elif kr != Vector2.ZERO:
+		kv_note.text = "The KV values sold for a %s, or any KV from %d to %d (past that is kept, in amber)." % [design.size, int(kr.x), int(kr.y)]
+	else:
+		kv_note.text = "The KV values sold for a %s, or type any other KV." % design.size
 	var pole_opts := cfg.pole_options(design.size)
 	var pole_kids := poles_row.get_children()
 	if pole_kids.size() != pole_opts.size() or str(poles_row.get_meta("options", [])) != str(pole_opts):

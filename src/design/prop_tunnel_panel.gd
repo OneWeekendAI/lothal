@@ -46,6 +46,7 @@ var station_label: Label
 var metric_row: HFlowContainer
 var shade_row: HFlowContainer
 var rpm_value: Label
+var rpm_box: SpinBox
 var angle_value: Label
 var look_value: Label
 var details_toggle: CheckButton
@@ -76,6 +77,7 @@ func _init(p_shell: PropDesigner) -> void:
 	dots_label = _line("TunnelDots")
 	rpm_value = shell._add_stepper(self, "TunnelRpm", "Rpm", "The rpm for this sweep and the figures.",
 		func(): shell.step_rpm(-PropDesigner.STEP_RPM), func(): shell.step_rpm(PropDesigner.STEP_RPM), 90.0)
+	rpm_box = shell._add_typed(self, "TunnelRpmTyped", "Rpm", PropDesigner.MIN_RPM, PropDesigner.RPM_RANGE.y, 1.0, " rpm", shell.set_rpm)
 	angle_value = shell._add_stepper(self, "TunnelAngle", "Flow angle", "0 is straight into the disc, 90 is edgewise, past 90 is descent.",
 		func(): set_angle(angle_deg - ANGLE_STEP), func(): set_angle(angle_deg + ANGLE_STEP), 90.0)
 	look_value = shell._add_stepper(self, "TunnelLook", "Blade shows J", "Which point of the curve the blade is shaded for.",
@@ -218,6 +220,7 @@ func refresh(doc: PropellerDocument, rpm: float) -> void:
 	shell._mark_chips(metric_row, METRICS, metric)
 	shell._mark_chips(shade_row, SHADES, shade_by)
 	rpm_value.text = "%d rpm" % roundi(rpm)
+	PropDesigner.sync_typed(rpm_box, rpm)
 	angle_value.text = "%d°" % roundi(angle_deg)
 	if not result.ok:
 		look_value.text = "–"

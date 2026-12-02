@@ -205,6 +205,31 @@ func _labelled(text: String, ctl: Control) -> Control:
 	return row
 
 
+## Limits policy: a typed number row beside a stepper. `usual_hi` is the top of the usual range, not a limit:
+## a value past it is kept and the field turns amber (SoftRange). `lo` is where the number stops making sense.
+## `on_value(v)` runs only for the person typing (never for set_value_no_signal from code).
+func _add_typed(parent: Control, node_name: String, caption: String, lo: float, usual_hi: float,
+		p_step: float, suffix: String, on_value: Callable) -> SpinBox:
+	var box := SpinBox.new()
+	box.name = node_name
+	box.min_value = lo
+	box.step = p_step
+	box.suffix = suffix
+	box.select_all_on_focus = true
+	SoftRange.soften(box, usual_hi, caption)
+	box.value_changed.connect(func(v: float) -> void: if not _syncing: on_value.call(v))
+	parent.add_child(_labelled("Type " + caption.to_lower(), box))
+	return box
+
+
+## Sets a typed box from code (no signal) and refreshes its amber cue.
+static func sync_typed(box: SpinBox, v: float) -> void:
+	if box == null:
+		return
+	box.set_value_no_signal(v)
+	SoftRange.refresh(box)
+
+
 ## A "label  −  value  +" row. Returns the value label; buttons are named <title>Minus/<title>Plus.
 func _add_stepper(parent: Control, title: String, caption: String, hint: String, on_minus: Callable,
 		on_plus: Callable, value_w := 44.0) -> Label:

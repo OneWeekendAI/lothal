@@ -31,6 +31,7 @@ var mount_profile: PropellerMountProfile
 var details_box: ScrollContainer
 var figures_grid: Control
 var rpm_value: Label
+var rpm_box: SpinBox
 var heavy_value: Label
 
 
@@ -47,6 +48,7 @@ func _init(p_shell: PropDesigner) -> void:
 	warning_label.add_theme_color_override("font_color", DesignSpace.WARN_INK)
 	rpm_value = shell._add_stepper(self, "StructureRpm", "Rpm", "The rpm for these figures.",
 		func(): shell.step_rpm(-PropDesigner.STEP_RPM), func(): shell.step_rpm(PropDesigner.STEP_RPM), 90.0)
+	rpm_box = shell._add_typed(self, "StructureRpmTyped", "Rpm", PropDesigner.MIN_RPM, PropDesigner.RPM_RANGE.y, 1.0, " rpm", shell.set_rpm)
 	heavy_value = shell._add_stepper(self, "StructureHeavy", "Heavy blade", "How much heavier one blade is than the others.",
 		func(): set_heavy(heavy_mg - STEP_HEAVY_MG), func(): set_heavy(heavy_mg + STEP_HEAVY_MG), 90.0)
 	details_toggle = CheckButton.new()
@@ -102,6 +104,7 @@ func refresh() -> void:
 	var rpm := shell.rpm
 	var f := shell.figures()
 	rpm_value.text = "%d rpm" % roundi(rpm)
+	PropDesigner.sync_typed(rpm_box, rpm)
 	heavy_value.text = "%d mg" % roundi(heavy_mg)
 	details_toggle.set_pressed_no_signal(details_open)
 	_put("mass", "%.2f g" % float(f.mass_g), "solid section, with hub")

@@ -81,8 +81,9 @@ static func _test_size_limits_kv(cfg: MotorConfigs, catalog: PartsCatalog) -> Ar
 	d.set_stator("1404")
 	var moved_kv := d.design.kv
 	var accepted := d.set_kv(1960.0)
-	out.append(_t("a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is refused there",
-		ok_2207 and moved_kv == 2750.0 and not accepted and d.design.kv == 2750.0,
+	# LIMITS B4: 1960 KV is not a KV 1404 is sold in, and that is a warning (amber), not a refusal.
+	out.append(_t("a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy)",
+		ok_2207 and moved_kv == 2750.0 and accepted and d.design.kv == 1960.0 and not d.design.kv_is_usual(cfg),
 		"moved %s accepted %s now %s opts %s" % [moved_kv, accepted, d.design.kv, cfg.kv_options("1404")]))
 
 	d.set_stator("0802")
@@ -139,9 +140,12 @@ static func _test_selection_to_figures(cfg: MotorConfigs, catalog: PartsCatalog)
 	out.append(_t("a 5 mm shaft instead of 4 mm adds its steel to the mass",
 		_near(m5 - m4, want, 1e-4), "%s -> %s want +%s" % [m4, m5, want]))
 
-	var refused := not d.set_shaft(3.0) and not d.set_mount("25 x 25 mm, M3") and not d.set_poles(16)
-	out.append(_t("a shaft, mount or pole count not offered for the size is refused",
-		refused and d.design.shaft_mm == 5.0, str(d.design.shaft_mm)))
+	# LIMITS B4: the grid lists what is sold, not what can exist; only a true impossibility is refused.
+	var kept := d.set_shaft(3.0) and d.set_mount("25 x 25 mm, M3") and d.set_poles(16)
+	out.append(_t("a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy)",
+		kept and d.design.shaft_mm == 3.0 and d.design.mount == "25 x 25 mm, M3" and d.design.poles == 16 and d.warnings().size() >= 3, str(d.warnings())))
+	out.append(_t("a 0 mm shaft, an odd pole count and an empty mount are impossible and refused",
+		not d.set_shaft(0.0) and not d.set_poles(15) and not d.set_mount("") and d.design.shaft_mm == 3.0))
 
 	d.set_stator("1404")
 	var f := d.figures()

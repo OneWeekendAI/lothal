@@ -25,10 +25,20 @@ const MATERIAL_LABELS := ["PC", "PA6+GF", "PA6+CF", "PA12"]
 const VIEW_LABELS := {"iso": "3D", "front": "Front", "top": "Top", "side": "Side"}
 const FALLBACK_CLASS := "five_inch"
 const SECTION_R_FRAC := 0.7
+## LIMITS POLICY: the ranges below are the USUAL ones (what the shelf's props span). A typed or stepped value past
+## the top is kept and the field turns amber; the .x of each is where the number stops making sense and is the
+## only thing refused (MIN_* below). Physics at an unusual size stays finite or the figure says why it cannot be given.
 const DIAMETER_RANGE_IN := Vector2(1.0, 13.0)
 const PITCH_RANGE_IN := Vector2(0.5, 12.0)
 const BLADES_RANGE := Vector2i(2, 6)
 const HUB_RANGE_G := Vector2(0.0, 20.0)
+const MIN_DIAMETER_IN := 0.1
+const MIN_PITCH_IN := 0.1
+const MIN_BLADES := 1
+const MIN_THICKNESS := 0.005
+const MAX_THICKNESS := 1.0
+const MIN_RPM := 10.0
+const MIN_SHAFT_MM := 0.1
 const STEP_IN := 0.1
 const STEP_HUB_G := 0.1
 const STEP_PAD_MM := 0.5
@@ -86,6 +96,10 @@ var pitch_offer_open := false
 
 var save_button: Button
 var copy_button: Button
+var diameter_box: SpinBox
+var pitch_box: SpinBox
+var blades_box: SpinBox
+var hub_box: SpinBox
 var diameter_value: Label
 var pitch_value: Label
 var blades_value: Label
@@ -229,12 +243,15 @@ func _build_left() -> Control:
 	col.add_child(_section("1 · Size"))
 	diameter_value = _add_stepper(col, "Diameter", "Diameter", "Tip to tip",
 		func(): step_diameter(-STEP_IN), func(): step_diameter(STEP_IN), 56.0)
+	diameter_box = _add_typed(col, "DiameterTyped", "Diameter", MIN_DIAMETER_IN, DIAMETER_RANGE_IN.y, 0.1, " in", set_diameter_in)
 	pitch_value = _add_stepper(col, "Pitch", "Pitch", "Advance per turn, at the helix",
 		func(): step_pitch(-STEP_IN), func(): step_pitch(STEP_IN), 56.0)
+	pitch_box = _add_typed(col, "PitchTyped", "Pitch", MIN_PITCH_IN, PITCH_RANGE_IN.y, 0.1, " in", set_pitch_in)
 	pitch_offer = _build_pitch_offer()
 	col.add_child(pitch_offer)
 	blades_value = _add_stepper(col, "Blades", "Blades", "Identical blades on the hub",
 		func(): set_blades(doc.blades - 1), func(): set_blades(doc.blades + 1), 56.0)
+	blades_box = _add_typed(col, "BladesTyped", "Blades", float(MIN_BLADES), float(BLADES_RANGE.y), 1.0, "", func(v: float): set_blades(roundi(v)))
 	col.add_child(_spacer(LothalTheme.SPACE_2))
 	col.add_child(_section("2 · Blade"))
 	_build_blade_section(col)
@@ -242,6 +259,7 @@ func _build_left() -> Control:
 	col.add_child(_section("3 · Hub & material"))
 	hub_value = _add_stepper(col, "Hub", "Hub", "Grams of hub, added to the blades",
 		func(): set_hub_g(hub_g - STEP_HUB_G), func(): set_hub_g(hub_g + STEP_HUB_G), 56.0)
+	hub_box = _add_typed(col, "HubTyped", "Hub", HUB_RANGE_G.x, HUB_RANGE_G.y, 0.1, " g", set_hub_g)
 	pad_value = _add_stepper(col, "Pad", "Pad", "Soft mount under the motor; limited by its boss height",
 		func(): set_pad_mm(pad_mm - STEP_PAD_MM), func(): set_pad_mm(pad_mm + STEP_PAD_MM), 56.0)
 	material_row = _chip_row("MaterialRow", "Material_")
@@ -565,7 +583,14 @@ func show_tab(tab: Variant) -> void:
 
 
 func step_rpm(delta_rpm: float) -> void:
-	rpm = clampf(rpm + delta_rpm, RPM_RANGE.x, RPM_RANGE.y)
+	set_rpm(rpm + delta_rpm)
+
+
+## Any rpm from MIN_RPM up; past RPM_RANGE.y the figures say the blade would not survive it.
+func set_rpm(value: float) -> void:
+	if not is_finite(value) or value < MIN_RPM:
+		return
+	rpm = value
 	_rederive()
 
 
@@ -576,9 +601,15 @@ func set_prop_name(text: String) -> void:
 
 
 func step_diameter(delta_in: float) -> void:
+	set_diameter_in(doc.diameter_mm / PropellerDocument.INCH_TO_MM + delta_in)
+
+
+## Any diameter from MIN_DIAMETER_IN up (a 0.5 in micro prop to a 60 in lifter). False for a number that is not one.
+func set_diameter_in(value_in: float) -> bool:
+	if not is_finite(value_in) or snappedf(value_in, 0.01) < MIN_DIAMETER_IN:
+		return false
 	var before := _snapshot()
-	var inches := snappedf(doc.diameter_mm / PropellerDocument.INCH_TO_MM + delta_in, STEP_IN)
-	inches = clampf(inches, DIAMETER_RANGE_IN.x, DIAMETER_RANGE_IN.y)
+	var inches := snappedf(value_in, 0.01)
 	var new_mm := inches * PropellerDocument.INCH_TO_MM
 	if doc.chord_is_assumed:
 		doc.chord = PropellerDocument.generate_chord(new_mm, doc.blades)
@@ -588,29 +619,46 @@ func step_diameter(delta_in: float) -> void:
 		for i in range(1, doc.chord.size(), 2):
 			doc.chord[i] *= k
 	doc.diameter_mm = new_mm
+	# An assumed hub follows the size (a 40 in prop must not carry a whoop's 1.4 g boss); a typed one is the builder's.
+	if hub_assumed:
+		hub_g = default_hub_g(doc, materials)
 	_commit(before)
+	return true
 
 
 ## On a drawn twist the pitch moves no angle, so the page says that and offers the helix.
 func step_pitch(delta_in: float) -> void:
+	set_pitch_in(doc.pitch_mm / PropellerDocument.INCH_TO_MM + delta_in)
+
+
+## Any pitch from MIN_PITCH_IN up.
+func set_pitch_in(value_in: float) -> bool:
+	if not is_finite(value_in) or snappedf(value_in, 0.01) < MIN_PITCH_IN:
+		return false
 	var before := _snapshot()
-	var inches := snappedf(doc.pitch_mm / PropellerDocument.INCH_TO_MM + delta_in, STEP_IN)
-	doc.pitch_mm = clampf(inches, PITCH_RANGE_IN.x, PITCH_RANGE_IN.y) * PropellerDocument.INCH_TO_MM
+	var inches := snappedf(value_in, 0.01)
+	doc.pitch_mm = inches * PropellerDocument.INCH_TO_MM
 	pitch_offer_open = not doc.flown_twist().is_empty() and _snapshot() != before
 	_commit(before)
+	return true
 
 
+## Any blade count from 1 up; 0 or fewer is not a propeller and changes nothing.
 func set_blades(count: int) -> void:
+	if count < MIN_BLADES:
+		return
 	var before := _snapshot()
-	doc.blades = clampi(count, BLADES_RANGE.x, BLADES_RANGE.y)
+	doc.blades = count
 	if doc.chord_is_assumed:
 		doc.chord = PropellerDocument.generate_chord(doc.diameter_mm, doc.blades)
 	_commit(before)
 
 
 func set_hub_g(grams: float) -> void:
+	if not is_finite(grams) or grams < HUB_RANGE_G.x:
+		return
 	var before := _snapshot()
-	var next := clampf(snappedf(grams, STEP_HUB_G), HUB_RANGE_G.x, HUB_RANGE_G.y)
+	var next := snappedf(grams, STEP_HUB_G)
 	hub_assumed = hub_assumed and next == hub_g
 	hub_g = next
 	_commit(before)
@@ -629,8 +677,11 @@ func set_blade_material(material_id: Variant) -> void:
 
 
 func set_thickness(ratio: float) -> void:
+	var snapped_ratio := snappedf(ratio, STEP_THICKNESS)
+	if not is_finite(ratio) or snapped_ratio < MIN_THICKNESS or snapped_ratio > MAX_THICKNESS:
+		return
 	var before := _snapshot()
-	doc.thickness_ratio = clampf(snappedf(ratio, STEP_THICKNESS), THICKNESS_RANGE.x, THICKNESS_RANGE.y)
+	doc.thickness_ratio = snapped_ratio
 	_commit(before)
 
 
@@ -821,7 +872,14 @@ static func assumed_shaft_mm(p_motor: Dictionary) -> float:
 
 
 func step_shaft(delta_mm: float) -> void:
-	shaft_set_mm = clampf(snappedf(shaft_mm() + delta_mm, STEP_SHAFT_MM), SHAFT_RANGE_MM.x, SHAFT_RANGE_MM.y)
+	set_shaft_mm(shaft_mm() + delta_mm)
+
+
+## Any shaft from MIN_SHAFT_MM up (a 1 mm micro motor to a 20 mm heavy one).
+func set_shaft_mm(value: float) -> void:
+	if not is_finite(value) or snappedf(value, 0.01) < MIN_SHAFT_MM:
+		return
+	shaft_set_mm = snappedf(value, 0.01)
 	_rederive()
 
 
@@ -1014,6 +1072,10 @@ func _rederive() -> void:
 	blades_value.text = str(doc.blades)
 	hub_value.text = ("~%.1f g" if hub_assumed else "%.1f g") % hub_g
 	pad_value.text = "%.1f mm" % pad_mm
+	sync_typed(diameter_box, inches)
+	sync_typed(pitch_box, doc.pitch_mm / PropellerDocument.INCH_TO_MM)
+	sync_typed(blades_box, float(doc.blades))
+	sync_typed(hub_box, hub_g)
 	_mark_chips(material_row, MATERIALS, doc.material_id)
 	var material_name := String(materials.get_material(doc.material_id).get("name", doc.material_id))
 	summary_label.text = "%s, from %s. %s%s" % [doc.name if doc.name != "" else "Unnamed prop", source_name,
