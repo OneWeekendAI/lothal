@@ -216,6 +216,9 @@ static func _the_fields_all_three_read_exist(catalog: PartsCatalog) -> Array:
 		var protocol := str((entry.get("catalog", {}) as Dictionary).get("protocol", ""))
 		if protocol.is_empty():
 			all_publish = false
+		# LIMITS b5: the Hobbywing H200A heavy-lift ESCs publish CAN, a second stated exception (they still publish a protocol).
+		if protocol.to_upper().begins_with("CAN"):
+			continue
 		if not protocol.to_lower().begins_with(ControlPlausibility.DSHOT_PREFIX):
 			all_dshot = false
 	results.append(TestResult.new(

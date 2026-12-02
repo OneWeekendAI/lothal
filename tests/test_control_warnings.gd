@@ -386,6 +386,9 @@ static func _test_the_demand_side_counts_every_part_that_wants_a_port(
 			non_dshot.append(str(part.get("part_id", "?")))
 			continue
 		seen_protocols += 1
+		# LIMITS b5: the Hobbywing H200A heavy-lift ESCs publish CAN, a second stated exception beside the X8 G2's integrated one.
+		if protocol.to_upper().begins_with("CAN"):
+			continue
 		if not protocol.to_lower().begins_with("dshot"):
 			non_dshot.append(str(part.get("part_id", "?")))
 
