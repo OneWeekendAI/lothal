@@ -76,8 +76,12 @@ static func delete(path: String) -> void:
 		attempt += 1
 		target = "%s/%s-%d.%s" % [trash, path.get_file().get_basename(), attempt,
 			path.get_file().get_extension()]
+	var project_name := ProjectContainer.read_name(path)
 	if DirAccess.rename_absolute(path, target) != OK:
 		push_warning("could not move %s to the trash" % path)
+		return
+	# Where it came from and when, so Recently deleted can restore it and date it.
+	ProjectTrash.write_meta(target, path, project_name)
 
 
 ## What "New drone" starts from.

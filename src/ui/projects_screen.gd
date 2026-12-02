@@ -32,6 +32,8 @@ const MORE_WIDTH := 32
 ## The longest strings `ProjectChip.relative_time` can produce (weeks have no ceiling, three
 ## digits is two years); the EDITED column is sized to the widest of them in the real mono font.
 const EDITED_LONGEST := ["just now", "59m ago", "23h ago", "yesterday", "6 days ago", "last week", "999 weeks ago"]
+## The tick column's width in select mode.
+const SELECT_WIDTH := 28
 const MENU_RENAME := 0
 const MENU_REVEAL := 1
 const MENU_DELETE := 2
@@ -59,7 +61,16 @@ var _prev: Button
 var _next: Button
 var _empty_label: Label
 var _confirm: ConfirmationDialog
-var _pending_path := ""
+var _pending_paths: Array = []
+var _select_mode := false
+## Paths ticked in select mode.
+var selected: Dictionary = {}
+var _select_btn: Button
+var _delete_sel_btn: Button
+var _head_inset: MarginContainer
+var _table_panel: Control
+var trash_view: ProjectsTrashView
+var _trash_btn: Button
 var _menu: PopupMenu
 var _menu_path := ""
 var _menu_name := ""
@@ -102,7 +113,13 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	split.add_theme_constant_override("separation", LothalTheme.SPACE_4)
 	body.add_child(split)
 	split.add_child(_build_new_panel())
-	split.add_child(_build_table())
+	_table_panel = _build_table()
+	split.add_child(_table_panel)
+	trash_view = ProjectsTrashView.new()
+	trash_view.visible = false
+	trash_view.back_requested.connect(hide_trash)
+	trash_view.restored.connect(func(_p: String) -> void: refresh())
+	split.add_child(trash_view)
 
 
 func _build_header() -> Control:
@@ -171,6 +188,14 @@ func _build_new_panel() -> Control:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
 
+	_trash_btn = Button.new()
+	_trash_btn.name = "RecentlyDeleted"
+	_trash_btn.text = "Recently deleted"
+	_style_button(_trash_btn, false)
+	_trash_btn.custom_minimum_size = Vector2(0, 36)
+	_trash_btn.pressed.connect(show_trash)
+	box.add_child(_trash_btn)
+
 	var open_button := Button.new()
 	open_button.name = "OpenFile"
 	open_button.text = "Open file…"
@@ -209,11 +234,24 @@ func _build_table() -> Control:
 	_sort.add_item("Sort: name", SORT_NAME)
 	_sort.item_selected.connect(func(_i: int) -> void: _page = 0; _render())
 	bar.add_child(_sort)
+	_delete_sel_btn = Button.new()
+	_delete_sel_btn.name = "DeleteSelected"
+	_style_button(_delete_sel_btn, false)
+	_delete_sel_btn.visible = false
+	_delete_sel_btn.pressed.connect(func() -> void: request_delete_selected())
+	bar.add_child(_delete_sel_btn)
+	_select_btn = Button.new()
+	_select_btn.name = "Select"
+	_select_btn.text = "Select"
+	_style_button(_select_btn, false)
+	_select_btn.pressed.connect(func() -> void: set_select_mode(not _select_mode))
+	bar.add_child(_select_btn)
 
 	var head_inset := MarginContainer.new()
 	head_inset.add_theme_constant_override("margin_left", LothalTheme.SPACE_2)
 	head_inset.add_theme_constant_override("margin_right", LothalTheme.SPACE_2)
 	head_inset.add_child(_row_box(["NAME", "PROP", "DRY", "AUW", "EDITED", ""], true))
+	_head_inset = head_inset
 	box.add_child(head_inset)
 	var rule := ColorRect.new()
 	rule.color = HAIRLINE
@@ -255,7 +293,7 @@ func _build_table() -> Control:
 	_confirm.ok_button_text = "Delete"
 	_confirm.cancel_button_text = "Cancel"
 	_confirm.confirmed.connect(_on_delete_confirmed)
-	_confirm.canceled.connect(func() -> void: _pending_path = "")
+	_confirm.canceled.connect(func() -> void: _pending_paths = [])
 	_style_dialog(_confirm, "Delete drone")
 	add_child(_confirm)
 
@@ -519,14 +557,24 @@ func _render() -> void:
 		button.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 		button.tooltip_text = str(entry["path"])
 		var path := str(entry["path"])
-		button.pressed.connect(func() -> void: project_chosen.emit(path))
+		button.pressed.connect(func() -> void: _on_row_pressed(path))
 		var cells := _row_box([entry["name"], entry["size"], _grams(float(entry["dry_g"])),
 			_grams(float(entry["auw_g"])), _edited(int(entry["updated_unix"]), now), ""])
+		if _select_mode:
+			var check := TickBox.new()
+			check.name = "Check"
+			check.button_pressed = selected.has(path)
+			check.queue_redraw()
+			check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			check.custom_minimum_size = Vector2(SELECT_WIDTH, 0)
+			cells.add_child(check)
+			cells.move_child(check, 0)
 		cells.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cells.offset_left = LothalTheme.SPACE_2
 		cells.offset_right = -LothalTheme.SPACE_2
 		button.add_child(cells)
 		var more := _make_more(path, str(entry["name"]))
+		more.visible = not _select_mode
 		button.add_child(more)
 		more.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 		more.offset_right = -LothalTheme.SPACE_2
@@ -545,6 +593,14 @@ func _render() -> void:
 		else "0 of %d" % entries.size()
 	_prev.disabled = _page == 0
 	_next.disabled = _page >= pages - 1
+	_select_btn.text = "Done" if _select_mode else "Select"
+	# Select mode adds a tick column on the rows' left; the header's left edge moves to match.
+	_head_inset.add_theme_constant_override("margin_left", LothalTheme.SPACE_2 + (SELECT_WIDTH + LothalTheme.SPACE_3 if _select_mode else 0))
+	_delete_sel_btn.visible = _select_mode
+	_delete_sel_btn.text = "Delete %d" % selected.size()
+	_delete_sel_btn.disabled = selected.is_empty()
+	var trashed := ProjectTrash.count()
+	_trash_btn.text = "Recently deleted (%d)" % trashed if trashed > 0 else "Recently deleted"
 
 
 ## The row's "⋯" button. It sits on top of the row's own button, so pressing it opens the menu and
@@ -664,9 +720,23 @@ func _on_rename_confirmed() -> void:
 
 ## Asks "Delete '<name>'?". Nothing is touched until the builder confirms.
 func request_delete(path: String, drone_name: String) -> void:
-	_pending_path = path
-	_confirm.dialog_text = "Delete '%s'?" % drone_name
-	(_confirm.get_meta("message") as Label).text = _confirm.dialog_text
+	_pending_paths = [path]
+	_ask_delete("Delete '%s'?" % drone_name)
+
+
+## Asks to delete every ticked drone at once.
+func request_delete_selected() -> void:
+	if selected.is_empty():
+		return
+	_pending_paths = selected.keys()
+	var n := _pending_paths.size()
+	_ask_delete("Delete %d drone%s? They move to Recently deleted, where you can restore them." % [
+		n, "" if n == 1 else "s"])
+
+
+func _ask_delete(message: String) -> void:
+	_confirm.dialog_text = message
+	(_confirm.get_meta("message") as Label).text = message
 	if _confirm.is_inside_tree():
 		_confirm.popup_centered()
 	else:
@@ -674,13 +744,79 @@ func request_delete(path: String, drone_name: String) -> void:
 
 
 func _on_delete_confirmed() -> void:
-	var path := _pending_path
-	_pending_path = ""
-	if path == "":
-		return
-	ProjectLibrary.delete(path)  # a move into the trash folder, never an unlink
-	project_deleted.emit(path)
+	var paths := _pending_paths
+	_pending_paths = []
+	for path in paths:
+		ProjectLibrary.delete(str(path))  # a move into the trash folder, never an unlink
+		selected.erase(path)
+		project_deleted.emit(str(path))
+	if not paths.is_empty():
+		refresh()
+
+
+## Select mode: rows show a tick box and a click ticks instead of opening.
+func set_select_mode(on: bool) -> void:
+	_select_mode = on
+	if not on:
+		selected.clear()
+	_render()
+
+
+## Ticks or unticks a row (entering select mode if needed).
+func toggle_selected(path: String) -> void:
+	_select_mode = true
+	if selected.has(path):
+		selected.erase(path)
+	else:
+		selected[path] = true
+	_render()
+
+
+func _on_row_pressed(path: String) -> void:
+	if _select_mode or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_CTRL) \
+			or Input.is_key_pressed(KEY_SHIFT):
+		toggle_selected(path)
+	else:
+		project_chosen.emit(path)
+
+
+## Swaps the table for the Recently deleted view.
+func show_trash() -> void:
+	_select_mode = false
+	selected.clear()
+	trash_view.parts_path = custom_parts_path
+	_table_panel.visible = false
+	trash_view.visible = true
+	trash_view.refresh()
+
+
+func hide_trash() -> void:
+	trash_view.visible = false
+	_table_panel.visible = true
 	refresh()
+
+
+## A monochrome tick box: a hairline square, filled with a tick when on. `button_pressed` is the state.
+class TickBox extends Button:
+	func _init() -> void:
+		toggle_mode = true
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(ProjectsScreen.SELECT_WIDTH, 0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+	func _draw() -> void:
+		var box := Rect2(Vector2(4, (size.y - 16.0) / 2.0), Vector2(16, 16))
+		if button_pressed:
+			draw_rect(box, ProjectsScreen.INK, true)
+			var dark := Color(0.035, 0.035, 0.038)
+			draw_polyline(PackedVector2Array([box.position + Vector2(3.5, 8.5), box.position + Vector2(6.5, 11.5),
+				box.position + Vector2(12.5, 4.5)]), dark, 2.0, true)
+		else:
+			draw_rect(box, Color(1, 1, 1, 0.04), true)
+			draw_rect(box, Color(1, 1, 1, 0.45), false, 1.0)
 
 
 ## The Lothal mark (icon.svg) without its tile: a top-down quad, redrawn as vectors so it is crisp at

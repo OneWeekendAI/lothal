@@ -190,6 +190,8 @@ func _fresh_id(name: String) -> String:
 func remove(part_id: String) -> bool:
 	for i in _records.size():
 		if str(_records[i].get("part_id", "")) == part_id:
+			# A soft delete: the record moves to the file's "trash" block (see PartsTrash).
+			PartsTrash.stash(_unknown_top, array_key(), _records[i])
 			_records.remove_at(i)
 			return true
 	return false
