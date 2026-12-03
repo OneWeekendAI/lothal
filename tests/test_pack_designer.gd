@@ -125,7 +125,7 @@ static func _test_tile(catalog: PartsCatalog) -> Array:
 	expected.append("PayloadKind")  # the payload panel's kind picker (payload_panel.gd)
 	expected.sort()
 	out.append(_t("battery shelf ends with an AddPack tile and no other new button exists",
-		named == expected and unnamed == BEFORE_UNNAMED + 4,  # + the payload mass stepper's and (limits b5) the typed fore-aft stepper's - and + buttons
+		named == expected and unnamed == BEFORE_UNNAMED + 2,  # + the payload mass stepper's - and + buttons (the fore-aft stepper became a typed field, fix/payload-panel)
 		 "named %s unnamed %d" % [named, unnamed]))
 
 	var after_last_pack := _tile_follows_last_pack(ds)
