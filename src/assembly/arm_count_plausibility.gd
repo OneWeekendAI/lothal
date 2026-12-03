@@ -14,8 +14,7 @@ extends RefCounted
 ## is piecewise linear and convex, so its minimum sits where lines 1 - lambda . p_i = 0 meet.
 ## The vertices are enumerated (every subset of up to three motors), exact for the sizes an aircraft has.
 ##
-## A plain four-motor quad is NOT listed: it has no redundancy, so every line would read "cannot hold" and
-## say nothing about the build. Any other arrangement (including the coaxial X8) is.
+## A plain four-motor quad IS listed, and always reads "cannot hold" (see warnings_for for the physics).
 
 const CANNOT_HOLD := "Motor %s out: cannot hold level flight."
 const SURVIVES := "Motor %s out: survives at %d%% of hover thrust."
@@ -35,11 +34,18 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 		return out
 	if g.count % 2 == 1:
 		out.append(BuildWarning.limiting(&"arm_count_odd", ODD_ARMS % g.count, {"arm_count": g.count}))
-	if g.standard_quad and g.levels_per_position == 1:
-		return out
+	# A plain four-motor quad (standard_quad, one level per position) says "cannot hold" for EVERY motor, whatever
+	# its thrust margin. Physics: with one of four out, the opposite one must also idle to keep roll and pitch
+	# torque zero; the two left are the diagonal pair and share a spin direction, so their yaw reaction torque
+	# cannot be cancelled and the craft spins. No controlled level flight, however much thrust is left.
+	var plain_quad: bool = g.standard_quad and g.levels_per_position == 1
 	for row in motor_out_rows(build):
 		var name: String = row["name"]
-		if not row["holds"]:
+		if plain_quad:
+			# Characteristic, not limiting: every standard quad says this about all four motors, so it is what a
+			# quad IS rather than a defect of this build, and it must not count as an issue or draw four pins.
+			out.append(BuildWarning.characteristic(&"motor_out_cannot_hold", CANNOT_HOLD % name, row))
+		elif not row["holds"]:
 			out.append(BuildWarning.limiting(&"motor_out_cannot_hold", CANNOT_HOLD % name, row))
 		else:
 			out.append(BuildWarning.characteristic(&"motor_out_survives",

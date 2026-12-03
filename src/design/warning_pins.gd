@@ -199,7 +199,12 @@ static func of_warning(w: BuildWarning, b: Build) -> Dictionary:
 		elif row.has("mark_method") and b != null and b.has_method(String(row["mark_method"])):
 			mark_value = float(b.call(String(row["mark_method"])))
 	var blocking := w.severity == BuildWarning.Severity.IMPOSSIBLE
-	return {"id": "w:%s:%s" % [w.id, item], "warning": w.id, "tag": tag,
+	# Several warnings share one id and one item when each names its own motor ("Motor M1 out", "Motor M2 out", ...):
+	# the motor's name is added so every pin has its own id and opens its own sentence.
+	var pin_id := "w:%s:%s" % [w.id, item]
+	if String(w.id).begins_with("motor_out_") and w.values.has("name"):
+		pin_id += ":" + String(w.values["name"])
+	return {"id": pin_id, "warning": w.id, "tag": tag,
 		"anchor": String(ROW_ANCHOR.get(item, FALLBACK_ANCHOR)), "slot": String(ROW_SLOT.get(item, "")),
 		"readout": readout, "mark_value": mark_value,
 		"mark_text": "" if is_nan(mark_value) else "%s %s" % [MARKER, String(row["mark"]) % mark_value],

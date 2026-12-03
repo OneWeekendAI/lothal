@@ -78,13 +78,22 @@ static func run() -> Array:
 	results.append(TestResult.new("solver: the same pair with opposite spins can", is_equal_approx(
 		ArmCountPlausibility.max_thrust([[0.1, 0.0, 1.0, 1.0], [-0.1, 0.0, 1.0, -1.0]], true), 2.0), ""))
 
-	# A quad has no redundancy and is not listed.
+	# A plain quad: with one of four out the opposite one must idle too (roll/pitch torque), and the two left share
+	# a spin, so yaw cannot be cancelled: every motor says "cannot hold", and never "survives" or "yaw degraded".
 	var quad := TestArmCountHold.build_with_arms(4)
-	var quad_text := ""
-	for t in _texts(quad):
-		if String(t).begins_with("Motor "):
-			quad_text += t
-	results.append(TestResult.new("quad: no motor-out lines", quad_text == "", quad_text))
+	var quad_texts := _texts(quad)
+	var quad_ok := true
+	var quad_detail := ""
+	for nm in ["M1", "M2", "M3", "M4"]:
+		if not quad_texts.has(ArmCountPlausibility.CANNOT_HOLD % nm):
+			quad_ok = false
+			quad_detail += " missing " + nm
+	var quad_other := ""
+	for t in quad_texts:
+		if String(t).begins_with("Motor ") and not String(t).ends_with("cannot hold level flight."):
+			quad_other += t
+	results.append(TestResult.new("quad: every motor-out line says cannot hold", quad_ok, quad_detail))
+	results.append(TestResult.new("quad: no other motor-out sentence", quad_other == "", quad_other))
 
 	# Odd count: the exact sentence.
 	var five := TestArmCountHold.build_with_arms(5)
