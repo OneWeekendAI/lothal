@@ -1,0 +1,95 @@
+class_name TestArmCountQuadPin
+extends RefCounted
+## Arm-count spec, test 1: every catalogue class (every quad, and the coaxial X8) flies BIT-FOR-BIT as it did before
+## the arm count became data. The golden file tests/fixtures/arm_count_quad_pin.json was recorded on main 2139892,
+## BEFORE any arm-count change, by tools/arm_count_pin_record.gd. Floats are compared as their raw IEEE bytes
+## (hex), so a one-ULP drift fails.
+## Per class: the mixer over a grid of commands, AUW, COM, inertia tensor, hover throttle, and a 2 s closed-loop
+## trace (FlightController + DroneCore, 1 kHz) with a stick step that exercises roll, pitch and yaw.
+## PROOF IT CAN FAIL (run 2026-12-03, ARM_COUNT_TRACKER.md): flip one motor's spin sign, or swap the order of two
+## motors in the mixer output, and the grid and trace entries go red.
+
+const FIXTURE := "res://tests/fixtures/arm_count_quad_pin.json"
+const DT := 0.001
+const STEPS := 2000
+
+
+static func _hex(values: Array) -> String:
+	return PackedFloat64Array(values).to_byte_array().hex_encode()
+
+
+static func _mixer_grid() -> String:
+	var out: Array = []
+	for thr in [0.0, 0.1, 0.29, 0.5, 0.9, 1.0]:
+		for r in [-1.0, 0.0, 0.6]:
+			for p in [-1.0, 0.0, 0.6]:
+				for y in [-1.0, 0.0, 0.6]:
+					var m := MotorMixer.mix(thr, r, p, y)
+					for name in ["M1", "M2", "M3", "M4"]:
+						out.append(float(m[name]))
+	return _hex(out)
+
+
+static func snapshot(class_id: String) -> Dictionary:
+	var catalog := PartsCatalog.load_default()
+	var parts := DroneClass.parts_for(class_id)
+	var b := Build.from_ids(catalog, String(parts["frame"]), String(parts["motor"]), String(parts["propeller"]),
+		String(parts["battery"]), String(parts["esc"]), String(parts["flight_controller"]))
+	b.apply_class_payload({"w": 0.0, "mass_g": 0.0})
+	var mp := b.mass_properties
+	var inertia: Basis = mp.inertia
+	var snap := {
+		"mixer": _mixer_grid(),
+		"auw_g": _hex([b.all_up_weight_g()]),
+		"com": _hex([mp.com_m.x, mp.com_m.y, mp.com_m.z]),
+		"inertia": _hex([inertia.x.x, inertia.x.y, inertia.x.z, inertia.y.x, inertia.y.y, inertia.y.z, inertia.z.x, inertia.z.y, inertia.z.z]),
+	}
+	var thr := b.hover_throttle()
+	snap["hover"] = _hex([thr])
+	var core := b.build_drone_core()
+	core.prime_motors(thr)
+	var fc := FlightController.new()
+	var trace: Array = []
+	for i in STEPS:
+		var t := i * DT
+		var rc := {"roll": 0.0, "pitch": 0.0, "yaw": 0.0, "throttle": thr}
+		if t >= 0.3:
+			rc["roll"] = 0.3
+		if t >= 0.8:
+			rc["pitch"] = -0.2
+		if t >= 1.2:
+			rc["yaw"] = 0.25
+		var cmds := fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, rc, DT)
+		core.step(cmds, DT)
+		if (i + 1) % 250 == 0:
+			var q := core.rigid_body.orientation
+			var s := core.rigid_body.position_m
+			var v := core.rigid_body.velocity_mps
+			var w := core.rigid_body.angular_velocity_rad_s
+			trace.append_array([s.x, s.y, s.z, v.x, v.y, v.z, w.x, w.y, w.z, q.x, q.y, q.z, q.w])
+			trace.append_array(Array(core.last_motor_cmds))
+	snap["trace"] = _hex(trace)
+	return snap
+
+
+static func run() -> Array:
+	var results: Array = []
+	var f := FileAccess.open(FIXTURE, FileAccess.READ)
+	results.append(TestResult.new("quad pin: golden fixture is present", f != null, FIXTURE))
+	if f == null:
+		return results
+	var golden: Dictionary = JSON.parse_string(f.get_as_text())
+	var ids := DroneClass.ids()
+	results.append(TestResult.new("quad pin: golden covers every catalogue class",
+		golden.size() == ids.size(), "%d golden, %d classes" % [golden.size(), ids.size()]))
+	for id in ids:
+		if not golden.has(id):
+			results.append(TestResult.new("quad pin: %s has a golden entry" % id, false, "missing"))
+			continue
+		var now := snapshot(id)
+		var want: Dictionary = golden[id]
+		for key in ["mixer", "auw_g", "com", "inertia", "hover", "trace"]:
+			results.append(TestResult.new("quad pin: %s %s is bit-identical" % [id, key],
+				String(now[key]) == String(want[key]),
+				"" if String(now[key]) == String(want[key]) else "differs (first 40 chars %s vs %s)" % [String(now[key]).substr(0, 40), String(want[key]).substr(0, 40)]))
+	return results
