@@ -14,8 +14,8 @@ var ds: DesignSpace
 var kind_option: OptionButton
 var mass_stepper: DsStepper
 var dim_fields: Array = []       ## LineEdit x3: length, width, height (mm)
-var fore_stepper: DsStepper      ## typed fore-aft, mm: may go past the frame's span (overhang; amber)
-var fore_slider: DsSlider        ## fore-aft seat along the frame's centreline, mm, + toward the nose
+var fore_edit: LineEdit          ## the slider's value, typed: any figure, past the frame's span too (overhang; amber)
+var fore_slider: DsSlider        ## fore-aft seat along the frame's centreline, mm, + toward the nose (drag within the usual range)
 var note_label: Label
 var _fore_dragging := false
 var lift_label: Label
@@ -98,17 +98,27 @@ func _init(p_ds: DesignSpace) -> void:
 		_fore_dragging = false
 		_on_edit())
 	fore_slider.value_changed.connect(func(v: float) -> void:
-		fore_stepper.set_value_no_signal(v)
+		fore_edit.text = "%d" % int(roundf(v))
 		if not _fore_dragging:
 			_on_edit())
 	_detail.add_child(fore_slider)
-	fore_stepper = DsStepper.new(-1.0e6, 1.0, 1.0)
-	fore_stepper.name = "PayloadForeTyped"
-	fore_stepper.allow_greater = true
-	fore_stepper.value_changed.connect(func(v: float) -> void:
-		fore_slider.value = v
-		_on_edit())
-	_detail.add_child(fore_stepper)
+	# The slider's own "0 mm" readout is the one typed field: click it, type any figure.
+	fore_slider.value_label.visible = false
+	fore_edit = LineEdit.new()
+	fore_edit.name = "PayloadForeTyped"
+	fore_edit.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fore_edit.custom_minimum_size = Vector2(64, 0)
+	fore_edit.select_all_on_focus = true
+	DsUi.style_field(fore_edit)
+	for state in ["normal", "focus"]:
+		var fb := (fore_edit.get_theme_stylebox(state) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		fb.content_margin_top = 1
+		fb.content_margin_bottom = 1
+		fore_edit.add_theme_stylebox_override(state, fb)
+	fore_edit.text_submitted.connect(func(t: String) -> void: _typed_fore(t))
+	fore_edit.focus_exited.connect(func() -> void: _typed_fore(fore_edit.text))
+	fore_slider.value_label.get_parent().add_child(fore_edit)
+	fore_slider.value_label.get_parent().add_child(DsUi.label("mm", DsUi.INK_MUTED))
 
 	# No note row: the 720 px window has no room for one beside the lift line. What it would say, and the kind's
 	# source note, ride on the picker's tooltip.
@@ -146,20 +156,30 @@ func refresh() -> void:
 		fore_slider.slider.editable = lim_mm > 0.0
 		# The figure is kept exactly as saved (it may hang past the frame's span); the slider only shows it clamped.
 		fore_slider.value = float(spec["fore_mm"])
-		fore_stepper.max_value = lim_mm
-		fore_stepper.set_value_no_signal(float(spec["fore_mm"]))
+		fore_edit.text = "%d" % int(roundf(float(spec["fore_mm"])))
 		var past := absf(float(spec["fore_mm"])) > lim_mm + 0.5
-		fore_stepper.tooltip_text = "Hangs past the frame's motor span (usual: within %.0f mm either way). Kept as typed; the box overhangs the arms." % lim_mm if past else ""
+		fore_edit.tooltip_text = "Hangs past the frame's motor span (usual: within %.0f mm either way). Kept as typed; the box overhangs the arms." % lim_mm if past else ""
 		if past:
-			fore_stepper.edit.add_theme_color_override("font_color", SoftRange.AMBER)
+			fore_edit.add_theme_color_override("font_color", SoftRange.AMBER)
 		else:
-			fore_stepper.edit.remove_theme_color_override("font_color")
+			fore_edit.remove_theme_color_override("font_color")
 	_syncing = false
 	var verdict := LiftVerdict.of(b)
 	lift_label.text = String(verdict["text"])
 	lift_label.visible = lift_label.text != ""
 	var ink: Color = DsUi.WARN if String(verdict["state"]) == LiftVerdict.CANNOT else INK_MUTED
 	lift_label.add_theme_color_override("font_color", ink)
+
+
+## A figure typed into the fore-aft field: kept as typed, however far; anything that is not a number puts the old one back.
+func _typed_fore(t: String) -> void:
+	if _syncing:
+		return
+	if t.strip_edges().is_valid_float() and not is_equal_approx(float(t), roundf(fore_slider.value)):
+		fore_slider.value = float(t)
+		_on_edit()
+	else:
+		fore_edit.text = "%d" % int(roundf(fore_slider.value))
 
 
 func _on_kind(index: int) -> void:
@@ -181,4 +201,4 @@ func _on_edit() -> void:
 		var t := (e as LineEdit).text
 		dims.append(maxf(float(t) if t.is_valid_float() else 0.0, PayloadPart.MIN_DIM_MM))
 	ds.session.set_payload(PayloadPart.to_saved(kind, mass_stepper.value, dims[0], dims[1], dims[2],
-		roundf(fore_stepper.value)))
+		roundf(fore_slider.value)))

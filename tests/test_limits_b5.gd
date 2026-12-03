@@ -146,14 +146,66 @@ static func _controls(tree: SceneTree) -> Array:
 	var b := ds.session.build(catalog)
 	var lim_mm := b.payload_fore_limit_m() * 1000.0
 	var ask := lim_mm + 700.0
-	pl.fore_stepper.edit.text_submitted.emit(str(ask))
+	pl.fore_edit.text_submitted.emit(str(ask))
 	b = ds.session.build(catalog)
 	out.append(_t("payload: a typed fore-aft %.0f mm (frame span %.0f) is saved on the design" % [ask, lim_mm], is_equal_approx(float(ds.session.payload().get("fore_mm", 0.0)), roundf(ask)), str(ds.session.payload())))
 	out.append(_t("payload: the build seats it %.0f mm forward, past the span" % ask, is_equal_approx(b.payload_fore_m() * 1000.0, roundf(ask)), str(b.payload_fore_m())))
 	pl.refresh()
-	out.append(_t("payload: the box is amber with a note", pl.fore_stepper.is_unusual() or pl.fore_stepper.edit.tooltip_text != "", ""))
+	out.append(_t("payload: the box is amber with a note", pl.fore_edit.tooltip_text != "" and pl.fore_edit.has_theme_color_override("font_color"), ""))
 	var fin := _finite(b.thrust_to_weight()) and _finite(b.hover_throttle()) and _finite(b.all_up_weight_g())
 	out.append(_t("payload: physics stay finite with the overhang", fin, ""))
 	pl.queue_free()
+	ds.queue_free()
+	out.append_array(await _panel_reach(tree, catalog))
+	return out
+
+
+## The right-hand panel at 1280x720 (Heavy Lift X4, Custom payload): every control reachable by scrolling, and the fore-aft
+## position is ONE control (slider + typed value), not a slider with a stepper under it.
+static func _panel_reach(tree: SceneTree, catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x4"), catalog)
+	# The headless root is far bigger than a window: pin the room to a real 1280x720.
+	ds.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	tree.root.add_child(ds)
+	ds.size = Vector2(1280, 720)
+	await tree.process_frame
+	ds.session.set_payload({"kind": "payload_custom"})
+	await tree.process_frame
+	await tree.process_frame
+	var pp := ds.payload_panel
+	var scroll := ds.get("panel_scroll") as ScrollContainer
+	var win := Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var ctrls: Array = [pp.kind_option, pp.mass_stepper.edit, pp.fore_slider.slider]
+	ctrls.append_array(pp.dim_fields)
+	var typed: Control = pp.get("fore_edit")
+	if typed != null:
+		ctrls.append(typed)
+	var unreachable: Array = []
+	for c: Control in ctrls:
+		if scroll != null:
+			scroll.ensure_control_visible(c)
+			await tree.process_frame
+		var r := c.get_global_rect()
+		if not (c.is_visible_in_tree() and win.encloses(r) and r.size.y > 0.0):
+			unreachable.append("%s %s" % [c.name, str(r)])
+	out.append(_t("panel: at 1280x720 every payload control is within the window after scrolling to it", unreachable.is_empty() and scroll != null, str(unreachable)))
+	var bottom := ds.panel.get_global_rect().end.y
+	out.append(_t("panel: the readouts column ends inside the window", ds.size == Vector2(1280, 720) and bottom <= 720.0 - DesignSpace.PANEL_EDGE + 0.5, "bottom %s, panel %s" % [bottom, ds.panel.get_global_rect()]))
+	var fore_count := 0
+	for n in pp.find_children("*", "", true, false):
+		var nm := String(n.name).to_lower()
+		if n is DsStepper and nm.contains("fore"):
+			fore_count += 1
+		elif n is HSlider and (n.get_parent() == pp.fore_slider):
+			fore_count += 1
+	# one slider + the one typed field; no stepper
+	var steppers := pp.find_children("*", "DsStepper", true, false).size()
+	out.append(_t("panel: fore-aft is one control (a slider and its typed value, no second stepper)", fore_count == 1 and steppers == 1 and typed != null, "fore=%d steppers=%d" % [fore_count, steppers]))
+	if typed != null:
+		typed.text_submitted.emit("1500")
+		out.append(_t("panel: the one fore-aft field accepts 1500 mm", is_equal_approx(float(ds.session.payload().get("fore_mm", 0.0)), 1500.0), str(ds.session.payload())))
+	else:
+		out.append(_t("panel: the one fore-aft field accepts 1500 mm", false, "no field"))
 	ds.queue_free()
 	return out

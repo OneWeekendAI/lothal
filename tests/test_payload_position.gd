@@ -251,7 +251,7 @@ static func _panel_and_drawing(catalog: PartsCatalog) -> Array:
 		node1 != null and absf((node1.position.z - pos0.z) - (-0.030)) < POS_TOL and absf(node1.position.x - pos0.x) < POS_TOL
 		and absf(node1.position.y - pos0.y) < POS_TOL, "%s vs %s" % [str(node1.position) if node1 != null else "none", str(pos0)]))
 	# The readout line reads the moved build, and the label follows the slider.
-	out.append(_t("the slider reads back what the design holds after a refresh", pp.fore_slider.value == 30.0 and pp.fore_slider.value_label.text.begins_with("30"), pp.fore_slider.value_label.text))
+	out.append(_t("the slider reads back what the design holds after a refresh", pp.fore_slider.value == 30.0 and pp.fore_edit.text == "30", pp.fore_edit.text))
 	# A drag is one undo step, not one per millimetre.
 	pp.fore_slider.slider.drag_started.emit()
 	_move(pp.fore_slider.slider, 31.0)

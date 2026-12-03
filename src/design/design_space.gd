@@ -101,6 +101,8 @@ var _idle_s := 0.0
 var back_button: Button
 var projects_button: Button
 var panel: VBoxContainer
+var panel_scroll: ScrollContainer   ## everything under the readouts' title
+var panel_body: VBoxContainer       ## what scrolls: charge chip, rings, payload
 var panel_alpha := 1.0
 var value_labels: Dictionary = {}
 var picks := PickRegistry.new()
@@ -1341,6 +1343,18 @@ class LabelsEye extends Button:
 			draw_line(o + Vector2(-8, 8), o + Vector2(8, -8), c, 1.5, true)
 
 
+## Sizes the scroll to its content, no taller than the window leaves under the title.
+func _fit_panel() -> void:
+	if panel_scroll == null:
+		return
+	var head := 0.0
+	for c in panel.get_children():
+		if c != panel_scroll and (c as Control).visible:
+			head += (c as Control).get_combined_minimum_size().y + 10.0
+	var room := maxf(80.0, size.y - panel.offset_top - PANEL_EDGE - head)
+	panel_scroll.custom_minimum_size.y = minf(panel_body.get_combined_minimum_size().y, room)
+
+
 func _build_panel() -> void:
 	panel = VBoxContainer.new()
 	panel.name = "Readouts"
@@ -1365,10 +1379,25 @@ func _build_panel() -> void:
 	rule.custom_minimum_size = Vector2(0, 1)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(rule)
+	# Everything under the title scrolls (wheel or trackpad; the theme draws no scrollbar), so the payload's controls are
+	# reachable at any window height. The scroll is as tall as its content, up to what the window has left (_fit_panel).
+	panel_scroll = ScrollContainer.new()
+	panel_scroll.name = "ReadoutsScroll"
+	panel_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(panel_scroll)
+	panel_body = VBoxContainer.new()
+	panel_body.name = "ReadoutsBody"
+	panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_body.add_theme_constant_override("separation", 10)
+	panel_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_scroll.add_child(panel_body)
+	panel_body.minimum_size_changed.connect(_fit_panel)
+	resized.connect(_fit_panel)
 	# The selected battery's charge: "4S 1500mAh · 62%" and a plug that charges it.
 	charge_chip = ChargeChip.new()
 	charge_chip.charged.connect(_on_chip_charged)
-	panel.add_child(charge_chip)
+	panel_body.add_child(charge_chip)
 	# "2 issues": the count of warning pins; the sentences are on the pins (Section 8).
 	issues_label = Label.new()
 	issues_label.name = "Issues"
@@ -1376,7 +1405,7 @@ func _build_panel() -> void:
 	issues_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	issues_label.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	issues_label.add_theme_color_override("font_color", WARN_INK)
-	panel.add_child(issues_label)
+	panel_body.add_child(issues_label)
 
 	# Five stacked units in a two-column grid: the ring with its number inside, the icon beneath,
 	# a short label below that, and the amber mark of any warning that moves it.
@@ -1389,7 +1418,7 @@ func _build_panel() -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 8)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(grid)
+	panel_body.add_child(grid)
 	for row in rows:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 2)
@@ -1458,7 +1487,8 @@ func _build_panel() -> void:
 
 	# The payload: its kind, mass and box, and under them the lift line beside the numbers it is about.
 	payload_panel = PayloadPanel.new(self)
-	panel.add_child(payload_panel)
+	panel_body.add_child(payload_panel)
+	_fit_panel()
 
 	home_button = Button.new()
 	home_button.name = "Home"
