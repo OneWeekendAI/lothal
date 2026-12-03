@@ -135,15 +135,14 @@ static func run() -> Array:
 	var hex_ids: Array = []
 	for w in via_mcp["warnings"]:
 		hex_ids.append(w["id"])
-	var motor_out := hex_ids.has("motor_out_survives") or hex_ids.has("motor_out_cannot_hold") or hex_ids.has("motor_out_yaw_degraded")
-	r.append(TestResult.new("HEX: a hex created through MCP reports a motor-out warning", motor_out, str(hex_ids)))
+	r.append(TestResult.new("HEX: a hex created through MCP reports motor-out SURVIVES (and not cannot-hold)", hex_ids.has("motor_out_survives") and not hex_ids.has("motor_out_cannot_hold"), str(hex_ids)))
 	var quad_ids: Array = []
 	for w in _call(core, "get_results", {"project": "Heavy"})["result"]["results"]["warnings"]:
 		quad_ids.append(w["id"])
 	var plain_quad: Array = []
 	for w in _call(core, "get_results", {"project": qid})["result"]["results"]["warnings"]:
 		plain_quad.append(w["id"])
-	r.append(TestResult.new("HEX control: a plain quad reports no motor-out warning", not plain_quad.has("motor_out_survives") and not plain_quad.has("motor_out_cannot_hold"), str(plain_quad)))
+	r.append(TestResult.new("HEX control: a plain quad reports motor-out CANNOT HOLD (and not survives)", plain_quad.has("motor_out_cannot_hold") and not plain_quad.has("motor_out_survives"), str(plain_quad)))
 
 	# --- (b) revisions, both directions ------------------------------------------------------------
 	var held := String(_call(core, "open_project", {"project": qid})["result"]["revision"])
