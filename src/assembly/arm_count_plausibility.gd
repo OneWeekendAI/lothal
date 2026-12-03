@@ -14,8 +14,7 @@ extends RefCounted
 ## is piecewise linear and convex, so its minimum sits where lines 1 - lambda . p_i = 0 meet.
 ## The vertices are enumerated (every subset of up to three motors), exact for the sizes an aircraft has.
 ##
-## A plain four-motor quad is NOT listed: it has no redundancy, so every line would read "cannot hold" and
-## say nothing about the build. Any other arrangement (including the coaxial X8) is.
+## A plain four-motor quad IS listed, and always reads "cannot hold" (see warnings_for for the physics).
 
 const CANNOT_HOLD := "Motor %s out: cannot hold level flight."
 const SURVIVES := "Motor %s out: survives at %d%% of hover thrust."
@@ -24,6 +23,8 @@ const GEOMETRY_PROBLEM := "The arm layout cannot be built: %s."
 const ODD_ARMS := "%d arms: an odd arm count cannot cancel the reaction torques with alternating spins, so equal throttles spin the aircraft about yaw."
 
 const HOLD_EPS := 1.0e-9
+## Centre-of-mass offset, as a fraction of the arm length, below which the CoM is taken to sit at the centre.
+const CENTRE_SNAP := 0.02
 
 
 static func warnings_for(build: Build) -> Array[BuildWarning]:
@@ -35,11 +36,18 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 		return out
 	if g.count % 2 == 1:
 		out.append(BuildWarning.limiting(&"arm_count_odd", ODD_ARMS % g.count, {"arm_count": g.count}))
-	if g.standard_quad and g.levels_per_position == 1:
-		return out
+	# A plain four-motor quad (standard_quad, one level per position) says "cannot hold" for EVERY motor, whatever
+	# its thrust margin. Physics: with one of four out, the opposite one must also idle to keep roll and pitch
+	# torque zero; the two left are the diagonal pair and share a spin direction, so their yaw reaction torque
+	# cannot be cancelled and the craft spins. No controlled level flight, however much thrust is left.
+	var plain_quad: bool = g.standard_quad and g.levels_per_position == 1
 	for row in motor_out_rows(build):
 		var name: String = row["name"]
-		if not row["holds"]:
+		if plain_quad:
+			# Characteristic, not limiting: every standard quad says this about all four motors, so it is what a
+			# quad IS rather than a defect of this build, and it must not count as an issue or draw four pins.
+			out.append(BuildWarning.characteristic(&"motor_out_cannot_hold", CANNOT_HOLD % name, row))
+		elif not row["holds"]:
 			out.append(BuildWarning.limiting(&"motor_out_cannot_hold", CANNOT_HOLD % name, row))
 		else:
 			out.append(BuildWarning.characteristic(&"motor_out_survives",
@@ -60,7 +68,13 @@ static func motor_out_rows(build: Build) -> Array:
 		return rows
 	var unit_n := float(build.peak_thrust()["thrust_n"]) / rotor_eq
 	var lower_share: float = Build.COAXIAL_LOWER_ROTOR_THRUST
+	# A centre of mass within 2% of an arm of the geometric centre counts AS the centre: a symmetric layout then holds
+	# on its antipodal pairs exactly as its geometry says. Without this a 0.2 mm offset of the pack makes the
+	# programme knife-edge (the pairs' torques no longer cancel at equal thrust), so M2 out cannot hold while M1 out
+	# survives on the same rectangle. The controller trims an offset this small with a fraction of a degree of lean.
 	var com := build.mass_properties.com_m
+	if Vector2(com.x, com.z).length() < CENTRE_SNAP * build.arm_m:
+		com = Vector3(0.0, com.y, 0.0)
 	var spins := MotorLayout.spin_array(build.config, g)
 	# Thrusters: [px, pz, cap_n, spin, position, level]
 	var base: Array = []
@@ -73,7 +87,9 @@ static func motor_out_rows(build: Build) -> Array:
 			for j in g.count:
 				var b: Array = base[j]
 				if g.levels_per_position == 1:
-					thr.append([b[0], b[1], unit_n, b[2]])
+					# The dead motor must NOT be listed: with one level per position it is motor i itself.
+					if j != i:
+						thr.append([b[0], b[1], unit_n, b[2]])
 				else:
 					if not (j == i and lvl == 0):
 						thr.append([b[0], b[1], unit_n, b[2]])
