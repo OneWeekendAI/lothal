@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Lothal MCP server: dependency-free stdio JSON-RPC 2.0 (initialize, tools/list, tools/call, ping).
+// Every tool call is forwarded as one JSON line to a persistent headless Godot process
+// (tools/mcp_bridge.gd) that runs the app's real code. Env: LOTHAL_GODOT, LOTHAL_PROJECT_DIR, LOTHAL_PARTS_FILE.
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const godotBin = process.env.LOTHAL_GODOT || "godot";
+
+const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
+const S = { type: "string" }, N = { type: "number" };
+const project = { type: "string", description: "project id (file stem from list_projects) or its exact name" };
+const revision = { type: "string", description: "revision from open_project/get_results/the last write; refused with 'changed by app, re-read' if the file moved on" };
+const TOOLS = [
+  ["list_projects", "List the .lothal projects in the app's folder with id, name, AUW, revision.", obj({})],
+  ["open_project", "Full state of a project (document, results incl. warnings) plus its revision.", obj({ project }, ["project"])],
+  ["create_project", "Create a project, optionally from a drone class, with part overrides and/or an arm count (e.g. 6 for a hex).", obj({ name: S, drone_class: S, parts: { type: "object", description: "category -> part_id" }, arm_count: N }, [])],
+  ["rename_project", "Rename a project (needs revision).", obj({ project, revision, name: S }, ["project", "revision", "name"])],
+  ["delete_project", "Move a project to the app's trash (needs revision). Returns the trash path.", obj({ project, revision }, ["project", "revision"])],
+  ["list_parts", "Search the parts catalog (shipped + custom). filters: {\"specs.kv\": {\"min\":2000,\"max\":2600}, \"name\": {\"contains\":\"T-Motor\"}, \"specs.x\": value}.", obj({ category: S, query: S, filters: { type: "object" }, limit: N })],
+  ["get_part", "One catalog part's full record.", obj({ part_id: S }, ["part_id"])],
+  ["swap_part", "Fit a part in a category (never refused for fit; warnings say what is wrong). Needs revision.", obj({ project, revision, category: S, part_id: S }, ["project", "revision", "category", "part_id"])],
+  ["create_part", "Create a custom part (saved to the app's custom parts file). Only true impossibilities are refused.", obj({ category: S, record: { type: "object" } }, ["category", "record"])],
+  ["set_payload", "Set the payload, e.g. {\"kind\":\"payload_custom\",\"mass_g\":500}; {} clears. Needs revision.", obj({ project, revision, payload: { type: "object" } }, ["project", "revision", "payload"])],
+  ["get_results", "AUW, thrust:weight, hover, flight time, top speed, can_hover and the warnings exactly as the app shows them.", obj({ project }, ["project"])],
+  ["run_check", "Check a copy of the project at a payload mass and/or altitude, optionally with a short hover sim (hover_seconds). Writes nothing.", obj({ project, payload_mass_g: N, altitude_m: N, temperature_c: N, hover_seconds: N }, ["project"])],
+].map(([name, description, inputSchema]) => ({ name, description, inputSchema }));
+
+// ---- bridge ----
+let child = null, nextId = 1, ready = null;
+const pending = new Map();
+function startBridge() {
+  child = spawn(godotBin, ["--headless", "--path", repo, "--script", "res://tools/mcp_bridge.gd"], { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+  let readyResolve, readyReject;
+  ready = new Promise((a, b) => { readyResolve = a; readyReject = b; });
+  child.on("error", (e) => { readyReject(e); failAll(`cannot start Godot (${godotBin}): ${e.message}. Set LOTHAL_GODOT.`); child = null; });
+  child.on("exit", (code) => { failAll(`Godot bridge exited (${code})`); child = null; });
+  child.stderr.on("data", (d) => process.stderr.write(d));
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    if (!line.startsWith("{")) return; // engine banner etc.
+    let m; try { m = JSON.parse(line); } catch { return; }
+    if (!m.mcp_bridge) return;
+    if (m.ready) return readyResolve();
+    const p = pending.get(m.id);
+    if (p) { pending.delete(m.id); p(m); }
+  });
+}
+function failAll(msg) { for (const [id, p] of pending) p({ ok: false, error: msg }); pending.clear(); }
+async function callBridge(tool, args) {
+  if (!child) startBridge();
+  await ready;
+  const id = nextId++;
+  return new Promise((res) => { pending.set(id, res); child.stdin.write(JSON.stringify({ id, tool, args }) + "\n"); });
+}
+
+// ---- JSON-RPC ----
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+async function handle(req) {
+  const { id, method, params } = req;
+  const isNote = id === undefined || id === null;
+  try {
+    switch (method) {
+      case "initialize":
+        return send({ id, result: { protocolVersion: params?.protocolVersion || "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "lothal", version: "0.1.0" } } });
+      case "ping": return send({ id, result: {} });
+      case "tools/list": return send({ id, result: { tools: TOOLS } });
+      case "tools/call": {
+        const name = params?.name;
+        if (!TOOLS.some((t) => t.name === name)) return send({ id, error: { code: -32602, message: `unknown tool ${name}` } });
+        const r = await callBridge(name, params.arguments || {});
+        if (r.ok) return send({ id, result: { content: [{ type: "text", text: JSON.stringify(r.result) }] } });
+        const body = { error: r.error, ...(r.revision ? { revision: r.revision } : {}), ...(r.details ? { details: r.details } : {}) };
+        return send({ id, result: { isError: true, content: [{ type: "text", text: JSON.stringify(body) }] } });
+      }
+      default:
+        if (!isNote) send({ id, error: { code: -32601, message: `method not found: ${method}` } });
+    }
+  } catch (e) { if (!isNote) send({ id, error: { code: -32603, message: String(e) } }); }
+}
+let chain = Promise.resolve();
+createInterface({ input: process.stdin }).on("line", (line) => {
+  if (!line.trim()) return;
+  let req; try { req = JSON.parse(line); } catch { return send({ id: null, error: { code: -32700, message: "parse error" } }); }
+  chain = chain.then(() => handle(req)); // in order: a write must finish before the next call reads
+}).on("close", () => { chain.then(() => { child?.stdin.end(); setTimeout(() => process.exit(0), 200); }); });

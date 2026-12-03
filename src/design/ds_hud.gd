@@ -174,7 +174,17 @@ static func _line(parent: Node, font_px: int, ink: Color,
 ## are none. Called once when the sim takes its Build: the warnings depend on the parts, not the
 ## frame. Amber when anything is impossible or limiting; muted when all are only characteristic.
 func show_warnings(build: Build) -> void:
-	var entries := build.warnings()
+	var shown := warning_lines(build.warnings())
+	_warnings_label.text = "\n".join(shown["lines"])
+	_warnings_label.add_theme_color_override("font_color", COLOR_WARN if shown["serious"] else COLOR_DIM)
+	_warnings_panel.visible = not (shown["lines"] as PackedStringArray).is_empty()
+
+
+## What the warnings panel prints for `entries`: {lines, serious}. Worst first, at most MAX_WARNING_LINES
+## lines then "+ N more"; each is the entry's short text (or its message cut to WarningRows.SHORT_MAX).
+## Static and Node-free so the MCP server (src/mcp/mcp_core.gd) returns exactly what the panel shows.
+static func warning_lines(warnings: Array) -> Dictionary:
+	var entries := warnings.duplicate()
 	entries.sort_custom(func(a: BuildWarning, b: BuildWarning) -> bool: return a.severity < b.severity)
 	var lines: PackedStringArray = []
 	var serious := false
@@ -185,9 +195,7 @@ func show_warnings(build: Build) -> void:
 			lines.append(entries[i].short if entries[i].short != "" else entries[i].message.left(WarningRows.SHORT_MAX))
 	if entries.size() > MAX_WARNING_LINES:
 		lines.append("+ %d more" % (entries.size() - MAX_WARNING_LINES))
-	_warnings_label.text = "\n".join(lines)
-	_warnings_label.add_theme_color_override("font_color", COLOR_WARN if serious else COLOR_DIM)
-	_warnings_panel.visible = not lines.is_empty()
+	return {"lines": lines, "serious": serious}
 
 
 var _voltage_color_shown := Color(0, 0, 0, 0)
