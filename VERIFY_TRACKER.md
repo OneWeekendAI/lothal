@@ -7,3 +7,4 @@
 - [ ] 5 fixes: quad motor-out warning, coax per-level, Rust rear-pair, audio/recorder/bench
 - [ ] merge --no-ff to main, copy dylib to main/build (ignored)
 - matrix: tests/test_arm_matrix.gd written, first run 1538/153 fail, triage agent running
+- fixes done: dead-motor skip, plain-quad cannot-hold (characteristic), rear flags (Rust), CoM snap 2% arm; matrix left red: toothpick 2.28 deg (startup transient, plateau from 1 s to 6 s, not arm related)

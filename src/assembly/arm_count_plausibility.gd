@@ -23,6 +23,8 @@ const GEOMETRY_PROBLEM := "The arm layout cannot be built: %s."
 const ODD_ARMS := "%d arms: an odd arm count cannot cancel the reaction torques with alternating spins, so equal throttles spin the aircraft about yaw."
 
 const HOLD_EPS := 1.0e-9
+## Centre-of-mass offset, as a fraction of the arm length, below which the CoM is taken to sit at the centre.
+const CENTRE_SNAP := 0.02
 
 
 static func warnings_for(build: Build) -> Array[BuildWarning]:
@@ -66,7 +68,13 @@ static func motor_out_rows(build: Build) -> Array:
 		return rows
 	var unit_n := float(build.peak_thrust()["thrust_n"]) / rotor_eq
 	var lower_share: float = Build.COAXIAL_LOWER_ROTOR_THRUST
+	# A centre of mass within 2% of an arm of the geometric centre counts AS the centre: a symmetric layout then holds
+	# on its antipodal pairs exactly as its geometry says. Without this a 0.2 mm offset of the pack makes the
+	# programme knife-edge (the pairs' torques no longer cancel at equal thrust), so M2 out cannot hold while M1 out
+	# survives on the same rectangle. The controller trims an offset this small with a fraction of a degree of lean.
 	var com := build.mass_properties.com_m
+	if Vector2(com.x, com.z).length() < CENTRE_SNAP * build.arm_m:
+		com = Vector3(0.0, com.y, 0.0)
 	var spins := MotorLayout.spin_array(build.config, g)
 	# Thrusters: [px, pz, cap_n, spin, position, level]
 	var base: Array = []
