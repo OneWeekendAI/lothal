@@ -95,6 +95,30 @@ static func run() -> Array:
 	results.append(TestResult.new("quad: every motor-out line says cannot hold", quad_ok, quad_detail))
 	results.append(TestResult.new("quad: no other motor-out sentence", quad_other == "", quad_other))
 
+	# Rear-rotor interference follows the GEOMETRY, not the index parity. Hex arms sit at 30/90/150/210/270/330 deg,
+	# so M3 (150) and M4 (210) are behind the centre (+Z), M1 and M6 are ahead, M2 and M5 sit on the centreline.
+	# Flying forward at 11.5 m/s at equal rpm only the rear two lose thrust (the published 11 percent); the old
+	# even-index rule would have taken M1, M3 and M5 instead.
+	var hexf := TestArmCountHold.build_with_arms(6)
+	hexf.rear_thrust_loss_in_sim = true
+	var hcore := hexf.build_drone_core({"off": true})
+	var cmd := {}
+	for nm in hexf.geometry.names:
+		cmd[nm] = 0.5
+	for k in 400:
+		hcore.rigid_body.position_m = Vector3(0, 50, 0)
+		hcore.rigid_body.velocity_mps = Vector3(0, 0, -11.5)
+		hcore.rigid_body.orientation = Quaternion.IDENTITY
+		hcore.rigid_body.angular_velocity_rad_s = Vector3.ZERO
+		hcore.step(cmd, 0.001)
+	var th: PackedFloat32Array = hcore.powertrain.observables.thrust_n
+	var ratio: Array = []
+	for i in 6:
+		ratio.append(th[i] / th[0] if th[0] > 0.0 else -1.0)
+	results.append(TestResult.new("hex forward flight: only the geometric rear pair (M3, M4) loses 11 percent thrust",
+		th.size() == 6 and absf(ratio[0] - 1.0) < 0.002 and absf(ratio[1] - 1.0) < 0.002 and absf(ratio[2] - 0.89) < 0.005
+		and absf(ratio[3] - 0.89) < 0.005 and absf(ratio[4] - 1.0) < 0.002 and absf(ratio[5] - 1.0) < 0.002, str(ratio)))
+
 	# Odd count: the exact sentence.
 	var five := TestArmCountHold.build_with_arms(5)
 	results.append(TestResult.new("5 arms: odd-count warning, exact text",
