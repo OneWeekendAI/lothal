@@ -81,14 +81,15 @@ func rebuild(build: Build, radius_m: float) -> void:
 
 	# THE ONE ACCESSOR, and the whole point of drawing this at all: what is on screen is what the
 	# mixer and the torque model read, not a second opinion about which way a motor goes.
-	var spin := MotorLayout.spin_map(build.config)
+	var spin := MotorLayout.spin_map(build.config, build.geometry)
 	var arrow_radius: float = maxf(radius_m, 0.0) * ARROW_RADIUS_FRACTION
 
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for k in build.geometry.count:
+		var motor_name: String = build.geometry.names[k]
 		var direction := float(spin[motor_name])
 		var marker := Node3D.new()
 		marker.name = "Marker_%s" % motor_name
-		marker.position = MotorLayout.motor_position(motor_name, build.arm_m)
+		marker.position = build.geometry.position_at(k, build.arm_m)
 		add_child(marker)
 		markers[motor_name] = marker
 

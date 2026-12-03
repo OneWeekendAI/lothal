@@ -15,6 +15,7 @@ extends RefCounted
 ## every block it generates, and a string-keyed Dictionary lookup in that path is real
 ## measurable cost for no readability gain at four elements.
 
+## The QUAD's count: fixed-width consumers (audio synth, recorder columns) read this many. Other readers use rpm.size().
 const MOTOR_COUNT := 4
 const GRAVITY_MPS2 := 9.81
 const SPEED_OF_SOUND_MPS := 343.0
@@ -81,16 +82,17 @@ var prop_radius_m: float = 0.0
 var blades: float = 3.0
 var pole_pairs: float = 7.0
 
-static func index_of(motor_name: String) -> int:
-	return MotorLayout.MOTOR_NAMES.find(motor_name)
+static func index_of(motor_name: String, geometry: MotorGeometry = null) -> int:
+	return MotorLayout.geometry_for(geometry).index_of(motor_name)
 
 ## Mean RPM across the four motors — used by anything that wants "how hard is it working"
 ## as a single number.
 func mean_rpm() -> float:
 	var total := 0.0
-	for i in MOTOR_COUNT:
+	var n := rpm.size()   # the powertrain sizes this to the build's motor count (4 for a quad)
+	for i in n:
 		total += rpm[i]
-	return total / float(MOTOR_COUNT)
+	return total / float(n)
 
 ## The spread between the fastest and slowest motor. This is the number that produces
 ## audible beating: four rotors at identical RPM sum to one louder rotor, and it is the
@@ -98,7 +100,7 @@ func mean_rpm() -> float:
 func rpm_spread() -> float:
 	var lo: float = rpm[0]
 	var hi: float = rpm[0]
-	for i in MOTOR_COUNT:
+	for i in rpm.size():
 		lo = minf(lo, rpm[i])
 		hi = maxf(hi, rpm[i])
 	return hi - lo

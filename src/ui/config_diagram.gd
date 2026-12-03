@@ -22,6 +22,8 @@ const MODES := [MODE_MOTORS, MODE_PORTS, MODE_FAILSAFE, MODE_RATES, MODE_SHEET]
 var mode := ""
 ## motors: `ConfigFigures.spin_check` — {spin, net, broken}.
 var spin_check: Dictionary = {}
+## motors: the build's arrangement (the quad until `show_build` is given one).
+var geometry: MotorGeometry = null
 ## ports: `ConfigFigures.uart_slots`.
 var uart: Dictionary = {}
 ## failsafe: stage 2's label, whether the build can carry it out, what it needs, the ESC protocol.
@@ -57,6 +59,7 @@ func show_build(build: Build, p_mode: String) -> void:
 	match mode:
 		MODE_MOTORS:
 			spin_check = ConfigFigures.spin_check(build)
+			geometry = build.geometry
 		MODE_PORTS:
 			uart = ConfigFigures.uart_slots(build)
 		MODE_FAILSAFE:
@@ -77,9 +80,15 @@ func show_build(build: Build, p_mode: String) -> void:
 
 ## Where a motor sits in the plan drawing, unit square, nose up: front motors at y = -1, right at
 ## x = +1 (MotorLayout.IS_FRONT / IS_RIGHT, so the drawing and the mixer name the same corner).
-static func plan_corner(motor_name: String) -> Vector2:
-	return Vector2(1.0 if MotorLayout.IS_RIGHT[motor_name] else -1.0,
-		-1.0 if MotorLayout.IS_FRONT[motor_name] else 1.0)
+## `arrangement` (optional, default the quad): a non-quad arrangement is drawn on the circle through the quad's
+## corners at each arm's own angle, so a hexa or octo reads as itself.
+static func plan_corner(motor_name: String, arrangement: MotorGeometry = null) -> Vector2:
+	var g := MotorLayout.geometry_for(arrangement)
+	var i := g.index_of(motor_name)
+	if not g.standard_quad:
+		var a := deg_to_rad(g.angles_deg[i])
+		return Vector2(sin(a), -cos(a)) * sqrt(2.0)
+	return Vector2(1.0 if g.is_right[i] else -1.0, -1.0 if g.is_front[i] else 1.0)
 
 
 func _draw() -> void:
@@ -109,16 +118,19 @@ func _draw_motors() -> void:
 	var spin: Dictionary = spin_check["spin"]
 	var broken: Array = spin_check["broken"]
 	# The frame: two diagonals, a pair that disagrees in red.
-	for pair in ConfigPlausibility.DIAGONALS:
+	for pair in ConfigPlausibility.diagonals_for(geometry):
 		var bad := broken.has("%s/%s" % [pair[0], pair[1]])
-		draw_line(centre + plan_corner(pair[0]) * half, centre + plan_corner(pair[1]) * half,
+		draw_line(centre + plan_corner(pair[0], geometry) * half, centre + plan_corner(pair[1], geometry) * half,
 			LothalTheme.DANGER if bad else LothalTheme.BORDER, 3.0 if bad else 2.0)
 	# The nose.
 	draw_colored_polygon(PackedVector2Array([centre + Vector2(0, -half * 0.55),
 		centre + Vector2(-9, -half * 0.35), centre + Vector2(9, -half * 0.35)]), LothalTheme.ACCENT)
 	_text(centre + Vector2(-14, -half * 0.62), "nose", LothalTheme.TEXT_MUTED)
-	for motor_name in MotorLayout.MOTOR_NAMES:
-		var at := centre + plan_corner(motor_name) * half
+	if geometry != null and not geometry.standard_quad:
+		for k in geometry.count:   # spokes from the hub: the arms themselves
+			draw_line(centre, centre + plan_corner(geometry.names[k], geometry) * half, LothalTheme.BORDER, 2.0)
+	for motor_name in MotorLayout.geometry_for(geometry).names:
+		var at := centre + plan_corner(motor_name, geometry) * half
 		var cw := float(spin[motor_name]) > 0.0
 		var colour := LothalTheme.ACCENT if cw else LothalTheme.WARNING
 		draw_arc(at, radius, 0.0, TAU, 48, LothalTheme.BORDER, 1.0, true)
@@ -135,7 +147,7 @@ func _draw_motors() -> void:
 			tip - tangent * 2.0 - normal * 7.0]), colour)
 		_text(at + Vector2(-12, 5), motor_name, LothalTheme.TEXT_MAIN)
 		var label := MotorLayout.direction_name(float(spin[motor_name]))
-		var side := 1.0 if MotorLayout.IS_RIGHT[motor_name] else -1.0
+		var side := 1.0 if MotorLayout.geometry_for(geometry).is_right[MotorLayout.geometry_for(geometry).index_of(motor_name)] else -1.0
 		_text(at + Vector2(side * (radius + 8.0), 5.0), label, colour, side < 0.0)
 	var net := roundi(float(spin_check["net"]))
 	_text(Vector2(16.0, size.y - 16.0), "Net yaw torque at equal throttle: %s" % (

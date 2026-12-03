@@ -382,9 +382,9 @@ static func vibration_step_noise_rad_s(p_build: Build) -> float:
 	gyro.bias_rad_s = Vector3.ZERO
 
 	var hover_rpm := p_build.rpm_at_throttle(p_build.hover_throttle())
-	# MotorLayout.MOTOR_NAMES order — set_rpm takes the typed array, not a dict.
+	# Geometry order — set_rpm takes the typed array, not a dict.
 	var rpms := PackedFloat64Array()
-	for name in MotorLayout.MOTOR_NAMES:
+	for _name in p_build.geometry.names:
 		rpms.append(hover_rpm)
 	gyro.vibration.set_rpm(rpms)
 

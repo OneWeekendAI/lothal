@@ -285,7 +285,7 @@ static func limits(build: Build) -> Dictionary:
 ## a pack already as long as the frame reaches, which reads as "there is nowhere to slide it".
 static func battery_travel_mm(build: Build) -> float:
 	return maxf(
-		FrameModel.mount_reach_m(build.arm_m) - build.battery_size_m().z * 0.5, 0.0) * 1000.0
+		MountLayout.reach_m(build.arm_m, build.geometry) - build.battery_size_m().z * 0.5, 0.0) * 1000.0
 
 
 ## The named options each choice key offers on this build, and the option in force when nothing has

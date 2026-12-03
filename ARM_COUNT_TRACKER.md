@@ -17,7 +17,7 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - [x] Step 1b: baseline = 16 failures, names in BASELINE_FAILS.txt (PASS 9369 FAIL 16, 9385 total, 2828 s)
 - [x] A1 Rust: Powertrain N motors, FlightLaw.mix_n, vibration phases, dylib rebuilt, crosschecks OK
 - [x] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
-- [ ] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
+- [x] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
 - [ ] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
 - [ ] D motor-out mask + re-solve, Build checks + warning text
 - [ ] T2 flat hex/octo hold test, T3 hex survives M1 out / quad tumbles, T4 warning text, mutation proofs for T1-T4 (evidence below)
@@ -34,3 +34,10 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - FC: `FlightController.set_geometry(g)`, `set_motor_out(index_or_name)` (RateModeController `failed_motors`, `clear_motors_out()`); main.gd/flight_rig.gd do NOT yet call set_geometry (they build FlightController without it, so non-quad play needs `fc.set_geometry(build.geometry)` added at those two sites). turtle_mix and mix_range take optional geometry.
 - Not done: coax per-level motor-out scaling; Build checks (D); half-span for non-quad uses max |z|.
 - Probe: tools/arm_count_core_probe.gd (hex/octo 3 s hover: no NaN, tilt ~0.5 deg, drift ~-0.10 m with the quad tune).
+
+## B notes
+- Migrated to geometry: VibrationModel (`set_geometry`, `rotor_count()`, N rotors; `VibrationModel.new(arm, geometry=null)`, for_build passes build.geometry; DroneCore pushes rpm/damage for every N and re-sizes an existing model when `core.geometry` is set), main.gd + flight_rig.gd (`fc.set_geometry(build.geometry)`), frame_bench (mixer/torque/powertrain count), bench_stand (spin = geometry.spins[0]), motor_map_markers, config_diagram (`plan_corner(name, arrangement)`; non-quad on a circle with spokes), config_motors_panel (rows synced to geometry.names), config_figures.spin_check, config_plausibility (`diagonals_for(geometry)`: only the quad has the diagonal-pair rule, others check net spin only; section_rows shows the net row alone), mount_layout.reach_m(arm, geometry), assembly_tweaks, arm_guard (seat_position_m trailing geometry; part_masses), printed_parts quantity, propulsion_figures guard mass, rate_tune vibration probe, video_figures, Observables (`index_of(name, geometry)`, mean_rpm/rpm_spread use rpm.size()).
+- NOT changed (quad-only by design): Rust `is_downstream` (even index = rear; hex/octo rear flags would need a geometry-derived mask passed from GD, not cheap), audio RotorSynth + FlightRecorder columns + BenchInstruments (fixed MOTOR_COUNT = 4: motors 5+ are silent / unrecorded), AirframeDocument presets (`_add_motors`/arms are four-motor), design_app `MOTOR_NAMES[0]` (always M1, fine).
+- For C (3D): airframe_model/frame_model/sim_drone_model/propeller_mesh still key meshes by the quad names; use `build.geometry.names` / `position_at(i, arm)`; `ArmGuard.seat_position_m(name, arm, stator, len, geometry)` takes the geometry; `MotorMapMarkers` already draws per geometry; `ConfigDiagram.plan_corner` shows the plan layout idea.
+- For D: `build.geometry_problem` is still not surfaced; `fc.set_geometry` clears failed_motors (main.gd calls it on every air-density rebuild too, which would drop a motor-out mask: guard it if the mask must survive); RotorSynth/Recorder note above.
+- Probe: tools/arm_count_core_probe.gd now also checks the vibration model is sized to N and gives a finite non-zero shake (hex 0.0145, octo 0.0093 rad/s at hover; quad 0.0297).

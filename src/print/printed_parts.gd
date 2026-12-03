@@ -45,7 +45,7 @@ static func solid_for(build: Build, part_id: String) -> Dictionary:
 			dims = ArmGuard.dimensions(build.frame, build.printing)
 			out["solid_name"] = "%s-%s" % [part_id, String(build.frame.get("part_id", "frame"))]
 			out["generator"] = "%s@%d" % [part_id, ArmGuard.GENERATOR_VERSION]
-			out["quantity"] = MotorLayout.MOTOR_NAMES.size()
+			out["quantity"] = build.geometry.count
 			out["triangles"] = ArmGuard.triangles_mm(dims)
 		CAMERA_MOUNT:
 			var camera: Dictionary = build.components.get("camera", {})
@@ -87,7 +87,7 @@ static func solid_for(build: Build, part_id: String) -> Dictionary:
 				return out
 			out["solid_name"] = String(build.guard.get("part_id", part_id))
 			out["generator"] = "%s@%d" % [part_id, PROP_GUARD_GENERATOR_VERSION]
-			out["quantity"] = MotorLayout.MOTOR_NAMES.size()
+			out["quantity"] = build.geometry.count
 			# PG1: sized to the build's own prop, the radius Propulsion's export door passes too.
 			out["triangles"] = PropulsionExport.guard_triangles_mm(build.guard,
 				float(build.prop_geometry()["diameter_m"]) * 0.5)

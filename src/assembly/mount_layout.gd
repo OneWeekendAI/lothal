@@ -80,7 +80,12 @@ static func max_plate_gap_m(arm_m: float) -> float:
 ## hub: the front motors' own forward extent, from the same MotorLayout table the physics reads.
 ## Nothing may be positioned past it, and a component long enough to reach it at zero offset has no
 ## travel at all — which is how a longer pack narrows its own range (AssemblyTweaks.limits).
-static func reach_m(arm_m: float) -> float:
+static func reach_m(arm_m: float, geometry: MotorGeometry = null) -> float:
+	if geometry != null and not geometry.standard_quad:
+		var far := 0.0   # a hexa/octo has no "M2": the furthest any hub reaches along the nose axis
+		for p in geometry.positions_at(arm_m):
+			far = maxf(far, absf(p.z))
+		return far
 	return absf(MotorLayout.motor_position("M2", arm_m).z)
 
 
@@ -109,7 +114,7 @@ static func for_frame(frame: Dictionary, plate_gap_m: float) -> Array[MountPoint
 		gap = default_plate_gap_m(frame)
 
 	var span := Vector2(side, side)
-	var reach := reach_m(arm_m)
+	var reach := reach_m(arm_m, MotorLayout.geometry_from_specs(frame.get("specs", {})))
 	var pattern: String = String(frame.get("specs", {}).get("stack_mount", ""))
 	var pattern_m := MountPoint.parse_pattern_m(pattern)
 

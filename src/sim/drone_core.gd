@@ -112,6 +112,8 @@ var geometry: MotorGeometry = null:
 		_spins.resize(n)
 		_layout_ready = false
 		_contact_keyed = false
+		if gyro != null and gyro.vibration is VibrationModel and gyro.vibration.rotor_count() != n:
+			gyro.vibration.set_geometry(value)
 		if powertrain != null and n != 4:
 			powertrain.set_motor_count(n)
 
@@ -484,7 +486,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	# and that inequality is what turns the signal into a beating, wandering thing instead of a
 	# single sine. Pushed rather than pulled because Gyro must not know what a Powertrain is —
 	# it is a sensor, and this core is the one thing that holds both halves.
-	if gyro.vibration is VibrationModel and _motor_count() == 4:   # the shake model is four-rotor; see A2 notes
+	if gyro.vibration is VibrationModel:
 		gyro.vibration.set_rpm(powertrain.motor_rpm)
 		gyro.vibration.set_damage(prop_damage)
 

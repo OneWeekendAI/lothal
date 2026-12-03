@@ -36,6 +36,7 @@ func _init(p_build: Build, p_conditions: Conditions, p_seed: int = 1, start_pos:
 	fc = FlightController.new()
 	fc.rate_loop.adopt_tune(PidTunes.new().tune_for(build))
 	fc.rate_loop.config = build.config
+	fc.set_geometry(build.geometry)
 	core.rigid_body.position_m = start_pos
 	core.prime_motors(build.hover_throttle_for(core.powertrain.battery))
 	nav = NavPilot.new(build, core, fc)

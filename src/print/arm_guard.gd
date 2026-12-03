@@ -191,8 +191,8 @@ static func mass_kg(dims: Dictionary) -> float:
 ## Where one sleeve's centre sits, body axes, metres: along the motor's arm, its outer end against the
 ## motor's stator. The ONE seat — Build weighs it here and ArmGuardMesh is placed here.
 static func seat_position_m(motor_name: String, arm_m: float, stator_radius_m: float,
-		length_mm: float) -> Vector3:
-	var tip := MotorLayout.motor_position(motor_name, arm_m)
+		length_mm: float, geometry: MotorGeometry = null) -> Vector3:
+	var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
 	var along := maxf(arm_m - stator_radius_m - length_mm * 0.0005, 0.0)
 	return tip.normalized() * along
 
@@ -211,8 +211,8 @@ static func part_masses(build: Build, printing: Dictionary) -> Array:
 	if not bool(dims["ok"]):
 		return out
 	var each_kg := mass_kg(dims)
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in build.geometry.names:
 		out.append(PartMass.new(each_kg,
-			seat_position_m(motor_name, build.arm_m, motor_stator_radius_m(build.motor), float(dims["length_mm"])),
+			seat_position_m(motor_name, build.arm_m, motor_stator_radius_m(build.motor), float(dims["length_mm"]), build.geometry),
 			Vector3.ZERO, "Arm guard %s" % motor_name))
 	return out

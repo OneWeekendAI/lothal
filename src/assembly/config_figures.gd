@@ -36,12 +36,12 @@ const UNPUBLISHED := "unpublished"
 ## `net` is the sum of the four reaction-torque signs, in one motor's worth: zero cancels.
 ## `ConfigPlausibility` warns from THIS, so the ✓ and the warning are one test.
 static func spin_check(build: Build) -> Dictionary:
-	var spin := MotorLayout.spin_map(build.config)
+	var spin := MotorLayout.spin_map(build.config, build.geometry)
 	var net := 0.0
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in build.geometry.names:
 		net += float(spin[name])
 	var broken: Array[String] = []
-	for pair in ConfigPlausibility.DIAGONALS:
+	for pair in ConfigPlausibility.diagonals_for(build.geometry):
 		if float(spin[pair[0]]) != float(spin[pair[1]]):
 			broken.append("%s/%s" % [pair[0], pair[1]])
 	return {"spin": spin, "net": net, "broken": broken}

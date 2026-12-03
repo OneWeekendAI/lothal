@@ -266,13 +266,19 @@ var _phase := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 var _last_t := 0.0
 
 
-func _init(p_arm_m: float = REFERENCE_ARM_M) -> void:
-	_set_geometry(p_arm_m)
+## Rotor count (the build's geometry; four for the quad). Every per-motor array is this long.
+var _n := 4
+var _arm_m := REFERENCE_ARM_M
+
+
+func _init(p_arm_m: float = REFERENCE_ARM_M, geometry: MotorGeometry = null) -> void:
+	_arm_m = p_arm_m
+	set_geometry(geometry)
 
 
 ## An aircraft's vibration, from the aircraft. THE ONE PLACE a build becomes a vibration model.
 static func for_build(build: Build) -> VibrationModel:
-	var model := VibrationModel.new(build.arm_m)
+	var model := VibrationModel.new(build.arm_m, build.geometry)
 	var geometry := build.prop_geometry()
 	model.blades = geometry.blades
 	model.prop_radius_m = geometry.diameter_m * 0.5
@@ -292,7 +298,7 @@ static func for_build(build: Build) -> VibrationModel:
 
 ## B5: per-motor prop damage (DroneCore.prop_damage, 0..1) into extra 1x imbalance. See DAMAGE_CHIP_RADIUS_FRAC.
 func set_damage(damage: PackedFloat64Array) -> void:
-	for i in mini(4, damage.size()):
+	for i in mini(_n, damage.size()):
 		damage_imbalance_kg[i] = clampf(damage[i], 0.0, 1.0) * prop_mass_kg / maxf(blades, 1.0) * DAMAGE_CHIP_RADIUS_FRAC
 
 
@@ -412,8 +418,8 @@ func mount_tier() -> String:
 ## the model's only input, and the fact that they differ under manoeuvre is what makes the output a
 ## beating signal rather than a single sine.
 func set_rpm(motor_rpm: PackedFloat64Array) -> void:
-	# MotorLayout.MOTOR_NAMES order — the powertrain's array, no string lookup needed.
-	for i in MotorLayout.MOTOR_NAMES.size():
+	# Geometry order — the powertrain's array, no string lookup needed.
+	for i in mini(_n, motor_rpm.size()):
 		rpm[i] = motor_rpm[i]
 
 
@@ -457,9 +463,10 @@ func angular_rate_at(t_s: float) -> Vector3:
 			damping_ratio, f_n, zeta]))
 	# A damaged prop's extra 1x line: the law is linear in imbalance mass, so it is the same law again for
 	# that motor alone with only the extra mass, at the same phases (the returned phases are discarded).
-	for i in 4:
+	for i in _n:
 		if damage_imbalance_kg[i] > 0.0:
-			var only := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+			var only := PackedFloat64Array()
+			only.resize(_n)
 			only[i] = rpm[i]
 			var e := FlightLaw.vibration_rate(dt, only, _phase.duplicate(), _axis_packed, _yaw_sign,
 				PackedFloat64Array([prop_radius_m, blades, damage_imbalance_kg[i], 0.0, resonance_hz,
@@ -467,7 +474,7 @@ func angular_rate_at(t_s: float) -> Vector3:
 			r[0] += e[0]
 			r[1] += e[1]
 			r[2] += e[2]
-	for i in 4:
+	for i in _n:
 		_phase[i] = r[3 + i]
 	return Vector3(r[0], r[1], r[2])
 
@@ -484,12 +491,13 @@ func tone_angles(advance_rad: float = 0.0) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var f_n := mount_hz()
 	var zeta := 0.0 if is_inf(f_n) else SoftMount.damping_ratio_for(soft_mount_spec)
-	for i in 4:
+	for i in _n:
 		var hz := rpm[i] / 60.0
 		if hz <= 0.0:
 			continue
 		for h: float in [1.0, blades]:
-			var only := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+			var only := PackedFloat64Array()
+			only.resize(_n)
 			only[i] = rpm[i]
 			var ph := _phase.duplicate()
 			ph[i] += PI / (2.0 * h) + advance_rad / h
@@ -507,7 +515,7 @@ func tone_angles(advance_rad: float = 0.0) -> Array[Dictionary]:
 ## from a place nobody would think to look.
 func reset() -> void:
 	_last_t = 0.0
-	for i in 4:
+	for i in _n:
 		_phase[i] = 0.0
 		damage_imbalance_kg[i] = 0.0
 
@@ -523,10 +531,19 @@ func reset() -> void:
 ## This is the least defensible geometric choice in the file. The honest alternative was a full
 ## modal shape, which needs data that does not exist; this at least makes the four arms point in
 ## four different directions, which is what stops the model collapsing into one sine.
-func _set_geometry(arm_m: float) -> void:
+func rotor_count() -> int:
+	return _n
+
+
+func set_geometry(geometry: MotorGeometry) -> void:
+	var g := MotorLayout.geometry_for(geometry)
+	_n = g.count
+	rpm.resize(_n)
+	damage_imbalance_kg.resize(_n)
+	_phase.resize(_n)
+	_yaw_sign = g.spins.duplicate()
 	_axis.clear()
-	for name in MotorLayout.MOTOR_NAMES:
-		var r := MotorLayout.motor_position(name, arm_m)
+	for r in g.positions_at(_arm_m):
 		var bending := r.cross(Vector3(0.0, 1.0, 0.0))
 		_axis.append(bending.normalized() if bending.length() > 0.0 else Vector3.ZERO)
 	_axis_packed = PackedVector3Array(_axis)
