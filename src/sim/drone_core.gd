@@ -137,6 +137,13 @@ var crashed := false
 var last_impact_speed_mps := 0.0
 var peak_impact_speed_mps := 0.0
 
+## Motor `index` really stops giving thrust (and reaction torque): its prop is 100% damaged. The FC is told
+## separately (FlightController.set_motor_out), exactly as a real flight controller learns of a dead motor.
+func fail_motor(index: int) -> void:
+	if index >= 0 and index < prop_damage.size():
+		prop_damage[index] = 1.0
+
+
 ## Back to a sound aircraft: damage and the crash flag cleared (a respawn is a new airframe).
 func repair() -> void:
 	prop_damage = PackedFloat64Array()

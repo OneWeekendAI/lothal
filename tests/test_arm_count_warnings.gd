@@ -1,0 +1,95 @@
+class_name TestArmCountWarnings
+extends RefCounted
+## Arm-count spec, test 4: the Build checks that any arm count may raise, with their EXACT texts
+## (ArmCountPlausibility constants): motor out on a hex, an odd arm count, an unbuildable arm layout.
+## PROOF IT CAN FAIL (ARM_COUNT_TRACKER.md, Mutation evidence): stubbing warnings_for to return nothing turns every
+## check here red.
+
+static func _texts(build: Build) -> Array:
+	var out: Array = []
+	for w in build.warnings():
+		out.append(w.message)
+	return out
+
+
+static func run() -> Array:
+	var results: Array = []
+
+	# Hex: each motor gets exactly one of the two motor-out sentences, whichever the physics says.
+	var hex := TestArmCountHold.build_with_arms(6)
+	var hex_texts := _texts(hex)
+	var rows := ArmCountPlausibility.motor_out_rows(hex)
+	results.append(TestResult.new("hex: one motor-out row per motor", rows.size() == 6, str(rows.size())))
+	var all_right := rows.size() == 6
+	var detail := ""
+	for row in rows:
+		var name: String = row["name"]
+		var want := ArmCountPlausibility.CANNOT_HOLD % name
+		if row["holds"]:
+			want = ArmCountPlausibility.SURVIVES % [name, int(row["percent"])]
+		var cannot := ArmCountPlausibility.CANNOT_HOLD % name
+		var surv_prefix := "Motor %s out: survives at" % name
+		var has_want := hex_texts.has(want)
+		var other_sentence := false
+		for t in hex_texts:
+			if (row["holds"] and t == cannot) or (not row["holds"] and String(t).begins_with(surv_prefix)):
+				other_sentence = true
+		if not has_want or other_sentence:
+			all_right = false
+			detail += " %s:%s" % [name, want]
+	results.append(TestResult.new("hex: every motor's warning is exactly the computed sentence", all_right, detail))
+	# The reference-class hex has thrust to spare (a five-inch with 10:1), so M1 out must be SURVIVED, with a number.
+	results.append(TestResult.new("hex on the reference airframe survives M1 out (physics, not a stub)",
+		rows.size() > 0 and rows[0]["holds"] and float(rows[0]["percent"]) > 100.0, str(rows[0] if rows.size() > 0 else "")))
+	# The other answer from the SAME build code path: the same hex with a payload that eats the thrust margin.
+	var loaded := TestArmCountHold.build_with_arms(6)
+	loaded.apply_class_payload({"w": 0.0, "mass_g": 2500.0})
+	var loaded_texts := _texts(loaded)
+	var loaded_has_survive := false
+	for t in loaded_texts:
+		if String(t).begins_with("Motor M1 out: survives"):
+			loaded_has_survive = true
+	results.append(TestResult.new("loaded hex: M1 out says exactly 'cannot hold level flight'",
+		loaded_texts.has(ArmCountPlausibility.CANNOT_HOLD % "M1") and not loaded_has_survive, ""))
+	# The other answer, from the same solver: a thrust-starved hex says "cannot hold".
+	var heavy := ArmCountPlausibility.max_thrust(
+		[[0.1, 0.0, 1.0, 1.0], [-0.1, 0.0, 1.0, -1.0]], false)
+	results.append(TestResult.new("solver: two motors across the CoM give their full 2.0 N level",
+		is_equal_approx(heavy, 2.0), str(heavy)))
+	var lopsided := ArmCountPlausibility.max_thrust([[0.1, 0.0, 1.0, 1.0]], false)
+	results.append(TestResult.new("solver: one motor off-centre alone cannot be level (0 N)", is_equal_approx(lopsided, 0.0), str(lopsided)))
+	var yaw_only := ArmCountPlausibility.max_thrust([[0.1, 0.0, 1.0, 1.0], [-0.1, 0.0, 1.0, 1.0]], true)
+	results.append(TestResult.new("solver: two same-spin motors cannot hold heading (0 N)", is_equal_approx(yaw_only, 0.0), str(yaw_only)))
+	results.append(TestResult.new("solver: the same pair with opposite spins can", is_equal_approx(
+		ArmCountPlausibility.max_thrust([[0.1, 0.0, 1.0, 1.0], [-0.1, 0.0, 1.0, -1.0]], true), 2.0), ""))
+
+	# A quad has no redundancy and is not listed.
+	var quad := TestArmCountHold.build_with_arms(4)
+	var quad_text := ""
+	for t in _texts(quad):
+		if String(t).begins_with("Motor "):
+			quad_text += t
+	results.append(TestResult.new("quad: no motor-out lines", quad_text == "", quad_text))
+
+	# Odd count: the exact sentence.
+	var five := TestArmCountHold.build_with_arms(5)
+	results.append(TestResult.new("5 arms: odd-count warning, exact text",
+		_texts(five).has(ArmCountPlausibility.ODD_ARMS % 5), ""))
+	results.append(TestResult.new("6 arms: no odd-count warning", not _texts(hex).has(ArmCountPlausibility.ODD_ARMS % 6), ""))
+
+	# Invalid arm data: the reason, never a block (the build still computes finite numbers).
+	var bad := ReferenceBuild.build()
+	bad.frame = bad.frame.duplicate(true)
+	bad.frame["specs"]["arm_count"] = 0
+	bad._recompute()
+	results.append(TestResult.new("arm_count 0: geometry_problem is set", bad.geometry_problem != "", bad.geometry_problem))
+	results.append(TestResult.new("arm_count 0: warning carries the reason, exact text",
+		_texts(bad).has(ArmCountPlausibility.GEOMETRY_PROBLEM % bad.geometry_problem), str(bad.geometry_problem)))
+	results.append(TestResult.new("arm_count 0: the build still has a finite weight", is_finite(bad.weight_n()) and bad.weight_n() > 0.0, ""))
+	var good := _texts(ReferenceBuild.build())
+	var leaked := false
+	for t in good:
+		if String(t).begins_with("The arm layout cannot be built"):
+			leaked = true
+	results.append(TestResult.new("reference quad: no layout warning", not leaked, ""))
+	return results

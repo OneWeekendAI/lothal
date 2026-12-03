@@ -96,9 +96,15 @@ static func turtle_mix(rc: Dictionary, config: Dictionary = {}, geometry: MotorG
 	return out
 
 ## The motor arrangement the inner loop mixes for (null = the quad).
+## A motor-out mask SURVIVES a rebuild of the same arrangement (main.gd re-applies the geometry on every
+## part or air-density change); a different motor count drops it, because the indices no longer mean the same thing.
 func set_geometry(g: MotorGeometry) -> void:
+	var old := rate_loop.geometry
+	var old_n: int = MotorLayout.geometry_for(old).count
+	var new_n: int = MotorLayout.geometry_for(g).count
 	rate_loop.geometry = g
-	rate_loop.failed_motors = []
+	if old_n != new_n:
+		rate_loop.failed_motors = []
 
 
 ## The FC is told which motor failed and re-solves its mixer without it (index or name).

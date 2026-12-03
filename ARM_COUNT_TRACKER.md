@@ -19,12 +19,23 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - [x] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
 - [x] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
 - [x] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
-- [ ] D motor-out mask + re-solve, Build checks + warning text
-- [ ] T2 flat hex/octo hold test, T3 hex survives M1 out / quad tumbles, T4 warning text, mutation proofs for T1-T4 (evidence below)
+- [x] D motor-out mask + re-solve, Build checks + warning text
+- [x] T2 flat hex/octo hold test, T3 hex survives M1 out / quad tumbles, T4 warning text, mutation proofs for T1-T4 (evidence below)
 - [ ] Full suite vs baseline names, commit, merge --no-ff into main (no push)
 
 ## Mutation evidence
-(none yet)
+Each run: `-- "only=<suite>" notail`; mutation reverted (cmp against a backup, git diff clean of it), suite re-run green.
+- T1 `arm count pin`: MotorLayout.SPIN "M1" 1.0 -> -1.0. RED: every class's "quad pin: <class> mixer is bit-identical" and "... trace is bit-identical" (tiny_whoop, toothpick, sub250_35, cinewhoop_3, four_inch, five_inch, ...). Reverted -> ALL 80 PASSED.
+- T1 `arm count pin`: swap M1/M2 in MotorMixer's native-path return. RED: same "mixer" and "trace" checks for every class. Reverted -> ALL 80 PASSED.
+- T2 `arm count hold`: MotorMixer geometry branch emits 0 for motors 5.. (old four-column mixer). RED: "6 arms: hover 10 s is finite", "6 arms: hold 10 s, max tilt under 2 deg", "6 arms: ... altitude within 0.2 m", and the same three for 8 arms (6/7 failed; the quad check stays green). Reverted -> ALL 7 PASSED.
+- T3 `arm count motor out`: MotorMixer ignores the failed mask (`mixer_gains([], ...)`). RED: "hex M1 out, FC told: stays under 5 deg" (9.0 deg), "hex M1 out, FC NOT told: tilts more than when told" (9.0 vs 9.0). Reverted -> ALL 5 PASSED. NOTE: a blind hex only reaches 9 deg (the rate loop absorbs most of it), not 45 deg as the spec guessed, and not under 15, so the survive bound is 5 deg here (told = 2.4 deg).
+- T4 `arm count warnings`: ArmCountPlausibility.warnings_for returns [] at once. RED: "hex: every motor's warning is exactly the computed sentence", "loaded hex: M1 out says exactly 'cannot hold level flight'", "5 arms: odd-count warning, exact text", "arm_count 0: warning carries the reason, exact text". Reverted -> ALL 15 PASSED.
+
+## D notes
+- New `ArmCountPlausibility` (src/assembly/arm_count_plausibility.gd), registered at the end of Build.warnings(). Exact texts are constants: CANNOT_HOLD, SURVIVES ("survives at %d%% of hover thrust": X = max level thrust over weight, so it is >= 100), YAW_DEGRADED, GEOMETRY_PROBLEM, ODD_ARMS. Level check = LP over per-motor thrusts (solved by its dual, vertex enumeration), zero roll/pitch torque about the CoM, caps = reachable peak thrust / rotor equivalents; yaw = same with zero reaction torque. Coax lists "<name>" (upper out) and "<name> lower".
+- A plain 4-motor quad gets NO motor-out lines (every line would say "cannot hold"); every other arrangement does. Ids added to WarningRows (ARMS row).
+- FlightController.set_geometry now KEEPS the motor-out mask when the motor count is unchanged (main.gd rebuilds call it); main already carries prop_damage across rebuilds. DroneCore.fail_motor(i) = prop_damage 1.0.
+- Tests: tests/test_arm_count_hold.gd (T2, also the fly() harness with a light altitude loop, because open-loop hover throttle drifts 1.6 m in 10 s even for the quad), test_arm_count_motor_out.gd (T3), test_arm_count_warnings.gd (T4).
 
 ## A2 notes
 - New: `MotorGeometry` (src/sim/motor_geometry.gd): `quad(levels)`, `from_arms(n, angles_deg=[], motors_per_arm=1)` (n==4 with no angles = THE quad), `validate(arm_m)` -> ""/reason, `count`, `names`, `angles_deg`, `spins`, `is_front`, `is_right`, `levels_per_position`, `standard_quad`, `position_at(i, arm_m)`, `positions_at(arm_m)`, `index_of(name)`, `motor_total()`, `effectiveness()`, `mixer_gains(failed=[], spins_override)` (row-major 3xN, cached). Non-quad names M1..MN clockwise from the smallest angle, spin alternates from +1.

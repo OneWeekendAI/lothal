@@ -3390,6 +3390,9 @@ func warnings() -> Array[BuildWarning]:
 	# a motor map that cannot fly. Registered here exactly as the eleven modules above are, because
 	# a check the aggregate does not carry is a check nobody sees.
 	out.append_array(ConfigPlausibility.warnings_for(self))
+
+	# Any number of arms is allowed; what an odd count, a bad layout or a dead motor does is said here.
+	out.append_array(ArmCountPlausibility.warnings_for(self))
 	return out
 
 
