@@ -111,8 +111,10 @@ pub struct Powertrain {
     pub vrs_fluctuation_on: bool,
     /// R1.5: one low-passed unit-variance noise state and one xorshift stream per rotor, seeded from a constant so a
     /// run is repeatable and the four rotors are independent.
-    vrs_noise: [f64; 4],
-    vrs_rng: [u64; 4],
+    vrs_noise: Vec<f64>,
+    vrs_rng: Vec<u64>,
+    /// Number of motors (thrusters). 4 unless `set_motor_count` says otherwise.
+    motor_count: usize,
     /// The published observables layer. Created here and shared with DroneCore when one wraps
     /// this — exactly one instance per simulation, bench or flight.
     #[var]
@@ -161,7 +163,7 @@ impl Powertrain {
     /// Heat the winding and stator shed, W per motor, averaged over the four, then one two-lump
     /// step every 50 ms (the lumps' time constants are minutes, so 20 Hz is exact enough and keeps
     /// the 1 kHz tick cheap). Winding resistance follows the winding temperature on the next tick.
-    fn thermal_update(&mut self, thrusts: &[f64; 4], v_axial: f64, v_edge: f64, dt: f64) {
+    fn thermal_update(&mut self, thrusts: &[f64], v_axial: f64, v_edge: f64, dt: f64) {
         self.th_acc_s += dt;
         if self.th_acc_s < 0.05 {
             return;
@@ -179,7 +181,7 @@ impl Powertrain {
         let mut loss = 0.0;
         let mut rpm_sum = 0.0;
         let mut thrust_sum = 0.0;
-        for i in 0..4 {
+        for i in 0..self.motor_count {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
             let i_w = if dynamics {
@@ -192,9 +194,10 @@ impl Powertrain {
             rpm_sum += rpm;
             thrust_sum += thrusts[i];
         }
-        loss *= 0.25;
-        rpm_sum *= 0.25;
-        thrust_sum *= 0.25;
+        let inv_n = 1.0 / self.motor_count as f64;
+        loss *= inv_n;
+        rpm_sum *= inv_n;
+        thrust_sum *= inv_n;
         self.last_motor_loss_w = loss;
         let area = std::f64::consts::PI * self.prop_radius_m * self.prop_radius_m;
         let wash = (thrust_sum.max(0.0) / (2.0 * self.air_density_kgm3.max(0.1) * area.max(1e-9))).sqrt();
@@ -219,7 +222,7 @@ impl Powertrain {
             return;
         }
         let (v_axial, v_edge) = self.airspeed_components();
-        for i in 0..4 {
+        for i in 0..self.motor_count {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
             self.motor_winding_a[i] = self.motor_model.bind().dc_current_at_rpm(rpm) / count;
@@ -252,7 +255,9 @@ impl Powertrain {
     /// Motor index (M1..M4 = 0..3) sits in the wake of the pair ahead of it. Nose is -Z; M1 and M3 are the rear
     /// pair (+Z). Flying forward (body velocity -Z) the rear pair is downstream; backwards, the front pair.
     fn is_downstream(&self, i: usize) -> bool {
-        let rear = i == 0 || i == 2;
+        // Quads: M1/M3 are the rear pair. Beyond four motors the pattern simply continues (even index = rear);
+        // a geometry-driven rear mask is a later refinement.
+        let rear = i % 2 == 0;
         let vz = self.last_body_velocity_mps.z;
         if rear { vz < 0.0 } else { vz > 0.0 }
     }
@@ -282,6 +287,20 @@ impl Powertrain {
         let a = (-std::f64::consts::TAU * crate::bemt_ratios::VRS_FLUCT_HZ * dt).exp();
         self.vrs_noise[i] = a * self.vrs_noise[i] + (1.0 - a * a).sqrt() * g;
         (1.0 + crate::bemt_ratios::VRS_FLUCT_RMS * w * self.vrs_noise[i]).max(0.0)
+    }
+
+    /// Seed of motor `i`'s vortex-ring noise stream. Indices 0..3 are the historical constants (quads stay
+    /// bit-identical); beyond that a splitmix64 of the index, never zero.
+    fn vrs_seed(i: usize) -> u64 {
+        const FIRST: [u64; 4] = [0x9E37_79B9_7F4A_7C15, 0xBF58_476D_1CE4_E5B9, 0x94D0_49BB_1331_11EB, 0xD6E8_FEB8_6659_FD93];
+        if i < 4 {
+            return FIRST[i];
+        }
+        let mut z = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(0x9E37_79B9_7F4A_7C15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        if z == 0 { 0x9E37_79B9_7F4A_7C15 } else { z }
     }
 
     fn airspeed_components(&self) -> (f64, f64) {
@@ -380,7 +399,7 @@ impl Powertrain {
             prop_pitch_m,
             forward_ratios,
             air_density_kgm3,
-            motor_rpm: PackedFloat64Array::from([0.0, 0.0, 0.0, 0.0]),
+            motor_rpm: PackedFloat64Array::from([0.0; 4]),
             last_voltage_v,
             last_current_total_a: 0.0,
             current_supply_v: last_voltage_v,
@@ -390,8 +409,9 @@ impl Powertrain {
             last_body_velocity_mps: Vector3::ZERO,
             rear_thrust_loss: 0.0,
             vrs_fluctuation_on: true,
-            vrs_noise: [0.0; 4],
-            vrs_rng: [0x9E37_79B9_7F4A_7C15, 0xBF58_476D_1CE4_E5B9, 0x94D0_49BB_1331_11EB, 0xD6E8_FEB8_6659_FD93],
+            vrs_noise: vec![0.0; 4],
+            vrs_rng: (0..4).map(Self::vrs_seed).collect(),
+            motor_count: 4,
             observables,
             avionics_w: 0.0,
             thermal_on: false,
@@ -459,6 +479,27 @@ impl Powertrain {
 
     /// Places all four motors at the steady-state RPM for a given throttle, and the pack at
     /// the voltage that draws. Motors otherwise start dead.
+    /// Resizes every per-motor store to `n` motors (min 1). Existing motors keep their state; new ones
+    /// start dead with their own noise stream. Default is 4, so every existing caller is unchanged.
+    #[func]
+    fn set_motor_count(&mut self, n: i64) {
+        let n = n.max(1) as usize;
+        self.motor_rpm.resize(n);
+        self.motor_winding_a.resize(n);
+        self.motor_pack_a.resize(n);
+        let old = self.vrs_rng.len();
+        self.vrs_noise.resize(n, 0.0);
+        self.vrs_rng.truncate(n);
+        for i in old..n {
+            self.vrs_rng.push(Self::vrs_seed(i));
+        }
+        self.motor_count = n;
+        let mut thr = self.observables.get("thrust_n").try_to::<PackedFloat32Array>().unwrap_or_default();
+        thr.resize(n);
+        self.observables.set("thrust_n", &thr.to_variant());
+        self.publish();
+    }
+
     #[func]
     fn prime(&mut self, throttle: f64) {
         let t = throttle.clamp(0.0, self.motor_model.bind().max_throttle);
@@ -468,15 +509,15 @@ impl Powertrain {
         let mut rpm = 0.0;
         for _ in 0..12 {
             rpm = self.motor_model.bind().target_rpm(t, voltage_v);
-            voltage_v = self.battery.bind().voltage_live(4.0 * self.current_at_rpm_on(rpm, voltage_v));
+            voltage_v = self.battery.bind().voltage_live(self.motor_count as f64 * self.current_at_rpm_on(rpm, voltage_v));
         }
-        self.last_current_total_a = 4.0 * self.current_at_rpm_on(rpm, voltage_v);
+        self.last_current_total_a = self.motor_count as f64 * self.current_at_rpm_on(rpm, voltage_v);
         self.last_voltage_v = voltage_v;
         self.current_supply_v = voltage_v;
         // Priming means "standing still at this throttle". A respawn after a fast flight must not
         // inherit that flight's airspeed into its first published tick.
         self.last_body_velocity_mps = Vector3::ZERO;
-        for i in 0..4 {
+        for i in 0..self.motor_count {
             self.motor_rpm[i] = rpm;
         }
         self.sync_dynamic_currents_to_rpm();
@@ -519,11 +560,12 @@ impl Powertrain {
         let (v_axial, v_edge) = self.airspeed_components();
 
         let mut total_current_a = 0.0;
-        let mut thrusts = [0.0f64; 4];
+        let n = self.motor_count;
+        let mut thrusts = vec![0.0f64; n];
 
         let dynamics = self.motor_model.bind().dynamics_on();
-        for i in 0..4 {
-            let cmd = if self.cutoff_latched { 0.0 } else { motor_throttle_cmds[i] };
+        for i in 0..n {
+            let cmd = if self.cutoff_latched { 0.0 } else { motor_throttle_cmds.get(i).unwrap_or(0.0) };
             let mut pack_a = 0.0;
             let rpm = if dynamics {
                 // R1.4: voltage- and current-limited electromechanical response; its pack current
@@ -553,8 +595,7 @@ impl Powertrain {
         }
         self.observables.set(
             "thrust_n",
-            &PackedFloat32Array::from([thrusts[0] as f32, thrusts[1] as f32,
-                thrusts[2] as f32, thrusts[3] as f32]).to_variant(),
+            &PackedFloat32Array::from(thrusts.iter().map(|t| *t as f32).collect::<Vec<f32>>()).to_variant(),
         );
 
         // The simulation's own clock, here rather than in DroneCore because a BENCH runs a
@@ -595,12 +636,12 @@ impl Powertrain {
     /// than physics runs at.
     #[func]
     fn publish(&mut self) {
-        let mut rpm_arr = Vec::with_capacity(4);
-        let mut blade_pass = Vec::with_capacity(4);
-        let mut electrical = Vec::with_capacity(4);
-        let mut tip_speed = Vec::with_capacity(4);
-        let mut reaction = Vec::with_capacity(4);
-        let mut current = Vec::with_capacity(4);
+        let mut rpm_arr = Vec::with_capacity(self.motor_count);
+        let mut blade_pass = Vec::with_capacity(self.motor_count);
+        let mut electrical = Vec::with_capacity(self.motor_count);
+        let mut tip_speed = Vec::with_capacity(self.motor_count);
+        let mut reaction = Vec::with_capacity(self.motor_count);
+        let mut current = Vec::with_capacity(self.motor_count);
 
         // Read ONCE, outside the loop. thrust_n is written by step() before publish() runs, and
         // nothing in this loop writes it, so fetching it per-iteration crossed the FFI boundary
@@ -618,7 +659,7 @@ impl Powertrain {
 
         let dynamics = self.motor_model.bind().dynamics_on();
         let mut total_thrust = 0.0;
-        for i in 0..4 {
+        for i in 0..self.motor_count {
             let rpm = self.motor_rpm[i];
             let rev_per_s = rpm / 60.0;
             rpm_arr.push(rpm as f32);
@@ -635,7 +676,7 @@ impl Powertrain {
             });
             // Recomputed from stored rpm like everything else in this function, so a republish
             // is still idempotent — the value step() published this tick, read back the same.
-            total_thrust += thrust_arr[i] as f64;
+            total_thrust += thrust_arr.get(i).unwrap_or(0.0) as f64;
         }
 
         self.observables.set("rpm", &PackedFloat32Array::from(rpm_arr).to_variant());

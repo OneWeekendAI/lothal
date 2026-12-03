@@ -55,6 +55,11 @@ const SENSOR_RESPONSE_RAD_S_PER_N: f64 = 0.003;
 const YAW_COUPLING: f64 = 0.15;
 const PHASE_OFFSETS: [f64; 4] = [0.0, 3.883222, 7.766444, 11.649666];
 
+/// Per-motor phase offset; indices 0..3 are the tabulated quad values, beyond that the same 3.883222 rad step.
+fn phase_offset(i: usize) -> f64 {
+    if i < 4 { PHASE_OFFSETS[i] } else { 3.883222 * i as f64 }
+}
+
 const D_NOISE_BUDGET: f64 = 0.02;
 
 #[derive(GodotClass)]
@@ -99,32 +104,17 @@ impl FlightLaw {
     #[func]
     fn mix(throttle: f64, roll_cmd: f64, pitch_cmd: f64, yaw_cmd: f64,
            spin: PackedFloat64Array) -> PackedFloat64Array {
-        let mut delta = [0.0f64; 4];
-        let mut lo = f64::INFINITY;
-        let mut hi = f64::NEG_INFINITY;
-        for i in 0..4 {
-            let mut d = pitch_cmd * MIX_GAIN * (if IS_FRONT[i] { 1.0 } else { -1.0 });
-            d += roll_cmd * MIX_GAIN * (if IS_RIGHT[i] { -1.0 } else { 1.0 });
-            d += yaw_cmd * MIX_GAIN * spin.get(i).unwrap_or(0.0);
-            delta[i] = d;
-            lo = gd_min(lo, d);
-            hi = gd_max(hi, d);
-        }
-        let spread = hi - lo;
-        if spread > 1.0 {
-            let scale = 1.0 / spread;
-            for d in delta.iter_mut() {
-                *d *= scale;
-            }
-            lo *= scale;
-            hi *= scale;
-        }
-        let collective = gd_clamp(throttle, -lo, 1.0 - hi);
-        let mut out = [0.0f64; 4];
-        for i in 0..4 {
-            out[i] = gd_clamp(collective + delta[i], 0.0, 1.0);
-        }
-        PackedFloat64Array::from(&out[..])
+        let spin: Vec<f64> = spin.as_slice().to_vec();
+        PackedFloat64Array::from(&mix_impl(throttle, roll_cmd, pitch_cmd, yaw_cmd, &spin)[..])
+    }
+
+    /// N-motor airmode mix. `gains` is row-major 3xN (roll row, pitch row, yaw row); N = len/3.
+    /// Same desaturation as `mix`.
+    #[func]
+    fn mix_n(throttle: f64, roll_cmd: f64, pitch_cmd: f64, yaw_cmd: f64,
+             gains: PackedFloat64Array) -> PackedFloat64Array {
+        let gains: Vec<f64> = gains.as_slice().to_vec();
+        PackedFloat64Array::from(&mix_n_impl(throttle, roll_cmd, pitch_cmd, yaw_cmd, &gains)[..])
     }
 
     // -------------------------------------------------------------------------------------
@@ -182,12 +172,13 @@ impl FlightLaw {
         let p = |i: usize| params.get(i).unwrap_or(0.0);
         let (prop_radius_m, blades, imbalance_kg, blade_pass_kg) = (p(0), p(1), p(2), p(3));
         let (resonance_hz, damping_ratio, f_n, zeta) = (p(4), p(5), p(6), p(7));
-        let mut ph = [0.0f64; 4];
+        let n = rpm.len().max(phase.len()).max(4);
+        let mut ph = vec![0.0f64; n];
         for (i, v) in ph.iter_mut().enumerate() {
             *v = phase.get(i).unwrap_or(0.0);
         }
         let (mut ox, mut oy, mut oz) = (0.0f32, 0.0f32, 0.0f32);
-        for i in 0..4 {
+        for i in 0..n {
             let hz = rpm.get(i).unwrap_or(0.0) / 60.0;
             if hz <= 0.0 {
                 continue;
@@ -202,7 +193,7 @@ impl FlightLaw {
             let blade_n = blade_pass_kg * per_kg_n
                 * modal_gain_impl(bp_hz, resonance_hz, damping_ratio)
                 * transmissibility_impl(bp_hz, f_n, zeta);
-            let theta = ph[i] + PHASE_OFFSETS[i];
+            let theta = ph[i] + phase_offset(i);
             let bending = imbalance_n * theta.sin() + blade_n * (blades * theta).sin();
             let torsion = imbalance_n * theta.cos() + blade_n * (blades * theta).cos();
             // out += _axis[i] * (bending * K): Vector3 * float is f32.
@@ -216,7 +207,9 @@ impl FlightLaw {
                 * yaw_sign.get(i).unwrap_or(0.0);
             oy = ((oy as f64) + yaw) as f32;
         }
-        PackedFloat64Array::from(&[ox as f64, oy as f64, oz as f64, ph[0], ph[1], ph[2], ph[3]][..])
+        let mut out = vec![ox as f64, oy as f64, oz as f64];
+        out.extend_from_slice(&ph);
+        PackedFloat64Array::from(&out[..])
     }
 
     // -------------------------------------------------------------------------------------
@@ -353,4 +346,92 @@ fn transmissibility_impl(hz: f64, f_n: f64, zeta: f64) -> f64 {
     let damped = 2.0 * zeta * r;
     let real = 1.0 - r * r;
     ((1.0 + damped * damped) / (real * real + damped * damped)).sqrt()
+}
+
+fn mix_impl(throttle: f64, roll_cmd: f64, pitch_cmd: f64, yaw_cmd: f64, spin: &[f64]) -> [f64; 4] {
+    let mut delta = [0.0f64; 4];
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for i in 0..4 {
+        let mut d = pitch_cmd * MIX_GAIN * (if IS_FRONT[i] { 1.0 } else { -1.0 });
+        d += roll_cmd * MIX_GAIN * (if IS_RIGHT[i] { -1.0 } else { 1.0 });
+        d += yaw_cmd * MIX_GAIN * spin.get(i).copied().unwrap_or(0.0);
+        delta[i] = d;
+        lo = gd_min(lo, d);
+        hi = gd_max(hi, d);
+    }
+    let spread = hi - lo;
+    if spread > 1.0 {
+        let scale = 1.0 / spread;
+        for d in delta.iter_mut() {
+            *d *= scale;
+        }
+        lo *= scale;
+        hi *= scale;
+    }
+    let collective = gd_clamp(throttle, -lo, 1.0 - hi);
+    let mut out = [0.0f64; 4];
+    for i in 0..4 {
+        out[i] = gd_clamp(collective + delta[i], 0.0, 1.0);
+    }
+    out
+}
+
+/// N-motor airmode mix; `gains` row-major 3xN (roll, pitch, yaw). Same desaturation as `mix_impl`.
+fn mix_n_impl(throttle: f64, roll_cmd: f64, pitch_cmd: f64, yaw_cmd: f64, gains: &[f64]) -> Vec<f64> {
+    let n = gains.len() / 3;
+    if n == 0 {
+        return Vec::new();
+    }
+    let g = |row: usize, i: usize| gains[row * n + i];
+    let mut delta = vec![0.0f64; n];
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for i in 0..n {
+        let mut d = pitch_cmd * MIX_GAIN * g(1, i);
+        d += roll_cmd * MIX_GAIN * g(0, i);
+        d += yaw_cmd * MIX_GAIN * g(2, i);
+        delta[i] = d;
+        lo = gd_min(lo, d);
+        hi = gd_max(hi, d);
+    }
+    let spread = hi - lo;
+    if spread > 1.0 {
+        let scale = 1.0 / spread;
+        for d in delta.iter_mut() {
+            *d *= scale;
+        }
+        lo *= scale;
+        hi *= scale;
+    }
+    let collective = gd_clamp(throttle, -lo, 1.0 - hi);
+    delta.iter().map(|d| gd_clamp(collective + d, 0.0, 1.0)).collect()
+}
+
+#[cfg(test)]
+mod mix_n_tests {
+    use super::*;
+
+    #[test]
+    fn mix_n_with_quad_gains_equals_mix_bit_for_bit() {
+        let spin = [1.0, -1.0, -1.0, 1.0];
+        let mut gains = vec![0.0f64; 12];
+        for i in 0..4 {
+            gains[i] = if IS_RIGHT[i] { -1.0 } else { 1.0 };
+            gains[4 + i] = if IS_FRONT[i] { 1.0 } else { -1.0 };
+            gains[8 + i] = spin[i];
+        }
+        let vals = [-3.0, -1.0, -0.37, 0.0, 0.2, 0.9, 2.5];
+        let thr = [0.0, 0.05, 0.3, 0.5, 0.95, 1.0];
+        let mut cases = 0;
+        for &t in &thr { for &r in &vals { for &p in &vals { for &y in &vals {
+            let a = mix_impl(t, r, p, y, &spin);
+            let b = mix_n_impl(t, r, p, y, &gains);
+            for i in 0..4 {
+                assert_eq!(a[i].to_bits(), b[i].to_bits(), "t={t} r={r} p={p} y={y} i={i}");
+            }
+            cases += 1;
+        }}}}
+        assert_eq!(cases, 6 * 7 * 7 * 7);
+    }
 }

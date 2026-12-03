@@ -1,0 +1,27 @@
+# Arm count tracker (branch arm-count, worktree .claude/worktrees/arm-count)
+Spec: ~/Desktop/OneWeekendAI/landingpage/docs/lothal/arm-count-spec.md (APPROVED 2026-12-03). NEVER push. Any arm count accepted; problems are warnings, never blocks.
+Baseline: main 2139892. Quad pin golden recorded in commit 0fb6520 (tests/fixtures/arm_count_quad_pin.json).
+Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --release && cp target/release/liblothal_core.dylib ../build/` then `godot --headless --path . --import`.
+
+## Design decisions (fixed)
+- MotorGeometry (RefCounted, src/sim/motor_geometry.gd): arrays `names`, `positions` (Vector3 at arm_m, body frame, y=0), `spins` (+1/-1), `levels` (0 = upper/lead), `arm_index`, `is_front`, `is_right`; `count`; effectiveness 3xN matrix; `mixer_gains()`.
+- Quads (no arm_count): arms at 45/135/225/315 deg clockwise from nose, names M1..M4 in Betaflight order, bit-identical to today's constants.
+- Other counts: clockwise from front-right, alternating spin (first = CW/+1... see MotorLayout), names M1..MN.
+- SIM THRUSTERS = one per ARM POSITION (a coaxial pair stays ONE lumped thruster as today, so X8 stays bit-identical). Coax levels live in the geometry for mass, 3D and motor-out (losing one level of a pair removes half that position's thrust, column scaled by 0.5ish via per-level share). Mixer N = arm count.
+- N==4 quad uses native FlightLaw.mix unchanged. N!=4 uses native FlightLaw.mix_n with a row-major 3xN gain matrix (pseudo-inverse of effectiveness, normalised per axis), same desaturation.
+- Motor out: health mask removes a column, matrix re-inverted by FC (FC is told which motor failed). Build check warns "cannot hold" or "survives at X%" (level but not heading = survives + "yaw degraded" warning). Never blocks.
+- 3D drawn from geometry; class GLB hidden and procedural frame drawn when GLB motor layout mismatches geometry.
+
+## Checklist
+- [x] Step 1: quad pin test + golden recorded and committed (0fb6520)
+- [x] Step 1b: baseline = 16 failures, names in BASELINE_FAILS.txt (PASS 9369 FAIL 16, 9385 total, 2828 s)
+- [x] A1 Rust: Powertrain N motors, FlightLaw.mix_n, vibration phases, dylib rebuilt, crosschecks OK
+- [ ] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
+- [ ] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
+- [ ] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
+- [ ] D motor-out mask + re-solve, Build checks + warning text
+- [ ] T2 flat hex/octo hold test, T3 hex survives M1 out / quad tumbles, T4 warning text, mutation proofs for T1-T4 (evidence below)
+- [ ] Full suite vs baseline names, commit, merge --no-ff into main (no push)
+
+## Mutation evidence
+(none yet)
