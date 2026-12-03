@@ -227,9 +227,10 @@ func readouts(catalog: PartsCatalog) -> Dictionary:
 	return readouts_of(build(catalog))
 
 
-## The five readouts of one `Build`, read straight off it. Empty for null.
+## The five readouts of one `Build`, read straight off it. Empty for null, and for a build with a required part
+## taken off (`Build.absent`): the panel shows dashes, as it did when such a selection did not build at all.
 static func readouts_of(b: Build) -> Dictionary:
-	if b == null:
+	if b == null or not b.is_flyable():
 		return {}
 	return {
 		"auw_g": b.all_up_weight_g(),
@@ -298,9 +299,11 @@ func drop(catalog: PartsCatalog, part_id: String, point: Vector3, map: Dictionar
 	return verdict
 
 
-## Takes the part of `category` off the drone (slot empty, part back on the shelf), with one undo
-## step. A required part may be removed: the drone then does not build, `readouts` is empty (shown
-## as dashes) and `flight_state` says what is missing. The frame cannot be removed. {ok, reason}.
+## Takes the part of slot `category` (a category, or "category#N" for an extra instance) off the drone, with one
+## undo step. A required part may be removed (any-part): the drone still builds, with that part absent, its
+## flight numbers read zero and its warnings say "cannot fly"; `flight_state` says what is missing. An EXTRA
+## instance is deleted from the selection; a primary slot is set to "". The frame cannot be removed. {ok, reason}.
+## (`PartEdit.remove` is the edit path callers use; it adds the warnings.)
 func remove(category: String) -> Dictionary:
 	if category == "frame":
 		return FrameTools.refuse("The frame is the drone; swap it instead of removing it.")
@@ -309,9 +312,20 @@ func remove(category: String) -> Dictionary:
 	if String(selection[category]) == "":
 		return FrameTools.refuse("Nothing is fitted there.")
 	_push_undo()
-	selection[category] = ""
+	if ProjectSchema.is_extra_slot(category):
+		selection.erase(category)
+	else:
+		selection[category] = ""
 	_changed()
 	return {"ok": true, "reason": ""}
+
+
+## Fits `part_id` in a NEW slot (an extra instance "battery#2", or a primary that was removed), one undo step.
+## No judging here: `PartEdit.add` is the caller that does.
+func add_slot(slot: String, part_id: String) -> void:
+	_push_undo()
+	selection[slot] = part_id
+	_changed()
 
 
 ## Removes whatever is drawn on a mount address ("part/battery", "part/motor/FL").

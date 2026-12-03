@@ -335,6 +335,8 @@ func added_components_mass_g() -> float:
 	for category in added_components():
 		if components.has(category):
 			total += float((components[category] as Dictionary).get("mass_g", 0.0))
+		for extra_part in extra_components.get(category, []):
+			total += float((extra_part as Dictionary).get("mass_g", 0.0))
 	return total
 
 
@@ -523,6 +525,20 @@ var fc: Dictionary
 ## electronics_mass_g), and near-identical fields are places a seventh component would have to be
 ## added — a prediction C2 collected on, twice.
 var components: Dictionary = {}
+## ANY-PART. Required categories taken off the aircraft ("motor", "propeller", "battery", "esc", "flight_controller"
+## -> true). An absent part is a ZERO-MASS STAND-IN (the first catalogue part of its category, mass_g 0, part_id "",
+## name "(none fitted)") so every formula keeps finite inputs; it contributes nothing to `mass_parts`, and the flight
+## numbers read as cannot-fly (`thrust_to_weight` 0, `can_hover` false, `flight_time_min` 0, `top_speed_kmh` 0,
+## `build_drone_core` null). `warnings()` says so, once per absent part.
+var absent: Dictionary = {}
+## EXTRA INSTANCES (slots "battery#2", "camera#2" ...). `_extra_ids` is slot -> part id as given; `battery_primary`
+## and `battery_extras` are the resolved pack instances (`battery` is then the PackCombine of all of them, the pack
+## the physics flies); `extra_components` is category -> Array of the extra instances' parts, in slot order.
+var _extra_ids: Dictionary = {}
+var battery_primary: Dictionary = {}
+var battery_extras: Array = []
+var pack_cells_mismatch := false
+var extra_components: Dictionary = {}
 ## The prop guard, applied to every motor (v1: one guard for the whole build). Empty when nothing
 ## is fitted — the reference build's default, so its 496 g / 11.69:1 / 29.6% oracles are unmoved
 ## bit-identically. See guard_id below for the id that resolved to this dictionary.
@@ -726,8 +742,9 @@ static func from_ids(p_catalog: PartsCatalog, frame_id: String, motor_id: String
 		battery_id: String, esc_id: String = DEFAULT_ESC_ID,
 		fc_id: String = DEFAULT_FC_ID, component_ids: Dictionary = {},
 		p_air: AirDensity = null, guard_id: String = "",
-		harness_overrides: Dictionary = {}, mount_id: String = "") -> Build:
+		harness_overrides: Dictionary = {}, mount_id: String = "", extra_ids: Dictionary = {}) -> Build:
 	var b := Build.new()
+	b._extra_ids = extra_ids.duplicate()
 	# `null` rather than AirDensity.standard() as the default value, because a GDScript default
 	# argument is evaluated once and shared: a literal object default would hand every Build in the
 	# process the SAME AirDensity instance, and one caller mutating its elevation would move the
@@ -783,6 +800,81 @@ func _prop_tip_radius_mm() -> float:
 	return float(propeller.get("specs", {}).get("diameter_inches", 0.0)) * INCH_M * 500.0
 
 
+## A required part, or (id "" / unknown) its zero-mass stand-in with `absent[category]` set. See `absent`.
+func _resolve_required(p_catalog: PartsCatalog, category: String, part_id: String) -> Dictionary:
+	var part: Dictionary = p_catalog.get_part(part_id) if part_id != "" else {}
+	if not part.is_empty():
+		return part
+	return _stand_in(p_catalog, category)
+
+
+func _stand_in(p_catalog: PartsCatalog, category: String) -> Dictionary:
+	var options: Array = p_catalog.list_category(category)
+	if options.is_empty():
+		return {}
+	absent[category] = true
+	var stand: Dictionary = (options[0] as Dictionary).duplicate(true)
+	stand["mass_g"] = 0.0
+	stand["part_id"] = ""
+	stand["name"] = "(none fitted)"
+	stand["absent"] = true
+	return stand
+
+
+## The battery slots ("battery", "battery#2", ...) resolved and combined into the ONE pack the physics flies.
+## All absent -> a stand-in pack, like any required part.
+func _resolve_pack(p_catalog: PartsCatalog) -> void:
+	var slots: Array = [String(_part_ids.get("battery", ""))]
+	for slot in _slots_of_extras("battery"):
+		slots.append(String(_extra_ids[slot]))
+	var instances: Array = []
+	for id in slots:
+		var part: Dictionary = p_catalog.get_part(String(id)) if String(id) != "" else {}
+		if not part.is_empty():
+			instances.append(part)
+	battery_primary = {}
+	battery_extras = []
+	pack_cells_mismatch = false
+	if instances.is_empty():
+		battery = _stand_in(p_catalog, "battery")
+		return
+	var combined := PackCombine.combine(instances, PackCombine.wiring_of(config))
+	battery = combined["pack"]
+	pack_cells_mismatch = bool(combined["mismatch"])
+	if instances.size() > 1:
+		battery_primary = instances[0]
+		battery_extras = instances.slice(1)
+
+
+## The extra-slot keys of `category` in `_extra_ids`, by instance number.
+func _slots_of_extras(category: String) -> Array:
+	var numbered: Array = []
+	for key in _extra_ids:
+		var k := String(key)
+		if ProjectSchema.base_category(k) == category and ProjectSchema.slot_index(k) >= 2:
+			numbered.append(ProjectSchema.slot_index(k))
+	numbered.sort()
+	return numbered.map(func(n): return ProjectSchema.slot_name(category, int(n)))
+
+
+func _resolve_extra_components(p_catalog: PartsCatalog) -> Dictionary:
+	var out: Dictionary = {}
+	for category in OPTIONAL_COMPONENTS:
+		for slot in _slots_of_extras(category):
+			var part: Dictionary = p_catalog.get_part(String(_extra_ids[slot]))
+			if part.is_empty():
+				continue
+			if not out.has(category):
+				out[category] = []
+			(out[category] as Array).append(part)
+	return out
+
+
+## The pack instance that is seated on the battery mount and sizes its box: the primary one.
+func _primary_pack() -> Dictionary:
+	return battery_primary if not battery_primary.is_empty() else battery
+
+
 func refit_from(p_catalog: PartsCatalog) -> void:
 	catalog = p_catalog
 	# The designer's edit to the fitted frame, if any (FittedFrame): its mass and arm replace the
@@ -790,15 +882,17 @@ func refit_from(p_catalog: PartsCatalog) -> void:
 	# warnings — follows the one frame through the paths it already has. `{}` is the frame as
 	# published, bit for bit.
 	frame = FittedFrame.apply(p_catalog.get_part(String(_part_ids.get("frame", ""))), _frame_edit)
-	motor = p_catalog.get_part(String(_part_ids.get("motor", "")))
-	propeller = p_catalog.get_part(String(_part_ids.get("propeller", "")))
-	battery = p_catalog.get_part(String(_part_ids.get("battery", "")))
-	esc = p_catalog.get_part(String(_part_ids.get("esc", "")))
-	fc = p_catalog.get_part(String(_part_ids.get("fc", "")))
+	absent = {}
+	motor = _resolve_required(p_catalog, "motor", String(_part_ids.get("motor", "")))
+	propeller = _resolve_required(p_catalog, "propeller", String(_part_ids.get("propeller", "")))
+	_resolve_pack(p_catalog)
+	esc = _resolve_required(p_catalog, "esc", String(_part_ids.get("esc", "")))
+	fc = _resolve_required(p_catalog, "flight_controller", String(_part_ids.get("fc", "")))
 	# Rebuilt rather than patched, so a component whose id no longer resolves is UNFITTED after a
 	# refit instead of left behind as the part it used to be. A builder who deletes a custom camera
 	# and finds the aircraft still 8 g heavier would be reading a part that is gone.
 	components = {}
+	extra_components = _resolve_extra_components(p_catalog)
 	for category in OPTIONAL_COMPONENTS:
 		var part_id := String(_part_ids.get(category, DEFAULT_COMPONENT_IDS.get(category, "")))
 		if part_id == "":
@@ -859,8 +953,10 @@ func at_air(p_air: AirDensity) -> Build:
 	# And the mount, for the guard's reason: the same pad under the same motors.
 	var m_id := str(mount.get("part_id", "")) if not mount.is_empty() else ""
 	var twin := Build.from_ids(catalog, str(frame["part_id"]), str(motor["part_id"]),
-		str(propeller["part_id"]), str(battery["part_id"]), str(esc["part_id"]),
-		str(fc["part_id"]), ids, p_air, g_id, {}, m_id)
+		str(propeller["part_id"]), str(_part_ids["battery"]) if _part_ids.has("battery") and not _extra_ids.is_empty() else str(battery["part_id"]),
+		str(esc["part_id"]), str(fc["part_id"]), ids, p_air, g_id, {}, m_id, _extra_ids)
+	if not _extra_ids.is_empty():
+		twin.set_config(config)
 	# The harness comes with it, for the assembly's reason: a twin that forgot the builder's lead
 	# lengths would answer a question about a different aircraft. The OVERRIDES travel, not the
 	# resolved values — the twin re-derives its defaults from its own parts, which is the whole
@@ -917,7 +1013,12 @@ var config: Dictionary = {}
 ## No `_recompute()`: nothing in the config block changes a mass, a coefficient or a geometry, so
 ## the 507.48 g / 11.43:1 / 29.9 % oracles cannot move by setting it. It is read where it is used.
 func set_config(p_config: Dictionary) -> void:
+	var rewire := not battery_extras.is_empty() \
+		and PackCombine.wiring_of(p_config) != PackCombine.wiring_of(config)
 	config = p_config
+	if rewire:
+		# Series vs parallel changes the pack the physics flies (voltage, capacity, resistance).
+		refit_from(catalog)
 
 
 func set_printing(p_printing: Dictionary) -> void:
@@ -1242,12 +1343,13 @@ func mass_parts() -> Array:
 	# next to the m*d^2 parallel-axis term at a 110 mm arm (roughly 200x smaller), but they
 	# cost nothing to carry and stay correct if someone authors a very short-armed frame.
 	var motor_prop_mass_kg := (float(motor["mass_g"]) + float(propeller["mass_g"])) / 1000.0
+	var skip_motors := absent.has("motor") and absent.has("propeller")
 	var motor_inertia := InertiaPrimitives.cylinder_y_axis(
 		motor_prop_mass_kg,
 		float(motor["specs"]["stator_diameter_mm"]) / 2000.0,
 		float(motor["specs"]["stator_height_mm"]) / 1000.0
 	)
-	for gi in geometry.count:
+	for gi in (0 if skip_motors else geometry.count):
 		var name: String = geometry.names[gi]
 		var motor_pos := geometry.position_at(gi, arm_m)
 		parts.append(PartMass.new(motor_prop_mass_kg, motor_pos,
@@ -1292,11 +1394,24 @@ func mass_parts() -> Array:
 	# and the standoffs currently fitted, and seats the pack on it — the SAME call AirframeModel
 	# makes to draw it, which is what makes labs-and-sim.md §2.2's "the fit check and the picture
 	# are the same geometry" true of mass and not just of clearance.
-	var battery_mass_kg := float(battery["mass_g"]) / 1000.0
+	var primary_pack := _primary_pack()
+	var battery_mass_kg := float(primary_pack["mass_g"]) / 1000.0
 	var battery_size := battery_size_m()
 	var battery_position: Vector3 = battery_seat()["position"]
-	parts.append(PartMass.new(battery_mass_kg, battery_position,
-		InertiaPrimitives.box(battery_mass_kg, battery_size), "Pack"))
+	if not absent.has("battery"):
+		parts.append(PartMass.new(battery_mass_kg, battery_position,
+			InertiaPrimitives.box(battery_mass_kg, battery_size), "Pack"))
+	# EXTRA PACKS (slots battery#2 ...): each its own PartMass, STACKED ABOVE the primary pack, the nth one resting
+	# on the (n-1)th, centred on the primary's plan position. The stacking is ESTIMATED (no catalogue datum says where
+	# a second pack is strapped); mass and box size are PUBLISHED.
+	var stack_y := battery_size.y * 0.5
+	for k in battery_extras.size():
+		var extra: Dictionary = battery_extras[k]
+		var extra_kg := float(extra["mass_g"]) / 1000.0
+		var extra_size := battery_size_of(extra)
+		parts.append(PartMass.new(extra_kg, battery_position + Vector3(0.0, stack_y + extra_size.y * 0.5, 0.0),
+			InertiaPrimitives.box(extra_kg, extra_size), "Pack %d" % (k + 2)))
+		stack_y += extra_size.y
 
 	# The electronics: the two stack boards, at their carved shares. They summed with the old lump
 	# to ELECTRONICS_BUDGET_G exactly, and PW2 ended that — the harness below is weighed rather than
@@ -1320,17 +1435,19 @@ func mass_parts() -> Array:
 	# bigger board cost something. The budget below gives up FC_BUDGET_MASS_G, and whatever
 	# this board actually weighs is what the aircraft carries.
 	var fc_mass_kg := fc_mass_g() / 1000.0
-	parts.append(PartMass.new(fc_mass_kg,
-		stack_position + Vector3(0.0, StackMesh.fc_centre_height_m(), 0.0),
-		InertiaPrimitives.box(fc_mass_kg, StackMesh.size_m(fc_mount_pattern())), "Flight controller"))
+	if not absent.has("flight_controller"):
+		parts.append(PartMass.new(fc_mass_kg,
+			stack_position + Vector3(0.0, StackMesh.fc_centre_height_m(), 0.0),
+			InertiaPrimitives.box(fc_mass_kg, StackMesh.size_m(fc_mount_pattern())), "Flight controller"))
 
 	# The ESC at its OWN catalog mass, on its own footprint. This is the line that makes fitting a
 	# bigger board cost something: the budget below gave up ESC_BUDGET_MASS_G, and whatever this
 	# board actually weighs is what the aircraft carries.
 	var esc_mass_kg := esc_mass_g() / 1000.0
-	parts.append(PartMass.new(esc_mass_kg,
-		stack_position + Vector3(0.0, StackMesh.esc_centre_height_m(), 0.0),
-		InertiaPrimitives.box(esc_mass_kg, StackMesh.size_m(esc_mount_pattern())), "ESC"))
+	if not absent.has("esc"):
+		parts.append(PartMass.new(esc_mass_kg,
+			stack_position + Vector3(0.0, StackMesh.esc_centre_height_m(), 0.0),
+			InertiaPrimitives.box(esc_mass_kg, StackMesh.size_m(esc_mount_pattern())), "ESC"))
 
 	# The optional components, each at its OWN catalog mass, in its OWN bay, and each omittable:
 	# the four LTHL-11 took out of the lump (camera, VTX, antenna, receiver) and the two C2 ADDED
@@ -1361,6 +1478,22 @@ func mass_parts() -> Array:
 		parts.append(PartMass.new(component_mass_kg, component_centre_m(category, mounts),
 			InertiaPrimitives.box(component_mass_kg, component_size),
 			str(component.get("name", category))))
+
+	# EXTRA INSTANCES of the optional components (slots camera#2, gps#2 ...): each at its OWN catalogue mass and box,
+	# BESIDE the primary's seat along X, alternating sides (+X, -X, then further out), one box width plus a 2 mm gap
+	# per step. The offsets are ESTIMATED (nothing published says where a second GPS goes); mass, size and the
+	# primary seat are PUBLISHED / DERIVED as for the primary instance.
+	for category in OPTIONAL_COMPONENTS:
+		if not extra_components.has(category):
+			continue
+		var extra_list: Array = extra_components[category]
+		for j in extra_list.size():
+			var extra_part: Dictionary = extra_list[j]
+			var extra_mass_kg := float(extra_part.get("mass_g", 0.0)) / 1000.0
+			var extra_box := component_size_of(extra_part)
+			parts.append(PartMass.new(extra_mass_kg, extra_component_centre_m(category, j, mounts),
+				InertiaPrimitives.box(extra_mass_kg, extra_box),
+				"%s %d" % [str(extra_part.get("name", category)), j + 2]))
 
 	# The payload (SR1.4): a box at its own seat, omitted at 0 g so default builds are bit-for-bit unchanged.
 	if payload_mass_g > 0.0:
@@ -1412,7 +1545,10 @@ func mass_parts() -> Array:
 	# The connector, at the pack's own position. A plug is bolted to nothing and hangs off the end
 	# of the lead, so the pack is the only place on the aircraft it is definitely near. Point mass:
 	# an XT60 pair is 16 mm long and its own tensor is four orders under the parallel-axis term.
-	if harness_connector_kg > 0.0:
+	# ANY-PART: with the battery taken off, the three pack-side harness items (connector, main lead, straps) go
+	# with it: they are derived FROM the pack (family, current, size), and a stand-in pack must not leave a phantom
+	# plug and lead on the aircraft. (Sundries and the motor leads, which do not read the pack, stay.)
+	if harness_connector_kg > 0.0 and not absent.has("battery"):
 		parts.append(PartMass.new(harness_connector_kg, battery_position, Vector3.ZERO,
 			"Connector"))
 
@@ -1441,7 +1577,7 @@ func mass_parts() -> Array:
 	var main_position := Vector3(
 		stack_position.x + run.x * 0.5, stack_position.y, stack_position.z + run.z * 0.5)
 	# The rod lies along the spine: a lead is dressed fore and aft, never across the airframe.
-	if harness_main_kg > 0.0:
+	if harness_main_kg > 0.0 and not absent.has("battery"):
 		parts.append(PartMass.new(harness_main_kg, main_position,
 			Harness.rod_diag_kg_m2(harness_main_kg, main_length_m, Vector3(0.0, 0.0, 1.0)),
 			"Main lead"))
@@ -1484,7 +1620,7 @@ func mass_parts() -> Array:
 	# box is the pack's own (a strap wraps it); a hollow loop would differ by a rounding error at 2-5 g.
 	# Until a strap is chosen the default strap rides in the origin lump below, unchanged.
 	var strap_kg := harness.strap_pack_mass_g(self) / 1000.0
-	if strap_kg > 0.0:
+	if strap_kg > 0.0 and not absent.has("battery"):
 		parts.append(PartMass.new(strap_kg, battery_position,
 			InertiaPrimitives.box(strap_kg, battery_size_m()), "Battery straps"))
 
@@ -1618,6 +1754,8 @@ func electronics_mass_g() -> float:
 	for category in OPTIONAL_COMPONENTS:
 		if components.has(category):
 			total += float(components[category].get("mass_g", 0.0))
+		for extra_part in extra_components.get(category, []):
+			total += float((extra_part as Dictionary).get("mass_g", 0.0))
 	return total
 
 
@@ -1635,6 +1773,23 @@ func component_centre_m(category: String, mounts: Array[MountPoint] = []) -> Vec
 	return MountLayout.seated_centre_m(bay, component_size_of(component), 0.0, rise_m_for(component))
 
 
+## Where the j-th EXTRA instance (slot category#(j+2)) of an optional component sits: its bay's seat, then
+## BESIDE along X, alternating sides (+X, -X, then one step further out), one box width plus 2 mm per step.
+## ESTIMATED offsets (no published datum says where a second one goes); deterministic.
+func extra_component_centre_m(category: String, j: int, mounts: Array[MountPoint] = []) -> Vector3:
+	var list: Array = extra_components.get(category, [])
+	if j < 0 or j >= list.size():
+		return Vector3.ZERO
+	if mounts.is_empty():
+		mounts = mount_points()
+	var part: Dictionary = list[j]
+	var box := component_size_of(part)
+	var bay := MountLayout.by_id(mounts, String(COMPONENT_MOUNTS[category]))
+	var centre := MountLayout.seated_centre_m(bay, box, 0.0, rise_m_for(part))
+	var side := 1.0 if j % 2 == 0 else -1.0
+	return centre + Vector3(side * float(floori(float(j) * 0.5) + 1) * (box.x + 0.002), 0.0, 0.0)
+
+
 ## The fitted pack as a box in BODY axes: width across X, height up Y, length along Z — because
 ## nose is -Z (physics.md §1) and a pack is strapped down fore-and-aft. The catalog publishes it in
 ## its own frame (length, width, height), so the reordering happens here, once.
@@ -1644,7 +1799,7 @@ func component_centre_m(category: String, mounts: Array[MountPoint] = []) -> Vec
 ## two answers to one object's size costs — main.tscn hardcoding 0.0778 while the physics read
 ## MotorLayout — and the pack was the last component still carrying a private estimate.
 func battery_size_m() -> Vector3:
-	return battery_size_of(battery)
+	return battery_size_of(_primary_pack())
 
 
 ## How wide the assembled aircraft is, tip to tip across the propeller discs.
@@ -2291,7 +2446,14 @@ func avionics_size_class() -> String:
 func avionics_breakdown() -> Dictionary:
 	var table: Dictionary = AVIONICS_W[avionics_size_class()]
 	var out := {}
-	out["fc"] = {"w": float(fc.get("specs", {}).get("power_w", table["fc"])), "tag": "estimated"}
+	if not absent.has("flight_controller"):
+		out["fc"] = {"w": float(fc.get("specs", {}).get("power_w", table["fc"])), "tag": "estimated"}
+	# Every EXTRA instance draws like the primary (keys "gps#2" ...): one more of a part is one more draw.
+	for cat in ["receiver", "vtx", "camera", "gps"]:
+		var extras: Array = extra_components.get(cat, [])
+		for j in extras.size():
+			var extra_specs: Dictionary = (extras[j] as Dictionary).get("specs", {})
+			out["%s#%d" % [cat, j + 2]] = {"w": float(extra_specs.get("power_w", table[cat])), "tag": "estimated"}
 	for cat in ["receiver", "vtx", "camera", "gps"]:
 		if not components.has(cat):
 			continue
@@ -2380,6 +2542,10 @@ func _rear_flags() -> PackedInt32Array:
 
 
 func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
+	if not absent.is_empty():
+		# REFUSED, with a reason (`cannot_fly_reasons`): a core built on zero-mass stand-ins would fly a phantom.
+		push_warning("Build.build_drone_core: %s" % "; ".join(PackedStringArray(cannot_fly_reasons())))
+		return null
 	var prop_geo := _prop_geometry(propeller)
 	# A coaxial pair is flown as ONE thruster at its plan position (the sim has four): see
 	# lumped_k_t / lumped_k_q / lumped_max_amps. FrameBench and RateTune's plant read the SAME
@@ -2428,6 +2594,21 @@ func all_up_weight_g() -> float:
 ## The pack's own mass, as the catalogue gives it (the Design Space battery callout reads this).
 func battery_mass_g() -> float:
 	return float(battery["mass_g"])
+
+
+## True when every required part is fitted. False -> `absent` names what is missing and the flight numbers read as
+## cannot-fly (see `absent`).
+func is_flyable() -> bool:
+	return absent.is_empty()
+
+
+## One line per absent required part, "no battery fitted: cannot fly" ...
+func cannot_fly_reasons() -> Array[String]:
+	var out: Array[String] = []
+	for category in ABSENT_ORDER:
+		if absent.has(category):
+			out.append(ABSENT_TEXT[category])
+	return out
 
 
 ## The frame's mass with any designer edit applied (`set_frame_edit` refits `frame`), as the mass
@@ -2500,6 +2681,8 @@ func max_rpm_at_nominal() -> float:
 		float(battery["specs"]["nominal_v"]), 0.0, 1.0)
 
 func thrust_to_weight() -> float:
+	if not absent.is_empty():
+		return 0.0
 	return max_total_thrust_n() / weight_n()
 
 ## Steady-state total thrust at a given throttle, with the pack sagging under the current
@@ -2732,6 +2915,8 @@ func rated_rpm() -> float:
 ## Throttle at which sagged thrust peaks, and that peak. Everything above this throttle is
 ## the pack losing the argument with the motors.
 func peak_thrust(open_circuit_v: float = AT_NOMINAL) -> Dictionary:
+	if not absent.is_empty():
+		return {"throttle": 0.0, "thrust_n": 0.0}
 	var best_throttle := 0.0
 	var best_thrust := 0.0
 	var cap := max_throttle_fraction()
@@ -3223,6 +3408,8 @@ func remaining_flight_time_min(pack: BatteryModel) -> float:
 ## aircraft, or a high-pitch prop whose thrust runs out early, is where the cap actually binds, and
 ## for those the previous figure was an over-estimate.
 func top_speed_kmh() -> float:
+	if not absent.is_empty():
+		return 0.0
 	var weight := weight_n()
 	var max_rpm := max_rpm_at_nominal()
 	var ratios := forward_ratios()
@@ -3254,8 +3441,56 @@ func top_speed_kmh() -> float:
 # dropdown ever would.
 # ---------------------------------------------------------------------------
 
+const ABSENT_ORDER := ["motor", "propeller", "battery", "esc", "flight_controller"]
+const ABSENT_TEXT := {
+	"motor": "no motors fitted: cannot fly", "propeller": "no propellers fitted: cannot fly",
+	"battery": "no battery fitted: cannot fly", "esc": "no ESC fitted: cannot fly",
+	"flight_controller": "no flight controller fitted: cannot fly",
+}
+
+
+## What an aircraft with a required part taken off can honestly say: the absent parts (IMPOSSIBLE, like
+## `cannot_hover`) and the structural checks of the parts that ARE there. Everything that reads the powertrain is
+## skipped, because it would be computed on a zero-mass stand-in and describe an aircraft that does not exist.
+func _absent_warnings() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	for category in ABSENT_ORDER:
+		if absent.has(category):
+			out.append(BuildWarning.impossible(StringName("absent_" + category), ABSENT_TEXT[category],
+				{"category": category}))
+	if not absent.has("propeller") and float(propeller["specs"]["diameter_inches"]) > float(frame["specs"]["max_prop_inches"]):
+		out.append(BuildWarning.limiting(&"prop_clearance",
+			"%s props exceed the %s's %.1f\" clearance — they would strike the frame." % [
+				propeller["name"], frame["name"], float(frame["specs"]["max_prop_inches"])],
+			{"prop_inches": float(propeller["specs"]["diameter_inches"]),
+				"max_prop_inches": float(frame["specs"]["max_prop_inches"])}))
+	if not absent.has("motor") and motor.get("mount_pattern", "") != frame["specs"].get("motor_mount", ""):
+		out.append(BuildWarning.limiting(&"motor_mount",
+			"%s uses a %s mount; the %s is drilled %s." % [
+				motor["name"], motor.get("mount_pattern", "?"),
+				frame["name"], frame["specs"].get("motor_mount", "?")],
+			{"motor_pattern": str(motor.get("mount_pattern", "?")),
+				"frame_pattern": str(frame["specs"].get("motor_mount", "?"))}))
+	if not absent.has("esc"):
+		out.append_array(_stack_fit_warning(esc, esc_mount_pattern(), &"stack_mount", "The ESC"))
+	if not absent.has("flight_controller"):
+		out.append_array(_stack_fit_warning(fc, fc_mount_pattern(), &"fc_stack_mount",
+			"The flight controller"))
+	return out
+
+
 func warnings() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
+	if not absent.is_empty():
+		return _absent_warnings()
+	if pack_cells_mismatch:
+		# PARALLEL packs of different cell counts: a WARNING, never a refusal. The primary's cell count stands
+		# for the pack here; on a real aircraft this connection would be destructive.
+		out.append(BuildWarning.limiting(&"pack_cells_mismatch",
+			"The packs fitted have different cell counts (%s); wired in parallel they would fight each other. The %dS of the first pack is used." % [
+				", ".join(PackedStringArray(([battery_primary] + battery_extras).map(func(p): return "%dS" % int(p["specs"].get("cells", 0))))),
+				int(battery_primary["specs"].get("cells", 0))],
+			{"cells": ([battery_primary] + battery_extras).map(func(p): return int(p["specs"].get("cells", 0)))}))
 
 	var prop_inches: float = float(propeller["specs"]["diameter_inches"])
 	var max_prop_inches: float = float(frame["specs"]["max_prop_inches"])

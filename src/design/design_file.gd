@@ -112,9 +112,22 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	if not (parts is Dictionary):
 		return _no("The design lists no parts.")
 	var categories := ProjectSchema.all_categories()
+	var extras: Dictionary = {}
 	for key in parts:
-		if not categories.has(key):
-			return _no("Unknown part category \"%s\"." % str(key))
+		if categories.has(key):
+			continue
+		# Extra instances ("battery#2", "gps#2"): carried untouched, judged by their base category.
+		var base := ProjectSchema.base_category(String(key))
+		if key is String and ProjectSchema.is_extra_slot(key) and ProjectSchema.is_slot_key(key) \
+				and (base == "battery" or Build.OPTIONAL_COMPONENTS.has(base)):
+			var extra_id: Variant = parts[key]
+			if not (extra_id is String) or extra_id == "":
+				return _no("The %s entry is not a part id." % key)
+			if not _in_category(catalog, base, extra_id):
+				return _no("Unknown %s part \"%s\"." % [base, extra_id])
+			extras[key] = extra_id
+			continue
+		return _no("Unknown part category \"%s\"." % str(key))
 	var selection := {}
 	for category in categories:
 		if not parts.has(category):
@@ -125,6 +138,7 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		if id != "" and not _in_category(catalog, category, id):
 			return _no("Unknown %s part \"%s\"." % [category, id])
 		selection[category] = id
+	selection.merge(extras)
 	var session := DesignSession.default_for_class(cls)
 	if session == null:
 		return _no("Could not open a %s drone." % cls)

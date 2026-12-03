@@ -213,7 +213,12 @@ static func category_at(address: String) -> String:
 	var p := address.split("/")
 	if p.size() < 2 or p[0] != "part":
 		return ""
-	return String(PRIMARY_CATEGORY.get(p[1], ""))
+	# "part/battery#2" addresses the extra instance: the primary category's slot key with the same suffix.
+	var base := ProjectSchema.base_category(p[1])
+	var category := String(PRIMARY_CATEGORY.get(base, ""))
+	if category == "" or base == p[1]:
+		return category
+	return category + p[1].substr(base.length())
 
 
 ## The shelf: [{category, name, parts: [{id, name, numbers, caption, part}]}] in SHELF_CATEGORIES order. Every

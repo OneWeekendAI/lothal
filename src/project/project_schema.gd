@@ -149,6 +149,54 @@ static func all_categories() -> Array:
 	return out
 
 
+## MULTI-INSTANCE SLOTS (any-part). A slot key is a category ("battery") or an EXTRA instance of one:
+## category + "#" + N, N >= 2 ("battery#2", "gps#2"). The primary slot keeps today's key, so every saved
+## project is unchanged. Extras live in the same `parts` dictionary; the dense rule covers categories only.
+static func base_category(slot: String) -> String:
+	var cut := slot.find("#")
+	return slot if cut < 0 else slot.substr(0, cut)
+
+
+static func is_extra_slot(slot: String) -> bool:
+	return slot_index(slot) >= 2
+
+
+## The instance number: 1 for a primary slot, N for "category#N", 0 for a malformed key ("battery#", "battery#x", "battery#1").
+static func slot_index(slot: String) -> int:
+	var cut := slot.find("#")
+	if cut < 0:
+		return 1
+	var tail := slot.substr(cut + 1)
+	if not tail.is_valid_int() or int(tail) < 2 or str(int(tail)) != tail:
+		return 0
+	return int(tail)
+
+
+## True for "category" or a well-formed "category#N" of a known category.
+static func is_slot_key(slot: String) -> bool:
+	return all_categories().has(base_category(slot)) and slot_index(slot) >= 1
+
+
+static func slot_name(category: String, index: int) -> String:
+	return category if index <= 1 else "%s#%d" % [category, index]
+
+
+## Every slot of `category` in `selection` (primary first, extras by number), whether or not it holds a part.
+static func slots_of(selection: Dictionary, category: String) -> Array:
+	var extras: Array = []
+	for key in selection:
+		var k := String(key)
+		if k != category and base_category(k) == category and slot_index(k) >= 2:
+			extras.append(slot_index(k))
+	extras.sort()
+	var out: Array = []
+	if selection.has(category):
+		out.append(category)
+	for n in extras:
+		out.append(slot_name(category, int(n)))
+	return out
+
+
 static func current_version() -> Dictionary:
 	return {"major": SCHEMA_MAJOR, "minor": SCHEMA_MINOR}
 

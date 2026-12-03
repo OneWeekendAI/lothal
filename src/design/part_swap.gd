@@ -51,12 +51,14 @@ static func can_be_empty(category: String) -> bool:
 static func judge(session: DesignSession, catalog: PartsCatalog, category: String,
 		part_id: String, with_readouts := true) -> Dictionary:
 	var out := {"ok": false, "reason": "", "readouts": {}, "warnings": []}
-	if not session.selection.has(category):
+	# `category` is a SLOT KEY: a category, or "category#N" for an extra instance (ProjectSchema.slot_index).
+	var base := ProjectSchema.base_category(category)
+	if not ProjectSchema.is_slot_key(category) or (not session.selection.has(category) and not ProjectSchema.is_extra_slot(category)):
 		out["reason"] = "%s is not a part of this drone." % category
 		return out
 	if part_id == "":
-		if not can_be_empty(category):
-			out["reason"] = "A drone cannot fly without its %s." % CATEGORY_NAMES.get(category, category).to_lower()
+		if not can_be_empty(base):
+			out["reason"] = "A drone cannot fly without its %s." % CATEGORY_NAMES.get(base, base).to_lower()
 			return out
 	else:
 		var part := catalog.get_part(part_id)
@@ -64,8 +66,8 @@ static func judge(session: DesignSession, catalog: PartsCatalog, category: Strin
 			out["reason"] = "%s is not in the catalog." % part_id
 			return out
 		var actual := String(part.get("category", ""))
-		if actual != category:
-			out["reason"] = "%s is a %s part, not a %s." % [part.get("name", part_id), actual, category]
+		if actual != base:
+			out["reason"] = "%s is a %s part, not a %s." % [part.get("name", part_id), actual, base]
 			return out
 	var trial := DesignSession.from_selection(session, category, part_id)
 	var b := trial.build(catalog)
