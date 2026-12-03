@@ -105,6 +105,9 @@ pub struct Powertrain {
     /// downstream is decided by the body velocity: flying nose-first (-Z) the rear pair is M1 and M3.
     #[var]
     pub rear_thrust_loss: f64,
+    /// Per-motor fore/aft side from the geometry: +1 rear (body +Z), -1 front, 0 on the centreline (in nobody's
+    /// wake). Empty = the quad pattern (even index = rear). Set by `set_rear_flags`.
+    rear_flags: Vec<i8>,
     /// R1.5: the vortex-ring thrust fluctuation is drawn when true (default). Off exists so a test can prove the
     /// fluctuation, rather than the mean deficit, is what a check reads.
     #[var]
@@ -255,11 +258,20 @@ impl Powertrain {
     /// Motor index (M1..M4 = 0..3) sits in the wake of the pair ahead of it. Nose is -Z; M1 and M3 are the rear
     /// pair (+Z). Flying forward (body velocity -Z) the rear pair is downstream; backwards, the front pair.
     fn is_downstream(&self, i: usize) -> bool {
-        // Quads: M1/M3 are the rear pair. Beyond four motors the pattern simply continues (even index = rear);
-        // a geometry-driven rear mask is a later refinement.
-        let rear = i % 2 == 0;
-        let vz = self.last_body_velocity_mps.z;
-        if rear { vz < 0.0 } else { vz > 0.0 }
+        let flag = self.rear_flags.get(i).copied();
+        Self::downstream_for(flag, i, self.last_body_velocity_mps.z)
+    }
+
+    /// Pure rule behind `is_downstream`. `flag` is the geometry side (+1 rear, -1 front, 0 centreline); `None`
+    /// falls back to the quad pattern (M1/M3 rear = even index). Flying forward (vz < 0) the rear rotors sit in
+    /// the wake; backwards (vz > 0) the front ones do; a centreline rotor is in neither.
+    fn downstream_for(flag: Option<i8>, i: usize, vz: f32) -> bool {
+        let side = flag.unwrap_or(if i % 2 == 0 { 1 } else { -1 });
+        match side {
+            1 => vz < 0.0,
+            -1 => vz > 0.0,
+            _ => false,
+        }
     }
 
     /// R1.5: the multiplicative vortex-ring thrust fluctuation for rotor `i` this tick. 1.0 outside the band.
@@ -366,6 +378,14 @@ impl Powertrain {
         self.forward_ratios.bind_mut().interference_loss = 0.0;
     }
 
+    /// The fore/aft side of each motor, from the arm geometry: +1 rear (body +Z), -1 front, 0 on the centreline.
+    /// An empty array restores the quad pattern. Lets hex, octo, tri and custom layouts get the rear-rotor loss
+    /// on the rotors that are actually behind, not on every even index.
+    #[func]
+    fn set_rear_flags(&mut self, flags: PackedInt32Array) {
+        self.rear_flags = flags.as_slice().iter().map(|f| (*f).clamp(-1, 1) as i8).collect();
+    }
+
     #[func]
     fn forward_thrust_ratio(&self, rpm: f64, v_axial_mps: f64, v_edge_mps: f64) -> f64 {
         self.forward_ratios.bind().thrust_ratio(rpm, v_axial_mps, v_edge_mps)
@@ -408,6 +428,7 @@ impl Powertrain {
             cutoff_low_s: 0.0,
             last_body_velocity_mps: Vector3::ZERO,
             rear_thrust_loss: 0.0,
+            rear_flags: Vec::new(),
             vrs_fluctuation_on: true,
             vrs_noise: vec![0.0; 4],
             vrs_rng: (0..4).map(Self::vrs_seed).collect(),
@@ -702,5 +723,33 @@ impl Powertrain {
     fn set_motor_rpm_at(&mut self, index: i64, rpm: f64) {
         self.motor_rpm[index as usize] = rpm;
         self.sync_dynamic_currents_to_rpm();
+    }
+}
+
+#[cfg(test)]
+mod rear_flag_tests {
+    use super::Powertrain;
+
+    #[test]
+    fn quad_pattern_when_no_flags() {
+        // Even index = rear: downstream flying forward (vz < 0), not backwards.
+        assert!(Powertrain::downstream_for(None, 0, -5.0));
+        assert!(!Powertrain::downstream_for(None, 1, -5.0));
+        assert!(Powertrain::downstream_for(None, 1, 5.0));
+    }
+
+    #[test]
+    fn geometry_flags_override_index_parity() {
+        // A hex whose motor 2 (even index) is a FRONT rotor: parity would call it rear, the flag must not.
+        assert!(!Powertrain::downstream_for(Some(-1), 2, -5.0));
+        assert!(Powertrain::downstream_for(Some(-1), 2, 5.0));
+        // An odd index that is actually behind the centre.
+        assert!(Powertrain::downstream_for(Some(1), 3, -5.0));
+    }
+
+    #[test]
+    fn centreline_rotor_is_in_nobody_s_wake() {
+        assert!(!Powertrain::downstream_for(Some(0), 0, -5.0));
+        assert!(!Powertrain::downstream_for(Some(0), 0, 5.0));
     }
 }

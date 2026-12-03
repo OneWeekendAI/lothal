@@ -2368,6 +2368,17 @@ func apply_field_physics(core: DroneCore, opts: Dictionary = {}) -> void:
 			f["stator_h_mm"], float(opts.get("ambient_c", air.temperature_c)))
 
 
+## Fore/aft side of every motor for the rotor-rotor interference: +1 rear (body +Z), -1 front, 0 within 5% of an
+## arm of the centreline (in nobody's wake). The standard quad gives [+1, -1, +1, -1], the old even-index rule.
+func _rear_flags() -> PackedInt32Array:
+	var flags := PackedInt32Array()
+	var dead_band := 0.05 * maxf(arm_m, 1.0e-6)
+	for i in geometry.count:
+		var z := geometry.position_at(i, arm_m).z
+		flags.append(1 if z > dead_band else (-1 if z < -dead_band else 0))
+	return flags
+
+
 func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
 	var prop_geo := _prop_geometry(propeller)
 	# A coaxial pair is flown as ONE thruster at its plan position (the sim has four): see
@@ -2388,6 +2399,7 @@ func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
 	core.config = config
 	core.geometry = geometry
 	core.powertrain.set_motor_count(geometry.count)
+	core.powertrain.set_rear_flags(_rear_flags())
 	# `rear_thrust_loss` in `field_opts` turns the SR1.5 thrust-loss form on for THIS core without touching
 	# the Build, so a free-flight caller (the interactive sim) can fly it while every harness, mission and
 	# golden that builds from the same Build keeps the mean power factor it was frozen with.
