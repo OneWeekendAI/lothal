@@ -157,6 +157,9 @@ static func of_build(b: Build) -> Array:
 	if b == null:
 		return out
 	for w in BuildWarning.by_severity(b.warnings()):
+		# An absent required part is already pinned by `of_missing` (the session's flight state): one statement.
+		if String(w.id).begins_with("absent_"):
+			continue
 		if w.severity != BuildWarning.Severity.CHARACTERISTIC:
 			out.append(of_warning(w, b))
 	return out

@@ -316,9 +316,15 @@ static func _missing_battery(ds: DesignSpace) -> Array:
 	out.append(TestResult.new("no battery: blocking, solid dot, the top plate tinted",
 		String(p.get("severity", "")) == WarningPins.BLOCKING and bool(s.get("solid", false))
 		and ds.tinted_parts() == ["frame/plate/top"], "%s" % [ds.tinted_parts()]))
-	out.append(TestResult.new("no battery: \"1 issue\", and no numbered callouts without a build",
-		ds.issues_label.text == "1 issue" and ds.callouts.shown.size() == 1, "'%s', %d shown" % [
-			ds.issues_label.text, ds.callouts.shown.size()]))
+	# Any-part: the drone still BUILDS without its battery, so its numbered callouts stay; the missing part is
+	# still exactly ONE issue and exactly one warning pin (the build's own absent_battery is folded into it).
+	var warn_pins := 0
+	for c in ds.callouts.shown:
+		if String(c.get("kind", "")) == "warning":
+			warn_pins += 1
+	out.append(TestResult.new("no battery: \"1 issue\", one warning pin, and the build's numbered callouts remain",
+		ds.issues_label.text == "1 issue" and warn_pins == 1 and ds.callouts.shown.size() > 1, "'%s', %d warning pins of %d shown" % [
+			ds.issues_label.text, warn_pins, ds.callouts.shown.size()]))
 	out.append(TestResult.new("no battery: clicking the pin says a drone cannot fly without its battery",
 		not s.is_empty() and ds.open_warning_at(s["pin"]) and ds.inspector_lines().has("A drone cannot fly without its battery."),
 		str(ds.inspector_lines())))

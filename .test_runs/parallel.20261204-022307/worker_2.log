@@ -1,0 +1,82 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] project wiring
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_opening_a_drone_moves_the_rails (res://tests/test_project_wiring.gd:130)
+       [5] run (res://tests/test_project_wiring.gd:52)
+       [6] _run_suite (res://tests/run_tests.gd:465)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_a_part_that_has_gone_is_named_and_the_rest_still_fit (res://tests/test_project_wiring.gd:178)
+       [5] run (res://tests/test_project_wiring.gd:53)
+       [6] _run_suite (res://tests/run_tests.gd:465)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_a_filter_cannot_hide_a_saved_drones_parts (res://tests/test_project_wiring.gd:223)
+       [5] run (res://tests/test_project_wiring.gd:54)
+       [6] _run_suite (res://tests/run_tests.gd:465)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _test_delete_leaves_no_project (res://tests/test_project_wiring.gd:435)
+       [7] run (res://tests/test_project_wiring.gd:62)
+       [8] _run_suite (res://tests/run_tests.gd:465)
+       [9] _init (res://tests/run_tests.gd:49)
+[time] project wiring | 31.2
+[suite] project wiring
+[PASS] a new drone is a complete, known-good aircraft rather than an empty canvas (507.48 g)
+[PASS] and it is named after its id on disk, so renaming can never move the file (user://test_wiring_64517/builds/01m8ytxzd1jxvc0s7ffw2jdxj9.lothal)
+[PASS] opening a drone fits every one of its parts on the rails (differed from the opening state: true · failed: [])
+[PASS] and the aircraft on screen is the one in the file (206.74 g on the rails vs 206.74 g from the ids)
+[PASS] a part that has left the catalog is reported by name (failed: [{ "category": "motor", "part_id": "motor_deleted_last_year" }])
+[PASS] and every other part of that drone still fits (after: { "frame": "frame_3in_toothpick", "motor": "motor_2207_1960kv", "propeller": "prop_3x3x3", "battery": "battery_3s_650", "esc": "esc_4in1_20a_20x20", "flight_controller": "fc_f405_20x20", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "gps": "", "buzzer": "", "guard": "", "mount": "" })
+[PASS] and the rail it could not fit was left where it was, not defaulted (motor rail holds motor_2207_1960kv)
+[PASS] a filter the builder left on cannot stop a saved drone's part from being fitted (hidden by the filter first: true · frame now frame_3in_toothpick)
+[PASS] and an id that is not in the catalog at all is still refused (select_id returned false)
+[PASS] a duplicate carries the decisions and takes a new identity ('Weekend 5 copy' vs 'Weekend 5')
+[PASS] and starts its own history rather than inheriting the original's versions (copy has 0 versions, source has 1)
+[PASS] and the copies sort next to what they came from ('Weekend 5 copy' then 'Weekend 5 copy 2')
+[PASS] an idle drone gives autosave nothing to do (has_unsaved_changes=false)
+[PASS] and one that moved is on disk a tick later, tweak and all (offset on disk: -8.0)
+[PASS] a drone opened twice appears once, at the front (["user://test_wiring_64517/deleted.lothal", "user://test_wiring_64517/auto.lothal"])
+[PASS] the list survives a restart (["user://test_wiring_64517/deleted.lothal", "user://test_wiring_64517/auto.lothal"])
+[PASS] and a drone deleted outside Lothal simply stops being offered (["user://test_wiring_64517/auto.lothal"])
+[PASS] and one Lothal deletes is removed from the list, not just hidden (["user://test_wiring_64517/auto.lothal"])
+[PASS] and the list does not grow into something nobody reads (8 entries, newest user://test_wiring_64517/d12.lothal)
+[PASS] a remembered drone is listed by its name, not by the id its file is called (reads back as 'Ritwik's 7" long range' (file is 01m8ytyq4dgwyq4rt53qyary8q.lothal))
+[PASS] and a file that will not open still gets a label rather than a blank row (reads back as 'not-a-container')
+[PASS] a deleted drone is gone from where it lived (user://test_wiring_64517/01m8ytyq4eq48mxz0zwrkrtb0q.lothal removed)
+[PASS] and sits in the app's trash, still openable (trash holds user://scratch_wiring_trash_64517/trash/01m8ytyq4eq48mxz0zwrkrtb0q.lothal)
+[PASS] two new drones get different default names ('Untitled build' then 'Untitled build 1')
+[PASS] delete closes the drone and opens nothing (container=<null> projects=true)
+[PASS] and writes no replacement drone (0 files after (before was 0), gone=true)
+[PASS] and the Projects screen is up (projects screen)
+
+ALL 27 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
