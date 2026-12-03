@@ -41,6 +41,21 @@ static func run() -> Array:
 	# The reference-class hex has thrust to spare (a five-inch with 10:1), so M1 out must be SURVIVED, with a number.
 	results.append(TestResult.new("hex on the reference airframe survives M1 out (physics, not a stub)",
 		rows.size() > 0 and rows[0]["holds"] and float(rows[0]["percent"]) > 100.0, str(rows[0] if rows.size() > 0 else "")))
+	# HAND-DERIVED number (not read back from the code under test). Hex, M1 out: by mirror symmetry the live
+	# thrusts are a (the two neighbours), b (the next two), c (the antipode); roll/pitch balance needs a = b + c;
+	# the most total thrust is a = b = 1 unit, c = 0 -> 4 of the 6 units. So the hex keeps exactly 4/6 of its
+	# full-throttle thrust, a number far below the 6/6 an all-rotor sum would give (the dead motor not skipped).
+	var full_pct := float(hex.peak_thrust()["thrust_n"]) / hex.weight_n() * 100.0
+	results.append(TestResult.new("hex M1 out: percent is 4/6 of full thrust over weight (dead motor not counted)",
+		absf(float(rows[0]["percent"]) - full_pct * 4.0 / 6.0) < 0.01 * full_pct,
+		"%s vs %s" % [rows[0]["percent"], full_pct * 4.0 / 6.0]))
+	# Tri, M1 out: the two live motors sit either side of the dead one's antipode line; roll/pitch balance forces the
+	# lone antipodal pair apart, so level flight is impossible whatever the thrust (cannot hold, hence 0%).
+	var tri_rows := ArmCountPlausibility.motor_out_rows(TestArmCountHold.build_with_arms(3))
+	var tri_cannot := tri_rows.size() == 3
+	for trow in tri_rows:
+		tri_cannot = tri_cannot and not trow["holds"] and float(trow["percent"]) < 1.0e-6
+	results.append(TestResult.new("tri: every motor out cannot hold (0% level thrust)", tri_cannot, str(tri_rows)))
 	# The other answer from the SAME build code path: the same hex with a payload that eats the thrust margin.
 	var loaded := TestArmCountHold.build_with_arms(6)
 	loaded.apply_class_payload({"w": 0.0, "mass_g": 2500.0})

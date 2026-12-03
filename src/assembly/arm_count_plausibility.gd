@@ -73,7 +73,9 @@ static func motor_out_rows(build: Build) -> Array:
 			for j in g.count:
 				var b: Array = base[j]
 				if g.levels_per_position == 1:
-					thr.append([b[0], b[1], unit_n, b[2]])
+					# The dead motor must NOT be listed: with one level per position it is motor i itself.
+					if j != i:
+						thr.append([b[0], b[1], unit_n, b[2]])
 				else:
 					if not (j == i and lvl == 0):
 						thr.append([b[0], b[1], unit_n, b[2]])
