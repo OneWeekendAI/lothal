@@ -18,7 +18,7 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - [x] A1 Rust: Powertrain N motors, FlightLaw.mix_n, vibration phases, dylib rebuilt, crosschecks OK
 - [x] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
 - [x] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
-- [ ] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
+- [x] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
 - [ ] D motor-out mask + re-solve, Build checks + warning text
 - [ ] T2 flat hex/octo hold test, T3 hex survives M1 out / quad tumbles, T4 warning text, mutation proofs for T1-T4 (evidence below)
 - [ ] Full suite vs baseline names, commit, merge --no-ff into main (no push)
@@ -41,3 +41,9 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - For C (3D): airframe_model/frame_model/sim_drone_model/propeller_mesh still key meshes by the quad names; use `build.geometry.names` / `position_at(i, arm)`; `ArmGuard.seat_position_m(name, arm, stator, len, geometry)` takes the geometry; `MotorMapMarkers` already draws per geometry; `ConfigDiagram.plan_corner` shows the plan layout idea.
 - For D: `build.geometry_problem` is still not surfaced; `fc.set_geometry` clears failed_motors (main.gd calls it on every air-density rebuild too, which would drop a motor-out mask: guard it if the mask must survive); RotorSynth/Recorder note above.
 - Probe: tools/arm_count_core_probe.gd now also checks the vibration model is sized to N and gives a finite non-zero shake (hex 0.0145, octo 0.0093 rad/s at hover; quad 0.0297).
+
+## C notes
+- New `ClassModelFit` (src/sim/class_model_fit.gd): `matches(glb_positions, geometry, tol_deg=6)` compares COUNT and azimuth (not radius); `glb_motor_positions(part_nodes)`. SimDroneModel skips the check for `standard_quad` (quads unchanged); otherwise on mismatch frees the GLB and draws `AirframeModel` (`model.uses_glb=false`, `model.fallback`), set_rates_rpm/set_all_rates_rpm/camera_eye delegate to it.
+- AirframeModel: `geometry` (from build.geometry), `_names()`/`_hub()`, loops over geometry names, spin_map(config, geometry), coax lower motor+prop under each pad (`lower_propeller_meshes`, rate shared). FrameModel.rebuild/rebuild_document take trailing `(geometry, arm_m)`; non-quad geometry skips the plate document and draws the stand-in body (arms at geometry angles). ArmGuardMesh.arm_basis(name, geometry).
+- Not done: matched non-standard 4-arm GLB still maps corners to M1..M4 by quad order; procedural path has no per-prop chip/damage discs (set_damage is a no-op there); coax GLB-vs-procedural for non-quad coax untested visually.
+- Test: suite "arm count 3d" (16 checks). Screenshots /tmp/arm_hex.png, /tmp/arm_octo.png via tools/arm_count_capture.gd (looked at: 6 and 8 arms with props).

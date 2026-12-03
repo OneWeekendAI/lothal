@@ -22,7 +22,7 @@ const SUITES := ["prop page fit", "prop capability", "prop pin", "prop gap", "tw
 	"wire gauge", "power parts", "harness", "harness checks", "power room",
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
-	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin",
+	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d",
 	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link"]
 
 func _init() -> void:
@@ -202,6 +202,7 @@ func _run_suite(suite_name: String) -> Array:
 		"heavy lift": return TestHeavyLift.run()
 		"heavy lift x4": return TestHeavyLiftX4.run()
 		"arm count pin": return TestArmCountQuadPin.run()
+		"arm count 3d": return TestArmCount3d.run()
 		# QC3: the dock lost nothing — every action the three retired clusters offered, by name.
 		# PW1 (plans/2026-09-10-power-room-plan.md). Pure data and pure code — no UI, no physics.
 		"wire gauge": return TestWireGauge.run()

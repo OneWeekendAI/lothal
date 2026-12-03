@@ -41,6 +41,9 @@ const PAD_THICKNESS_M := 0.003
 ## dict of MotorLayout motor name -> the Node3D sitting exactly at that motor's position
 ## (the mount pad). Tests assert against this rather than walking get_children().
 var arm_tips: Dictionary = {}
+## The arrangement the arms and pads follow (null = the quad). A non-quad one replaces the plate document
+## with the stand-in body: arms radiating at geometry.angles_deg from centre plates.
+var geometry: MotorGeometry = null
 
 ## The top centre plate. Named alongside arm_tips and for the same reason: it is a MOUNTING
 ## SURFACE, and anything bolted to it should hang off it rather than be positioned next to it, so a
@@ -126,8 +129,9 @@ var _plate_top_face_m := 0.0
 ## means "whatever this frame implies", which is what every caller with no opinion passes — the
 ## default is derived, so a frame change moves it rather than freezing it at whatever the frame
 ## on screen happened to be when the file was first written.
-func rebuild(frame: Dictionary, plate_gap_m: float = -1.0) -> void:
-	rebuild_document(AirframeDocument.from_catalog_frame(frame), frame, plate_gap_m)
+func rebuild(frame: Dictionary, plate_gap_m: float = -1.0, p_geometry: MotorGeometry = null,
+		p_arm_m: float = -1.0) -> void:
+	rebuild_document(AirframeDocument.from_catalog_frame(frame), frame, plate_gap_m, p_geometry, p_arm_m)
 
 
 ## Draws one `AirframeDocument`. The door the Airframe room's editor uses, and the one `rebuild`
@@ -140,8 +144,11 @@ func rebuild(frame: Dictionary, plate_gap_m: float = -1.0) -> void:
 func rebuild_document(
 	document: AirframeDocument,
 	frame: Dictionary,
-	plate_gap_m: float = -1.0
+	plate_gap_m: float = -1.0,
+	p_geometry: MotorGeometry = null,
+	p_arm_m: float = -1.0
 ) -> void:
+	geometry = p_geometry
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -153,9 +160,12 @@ func rebuild_document(
 	_plate_top_face_m = 0.0
 
 	var arm_m: float = float(frame.get("specs", {}).get("arm_mm", 0.0)) / 1000.0
+	if p_arm_m >= 0.0 and _non_quad():
+		arm_m = p_arm_m
 	var material := _material_for(frame)
 
-	if document != null and not document.plates.is_empty():
+	# A drawn plate document is a four-arm X; any other arrangement is drawn procedurally from the geometry.
+	if document != null and not document.plates.is_empty() and not _non_quad():
 		_build_plates(document, material, plate_gap_m)
 	else:
 		# A moulded frame, or a document with nothing drawn in it yet. §7.3: a duct or a moulded
@@ -172,6 +182,14 @@ func rebuild_document(
 ## Standoff height when nobody has chosen one. Forwards to MountLayout, which decides it — asking
 ## a frame about its own standoffs is a reasonable thing to do, and these accessors stay so that
 ## every existing caller keeps asking the question where it makes sense to ask it.
+func _non_quad() -> bool:
+	return geometry != null and not geometry.standard_quad
+
+
+func _names() -> Array:
+	return MotorLayout.MOTOR_NAMES if geometry == null else geometry.names
+
+
 static func default_plate_gap_m(frame: Dictionary = {}) -> float:
 	return MountLayout.default_plate_gap_m(frame)
 
@@ -433,8 +451,8 @@ func _build_placeholder_body(
 	var arm_width: float = arm_m * ARM_WIDTH_TO_LENGTH_RATIO
 	var arm_thickness: float = arm_width * ARM_THICKNESS_TO_WIDTH_RATIO
 
-	for motor_name in MotorLayout.MOTOR_NAMES:
-		var tip := MotorLayout.motor_position(motor_name, arm_m)
+	for motor_name in _names():
+		var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
 		var arm := MeshInstance3D.new()
 		arm.name = "Arm_%s" % motor_name
 		var box := BoxMesh.new()
@@ -479,8 +497,8 @@ func _build_placeholder_body(
 ## with it — and the plate under it is drawn by the extrusion like every other plate.
 func _build_pads(arm_m: float, frame: Dictionary, material: StandardMaterial3D) -> void:
 	var pad_size := _pad_size_m(frame, arm_m)
-	for motor_name in MotorLayout.MOTOR_NAMES:
-		var tip := MotorLayout.motor_position(motor_name, arm_m)
+	for motor_name in _names():
+		var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
 		var pad := MeshInstance3D.new()
 		pad.name = "Pad_%s" % motor_name
 		var pad_mesh := BoxMesh.new()
