@@ -80,6 +80,33 @@ tools/run_tests_safe.sh      # macOS / Linux
 tools/run_tests_safe.ps1     # Windows
 ```
 
+## MCP server (AI agents)
+
+Lets an AI agent (Claude Code, any MCP client) list, create, edit and check Lothal projects and parts. It is a thin Node stdio server in front of a persistent headless Godot process that runs the app's real code (`Project`, `DesignSession`, `Build.warnings()`, the parts catalog), so there is zero reimplementation of the physics, and keeping the process alive avoids seconds of Godot startup on every call.
+
+**Requirements:** Godot 4.7 (`godot` on `PATH`, or set `LOTHAL_GODOT` to the binary), Node 18+, and the native core built into `build/` (`liblothal_core.dylib` / `.so` / `.dll`; build it from `rust/` for your checkout, or the physics classes will not load). No `npm install`: the server has no dependencies.
+
+**Register it** (use the absolute path to your checkout):
+
+```
+claude mcp add lothal -- node /abs/path/to/lothal/mcp/lothal-mcp.mjs
+```
+
+or in `.mcp.json`:
+
+```json
+{ "mcpServers": { "lothal": { "command": "node", "args": ["/abs/path/to/lothal/mcp/lothal-mcp.mjs"],
+  "env": { "LOTHAL_GODOT": "/Applications/Godot.app/Contents/MacOS/Godot" } } } }
+```
+
+**Environment:** `LOTHAL_GODOT` (Godot binary, default `godot`), `LOTHAL_PROJECT_DIR` (folder of `.lothal` files; default is the app's own `user://builds`), `LOTHAL_PARTS_FILE` (custom parts file; default the app's `user://custom_parts.json`).
+
+**Tools:** `list_projects`, `open_project`, `create_project` (optional `drone_class`, `parts`, `arm_count`), `rename_project`, `delete_project` (moves to the app's trash), `list_parts` (category, query, field filters), `get_part`, `swap_part`, `create_part`, `set_payload`, `get_results` (AUW, thrust:weight, hover throttle, flight time, top speed, `can_hover`, and the warnings exactly as the app shows them), `run_check` (a copy of the project at a payload mass and/or altitude, optionally a short hover sim; writes nothing).
+
+**Concurrency.** Every project response carries a `revision` (the SHA-256 of the file, the same hash the app uses to notice outside edits). Every write tool requires it. If the app saved in the meantime, the write is refused with `changed by app, re-read ...` and the current revision, and nothing is touched. Writes are atomic (a temp file beside the project, then a rename), so the app never sees a half-written file, and its normal outside-change check reloads the new content.
+
+**Things to know.** With no env vars the server edits the app's real data folder, so the open app sees the change (it picks it up on the next autosave tick or when the window regains focus; edits the app has unsaved are kept as a conflict copy, as for any outside edit). Close and reopen a project in the app if you want it reloaded right now. Part choices are never refused for fit (any part on any drone); the warnings say what is wrong. `create_part` fills in `source` ("entered through the MCP server; not measured") when the record has none.
+
 ## Contributing
 
 Bug reports, fixes and new real-world parts are welcome. See
