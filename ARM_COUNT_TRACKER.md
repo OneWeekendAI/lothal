@@ -16,7 +16,7 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 - [x] Step 1: quad pin test + golden recorded and committed (0fb6520)
 - [x] Step 1b: baseline = 16 failures, names in BASELINE_FAILS.txt (PASS 9369 FAIL 16, 9385 total, 2828 s)
 - [x] A1 Rust: Powertrain N motors, FlightLaw.mix_n, vibration phases, dylib rebuilt, crosschecks OK
-- [ ] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
+- [x] A2 GD core: MotorGeometry, MotorLayout builder, MotorMixer N, DroneCore, FC, RateMode, frame data arm_count/arm_angles_deg, Build resolves geometry; quad pin green
 - [ ] B migration of ~40 files off "M1".."M4" literals (iterate geometry.motors)
 - [ ] C 3D: sim_drone_model, airframe_model/frame_model procedural frame, GLB mismatch hide
 - [ ] D motor-out mask + re-solve, Build checks + warning text
@@ -25,3 +25,12 @@ Run godot with the sandbox disabled. Rebuild dylib: `cd rust && cargo build --re
 
 ## Mutation evidence
 (none yet)
+
+## A2 notes
+- New: `MotorGeometry` (src/sim/motor_geometry.gd): `quad(levels)`, `from_arms(n, angles_deg=[], motors_per_arm=1)` (n==4 with no angles = THE quad), `validate(arm_m)` -> ""/reason, `count`, `names`, `angles_deg`, `spins`, `is_front`, `is_right`, `levels_per_position`, `standard_quad`, `position_at(i, arm_m)`, `positions_at(arm_m)`, `index_of(name)`, `motor_total()`, `effectiveness()`, `mixer_gains(failed=[], spins_override)` (row-major 3xN, cached). Non-quad names M1..MN clockwise from the smallest angle, spin alternates from +1.
+- `MotorLayout`: optional trailing `geometry` on spin_map, spin_array, motor_position, thrust_torque, torque_from_motor; `geometry_from_specs(specs, motors_per_arm)`, `geometry_for(g)`. `MotorMixer.mix(..., vbat_scale, geometry=null, failed=[])`; native `mix` for standard quad with nothing failed, else `mix_n`.
+- Build: `build.geometry` (refreshed in _recompute), `geometry_problem` ("" ok; invalid arm data falls back to the quad so maths stays finite; D should surface the reason). Locals named `geometry` in build.gd were renamed `prop_geo` (shadow warnings are errors). Mass-part loops, centroid, hover trim, motor_count, thrust_rotor_equivalents, drag areas, _holds_collective use geometry. build_drone_core sets core.geometry and powertrain.set_motor_count.
+- DroneCore: `geometry` property (setter resizes prop_damage/last_motor_cmds/_spins and sets powertrain motor count); step/contact points/H-force/flap use the count. The vibration push (`gyro.vibration.set_rpm`) is SKIPPED when N != 4: VibrationModel is still four-rotor (arrays, axes, yaw signs). Migrator/C: generalise it.
+- FC: `FlightController.set_geometry(g)`, `set_motor_out(index_or_name)` (RateModeController `failed_motors`, `clear_motors_out()`); main.gd/flight_rig.gd do NOT yet call set_geometry (they build FlightController without it, so non-quad play needs `fc.set_geometry(build.geometry)` added at those two sites). turtle_mix and mix_range take optional geometry.
+- Not done: coax per-level motor-out scaling; Build checks (D); half-span for non-quad uses max |z|.
+- Probe: tools/arm_count_core_probe.gd (hex/octo 3 s hover: no NaN, tilt ~0.5 deg, drift ~-0.10 m with the quad tune).

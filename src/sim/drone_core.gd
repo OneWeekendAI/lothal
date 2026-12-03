@@ -97,6 +97,38 @@ var rotor_above_com_m := 0.02
 var collision_world: CollisionWorld = null
 ## R1.1: thrust fraction each motor has LOST to impacts, 0 (sound) .. 1 (gone), in MotorLayout.MOTOR_NAMES order.
 var prop_damage: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+
+## The motor arrangement (one thruster per ARM POSITION; a coax pair is lumped). Null = the standard quad.
+## Assigning it sizes every per-motor store to its count; the caller sets powertrain.set_motor_count too
+## (Build does), and this setter does it for a bare core so a probe cannot forget.
+var geometry: MotorGeometry = null:
+	set(value):
+		geometry = value
+		var n := _motor_count()
+		prop_damage.resize(n)
+		prop_damage.fill(0.0)
+		last_motor_cmds.resize(n)
+		last_motor_cmds.fill(0.0)
+		_spins.resize(n)
+		_layout_ready = false
+		_contact_keyed = false
+		if powertrain != null and n != 4:
+			powertrain.set_motor_count(n)
+
+
+var _default_quad: MotorGeometry = null
+
+
+func _geo() -> MotorGeometry:
+	if geometry != null:
+		return geometry
+	if _default_quad == null:
+		_default_quad = MotorGeometry.quad()
+	return _default_quad
+
+
+func _motor_count() -> int:
+	return 4 if geometry == null else geometry.count
 ## R1.1: set when a hit reaches CollisionConstants.CRASH_SPEED_MPS. The scene reads it and respawns.
 var crashed := false
 ## R1.1: the largest normal speed of the latest step's contacts, and of the whole flight since repair().
@@ -105,7 +137,9 @@ var peak_impact_speed_mps := 0.0
 
 ## Back to a sound aircraft: damage and the crash flag cleared (a respawn is a new airframe).
 func repair() -> void:
-	prop_damage = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	prop_damage = PackedFloat64Array()
+	prop_damage.resize(_motor_count())
+	prop_damage.fill(0.0)
 	crashed = false
 	last_impact_speed_mps = 0.0
 	peak_impact_speed_mps = 0.0
@@ -192,9 +226,15 @@ func _mean_flap_tilt(v_body: Vector3) -> float:
 	var thrust := 0.0
 	var rpms := powertrain.motor_rpm
 	var thrusts: PackedFloat32Array = powertrain.observables.thrust_n
-	for i in 4:
-		omega += rpms[i] * TAU / 60.0 * 0.25
-		thrust += thrusts[i] * 0.25
+	var n_motors := _motor_count()
+	var share := 1.0 / float(n_motors)
+	for i in n_motors:
+		if n_motors == 4:
+			omega += rpms[i] * TAU / 60.0 * 0.25
+			thrust += thrusts[i] * 0.25
+		else:
+			omega += rpms[i] * TAU / 60.0 * share
+			thrust += thrusts[i] * share
 	if omega <= 1.0:
 		return 0.0
 	var a1 := flap_tilt_rad
@@ -254,13 +294,15 @@ func _refresh_layout() -> void:
 	_layout_com = mass_properties.com_m
 	_layout_above = rotor_above_com_m
 	_layout_spin_cfg = cfg_spin.duplicate() if cfg_spin is Dictionary else cfg_spin
-	var map := MotorLayout.spin_map(config)
+	var geo := _geo()
+	var map := MotorLayout.spin_map(config, geo)
 	_arms = []
 	_hubs = []
-	for i in 4:
-		var name: String = MotorLayout.MOTOR_NAMES[i]
+	_spins.resize(geo.count)
+	for i in geo.count:
+		var name: String = geo.names[i]
 		_spins[i] = map[name]
-		var arm := MotorLayout.motor_position(name, arm_m) - mass_properties.com_m
+		var arm := geo.position_at(i, arm_m) - mass_properties.com_m
 		_arms.append(arm)
 		var hub := arm
 		hub.y = rotor_above_com_m
@@ -273,7 +315,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	# step takes the commands as a typed array (MotorLayout.MOTOR_NAMES order), so the
 	# string-keyed Dictionary is unpacked here, once, rather than carried across the boundary.
 	var cmds := PackedFloat64Array()
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in (MotorLayout.MOTOR_NAMES if geometry == null else geometry.names):
 		cmds.append(motor_throttle_cmds.get(name, 0.0))
 	last_motor_cmds = cmds
 	# The powertrain is told how the aircraft is MOVING, not just what the sticks asked for. Without
@@ -327,7 +369,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	if ground_effect_enabled and not motors_reversed:
 		ge_gain = ground_effect_gain(rigid_body.position_m.y + rotor_above_com_m - ground_y_m, prop_radius_m)
 
-	for i in 4:
+	for i in _motor_count():
 		# A damaged prop gives only what is left of it (R1.1): the same scaling reaches the torque below.
 		var thrust_n: float = thrusts_n[i] * (1.0 - prop_damage[i])
 		# Read, not recomputed: the powertrain stepped and published a line above, so this is the
@@ -387,7 +429,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 		# helpers stay the one definition for every other caller (and tests/test_rotor_h_force.gd checks them).
 		var area := PI * prop_radius_m * prop_radius_m
 		var k2 := 2.0 * air_density_kgm3 * area
-		for i in 4:
+		for i in _motor_count():
 			var omega: float = rpms[i] * TAU / 60.0
 			if omega <= 1.0:
 				continue
@@ -442,7 +484,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	# and that inequality is what turns the signal into a beating, wandering thing instead of a
 	# single sine. Pushed rather than pulled because Gyro must not know what a Powertrain is —
 	# it is a sensor, and this core is the one thing that holds both halves.
-	if gyro.vibration is VibrationModel:
+	if gyro.vibration is VibrationModel and _motor_count() == 4:   # the shake model is four-rotor; see A2 notes
 		gyro.vibration.set_rpm(powertrain.motor_rpm)
 		gyro.vibration.set_damage(prop_damage)
 
@@ -498,8 +540,9 @@ var _contact_cache: Array[Dictionary] = []
 
 func _build_contact_points() -> Array[Dictionary]:
 	var points: Array[Dictionary] = [{"r": Vector3.ZERO, "radius": CollisionConstants.BODY_RADIUS_M, "motor": -1}]
-	for i in MotorLayout.MOTOR_NAMES.size():
-		var hub := MotorLayout.motor_position(MotorLayout.MOTOR_NAMES[i], arm_m) - mass_properties.com_m
+	var geo := _geo()
+	for i in geo.count:
+		var hub := geo.position_at(i, arm_m) - mass_properties.com_m
 		hub.y = rotor_above_com_m
 		var outward := Vector3(hub.x, 0.0, hub.z).normalized()
 		points.append({"r": hub, "radius": CollisionConstants.POINT_RADIUS_M, "motor": i})

@@ -34,7 +34,7 @@ var estimator := AttitudeEstimator.new()
 func update(accel_body_mps2: Vector3, gyro_rate_rad_s: Vector3, rc: Dictionary, dt: float, vbat: VbatSensor = null) -> Dictionary:
 	estimator.update(gyro_rate_rad_s, accel_body_mps2, dt)
 	if turtle:
-		return turtle_mix(rc)
+		return turtle_mix(rc, rate_loop.config, rate_loop.geometry)
 	var setpoint := rate_setpoint(estimator.attitude, rc)
 	return rate_loop.update(setpoint, gyro_rate_rad_s, rc.throttle, dt, vbat)
 
@@ -68,7 +68,7 @@ func toggle_turtle() -> void:
 ## Motor commands in turtle mode, MotorLayout.MOTOR_NAMES order keys, each in [0, 1]. Only the dominant stick
 ## axis acts (Betaflight picks yaw when it dominates, else roll/pitch together); a motor runs when its mixer
 ## sign for that input agrees with the stick, and sits at zero otherwise.
-static func turtle_mix(rc: Dictionary, config: Dictionary = {}) -> Dictionary:
+static func turtle_mix(rc: Dictionary, config: Dictionary = {}, geometry: MotorGeometry = null) -> Dictionary:
 	var roll: float = clampf(float(rc.get("roll", 0.0)), -1.0, 1.0)
 	var pitch: float = clampf(float(rc.get("pitch", 0.0)), -1.0, 1.0)
 	var yaw: float = clampf(float(rc.get("yaw", 0.0)), -1.0, 1.0)
@@ -77,12 +77,16 @@ static func turtle_mix(rc: Dictionary, config: Dictionary = {}) -> Dictionary:
 	var d := clampf(absf(yaw) if use_yaw else rp, 0.0, 1.0)
 	var f := 1.0 - CRASHFLIP_EXPO / 100.0
 	var power := f * d + (1.0 - f) * d * d * d
-	var spin := MotorLayout.spin_map(config)
+	var spin := MotorLayout.spin_map(config, geometry)
 	var out := {}
-	for name in MotorLayout.MOTOR_NAMES:
+	var names: Array = MotorLayout.MOTOR_NAMES if geometry == null else geometry.names
+	for k in names.size():
+		var name: String = names[k]
 		# The normal mixer's signs: roll right speeds the LEFT motors, pitch forward the REAR ones, yaw by spin.
-		var m_roll := -1.0 if MotorLayout.IS_RIGHT[name] else 1.0
-		var m_pitch := -1.0 if MotorLayout.IS_FRONT[name] else 1.0
+		var right: bool = MotorLayout.IS_RIGHT[name] if geometry == null else geometry.is_right[k]
+		var front: bool = MotorLayout.IS_FRONT[name] if geometry == null else geometry.is_front[k]
+		var m_roll := -1.0 if right else 1.0
+		var m_pitch := -1.0 if front else 1.0
 		var drive := 0.0
 		if use_yaw:
 			drive = signf(yaw) * -float(spin[name])
@@ -90,6 +94,17 @@ static func turtle_mix(rc: Dictionary, config: Dictionary = {}) -> Dictionary:
 			drive = (roll * m_roll + pitch * m_pitch) / maxf(rp, 1.0e-9)
 		out[name] = power * clampf(drive, 0.0, 1.0) if d > 0.0 else 0.0
 	return out
+
+## The motor arrangement the inner loop mixes for (null = the quad).
+func set_geometry(g: MotorGeometry) -> void:
+	rate_loop.geometry = g
+	rate_loop.failed_motors = []
+
+
+## The FC is told which motor failed and re-solves its mixer without it (index or name).
+func set_motor_out(index_or_name: Variant) -> void:
+	rate_loop.set_motor_out(index_or_name)
+
 
 func is_rate_mode() -> bool:
 	return mode == Mode.ACRO

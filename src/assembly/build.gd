@@ -609,6 +609,11 @@ const WIND_FROM_FIELD := -1.0
 var field_conditions_name := Conditions.STANDARD_NAME
 
 var arm_m: float
+## The motor arrangement this frame describes (frame specs `arm_count` / `arm_angles_deg`; absent = the quad),
+## resolved ONCE in _recompute() and handed to the sim, the FC, the mass model and the drawing.
+var geometry: MotorGeometry = MotorGeometry.quad()
+## "" when the frame's arm data builds, else why not (arm_count < 1, NaN, zero arm length). The Build then flies the quad.
+var geometry_problem := ""
 var mass_properties: MassProperties
 ## Lazily built by forward_ratios(). Never read directly. Cleared in _recompute so a Build that
 ## is reconfigured — different guard, different prop — pays the ~150 ms BEMT solve once for its
@@ -970,6 +975,10 @@ func _recompute() -> void:
 	_ceiling_rpm_cache = -1.0
 	_bench_limits.clear()
 	arm_m = float(frame["specs"]["arm_mm"]) / 1000.0
+	geometry = MotorLayout.geometry_from_specs(frame["specs"], motors_per_arm())
+	geometry_problem = geometry.validate(arm_m)
+	if geometry_problem != "":
+		geometry = MotorGeometry.quad(motors_per_arm())   # refused: the reason is published, the quad keeps the math finite
 
 	# The guard's tip-loss closure and static thrust boost — computed first, before k_t, because
 	# k_t scales by the static factor and everything downstream (peak thrust, hover throttle,
@@ -1124,10 +1133,11 @@ func drag_projected_areas_m2() -> Vector3:
 	var body_l := maxf(pack.z, DRAG_MIN_BODY_M)
 	var arm_run := arm_m * 0.7071
 	# front view (looking along -Z): body, four arms seen end-on at their thickness, two motor columns
-	var a_front := body_w * body_h + 4.0 * arm_run * arm_t + 2.0 * motor_d * motor_h
-	var a_side := body_l * body_h + 4.0 * arm_run * arm_t + 2.0 * motor_d * motor_h
+	var n_arms := float(geometry.count)
+	var a_front := body_w * body_h + n_arms * arm_run * arm_t + 2.0 * motor_d * motor_h
+	var a_side := body_l * body_h + n_arms * arm_run * arm_t + 2.0 * motor_d * motor_h
 	# top view (looking down the rotor axis): body footprint, four arms, four motor bells
-	var a_top := body_w * body_l + 4.0 * arm_m * DRAG_ARM_WIDTH_M + 4.0 * PI * 0.25 * motor_d * motor_d
+	var a_top := body_w * body_l + n_arms * arm_m * DRAG_ARM_WIDTH_M + n_arms * PI * 0.25 * motor_d * motor_d
 	return Vector3(a_side, a_top, a_front)
 
 
@@ -1202,14 +1212,14 @@ func blade_twist() -> PackedFloat64Array:
 ## property `current_in_flight_at_rpm`'s "one factor rather than two" comment defends.
 func forward_ratios() -> BemtRatios:
 	if _forward_ratios == null:
-		var geometry := prop_geometry()
+		var prop_geo := prop_geometry()
 		# `for_prop_with_guard` at closure = 0.0 reaches the SAME cache entry `for_prop` used
 		# to, since the Rust key bit-encodes 0.0 verbatim — so a build with no guard fitted
 		# pays no extra solve. A fitted guard keys a different table, which is the point of
 		# threading the closure at all: two builds that differ only in their guard get two
 		# different surfaces, one solve each, cached forever after.
 		_forward_ratios = BemtRatios.for_prop_with_guard(
-			geometry.diameter_m, geometry.pitch_m, geometry.blades, blade_chord(),
+			prop_geo.diameter_m, prop_geo.pitch_m, prop_geo.blades, blade_chord(),
 			guard_closure, blade_twist())
 		# SR1: rotor-rotor interference applies to a multirotor with a rear rank (4 or more rotors).
 		_forward_ratios.interference_loss = rotor_interference_loss if motor_count() >= 4 else 0.0
@@ -1237,8 +1247,10 @@ func mass_parts() -> Array:
 		float(motor["specs"]["stator_diameter_mm"]) / 2000.0,
 		float(motor["specs"]["stator_height_mm"]) / 1000.0
 	)
-	for name in MotorLayout.MOTOR_NAMES:
-		parts.append(PartMass.new(motor_prop_mass_kg, MotorLayout.motor_position(name, arm_m),
+	for gi in geometry.count:
+		var name: String = geometry.names[gi]
+		var motor_pos := geometry.position_at(gi, arm_m)
+		parts.append(PartMass.new(motor_prop_mass_kg, motor_pos,
 			motor_inertia, "Motor + prop %s" % name))
 		# Coaxial: each extra motor sits at the same plan position, lower by its stator height plus
 		# COAXIAL_EXTRA_GAP_M (an approximation of the real mounting stack).
@@ -1246,7 +1258,7 @@ func mass_parts() -> Array:
 			var drop := Vector3(0.0, -float(level) * (
 				float(motor["specs"]["stator_height_mm"]) / 1000.0 + COAXIAL_EXTRA_GAP_M), 0.0)
 			parts.append(PartMass.new(motor_prop_mass_kg,
-				MotorLayout.motor_position(name, arm_m) + drop,
+				motor_pos + drop,
 				motor_inertia, "Motor + prop %s lower" % name))
 
 	# THE FRAME STAYS ONE LUMPED BOX AT THE ORIGIN, and that is a decision rather than the
@@ -1446,8 +1458,9 @@ func mass_parts() -> Array:
 	if harness_motor_lead_kg > 0.0:
 		var motor_lead_length_m := float(
 			harness.value(Harness.MOTOR_LEAD_LENGTH_MM, self)) / 1000.0
-		for motor_name in MotorLayout.MOTOR_NAMES:
-			var lead_position := MotorLayout.motor_position(motor_name, arm_m)
+		for gi in geometry.count:
+			var motor_name: String = geometry.names[gi]
+			var lead_position := geometry.position_at(gi, arm_m)
 			parts.append(PartMass.new(harness_motor_lead_kg, lead_position,
 				Harness.rod_diag_kg_m2(harness_motor_lead_kg, motor_lead_length_m,
 					lead_position),
@@ -1497,9 +1510,9 @@ func mass_parts() -> Array:
 	# because `as_part_mass` takes the motor position as a separate arg.
 	if not guard.is_empty():
 		var guard_specs: Dictionary = guard.get("specs", {})
-		for motor_name in MotorLayout.MOTOR_NAMES:
+		for gi in geometry.count:
 			var pm := PropGuard.as_part_mass(guard_specs,
-				MotorLayout.motor_position(motor_name, arm_m))
+				geometry.position_at(gi, arm_m))
 			if pm != null:
 				parts.append(pm)
 
@@ -1518,9 +1531,9 @@ func mass_parts() -> Array:
 		var mount_kg := SoftMount.mount_mass_kg(float(assembly_value("soft_mount_m")),
 			SoftMount.spec_from_part(mount))
 		if mount_kg > 0.0:
-			for motor_name in MotorLayout.MOTOR_NAMES:
-				parts.append(PartMass.new(mount_kg, MotorLayout.motor_position(motor_name, arm_m),
-					Vector3.ZERO, "Soft mount %s" % motor_name))
+			for gi in geometry.count:
+				parts.append(PartMass.new(mount_kg, geometry.position_at(gi, arm_m),
+					Vector3.ZERO, "Soft mount %s" % geometry.names[gi]))
 
 	# Printed parts the builder FITTED in this drone's Printed room (printed-room PR1). Added on top,
 	# not carved from a budget — nothing ever budgeted for them — and absent unless fitted, which is
@@ -1961,9 +1974,9 @@ func operating_rpm() -> float:
 ## Empty for a rotor the solve declines (P10e §3): a refusal and a blade that makes no thrust are
 ## different answers and must not render the same.
 func thrust_distribution() -> PackedFloat64Array:
-	var geometry := prop_geometry()
+	var prop_geo := prop_geometry()
 	return BemtModel.thrust_distribution(
-		air.kgm3(), geometry.diameter_m, geometry.pitch_m, geometry.blades,
+		air.kgm3(), prop_geo.diameter_m, prop_geo.pitch_m, prop_geo.blades,
 		operating_rpm(), blade_chord(), guard_closure, blade_twist())
 
 
@@ -2029,7 +2042,7 @@ func battery_model() -> BatteryModel:
 ## (motors_per_arm times one). The lower rotor's reduced thrust does not reduce its torque or
 ## current (it still turns the same RPM). For a quad all three are exactly the single motor's.
 func lumped_k_t() -> float:
-	return k_t * (thrust_rotor_equivalents() / 4.0)
+	return k_t * (thrust_rotor_equivalents() / float(geometry.count))
 
 
 func lumped_k_q() -> float:
@@ -2128,10 +2141,10 @@ func total_payload_mass_g() -> float:
 ## average. A payload centred here shifts the centre of mass fore-aft and sideways by nothing.
 func thrust_centroid_xz_m() -> Vector2:
 	var sum := Vector2.ZERO
-	for name in MotorLayout.MOTOR_NAMES:
-		var p := MotorLayout.motor_position(name, arm_m)
+	for gi in geometry.count:
+		var p := geometry.position_at(gi, arm_m)
 		sum += Vector2(p.x, p.z)
-	return sum / float(MotorLayout.MOTOR_NAMES.size())
+	return sum / float(geometry.count)
 
 
 ## The airframe's own solid bodies as boxes in body axes, [{name, centre, size}]: both centre plates, the
@@ -2198,7 +2211,7 @@ func payload_attach_m() -> Vector3:
 func payload_fore_limit_m() -> float:
 	if payload_part.is_empty():
 		return 0.0
-	var half_span := absf(MotorLayout.motor_position("M2", arm_m).z)
+	var half_span := _half_span_m()
 	return maxf(0.0, half_span - PayloadPart.size_m(payload_part).z * 0.5)
 
 
@@ -2230,17 +2243,28 @@ func payload_mass_breakdown() -> Dictionary:
 ## mixer has to cancel this with a front/rear thrust difference; `hover_pitch_trim_thrust_delta_n` is that difference.
 ## Uses MotorLayout.thrust_torque with the composite centre of mass, the same call the sim makes.
 func hover_pitch_trim_nm() -> float:
-	var each := weight_n() / 4.0
+	var each := weight_n() / float(geometry.count)
 	var tau := Vector3.ZERO
-	for name in MotorLayout.MOTOR_NAMES:
-		tau += MotorLayout.thrust_torque(name, each, arm_m, mass_properties.com_m)
+	for gi in geometry.count:
+		tau += MotorLayout.thrust_torque(geometry.names[gi], each, arm_m, mass_properties.com_m, geometry)
 	return tau.x
+
+
+## The front motors' fore-aft distance from the origin: the front motor's |z| for the quad (M2), the farthest
+## motor's |z| for any other arrangement.
+func _half_span_m() -> float:
+	if geometry.standard_quad:
+		return absf(geometry.position_at(1, arm_m).z)
+	var z := 0.0
+	for gi in geometry.count:
+		z = maxf(z, absf(geometry.position_at(gi, arm_m).z))
+	return z
 
 
 ## Front-minus-rear thrust difference per motor (N) that cancels `hover_pitch_trim_nm`: front motors carry +delta/2,
 ## rear -delta/2, so the extra torque about +X is 2 * d * delta with d the motor's fore/aft distance.
 func hover_pitch_trim_thrust_delta_n() -> float:
-	var d: float = absf(MotorLayout.motor_position("M2", arm_m).z)
+	var d: float = _half_span_m()
 	return -hover_pitch_trim_nm() / (2.0 * d)
 
 
@@ -2345,14 +2369,14 @@ func apply_field_physics(core: DroneCore, opts: Dictionary = {}) -> void:
 
 
 func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
-	var geometry := _prop_geometry(propeller)
+	var prop_geo := _prop_geometry(propeller)
 	# A coaxial pair is flown as ONE thruster at its plan position (the sim has four): see
 	# lumped_k_t / lumped_k_q / lumped_max_amps. FrameBench and RateTune's plant read the SAME
 	# three, so the gains are derived for the aircraft the sim flies. All exactly the single-motor
 	# values for a quad.
 	var core := DroneCore.new(mass_properties, lumped_motor_model(), arm_m, lumped_k_t(), lumped_k_q(),
 		battery_model(), lumped_max_amps(), rated_rpm(), drag_coefficient,
-		pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, gyro(), geometry.pitch_m,
+		pole_pairs(), prop_geo.blades, prop_geo.diameter_m * 0.5, gyro(), prop_geo.pitch_m,
 		air.kgm3(), blade_chord(), guard_closure, blade_twist())
 	core.drag_axes = drag_axes
 	# A payload hangs below everything, so an aircraft that cannot lift it must sit ON it, not sink through the
@@ -2362,6 +2386,8 @@ func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
 	# The aircraft the sim flies is the aircraft the builder configured, including a spin map
 	# Lothal has warned about: design §5.3 — fly it badly, do not refuse it.
 	core.config = config
+	core.geometry = geometry
+	core.powertrain.set_motor_count(geometry.count)
 	# `rear_thrust_loss` in `field_opts` turns the SR1.5 thrust-loss form on for THIS core without touching
 	# the Build, so a free-flight caller (the interactive sim) can fly it while every harness, mission and
 	# golden that builds from the same Build keeps the mean power factor it was frozen with.
@@ -2417,7 +2443,7 @@ func motors_per_arm() -> int:
 
 ## Every motor on the aircraft: the plan positions times the motors on each.
 func motor_count() -> int:
-	return MotorLayout.MOTOR_NAMES.size() * motors_per_arm()
+	return geometry.count * motors_per_arm()
 
 
 ## Thrust of the whole aircraft in units of one motor's thrust. A quad is exactly 4.0. In a coaxial
@@ -2425,7 +2451,7 @@ func motor_count() -> int:
 ## an isolated rotor's thrust at the same RPM. Current is NOT scaled the same way: both motors draw
 ## their full share (see motor_count), which is what makes coaxial inefficient.
 func thrust_rotor_equivalents() -> float:
-	return 4.0 * (1.0 + COAXIAL_LOWER_ROTOR_THRUST * float(motors_per_arm() - 1))
+	return float(geometry.count) * (1.0 + COAXIAL_LOWER_ROTOR_THRUST * float(motors_per_arm() - 1))
 
 
 ## Quoted at NOMINAL pack voltage, deliberately. This is the bench figure — the same
@@ -3539,7 +3565,7 @@ func _prop_unloading() -> Array[BuildWarning]:
 	if not can_hover():
 		return out
 
-	var geometry := prop_geometry()
+	var prop_geo := prop_geometry()
 	var top_mps := top_speed_kmh() / 3.6
 	# SR1.3: the lean the aircraft actually flies at its top speed (45 degrees only when lean-capped).
 	var top_lean: float = trim_lean(top_mps, weight_n())["lean_rad"]
@@ -3554,11 +3580,11 @@ func _prop_unloading() -> Array[BuildWarning]:
 	out.append(BuildWarning.characteristic(&"prop_unloading",
 		"The %s is steep for these motors — at its own top speed this build's props are down to %.0f%% of the thrust they make on a stand, because the aircraft is flying at %.0f%% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end." % [
 			propeller["name"], remaining * 100.0,
-			PropellerModel.advance_ratio(max_rpm, geometry.diameter_m, v_axial)
-				/ PropellerModel.j_zero(geometry.diameter_m, geometry.pitch_m) * 100.0],
+			PropellerModel.advance_ratio(max_rpm, prop_geo.diameter_m, v_axial)
+				/ PropellerModel.j_zero(prop_geo.diameter_m, prop_geo.pitch_m) * 100.0],
 		{"thrust_fraction_at_top_speed": remaining,
-			"advance_ratio": PropellerModel.advance_ratio(max_rpm, geometry.diameter_m, v_axial),
-			"j_zero": PropellerModel.j_zero(geometry.diameter_m, geometry.pitch_m),
+			"advance_ratio": PropellerModel.advance_ratio(max_rpm, prop_geo.diameter_m, v_axial),
+			"j_zero": PropellerModel.j_zero(prop_geo.diameter_m, prop_geo.pitch_m),
 			"top_speed_kmh": top_speed_kmh()}))
 	return out
 
@@ -3723,8 +3749,8 @@ func attitude_demand_at_hover() -> float:
 ## sum to zero across the four motors, so the mean of the mixed commands IS the collective the
 ## mixer settled on — below the command means it has started trading throttle for attitude.
 func _holds_collective(throttle: float, demand: float) -> bool:
-	var mixed := MotorMixer.mix(throttle, demand, demand, demand)
+	var mixed := MotorMixer.mix(throttle, demand, demand, demand, {}, 1.0, geometry)
 	var total := 0.0
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in geometry.names:
 		total += float(mixed[name])
-	return total / 4.0 >= throttle - 1e-6
+	return total / float(geometry.count) >= throttle - 1e-6

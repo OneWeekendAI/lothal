@@ -58,7 +58,19 @@ const MIX_GAIN := 0.2   # fraction of throttle range given to attitude authority
 ## MotorLayout.spin_map() — the SAME accessor torque_from_motor() uses, per design §5.1: the mixer
 ## that commands a yaw and the model that produces its torque cannot be allowed to hold two
 ## different opinions about which way a motor turns.
-static func mix(throttle: float, roll_cmd: float, pitch_cmd: float, yaw_cmd: float, config: Dictionary = {}, vbat_scale: float = 1.0) -> Dictionary:
+## `geometry` / `failed` (optional, trailing): a non-quad arrangement, or a quad with motors out, goes through
+## the native mix_n with the geometry's pseudo-inverse gains; a standard quad with nothing failed takes the
+## unchanged native `mix` path. `failed` lists motor indices (or names) that produce no thrust.
+static func mix(throttle: float, roll_cmd: float, pitch_cmd: float, yaw_cmd: float, config: Dictionary = {}, vbat_scale: float = 1.0, geometry: MotorGeometry = null, failed: Array = []) -> Dictionary:
+	if geometry != null and (not geometry.standard_quad or not failed.is_empty()):
+		var gk := vbat_scale
+		var spins_n := MotorLayout.spin_array(config, geometry) if geometry.standard_quad == false else MotorLayout.spin_array(config)
+		var gains := geometry.mixer_gains(failed, spins_n)
+		var cmds_n := FlightLaw.mix_n(throttle * gk, roll_cmd * gk, pitch_cmd * gk, yaw_cmd * gk, gains)
+		var named := {}
+		for i in geometry.count:
+			named[geometry.names[i]] = cmds_n[i]
+		return named
 	var spins := MotorLayout.spin_array(config)
 	# Battery-voltage compensation (R1.3), computed by the FC from its MEASURED voltage (VbatSensor).
 	# B2/P5: Betaflight scales the whole output range, so the scale goes on the collective AND the

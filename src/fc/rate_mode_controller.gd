@@ -187,6 +187,23 @@ static func rate_setpoint(rc: Dictionary) -> Vector3:
 ## every oracle in this project is defined against — is unchanged.
 var config: Dictionary = {}
 
+## The motor arrangement this controller mixes for. Null = the standard quad (today's unrolled path).
+var geometry: MotorGeometry = null
+## Motor indices the FC has been told are dead; the mixer is re-solved without their columns.
+var failed_motors: Array = []
+
+## Tell the controller which motor failed (index or name, a repeat is a no-op). The next update mixes without it.
+func set_motor_out(index_or_name: Variant) -> void:
+	var g := MotorLayout.geometry_for(geometry)
+	var idx: int = int(index_or_name) if (typeof(index_or_name) == TYPE_INT or typeof(index_or_name) == TYPE_FLOAT) else g.index_of(String(index_or_name))
+	if idx < 0 or idx >= g.count or failed_motors.has(idx):
+		return
+	failed_motors = failed_motors + [idx]
+
+
+func clear_motors_out() -> void:
+	failed_motors = []
+
 ## setpoint_normalized — Vector3(roll, pitch, yaw), each -1..1 as a fraction of
 ##   MAX_RATE_RAD_S, whatever produced it.
 ## gyro_rate_rad_s — the SENSOR's body-frame reading (DroneCore.gyro), never ground truth.
@@ -203,16 +220,27 @@ func update(setpoint_normalized: Vector3, gyro_rate_rad_s: Vector3, throttle: fl
 	var roll_cmd := pid_roll.update(setpoint_normalized.x, measured.x, dt, _mix_range, boost)
 	var pitch_cmd := pid_pitch.update(setpoint_normalized.y, measured.y, dt, _mix_range, boost)
 	var yaw_cmd := pid_yaw.update(setpoint_normalized.z, measured.z, dt, _mix_range, boost)
-	_mix_range = mix_range(roll_cmd, pitch_cmd, yaw_cmd, config)
+	_mix_range = mix_range(roll_cmd, pitch_cmd, yaw_cmd, config, geometry, failed_motors)
 
 	var vbat_percent := VbatSensor.percent(config)
 	var vbat_scale := 1.0 if vbat_percent <= 0.0 else VbatSensor.scale(vbat_percent, vbat)
-	return MotorMixer.mix(throttle, roll_cmd, pitch_cmd, yaw_cmd, config, vbat_scale)
+	return MotorMixer.mix(throttle, roll_cmd, pitch_cmd, yaw_cmd, config, vbat_scale, geometry, failed_motors)
 
 ## The motor-mix range Betaflight's iterm_windup reads: the spread of the per-motor deltas
 ## (MotorMixer's MIX_GAIN times the axis commands), and, because the sim clamps each axis at its
 ## output_limit (pidsum_limit) before the mixer, an axis pinned at that clamp counts as saturated too.
-static func mix_range(r: float, p: float, y: float, p_config: Dictionary = {}) -> float:
+static func mix_range(r: float, p: float, y: float, p_config: Dictionary = {}, p_geometry: MotorGeometry = null, p_failed: Array = []) -> float:
+	if p_geometry != null and (not p_geometry.standard_quad or not p_failed.is_empty()):
+		var spins_n := MotorLayout.spin_array(p_config, p_geometry)
+		var gains := p_geometry.mixer_gains(p_failed, spins_n)
+		var n := p_geometry.count
+		var glo := INF
+		var ghi := -INF
+		for i in n:
+			var d: float = MotorMixer.MIX_GAIN * (r * gains[i] + p * gains[n + i] + y * gains[2 * n + i])
+			glo = minf(glo, d)
+			ghi = maxf(ghi, d)
+		return maxf(ghi - glo, maxf(absf(r), maxf(absf(p), absf(y))))
 	var spin := MotorLayout.spin_array(p_config)
 	# The four motors' mixer outputs, unrolled from the front/right table below (M1 rear-right, M2 front-right,
 	# M3 rear-left, M4 front-left): this ran at 1 kHz and the loop's two table reads per motor were most of its cost.
