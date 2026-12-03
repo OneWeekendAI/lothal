@@ -11,7 +11,7 @@ Baseline fails: .claude/worktrees/verify/BASELINE_FAILS.txt (16). Full suite: to
 - 3D: removed category => its GLB node is freed (no node); extra instance => duplicated node at its seat; procedural frame whenever geometry mismatches (arm-count rule).
 
 ## Checklist
-- [ ] 1 core: absent required parts + multi-instance in Project/Session/Build + PartEdit + warnings + core tests
+- [x] 1 core: absent required parts + multi-instance in Project/Session/Build + PartEdit + warnings + core tests
 - [ ] 2 GLB split (gear/gimbal/pod/ducts nodes -> categories) + 3D (SimDroneModel, DesignSpace) + shelf/UI add/remove
 - [ ] 3 MCP swap_part/create_part/list_parts add+remove, parity test
 - [ ] 4 tests: catalogue pin, 2nd battery, remove camera, remove battery, MCP parity, generated class x removable
