@@ -30,11 +30,14 @@ const SPIN := {
 ##
 ## A motor the map does not mention keeps its default, and a value that is not a number is not a
 ## spin direction and is ignored — the sign of a float is the only thing this can return.
-static func spin_map(config: Dictionary = {}) -> Dictionary:
+## `geometry` (optional, default = the quad) sizes the result: its names and its own spins are the defaults.
+static func spin_map(config: Dictionary = {}, geometry: MotorGeometry = null) -> Dictionary:
 	var authored: Variant = config.get("motor_spin", null)
 	var out := {}
-	for name in MOTOR_NAMES:
-		var value: float = SPIN[name]
+	var names: Array = MOTOR_NAMES if geometry == null else geometry.names
+	for k in names.size():
+		var name: String = names[k]
+		var value: float = SPIN[name] if geometry == null else geometry.spins[k]
 		if authored is String and String(authored) == "props_in":
 			value = -value
 		elif authored is Dictionary:
@@ -61,7 +64,13 @@ static var _spin_array_cache := PackedFloat64Array([1.0, -1.0, -1.0, 1.0])
 static var _spin_array_valid := false
 
 
-static func spin_array(config: Dictionary = {}) -> PackedFloat64Array:
+static func spin_array(config: Dictionary = {}, geometry: MotorGeometry = null) -> PackedFloat64Array:
+	if geometry != null and not geometry.standard_quad:
+		var gmap := spin_map(config, geometry)
+		var gout := PackedFloat64Array()
+		for name in geometry.names:
+			gout.append(float(gmap[name]))
+		return gout
 	var authored: Variant = config.get("motor_spin", null)
 	if _spin_array_valid and typeof(authored) == typeof(_spin_array_key) and authored == _spin_array_key:
 		return _spin_array_cache
@@ -79,6 +88,19 @@ static func direction_name(spin: float) -> String:
 	return "CW" if spin > 0.0 else "CCW"
 
 
+## The builder: the geometry a frame's `specs` describe. Absent arm_count = the quad.
+static func geometry_from_specs(specs: Dictionary, motors_per_arm: int = 1) -> MotorGeometry:
+	if not specs.has("arm_count") and not specs.has("arm_angles_deg"):
+		return MotorGeometry.quad(motors_per_arm)
+	var angles: Array = specs.get("arm_angles_deg", [])
+	var n: int = int(specs.get("arm_count", angles.size() if not angles.is_empty() else 4))
+	return MotorGeometry.from_arms(n, angles, motors_per_arm)
+
+
+static func geometry_for(geometry: MotorGeometry) -> MotorGeometry:
+	return geometry if geometry != null else MotorGeometry.quad()
+
+
 const IS_FRONT := {
 	"M1": false, "M2": true, "M3": false, "M4": true,
 }
@@ -86,7 +108,13 @@ const IS_RIGHT := {
 	"M1": true, "M2": true, "M3": false, "M4": false,
 }
 
-static func motor_position(name: String, arm_m: float) -> Vector3:
+static func motor_position(name: String, arm_m: float, geometry: MotorGeometry = null) -> Vector3:
+	if geometry != null and not geometry.standard_quad:
+		var gi := geometry.index_of(name)
+		if gi >= 0:
+			return geometry.position_at(gi, arm_m)
+		push_error("unknown motor name: %s" % name)
+		return Vector3.ZERO
 	var a := arm_m * cos(deg_to_rad(45.0))
 	match name:
 		"M1": return Vector3(a, 0, a)     # rear-right
@@ -121,8 +149,8 @@ static func motor_position(name: String, arm_m: float) -> Vector3:
 ##
 ## Defaults to the origin, which is the honest default for a caller that has no mass model to ask —
 ## and is what every current caller passed implicitly before this argument existed.
-static func thrust_torque(name: String, thrust_n: float, arm_m: float, com_m: Vector3 = Vector3.ZERO) -> Vector3:
-	var arm := motor_position(name, arm_m) - com_m
+static func thrust_torque(name: String, thrust_n: float, arm_m: float, com_m: Vector3 = Vector3.ZERO, geometry: MotorGeometry = null) -> Vector3:
+	var arm := motor_position(name, arm_m, geometry) - com_m
 	return arm.cross(Vector3(0, thrust_n, 0))   # y-component is always 0 for a vertical F
 
 
@@ -139,10 +167,10 @@ static func thrust_torque(name: String, thrust_n: float, arm_m: float, com_m: Ve
 ## axes and nothing more; it must never grow a second r x F of its own.
 ## `config` is the build's `config` decision block; it reaches the spin direction through
 ## spin_map() and nowhere else — see that function for why there is only one door.
-static func torque_from_motor(name: String, thrust_delta_n: float, reaction_torque_n_m: float, arm_m: float, com_m: Vector3 = Vector3.ZERO, config: Dictionary = {}) -> Dictionary:
-	var tau := thrust_torque(name, thrust_delta_n, arm_m, com_m)
+static func torque_from_motor(name: String, thrust_delta_n: float, reaction_torque_n_m: float, arm_m: float, com_m: Vector3 = Vector3.ZERO, config: Dictionary = {}, geometry: MotorGeometry = null) -> Dictionary:
+	var tau := thrust_torque(name, thrust_delta_n, arm_m, com_m, geometry)
 
-	var spin: float = spin_map(config)[name]
+	var spin: float = spin_map(config, geometry)[name]
 	var yaw_reaction := spin * reaction_torque_n_m   # sign convention verified in test_torque_signs.gd
 
 	return {

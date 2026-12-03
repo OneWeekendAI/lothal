@@ -521,6 +521,7 @@ func _on_build_changed(new_build: Build) -> void:
 	# core above already flies it, and a mixer commanding yaw through a different map than the
 	# physics reacts with is the disagreement config-room design §5.1 exists to prevent.
 	fc.rate_loop.config = build.config
+	fc.set_geometry(build.geometry)
 	# One call, and the airframe on screen is the airframe being flown — frame, motors and
 	# props, all from this same Build. There is no second description of the aircraft to keep
 	# in step, which is what the old _fit_drone_mesh_to_arm was: a scale factor applied to a
@@ -842,6 +843,7 @@ func _apply_weather(note := "", live := true) -> void:
 		hud.show_warnings(build)
 	fc.rate_loop.adopt_tune(pid_tunes.tune_for(build))   # adopted: the integrators holding trim survive
 	fc.rate_loop.config = build.config
+	fc.set_geometry(build.geometry)
 	_carry_flight_state(old_core, core)
 	var old_hover := _hover_throttle
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)

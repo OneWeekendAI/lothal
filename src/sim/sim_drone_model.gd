@@ -69,6 +69,11 @@ var _blades := 2
 var _eye: Node3D = null
 var _drawn_selection: Dictionary = {}
 var _plain_wrap: StandardMaterial3D = null
+## True while the class GLB is the drawn aircraft; false when its motor layout did not match the Build's
+## geometry (ClassModelFit) and the procedural airframe below is drawn instead.
+var uses_glb := true
+## The procedural airframe drawn in place of a mismatched GLB (same node as `content`), else null.
+var fallback: AirframeModel = null
 
 static var _scene_cache: Dictionary = {}
 
@@ -117,6 +122,8 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 		remove_child(content)
 		content.free()
 	content = null
+	fallback = null
+	uses_glb = true
 	part_nodes.clear()
 	prop_nodes.clear()
 	_lower_props.clear()
@@ -152,6 +159,14 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 		var mi := content.find_child(node_name, true, false) as MeshInstance3D
 		if mi != null:
 			part_nodes[node_name] = mi
+
+	# The GLB is a quad. For any other arrangement it would draw the wrong number of arms, so it is dropped
+	# and the airframe is drawn procedurally from the geometry. The standard quad always uses its GLB.
+	var geometry := build.geometry
+	if geometry != null and not geometry.standard_quad \
+			and not ClassModelFit.matches(ClassModelFit.glb_motor_positions(part_nodes), geometry):
+		_draw_procedural(build, tweaks)
+		return
 
 	# Re-fit the drawn parts to the Build, exactly as the Design Space does on a swap.
 	var drawn := DroneClass.parts_for(class_id)
@@ -211,6 +226,23 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 	if tweaks != null:
 		tweak_m = tweaks.resolved_m(build)
 	_make_eye(float(tweak_m.get("camera_tilt_deg", 0.0)))
+
+
+## The procedural airframe (plates and arms radiating at geometry.angles_deg, a motor and prop per position,
+## a second prop under each for a coaxial layout), placed about the centre of mass like the GLB.
+func _draw_procedural(build: Build, tweaks: AssemblyTweaks) -> void:
+	remove_child(content)
+	content.free()
+	part_nodes.clear()
+	uses_glb = false
+	fallback = AirframeModel.new()
+	fallback.name = "ProceduralAirframe"
+	fallback.rebuild(build, tweaks)
+	content = fallback
+	com_m = build.mass_properties.com_m if build.mass_properties != null else Vector3.ZERO
+	content.position = -com_m
+	add_child(content)
+	_blades = maxi(int(build.propeller.get("specs", {}).get("blades", 3)), 1)
 
 
 ## Where the pack's cells start (the wrap's lowest vertex), as the Design Space measures it.
@@ -338,11 +370,16 @@ func _make_eye(tilt_deg: float) -> void:
 
 ## The fitted camera's lens, or null when the build has none (FpvView.attach reads null as "none").
 func camera_eye() -> Node3D:
+	if fallback != null:
+		return fallback.camera_eye()
 	return _eye
 
 
 ## Hands each prop the rpm of its own motor, MotorLayout.MOTOR_NAMES order (Observables.rpm).
 func set_rates_rpm(rpm: PackedFloat32Array) -> void:
+	if fallback != null:
+		fallback.set_rates_rpm(rpm)
+		return
 	for i in MotorLayout.MOTOR_NAMES.size():
 		if i >= rpm.size():
 			return
@@ -350,6 +387,9 @@ func set_rates_rpm(rpm: PackedFloat32Array) -> void:
 
 
 func set_all_rates_rpm(rpm: float) -> void:
+	if fallback != null:
+		fallback.set_all_rates_rpm(rpm)
+		return
 	for motor_name in MotorLayout.MOTOR_NAMES:
 		_set_rate(motor_name, rpm)
 

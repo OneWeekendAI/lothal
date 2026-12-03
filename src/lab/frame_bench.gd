@@ -147,11 +147,14 @@ static func for_build(p_build: Build, p_airframe: AirframeModel = null) -> Frame
 ## aircraft cannot reach.
 static func _powertrain_for(p_build: Build) -> Powertrain:
 	var geometry := p_build.prop_geometry()
-	return Powertrain.create(
+	var pt := Powertrain.create(
 		p_build.lumped_motor_model(), p_build.lumped_k_t(), p_build.lumped_k_q(), p_build.battery_model(),
 		p_build.lumped_max_amps(), p_build.rated_rpm(),
 		p_build.pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, geometry.pitch_m,
 		p_build.air.kgm3(), p_build.blade_chord(), p_build.blade_twist())
+	if p_build.geometry.count != 4:
+		pt.set_motor_count(p_build.geometry.count)
+	return pt
 
 
 # ---------------------------------------------------------------------------
@@ -279,9 +282,9 @@ func _take_settled_figures() -> void:
 	var mix: Dictionary = MotorMixer.mix(settled_collective,
 		1.0 if axis == AXIS_ROLL else 0.0,
 		1.0 if axis == AXIS_PITCH else 0.0,
-		1.0 if axis == AXIS_YAW else 0.0)
+		1.0 if axis == AXIS_YAW else 0.0, {}, 1.0, build.geometry)
 	var cmds := PackedFloat64Array()
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in build.geometry.names:
 		cmds.append(mix.get(name, 0.0))
 	var dt := 1.0 / PHYSICS_HZ
 	for _i in int(SETTLE_SECONDS * PHYSICS_HZ):
@@ -301,9 +304,9 @@ func commands() -> PackedFloat64Array:
 	var mix: Dictionary = MotorMixer.mix(collective,
 		1.0 if axis == AXIS_ROLL else 0.0,
 		1.0 if axis == AXIS_PITCH else 0.0,
-		1.0 if axis == AXIS_YAW else 0.0)
+		1.0 if axis == AXIS_YAW else 0.0, {}, 1.0, build.geometry)
 	var cmds := PackedFloat64Array()
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in build.geometry.names:
 		cmds.append(mix.get(name, 0.0))
 	return cmds
 
@@ -314,15 +317,15 @@ func commands() -> PackedFloat64Array:
 func torque_n_m(source: Powertrain = null) -> Vector3:
 	var from := source if source != null else powertrain
 	var total := Vector3.ZERO
-	for i in MotorLayout.MOTOR_NAMES.size():
-		var name: String = MotorLayout.MOTOR_NAMES[i]
+	for i in build.geometry.count:
+		var name: String = build.geometry.names[i]
 		var rpm: float = from.motor_rpm[i]
 		var contribution := MotorLayout.torque_from_motor(
 			name,
 			from.observables.thrust_n[i],
 			PropellerModel.reaction_torque_n_m(from.k_q, rpm),
 			build.arm_m,
-			build.mass_properties.com_m)
+			build.mass_properties.com_m, {}, build.geometry)
 		total += Vector3(contribution["roll"], contribution["pitch"], contribution["yaw"])
 	return total
 

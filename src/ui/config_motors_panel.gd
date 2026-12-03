@@ -39,6 +39,7 @@ signal motor_spin_edited(value: String)
 
 var _chooser: OptionButton
 var _rows: Dictionary = {}   # motor name -> Label
+var _rows_root: VBoxContainer
 var _refusal: Label
 var _warnings: WarningList
 var _updating := false
@@ -80,6 +81,7 @@ func _init() -> void:
 
 	root.add_child(HSeparator.new())
 
+	_rows_root = root
 	for motor_name in MotorLayout.MOTOR_NAMES:
 		var row := Label.new()
 		row.text = "%s —" % motor_name
@@ -102,8 +104,9 @@ func _init() -> void:
 ## `MotorLayout.spin_map` and `ConfigPlausibility`, so the words, the picture and the physics are
 ## one fact seen three ways.
 func render(build: Build) -> void:
-	var spin := MotorLayout.spin_map(build.config)
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	var spin := MotorLayout.spin_map(build.config, build.geometry)
+	_sync_rows(build.geometry.names)
+	for motor_name in build.geometry.names:
 		(_rows[motor_name] as Label).text = "%s %s" % [
 			motor_name, MotorLayout.direction_name(float(spin[motor_name]))]
 
@@ -150,6 +153,25 @@ func refusal_text() -> String:
 
 func warning_text() -> String:
 	return _warnings.ordered_text() if _warnings.visible else ""
+
+
+## One row per motor of THIS build's geometry: the quad's M1..M4 are made once, a hexa or octo adds M5.. and a
+## smaller count drops the extras. Rows sit between the chooser and the refusal text, in geometry order.
+func _sync_rows(names: Array) -> void:
+	for existing in _rows.keys():
+		if not names.has(existing):
+			var gone: Label = _rows[existing]
+			_rows_root.remove_child(gone)
+			gone.queue_free()
+			_rows.erase(existing)
+	var slot := _refusal.get_index()
+	for motor_name in names:
+		if not _rows.has(motor_name):
+			var row := Label.new()
+			_rows_root.add_child(row)
+			_rows[motor_name] = row
+		_rows_root.move_child(_rows[motor_name], slot)
+		slot += 1
 
 
 func _remove_custom_item() -> void:

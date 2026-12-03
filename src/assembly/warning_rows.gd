@@ -147,6 +147,12 @@ const TABLE := {
 	&"printed_differs": [PRINTED, "{printed_differs}"],
 	&"printed_missing_file": [PRINTED, "printed file missing from drone"],
 	&"printed_gone": [PRINTED, "printed one no longer generated"],
+	# Arm count
+	&"arm_layout_invalid": [ARMS, "arm layout cannot be built"],
+	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
+	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
+	&"motor_out_survives": [ARMS, "survives a motor out"],
+	&"motor_out_yaw_degraded": [ARMS, "a motor out: yaw degraded"],
 	# Config
 	&"motor_spin_unflyable": [MOTOR_DIRECTION, "motor directions cannot fly"],
 	&"bidir_dshot_unsupported": [MOTOR_DIRECTION, "ESC lacks bidirectional DShot"],

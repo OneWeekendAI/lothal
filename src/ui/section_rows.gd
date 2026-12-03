@@ -638,10 +638,14 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 		&"motor_direction":
 			var check := ConfigFigures.spin_check(build)
 			var net := roundi(float(check["net"]))
-			var agreeing := ConfigPlausibility.DIAGONALS.size() - (check["broken"] as Array).size()
-			return [["Net yaw torque, equal throttles", "0 · cancels" if net == 0
-					else "%+d motors' worth" % net],
-				["Diagonal pairs agreeing", "%d of %d" % [agreeing, ConfigPlausibility.DIAGONALS.size()]]]
+			var pairs := ConfigPlausibility.diagonals_for(build.geometry)
+			var agreeing := pairs.size() - (check["broken"] as Array).size()
+			var net_row := ["Net yaw torque, equal throttles", "0 · cancels" if net == 0
+					else "%+d motors' worth" % net]
+			if pairs.is_empty():
+				return [net_row]
+			return [net_row,
+				["Diagonal pairs agreeing", "%d of %d" % [agreeing, pairs.size()]]]
 		&"ports":
 			var figure := ControlFigures.ports_figure(build)
 			var whose: String = {PortBudget.TYPED: ConfigFigures.YOURS,

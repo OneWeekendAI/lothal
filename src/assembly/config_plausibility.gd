@@ -23,6 +23,13 @@ extends RefCounted
 const DIAGONALS := [["M1", "M4"], ["M2", "M3"]]
 
 
+## The pairs the "diagonals spin the same way" invariant applies to. Only the X quad has it: on a hexa or
+## octo the opposite arms alternate or repeat depending on parity, so the only invariant that carries
+## over is the net reaction torque summing to zero (spin_check's `net`).
+static func diagonals_for(geometry: MotorGeometry) -> Array:
+	return DIAGONALS if geometry == null or geometry.standard_quad else []
+
+
 static func warnings_for(build: Build) -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	_unflyable_spin_map(build, out)
@@ -52,13 +59,13 @@ static func _unflyable_spin_map(build: Build, out: Array[BuildWarning]) -> void:
 	# The map is quoted back in full, because the builder is about to go and look at four
 	# propellers and needs to know which of them this is about.
 	var written: Array[String] = []
-	for name in MotorLayout.MOTOR_NAMES:
+	for name in build.geometry.names:
 		written.append("%s %s" % [name, MotorLayout.direction_name(float(spin[name]))])
 
 	# Two failures, two sentences. A net of zero with a broken diagonal is a real and different
 	# case — M1/M2 turning the same way while M3/M4 oppose sums to nothing and still cannot roll
 	# and yaw independently — and quoting "+0" at that builder would read as a bug in Lothal.
-	var reason := "the four reaction torques sum to %+.0f instead of cancelling, so four equal throttles spin the aircraft about yaw" % net
+	var reason := "the %d reaction torques sum to %+.0f instead of cancelling, so equal throttles spin the aircraft about yaw" % [build.geometry.count, net]
 	if net == 0.0:
 		reason = "the diagonal pair(s) %s disagree, so adjacent motors turn the same way and yaw is commanded by the wrong motors" % ", ".join(broken_pairs)
 

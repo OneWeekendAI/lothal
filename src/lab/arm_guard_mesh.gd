@@ -52,6 +52,6 @@ func drawn_vertex_count() -> int:
 
 ## Turns local X onto the arm direction in plan, about Y. Static so a test can check the sign without a
 ## node in the tree (`look_at` does nothing outside it).
-static func arm_basis(motor_name: String) -> Basis:
-	var dir := MotorLayout.motor_position(motor_name, 1.0).normalized()
+static func arm_basis(motor_name: String, geometry: MotorGeometry = null) -> Basis:
+	var dir := MotorLayout.motor_position(motor_name, 1.0, geometry).normalized()
 	return Basis(Vector3.UP, atan2(-dir.z, dir.x))

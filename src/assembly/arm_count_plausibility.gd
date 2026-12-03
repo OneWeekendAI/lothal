@@ -1,0 +1,173 @@
+class_name ArmCountPlausibility
+extends RefCounted
+## Arm-count spec, D: what an aircraft with any number of arms can say about itself. Warn, never block.
+##
+## MOTOR OUT. For each motor, with it dead (its column removed, as FlightController.set_motor_out does),
+## can the rest hold LEVEL flight? Physics, not a guess: a linear programme over per-motor thrusts
+## t_i in [0, cap_i] with zero roll and zero pitch torque about the centre of mass; the largest total
+## thrust it reaches over the weight is the answer. Every total between 0 and that maximum is reachable
+## (all-zero is feasible and the set is convex), so hover is held exactly when the maximum is >= weight.
+## YAW is asked separately: the same programme with zero net reaction torque added. Level but not heading
+## counts as "survives" AND adds the "yaw degraded" line.
+##
+## The programme is solved through its dual, min over lambda of sum c_i * max(0, 1 - lambda . p_i), which
+## is piecewise linear and convex, so its minimum sits where lines 1 - lambda . p_i = 0 meet.
+## The vertices are enumerated (every subset of up to three motors), exact for the sizes an aircraft has.
+##
+## A plain four-motor quad is NOT listed: it has no redundancy, so every line would read "cannot hold" and
+## say nothing about the build. Any other arrangement (including the coaxial X8) is.
+
+const CANNOT_HOLD := "Motor %s out: cannot hold level flight."
+const SURVIVES := "Motor %s out: survives at %d%% of hover thrust."
+const YAW_DEGRADED := "Motor %s out: yaw degraded."
+const GEOMETRY_PROBLEM := "The arm layout cannot be built: %s."
+const ODD_ARMS := "%d arms: an odd arm count cannot cancel the reaction torques with alternating spins, so equal throttles spin the aircraft about yaw."
+
+const HOLD_EPS := 1.0e-9
+
+
+static func warnings_for(build: Build) -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	var g := build.geometry
+	if build.geometry_problem != "":
+		out.append(BuildWarning.impossible(&"arm_layout_invalid", GEOMETRY_PROBLEM % build.geometry_problem,
+			{"reason": build.geometry_problem}))
+		return out
+	if g.count % 2 == 1:
+		out.append(BuildWarning.limiting(&"arm_count_odd", ODD_ARMS % g.count, {"arm_count": g.count}))
+	if g.standard_quad and g.levels_per_position == 1:
+		return out
+	for row in motor_out_rows(build):
+		var name: String = row["name"]
+		if not row["holds"]:
+			out.append(BuildWarning.limiting(&"motor_out_cannot_hold", CANNOT_HOLD % name, row))
+		else:
+			out.append(BuildWarning.characteristic(&"motor_out_survives",
+				SURVIVES % [name, int(row["percent"])], row))
+			if not row["yaw_holds"]:
+				out.append(BuildWarning.limiting(&"motor_out_yaw_degraded", YAW_DEGRADED % name, row))
+	return out
+
+
+## One row per motor (a coaxial pair lists its upper motor under the position name and its lower motor as
+## "<name> lower"): {name, holds, percent (max level thrust over weight x 100), yaw_holds}.
+static func motor_out_rows(build: Build) -> Array:
+	var g := build.geometry
+	var rows: Array = []
+	var weight := build.weight_n()
+	var rotor_eq := build.thrust_rotor_equivalents()
+	if weight <= 0.0 or rotor_eq <= 0.0:
+		return rows
+	var unit_n := float(build.peak_thrust()["thrust_n"]) / rotor_eq
+	var lower_share: float = Build.COAXIAL_LOWER_ROTOR_THRUST
+	var com := build.mass_properties.com_m
+	var spins := MotorLayout.spin_array(build.config, g)
+	# Thrusters: [px, pz, cap_n, spin, position, level]
+	var base: Array = []
+	for i in g.count:
+		var p := g.position_at(i, build.arm_m)
+		base.append([p.x - com.x, p.z - com.z, float(spins[i])])
+	for i in g.count:
+		for lvl in g.levels_per_position:
+			var thr: Array = []
+			for j in g.count:
+				var b: Array = base[j]
+				if g.levels_per_position == 1:
+					thr.append([b[0], b[1], unit_n, b[2]])
+				else:
+					if not (j == i and lvl == 0):
+						thr.append([b[0], b[1], unit_n, b[2]])
+					if not (j == i and lvl == 1):
+						thr.append([b[0], b[1], unit_n * lower_share, -float(b[2])])
+			var level := max_thrust(thr, false)
+			var heading := max_thrust(thr, true)
+			var label: String = String(g.names[i]) if lvl == 0 else "%s lower" % g.names[i]
+			rows.append({"name": label, "holds": level >= weight * (1.0 - HOLD_EPS),
+				"percent": level / weight * 100.0, "yaw_holds": heading >= weight * (1.0 - HOLD_EPS)})
+	return rows
+
+
+## Largest total thrust with zero roll and pitch torque (and zero yaw reaction when `with_yaw`), thrusters
+## given as [px, pz, cap, spin].
+static func max_thrust(thrusters: Array, with_yaw: bool) -> float:
+	var d := 3 if with_yaw else 2
+	var pts: Array = []
+	var caps: Array = []
+	for t in thrusters:
+		pts.append([float(t[0]), float(t[1]), float(t[3])].slice(0, d))
+		caps.append(float(t[2]))
+	var n := pts.size()
+	var best: Array = [0.0]   # boxed: a lambda captures plain floats by value
+	for c in caps:
+		best[0] = float(best[0]) + float(c)
+	best[0] = minf(float(best[0]), _dual(pts, caps, [0.0, 0.0, 0.0].slice(0, d)))
+	_subsets(n, d, 0, [], func(sub: Array) -> void:
+		var lam := _min_norm(pts, sub, d)
+		if not lam.is_empty():
+			best[0] = minf(float(best[0]), _dual(pts, caps, lam)))
+	return float(best[0])
+
+
+static func _dual(pts: Array, caps: Array, lam: Array) -> float:
+	var v := 0.0
+	for i in pts.size():
+		var dot := 0.0
+		for k in lam.size():
+			dot += float(lam[k]) * float(pts[i][k])
+		v += float(caps[i]) * maxf(0.0, 1.0 - dot)
+	return v
+
+
+static func _subsets(n: int, d: int, start: int, cur: Array, fn: Callable) -> void:
+	if not cur.is_empty():
+		fn.call(cur.duplicate())
+	if cur.size() == d:
+		return
+	for i in range(start, n):
+		cur.append(i)
+		_subsets(n, d, i + 1, cur, fn)
+		cur.pop_back()
+
+
+## Minimum-norm lambda with lambda . p_i = 1 for the chosen points; [] when they are dependent.
+static func _min_norm(pts: Array, sub: Array, d: int) -> Array:
+	var k := sub.size()
+	var m: Array = []
+	for a in k:
+		var row: Array = []
+		for b in k:
+			var s := 0.0
+			for c in d:
+				s += float(pts[sub[a]][c]) * float(pts[sub[b]][c])
+			row.append(s)
+		row.append(1.0)
+		m.append(row)
+	# Gaussian elimination with partial pivoting on the k x (k+1) augmented system.
+	for col in k:
+		var piv := col
+		for r in range(col + 1, k):
+			if absf(float(m[r][col])) > absf(float(m[piv][col])):
+				piv = r
+		if absf(float(m[piv][col])) < 1.0e-12:
+			return []
+		var tmp: Array = m[col]
+		m[col] = m[piv]
+		m[piv] = tmp
+		for r in range(col + 1, k):
+			var f := float(m[r][col]) / float(m[col][col])
+			for c in range(col, k + 1):
+				m[r][c] = float(m[r][c]) - f * float(m[col][c])
+	var y: Array = []
+	y.resize(k)
+	for r in range(k - 1, -1, -1):
+		var s := float(m[r][k])
+		for c in range(r + 1, k):
+			s -= float(m[r][c]) * float(y[c])
+		y[r] = s / float(m[r][r])
+	var lam: Array = []
+	for c in d:
+		var s := 0.0
+		for a in k:
+			s += float(y[a]) * float(pts[sub[a]][c])
+		lam.append(s)
+	return lam

@@ -108,7 +108,7 @@ func rebuild(build: Build) -> void:
 	propeller_mesh.position = Vector3(0, motor_mesh.prop_mount_height_m + propeller_mesh.underside_m, 0)
 	# Direction from MotorLayout, exactly as the airframe takes it — the bench does not get to
 	# have an opinion about which way a rotor goes.
-	propeller_mesh.spin = MotorLayout.SPIN[BENCH_MOTOR]
+	propeller_mesh.spin = build.geometry.spins[0]   # the bench motor is the geometry's first position (M1)
 	motor_mesh.add_child(propeller_mesh)
 
 	mount_height_m = MOUNT_HEIGHT_M + PAD_THICKNESS_M + motor_mesh.prop_mount_height_m

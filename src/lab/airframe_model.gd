@@ -71,6 +71,19 @@ var arm_m := 0.0
 ## be freed and re-parented by a frame rebuild. Hidden until Config is the focused system; the
 ## default picture of a drone is the drone.
 var motor_map: MotorMapMarkers
+## The arrangement drawn (Build.geometry), null before the first rebuild = the quad. Every per-motor loop
+## here walks its names, so a hex draws six motors, props and guards and an X8 a second prop under each.
+var geometry: MotorGeometry = null
+## Coaxial lower props (name -> PropellerMesh), only when geometry.levels_per_position > 1.
+var lower_propeller_meshes: Dictionary = {}
+
+func _names() -> Array:
+	return MotorLayout.MOTOR_NAMES if geometry == null else geometry.names
+
+
+func _hub(motor_name: String) -> Vector3:
+	return MotorLayout.motor_position(motor_name, arm_m, geometry)
+
 
 func _init() -> void:
 	frame_model = FrameModel.new()
@@ -109,12 +122,14 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 	var tweak_m := Build.DEFAULT_ASSEMBLY.duplicate()
 	if tweaks != null:
 		tweak_m = tweaks.resolved_m(build)
+	geometry = build.geometry
 
 	if document != null and draws(document, build.frame):
-		frame_model.rebuild_document(document, build.frame, tweak_m["plate_gap_m"])
+		frame_model.rebuild_document(document, build.frame, tweak_m["plate_gap_m"], geometry, build.arm_m)
 	else:
-		frame_model.rebuild(build.frame, tweak_m["plate_gap_m"])
+		frame_model.rebuild(build.frame, tweak_m["plate_gap_m"], geometry, build.arm_m)
 	motor_meshes.clear()
+	lower_propeller_meshes.clear()
 	propeller_meshes.clear()
 	guard_meshes.clear()
 	arm_guard_meshes.clear()
@@ -196,9 +211,9 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 
 	# Read once, outside the loop, and handed to the drawing and the map alike — one dictionary, so
 	# the propeller a builder watches and the label beside it cannot come from two reads.
-	var spin_map := MotorLayout.spin_map(build.config)
+	var spin_map := MotorLayout.spin_map(build.config, geometry)
 
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names():
 		var pad: Node3D = frame_model.arm_tips[motor_name]
 
 		# The prop is generated FIRST, even though it is mounted last, because the motor needs to
@@ -239,6 +254,23 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 		motor.add_child(propeller)
 		propeller_meshes[motor_name] = propeller
 
+		# Coaxial: a second motor and prop hang UNDER the arm tip, upside down, turning the other way.
+		if geometry != null and geometry.levels_per_position > 1:
+			var lower_prop := PropellerMesh.new()
+			lower_prop.name = "PropellerLower_%s" % motor_name
+			lower_prop.spin = -float(spin_map[motor_name])
+			lower_prop.rebuild(build.propeller)
+			var lower_motor := MotorMesh.new()
+			lower_motor.name = "MotorLower_%s" % motor_name
+			lower_motor.rebuild(build.motor, lower_prop.stack_height_m,
+				tweak_m["prop_spacer_m"], tweak_m["soft_mount_m"])
+			lower_motor.position = Vector3(0, -FrameModel.PAD_THICKNESS_M * 0.5, 0)
+			lower_motor.basis = Basis(Vector3.RIGHT, PI)
+			lower_prop.position = Vector3(0, lower_motor.prop_mount_height_m + lower_prop.underside_m, 0)
+			lower_motor.add_child(lower_prop)
+			pad.add_child(lower_motor)
+			lower_propeller_meshes[motor_name] = lower_prop
+
 		# The prop guard, if the build fits one. Sibling of the motor under the same arm-tip
 		# pad — the ring wraps the motor at the plan position, so the pad is where it belongs.
 		# Y is the propeller disc's own, because a shroud is what wraps that disc and the tip
@@ -264,9 +296,9 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 				var sleeve := ArmGuardMesh.new()
 				sleeve.name = "ArmGuard_%s" % motor_name
 				sleeve.rebuild(dims)
-				sleeve.transform = Transform3D(ArmGuardMesh.arm_basis(motor_name),
+				sleeve.transform = Transform3D(ArmGuardMesh.arm_basis(motor_name, geometry),
 					ArmGuard.seat_position_m(motor_name, build.arm_m,
-						ArmGuard.motor_stator_radius_m(build.motor), float(dims["length_mm"])))
+						ArmGuard.motor_stator_radius_m(build.motor), float(dims["length_mm"]), geometry))
 				frame_model.add_child(sleeve)
 				arm_guard_meshes[motor_name] = sleeve
 
@@ -275,8 +307,8 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 	# The map last, so the propeller it is sized from has been generated. The radius is the drawn
 	# propeller's own — never a second copy of it here.
 	var disc_radius := 0.0
-	if propeller_meshes.has(MotorLayout.MOTOR_NAMES[0]):
-		disc_radius = (propeller_meshes[MotorLayout.MOTOR_NAMES[0]] as PropellerMesh).radius_m
+	if propeller_meshes.has(_names()[0]):
+		disc_radius = (propeller_meshes[_names()[0]] as PropellerMesh).radius_m
 	motor_map.rebuild(build, disc_radius)
 
 
@@ -351,19 +383,24 @@ func _printed_mesh(id: String, triangles: Array, normal: float,
 ## order Observables publishes in, so Sim passes `observables.rpm` straight through. This is the only
 ## way a rate reaches a propeller in the field, and it starts at the one place that computes RPM.
 func set_rates_rpm(rpm: PackedFloat32Array) -> void:
-	for i in MotorLayout.MOTOR_NAMES.size():
+	var names := _names()
+	for i in names.size():
 		if i >= rpm.size():
 			return
-		var motor_name: String = MotorLayout.MOTOR_NAMES[i]
+		var motor_name: String = names[i]
 		(propeller_meshes[motor_name] as PropellerMesh).set_rate_rpm(rpm[i])
+		if lower_propeller_meshes.has(motor_name):
+			(lower_propeller_meshes[motor_name] as PropellerMesh).set_rate_rpm(rpm[i])
 
 
 ## One rate for all four, which is what Lab has to offer: there is no powertrain in the garage, so
 ## there is nothing to make the four differ. Kept as its own method rather than a four-element array
 ## at the call site so Lab is not pretending to know something per motor that it does not.
 func set_all_rates_rpm(rpm: float) -> void:
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names():
 		(propeller_meshes[motor_name] as PropellerMesh).set_rate_rpm(rpm)
+		if lower_propeller_meshes.has(motor_name):
+			(lower_propeller_meshes[motor_name] as PropellerMesh).set_rate_rpm(rpm)
 
 
 ## The fitted camera's lens, as a node in the world — what a view taken through the camera is taken
@@ -519,10 +556,10 @@ func adjacent_prop_gap_m() -> float:
 	if propeller_meshes.size() < 2:
 		return 0.0
 	# M1 (rear-right) and M2 (front-right) are adjacent on the same side.
-	var first: PropellerMesh = propeller_meshes["M1"]
-	var second: PropellerMesh = propeller_meshes["M2"]
-	var separation: float = MotorLayout.motor_position("M1", arm_m) \
-		.distance_to(MotorLayout.motor_position("M2", arm_m))
+	var names := _names()
+	var first: PropellerMesh = propeller_meshes[names[0]]
+	var second: PropellerMesh = propeller_meshes[names[1]]
+	var separation: float = _hub(names[0]).distance_to(_hub(names[1]))
 	return separation - (first.radius_m + second.radius_m)
 
 
@@ -595,11 +632,11 @@ func battery_prop_clearance_m() -> float:
 ## motor is, here as there.
 func guard_ring_polygons_m() -> Dictionary:
 	var out := {}
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names():
 		if not guard_meshes.has(motor_name):
 			continue
 		var guard: GuardMesh = guard_meshes[motor_name]
-		var hub := MotorLayout.motor_position(motor_name, arm_m)
+		var hub := _hub(motor_name)
 		var polygon := guard.ring_polygon_m(Vector2(hub.x, hub.z))
 		if not polygon.is_empty():
 			out[motor_name] = polygon
@@ -723,9 +760,9 @@ func footprint_prop_clearance_m(footprint: Rect2) -> float:
 	var half := footprint.size * 0.5
 	var narrowest := INF
 
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names():
 		var propeller: PropellerMesh = propeller_meshes[motor_name]
-		var hub := MotorLayout.motor_position(motor_name, arm_m)
+		var hub := _hub(motor_name)
 		# Distance from the hub to the nearest point of the rectangle. Zero on each axis the hub is
 		# already inside, which is what makes this correct for a footprint the props sit over as
 		# well as for one they sit clear of.
@@ -808,10 +845,10 @@ func closest_to_prop() -> Dictionary:
 ## measures against — what the Layout & fit page draws.
 func prop_discs_mm() -> Array:
 	var out: Array = []
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names():
 		if not propeller_meshes.has(motor_name):
 			continue
-		var hub := MotorLayout.motor_position(motor_name, arm_m)
+		var hub := _hub(motor_name)
 		out.append({"centre": Vector2(hub.x, hub.z) * 1000.0,
 			"radius": (propeller_meshes[motor_name] as PropellerMesh).radius_m * 1000.0})
 	return out

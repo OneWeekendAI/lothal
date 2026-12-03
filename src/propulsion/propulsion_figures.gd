@@ -65,7 +65,7 @@ static func hover_rpm(build: Build) -> float:
 static func guard_added_g(build: Build) -> float:
 	if build.guard.is_empty():
 		return 0.0
-	return PropGuard.mass_kg(build.guard.get("specs", {})) * 1000.0 * float(MotorLayout.MOTOR_NAMES.size())
+	return PropGuard.mass_kg(build.guard.get("specs", {})) * 1000.0 * float(build.geometry.count)
 
 
 ## The fraction the guards add to roll inertia (I_ZZ — AirframeProperties' roll axis): this build's

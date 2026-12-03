@@ -125,7 +125,7 @@ static func side_view(airframe: AirframeModel, build: Build) -> Dictionary:
 			(out["plates"] as Array).append({"f0": low, "f1": high,
 				"y": float(record["y_m"]) * 1000.0, "t": float(record.get("thickness_mm", 0.0))})
 	var seen := {}
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in airframe.propeller_meshes.keys():   # the build's own motors, whatever their count
 		if not airframe.propeller_meshes.has(motor_name):
 			continue
 		var pad: Node3D = airframe.frame_model.arm_tips[motor_name]
