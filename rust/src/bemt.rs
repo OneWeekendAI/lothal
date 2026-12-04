@@ -92,7 +92,8 @@ const BEMT_ANNULLI: i64 = 40;
 /// a0_eff ∈ {4.5, 5.5, 6.5} × C_d0 ∈ {0.01, 0.03, 0.06} moves the catalog calibration spread
 /// from 4.33x only to 4.03x — the band is set by `chord_is_assumed` and the catalog's own
 /// 1.79x motor-to-motor disagreement (motor_plausibility's finding), not by the polar. So the
-/// production polar stays at the P4 placeholder values rather than chasing a 0.05x that is
+/// production polar stays at the P4 placeholder values (for sections below `TURBULENT_RE`; above it the heavy-lift
+/// law below takes over) rather than chasing a 0.05x that is
 /// catalog noise (§4.4: "if a global polar cannot get the calibration factors into a tight
 /// band, that is a real result and it ships as one").
 const POLAR_A0_EFF: f64 = 5.5;
@@ -114,6 +115,20 @@ const LOW_RE_EXPONENT: f64 = 0.5;
 const LOW_RE_TIP_MPS: f64 = 150.0;
 const AIR_MU_PAS: f64 = 1.81e-5;
 
+/// Heavy-lift (large-chord) profile drag, added 2026-12-04. The global C_d0 = 0.03 was fitted on 5
+/// inch props, whose sections run at Re 4e4 to 2e5 (mid-blade, at the fixed reference tip speed)
+/// in the laminar-separation regime where profile drag is high; applied unchanged to a 30 inch
+/// prop (Re 2.7e5 to 8.7e5) it gave Q/T 0.0522 m against the sheet's 0.0364 m (+44 percent).
+/// Above `TURBULENT_RE` the section is taken as fully attached and turbulent, and its profile drag
+/// is the textbook flat-plate skin friction on both surfaces, C_d0 = 2 x 0.074 Re^-0.2 (Schlichting,
+/// Boundary-Layer Theory, turbulent plate, Re 5e5 to 1e7), with NO fitted coefficient and no form
+/// factor. The one chosen constant is the switch `TURBULENT_RE`: it sits in the empty gap between
+/// the largest light-prop section in the catalogue (1.9e5, the 10x5) and the smallest heavy-lift
+/// section (2.7e5 at mid-blade), so every prop at or under 10 inch is bit-identical to before.
+/// Checked against published torque, not fitted to it: see tests/test_blade_torque.gd.
+const TURBULENT_RE: f64 = 250_000.0;
+const TURBULENT_CF_COEFF: f64 = 0.074;
+
 fn low_re_cd0(c_d0: f64, rho: f64, chord_m: f64, r_frac: f64, radius_m: f64) -> f64 {
     // Re is built at the FIXED sea-level density, not the commanded one: thrust and torque must
     // stay exactly linear in rho (the closure factors, the Rust/GDScript density cancellation and
@@ -121,7 +136,15 @@ fn low_re_cd0(c_d0: f64, rho: f64, chord_m: f64, r_frac: f64, radius_m: f64) -> 
     let _ = (rho, radius_m);
     let u = LOW_RE_TIP_MPS * r_frac.max(0.05);
     let re = AIR_DENSITY_KGM3 * u * chord_m / AIR_MU_PAS;
-    if re >= LOW_RE_REF || re <= 0.0 {
+    if re <= 0.0 {
+        return c_d0;
+    }
+    if re >= TURBULENT_RE {
+        // Attached turbulent boundary layer on both surfaces. `c_d0 / POLAR_C_D0` keeps the caller's
+        // C_d0 meaningful (a polar sweep scales this regime too) and is exactly 1 for the production polar.
+        return 2.0 * TURBULENT_CF_COEFF * re.powf(-0.2) * (c_d0 / POLAR_C_D0);
+    }
+    if re >= LOW_RE_REF {
         return c_d0;
     }
     c_d0 * (LOW_RE_REF / re).powf(LOW_RE_EXPONENT)

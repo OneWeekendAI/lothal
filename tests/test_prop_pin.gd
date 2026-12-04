@@ -4,6 +4,11 @@ extends RefCounted
 ## fixture was written; within 1e-9 elsewhere, because CI's Linux and Windows libm round atan and pow
 ## differently in the last place and that is not a physics change.
 ##
+## RE-PINNED 2026-12-04 (blade-torque, bemt.rs TURBULENT_RE): the six HEAVY props only (30x10.5 x2 ids, Hobbywing 30x11, T-Motor G32x11, HEPL
+## 36x12, G40x13.1); the 21 props of 10 inch and under are bit-identical. Their profile drag is now the turbulent flat-plate law, so the
+## torque fell: Hobbywing 30x11 Q/T 0.05221 -> 0.03731 m, k_q 4.102e-5 -> 2.941e-5, figure_of_merit 0.508 -> 0.712, k_t 0.00078567 ->
+## 0.00078839 (+0.35 %), hover_throttle 0.634 -> 0.615, flight_time_min 14.79 -> 20.82, thrust_to_weight 2.334 -> 2.505. Every other key
+## on those six moved the same way (direct_axial_torque_nm, power_ratio_*, top_speed_kmh); thrust-side keys moved under 2 %.
 ## RE-PINNED 2026-11-11 (SR9 mapper class change, commits 477e2dc, 9bbea87): mapper_prop_94x53 on mapper only (figures and bits). The mapper class now flies
 ## motor_2807_1300kv on a 4S2P 10Ah 580 g pack at c_rating 5: AUW 1145.9 -> 1261.9 g, hover 0.652 -> 0.329, flight 67.8 -> 33.0 min, T:W 4.59; props' aero unchanged.
 ## RE-PINNED 2026-11-10 (SR1.3): prop_16x12x4 on tiny_whoop top_speed_kmh 111.6456 -> 111.2094 (figures and bits). The tiny whoop is

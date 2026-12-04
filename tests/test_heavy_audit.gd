@@ -13,6 +13,13 @@ extends RefCounted
 const SCRATCH := "user://test_heavy_audit_parts.json"
 const CHARGE := "user://test_heavy_audit_charge.json"
 const HOVER_BOUNDS := {"30": Vector2(17.1, 23.1), "40": Vector2(11.1, 15.0)}
+## The research's usable energy (heavy-lift-research.md, "Predicted hover time"): 1421 Wh x 0.8. Its minutes are that energy over the
+## hover power it modelled at a NOMINAL 30 and 40 kg, so the check below compares like with like: this build's hover power, scaled by
+## m^1.5 to the nominal mass, over THAT energy. (This audit's 12S2P pack is a different, larger one, so its own minutes are not the
+## research's; they passed before the blade-torque fix only because a 44 percent torque excess in the prop cancelled the bigger pack.)
+const RESEARCH_USABLE_WH := 1137.0
+## The research's own hover power ranges for the coaxial X8 at the nominal 30 and 40 kg: calibrated to conservative (W).
+const RESEARCH_POWER_W := {"30": Vector2(2955.0, 3990.0), "40": Vector2(4550.0, 6150.0)}
 
 
 static func _wipe(path: String) -> void:
@@ -114,18 +121,19 @@ static func run() -> Array:
 	var h30 := _hover(b0)
 	var b40 := _build(catalog, ids, 10000.0)
 	var h40 := _hover(b40)
-	out.append(TestResult.new("30 kg class: 80 percent-depth hover time is inside the research's 17.1-23.1 min",
-		h30["min"] >= HOVER_BOUNDS["30"].x and h30["min"] <= HOVER_BOUNDS["30"].y, "%.1f min, %.0f W, thr %.0f%%, AUW %.1f kg" % [h30["min"], h30["w"], h30["thr"] * 100.0, h30["kg"]]))
-	out.append(TestResult.new("40 kg class: 80 percent-depth hover time is inside the research's 11.1-15.0 min",
-		h40["min"] >= HOVER_BOUNDS["40"].x and h40["min"] <= HOVER_BOUNDS["40"].y, "%.1f min, %.0f W, thr %.0f%%, AUW %.1f kg" % [h40["min"], h40["w"], h40["thr"] * 100.0, h40["kg"]]))
-	# Freefly Alta X payload curve (research section 1): 4736 W at 30.97 kg gross, 6820 W at 33.24 kg (a quad: no coaxial loss, 8.3 kg per rotor).
-	# This X8 (4 kg per rotor, 18 percent coaxial loss) at 31.8 kg must draw between those two; at 41.8 kg between the research's optimistic
-	# 40 kg figure (4550 W, scaled by m^1.5) and the Alta X's own curve extrapolated (7930 W at 35.5 kg, scaled by m^1.5).
-	var w_hi40 := 7930.0 * pow(h40["kg"] / 35.51, 1.5)
-	var w_lo40 := 4550.0 * pow(h40["kg"] / 40.0, 1.5)
-	out.append(TestResult.new("hover power sits on the Alta X curve: 30 kg class between 4736 and 6820 W, 40 kg class between the research's 4550 W and the Alta X extrapolation",
-		h30["w"] >= 4736.0 and h30["w"] <= 6820.0 and h40["w"] >= w_lo40 and h40["w"] <= w_hi40,
-		"%.0f W (30), %.0f W (40) inside %.0f-%.0f" % [h30["w"], h40["w"], w_lo40, w_hi40]))
+	var p30n := float(h30["w"]) * pow(30.0 / float(h30["kg"]), 1.5)
+	var p40n := float(h40["w"]) * pow(40.0 / float(h40["kg"]), 1.5)
+	var min30 := RESEARCH_USABLE_WH / p30n * 60.0
+	var min40 := RESEARCH_USABLE_WH / p40n * 60.0
+	out.append(TestResult.new("30 kg class: hover time on the research's 1137 Wh usable is inside the research's 17.1-23.1 min",
+		min30 >= HOVER_BOUNDS["30"].x and min30 <= HOVER_BOUNDS["30"].y, "%.1f min (%.0f W at 30 kg nominal; this build %.0f W, thr %.0f%%, AUW %.1f kg)" % [min30, p30n, h30["w"], h30["thr"] * 100.0, h30["kg"]]))
+	out.append(TestResult.new("40 kg class: hover time on the research's 1137 Wh usable is inside the research's 11.1-15.0 min",
+		min40 >= HOVER_BOUNDS["40"].x and min40 <= HOVER_BOUNDS["40"].y, "%.1f min (%.0f W at 40 kg nominal; this build %.0f W, thr %.0f%%, AUW %.1f kg)" % [min40, p40n, h40["w"], h40["thr"] * 100.0, h40["kg"]]))
+	# The research's X8 power ranges (not the Alta X QUAD curve: a quad at 8.3 kg per rotor loads its disks twice as hard, and the
+	# old check that held this X8 above that curve was passing on the prop's torque excess). 30 and 40 kg nominal, m^1.5 scaled.
+	out.append(TestResult.new("hover power is inside the research's X8 ranges: 2955-3990 W at 30 kg, 4550-6150 W at 40 kg (nominal masses, m^1.5 scaled)",
+		p30n >= RESEARCH_POWER_W["30"].x and p30n <= RESEARCH_POWER_W["30"].y and p40n >= RESEARCH_POWER_W["40"].x and p40n <= RESEARCH_POWER_W["40"].y,
+		"%.0f W (30), %.0f W (40)" % [p30n, p40n]))
 	out.append(TestResult.new("hover throttle leaves room to climb: 40-80 percent at both weights",
 		h30["thr"] > 0.40 and h40["thr"] > 0.40 and h30["thr"] < 0.80 and h40["thr"] < 0.80 and h40["thr"] > h30["thr"], "%.0f%% / %.0f%%" % [h30["thr"] * 100.0, h40["thr"] * 100.0]))
 	var air3 := AirDensity.new(3000.0)
@@ -148,11 +156,17 @@ static func run() -> Array:
 	out.append(TestResult.new("the sag warning states I x R: its volts equal its amps times the pack's resistance, within 3 percent",
 		sag != "" and sag_a > 100.0 and absf(sag_v / (sag_a * r_pack) - 1.0) < 0.03, "%s V at %s A, R %.2f mohm" % [sag_v, sag_a, r_pack * 1000.0]))
 	var conn := _warning(b40, "AS150 pair")
-	out.append(TestResult.new("the AS150 warning fires at its 70 A continuous rating against this build's ~190 A sustained draw",
-		conn.contains("rated 70.0 A continuous") and conn.contains("draws 19"), conn.left(160)))
+	# The draw the warning quotes is the build's own flight-profile average, read back here rather than hard-coded: it was "~190 A" while
+	# the prop's torque was 44 percent high and is whatever the model now gives (143.6 A), so a pinned digit would only ever test the old error.
+	var avg_a := b40.average_flight_current_a()
+	var conn_m := RegEx.create_from_string("draws ([0-9.]+) A sustained").search(conn)
+	out.append(TestResult.new("the AS150 warning fires at its 70 A continuous rating against this build's own flight-average draw, quoted exactly",
+		conn.contains("rated 70.0 A continuous") and conn_m != null and avg_a > 70.0 and absf(float(conn_m.get_string(1)) - avg_a) < 0.06,
+		"%s vs average %.2f A" % [conn.left(160), avg_a]))
 	var lead := _warning(b40, "main lead is 12 AWG")
-	out.append(TestResult.new("the 12 AWG main lead is flagged at its 41 A chassis ampacity",
-		lead.contains("rated 41.0 A") and lead.contains("19"), lead.left(160)))
+	var lead_m := RegEx.create_from_string("carries ([0-9.]+) A of this build's ([0-9.]+) A sustained").search(lead)
+	out.append(TestResult.new("the 12 AWG main lead is flagged at its 41 A chassis ampacity, against the same flight-average draw",
+		lead.contains("rated 41.0 A") and lead_m != null and absf(float(lead_m.get_string(2)) - avg_a) < 0.6, lead.left(160)))
 	_wipe(SCRATCH)
 	_wipe(CHARGE)
 	return out

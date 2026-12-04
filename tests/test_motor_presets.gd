@@ -78,14 +78,16 @@ static func run() -> Array:
 		if ratio < 0.8 or ratio > 1.25 or amps > 1.5:
 			tag = " OUTLIER"
 			outliers.append(id)
-		results.append(_t("%s: flat out on its test prop at %.1f V the BEMT model sits in the plausible band of its datasheet (thrust 0.5-2.0x, FM 0.38-0.70, amps 0.6-2.5x)" % [id, tv],
-			rated_g > 0.0 and ratio >= 0.5 and ratio <= 2.0 and fm >= 0.38 and fm <= 0.70
+		results.append(_t("%s: flat out on its test prop at %.1f V the BEMT model sits in the plausible band of its datasheet (thrust 0.5-2.0x, FM 0.38-0.78, amps 0.6-2.5x)" % [id, tv],
+			rated_g > 0.0 and ratio >= 0.5 and ratio <= 2.0 and fm >= 0.38 and fm <= 0.78
 			and amps >= 0.6 and amps <= 2.5,
 			"%.1f g vs datasheet %.1f g (x%.3f), FM %.3f, %.1f A vs %.1f A rated (x%.2f)%s" % [
 				model_g, rated_g, ratio, fm, float(op["current_a"]), float(part["specs"]["max_amps"]), amps, tag]))
 	results.append(_t("the datasheet outliers are the known ones, listed (%d of %d presets)" % [outliers.size(), motors.size()],
 		outliers.size() <= 12, ", ".join(outliers)))
 
+	# FM ceiling 0.70 -> 0.78 on 2026-12-04 (blade-torque): the X8 G2's 30x11 now has FM 0.712 (it was 0.508) against the sheet's momentum-theory 0.73
+	# and T-Motor's published G28x9.2 0.755 (heavy-lift-data.md section 7); 0.70 was a ceiling for 5 inch props and would have called the published prop an outlier.
 	# RE-PINNED 2026-11-09 (SR1-SR2): ONLY flight_time_min moved (auw, T:W, hover throttle, top speed are unchanged to 1e-9, so hover physics
 	# did not move). The freestyle profile is forward flight: it now pays rear-rotor interference, directional drag and profile-power
 	# growth and gains the translational lift the old thrust-ratio cap discarded. -24 % .. +2.9 % over the 26 builds; the two rises

@@ -6,7 +6,8 @@ extends RefCounted
 ## MUTATIONS (run 2026-12-04, each makes the named check fail, then reverted): FLAME 4x mass 556 -> 400 (esc check); G40 mass
 ## 237 -> 200 (prop check); skid medium mass 780 -> 700 (gear check); rail mount 186 -> 150 (payload check); Pixhawk gyro_noise_rad_s
 ## 0.0053 -> 0.0044 (noise check); Cube Orange uart_range [5,5] -> [6,8] (port check); the sheet-Q/T factor 0.0363 -> 0.0471 in the
-## counterfactual (the hover-window check); the model-gap band 0.0522 -> bound under 1.30 (the known-gap check).
+## counterfactual (the hover-window check). Re-written 2026-12-04 (blade-torque): the Q/T-within-5-percent check fails with TURBULENT_RE raised
+## above every heavy section; the seed-hover check fails likewise (see tests/test_blade_torque.gd).
 
 ## Hobbywing X8 G2 load table (https://www.hobbywing.com/uploads/file/20251224/b217aab2fcb0d46a50093e142e80afff.pdf),
 ## 100% rows: [thrust g, rpm, torque N m, output W (as printed)]. 12S 46 V and 14S 54 V.
@@ -116,15 +117,22 @@ static func run() -> Array:
 	var mfp := catalog.get_part("prop_hobbywing_30x11")
 	var doc := PropellerDocument.from_catalog_prop(mfp)
 	var q_model := doc.torque_to_thrust_m()
-	out.append(TestResult.new("KNOWN GAP: the generated 30x11 blade's Q/T is 35-50 percent over the sheet's (global section polar fitted to 5 inch props), pinned so it cannot move unseen",
-		q_model / SHEET_Q_OVER_T_M > 1.35 and q_model / SHEET_Q_OVER_T_M < 1.50, "model %.4f m vs sheet %.4f m (+%.0f%%)" % [q_model, SHEET_Q_OVER_T_M, (q_model / SHEET_Q_OVER_T_M - 1.0) * 100.0]))
+	# Was "KNOWN GAP ... 35-50 percent over the sheet's". Closed 2026-12-04 (blade-torque): the heavy-prop profile drag now follows the
+	# turbulent flat-plate law, so the model sits within 5 percent of the sheet (tests/test_blade_torque.gd holds the full comparison).
+	out.append(TestResult.new("the generated 30x11 blade's Q/T is within 5 percent of the sheet's (the global-polar gap this check used to pin is closed)",
+		absf(q_model / SHEET_Q_OVER_T_M - 1.0) < 0.05, "model %.4f m vs sheet %.4f m (%+.1f%%)" % [q_model, SHEET_Q_OVER_T_M, (q_model / SHEET_Q_OVER_T_M - 1.0) * 100.0]))
 
 	# --- Why the seed X8 sits under the research ranges --------------------------------------------------------------
 	var shipped30 := _hover_min(catalog, 30.0, 0.0)
 	var shipped40 := _hover_min(catalog, 40.0, 0.0)
 	var sheet30 := _hover_min(catalog, 30.0, 0.0363)
 	var sheet40 := _hover_min(catalog, 40.0, 0.0363)
-	out.append(TestResult.new("seed X8 gap explained: with only the prop's Q/T set to the sheet's 0.0363 m, 30 kg hovers 17.1-23.1 min and 40 kg 11.1-15.0 min (as shipped it is under both)",
-		sheet30 >= 17.1 and sheet30 <= 23.1 and sheet40 >= 11.1 and sheet40 <= 15.0 and shipped30 < 17.1 and shipped40 < 11.1,
+	# The data note's counterfactual (override only the prop's Q/T with the sheet's) used to be the PROOF the gap was the torque: as shipped
+	# the seed was under both research ranges (14.6 / 9.3 min) and with the sheet's Q/T it was inside (19.1 / 12.3). The model now carries
+	# that torque itself, so the shipped seed is inside too and the override moves it by under 10 percent.
+	out.append(TestResult.new("seed X8: shipped now hovers 17.1-23.1 min at 30 kg and 11.1-15.0 min at 40 kg, within 10 percent of the sheet-Q/T counterfactual",
+		shipped30 >= 17.1 and shipped30 <= 23.1 and shipped40 >= 11.1 and shipped40 <= 15.0
+		and sheet30 >= 17.1 and sheet30 <= 23.1 and sheet40 >= 11.1 and sheet40 <= 15.0
+		and absf(shipped30 / sheet30 - 1.0) < 0.10 and absf(shipped40 / sheet40 - 1.0) < 0.10,
 		"shipped %.1f / %.1f min, sheet Q/T %.1f / %.1f min" % [shipped30, shipped40, sheet30, sheet40]))
 	return out
