@@ -1,16 +1,2 @@
-[FAIL] [P10b] the forward fixed point converges across the catalog with the tip leak closed
-[FAIL] all six flight controllers are still there to carry a range
-[FAIL] battery_12s_32000_heavy flies exactly as before the pack designer
-[FAIL] catalog planforms share one generated shape, so their k² is one number
-[FAIL] every blade row renders a real number for every catalog propeller
-[FAIL] every expected board id is present
-[FAIL] fc_heavy_cube_orange says in its source that the port figure is class-typical, not a product's
-[FAIL] fixed iteration count converges across the whole catalog
-[FAIL] gps entries are authored in ascending mass, which is the order the rail shows them in
-[FAIL] preset pin still green
-[FAIL] prop pin: covers exactly the 21 shelf props
-[FAIL] the catalog loads six flight controllers, in file order
-[FAIL] the forward fixed point converges at the fixed iteration count across the catalog
-[FAIL] the largest arm Lab frames for includes a custom frame bigger than the catalog's biggest
-[FAIL] the noise derivation reproduces every shipped board's published gyro_noise_rad_s, including the MPU-6000 at both its rates
-[FAIL] the shelf has exactly 14 preset batteries
+# Baseline after stale-tests: full tools/run_tests_parallel.sh = RESULT: PASS, 0 failures (2026-12-04).
+# Only known load-flaky test: "b4 q1 sim physics tick" (rerun alone with ONLY="b4 live weather").

@@ -362,8 +362,11 @@ static func _test_camera_distance_accounts_for_a_bigger_custom_frame() -> TestRe
 	var without := PartsCatalog.load_default()
 	var largest_without := _largest_arm_m(without)
 
+	# The custom arm is derived from the catalog's own largest, so it stays "bigger than the catalog's
+	# biggest" however the catalogue grows (it was a literal 350 mm until the 600 mm heavy-lift frames).
+	var custom_arm_mm := roundf(largest_without * 1000.0) + 150.0
 	var doc := CustomFrames.new()
-	doc.add(CustomFrames.make_record("Shed 350", 340.0, 350.0, 13.0,
+	doc.add(CustomFrames.make_record("Shed oversize", 340.0, custom_arm_mm, 13.0,
 		"25x25", "30.5x30.5", "carbon fibre", "measured on my kitchen scale"))
 	doc.save(CustomFrames.SAVE_PATH)
 	var with := PartsCatalog.load_with_custom()
@@ -372,7 +375,8 @@ static func _test_camera_distance_accounts_for_a_bigger_custom_frame() -> TestRe
 	_restore(CustomFrames.SAVE_PATH, previous)
 	return TestResult.new(
 		"the largest arm Lab frames for includes a custom frame bigger than the catalog's biggest",
-		absf(largest_without - 0.215) < 0.001 and absf(largest_with - 0.350) < 0.001,
+		largest_without > 0.0 and absf(largest_with - custom_arm_mm / 1000.0) < 0.001 \
+			and largest_with > largest_without + 0.1,
 		"largest arm %.3f m without the custom frame, %.3f m with it" % [
 			largest_without, largest_with])
 

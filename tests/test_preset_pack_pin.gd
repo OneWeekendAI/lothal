@@ -39,6 +39,10 @@ const GOLDEN := {
 	"battery_6s_1300": [530.480708465516, 16.1079859994123, 0.22481848945113, 11.29061709386752, 110.91108318856213, 0.017, 205.0],
 	"battery_6s_4000_liion": [915.480708465516, 8.89272368003879, 0.33157018027004, 16.2355874695178, 147.20303909907818, 0.2, 590.0],
 	"battery_6s_5600": [1224.48070846552, 6.97844871368302, 0.34837539333077, 16.39732379176158, 167.3801844825617, 0.0065, 892.0],
+	# Added 2026-12-04 with the heavy-lift catalogue. An 8.5 kg 12S pack on the 5" reference airframe is far outside any real
+	# pairing (flight time reads 0 min, i.e. over its current limit; 408 km/h is the model's number, not a claim). Pinned as a
+	# REGRESSION figure only, so the shelf-wide "every preset is pinned" rule holds; it asserts no real-world value.
+	"battery_12s_32000_heavy": [8842.48070846552, 3.15217431306942, 0.46310675168268, 0.0, 408.06808299772, 0.0075, 8500.0],
 }
 
 static func run() -> Array:
@@ -50,8 +54,12 @@ static func run() -> Array:
 		if pid.begins_with("battery_"):
 			ids.append(pid)
 	ids.sort()
-	results.append(TestResult.new("the shelf has exactly 14 preset batteries",
-		ids.size() == 14, "%d ids: %s" % [ids.size(), ids]))
+	# Every shelf preset has a golden row and every golden row is a shelf preset: a battery added without
+	# its pin, or a pin left behind for a removed battery, fails here by name.
+	var golden_ids: Array = GOLDEN.keys()
+	golden_ids.sort()
+	results.append(TestResult.new("every shelf preset battery is pinned, and every pin is a shelf preset",
+		ids.size() >= 14 and ids == golden_ids, "%d ids: %s; pinned %d" % [ids.size(), ids, golden_ids.size()]))
 	for id in ids:
 		var b := Build.from_ids(catalog, ReferenceBuild.FRAME_ID, ReferenceBuild.MOTOR_ID,
 			ReferenceBuild.PROPELLER_ID, id)
