@@ -346,7 +346,8 @@ func remove_at(address: String) -> Dictionary:
 ## {flies: bool, missing: [required categories], line: "no battery: cannot fly" or ""}.
 func flight_state(catalog: PartsCatalog) -> Dictionary:
 	var missing := PartSnap.missing_required(self, catalog)
-	var flies := missing.is_empty() and build(catalog) != null
+	var b := build(catalog)
+	var flies := missing.is_empty() and b != null and b.is_flyable()
 	var line := PartSnap.cannot_fly_line(missing)
 	if not flies and line == "":
 		line = "does not build: cannot fly"

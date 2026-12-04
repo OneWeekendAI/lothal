@@ -436,6 +436,9 @@ func _add_note(text: String) -> float:
 	note.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	note.add_theme_color_override("font_color", INK_MUTED)
 	note.custom_minimum_size = Vector2(ROW_W, 20)
+	# Wrapped to the row: an unwrapped sentence set the whole shelf's minimum width (290 px, not WIDTH), so the
+	# shelf's right edge sat under the drone that was framed against WIDTH.
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	list.add_child(note)
 	return note.get_combined_minimum_size().y + GAP

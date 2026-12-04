@@ -196,8 +196,14 @@ static func judging_session(session: DesignSession, catalog: PartsCatalog) -> De
 static func missing_required(session: DesignSession, catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	for cat in ProjectSchema.REQUIRED_CATEGORIES:
-		var id := String(session.selection.get(cat, ""))
-		if id == "" or catalog.get_part(id).is_empty():
+		# ANY fitted instance counts ("battery" off, "battery#2" on: the drone flies on the second pack).
+		var fitted := false
+		for slot in ProjectSchema.slots_of(session.selection, cat):
+			var id := String(session.selection.get(slot, ""))
+			if id != "" and not catalog.get_part(id).is_empty():
+				fitted = true
+				break
+		if not fitted:
 			out.append(cat)
 	return out
 
