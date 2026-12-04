@@ -49,29 +49,23 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet, p_category: String) -> void:
 func _edit(mutate: Callable) -> void:
 	var p := ds.session.printing()
 	mutate.call(p)
-	ds.session.set_printing(p)
+	Ops.run("set_printing", ds.op_ctx(), {"printing": p})
 
 
 ## One part's STL, on the design's build; a record goes into the design. Says what happened.
 func export_part(part_id: String) -> void:
-	var build := ds.session.build(ds._catalog)
-	if build == null:
+	if ds.session.build(ds._catalog) == null:
 		return
-	var result := PrintedExport.export_part(build, part_id, export_dir, null)
-	if bool(result["ok"]):
-		ds.session.add_print_record(result["record"])
-		_say("Wrote %s" % ProjectSettings.globalize_path(String(result["record"]["exported_to"])))
+	var done := Ops.run("export_printed_part", ds.op_ctx(), {"part_id": part_id, "dir": export_dir})
+	if bool(done["ok"]):
+		_say("Wrote %s" % String(done["wrote"]))
 	else:
-		_say("NOT EXPORTED: %s" % String(result["reason"]))
+		_say(String(done["error"]))
 
 
 ## Keep: acknowledges the finding for `part_id` in the design's printing block.
 func keep(part_id: String) -> void:
-	var p := ds.session.printing()
-	for finding in ds.session.print_divergence(ds._catalog):
-		if String(finding["part"]) == part_id:
-			PrintedDivergence.acknowledge(p, finding)
-	ds.session.set_printing(p)
+	Ops.run("keep_print_divergence", ds.op_ctx(), {"part_id": part_id})
 
 
 func _say(text: String) -> void:

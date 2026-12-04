@@ -68,7 +68,7 @@ static func export_part(build: Build, part_id: String, export_dir: String,
 	var record := {
 		"part": String(solid["part"]),
 		"file": "printed/%s-%s.stl" % [solid_name, sha.substr(0, 8)],
-		"printed_at": Time.get_datetime_string_from_system(true) + "Z",
+		"printed_at": Project._now_iso(),   # the project clock (tests freeze it)
 		"generator": String(solid["generator"]),
 		"geometry_sha256": sha,
 		"material": PrintSettings.material(build.printing),

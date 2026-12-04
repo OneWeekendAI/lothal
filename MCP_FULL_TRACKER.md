@@ -16,7 +16,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 ## AREAS (one agent at a time)
 - [x] A0 core: src/command/{ops,op_ctx}.gd, McpCore run_operation + list/describe, get_room_results/get_sheet/get_curves skeleton, parity+coverage test harness, move existing project ops (rename, delete, swap/add/remove, payload, create_project/part) into the registry, UI call sites for those routed
 - [x] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
-- [ ] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
+- [x] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
 - [ ] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
 - [ ] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
 - [ ] A5 custom part edit/delete/trash
@@ -61,3 +61,10 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - M2 McpCore reuses the cached session without the revision check -> mcp: "undo refused once the file changed under the server" RED.
 - M3 Ops.run_on_file skips the container write -> 10 parity results RED incl. redo, save_version, set_drone_class, swap_frame.
 - M4 plant `session.undo()` + `ProjectTrash.empty()` in src/ui/project_chip.gd -> the two coverage results RED; restored -> green.
+
+### A2 notes (design decisions done)
+- File: src/command/ops_design.gd (OpsDesign). 11 ops (39 total): get_decisions (read), set_config, set_tweaks, set_tweak, set_harness, set_printing, add_print_record, export_printed_part (STL into `dir` + record), keep_print_divergence, set_tune, delete_tune (store; PID tunes file via new OpCtx.tunes_path / McpCore.tunes_path, PidTunes.remember_key/forget_key/has_key). Blocks are replaced whole (read with get_decisions). Routed: config_tab (rates/ports/failsafe/spin edits + tune), fit_tab, harness_tab, print_tab (settings, export, keep).
+- FIXED: OpCtx.sync_back did not copy print_records, so UI-added records never reached the project file; now it does. PrintedExport stamps printed_at from Project._now_iso (frozen in tests).
+- NEW CLASS needs `godot --headless --path . --import` once or suites fail "OpsDesign not declared". `godot --check-only` with no script hangs: skip it.
+- NOT routed (allowed in BANNED with reason): Lab screen pid_tunes.save (no project; tests/test_pid_tunes.gd pins lab_screen as the only writer); design_app export_printed_parts/reprint_part (Lab Printed room, build_with_open_harness, container members printed/*.stl) and lab_screen tweaks.save (global assembly tweaks file): later area.
+- Mutations: McpCore tunes_path diverted -> parity set_tune + delete_tune RED; planted session.set_printing/add_print_record in print_tab -> 2 coverage results RED; restored -> green. (A path-dependent set_config mutation stayed green because the UI ctx also has a path: not a valid mutation.)

@@ -58,6 +58,7 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 
 	# --- path B: MCP ---
 	var core := McpCore.new(b["builds"], b["parts"])
+	core.tunes_path = b["dir"] + "/tunes.json"
 	# The steps that give the op something to act on (an undo needs a swap before it) run first through the same core,
 	# one call each, as an agent would: this is also what proves the server keeps undo history between calls.
 	for step in pre:
@@ -114,6 +115,7 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 			return Ops.run_on_file(op_name, OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog, false), args)
 	# A project: the UI holds a live session over the project; Ops.run copies it back; the container is written.
 	var ctx := OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog)
+	ctx.tunes_path = w["dir"] + "/tunes.json"
 	ctx.session = DesignSession.from_project(ctx.project)
 	for step in pre:
 		var done: Dictionary = Ops.run(String(step["op"]), ctx, _resolve(step["args"], w))
@@ -183,6 +185,9 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				for p in catalog.list_category("frame"):
 					if String(p["part_id"]) != ReferenceBuild.FRAME_ID:
 						return String(p["part_id"])
+			"$PRINTED_PART":
+				var build := DesignSession.from_project(ProjectContainer.open(w["fixture_path"]).project).build(catalog)
+				return String(PrintedParts.for_build(build)[0]["id"])
 			"$VERSION_ID":
 				return String(ProjectContainer.open(w["fixture_path"]).project.versions[0]["version_id"])
 			"$FIRST_SUGGESTION":
@@ -236,6 +241,8 @@ static func _files(w: Dictionary) -> Dictionary:
 				out[name] = _members("%s/%s" % [dir, f], _new_id(w))
 	for f in DirAccess.get_files_at(String(w["builds"]) + "/out"):   # what an export op wrote at an agent-given path
 		out["out/" + f] = FileAccess.get_file_as_string("%s/out/%s" % [w["builds"], f])
+	if FileAccess.file_exists(w["dir"] + "/tunes.json"):
+		out["tunes.json"] = FileAccess.get_file_as_string(w["dir"] + "/tunes.json")
 	if FileAccess.file_exists(w["parts"]):
 		out["parts.json"] = FileAccess.get_file_as_string(w["parts"])
 	return out
@@ -254,7 +261,7 @@ static func _members(path: String, new_id: String) -> Dictionary:
 	if zip.open(path) != OK:
 		return {"unreadable": path}
 	for member in zip.get_files():
-		out[member] = _same_ids(zip.read_file(member).get_string_from_utf8().replace(new_id, "<ID>"))
+		out[member] = _same_ids(zip.read_file(member).get_string_from_utf8().replace(new_id, "<ID>")).replace(String(path).get_base_dir().get_base_dir(), "<DIR>")
 	zip.close()
 	return out
 

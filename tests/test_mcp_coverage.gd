@@ -29,6 +29,14 @@ const BANNED := [
 	{"pat": "\\bsession\\.swap_frame\\(", "what": "swapping the frame on a session", "allow": ["src/design/part_edit.gd"]},
 	{"pat": "\\bsession\\.drop\\(", "what": "a shelf drop on a session", "allow": []},
 	{"pat": "DroneClass\\.apply_to\\(", "what": "writing a drone class into a project", "allow": ["src/design/drone_class.gd"]},
+	{"pat": "\\bsession\\.set_(config|printing|tweaks|harness_overrides)\\(", "what": "a config / printing / tweaks / harness edit on a session", "allow": []},
+	{"pat": "\\.add_print_record\\(", "what": "a print record on a session", "allow": []},
+	{"pat": "PrintedExport\\.export_(part|all)\\(", "what": "exporting a printed part",
+		"allow": ["src/ui/design_app.gd"]},   # the Lab Printed room exports into the drone file's printed/ members from the Lab's open-harness build: not routed yet (reported in the tracker)
+	{"pat": "\\b_?tunes\\.(remember|forget)\\(", "what": "saving or forgetting a PID tune",
+		"allow": []},
+	{"pat": "\\bpid_tunes\\.(remember|forget|save)\\(", "what": "the Lab bench saving a PID tune",
+		"allow": ["src/lab/lab_screen.gd"]},   # the Lab bench has no project; tests/test_pid_tunes.gd pins it as the only writer outside the ops
 ]
 const EXCLUDED_DIRS := ["src/command/", "src/mcp/"]
 

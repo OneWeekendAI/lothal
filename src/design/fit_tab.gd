@@ -58,7 +58,7 @@ func _make_panel() -> Control:
 
 ## The panel changed the working copy: the design takes it (one undo step).
 func _on_tweaks_changed() -> void:
-	ds.session.set_tweaks(tweaks)
+	Ops.run("set_tweaks", ds.op_ctx(), {"tweaks": tweaks.to_dict()})
 
 
 func _on_session_changed() -> void:

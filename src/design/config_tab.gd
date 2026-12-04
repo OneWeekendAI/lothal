@@ -101,7 +101,7 @@ func _make_panel() -> Control:
 func _edit(mutate: Callable) -> void:
 	var cfg := ds.session.config()
 	mutate.call(cfg)
-	ds.session.set_config(cfg)
+	Ops.run("set_config", ds.op_ctx(), {"config": cfg})
 
 
 func _sheet_name() -> String:
@@ -124,8 +124,9 @@ func _on_tune_changed() -> void:
 	var build := ds.session.build(ds._catalog)
 	if build == null or _tunes == null or _tune == null:
 		return
-	_tunes.remember(build, _tune)
-	_tunes.save(tunes_path)
+	var ctx := ds.op_ctx()
+	ctx.tunes_path = tunes_path
+	Ops.run("set_tune", ctx, {"overrides": _tune.overrides_as_dictionary(), "fingerprint": build.fingerprint()})
 	refresh()
 
 

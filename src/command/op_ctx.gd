@@ -18,6 +18,8 @@ var session: DesignSession
 var catalog: PartsCatalog
 var parts_path: String = CustomParts.SAVE_PATH
 var root: String = ProjectLibrary.DIR
+## The builder's saved PID tunes (PidTunes.SAVE_PATH by default).
+var tunes_path: String = PidTunes.SAVE_PATH
 var path := ""
 var id := ""
 var container: ProjectContainer
@@ -90,6 +92,7 @@ static func sync_back(p_session: DesignSession, p_project: Project, p_catalog: P
 	p_project.printing = p_session.printing()
 	p_project.payload = p_session.payload()
 	p_project.harness = p_session.harness_overrides.duplicate(true)
+	p_project.print_records = p_session.print_records()
 	var doc := p_session.frame_document()
 	if doc != null:
 		p_project.airframe = doc.to_dictionary() if not p_session.frame_edit(p_catalog).is_empty() else {}

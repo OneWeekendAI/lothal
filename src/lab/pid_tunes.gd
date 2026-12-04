@@ -99,8 +99,11 @@ func tune_for(build: Build) -> RateTune:
 ## set nothing — so "reset to derived" leaves no residue in the file to be resurrected by a later
 ## version that reads it differently.
 func remember(build: Build, tune: RateTune) -> void:
-	var key := build.fingerprint()
-	var overrides := tune.overrides_as_dictionary()
+	remember_key(build.fingerprint(), tune.overrides_as_dictionary())
+
+
+## `remember` by fingerprint and plain overrides ({axis: {p, i, d}}): what the set_tune operation calls.
+func remember_key(key: String, overrides: Dictionary) -> void:
 	if overrides.is_empty():
 		_stored.erase(key)
 		return
@@ -109,6 +112,14 @@ func remember(build: Build, tune: RateTune) -> void:
 
 func forget(build: Build) -> void:
 	_stored.erase(build.fingerprint())
+
+
+func forget_key(key: String) -> void:
+	_stored.erase(key)
+
+
+func has_key(key: String) -> bool:
+	return _stored.has(key)
 
 
 func has_tune(build: Build) -> bool:

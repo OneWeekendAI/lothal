@@ -43,6 +43,7 @@ static func _load_all() -> void:
 	_loaded = true
 	OpsProject.register()
 	OpsLife.register()
+	OpsDesign.register()
 
 
 static func register(def: Dictionary) -> void:

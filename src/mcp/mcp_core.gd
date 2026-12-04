@@ -43,6 +43,8 @@ const ALIAS_TOOLS := ["list_projects", "open_project", "create_project", "rename
 var root: String
 ## The custom-parts file (the app's own `user://custom_parts.json` by default).
 var parts_path: String
+## The saved PID tunes file (the app's own by default; tests point it at a scratch file).
+var tunes_path: String = PidTunes.SAVE_PATH
 
 var _catalog: PartsCatalog
 ## Undo history across calls: path -> {revision, session}. The session each project edit used, valid only while the
@@ -175,6 +177,7 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 		ctx.id = found["id"]
 		if def["kind"] == "project" and def["target"] == "project":
 			_attach_history(ctx)
+	ctx.tunes_path = tunes_path
 	var reply := Ops.run_on_file(op_name, ctx, op_args)
 	if reply["ok"] and def["kind"] == "project" and def["target"] == "project":
 		_keep_history(ctx, def)
