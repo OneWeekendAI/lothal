@@ -25,7 +25,8 @@ const SLOTS := {
 }
 const CATEGORY_NAMES := {"battery": "Battery", "motor": "Motors", "propeller": "Props",
 	"mount": "Soft mounts", "guard": "Prop guards", "flight_controller": "Flight controller", "esc": "ESC",
-	"receiver": "Receiver", "buzzer": "Buzzer", "gps": "GPS", "camera": "Camera", "vtx": "Video transmitter", "antenna": "Antenna"}
+	"receiver": "Receiver", "buzzer": "Buzzer", "gps": "GPS", "camera": "Camera", "vtx": "Video transmitter", "antenna": "Antenna",
+	"gear": "Landing gear", "gimbal": "Cine camera / gimbal", "pod": "Payload pod"}
 ## The geometry warnings (shown as blocking-looking pins, never a refusal): fit problems of a swap.
 const HARD_IDS := [&"motor_mount", &"prop_clearance", &"stack_mount", &"fc_stack_mount"]
 const READOUT_KEYS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"]
@@ -41,7 +42,7 @@ static func slot_of(address: String) -> String:
 
 ## May this category be left empty? Optional components can be "not fitted"; required ones cannot.
 static func can_be_empty(category: String) -> bool:
-	return ProjectSchema.OPTIONAL_CATEGORIES.has(category)
+	return ProjectSchema.OPTIONAL_CATEGORIES.has(category) or ProjectSchema.is_visual(category)
 
 
 ## The verdict on fitting `part_id` as `category`: {ok, reason, readouts, warnings}. `readouts` is
@@ -53,7 +54,7 @@ static func judge(session: DesignSession, catalog: PartsCatalog, category: Strin
 	var out := {"ok": false, "reason": "", "readouts": {}, "warnings": []}
 	# `category` is a SLOT KEY: a category, or "category#N" for an extra instance (ProjectSchema.slot_index).
 	var base := ProjectSchema.base_category(category)
-	if not ProjectSchema.is_slot_key(category) or (not session.selection.has(category) and not ProjectSchema.is_extra_slot(category)):
+	if not ProjectSchema.is_slot_key(category) or (not session.selection.has(category) and not ProjectSchema.is_extra_slot(category) and not ProjectSchema.is_visual(category)):
 		out["reason"] = "%s is not a part of this drone." % category
 		return out
 	if part_id == "":

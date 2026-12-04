@@ -52,7 +52,7 @@ static func swap(session: DesignSession, catalog: PartsCatalog, slot: String, pa
 		if not verdict["ok"]:
 			return _refuse(String(verdict["reason"]), slot)
 		return _finish(session, catalog, slot, part_id, "")
-	if not session.selection.has(slot):
+	if not session.selection.has(slot) and not ProjectSchema.is_visual(slot):
 		return _refuse("%s is not a part of this drone." % slot, slot)
 	if part_id == "":
 		return _refuse("Use remove to take %s off." % slot, slot)
@@ -67,14 +67,20 @@ static func swap(session: DesignSession, catalog: PartsCatalog, slot: String, pa
 ## was), else the next free "category#N". A category without extra instances whose slot is taken is refused (swap
 ## it instead).
 static func add(session: DesignSession, catalog: PartsCatalog, category: String, part_id: String) -> Dictionary:
-	if not ProjectSchema.all_categories().has(category):
+	if not ProjectSchema.all_categories().has(category) and not ProjectSchema.is_visual(category):
 		return _refuse("%s is not a part category." % category, category)
 	if category == "frame":
 		return _refuse("The frame is the drone; swap it instead.", category)
 	if part_id == "":
 		return _refuse("Nothing to add: no part given.", category)
 	var slot := category
-	if String(session.selection.get(category, "")) != "":
+	if ProjectSchema.is_visual(category):
+		# Absent means "as the class model draws it": already fitted, so swap it (or remove it first).
+		var fitted := String(session.selection.get(category, "")) != "" \
+				or (not session.selection.has(category) and SwapLook.class_draws(session.drone_class, category))
+		if fitted:
+			return _refuse("This drone already has its %s; swap it instead." % String(PartSwap.CATEGORY_NAMES.get(category, category)).to_lower(), category)
+	elif String(session.selection.get(category, "")) != "":
 		if not is_multi(category):
 			return _refuse("A drone has one %s; swap it instead." % String(PartSwap.CATEGORY_NAMES.get(category, category)).to_lower(), category)
 		var n := 2

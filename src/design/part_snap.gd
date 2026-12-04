@@ -52,7 +52,9 @@ const SHELF_CATEGORIES := ["battery", "motor", "mount", "propeller", "guard", "f
 	"receiver", "buzzer", "gps", "camera", "vtx", "antenna"]
 ## Mount address -> the category "remove" takes off it (the drawn part on that mount).
 const PRIMARY_CATEGORY := {"battery": "battery", "motor": "motor", "prop": "propeller",
-	"stack": "flight_controller", "camera": "camera", "antennas": "antenna"}
+	"stack": "flight_controller", "camera": "camera", "antennas": "antenna",
+	# Any-part: the nodes a class model draws as their own parts.
+	"gear": "gear", "cine_camera": "gimbal", "payload": "pod", "ducts": "guard", "aio": "flight_controller"}
 ## The required categories as the "cannot fly" line names them.
 const MISSING_NAMES := {"frame": "frame", "motor": "motors", "propeller": "props",
 	"battery": "battery", "esc": "ESC", "flight_controller": "flight controller"}
@@ -226,10 +228,18 @@ static func category_at(address: String) -> String:
 ## and a fitted one is not. No verdicts here (they cost a build each); the drag preview judges.
 static func shelf(session: DesignSession, catalog: PartsCatalog) -> Array:
 	var out: Array = []
-	for cat in SHELF_CATEGORIES:
-		if not session.selection.has(cat):
+	var cats: Array = SHELF_CATEGORIES.duplicate()
+	for cat in ProjectSchema.VISUAL_CATEGORIES:
+		# Drawn-only parts: on the shelf when the class draws one or the design states one (absent = as drawn).
+		if session.selection.has(cat) or SwapLook.class_draws(session.drone_class, cat):
+			cats.append(cat)
+	for cat in cats:
+		if not session.selection.has(cat) and not ProjectSchema.is_visual(cat):
 			continue
 		var fitted := String(session.selection.get(cat, ""))
+		if ProjectSchema.is_visual(cat) and not session.selection.has(cat):
+			var listed := catalog.list_category(cat)
+			fitted = String((listed[0] as Dictionary).get("part_id", "")) if not listed.is_empty() else ""
 		var parts: Array = []
 		for part in catalog.list_category(cat):
 			var id := String((part as Dictionary).get("part_id", ""))

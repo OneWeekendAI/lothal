@@ -307,6 +307,13 @@ func drop(catalog: PartsCatalog, part_id: String, point: Vector3, map: Dictionar
 func remove(category: String) -> Dictionary:
 	if category == "frame":
 		return FrameTools.refuse("The frame is the drone; swap it instead of removing it.")
+	if ProjectSchema.is_visual(category):
+		if String(selection.get(category, "")) == "" and (selection.has(category) or not SwapLook.class_draws(drone_class, category)):
+			return FrameTools.refuse("Nothing is fitted there.")
+		_push_undo()
+		selection[category] = ""   # present and empty: taken off (absent would mean "as the class model draws it")
+		_changed()
+		return {"ok": true, "reason": ""}
 	if not selection.has(category):
 		return FrameTools.refuse("%s is not a part of this drone." % category)
 	if String(selection[category]) == "":

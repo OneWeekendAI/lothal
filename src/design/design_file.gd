@@ -116,6 +116,14 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	for key in parts:
 		if categories.has(key):
 			continue
+		if key is String and ProjectSchema.is_visual(key):
+			var visual_id: Variant = parts[key]
+			if not (visual_id is String):
+				return _no("The %s entry is not a part id." % key)
+			if visual_id != "" and not _in_category(catalog, key, visual_id):
+				return _no("Unknown %s part \"%s\"." % [key, visual_id])
+			extras[key] = visual_id   # sparse: present = a decision ("" is taken off), absent = as drawn
+			continue
 		# Extra instances ("battery#2", "gps#2"): carried untouched, judged by their base category.
 		var base := ProjectSchema.base_category(String(key))
 		if key is String and ProjectSchema.is_extra_slot(key) and ProjectSchema.is_slot_key(key) \

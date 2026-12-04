@@ -548,6 +548,10 @@ var extra_components: Dictionary = {}
 ## field the closure the BEMT solve reads through `forward_ratios()` would have nothing to close
 ## against — a duct fitted on paper and forgotten in flight.
 var guard: Dictionary = {}
+## Any-part: the DRAWN-ONLY categories (ProjectSchema.VISUAL_CATEGORIES) the design states, category -> part id
+## ("" = taken off). Sparse: absent = as the class model draws it. They weigh nothing of their own (their mass is in
+## the frame's) unless the id is a builder's custom part; this carries them to the 3D views only.
+var visual: Dictionary = {}
 ## The motor soft mount, one grommet set per motor (slice SM2): a `data/parts/mounts.json` record, or
 ## empty when no mount id is fitted — every build written before SM2, and the reference build. Empty
 ## is the CURRENT DEFAULT, not a different answer: `VibrationModel.soft_mount_spec_for` hands

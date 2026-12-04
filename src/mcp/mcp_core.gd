@@ -71,6 +71,8 @@ func handle(request: Dictionary) -> Dictionary:
 		"list_parts": reply = _list_parts(args)
 		"get_part": reply = _get_part(args)
 		"swap_part": reply = _swap_part(args)
+		"add_part": reply = _edit_part(args, "add")
+		"remove_part": reply = _edit_part(args, "remove")
 		"create_part": reply = _create_part(args)
 		"set_payload": reply = _set_payload(args)
 		"get_results": reply = _get_results(args)
@@ -257,17 +259,35 @@ func _sync_back(session: DesignSession, project: Project) -> void:
 		project.airframe = doc.to_dictionary() if not session.frame_edit(catalog()).is_empty() else {}
 
 
-## Fits `part_id` in `category` the way the app's swap does. {ok, reason, verdict}.
+## Fits `part_id` in `category` (a slot key: "battery", "battery#2") through PartEdit, the SAME module the Design
+## Space calls, so a tool call and a click give byte-identical results. {ok, reason, verdict}.
 func _swap_in(project: Project, category: String, part_id: String) -> Dictionary:
+	return _edit(project, "swap", category, part_id)
+
+
+## mode "swap" | "add" | "remove". An empty optional slot that is "swapped" into is an add (as before).
+func _edit(project: Project, mode: String, slot: String, part_id: String) -> Dictionary:
 	var session := DesignSession.from_project(project)
-	if not session.selection.has(category) and ProjectSchema.OPTIONAL_CATEGORIES.has(category):
-		session.selection[category] = ""
 	var cat := catalog()
-	var verdict: Dictionary = session.swap_frame(cat, part_id) if category == "frame" else session.swap(cat, category, part_id)
-	if not verdict.get("ok", false):
-		return {"ok": false, "reason": String(verdict.get("reason", "refused"))}
+	var base := ProjectSchema.base_category(slot)
+	var done: Dictionary
+	match mode:
+		"remove":
+			done = PartEdit.remove(session, cat, slot)
+		"add":
+			done = PartEdit.add(session, cat, base, part_id)
+		_:
+			if slot != "frame" and not session.selection.has(slot) and ProjectSchema.OPTIONAL_CATEGORIES.has(slot):
+				done = PartEdit.add(session, cat, slot, part_id)
+			elif part_id == "" and slot != "frame":
+				done = PartEdit.remove(session, cat, slot)
+			else:
+				done = PartEdit.swap(session, cat, slot, part_id)
+	if not done.get("ok", false):
+		return {"ok": false, "reason": String(done.get("reason", "refused"))}
 	_sync_back(session, project)
-	return {"ok": true, "verdict": _verdict_view(verdict)}
+	return {"ok": true, "verdict": {"slot": done["slot"], "part_id": done["part_id"], "replaced": done["replaced"],
+		"warnings": done["warnings"], "fit_problems": done["fit_problems"]}}
 
 
 static func _verdict_view(verdict: Dictionary) -> Dictionary:
@@ -463,6 +483,18 @@ func _swap_part(args: Dictionary) -> Dictionary:
 		if not swapped["ok"]:
 			return _fail(String(swapped["reason"]))
 		return {"swap": swapped["verdict"]})
+
+
+## add_part {category, part_id}: one MORE of the category (a second battery, a spare camera, a part put back after a
+## remove). remove_part {slot}: takes the slot's part off (a required one too: the drone still builds and warns).
+func _edit_part(args: Dictionary, mode: String) -> Dictionary:
+	var slot := String(args.get("slot", args.get("category", "")))
+	var part_id := String(args.get("part_id", ""))
+	return _write_tool(args, func(container: ProjectContainer) -> Dictionary:
+		var done := _edit(container.project, mode, slot, part_id)
+		if not done["ok"]:
+			return _fail(String(done["reason"]))
+		return {"edit": done["verdict"]})
 
 
 func _create_part(args: Dictionary) -> Dictionary:

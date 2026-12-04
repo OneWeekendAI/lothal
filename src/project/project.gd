@@ -189,6 +189,10 @@ func _read_parts(raw: Variant) -> Dictionary:
 	# Extra-instance slots ("battery#2") are decisions, not strangers: they ride in `parts`.
 	var strangers: Dictionary = JsonStore.unknown_fields(block, ProjectSchema.all_categories())
 	for key in strangers.keys():
+		if ProjectSchema.is_visual(String(key)) and strangers[key] is String:
+			out[key] = strangers[key]
+			strangers.erase(key)
+			continue
 		if ProjectSchema.is_extra_slot(String(key)) and ProjectSchema.is_slot_key(String(key)) and strangers[key] is String:
 			out[key] = strangers[key]
 			strangers.erase(key)
@@ -259,7 +263,7 @@ func _parts_out() -> Dictionary:
 	for category in ProjectSchema.all_categories():
 		out[category] = String(parts.get(category, ""))
 	for key in parts:
-		if ProjectSchema.is_extra_slot(String(key)):
+		if ProjectSchema.is_extra_slot(String(key)) or ProjectSchema.is_visual(String(key)):
 			out[key] = String(parts[key])
 	return out
 
@@ -381,6 +385,9 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	# `from_ids`, because nothing in this block is a part and none of it moves a mass.
 	if build != null:
 		build.set_config(config.duplicate(true))
+		for category in ProjectSchema.VISUAL_CATEGORIES:
+			if parts.has(category):
+				build.visual[category] = String(parts[category])
 		# The drawn frame flies, through the same `FittedFrame.edit_of` Lab's own aircraft takes, so
 		# the projects list and the open drone cannot weigh two different frames.
 		var drawn := airframe_document()
