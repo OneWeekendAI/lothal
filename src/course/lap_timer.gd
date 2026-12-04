@@ -54,6 +54,8 @@ var last_lap_s := 0.0
 var best_lap_s := 0.0     ## 0.0 means "no lap recorded on THIS course yet"
 var running := false
 var save_path: String
+## False for a headless run (SimRun): the timer neither reads nor writes the best-laps file.
+var persist := true
 ## The course this timer is timing, as GateCourse.fingerprint() returns it.
 var course_key: String
 ## Every other course's record, held verbatim so writing this one back does not destroy them.
@@ -64,14 +66,30 @@ var _unknown_top: Dictionary = {}
 
 ## Tests pass their own path; the game uses user://. Left injectable so the suite can
 ## never write over a real best time.
-func _init(p_course_key: String, p_save_path: String = SAVE_PATH) -> void:
+func _init(p_course_key: String, p_save_path: String = SAVE_PATH, p_persist: bool = true) -> void:
 	course_key = p_course_key
 	save_path = p_save_path
-	load_best()
+	persist = p_persist
+	if persist:
+		load_best()
 
 func tick(delta: float) -> void:
 	if running:
 		current_lap_s += delta
+
+
+## Gate scoring and lap timing for one frame: the sim scene and SimRun both go through here. The timer is ticked
+## before the gate test so a lap's final instant is inside the lap rather than in the next one.
+## -> {passed, completed_lap, previous_best_s}.
+func score(course: GateCourse, delta: float, previous_position: Vector3, current_position: Vector3) -> Dictionary:
+	tick(delta)
+	var out := {"passed": false, "completed_lap": false, "previous_best_s": best_lap_s}
+	if not course.advance(previous_position, current_position):
+		return out
+	out["passed"] = true
+	out["completed_lap"] = course.just_completed_lap()
+	on_gate_passed(bool(out["completed_lap"]))
+	return out
 
 ## Called when a gate is cleared. The first gate starts the clock; completing a lap
 ## records it and immediately starts the next one, so a flown circuit times continuously.
@@ -128,6 +146,8 @@ func load_best() -> void:
 			_other_bests[String(key)] = seconds
 
 func save_best() -> void:
+	if not persist:
+		return
 	var bests := _other_bests.duplicate()
 	if best_lap_s > 0.0:
 		bests[course_key] = best_lap_s

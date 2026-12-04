@@ -222,7 +222,9 @@ static func _prop_stl(_ctx: OpCtx, args: Dictionary) -> Dictionary:
 	return _wrote(String(args["path"]), {"bore_mm": bore})
 
 
-static func _prop_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
+## The three spec sheets' text (what the designers' Copy button and the exports write; get_sheet returns it too).
+## -> the text, or {"error"}.
+static func prop_specs_text(ctx: OpCtx, args: Dictionary) -> Variant:
 	var shell: PropDesigner = ctx.prop_shell
 	var made := false
 	if shell == null:
@@ -237,30 +239,44 @@ static func _prop_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var text := PropSheet.to_text(shell)
 	if made:
 		shell.free()
-	return _write_text(String(args["path"]), text)
+	return text
 
 
-static func _motor_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
+static func motor_specs_text(ctx: OpCtx, args: Dictionary) -> Variant:
 	var cfg := ctx.motor_cfg if ctx.motor_cfg != null else MotorConfigs.load_default()
 	var design: Variant = OpsParts._motor_design(args["design"], cfg)
 	if design is String:
-		return _fail(String(design))
+		return {"error": String(design)}
 	var parts: Dictionary = args.get("parts", {})
 	if parts.is_empty():
 		parts = {"propeller": ReferenceBuild.PROPELLER_ID, "battery": ReferenceBuild.BATTERY_ID}
-	return _write_text(String(args["path"]), MotorSheet.to_text(design, cfg, parts, ctx.get_catalog()))
+	return MotorSheet.to_text(design, cfg, parts, ctx.get_catalog())
 
 
-static func _pack_specs(_ctx: OpCtx, args: Dictionary) -> Dictionary:
+static func pack_specs_text(_ctx: OpCtx, args: Dictionary) -> Variant:
 	var design: Variant = OpsParts._pack_design(args["design"])
 	if design is String:
-		return _fail(String(design))
-	return _write_text(String(args["path"]), PackSheet.to_text(design))
+		return {"error": String(design)}
+	return PackSheet.to_text(design)
 
 
-# ---------------------------------------------------------------------------
-# STL of the aircraft's own parts
-# ---------------------------------------------------------------------------
+static func _spec_file(text: Variant, path: String) -> Dictionary:
+	if text is Dictionary:
+		return _fail(String((text as Dictionary)["error"]))
+	return _write_text(path, String(text))
+
+
+static func _prop_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _spec_file(prop_specs_text(ctx, args), String(args["path"]))
+
+
+static func _motor_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _spec_file(motor_specs_text(ctx, args), String(args["path"]))
+
+
+static func _pack_specs(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _spec_file(pack_specs_text(ctx, args), String(args["path"]))
+
 
 static func _mount_stl(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var build := _build(ctx)

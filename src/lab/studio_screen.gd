@@ -498,9 +498,7 @@ func _load_selected_channels() -> void:
 		_channel_note.text = "Pick a channel."
 		return
 
-	var request := PackedStringArray([TIME_COLUMN])
-	request.append_array(picked)
-	var result: Dictionary = LogReader.read_columns(library.path_of(selected_id), request)
+	var result: Dictionary = LogViews.channels(library.path_of(selected_id), picked)
 
 	if not bool(result.get("ok", false)):
 		_trace.clear()

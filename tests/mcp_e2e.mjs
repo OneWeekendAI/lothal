@@ -42,8 +42,12 @@ const ren = await tool("run_operation", { name: "rename_project", args: { name: 
 check("run_operation runs a registry op and returns a new revision", !ren.err && ren.body.revision !== a.body.revision && ren.body.project.name === "Via run_operation", JSON.stringify(ren.body).slice(0, 100));
 const badArg = await tool("run_operation", { name: "rename_project", args: { nme: "x" }, project: hex.body.id, revision: ren.body.revision });
 check("run_operation refuses an argument the schema does not know", badArg.err && badArg.body.error.includes("unknown argument"), badArg.body.error);
-const room = await tool("get_room_results", { project: hex.body.id, room: "design" });
-check("get_room_results is wired (unknown room names the known ones)", room.err && room.body.error.includes("unknown room"), room.body.error);
+const room = await tool("get_room_results", { project: hex.body.id, room: "nope" });
+check("get_room_results is wired (unknown room names the known ones)", room.err && room.body.error.includes("unknown room") && room.body.error.includes("power"), room.body.error);
+const power = await tool("get_room_results", { project: hex.body.id, room: "power" });
+check("get_room_results power answers rows over the wire", !power.err && power.body.rows.length === 3, JSON.stringify(power.body).slice(0, 200));
+const sim = await tool("run_operation", { name: "run_sim", args: { seconds: 1, pilot: "hover" }, project: hex.body.id });
+check("run_sim answers over the wire", !sim.err && sim.body.ended === "time" && sim.body.gates > 0, JSON.stringify(sim.body).slice(0, 200));
 const bogus = await rpc("tools/call", { name: "nope", arguments: {} });
 check("unknown tool is a JSON-RPC error", !!bogus.error);
 srv.stdin.end();

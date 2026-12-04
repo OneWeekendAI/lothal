@@ -128,6 +128,16 @@ const DEFINITIONS := {
 }
 
 
+## The section a warning's owning row belongs to ("" for an item no row owns): the rows' own ids, the printed parts
+## expanded as `rows()` does.
+static func section_of(item: StringName) -> String:
+	for section in DEFINITIONS:
+		for definition in DEFINITIONS[section]:
+			if definition["id"] == item:
+				return section
+	return "Printed" if printed_part_of(item) != "" else ""
+
+
 ## The rows of one section, each `{id, name, choice, number, line3, status, page, pick, soon}`.
 ##
 ## `warnings` is every warning the caller holds about this build — `Build.warnings()` plus the

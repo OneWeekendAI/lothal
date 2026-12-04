@@ -147,7 +147,8 @@ static func _clean(value: Variant) -> Variant:
 			for k in value:
 				d[String(k) if not (k is String) else k] = _clean(value[k])
 			return d
-		TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY:
+		TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_INT32_ARRAY, \
+		TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY:
 			var a := []
 			for v in value:
 				a.append(_clean(v))

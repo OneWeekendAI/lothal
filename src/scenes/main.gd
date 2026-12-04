@@ -67,7 +67,7 @@ const CRASH_ALTITUDE_M := GateCourse.GROUND_CLEARANCE_M
 ##                      (Aerospace 8(11):349, 2021), instead of the mean power factor only. The flight
 ##                      controller trims through it, as it would on the real aircraft.
 ## Missions, harness runs and goldens build from the same Build WITHOUT these, so none of their figures moved.
-const FREE_FLIGHT_PHYSICS := {"ground_effect": true, "rear_thrust_loss": true}
+const FREE_FLIGHT_PHYSICS := SimRun.FREE_FLIGHT_PHYSICS
 
 var core: DroneCore
 var build: Build
@@ -1354,19 +1354,14 @@ func _drone_heading() -> Basis:
 ## Gate scoring and lap timing. The timer is ticked before the gate test so a lap's final
 ## instant is inside the lap rather than in the next one.
 func _score_gates(delta: float) -> void:
-	lap_timer.tick(delta)
-
-	if not course.advance(_previous_position, core.rigid_body.position_m):
+	var scored := lap_timer.score(course, delta, _previous_position, core.rigid_body.position_m)
+	if not bool(scored["passed"]):
 		return
-
-	var completed_lap := course.just_completed_lap()
-	var previous_best := lap_timer.best_lap_s
-	lap_timer.on_gate_passed(completed_lap)
 	course_renderer.highlight_next()
 
-	if not completed_lap:
+	if not bool(scored["completed_lap"]):
 		return
-	hud.say(lap_toast_text(lap_timer.last_lap_s, previous_best))
+	hud.say(lap_toast_text(lap_timer.last_lap_s, float(scored["previous_best_s"])))
 
 
 ## S7 the lap-finished toast: a new best (or the first lap) or just the lap time.
