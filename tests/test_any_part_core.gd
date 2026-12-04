@@ -88,6 +88,7 @@ static func run() -> Array:
 	results.append_array(_second_battery_cases())
 	results.append_array(_remove_camera_cases())
 	results.append_array(_absent_cases())
+	results.append_array(_any_instance_cases())
 	results.append_array(_series_cases())
 	results.append_array(_slot_key_cases())
 	results.append_array(_generated_cases())
@@ -119,6 +120,34 @@ static func _pin_cases() -> Array:
 # ---------------------------------------------------------------------------
 # (b) a second battery, PARALLEL: expected figures worked out here from the catalogue numbers
 # ---------------------------------------------------------------------------
+
+## Any fitted instance of a required category counts as fitted: primary battery off, battery#2 on, the drone
+## flies, and `flight_state` agrees with `Build.can_hover`.
+static func _any_instance_cases() -> Array:
+	var out: Array = []
+	var catalog := _cat()
+	var s := _session("five_inch")
+	var pack := String(s.selection["battery"])
+	out.append(TestResult.new("any instance: primary battery removed", bool(s.remove("battery")["ok"]), ""))
+	var none := s.flight_state(catalog)
+	out.append(TestResult.new("any instance: no battery at all -> flies=false, missing battery", not none["flies"] and none["missing"] == ["battery"], str(none)))
+	s.add_slot("battery#2", pack)
+	var fs := s.flight_state(catalog)
+	var b := s.build(catalog)
+	out.append(TestResult.new("any instance: battery#2 alone -> can_hover", b != null and b.can_hover(), ""))
+	out.append(TestResult.new("any instance: battery#2 alone -> flies, nothing missing", bool(fs["flies"]) and (fs["missing"] as Array).is_empty() and String(fs["line"]) == "", str(fs)))
+	out.append(TestResult.new("any instance: flies and can_hover agree", b != null and bool(fs["flies"]) == b.can_hover(), ""))
+	# The same rule for every required category, at the selection level.
+	for cat in ["motor", "propeller", "battery", "esc", "flight_controller"]:
+		var t := _session("five_inch")
+		var id := String(t.selection[cat])
+		t.selection[cat] = ""
+		t.selection[cat + "#2"] = id
+		out.append(TestResult.new("any instance: %s#2 alone is not missing" % cat, not PartSnap.missing_required(t, catalog).has(cat), str(PartSnap.missing_required(t, catalog))))
+		t.selection.erase(cat + "#2")
+		out.append(TestResult.new("any instance: %s with nothing fitted is missing" % cat, PartSnap.missing_required(t, catalog) == [cat], ""))
+	return out
+
 
 static func _second_battery_cases() -> Array:
 	var out: Array = []

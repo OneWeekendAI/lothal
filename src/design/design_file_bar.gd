@@ -28,7 +28,8 @@ const INK := Color(0.93, 0.93, 0.93)
 const INK_MUTED := Color(0.58, 0.58, 0.58)
 const INK_FAINT := Color(0.34, 0.34, 0.34)
 const WARN_INK := LothalTheme.WARNING
-const ROW_LEFT := 150.0
+## Right of the "Classes" button (148..256, DesignSpace) with a gap: at 150 the title sat on top of it.
+const ROW_LEFT := 268.0
 const ROW_TOP := 20.0
 const DIALOG_W := 360.0
 const MENU_W := 130.0
