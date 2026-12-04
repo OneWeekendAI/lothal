@@ -67,6 +67,12 @@ const MISSING_TAG := {"battery": "No battery", "motor": "No motors", "propeller"
 const TABLE := {
 	&"current_limit": {"tag": "Current cap", "num": "%d%% throttle", "of": "throttle_cap", "scale": 100.0,
 		"readout": "thrust_to_weight", "mark_method": "reachable_thrust_to_weight", "mark": "%.1f in air"},
+	&"absent_motor": {"tag": "No motors", "readout": ""},
+	&"absent_propeller": {"tag": "No props", "readout": ""},
+	&"absent_battery": {"tag": "No battery", "readout": ""},
+	&"absent_esc": {"tag": "No ESC", "readout": ""},
+	&"absent_flight_controller": {"tag": "No flight controller", "readout": ""},
+	&"pack_cells_mismatch": {"tag": "Packs differ", "readout": ""},
 	&"pack_sag": {"tag": "Sags", "num": "%.1f:1 in air", "of": "reachable_twr",
 		"readout": "thrust_to_weight", "mark_of": "reachable_twr", "mark": "%.1f in air"},
 	&"cannot_hover": {"tag": "Cannot hover", "num": "%.1f:1 in air", "of": "reachable_twr",
@@ -151,6 +157,9 @@ static func of_build(b: Build) -> Array:
 	if b == null:
 		return out
 	for w in BuildWarning.by_severity(b.warnings()):
+		# An absent required part is already pinned by `of_missing` (the session's flight state): one statement.
+		if String(w.id).begins_with("absent_"):
+			continue
 		if w.severity != BuildWarning.Severity.CHARACTERISTIC:
 			out.append(of_warning(w, b))
 	return out

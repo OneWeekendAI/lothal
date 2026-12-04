@@ -64,6 +64,12 @@ const CATEGORY_FILES := {
 	# `self_powered` decides whether the thing is still audible after the pack has ejected.
 	"gps": "res://data/parts/gps.json",
 	"buzzer": "res://data/parts/buzzers.json",
+	# Any-part: the three things a class model draws that are weighed INSIDE the frame (landing gear, a cine camera
+	# on its gimbal, a payload pod). One class-drawn entry each, mass_g 0 with a mass_note: nobody publishes the
+	# figure, so none is invented. A custom part of these categories carries the builder's typed mass.
+	"gear": "res://data/parts/gear.json",
+	"gimbal": "res://data/parts/gimbals.json",
+	"pod": "res://data/parts/pods.json",
 }
 
 ## The categories whose mass is COMPUTED from their own specs, so the loader does not require a

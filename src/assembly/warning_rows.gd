@@ -172,6 +172,13 @@ const TABLE := {
 	&"course_gate_intersects_obstacle": [COURSE, "a gate hits an obstacle"],
 	&"course_route_through_obstacle": [COURSE, "route passes an obstacle"],
 	&"course_outside_site_extent": [COURSE, "course leaves the site"],
+	# Any-part: a required part taken off (Build still builds; it cannot fly) and a mismatched parallel pack.
+	&"absent_motor": [MOTORS, "no motors: cannot fly"],
+	&"absent_propeller": [PROPELLERS, "no props: cannot fly"],
+	&"absent_battery": [BATTERY, "no battery: cannot fly"],
+	&"absent_esc": [ESC, "no ESC: cannot fly"],
+	&"absent_flight_controller": [FC, "no flight controller: cannot fly"],
+	&"pack_cells_mismatch": [BATTERY, "packs differ in cell count"],
 }
 
 

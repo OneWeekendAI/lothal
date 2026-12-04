@@ -186,7 +186,17 @@ func _read_parts(raw: Variant) -> Dictionary:
 		return out
 
 	var block := raw as Dictionary
-	_unknown["decisions.parts"] = JsonStore.unknown_fields(block, ProjectSchema.all_categories())
+	# Extra-instance slots ("battery#2") are decisions, not strangers: they ride in `parts`.
+	var strangers: Dictionary = JsonStore.unknown_fields(block, ProjectSchema.all_categories())
+	for key in strangers.keys():
+		if ProjectSchema.is_visual(String(key)) and strangers[key] is String:
+			out[key] = strangers[key]
+			strangers.erase(key)
+			continue
+		if ProjectSchema.is_extra_slot(String(key)) and ProjectSchema.is_slot_key(String(key)) and strangers[key] is String:
+			out[key] = strangers[key]
+			strangers.erase(key)
+	_unknown["decisions.parts"] = strangers
 
 	for category in ProjectSchema.all_categories():
 		var value: Variant = block.get(category, null)
@@ -252,6 +262,9 @@ func _parts_out() -> Dictionary:
 	var out: Dictionary = (_unknown.get("decisions.parts", {}) as Dictionary).duplicate(true)
 	for category in ProjectSchema.all_categories():
 		out[category] = String(parts.get(category, ""))
+	for key in parts:
+		if ProjectSchema.is_extra_slot(String(key)) or ProjectSchema.is_visual(String(key)):
+			out[key] = String(parts[key])
 	return out
 
 
@@ -308,15 +321,20 @@ func restore_version(version_id: String) -> bool:
 
 ## The aircraft these decisions describe.
 ##
-## Returns null when a REQUIRED category is empty or unknown to the catalog: an aircraft with no
-## frame is not a build with something missing. `missing` is filled with the category names and
+## Returns null when the FRAME is empty, or any fitted id is unknown to the catalog: an aircraft with no
+## frame is not a build with something missing. (Any-part: an EMPTY motor, propeller, battery, ESC or flight
+## controller is a part taken off, not a failure; it builds and cannot fly.) `missing` is filled with the category names and
 ## the ids that failed, so the caller can say WHICH part went — "this build used
 ## motor_custom_ab12, which is no longer in your parts" — rather than silently fitting a default
 ## and quietly changing the drone's mass.
 func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
+	# ANY-PART: only the FRAME is required to build. An empty motor/propeller/battery/esc/flight_controller is a
+	# part taken off (Build.absent): it still builds, says "cannot fly" in its warnings and reads zero flight
+	# numbers. A non-empty id the catalog does not know is still a failure (the part went missing, not off).
 	for category in ProjectSchema.REQUIRED_CATEGORIES:
 		var part_id := String(parts.get(category, ""))
-		if part_id == "" or catalog.get_part(part_id).is_empty():
+		var unknown := part_id != "" and catalog.get_part(part_id).is_empty()
+		if unknown or (category == "frame" and part_id == ""):
 			missing.append({"category": category, "part_id": part_id})
 
 	var components: Dictionary = {}
@@ -327,8 +345,27 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 			part_id = ""
 		components[category] = part_id
 
+	# Extra instances ("battery#2", "gps#2" ...): battery and the optional components only (a second motor is not a
+	# slot; the arm count is the frame's).
+	var extra_ids: Dictionary = {}
+	for key in parts:
+		var slot := String(key)
+		if not ProjectSchema.is_extra_slot(slot):
+			continue
+		var base := ProjectSchema.base_category(slot)
+		if base != "battery" and not Build.OPTIONAL_COMPONENTS.has(base):
+			continue
+		var extra_id := String(parts[key])
+		if extra_id == "":
+			continue
+		if catalog.get_part(extra_id).is_empty():
+			missing.append({"category": slot, "part_id": extra_id})
+			continue
+		extra_ids[slot] = extra_id
+
 	if not missing.is_empty():
 		return null
+
 
 	# The guard leaves the components dictionary and becomes the trailing argument, because
 	# `Build.from_ids` reads `component_ids` for `Build.OPTIONAL_COMPONENTS` only and the guard is
@@ -343,11 +380,14 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	var build := Build.from_ids(catalog,
 		String(parts["frame"]), String(parts["motor"]), String(parts["propeller"]),
 		String(parts["battery"]), String(parts["esc"]), String(parts["flight_controller"]),
-		components, to_air(), guard_id, {}, mount_id)
+		components, to_air(), guard_id, {}, mount_id, extra_ids)
 	# The configuration decisions travel with the aircraft (C2). Set rather than passed to
 	# `from_ids`, because nothing in this block is a part and none of it moves a mass.
 	if build != null:
 		build.set_config(config.duplicate(true))
+		for category in ProjectSchema.VISUAL_CATEGORIES:
+			if parts.has(category):
+				build.visual[category] = String(parts[category])
 		# The drawn frame flies, through the same `FittedFrame.edit_of` Lab's own aircraft takes, so
 		# the projects list and the open drone cannot weigh two different frames.
 		var drawn := airframe_document()

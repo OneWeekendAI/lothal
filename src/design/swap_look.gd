@@ -20,7 +20,25 @@ extends RefCounted
 const NODES := ["battery", "camera", "stack", "antennas", "gps",
 	"motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR",
 	"motor_FL_lo", "motor_FR_lo", "motor_BL_lo", "motor_BR_lo",
-	"prop_FL_lo", "prop_FR_lo", "prop_BL_lo", "prop_BR_lo"]
+	"prop_FL_lo", "prop_FR_lo", "prop_BL_lo", "prop_BR_lo",
+	# Any-part: the nodes the class models draw as their own parts (gear, the cine camera on its gimbal, the payload
+	# pod, the duct ring, the whoop's AIO board). Not scaled (no catalog dimensions): drawn as drawn, or taken off.
+	"gear", "cine_camera", "payload", "ducts", "aio"]
+
+
+## Which drawn-only categories each class model draws as their own GLB node (read off the shipped GLBs; a test holds
+## this table to them). A category a class does not draw can still be ADDED: it is then in the selection and the
+## build, with no node to show.
+const DRAWN_ONLY := {
+	"cinelifter": ["gear", "gimbal", "pod"], "heavy_lift_x4": ["gear", "gimbal", "pod"],
+	"heavy_lift_x8": ["gear", "gimbal", "pod"], "mapper": ["gear", "gimbal", "pod"],
+	"x_class": ["gear", "gimbal", "pod"],
+}
+
+
+## Does this class model draw `category` (gear / gimbal / pod)?
+static func class_draws(class_id: String, category: String) -> bool:
+	return (DRAWN_ONLY.get(class_id, []) as Array).has(category)
 
 
 ## `base`: node name -> {xf: Transform3D (as drawn), pivot: Vector3 (local)}. `drawn` and `now` are
@@ -34,7 +52,8 @@ static func transforms(base: Dictionary, drawn: Dictionary, now: Dictionary,
 		var xf: Transform3D = b["xf"]
 		var pivot: Vector3 = b.get("pivot", Vector3.ZERO)
 		var cat := category_of(String(node_name))
-		var shown := String(now.get(cat, "")) != ""
+		# A DRAWN-ONLY category (gear, gimbal, pod) is sparse: absent = as the class model draws it, "" = taken off.
+		var shown := String(now.get(cat, "")) != "" if (now.has(cat) or not ProjectSchema.is_visual(cat)) else true
 		var r := ratio_for(cat, drawn, now, catalog) if shown else Vector3.ONE
 		var local := Transform3D(Basis.from_scale(r), pivot - pivot * r)
 		var nxf := xf * local
@@ -57,6 +76,10 @@ static func category_of(node_name: String) -> String:
 	match node_name:
 		"stack": return "flight_controller"
 		"antennas": return "antenna"
+		"cine_camera": return "gimbal"
+		"payload": return "pod"
+		"ducts": return "guard"
+		"aio": return "flight_controller"
 	return node_name
 
 

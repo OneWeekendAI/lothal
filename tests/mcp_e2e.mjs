@@ -21,7 +21,7 @@ const init = await rpc("initialize", { protocolVersion: "2024-11-05", capabiliti
 check("initialize", init.result.serverInfo.name === "lothal");
 const list = await rpc("tools/list", {});
 const names = list.result.tools.map((t) => t.name);
-check("tools/list has all 12 tools", ["list_projects","open_project","create_project","rename_project","delete_project","list_parts","get_part","swap_part","create_part","set_payload","get_results","run_check"].every((n) => names.includes(n)), names.join(","));
+check("tools/list has all 14 tools", ["list_projects","open_project","create_project","rename_project","delete_project","list_parts","get_part","swap_part","add_part","remove_part","create_part","set_payload","get_results","run_check"].every((n) => names.includes(n)), names.join(","));
 check("ping", !(await rpc("ping", {})).error);
 const hex = await tool("create_project", { name: "E2E hex", arm_count: 6 });
 check("create_project hex", !hex.err && hex.body.results.motor_count === 6, JSON.stringify(hex.body).slice(0, 120));

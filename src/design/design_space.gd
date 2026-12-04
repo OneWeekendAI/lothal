@@ -152,6 +152,7 @@ var _motor_hulls := {}
 var _drawn_selection: Dictionary = {}
 var _look_base: Dictionary = {}
 var _look_nodes: Dictionary = {}
+var _extra_nodes: Array = []
 var _pack_label: Label3D
 var _plain_wrap: StandardMaterial3D
 ## Frame edits (Section 4): the tool row, the active tool, and what the plates were as drawn.
@@ -1257,8 +1258,42 @@ func apply_look() -> void:
 		node.transform = t[node_name]["xf"]
 		node.visible = t[node_name]["visible"]
 	_update_pack_label()
+	_draw_extra_instances()
 	rebuild_picks()
 	_apply_marks()
+
+
+## EXTRA INSTANCES (any-part): each "battery#2", "gps#2" ... slot in the selection is drawn as a copy of its
+## category's node, stood beside/above it by a deterministic seat (a second pack stacks on the first, any other part
+## steps sideways by its own width per instance). The seat is ESTIMATED: Lothal knows the instance exists and what it
+## weighs, not where the builder would have put it (the node carries meta seat = "ESTIMATED").
+const EXTRA_NODE_OF := {"battery": "battery", "camera": "camera", "antenna": "antennas", "gps": "gps"}
+
+
+func _draw_extra_instances() -> void:
+	for old in _extra_nodes:
+		if is_instance_valid(old):
+			(old as Node).get_parent().remove_child(old)
+			(old as Node).free()
+	_extra_nodes.clear()
+	for slot in session.selection:
+		var key := String(slot)
+		if not ProjectSchema.is_extra_slot(key) or String(session.selection[slot]) == "":
+			continue
+		var cat := ProjectSchema.base_category(key)
+		var src := _look_nodes.get(String(EXTRA_NODE_OF.get(cat, ""))) as MeshInstance3D
+		if src == null or not src.visible:
+			continue
+		var box := src.mesh.get_aabb()
+		var n := ProjectSchema.slot_index(key) - 1
+		var step := Vector3(0, box.size.y * 1.05, 0) if cat == "battery" else Vector3(box.size.x * 1.2, 0, 0)
+		var copy := src.duplicate() as MeshInstance3D
+		copy.name = key
+		src.get_parent().add_child(copy)
+		copy.transform = src.transform
+		copy.position += src.transform.basis * (step * float(n))
+		copy.set_meta("seat", "ESTIMATED")
+		_extra_nodes.append(copy)
 
 
 ## The model is printed with its seed pack's label; a swapped pack loses that print (it would lie)
@@ -2881,6 +2916,25 @@ func cancel_drag() -> void:
 		drop_label.visible = false
 
 
+## Adds `part_id` as one more of `category` (a second battery goes in slot "battery#2"), or back into an emptied
+## slot, through PartEdit. Returns PartEdit's result ({ok, reason, slot, warnings, ...}).
+func add_part(category: String, part_id: String) -> Dictionary:
+	var r := PartEdit.add(session, _catalog, category, part_id)
+	if r["ok"]:
+		_sync()
+	return r
+
+
+## Takes the part in `slot` ("battery", "battery#2") off, through PartEdit.
+func remove_slot(slot: String) -> Dictionary:
+	var r := PartEdit.remove(session, _catalog, slot)
+	if r["ok"]:
+		_sync()
+		if not picks.addresses().has(selected):
+			select("")
+	return r
+
+
 ## Delete: takes the selected part off the drone ({ok, reason}; the frame and non-parts refuse).
 func remove_selected() -> Dictionary:
 	if selected == "":
@@ -2889,7 +2943,10 @@ func remove_selected() -> Dictionary:
 
 
 func _remove(address: String) -> Dictionary:
-	var r := session.remove_at(address)
+	var category := PartSnap.category_at(address)
+	if category == "":
+		return FrameTools.refuse("Nothing removable is there.")
+	var r := PartEdit.remove(session, _catalog, category)   # THE edit path: the MCP server calls the same function
 	if r["ok"]:
 		_sync()
 		if not picks.addresses().has(selected):

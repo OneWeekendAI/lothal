@@ -114,6 +114,7 @@ static func selection_of(build: Build) -> Dictionary:
 		sel[category] = String((build.components[category] as Dictionary).get("part_id", ""))
 	if not build.guard.is_empty():
 		sel["guard"] = String(build.guard.get("part_id", ""))
+	sel.merge(build.visual)
 	return sel
 
 

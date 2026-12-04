@@ -1,0 +1,18 @@
+{
+  "_schema": "Any-part (gear): the landing gear a class model draws. Its mass is INCLUDED IN THE FRAME'S MASS and is not separately published, so mass_g is 0 and `mass_note` says why; a builder's own part of this category carries the mass they type. Nothing here is a measurement.",
+  "parts": [
+    {
+      "part_id": "gear_class_drawn",
+      "name": "Landing gear (as drawn)",
+      "category": "gear",
+      "mass_g": 0.0,
+      "mass_note": "included in the frame's mass, not separately published (open)",
+      "mounting": {
+        "attachment": "frame"
+      },
+      "specs": {},
+      "catalog": {},
+      "source": "the landing gear the class model draws; no figure published, none invented."
+    }
+  ]
+}

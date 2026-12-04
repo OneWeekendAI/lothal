@@ -149,6 +149,67 @@ static func all_categories() -> Array:
 	return out
 
 
+## DRAWN-ONLY CATEGORIES (any-part). Landing gear, a cine camera + gimbal and a payload pod are baked into some class
+## models (the GLB has them as their own nodes) and are weighed inside the frame. They are SPARSE, unlike
+## OPTIONAL_CATEGORIES: an ABSENT key means "as the class model draws it"; "" means taken off; an id means fitted.
+## That is why they are not in `all_categories()` (the dense rule would write "" for every old file and strip
+## the gear off every saved cinelifter). They ride in `parts` the way an extra slot does.
+const VISUAL_CATEGORIES := ["gear", "gimbal", "pod"]
+
+
+static func is_visual(category: String) -> bool:
+	return VISUAL_CATEGORIES.has(category)
+
+
+## MULTI-INSTANCE SLOTS (any-part). A slot key is a category ("battery") or an EXTRA instance of one:
+## category + "#" + N, N >= 2 ("battery#2", "gps#2"). The primary slot keeps today's key, so every saved
+## project is unchanged. Extras live in the same `parts` dictionary; the dense rule covers categories only.
+static func base_category(slot: String) -> String:
+	var cut := slot.find("#")
+	return slot if cut < 0 else slot.substr(0, cut)
+
+
+static func is_extra_slot(slot: String) -> bool:
+	return slot_index(slot) >= 2
+
+
+## The instance number: 1 for a primary slot, N for "category#N", 0 for a malformed key ("battery#", "battery#x", "battery#1").
+static func slot_index(slot: String) -> int:
+	var cut := slot.find("#")
+	if cut < 0:
+		return 1
+	var tail := slot.substr(cut + 1)
+	if not tail.is_valid_int() or int(tail) < 2 or str(int(tail)) != tail:
+		return 0
+	return int(tail)
+
+
+## True for "category" or a well-formed "category#N" of a known category.
+static func is_slot_key(slot: String) -> bool:
+	var base := base_category(slot)
+	return (all_categories().has(base) or (is_visual(base) and slot == base)) and slot_index(slot) >= 1
+
+
+static func slot_name(category: String, index: int) -> String:
+	return category if index <= 1 else "%s#%d" % [category, index]
+
+
+## Every slot of `category` in `selection` (primary first, extras by number), whether or not it holds a part.
+static func slots_of(selection: Dictionary, category: String) -> Array:
+	var extras: Array = []
+	for key in selection:
+		var k := String(key)
+		if k != category and base_category(k) == category and slot_index(k) >= 2:
+			extras.append(slot_index(k))
+	extras.sort()
+	var out: Array = []
+	if selection.has(category):
+		out.append(category)
+	for n in extras:
+		out.append(slot_name(category, int(n)))
+	return out
+
+
 static func current_version() -> Dictionary:
 	return {"major": SCHEMA_MAJOR, "minor": SCHEMA_MINOR}
 
