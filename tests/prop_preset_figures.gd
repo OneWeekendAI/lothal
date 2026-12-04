@@ -44,6 +44,7 @@ const REFERENCE_CLASS := {
 	"prop_tmotor_hepl_36x12": "heavy_lift_x4",
 	"prop_30x105x2": "heavy_lift_x8",
 	"prop_tmotor_g30x105": "heavy_lift_x8",
+	"prop_tmotor_g40x131": "heavy_lift_x4",  # 2026-12-04: the first 40 inch prop, flown on the single-prop-per-arm class
 }
 
 ## Where on the forward surface the ratios are read: [mu_axial, mu_edge]. Axial-only points are where

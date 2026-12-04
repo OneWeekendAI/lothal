@@ -273,6 +273,48 @@
         "protocol": "CAN"
       },
       "source": "Hobbywing XRotor Pro H200A 24S FOC (https://www.hobbywing.com/en/products/xrotor-pro-h200a-24s-foc), carried as 8 single ESCs in one part. PUBLISHED per channel: 85 A continuous (\"good heat dissipation\"), 200 A peak for 3 s, 36-108 V input, 420 g WITHOUT cable, 138x68x32.5 mm without mounting ears. DERIVED: the part mass is 8 channels x 420 g = 3360 g (cable excluded). The 3 s peak is carried as burst_a and not used as a limit. ESTIMATED: the 30.5x30.5 bolt pattern and placement at the stack. The input range reaches 24S, so the cell range reads 12-24S (36 V is 12S x 3.0 V)."
+    },
+    {
+      "part_id": "esc_tmotor_flame_100a_14s_4x",
+      "name": "4x T-Motor FLAME 100A 14S",
+      "category": "esc",
+      "mass_g": 556.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 100.0,
+        "burst_a": 120.0,
+        "channels": 4
+      },
+      "catalog": {
+        "board_class": "4 single",
+        "cell_range": "6-14S",
+        "protocol": "PWM"
+      },
+      "source": "T-Motor FLAME 100A 14S (https://store.tmotor.com/goods.php?id=387), carried as 4 single ESCs in one part. PUBLISHED per channel (T-Motor's lineup table, raw row read from a reseller's copy, https://www.worldronemarket.com/?p=30819): 'FLAME 100A 14S|100A|120A|NO|6-14S|NO|139|86.1*54.1*24', i.e. 100 A continuous, 120 A peak for 10 s, no BEC, 6-14S, 139 g, 86.1 x 54.1 x 24 mm; IP55 and up to 600 Hz throttle (T-Motor store text). CONFLICT, not resolved: T-Motor's own store text reads 'delivers 50A continuous and 100A peak power (10s)'; the lineup table and two retailers read 100 A / 120 A. The table's figures are carried (they match the product name); if the store text is right the continuous rating is half. The 139 g could not be confirmed on T-Motor's own page (its spec table is script-rendered and the PDF behind it returned 403), so it is one reseller's copy of the lineup table. DERIVED: the part mass is 4 channels x 139 g = 556 g. ESTIMATED: protocol 'PWM' (the sheet says 600 Hz throttle and names no digital protocol), and the 30.5x30.5 bolt pattern and placement at the stack (real ones sit on the arms, so inertia is slightly under-stated)."
+    },
+    {
+      "part_id": "esc_tmotor_flame_100a_14s_8x",
+      "name": "8x T-Motor FLAME 100A 14S",
+      "category": "esc",
+      "mass_g": 1112.0,
+      "mounting": {
+        "attachment": "bolt",
+        "pattern": "30.5x30.5"
+      },
+      "specs": {
+        "continuous_a": 100.0,
+        "burst_a": 120.0,
+        "channels": 8
+      },
+      "catalog": {
+        "board_class": "8 single",
+        "cell_range": "6-14S",
+        "protocol": "PWM"
+      },
+      "source": "T-Motor FLAME 100A 14S (https://store.tmotor.com/goods.php?id=387), carried as 8 single ESCs in one part. PUBLISHED per channel (T-Motor's lineup table, raw row read from a reseller's copy, https://www.worldronemarket.com/?p=30819): 'FLAME 100A 14S|100A|120A|NO|6-14S|NO|139|86.1*54.1*24', i.e. 100 A continuous, 120 A peak for 10 s, no BEC, 6-14S, 139 g, 86.1 x 54.1 x 24 mm; IP55 and up to 600 Hz throttle (T-Motor store text). CONFLICT, not resolved: T-Motor's own store text reads 'delivers 50A continuous and 100A peak power (10s)'; the lineup table and two retailers read 100 A / 120 A. The table's figures are carried (they match the product name); if the store text is right the continuous rating is half. The 139 g could not be confirmed on T-Motor's own page (its spec table is script-rendered and the PDF behind it returned 403), so it is one reseller's copy of the lineup table. DERIVED: the part mass is 8 channels x 139 g = 1112 g. ESTIMATED: protocol 'PWM' (the sheet says 600 Hz throttle and names no digital protocol), and the 30.5x30.5 bolt pattern and placement at the stack (real ones sit on the arms, so inertia is slightly under-stated)."
     }
   ]
 }

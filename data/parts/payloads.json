@@ -54,6 +54,24 @@
       "mounting": {"attachment": "plate"},
       "specs": {"length_mm": 60.0, "width_mm": 60.0, "height_mm": 60.0},
       "source": "A starting point only: 100 g in a 60 mm cube. Mass and size are yours to set."
+    },
+    {
+      "part_id": "payload_freefly_quick_release",
+      "name": "Freefly Alta X short quick-release mount",
+      "category": "payload",
+      "mass_g": 70.0,
+      "mounting": {"attachment": "plate"},
+      "specs": {"length_mm": 60.0, "width_mm": 60.0, "height_mm": 60.0},
+      "source": "PUBLISHED mass, PLACEHOLDER box. Freefly Alta X Short Quick Release Mount (https://store.freeflysystems.com/products/short-quick-release-mount): 'Features|70g weight|Titanium nitride coated quick release striker'. The page publishes no outside dimensions, so the 60 mm cube is ESTIMATED as the catalogue's own starting box, not a measurement; type the real size."
+    },
+    {
+      "part_id": "payload_freefly_12mm_rail_mount",
+      "name": "Freefly Alta X 12mm rail payload mount",
+      "category": "payload",
+      "mass_g": 186.0,
+      "mounting": {"attachment": "plate"},
+      "specs": {"length_mm": 60.0, "width_mm": 162.0, "height_mm": 60.0},
+      "source": "PUBLISHED mass, DERIVED width, PLACEHOLDER length and height. Freefly Alta X 12mm Rail Payload Mount Kit (https://store.freeflysystems.com/products/12mm-rail-payload-mount-alta-x): 'Weight in use: 6.6 oz / 186 g' and '12mm rail mounts with 149-150mm center to center offset'. Width 162 mm = 150 mm centre-to-centre + one 12 mm tube. Length and height are not published; 60 mm is the catalogue's starting box, not a measurement."
     }
   ]
 }

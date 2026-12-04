@@ -219,6 +219,9 @@ static func _the_fields_all_three_read_exist(catalog: PartsCatalog) -> Array:
 		# LIMITS b5: the Hobbywing H200A heavy-lift ESCs publish CAN, a second stated exception (they still publish a protocol).
 		if protocol.to_upper().begins_with("CAN"):
 			continue
+		# 2026-12-04: the T-Motor FLAME 100A 14S publishes a 600 Hz PWM throttle and no DShot, a third stated exception.
+		if protocol.to_upper().begins_with("PWM"):
+			continue
 		if not protocol.to_lower().begins_with(ControlPlausibility.DSHOT_PREFIX):
 			all_dshot = false
 	results.append(TestResult.new(

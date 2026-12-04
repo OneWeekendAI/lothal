@@ -205,7 +205,7 @@ static func _test_the_derivation_reproduces_every_shipped_board() -> TestResult:
 ## produces a board whose noise floor is fiction, and the D-gain ceiling is computed from it — the
 ## same fabrication motors.json's `validation` block forbids by name.
 ##
-## Seeded with exactly the four already cited in flight_controllers.json and no others.
+## Seeded with the four cited in flight_controllers.json, plus the ICM-45686 (Pixhawk 6X, TDK DS-000577 rev 1.0, added 2026-12-04), and no others.
 static func _test_every_imu_in_the_table_carries_a_datasheet() -> TestResult:
 	var uncited: Array[String] = []
 	for imu in CustomFlightControllers.IMU_DENSITY:
@@ -215,38 +215,38 @@ static func _test_every_imu_in_the_table_carries_a_datasheet() -> TestResult:
 		if float(entry.get("density_deg_s_per_sqrt_hz", 0.0)) <= 0.0:
 			uncited.append("%s (no density)" % imu)
 
-	var expected := ["MPU-6000", "ICM-20602", "ICM-42688-P", "BMI270"]
-	var exactly_the_four := CustomFlightControllers.IMU_DENSITY.size() == expected.size()
+	var expected := ["MPU-6000", "ICM-20602", "ICM-42688-P", "BMI270", "ICM-45686"]
+	var exactly_the_five := CustomFlightControllers.IMU_DENSITY.size() == expected.size()
 	for imu in expected:
 		if not CustomFlightControllers.IMU_DENSITY.has(imu):
-			exactly_the_four = false
+			exactly_the_five = false
 
 	return TestResult.new(
-		"every IMU in the density table carries a datasheet citation, and the table is exactly the four the catalog cites",
-		uncited.is_empty() and exactly_the_four,
-		"%d rows, uncited=%s, exactly the catalog's four=%s" % [
-			CustomFlightControllers.IMU_DENSITY.size(), uncited, exactly_the_four])
+		"every IMU in the density table carries a datasheet citation, and the table is exactly the five the catalog cites",
+		uncited.is_empty() and exactly_the_five,
+		"%d rows, uncited=%s, exactly the catalog's five=%s" % [
+			CustomFlightControllers.IMU_DENSITY.size(), uncited, exactly_the_five])
 
 
-## The escape hatch that keeps the table honest. A builder whose IMU is not one of the four is not
+## The escape hatch that keeps the table honest. A builder whose IMU is not one of the five is not
 ## blocked — they enter the density themselves, with a source — and a builder who enters neither is
 ## refused by name rather than flown on a fabricated noise floor.
 static func _test_an_unknown_imu_needs_a_density_and_says_so() -> TestResult:
 	var with_density := CustomFlightControllers.new().add(
-		CustomFlightControllers.make_record("Shed Exotic Board", "ICM-45686", 8000.0, 9.0,
-			"30.5x30.5", "H743", 8000, "density 0.0038 deg/s/sqrt(Hz) from TDK DS-000577 rev 1.0",
+		CustomFlightControllers.make_record("Shed Exotic Board", "ICM-45605", 8000.0, 9.0,
+			"30.5x30.5", "H743", 8000, "a density supplied by the test fixture, not a datasheet figure",
 			0.0038))
 	var without := CustomFlightControllers.new().add(
-		CustomFlightControllers.make_record("Shed Mystery Board", "ICM-45686", 8000.0, 9.0,
+		CustomFlightControllers.make_record("Shed Mystery Board", "ICM-45605", 8000.0, 9.0,
 			"30.5x30.5", "H743", 8000, "off the product page"))
 
 	var names_it := false
 	for problem in without:
-		if problem.contains("ICM-45686") and problem.contains("density"):
+		if problem.contains("ICM-45605") and problem.contains("density"):
 			names_it = true
 
 	# And the supplied density must actually be what the board flies on, not merely accepted.
-	var record := CustomFlightControllers.make_record("Shed Exotic Board", "ICM-45686", 8000.0,
+	var record := CustomFlightControllers.make_record("Shed Exotic Board", "ICM-45605", 8000.0,
 		9.0, "30.5x30.5", "H743", 8000, "density from the datasheet", 0.0038)
 	var expected := CustomFlightControllers.derived_noise_rad_s(0.0038, 8000.0)
 	var used: bool = absf(float(record["specs"]["gyro_noise_rad_s"]) - expected) < 1e-9

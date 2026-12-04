@@ -413,7 +413,7 @@
         "intended_use": "heavy lift",
         "material": "carbon-filled nylon"
       },
-      "source": "Hobbywing MFP 30x11 (rigid, 2-blade carbon-fibre-reinforced nylon). PUBLISHED (Hobbywing spec sheet https://www.hobbywing.com/en/uploads/file/20260104/2395920f6e71c331dfc6cc638a905b6c.pdf): single blade 51.6 g, total weight including propeller adapter 188 g, max rpm 4050, max thrust 15 kg. The folding MFP 30x11S weighs 193 g (54.5 g per blade). Diameter 30 in and pitch 11 in are the published name; 2 blades. THRUST COEFFICIENT: Hobbywing publishes no C_T, so it is DERIVED from the X8 G2 load table (https://www.hobbywing.com/uploads/file/20251224/b217aab2fcb0d46a50093e142e80afff.pdf, 25 C, sea level): 12S (46 V), 100% throttle: 15006 g, 4132 rpm, 57.7 A, 2658.5 W, 5.35 N m; 14S (54 V), 100%: 17464 g, 4326 rpm, 64.7 A, 3489.8 W, 6.18 N m. C_T = T / (rho n^2 D^4), D = 0.762 m (D^4 = 0.3371), rho 1.225: 12S n = 68.87 rev/s, T = 147.2 N -> C_T = 147.2 / (1.225 x 4743 x 0.3371) = 0.0751; 14S n = 72.1 rev/s, T = 171.3 N -> C_T = 0.0798. Torque gives C_P = 2 pi Q / (rho n^2 D^5): 12S 0.0583 (Q 5.35 N m). The 0.088 sometimes quoted pairs the 14S thrust (17.5 kg) with the 12S rpm (4130) and is not a single operating point. The blade block is DERIVED, not measured: the generator's planform (shape assumed, no Hobbywing planform published) with every chord multiplied by 1.506 so the model's static C_T is 0.0751, the 12S row's value (re-derived 2026-12-04 once the BEMT solve converged on 30 inch props; the earlier factor 1.1746 was fitted against a solve that had not converged, and gave 0.0654 once it did). The scale is a fit to the PUBLISHED row, never the reverse: the sheet's 15.0 kg / 4132 rpm is untouched. mass_g 188 is PUBLISHED.",
+      "source": "Hobbywing MFP 30x11 (rigid, 2-blade carbon-fibre-reinforced nylon). PUBLISHED (Hobbywing spec sheet https://www.hobbywing.com/en/uploads/file/20260104/2395920f6e71c331dfc6cc638a905b6c.pdf): single blade 51.6 g, total weight including propeller adapter 188 g, max rpm 4050, max thrust 15 kg. The folding MFP 30x11S weighs 193 g (54.5 g per blade). Diameter 30 in and pitch 11 in are the published name; 2 blades. THRUST COEFFICIENT: Hobbywing publishes no C_T, so it is DERIVED from the X8 G2 load table (https://www.hobbywing.com/uploads/file/20251224/b217aab2fcb0d46a50093e142e80afff.pdf, 25 C, sea level): 12S (46 V), 100% throttle: 15006 g, 4132 rpm, 57.7 A, 2658.5 W, 5.35 N m; 14S (54 V), 100%: 17464 g, 4326 rpm, 64.7 A, 3489.8 W, 6.18 N m. C_T = T / (rho n^2 D^4), D = 0.762 m (D^4 = 0.3371), rho 1.225: 12S n = 68.87 rev/s, T = 147.2 N -> C_T = 147.2 / (1.225 x 4743 x 0.3371) = 0.0751; 14S n = 72.1 rev/s, T = 171.3 N -> C_T = 0.0798. Torque gives C_P = 2 pi Q / (rho n^2 D^5) = 33.6 / (1.225 x 4743 x 0.2569) = 0.0225 at 12S (Q 5.35 N m; corrected 2026-12-04, the earlier 0.0583 was an arithmetic slip), i.e. Q/T = 5.35 / 147.2 = 0.0364 m and a figure of merit of 0.73. The sheet is self-consistent and agrees with T-Motor's torque tables (heavy-lift-data.md, section 7); the generated blade's torque does NOT match it (model Q/T 0.0522 m, +44 percent), a known gap. The 0.088 sometimes quoted pairs the 14S thrust (17.5 kg) with the 12S rpm (4130) and is not a single operating point. The blade block is DERIVED, not measured: the generator's planform (shape assumed, no Hobbywing planform published) with every chord multiplied by 1.506 so the model's static C_T is 0.0751, the 12S row's value (re-derived 2026-12-04 once the BEMT solve converged on 30 inch props; the earlier factor 1.1746 was fitted against a solve that had not converged, and gave 0.0654 once it did). The scale is a fit to the PUBLISHED row, never the reverse: the sheet's 15.0 kg / 4132 rpm is untouched. mass_g 188 is PUBLISHED.",
       "blade": {
         "author": "Lothal, derived from Hobbywing data",
         "blades": 2,
@@ -566,6 +566,24 @@
         "material": "carbon fibre"
       },
       "source": "T-Motor HEP-L 36*12 (919.9 x 304.8 mm), one-piece straight prop, resin-based carbon composite with PMI foam core (https://uav-en.tmotor.com/2026/hep-l-series-carbon-fiber-prop_0430/1404.html). PUBLISHED: 'single propeller weighs about 106 g', limit thrust 35 kg (recommended max 28 kg), limit rpm 4220, recommended max rpm 3800, common range 1510-1980 rpm. The blade count is NOT stated on the page; 2 is ESTIMATED (one-piece straight prop). No C_T is published; the blade is generated from diameter, pitch and blades. This is the 36 in point of the 28-40 in range; no published 40 in prop was found, so 40 in stays open (the prop designer takes any size)."
+    },
+    {
+      "part_id": "prop_tmotor_g40x131",
+      "name": "T-Motor G40x13.1 carbon prop",
+      "category": "propeller",
+      "mass_g": 237.0,
+      "specs": {
+        "diameter_inches": 40.0,
+        "pitch_inches": 13.1,
+        "blades": 2
+      },
+      "catalog": {
+        "blade_count": "2-blade",
+        "diameter_class": "40\"",
+        "intended_use": "heavy lift",
+        "material": "carbon fibre"
+      },
+      "source": "T-Motor G40*13.1 (1016 x 332.7 mm), 2-blade integrated, CF+epoxy, glossy (https://store.tmotor.com/goods-493-G40%2A131+Prop-2PCSPAIR.html, raw table). PUBLISHED: 'Weight(Single Blade)|237g', 'Thrust Limitation|60kg', 'Optimum RPM|1000~2800 RPM/min'. AMBIGUOUS as on the other G props: carried as the mass of one 2-blade prop (474 g if the figure is per blade). DERIVED check that one prop is meant: Hobbywing's MFP 30x11 is 2 x 51.6 g = 103 g and T-Motor's G30x10.5 is 97 g under the same label, and 97 g x (40/30)^3 = 230 g against 237 g. No C_T, torque or blade geometry is published (open); the blade is generated from diameter, pitch and blades, so its torque carries the same large-prop polar excess as the other 30-36 inch props (see landingpage/docs/lothal/heavy-lift-data.md, section 7)."
     }
   ]
 }

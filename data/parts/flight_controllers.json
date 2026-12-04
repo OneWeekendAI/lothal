@@ -177,11 +177,11 @@
         "imu": "ICM-42688-P",
         "loop_rate_hz": 8000,
         "uart_range": [
-          6,
-          8
+          5,
+          5
         ]
       },
-      "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry. The uart_range port figure (6-8) is ESTIMATED and class-typical of a Cube-type module on a carrier, not a product's: no CubePilot sheet was read for the carrier's port count, and every build carries an editable override that replaces it."
+      "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry. The uart_range port figure is now PUBLISHED, not a range: ArduPilot's Cube Orange page (https://ardupilot.org/copter/docs/common-thecubeorange-overview.html, Interfaces) reads '5x general purpose serial ports, 2 with full flow control' (TELEM1, TELEM2, GPS1, GPS2 plus one more) on the standard carrier, so the port figure is 5-5; it replaced a 6-8 class-typical guess. The entry stays class-typical in everything else, and every build carries an editable override of the port count. NOTE: the Orange's real IMU is the ICM-20602 (same page: 'CubeOrange: - InvenSense ICM20602 IMU,ICM20948 IMU/MAG'); the gyro figures above are still the ICM-42688-P stand-in and the imu field is not the board's real one."
     },
     {
       "part_id": "fc_heavy_pixhawk_6x",
@@ -193,21 +193,21 @@
         "pattern": "30.5x30.5"
       },
       "specs": {
-        "gyro_sample_rate_hz": 8000.0,
+        "gyro_sample_rate_hz": 6400.0,
         "gyro_cutoff_hz": 150.0,
-        "gyro_noise_rad_s": 0.0044,
+        "gyro_noise_rad_s": 0.0053,
         "gyro_bias_rad_s": 0.0012
       },
       "catalog": {
         "processor": "H753",
-        "imu": "ICM-42688-P",
+        "imu": "ICM-45686",
         "loop_rate_hz": 8000,
         "uart_range": [
           4,
           8
         ]
       },
-      "source": "Holybro Pixhawk 6X (https://docs.px4.io/main/en/flight_controller/pixhawk6x.html). PUBLISHED: flight controller module 23 g, standard baseboard 51 g, STM32H753, 3x ICM-45686 (current Rev 8), 4 general purpose serial ports, 8 UART entries in the mapping table; module 38.8x31.8x14.6 mm, baseboard 52.4x103.4x16.7 mm. DERIVED: mass 74 g = 23 + 51 (module on the standard baseboard; the mini baseboard is 26.5 g). ESTIMATED: the 30.5x30.5 bolt pattern is the heavy frames' stack mount, the baseboard's real hole pattern was not read (the 52.4x103.4 board is not square); loop rate is a class figure. The gyro figures are COPIED from fc_h743_30x30 via fc_heavy_cube_orange (stand-in, no ICM-45686 noise figure was sourced). uart_range 4-8 spans the 4 general purpose ports to the 8 UART entries. CATALOG IMU FIELD: the real part is the ICM-45686, but the IMU noise table (custom_flight_controllers.gd IMU_DENSITY) has no sourced ICM-45686 density, so the field carries ICM-42688-P as the stand-in the gyro figures already copy; it is NOT the board's real IMU. The uart_range port figure is class-typical, not a product's."
+      "source": "Holybro Pixhawk 6X (https://docs.px4.io/main/en/flight_controller/pixhawk6x.html). PUBLISHED: flight controller module 23 g, standard baseboard 51 g, STM32H753, 3x ICM-45686 (current Rev 8), 4 general purpose serial ports, 8 UART entries in the mapping table; module 38.8x31.8x14.6 mm, baseboard 52.4x103.4x16.7 mm. DERIVED: mass 74 g = 23 + 51 (module on the standard baseboard; the mini baseboard is 26.5 g). ESTIMATED: the 30.5x30.5 bolt pattern is the heavy frames' stack mount, the baseboard's real hole pattern was not read (the 52.4x103.4 board is not square); loop rate is a class figure. GYRO NOISE, PUBLISHED + DERIVED (2026-12-04): the board's real IMU is the TDK ICM-45686, rate noise density 0.0038 deg/s/sqrt(Hz) at 10 Hz, 25 C, low-noise mode (TDK DS-000577 rev 1.0, Table 1, https://www.farnell.com/datasheets/4420393.pdf), maximum output data rate 6400 Hz in low-noise mode. gyro_sample_rate_hz is that published 6400 and gyro_noise_rad_s = 0.0038 x sqrt(6400) = 0.304 deg/s = 0.0053 rad/s, the catalogue's own formula. It replaces the ICM-42688-P stand-in (0.0044 at 8000 Hz). gyro_bias_rad_s 0.0012 is still a class-typical calibration residue, not a datasheet figure. The catalog imu field now names the real part, which the IMU noise table carries with its datasheet. uart_range 4-8 spans the 4 general purpose ports to the 8 UART entries. The uart_range port figure is class-typical, not a product's."
     }
   ]
 }
