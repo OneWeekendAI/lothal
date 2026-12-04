@@ -1,0 +1,19 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] any part mcp
+[time] any part mcp | 5.1
+[suite] any part mcp
+[PASS] add_part: a second battery lands in battery#2, as PartEdit.add does ()
+[PASS] add_part: the file's parts equal the UI session's selection ({ "battery#2": "battery_4s_1500", "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" } vs { "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "", "battery#2": "battery_4s_1500" })
+[PASS] add_part: the warnings equal PartEdit's (byte for byte) ()
+[PASS] remove_part: camera comes off, file equals the UI's selection ()
+[PASS] remove_part: a required part (battery) is removable and warns it cannot fly, same as the UI ()
+[FAIL] get_results: a drone with no battery still reports (never blocks), can_hover false ()
+[PASS] remove_part: the frame is refused with a reason (The frame is the drone; swap it instead of removing it.)
+[PASS] remove_part: an unknown slot is refused ()
+[PASS] remove_part: a stale revision is refused like every write ()
+[PASS] add_part: a removed battery goes back into the primary slot ()
+
+1/10 TESTS FAILED
+[runner] run_tests.gd reached the end of _init(); exiting 1

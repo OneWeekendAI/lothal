@@ -39,6 +39,10 @@ static func run() -> Array:
 	r.append(TestResult.new("remove_part: camera comes off, file equals the UI's selection",
 		rm["ok"] and ProjectContainer.open(path).project.parts == ui.selection, str(rm.get("error", ""))))
 	rev = String(rm["result"]["revision"])
+	# the second pack goes first (its pack would keep the drone flying), then the primary
+	var rm_2 := _call(core, "remove_part", {"project": id, "revision": rev, "slot": "battery#2"})
+	PartEdit.remove(ui, catalog, "battery#2")
+	rev = String(rm_2["result"]["revision"])
 	var rm_b := _call(core, "remove_part", {"project": id, "revision": rev, "slot": "battery"})
 	var ui_b := PartEdit.remove(ui, catalog, "battery")
 	r.append(TestResult.new("remove_part: a required part (battery) is removable and warns it cannot fly, same as the UI",
