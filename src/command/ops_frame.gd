@@ -1,0 +1,529 @@
+class_name OpsFrame
+extends RefCounted
+## The frame editor and the frame workbench (area A3). Registered like every area (see Ops for how to add one).
+##
+## TWO KINDS of frame, two families of op:
+##   * THE FITTED FRAME of a project (the Design Space frame editor: drill, pocket, fill, plate thickness, arm width,
+##     and the plan room's hand-over of its edited document): kind project ops on the DesignSession, so they sit on the
+##     undo history and sync back like every project op. Read the plates (and their indexes) with get_frame.
+##   * THE FRAME LIBRARY (the workbench: new from a layout / catalog frame / copy, add plate / arm / hardware / motor /
+##     stack mount / camera cage, cutting bit, round corners, countersinks, import SVG / DXF, save, delete): kind store
+##     ops on one drawn frame, named by `frame` (its library id). MCP loads the frame, edits it and saves it in one call.
+##     The workbench holds its open document in memory and passes it as OpCtx.frame_doc (+ frame_persist = false): the op
+##     then edits THAT object in place, and the room keeps its own undo and its own Save button (frame_save).
+##
+## Plate and hole numbers are indexes into the document (get_frame lists them).
+
+
+const DEFAULT_SLOT_WIDTH_MM := 4.0
+const NEW_PLATE_MM := 40.0
+const NEW_ARM_LENGTH_MM := 110.0
+const NEW_ARM_ROOT_MM := 16.0
+const NEW_ARM_TIP_MM := 12.0
+
+
+static func _a(type: String, description: String, required := false) -> Dictionary:
+	return {"type": type, "required": required, "description": description}
+
+
+static func _frame_arg() -> Dictionary:
+	return _a("string", "the drawn frame's library id (list_frames); the workbench passes its open document instead")
+
+
+static func _edit_def(name: String, description: String, args: Dictionary, fn: Callable, example: Dictionary) -> void:
+	var schema := {"frame": _frame_arg()}
+	schema.merge(args)
+	Ops.register({"name": name, "area": "frame", "kind": "store", "target": "none", "description": description,
+		"args": schema, "apply": fn, "parity": {"fixture": "frames", "frame_ui": "live", "args": example}})
+
+
+static func register() -> void:
+	# --- the fitted frame of a project (Design Space) ---
+	Ops.register({"name": "get_frame", "area": "frame", "kind": "read", "target": "project",
+		"description": "The fitted frame's editable drawing: plates (index, role, thickness, holes and pockets by index), whether it can be edited, and the drill sizes. Use the indexes with frame_drill / frame_pocket / frame_fill.",
+		"args": {}, "apply": OpsFrame._get_frame, "parity": {"fixture": "five", "args": {}}})
+	Ops.register({"name": "frame_drill", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Drill a round hole in a plate of the fitted frame (Drill tool). Refused with a reason when it is too near an edge or another cut.",
+		"args": {"plate": _a("integer", "plate index (get_frame)", true), "x_mm": _a("number", "plan x, mm", true), "y_mm": _a("number", "plan y, mm", true),
+			"d_mm": _a("number", "hole diameter, mm (FrameTools.DRILL_SIZES or any)", true)},
+		"apply": OpsFrame._drill, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "x_mm": "$FRAME_ARM_X", "y_mm": "$FRAME_ARM_Y", "d_mm": 3.0}}})
+	Ops.register({"name": "frame_pocket", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Cut a pocket in a plate of the fitted frame: shape rect (a and b are opposite corners; on an arm it runs along the arm) or slot (a to b, width slot_width_mm).",
+		"args": {"plate": _a("integer", "plate index", true), "shape": {"type": "string", "required": true, "description": "rect or slot", "enum": ["rect", "slot"]},
+			"a": _a("array", "[x, y] mm", true), "b": _a("array", "[x, y] mm", true), "slot_width_mm": _a("number", "slot width (default 4)")},
+		"apply": OpsFrame._pocket, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "shape": "rect", "a": "$FRAME_POCKET_A", "b": "$FRAME_POCKET_B"}}})
+	Ops.register({"name": "frame_fill", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Fill a hole or pocket of a fitted-frame plate back in (Fill tool).",
+		"args": {"plate": _a("integer", "plate index", true), "hole": _a("integer", "hole / pocket index on that plate", true)},
+		"apply": OpsFrame._fill, "parity": {"fixture": "five", "pre": [{"op": "frame_drill", "args": {"plate": "$FRAME_ARM", "x_mm": "$FRAME_ARM_X", "y_mm": "$FRAME_ARM_Y", "d_mm": 3.0}}],
+			"args": {"plate": "$FRAME_ARM", "hole": "$FRAME_HOLE"}}})
+	Ops.register({"name": "frame_set_plate_thickness", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Set a fitted-frame plate's thickness, mm (refused outside what the plate can be).",
+		"args": {"plate": _a("integer", "plate index", true), "thickness_mm": _a("number", "thickness, mm", true)},
+		"apply": OpsFrame._thickness, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "thickness_mm": 3.5}}})
+	Ops.register({"name": "frame_set_arm_width", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Set a fitted-frame arm's width as a multiple of the arm as drawn (FrameTools.ARM_WIDTH_MIN..MAX).",
+		"args": {"plate": _a("integer", "arm plate index", true), "scale": _a("number", "width multiple of the drawn arm", true)},
+		"apply": OpsFrame._arm_width, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "scale": 1.1}}})
+	Ops.register({"name": "adopt_frame_document", "area": "frame", "kind": "project", "target": "project", "syncs": true,
+		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan room does this as you draw). Refused if the frame is not the fitted one.",
+		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)")},
+		"apply": OpsFrame._adopt, "parity": {"fixture": "five", "args": {"frame": "$FRAME_DOC_MOVED"}}})
+
+	# --- the library of drawn frames (workbench) ---
+	Ops.register({"name": "list_frames", "area": "frame", "kind": "read", "target": "none",
+		"description": "The drawn frames in the library (id, name, plates) plus the generated layouts (ids) and the camera-cage classes and stack-mount patterns the add ops accept.",
+		"args": {}, "apply": OpsFrame._list, "parity": {"fixture": "frames", "args": {}}})
+	Ops.register({"name": "get_library_frame", "area": "frame", "kind": "read", "target": "none",
+		"description": "One drawn frame's whole document (plates, holes, motors, hardware, cutting bit) as the workbench holds it.",
+		"args": {"frame": _a("string", "library id", true)}, "apply": OpsFrame._get_library, "parity": {"fixture": "frames", "args": {"frame": "parity_frame"}}})
+	Ops.register({"name": "frame_new", "area": "frame", "kind": "store", "target": "none",
+		"description": "Make a new drawn frame and save it: from a generated layout (layout, e.g. quad_x), as a copy of a catalog frame (from_catalog part id) or of a library frame (from_frame), or blank. A copy loses the vendor's published mass.",
+		"args": {"layout": _a("string", "a layout id (list_frames)"), "from_catalog": _a("string", "a catalog frame part id"), "from_frame": _a("string", "a library frame id to copy"),
+			"name": _a("string", "its name")},
+		"apply": OpsFrame._new, "parity": {"fixture": "frames", "frame_ui": "created", "args": {"layout": "quad_x", "name": "Parity new"}}})
+	Ops.register({"name": "frame_save", "area": "frame", "kind": "store", "target": "none",
+		"description": "Save a drawn frame document into the library (the workbench's Save writes its open document). Over MCP pass the whole document; its id names the file.",
+		"args": {"document": _a("object", "an AirframeDocument dictionary")},
+		"apply": OpsFrame._save, "parity": {"fixture": "frames", "frame_ui": "doc_arg", "args": {"document": "$FRAME_DOC_MOVED"}}})
+	Ops.register({"name": "delete_frame", "area": "frame", "kind": "store", "target": "none",
+		"description": "Delete a drawn frame from the library (its file is removed). Not undoable.",
+		"args": {"frame": _a("string", "library id", true)},
+		"apply": OpsFrame._delete, "parity": {"fixture": "frames", "args": {"frame": "parity_frame"}}})
+	Ops.register({"name": "frame_import", "area": "frame", "kind": "store", "target": "none",
+		"description": "Read an SVG or DXF outline file into a drawn frame as plates (all or nothing; closed outlines only, inner loops become holes). Without `frame` it makes a new frame named after the file.",
+		"args": {"path": _a("string", "an .svg or .dxf file", true), "frame": _frame_arg()},
+		"apply": OpsFrame._import, "parity": {"fixture": "frames", "frame_ui": "live", "args": {"path": "$FRAME_SVG", "frame": "parity_frame"}}})
+	_edit_def("frame_add_plate", "Add a 40 mm square plate (bottom role) to a drawn frame.", {}, OpsFrame._add_plate, {"frame": "parity_frame"})
+	_edit_def("frame_add_arm", "Add an arm on the 45 degree diagonal, with a motor at its tip.", {}, OpsFrame._add_arm, {"frame": "parity_frame"})
+	_edit_def("frame_add_hardware", "Add an M3 standoff and its two screws, on a plate (its centroid and height) or at the origin.",
+		{"plate": _a("integer", "plate index (default: none, at the origin)")}, OpsFrame._add_hardware, {"frame": "parity_frame", "plate": 0})
+	_edit_def("frame_add_motor_mount", "Cut a motor's bolt pattern into a plate (at an arm's tip, else the plate's centre) and add the motor.",
+		{"plate": _a("integer", "plate index", true)}, OpsFrame._add_motor_mount, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
+	_edit_def("frame_add_stack_mount", "Cut a flight-controller stack pattern (e.g. 30.5x30.5, 20x20, 25.5x25.5) centred in a flat plate. Refused if it does not fit.",
+		{"plate": _a("integer", "plate index", true), "pattern": _a("string", "a stack pattern name (list_frames)", true)},
+		OpsFrame._add_stack_mount, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "pattern": "20x20"})
+	_edit_def("frame_add_camera_cage", "Add a camera cage (two upright side plates, pivot and tilt slot) for a camera class.",
+		{"size": _a("string", "a camera class id (list_frames: camera_sizes)", true)}, OpsFrame._add_cage, {"frame": "parity_frame", "size": "micro"})
+	_edit_def("frame_set_cutting_bit", "Set the cutting bit diameter the corner and gap checks assume, mm.",
+		{"diameter_mm": _a("number", "bit diameter, mm", true)}, OpsFrame._set_bit, {"frame": "parity_frame", "diameter_mm": 3.175})
+	_edit_def("frame_round_corners", "Round every inside corner the cutting bit cannot follow, on every plate, to the bit's radius.", {},
+		OpsFrame._round_corners, {"frame": "parity_frame"})
+	_edit_def("frame_toggle_countersinks", "Countersink a plate's round screw holes, or clear them if any already are.",
+		{"plate": _a("integer", "plate index", true)}, OpsFrame._countersinks, {"frame": "parity_frame", "plate": 0})
+	_edit_def("frame_duplicate_plate", "Copy a plate on top of itself, offset so it can be grabbed.",
+		{"plate": _a("integer", "plate index", true)}, OpsFrame._duplicate_plate, {"frame": "parity_frame", "plate": 0})
+	_edit_def("frame_replicate_arm", "Repeat an arm around the origin (count defaults to the frame layout's arm count, else 4).",
+		{"plate": _a("integer", "arm plate index", true), "count": _a("integer", "arms in all")},
+		OpsFrame._replicate, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
+	_edit_def("frame_delete_plate", "Delete a plate (an arm's tip motor goes with it).",
+		{"plate": _a("integer", "plate index", true)}, OpsFrame._delete_plate, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
+
+
+static func _fail(message: String, extra: Dictionary = {}) -> Dictionary:
+	var out := {"error": message}
+	out.merge(extra)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# The fitted frame (project ops)
+# ---------------------------------------------------------------------------
+
+static func _session(ctx: OpCtx) -> DesignSession:
+	return ctx.session_of() if ctx.session != null or ctx.project != null else null
+
+
+## A FrameTools verdict as an op result: the refusal's reason is the error; the verdict rides along as `_verdict`
+## (in-process) so the Design Space can show it exactly as before.
+static func _verdict(v: Dictionary, extra: Dictionary = {}) -> Dictionary:
+	var out := extra.duplicate()
+	out["_verdict"] = v
+	if not bool(v.get("ok", false)):
+		out["error"] = String(v.get("reason", "refused"))
+	return out
+
+
+static func _get_frame(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	var doc := s.frame_document()
+	if doc == null:
+		return {"editable": false, "plates": [], "reason": "this frame has no editable drawing here"}
+	var plates: Array = []
+	for i in doc.plates.size():
+		var p: Dictionary = doc.plates[i]
+		plates.append({"index": i, "role": String(p.get("role", "")), "thickness_mm": AirframeDocument.plate_thickness_mm(p),
+			"z_mm": AirframeDocument.plate_z_mm(p), "holes": AirframeDocument.plate_holes(p).size(),
+			"cuts": FrameTools.hole_names(p), "noun": FrameTools.plate_noun(p)})
+	return {"editable": s.frame_editable(), "id": doc.id, "name": doc.name, "plates": plates,
+		"drill_sizes_mm": FrameTools.DRILL_SIZES, "document": doc.to_dictionary()}
+
+
+static func _drill(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	return _verdict(s.drill(int(args["plate"]), Vector2(float(args["x_mm"]), float(args["y_mm"])), float(args["d_mm"])))
+
+
+static func _pocket(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	var doc := s.frame_document()
+	var index := int(args["plate"])
+	if doc == null or index < 0 or index >= doc.plates.size():
+		return _verdict(FrameTools.refuse("There is no plate %d on this frame." % index))
+	var a := _point(args["a"])
+	var b := _point(args["b"])
+	if not (is_finite(a.x) and is_finite(b.x)):
+		return _fail("a and b must be [x, y] numbers")
+	var plate: Dictionary = doc.plates[index]
+	var shape: PackedVector2Array
+	if String(args["shape"]) == "slot":
+		if a.distance_to(b) < 0.5:
+			return _verdict(FrameTools.refuse("Drag along the plate to draw the slot."))
+		shape = FrameTools.slot_pocket(a, b, float(args.get("slot_width_mm", DEFAULT_SLOT_WIDTH_MM)))
+	else:
+		var angle := 0.0
+		if String(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
+			var root := AirframeDocument.point_of(plate.get("root_point", [0, 0]))
+			var tip := AirframeDocument.point_of(plate.get("tip_point", [1, 0]))
+			angle = (tip - root).angle()
+		var d := (b - a).rotated(-angle).abs()
+		if d.x < 1.0 or d.y < 1.0:
+			return _verdict(FrameTools.refuse("Drag across the plate to size the pocket."))
+		shape = FrameTools.rect_pocket((a + b) * 0.5, d, angle)
+	return _verdict(s.pocket(index, shape))
+
+
+static func _point(v: Variant) -> Vector2:
+	if v is Array and (v as Array).size() == 2 and ((v as Array)[0] is float or (v as Array)[0] is int) and ((v as Array)[1] is float or (v as Array)[1] is int):
+		return Vector2(float(v[0]), float(v[1]))
+	return Vector2(INF, INF)
+
+
+static func _fill(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	return _verdict(s.fill(int(args["plate"]), int(args["hole"])))
+
+
+static func _thickness(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	return _verdict(s.set_plate_thickness(int(args["plate"]), float(args["thickness_mm"])))
+
+
+static func _arm_width(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	return _verdict(s.set_arm_width(int(args["plate"]), float(args["scale"])))
+
+
+static func _adopt(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	if not s.adopt_frame_document(args["frame"], bool(args.get("push_undo", true))):
+		return _fail("not adopted: the frame is not the fitted, editable one, or it has no plates")
+	return {"adopted": true}
+
+
+# ---------------------------------------------------------------------------
+# The library (workbench)
+# ---------------------------------------------------------------------------
+
+static func _list(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+	var cages: Array = []
+	for c in CameraCage.SIZES:
+		cages.append(String(c["id"]))
+	return {"frames": FrameLibrary.entries(ctx.frames_dir).map(func(e): return {"id": e["id"], "name": e["name"], "author": e["author"], "plates": e["plates"]}),
+		"layouts": Array(FrameLayouts.ids()), "camera_sizes": cages, "stack_patterns": AirframeDocument.STACK_MOUNT_PATTERNS}
+
+
+static func _load(ctx: OpCtx, id: String) -> AirframeDocument:
+	var path := FrameLibrary.path_for(id, ctx.frames_dir)
+	if id == "" or not FileAccess.file_exists(path):
+		return null
+	var doc := FrameLibrary.load_frame(path)
+	return doc if doc.plates.size() > 0 or doc.id != "" else null
+
+
+static func _get_library(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var doc := _load(ctx, String(args["frame"]))
+	if doc == null:
+		return _fail("no drawn frame \"%s\" (list_frames)" % String(args["frame"]))
+	return {"id": doc.id, "name": doc.name, "document": doc.to_dictionary()}
+
+
+## Saves a created document unless the workbench holds it (frame_persist false).
+static func _created(ctx: OpCtx, doc: AirframeDocument) -> Dictionary:
+	if ctx.frame_persist and not FrameLibrary.save(doc, ctx.frames_dir):
+		return _fail("COULD NOT SAVE %s in %s" % [doc.name, ctx.frames_dir])
+	return {"id": doc.id, "name": doc.name, "plates": doc.plates.size(), "_document": doc}
+
+
+static func _new(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var doc: AirframeDocument
+	if String(args.get("layout", "")) != "":
+		if not FrameLayouts.ids().has(String(args["layout"])):
+			return _fail("unknown layout \"%s\" (known: %s)" % [args["layout"], ", ".join(FrameLayouts.ids())])
+		doc = FrameLayouts.build(String(args["layout"]))
+	elif String(args.get("from_catalog", "")) != "":
+		var part := ctx.get_catalog().get_part(String(args["from_catalog"]))
+		if part.is_empty() or String(part.get("category", "frame")) != "frame":
+			return _fail("\"%s\" is not a catalog frame" % String(args["from_catalog"]))
+		var preset := AirframeDocument.from_catalog_frame(part)
+		doc = FrameLibrary.duplicate_of(preset, "%s (copy)" % preset.name)
+	elif String(args.get("from_frame", "")) != "":
+		var source := _load(ctx, String(args["from_frame"]))
+		if source == null:
+			return _fail("no drawn frame \"%s\" (list_frames)" % String(args["from_frame"]))
+		doc = FrameLibrary.duplicate_of(source, "%s (copy)" % source.name)
+	else:
+		doc = FrameEdits.new_frame("Untitled frame")
+	if String(args.get("name", "")) != "":
+		doc.name = String(args["name"])
+	return _created(ctx, doc)
+
+
+static func _save(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var doc: AirframeDocument = ctx.frame_doc
+	if doc == null:
+		if not args.has("document"):
+			return _fail("pass `document` (the whole frame document)")
+		doc = AirframeDocument.from_dictionary(args["document"])
+	if doc.id == "":
+		return _fail("the document has no id")
+	if not FrameLibrary.save(doc, ctx.frames_dir):
+		return _fail("COULD NOT SAVE %s in %s" % [doc.name, ctx.frames_dir])
+	return {"id": doc.id, "name": doc.name, "plates": doc.plates.size()}
+
+
+static func _delete(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	if not FrameLibrary.delete(String(args["frame"]), ctx.frames_dir):
+		return _fail("no drawn frame \"%s\" to delete (list_frames)" % String(args["frame"]))
+	return {"deleted": String(args["frame"])}
+
+
+## Runs `edit` (doc -> result Dictionary or {"error"}) on the workbench's open document, or on the library frame
+## `args.frame`, saved after a successful edit. A refused edit leaves the file untouched.
+static func _on_doc(ctx: OpCtx, args: Dictionary, edit: Callable) -> Dictionary:
+	var live := ctx.frame_doc != null
+	var doc: AirframeDocument = ctx.frame_doc
+	if not live:
+		if String(args.get("frame", "")) == "":
+			return _fail("pass `frame` (a drawn frame's id, list_frames)")
+		doc = _load(ctx, String(args["frame"]))
+		if doc == null:
+			return _fail("no drawn frame \"%s\" (list_frames)" % String(args["frame"]))
+	var out: Dictionary = edit.call(doc)
+	if out.has("error"):
+		return out
+	if not live and not FrameLibrary.save(doc, ctx.frames_dir):
+		return _fail("COULD NOT SAVE %s in %s" % [doc.name, ctx.frames_dir])
+	out["id"] = doc.id
+	out["plates"] = doc.plates.size()
+	return out
+
+
+static func _plate_ok(doc: AirframeDocument, index: int) -> bool:
+	return index >= 0 and index < doc.plates.size()
+
+
+static func _no_plate(index: int) -> Dictionary:
+	return _fail("there is no plate %d on this frame" % index)
+
+
+static func _import(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var result := FrameImport.read_file(String(args["path"]))
+	if String(result["error"]) != "":
+		return _fail(String(result["error"]))
+	if ctx.frame_doc == null and String(args.get("frame", "")) == "":
+		var fresh := FrameEdits.new_frame(String(args["path"]).get_file().get_basename())
+		var made := FrameImport.into_document(fresh, result["loops"])
+		if int(made["count"]) == 0:
+			return _fail("Nothing in %s was a closed outline big enough to be a part." % String(args["path"]).get_file())
+		fresh.revision = "drawn" if FrameLayouts.layout_id_of(fresh) != "" else fresh.revision
+		var out := _created(ctx, fresh)
+		if out.has("error"):
+			return out
+		out.merge({"imported": int(made["count"]), "first_plate": int(made["first_index"]), "span_mm": [made["span_mm"].x, made["span_mm"].y], "note": String(result["note"])})
+		return out
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var added := FrameImport.into_document(doc, result["loops"])
+		if int(added["count"]) == 0:
+			return _fail("Nothing in %s was a closed outline big enough to be a part." % String(args["path"]).get_file())
+		_hand_edited(doc)
+		var span: Vector2 = added["span_mm"]
+		return {"imported": int(added["count"]), "first_plate": int(added["first_index"]), "span_mm": [span.x, span.y], "note": String(result["note"])})
+
+
+## A hand edit clears the generated-layout tag (frame_workbench.mark_hand_edited's rule).
+static func _hand_edited(doc: AirframeDocument) -> void:
+	if FrameLayouts.layout_id_of(doc) != "":
+		doc.revision = "drawn"
+
+
+static func _add_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := FrameEdits.add_rectangle(doc, Vector2.ZERO, NEW_PLATE_MM, NEW_PLATE_MM, FrameEdits.DEFAULT_PLATE_THICKNESS_MM, 0.0, AirframeDocument.ROLE_BOTTOM)
+		return {"plate": index})
+
+
+static func _add_arm(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := FrameEdits.add_arm(doc, 45.0, NEW_ARM_LENGTH_MM, NEW_ARM_ROOT_MM, NEW_ARM_TIP_MM, FrameEdits.DEFAULT_ARM_THICKNESS_MM)
+		return {"plate": index})
+
+
+static func _add_hardware(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var at := Vector2.ZERO
+		var base_z := 0.0
+		var thickness := FrameEdits.DEFAULT_PLATE_THICKNESS_MM
+		if args.has("plate"):
+			if not _plate_ok(doc, int(args["plate"])):
+				return _no_plate(int(args["plate"]))
+			var plate: Dictionary = doc.plates[int(args["plate"])]
+			at = PolygonProps.centroid(AirframeDocument.plate_outline(plate))
+			base_z = AirframeDocument.plate_z_mm(plate)
+			thickness = AirframeDocument.plate_thickness_mm(plate)
+		var length := float(FrameLayouts.DEFAULTS["standoff_len_mm"])
+		if FrameEdits.add_hardware(doc, at, length, base_z, thickness) < 0:
+			return _fail("Could not add hardware to this frame.")
+		return {"standoff_len_mm": length})
+
+
+static func _add_motor_mount(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		if not _plate_ok(doc, index):
+			return _no_plate(index)
+		var plate: Dictionary = doc.plates[index]
+		var centre := PolygonProps.centroid(AirframeDocument.plate_outline(plate))
+		var angle := 0.0
+		var tip := AirframeDocument.point_of(plate.get("tip_point", [INF, INF]))
+		if is_finite(tip.x):
+			var root := AirframeDocument.point_of(plate.get("root_point", [0.0, 0.0]))
+			centre = tip
+			angle = rad_to_deg((tip - root).angle())
+		var pitch := float(FrameLayouts.DEFAULTS["motor_pitch_mm"])
+		var motor := FrameEdits.add_motor_mount(doc, index, centre, pitch, angle)
+		if motor < 0:
+			return _fail("A %.0f mm bolt pattern does not fit inside that plate." % pitch)
+		_hand_edited(doc)
+		return {"motor": motor, "spin_balance": FrameEdits.spin_balance(doc)})
+
+
+static func _add_stack_mount(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		var pattern := String(args["pattern"])
+		if not _plate_ok(doc, index):
+			return _fail("Select the plate the stack bolts to first.")
+		if AirframeDocument.stack_mount_spec(pattern).is_empty():
+			return _fail("unknown stack pattern \"%s\" (known: %s)" % [pattern, ", ".join(PackedStringArray(AirframeDocument.STACK_MOUNT_PATTERNS))])
+		var plate: Dictionary = doc.plates[index]
+		if AirframeDocument.is_upright(plate):
+			return _fail("A stack bolts to a flat plate, not to an upright side plate.")
+		var centre := PolygonProps.centroid(AirframeDocument.plate_outline(plate))
+		if not FrameEdits.stack_mount_fits(doc, index, centre, pattern):
+			return _fail("A %s stack pattern does not fit inside that plate." % pattern)
+		FrameEdits.add_stack_mount(doc, index, centre, pattern)
+		_hand_edited(doc)
+		return {"pattern": pattern})
+
+
+static func _add_cage(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var width := CameraCage.size_width_mm(String(args["size"]), ctx.get_catalog())
+		if width <= 0.0:
+			return _fail("No camera class called %s." % String(args["size"]))
+		var added := FrameEdits.add_camera_cage(doc, width)
+		if added.is_empty():
+			return _fail("could not add a camera cage")
+		_hand_edited(doc)
+		return {"plates_added": added, "camera_width_mm": width})
+
+
+static func _set_bit(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		if not FrameEdits.set_cutting_bit(doc, float(args["diameter_mm"])):
+			return _fail("the bit diameter must be positive")
+		return {"cutting_bit_mm": doc.cutting_bit_mm})
+
+
+static func _round_corners(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var probe := AirframeDocument.from_dictionary(doc.to_dictionary())
+		var would := 0
+		for index in probe.plates.size():
+			would += FrameEdits.round_tight_corners(probe, index)
+		if would == 0:
+			return _fail("No inside corner is tighter than the %.2f mm bit." % doc.cutting_bit_mm)
+		var rounded := 0
+		for index in doc.plates.size():
+			rounded += FrameEdits.round_tight_corners(doc, index)
+		_hand_edited(doc)
+		return {"rounded": rounded})
+
+
+static func _countersinks(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		if not _plate_ok(doc, index):
+			return _no_plate(index)
+		var plate: Dictionary = doc.plates[index]
+		var any := not (plate.get(AirframeDocument.PLATE_COUNTERSUNK_HOLES, []) as Array).is_empty()
+		var changed := FrameEdits.set_plate_screw_holes_countersunk(doc, index, not any)
+		return {"changed": changed, "cleared": any})
+
+
+static func _duplicate_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var source := int(args["plate"])
+		if not _plate_ok(doc, source):
+			return _no_plate(source)
+		doc.plates.append((doc.plates[source] as Dictionary).duplicate(true))
+		var index := doc.plates.size() - 1
+		FrameEdits.move_plate(doc, index, Vector2(NEW_PLATE_MM * 0.25, NEW_PLATE_MM * 0.25))
+		return {"plate": index})
+
+
+static func _replicate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		if not _plate_ok(doc, index):
+			return _no_plate(index)
+		var count := 4
+		var entry := FrameLayouts.template(FrameLayouts.layout_id_of(doc))
+		if not entry.is_empty():
+			count = (entry["arms"] as Array).size()
+		if args.has("count"):
+			count = int(args["count"])
+		if count < 2 or count > 12:
+			return _fail("count must be between 2 and 12")
+		FrameEdits.replicate_radially(doc, index, count)
+		return {"count": count})
+
+
+static func _delete_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		if not _plate_ok(doc, index):
+			return _no_plate(index)
+		var plate: Dictionary = doc.plates[index]
+		var tip := AirframeDocument.point_of(plate.get("tip_point", [INF, INF]))
+		if is_finite(tip.x):
+			for m in range(doc.motors.size() - 1, -1, -1):
+				if AirframeDocument.point_of((doc.motors[m] as Dictionary).get("position_mm", [0, 0])).distance_to(tip) < 0.001:
+					doc.motors.remove_at(m)
+		doc.plates.remove_at(index)
+		return {"deleted": index})

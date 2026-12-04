@@ -59,6 +59,7 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 	# --- path B: MCP ---
 	var core := McpCore.new(b["builds"], b["parts"])
 	core.tunes_path = b["dir"] + "/tunes.json"
+	core.frames_dir = b["dir"] + "/frames"
 	# The steps that give the op something to act on (an undo needs a swap before it) run first through the same core,
 	# one call each, as an agent would: this is also what proves the server keeps undo history between calls.
 	for step in pre:
@@ -105,17 +106,49 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 # Path A
 # ---------------------------------------------------------------------------
 
+static func parity_mode(def: Dictionary) -> String:
+	return String((def["parity"] as Dictionary).get("frame_ui", ""))
+
+
+## The workbench's way: it holds the open document (OpCtx.frame_doc) and edits it in place, then Save writes it.
+static func _frame_ui(def: Dictionary, ctx: OpCtx, args: Dictionary) -> Dictionary:
+	ctx.frame_persist = false
+	var out: Dictionary
+	match parity_mode(def):
+		"live":
+			if args.has("frame"):
+				ctx.frame_doc = FrameLibrary.load_frame(FrameLibrary.path_for(String(args["frame"]), ctx.frames_dir))
+			out = Ops.run(def["name"], ctx, args)
+		"created":
+			out = Ops.run(def["name"], ctx, args)
+			if out["ok"]:
+				ctx.frame_doc = out["_document"]
+		"doc_arg":
+			ctx.frame_doc = AirframeDocument.from_dictionary(args["document"])
+			out = Ops.run(def["name"], ctx, {})
+	if out["ok"] and def["name"] != "frame_save":
+		var saved := Ops.run("frame_save", ctx, {})
+		if not saved["ok"]:
+			return saved
+	return out
+
+
 static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Array = []) -> Dictionary:
 	var op_name: String = def["name"]
 	var catalog := PartsCatalog.load_with_custom(w["parts"])
 	match String(def["target"]):
 		"none":
-			return Ops.run(op_name, OpCtx.for_file("", w["builds"], w["parts"], catalog, false), args)
+			var plain := OpCtx.for_file("", w["builds"], w["parts"], catalog, false)
+			plain.frames_dir = w["dir"] + "/frames"
+			if parity_mode(def) != "":
+				return _frame_ui(def, plain, args)
+			return Ops.run(op_name, plain, args)
 		"file":
 			return Ops.run_on_file(op_name, OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog, false), args)
 	# A project: the UI holds a live session over the project; Ops.run copies it back; the container is written.
 	var ctx := OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog)
 	ctx.tunes_path = w["dir"] + "/tunes.json"
+	ctx.frames_dir = w["dir"] + "/frames"
 	ctx.session = DesignSession.from_project(ctx.project)
 	for step in pre:
 		var done: Dictionary = Ops.run(String(step["op"]), ctx, _resolve(step["args"], w))
@@ -137,9 +170,18 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 	_rm(dir)
 	DirAccess.make_dir_recursive_absolute(dir + "/builds")
 	var w := {"dir": dir, "builds": dir + "/builds", "parts": dir + "/parts.json", "fixture_path": ""}
-	if fixture == "quad" or fixture == "heavy_loaded" or fixture == "trashed" or fixture == "versioned":
+	if fixture == "frames":   # one drawn frame in the library, under a fixed id
+		var drawn := FrameLayouts.build("quad_x")
+		drawn.id = "parity_frame"
+		drawn.name = "Parity frame"
+		drawn.cutting_bit_mm = 6.0   # a fat bit, and an L-shaped plate whose inside corner it cannot follow
+		drawn.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 10), Vector2(10, 10), Vector2(10, 40), Vector2(0, 40)]), [], 2.0, 0.0, AirframeDocument.ROLE_BOTTOM))
+		assert(FrameLibrary.save(drawn, dir + "/frames"))
+		w["frame_doc"] = drawn
+	if fixture == "quad" or fixture == "five" or fixture == "heavy_loaded" or fixture == "trashed" or fixture == "versioned":
 		ProjectLibrary.root = w["builds"]
-		var project := ProjectLibrary.starting_project("Parity quad") if fixture == "quad" else DroneClass.starting_project("heavy_lift_x8", "Parity heavy")
+		var project := ProjectLibrary.starting_project("Parity quad") if fixture == "quad" \
+			else (DroneClass.starting_project("five_inch", "Parity five") if fixture == "five" else DroneClass.starting_project("heavy_lift_x8", "Parity heavy"))
 		project.project_id = FIXTURE_ID
 		if fixture == "heavy_loaded":   # an overloaded heavy-lift, so there is something to suggest
 			project.payload = {"kind": "payload_custom", "mass_g": 22000.0}
@@ -188,6 +230,8 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 			"$PRINTED_PART":
 				var build := DesignSession.from_project(ProjectContainer.open(w["fixture_path"]).project).build(catalog)
 				return String(PrintedParts.for_build(build)[0]["id"])
+			"$FRAME_ARM", "$FRAME_ARM_X", "$FRAME_ARM_Y", "$FRAME_HOLE", "$FRAME_POCKET_A", "$FRAME_POCKET_B", "$FRAME_BOTTOM", "$FRAME_DOC_MOVED", "$FRAME_SVG":
+				return _frame_placeholder(String(value), w, catalog)
 			"$VERSION_ID":
 				return String(ProjectContainer.open(w["fixture_path"]).project.versions[0]["version_id"])
 			"$FIRST_SUGGESTION":
@@ -197,18 +241,64 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 	return value
 
 
+## Frame placeholders: the world's frame document (a library frame, or the project's fitted frame) and a point on its first arm.
+static func _frame_placeholder(key: String, w: Dictionary, _catalog: PartsCatalog) -> Variant:
+	var doc: AirframeDocument = w.get("frame_doc", null)
+	if doc == null and w["fixture_path"] != "":
+		doc = DesignSession.from_project(ProjectContainer.open(w["fixture_path"]).project).frame_document()
+	if doc == null:
+		return -1
+	var arm := -1
+	var bottom := -1
+	for i in doc.plates.size():
+		var role := String((doc.plates[i] as Dictionary).get("role", ""))
+		if role == AirframeDocument.ROLE_ARM and arm < 0:
+			arm = i
+		if role == AirframeDocument.ROLE_BOTTOM and bottom < 0:
+			bottom = i
+	var plate: Dictionary = doc.plates[maxi(arm, 0)]
+	var root := AirframeDocument.point_of(plate.get("root_point", [0, 0]))
+	var tip := AirframeDocument.point_of(plate.get("tip_point", [1, 0]))
+	var mid := tip.normalized() * 91.0 if doc.id != "parity_frame" else root.lerp(tip, 0.55)
+	var angle := (tip - root).angle()
+	match key:
+		"$FRAME_ARM": return arm
+		"$FRAME_BOTTOM": return bottom
+		"$FRAME_ARM_X": return mid.x
+		"$FRAME_ARM_Y": return mid.y
+		"$FRAME_HOLE": return AirframeDocument.plate_holes(plate).size()
+		"$FRAME_POCKET_A": return [(mid + Vector2(-4, -2).rotated(angle)).x, (mid + Vector2(-4, -2).rotated(angle)).y]
+		"$FRAME_POCKET_B": return [(mid + Vector2(4, 2).rotated(angle)).x, (mid + Vector2(4, 2).rotated(angle)).y]
+		"$FRAME_DOC_MOVED":
+			var moved := AirframeDocument.from_dictionary(doc.to_dictionary())
+			moved.name = "Parity edited"
+			FrameEdits.set_thickness(moved, maxi(arm, 0), AirframeDocument.plate_thickness_mm(plate) + 0.5)
+			return moved.to_dictionary()
+		"$FRAME_SVG":
+			var svg: String = w["dir"] + "/in.svg"
+			var f := FileAccess.open(svg, FileAccess.WRITE)
+			f.store_string('<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 60 40"><rect x="5" y="5" width="50" height="30"/></svg>')
+			f.close()
+			return svg
+	return -1
+
+
 # ---------------------------------------------------------------------------
 # Comparison helpers
 # ---------------------------------------------------------------------------
 
 ## JSON text with the two scratch dirs and the fresh project id unified.
 static func _normal(value: Variant, w: Dictionary, _unused: String) -> String:
-	var text := _same_ids(JSON.stringify(_drop_clock(value), "", true))
+	var text := _frame_ids(_same_ids(JSON.stringify(_drop_clock(value), "", true)))
 	text = text.replace(w["dir"], "<DIR>")
 	for f in DirAccess.get_files_at(w["builds"]):
 		if f.ends_with(".lothal") and f.get_basename() != FIXTURE_ID:
 			text = text.replace(f.get_basename(), "<ID>")
 	return text
+
+
+static func _frame_ids(text: String) -> String:
+	return RegEx.create_from_string("frame_\\d+").sub(text, "frame_<N>", true)
 
 
 ## Version ids are random by design (ProjectSchema.new_id): two worlds saving "the same" version differ only there.
@@ -241,6 +331,8 @@ static func _files(w: Dictionary) -> Dictionary:
 				out[name] = _members("%s/%s" % [dir, f], _new_id(w))
 	for f in DirAccess.get_files_at(String(w["builds"]) + "/out"):   # what an export op wrote at an agent-given path
 		out["out/" + f] = FileAccess.get_file_as_string("%s/out/%s" % [w["builds"], f])
+	for f in DirAccess.get_files_at(String(w["dir"]) + "/frames"):   # the drawn-frame library (ids made from the clock are unified)
+		out["frames/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/frames/%s" % [w["dir"], f]))
 	if FileAccess.file_exists(w["dir"] + "/tunes.json"):
 		out["tunes.json"] = FileAccess.get_file_as_string(w["dir"] + "/tunes.json")
 	if FileAccess.file_exists(w["parts"]):

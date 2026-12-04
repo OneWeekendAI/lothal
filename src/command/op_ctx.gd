@@ -20,6 +20,14 @@ var parts_path: String = CustomParts.SAVE_PATH
 var root: String = ProjectLibrary.DIR
 ## The builder's saved PID tunes (PidTunes.SAVE_PATH by default).
 var tunes_path: String = PidTunes.SAVE_PATH
+## The drawn-frame library folder (FrameLibrary.DIRECTORY by default).
+var frames_dir: String = FrameLibrary.DIRECTORY
+## The frame workbench's OPEN document, when the UI holds one: the frame_* ops then edit it in place (the room keeps
+## its own undo and decides when to save) instead of loading / saving a library frame by id as MCP does.
+var frame_doc: AirframeDocument
+## UI only: false when the room holds the new document itself (New / a layout / Open as copy); the creating ops then
+## return it in `_document` and write nothing. MCP always persists.
+var frame_persist := true
 var path := ""
 var id := ""
 var container: ProjectContainer

@@ -45,6 +45,8 @@ var root: String
 var parts_path: String
 ## The saved PID tunes file (the app's own by default; tests point it at a scratch file).
 var tunes_path: String = PidTunes.SAVE_PATH
+## The drawn-frame library folder (the app's own by default).
+var frames_dir: String = FrameLibrary.DIRECTORY
 
 var _catalog: PartsCatalog
 ## Undo history across calls: path -> {revision, session}. The session each project edit used, valid only while the
@@ -178,6 +180,7 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 		if def["kind"] == "project" and def["target"] == "project":
 			_attach_history(ctx)
 	ctx.tunes_path = tunes_path
+	ctx.frames_dir = frames_dir
 	var reply := Ops.run_on_file(op_name, ctx, op_args)
 	if reply["ok"] and def["kind"] == "project" and def["target"] == "project":
 		_keep_history(ctx, def)

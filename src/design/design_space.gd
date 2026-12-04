@@ -1929,7 +1929,7 @@ func drill_at(ndc: Vector2) -> Dictionary:
 	var hit := plate_hit(ndc)
 	if not hit.has("plate"):
 		return _frame_result(FrameTools.refuse("Drill on a plate or an arm."))
-	return _frame_result(session.drill(int(hit["plate"]), hit["point_mm"], drill_d_mm))
+	return _frame_result(_frame_op("frame_drill", {"plate": int(hit["plate"]), "x_mm": hit["point_mm"].x, "y_mm": hit["point_mm"].y, "d_mm": drill_d_mm}))
 
 
 ## Fill: the hole or pocket under `ndc` back in.
@@ -1937,7 +1937,7 @@ func fill_at(ndc: Vector2) -> Dictionary:
 	var hit := plate_hit(ndc)
 	if int(hit.get("hole", -1)) < 0:
 		return _frame_result(FrameTools.refuse("Click a hole or a pocket to fill it."))
-	return _frame_result(session.fill(int(hit["plate"]), int(hit["hole"])))
+	return _frame_result(_frame_op("frame_fill", {"plate": int(hit["plate"]), "hole": int(hit["hole"])}))
 
 
 ## The Fill button: fills the selected hole or pocket at once; with anything else selected, arms the
@@ -1947,7 +1947,7 @@ func fill_selected() -> Dictionary:
 	if p.size() >= 4 and p[0] == "frame" and p[1] in ["hole", "pocket"]:
 		var at := session.hole_of_proxy("pick_%s_%s_%s" % [p[1], p[2], p[3]])
 		if at.x >= 0:
-			return _frame_result(session.fill(at.x, at.y))
+			return _frame_result(_frame_op("frame_fill", {"plate": at.x, "hole": at.y}))
 	set_frame_tool("fill")
 	return {}
 
@@ -1974,32 +1974,22 @@ func pocket_between(ndc_a: Vector2, ndc_b: Vector2) -> Dictionary:
 ## The pocket a drag from `a` to `b` (plan mm) on plate `plate_index` cuts. The seam both the drag
 ## and the tests call.
 func pocket_from_to(plate_index: int, a: Vector2, b: Vector2) -> Dictionary:
-	var doc := session.frame_document()
-	var plate: Dictionary = doc.plates[plate_index]
-	var shape: PackedVector2Array
-	if pocket_shape == "slot":
-		if a.distance_to(b) < 0.5:
-			return _frame_result(FrameTools.refuse("Drag along the plate to draw the slot."))
-		shape = FrameTools.slot_pocket(a, b, POCKET_SLOT_WIDTH_MM)
-	else:
-		var angle := 0.0
-		if String(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
-			var root := AirframeDocument.point_of(plate.get("root_point", [0, 0]))
-			var tip := AirframeDocument.point_of(plate.get("tip_point", [1, 0]))
-			angle = (tip - root).angle()
-		var d := (b - a).rotated(-angle).abs()
-		if d.x < 1.0 or d.y < 1.0:
-			return _frame_result(FrameTools.refuse("Drag across the plate to size the pocket."))
-		shape = FrameTools.rect_pocket((a + b) * 0.5, d, angle)
-	return _frame_result(session.pocket(plate_index, shape))
+	return _frame_result(_frame_op("frame_pocket", {"plate": plate_index, "shape": pocket_shape, "a": [a.x, a.y], "b": [b.x, b.y],
+		"slot_width_mm": POCKET_SLOT_WIDTH_MM}))
 
 
 func set_plate_thickness(mm: float) -> Dictionary:
-	return _frame_result(session.set_plate_thickness(selected_plate(), mm))
+	return _frame_result(_frame_op("frame_set_plate_thickness", {"plate": selected_plate(), "thickness_mm": mm}))
 
 
 func set_arm_width(width_scale: float) -> Dictionary:
-	return _frame_result(session.set_arm_width(selected_plate(), width_scale))
+	return _frame_result(_frame_op("frame_set_arm_width", {"plate": selected_plate(), "scale": width_scale}))
+
+
+## One frame edit through the command layer (the same op MCP runs); its FrameTools verdict, as the tool row shows it.
+func _frame_op(op_name: String, args: Dictionary) -> Dictionary:
+	var out := Ops.run(op_name, op_ctx(), args)
+	return out["_verdict"] if out.has("_verdict") else {"ok": false, "reason": String(out.get("error", "refused"))}
 
 
 ## After a frame op: an applied edit moves everything (`_after_change`, which redraws the edited

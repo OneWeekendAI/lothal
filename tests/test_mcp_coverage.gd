@@ -35,6 +35,11 @@ const BANNED := [
 		"allow": ["src/ui/design_app.gd"]},   # the Lab Printed room exports into the drone file's printed/ members from the Lab's open-harness build: not routed yet (reported in the tracker)
 	{"pat": "\\b_?tunes\\.(remember|forget)\\(", "what": "saving or forgetting a PID tune",
 		"allow": []},
+	{"pat": "\\bsession\\.(drill|pocket|fill|set_plate_thickness|set_arm_width|adopt_frame_document)\\(", "what": "a frame-editor edit on a session", "allow": []},
+	{"pat": "FrameLibrary\\.(save|delete)\\(", "what": "saving or deleting a drawn frame", "allow": []},
+	{"pat": "FrameEdits\\.(add_|round_tight_corners|set_cutting_bit|set_plate_screw_holes_countersunk|replicate_radially)", "what": "a workbench frame edit",
+		"allow": ["src/airframe/"]},   # the layouts / library build documents from these
+	{"pat": "FrameImport\\.into_document\\(", "what": "importing an SVG / DXF outline into a frame", "allow": []},
 	{"pat": "\\bpid_tunes\\.(remember|forget|save)\\(", "what": "the Lab bench saving a PID tune",
 		"allow": ["src/lab/lab_screen.gd"]},   # the Lab bench has no project; tests/test_pid_tunes.gd pins it as the only writer outside the ops
 ]

@@ -31,8 +31,8 @@ const EXTENSION := ".frame.json"
 ## Where one frame lives. Derived from the document id rather than from its name, because a name is
 ## something a builder changes and a filename that follows it would orphan the old file on every
 ## rename.
-static func path_for(document_id: String) -> String:
-	return "%s/%s%s" % [DIRECTORY, _safe(document_id), EXTENSION]
+static func path_for(document_id: String, dir: String = DIRECTORY) -> String:
+	return "%s/%s%s" % [dir, _safe(document_id), EXTENSION]
 
 
 ## Every drawn frame on the shelf: `{id, name, author, path, plates, published_mass_g}`, sorted by
@@ -42,15 +42,15 @@ static func path_for(document_id: String) -> String:
 ## index file beside the frames, and an index is a second source of truth that goes stale the moment
 ## anybody copies a frame in by hand. A builder with a hundred frames is not a case worth breaking
 ## that for.
-static func entries() -> Array:
+static func entries(dir: String = DIRECTORY) -> Array:
 	var out: Array = []
-	var directory := DirAccess.open(DIRECTORY)
+	var directory := DirAccess.open(dir)
 	if directory == null:
 		return out
 	for file_name in directory.get_files():
 		if not file_name.ends_with(EXTENSION):
 			continue
-		var path := "%s/%s" % [DIRECTORY, file_name]
+		var path := "%s/%s" % [dir, file_name]
 		var document := AirframeDocument.load_from(path)
 		# A file that will not parse loads as an empty document (json_store.gd's first rule). It is
 		# LISTED anyway, named by its filename, rather than vanishing: a frame somebody spent an
@@ -71,14 +71,14 @@ static func entries() -> Array:
 
 ## Writes a frame, creating the directory on first use. Returns false rather than throwing, so a
 ## caller can tell the builder their frame is not saved instead of assuming it is.
-static func save(document: AirframeDocument) -> bool:
+static func save(document: AirframeDocument, dir: String = DIRECTORY) -> bool:
 	if document == null or document.id == "":
 		return false
-	if not DirAccess.dir_exists_absolute(DIRECTORY):
-		var error := DirAccess.make_dir_recursive_absolute(DIRECTORY)
+	if not DirAccess.dir_exists_absolute(dir):
+		var error := DirAccess.make_dir_recursive_absolute(dir)
 		if error != OK:
 			return false
-	return document.save_to(path_for(document.id))
+	return document.save_to(path_for(document.id, dir))
 
 
 static func load_frame(path: String) -> AirframeDocument:
@@ -103,8 +103,8 @@ static func duplicate_of(source: AirframeDocument, new_name: String) -> Airframe
 	return copy
 
 
-static func delete(document_id: String) -> bool:
-	var path := path_for(document_id)
+static func delete(document_id: String, dir: String = DIRECTORY) -> bool:
+	var path := path_for(document_id, dir)
 	if not FileAccess.file_exists(path):
 		return false
 	return DirAccess.remove_absolute(path) == OK

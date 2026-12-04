@@ -17,7 +17,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - [x] A0 core: src/command/{ops,op_ctx}.gd, McpCore run_operation + list/describe, get_room_results/get_sheet/get_curves skeleton, parity+coverage test harness, move existing project ops (rename, delete, swap/add/remove, payload, create_project/part) into the registry, UI call sites for those routed
 - [x] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
 - [x] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
-- [ ] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
+- [x] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
 - [ ] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
 - [ ] A5 custom part edit/delete/trash
 - [ ] A6 field (gates, courses, weather, site), conditions, studio logs
@@ -68,3 +68,12 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - NEW CLASS needs `godot --headless --path . --import` once or suites fail "OpsDesign not declared". `godot --check-only` with no script hangs: skip it.
 - NOT routed (allowed in BANNED with reason): Lab screen pid_tunes.save (no project; tests/test_pid_tunes.gd pins lab_screen as the only writer); design_app export_printed_parts/reprint_part (Lab Printed room, build_with_open_harness, container members printed/*.stl) and lab_screen tweaks.save (global assembly tweaks file): later area.
 - Mutations: McpCore tunes_path diverted -> parity set_tune + delete_tune RED; planted session.set_printing/add_print_record in print_tab -> 2 coverage results RED; restored -> green. (A path-dependent set_config mutation stayed green because the UI ctx also has a path: not a valid mutation.)
+
+### A3 notes (frame editor + workbench done)
+- File: src/command/ops_frame.gd (OpsFrame). 21 ops (60 total). Fitted frame (kind project, on the session): get_frame (read), frame_drill, frame_pocket (rect/slot from a,b; the shape maths moved out of design_space), frame_fill, frame_set_plate_thickness, frame_set_arm_width, adopt_frame_document (frame_shape_tab). Library (kind store, target none, `frame` = library id): list_frames, get_library_frame, frame_new (layout / from_catalog / from_frame / blank), frame_save (document), delete_frame, frame_import (SVG/DXF), frame_add_plate/arm/hardware/motor_mount/stack_mount/camera_cage, frame_set_cutting_bit, frame_round_corners, frame_toggle_countersinks, frame_duplicate_plate, frame_replicate_arm, frame_delete_plate.
+- LIVE DOCUMENT: OpCtx.frame_doc (+ frame_persist=false) makes the frame_* ops edit the workbench's open document in place (the room keeps its own undo and Save = frame_save); without it MCP loads `frame` from OpCtx.frames_dir (McpCore.frames_dir; FrameLibrary functions take an optional dir), edits, saves. Creating ops return `_document`.
+- Parity: entry key `"frame_ui": "live"|"created"|"doc_arg"` (UI path holds the document, then runs frame_save); fixtures `five` (class five_inch: the reference build's frame has no drawing) and `frames` (library frame `parity_frame` + an L plate); `$FRAME_*` placeholders; frame ids from the clock are unified.
+- Banned list: session.drill/pocket/fill/set_plate_thickness/set_arm_width/adopt_frame_document, FrameLibrary.save/delete, FrameEdits.add_*/round_tight_corners/set_cutting_bit/set_plate_screw_holes_countersunk/replicate_radially (allowed in src/airframe/), FrameImport.into_document.
+- NOT routed (direct, not banned): frame_controls.gd sliders (set_role/thickness/z/scale/rotate/motor spin+tilt/arm geometry/layout regenerate), frame_plan_editor.gd and 3D drags (move_plate/move_vertex), in-memory preset copies (FrameLibrary.duplicate_of from a catalog dict). A2 leftovers NOT done: Lab screen tune save/tweaks.save, design_app printed export/reprint.
+- Pre-existing, not mine: tests/test_drawn_frame_persists.gd:122 calls DesignApp._on_frame_edited which does not exist (SCRIPT ERROR, suite still passes).
+- Mutations: library save skipped -> 13 parity results RED; frame_add_arm differs only when not live -> parity frame_add_arm RED; planted FrameLibrary.delete + session.drill in frame_workbench -> 2 coverage results RED. All restored.
