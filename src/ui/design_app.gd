@@ -444,7 +444,7 @@ func _on_project_action(action_id: String) -> void:
 			# "Untitled build" in the same second looked exactly like a delete that did nothing.
 			var gone := container.path
 			if gone != "":
-				ProjectLibrary.delete(gone)
+				Ops.run_on_file("delete_project", OpCtx.for_file(gone, ProjectLibrary.root, CustomParts.SAVE_PATH, null, false))
 				settings.forget_project(gone)
 				settings.save()
 			_clear_project()
@@ -465,7 +465,9 @@ func _on_project_action(action_id: String) -> void:
 ## class; dismissing the picker leaves the 5" starting build with no class chosen. Either way there
 ## is exactly one new file, and no window of time in which the new drone exists only in memory.
 func new_project() -> void:
-	adopt(ProjectLibrary.starting_project())
+	var made := Ops.run("create_project", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, rooms.catalog_for_lab(), false), {})
+	var fresh := ProjectContainer.open(String(made.get("path", ""))) if made["ok"] else null
+	adopt(fresh.project if fresh != null else ProjectLibrary.starting_project())
 	_picker_new_path = container.path
 	show_class_picker()
 
@@ -824,17 +826,7 @@ func _on_autosave_tick() -> void:
 func _sync_design_space() -> void:
 	if design_space == null or container == null:
 		return
-	var session := design_space.session
-	var project := container.project
-	project.parts = session.selection.duplicate(true)
-	project.assembly = session.tweaks.to_dict()
-	project.config = session.config()
-	project.printing = session.printing()
-	project.payload = session.payload()
-	project.harness = session.harness_overrides.duplicate(true)
-	var doc := session.frame_document()
-	if doc != null:
-		project.airframe = doc.to_dictionary() if not session.frame_edit(rooms.catalog_for_lab()).is_empty() else {}
+	OpCtx.sync_back(design_space.session, container.project, rooms.catalog_for_lab())   # the one copy-back, shared with the command layer
 
 
 ## Coming back to the window is when an outside edit is most likely to be waiting — the builder was

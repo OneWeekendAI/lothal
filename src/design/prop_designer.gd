@@ -567,9 +567,9 @@ func fit_to_drone() -> bool:
 	var id := save()
 	if id == "":
 		return false
-	var verdict := session.swap(catalog, "propeller", id)
-	if not verdict["ok"]:
-		_set_status("Saved, not fitted: %s" % String(verdict.get("reason", "")), true)
+	var done := Ops.run("swap_part", OpCtx.for_session(session, catalog, store_path), {"category": "propeller", "part_id": id})
+	if not done["ok"]:
+		_set_status("Saved, not fitted: %s" % String(done.get("error", "")), true)
 		return false
 	_set_status("Fitted to this drone", false)
 	fitted.emit(id)

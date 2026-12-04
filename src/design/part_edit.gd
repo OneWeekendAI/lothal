@@ -59,8 +59,12 @@ static func swap(session: DesignSession, catalog: PartsCatalog, slot: String, pa
 	var replaced := String(session.selection[slot])
 	var judged := session.swap(catalog, slot, part_id)
 	if not judged["ok"]:
-		return _refuse(String(judged["reason"]), slot)
-	return _finish(session, catalog, slot, part_id, replaced)
+		var refused := _refuse(String(judged["reason"]), slot)
+		refused["verdict"] = judged   # PartSwap's own verdict, for the UI callers that read it (in-process only)
+		return refused
+	var done := _finish(session, catalog, slot, part_id, replaced)
+	done["verdict"] = judged
+	return done
 
 
 ## Fits `part_id` as one MORE of `category`: the primary slot if it is empty (a removed part goes back where it

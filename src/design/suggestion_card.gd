@@ -78,7 +78,8 @@ func confirm() -> Dictionary:
 	var item := preview_item
 	# The card is rebuilt by the change itself (the inspector refills), so the note travels through the space.
 	space.suggestion_note = "Done: %s" % String(item["title"])
-	var done := Suggestions.apply(space.session, space._catalog, item)
+	var ran := Ops.run("apply_suggestion", space.op_ctx(), {"suggestion": String(item["id"])})   # the op the MCP tool runs
+	var done: Dictionary = ran.get("_done", {"ok": false, "reason": String(ran.get("error", ""))})
 	last_apply = done
 	if not done["ok"]:
 		space.suggestion_note = ""

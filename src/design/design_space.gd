@@ -255,7 +255,16 @@ func set_part(category: String, part_id: String) -> bool:
 ## leaving everything as it was). Returns the verdict {ok, reason, ...}.
 func choose(category: String, part_id: String) -> Dictionary:
 	var rev := session.revision
-	var verdict := session.swap(_catalog, category, part_id)
+	var verdict: Dictionary
+	if part_id == "":
+		# "Not fitted": the judge decides (read only); when it allows it, taking the part off is the remove_part op.
+		verdict = PartSwap.judge(session, _catalog, category, part_id, false)
+		if verdict["ok"] and String(session.selection.get(category, "")) != "":
+			Ops.run("remove_part", op_ctx(), {"slot": category})
+	else:
+		var done := Ops.run("swap_part", op_ctx(), {"category": category, "part_id": part_id})
+		var raw: Dictionary = done.get("_raw", {})
+		verdict = raw.get("verdict", {"ok": done["ok"], "reason": String(done.get("error", ""))})
 	# Choosing the part already fitted changes nothing, so the session says nothing; the stage is still re-read.
 	if verdict["ok"] and session.revision == rev:
 		_after_change()
@@ -1688,7 +1697,7 @@ func _current_project_path() -> String:
 func delete_project(path: String) -> bool:
 	if path == "" or path == _current_project_path():
 		return false
-	ProjectLibrary.delete(path)
+	Ops.run_on_file("delete_project", OpCtx.for_file(path, ProjectLibrary.root, custom_parts_path, _catalog, false))
 	project_deleted.emit(path)
 	file_bar.refresh_projects(ProjectRows.list(null))
 	return true
@@ -2953,15 +2962,25 @@ func cancel_drag() -> void:
 ## Adds `part_id` as one more of `category` (a second battery goes in slot "battery#2"), or back into an emptied
 ## slot, through PartEdit. Returns PartEdit's result ({ok, reason, slot, warnings, ...}).
 func add_part(category: String, part_id: String) -> Dictionary:
-	var r := PartEdit.add(session, _catalog, category, part_id)
+	var r := _edit_result(Ops.run("add_part", op_ctx(), {"category": category, "part_id": part_id}))
 	if r["ok"]:
 		_sync()
 	return r
 
 
+## The operation context for this design: the live session + catalog + custom-parts file (see OpCtx, Ops).
+func op_ctx() -> OpCtx:
+	return OpCtx.for_session(session, _catalog, custom_parts_path)
+
+
+## An op's reply as PartEdit's own result ({ok, reason, slot, warnings, ...}), which the callers here read.
+func _edit_result(done: Dictionary) -> Dictionary:
+	return done.get("_raw", {"ok": false, "reason": String(done.get("error", "refused"))})
+
+
 ## Takes the part in `slot` ("battery", "battery#2") off, through PartEdit.
 func remove_slot(slot: String) -> Dictionary:
-	var r := PartEdit.remove(session, _catalog, slot)
+	var r := _edit_result(Ops.run("remove_part", op_ctx(), {"slot": slot}))
 	if r["ok"]:
 		_sync()
 		if not picks.addresses().has(selected):
@@ -2980,7 +2999,7 @@ func _remove(address: String) -> Dictionary:
 	var category := PartSnap.category_at(address)
 	if category == "":
 		return FrameTools.refuse("Nothing removable is there.")
-	var r := PartEdit.remove(session, _catalog, category)   # THE edit path: the MCP server calls the same function
+	var r := _edit_result(Ops.run("remove_part", op_ctx(), {"slot": category}))   # THE edit path: the MCP server runs the same op
 	if r["ok"]:
 		_sync()
 		if not picks.addresses().has(selected):

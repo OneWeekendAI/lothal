@@ -21,7 +21,7 @@ const init = await rpc("initialize", { protocolVersion: "2024-11-05", capabiliti
 check("initialize", init.result.serverInfo.name === "lothal");
 const list = await rpc("tools/list", {});
 const names = list.result.tools.map((t) => t.name);
-check("tools/list has all 14 tools", ["list_projects","open_project","create_project","rename_project","delete_project","list_parts","get_part","swap_part","add_part","remove_part","create_part","set_payload","get_results","run_check"].every((n) => names.includes(n)), names.join(","));
+check("tools/list has all tools incl. the generic six", ["list_projects","open_project","create_project","rename_project","delete_project","list_parts","get_part","swap_part","add_part","remove_part","create_part","set_payload","get_results","run_check","list_operations","describe_operation","run_operation","get_room_results","get_sheet","get_curves"].every((n) => names.includes(n)), names.join(","));
 check("ping", !(await rpc("ping", {})).error);
 const hex = await tool("create_project", { name: "E2E hex", arm_count: 6 });
 check("create_project hex", !hex.err && hex.body.results.motor_count === 6, JSON.stringify(hex.body).slice(0, 120));
@@ -34,6 +34,16 @@ const stale = await tool("rename_project", { project: hex.body.id, revision: rev
 check("stale revision refused", stale.err && stale.body.error.startsWith("changed by app, re-read") && stale.body.revision === a.body.revision, stale.body.error);
 const res = await tool("get_results", { project: "E2E renamed" });
 check("get_results by name", !res.err && res.body.results.auw_g > 100);
+const ops = await tool("list_operations", {});
+check("list_operations over the wire lists the registry", !ops.err && ops.body.operations.some((o) => o.name === "swap_part") && ops.body.operations.length >= 16, JSON.stringify(ops.body).slice(0, 100));
+const desc = await tool("describe_operation", { name: "rename_project" });
+check("describe_operation gives the schema and envelope", !desc.err && desc.body.args.name.required === true && desc.body.envelope.includes("revision"));
+const ren = await tool("run_operation", { name: "rename_project", args: { name: "Via run_operation" }, project: hex.body.id, revision: a.body.revision });
+check("run_operation runs a registry op and returns a new revision", !ren.err && ren.body.revision !== a.body.revision && ren.body.project.name === "Via run_operation", JSON.stringify(ren.body).slice(0, 100));
+const badArg = await tool("run_operation", { name: "rename_project", args: { nme: "x" }, project: hex.body.id, revision: ren.body.revision });
+check("run_operation refuses an argument the schema does not know", badArg.err && badArg.body.error.includes("unknown argument"), badArg.body.error);
+const room = await tool("get_room_results", { project: hex.body.id, room: "design" });
+check("get_room_results is wired (unknown room names the known ones)", room.err && room.body.error.includes("unknown room"), room.body.error);
 const bogus = await rpc("tools/call", { name: "nope", arguments: {} });
 check("unknown tool is a JSON-RPC error", !!bogus.error);
 srv.stdin.end();

@@ -187,7 +187,7 @@ func _on_kind(index: int) -> void:
 		return
 	var kind := String(kind_option.get_item_metadata(index))
 	# A new kind starts from its own figures: the previous kind's edits do not follow it.
-	ds.session.set_payload({} if kind == PayloadPart.NONE else {"kind": kind})
+	Ops.run("set_payload", ds.op_ctx(), {"payload": {} if kind == PayloadPart.NONE else {"kind": kind}})
 
 
 func _on_edit() -> void:
@@ -200,5 +200,5 @@ func _on_edit() -> void:
 	for e in dim_fields:
 		var t := (e as LineEdit).text
 		dims.append(maxf(float(t) if t.is_valid_float() else 0.0, PayloadPart.MIN_DIM_MM))
-	ds.session.set_payload(PayloadPart.to_saved(kind, mass_stepper.value, dims[0], dims[1], dims[2],
-		roundf(fore_slider.value)))
+	Ops.run("set_payload", ds.op_ctx(), {"payload": PayloadPart.to_saved(kind, mass_stepper.value, dims[0], dims[1], dims[2],
+		roundf(fore_slider.value))})

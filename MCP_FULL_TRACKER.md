@@ -14,7 +14,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - Per area: add ops, route UI call sites, extend banned list, parity entries pass, `godot --headless --path . --check-only`-style parse check, run that area's existing suites (ONLY="a|b" tools/run_tests_parallel.sh) plus "mcp|mcp e2e|mcp parity|mcp coverage", commit on branch mcp-full, tick the box, add 1-line notes. Reply <=120 words. If nearing ~150k tokens: write HANDOVER.md and stop.
 
 ## AREAS (one agent at a time)
-- [ ] A0 core: src/command/{ops,op_ctx}.gd, McpCore run_operation + list/describe, get_room_results/get_sheet/get_curves skeleton, parity+coverage test harness, move existing project ops (rename, delete, swap/add/remove, payload, create_project/part) into the registry, UI call sites for those routed
+- [x] A0 core: src/command/{ops,op_ctx}.gd, McpCore run_operation + list/describe, get_room_results/get_sheet/get_curves skeleton, parity+coverage test harness, move existing project ops (rename, delete, swap/add/remove, payload, create_project/part) into the registry, UI call sites for those routed
 - [ ] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
 - [ ] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
 - [ ] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
@@ -26,3 +26,23 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - [ ] A9 verify audit's unconfirmed rows by tracing, README (tool list + end-to-end example), full mutation proofs, full suite 0 failures
 
 ## NOTES
+
+### A0 notes (core done)
+- Files: src/command/{ops,op_ctx,ops_project}.gd; src/mcp/mcp_core.gd is now only the envelope (resolve project, revision check, open container, Ops.run_on_file, reply shape). tests/test_mcp_parity.gd ("mcp parity"), tests/test_mcp_coverage.gd ("mcp coverage"), both in SUITES. tools/mcp_bridge.gd needed no change (it just calls McpCore.handle).
+- ADD AN OP: read the header comment of src/command/ops.gd. Write `static func _x(ctx: OpCtx, args) -> Dictionary` in src/command/ops_<area>.gd, `Ops.register({...})` with a `parity` entry (fixture + example args; "$NAME" placeholders are filled by tests/test_mcp_parity.gd `_resolve`; add fixtures in its `_world`), add `OpsArea.register()` to `Ops._load_all()`, route the UI handler through `Ops.run` / `Ops.run_on_file`, add the old direct call to BANNED in tests/test_mcp_coverage.gd. MCP picks it up via run_operation / list_operations; no mcp_core or .mjs change.
+- 16 ops registered (the 16 legacy tools: list_projects open_project create_project rename_project delete_project list_parts get_part swap_part add_part remove_part create_part set_payload suggest apply_suggestion get_results run_check). They are aliases (tool name == op name) AND reachable through run_operation. Readers (get_room_results/get_sheet/get_curves) go through Ops.register_reader(family, key, desc, callable); none registered yet (A8): unknown key returns "unknown room/sheet kind/curve kind (known: ...)".
+- Op kinds/targets: kind project = mutates (MCP needs revision, container written atomically after; `syncs: true` copies the DesignSession back via OpCtx.sync_back); target none|project|file. Ops return `error` to refuse; keys starting "_" (e.g. `_raw`, `_done`) are in-process only (UI handlers read PartEdit's verdict there) and stripped by McpCore.
+- design_app `_sync_design_space` body is now `OpCtx.sync_back(session, project, catalog)`, called by design_app and by every project op (McpCore, tests).
+- UI routed: DesignSpace.choose/add_part/remove_slot/_remove -> swap_part/add_part/remove_part; payload_panel -> set_payload; suggestion_card.confirm -> apply_suggestion; prop_designer.fit_to_drone -> swap_part; project_chip.submit_rename + projects_screen.submit_rename -> rename_project; design_app delete + DesignSpace.delete_project + projects_screen delete -> delete_project; design_app.new_project -> create_project.
+- NOT yet routed (later areas): create_part from the custom-part dialogs/designers (A4/A5; the op exists and its doc path is the same Custom*.add/save); ProjectTrash.restore's ProjectLibrary.rename (A1, allowed in BANNED with that note); DesignSession.drop (shelf drag-drop snap) and class-picker rewrites (A1/A4).
+- Parity harness caveat: whole-file bytes are not compared (ZIPPacker stamps entry mtimes); every zip MEMBER's bytes + parts.json are. Wall-clock fields (elapsed_ms, updated_unix) and revision (a hash of the zip) are dropped from reply comparison; revision is checked separately to equal the file's SHA-256.
+- Hole found and fixed while mutation-proving: `_one` once returned String, so a compile/script error inside it came back "" == "no difference" and parity went green on a McpCore that did not even compile. It now returns Variant and null fails.
+
+### Mutation proofs (A0)
+- Parity M1: made Ops.run_on_file skip the container write (MCP never writes) -> 6 results RED (add_part, apply_suggestion, remove_part, rename_project, set_payload, swap_part: "file differs"); restored -> green.
+- Parity M2: McpCore halves payload.mass_g for set_payload only -> exactly `parity: set_payload` RED; restored -> green.
+- Parity M3: McpCore made uncompilable -> 17 of 18 RED (<null>); restored -> green. (This is the case that exposed the String-return hole above.)
+- Parity comparator self-check: the same op with a different MCP argument is reported as a mismatch (own result, green only when it sees the difference).
+- Coverage plant: put `ProjectLibrary.delete("x")` into src/ui/project_chip.gd -> RED "src/ui/project_chip.gd:208"; restored -> green. The scanner also has unit results: flags a synthetic bypass with file+line, ignores comments/strings, skips allowed files and src/command + src/mcp.
+
+- Perf note: UI swaps now run PartEdit._finish (one extra Build + warnings per click); suite 'design swap' went 98s -> ~410s. Candidate fix: make _finish's warnings lazy / skip for UI callers. choose(cat, "") keeps its old meaning (judge, then remove_part when allowed).

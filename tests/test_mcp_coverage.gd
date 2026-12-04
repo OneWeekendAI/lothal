@@ -1,0 +1,116 @@
+class_name TestMcpCoverage
+extends RefCounted
+## COVERAGE of the command layer: no UI/library code outside src/command/ and src/mcp/ may call a banned mutator
+## directly. Every way the app changes a project goes through Ops.run, or MCP could not do what the UI does.
+##
+## The scanner reads every .gd under res://src (comments and string literals stripped, so a doc mention is not a
+## call) and flags any line matching a BANNED pattern in a file the pattern does not allow. The list GROWS: each
+## area agent adds the direct calls it routed through Ops (see MCP_FULL_TRACKER.md).
+## One TestResult per banned pattern, plus the scanner's own checks (it must catch a planted bypass, must not be
+## fooled by comments, and must really have read the tree).
+##
+## PROOF THESE CAN FAIL: MCP_FULL_TRACKER.md, "Mutation proofs".
+
+## {pattern (RegEx), what, allow: [path prefixes where it is legitimately defined / not yet routed (say why)]}
+const BANNED := [
+	{"pat": "ProjectLibrary\\.delete\\(", "what": "moving a project to the trash", "allow": []},
+	{"pat": "ProjectLibrary\\.rename\\(", "what": "renaming a project file",
+		"allow": ["src/project/project_trash.gd"]},   # restore appends "(restored)": the trash ops are area A1
+	{"pat": "\\bsession\\.set_payload\\(", "what": "setting the payload on a session", "allow": []},
+	{"pat": "PartEdit\\.(swap|add|remove)\\(", "what": "a part edit",
+		"allow": ["src/design/suggestions.gd"]},   # the library behind the apply_suggestion op
+	{"pat": "\\bsession\\.swap\\(", "what": "a part swap on a session", "allow": ["src/design/part_edit.gd"]},
+	{"pat": "Suggestions\\.apply\\(", "what": "applying a suggestion", "allow": []},
+]
+const EXCLUDED_DIRS := ["src/command/", "src/mcp/"]
+
+
+static func run() -> Array:
+	var r: Array = []
+	var files := _read_tree("res://src")
+	var hits_by_pattern := {}
+	for entry in BANNED:
+		hits_by_pattern[entry["pat"]] = []
+	for hit in scan(files, BANNED):
+		(hits_by_pattern[hit["pat"]] as Array).append("%s:%d" % [hit["file"], hit["line"]])
+	for entry in BANNED:
+		var hits: Array = hits_by_pattern[entry["pat"]]
+		r.append(TestResult.new("coverage: no direct %s outside the command layer (%s)" % [entry["what"], entry["pat"]], hits.is_empty(),
+			"call it through Ops.run: " + ", ".join(PackedStringArray(hits))))
+	r.append(TestResult.new("coverage scanner: really read the source tree (not vacuous)", files.size() > 150, "%d files" % files.size()))
+	r.append(TestResult.new("coverage scanner: reads the command layer and the UI files",
+		files.has("src/command/ops_project.gd") and files.has("src/mcp/mcp_core.gd") and files.has("src/ui/design_app.gd"), ""))
+
+	# The scanner must catch a planted bypass (a UI file deleting a project itself) ...
+	var planted := {"src/ui/planted.gd": "func f(p):\n\tProjectLibrary.delete(p)\n"}
+	var found := scan(planted, BANNED)
+	r.append(TestResult.new("coverage scanner: flags a planted bypass with file and line",
+		found.size() == 1 and found[0]["file"] == "src/ui/planted.gd" and found[0]["line"] == 2, str(found)))
+	var spaced := scan({"src/ui/planted.gd": "func f(s):\n\tvar x := PartEdit.swap( s, c, 'a', 'b')\n"}, BANNED)
+	r.append(TestResult.new("coverage scanner: flags a part-edit bypass inside an expression", spaced.size() == 1, str(spaced)))
+	# ... and must not be fooled by prose, strings, or an allowed definition.
+	var quiet := scan({"src/ui/notes.gd": "# ProjectLibrary.delete(p) is what the op does\nvar s := \"ProjectLibrary.delete(p)\"\nvar t := 1 ## session.set_payload(x)\n"}, BANNED)
+	r.append(TestResult.new("coverage scanner: ignores comments and string literals", quiet.is_empty(), str(quiet)))
+	var allowed := scan({"src/design/part_edit.gd": "\tsession.swap(catalog, slot, id)\n"}, BANNED)
+	r.append(TestResult.new("coverage scanner: an allowed file is not flagged", allowed.is_empty(), str(allowed)))
+	var skipped := scan({"src/command/ops_project.gd": "\tProjectLibrary.delete(p)\n", "src/mcp/mcp_core.gd": "\tProjectLibrary.delete(p)\n"}, BANNED)
+	r.append(TestResult.new("coverage scanner: src/command and src/mcp may call the mutators", skipped.is_empty(), str(skipped)))
+	return r
+
+
+## `files` = {res-relative path ("src/ui/x.gd"): text}. -> [{file, line, pat}] for every banned call outside the
+## excluded dirs and the pattern's allowed prefixes.
+static func scan(files: Dictionary, banned: Array) -> Array:
+	var out: Array = []
+	for path in files:
+		var skip := false
+		for dir in EXCLUDED_DIRS:
+			if String(path).begins_with(dir):
+				skip = true
+		if skip:
+			continue
+		var lines := String(files[path]).split("\n")
+		for i in lines.size():
+			var code := _code_of(lines[i])
+			if code == "":
+				continue
+			for entry in banned:
+				var allowed := false
+				for prefix in entry["allow"]:
+					if String(path).begins_with(prefix):
+						allowed = true
+				if allowed:
+					continue
+				var re := RegEx.create_from_string(entry["pat"])
+				if re.search(code) != null:
+					out.append({"file": path, "line": i + 1, "pat": entry["pat"]})
+	return out
+
+
+## One source line without its string literals and trailing comment.
+static func _code_of(line: String) -> String:
+	var out := ""
+	var quote := ""
+	for i in line.length():
+		var c := line[i]
+		if quote != "":
+			if c == quote and (i == 0 or line[i - 1] != "\\"):
+				quote = ""
+			continue
+		if c == "\"" or c == "'":
+			quote = c
+			continue
+		if c == "#":
+			break
+		out += c
+	return out
+
+
+static func _read_tree(dir: String) -> Dictionary:
+	var out := {}
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out[dir.trim_prefix("res://").path_join(f)] = FileAccess.get_file_as_string(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.merge(_read_tree(dir.path_join(d)))
+	return out
