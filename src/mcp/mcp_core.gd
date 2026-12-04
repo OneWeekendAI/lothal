@@ -45,6 +45,8 @@ var root: String
 var parts_path: String
 ## The saved PID tunes file (the app's own by default; tests point it at a scratch file).
 var tunes_path: String = PidTunes.SAVE_PATH
+## The Lab's global assembly-tweaks file.
+var tweaks_path: String = AssemblyTweaks.SAVE_PATH
 ## The drawn-frame library folder (the app's own by default).
 var frames_dir: String = FrameLibrary.DIRECTORY
 ## The pack charge file and the drawn-blade folder (the app's own by default).
@@ -183,6 +185,7 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 		if def["kind"] == "project" and def["target"] == "project":
 			_attach_history(ctx)
 	ctx.tunes_path = tunes_path
+	ctx.tweaks_path = tweaks_path
 	ctx.frames_dir = frames_dir
 	ctx.charge_path = charge_path
 	ctx.blades_dir = blades_dir

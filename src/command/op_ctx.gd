@@ -31,6 +31,9 @@ var motor_store: CustomMotors
 var pack_store: DesignedPacks
 var materials: FrameMaterials
 var motor_cfg: MotorConfigs
+## The Lab's global assembly-tweaks file (AssemblyTweaks.SAVE_PATH), and the Lab screen's OPEN tweaks object when it passes one.
+var tweaks_path: String = AssemblyTweaks.SAVE_PATH
+var lab_tweaks: AssemblyTweaks
 ## The drawn-frame library folder (FrameLibrary.DIRECTORY by default).
 var frames_dir: String = FrameLibrary.DIRECTORY
 ## The frame workbench's OPEN document, when the UI holds one: the frame_* ops then edit it in place (the room keeps

@@ -184,7 +184,6 @@ func _meta_text(key: String) -> String:
 ## writes the file. Form-level refusals (a mast or loudness that is not a number) are reported
 ## alongside the store's, so a builder sees every problem at once.
 func submit() -> Array[String]:
-	var document := document_for(category)
 	var form_problems: Array[String] = []
 	var name_text := _name.text.strip_edges()
 	var source_text := _source.text.strip_edges()
@@ -234,14 +233,14 @@ func submit() -> Array[String]:
 			record = CustomBuzzers.make_record(name_text, _mass.value, _length.value, _width.value,
 				_height.value, powered, loud, source_text)
 
-	if document == null:
+	if document_for(category) == null:
 		var none: Array[String] = ["\"%s\" has no custom-parts store" % category]
 		_last_problems = none
 	else:
 		_last_problems = form_problems
 		# Asked even when the form already refused, so every problem shows at once — and add() only
 		# holds the record in memory; nothing is written unless both lists are empty.
-		_last_problems.append_array(document.add(record))
+		_last_problems.append_array(OpsCustom.submit(category, record, CustomParts.SAVE_PATH, not form_problems.is_empty()))
 
 	if not _last_problems.is_empty():
 		_problems.text = "\n".join(_last_problems)
@@ -249,7 +248,6 @@ func submit() -> Array[String]:
 		return _last_problems
 
 	_problems.visible = false
-	document.save()
 	component_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems

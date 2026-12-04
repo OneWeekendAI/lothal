@@ -101,20 +101,13 @@ func problems() -> Array[String]:
 
 
 func submit() -> Array[String]:
-	var document := CustomPropellers.load_from(store_path)
 	var record := CustomPropellers.make_record(
 		_name.text.strip_edges(), _mass.value, _diameter.value, _pitch.value,
 		int(_blades.value), MATERIALS[_material.selected], _source.text.strip_edges())
 
-	_last_problems = document.add(record)
+	_last_problems = OpsCustom.submit("propeller", record, store_path)
 	if not _last_problems.is_empty():
 		_problems.text = "\n".join(_last_problems)
-		_problems.visible = true
-		return _last_problems
-
-	if not document.save(store_path):
-		_last_problems = ["your parts file could not be written, so this prop is not saved"] as Array[String]
-		_problems.text = _last_problems[0]
 		_problems.visible = true
 		return _last_problems
 

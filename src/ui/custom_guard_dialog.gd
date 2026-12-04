@@ -188,11 +188,10 @@ func submit() -> Array[String]:
 
 	var record := CustomGuards.make_record(name_text, specs, _prop_class(), _material.text.strip_edges(),
 		_source.text.strip_edges())
-	var document := CustomGuards.load_from()
 	_last_problems = form_problems
 	# Asked even when the form already refused, so every problem shows at once; add() holds the
 	# record in memory only, nothing is written unless both lists are empty.
-	_last_problems.append_array(document.add(record))
+	_last_problems.append_array(OpsCustom.submit("guard", record, CustomParts.SAVE_PATH, not form_problems.is_empty()))
 	_preview.text = preview_text()
 
 	if not _last_problems.is_empty():
@@ -201,7 +200,6 @@ func submit() -> Array[String]:
 		return _last_problems
 
 	_problems.visible = false
-	document.save()
 	guard_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems

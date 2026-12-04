@@ -920,7 +920,7 @@ static func _carry_flight_state(from: DroneCore, to: DroneCore) -> void:
 ## way out of the field — walking back to the garage is the other way a flight ends.
 func persist_pack_charge() -> void:
 	if core != null and build != null:
-		pack_charge.record_from(build.battery["part_id"], core.powertrain.battery)
+		OpsParts.record_run(pack_charge, build.battery["part_id"], core.powertrain.battery)
 
 
 ## SR4.3 WATCH MODE. `watch_mission(params)` starts a MissionRunner flight that this scene steps and draws instead of the

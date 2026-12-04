@@ -77,15 +77,13 @@ func problems() -> Array[String]:
 
 ## Builds the record and asks the store to accept it; returns the refusals (empty means saved).
 func submit() -> Array[String]:
-	var document := _store()
 	var record := _make_record()
-	_last_problems = document.add(record)
+	_last_problems = OpsCustom.submit(_store().category(), record, path)
 	if not _last_problems.is_empty():
 		problems_label.text = "\n".join(_last_problems)
 		problems_label.visible = true
 		return _last_problems
 	problems_label.visible = false
-	document.save(path)
 	part_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems

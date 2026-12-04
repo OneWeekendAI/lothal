@@ -59,6 +59,7 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 	# --- path B: MCP ---
 	var core := McpCore.new(b["builds"], b["parts"])
 	core.tunes_path = b["dir"] + "/tunes.json"
+	core.tweaks_path = b["dir"] + "/tweaks.json"
 	core.frames_dir = b["dir"] + "/frames"
 	core.charge_path = b["dir"] + "/charge.json"
 	core.blades_dir = b["dir"] + "/blades"
@@ -142,6 +143,8 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 		"none":
 			var plain := OpCtx.for_file("", w["builds"], w["parts"], catalog, false)
 			plain.frames_dir = w["dir"] + "/frames"
+			plain.tweaks_path = w["dir"] + "/tweaks.json"
+			plain.tunes_path = w["dir"] + "/tunes.json"
 			plain.charge_path = w["dir"] + "/charge.json"
 			plain.blades_dir = w["dir"] + "/blades"
 			for step in pre:
@@ -156,6 +159,7 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 	# A project: the UI holds a live session over the project; Ops.run copies it back; the container is written.
 	var ctx := OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog)
 	ctx.tunes_path = w["dir"] + "/tunes.json"
+	ctx.tweaks_path = w["dir"] + "/tweaks.json"
 	ctx.frames_dir = w["dir"] + "/frames"
 	ctx.charge_path = w["dir"] + "/charge.json"
 	ctx.blades_dir = w["dir"] + "/blades"
@@ -182,6 +186,8 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 	var w := {"dir": dir, "builds": dir + "/builds", "parts": dir + "/parts.json", "fixture_path": ""}
 	if fixture == "designs":   # a saved prop, motor and pack in the parts file, a pack charge, and a blade in the blade folder
 		_designs_world(w)
+	if fixture == "custom_parts":   # two saved ESCs, one of them already deleted into the parts trash
+		_custom_parts_world(w)
 	if fixture == "frames":   # one drawn frame in the library, under a fixed id
 		var drawn := FrameLayouts.build("quad_x")
 		drawn.id = "parity_frame"
@@ -222,6 +228,17 @@ static func _designs_world(w: Dictionary) -> void:
 	assert(Ops.run("set_pack_charge", ctx, {"part_id": saved["part_id"], "used_mah": 100.0})["ok"])
 	prop.id = "parity_blade"
 	assert(BladeLibrary.save(prop, ctx.blades_dir))
+
+
+static func _custom_parts_world(w: Dictionary) -> void:
+	var ctx := OpCtx.for_file("", w["builds"], w["parts"], null, false)
+	for name in ["Fixture esc kept", "Fixture esc gone"]:
+		assert(Ops.run("save_custom_part", ctx, {"category": "esc", "record": _esc_record(name)})["ok"])
+	assert(Ops.run("delete_custom_part", ctx, {"category": "esc", "part_id": CustomEscs.id_for("Fixture esc gone")})["ok"])
+
+
+static func _esc_record(name: String) -> Dictionary:
+	return CustomEscs.make_record(name, 35.0, 45.0, 4, 8.0, "30.5x30.5", "3-6S", "DShot", "parity fixture")
 
 
 static func _only_project_file(w: Dictionary) -> String:
@@ -271,6 +288,10 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				blade.id = "parity_new_blade"
 				blade.name = "Parity new blade"
 				return blade.to_dictionary()
+			"$ESC_RECORD":
+				return _esc_record("Parity esc")
+			"$KEPT_ESC":
+				return CustomEscs.id_for("Fixture esc kept")
 			"$CELL_ID":
 				return String(CellLibrary.load_default().cells()[0].get("cell_id", ""))
 			"$SAVED_PROP":
@@ -384,6 +405,8 @@ static func _files(w: Dictionary) -> Dictionary:
 		out["frames/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/frames/%s" % [w["dir"], f]))
 	if FileAccess.file_exists(w["dir"] + "/tunes.json"):
 		out["tunes.json"] = FileAccess.get_file_as_string(w["dir"] + "/tunes.json")
+	if FileAccess.file_exists(w["dir"] + "/tweaks.json"):
+		out["tweaks.json"] = FileAccess.get_file_as_string(w["dir"] + "/tweaks.json")
 	if FileAccess.file_exists(w["dir"] + "/charge.json"):
 		out["charge.json"] = FileAccess.get_file_as_string(w["dir"] + "/charge.json")
 	for f in DirAccess.get_files_at(String(w["dir"]) + "/blades"):   # the blade library (copies get a clock id)

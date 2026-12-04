@@ -1034,7 +1034,9 @@ func _on_config_sheet_requested() -> void:
 ## does not persist. The file is a few dozen bytes.
 func _on_tweaks_changed() -> void:
 	_on_selection_changed()
-	tweaks.save()
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.lab_tweaks = tweaks
+	Ops.run("save_lab_tweaks", ctx, {"tweaks": tweaks.to_dict()})
 
 
 ## A gain was edited or reverted. NOT the same path as a part change: re-deriving here would throw
@@ -1042,8 +1044,10 @@ func _on_tweaks_changed() -> void:
 ## typed. So the tune the panel already holds is recorded as-is and written straight through, for
 ## the reason a tweak is — there is no exit to save on.
 func _on_tune_changed() -> void:
-	pid_tunes.remember(current_build(), tune)
-	pid_tunes.save()
+	var build_now := current_build()
+	pid_tunes.remember(build_now, tune)
+	Ops.run("set_tune", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false),
+		{"overrides": tune.overrides_as_dictionary(), "fingerprint": build_now.fingerprint()})
 	# The FC panel's noise row quotes the installed D gain, so it is the one other thing on screen
 	# that a tuning edit makes stale.
 	var build := current_build()

@@ -19,7 +19,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - [x] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
 - [x] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
 - [x] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
-- [ ] A5 custom part edit/delete/trash
+- [x] A5 custom part edit/delete/trash
 - [ ] A6 field (gates, courses, weather, site), conditions, studio logs
 - [ ] A7 exports (STL, DXF, build/config sheets, specs) to agent-given path
 - [ ] A8 reads (room figures, warnings by room, sheet text, print divergence, aero/thrust curves, sim/lap results, flight logs) + headless sim flight run
@@ -86,3 +86,11 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - NOT routed (by design): Lab bench / flight-scene pack_charge.record_from (a simulated run draining a pack, not a design decision); CustomPropellerDialog / typed custom-part dialogs (A5); prop export STL / specs txt (prop_make_panel, PropExport.write) mutate nothing in the project: A7 exports.
 - Pre-existing, not mine: 'design space' prints 7 SCRIPT ERRORs (config_motors_panel move_child, Project.to_build battery) on the baseline too.
 - Mutations: McpCore charge_path/blades_dir diverted -> parity blade_save/blade_duplicate/blade_delete/list_blades/get_pack_charge/set_pack_charge RED; planted BladeLibrary.delete + set_used_mah in motor_picker -> 2 coverage results RED; restored.
+
+### A5 notes (custom parts, trash, leftovers done)
+- File: src/command/ops_custom.gd (OpsCustom, area custom_parts). Ops (kind store, target none): save_custom_part (the creator forms' Save: finished record with part_id, document's own refusals in `details`; `check_only` asks without writing), delete_custom_part (category + part_id; motor/propeller/battery delegate to OpsParts deletes), list_parts_trash (read), restore_trashed_part, purge_trashed_parts, empty_parts_trash. Also record_pack_run (OpsParts; benches/flight scene drain, persist=false for the UI's live charge; helper OpsParts.record_run) and save_lab_tweaks (OpsDesign; new OpCtx/McpCore tweaks_path + lab_tweaks). 7 ops (91 total... parity count test reports it).
+- Routed: all custom_*_dialog + CustomFormBase submit via OpsCustom.submit; esc/fc/frame/electronics pickers' Delete; projects_trash_view parts rows; lab_screen tune save (set_tune with fingerprint, no project) and tweaks.save; the four record_from callers. There is no separate "edit" of simple custom parts in the UI (only the designers, A4).
+- Banned added: pid_tunes.forget/save (Lab keeps in-memory remember), tweaks.save, .record_from, document.add/remove (allowed src/lab/), PartsTrash.restore/delete_forever/empty.
+- Parity fixture `custom_parts` ($ESC_RECORD, $KEPT_ESC). tweaks.json compared.
+- Mutations: McpCore tweaks_path diverted -> parity save_lab_tweaks RED; planted document.remove + PartsTrash.empty in frame_picker -> 2 coverage RED; restored.
+- STILL NOT routed (A2/A3 leftovers): design_app printed export/reprint (Lab Printed room, allowed in BANNED), frame_controls sliders / frame_plan_editor / 3D drags.

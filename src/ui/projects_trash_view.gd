@@ -162,7 +162,7 @@ func _restore_keys(keys: Array) -> int:
 	part_indexes.sort()
 	part_indexes.reverse()
 	for i in part_indexes:
-		if bool(PartsTrash.restore(i, parts_path)["ok"]):
+		if bool(Ops.run("restore_trashed_part", _trash_ctx(), {"index": i})["ok"]):
 			n += 1
 	return n
 
@@ -211,7 +211,7 @@ func _ask(message: String) -> void:
 func _on_forever_confirmed() -> void:
 	if _pending_all:
 		Ops.run("empty_trash", _trash_ctx(), {})
-		PartsTrash.empty(parts_path)
+		Ops.run("empty_parts_trash", _trash_ctx(), {})
 		selected.clear()
 	else:
 		var part_indexes: Array = []
@@ -223,7 +223,7 @@ func _on_forever_confirmed() -> void:
 				part_indexes.append(int(key.substr(2)))
 			selected.erase(key)
 		if not part_indexes.is_empty():
-			PartsTrash.delete_forever(part_indexes, parts_path)
+			Ops.run("purge_trashed_parts", _trash_ctx(), {"indexes": part_indexes})
 	_pending_keys = []
 	_pending_all = false
 	refresh()

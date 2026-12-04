@@ -304,7 +304,7 @@ func _process(delta: float) -> void:
 ## is left rather than every frame — see PackCharge.
 func persist_pack_charge() -> void:
 	if pack_charge != null:
-		pack_charge.record_from(battery_id, powertrain.battery)
+		OpsParts.record_run(pack_charge, battery_id, powertrain.battery)
 
 
 func current_build() -> Build:

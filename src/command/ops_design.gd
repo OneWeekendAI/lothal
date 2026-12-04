@@ -55,6 +55,10 @@ static func register() -> void:
 		"description": "Save the builder's PID gains for this build in the app's tune file (per build, keyed by the six part ids). Only the axes sent are stored; an empty table removes the entry.",
 		"args": {"overrides": _a("object", "{roll|pitch|yaw: {p, i, d}} (normalised units)", true), "fingerprint": _a("string", "build fingerprint (default: this project's build)")},
 		"apply": OpsDesign._set_tune, "parity": {"fixture": "quad", "args": {"overrides": {"roll": {"p": 2.5, "i": 0.2, "d": 0.04}}}}})
+	Ops.register({"name": "save_lab_tweaks", "area": "design", "kind": "store", "target": "none",
+		"description": "Replace the Lab's global assembly tweaks (the file the Lab workbench's Fit sliders keep; new designs start from it). Unlike set_tweaks this is not a project's own table.",
+		"args": {"tweaks": _a("object", "the whole assembly tweak table (as get_decisions' tweaks)", true)},
+		"apply": OpsDesign._save_lab_tweaks, "parity": {"fixture": "quad", "args": {"tweaks": {"camera_tilt_deg": 30.0, "battery_offset_mm": 4.0}}}})
 	Ops.register({"name": "delete_tune", "area": "design", "kind": "store", "target": "project",
 		"description": "Forget the saved PID tune for this build (back to the derived tune).",
 		"args": {"fingerprint": _a("string", "build fingerprint (default: this project's build)")},
@@ -194,6 +198,27 @@ static func _set_tune(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	if not store.save(ctx.tunes_path):
 		return _fail("could not write %s" % ctx.tunes_path)
 	return {"fingerprint": key, "stored": clean}
+
+
+static func _save_lab_tweaks(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var wanted := AssemblyTweaks.from_dict(args["tweaks"])
+	if wanted.to_dict().size() != (args["tweaks"] as Dictionary).size():
+		var unknown: Array = []
+		for key in args["tweaks"]:
+			if not wanted.to_dict().has(key):
+				unknown.append(String(key))
+		return _fail("unknown or mistyped tweak(s): %s" % ", ".join(PackedStringArray(unknown)))
+	var store := ctx.lab_tweaks if ctx.lab_tweaks != null else AssemblyTweaks.load_from(ctx.tweaks_path)
+	store.reset()
+	var table := wanted.to_dict()
+	for key in table:
+		if table[key] is String:
+			store.set_choice(String(key), String(table[key]))
+		else:
+			store.set_mm(String(key), float(table[key]))
+	if not store.save(ctx.tweaks_path):
+		return _fail("could not write %s" % ctx.tweaks_path)
+	return {"tweaks": store.to_dict()}
 
 
 static func _delete_tune(ctx: OpCtx, args: Dictionary) -> Dictionary:

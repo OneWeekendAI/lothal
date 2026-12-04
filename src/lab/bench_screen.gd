@@ -296,7 +296,7 @@ func camera_transform() -> Transform3D:
 ## is left rather than every frame — see PackCharge.
 func persist_pack_charge() -> void:
 	if pack_charge != null:
-		pack_charge.record_from(battery_id, powertrain.battery)
+		OpsParts.record_run(pack_charge, battery_id, powertrain.battery)
 
 
 ## The pairing under test, as a Build. Public because the bench is judged against the same

@@ -69,6 +69,11 @@ static func register() -> void:
 		"args": {"part_id": _a("string", "the pack's id", true), "used_mah": _a("number", "mAh used so far (0 = full)", true)},
 		"apply": OpsParts._set_charge, "parity": {"fixture": "designs", "args": {"part_id": "$SAVED_PACK", "used_mah": 420.0}}})
 	# --- the drawn-blade library ---
+	Ops.register({"name": "record_pack_run", "area": "designers", "kind": "store", "target": "none",
+		"description": "Record what a bench or flight run took out of a pack: sets its stored used mAh to the run's final figure (the Lab benches and the flight scene do this when you leave). Like set_pack_charge; `persist` false only updates an open in-memory charge (the app saves it when the room closes).",
+		"args": {"part_id": _a("string", "the pack's id", true), "used_mah": _a("number", "mAh the run had used when it ended", true),
+			"persist": _a("boolean", "write the charge file now (default true)")},
+		"apply": OpsParts._record_run, "parity": {"fixture": "designs", "args": {"part_id": "$SAVED_PACK", "used_mah": 250.0}}})
 	Ops.register({"name": "list_blades", "area": "designers", "kind": "read", "target": "none",
 		"description": "The drawn blades in the blade library (id, name, diameter, blades).",
 		"args": {}, "apply": OpsParts._list_blades, "parity": {"fixture": "designs", "args": {}}})
@@ -319,6 +324,25 @@ static func _set_charge(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	if not charge.save(ctx.charge_path):
 		return _fail("could not write %s" % ctx.charge_path)
 	return {"part_id": String(args["part_id"]), "used_mah": charge.used_mah(String(args["part_id"]))}
+
+
+static func _record_run(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var mah := float(args["used_mah"])
+	if mah < 0.0:
+		return _fail("used_mah cannot be negative (0 = full)")
+	var charge := _charge_of(ctx)
+	charge.set_used_mah(String(args["part_id"]), mah)
+	if bool(args.get("persist", true)) and not charge.save(ctx.charge_path):
+		return _fail("could not write %s" % ctx.charge_path)
+	return {"part_id": String(args["part_id"]), "used_mah": charge.used_mah(String(args["part_id"]))}
+
+
+## What a bench or the flight scene calls when a run ends: its pack's final used charge goes into the open charge store
+## (the room host saves the file when the room closes).
+static func record_run(charge: PackCharge, part_id: String, battery: BatteryModel) -> void:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.charge = charge
+	Ops.run("record_pack_run", ctx, {"part_id": part_id, "used_mah": battery.used_mah, "persist": false})
 
 
 # ---------------------------------------------------------------------------

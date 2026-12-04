@@ -47,8 +47,11 @@ const BANNED := [
 	{"pat": "BladeLibrary\\.(save|delete|duplicate_of)\\(", "what": "writing the drawn-blade library", "allow": ["src/propulsion/blade_library.gd"]},
 	{"pat": "\\.set_used_mah\\(", "what": "setting a pack's stored charge", "allow": ["src/lab/pack_charge.gd", "src/lab/designed_packs.gd"]},
 	{"pat": "\\bcharge\\.save\\(", "what": "a designer / chip writing the pack charge file", "allow": []},
-	{"pat": "\\bpid_tunes\\.(remember|forget|save)\\(", "what": "the Lab bench saving a PID tune",
-		"allow": ["src/lab/lab_screen.gd"]},   # the Lab bench has no project; tests/test_pid_tunes.gd pins it as the only writer outside the ops
+	{"pat": "\\bpid_tunes\\.(forget|save)\\(", "what": "the Lab bench saving or forgetting a PID tune", "allow": []},   # the Lab keeps its in-memory remember() for tune_for(); the file write is set_tune
+	{"pat": "\\btweaks\\.save\\(", "what": "the Lab writing the global assembly tweaks file", "allow": []},
+	{"pat": "\\.record_from\\(", "what": "a bench / flight run writing a pack's drain", "allow": ["src/lab/pack_charge.gd"]},
+	{"pat": "\\bdocument\\.(add|remove)\\(", "what": "a creator form / picker editing a custom parts document", "allow": ["src/lab/"]},
+	{"pat": "PartsTrash\\.(restore|delete_forever|empty)\\(", "what": "restoring or forgetting trashed custom parts", "allow": ["src/lab/parts_trash.gd"]},
 ]
 const EXCLUDED_DIRS := ["src/command/", "src/mcp/"]
 

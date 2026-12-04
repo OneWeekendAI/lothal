@@ -164,7 +164,6 @@ func problems() -> Array[String]:
 ## empty means it was saved. The document is RELOADED rather than held, for the reason
 ## the retired pack dialog's submit gave: a stale copy is how one window silently loses another's part.
 func submit() -> Array[String]:
-	var document := CustomEscs.load_from()
 	var cell_index := _cell_range.selected
 	var protocol_index := _protocol.selected
 	var record := CustomEscs.make_record(
@@ -174,14 +173,13 @@ func submit() -> Array[String]:
 		PROTOCOLS[protocol_index] if protocol_index >= 0 else "",
 		_source.text.strip_edges())
 
-	_last_problems = document.add(record)
+	_last_problems = OpsCustom.submit("esc", record, CustomParts.SAVE_PATH)
 	if not _last_problems.is_empty():
 		_problems.text = "\n".join(_last_problems)
 		_problems.visible = true
 		return _last_problems
 
 	_problems.visible = false
-	document.save()
 	esc_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems
