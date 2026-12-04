@@ -847,6 +847,46 @@ impl BemtModel {
     }
 }
 
+/// An annulus whose fixed-point pass has not settled to this relative thrust mismatch hands its
+/// inflow to the bracketed solve below. 2e-4 sits above the worst annulus the iteration settles
+/// to on the whole small-prop catalogue (1.6e-4, the 8x4.5 at hover), so every one of those keeps
+/// its answer bit for bit, and a fifth of the 1e-3 the convergence tests promise, so what the
+/// iteration only half-settles is not left at the edge of that bar. A prop it cannot settle
+/// (the 30-36 inch props, where the sqrt map has slope above 1 and oscillates or runs away to
+/// 1e30) gets the root instead. Not tuned per prop.
+const BEMT_FALLBACK_RESIDUAL: f64 = 2.0e-4;
+/// Halvings of the bracket. 2^-60 of the bracket is far below f64 noise on v_i; fixed so the cost
+/// per annulus is the same every call.
+const BEMT_BISECTION_STEPS: usize = 60;
+
+/// The root of g(v) = dT_momentum(v) - dT_blade(v) on [0, v_hi], by bisection, where `eval(v)`
+/// returns (dT_blade, dT_momentum) for the annulus at induced velocity v.
+///
+/// The bracket is physical, not searched for: at v = 0 the momentum thrust is 0 while the blade
+/// thrust is positive (alpha = beta > 0), so g < 0; at `v_hi` the inflow angle has reached the
+/// blade angle (alpha = 0, C_l = 0) so the blade thrust is only the drag term and g >= 0. The
+/// fixed-point map has no such guarantee, which is why it can leave the bracket and diverge.
+fn bisect_inflow(v_hi: f64, eval: &dyn Fn(f64) -> (f64, f64)) -> f64 {
+    if !(v_hi > 0.0) || !v_hi.is_finite() {
+        return 0.0;
+    }
+    let (t0, m0) = eval(0.0);
+    if m0 - t0 >= 0.0 {
+        return 0.0;
+    }
+    let (mut lo, mut hi) = (0.0f64, v_hi);
+    for _ in 0..BEMT_BISECTION_STEPS {
+        let mid = 0.5 * (lo + hi);
+        let (t, m) = eval(mid);
+        if m - t < 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
 /// dT = 4πρr·(V_ax + v)·v·F·dr — the momentum closure at one annulus (§4.1), hover form.
 fn momentum_dt(rho: f64, r_m: f64, v_mps: f64, f: f64, dr: f64) -> f64 {
     4.0 * std::f64::consts::PI * rho * r_m * v_mps * v_mps * f * dr
@@ -1017,6 +1057,23 @@ fn solve_impl_collecting(
             }
             v_i = (d_t / a).max(0.0).sqrt();
         }
+        {
+            let eval = |v: f64| -> (f64, f64) {
+                let phi = (v / (omega * r)).atan();
+                let f = tip_loss_with_closure(
+                    BemtModel::tip_loss_factor(blades, r_frac, phi), guard_closure);
+                let cl = (a0_eff * (beta - phi)).min(c_l_max);
+                let cd = c_d0 + k_polar * cl * cl;
+                let u2 = v * v + (omega * r) * (omega * r);
+                (blade_dt(rho, u2, blades, chord_m, cl, cd, phi, dr),
+                 momentum_dt(rho, r, v, f, dr))
+            };
+            let (t, m) = eval(v_i);
+            let res = (t - m).abs() / m.abs().max(1e-30);
+            if !(res < BEMT_FALLBACK_RESIDUAL) {
+                v_i = bisect_inflow((omega * r * beta.tan()).max(0.0), &eval);
+            }
+        }
 
         let phi = (v_i / (omega * r)).atan();
         let f_base = BemtModel::tip_loss_factor(blades, r_frac, phi);
@@ -1179,6 +1236,25 @@ fn solve_forward_collecting(
             let magnitude = (axial * axial + v_edge_sq).sqrt();
             let v_new = (d_t.max(0.0) / (a_f * magnitude)).max(0.0);
             v_i = 0.5 * v_i + 0.5 * v_new;
+        }
+        {
+            let eval = |v: f64| -> (f64, f64) {
+                let axial = v_axial_mps + v;
+                let phi = (axial / (omega * r)).atan();
+                let f = tip_loss_with_closure(
+                    BemtModel::tip_loss_factor(blades, r_frac, phi), guard_closure);
+                let cl = (a0_eff * (beta - phi)).min(c_l_max);
+                let cd = c_d0 + k_polar * cl * cl;
+                let u2 = axial * axial + v_edge_sq + (omega * r) * (omega * r);
+                let magnitude = (axial * axial + v_edge_sq).sqrt();
+                (blade_dt(rho, u2, blades, chord_m, cl, cd, phi, dr),
+                 4.0 * std::f64::consts::PI * rho * r * v * magnitude * f * dr)
+            };
+            let (t, m) = eval(v_i);
+            let res = (t - m).abs() / m.abs().max(1e-30);
+            if !(res < BEMT_FALLBACK_RESIDUAL) {
+                v_i = bisect_inflow((omega * r * beta.tan() - v_axial_mps).max(0.0), &eval);
+            }
         }
 
         let axial = v_axial_mps + v_i;

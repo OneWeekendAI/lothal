@@ -29,17 +29,17 @@
 	},
 	"class/heavy_lift_x4": {
 		"auw_g": 22432.3373162592,
-		"flight_time_min": 16.0470421662326,
-		"hover_throttle": 0.625296904388143,
-		"thrust_to_weight": 2.41682624272975,
-		"top_speed_kmh": 99.4767074326343
+		"flight_time_min": 14.7894101315242,
+		"hover_throttle": 0.633959332435976,
+		"thrust_to_weight": 2.33426022073776,
+		"top_speed_kmh": 95.3993707737128
 	},
 	"class/heavy_lift_x8": {
 		"auw_g": 28422.6507927803,
-		"flight_time_min": 12.4262155462737,
-		"hover_throttle": 0.499918480451201,
-		"thrust_to_weight": 3.77643581926208,
-		"top_speed_kmh": 112.563582016077
+		"flight_time_min": 12.4207955143787,
+		"hover_throttle": 0.500910124291633,
+		"thrust_to_weight": 3.76302636030837,
+		"top_speed_kmh": 112.567946319702
 	},
 	"class/mapper": {
 		"auw_g": 1261.8988851578035,
@@ -190,10 +190,10 @@
 	},
 	"motor/motor_hobbywing_x8g2_kv100": {
 		"auw_g": 4113.48070846552,
-		"flight_time_min": 2.48135518850517,
-		"hover_throttle": 0.773889747367478,
-		"thrust_to_weight": 1.68889849745968,
-		"top_speed_kmh": 117.851047352489
+		"flight_time_min": 2.09554553833436,
+		"hover_throttle": 0.777746478843008,
+		"thrust_to_weight": 1.67690691868234,
+		"top_speed_kmh": 118.705940054388
 	},
 	"motor/motor_speedx2_2107_1960kv": {
 		"auw_g": 494.280708465516,
@@ -211,10 +211,10 @@
 	},
 	"motor/motor_u12ii_kv120": {
 		"auw_g": 4273.48070846552,
-		"flight_time_min": 2.56895742819433,
-		"hover_throttle": 0.753611106427918,
-		"thrust_to_weight": 1.80091233386803,
-		"top_speed_kmh": 56.4430490853391
+		"flight_time_min": 2.56859865182613,
+		"hover_throttle": 0.755103086554433,
+		"thrust_to_weight": 1.79434238666254,
+		"top_speed_kmh": 56.4441781466687
 	},
 	"motor/motor_xing2_2207_1750kv": {
 		"auw_g": 499.08070846551595,
