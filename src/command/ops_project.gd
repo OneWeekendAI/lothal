@@ -29,7 +29,7 @@ static func register() -> void:
 		"args": {"name": _a("string", "project name"), "drone_class": _a("string", "a drone class id"),
 			"parts": _a("object", "category -> part_id overrides"), "arm_count": _a("number", "whole number of arms, at least 1")},
 		"apply": OpsProject._create_project, "parity": {"fixture": "empty", "args": {"name": "Parity Hex", "arm_count": 6}}})
-	Ops.register({"name": "rename_project", "area": "project", "kind": "project", "target": "project",
+	Ops.register({"name": "rename_project", "area": "project", "kind": "project", "target": "project", "history": "keep",
 		"description": "Rename a project.", "args": {"name": _a("string", "the new name", true)},
 		"apply": OpsProject._rename_project, "parity": {"fixture": "quad", "args": {"name": "Renamed by parity"}}})
 	Ops.register({"name": "delete_project", "area": "project", "kind": "project", "target": "file",

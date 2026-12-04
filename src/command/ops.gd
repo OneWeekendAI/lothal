@@ -42,6 +42,7 @@ static func _load_all() -> void:
 		return
 	_loaded = true
 	OpsProject.register()
+	OpsLife.register()
 
 
 static func register(def: Dictionary) -> void:
@@ -55,6 +56,7 @@ static func register(def: Dictionary) -> void:
 	assert(TARGETS.has(String(d["target"])), "op %s: bad target" % name)
 	d["area"] = String(d.get("area", "misc"))
 	d["syncs"] = bool(d.get("syncs", false))
+	d["history"] = String(d.get("history", ""))   # "keep": a project op that leaves McpCore's cached undo session valid
 	d["args"] = d.get("args", {})
 	d["description"] = String(d.get("description", ""))
 	_defs[name] = d

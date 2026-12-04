@@ -51,12 +51,21 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 
 	# --- path A: the UI ---
 	ProjectLibrary.root = a["builds"]
-	var reply_a := _ui_path(def, a, args_a)
+	var pre: Array = parity.get("pre", [])
+	var reply_a := _ui_path(def, a, args_a, pre)
 	if not reply_a.get("ok", false):
 		return "path A (UI) refused its own example: %s" % reply_a.get("error", "?")
 
 	# --- path B: MCP ---
 	var core := McpCore.new(b["builds"], b["parts"])
+	# The steps that give the op something to act on (an undo needs a swap before it) run first through the same core,
+	# one call each, as an agent would: this is also what proves the server keeps undo history between calls.
+	for step in pre:
+		var step_def := Ops.get_def(String(step["op"]))
+		var step_reply: Dictionary = core.handle({"id": 0, "tool": "run_operation", "args": {"name": step["op"], "args": _resolve(step["args"], b),
+			"project": FIXTURE_ID, "revision": OpCtx.revision_of(b["fixture_path"])}})
+		if not step_reply["ok"] or step_def.is_empty():
+			return "path B (MCP) refused its setup step %s: %s" % [step["op"], step_reply.get("error", "?")]
 	var request := {"name": op_name, "args": args_b}
 	if def["target"] != "none":
 		request["project"] = FIXTURE_ID
@@ -95,7 +104,7 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 # Path A
 # ---------------------------------------------------------------------------
 
-static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary) -> Dictionary:
+static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Array = []) -> Dictionary:
 	var op_name: String = def["name"]
 	var catalog := PartsCatalog.load_with_custom(w["parts"])
 	match String(def["target"]):
@@ -106,6 +115,10 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary) -> Dictio
 	# A project: the UI holds a live session over the project; Ops.run copies it back; the container is written.
 	var ctx := OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog)
 	ctx.session = DesignSession.from_project(ctx.project)
+	for step in pre:
+		var done: Dictionary = Ops.run(String(step["op"]), ctx, _resolve(step["args"], w))
+		if not done["ok"]:
+			return {"ok": false, "error": "setup step %s refused: %s" % [step["op"], done.get("error", "?")]}
 	var out := Ops.run(op_name, ctx, args)
 	if out["ok"] and def["kind"] == "project":
 		ctx.container.write("", w["parts"])
@@ -122,15 +135,19 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 	_rm(dir)
 	DirAccess.make_dir_recursive_absolute(dir + "/builds")
 	var w := {"dir": dir, "builds": dir + "/builds", "parts": dir + "/parts.json", "fixture_path": ""}
-	if fixture == "quad" or fixture == "heavy_loaded":
+	if fixture == "quad" or fixture == "heavy_loaded" or fixture == "trashed" or fixture == "versioned":
 		ProjectLibrary.root = w["builds"]
 		var project := ProjectLibrary.starting_project("Parity quad") if fixture == "quad" else DroneClass.starting_project("heavy_lift_x8", "Parity heavy")
 		project.project_id = FIXTURE_ID
 		if fixture == "heavy_loaded":   # an overloaded heavy-lift, so there is something to suggest
 			project.payload = {"kind": "payload_custom", "mass_g": 22000.0}
+		if fixture == "versioned":
+			project.add_version("fixture version")
 		var path := ProjectLibrary.path_for(project)
 		assert(ProjectContainer.make(project).write(path, w["parts"]))
 		w["fixture_path"] = path
+		if fixture == "trashed":   # the project is in the trash folder, with its sidecar
+			ProjectLibrary.delete(path)
 	return w
 
 
@@ -148,9 +165,11 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 		for k in value:
 			d[k] = _resolve(value[k], w)
 		return d
+	if value is String and (value as String).begins_with("$OUT"):   # a file the op exports, inside this world
+		return (value as String).replace("$OUT", "%s/out" % w["builds"])
 	if value is String and (value as String).begins_with("$"):
 		var catalog := PartsCatalog.load_with_custom(w["parts"])
-		match value:
+		match String(value):
 			"$ALT_MOTOR":
 				for p in catalog.list_category("motor"):
 					if String(p["part_id"]) != ReferenceBuild.MOTOR_ID:
@@ -160,6 +179,12 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				template.erase("part_id")
 				template["name"] = "Parity motor"
 				return template
+			"$ALT_FRAME":
+				for p in catalog.list_category("frame"):
+					if String(p["part_id"]) != ReferenceBuild.FRAME_ID:
+						return String(p["part_id"])
+			"$VERSION_ID":
+				return String(ProjectContainer.open(w["fixture_path"]).project.versions[0]["version_id"])
 			"$FIRST_SUGGESTION":
 				var session := DesignSession.from_project(ProjectContainer.open(w["fixture_path"]).project)
 				return String(Suggestions.suggest(session, catalog, {})["items"][0]["id"])
@@ -173,7 +198,7 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 
 ## JSON text with the two scratch dirs and the fresh project id unified.
 static func _normal(value: Variant, w: Dictionary, _unused: String) -> String:
-	var text := JSON.stringify(_drop_clock(value), "", true)
+	var text := _same_ids(JSON.stringify(_drop_clock(value), "", true))
 	text = text.replace(w["dir"], "<DIR>")
 	for f in DirAccess.get_files_at(w["builds"]):
 		if f.ends_with(".lothal") and f.get_basename() != FIXTURE_ID:
@@ -181,12 +206,17 @@ static func _normal(value: Variant, w: Dictionary, _unused: String) -> String:
 	return text
 
 
+## Version ids are random by design (ProjectSchema.new_id): two worlds saving "the same" version differ only there.
+static func _same_ids(text: String) -> String:
+	return RegEx.create_from_string("\"version_id\":\\s*\"[^\"]*\"").sub(text, "\"version_id\":\"<VID>\"", true)
+
+
 ## Fields that are wall-clock by nature.
 static func _drop_clock(value: Variant) -> Variant:
 	if value is Dictionary:
 		var d := {}
 		for k in value:
-			if String(k) in ["elapsed_ms", "updated_unix", "revision"]:
+			if String(k) in ["elapsed_ms", "updated_unix", "revision", "deleted_at"]:
 				continue
 			d[k] = _drop_clock(value[k])
 		return d
@@ -204,6 +234,8 @@ static func _files(w: Dictionary) -> Dictionary:
 			if f.ends_with(".lothal"):
 				var name: String = (String(sub) + "/" + f).replace(_new_id(w), "<ID>")
 				out[name] = _members("%s/%s" % [dir, f], _new_id(w))
+	for f in DirAccess.get_files_at(String(w["builds"]) + "/out"):   # what an export op wrote at an agent-given path
+		out["out/" + f] = FileAccess.get_file_as_string("%s/out/%s" % [w["builds"], f])
 	if FileAccess.file_exists(w["parts"]):
 		out["parts.json"] = FileAccess.get_file_as_string(w["parts"])
 	return out
@@ -222,7 +254,7 @@ static func _members(path: String, new_id: String) -> Dictionary:
 	if zip.open(path) != OK:
 		return {"unreadable": path}
 	for member in zip.get_files():
-		out[member] = zip.read_file(member).get_string_from_utf8().replace(new_id, "<ID>")
+		out[member] = _same_ids(zip.read_file(member).get_string_from_utf8().replace(new_id, "<ID>"))
 	zip.close()
 	return out
 

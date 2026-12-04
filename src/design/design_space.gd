@@ -272,11 +272,11 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
-	return session.undo()
+	return bool(Ops.run("undo", op_ctx(), {})["ok"])
 
 
 func redo() -> bool:
-	return session.redo()
+	return bool(Ops.run("redo", op_ctx(), {})["ok"])
 
 
 ## Everything a changed selection moves: readouts, the drawn parts, pick shapes, picker, inspector.
@@ -1662,7 +1662,8 @@ func save_design(p_name: String = "") -> Dictionary:
 	if n == "":
 		open_save_as()
 		return {"ok": false, "reason": "Give the design a name."}
-	var r := DesignFile.save(session, n)
+	var saved := Ops.run("save_design", op_ctx(), {"name": n})
+	var r := {"ok": bool(saved["ok"]), "reason": String(saved.get("error", "")), "path": saved.get("path", "")}
 	if not r["ok"]:
 		if not file_bar.dialog_open():
 			open_save_as()
@@ -2818,7 +2819,7 @@ func choose_frame(frame_id: String) -> Dictionary:
 
 
 func _swap_frame_now(frame_id: String) -> Dictionary:
-	var v := session.swap_frame(_catalog, frame_id)
+	var v := _edit_result(Ops.run("swap_frame", op_ctx(), {"frame_id": frame_id}))
 	_pending_frame = ""
 	if v["ok"]:
 		_after_change()
@@ -2902,7 +2903,12 @@ func end_drag(screen_pos: Vector2) -> Dictionary:
 	if kind == "shelf" and swap_slot != "" and pointer_on_card(part, screen_pos):
 		return click_card(String(shelf.row_of(part)["category"]), part)
 	if kind == "shelf" and String(v.get("kind", "")) == "snap":
-		var done := session.drop(_catalog, part, drop_point(screen_pos), _mount_map)
+		var done := PartSnap.resolve(session, _catalog, part, drop_point(screen_pos), _mount_map)
+		done["replaced"] = ""
+		var snap_category := String(done["category"])
+		if String(done["kind"]) == "snap" and String(session.selection.get(snap_category, "")) != part:   # dropping the part already fitted is a snap that changes nothing
+			done["replaced"] = String(session.selection.get(snap_category, ""))
+			Ops.run("swap_part", op_ctx(), {"category": snap_category, "part_id": part})   # one undo step, the same path as a click
 		_sync()
 		return done
 	if kind == "off" and String(v.get("kind", "")) == "remove":

@@ -83,6 +83,7 @@ static func judge(session: DesignSession, catalog: PartsCatalog, category: Strin
 		if HARD_IDS.has(w.id):
 			problems.append(w)
 	out["fit_problems"] = problems
+	out["_entries"] = warnings   # in-process: PartEdit reuses them rather than building and warning the same selection again
 	out["ok"] = true
 	if with_readouts:
 		out["readouts"] = DesignSession.readouts_of(b)

@@ -15,12 +15,20 @@ extends RefCounted
 const BANNED := [
 	{"pat": "ProjectLibrary\\.delete\\(", "what": "moving a project to the trash", "allow": []},
 	{"pat": "ProjectLibrary\\.rename\\(", "what": "renaming a project file",
-		"allow": ["src/project/project_trash.gd"]},   # restore appends "(restored)": the trash ops are area A1
+		"allow": ["src/project/project_trash.gd"]},   # restore appends "(restored)": inside the restore_project op's library
 	{"pat": "\\bsession\\.set_payload\\(", "what": "setting the payload on a session", "allow": []},
 	{"pat": "PartEdit\\.(swap|add|remove)\\(", "what": "a part edit",
 		"allow": ["src/design/suggestions.gd"]},   # the library behind the apply_suggestion op
 	{"pat": "\\bsession\\.swap\\(", "what": "a part swap on a session", "allow": ["src/design/part_edit.gd"]},
 	{"pat": "Suggestions\\.apply\\(", "what": "applying a suggestion", "allow": []},
+	{"pat": "ProjectLibrary\\.duplicate_of\\(", "what": "duplicating a project", "allow": []},
+	{"pat": "ProjectTrash\\.(restore|empty|delete_forever)\\(", "what": "restoring, emptying or purging the project trash", "allow": []},
+	{"pat": "\\.(add_version|restore_version)\\(", "what": "a named version", "allow": []},
+	{"pat": "DesignFile\\.save\\(", "what": "saving a design file", "allow": []},
+	{"pat": "\\bsession\\.(undo|redo)\\(", "what": "undo or redo on a session", "allow": []},
+	{"pat": "\\bsession\\.swap_frame\\(", "what": "swapping the frame on a session", "allow": ["src/design/part_edit.gd"]},
+	{"pat": "\\bsession\\.drop\\(", "what": "a shelf drop on a session", "allow": []},
+	{"pat": "DroneClass\\.apply_to\\(", "what": "writing a drone class into a project", "allow": ["src/design/drone_class.gd"]},
 ]
 const EXCLUDED_DIRS := ["src/command/", "src/mcp/"]
 

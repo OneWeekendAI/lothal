@@ -45,6 +45,10 @@ var root: String
 var parts_path: String
 
 var _catalog: PartsCatalog
+## Undo history across calls: path -> {revision, session}. The session each project edit used, valid only while the
+## file still hashes to the revision this core wrote (see OpsLife's header). Capped; the oldest goes first.
+var _sessions: Dictionary = {}
+const SESSIONS_KEPT := 8
 var _catalog_key := "unset"
 
 
@@ -169,7 +173,13 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 				return stale
 		ctx = OpCtx.for_file(found["path"], root, parts_path, catalog(), def["target"] == "project")
 		ctx.id = found["id"]
+		if def["kind"] == "project" and def["target"] == "project":
+			_attach_history(ctx)
 	var reply := Ops.run_on_file(op_name, ctx, op_args)
+	if reply["ok"] and def["kind"] == "project" and def["target"] == "project":
+		_keep_history(ctx, def)
+	elif reply["ok"] and def["target"] == "file":
+		_sessions.erase(ctx.path)   # e.g. the file was moved to the trash
 	if not reply["ok"]:
 		var err := _fail(String(reply["error"]), {"details": reply["details"]} if reply.has("details") else {})
 		if reply.has("stale"):
@@ -181,6 +191,28 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 		reply["project"] = OpCtx.summary(ctx.project)
 		reply["results"] = results_for(ctx.project)
 	return reply
+
+
+## The session kept for this file, if the file is still exactly as this core left it; else a fresh one is built later
+## by the op (OpCtx.session_of) and `history_lost` says why an undo has nothing.
+func _attach_history(ctx: OpCtx) -> void:
+	var kept: Variant = _sessions.get(ctx.path, null)
+	if kept is Dictionary and String(kept["revision"]) == ctx.revision():
+		ctx.session = kept["session"]
+	else:
+		_sessions.erase(ctx.path)
+		ctx.history_lost = true
+
+
+## After a successful project op: keep its session under the file's NEW revision when the session is still the truth
+## about the file (an op that syncs it, or one flagged history "keep"); otherwise forget it.
+func _keep_history(ctx: OpCtx, def: Dictionary) -> void:
+	if ctx.session == null or not (def["syncs"] or def["history"] == "keep"):
+		_sessions.erase(ctx.path)
+		return
+	_sessions[ctx.path] = {"revision": ctx.revision(), "session": ctx.session}
+	while _sessions.size() > SESSIONS_KEPT:
+		_sessions.erase(_sessions.keys()[0])
 
 
 ## get_room_results / get_sheet / get_curves: a reader registered in Ops, run on the opened project.

@@ -21,6 +21,9 @@ var root: String = ProjectLibrary.DIR
 var path := ""
 var id := ""
 var container: ProjectContainer
+## McpCore only: true when it had to build a fresh session because none was kept for this file at this revision
+## (so undo / redo can say why there is no history).
+var history_lost := false
 
 
 static func for_session(p_session: DesignSession, p_catalog: PartsCatalog = null, p_parts_path: String = CustomParts.SAVE_PATH, p_project: Project = null) -> OpCtx:

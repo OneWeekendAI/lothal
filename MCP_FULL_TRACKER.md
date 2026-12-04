@@ -15,7 +15,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 
 ## AREAS (one agent at a time)
 - [x] A0 core: src/command/{ops,op_ctx}.gd, McpCore run_operation + list/describe, get_room_results/get_sheet/get_curves skeleton, parity+coverage test harness, move existing project ops (rename, delete, swap/add/remove, payload, create_project/part) into the registry, UI call sites for those routed
-- [ ] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
+- [x] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
 - [ ] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
 - [ ] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
 - [ ] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
@@ -45,4 +45,19 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - Parity comparator self-check: the same op with a different MCP argument is reported as a mismatch (own result, green only when it sees the difference).
 - Coverage plant: put `ProjectLibrary.delete("x")` into src/ui/project_chip.gd -> RED "src/ui/project_chip.gd:208"; restored -> green. The scanner also has unit results: flags a synthetic bypass with file+line, ignores comments/strings, skips allowed files and src/command + src/mcp.
 
-- Perf note: UI swaps now run PartEdit._finish (one extra Build + warnings per click); suite 'design swap' went 98s -> ~410s. Candidate fix: make _finish's warnings lazy / skip for UI callers. choose(cat, "") keeps its old meaning (judge, then remove_part when allowed).
+- (A0 perf note, FIXED in A1, see below) UI swaps now run PartEdit._finish (one extra Build + warnings per click); suite 'design swap' went 98s -> ~410s. Candidate fix: make _finish's warnings lazy / skip for UI callers. choose(cat, "") keeps its old meaning (judge, then remove_part when allowed).
+
+### A1 notes (projects done)
+- File: src/command/ops_life.gd (class OpsLife). 12 new ops (28 total): duplicate_project, list_trash, restore_project, purge_trashed, empty_trash, save_version, restore_version, save_design (kind export: .lothaldesign at an agent path), undo, redo, swap_frame, set_drone_class. Drop on the shelf (DesignSpace.end_drag snap) now runs swap_part; class-picker choose_class runs set_drone_class; trash view runs restore_project/purge_trashed/empty_trash (the custom-PARTS trash lines there are still direct: area A5).
+- UNDO OVER MCP: McpCore keeps `_sessions[path] = {revision, session}` (max 8) after every project op that syncs the session (or has `"history": "keep"`, e.g. rename_project, save_version). The next call on that path reuses the session only if the file still hashes to that revision; otherwise a fresh session is built and OpCtx.history_lost makes undo/redo say "nothing to undo: history is kept only for edits this server made to the file since it last changed (...)". Ops that rewrite the project outside the session (set_drone_class, restore_version) and file-target ops (delete_project) drop the entry. A restarted server has no history. The history is in memory only: documented in OpsLife's header.
+- Op defs have a new optional key `"history": "keep"` (Ops.register) and the parity `parity` entry takes `"pre": [{op, args}]` setup steps run first on both paths (UI: same live session; MCP: one call each, which also proves cross-call history). Fixtures `trashed` and `versioned`; placeholders `$ALT_FRAME`, `$VERSION_ID`, `$OUT/...` (a file inside the world's builds/out, compared byte for byte). Version ids (random) are normalised, `deleted_at` is dropped as wall clock.
+- PERF FINDING: the 'design swap' slowdown is NOT from A0: main at 787a47f (before any mcp-full commit) now measures 417s on this machine (its recorded 97.8s is stale). Ops swap_part costs the same as session.swap (15 swaps: 1.95s vs 2.31s). Still, PartSwap.judge already builds + warns the trial of the exact post-swap selection; it now returns those warnings as `_entries` and PartEdit._finish reuses them for swap / swap-frame / add instead of building and warning again. remove still builds once (no judge on that path).
+- Coverage banned list grew: ProjectLibrary.duplicate_of, ProjectTrash.restore/empty/delete_forever, .add_version/.restore_version, DesignFile.save, session.undo/redo, session.swap_frame (allowed in part_edit.gd), session.drop, DroneClass.apply_to (allowed in drone_class.gd).
+- TRAP: a SCRIPT ERROR inside a suite's run() is printed but the runner still reports the suite PASS with fewer results. After every run: `grep -c "SCRIPT ERROR" .test_runs/<run>/worker_*.log`.
+- NOT in A1: open_design (load a .lothaldesign into a session) and DesignSpace.set_part test seam; delete_saved_motor/prop reset to class default (A4/A5).
+
+### Mutation proofs (A1)
+- M1 McpCore stops storing sessions -> mcp: 4 RED (undo/redo/rename-keeps-history/swap_frame undo), mcp parity: undo and redo RED.
+- M2 McpCore reuses the cached session without the revision check -> mcp: "undo refused once the file changed under the server" RED.
+- M3 Ops.run_on_file skips the container write -> 10 parity results RED incl. redo, save_version, set_drone_class, swap_frame.
+- M4 plant `session.undo()` + `ProjectTrash.empty()` in src/ui/project_chip.gd -> the two coverage results RED; restored -> green.

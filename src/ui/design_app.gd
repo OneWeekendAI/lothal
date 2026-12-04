@@ -425,7 +425,9 @@ func _on_project_action(action_id: String) -> void:
 		"new":
 			new_project()
 		"duplicate":
-			adopt(ProjectLibrary.duplicate_of(container.project))
+			var copy := Ops.run("duplicate_project", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {})
+			if copy["ok"]:
+				adopt(copy["_project"])
 		"open":
 			_open_dialog.popup_centered_ratio(0.6)
 		"export_printed":
@@ -527,10 +529,9 @@ func back_to_class_picker() -> ClassPicker:
 
 ## Writes the chosen class into the open project, fits its parts on the rails and saves.
 func choose_class(class_id: String) -> bool:
-	if container == null or not DroneClass.apply_to(container.project, class_id):
+	if container == null or not Ops.run("set_drone_class", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {"drone_class": class_id})["ok"]:
 		return false
 	apply_project(container.project)
-	container.project.touch()
 	container.write(container.path)
 	_refresh_status()
 	_picker_new_path = ""
