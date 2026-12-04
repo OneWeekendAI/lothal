@@ -181,7 +181,7 @@
           8
         ]
       },
-      "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry."
+      "source": "ESTIMATED, class-typical autopilot of a civil heavy-lift multirotor (a Cube Orange-type module on a carrier), not a specific product. 76 g is the module plus carrier, estimated and unchecked against a CubePilot sheet. The gyro figures are COPIED from fc_h743_30x30 (the catalog's H743 flagship; derivation on that entry) because no heavy-lift autopilot IMU was sourced; they are a stand-in. The research's avionics line is 2.0 kg for GNSS, radio, wiring and PDB together (landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5), most of which the build's wiring and PDB allowances carry. The uart_range port figure (6-8) is ESTIMATED and class-typical of a Cube-type module on a carrier, not a product's: no CubePilot sheet was read for the carrier's port count, and every build carries an editable override that replaces it."
     },
     {
       "part_id": "fc_heavy_pixhawk_6x",

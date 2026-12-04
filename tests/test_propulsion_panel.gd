@@ -51,7 +51,8 @@ const BLADE_KEYS := ["planform", "blade_mass", "mass_gap", "k2", "blade_inertia"
 static func _test_every_blade_row_renders_for_every_prop(catalog: PartsCatalog, panel: PropellerDetails) -> TestResult:
 	var bad: Array[String] = []
 	var rendered := 0
-	for prop in catalog.list_category("propeller"):
+	var props := catalog.list_category("propeller")
+	for prop in props:
 		for key in BLADE_KEYS:
 			var text := panel.detail_text(prop, key)
 			rendered += 1
@@ -59,7 +60,7 @@ static func _test_every_blade_row_renders_for_every_prop(catalog: PartsCatalog, 
 				bad.append("%s/%s='%s'" % [prop.get("part_id", "?"), key, text])
 	return TestResult.new(
 		"every blade row renders a real number for every catalog propeller",
-		bad.is_empty() and rendered == 21 * BLADE_KEYS.size(),  # 21 props since L4.1 (mapper_prop_94x53; was 20), BLADE_KEYS rows each,
+		bad.is_empty() and rendered == props.size() * BLADE_KEYS.size() and props.size() >= 21,  # every catalog prop gets every row; the floor only stops an unloaded catalog passing
 		"%d rows rendered; bad: %s" % [rendered, "none" if bad.is_empty() else ", ".join(bad)])
 
 

@@ -11,23 +11,36 @@ extends RefCounted
 const EXPECTED_IDS := ["fc_f411_25x25_whoop", "fc_f405_20x20", "fc_f405_30x30",
 	"fc_f722_30x30", "fc_h743_30x30", "fc_f405_30x30_budget"]
 
+static func _ids_of(boards: Array) -> Array:
+	var ids: Array = []
+	for board in boards:
+		ids.append(str(board["part_id"]))
+	return ids
+
+
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
 	var boards := catalog.list_category("flight_controller")
 
 	results.append(TestResult.new(
-		"the catalog loads six flight controllers, in file order",
-		boards.size() == 6,
-		"loaded %d entries" % boards.size()
+		"the catalog loads every flight controller in the file, the original six first and in file order",
+		boards.size() >= EXPECTED_IDS.size() and _ids_of(boards).slice(0, EXPECTED_IDS.size()) == EXPECTED_IDS,
+		"loaded %d entries, first %d: %s" % [boards.size(), EXPECTED_IDS.size(),
+			_ids_of(boards).slice(0, EXPECTED_IDS.size())]
 	))
 
-	var ids: Array = []
-	for board in boards:
-		ids.append(str(board["part_id"]))
+	var ids: Array = _ids_of(boards)
+	var missing: Array = []
+	for expected_id in EXPECTED_IDS:
+		if not ids.has(expected_id):
+			missing.append(expected_id)
+	var unique := {}
+	for id in ids:
+		unique[id] = true
 	results.append(TestResult.new(
 		"every expected board id is present",
-		ids == EXPECTED_IDS,
+		missing.is_empty() and unique.size() == ids.size(),
 		"got %s" % str(ids)
 	))
 

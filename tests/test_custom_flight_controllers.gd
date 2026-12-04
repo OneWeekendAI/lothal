@@ -174,6 +174,7 @@ static func _test_the_derivation_reproduces_every_shipped_board() -> TestResult:
 	var boards := catalog.list_category("flight_controller")
 	var failures: Array[String] = []
 	var lines: Array[String] = []
+	var mpu_rates := {}
 
 	for board in boards:
 		var specs: Dictionary = board.get("specs", {})
@@ -185,6 +186,8 @@ static func _test_the_derivation_reproduces_every_shipped_board() -> TestResult:
 			failures.append("%s: %s is not in the IMU table" % [board["part_id"], imu])
 			continue
 		var derived := CustomFlightControllers.derived_noise_rad_s(density, rate)
+		if imu == "MPU-6000":
+			mpu_rates[rate] = true
 		lines.append("%s %s@%.0f: stored %.5f derived %.5f" % [
 			board["part_id"], imu, rate, stored, derived])
 		if absf(derived - stored) > NOISE_TOLERANCE:
@@ -193,7 +196,7 @@ static func _test_the_derivation_reproduces_every_shipped_board() -> TestResult:
 
 	return TestResult.new(
 		"the noise derivation reproduces every shipped board's published gyro_noise_rad_s, including the MPU-6000 at both its rates",
-		failures.is_empty() and boards.size() == 6,
+		failures.is_empty() and boards.size() >= 6 and mpu_rates.size() >= 2,  # every shipped board, however many; the MPU-6000 must still appear at two rates
 		"%d boards; %s" % [boards.size(),
 			"; ".join(lines) if failures.is_empty() else "MISSES: " + str(failures)])
 

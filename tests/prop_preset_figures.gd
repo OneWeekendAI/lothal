@@ -37,6 +37,13 @@ const REFERENCE_CLASS := {
 	"prop_8x45x3": "cinelifter",
 	"prop_10x5x2": "x_class",
 	"mapper_prop_94x53": "mapper",  # L4.1: the mapper class's own seed prop
+	# Heavy-lift catalogue (2026-12): the Heavy Lift classes' own seed props, then the other 30-36 inch props on the class whose
+	# layout matches (single prop per arm on the X4, the 30x10.5 coaxial pair on the X8). A table entry, not a size rule.
+	"prop_hobbywing_30x11": "heavy_lift_x4",
+	"prop_tmotor_g32x11": "heavy_lift_x4",
+	"prop_tmotor_hepl_36x12": "heavy_lift_x4",
+	"prop_30x105x2": "heavy_lift_x8",
+	"prop_tmotor_g30x105": "heavy_lift_x8",
 }
 
 ## Where on the forward surface the ratios are read: [mu_axial, mu_edge]. Axial-only points are where

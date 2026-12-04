@@ -21,6 +21,10 @@ extends RefCounted
 ## The six entries the range was written onto, and the two the checks below read by name.
 const WHOOP_FC := "fc_f411_25x25_whoop"
 const H743_FC := "fc_h743_30x30"
+## The boards the range was first written onto. The catalogue has since grown (heavy-lift autopilots);
+## every board in it must carry a range, and these originals must still be there.
+const ORIGINAL_FCS := ["fc_f411_25x25_whoop", "fc_f405_20x20", "fc_f405_30x30", "fc_f722_30x30",
+	"fc_h743_30x30", "fc_f405_30x30_budget"]
 
 
 static func run() -> Array:
@@ -44,9 +48,14 @@ static func _every_board_publishes_a_labelled_range(catalog: PartsCatalog) -> Ar
 	var results: Array = []
 	var boards := catalog.list_category("flight_controller")
 
+	var missing: Array = []
+	for original in ORIGINAL_FCS:
+		if catalog.get_part(original).is_empty():
+			missing.append(original)
 	results.append(TestResult.new(
-		"all six flight controllers are still there to carry a range",
-		boards.size() == 6, "found %d" % boards.size()))
+		"every flight controller, the original six included, is there to carry a range",
+		missing.is_empty() and boards.size() >= ORIGINAL_FCS.size(),
+		"found %d, missing originals: %s" % [boards.size(), missing]))
 
 	for board in boards:
 		var entry: Dictionary = board
