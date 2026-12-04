@@ -10,22 +10,23 @@ extends RefCounted
 ##  - frame motors_per_arm 1 -> 2 (a coaxial X4): the four-motors, no-coaxial-loss, motor-out and GLB-count checks.
 ##  - the prop's authored blade removed (generated chord): the thrust-at-46 V and 54 V checks.
 ##  - motor rm_ohm back to 0.040: the rpm-within-3-percent check.
+##  - (blade-torque, 2026-12-04) bemt.rs TURBULENT_RE raised above every heavy section (the old global polar): the 3 percent rpm check, the 15 percent Alta X check, both hover windows and the X8 pin.
 ##  - frame mass_g 9300 -> 12000: the dry-AUW window.
 ##  - Build.COAXIAL_LOWER_ROTOR_THRUST 0.75 -> 0.70: the X8 pin (the X4 must not have moved it).
 ##  - the class model swapped for the X8's GLB: the model checks.
 
 const ID := "heavy_lift_x4"
 const X8 := "heavy_lift_x8"
-## The X8 seed, pinned: the X4 must not move it. Re-derived 2026-12-04 (bemt-converge): the X8's 30x10.5 prop used to be solved by a
-## BEMT iteration that had not converged (static residual 0.029, was 0.0005 after), which overstated its thrust. The converged static
-## thrust is 0.371 percent lower (bemt_before_after table), so k_t is 0.000586845 x (1 - 0.00371) = 0.000584666 and the figures follow
-## from it: the hover throttle moves +0.2 percent, the current +0.5 percent, the minutes -0.5 percent. Values were read from the model
-## after the solver change; the derivation above is what they are checked against. Before that (main 8f8383b) they were
-## k_t 0.000586845, 30 kg {0.5150, 104.843 A, 14.650 min}, 40 kg {0.6055, 163.789 A, 9.378 min}.
+## The X8 seed, pinned: the X4 must not move it. Re-pinned 2026-12-04 (blade-torque): the heavy props' profile drag is now the turbulent
+## flat-plate law (bemt.rs TURBULENT_RE), so the G30x10.5's Q/T fell 0.0471 -> 0.0341 m (the sheet-consistent value) and its static k_t rose
+## 0.3 percent (0.000584666 -> 0.000586356; a lower profile drag leaves a little more thrust at the same rpm). The figures follow from
+## that: hover current falls 28 percent at 30 kg (105.339 -> 75.358 A) and 29 percent at 40 kg (164.574 -> 116.983 A), the minutes rise
+## 14.581 -> 20.383 and 9.333 -> 13.130 (both now INSIDE the research's 17.1-23.1 and 11.1-15.0), throttle -2 percent (0.5161 -> 0.5055;
+## 0.6067 -> 0.5913). History: bemt-converge (5cabb10) had k_t 0.000586845 -> 0.000584666; main 8f8383b before that.
 const X8_PIN := {
-	"k_t": 0.000584666,
-	"30": {"thr": 0.5161, "amps": 105.339, "min": 14.581},
-	"40": {"thr": 0.6067, "amps": 164.574, "min": 9.333},
+	"k_t": 0.000586356,
+	"30": {"thr": 0.5055, "amps": 75.358, "min": 20.383},
+	"40": {"thr": 0.5913, "amps": 116.983, "min": 13.130},
 }
 ## Freefly Alta X Gen1 (a quad, no coaxial loss): gross kg -> average hover power W (research section 1).
 const ALTA_X := [[28.70, 3875.0], [30.97, 4736.0], [33.24, 6820.0], [35.51, 7930.0]]
@@ -171,12 +172,11 @@ static func run() -> Array:
 	var f54 := _flat_out_kg(b, 54.0)
 	out.append(TestResult.new("heavy lift x4: X8 G2 + 30x11 flat out at 12S (46 V) is within 10 percent of the sheet's 15.0 kg",
 		absf(float(f46["kg"]) / 15.006 - 1.0) < 0.10, "%.2f kg (%.0f%% of 15.006)" % [f46["kg"], float(f46["kg"]) / 15.006 * 100.0]))
-	# Bound 3 -> 4 percent on 2026-12-04, the one published-data bound this change moved. With the BEMT solve converged, the
-	# 30x11 at C_T = 0.0751 turns 3984 rpm (3.6 percent under the sheet) because the global section polar (a0 5.5, C_d0 0.03, placeholders
-	# fitted to 5 inch props) gives Q/T = 0.0522 m where the sheet's 5.35 N m / 147.2 N is 0.0363 m. A twist offset cannot close it
-	# (scanned: Q/T only reaches 0.0459 at an effective pitch 30 percent over the published 11 in). Not fitted away; the gap is stated.
-	out.append(TestResult.new("heavy lift x4: and turns within 4 percent of the sheet's 4132 rpm",
-		absf(float(f46["rpm"]) / 4132.0 - 1.0) < 0.04, "%.0f rpm, %.1f A (sheet 57.7 A)" % [f46["rpm"], f46["a"]]))
+	# 3 percent again (blade-torque, 2026-12-04). It sat at 4 for a day: the global section polar (C_d0 0.03, fitted to 5 inch props) gave the
+	# 30x11 Q/T 0.0522 m against the sheet's 0.0364 m, so it turned 3984 rpm. The heavy-prop profile drag is now the turbulent flat-plate
+	# law, Q/T is 0.0373 m (+2.5 percent), and it turns within 0.2 percent of the sheet.
+	out.append(TestResult.new("heavy lift x4: and turns within 3 percent of the sheet's 4132 rpm",
+		absf(float(f46["rpm"]) / 4132.0 - 1.0) < 0.03, "%.0f rpm, %.1f A (sheet 57.7 A)" % [f46["rpm"], f46["a"]]))
 	out.append(TestResult.new("heavy lift x4: at 14S (54 V) it is within 15 percent of the datasheet's 17.5 kg",
 		absf(float(f54["kg"]) / 17.5 - 1.0) < 0.15, "%.2f kg (%.0f%% of 17.5)" % [f54["kg"], float(f54["kg"]) / 17.5 * 100.0]))
 	var ct := b.k_t * TAU * TAU / (1.225 * pow(0.762, 4.0))
@@ -196,19 +196,20 @@ static func run() -> Array:
 	out.append(TestResult.new("heavy lift x4: 40 kg hovers, but only just: 80-92 percent throttle, bench T:W 1.2-1.5, air T:W under 1.3",
 		b40.can_hover() and h40["thr"] > 0.80 and h40["thr"] < 0.92 and b40.thrust_to_weight() > 1.2 and b40.thrust_to_weight() < 1.5 and b40.reachable_thrust_to_weight() < 1.3,
 		"thr %.1f%% bench %.2f air %.2f" % [h40["thr"] * 100.0, b40.thrust_to_weight(), b40.reachable_thrust_to_weight()]))
-	# Research's X8 ranges (30 kg 17.1-23.1 min, 40 kg 11.1-15.0 min at 80 percent depth). A quad has no coaxial loss but twice the
-	# disk loading, and this model sits about 10 percent under the X8 ranges (see test_heavy_audit), so it must land 5-20 percent under.
-	# 2026-12-04: windows re-centred on the converged solver (12.4 min / 123 A at 30 kg, 7.9 min / 195 A at 40 kg). The current is higher
-	# because Q/T is 44 percent over the sheet's (see the rpm check), so the quad sits further under the research's X8 ranges than before.
-	out.append(TestResult.new("heavy lift x4: 30 kg hover time is 11.0-14.0 min, under the research's X8 range (17.1-23.1) (the torque-heavy polar costs current)",
-		h30["min"] > 11.0 and h30["min"] < 14.0, "%.1f min at %.0f A" % [h30["min"], h30["amps"]]))
-	out.append(TestResult.new("heavy lift x4: 40 kg hover time is 7.0-9.0 min, under the research's X8 range (11.1-15.0)",
-		h40["min"] > 7.0 and h40["min"] < 9.0 and h40["min"] < h30["min"], "%.1f min at %.0f A" % [h40["min"], h40["amps"]]))
+	# Research's X8 ranges (30 kg 17.1-23.1 min, 40 kg 11.1-15.0 min at 80 percent depth). Restored 2026-12-04 (blade-torque): with the prop's
+	# torque in line with the sheet (Q/T 0.0373 against 0.0364 m) the quad lands INSIDE both ranges (17.9 min at 86 A, 11.4 min at 134 A),
+	# which is what a quad with no coaxial loss and published-consistent prop torque on this pack should do. They had been 11-14 / 7-9 min
+	# because the polar's torque was 44 percent high.
+	out.append(TestResult.new("heavy lift x4: 30 kg hover time is inside the research's X8 range (17.1-23.1 min)",
+		h30["min"] >= 17.1 and h30["min"] <= 23.1, "%.1f min at %.0f A" % [h30["min"], h30["amps"]]))
+	out.append(TestResult.new("heavy lift x4: 40 kg hover time is inside the research's X8 range (11.1-15.0 min), and shorter than at 30 kg",
+		h40["min"] >= 11.1 and h40["min"] <= 15.0 and h40["min"] < h30["min"], "%.1f min at %.0f A" % [h40["min"], h40["amps"]]))
 	var alta := _alta_w(30.0)
-	# 15 -> 30 percent on 2026-12-04: the converged solve gives 5482 W (+25 percent) where the diverged one gave 4378 W (+0.2 percent, by
-	# luck: its torque was too low). The excess is the same polar torque gap as the rpm check. The Alta X numbers themselves are untouched.
-	out.append(TestResult.new("heavy lift x4: 30 kg hover power is within 30 percent of the Freefly Alta X quad curve (same pack, no coaxial loss)",
-		absf(h30["w"] / alta - 1.0) < 0.30, "%.0f W vs Alta X %.0f W" % [h30["w"], alta]))
+	# 15 percent again (blade-torque, 2026-12-04); it sat at 30 for a day because the converged solve gave 5482 W (+25 percent) on a prop
+	# whose torque was 44 percent high. Now 3811 W (-12.7 percent), the sign the quad's torque-consistent prop should give: the Alta X
+	# curve is a different motor and prop, so the comparison stays loose.
+	out.append(TestResult.new("heavy lift x4: 30 kg hover power is within 15 percent of the Freefly Alta X quad curve (same pack, no coaxial loss)",
+		absf(h30["w"] / alta - 1.0) < 0.15, "%.0f W vs Alta X %.0f W" % [h30["w"], alta]))
 
 	# --- 4. the X8 is unchanged -----------------------------------------------------------------------------------------
 	var x8_30 := _build(catalog, X8, 30.0)

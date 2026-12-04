@@ -44,14 +44,17 @@ const SMALL_PINNED := {
 ## The same operating point for the six 30-40 inch props, from the converged solver (DERIVED: no independent source exists, so these
 ## are regression pins, and the residual / root checks below are what say they are right). Before the change the old iteration gave
 ## 21.6303 / 28.5961 / 21.6303 / 24.0738 / 29.4024 N, the second with residual 2.3e30 (a divergence), the others 0.03-0.09.
+## RE-PINNED 2026-12-04 (blade-torque, bemt.rs TURBULENT_RE): the torque fell 27-38 percent because the heavy sections' profile drag is now the
+## turbulent flat-plate law, and the thrust rose 0.2-0.3 percent (T/Q old -> new): 30x10.5 21.5500/1.01460 -> 21.6123/0.73604, 30x11
+## 28.9589/1.51196 -> 29.0591/1.08415, G32x11 23.9464/1.19871 -> 24.0167/0.86368, HEPL 36x12 29.0929/1.63342 -> 29.1795/1.16176,
+## G40x13.1 35.0812/2.18406 -> 35.1854/1.54032. The residual and root checks below are unchanged and still hold.
 const HEAVY_PINNED := {
-	"prop_30x105x2": [21.5500469869741, 1.014595368805],
-	"prop_hobbywing_30x11": [28.9588920224957, 1.51196025149746],
-	"prop_tmotor_g30x105": [21.5500469869741, 1.014595368805],
-	"prop_tmotor_g32x11": [23.9464255359947, 1.19871269063798],
-	"prop_tmotor_hepl_36x12": [29.0928832222804, 1.633424944566],
-	# 2026-12-04: the T-Motor G40x13.1 (heavy-lift-data.md), the first 40 inch prop. A regression pin like the others.
-	"prop_tmotor_g40x131": [35.0812257427983, 2.18406377692905],
+	"prop_30x105x2": [21.6123106164224, 0.73604002466269],
+	"prop_hobbywing_30x11": [29.0590577568886, 1.0841539121012],
+	"prop_tmotor_g30x105": [21.6123106164224, 0.73604002466269],
+	"prop_tmotor_g32x11": [24.0167217227578, 0.8636779916794],
+	"prop_tmotor_hepl_36x12": [29.1795093678828, 1.16175799393145],
+	"prop_tmotor_g40x131": [35.1853647788956, 1.54031863665954],
 }
 const REL_TOL := 1.0e-11
 const HEAVY_REL_TOL := 1.0e-9

@@ -266,7 +266,12 @@ static func _prop_physics(ds: DesignSpace) -> Array:
 	p.set_pitch_in(20.0)
 	var f40 := p.figures()
 	out.append(_t("tip speed at the same rpm doubles with D", _near(float(f40["tip_speed_mps"]) / float(f20["tip_speed_mps"]), 2.0, 1e-3)))
-	out.append(_t("power at the same rpm goes as D^5 (x32)", _near(float(f40["power_w"]) / float(f20["power_w"]), 32.0, 0.1), str(float(f40["power_w"]) / float(f20["power_w"]))))
+	# x32 is the dimensionless-similarity ratio (constant C_P). The section drag is a function of Reynolds number and the 40 inch blade
+	# runs at twice the Re, so its C_P is LOWER and the ratio sits below 32: 28.2 since the heavy-prop turbulent law (bemt.rs
+	# TURBULENT_RE, 2026-12-04; it was within 10 percent of 32 before, when only the laminar-regime law existed). So: never above 32
+	# (a ratio over 32 would be a Reynolds effect the wrong way round) and within 15 percent of it; D^4 or D^6 scaling (x16, x64) fails both.
+	var p_ratio := float(f40["power_w"]) / float(f20["power_w"])
+	out.append(_t("power at the same rpm goes as D^5 (x32), less the Reynolds-number fall of C_P: 27.2-32.1", p_ratio < 32.1 and p_ratio > 32.0 * 0.85, str(p_ratio)))
 	# Blades: more blades, more thrust and mass, for any count from 1.
 	var bt := []
 	for b in [1, 2, 3, 6, 12]:

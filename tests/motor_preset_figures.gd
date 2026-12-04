@@ -12,6 +12,10 @@ extends RefCounted
 ## RE-PINNED at SR1.3 (2026-11-10): top_speed_kmh for class/tiny_whoop (111.646 -> 111.209) and motor/motor_2807_1300kv
 ## (118.173 -> 116.642) only. Both are thrust-limited builds (the tiny whoop's reachable T:W is 1.2), so the new top speed,
 ## trimmed at the real lean with directional drag, is lower than the old fixed-45-degree figure. Every other figure unmoved.
+## RE-PINNED 2026-12-04 (blade-torque, bemt.rs TURBULENT_RE): class/heavy_lift_x4, class/heavy_lift_x8, motor/motor_hobbywing_x8g2_kv100 and
+## motor/motor_u12ii_kv120 only (the four builds on a 30 inch prop); auw_g unmoved. Their prop torque fell ~28 percent, so the same pack flies longer
+## and cooler: flight_time_min 14.789 -> 20.822, 12.421 -> 17.054, 2.096 -> 2.645, 2.569 -> 3.714; hover_throttle 0.634 -> 0.615, 0.501 -> 0.491,
+## 0.778 -> 0.764, 0.755 -> 0.744; thrust_to_weight 2.334 -> 2.505, 3.763 -> 3.957, 1.677 -> 1.730, 1.794 -> 1.833; top_speed_kmh +2.1, +1.5, +0.9, +0.4 km/h.
 const FIXTURE := "res://tests/fixtures/motor_preset_figures.json"
 const FIELDS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"]
 
