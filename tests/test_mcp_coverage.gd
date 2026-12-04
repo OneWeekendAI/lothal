@@ -31,8 +31,15 @@ const BANNED := [
 	{"pat": "DroneClass\\.apply_to\\(", "what": "writing a drone class into a project", "allow": ["src/design/drone_class.gd"]},
 	{"pat": "\\bsession\\.set_(config|printing|tweaks|harness_overrides)\\(", "what": "a config / printing / tweaks / harness edit on a session", "allow": []},
 	{"pat": "\\.add_print_record\\(", "what": "a print record on a session", "allow": []},
-	{"pat": "PrintedExport\\.export_(part|all)\\(", "what": "exporting a printed part",
-		"allow": ["src/ui/design_app.gd"]},   # the Lab Printed room exports into the drone file's printed/ members from the Lab's open-harness build: not routed yet (reported in the tracker)
+	{"pat": "PrintedExport\\.export_(part|all)\\(", "what": "exporting a printed part", "allow": []},
+	# A7: every file an export button writes goes through an export op (the writers' own files may call each other).
+	{"pat": "DesignBuildSheet\\.write\\(", "what": "writing the build sheet", "allow": []},
+	{"pat": "ConfigSheet\\.write\\(", "what": "writing the config sheet", "allow": []},
+	{"pat": "FrameExport\\.write(_parts)?\\(", "what": "writing a frame file (SVG / DXF / STL / HTML / parts)", "allow": []},
+	{"pat": "PropExport\\.write\\(", "what": "writing a prop STL", "allow": []},
+	{"pat": "PropulsionExport\\.write_", "what": "writing the guard or mount-stack STL", "allow": []},
+	{"pat": "\\bStlWriter\\.write(_bodies)?\\(", "what": "writing an STL", "allow": ["src/print/", "src/propulsion/", "src/airframe/frame_export.gd", "src/design/prop_export.gd", "src/lab/"]},
+	{"pat": "(Prop|Motor|Pack)Sheet\\.to_text\\(", "what": "writing a specs sheet", "allow": ["src/design/prop_designer.gd", "src/design/motor_designer.gd", "src/design/pack_designer.gd"]},   # the clipboard Copy button; Save-to-file is export_*_specs
 	{"pat": "\\b_?tunes\\.(remember|forget)\\(", "what": "saving or forgetting a PID tune",
 		"allow": []},
 	{"pat": "\\bsession\\.(drill|pocket|fill|set_plate_thickness|set_arm_width|adopt_frame_document)\\(", "what": "a frame-editor edit on a session", "allow": []},

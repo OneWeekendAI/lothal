@@ -58,6 +58,11 @@ var conditions: ConditionsLibrary
 var worlds: WorldLibrary
 ## The Studio's open log library (ops then remove from it instead of loading logs_dir).
 var flight_logs: FlightLogLibrary
+## UI only (export ops): the live Build the room shows (the Lab's, with its open harness) and the open motor mesh / prop designer,
+## so a file is written from exactly what is on screen. MCP leaves them null and each op builds from the project.
+var build: Build
+var motor_mesh: MotorMesh
+var prop_shell: PropDesigner
 var path := ""
 var id := ""
 var container: ProjectContainer

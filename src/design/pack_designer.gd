@@ -630,12 +630,8 @@ func copy_specs() -> String:
 
 ## Writes the same sheet to `path` as plain text. True when the file was written.
 func save_specs(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(PackSheet.to_text(design))
-	f.close()
-	return true
+	return bool(Ops.run("export_pack_specs", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false),
+		{"design": OpsParts.pack_design_args(design), "path": path})["ok"])
 
 
 func _ask_specs_path() -> void:

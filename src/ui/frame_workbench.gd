@@ -542,7 +542,8 @@ func _on_export_chosen(id: int) -> void:
 		path = "%s/%s-cut.svg" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
 	if str(spec["extension"]) == "html":
 		path = "%s/%s-build-sheet.html" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
-	if not FrameExport.write(editor.document, path, str(spec["layout"])):
+	var done := _run_op("export_frame", {"path": path, "layout": str(spec["layout"])})
+	if not done["ok"]:
 		_set_status("COULD NOT WRITE %s." % path)
 		return
 	_set_status("Wrote %s — %s" % [ProjectSettings.globalize_path(path), str(spec["label"])])
@@ -555,16 +556,14 @@ func _on_export_chosen(id: int) -> void:
 func _export_parts() -> void:
 	var base := _safe_file_name(editor.document.name)
 	var directory := "%s/%s-parts" % [EXPORT_DIRECTORY, base]
-	var results := FrameExport.write_parts(editor.document, directory, base)
-	var refused := PackedStringArray()
-	for entry in results:
-		if not bool(entry["ok"]):
-			refused.append(str(entry["reason"]))
-	if not refused.is_empty():
-		_set_status("REFUSED %d of %d parts: %s" % [refused.size(), results.size(),
-			"; ".join(refused)])
+	var done := _run_op("export_frame_parts", {"dir": directory, "base_name": base})
+	if not done["ok"]:
+		_set_status(String(done["error"]))
+	elif not (done["refused"] as Array).is_empty():
+		_set_status("REFUSED %d of %d parts: %s" % [(done["refused"] as Array).size(), int(done["parts"]),
+			"; ".join(PackedStringArray(done["refused"]))])
 	else:
-		_set_status("Wrote %d printable parts to %s" % [results.size(),
+		_set_status("Wrote %d printable parts to %s" % [int(done["parts"]),
 			ProjectSettings.globalize_path(directory)])
 	if open_in_desktop:
 		OS.shell_open(ProjectSettings.globalize_path(directory))
@@ -714,7 +713,7 @@ func _on_print() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(EXPORT_DIRECTORY)
 	var path := "%s/%s.svg" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
-	if not FrameExport.write(editor.document, path, FrameExport.LAYOUT_ASSEMBLY):
+	if not _run_op("export_frame", {"path": path, "layout": FrameExport.LAYOUT_ASSEMBLY})["ok"]:
 		_set_status("COULD NOT WRITE %s." % path)
 		return
 	var absolute := ProjectSettings.globalize_path(path)

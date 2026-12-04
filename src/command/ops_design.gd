@@ -149,13 +149,12 @@ static func _export_printed_part(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var s := _session(ctx)
 	if s == null:
 		return _fail("no project is open")
-	var build := s.build(ctx.get_catalog())
+	var build := OpsExport._build(ctx)
 	if build == null:
 		return _fail("this design does not build")
-	var result := PrintedExport.export_part(build, String(args["part_id"]), String(args.get("dir", "user://exports")), null)
+	var result := OpsExport.print_one(ctx, s, build, String(args["part_id"]), String(args.get("dir", "user://exports")))
 	if not bool(result["ok"]):
 		return _fail("NOT EXPORTED: %s" % String(result["reason"]))
-	s.add_print_record(result["record"])
 	return {"record": result["record"], "wrote": ProjectSettings.globalize_path(String(result["record"]["exported_to"]))}
 
 

@@ -526,12 +526,9 @@ func specs_text() -> String:
 
 ## Writes the same sheet to `path` as plain text. True when the file was written.
 func save_specs(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(specs_text())
-	f.close()
-	return true
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, catalog, false)
+	ctx.motor_cfg = cfg
+	return bool(Ops.run("export_motor_specs", ctx, {"design": OpsParts.motor_design_args(design), "parts": bench_parts, "path": path})["ok"])
 
 
 func _ask_specs_path() -> void:

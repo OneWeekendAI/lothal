@@ -104,6 +104,20 @@ static func draws(document: AirframeDocument, frame: Dictionary) -> bool:
 	return id != "" and id == str(edit.get("drawn_id", ""))
 
 
+## The propeller and the motor under it, generated the way the aircraft draws them (the prop first, because the motor needs its
+## stack height). Also the MCP mount-stack export's source, so the file and the screen cannot come from two constructions.
+static func make_motor_pair(build: Build, motor_name: String, spin: float, tweak_m: Dictionary) -> Dictionary:
+	var propeller := PropellerMesh.new()
+	propeller.name = "Propeller_%s" % motor_name
+	# Spin BEFORE rebuild: a reversed rotor's blade is the mirror image, decided at build time.
+	propeller.spin = spin
+	propeller.rebuild(build.propeller)
+	var motor := MotorMesh.new()
+	motor.name = "Motor_%s" % motor_name
+	motor.rebuild(build.motor, propeller.stack_height_m, tweak_m["prop_spacer_m"], tweak_m["soft_mount_m"])
+	return {"propeller": propeller, "motor": motor}
+
+
 ## Regenerates the whole airframe from `build`. Safe to call on every part change; the frame
 ## rebuild clears the pads and everything hanging off them, so nothing from the previous
 ## build can survive into this one.
@@ -220,16 +234,9 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 		# know how tall it is: the nut goes on top of the prop, and the shaft has to be long
 		# enough to reach the nut. Nothing here measures the prop itself — it reports its own
 		# stack height, the same way the motor reports its own seat height.
-		var propeller := PropellerMesh.new()
-		propeller.name = "Propeller_%s" % motor_name
-		# Spin BEFORE rebuild: a reversed rotor's blade is the mirror image, decided at build time.
-		propeller.spin = float(spin_map[motor_name])
-		propeller.rebuild(build.propeller)
-
-		var motor := MotorMesh.new()
-		motor.name = "Motor_%s" % motor_name
-		motor.rebuild(build.motor, propeller.stack_height_m,
-			tweak_m["prop_spacer_m"], tweak_m["soft_mount_m"])
+		var pair := make_motor_pair(build, motor_name, float(spin_map[motor_name]), tweak_m)
+		var propeller: PropellerMesh = pair["propeller"]
+		var motor: MotorMesh = pair["motor"]
 		# Sits on top of the pad, not centred in it — MotorMesh measures upward from y = 0.
 		motor.position = Vector3(0, FrameModel.PAD_THICKNESS_M * 0.5, 0)
 		pad.add_child(motor)

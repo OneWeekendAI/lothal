@@ -897,12 +897,12 @@ func copy_specs() -> String:
 
 ## Writes the same sheet to `path`. True when the file was written, and a failure is on the bar.
 func save_specs(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, catalog, false)
+	ctx.prop_shell = self   # the sheet of exactly this designer, motor and all
+	# The dialog only offers folders that exist; the op would make a missing one for an agent, so the room says no first.
+	if not DirAccess.dir_exists_absolute(path.get_base_dir()) or not Ops.run("export_prop_specs", ctx, {"document": doc.to_dictionary(), "path": path})["ok"]:
 		_set_status("Not saved: could not write that file.", true)
 		return false
-	f.store_string(PropSheet.to_text(self))
-	f.close()
 	return true
 
 

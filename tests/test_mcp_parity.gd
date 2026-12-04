@@ -102,6 +102,13 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 	var fb := _files(b)
 	if fa.keys() != fb.keys():
 		return "different files written: UI %s vs MCP %s" % [str(fa.keys()), str(fb.keys())]
+	if op_name.begins_with("export_") or def["kind"] == "export":   # an export that wrote nothing on both paths would compare equal
+		var wrote := 0
+		for key in fa:
+			if String(key).begins_with("out/") and String(fa[key]).length() > 0:
+				wrote += 1
+		if wrote == 0:
+			return "the export wrote no (or only empty) file under out/"
 	for key in fa:
 		if fa[key] != fb[key]:
 			return "file %s differs between the UI path and the MCP path" % key
@@ -129,6 +136,9 @@ static func _frame_ui(def: Dictionary, ctx: OpCtx, args: Dictionary) -> Dictiona
 			out = Ops.run(def["name"], ctx, args)
 			if out["ok"]:
 				ctx.frame_doc = out["_document"]
+		"live_nosave":   # an export reads the open document and leaves the library alone
+			ctx.frame_doc = FrameLibrary.load_frame(FrameLibrary.path_for(String(args["frame"]), ctx.frames_dir))
+			return Ops.run(def["name"], ctx, args)
 		"doc_arg":
 			ctx.frame_doc = AirframeDocument.from_dictionary(args["document"])
 			out = Ops.run(def["name"], ctx, {})
@@ -325,6 +335,11 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				var drawn := PropellerDocument.from_catalog_prop(prop)
 				drawn.name = "Parity prop"
 				return drawn.to_dictionary()
+			"$MAKEABLE_PROP":   # a blade thick enough for the printer (the shelf's own is too thin to make)
+				var thick := PropellerDocument.from_catalog_prop(catalog.get_part("prop_8x45x3"))
+				thick.name = "Parity makeable"
+				thick.thickness_ratio = 0.15
+				return thick.to_dictionary()
 			"$BLADE_DOC":
 				var blade := PropellerDocument.from_catalog_prop(catalog.get_part(String(catalog.list_category("propeller")[0]["part_id"])))
 				blade.id = "parity_new_blade"
@@ -452,7 +467,7 @@ static func _files(w: Dictionary) -> Dictionary:
 			if f.ends_with(".lothal"):
 				var name: String = (String(sub) + "/" + f).replace(_new_id(w), "<ID>")
 				out[name] = _members("%s/%s" % [dir, f], _new_id(w))
-	for f in DirAccess.get_files_at(String(w["builds"]) + "/out"):   # what an export op wrote at an agent-given path
+	for f in _all_files(String(w["builds"]) + "/out", ""):   # what an export op wrote at an agent-given path (one level of folders)
 		out["out/" + f] = FileAccess.get_file_as_string("%s/out/%s" % [w["builds"], f])
 	for f in DirAccess.get_files_at(String(w["dir"]) + "/frames"):   # the drawn-frame library (ids made from the clock are unified)
 		out["frames/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/frames/%s" % [w["dir"], f]))
@@ -472,6 +487,15 @@ static func _files(w: Dictionary) -> Dictionary:
 			out["%s/%s" % [sub, f]] = FileAccess.get_file_as_string("%s/%s/%s" % [w["dir"], sub, f])
 	if FileAccess.file_exists(w["parts"]):
 		out["parts.json"] = RegEx.create_from_string("\"deleted_at\":\\s*\\d+").sub(FileAccess.get_file_as_string(w["parts"]), "\"deleted_at\":0", true)   # the parts trash stamps the wall clock
+	return out
+
+
+static func _all_files(dir: String, prefix: String) -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at(dir):
+		out.append(prefix + f)
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_all_files(dir + "/" + d, prefix + d + "/"))
 	return out
 
 

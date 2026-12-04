@@ -1020,7 +1020,9 @@ func _on_config_sheet_requested() -> void:
 	DirAccess.make_dir_recursive_absolute(ConfigSheet.DIRECTORY)
 	var path := ConfigSheet.default_path(drone_name,
 		Time.get_date_string_from_system())
-	var landed := ConfigSheet.write(build, drone_name, path, Time.get_date_string_from_system())
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, catalog, false)
+	ctx.build = build
+	var landed: bool = Ops.run("export_config_sheet", ctx, {"path": path, "name": drone_name})["ok"]
 	sheet_panel.show_result(ProjectSettings.globalize_path(path), landed)
 	if landed:
 		OS.shell_open(ProjectSettings.globalize_path(ConfigSheet.DIRECTORY))

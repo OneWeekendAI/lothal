@@ -116,7 +116,9 @@ func _export_sheet() -> void:
 	DirAccess.make_dir_recursive_absolute(export_dir)
 	var date := Time.get_date_string_from_system()
 	var path := export_dir.path_join(ConfigSheet.default_path(_sheet_name(), date).get_file())
-	var landed := ConfigSheet.write(build, _sheet_name(), path, date)
+	var ctx := ds.op_ctx()
+	ctx.build = build
+	var landed: bool = Ops.run("export_config_sheet", ctx, {"path": path, "name": _sheet_name()})["ok"]
 	(panel as ConfigSheetPanel).show_result(ProjectSettings.globalize_path(path), landed)
 
 

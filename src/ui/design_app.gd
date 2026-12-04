@@ -284,21 +284,19 @@ func _on_mount_stl_requested(motor: Dictionary) -> void:
 		return
 	var solid_name := _safe_export_name(String(motor.get("part_id", "motor")) + "-mount")
 	var path := "%s/%s.stl" % [EXPORT_DIRECTORY, solid_name]
-	DirAccess.make_dir_recursive_absolute(EXPORT_DIRECTORY)
-	_report_export(PropulsionExport.write_mount_stack(mesh, solid_name, path), path)
+	var ctx := _export_ctx()
+	ctx.motor_mesh = mesh
+	_report_op(Ops.run("export_mount_stl", ctx, {"path": path}), path)
 
 
 func _on_guard_stl_requested(guard_id: String) -> void:
 	if guard_id == "":
 		return
-	var guard := lab.catalog.get_part(guard_id)
 	# PG1: the ring is sized to the open drone's prop, the radius the Printed room's dispatcher
 	# passes, so the two doors to this export still write the same bytes.
-	var tip_m := float(lab.current_build().prop_geometry()["diameter_m"]) * 0.5
 	var solid_name := _safe_export_name(guard_id)
 	var path := "%s/%s.stl" % [EXPORT_DIRECTORY, solid_name]
-	DirAccess.make_dir_recursive_absolute(EXPORT_DIRECTORY)
-	_report_export(PropulsionExport.write_guard(guard, tip_m, path), path)
+	_report_op(Ops.run("export_printed_stl", _export_ctx(), {"part_id": PrintedParts.PROP_GUARD, "guard_id": guard_id, "path": path}), path)
 
 
 ## The Printed room's Export buttons. Each id routes into the export that already exists for that
@@ -314,11 +312,32 @@ func _on_printed_export_requested(part_id: String) -> void:
 	if not bool(solid["ok"]):
 		_report_export({"ok": false, "reason": String(solid["reason"])}, "")
 		return
-	var solid_name := _safe_export_name(String(solid["solid_name"]))
-	var path := printed_export_dir.path_join("%s.stl" % solid_name)
-	DirAccess.make_dir_recursive_absolute(printed_export_dir)
-	_report_export(StlWriter.write_bodies(solid_name, solid["bodies"], path) if solid.has("bodies")
-		else StlWriter.write(solid_name, solid["triangles"], path), path)
+	var path := printed_export_dir.path_join("%s.stl" % _safe_export_name(String(solid["solid_name"])))
+	_report_op(Ops.run("export_printed_stl", _export_ctx(), {"part_id": part_id, "path": path}), path)
+
+
+## The command layer's context for an export from this window: the open drone's session and file, and the Lab's own Build
+## (with the open harness), so what is written is what the room shows.
+func _export_ctx() -> OpCtx:
+	# From the project (just synced from the Lab), not the Design Space's session: the Lab's printing block is what the
+	# Printed room exports from. The records are handed to the session too (`_keep_records`) so its next sync keeps them.
+	var ctx := OpCtx.for_project(container.project, rooms.catalog_for_lab())
+	ctx.container = container
+	ctx.build = lab.build_with_open_harness()
+	return ctx
+
+
+## The Design Space's own session learns of the records an export just put in the project, or its next sync would drop them.
+func _keep_records(records: Array) -> void:
+	if design_space == null or design_space.session == null:
+		return
+	for record in records:
+		Ops.run("add_print_record", design_space.op_ctx(), {"record": record})
+
+
+## An export op's reply, said the way `_report_export` says a StlWriter report.
+func _report_op(done: Dictionary, path: String) -> void:
+	_report_export({"ok": bool(done["ok"]), "reason": String(done.get("error", "")).trim_prefix("NOT EXPORTED: ")}, path)
 
 
 ## "Export printed parts…" — every part this drone prints, written to the exports folder AND into the
@@ -329,11 +348,15 @@ func export_printed_parts() -> Dictionary:
 	if container == null or lab == null:
 		return {}
 	_sync_project()
-	var result := PrintedExport.export_all(lab.build_with_open_harness(),
-		printed_export_dir, container)
-	if not (result.get("written", []) as Array).is_empty() and container.path != "":
+	var done := Ops.run("export_printed_parts", _export_ctx(), {"dir": printed_export_dir})
+	if not done["ok"]:
+		_say("NOT EXPORTED — %s" % String(done["error"]), true)
+		return {}
+	_keep_records(done["records"])
+	var result := {"written": done["records"], "refused": done["refused"], "summary": done["summary"]}
+	if not (result["written"] as Array).is_empty() and container.path != "":
 		_save_container(true)
-	last_printed_export_summary = String(result.get("summary", ""))
+	last_printed_export_summary = String(result["summary"])
 	_say(last_printed_export_summary)
 	return result
 
@@ -343,8 +366,8 @@ func export_printed_parts() -> Dictionary:
 func export_build_sheet(path: String) -> bool:
 	if container == null or design_space == null:
 		return false
-	var ok := DesignBuildSheet.write(design_space.session, rooms.catalog_for_lab(), container.project.name,
-		path, Time.get_date_string_from_system())
+	var done := Ops.run("export_build_sheet", _export_ctx(), {"path": path})
+	var ok: bool = done["ok"]
 	_say("Wrote %s" % path if ok else "NOT EXPORTED — the build sheet could not be written to %s" % path, not ok)
 	return ok
 
@@ -401,13 +424,14 @@ func reprint_part(part_id: String) -> void:
 	if container == null or lab == null:
 		return
 	_sync_project()
-	var result := PrintedExport.export_part(lab.build_with_open_harness(), part_id,
-		printed_export_dir, container)
-	if bool(result["ok"]) and container.path != "":
+	var done := Ops.run("export_printed_part", _export_ctx(), {"part_id": part_id, "dir": printed_export_dir})
+	if bool(done["ok"]):
+		_keep_records([done["record"]])
+	if bool(done["ok"]) and container.path != "":
 		_save_container(true)
 	_report_printed_divergence()
-	if not bool(result["ok"]):
-		_say("NOT REPRINTED — %s" % String(result["reason"]), true)
+	if not bool(done["ok"]):
+		_say("NOT REPRINTED — %s" % String(done["error"]).trim_prefix("NOT EXPORTED: "), true)
 
 
 ## The Open dialog chose another drone: the open one is written first (as Projects always did), then the whole project

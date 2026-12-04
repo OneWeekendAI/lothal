@@ -71,7 +71,9 @@ func refresh() -> void:
 
 ## Writes the STL. True when a file was written. The page says which.
 func export_stl(path: String) -> bool:
-	var done := PropExport.write(shell.doc, shell.bore_mm(), path)
+	var done := Ops.run("export_prop_stl", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false),
+		{"document": shell.doc.to_dictionary(), "shaft_mm": shell.shaft_mm(), "path": path})
+	done["reason"] = String(done.get("error", ""))
 	if bool(done.ok):
 		result_label.text = "Written: %s" % path.get_file()
 		result_label.remove_theme_color_override("font_color")
