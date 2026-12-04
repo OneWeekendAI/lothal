@@ -224,9 +224,8 @@ func request_delete(id: String) -> bool:
 		pending_delete = id
 		return false
 	pending_delete = ""
-	if not store.remove(id):
+	if not Ops.run("delete_pack", _ctx(), {"part_id": id})["ok"]:
 		return false
-	store.save(store_path)
 	if part_id == id:
 		open_new()
 	if my_packs_panel.visible:
@@ -483,8 +482,7 @@ func run_discharge_test() -> void:
 	var used: PackedFloat64Array = _run.get("used_mah", PackedFloat64Array())
 	if used.is_empty():
 		return
-	charge.set_used_mah(part_id, float(used[used.size() - 1]))
-	charge.save(charge_path)
+	Ops.run("set_pack_charge", _ctx(), {"part_id": part_id, "used_mah": float(used[used.size() - 1])})
 	_test_drained = true
 	_refresh()
 
@@ -528,8 +526,7 @@ func _finish_recharge() -> void:
 	_recharge_pending = false
 	_charged_now = true
 	if part_id != "":
-		charge.set_used_mah(part_id, 0.0)
-		charge.save(charge_path)
+		Ops.run("set_pack_charge", _ctx(), {"part_id": part_id, "used_mah": 0.0})
 	_recharge = _run_recharge_preview()
 	_refresh()
 
@@ -583,40 +580,45 @@ func _play_reveal() -> void:
 # Saving
 # ---------------------------------------------------------------------------
 
-## Saves under the current id (a new pack gets one). "" when refused or read-only.
-func save() -> String:
+## The designer's own store and charge, handed to the command layer so its in-memory copies stay in step.
+func _ctx() -> OpCtx:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, store_path, catalog, false)
+	ctx.pack_store = store
+	ctx.charge = charge
+	ctx.charge_path = charge_path
+	return ctx
+
+
+func _save_with(as_copy: bool) -> String:
 	if read_only:
 		return ""
-	design.name = name_field.text.strip_edges() if name_field.text.strip_edges() != "" else design.name
-	var id := store.save_design(design, charge, part_id)
-	if id == "":
+	var typed := name_field.text.strip_edges()
+	var fields := OpsParts.pack_design_args(design)
+	if typed != "":
+		fields["name"] = typed
+	var done := Ops.run("save_pack", _ctx(), {"design": fields, "part_id": part_id, "as_copy": as_copy})
+	if not done["ok"]:
 		return ""
+	var id := String(done["part_id"])
 	part_id = id
 	design.part_id = id
-	charge.save(charge_path)
+	if as_copy:
+		set_pack_name(String(done["name"]))
+	else:
+		design.name = String(done["name"])
 	saved.emit(id)
 	_refresh()
 	return id
+
+
+## Saves under the current id (a new pack gets one). "" when refused or read-only.
+func save() -> String:
+	return _save_with(false)
 
 
 ## A new pack from this design at full charge, never touching the one it was opened from.
 func save_as() -> String:
-	if read_only:
-		return ""
-	var copy_name := name_field.text.strip_edges()
-	if part_id != "" and (copy_name == "" or copy_name == String(store.get_record(part_id).get("name", ""))):
-		copy_name = "%s copy" % (design.name if copy_name == "" else copy_name)
-	design.name = copy_name if copy_name != "" else design.name
-	var id := store.save_as(design, charge)
-	if id == "":
-		return ""
-	part_id = id
-	design.part_id = id
-	charge.save(charge_path)
-	set_pack_name(design.name)
-	saved.emit(id)
-	_refresh()
-	return id
+	return _save_with(true)
 
 
 ## The buy-and-build sheet for this pack (PackSheet), put on the clipboard. Returns the text.

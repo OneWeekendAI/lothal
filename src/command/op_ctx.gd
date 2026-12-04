@@ -20,6 +20,17 @@ var parts_path: String = CustomParts.SAVE_PATH
 var root: String = ProjectLibrary.DIR
 ## The builder's saved PID tunes (PidTunes.SAVE_PATH by default).
 var tunes_path: String = PidTunes.SAVE_PATH
+## The pack charge file (PackCharge.SAVE_PATH by default) and the drawn-blade library folder (BladeLibrary.DIRECTORY).
+var charge_path: String = PackCharge.SAVE_PATH
+var blades_dir: String = BladeLibrary.DIRECTORY
+## UI only: the designers' OPEN stores and charge, when they hold them (the ops then edit those objects, so the room's
+## in-memory copy stays in step) instead of loading the file; likewise the prop designer's materials and the motor
+## designer's configs. MCP leaves them null and every op loads from the paths above.
+var charge: PackCharge
+var motor_store: CustomMotors
+var pack_store: DesignedPacks
+var materials: FrameMaterials
+var motor_cfg: MotorConfigs
 ## The drawn-frame library folder (FrameLibrary.DIRECTORY by default).
 var frames_dir: String = FrameLibrary.DIRECTORY
 ## The frame workbench's OPEN document, when the UI holds one: the frame_* ops then edit it in place (the room keeps

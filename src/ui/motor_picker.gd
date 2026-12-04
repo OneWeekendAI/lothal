@@ -41,7 +41,5 @@ func _delete_selected() -> void:
 	var part_id := str(selected_part().get("part_id", ""))
 	if not PartsCatalog.is_custom(part_id):
 		return
-	var document := CustomMotors.load_from()
-	if document.remove(part_id):
-		document.save()
+	if Ops.run("delete_motor", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false), {"part_id": part_id})["ok"]:
 		custom_motors_changed.emit()

@@ -40,6 +40,13 @@ const BANNED := [
 	{"pat": "FrameEdits\\.(add_|round_tight_corners|set_cutting_bit|set_plate_screw_holes_countersunk|replicate_radially)", "what": "a workbench frame edit",
 		"allow": ["src/airframe/"]},   # the layouts / library build documents from these
 	{"pat": "FrameImport\\.into_document\\(", "what": "importing an SVG / DXF outline into a frame", "allow": []},
+	{"pat": "\\.(save_design|save_as|put_record)\\(", "what": "saving a designed prop / motor / pack into the parts file",
+		"allow": ["src/lab/custom_motors.gd", "src/lab/designed_packs.gd", "src/lab/custom_propellers.gd", "src/lab/custom_parts.gd"]},
+	{"pat": "\\.remove_or_refuse\\(", "what": "deleting a saved prop", "allow": ["src/lab/custom_propellers.gd"]},
+	{"pat": "\\bstore\\.(delete|remove|save)\\(", "what": "a designer deleting / saving through its parts store", "allow": ["src/lab/"]},
+	{"pat": "BladeLibrary\\.(save|delete|duplicate_of)\\(", "what": "writing the drawn-blade library", "allow": ["src/propulsion/blade_library.gd"]},
+	{"pat": "\\.set_used_mah\\(", "what": "setting a pack's stored charge", "allow": ["src/lab/pack_charge.gd", "src/lab/designed_packs.gd"]},
+	{"pat": "\\bcharge\\.save\\(", "what": "a designer / chip writing the pack charge file", "allow": []},
 	{"pat": "\\bpid_tunes\\.(remember|forget|save)\\(", "what": "the Lab bench saving a PID tune",
 		"allow": ["src/lab/lab_screen.gd"]},   # the Lab bench has no project; tests/test_pid_tunes.gd pins it as the only writer outside the ops
 ]

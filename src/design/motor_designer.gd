@@ -191,35 +191,38 @@ func open_motor(p_part_id: String) -> void:
 	_rederive()
 
 
+## The designer's own store and configs, handed to the command layer so its in-memory copy stays in step.
+func _ctx() -> OpCtx:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, store_path, catalog, false)
+	ctx.motor_store = store
+	ctx.motor_cfg = cfg
+	return ctx
+
+
+func _save_with(as_copy: bool) -> String:
+	var typed := name_field.text.strip_edges()
+	var fields := OpsParts.motor_design_args(design)
+	if typed != "":
+		fields["name"] = typed
+	var done := Ops.run("save_motor", _ctx(), {"design": fields, "part_id": part_id, "as_copy": as_copy})
+	if not done["ok"]:
+		return ""
+	design.name = String(done["name"])
+	part_id = String(done["part_id"])
+	saved.emit(part_id)
+	_refresh()
+	return part_id
+
+
 ## Saves under the current id (a new motor gets one). "" when refused.
 func save() -> String:
-	var typed := name_field.text.strip_edges()
-	if typed != "":
-		design.name = typed
-	var id := store.save_design(design, cfg, catalog, part_id)
-	if id == "":
-		return ""
-	part_id = id
-	saved.emit(id)
-	_refresh()
-	return id
+	return _save_with(false)
 
 
 ## A new motor from this design, never touching the one it was opened from. With the name unchanged
 ## it is saved as "<name> copy".
 func save_as() -> String:
-	var copy_name := name_field.text.strip_edges()
-	if part_id != "" and (copy_name == "" or copy_name == String(store.get_record(part_id).get("name", ""))):
-		copy_name = "%s copy" % (design.display_name() if copy_name == "" else copy_name)
-	if copy_name != "":
-		design.name = copy_name
-	var id := store.save_as(design, cfg, catalog)
-	if id == "":
-		return ""
-	part_id = id
-	saved.emit(id)
-	_refresh()
-	return id
+	return _save_with(true)
 
 
 ## Deletes a saved motor. The first call for an id only arms it (false); the second deletes it.
@@ -232,7 +235,7 @@ func request_delete(id: String) -> bool:
 		pending_delete = id
 		return false
 	pending_delete = ""
-	if not store.delete(id):
+	if not Ops.run("delete_motor", _ctx(), {"part_id": id})["ok"]:
 		return false
 	if part_id == id:
 		part_id = ""

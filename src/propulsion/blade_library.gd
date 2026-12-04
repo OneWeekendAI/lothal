@@ -25,20 +25,20 @@ const EXTENSION := ".blade.json"
 
 ## Where one blade lives. From the id rather than the name, on `FrameLibrary.path_for`'s reason: a
 ## filename that followed the name would orphan the old file on every rename.
-static func path_for(document_id: String) -> String:
-	return "%s/%s%s" % [DIRECTORY, _safe(document_id), EXTENSION]
+static func path_for(document_id: String, dir: String = DIRECTORY) -> String:
+	return "%s/%s%s" % [dir, _safe(document_id), EXTENSION]
 
 
 ## Every drawn blade: `{id, name, author, path, diameter_mm, blades, chord_is_assumed}`, by name.
-static func entries() -> Array:
+static func entries(dir: String = DIRECTORY) -> Array:
 	var out: Array = []
-	var directory := DirAccess.open(DIRECTORY)
+	var directory := DirAccess.open(dir)
 	if directory == null:
 		return out
 	for file_name in directory.get_files():
 		if not file_name.ends_with(EXTENSION):
 			continue
-		var path := "%s/%s" % [DIRECTORY, file_name]
+		var path := "%s/%s" % [dir, file_name]
 		var document := PropellerDocument.load_from(path)
 		out.append({
 			"id": document.id if document.id != "" else file_name.trim_suffix(EXTENSION),
@@ -56,13 +56,13 @@ static func entries() -> Array:
 
 ## Writes a blade, creating the directory on first use. False rather than an exception, so a caller
 ## can tell the builder their blade is not saved instead of assuming it is.
-static func save(document: PropellerDocument) -> bool:
+static func save(document: PropellerDocument, dir: String = DIRECTORY) -> bool:
 	if document == null or document.id == "":
 		return false
-	if not DirAccess.dir_exists_absolute(DIRECTORY):
-		if DirAccess.make_dir_recursive_absolute(DIRECTORY) != OK:
+	if not DirAccess.dir_exists_absolute(dir):
+		if DirAccess.make_dir_recursive_absolute(dir) != OK:
 			return false
-	return document.save_to(path_for(document.id))
+	return document.save_to(path_for(document.id, dir))
 
 
 static func load_blade(path: String) -> PropellerDocument:
@@ -89,8 +89,8 @@ static func duplicate_of(source: PropellerDocument, new_name: String) -> Propell
 	return copy
 
 
-static func delete(document_id: String) -> bool:
-	var path := path_for(document_id)
+static func delete(document_id: String, dir: String = DIRECTORY) -> bool:
+	var path := path_for(document_id, dir)
 	if not FileAccess.file_exists(path):
 		return false
 	return DirAccess.remove_absolute(path) == OK

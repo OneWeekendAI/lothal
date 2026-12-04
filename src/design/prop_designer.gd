@@ -1002,25 +1002,20 @@ func save() -> String:
 
 ## A new prop from this one, never touching the one opened. With the name unchanged it is "<name> copy".
 func save_as() -> String:
-	var opened := CustomPropellers.load_from(store_path).get_record(part_id)
-	if not opened.is_empty() and doc.name == String(opened.get("name", "")):
-		doc.name = "%s copy" % doc.name
-		name_field.text = doc.name
-	return _write("")
+	return _write(part_id, true)
 
 
-func _write(previous_id: String) -> String:
-	var store := CustomPropellers.load_from(store_path)
-	var rec := flyable_record(previous_id)
-	rec["source"] = SOURCE_DRAWN_HUB_EST if hub_assumed else SOURCE_DRAWN
-	rec[CustomPropellers.DESIGN_KEY] = {"hub_g": hub_g, "hub_assumed": hub_assumed, "heavy_mg": structure.heavy_mg}
-	var id := store.put_record(rec, previous_id)
-	if id == "":
-		_set_status("Not saved: a prop needs a name." if doc.name.strip_edges() == "" else "Not saved: this prop was refused.", true)
+func _write(previous_id: String, as_copy := false) -> String:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, store_path, null, false)
+	ctx.materials = materials
+	var done := Ops.run("save_prop", ctx, {"document": doc.to_dictionary(), "hub_g": hub_g, "hub_assumed": hub_assumed,
+		"heavy_mg": structure.heavy_mg, "part_id": previous_id, "as_copy": as_copy})
+	if not done["ok"]:
+		_set_status(String(done["error"]), true)
 		return ""
-	if not store.save(store_path):
-		_set_status("Not saved: could not write your parts file.", true)
-		return ""
+	var id := String(done["part_id"])
+	doc.name = String(done["name"])
+	name_field.text = doc.name
 	part_id = id
 	doc.id = id
 	_set_status("Saved", false)

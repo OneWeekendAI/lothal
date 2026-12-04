@@ -47,6 +47,9 @@ var parts_path: String
 var tunes_path: String = PidTunes.SAVE_PATH
 ## The drawn-frame library folder (the app's own by default).
 var frames_dir: String = FrameLibrary.DIRECTORY
+## The pack charge file and the drawn-blade folder (the app's own by default).
+var charge_path: String = PackCharge.SAVE_PATH
+var blades_dir: String = BladeLibrary.DIRECTORY
 
 var _catalog: PartsCatalog
 ## Undo history across calls: path -> {revision, session}. The session each project edit used, valid only while the
@@ -181,6 +184,8 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 			_attach_history(ctx)
 	ctx.tunes_path = tunes_path
 	ctx.frames_dir = frames_dir
+	ctx.charge_path = charge_path
+	ctx.blades_dir = blades_dir
 	var reply := Ops.run_on_file(op_name, ctx, op_args)
 	if reply["ok"] and def["kind"] == "project" and def["target"] == "project":
 		_keep_history(ctx, def)

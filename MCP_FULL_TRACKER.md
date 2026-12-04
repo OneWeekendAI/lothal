@@ -18,7 +18,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - [x] A1 projects: duplicate, restore/empty trash, save, undo/redo, frame swap
 - [x] A2 config (rates/expo, ports, failsafe, spin), PID tune, fit (camera tilt, tweaks), harness (battery offset, overrides), printing settings/records
 - [x] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
-- [ ] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
+- [x] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
 - [ ] A5 custom part edit/delete/trash
 - [ ] A6 field (gates, courses, weather, site), conditions, studio logs
 - [ ] A7 exports (STL, DXF, build/config sheets, specs) to agent-given path
@@ -77,3 +77,12 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - NOT routed (direct, not banned): frame_controls.gd sliders (set_role/thickness/z/scale/rotate/motor spin+tilt/arm geometry/layout regenerate), frame_plan_editor.gd and 3D drags (move_plate/move_vertex), in-memory preset copies (FrameLibrary.duplicate_of from a catalog dict). A2 leftovers NOT done: Lab screen tune save/tweaks.save, design_app printed export/reprint.
 - Pre-existing, not mine: tests/test_drawn_frame_persists.gd:122 calls DesignApp._on_frame_edited which does not exist (SCRIPT ERROR, suite still passes).
 - Mutations: library save skipped -> 13 parity results RED; frame_add_arm differs only when not live -> parity frame_add_arm RED; planted FrameLibrary.delete + session.drill in frame_workbench -> 2 coverage results RED. All restored.
+
+### A4 notes (prop/motor/pack designers, blade library, pack charge done)
+- File: src/command/ops_parts.gd (OpsParts, area "designers"). 12 new ops: save_prop, delete_prop, save_motor, delete_motor, save_pack, delete_pack (kind store, target none; `design`/`document` carries EVERY designer parameter, `part_id` = edit, `as_copy` = Save as), get_pack_charge (read), set_pack_charge (0 = full), list_blades (read), blade_save, blade_duplicate, blade_delete. OpCtx gained charge_path, blades_dir (McpCore.charge_path / blades_dir) and optional LIVE objects the designers pass so their in-memory copies stay in step: charge, motor_store, pack_store, materials, motor_cfg. BladeLibrary functions take an optional dir.
+- Routed: prop_designer._write (Save/Save as), motor_designer save/save_as/request_delete, pack_designer save/save_as/request_delete/run_discharge_test/_finish_recharge, design_space delete_saved_motor/delete_saved_prop/_on_chip_charged, motor_picker + propeller_picker rail deletes. Helpers OpsParts.motor_design_args / pack_design_args turn a design into op args.
+- Parity: fixture `designs` (a saved prop, motor, pack, partly used charge, a library blade), placeholders $PROP_DOC $BLADE_DOC $CELL_ID $SAVED_PROP/MOTOR/PACK/BLADE; `pre` now also runs for target-none ops; charge.json and blades/ are compared; parts-trash `deleted_at` is normalised (wall clock).
+- Banned: .save_design/.save_as/.put_record (allowed src/lab/ doc classes), .remove_or_refuse, store.delete/remove/save (allowed src/lab/), BladeLibrary.save/delete/duplicate_of, .set_used_mah, charge.save.
+- NOT routed (by design): Lab bench / flight-scene pack_charge.record_from (a simulated run draining a pack, not a design decision); CustomPropellerDialog / typed custom-part dialogs (A5); prop export STL / specs txt (prop_make_panel, PropExport.write) mutate nothing in the project: A7 exports.
+- Pre-existing, not mine: 'design space' prints 7 SCRIPT ERRORs (config_motors_panel move_child, Project.to_build battery) on the baseline too.
+- Mutations: McpCore charge_path/blades_dir diverted -> parity blade_save/blade_duplicate/blade_delete/list_blades/get_pack_charge/set_pack_charge RED; planted BladeLibrary.delete + set_used_mah in motor_picker -> 2 coverage results RED; restored.

@@ -60,6 +60,8 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 	var core := McpCore.new(b["builds"], b["parts"])
 	core.tunes_path = b["dir"] + "/tunes.json"
 	core.frames_dir = b["dir"] + "/frames"
+	core.charge_path = b["dir"] + "/charge.json"
+	core.blades_dir = b["dir"] + "/blades"
 	# The steps that give the op something to act on (an undo needs a swap before it) run first through the same core,
 	# one call each, as an agent would: this is also what proves the server keeps undo history between calls.
 	for step in pre:
@@ -140,6 +142,12 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 		"none":
 			var plain := OpCtx.for_file("", w["builds"], w["parts"], catalog, false)
 			plain.frames_dir = w["dir"] + "/frames"
+			plain.charge_path = w["dir"] + "/charge.json"
+			plain.blades_dir = w["dir"] + "/blades"
+			for step in pre:
+				var done: Dictionary = Ops.run(String(step["op"]), plain, _resolve(step["args"], w))
+				if not done["ok"]:
+					return {"ok": false, "error": "setup step %s refused: %s" % [step["op"], done.get("error", "?")]}
 			if parity_mode(def) != "":
 				return _frame_ui(def, plain, args)
 			return Ops.run(op_name, plain, args)
@@ -149,6 +157,8 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 	var ctx := OpCtx.for_file(w["fixture_path"], w["builds"], w["parts"], catalog)
 	ctx.tunes_path = w["dir"] + "/tunes.json"
 	ctx.frames_dir = w["dir"] + "/frames"
+	ctx.charge_path = w["dir"] + "/charge.json"
+	ctx.blades_dir = w["dir"] + "/blades"
 	ctx.session = DesignSession.from_project(ctx.project)
 	for step in pre:
 		var done: Dictionary = Ops.run(String(step["op"]), ctx, _resolve(step["args"], w))
@@ -170,6 +180,8 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 	_rm(dir)
 	DirAccess.make_dir_recursive_absolute(dir + "/builds")
 	var w := {"dir": dir, "builds": dir + "/builds", "parts": dir + "/parts.json", "fixture_path": ""}
+	if fixture == "designs":   # a saved prop, motor and pack in the parts file, a pack charge, and a blade in the blade folder
+		_designs_world(w)
 	if fixture == "frames":   # one drawn frame in the library, under a fixed id
 		var drawn := FrameLayouts.build("quad_x")
 		drawn.id = "parity_frame"
@@ -193,6 +205,23 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 		if fixture == "trashed":   # the project is in the trash folder, with its sidecar
 			ProjectLibrary.delete(path)
 	return w
+
+
+## One saved prop, motor and pack (through the ops that make them), a partly used pack, one library blade.
+static func _designs_world(w: Dictionary) -> void:
+	var ctx := OpCtx.for_file("", w["builds"], w["parts"], PartsCatalog.load_with_custom(w["parts"]), false)
+	ctx.charge_path = w["dir"] + "/charge.json"
+	ctx.blades_dir = w["dir"] + "/blades"
+	var prop := PropellerDocument.from_catalog_prop(ctx.get_catalog().get_part(String(ctx.get_catalog().list_category("propeller")[0]["part_id"])))
+	prop.name = "Fixture prop"
+	assert(Ops.run("save_prop", ctx, {"document": prop.to_dictionary(), "hub_g": 1.0})["ok"])
+	assert(Ops.run("save_motor", ctx, {"design": {"name": "Fixture motor", "size": "2207", "kv": 1960}})["ok"])
+	var pack: Dictionary = {"name": "Fixture pack", "series": 4, "parallel": 1, "cell_id": String(CellLibrary.load_default().cells()[0].get("cell_id", ""))}
+	var saved := Ops.run("save_pack", ctx, {"design": pack})
+	assert(saved["ok"])
+	assert(Ops.run("set_pack_charge", ctx, {"part_id": saved["part_id"], "used_mah": 100.0})["ok"])
+	prop.id = "parity_blade"
+	assert(BladeLibrary.save(prop, ctx.blades_dir))
 
 
 static func _only_project_file(w: Dictionary) -> String:
@@ -232,6 +261,26 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				return String(PrintedParts.for_build(build)[0]["id"])
 			"$FRAME_ARM", "$FRAME_ARM_X", "$FRAME_ARM_Y", "$FRAME_HOLE", "$FRAME_POCKET_A", "$FRAME_POCKET_B", "$FRAME_BOTTOM", "$FRAME_DOC_MOVED", "$FRAME_SVG":
 				return _frame_placeholder(String(value), w, catalog)
+			"$PROP_DOC":
+				var prop: Dictionary = catalog.get_part(String(catalog.list_category("propeller")[0]["part_id"]))
+				var drawn := PropellerDocument.from_catalog_prop(prop)
+				drawn.name = "Parity prop"
+				return drawn.to_dictionary()
+			"$BLADE_DOC":
+				var blade := PropellerDocument.from_catalog_prop(catalog.get_part(String(catalog.list_category("propeller")[0]["part_id"])))
+				blade.id = "parity_new_blade"
+				blade.name = "Parity new blade"
+				return blade.to_dictionary()
+			"$CELL_ID":
+				return String(CellLibrary.load_default().cells()[0].get("cell_id", ""))
+			"$SAVED_PROP":
+				return String(CustomPropellers.load_from(w["parts"]).propellers()[0]["part_id"])
+			"$SAVED_MOTOR":
+				return String(CustomMotors.load_from(w["parts"]).motors()[0]["part_id"])
+			"$SAVED_PACK":
+				return String(DesignedPacks.load_from(w["parts"]).records()[0]["part_id"])
+			"$SAVED_BLADE":
+				return "parity_blade"
 			"$VERSION_ID":
 				return String(ProjectContainer.open(w["fixture_path"]).project.versions[0]["version_id"])
 			"$FIRST_SUGGESTION":
@@ -298,7 +347,7 @@ static func _normal(value: Variant, w: Dictionary, _unused: String) -> String:
 
 
 static func _frame_ids(text: String) -> String:
-	return RegEx.create_from_string("frame_\\d+").sub(text, "frame_<N>", true)
+	return RegEx.create_from_string("(frame|blade)_\\d+").sub(text, "$1_<N>", true)
 
 
 ## Version ids are random by design (ProjectSchema.new_id): two worlds saving "the same" version differ only there.
@@ -335,8 +384,12 @@ static func _files(w: Dictionary) -> Dictionary:
 		out["frames/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/frames/%s" % [w["dir"], f]))
 	if FileAccess.file_exists(w["dir"] + "/tunes.json"):
 		out["tunes.json"] = FileAccess.get_file_as_string(w["dir"] + "/tunes.json")
+	if FileAccess.file_exists(w["dir"] + "/charge.json"):
+		out["charge.json"] = FileAccess.get_file_as_string(w["dir"] + "/charge.json")
+	for f in DirAccess.get_files_at(String(w["dir"]) + "/blades"):   # the blade library (copies get a clock id)
+		out["blades/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/blades/%s" % [w["dir"], f]))
 	if FileAccess.file_exists(w["parts"]):
-		out["parts.json"] = FileAccess.get_file_as_string(w["parts"])
+		out["parts.json"] = RegEx.create_from_string("\"deleted_at\":\\s*\\d+").sub(FileAccess.get_file_as_string(w["parts"]), "\"deleted_at\":0", true)   # the parts trash stamps the wall clock
 	return out
 
 

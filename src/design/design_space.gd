@@ -2680,8 +2680,7 @@ func delete_saved_motor(part_id: String) -> bool:
 		_pending_motor_delete = part_id
 		return false
 	_pending_motor_delete = ""
-	var store := CustomMotors.load_from(custom_parts_path)
-	if not store.delete(part_id):
+	if not Ops.run("delete_motor", OpCtx.for_session(session, _catalog, custom_parts_path), {"part_id": part_id})["ok"]:
 		return false
 	if String(session.selection.get("motor", "")) == part_id:
 		session.set_part("motor", String(DroneClass.parts_for(session.drone_class).get("motor", "")))
@@ -2703,12 +2702,9 @@ func delete_saved_prop(p_part_id: String) -> bool:
 		_pending_prop_delete = p_part_id
 		return false
 	_pending_prop_delete = ""
-	var store := CustomPropellers.load_from(custom_parts_path)
-	if not store.remove_or_refuse(p_part_id, PartsCatalog.saved_motors(custom_parts_path)):
-		prop_delete_problem = "A saved motor was tested with this prop"
-		return false
-	if not store.save(custom_parts_path):
-		prop_delete_problem = "Could not write your parts file"
+	var done := Ops.run("delete_prop", OpCtx.for_session(session, _catalog, custom_parts_path), {"part_id": p_part_id})
+	if not done["ok"]:
+		prop_delete_problem = "A saved motor was tested with this prop" if done.get("blocked", false) else "Could not write your parts file"
 		return false
 	if String(session.selection.get("propeller", "")) == p_part_id:
 		session.set_part("propeller", String(DroneClass.parts_for(session.drone_class).get("propeller", "")))
@@ -3250,6 +3246,6 @@ func refresh_charge_chip() -> void:
 
 
 func _on_chip_charged(id: String) -> void:
-	var charge := PackCharge.load_from(pack_charge_path)
-	charge.set_used_mah(id, 0.0)
-	charge.save(pack_charge_path)
+	var ctx := OpCtx.for_session(session, _catalog, custom_parts_path)
+	ctx.charge_path = pack_charge_path
+	Ops.run("set_pack_charge", ctx, {"part_id": id, "used_mah": 0.0})
