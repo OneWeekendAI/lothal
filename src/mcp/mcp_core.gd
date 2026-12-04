@@ -75,6 +75,8 @@ func handle(request: Dictionary) -> Dictionary:
 		"remove_part": reply = _edit_part(args, "remove")
 		"create_part": reply = _create_part(args)
 		"set_payload": reply = _set_payload(args)
+		"suggest": reply = _suggest(args)
+		"apply_suggestion": reply = _apply_suggestion(args)
 		"get_results": reply = _get_results(args)
 		"run_check": reply = _run_check(args)
 		_: reply = _fail("unknown tool \"%s\"" % tool_name)
@@ -495,6 +497,61 @@ func _edit_part(args: Dictionary, mode: String) -> Dictionary:
 		if not done["ok"]:
 			return _fail(String(done["reason"]))
 		return {"edit": done["verdict"]})
+
+
+## suggest {project, slot?|category?|warning?, limit?, suggestion?}: the ranked suggestions the Design Space card shows
+## (Suggestions.suggest on the same session path), each with a one-line explanation, the before/after figures and the
+## exact edit. `suggestion` (an id) returns just that candidate's preview. Writes nothing; the revision comes back so
+## `apply_suggestion` can be told which file state the list was made from.
+func _suggest(args: Dictionary) -> Dictionary:
+	var found := _resolve(args)
+	if found.has("error"):
+		return found
+	var container := ProjectContainer.open(found["path"])
+	if container == null:
+		return _fail("%s will not open" % found["path"])
+	var session := DesignSession.from_project(container.project)
+	var started := Time.get_ticks_msec()
+	var result: Dictionary
+	if String(args.get("suggestion", "")) != "":
+		var one := Suggestions.item_for(session, catalog(), String(args["suggestion"]))
+		if one.is_empty():
+			return _fail("no such suggestion \"%s\" for this drone (ids look like swap:esc:<part_id> or add:battery:<part_id>)" % args["suggestion"])
+		result = {"items": [one]}
+	else:
+		result = Suggestions.suggest(session, catalog(), _suggest_opts(args))
+	return {"id": found["id"], "revision": revision_of(found["path"]), "suggestions": result,
+		"elapsed_ms": Time.get_ticks_msec() - started}
+
+
+static func _suggest_opts(args: Dictionary) -> Dictionary:
+	var opts := {}
+	for key in ["slot", "category", "warning"]:
+		if String(args.get(key, "")) != "":
+			opts[key] = String(args[key])
+	if args.has("limit"):
+		opts["limit"] = int(args["limit"])
+	return opts
+
+
+## apply_suggestion {project, revision, suggestion}: makes the suggestion `suggest` returned (by id) through
+## PartEdit, the path a click takes. The file must still be at `revision`, so the preview the caller read is what is
+## applied; `applied.matches_preview` says the resulting selection and figures are the preview's, byte for byte.
+func _apply_suggestion(args: Dictionary) -> Dictionary:
+	var id := String(args.get("suggestion", ""))
+	if id == "":
+		return _fail("`suggestion` is required: an id from suggest (e.g. swap:esc:<part_id>)")
+	return _write_tool(args, func(container: ProjectContainer) -> Dictionary:
+		var session := DesignSession.from_project(container.project)
+		var item := Suggestions.item_for(session, catalog(), id)
+		if item.is_empty():
+			return _fail("no such suggestion \"%s\" for this drone" % id)
+		var done := Suggestions.apply(session, catalog(), item)
+		if not done["ok"]:
+			return _fail(String(done["reason"]))
+		_sync_back(session, container.project)
+		return {"applied": {"suggestion": id, "slot": done["slot"], "part_id": done["part_id"],
+			"before": item["before"], "after": done["after"], "matches_preview": done["matches_preview"]}})
 
 
 func _create_part(args: Dictionary) -> Dictionary:

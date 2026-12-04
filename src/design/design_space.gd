@@ -295,7 +295,7 @@ func _after_change() -> void:
 	if selected != "" and not picks.addresses().has(selected):
 		selected = _plate_address_of(selected)
 	_update_tool_row()
-	if selected != "":
+	if selected != "" or suggestion_note != "":
 		_fill_inspector()
 	refresh_shelf()
 
@@ -614,9 +614,14 @@ func _fill_inspector() -> void:
 		c.queue_free()
 	if not warning_open.is_empty():
 		_fill_warning_inspector()
+		_add_suggestions({"warning": String(warning_pin(String(warning_open[0])).get("warning", ""))}, true)
 		return
 	inspector.visible = selected != ""
 	if selected == "":
+		if suggestion_note != "":
+			# Make it work closed the warning that was open: say what was done, with Undo, until the next click.
+			inspector.visible = true
+			_add_suggestions({"note_only": true}, false)
 		return
 	var rows := PartFacts.rows(selected, session, _catalog, picks.measure_box(selected))
 	for i in rows.size():
@@ -650,6 +655,34 @@ func _fill_inspector() -> void:
 		open_sheet.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		open_sheet.pressed.connect(func(): open_part_sheet(sheet_category))
 		inspector.add_child(open_sheet)
+	var slot_key := PartSnap.category_at(selected)
+	if slot_key != "" and session.selection.has(slot_key) and not ProjectSchema.is_visual(slot_key):
+		_add_suggestions({"slot": slot_key}, false)
+
+
+## The ranked suggestions for `opts` (Suggestions.suggest on this session and catalog). Cached per session revision and
+## focus, so reopening the same inspector is instant; any edit moves the revision and the answer is made again.
+func suggestions(opts: Dictionary) -> Dictionary:
+	var key := "%d|%s" % [session.revision, JSON.stringify(opts)]
+	if key != _suggest_key:
+		_suggest_key = key
+		_suggest_cache = Suggestions.suggest(session, _catalog, opts)
+	return _suggest_cache
+
+
+var _suggest_key := ""
+var _suggest_cache: Dictionary = {}
+## The line the next card opens with ("Done: Battery: ..." with Undo), set by Make it work and shown once.
+var suggestion_note := ""
+## The card in the inspector now (null when none is shown).
+var suggestion_card: SuggestionCard
+
+
+func _add_suggestions(opts: Dictionary, auto: bool) -> void:
+	var note := suggestion_note
+	suggestion_note = ""
+	suggestion_card = SuggestionCard.new(self, opts, auto, note)
+	inspector.add_child(suggestion_card)
 
 
 ## The open warning pins: each one's tag, then its full sentence (the existing long text).
@@ -1749,8 +1782,9 @@ func _build_inspector() -> void:
 	inspector.anchor_right = 1.0
 	inspector.anchor_top = 1.0
 	inspector.anchor_bottom = 1.0
-	inspector.offset_left = -340
-	inspector.offset_right = -40
+	# Ends before the readouts column (never over it), however tall a warning's sentence and the suggestions make it.
+	inspector.offset_right = -(PANEL_W + PANEL_EDGE) - 16.0
+	inspector.offset_left = inspector.offset_right - 300.0
 	inspector.offset_top = -24
 	inspector.offset_bottom = -24
 	inspector.grow_vertical = Control.GROW_DIRECTION_BEGIN

@@ -142,7 +142,7 @@ static func _ui_rects(ds: DesignSpace) -> Dictionary:
 		"readouts": Rect2(s.x - DesignSpace.PANEL_W - DesignSpace.PANEL_EDGE, 48, DesignSpace.PANEL_W, maxf(352.0, ds.panel.get_combined_minimum_size().y))}
 	if ds.inspector.visible:
 		var h := ds.inspector.get_combined_minimum_size().y
-		out["inspector"] = Rect2(s.x - 340, s.y - 24 - h, 300, h)
+		out["inspector"] = Rect2(s.x + ds.inspector.offset_left, s.y - 24 - h, 300, h)
 	if ds.tool_row.visible:
 		out["tool row"] = Rect2(Vector2(32, 64), ds.tool_row.get_combined_minimum_size().max(Vector2(300, 0)))
 	if ds.shelf.visible:
