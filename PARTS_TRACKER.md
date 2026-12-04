@@ -20,3 +20,4 @@ Baseline fails: .claude/worktrees/verify/BASELINE_FAILS.txt (16). Full suite: to
 ## Evidence / notes
 - Steps 2,3 done (committed); step 4 tests exist (core/view/mcp suites, 16+ pass). Step 5 mutation proofs run & reverted: absent mass, can_hover guard, drawn-only default, extra instances draw, remove broken (crash). Step 6: full suite running.
 - Open: primary battery removed while battery#2 remains => build counts primary absent only (flies false) though pack#2 flies the sim number can_hover true.
+- Step 6: full suite 11662 pass, 16 fails == baseline by name.
