@@ -54,8 +54,8 @@ static func _catalog_file() -> Array:
 				or not PayloadPart.MOUNTS.has(String(e["mounting"]["attachment"])) or String(e.get("source", "")) == "":
 			sane = false
 			why = String(e["part_id"])
-	var want := ["payload_gimbal_camera", "payload_mapping_camera", "payload_drop_hook", "payload_winch", "payload_sprayer_tank", "payload_custom"]
-	out.append(_t("payload catalog lists gimbal camera, mapping camera, drop hook, winch, sprayer tank and Custom",
+	var want := ["payload_gimbal_camera", "payload_mapping_camera", "payload_drop_hook", "payload_winch", "payload_sprayer_tank", "payload_custom", "payload_freefly_quick_release", "payload_freefly_12mm_rail_mount"]
+	out.append(_t("payload catalog lists gimbal camera, mapping camera, drop hook, winch, sprayer tank, Custom and the two Freefly Alta X mounts",
 		ids == want, str(ids)))
 	out.append(_t("every catalog payload has a mass, a box, a known mount and a source note; hook, gimbal and plate all occur",
 		sane and mounts.has("hook") and mounts.has("gimbal") and mounts.has("plate"), "bad entry %s, mounts %s" % [why, str(mounts.keys())]))

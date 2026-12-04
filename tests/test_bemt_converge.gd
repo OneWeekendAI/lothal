@@ -41,7 +41,7 @@ const SMALL_PINNED := {
 	"prop_4x25x3": [0.89374807486556, 0.00890535612538],
 	"mapper_prop_94x53": [3.75414558573549, 0.06750516474047],
 }
-## The same operating point for the five 30-36 inch props, from the converged solver (DERIVED: no independent source exists, so these
+## The same operating point for the six 30-40 inch props, from the converged solver (DERIVED: no independent source exists, so these
 ## are regression pins, and the residual / root checks below are what say they are right). Before the change the old iteration gave
 ## 21.6303 / 28.5961 / 21.6303 / 24.0738 / 29.4024 N, the second with residual 2.3e30 (a divergence), the others 0.03-0.09.
 const HEAVY_PINNED := {
@@ -50,6 +50,8 @@ const HEAVY_PINNED := {
 	"prop_tmotor_g30x105": [21.5500469869741, 1.014595368805],
 	"prop_tmotor_g32x11": [23.9464255359947, 1.19871269063798],
 	"prop_tmotor_hepl_36x12": [29.0928832222804, 1.633424944566],
+	# 2026-12-04: the T-Motor G40x13.1 (heavy-lift-data.md), the first 40 inch prop. A regression pin like the others.
+	"prop_tmotor_g40x131": [35.0812257427983, 2.18406377692905],
 }
 const REL_TOL := 1.0e-11
 const HEAVY_REL_TOL := 1.0e-9
@@ -97,7 +99,7 @@ static func _small_props_do_not_move() -> TestResult:
 
 static func _heavy_props_pinned() -> TestResult:
 	var r := _compare(HEAVY_PINNED, HEAVY_REL_TOL)
-	return TestResult.new("bemt converge: the five 30-36 inch props sit at their converged static thrust and torque",
+	return TestResult.new("bemt converge: the six 30-40 inch props sit at their converged static thrust and torque",
 		int(r[0]) == HEAVY_PINNED.size() and (r[1] as Array).is_empty(), "%d seen; %s" % [r[0], "; ".join(r[1])])
 
 

@@ -13,6 +13,45 @@
       "specs": {},
       "catalog": {},
       "source": "the landing gear the class model draws; no figure published, none invented."
+    },
+    {
+      "part_id": "gear_freefly_alta_x_cargo",
+      "name": "Freefly Alta X cargo landing gear",
+      "category": "gear",
+      "mass_g": 1520.0,
+      "mass_note": "PUBLISHED in-flight weight of the whole set",
+      "mounting": {
+        "attachment": "frame"
+      },
+      "specs": {},
+      "catalog": {},
+      "source": "PUBLISHED, Freefly Alta X Cargo Landing Gear (https://store.freeflysystems.com/products/cargo-landing-gear): '25mm tube main structure, 15mm tube leg and crossbar structure|Weight in flight: 3.35lbs/1.52kg|Max payload clearance (from ground level to crossbars): 400mm'; four 450 mm legs per the kit list. The nearest published heavy-lift gear, built for a 34.9 kg quad, not for a 1200 mm X8. Nothing here is a measurement of Lothal's own class model, whose gear stays in the frame's mass."
+    },
+    {
+      "part_id": "gear_freefly_alta_x_skid_medium",
+      "name": "Freefly Alta X skid gear (medium legs)",
+      "category": "gear",
+      "mass_g": 780.0,
+      "mass_note": "PUBLISHED, read as the whole kit (the page prints one weight per leg length)",
+      "mounting": {
+        "attachment": "frame"
+      },
+      "specs": {},
+      "catalog": {},
+      "source": "PUBLISHED, Freefly Alta X Skid Landing Gear (https://store.freeflysystems.com/products/skid-landing-gear-alta-x): 'Medium Legs: 18.2\" / 462 mm|28 oz / 780 g', two 737 mm skids, two medium legs, two quick-release mounts, 'Machined aluminum and carbon fiber'; chassis-to-ground clearance 450 mm. AMBIGUOUS: the page gives the weight per leg length and does not say set or legs only; it is carried as the whole kit, the only reading under which 780 g fits that parts list."
+    },
+    {
+      "part_id": "gear_freefly_alta_x_skid_long",
+      "name": "Freefly Alta X skid gear (long legs)",
+      "category": "gear",
+      "mass_g": 826.0,
+      "mass_note": "PUBLISHED, read as the whole kit (the page prints one weight per leg length)",
+      "mounting": {
+        "attachment": "frame"
+      },
+      "specs": {},
+      "catalog": {},
+      "source": "PUBLISHED, Freefly Alta X Skid Landing Gear (https://store.freeflysystems.com/products/skid-landing-gear-alta-x): 'Long Legs: 23.35\" / 593 mm|29 oz / 826 g', two long legs of 588 mm, chassis-to-ground clearance 580 mm. AMBIGUOUS as on the medium-leg kit: carried as the whole kit."
     }
   ]
 }

@@ -389,6 +389,9 @@ static func _test_the_demand_side_counts_every_part_that_wants_a_port(
 		# LIMITS b5: the Hobbywing H200A heavy-lift ESCs publish CAN, a second stated exception beside the X8 G2's integrated one.
 		if protocol.to_upper().begins_with("CAN"):
 			continue
+		# 2026-12-04: the T-Motor FLAME 100A 14S publishes a 600 Hz PWM throttle and no DShot, a third stated exception.
+		if protocol.to_upper().begins_with("PWM"):
+			continue
 		if not protocol.to_lower().begins_with("dshot"):
 			non_dshot.append(str(part.get("part_id", "?")))
 

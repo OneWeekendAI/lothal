@@ -63,7 +63,7 @@ const BOLT_ATTACHMENT := "bolt"
 
 ## The IMU rate-noise densities, in deg/s/sqrt(Hz), with the document each came from.
 ##
-## SEEDED WITH EXACTLY THE FOUR flight_controllers.json ALREADY CITES AND NO OTHERS. Every row
+## SEEDED WITH EXACTLY THE FOUR flight_controllers.json CITED, PLUS THE ICM-45686 ADDED WITH ITS DATASHEET, AND NO OTHERS. Every row
 ## carries a real datasheet reference, and a row without one would be the same fabrication
 ## motors.json's `validation` block forbids by name: an invented density produces a board whose
 ## noise floor is fiction, and RateTune.kd_ceiling_for computes the D-gain ceiling from it. The
@@ -97,6 +97,13 @@ const IMU_DENSITY := {
 		"density_deg_s_per_sqrt_hz": 0.007,
 		"datasheet": "Bosch BST-BMI270-DS000 rev 1.6",
 		"grade": "budget",
+	},
+	# Added 2026-12-04 for the Pixhawk 6X's real IMU: TDK DS-000577 rev 1.0 Table 1, "Rate Noise Spectral Density
+	# @ 10 Hz, 25C 0.0038 deg/s/rtHz" (low-noise mode).
+	"ICM-45686": {
+		"density_deg_s_per_sqrt_hz": 0.0038,
+		"datasheet": "TDK DS-000577 rev 1.0",
+		"grade": "current",
 	},
 }
 
