@@ -999,7 +999,9 @@ func select(id: String) -> bool:
 func delete_selected() -> bool:
 	if selected_id.is_empty():
 		return false
-	if not library.remove(selected_id):
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.flight_logs = library
+	if not Ops.run("delete_flight_log", ctx, {"id": selected_id})["ok"]:
 		return false
 	selected_id = ""
 	render()

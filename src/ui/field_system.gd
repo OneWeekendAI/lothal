@@ -671,10 +671,7 @@ func choose_site(index: int) -> void:
 	var ids := sites.ids()
 	if index < 0 or index >= ids.size():
 		return
-	sites.select(str(ids[index]))
-	var here := courses_of_selected_site()
-	if not here.is_empty():
-		courses.select(str(here[0]))
+	_run("select_site", {"site": str(ids[index])})
 	refresh()
 	selection_changed.emit()
 
@@ -686,7 +683,7 @@ func choose_course(index: int) -> void:
 	var here := courses_of_selected_site()
 	if index < 0 or index >= here.size():
 		return
-	courses.select(str(here[index]))
+	_run("select_course", {"course": str(here[index])})
 	refresh()
 	selection_changed.emit()
 
@@ -978,33 +975,19 @@ func select_gate(index: int) -> void:
 ## ring size of the gate it follows, facing the way that leg runs. On the route rather than at the
 ## origin: an editor that drops a gate in a corner of the map turns authoring back into data entry.
 func add_gate() -> void:
-	var gates := course().gates
-	if gates.is_empty():
-		gates.append(GateCourse.make_gate(Vector3(0.0, GateCourse.GATE_LOW_M, 0.0), 0.0,
-			GateCourse.GATE_INNER_RADIUS_M))
-		selected_gate = 0
+	var done := _run("add_gate", {"after": selected_gate} if not course().gates.is_empty() else {})
+	if done["ok"]:
+		selected_gate = int(done["selected_gate"])
 		_changed()
-		return
-
-	var here: Dictionary = gates[selected_gate]
-	var next: Dictionary = gates[(selected_gate + 1) % gates.size()]
-	var midpoint: Vector3 = (here["position"] + next["position"]) * 0.5
-	var along: Vector3 = next["position"] - here["position"]
-	var heading := GateCourse.gate_heading_rad(here) if along.length() < 0.01 \
-		else atan2(along.x, -along.z)
-
-	gates.insert(selected_gate + 1, GateCourse.make_gate(midpoint, heading, float(here["radius"])))
-	selected_gate += 1
-	_changed()
 
 
 ## Removes the gate being edited. Refuses to remove the last one: a course with no gates is not a
 ## course, it is an empty field with a start line pointing at nothing.
 func remove_gate() -> bool:
-	if course().gates.size() <= 1:
+	var done := _run("remove_gate", {"gate": selected_gate})
+	if not done["ok"]:
 		return false
-	course().gates.remove_at(selected_gate)
-	selected_gate = clampi(selected_gate, 0, course().gates.size() - 1)
+	selected_gate = int(done["selected_gate"])
 	_changed()
 	return true
 
@@ -1013,13 +996,10 @@ func remove_gate() -> bool:
 ## The order IS part of the authored world — the same rings taken in a different sequence is a
 ## different course to fly, and the fingerprint says so.
 func reorder_gate(delta: int) -> bool:
-	var target := selected_gate + delta
-	if target < 0 or target >= course().gates.size():
+	var done := _run("reorder_gate", {"gate": selected_gate, "delta": delta})
+	if not done["ok"]:
 		return false
-	var gate: Dictionary = course().gates[selected_gate]
-	course().gates.remove_at(selected_gate)
-	course().gates.insert(target, gate)
-	selected_gate = target
+	selected_gate = int(done["selected_gate"])
 	_changed()
 	return true
 
@@ -1038,29 +1018,22 @@ func reorder_gate(delta: int) -> bool:
 ## would move a gate the builder placed and tell them nothing, and the extent is a stated size
 ## rather than a rule about where anyone may fly.
 func set_gate_ground_position(p_position: Vector3) -> void:
-	var gates := course().gates
-	if gates.is_empty():
+	if course().gates.is_empty():
 		return
-	var gate: Dictionary = gates[selected_gate]
-	var above := gate_height_above_ground_m(selected_gate)
-	gate["position"] = Vector3(
-		p_position.x, ground_height_at(p_position.x, p_position.z) + above, p_position.z)
+	_run("set_gate", {"gate": selected_gate, "x": p_position.x, "z": p_position.z})
 	_changed()
 
 
 ## How high above the ground this gate hangs. The ONE property this touches — see the twin note on
 ## `set_gate_radius_m`.
 func set_gate_height_m(height_m: float) -> void:
-	var gate: Dictionary = course().gates[selected_gate]
-	var at: Vector3 = gate["position"]
-	gate["position"] = Vector3(at.x, ground_height_at(at.x, at.z) + height_m, at.z)
+	_run("set_gate", {"gate": selected_gate, "height_m": height_m})
 	_changed()
 
 
+## The heading, in degrees: see `set_gate_height_m`.
 func set_gate_heading_deg(heading_deg: float) -> void:
-	var gate: Dictionary = course().gates[selected_gate]
-	gate["normal"] = GateCourse.make_gate(
-		gate["position"], deg_to_rad(heading_deg), float(gate["radius"]))["normal"]
+	_run("set_gate", {"gate": selected_gate, "heading_deg": heading_deg})
 	_changed()
 
 
@@ -1068,7 +1041,7 @@ func set_gate_heading_deg(heading_deg: float) -> void:
 ## nudged the radius would be a control that lies about what it is, and it is the kind of defect
 ## nothing on screen shows: the ring simply is not the size the number beside it says.
 func set_gate_radius_m(radius_m: float) -> void:
-	course().gates[selected_gate]["radius"] = radius_m
+	_run("set_gate", {"gate": selected_gate, "radius_m": radius_m})
 	_changed()
 
 
@@ -1083,10 +1056,9 @@ func warnings() -> Array[BuildWarning]:
 ## A new course, AND A NEW PLACE TO PUT IT. One site per course, the migration's own rule: a course
 ## dropped into the last one's site would inherit an elevation nobody typed for it.
 func new_course(p_name: String) -> void:
-	var created := courses.create(p_name)
-	created.site_id = sites.create(p_name).site_id
-	courses.select(created.course_id)
-	sites.select(created.site_id)
+	var done := _run("new_course", {"name": p_name})
+	if not done["ok"]:
+		return
 	selected_gate = 0
 	_changed()
 
@@ -1096,12 +1068,12 @@ func new_course(p_name: String) -> void:
 func rename_course(p_name: String) -> void:
 	if p_name.strip_edges() == "":
 		return
-	courses.rename(course().course_id, p_name.strip_edges())
+	_run("rename_course", {"name": p_name})
 	_changed()
 
 
 func delete_course() -> bool:
-	if not courses.remove(course().course_id):
+	if not _run("delete_course", {})["ok"]:
 		return false
 	selected_gate = 0
 	_changed()
@@ -1111,11 +1083,8 @@ func delete_course() -> bool:
 ## By id rather than by row. `choose_course(int)` above is the rail's click; this is the one a
 ## caller with an id in hand uses, and the two are separate so neither has to guess which it got.
 func open_course(id: String) -> bool:
-	if not courses.select(id):
+	if not _run("select_course", {"course": id})["ok"]:
 		return false
-	var where := course().site_id
-	if sites.has(where):
-		sites.select(where)
 	selected_gate = 0
 	_changed()
 	return true
@@ -1130,10 +1099,9 @@ func _next_course_name() -> String:
 ## guard, and assigning straight to `elevation_m` would let a hand-driven caller put 10^9 m into
 ## the barometric formula — NaN, and then "nan g" on the stats panel.
 func set_field_elevation_m(elevation_m: float) -> void:
-	var here := site()
-	if here == null:
+	if site() == null:
 		return
-	here.elevation_m = AirDensity.new(elevation_m, 0.0).elevation_m
+	_run("set_site", {"elevation_m": elevation_m})
 	_changed()
 
 
@@ -1141,8 +1109,7 @@ func set_field_elevation_m(elevation_m: float) -> void:
 ## place and the route still (§3.1), so this selects the calm conditions set at the temperature
 ## typed; `at_temperature()` finds one before it makes one.
 func set_field_temperature_c(temperature_c: float) -> void:
-	var chosen := conditions.at_temperature(AirDensity.new(0.0, temperature_c).temperature_c)
-	conditions.select(chosen.conditions_id)
+	_run("set_weather", {"temperature_c": temperature_c})
 	_changed(true)
 
 
@@ -1154,11 +1121,7 @@ func set_field_temperature_c(temperature_c: float) -> void:
 ## this function directly and `Wind.update()` divides by `gust_tau_s + dt` — a zero or negative
 ## settling time is a filter coefficient greater than one, which is a gust process that diverges.
 func set_field_gust_tau_s(p_gust_tau_s: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.gust_tau_s = clampf(p_gust_tau_s, MIN_GUST_TAU_S, MAX_GUST_TAU_S)
-	_changed(true)
+	_set_weather_field("gust_tau_s", p_gust_tau_s)
 
 
 ## The steady wind, onto the SELECTED conditions and then to disk — `set_field_gust_tau_s`'s shape
@@ -1168,57 +1131,56 @@ func set_field_gust_tau_s(p_gust_tau_s: float) -> void:
 ## Clamped here, not trusted, for the headless callers. A negative speed would be a wind blowing
 ## from the opposite bearing under the wrong label.
 func set_field_wind_speed_mps(speed_mps: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.wind_speed_mps = clampf(speed_mps, 0.0, MAX_WIND_SPEED_MPS)
-	_changed(true)
+	_set_weather_field("wind_speed_mps", speed_mps)
 
 
 ## The bearing the wind comes FROM, 0 = north, clockwise (conditions.gd). Wrapped into [0, 360), so
 ## a typed 360 or -90 is the bearing it names rather than a second spelling of it — two spellings
 ## of one bearing would be two lap fingerprints for one day's wind.
 func set_field_wind_from_deg(from_deg: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.wind_from_deg = fposmod(from_deg, 360.0)
-	_changed(true)
+	_set_weather_field("wind_from_deg", from_deg)
 
 
 ## The gust amplitude — the figure §4.3 says matters more than the steady wind. Not hashed into the
 ## lap fingerprint (gate_course.gd), so typing one never retires a best lap.
 func set_field_gustiness_mps(gustiness_mps: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.gustiness_mps = clampf(gustiness_mps, 0.0, MAX_GUSTINESS_MPS)
-	_changed(true)
+	_set_weather_field("gustiness_mps", gustiness_mps)
 
 
 ## SR3: humidity, surface roughness and wind reference height onto the SELECTED conditions, saved like the other weather fields.
 func set_field_humidity_pct(pct: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.humidity_pct = clampf(pct, 0.0, 100.0)
-	_changed(true)
+	_set_weather_field("humidity_pct", pct)
 
 
 func set_field_roughness_m(z0_m: float) -> void:
-	var now := conditions.selected()
-	if now == null:
-		return
-	now.roughness_z0_m = clampf(z0_m, MIN_ROUGHNESS_M, MAX_ROUGHNESS_M)
-	_changed(true)
+	_set_weather_field("roughness_z0_m", z0_m)
 
 
 func set_field_wind_ref_height_m(h_m: float) -> void:
-	var now := conditions.selected()
-	if now == null:
+	_set_weather_field("wind_ref_height_m", h_m)
+
+
+## One weather field onto the SELECTED conditions, through the set_weather op (which clamps and saves).
+func _set_weather_field(key: String, value: float) -> void:
+	if conditions.selected() == null:
 		return
-	now.wind_ref_height_m = clampf(h_m, MIN_REF_HEIGHT_M, MAX_REF_HEIGHT_M)
+	_run("set_weather", {key: value})
 	_changed(true)
+
+
+## Every edit here goes through the command layer (src/command/ops_field.gd), on THIS room's open libraries and its
+## own file paths, so a click and an MCP call run the same code and write the same bytes. The op saves; `_changed` repaints.
+func _run(op_name: String, args: Dictionary) -> Dictionary:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.courses = courses
+	ctx.sites = sites
+	ctx.conditions = conditions
+	ctx.worlds = worlds
+	ctx.field_path = save_path
+	ctx.sites_path = sites_path
+	ctx.conditions_path = conditions_path
+	ctx.worlds_dir = worlds_dir
+	return Ops.run(op_name, ctx, args)
 
 
 ## SR3 world picker. The worlds live in a directory beside the courses file (`user://worlds` for the real one); presets are seeded
@@ -1280,13 +1242,11 @@ func reimport_elevation() -> Dictionary:
 func finish_reimport(w: World, got: Dictionary) -> Dictionary:
 	if not bool(got.get("ok", false)):
 		return _reimport_result({"ok": false, "error": String(got.get("error", "fetch failed"))})
-	var res := ElevationImport.apply_bytes(w, got["bytes"], ElevationImport.DEFAULT_STEP_M, ElevationImport.DEFAULT_PAD_M,
-		"re-imported from the Field room")
-	if not bool(res["ok"]):
-		return _reimport_result(res)
-	worlds.put(w)
+	var done := _run("import_world_elevation", {"world": w.world_id, "tile_base64": Marshalls.raw_to_base64(got["bytes"]), "apply": false})
+	if not done["ok"]:
+		return _reimport_result({"ok": false, "error": String(done["error"])})
 	apply_world(w.world_id)
-	return _reimport_result(res)
+	return _reimport_result({"ok": true, "error": "", "missing_nodes": int(done["missing_nodes"]), "home_elevation_m": float(done["home_elevation_m"])})
 
 
 func _reimport_result(res: Dictionary) -> Dictionary:
@@ -1297,23 +1257,10 @@ func _reimport_result(res: Dictionary) -> Dictionary:
 
 
 func apply_world(id: String) -> bool:
-	var w := worlds.world(id) if worlds != null else null
-	var here := site()
-	var now := conditions.selected()
-	if w == null or here == null or now == null:
+	if worlds == null or site() == null or conditions.selected() == null:
 		return false
-	var c := w.to_conditions()
-	now.wind_speed_mps = c.wind_speed_mps
-	now.wind_from_deg = c.wind_from_deg
-	now.gustiness_mps = c.gustiness_mps
-	now.gust_tau_s = c.gust_tau_s
-	now.temperature_c = c.temperature_c
-	now.humidity_pct = c.humidity_pct
-	now.roughness_z0_m = c.roughness_z0_m
-	now.wind_ref_height_m = c.wind_ref_height_m
-	here.elevation_m = w.origin_elevation_m
-	here.terrain = w.terrain
-	here.obstacles = w.obstacles
+	if not _run("apply_world_to_field", {"world": id})["ok"]:
+		return false
 	applied_world_id = id
 	if world_picker != null:
 		world_picker.select(_world_ids.find(id))
@@ -1333,15 +1280,14 @@ func set_site_length_m(length_m: float) -> void:
 
 
 func _resize_site(width_m: float, length_m: float) -> void:
-	var here := site()
-	if here == null:
+	if site() == null:
 		return
-	var was := here.terrain
-	var next := Terrain.shaped(was.shape,
-		was.width_m if width_m < 0.0 else width_m,
-		was.length_m if length_m < 0.0 else length_m,
-		was.dims.duplicate(true), was.center_x_m, was.center_z_m)
-	here.terrain = next
+	var args := {}
+	if width_m >= 0.0:
+		args["width_m"] = width_m
+	if length_m >= 0.0:
+		args["length_m"] = length_m
+	_run("set_site", args)
 	_changed()
 
 
@@ -1373,12 +1319,7 @@ func refresh() -> void:
 ## looked at — and on a fresh install the FIRST gate drag materialises a `conditions.json` holding
 ## a `Standard` row nobody authored. `RoomHost._init` refuses exactly this, and a room doing the
 ## reverse one door over would be the same rule broken from the other side.
-func _changed(p_weather_changed := false) -> void:
-	courses.put(course())
-	courses.save(save_path)
-	sites.save(sites_path)
-	if p_weather_changed:
-		conditions.save(conditions_path)
+func _changed(_p_weather_changed := false) -> void:
 	refresh()
 	course_changed.emit()
 

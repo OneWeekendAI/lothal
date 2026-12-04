@@ -42,6 +42,22 @@ var frame_doc: AirframeDocument
 ## UI only: false when the room holds the new document itself (New / a layout / Open as copy); the creating ops then
 ## return it in `_document` and write nothing. MCP always persists.
 var frame_persist := true
+## The Field room's files (area A6): the courses file (CourseLibrary.SAVE_PATH by default), the sites and conditions
+## files that pair with it (empty = SiteLibrary / ConditionsLibrary.path_beside(field_path); a UI that holds its own
+## paths sets them), the worlds folder and the flight-log folder.
+var field_path: String = CourseLibrary.SAVE_PATH
+var sites_path := ""
+var conditions_path := ""
+var worlds_dir: String = WorldLibrary.DEFAULT_DIR
+var logs_dir: String = FlightLogLibrary.LOG_DIR
+## UI only: the Field room's / Sim's OPEN libraries. When set the field ops edit these objects (so the room's in-memory
+## copy stays in step) and still write the files; MCP leaves them null and every op loads from the paths above.
+var courses: CourseLibrary
+var sites: SiteLibrary
+var conditions: ConditionsLibrary
+var worlds: WorldLibrary
+## The Studio's open log library (ops then remove from it instead of loading logs_dir).
+var flight_logs: FlightLogLibrary
 var path := ""
 var id := ""
 var container: ProjectContainer

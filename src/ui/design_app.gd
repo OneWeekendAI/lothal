@@ -612,7 +612,10 @@ func open_world_editor(world_id: String) -> bool:
 	world_editor = WorldEditor.new(WorldEditModel.new(w))
 	world_editor.set_meta("world_id", world_id)
 	world_editor.changed.connect(func(edited: World) -> void:
-		_field.worlds.put(edited))
+		var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+		ctx.worlds = _field.worlds
+		ctx.worlds_dir = _field.worlds_dir
+		Ops.run("save_world", ctx, {"document": edited.to_data()}))
 	var layer := _pickers_overlay()
 	layer.add_child(world_editor)
 	world_editor.show()

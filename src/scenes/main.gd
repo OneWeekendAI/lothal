@@ -756,55 +756,40 @@ func _refresh_conditions_panel(note := "") -> void:
 ## Makes the typed numbers the flown weather: onto the selected set (Standard is never edited in place: it is forked to
 ## "Custom"), onto the site's altitude, both saved, then a fresh wind, a fresh air, a rebuilt aircraft at the start.
 func apply_conditions_edit(edit: Dictionary) -> void:
-	var now := conditions_library.selected()
-	if now.conditions_id == Conditions.STANDARD_ID:
-		var forked := conditions_library.create("Custom")
-		forked.wind_speed_mps = now.wind_speed_mps
-		now = forked
-		conditions_library.select(forked.conditions_id)
-	now.wind_speed_mps = maxf(float(edit.get("wind_speed_mps", now.wind_speed_mps)), 0.0)
-	now.wind_from_deg = fposmod(float(edit.get("wind_from_deg", now.wind_from_deg)), 360.0)
-	now.gustiness_mps = maxf(float(edit.get("gustiness_mps", now.gustiness_mps)), 0.0)
-	now.temperature_c = AirDensity.new(0.0, float(edit.get("temperature_c", now.temperature_c))).temperature_c
-	now.humidity_pct = clampf(float(edit.get("humidity_pct", now.humidity_pct)), 0.0, 100.0)
-	now.dir_sigma_deg = maxf(float(edit.get("dir_sigma_deg", now.dir_sigma_deg)), Conditions.DIR_SIGMA_AUTO)
-	now.speed_sigma_frac = maxf(float(edit.get("speed_sigma_frac", now.speed_sigma_frac)), 0.0)
-	var here := _course_site()
-	if here != null and edit.has("elevation_m"):
-		here.elevation_m = AirDensity.new(float(edit["elevation_m"]), 0.0).elevation_m
-		site_library.save(sites_path)
-	conditions_library.save(conditions_path)
-	_apply_weather("Applied: %s" % now.conditions_name)
+	var done := _field_op("apply_conditions_edit", {"edit": edit})
+	if not done["ok"]:
+		return
+	_apply_weather("Applied: %s" % conditions_library.selected().conditions_name)
 
 
 ## A different saved weather set, selected and saved.
 func select_conditions(id: String) -> void:
-	if conditions_library.select(id):
-		conditions_library.save(conditions_path)
+	if _field_op("select_conditions", {"conditions": id})["ok"]:
 		_apply_weather("Selected: %s" % conditions_library.selected().conditions_name)
 
 
 ## A world: its weather onto a set of its own (never onto Standard) and its ground onto the course's site, both saved.
 func apply_world(id: String) -> bool:
-	var lib := WorldLibrary.load_dir(worlds_dir)
-	var w := lib.world(id)
-	var here := _course_site()
-	if w == null or here == null:
+	var w := WorldLibrary.load_dir(worlds_dir).world(id)
+	if w == null or _course_site() == null or not _field_op("apply_world_to_conditions", {"world": id})["ok"]:
 		return false
-	var c := w.to_conditions()
-	c.conditions_id = "world_%s" % id
-	c.conditions_name = w.world_name
-	conditions_library.put(c)
-	conditions_library.select(c.conditions_id)
-	here.elevation_m = w.origin_elevation_m
-	here.terrain = w.terrain
-	here.obstacles = w.obstacles
-	site_library.save(sites_path)
-	conditions_library.save(conditions_path)
 	terrain = _course_terrain()
 	obstacles = _course_obstacles()
 	_apply_weather("World: %s (respawned at the start)" % w.world_name, false)
 	return true
+
+
+## The command layer (src/command/ops_field.gd) on this scene's open libraries and file paths: what the conditions
+## panel's buttons and an MCP call share.
+func _field_op(op_name: String, args: Dictionary) -> Dictionary:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.courses = course_library
+	ctx.sites = site_library
+	ctx.conditions = conditions_library
+	ctx.sites_path = sites_path
+	ctx.conditions_path = conditions_path
+	ctx.worlds_dir = worlds_dir
+	return Ops.run(op_name, ctx, args)
 
 
 ## Rebuilds everything downstream of the weather: the name, the air the aircraft is flown in, the wind, the lap key, the

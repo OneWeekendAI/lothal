@@ -63,6 +63,9 @@ static func _one(op_name: String, b_args: Dictionary) -> Variant:
 	core.frames_dir = b["dir"] + "/frames"
 	core.charge_path = b["dir"] + "/charge.json"
 	core.blades_dir = b["dir"] + "/blades"
+	core.field_path = b["dir"] + "/courses.json"
+	core.worlds_dir = b["dir"] + "/worlds"
+	core.logs_dir = b["dir"] + "/logs"
 	# The steps that give the op something to act on (an undo needs a swap before it) run first through the same core,
 	# one call each, as an agent would: this is also what proves the server keeps undo history between calls.
 	for step in pre:
@@ -136,6 +139,13 @@ static func _frame_ui(def: Dictionary, ctx: OpCtx, args: Dictionary) -> Dictiona
 	return out
 
 
+## Where the Field room, its worlds and the Studio's logs live in a scratch world.
+static func _field_paths(ctx: OpCtx, w: Dictionary) -> void:
+	ctx.field_path = w["dir"] + "/courses.json"
+	ctx.worlds_dir = w["dir"] + "/worlds"
+	ctx.logs_dir = w["dir"] + "/logs"
+
+
 static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Array = []) -> Dictionary:
 	var op_name: String = def["name"]
 	var catalog := PartsCatalog.load_with_custom(w["parts"])
@@ -147,6 +157,7 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 			plain.tunes_path = w["dir"] + "/tunes.json"
 			plain.charge_path = w["dir"] + "/charge.json"
 			plain.blades_dir = w["dir"] + "/blades"
+			_field_paths(plain, w)
 			for step in pre:
 				var done: Dictionary = Ops.run(String(step["op"]), plain, _resolve(step["args"], w))
 				if not done["ok"]:
@@ -163,6 +174,7 @@ static func _ui_path(def: Dictionary, w: Dictionary, args: Dictionary, pre: Arra
 	ctx.frames_dir = w["dir"] + "/frames"
 	ctx.charge_path = w["dir"] + "/charge.json"
 	ctx.blades_dir = w["dir"] + "/blades"
+	_field_paths(ctx, w)
 	ctx.session = DesignSession.from_project(ctx.project)
 	for step in pre:
 		var done: Dictionary = Ops.run(String(step["op"]), ctx, _resolve(step["args"], w))
@@ -186,6 +198,8 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 	var w := {"dir": dir, "builds": dir + "/builds", "parts": dir + "/parts.json", "fixture_path": ""}
 	if fixture == "designs":   # a saved prop, motor and pack in the parts file, a pack charge, and a blade in the blade folder
 		_designs_world(w)
+	if fixture == "field":   # two sites + courses, a calm 30 C set, a world, two flight logs
+		_field_world(w)
 	if fixture == "custom_parts":   # two saved ESCs, one of them already deleted into the parts trash
 		_custom_parts_world(w)
 	if fixture == "frames":   # one drawn frame in the library, under a fixed id
@@ -228,6 +242,34 @@ static func _designs_world(w: Dictionary) -> void:
 	assert(Ops.run("set_pack_charge", ctx, {"part_id": saved["part_id"], "used_mah": 100.0})["ok"])
 	prop.id = "parity_blade"
 	assert(BladeLibrary.save(prop, ctx.blades_dir))
+
+
+static func _field_world(w: Dictionary) -> void:
+	var courses_path: String = w["dir"] + "/courses.json"
+	var courses := CourseLibrary.with_default()
+	var sites := SiteLibrary.with_default()
+	sites.select(Site.DEFAULT_ID)
+	var second := courses.create("Second")
+	second.site_id = sites.create("Second").site_id
+	courses.select(GateCourse.DEFAULT_ID)
+	sites.select(Site.DEFAULT_ID)
+	var conditions := ConditionsLibrary.with_default()
+	conditions.at_temperature(30.0)
+	assert(courses.save(courses_path) and sites.save(SiteLibrary.path_beside(courses_path)) and conditions.save(ConditionsLibrary.path_beside(courses_path)))
+	var worlds := WorldLibrary.load_dir(w["dir"] + "/worlds")
+	var world := WorldPresets.illinois_corn_july()
+	world.world_id = "parity_world"
+	world.world_name = "Parity world"
+	world.terrain = Terrain.flat(200.0, 300.0, 0.0, 0.0)
+	world.origin_elevation_m = 120.0
+	assert(worlds.put(world))
+	DirAccess.make_dir_recursive_absolute(w["dir"] + "/logs")
+	for stamp in ["000001", "000002"]:
+		var f := FileAccess.open("%s/logs/flight-20260101-%s.csv" % [w["dir"], stamp], FileAccess.WRITE)
+		f.store_line('#{"duration_s": 12.5, "discontinuities": 0, "aircraft": {"fingerprint": "frame/motor/prop/esc/fc/battery"}}')
+		f.store_line("t,x")
+		f.store_line("0,0")
+		f.close()
 
 
 static func _custom_parts_world(w: Dictionary) -> void:
@@ -288,6 +330,17 @@ static func _resolve(value: Variant, w: Dictionary) -> Variant:
 				blade.id = "parity_new_blade"
 				blade.name = "Parity new blade"
 				return blade.to_dictionary()
+			"$WORLD_DOC":
+				var doc := WorldLibrary.load_dir(w["dir"] + "/worlds").world("parity_world").to_data()
+				doc["name"] = "Parity world, edited"
+				return doc
+			"$CALM_SET":
+				var sets := ConditionsLibrary.load_from(ConditionsLibrary.path_beside(w["dir"] + "/courses.json"))
+				for id in sets.ids():
+					if id != sets.selected_id:
+						return id
+			"$WORLD_TILE":
+				return Marshalls.raw_to_base64(FileAccess.get_file_as_bytes("res://tests/fixtures/illinois_3dep.tif"))
 			"$ESC_RECORD":
 				return _esc_record("Parity esc")
 			"$KEPT_ESC":
@@ -411,6 +464,12 @@ static func _files(w: Dictionary) -> Dictionary:
 		out["charge.json"] = FileAccess.get_file_as_string(w["dir"] + "/charge.json")
 	for f in DirAccess.get_files_at(String(w["dir"]) + "/blades"):   # the blade library (copies get a clock id)
 		out["blades/" + _frame_ids(f)] = _frame_ids(FileAccess.get_file_as_string("%s/blades/%s" % [w["dir"], f]))
+	for name in ["courses.json", "courses_sites.json", "courses_conditions.json"]:   # the Field room's three files
+		if FileAccess.file_exists("%s/%s" % [w["dir"], name]):
+			out[name] = FileAccess.get_file_as_string("%s/%s" % [w["dir"], name])
+	for sub in ["worlds", "logs"]:
+		for f in DirAccess.get_files_at("%s/%s" % [w["dir"], sub]):
+			out["%s/%s" % [sub, f]] = FileAccess.get_file_as_string("%s/%s/%s" % [w["dir"], sub, f])
 	if FileAccess.file_exists(w["parts"]):
 		out["parts.json"] = RegEx.create_from_string("\"deleted_at\":\\s*\\d+").sub(FileAccess.get_file_as_string(w["parts"]), "\"deleted_at\":0", true)   # the parts trash stamps the wall clock
 	return out

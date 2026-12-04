@@ -20,7 +20,7 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - [x] A3 frame editor + frame workbench (drill/pocket/plate/arms/cutter/stack/cage/import)
 - [x] A4 prop/motor/pack designers (all params, save/delete), blade library, pack charge
 - [x] A5 custom part edit/delete/trash
-- [ ] A6 field (gates, courses, weather, site), conditions, studio logs
+- [x] A6 field (gates, courses, weather, site), conditions, studio logs
 - [ ] A7 exports (STL, DXF, build/config sheets, specs) to agent-given path
 - [ ] A8 reads (room figures, warnings by room, sheet text, print divergence, aero/thrust curves, sim/lap results, flight logs) + headless sim flight run
 - [ ] A9 verify audit's unconfirmed rows by tracing, README (tool list + end-to-end example), full mutation proofs, full suite 0 failures
@@ -94,3 +94,14 @@ Goal: every way the UI creates/modifies a project or its contents, and every res
 - Parity fixture `custom_parts` ($ESC_RECORD, $KEPT_ESC). tweaks.json compared.
 - Mutations: McpCore tweaks_path diverted -> parity save_lab_tweaks RED; planted document.remove + PartsTrash.empty in frame_picker -> 2 coverage RED; restored.
 - STILL NOT routed (A2/A3 leftovers): design_app printed export/reprint (Lab Printed room, allowed in BANNED), frame_controls sliders / frame_plan_editor / 3D drags.
+
+### A6 notes (field, conditions, studio logs done)
+- File: src/command/ops_field.gd (OpsField, area "field"). 23 ops: reads list_field, get_course, list_worlds, list_flight_logs; store: select_course, select_site, new_course, rename_course, delete_course, add_gate, remove_gate, reorder_gate, set_gate (x+z / height_m / heading_deg / radius_m, any subset), set_site (elevation_m / width_m / length_m), set_weather (temperature_c selects-or-makes the calm set, the rest edit the selected set), apply_world_to_field, save_world, import_world_elevation (GeoTIFF base64; the network fetch stays in the room), apply_conditions_edit / select_conditions / apply_world_to_conditions (the Sim's conditions panel, main.gd), delete_flight_log (Studio).
+- Paths: OpCtx.field_path (courses file; sites + conditions pair via path_beside unless ctx.sites_path / conditions_path), worlds_dir, logs_dir; McpCore.field_path / worlds_dir / logs_dir. UI passes its OPEN libraries (ctx.courses/sites/conditions/worlds/flight_logs); MCP loads the files (SiteLibrary.migrate_courses first). The op saves exactly what FieldSystem._changed used to (courses+sites; conditions only for weather); `_changed` now only repaints.
+- Routed: FieldSystem (every select/gate/course/site/weather/world edit, finish_reimport), Main.apply_conditions_edit/select_conditions/apply_world, DesignApp world editor save, StudioScreen.delete_selected. Studio import/select have no persisted state (select is view-only; there is no import): nothing to op.
+- BEHAVIOUR CHANGE: choosing a site/course in the Field room now saves the selection (courses + sites files); before it was kept in memory until the next edit.
+- Gate ops act on the SELECTED course and take a gate index; they answer `selected_gate` which the room adopts.
+- Parity fixture `field` (two sites/courses, a calm 30 C set, world parity_world, two logs; $WORLD_DOC $WORLD_TILE $CALM_SET); courses/sites/conditions json, worlds/ and logs/ compared.
+- Banned: courses|sites|conditions|site_library|... .save/create/remove/rename/put/select (allowed src/course/, room_host startup migration), worlds.put/import_from/ensure_presets (allowed src/world/, field_system seeding presets), library.remove (flight logs).
+- NOT done: absorb_parked_temperatures stays a startup step (RoomHost) and is not run by MCP loads; world import/export-to-path (not in the UI); DsSimConditions only reads.
+- Mutations: McpCore field_path+logs_dir diverted -> 20 parity results RED; planted courses.save + library.remove in project_chip -> 2 coverage RED; restored -> green. Suites run green: gate course, site, conditions, course library/warnings, field room/page/ds, studio/studio ds, real files, terrain(+mesh), obstacles, fingerprint survival, flights sheet, r21 field look, sr3 world, sr9 world edit, mcp x4. real_files prints 3 deliberate SCRIPT ERRORs (its own abort probes).

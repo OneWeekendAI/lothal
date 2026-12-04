@@ -52,6 +52,10 @@ var frames_dir: String = FrameLibrary.DIRECTORY
 ## The pack charge file and the drawn-blade folder (the app's own by default).
 var charge_path: String = PackCharge.SAVE_PATH
 var blades_dir: String = BladeLibrary.DIRECTORY
+## The Field room's courses file (its sites and conditions files pair with it), the worlds folder and the flight logs folder.
+var field_path: String = CourseLibrary.SAVE_PATH
+var worlds_dir: String = WorldLibrary.DEFAULT_DIR
+var logs_dir: String = FlightLogLibrary.LOG_DIR
 
 var _catalog: PartsCatalog
 ## Undo history across calls: path -> {revision, session}. The session each project edit used, valid only while the
@@ -189,6 +193,9 @@ func _run_op(op_name: String, op_args: Dictionary, envelope: Dictionary) -> Dict
 	ctx.frames_dir = frames_dir
 	ctx.charge_path = charge_path
 	ctx.blades_dir = blades_dir
+	ctx.field_path = field_path
+	ctx.worlds_dir = worlds_dir
+	ctx.logs_dir = logs_dir
 	var reply := Ops.run_on_file(op_name, ctx, op_args)
 	if reply["ok"] and def["kind"] == "project" and def["target"] == "project":
 		_keep_history(ctx, def)

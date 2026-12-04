@@ -47,6 +47,7 @@ static func _load_all() -> void:
 	OpsFrame.register()
 	OpsParts.register()
 	OpsCustom.register()
+	OpsField.register()
 
 
 static func register(def: Dictionary) -> void:
