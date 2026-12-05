@@ -130,7 +130,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var source := String(part.get("source", ""))
 	if source != "":
 		rows.append(["Source", source])
-		rows.append(["Trust", PartFacts.confidence(source)])
+		rows.append(["Trust", PartFacts.part_confidence(part)])
 	for r in rows:
 		if String(r[0]) == "":
 			continue

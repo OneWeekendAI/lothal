@@ -8,6 +8,8 @@ static func run() -> Array:
 	var r: Array = []
 	_section_forms(r)
 	_materials(r)
+	_inspector(r)
+	_records(r)
 	return r
 
 
@@ -138,3 +140,130 @@ static func _materials(r: Array) -> void:
 	var unk := ArmSection.resolve_material({"segments": arm["segments"], "material_id": "carbon_3k_twill_9000"}, table)
 	r.append(TestResult.new("an unknown material id is not ok and borrows no sheet modulus",
 		not bool(unk["ok"]) and unk["youngs_modulus_gpa"] == 0.0 and unk["provenance"] == "unknown", str(unk)))
+
+
+const GOLDEN_ARGS := [{"name": "Golden", "arm_count": 4},
+	{"name": "Gold6", "arm_count": 6, "arm_mm": 150.0, "max_prop_inches": 5.1, "mass_g": 140.0},
+	{"name": "Gold8", "arm_count": 8, "base_class": "heavy_lift_x8", "arm_mm": 700.0}]
+
+
+static func _rows_text(rows: Array) -> String:
+	var parts: Array[String] = []
+	for row in rows:
+		parts.append("%s: %s" % [row[0], row[1]])
+	return "\n".join(parts)
+
+
+static func _inspector(r: Array) -> void:
+	var plain := CustomClasses.frame_record(CustomClasses.spec_from({"name": "Bare", "arm_count": 4}), "bare")
+	var text := _rows_text(PartFacts.arm_rows(plain))
+	r.append(TestResult.new("a frame with no arm dimensions says \"Arm section: not set\", never \"0 x 0.0 mm\"",
+		text == "Arm section: not set" and not text.contains("0 x 0.0"), text))
+	var half := {"specs": {"arm_thickness_mm": 4.0}}
+	var half_text := _rows_text(PartFacts.arm_rows(half))
+	r.append(TestResult.new("a frame with only a thickness never prints a zero width",
+		half_text == "Arm: 4.0 mm thick (width not set)", half_text))
+	var plate := {"specs": {"arm_width_mm": 12.0, "arm_thickness_mm": 4.0}}
+	r.append(TestResult.new("a plate arm with both dimensions reads as it always did",
+		_rows_text(PartFacts.arm_rows(plate)) == "Arm: 12 x 4.0 mm (width x thickness)", _rows_text(PartFacts.arm_rows(plate))))
+	var tube := CustomClasses.frame_record(CustomClasses.spec_from({"name": "Tubey", "arm_count": 4, "arm_section":
+		ArmSection.uniform(620.0, ArmSection.round_section(30.0, 1.5), "carbon_pultruded_tube")}), "tubey")
+	var ttext := _rows_text(PartFacts.arm_rows(tube))
+	r.append(TestResult.new("a tube arm reads Arm: round tube 30.0 OD x 1.5 wall x 620 mm, <material>",
+		ttext == "Arm: round tube 30.0 OD x 1.5 wall x 620 mm, Carbon tube, pultruded", ttext))
+	# Confidence from provenance: a typed class mass is yours, a derived one is derived, never "published".
+	var yours := CustomClasses.frame_record(CustomClasses.spec_from({"name": "Mine", "mass_g": 140.0}), "mine")
+	var derived := CustomClasses.frame_record(CustomClasses.spec_from({"name": "Calc"}), "calc")
+	r.append(TestResult.new("a user-entered class frame mass reads yours and a derived one reads derived, not published",
+		PartFacts.frame_provenance(yours) == "yours" and PartFacts.frame_provenance(derived) == "derived"
+		and PartFacts.part_confidence(yours).begins_with("yours") and PartFacts.part_confidence(derived).begins_with("derived"),
+		"%s / %s" % [PartFacts.part_confidence(yours), PartFacts.part_confidence(derived)]))
+	# The shipped catalog frames keep reading as before.
+	var cat := PartsCatalog.load_default()
+	var any_published := false
+	var all_known := true
+	for f in cat.list_category("frame"):
+		var p := PartFacts.part_confidence(f)
+		all_known = all_known and p == PartFacts.confidence(String(f.get("source", "")))
+		any_published = any_published or p == "published"
+	r.append(TestResult.new("catalog frames read the same confidence as before (published stays published)", all_known and any_published, ""))
+	# Migration, no rewrite: a record from before the provenance field.
+	var old_yours := yours.duplicate(true)
+	old_yours.erase("provenance")
+	var old_derived := derived.duplicate(true)
+	old_derived.erase("provenance")
+	r.append(TestResult.new("a frame saved before the provenance field migrates: typed mass -> yours, derived -> derived",
+		PartFacts.frame_provenance(old_yours) == "yours" and PartFacts.frame_provenance(old_derived) == "derived",
+		"%s / %s" % [PartFacts.frame_provenance(old_yours), PartFacts.frame_provenance(old_derived)]))
+	# The field wins over the prose: a record that says typical is typical whatever its source line reads.
+	var told := yours.duplicate(true)
+	told["provenance"] = "typical"
+	r.append(TestResult.new("an explicit provenance field is what the inspector reads, not a guess from the source text",
+		PartFacts.frame_provenance(told) == "typical" and PartFacts.part_confidence(told).begins_with("typical")
+		and yours["provenance"] == "yours", PartFacts.frame_provenance(told)))
+	var legacy := {"part_id": "custom_old", "name": "Old", "mass_basis": "user", "mass_g": 99.0}
+	var fresh := {"mass_basis": "yours"}
+	var derived_rec := {"mass_basis": "derived"}
+	r.append(TestResult.new("a class record with the old mass_basis \"user\" reads as yours; yours and derived stay themselves",
+		CustomClasses.basis_of(legacy) == "yours" and CustomClasses.basis_of(fresh) == "yours" and CustomClasses.basis_of(derived_rec) == "derived", ""))
+	var kept := CustomClasses.spec_from({"name": "Old"}, legacy)
+	r.append(TestResult.new("editing a legacy class keeps its typed mass (user -> yours is not a reset)",
+		is_equal_approx(float(kept["user_mass_g"]), 99.0), str(kept["user_mass_g"])))
+
+
+static func _records(r: Array) -> void:
+	# Plate default is bit-identical: a class with no arm model writes exactly what it wrote before, no arm_model key.
+	var golden: Array[String] = []
+	var f := FileAccess.open("res://tests/fixtures/plate_class_golden.jsonl", FileAccess.READ)
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line != "":
+			golden.append(line)
+	var ok := golden.size() == GOLDEN_ARGS.size()
+	var detail := ""
+	for i in range(mini(golden.size(), GOLDEN_ARGS.size())):
+		var rec := CustomClasses.frame_record(CustomClasses.spec_from(GOLDEN_ARGS[i]), "g")
+		var now := JSON.stringify(JSON.parse_string(JSON.stringify({"catalog": rec["catalog"], "mass_g": rec["mass_g"], "source": rec["source"], "specs": rec["specs"]})))
+		var want := JSON.stringify(JSON.parse_string(golden[i]))
+		if now != want or rec.has("arm_model") or CustomClasses.class_record(CustomClasses.spec_from(GOLDEN_ARGS[i]), "c", "g").has("arm_model"):
+			ok = false
+			detail += "case %d differs; " % i
+	r.append(TestResult.new("plate default: three classes write byte-identical frame data to the pre-tube golden, with no arm_model key", ok, detail))
+	# A tube class: the frame mass is built from the derived tube, by hand.
+	# 4 arms, 620 mm, 30x1.5 pultruded (1500): tube = 1.5 g/cm3 x 1.343 cm2 x 62 cm = 124.9 g; joint 148; 4 mounts x 100;
+	# plates = 2 x 1.54 x 0.6 cm x pi x (0.22 x 62 cm)^2.
+	var spec := CustomClasses.spec_from({"name": "Tubey", "arm_count": 4, "arm_section":
+		ArmSection.uniform(620.0, ArmSection.round_section(30.0, 1.5), "carbon_pultruded_tube")})
+	var tube_g := 1500.0 * PI / 4.0 * 171.0e-6 * 0.62 * 1000.0
+	var plates := 2.0 * 1.54 * 0.6 * PI * pow(0.22 * 62.0, 2.0)
+	var want_mass := snappedf(4.0 * (tube_g + 148.0) + 4.0 * 100.0 + plates, 0.1)
+	var made := CustomClasses.mass_of(spec)
+	r.append(TestResult.new("a class with a tube section derives its mass from the section and the material density",
+		is_equal_approx(float(made["mass_g"]), want_mass) and made["basis"] == "derived" and "THE ARM TUBE IS YOUR SECTION" in String(made["note"]),
+		"%s vs %s" % [made["mass_g"], want_mass]))
+	r.append(TestResult.new("the section's length becomes the arm length unless arm_mm is given", is_equal_approx(float(spec["arm_mm"]), 620.0), str(spec["arm_mm"])))
+	var rec2 := CustomClasses.class_record(spec, "c", "f")
+	var again := CustomClasses.spec_from({}, rec2)
+	r.append(TestResult.new("the arm model survives save and reopen (class record -> spec_from)",
+		JSON.stringify(again["arm_model"]) == JSON.stringify(spec["arm_model"]), JSON.stringify(again["arm_model"]).left(80)))
+	var bad := CustomClasses.spec_from({"name": "Bad", "arm_section": ArmSection.uniform(620.0, ArmSection.round_section(30.0, 1.5), "no_such_tube")})
+	var bad2 := CustomClasses.spec_from({"name": "Bad2", "arm_section": ArmSection.uniform(620.0, ArmSection.round_section(0.0, 1.5), "carbon_pultruded_tube")})
+	r.append(TestResult.new("an unknown material or an unevaluable section is refused by spec_problems",
+		not CustomClasses.spec_problems(bad).is_empty() and not CustomClasses.spec_problems(bad2).is_empty() and CustomClasses.spec_problems(spec).is_empty(),
+		str([CustomClasses.spec_problems(bad), CustomClasses.spec_problems(bad2)])))
+	# A warning (wall >= OD/2) never blocks saving.
+	var solid := CustomClasses.spec_from({"name": "Solid", "arm_section": ArmSection.uniform(300.0, ArmSection.round_section(30.0, 15.0), "carbon_pultruded_tube")})
+	r.append(TestResult.new("a warned section still saves (warnings never block)", CustomClasses.spec_problems(solid).is_empty(), ""))
+
+	# Through the real files: the frame and class records are written, read back and still carry the model.
+	var path := "user://tube_roundtrip.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var fr := CustomClasses.frame_record(spec, "custom_tubey_frame")
+	var frames := CustomFrames.load_from(path)
+	var prob_f := frames.put_record(fr, "")
+	var saved := frames.save(path)
+	var back := CustomFrames.load_from(path).get_record("custom_tubey_frame")
+	r.append(TestResult.new("a tube frame record saved to the parts file reads back with its arm model and provenance",
+		saved and not back.is_empty() and JSON.stringify(back.get("arm_model", {})) == JSON.stringify(spec["arm_model"]) and back.get("provenance", "") == "derived",
+		"%s %s" % [prob_f, JSON.stringify(back).left(120)]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

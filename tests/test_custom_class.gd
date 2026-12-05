@@ -85,7 +85,7 @@ static func _ops_basics() -> Array:
 		made["mass_basis"] == "derived" and "base frame 110 g" in String(made["mass_note"]) and "6 arms / 4 arms" in String(made["mass_note"]), str(made.get("mass_note"))))
 	var typed := _make(path, {"name": "Typed Hex", "arm_count": 6, "mass_g": 71.5})
 	r.append(TestResult.new("typed mass is kept exactly and labelled yours",
-		is_equal_approx(float(typed["mass_g"]), 71.5) and typed["mass_basis"] == "user" and "you entered" in String(typed["mass_note"]), str(typed)))
+		is_equal_approx(float(typed["mass_g"]), 71.5) and typed["mass_basis"] == "yours" and "you entered" in String(typed["mass_note"]), str(typed)))
 	var frame := PartsCatalog.load_with_custom(path).get_part(String(made["frame_id"]))
 	r.append(TestResult.new("the class made ONE frame part, a custom frame carrying arm_count 6",
 		not frame.is_empty() and int(frame["specs"].get("arm_count", 0)) == 6 and float(frame["mass_g"]) == 330.0, str(frame.get("specs"))))

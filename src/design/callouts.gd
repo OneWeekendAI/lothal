@@ -85,7 +85,7 @@ static func confidence_of(e: Dictionary, session: DesignSession, catalog: PartsC
 	if cat == "frame" and not session.frame_edit(catalog).is_empty():
 		return "computed from your edit"
 	var part := catalog.get_part(String(session.selection.get(cat, "")))
-	return PartFacts.confidence(String(part.get("source", "")))
+	return PartFacts.part_confidence(part)
 
 
 ## Whether hovering or selecting `address` expands callout `e`.

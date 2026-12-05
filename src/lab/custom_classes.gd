@@ -34,6 +34,13 @@ func array_key() -> String:
 	return CLASSES_KEY
 
 
+## The mass label of a stored class record: "yours" (the builder typed it) or "derived". Records written before the
+## tube-arm work say "user" for yours; they read as yours, with no rewrite of the file.
+static func basis_of(rec: Dictionary) -> String:
+	var b := String(rec.get("mass_basis", ""))
+	return "yours" if b == "user" or b == "yours" else "derived"
+
+
 func category() -> String:
 	return "class"
 
@@ -102,7 +109,7 @@ static func spec_from(args: Dictionary, previous: Dictionary = {}) -> Dictionary
 	var user_mass := -1.0
 	if args.has("mass_g"):
 		user_mass = float(args["mass_g"])
-	elif String(previous.get("mass_basis", "")) == "user" and not bool(args.get("derive_mass", false)):
+	elif basis_of(previous) == "yours" and not bool(args.get("derive_mass", false)):
 		user_mass = float(previous.get("mass_g", -1.0))
 	var angles: Array = []
 	var raw_angles: Variant = args.get("arm_angles_deg", lay.get("arm_angles_deg", []))
@@ -110,12 +117,22 @@ static func spec_from(args: Dictionary, previous: Dictionary = {}) -> Dictionary
 		for a in raw_angles:
 			angles.append(float(a))
 	var base_id := String(args.get("base_class", previous.get("base_class", defaults["base_class"])))
+	# The arm's cross-section model (ArmSection), {} = a plate arm as before. A given model whose length is the arm's
+	# length unless arm_mm is also given: one length, not two.
+	var arm_model: Dictionary = {}
+	var raw_model: Variant = args.get("arm_section", previous.get("arm_model", {}))
+	if raw_model is Dictionary:
+		arm_model = raw_model
+	var arm_mm_default := float(defaults["arm_mm"])
+	if args.has("arm_section") and not arm_model.is_empty() and ArmSection.length_mm(arm_model) > 0.0:
+		arm_mm_default = ArmSection.length_mm(arm_model)
 	return {
 		"name": String(args.get("name", previous.get("name", ""))).strip_edges(),
 		"arm_count": int(args.get("arm_count", lay.get("arm_count", 4))),
 		"arm_angles_deg": angles,
 		"coaxial": bool(args.get("coaxial", lay.get("coaxial", false))),
-		"arm_mm": float(args.get("arm_mm", previous.get("arm_mm", defaults["arm_mm"]))),
+		"arm_mm": float(args.get("arm_mm", arm_mm_default if args.has("arm_section") else previous.get("arm_mm", defaults["arm_mm"]))),
+		"arm_model": arm_model,
 		"max_prop_inches": prop_in,
 		"motor_mount": String(args.get("motor_mount", previous.get("motor_mount", defaults["motor_mount"]))),
 		"stack_mount": String(args.get("stack_mount", previous.get("stack_mount", defaults["stack_mount"]))),
@@ -146,6 +163,11 @@ static func spec_problems(spec: Dictionary) -> Array[String]:
 		out.append("arm_mm must be positive: the whole frame is drawn from it")
 	if not is_finite(float(spec["max_prop_inches"])):
 		out.append("max_prop_inches is not a number")
+	var model: Dictionary = spec.get("arm_model", {})
+	if not model.is_empty():
+		out.append_array(ArmSection.problems(model))
+		if not bool(ArmSection.resolve_material(model, FrameMaterials.load_default())["ok"]):
+			out.append("the arm material is not a known material row and has no custom density and modulus")
 	var m := float(spec["user_mass_g"])
 	if m != -1.0 and not (m > 0.0 and is_finite(m)):
 		out.append("mass_g must be positive: a zero-mass frame has infinite thrust-to-weight")
@@ -159,9 +181,9 @@ static func spec_problems(spec: Dictionary) -> Array[String]:
 static func mass_of(spec: Dictionary) -> Dictionary:
 	var user := float(spec["user_mass_g"])
 	if user != -1.0:
-		return {"mass_g": user, "basis": "user", "note": "%s g: the mass you entered" % _g(user)}
+		return {"mass_g": user, "basis": "yours", "note": "%s g: the mass you entered" % _g(user)}
 	var base := base_frame(String(spec["base_class"]))
-	if String((base.get("catalog", {}) as Dictionary).get("frame_type", "")) == "heavy lift":
+	if not (spec.get("arm_model", {}) as Dictionary).is_empty() or String((base.get("catalog", {}) as Dictionary).get("frame_type", "")) == "heavy lift":
 		return _tube_frame_mass(spec)
 	var specs: Dictionary = base.get("specs", {})
 	var base_mass := float(base.get("mass_g", 100.0))
@@ -186,15 +208,26 @@ static func _tube_frame_mass(spec: Dictionary) -> Dictionary:
 	var id_mm := TUBE_OD_MM - 2.0 * TUBE_WALL_MM
 	var lam := TUBE_RHO_G_CM3 * PI / 4.0 * (TUBE_OD_MM * TUBE_OD_MM - id_mm * id_mm) / 100.0  # g per cm of tube
 	var tube_g := lam * arm / 10.0
+	var model: Dictionary = spec.get("arm_model", {})
+	var mat := {}
+	if not model.is_empty():
+		mat = ArmSection.resolve_material(model, FrameMaterials.load_default())
+		tube_g = ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0
 	var hub_r_cm := HUB_RADIUS_FRACTION * arm / 10.0
 	var plates_g := 2.0 * TUBE_RHO_G_CM3 * (PLATE_MM / 10.0) * PI * hub_r_cm * hub_r_cm
 	var mass := snappedf(float(n) * (tube_g + JOINT_G) + float(motors) * MOUNT_G + plates_g, 0.1)
 	var note := "%s g derived from geometry: %d arms x (tube %s g + joint %s g) + %d motor mounts x %s g + 2 hub plates %s g. " % [
 		_g(mass), n, _g(snappedf(tube_g, 0.1)), _g(JOINT_G), motors, _g(MOUNT_G), _g(snappedf(plates_g, 0.1))]
-	note += "Tube = %s g/cm3 x pi/4 x (OD %s^2 - ID %s^2) mm x arm %s mm; plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2. " % [
-		_g2(TUBE_RHO_G_CM3), _g(TUBE_OD_MM), _g(id_mm), _g(arm), _g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
-	note += "Density %s g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). " % _g2(TUBE_RHO_G_CM3)
-	note += "Tube OD %s mm and wall %s mm ESTIMATED from the Sirin client spec (no published heavy arm tube). " % [_g(TUBE_OD_MM), _g(TUBE_WALL_MM)]
+	if not mat.is_empty():
+		note += "THE ARM TUBE IS YOUR SECTION: %s, %s (%s, %s kg/m3), mass = density x derived area x length. " % [
+			ArmSection.summary(model), String(mat["name"]), String(mat["provenance"]), _g(float(mat["density_kg_m3"]))]
+	if mat.is_empty():
+		note += "Tube = %s g/cm3 x pi/4 x (OD %s^2 - ID %s^2) mm x arm %s mm; plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2. " % [
+			_g2(TUBE_RHO_G_CM3), _g(TUBE_OD_MM), _g(id_mm), _g(arm), _g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+		note += "Density %s g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). " % _g2(TUBE_RHO_G_CM3)
+		note += "Tube OD %s mm and wall %s mm ESTIMATED from the Sirin client spec (no published heavy arm tube). " % [_g(TUBE_OD_MM), _g(TUBE_WALL_MM)]
+	else:
+		note += "Plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2 ESTIMATED. " % [_g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
 	note += "Joint %s g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount %s g per motor, plate %s mm and hub radius %s x arm ESTIMATED. " % [
 		_g(JOINT_G), _g(MOUNT_G), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
 	note += "Excludes landing gear, payload mounts, harness, electronics and fold hardware"
@@ -234,6 +267,10 @@ static func frame_record(spec: Dictionary, frame_id: String) -> Dictionary:
 	if bool(spec["coaxial"]):
 		specs["motors_per_arm"] = 2
 	rec["catalog"]["frame_type"] = "custom class"
+	# What the mass number rests on, as a field (PartFacts reads it) rather than guessed from the source prose.
+	rec["provenance"] = "yours" if String(mass["basis"]) == "yours" else "derived"
+	if not (spec.get("arm_model", {}) as Dictionary).is_empty():
+		rec["arm_model"] = (spec["arm_model"] as Dictionary).duplicate(true)
 	return rec
 
 
@@ -250,6 +287,8 @@ static func class_record(spec: Dictionary, class_id: String, frame_id: String) -
 		"motor_mount": String(spec["motor_mount"]), "stack_mount": String(spec["stack_mount"]),
 		"base_class": String(spec["base_class"]), "frame_id": frame_id,
 	}
+	if not (spec.get("arm_model", {}) as Dictionary).is_empty():
+		rec["arm_model"] = (spec["arm_model"] as Dictionary).duplicate(true)
 	return rec
 
 
@@ -270,7 +309,7 @@ static func entry_of(rec: Dictionary) -> Dictionary:
 		"id": String(rec["part_id"]), "name": String(rec.get("name", "Custom")), "use": String(rec.get("use", "Custom")),
 		"props": "%s\"" % _g(prop_in), "wheelbase": "%d mm" % int(round(2.0 * arm_mm)),
 		"battery": String(base["battery"]),
-		"auw": "frame %s g (%s)" % [_g(float(rec.get("mass_g", 0.0))), "yours" if String(rec.get("mass_basis", "")) == "user" else "derived"],
+		"auw": "frame %s g (%s)" % [_g(float(rec.get("mass_g", 0.0))), basis_of(rec)],
 		"wheelbase_mm": 2.0 * arm_mm,
 		"cells": base["cells"], "prop_in": Vector2(prop_in, prop_in),
 		"seed": seed_parts, "custom": true, "base_class": base_id,

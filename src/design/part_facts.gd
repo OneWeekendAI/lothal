@@ -26,6 +26,14 @@ static func confidence(source: String) -> String:
 	return "published"
 
 
+## Confidence of any catalog part record. A frame answers from its provenance (so a typed class mass is "yours",
+## not "published"); every other part reads its source line as it always did.
+static func part_confidence(part: Dictionary) -> String:
+	if String(part.get("category", "")) == "frame":
+		return provenance_label(frame_provenance(part))
+	return confidence(String(part.get("source", "")))
+
+
 static func _short(source: String) -> String:
 	var s := source.strip_edges()
 	var cut := s.find(";")
@@ -59,8 +67,7 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 			out.append(["Thickness", "%.1f mm" % float(specs.get("plate_thickness_mm", 0.0))])
 			_frame_rows(out, frame)
 		"arm", "arms":
-			out.append(["Arm", "%.0f x %.1f mm (width x thickness)" % [
-				float(specs.get("arm_width_mm", 0.0)), float(specs.get("arm_thickness_mm", 0.0))]])
+			out.append_array(arm_rows(frame))
 			_frame_rows(out, frame)
 		"pad":
 			out.append(["Motor mount", String(specs.get("motor_mount", "n/a"))])
@@ -112,9 +119,55 @@ static func _part_rows(out: Array, cat: String, session: DesignSession, catalog:
 	out.append(["Confidence", confidence(src)])
 
 
+## The arm's rows. A tube model reads "Arm: round tube 30.0 OD x 1.5 wall x 620 mm, <material>"; a plate arm with
+## both catalog dimensions reads width x thickness; anything else says "Arm section: not set". Never a zero.
+static func arm_rows(frame: Dictionary) -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	if ArmSection.is_set(model) and ArmSection.problems(model).is_empty():
+		var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+		var text := ArmSection.summary(model)
+		if String(mat["name"]) != "":
+			text += ", %s" % mat["name"]
+		return [["Arm", text]]
+	var specs: Dictionary = frame.get("specs", {})
+	var w := float(specs.get("arm_width_mm", 0.0))
+	var t := float(specs.get("arm_thickness_mm", 0.0))
+	if w > 0.0 and t > 0.0:
+		return [["Arm", "%.0f x %.1f mm (width x thickness)" % [w, t]]]
+	if t > 0.0:
+		return [["Arm", "%.1f mm thick (width not set)" % t]]
+	return [["Arm section", "not set"]]
+
+
+## Where a frame's numbers come from: published | typical | yours | derived | unknown. A frame carrying a
+## `provenance` field says so itself. An older record (written before the field) is migrated here, not rewritten:
+## a custom class frame names its mass basis in its own source line, a hand-made custom frame is the builder's,
+## and a catalog frame is read from its source prose as it always was.
+static func frame_provenance(frame: Dictionary) -> String:
+	var explicit := String(frame.get("provenance", ""))
+	if explicit in ["published", "typical", "yours", "derived", "unknown"]:
+		return explicit
+	var kind := String((frame.get("catalog", {}) as Dictionary).get("frame_type", ""))
+	var src := String(frame.get("source", ""))
+	if kind == "custom class":
+		return "yours" if src.contains("the mass you entered") else "derived"
+	if kind == "custom":
+		return "yours"
+	var c := confidence(src)
+	return "typical" if c.begins_with("typical") else c
+
+
+static func provenance_label(provenance: String) -> String:
+	match provenance:
+		"typical": return "typical (not one product)"
+		"yours": return "yours (you entered it)"
+		"derived": return "derived from geometry"
+	return provenance
+
+
 static func _frame_rows(out: Array, frame: Dictionary) -> void:
 	var src := String(frame.get("source", ""))
 	out.append(["Frame", String(frame.get("name", ""))])
 	out.append(["Frame mass", "%.1f g (whole frame)" % float(frame.get("mass_g", 0.0))])
 	out.append(["Source", _short(src)])
-	out.append(["Confidence", confidence(src)])
+	out.append(["Confidence", provenance_label(frame_provenance(frame))])

@@ -98,7 +98,7 @@ func load_class(id: String) -> bool:
 	prop_spin.value = float(rec["max_prop_inches"])
 	motor_mount_edit.text = String(rec["motor_mount"])
 	stack_mount_edit.text = String(rec["stack_mount"])
-	mass_edit.text = CustomClasses._g(float(rec["mass_g"])) if String(rec["mass_basis"]) == "user" else ""
+	mass_edit.text = CustomClasses._g(float(rec["mass_g"])) if CustomClasses.basis_of(rec) == "yours" else ""
 	use_edit.text = String(rec["use"])
 	_select_base(String(rec["base_class"]))
 	_syncing = false
