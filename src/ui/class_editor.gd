@@ -12,6 +12,10 @@ const INK := Color(0.93, 0.93, 0.93)
 const INK_MUTED := Color(0.58, 0.58, 0.58)
 const STAGE_BG := Color(0.035, 0.035, 0.038)
 const FORM_WIDTH := 400.0
+## The tube-arm column (arm section, joints, hub) beside the form; the preview starts after it.
+const TUBE_WIDTH := 300.0
+const SECTION_KINDS := ["plate", "round_tube", "rect_tube"]
+const JOINT_KINDS := ["none", "rigid", "clamp", "fold_hinge", "custom"]
 
 ## "" = a new class; else the id being edited.
 var class_id := ""
@@ -32,6 +36,17 @@ var layout_label: Label
 var error_label: Label
 var save_button: Button
 var cancel_button: Button
+var section_option: OptionButton
+var size_spin: SpinBox
+var wall_spin: SpinBox
+var height_spin: SpinBox
+var material_option: OptionButton
+var root_joint_option: OptionButton
+var root_joint_mass: SpinBox
+var mid_station_spin: SpinBox
+var mid_joint_option: OptionButton
+var mid_joint_mass: SpinBox
+var hub_mass_edit: LineEdit
 var viewport: SubViewport
 var camera: Camera3D
 
@@ -75,6 +90,7 @@ func load_defaults() -> void:
 	prop_spin.value = 5.0
 	mass_edit.text = ""
 	use_edit.text = "Custom"
+	_load_tube({})
 	_fill_from_prop()
 	_syncing = false
 	save_button.text = "Create class"
@@ -101,6 +117,7 @@ func load_class(id: String) -> bool:
 	mass_edit.text = CustomClasses._g(float(rec["mass_g"])) if CustomClasses.basis_of(rec) == "yours" else ""
 	use_edit.text = String(rec["use"])
 	_select_base(String(rec["base_class"]))
+	_load_tube(rec.get("arm_model", {}))
 	_syncing = false
 	save_button.text = "Save changes"
 	_changed()
@@ -120,7 +137,77 @@ func args() -> Dictionary:
 		out["mass_g"] = mass_edit.text.strip_edges().to_float()
 	elif class_id != "":
 		out["derive_mass"] = true
+	out.merge(tube_args())
 	return out
+
+
+## The tube fields as the ops' arguments (arm_section, arm_joints, arm_hub): exactly what an agent passes to create_class.
+## A plate arm sends nothing for a new class and `arm_section: {}` when an edited class goes back to plate.
+func tube_args() -> Dictionary:
+	var kind := String(SECTION_KINDS[section_option.selected])
+	if kind == "plate":
+		return {"arm_section": {}} if class_id != "" else {}
+	var section := {"kind": kind, "wall_mm": wall_spin.value, "length_mm": arm_spin.value}
+	if kind == "round_tube":
+		section["od_mm"] = size_spin.value
+	else:
+		section["width_mm"] = size_spin.value
+		section["height_mm"] = height_spin.value
+	var material_id := String(material_option.get_item_metadata(material_option.selected)) if material_option.selected >= 0 else ""
+	if material_id != "":
+		section["material_id"] = material_id
+	var joints: Array = []
+	var root_kind := String(JOINT_KINDS[root_joint_option.selected])
+	if root_kind != "none":
+		joints.append({"station_mm": 0.0, "kind": root_kind, "mass_g": root_joint_mass.value})
+	var mid_kind := String(JOINT_KINDS[mid_joint_option.selected])
+	if mid_kind != "none" and mid_station_spin.value > 0.0:
+		joints.append({"station_mm": mid_station_spin.value, "kind": mid_kind, "mass_g": mid_joint_mass.value})
+	var out := {"arm_section": section, "arm_joints": joints}
+	if hub_mass_edit.text.strip_edges() != "":
+		out["arm_hub"] = {"mass_g": hub_mass_edit.text.strip_edges().to_float()}
+	return out
+
+
+## Fills the tube fields from a stored arm model ({} = a plate arm).
+func _load_tube(model: Dictionary) -> void:
+	section_option.select(0)
+	root_joint_option.select(0)
+	mid_joint_option.select(0)
+	mid_station_spin.value = 0.0
+	hub_mass_edit.text = ""
+	if ArmSection.is_set(model):
+		var segs := ArmSection.segments_of(model)
+		var sec: Dictionary = (segs[0] as Dictionary)["section"]
+		section_option.select(maxi(SECTION_KINDS.find(String(sec.get("kind", "plate"))), 0))
+		size_spin.value = float(sec.get("od_mm", sec.get("width_mm", size_spin.value)))
+		wall_spin.value = float(sec.get("wall_mm", wall_spin.value))
+		height_spin.value = float(sec.get("height_mm", height_spin.value))
+		for i in material_option.item_count:
+			if String(material_option.get_item_metadata(i)) == String(model.get("material_id", "")):
+				material_option.select(i)
+		for j in ArmJoint.joints_of(model):
+			var k := maxi(JOINT_KINDS.find(String(j["kind"])), 0)
+			if float(j["station_mm"]) == 0.0:
+				root_joint_option.select(k)
+				root_joint_mass.value = float(j.get("mass_g", 0.0))
+			else:
+				mid_joint_option.select(k)
+				mid_station_spin.value = float(j["station_mm"])
+				mid_joint_mass.value = float(j.get("mass_g", 0.0))
+		var hub: Variant = model.get("hub", {})
+		if hub is Dictionary and (hub as Dictionary).has("mass_g"):
+			hub_mass_edit.text = CustomClasses._g(float(hub["mass_g"]))
+	_sync_tube_enabled()
+
+
+func _sync_tube_enabled() -> void:
+	var kind := String(SECTION_KINDS[section_option.selected])
+	var tube := kind != "plate"
+	for c in [size_spin, wall_spin, material_option, root_joint_option, root_joint_mass, mid_station_spin, mid_joint_option, mid_joint_mass, hub_mass_edit]:
+		(c as Control).visible = tube
+		(c.get_parent() as Control).visible = tube
+	height_spin.get_parent().visible = kind == "rect_tube"
 
 
 ## "10, 70, 150" -> [10.0, 70.0, 150.0]; blank -> [] (an even spread).
@@ -344,7 +431,7 @@ func _build_form() -> void:
 	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tex.offset_left = FORM_WIDTH + 48.0
+	_tex.offset_left = FORM_WIDTH + TUBE_WIDTH + 64.0
 	_tex.offset_top = 72.0
 	_tex.offset_right = -32.0
 	_tex.offset_bottom = -132.0
@@ -388,6 +475,7 @@ func _build_form() -> void:
 		_changed())
 	_row(form, "Starts from", base_option)
 	use_edit = _line(form, "Use", "Custom")
+	_build_tube_form()
 
 	arm_spin.value_changed.connect(func(_v: float) -> void:
 		if not _syncing:
@@ -436,6 +524,48 @@ func _build_form() -> void:
 	cancel_button.custom_minimum_size = Vector2(100, 36)
 	cancel_button.pressed.connect(func() -> void: cancelled.emit())
 	buttons.add_child(cancel_button)
+
+
+func _build_tube_form() -> void:
+	var col := VBoxContainer.new()
+	col.name = "TubeForm"
+	col.position = Vector2(32 + FORM_WIDTH + 16, 72)
+	col.size = Vector2(TUBE_WIDTH, 520)
+	col.add_theme_constant_override("separation", 7)
+	add_child(col)
+	section_option = OptionButton.new()
+	for k in SECTION_KINDS:
+		section_option.add_item(String(k).replace("_", " "))
+	section_option.item_selected.connect(func(_i: int) -> void:
+		_sync_tube_enabled()
+		_changed())
+	_row(col, "Arm section", section_option)
+	size_spin = _spin(col, "OD / width, mm", 0, 1000, 0.1, 30)
+	wall_spin = _spin(col, "Wall, mm", 0, 100, 0.1, 1.5)
+	height_spin = _spin(col, "Height, mm", 0, 1000, 0.1, 20)
+	material_option = OptionButton.new()
+	for entry in FrameMaterials.load_default().ordered:
+		if String((entry.get("catalog", {}) as Dictionary).get("form", "")) == "tube":
+			material_option.add_item(String(entry.get("name", entry["material_id"])))
+			material_option.set_item_metadata(material_option.item_count - 1, String(entry["material_id"]))
+	material_option.item_selected.connect(func(_i: int) -> void: _changed())
+	_row(col, "Tube material", material_option)
+	root_joint_option = _joint_option(col, "Root joint")
+	root_joint_mass = _spin(col, "Root joint, g", 0, 100000, 0.1, 0)
+	mid_station_spin = _spin(col, "Mid joint at, mm", 0, 100000, 1, 0)
+	mid_joint_option = _joint_option(col, "Mid joint")
+	mid_joint_mass = _spin(col, "Mid joint, g", 0, 100000, 0.1, 0)
+	hub_mass_edit = _line(col, "Hub mass, g", "blank = derived")
+	_sync_tube_enabled()
+
+
+func _joint_option(parent: Control, label: String) -> OptionButton:
+	var o := OptionButton.new()
+	for k in JOINT_KINDS:
+		o.add_item(String(k).replace("_", " "))
+	o.item_selected.connect(func(_i: int) -> void: _changed())
+	_row(parent, label, o)
+	return o
 
 
 func _text(parent: Control, color: Color) -> Label:

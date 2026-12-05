@@ -17,7 +17,7 @@ const SUITES := ["any part core", "any part view", "any part mcp", "prop page fi
 	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
 	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete", "project trash", "mcp", "mcp e2e", "mcp parity", "mcp coverage", "mcp reads", "suggestions",
 	"polygon props", "control effectiveness", "frame materials", "hardware mass",
-	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "tube facts", "arm profile", "frame edits", "fitted frame", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "field page",
+	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "tube facts", "tube ui", "arm profile", "frame edits", "fitted frame", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "field page",
 	"propeller document", "blade geometry", "blade aero", "blade room", "bemt", "bemt converge", "calibration", "bemt forward", "propulsion panel", "motor spin up", "esc dynamics", "soft mount", "bemt ratios", "prop guard", "guard mesh", "planform edits", "authored blade", "stl writer", "propulsion export", "guard row", "mount row", "camera view",
 	"wire gauge", "power parts", "harness", "harness checks", "power room",
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
@@ -315,6 +315,7 @@ func _run_suite(suite_name: String) -> Array:
 		"tube ops": return TestTubeOps.run()
 		"tube 3d": return TestTube3d.run()
 		"tube facts": return TestTubeFacts.run()
+		"tube ui": return TestTubeUi.run()
 		"arm profile": return TestArmProfile.run()
 		"frame edits": return TestFrameEdits.run()
 		"frame plan editor": return TestFramePlanEditor.run()
