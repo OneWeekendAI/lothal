@@ -1,0 +1,105 @@
+class_name ClassModel
+extends RefCounted
+## The Design Space's 3D for a custom class (or any frame that draws its own layout): the class's REAL geometry, not the
+## base class GLB standing in for it. The GLB is a four-arm quad, so its arms, motors, props and wiring are taken out;
+## in their place go the frame FrameModel draws on the class's MotorGeometry (arms at the class angles, a centre body,
+## a pad per motor), and one motor and one prop node per motor at the generated positions, named motor_<name> and
+## prop_<name> like the GLB's own so SwapLook, the pick registry and the snap map treat them as the parts they are.
+## The GLB's other drawn parts (stack, battery, camera, antennas, gear, payload, cine camera) stay as separate parts.
+## No scene file; static, one call per model load.
+
+const MOTOR_TEMPLATE := "motor_FL"
+const PROP_TEMPLATES := ["prop_FL", "prop_FR"]
+## A coaxial arm's lower rotor sits this far under the upper one (metres).
+const LOWER_DROP_M := 0.09
+const GEN_NAME := "ClassFrame"
+
+
+## Does this frame get the generated model? A custom frame that draws its own layout.
+static func wanted(frame: Dictionary, frame_id: String) -> bool:
+	return not frame.is_empty() and PartsCatalog.is_custom(frame_id) and FrameClearance.applies(frame)
+
+
+## The geometry the frame describes.
+static func geometry_of(frame: Dictionary) -> MotorGeometry:
+	var specs: Dictionary = frame.get("specs", {})
+	return MotorLayout.geometry_from_specs(specs, int(specs.get("motors_per_arm", 1)))
+
+
+## Replaces the quad's arms, motors, props and wiring under `root` (the instantiated GLB) with the frame's own.
+## Returns true when it drew. `root` is left untouched when the frame cannot be drawn (no arm length, an invalid layout).
+static func adapt(root: Node3D, frame: Dictionary) -> bool:
+	var specs: Dictionary = frame.get("specs", {})
+	var arm_m := float(specs.get("arm_mm", 0.0)) / 1000.0
+	var geometry := geometry_of(frame)
+	if arm_m <= 0.0 or not is_finite(arm_m) or geometry.validate(arm_m) != "":
+		return false
+	var motor_t := root.find_child(MOTOR_TEMPLATE, true, false) as MeshInstance3D
+	var prop_ts: Array[MeshInstance3D] = []
+	for n in PROP_TEMPLATES:
+		var p := root.find_child(n, true, false) as MeshInstance3D
+		if p != null:
+			prop_ts.append(p)
+	if motor_t == null or prop_ts.is_empty():
+		return false
+	var motor_y := motor_t.position.y
+	var prop_y: Array[float] = []
+	for p in prop_ts:
+		prop_y.append(p.position.y)
+	var parent := motor_t.get_parent()
+	# Copies of the drawn motor and props, taken before the quad's own come out.
+	var motor_copy := motor_t.duplicate() as MeshInstance3D
+	var prop_copies: Array[MeshInstance3D] = []
+	for p in prop_ts:
+		prop_copies.append(p.duplicate() as MeshInstance3D)
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if nm.begins_with("motor_") or nm.begins_with("prop_") or nm.begins_with("frame") or nm == "wires" \
+				or nm.begins_with(PickRegistry.PROXY_PREFIX):
+			mi.get_parent().remove_child(mi)
+			mi.free()
+	var gen := FrameModel.new()
+	gen.name = GEN_NAME
+	gen.rebuild(frame, -1.0, geometry, arm_m)
+	# The pick registry reads the GLB's names: frame_arm_<motor> is "frame/arm/<motor>", whose pad the motor sits on.
+	for child in gen.get_children():
+		var cn := String(child.name)
+		if cn.begins_with("Arm_"):
+			child.name = "frame_arm_" + cn.substr(4)
+		elif cn == "PlateTop":
+			child.name = "frame_plate_top"
+		elif cn == "PlateBottom":
+			child.name = "frame_plate_bottom"
+	parent.add_child(gen)
+	var coax := geometry.levels_per_position > 1
+	for i in geometry.count:
+		var at := geometry.position_at(i, arm_m)
+		var pad := gen.arm_tips.get(geometry.names[i]) as Node3D
+		var lift := (pad.position.y + FrameModel.PAD_THICKNESS_M) if pad != null else 0.0
+		var up_prop := 0 if geometry.spins[i] > 0.0 else mini(1, prop_copies.size() - 1)
+		for level in (2 if coax else 1):
+			var suffix := "" if level == 0 else "_lo"
+			var drop := -LOWER_DROP_M * level
+			var m := motor_copy.duplicate() as MeshInstance3D
+			m.name = "motor_%s%s" % [geometry.names[i], suffix]
+			m.position = Vector3(at.x, motor_y + lift + drop, at.z)
+			parent.add_child(m)
+			var pr := prop_copies[up_prop].duplicate() as MeshInstance3D
+			pr.name = "prop_%s%s" % [geometry.names[i], suffix]
+			pr.position = Vector3(at.x, prop_y[up_prop] + lift + drop, at.z)
+			parent.add_child(pr)
+	motor_copy.free()
+	for p in prop_copies:
+		p.free()
+	return true
+
+
+## The generated model's motors, name -> node (empty when the root carries the plain GLB).
+static func motor_nodes(root: Node) -> Dictionary:
+	var out := {}
+	if root == null or root.find_child(GEN_NAME, true, false) == null:
+		return out
+	for mi in root.find_children("motor_*", "MeshInstance3D", true, false):
+		if not String(mi.name).ends_with("_lo"):
+			out[String(mi.name).substr(6)] = mi
+	return out

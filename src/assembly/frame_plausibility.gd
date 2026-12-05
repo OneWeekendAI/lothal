@@ -173,6 +173,9 @@ static func _bounds(build: Build) -> Array[BuildWarning]:
 		# The diagonal of a square, and nothing else. Adjacent motors on a symmetric X sit
 		# arm * sqrt(2) apart, so two props wider than that spacing occupy the same air.
 		var spacing_in := arm_mm * sqrt(2.0) / INCH_MM
+		# A frame that draws its own layout (hex, octo, tri...) has its own neighbour spacing, not the square's diagonal.
+		if FrameClearance.applies(build.frame) and FrameClearance.spacing_inches(build.frame) > 0.0:
+			spacing_in = FrameClearance.spacing_inches(build.frame)
 		var claimed_in := float(specs.get("max_prop_inches", 0.0))
 		if claimed_in > spacing_in:
 			out.append(BuildWarning.characteristic(&"prop_overlap",

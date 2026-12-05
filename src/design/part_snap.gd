@@ -85,7 +85,7 @@ static func mount_map(root: Node) -> Dictionary:
 		var box := xf * mi.get_aabb()
 		lo = lo.min(box.position)
 		hi = hi.max(box.end)
-		if wanted.has(nm):
+		if wanted.has(nm) or nm.begins_with("motor_") or nm.begins_with("prop_"):
 			mounts[PickRegistry.address_of(nm)] = {"node": nm, "xf": xf, "centre": box.get_center()}
 	var bounds := AABB(lo, hi - lo) if lo.x < INF else AABB()
 	return {"mounts": mounts, "bounds": bounds, "reach": reach_of(bounds)}
@@ -124,6 +124,12 @@ static func mounts_for(map: Dictionary, category: String) -> Array:
 		for node_name in [String(n), String(n) + LOWER]:
 			var address := PickRegistry.address_of(node_name)
 			if mounts.has(address):
+				out.append(address)
+	# A model with its own motor names (a hex's M1..M6) mounts on every motor / prop node it draws.
+	var prefix: String = {"motor": "part/motor/", "mount": "part/motor/", "propeller": "part/prop/", "guard": "part/prop/"}.get(category, "")
+	if prefix != "":
+		for address in mounts:
+			if String(address).begins_with(prefix) and not out.has(address):
 				out.append(address)
 	return out
 

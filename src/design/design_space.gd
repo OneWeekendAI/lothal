@@ -152,6 +152,8 @@ var previewing := {}
 var _motor_hulls := {}
 ## The drawn parts (the class seed the model was built for) and each swappable node as drawn.
 var _drawn_selection: Dictionary = {}
+## True when the model on stage is the generated class geometry (ClassModel), not the class GLB.
+var class_drawn := false
 var _look_base: Dictionary = {}
 var _look_nodes: Dictionary = {}
 var _extra_nodes: Array = []
@@ -1218,6 +1220,10 @@ func _load_model() -> void:
 	rig = CameraRig.new()
 	if root != null:
 		model.add_child(root)
+		# A custom frame draws its OWN layout: the class's arms, motors and props, not the base GLB's four.
+		var fid := String(session.selection.get("frame", ""))
+		var frame_rec := _catalog.get_part(fid)
+		class_drawn = ClassModel.wanted(frame_rec, fid) and ClassModel.adapt(root as Node3D, frame_rec)
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			var inst := mi as MeshInstance3D
 			if inst.mesh == null:
@@ -1258,7 +1264,7 @@ func _load_model() -> void:
 func _capture_look(root: Node) -> void:
 	var drawn := DesignSession.default_for_class(session.drone_class)
 	_drawn_selection = drawn.selection.duplicate() if drawn != null else session.selection.duplicate()
-	for node_name in SwapLook.NODES:
+	for node_name in SwapLook.nodes_in(root):
 		var mi := root.find_child(node_name, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
