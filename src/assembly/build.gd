@@ -1402,10 +1402,26 @@ func mass_parts() -> Array:
 	# sharpen is the arm-length exponent in the roll-inertia comparison — which is a question about
 	# arms, and belongs in the slice whose subject is arms.
 	var frame_mass_kg := float(frame["mass_g"]) / 1000.0
+	# TUBE ARMS (tube-arm T2): a declared joint's mass is part of the frame mass, but it hangs at its station on every arm,
+	# not at the centre. So it is carved out of the lumped box and weighed back at the station (zero local diagonal: the
+	# parallel-axis step adds its m r^2 exactly once). Total mass is unchanged; only where it sits moves. A plate frame has
+	# no arm_model, so this is skipped and the entry below is the one it always had.
+	var tube_joint_parts: Array = []
+	var arm_model: Variant = frame.get("arm_model", {})
+	if arm_model is Dictionary and not ArmJoint.joints_of(arm_model).is_empty() and ArmJoint.problems(arm_model).is_empty():
+		for ji in geometry.count:
+			for joint in ArmJoint.joints_of(arm_model):
+				var joint_kg := float(joint.get("mass_g", 0.0)) / 1000.0
+				if joint_kg > 0.0:
+					tube_joint_parts.append(PartMass.new(joint_kg,
+						geometry.position_at(ji, float(joint["station_mm"]) * 1.0e-3), Vector3.ZERO,
+						"Arm joint %s %s" % [geometry.names[ji], String(joint["kind"])]))
+					frame_mass_kg = maxf(frame_mass_kg - joint_kg, 0.0)
 	var plate := arm_m * FRAME_PLATE_TO_ARM_RATIO
 	var frame_size := Vector3(plate, FRAME_BODY_HEIGHT_M, plate)
 	parts.append(PartMass.new(frame_mass_kg, Vector3.ZERO,
 		InertiaPrimitives.box(frame_mass_kg, frame_size), "Frame"))
+	parts.append_array(tube_joint_parts)
 
 	# The pack, where the builder actually strapped it. This is the entry the whole slice is for:
 	# it is the one mass the user can move, so it is the one that proves the offset reached the
@@ -3759,10 +3775,14 @@ func _vibration_character() -> Array[BuildWarning]:
 	if blade_throttle > 1.0:
 		where = "Neither harmonic reaches it inside the throttle range — this airframe rings above anything its own props can drive"
 
+	var tube_note := ""
+	if model.tube_tier != "":
+		tube_note = " Computed from the tube section%s; tier %s." % [
+			" with today's bolted-root fixity guess where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
 	out.append(BuildWarning.characteristic(&"frame_resonance",
-		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most." % [
-			frame["name"], model.resonance_hz, where],
-		{"resonance_hz": model.resonance_hz,
+		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s" % [
+			frame["name"], model.resonance_hz, where, tube_note],
+		{"resonance_hz": model.resonance_hz, "tube_tier": model.tube_tier,
 			"imbalance_crossing_throttle": imbalance_throttle,
 			"blade_crossing_throttle": blade_throttle,
 			"hover_throttle": hover,
