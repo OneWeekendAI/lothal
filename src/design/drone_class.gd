@@ -18,6 +18,12 @@ extends RefCounted
 
 const DEFAULT_ID := "five_inch"
 
+## The custom classes (CustomClasses records as class entries), read from `_custom_path`; see `use_file`.
+static var _custom: Array[Dictionary] = []
+static var _custom_path := CustomParts.SAVE_PATH
+static var _custom_stamp := ""
+static var _custom_loaded := false
+
 ## Each entry: id, name, use, and the typical figures as display strings. `wheelbase_mm` is the
 ## wheelbase of the class's Blender model (tools/blender/build_drone.py CFGS), shown as the size cue.
 ## `cells` (series count) and `prop_in` (inches) are the same typical line as numbers, read ONLY to
@@ -246,21 +252,88 @@ static func payload_from_entry(entry: Dictionary) -> Dictionary:
 
 static func ids() -> Array[String]:
 	var out: Array[String] = []
-	for entry in CLASSES:
+	for entry in all():
 		out.append(String(entry["id"]))
 	return out
 
 
-## The class record, or {} for an unknown id.
-static func by_id(id: String) -> Dictionary:
+## The built-in class record, or {} (custom classes are not looked at).
+static func builtin_by_id(id: String) -> Dictionary:
 	for entry in CLASSES:
 		if String(entry["id"]) == id:
 			return entry
 	return {}
 
 
+## The class record (built-in, else one the builder defined), or {} for an unknown id.
+static func by_id(id: String) -> Dictionary:
+	var built := builtin_by_id(id)
+	if not built.is_empty() or not PartsCatalog.is_custom(id):
+		return built
+	_ensure_custom()
+	for entry in _custom:
+		if String(entry["id"]) == id:
+			return entry
+	return {}
+
+
+## Every class in picker order: the built-ins in size order, then the builder's own, oldest first.
+static func all() -> Array[Dictionary]:
+	_ensure_custom()
+	var out: Array[Dictionary] = []
+	out.append_array(CLASSES)
+	out.append_array(_custom)
+	return out
+
+
+## True for an id the builder defined (whether or not its record still exists).
+static func is_custom(id: String) -> bool:
+	return PartsCatalog.is_custom(id)
+
+
+## Points the custom classes at `path` (the custom-parts file) and re-reads them when the file or the path changed.
+## Cheap (one stat) so every Ops.run can call it; `reload` forces a read.
+static func use_file(path: String) -> void:
+	var stamp := _stamp(path)
+	if path != _custom_path or stamp != _custom_stamp:
+		_custom_path = path
+		_load_custom(stamp)
+
+
+static func reload() -> void:
+	_load_custom(_stamp(_custom_path))
+
+
+static func _ensure_custom() -> void:
+	if not _custom_loaded:
+		_load_custom(_stamp(_custom_path))
+
+
+static func _stamp(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "none"
+	return "%d:%d" % [FileAccess.get_modified_time(path), FileAccess.get_file_as_bytes(path).size()]
+
+
+static func _load_custom(stamp: String) -> void:
+	_custom_loaded = true
+	_custom_stamp = stamp
+	_custom = []
+	if stamp == "none":
+		return
+	for rec in CustomClasses.load_from(_custom_path).classes():
+		_custom.append(CustomClasses.entry_of(rec))
+
+
 ## Path of the class's Blender model.
+##
+## A custom class has no model of its own: it stands in with its base class's (and the sim draws the airframe from the
+## geometry instead). A custom id whose record is gone stands in with the default class's, so a project that used it
+## still opens.
 static func model_path(id: String) -> String:
+	if is_custom(id):
+		var base_id := String(by_id(id).get("base_class", DEFAULT_ID))
+		return "res://assets/models/classes/%s.glb" % base_id
 	return "res://assets/models/classes/%s.glb" % id
 
 
@@ -273,6 +346,8 @@ static func typical_line(id: String) -> String:
 	var c := by_id(id)
 	if c.is_empty():
 		return ""
+	if bool(c.get("custom", false)):
+		return "Yours: %s · %s props · %s wheelbase · %s · %s" % [c["layout"], c["props"], c["wheelbase"], c["auw"], String(c["use"]).to_lower()]
 	return "Typical: %s props · %s wheelbase · %s · %s · %s" % [
 		c["props"], c["wheelbase"], c["battery"], c["auw"], String(c["use"]).to_lower()]
 

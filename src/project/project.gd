@@ -384,6 +384,7 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	# The configuration decisions travel with the aircraft (C2). Set rather than passed to
 	# `from_ids`, because nothing in this block is a part and none of it moves a mass.
 	if build != null:
+		build.class_id = drone_class
 		build.set_config(config.duplicate(true))
 		for category in ProjectSchema.VISUAL_CATEGORIES:
 			if parts.has(category):
