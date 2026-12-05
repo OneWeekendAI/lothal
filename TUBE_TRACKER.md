@@ -26,3 +26,10 @@
 - [x] class_editor tube column (section, size, wall, material, root joint, one mid joint, hub mass) via the same ops; UI file bytes == create_class bytes. tests/test_tube_ui.gd
 - [ ] NOT done: ArmsDetails (Arms tab) rows for the tube model (the tab reads a plate AirframeDocument, not a class's arm_model); class editor has no custom-material, multi-segment or hub-geometry fields (MCP only); hub plates keep the frame/plate/top|bottom addresses (warning pins anchor there), only the standoffs are frame/hub
 - [x] Full suite (tools/run_tests_parallel.sh): PASS 12964 FAIL 0, 8 status files all 0. e2e (node mcp/lothal-mcp.mjs, 6-arm round 30x1.5x600 + clamp/fold hinge): mode 21.7 Hz characteristic, root safety factor 20.6 (published, tensile-based). Screenshot: tests/capture_tube_arms.gd
+
+## T3b final UI gaps
+- [x] Arms tab tube block (ArmsDetails.render_tube, PartFacts.tube_panel_rows): section, segments, joints, hub, 1st mode + tier, strength safety factor or "not checked" + tier, "not computed" without a build; never a zero. tests/test_tube_arms_tab.gd (failed before the fix)
+- [x] class editor second tube column: custom material (labelled yours), uniform/stepped/tapered segments (+ "as stored" for >2), hub plates/standoffs geometry; same ops, byte parity vs create_class + round trip. tests/test_tube_ui_full.gd
+- [x] hub plates + standoffs = frame/hub for tube frames (ClassModel.pick_names); WarningPins.resolve_anchor sends plate anchors to frame/hub (pins silently vanished without it). tests/test_tube_hub_pins.gd
+- [x] Full suite: PASS 12995 FAIL 0, 8 status files all 0. Screenshot: tests/capture_tube_arms_tab.gd
+- OPEN: the Arms tab footer warnings still come from the generated plate document (e.g. "breaks under a lower tip force than ...", a plate ranking) and are not tube-aware; hub address means a plate-edit selection (frame/plate/*) does not exist on tube frames

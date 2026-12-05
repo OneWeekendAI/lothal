@@ -304,6 +304,8 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 	var shown := not _tube_rows.is_empty()
 	_tube_grid.visible = shown
 	_specs_grid.visible = not shown
+	# The plate strength ranking footnote is about plate arms; a tube arm's strength is the row above.
+	_strength_note.visible = not shown
 	for child in _tube_grid.get_children():
 		child.queue_free()
 	_tube_values.clear()

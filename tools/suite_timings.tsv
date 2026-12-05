@@ -1,255 +1,340 @@
-@tail	382.8
+@sr	1570.0
+@tail	35.2
 air density	0.1
-airframe	0.2
+airframe	0.9
 airframe document	0.1
+airframe page	0.1
 airframe properties	0.1
-airframe room	1.3
-airframe tabs	7.5
-antenna mount	37.1
+airframe room	0.5
+airframe tabs	5.0
+antenna mount	11.2
+any part core	32.1
+any part mcp	2.1
+any part view	4.4
 arm beam	0.0
+arm count 3d	0.2
+arm count hold	0.8
+arm count motor out	1.1
+arm count pin	6.0
+arm count warnings	1.0
 arm guard	0.0
+arm matrix	34.8
 arm profile	0.0
-arm strength	0.5
-assembly tweaks	19.0
-authored blade	4.7
-battery audit	6.7
+arm section	0.1
+arm strength	0.2
+assembly tweaks	12.3
+asset ledger	0.0
+attitude estimator	2.7
+authored blade	3.0
+b4 live weather	2.7
+b5 camera debris	2.4
+b5 damage shake	1.0
+battery audit	11.1
 battery density	0.0
-battery mesh	17.1
+battery mesh	14.4
 battery model	0.0
-battery mount	0.2
-battery pad	14.5
-battery rail	14.9
+battery mount	0.1
+battery pad	19.9
+battery rail	13.9
 bemt	0.0
-bemt forward	0.1
-bemt ratios	4.7
-bench	0.4
-bench tab	5.8
+bemt converge	0.1
+bemt forward	0.2
+bemt ratios	2.6
+bench	0.6
+bench tab	1.7
 blade aero	0.1
 blade geometry	0.0
-blade room	0.2
-blade tab	3.8
-bmp classes	183.1
-build sheet	0.3
-build validation	0.1
-build warnings	3.8
-button states	38.5
-calibration	0.1
-callout look	4.7
-callouts	15.8
-camera cage	5.5
-camera mount	28.9
-camera tilt	0.1
+blade room	0.0
+blade tab	7.0
+blade torque	0.0
+bmp classes	604.3
+build sheet	0.1
+build validation	0.0
+build warnings	15.7
+button states	6.8
+calibration	0.0
+callout look	10.4
+callouts	16.8
+camera cage	4.0
+camera mount	13.8
+camera tilt	1.0
 camera view	0.1
-catalog tuning	6.9
+capacitor choice	12.2
+catalog tuning	20.5
 cell library	0.0
-charge readouts	1.7
-class picker	146.9
-coaxial build	0.1
-collisions	0.4
-component mesh	6.8
+charge readouts	1.1
+class picker	40.5
+coaxial build	0.3
+collisions	0.2
+component mesh	8.6
 component registration	4.5
-conditions	7.0
+conditions	7.8
 config arming	0.0
-config failsafe	13.8
+config failsafe	3.8
 config motors	0.2
+config page	4.2
 config ports	0.0
 config rates	0.0
-config sheet	4.1
+config sheet	5.6
 config tab	2.6
 control components	0.2
-control effectiveness	0.2
+control effectiveness	0.1
+control page	0.8
 control parts	0.0
-control path	0.2
+control path	0.3
 control persistence	0.0
-control warnings	0.4
+control warnings	0.8
 course library	0.0
 course warnings	0.1
-custom control components	0.4
-custom escs	1.0
-custom flight controllers	1.7
-custom frames	0.8
-custom motors	1.8
-custom parts ui	9.9
-custom propellers	0.5
-custom tiles	23.8
-design file	3.1
-design file ui	15.9
-design picking	19.1
-design shelf	8.6
-design shelf ui	33.1
-design space	266.7
-design swap	97.8
-designed motors	6.3
-designed pack flies	6.6
+custom class	63.8
+custom class design	36.2
+custom class ui	5.4
+custom control components	0.8
+custom escs	3.4
+custom flight controllers	0.9
+custom frames	1.4
+custom motors	3.9
+custom parts ui	5.9
+custom propellers	5.3
+custom tiles	53.1
+design build sheet	2.6
+design buzzer	19.7
+design file	3.7
+design file ui	13.0
+design gps	32.2
+design guard	20.2
+design picking	24.2
+design shelf	17.0
+design shelf ui	52.2
+design space	47.1
+design swap	476.4
+designed motors	14.7
+designed pack flies	19.5
 designed packs	0.3
-details footers	0.4
+details footers	1.2
 drag range	0.0
-drawn frame persists	38.7
-electronics parts	0.5
-electronics ui	17.7
-esc	0.3
-esc bench	0.6
+drawn frame persists	39.0
+electronics parts	0.3
+electronics ui	15.8
+esc	0.6
+esc bench	0.3
+esc dynamics	0.2
 fabrication	0.4
-field ds	0.9
-field page	0.3
-field room	31.5
+feedback fixes	43.8
+field ds	0.3
+field page	1.4
+field room	28.7
 fingerprint survival	0.0
-fit tab	1.5
-fitted frame	0.1
-flight controller	1.9
-flight recorder	3.6
-flights sheet	1.6
-fly feedback	61.2
-forward flight	0.1
+fit tab	1.8
+fitted frame	0.4
+flight controller	2.1
+flight controls	10.1
+flight recorder	1.6
+flights sheet	0.7
+fly feedback	10.7
+forward flight	2.7
+fpv lens	0.0
 fpv view	0.0
-frame bench	0.5
+frame bench	0.7
+frame constants	0.3
+frame docs	4.0
 frame edits	0.0
-frame edits design	0.6
-frame edits ui	9.3
+frame edits design	4.4
+frame edits ui	8.7
 frame export	0.2
-frame figures	1.9
-frame gen	2.3
+frame figures	1.5
+frame gen	1.5
 frame import	0.0
 frame layouts	0.0
-frame look	1.0
+frame look	0.9
 frame materials	0.0
 frame model	0.0
 frame plan editor	0.0
-frame shape	2.5
-frame sheet io	1.8
-frame workbench	2.2
+frame shape	2.2
+frame sheet io	4.8
+frame swap	9.9
+frame workbench	1.6
 gate course	0.0
-gps mast	12.1
+gps mast	9.4
 ground authority	0.1
-guard mesh	0.1
-guard row	10.9
-gyro	0.1
+guard mesh	0.0
+guard row	5.6
+gyro	0.0
 hardware mass	0.0
-harness	0.2
-harness checks	0.4
-harness tab	2.2
+harness	0.1
+harness checks	0.5
+harness tab	1.6
+heavy audit	3.2
+heavy data gaps	0.0
+heavy lift	0.5
+heavy lift x4	0.2
+heavy motor	2.4
+heavy pack	1.5
 hover	0.0
-hover at charge	1.0
-hover stability	2.6
-hud	0.2
-identity	0.7
-keyboard throttle	0.2
-lab	61.0
-label toggle	2.2
-mass positions	0.4
+hover at charge	0.2
+hover stability	2.1
+hud	0.4
+identity	0.6
+keyboard throttle	0.1
+lab	93.6
+label toggle	1.9
+limits b1	147.2
+limits b2	10.1
+limits b3	0.7
+limits b4	16.1
+limits b5	6.2
+limits b5 creators	9.3
+mass positions	0.3
 mass properties	0.1
-motor bench	0.7
+mcp	8.0
+mcp coverage	6.4
+mcp e2e	16.7
+mcp parity	63.1
+mcp reads	14.5
+motor bench	0.3
 motor configs	0.0
-motor current	0.6
+motor current	0.4
 motor dc	0.0
-motor designer	4.2
+motor designer	3.7
 motor detail mesh	0.0
 motor mesh	0.0
 motor mixer	0.0
-motor pickers	3.9
-motor presets	0.6
-motor sheet	0.3
+motor pickers	1.3
+motor presets	2.4
+motor sheet	0.4
 motor spin up	0.0
 mount points	0.0
-mount row	35.5
-mounting	0.7
-no old ui	93.6
+mount row	7.7
+mounting	0.2
+mounts connector	9.3
+no old ui	54.9
 observables	0.9
 obstacles	0.0
-one build	55.1
-one door	768.2
-open projects	63.6
-pack bench	0.2
-pack charge	7.3
-pack current limit	0.2
+one build	10.4
+one door	126.0
+open projects	8.2
+pack bench	0.1
+pack charge	2.8
+pack current limit	0.3
 pack design	0.1
-pack designer	8.3
+pack designer	10.5
 pack sheet	0.0
-part colour	13.7
-part filter	6.2
-part sheet	1.4
-parts system	0.4
-payload	15.7
-pid tunes	1.0
+part colour	15.1
+part filter	39.1
+part sheet	7.7
+parts system	0.6
+payload	11.3
+payload position	3.3
+pid tunes	4.5
 planform edits	0.0
 plate mesh	0.0
 polygon props	0.0
+power page	1.9
 power parts	0.0
-power room	1.2
+power room	1.7
 powertrain	0.1
-preset pack pin	0.3
-print tab	3.6
-printed divergence	75.0
-printed drawn	31.1
-printed export	24.1
+preset pack pin	1.3
+print tab	2.2
+printed divergence	63.3
+printed drawn	13.5
+printed export	6.0
 printed infill	0.0
-project	0.1
-project container	0.1
+printed page	0.1
+project	0.0
+project container	0.0
 project menu	0.0
-project wiring	39.0
+project trash	0.1
+project wiring	18.1
 projects delete	0.0
-prop balance	0.6
+projects nav	11.3
+prop balance	0.4
 prop capability	0.0
-prop designer	15.4
-prop export	2.8
+prop designer	27.0
+prop export	1.4
 prop gap	0.1
-prop guard	0.2
+prop guard	0.5
 prop page fit	0.1
-prop pin	9.3
-prop rotation	5.9
-prop structure	0.7
-prop tunnel	0.2
+prop pin	9.0
+prop rotation	4.5
+prop structure	0.4
+prop tunnel	0.1
 propeller document	0.0
 propeller mesh	0.0
-propulsion export	0.2
+propulsion export	0.1
+propulsion page	1.5
 propulsion panel	0.0
 propulsion room	0.3
-rate mode release	0.1
-rate step response	0.2
-rate tune	0.9
-ready to cut	1.8
+r16 wind	8.8
+r17 realism	21.2
+r21 field look	0.4
+rate mode release	0.4
+rate step response	0.1
+rate tune	1.4
+ready to cut	1.3
 real files	0.0
-room host	5.5
-rotor synth	1.8
+realistic parts	0.0
+realistic props	0.1
+room host	3.3
+rotor synth	0.9
 rust constants	0.0
-section list	0.2
-side swap	31.7
-sim chrome	95.9
-sim drone model	2.7
-sim math	1.0
-sim perf	0.9
-sim visual	1.2
-site	10.4
+save reopen	12.6
+section list	0.5
+side swap	61.1
+sim chrome	22.6
+sim drone model	4.0
+sim end states	4.5
+sim math	0.6
+sim perf	1.4
+sim visual	0.7
+site	15.2
 soft mount	0.2
-spectrum	2.7
+spectrum	2.0
 stack mesh	0.0
-stack mount	0.6
-stick release	0.5
-stl bodies	0.6
+stack mount	0.2
+stick release	0.7
+stl bodies	0.7
 stl writer	0.0
-straps pads	0.2
-studio	2.4
-studio ds	0.4
-survey bom	2.2
-survey kit parts	1.3
-survey matrix	266.4
+straps harness	10.4
+straps pads	0.3
+studio	1.8
+studio ds	0.1
+suggestions	73.0
+survey bom	7.8
+survey kit parts	3.8
+survey matrix	240.8
 terrain	0.0
-terrain mesh	0.6
+terrain mesh	0.5
 torque reference	0.0
 torque signs	0.0
-translation	1.1
-twist flies	1.4
-update check	6.2
+translation	1.2
+tube 3d	0.1
+tube arms tab	1.9
+tube beam	0.7
+tube facts	0.0
+tube hub pins	1.9
+tube ops	0.7
+tube strength	0.7
+tube ui	0.3
+tube ui full	1.2
+turtle mode	0.4
+twist flies	1.0
+ui overlap	164.9
+update check	3.5
 validation	0.0
-vibration	0.4
-video panel	5.5
-video warnings	0.5
-warning pins	18.0
-warning rows	0.3
-warnings	425.1
-watch card	61.3
-watch door	44.2
-wind	1.9
-wind numbers	34.7
+vbat compensation	1.7
+vibration	0.3
+video link	0.0
+video page	3.0
+video panel	10.9
+video warnings	0.7
+vrs	1.5
+warning pins	78.4
+warning rows	0.8
+warnings	584.9
+watch card	14.5
+watch door	13.9
+wind	3.0
+wind numbers	27.6
 wire gauge	0.0
-yaw authority	0.2
+wire tubes	0.0
+yaw authority	0.1
