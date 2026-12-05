@@ -94,7 +94,7 @@ static func _delete(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		return _fail("no custom class \"%s\" (list_classes)" % id)
 	if not doc.save(ctx.parts_path):
 		return _fail("could not write %s" % ctx.parts_path)
-	DroneClass.reload()
+	DroneClass.refresh_custom()
 	return {"deleted": id, "kept_frame": true}
 
 
@@ -141,7 +141,7 @@ static func _write(ctx: OpCtx, spec: Dictionary, class_id: String) -> Dictionary
 	if not real_classes.save(ctx.parts_path):
 		return _fail("could not write %s" % ctx.parts_path)
 	ctx.catalog = null
-	DroneClass.reload()
+	DroneClass.refresh_custom()
 	return {"class_id": id, "frame_id": frame_id, "mass_g": record["mass_g"], "mass_basis": record["mass_basis"], "mass_note": record["mass_note"]}
 
 

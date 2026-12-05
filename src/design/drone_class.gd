@@ -292,7 +292,7 @@ static func is_custom(id: String) -> bool:
 
 
 ## Points the custom classes at `path` (the custom-parts file) and re-reads them when the file or the path changed.
-## Cheap (one stat) so every Ops.run can call it; `reload` forces a read.
+## Cheap (one stat) so every Ops.run can call it; `refresh_custom` forces a read (NOT named reload: Script.reload() exists and would reset these statics).
 static func use_file(path: String) -> void:
 	var stamp := _stamp(path)
 	if path != _custom_path or stamp != _custom_stamp:
@@ -300,7 +300,12 @@ static func use_file(path: String) -> void:
 		_load_custom(stamp)
 
 
-static func reload() -> void:
+## The custom-parts file the custom classes are read from.
+static func custom_file() -> String:
+	return _custom_path
+
+
+static func refresh_custom() -> void:
 	_load_custom(_stamp(_custom_path))
 
 

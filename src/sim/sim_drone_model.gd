@@ -161,6 +161,11 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 		if mi != null:
 			part_nodes[node_name] = mi
 
+	# A custom class has no model of its own (its "GLB" is its base class's stand-in): draw the airframe from the geometry.
+	if DroneClass.is_custom(class_id):
+		_draw_procedural(build, tweaks)
+		return
+
 	# The GLB is a quad. For any other arrangement it would draw the wrong number of arms, so it is dropped
 	# and the airframe is drawn procedurally from the geometry. The standard quad always uses its GLB.
 	var geometry := build.geometry
