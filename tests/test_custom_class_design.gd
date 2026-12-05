@@ -195,11 +195,14 @@ static func _live_pickup(_class_id: String) -> Array:
 
 
 ## The sim (Fly) draws the same class geometry: six rotors on the Build's own frame, not the base class GLB.
-static func _sim(catalog: PartsCatalog, class_id: String) -> Array:
+static func _sim(_catalog: PartsCatalog, class_id: String) -> Array:
 	var r: Array = []
-	var build := DroneClass.starting_project(class_id, "t").to_build(catalog)
+	var project := DroneClass.starting_project(class_id, "t")
+	# Starting the project may save a scaled ESC (EscFit) into the store: read the catalogue AFTER it, or the build has no ESC and is null.
+	var fresh := PartsCatalog.load_with_custom(DroneClass.custom_file())
+	var build := project.to_build(fresh)
 	var m := SimDroneModel.new()
-	m.rebuild(build, class_id, catalog)
+	m.rebuild(build, class_id, fresh)
 	r.append(TestResult.new("sim: the X6 is drawn from its geometry, not the GLB", not m.uses_glb and m.fallback != null, str(m.uses_glb)))
 	r.append(TestResult.new("sim: six rotors turn", m.fallback.propeller_meshes.size() == 6 and m.fallback.motor_meshes.size() == 6, str(m.fallback.propeller_meshes.keys())))
 	m.free()
