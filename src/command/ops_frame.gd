@@ -70,6 +70,41 @@ static func register() -> void:
 		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)")},
 		"apply": OpsFrame._adopt, "parity": {"fixture": "five", "args": {"frame": "$FRAME_DOC_MOVED"}}})
 
+
+	# --- tube arms of a custom class (tube-arm T3): the same ops the class editor's tube fields call ---
+	Ops.register({"name": "set_arm_section", "area": "frame", "kind": "store", "target": "none",
+		"description": "Set a custom class's arm to a tube (or back to a plate): round_tube (od_mm, wall_mm), rect_tube (width_mm, height_mm, wall_mm) or plate, a length (default the class arm length) and a material (a tube row id such as carbon_roll_wrapped_uni_tube, or material_custom {name, density_kg_m3, youngs_modulus_gpa, strength_mpa}). Joints and hub are kept. Mass, mode and strength are DERIVED; warn, never refuse.",
+		"args": {"class_id": _a("string", "the custom class's id (list_classes)", true), "arm_section": _a("object", "{kind, od_mm, wall_mm, width_mm, height_mm, thickness_mm, length_mm, material_id, material_custom}; {} = plate arm", true)},
+		"aliases": {"drone_class": "class_id"}, "apply": OpsFrame._set_arm_section,
+		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}}],
+			"args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0,
+				"material_custom": {"name": "parity carbon", "density_kg_m3": 1500.0, "youngs_modulus_gpa": 100.0, "strength_mpa": 800.0}}}}})
+	Ops.register({"name": "set_arm_joint", "area": "frame", "kind": "store", "target": "none",
+		"description": "Add or replace the joint at a station on every arm of a tube class (station 0 is the root where the tube meets the hub), or remove it. kind rigid | clamp | fold_hinge | custom. compliance (rad per N.m) and rated_moment_nm are optional: without them stiffness is the CHARACTERISTIC fixity guess and the joint's slip or yield is reported 'not checked'.",
+		"args": {"class_id": _a("string", "the custom class's id", true), "station_mm": _a("number", "distance from the root, mm", true),
+			"kind": {"type": "string", "required": false, "description": "joint kind", "enum": ["rigid", "clamp", "fold_hinge", "custom"]},
+			"mass_g": _a("number", "the whole joint's mass, g"), "compliance": _a("number", "rotation per moment, rad per N.m"),
+			"rated_moment_nm": _a("number", "moment at which it slips or yields, N.m"), "remove": _a("boolean", "remove the joint at that station")},
+		"aliases": {"drone_class": "class_id"}, "apply": OpsFrame._set_arm_joint,
+		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}},
+			{"op": "set_arm_section", "args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0, "material_id": "carbon_roll_wrapped_uni_tube"}}}],
+			"args": {"class_id": "custom_parity_hex", "station_mm": 300.0, "kind": "fold_hinge", "mass_g": 86.0, "rated_moment_nm": 40.0}}})
+	Ops.register({"name": "set_hub", "area": "frame", "kind": "store", "target": "none",
+		"description": "Declare the hub a tube class's arms bolt to: plates, standoffs and clamp seats (mass DERIVED from them), or a typed mass_g (labelled yours). clear removes the hub.",
+		"args": {"class_id": _a("string", "the custom class's id", true), "plates": _a("object", "{count, radius_mm, thickness_mm, material_id}"),
+			"standoffs": _a("object", "{count, od_mm, wall_mm, length_mm, material_id}"), "clamp_seats": _a("object", "{count, mass_g_each}"),
+			"mass_g": _a("number", "the hub's mass, g: YOUR number, wins over the derivation"), "clear": _a("boolean", "remove the hub")},
+		"aliases": {"drone_class": "class_id"}, "apply": OpsFrame._set_hub,
+		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}},
+			{"op": "set_arm_section", "args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0, "material_id": "carbon_roll_wrapped_uni_tube"}}}],
+			"args": {"class_id": "custom_parity_hex", "mass_g": 320.0}}})
+	Ops.register({"name": "get_arm_model", "area": "frame", "kind": "read", "target": "none",
+		"description": "A custom class's arm model with every number's tier (published | estimated | derived | yours | characteristic | unknown): section, derived area, second moment and mass, material, joints, hub, first bending mode, and the strength rows (safety factor, tensile-based). A plate class answers 'a plate arm'.",
+		"args": {"class_id": _a("string", "the custom class's id", true)}, "aliases": {"drone_class": "class_id"}, "apply": OpsFrame._get_arm_model,
+		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}},
+			{"op": "set_arm_section", "args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0, "material_id": "carbon_roll_wrapped_uni_tube"}}}],
+			"args": {"class_id": "custom_parity_hex"}}})
+
 	# --- the library of drawn frames (workbench) ---
 	Ops.register({"name": "list_frames", "area": "frame", "kind": "read", "target": "none",
 		"description": "The drawn frames in the library (id, name, plates) plus the generated layouts (ids) and the camera-cage classes and stack-mount patterns the add ops accept.",
@@ -677,3 +712,73 @@ static func _alternate(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		if not FrameEdits.alternate_spins(doc):
 			return _fail("this frame has no motors")
 		return {"balance": FrameEdits.spin_balance(doc)})
+
+
+# ---------------------------------------------------------------------------
+# Tube arms of a custom class (tube-arm T3). Each is an update of the class through OpsClasses, so the class editor, create_class,
+# update_class and these ops write the same bytes (ArmModelArgs is the one door).
+# ---------------------------------------------------------------------------
+
+static func _class_model(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var rec := CustomClasses.load_from(ctx.parts_path).get_record(String(args["class_id"]))
+	if rec.is_empty():
+		return {"error": "no custom class \"%s\" (list_classes; built-in classes cannot be changed)" % args["class_id"]}
+	return {"record": rec, "model": rec.get("arm_model", {})}
+
+
+static func _with_arm_reply(ctx: OpCtx, args: Dictionary, done: Dictionary) -> Dictionary:
+	if done.has("error"):
+		return done
+	var rec := CustomClasses.load_from(ctx.parts_path).get_record(String(args["class_id"]))
+	var model: Dictionary = rec.get("arm_model", {})
+	done["arm"] = ArmSection.summary(model) if ArmSection.is_set(model) else "plate arm"
+	return done
+
+
+static func _set_arm_section(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var got := _class_model(ctx, args)
+	if got.has("error"):
+		return got
+	return _with_arm_reply(ctx, args, OpsClasses._update(ctx, {"class_id": args["class_id"], "arm_section": args["arm_section"]}))
+
+
+static func _set_arm_joint(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var got := _class_model(ctx, args)
+	if got.has("error"):
+		return got
+	var model: Dictionary = got["model"]
+	if not ArmSection.is_set(model):
+		return {"error": "set_arm_section first: a plate arm has no joints"}
+	var joints := ArmModelArgs.joints_after(model, args)
+	return _with_arm_reply(ctx, args, OpsClasses._update(ctx, {"class_id": args["class_id"], "arm_joints": joints}))
+
+
+static func _set_hub(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var got := _class_model(ctx, args)
+	if got.has("error"):
+		return got
+	if not ArmSection.is_set(got["model"]):
+		return {"error": "set_arm_section first: a plate arm has no hub model"}
+	var hub := {} if bool(args.get("clear", false)) else ArmModelArgs.hub_from(args)
+	return _with_arm_reply(ctx, args, OpsClasses._update(ctx, {"class_id": args["class_id"], "arm_hub": hub}))
+
+
+static func _get_arm_model(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var got := _class_model(ctx, args)
+	if got.has("error"):
+		return got
+	var rec: Dictionary = got["record"]
+	var tip_kg := 0.0
+	var force := 0.0
+	if ArmSection.is_set(got["model"]):
+		var catalog := ctx.get_catalog()
+		var parts := DroneClass.parts_for(String(rec["base_class"]))
+		var b := Build.from_ids(catalog, String(rec["frame_id"]), String(parts.get("motor", "")), String(parts.get("propeller", "")),
+			String(parts.get("battery", "")), String(parts.get("esc", "")), String(parts.get("flight_controller", "")))
+		if b != null and b.absent.is_empty():
+			tip_kg = VibrationModel.tip_mass_kg_for(b)
+			force = float(b.peak_thrust()["thrust_n"]) / float(maxi(b.geometry.count, 1))
+	var out := ArmModelArgs.describe(got["model"], tip_kg, force)
+	out["class_id"] = String(args["class_id"])
+	out["frame_mass_g"] = {"value": float(rec["mass_g"]), "tier": CustomClasses.basis_of(rec)}
+	return out

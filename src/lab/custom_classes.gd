@@ -123,8 +123,15 @@ static func spec_from(args: Dictionary, previous: Dictionary = {}) -> Dictionary
 	var raw_model: Variant = args.get("arm_section", previous.get("arm_model", {}))
 	if raw_model is Dictionary:
 		arm_model = raw_model
+	if args.has("arm_section") and raw_model is Dictionary:
+		# The shared door (ArmModelArgs): a flat section or a stored model, joints and hub kept unless given.
+		arm_model = ArmModelArgs.section_model(raw_model, previous.get("arm_model", {}), float(args.get("arm_mm", previous.get("arm_mm", defaults["arm_mm"]))))
+	if not arm_model.is_empty() and args.get("arm_joints") is Array:
+		arm_model = ArmModelArgs.with_joints(arm_model, args["arm_joints"])
+	if not arm_model.is_empty() and args.get("arm_hub") is Dictionary:
+		arm_model = ArmModelArgs.with_hub(arm_model, args["arm_hub"])
 	var arm_mm_default := float(defaults["arm_mm"])
-	if args.has("arm_section") and not arm_model.is_empty() and ArmSection.length_mm(arm_model) > 0.0:
+	if (args.has("arm_section") or args.has("arm_joints") or args.has("arm_hub")) and not arm_model.is_empty() and ArmSection.length_mm(arm_model) > 0.0 and not args.has("arm_mm"):
 		arm_mm_default = ArmSection.length_mm(arm_model)
 	return {
 		"name": String(args.get("name", previous.get("name", ""))).strip_edges(),
