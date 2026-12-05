@@ -39,6 +39,9 @@ const MATERIALS_PATH := "res://data/materials.json"
 const DENSITY_MIN_KG_M3 := 500.0
 const DENSITY_MAX_KG_M3 := 9000.0
 
+## The tiers a tube row may claim: a vendor datasheet for that product, or a handbook value for the alloy/layup.
+const TUBE_TIERS := ["published", "estimated"]
+
 ## material_id -> Dictionary, the whole record.
 var by_id: Dictionary = {}
 ## In file order, which is the order §6.1 tabulates them and the order any list should show.
@@ -76,6 +79,16 @@ func _load(path: String) -> void:
 		if str(entry.get("source", "")).strip_edges().is_empty():
 			load_errors.append("%s: %s has no source" % [path, entry["material_id"]])
 			continue
+		# Tube rows (tube-arm spec section 2): no source_url and tier, no row. Unsourced tube data is refused, never
+		# defaulted, because a tube modulus borrowed from a plate would be exactly the wrong number made to look right.
+		var catalog: Dictionary = entry.get("catalog", {})
+		if str(catalog.get("form", "")) == "tube":
+			if not str(entry.get("source_url", "")).begins_with("https://"):
+				load_errors.append("%s: tube row %s has no https source_url" % [path, entry["material_id"]])
+				continue
+			if not (str(catalog.get("tier", "")) in TUBE_TIERS):
+				load_errors.append("%s: tube row %s needs catalog.tier of published or estimated" % [path, entry["material_id"]])
+				continue
 		by_id[str(entry["material_id"])] = entry
 		ordered.append(entry)
 
@@ -99,6 +112,15 @@ func ids() -> Array:
 	var out: Array = []
 	for entry in ordered:
 		out.append(str(entry["material_id"]))
+	return out
+
+## The ids a PLATE frame may be made of: every row that is not a tube. A tube row has a tube's modulus and must
+## never be offered as the stock of a flat plate.
+func frame_stock_ids() -> Array:
+	var out: Array = []
+	for entry in ordered:
+		if str((entry.get("catalog", {}) as Dictionary).get("form", "")) != "tube":
+			out.append(str(entry["material_id"]))
 	return out
 
 func is_valid() -> bool:

@@ -104,7 +104,7 @@ func _build_frame_section() -> void:
 	box.add_child(_labelled("Name", name_field))
 
 	var stock := OptionButton.new()
-	for id in materials.ids():
+	for id in materials.frame_stock_ids():
 		stock.add_item(str(materials.get_material(id).get("name", id)))
 		stock.set_item_metadata(stock.item_count - 1, id)
 	stock.item_selected.connect(func(index: int) -> void:

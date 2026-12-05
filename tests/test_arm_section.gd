@@ -7,6 +7,7 @@ extends RefCounted
 static func run() -> Array:
 	var r: Array = []
 	_section_forms(r)
+	_materials(r)
 	return r
 
 
@@ -68,3 +69,72 @@ static func _section_forms(r: Array) -> void:
 		ArmSection.summary(model) == "round tube 30.0 OD x 1.5 wall x 620 mm", ArmSection.summary(model)))
 	r.append(TestResult.new("summary of an unset or broken model is empty, never zeros",
 		ArmSection.summary({}) == "" and ArmSection.summary(ArmSection.uniform(300.0, ArmSection.round_section(0.0, 0.0))) == "", ""))
+
+
+const TMP := "user://tube_materials_test.json"
+
+
+static func _row(extra_catalog: Dictionary, with_url: bool) -> Dictionary:
+	var cat := {"form": "tube", "tier": "published", "modulus_tier": "engineering"}
+	cat.merge(extra_catalog, true)
+	var row := {"material_id": "t_x", "name": "T", "specs": {"density_kg_m3": 1500.0, "youngs_modulus_gpa": 100.0}, "catalog": cat, "source": "a datasheet"}
+	if with_url:
+		row["source_url"] = "https://example.org/datasheet"
+	return row
+
+
+static func _load_rows(rows: Array) -> FrameMaterials:
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"materials": rows}))
+	f.close()
+	return FrameMaterials.load_default(TMP)
+
+
+static func _materials(r: Array) -> void:
+	var table := FrameMaterials.load_default()
+	var tubes: Array = []
+	for id in table.ids():
+		if String(table.get_material(id).get("catalog", {}).get("form", "")) == "tube":
+			tubes.append(id)
+	var sourced := true
+	for id in tubes:
+		var row: Dictionary = table.get_material(id)
+		sourced = sourced and String(row.get("source_url", "")).begins_with("https://") \
+			and String(row["catalog"].get("tier", "")) in ["published", "estimated"]
+	r.append(TestResult.new("the table has sourced tube rows (carbon roll-wrapped and pultruded, 6061, 7075), each with an https source_url and a tier",
+		table.is_valid() and tubes.size() == 4 and sourced, str(tubes)))
+	# A tube row with no source_url is refused by the loader (unsourced material fails the schema).
+	var bad := _load_rows([_row({}, false)])
+	r.append(TestResult.new("an unsourced tube row fails the schema",
+		bad.get_material("t_x").is_empty() and not bad.load_errors.is_empty(), str(bad.load_errors)))
+	var bad_tier := _load_rows([_row({"tier": "guessed"}, true)])
+	r.append(TestResult.new("a tube row with a tier that is neither published nor estimated fails the schema",
+		bad_tier.get_material("t_x").is_empty(), str(bad_tier.load_errors)))
+	var good := _load_rows([_row({}, true)])
+	r.append(TestResult.new("a sourced tube row loads", not good.get_material("t_x").is_empty() and good.load_errors.is_empty(), str(good.load_errors)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+	# Values as read from the pages (re-checked 2026-12-05).
+	r.append(TestResult.new("tube numbers equal what the pages state (TAP 1500/134/1650, 6061 2700/69/290, 7075 2810/71.7/510, ACP 1520/117.2/1896)",
+		table.density("carbon_pultruded_tube") == 1500.0 and table.modulus_gpa("carbon_pultruded_tube") == 134.0 and table.strength_mpa("carbon_pultruded_tube") == 1650.0
+		and table.density("aluminium_6061_t6_tube") == 2700.0 and table.modulus_gpa("aluminium_6061_t6_tube") == 69.0 and table.strength_mpa("aluminium_6061_t6_tube") == 290.0
+		and table.density("aluminium_7075_t6_tube") == 2810.0 and table.modulus_gpa("aluminium_7075_t6_tube") == 71.7 and table.strength_mpa("aluminium_7075_t6_tube") == 510.0
+		and table.density("carbon_roll_wrapped_uni_tube") == 1520.0 and table.modulus_gpa("carbon_roll_wrapped_uni_tube") == 117.2 and table.strength_mpa("carbon_roll_wrapped_uni_tube") == 1896.0, ""))
+	# The plate-frame stock picker must not offer a tube.
+	var stock := table.frame_stock_ids()
+	var leaked := false
+	for id in tubes:
+		leaked = leaked or (id in stock)
+	r.append(TestResult.new("the plate-frame material list offers no tube row, and still offers the sheets",
+		not leaked and "carbon_3k_twill_0_90" in stock, str(stock)))
+	# Resolving: a table row carries its tier; a custom material is yours; an unknown id is not borrowed from anywhere.
+	var arm := ArmSection.uniform(620.0, ArmSection.round_section(30.0, 1.5), "carbon_pultruded_tube")
+	var m := ArmSection.resolve_material(arm, table)
+	r.append(TestResult.new("a table material resolves with its published tier and the arm mass follows its density",
+		bool(m["ok"]) and m["provenance"] == "published" and _near(ArmSection.mass_kg(arm, float(m["density_kg_m3"])), 1500.0 * PI / 4.0 * 171.0e-6 * 0.62), str(m)))
+	var own := {"segments": arm["segments"], "material_custom": ArmSection.custom_material("my wrap", 1400.0, 80.0)}
+	var mo := ArmSection.resolve_material(own, table)
+	r.append(TestResult.new("a custom material is always available and labelled yours",
+		bool(mo["ok"]) and mo["provenance"] == "yours" and mo["name"] == "my wrap" and mo["density_kg_m3"] == 1400.0, str(mo)))
+	var unk := ArmSection.resolve_material({"segments": arm["segments"], "material_id": "carbon_3k_twill_9000"}, table)
+	r.append(TestResult.new("an unknown material id is not ok and borrows no sheet modulus",
+		not bool(unk["ok"]) and unk["youngs_modulus_gpa"] == 0.0 and unk["provenance"] == "unknown", str(unk)))
