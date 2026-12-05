@@ -67,7 +67,7 @@ const CRASH_ALTITUDE_M := GateCourse.GROUND_CLEARANCE_M
 ##                      (Aerospace 8(11):349, 2021), instead of the mean power factor only. The flight
 ##                      controller trims through it, as it would on the real aircraft.
 ## Missions, harness runs and goldens build from the same Build WITHOUT these, so none of their figures moved.
-const FREE_FLIGHT_PHYSICS := {"ground_effect": true, "rear_thrust_loss": true}
+const FREE_FLIGHT_PHYSICS := SimRun.FREE_FLIGHT_PHYSICS
 
 var core: DroneCore
 var build: Build
@@ -756,55 +756,40 @@ func _refresh_conditions_panel(note := "") -> void:
 ## Makes the typed numbers the flown weather: onto the selected set (Standard is never edited in place: it is forked to
 ## "Custom"), onto the site's altitude, both saved, then a fresh wind, a fresh air, a rebuilt aircraft at the start.
 func apply_conditions_edit(edit: Dictionary) -> void:
-	var now := conditions_library.selected()
-	if now.conditions_id == Conditions.STANDARD_ID:
-		var forked := conditions_library.create("Custom")
-		forked.wind_speed_mps = now.wind_speed_mps
-		now = forked
-		conditions_library.select(forked.conditions_id)
-	now.wind_speed_mps = maxf(float(edit.get("wind_speed_mps", now.wind_speed_mps)), 0.0)
-	now.wind_from_deg = fposmod(float(edit.get("wind_from_deg", now.wind_from_deg)), 360.0)
-	now.gustiness_mps = maxf(float(edit.get("gustiness_mps", now.gustiness_mps)), 0.0)
-	now.temperature_c = AirDensity.new(0.0, float(edit.get("temperature_c", now.temperature_c))).temperature_c
-	now.humidity_pct = clampf(float(edit.get("humidity_pct", now.humidity_pct)), 0.0, 100.0)
-	now.dir_sigma_deg = maxf(float(edit.get("dir_sigma_deg", now.dir_sigma_deg)), Conditions.DIR_SIGMA_AUTO)
-	now.speed_sigma_frac = maxf(float(edit.get("speed_sigma_frac", now.speed_sigma_frac)), 0.0)
-	var here := _course_site()
-	if here != null and edit.has("elevation_m"):
-		here.elevation_m = AirDensity.new(float(edit["elevation_m"]), 0.0).elevation_m
-		site_library.save(sites_path)
-	conditions_library.save(conditions_path)
-	_apply_weather("Applied: %s" % now.conditions_name)
+	var done := _field_op("apply_conditions_edit", {"edit": edit})
+	if not done["ok"]:
+		return
+	_apply_weather("Applied: %s" % conditions_library.selected().conditions_name)
 
 
 ## A different saved weather set, selected and saved.
 func select_conditions(id: String) -> void:
-	if conditions_library.select(id):
-		conditions_library.save(conditions_path)
+	if _field_op("select_conditions", {"conditions": id})["ok"]:
 		_apply_weather("Selected: %s" % conditions_library.selected().conditions_name)
 
 
 ## A world: its weather onto a set of its own (never onto Standard) and its ground onto the course's site, both saved.
 func apply_world(id: String) -> bool:
-	var lib := WorldLibrary.load_dir(worlds_dir)
-	var w := lib.world(id)
-	var here := _course_site()
-	if w == null or here == null:
+	var w := WorldLibrary.load_dir(worlds_dir).world(id)
+	if w == null or _course_site() == null or not _field_op("apply_world_to_conditions", {"world": id})["ok"]:
 		return false
-	var c := w.to_conditions()
-	c.conditions_id = "world_%s" % id
-	c.conditions_name = w.world_name
-	conditions_library.put(c)
-	conditions_library.select(c.conditions_id)
-	here.elevation_m = w.origin_elevation_m
-	here.terrain = w.terrain
-	here.obstacles = w.obstacles
-	site_library.save(sites_path)
-	conditions_library.save(conditions_path)
 	terrain = _course_terrain()
 	obstacles = _course_obstacles()
 	_apply_weather("World: %s (respawned at the start)" % w.world_name, false)
 	return true
+
+
+## The command layer (src/command/ops_field.gd) on this scene's open libraries and file paths: what the conditions
+## panel's buttons and an MCP call share.
+func _field_op(op_name: String, args: Dictionary) -> Dictionary:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.courses = course_library
+	ctx.sites = site_library
+	ctx.conditions = conditions_library
+	ctx.sites_path = sites_path
+	ctx.conditions_path = conditions_path
+	ctx.worlds_dir = worlds_dir
+	return Ops.run(op_name, ctx, args)
 
 
 ## Rebuilds everything downstream of the weather: the name, the air the aircraft is flown in, the wind, the lap key, the
@@ -920,7 +905,7 @@ static func _carry_flight_state(from: DroneCore, to: DroneCore) -> void:
 ## way out of the field — walking back to the garage is the other way a flight ends.
 func persist_pack_charge() -> void:
 	if core != null and build != null:
-		pack_charge.record_from(build.battery["part_id"], core.powertrain.battery)
+		OpsParts.record_run(pack_charge, build.battery["part_id"], core.powertrain.battery)
 
 
 ## SR4.3 WATCH MODE. `watch_mission(params)` starts a MissionRunner flight that this scene steps and draws instead of the
@@ -1369,19 +1354,14 @@ func _drone_heading() -> Basis:
 ## Gate scoring and lap timing. The timer is ticked before the gate test so a lap's final
 ## instant is inside the lap rather than in the next one.
 func _score_gates(delta: float) -> void:
-	lap_timer.tick(delta)
-
-	if not course.advance(_previous_position, core.rigid_body.position_m):
+	var scored := lap_timer.score(course, delta, _previous_position, core.rigid_body.position_m)
+	if not bool(scored["passed"]):
 		return
-
-	var completed_lap := course.just_completed_lap()
-	var previous_best := lap_timer.best_lap_s
-	lap_timer.on_gate_passed(completed_lap)
 	course_renderer.highlight_next()
 
-	if not completed_lap:
+	if not bool(scored["completed_lap"]):
 		return
-	hud.say(lap_toast_text(lap_timer.last_lap_s, previous_best))
+	hud.say(lap_toast_text(lap_timer.last_lap_s, float(scored["previous_best_s"])))
 
 
 ## S7 the lap-finished toast: a new best (or the first lap) or just the lap time.

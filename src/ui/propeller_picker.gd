@@ -78,8 +78,7 @@ func _delete_selected() -> void:
 		_show_refusal(blocked)
 		return
 
-	if document.remove_or_refuse(part_id, motors):
-		document.save()
+	if Ops.run("delete_prop", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false), {"part_id": part_id})["ok"]:
 		custom_propellers_changed.emit()
 
 

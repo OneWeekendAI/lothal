@@ -255,7 +255,16 @@ func set_part(category: String, part_id: String) -> bool:
 ## leaving everything as it was). Returns the verdict {ok, reason, ...}.
 func choose(category: String, part_id: String) -> Dictionary:
 	var rev := session.revision
-	var verdict := session.swap(_catalog, category, part_id)
+	var verdict: Dictionary
+	if part_id == "":
+		# "Not fitted": the judge decides (read only); when it allows it, taking the part off is the remove_part op.
+		verdict = PartSwap.judge(session, _catalog, category, part_id, false)
+		if verdict["ok"] and String(session.selection.get(category, "")) != "":
+			Ops.run("remove_part", op_ctx(), {"slot": category})
+	else:
+		var done := Ops.run("swap_part", op_ctx(), {"category": category, "part_id": part_id})
+		var raw: Dictionary = done.get("_raw", {})
+		verdict = raw.get("verdict", {"ok": done["ok"], "reason": String(done.get("error", ""))})
 	# Choosing the part already fitted changes nothing, so the session says nothing; the stage is still re-read.
 	if verdict["ok"] and session.revision == rev:
 		_after_change()
@@ -263,11 +272,11 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
-	return session.undo()
+	return bool(Ops.run("undo", op_ctx(), {})["ok"])
 
 
 func redo() -> bool:
-	return session.redo()
+	return bool(Ops.run("redo", op_ctx(), {})["ok"])
 
 
 ## Everything a changed selection moves: readouts, the drawn parts, pick shapes, picker, inspector.
@@ -1653,7 +1662,8 @@ func save_design(p_name: String = "") -> Dictionary:
 	if n == "":
 		open_save_as()
 		return {"ok": false, "reason": "Give the design a name."}
-	var r := DesignFile.save(session, n)
+	var saved := Ops.run("save_design", op_ctx(), {"name": n})
+	var r := {"ok": bool(saved["ok"]), "reason": String(saved.get("error", "")), "path": saved.get("path", "")}
 	if not r["ok"]:
 		if not file_bar.dialog_open():
 			open_save_as()
@@ -1688,7 +1698,7 @@ func _current_project_path() -> String:
 func delete_project(path: String) -> bool:
 	if path == "" or path == _current_project_path():
 		return false
-	ProjectLibrary.delete(path)
+	Ops.run_on_file("delete_project", OpCtx.for_file(path, ProjectLibrary.root, custom_parts_path, _catalog, false))
 	project_deleted.emit(path)
 	file_bar.refresh_projects(ProjectRows.list(null))
 	return true
@@ -1919,7 +1929,7 @@ func drill_at(ndc: Vector2) -> Dictionary:
 	var hit := plate_hit(ndc)
 	if not hit.has("plate"):
 		return _frame_result(FrameTools.refuse("Drill on a plate or an arm."))
-	return _frame_result(session.drill(int(hit["plate"]), hit["point_mm"], drill_d_mm))
+	return _frame_result(_frame_op("frame_drill", {"plate": int(hit["plate"]), "x_mm": hit["point_mm"].x, "y_mm": hit["point_mm"].y, "d_mm": drill_d_mm}))
 
 
 ## Fill: the hole or pocket under `ndc` back in.
@@ -1927,7 +1937,7 @@ func fill_at(ndc: Vector2) -> Dictionary:
 	var hit := plate_hit(ndc)
 	if int(hit.get("hole", -1)) < 0:
 		return _frame_result(FrameTools.refuse("Click a hole or a pocket to fill it."))
-	return _frame_result(session.fill(int(hit["plate"]), int(hit["hole"])))
+	return _frame_result(_frame_op("frame_fill", {"plate": int(hit["plate"]), "hole": int(hit["hole"])}))
 
 
 ## The Fill button: fills the selected hole or pocket at once; with anything else selected, arms the
@@ -1937,7 +1947,7 @@ func fill_selected() -> Dictionary:
 	if p.size() >= 4 and p[0] == "frame" and p[1] in ["hole", "pocket"]:
 		var at := session.hole_of_proxy("pick_%s_%s_%s" % [p[1], p[2], p[3]])
 		if at.x >= 0:
-			return _frame_result(session.fill(at.x, at.y))
+			return _frame_result(_frame_op("frame_fill", {"plate": at.x, "hole": at.y}))
 	set_frame_tool("fill")
 	return {}
 
@@ -1964,32 +1974,22 @@ func pocket_between(ndc_a: Vector2, ndc_b: Vector2) -> Dictionary:
 ## The pocket a drag from `a` to `b` (plan mm) on plate `plate_index` cuts. The seam both the drag
 ## and the tests call.
 func pocket_from_to(plate_index: int, a: Vector2, b: Vector2) -> Dictionary:
-	var doc := session.frame_document()
-	var plate: Dictionary = doc.plates[plate_index]
-	var shape: PackedVector2Array
-	if pocket_shape == "slot":
-		if a.distance_to(b) < 0.5:
-			return _frame_result(FrameTools.refuse("Drag along the plate to draw the slot."))
-		shape = FrameTools.slot_pocket(a, b, POCKET_SLOT_WIDTH_MM)
-	else:
-		var angle := 0.0
-		if String(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
-			var root := AirframeDocument.point_of(plate.get("root_point", [0, 0]))
-			var tip := AirframeDocument.point_of(plate.get("tip_point", [1, 0]))
-			angle = (tip - root).angle()
-		var d := (b - a).rotated(-angle).abs()
-		if d.x < 1.0 or d.y < 1.0:
-			return _frame_result(FrameTools.refuse("Drag across the plate to size the pocket."))
-		shape = FrameTools.rect_pocket((a + b) * 0.5, d, angle)
-	return _frame_result(session.pocket(plate_index, shape))
+	return _frame_result(_frame_op("frame_pocket", {"plate": plate_index, "shape": pocket_shape, "a": [a.x, a.y], "b": [b.x, b.y],
+		"slot_width_mm": POCKET_SLOT_WIDTH_MM}))
 
 
 func set_plate_thickness(mm: float) -> Dictionary:
-	return _frame_result(session.set_plate_thickness(selected_plate(), mm))
+	return _frame_result(_frame_op("frame_set_plate_thickness", {"plate": selected_plate(), "thickness_mm": mm}))
 
 
 func set_arm_width(width_scale: float) -> Dictionary:
-	return _frame_result(session.set_arm_width(selected_plate(), width_scale))
+	return _frame_result(_frame_op("frame_set_arm_width", {"plate": selected_plate(), "scale": width_scale}))
+
+
+## One frame edit through the command layer (the same op MCP runs); its FrameTools verdict, as the tool row shows it.
+func _frame_op(op_name: String, args: Dictionary) -> Dictionary:
+	var out := Ops.run(op_name, op_ctx(), args)
+	return out["_verdict"] if out.has("_verdict") else {"ok": false, "reason": String(out.get("error", "refused"))}
 
 
 ## After a frame op: an applied edit moves everything (`_after_change`, which redraws the edited
@@ -2680,8 +2680,7 @@ func delete_saved_motor(part_id: String) -> bool:
 		_pending_motor_delete = part_id
 		return false
 	_pending_motor_delete = ""
-	var store := CustomMotors.load_from(custom_parts_path)
-	if not store.delete(part_id):
+	if not Ops.run("delete_motor", OpCtx.for_session(session, _catalog, custom_parts_path), {"part_id": part_id})["ok"]:
 		return false
 	if String(session.selection.get("motor", "")) == part_id:
 		session.set_part("motor", String(DroneClass.parts_for(session.drone_class).get("motor", "")))
@@ -2703,12 +2702,9 @@ func delete_saved_prop(p_part_id: String) -> bool:
 		_pending_prop_delete = p_part_id
 		return false
 	_pending_prop_delete = ""
-	var store := CustomPropellers.load_from(custom_parts_path)
-	if not store.remove_or_refuse(p_part_id, PartsCatalog.saved_motors(custom_parts_path)):
-		prop_delete_problem = "A saved motor was tested with this prop"
-		return false
-	if not store.save(custom_parts_path):
-		prop_delete_problem = "Could not write your parts file"
+	var done := Ops.run("delete_prop", OpCtx.for_session(session, _catalog, custom_parts_path), {"part_id": p_part_id})
+	if not done["ok"]:
+		prop_delete_problem = "A saved motor was tested with this prop" if done.get("blocked", false) else "Could not write your parts file"
 		return false
 	if String(session.selection.get("propeller", "")) == p_part_id:
 		session.set_part("propeller", String(DroneClass.parts_for(session.drone_class).get("propeller", "")))
@@ -2809,7 +2805,7 @@ func choose_frame(frame_id: String) -> Dictionary:
 
 
 func _swap_frame_now(frame_id: String) -> Dictionary:
-	var v := session.swap_frame(_catalog, frame_id)
+	var v := _edit_result(Ops.run("swap_frame", op_ctx(), {"frame_id": frame_id}))
 	_pending_frame = ""
 	if v["ok"]:
 		_after_change()
@@ -2893,7 +2889,12 @@ func end_drag(screen_pos: Vector2) -> Dictionary:
 	if kind == "shelf" and swap_slot != "" and pointer_on_card(part, screen_pos):
 		return click_card(String(shelf.row_of(part)["category"]), part)
 	if kind == "shelf" and String(v.get("kind", "")) == "snap":
-		var done := session.drop(_catalog, part, drop_point(screen_pos), _mount_map)
+		var done := PartSnap.resolve(session, _catalog, part, drop_point(screen_pos), _mount_map)
+		done["replaced"] = ""
+		var snap_category := String(done["category"])
+		if String(done["kind"]) == "snap" and String(session.selection.get(snap_category, "")) != part:   # dropping the part already fitted is a snap that changes nothing
+			done["replaced"] = String(session.selection.get(snap_category, ""))
+			Ops.run("swap_part", op_ctx(), {"category": snap_category, "part_id": part})   # one undo step, the same path as a click
 		_sync()
 		return done
 	if kind == "off" and String(v.get("kind", "")) == "remove":
@@ -2953,15 +2954,25 @@ func cancel_drag() -> void:
 ## Adds `part_id` as one more of `category` (a second battery goes in slot "battery#2"), or back into an emptied
 ## slot, through PartEdit. Returns PartEdit's result ({ok, reason, slot, warnings, ...}).
 func add_part(category: String, part_id: String) -> Dictionary:
-	var r := PartEdit.add(session, _catalog, category, part_id)
+	var r := _edit_result(Ops.run("add_part", op_ctx(), {"category": category, "part_id": part_id}))
 	if r["ok"]:
 		_sync()
 	return r
 
 
+## The operation context for this design: the live session + catalog + custom-parts file (see OpCtx, Ops).
+func op_ctx() -> OpCtx:
+	return OpCtx.for_session(session, _catalog, custom_parts_path)
+
+
+## An op's reply as PartEdit's own result ({ok, reason, slot, warnings, ...}), which the callers here read.
+func _edit_result(done: Dictionary) -> Dictionary:
+	return done.get("_raw", {"ok": false, "reason": String(done.get("error", "refused"))})
+
+
 ## Takes the part in `slot` ("battery", "battery#2") off, through PartEdit.
 func remove_slot(slot: String) -> Dictionary:
-	var r := PartEdit.remove(session, _catalog, slot)
+	var r := _edit_result(Ops.run("remove_part", op_ctx(), {"slot": slot}))
 	if r["ok"]:
 		_sync()
 		if not picks.addresses().has(selected):
@@ -2980,7 +2991,7 @@ func _remove(address: String) -> Dictionary:
 	var category := PartSnap.category_at(address)
 	if category == "":
 		return FrameTools.refuse("Nothing removable is there.")
-	var r := PartEdit.remove(session, _catalog, category)   # THE edit path: the MCP server calls the same function
+	var r := _edit_result(Ops.run("remove_part", op_ctx(), {"slot": category}))   # THE edit path: the MCP server runs the same op
 	if r["ok"]:
 		_sync()
 		if not picks.addresses().has(selected):
@@ -3235,6 +3246,6 @@ func refresh_charge_chip() -> void:
 
 
 func _on_chip_charged(id: String) -> void:
-	var charge := PackCharge.load_from(pack_charge_path)
-	charge.set_used_mah(id, 0.0)
-	charge.save(pack_charge_path)
+	var ctx := OpCtx.for_session(session, _catalog, custom_parts_path)
+	ctx.charge_path = pack_charge_path
+	Ops.run("set_pack_charge", ctx, {"part_id": id, "used_mah": 0.0})

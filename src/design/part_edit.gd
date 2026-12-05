@@ -31,16 +31,23 @@ static func _refuse(reason: String, slot: String = "") -> Dictionary:
 
 
 ## The result's warnings, read off the session's build AFTER the edit.
-static func _finish(session: DesignSession, catalog: PartsCatalog, slot: String, part_id: String, replaced: String) -> Dictionary:
+## `judged_entries`: the warnings PartSwap.judge already worked out on the trial of THIS exact selection (judge's
+## `_entries`); reused instead of building the aircraft and warning a second time (a UI click used to pay for that).
+static func _finish(session: DesignSession, catalog: PartsCatalog, slot: String, part_id: String, replaced: String, judged_entries: Variant = null) -> Dictionary:
 	var shown: Array = []
 	var problems: Array = []
-	var b := session.build(catalog)
-	if b != null:
-		for w in BuildWarning.by_severity(b.warnings()):
-			if w.severity != BuildWarning.Severity.CHARACTERISTIC:
-				shown.append(warning_view(w))
-			if PartSwap.HARD_IDS.has(w.id):
-				problems.append(warning_view(w))
+	var entries: Array = []
+	if judged_entries is Array:
+		entries = judged_entries
+	else:
+		var b := session.build(catalog)
+		if b != null:
+			entries = BuildWarning.by_severity(b.warnings())
+	for w in entries:
+		if w.severity != BuildWarning.Severity.CHARACTERISTIC:
+			shown.append(warning_view(w))
+		if PartSwap.HARD_IDS.has(w.id):
+			problems.append(warning_view(w))
 	return {"ok": true, "reason": "", "slot": slot, "part_id": part_id, "replaced": replaced,
 		"warnings": shown, "fit_problems": problems}
 
@@ -51,7 +58,7 @@ static func swap(session: DesignSession, catalog: PartsCatalog, slot: String, pa
 		var verdict := session.swap_frame(catalog, part_id)
 		if not verdict["ok"]:
 			return _refuse(String(verdict["reason"]), slot)
-		return _finish(session, catalog, slot, part_id, "")
+		return _finish(session, catalog, slot, part_id, "", verdict.get("_entries", null))
 	if not session.selection.has(slot) and not ProjectSchema.is_visual(slot):
 		return _refuse("%s is not a part of this drone." % slot, slot)
 	if part_id == "":
@@ -59,8 +66,12 @@ static func swap(session: DesignSession, catalog: PartsCatalog, slot: String, pa
 	var replaced := String(session.selection[slot])
 	var judged := session.swap(catalog, slot, part_id)
 	if not judged["ok"]:
-		return _refuse(String(judged["reason"]), slot)
-	return _finish(session, catalog, slot, part_id, replaced)
+		var refused := _refuse(String(judged["reason"]), slot)
+		refused["verdict"] = judged   # PartSwap's own verdict, for the UI callers that read it (in-process only)
+		return refused
+	var done := _finish(session, catalog, slot, part_id, replaced, judged.get("_entries", null))
+	done["verdict"] = judged
+	return done
 
 
 ## Fits `part_id` as one MORE of `category`: the primary slot if it is empty (a removed part goes back where it
@@ -94,7 +105,7 @@ static func add(session: DesignSession, catalog: PartsCatalog, category: String,
 		session.swap(catalog, slot, part_id)   # an emptied primary: one undo step, same as any swap
 	else:
 		session.add_slot(slot, part_id)
-	return _finish(session, catalog, slot, part_id, "")
+	return _finish(session, catalog, slot, part_id, "", judged.get("_entries", null))
 
 
 ## Takes the slot's part off: an extra instance is deleted, a primary is set to "" (a REQUIRED one too: the drone

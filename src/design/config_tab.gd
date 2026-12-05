@@ -101,7 +101,7 @@ func _make_panel() -> Control:
 func _edit(mutate: Callable) -> void:
 	var cfg := ds.session.config()
 	mutate.call(cfg)
-	ds.session.set_config(cfg)
+	Ops.run("set_config", ds.op_ctx(), {"config": cfg})
 
 
 func _sheet_name() -> String:
@@ -116,7 +116,9 @@ func _export_sheet() -> void:
 	DirAccess.make_dir_recursive_absolute(export_dir)
 	var date := Time.get_date_string_from_system()
 	var path := export_dir.path_join(ConfigSheet.default_path(_sheet_name(), date).get_file())
-	var landed := ConfigSheet.write(build, _sheet_name(), path, date)
+	var ctx := ds.op_ctx()
+	ctx.build = build
+	var landed: bool = Ops.run("export_config_sheet", ctx, {"path": path, "name": _sheet_name()})["ok"]
 	(panel as ConfigSheetPanel).show_result(ProjectSettings.globalize_path(path), landed)
 
 
@@ -124,8 +126,9 @@ func _on_tune_changed() -> void:
 	var build := ds.session.build(ds._catalog)
 	if build == null or _tunes == null or _tune == null:
 		return
-	_tunes.remember(build, _tune)
-	_tunes.save(tunes_path)
+	var ctx := ds.op_ctx()
+	ctx.tunes_path = tunes_path
+	Ops.run("set_tune", ctx, {"overrides": _tune.overrides_as_dictionary(), "fingerprint": build.fingerprint()})
 	refresh()
 
 

@@ -567,9 +567,9 @@ func fit_to_drone() -> bool:
 	var id := save()
 	if id == "":
 		return false
-	var verdict := session.swap(catalog, "propeller", id)
-	if not verdict["ok"]:
-		_set_status("Saved, not fitted: %s" % String(verdict.get("reason", "")), true)
+	var done := Ops.run("swap_part", OpCtx.for_session(session, catalog, store_path), {"category": "propeller", "part_id": id})
+	if not done["ok"]:
+		_set_status("Saved, not fitted: %s" % String(done.get("error", "")), true)
 		return false
 	_set_status("Fitted to this drone", false)
 	fitted.emit(id)
@@ -897,12 +897,12 @@ func copy_specs() -> String:
 
 ## Writes the same sheet to `path`. True when the file was written, and a failure is on the bar.
 func save_specs(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, catalog, false)
+	ctx.prop_shell = self   # the sheet of exactly this designer, motor and all
+	# The dialog only offers folders that exist; the op would make a missing one for an agent, so the room says no first.
+	if not DirAccess.dir_exists_absolute(path.get_base_dir()) or not Ops.run("export_prop_specs", ctx, {"document": doc.to_dictionary(), "path": path})["ok"]:
 		_set_status("Not saved: could not write that file.", true)
 		return false
-	f.store_string(PropSheet.to_text(self))
-	f.close()
 	return true
 
 
@@ -1002,25 +1002,20 @@ func save() -> String:
 
 ## A new prop from this one, never touching the one opened. With the name unchanged it is "<name> copy".
 func save_as() -> String:
-	var opened := CustomPropellers.load_from(store_path).get_record(part_id)
-	if not opened.is_empty() and doc.name == String(opened.get("name", "")):
-		doc.name = "%s copy" % doc.name
-		name_field.text = doc.name
-	return _write("")
+	return _write(part_id, true)
 
 
-func _write(previous_id: String) -> String:
-	var store := CustomPropellers.load_from(store_path)
-	var rec := flyable_record(previous_id)
-	rec["source"] = SOURCE_DRAWN_HUB_EST if hub_assumed else SOURCE_DRAWN
-	rec[CustomPropellers.DESIGN_KEY] = {"hub_g": hub_g, "hub_assumed": hub_assumed, "heavy_mg": structure.heavy_mg}
-	var id := store.put_record(rec, previous_id)
-	if id == "":
-		_set_status("Not saved: a prop needs a name." if doc.name.strip_edges() == "" else "Not saved: this prop was refused.", true)
+func _write(previous_id: String, as_copy := false) -> String:
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, store_path, null, false)
+	ctx.materials = materials
+	var done := Ops.run("save_prop", ctx, {"document": doc.to_dictionary(), "hub_g": hub_g, "hub_assumed": hub_assumed,
+		"heavy_mg": structure.heavy_mg, "part_id": previous_id, "as_copy": as_copy})
+	if not done["ok"]:
+		_set_status(String(done["error"]), true)
 		return ""
-	if not store.save(store_path):
-		_set_status("Not saved: could not write your parts file.", true)
-		return ""
+	var id := String(done["part_id"])
+	doc.name = String(done["name"])
+	name_field.text = doc.name
 	part_id = id
 	doc.id = id
 	_set_status("Saved", false)

@@ -39,12 +39,12 @@ func _load() -> void:
 
 
 func _on_document_changed(harness: Harness) -> void:
-	ds.session.set_harness_overrides(harness.overrides())
+	Ops.run("set_harness", ds.op_ctx(), {"overrides": harness.overrides()})
 
 
 func _on_offset(millimetres: float) -> void:
 	_tweaks.set_mm(AssemblyTweaks.BATTERY_OFFSET, millimetres)
-	ds.session.set_tweaks(_tweaks)
+	Ops.run("set_tweaks", ds.op_ctx(), {"tweaks": _tweaks.to_dict()})
 
 
 ## Something else changed the design (an undo, a swap): re-read it unless the room already shows it.

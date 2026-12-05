@@ -434,7 +434,13 @@ static func _array_or(document: Dictionary, key: String) -> Array:
 	return (value as Array).duplicate(true) if value is Array else []
 
 
+## Tests freeze the clock (tests/test_mcp_parity.gd) so two writes of the same edit are byte-identical.
+static var frozen_now_iso := ""
+
+
 static func _now_iso() -> String:
+	if frozen_now_iso != "":
+		return frozen_now_iso
 	return Time.get_datetime_string_from_system(true) + "Z"
 
 

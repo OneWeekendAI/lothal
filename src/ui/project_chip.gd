@@ -222,8 +222,9 @@ func submit_rename(new_name: String) -> String:
 	var trimmed := new_name.strip_edges()
 	if trimmed == "":
 		return "A drone needs a name."
-	project.name = trimmed
-	project.touch()
+	var done := Ops.run("rename_project", OpCtx.for_project(project), {"name": trimmed})
+	if not done["ok"]:
+		return String(done["error"])
 	refresh()
 	project_renamed.emit(trimmed)
 	return ""

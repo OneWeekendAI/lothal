@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 ## pack: the yardstick's is not the user's.
 func persist_pack_charge() -> void:
 	if pack_charge != null:
-		pack_charge.record_from(battery_id, bench.powertrain.battery)
+		OpsParts.record_run(pack_charge, battery_id, bench.powertrain.battery)
 
 
 ## The airframe under test, as a Build. Public because the bench is judged against the same analytic

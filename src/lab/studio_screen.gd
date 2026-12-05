@@ -498,9 +498,7 @@ func _load_selected_channels() -> void:
 		_channel_note.text = "Pick a channel."
 		return
 
-	var request := PackedStringArray([TIME_COLUMN])
-	request.append_array(picked)
-	var result: Dictionary = LogReader.read_columns(library.path_of(selected_id), request)
+	var result: Dictionary = LogViews.channels(library.path_of(selected_id), picked)
 
 	if not bool(result.get("ok", false)):
 		_trace.clear()
@@ -999,7 +997,9 @@ func select(id: String) -> bool:
 func delete_selected() -> bool:
 	if selected_id.is_empty():
 		return false
-	if not library.remove(selected_id):
+	var ctx := OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false)
+	ctx.flight_logs = library
+	if not Ops.run("delete_flight_log", ctx, {"id": selected_id})["ok"]:
 		return false
 	selected_id = ""
 	render()

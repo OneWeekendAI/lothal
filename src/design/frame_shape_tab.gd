@@ -84,7 +84,7 @@ func flush() -> bool:
 	if not _dirty or not seam_live or workbench.editor.document == null:
 		return false
 	_dirty = false
-	var ok := ds.session.adopt_frame_document(workbench.editor.document.to_dictionary(), not _undo_pushed)
+	var ok := bool(Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": workbench.editor.document.to_dictionary(), "push_undo": not _undo_pushed})["ok"])
 	if ok:
 		_undo_pushed = true
 		adopted += 1

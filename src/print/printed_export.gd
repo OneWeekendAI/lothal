@@ -45,10 +45,10 @@ static func export_all(build: Build, export_dir: String,
 	return {"written": written, "refused": refused, "summary": summary_text(written, refused)}
 
 
-## Exports ONE part — the loop body `export_all` runs per row, and Reprint's whole job (PR7). Returns
+## Exports ONE part (`append_record` false: the member is stored but the caller keeps the record) — the loop body `export_all` runs per row, and Reprint's whole job (PR7). Returns
 ## `{"ok", "reason", "record"}`; a refusal writes nothing and records nothing.
 static func export_part(build: Build, part_id: String, export_dir: String,
-		container: ProjectContainer) -> Dictionary:
+		container: ProjectContainer, append_record := true) -> Dictionary:
 	DirAccess.make_dir_recursive_absolute(export_dir)
 	var solid := PrintedParts.solid_for(build, part_id)
 	if not bool(solid["ok"]):
@@ -68,7 +68,7 @@ static func export_part(build: Build, part_id: String, export_dir: String,
 	var record := {
 		"part": String(solid["part"]),
 		"file": "printed/%s-%s.stl" % [solid_name, sha.substr(0, 8)],
-		"printed_at": Time.get_datetime_string_from_system(true) + "Z",
+		"printed_at": Project._now_iso(),   # the project clock (tests freeze it)
 		"generator": String(solid["generator"]),
 		"geometry_sha256": sha,
 		"material": PrintSettings.material(build.printing),
@@ -83,7 +83,8 @@ static func export_part(build: Build, part_id: String, export_dir: String,
 	record.merge(solid.get("inputs", {}), false)
 	if container != null:
 		container.set_member_bytes(String(record["file"]), text.to_utf8_buffer())
-		container.project.print_records.append(record)
+		if append_record:   # the command layer keeps the record on its DesignSession instead and copies it back
+			container.project.print_records.append(record)
 	return {"ok": true, "reason": "", "record": record}
 
 

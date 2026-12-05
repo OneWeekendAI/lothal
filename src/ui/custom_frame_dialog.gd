@@ -112,20 +112,18 @@ func problems() -> Array[String]:
 ## have another Lothal window open or may have hand-edited the file, and holding a stale copy is
 ## how one of the two silently loses the other's frame.
 func submit() -> Array[String]:
-	var document := CustomFrames.load_from()
 	var record := CustomFrames.make_record(
 		_name.text.strip_edges(), _mass.value, _arm.value, _prop.value,
 		_motor_mount.text.strip_edges(), _stack_mount.text.strip_edges(),
 		CustomFrames.MATERIALS[_material.selected], _source.text.strip_edges())
 
-	_last_problems = document.add(record)
+	_last_problems = OpsCustom.submit("frame", record, CustomParts.SAVE_PATH)
 	if not _last_problems.is_empty():
 		_problems.text = "\n".join(_last_problems)
 		_problems.visible = true
 		return _last_problems
 
 	_problems.visible = false
-	document.save()
 	frame_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems

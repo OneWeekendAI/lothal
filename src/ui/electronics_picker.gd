@@ -351,7 +351,5 @@ func _delete_selected() -> void:
 	var part_id := selected_id(category) if category != "" else ""
 	if not PartsCatalog.is_custom(part_id):
 		return
-	var document := CustomComponentDialog.document_for(category)
-	if document != null and document.remove(part_id):
-		document.save()
+	if CustomComponentDialog.document_for(category) != null and bool(Ops.run("delete_custom_part", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false), {"category": category, "part_id": part_id})["ok"]):
 		custom_components_changed.emit()

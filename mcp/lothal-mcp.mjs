@@ -31,6 +31,13 @@ const TOOLS = [
   ["apply_suggestion", "Make a suggestion (its id from suggest) through the same undoable PartEdit path as the app's Make it work. Needs the revision the list was made at; result.applied.matches_preview confirms the preview was what happened.", obj({ project, revision, suggestion: S }, ["project", "revision", "suggestion"])],
   ["get_results", "AUW, thrust:weight, hover, flight time, top speed, can_hover and the warnings exactly as the app shows them.", obj({ project }, ["project"])],
   ["run_check", "Check a copy of the project at a payload mass and/or altitude, optionally with a short hover sim (hover_seconds). Writes nothing.", obj({ project, payload_mass_g: N, altitude_m: N, temperature_c: N, hover_seconds: N }, ["project"])],
+  // ---- the command layer: every operation in one registry (src/command/), the same one the app's UI runs ----
+  ["list_operations", "List every registered operation (name, area, kind, description) and the available room/sheet/curve readers. area filters. Operations not wrapped as a named tool are run with run_operation.", obj({ area: S })],
+  ["describe_operation", "One operation's argument schema (types, required, enums) and what the envelope needs: `project` for ones that act on a project, `revision` for ones that change it.", obj({ name: S }, ["name"])],
+  ["run_operation", "Run ANY registered operation by name with its args. A project-changing op needs project + revision (as for the named write tools); the reply carries the new revision, the project summary and results. Args are checked against the op's schema.", obj({ name: S, args: { type: "object", description: "the operation's own arguments (see describe_operation)" }, project, revision }, ["name"])],
+  ["get_room_results", "The figures a room shows for a project (same function the room reads). Unknown rooms list the known ones.", obj({ project, room: S, args: { type: "object" } }, ["project", "room"])],
+  ["get_sheet", "A text sheet the app shows or exports (build sheet, specs...) for a project.", obj({ project, kind: S, args: { type: "object" } }, ["project", "kind"])],
+  ["get_curves", "Curve data a room plots (e.g. thrust, aero) for a project.", obj({ project, kind: S, args: { type: "object" } }, ["project", "kind"])],
 ].map(([name, description, inputSchema]) => ({ name, description, inputSchema }));
 
 // ---- bridge ----

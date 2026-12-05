@@ -61,7 +61,5 @@ func _delete_selected() -> void:
 	var part_id := str(selected_part().get("part_id", ""))
 	if not PartsCatalog.is_custom(part_id):
 		return
-	var document := CustomFlightControllers.load_from()
-	if document.remove(part_id):
-		document.save()
+	if bool(Ops.run("delete_custom_part", OpCtx.for_file("", ProjectLibrary.root, CustomParts.SAVE_PATH, null, false), {"category": "flight_controller", "part_id": part_id})["ok"]):
 		custom_flight_controllers_changed.emit()

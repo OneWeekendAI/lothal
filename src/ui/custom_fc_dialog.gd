@@ -238,7 +238,6 @@ func problems() -> Array[String]:
 ## otherwise — which is how a board on an unlisted IMU keeps the part number in its record instead
 ## of an empty string, and how the refusal can name the part when no density came with it.
 func submit() -> Array[String]:
-	var document := CustomFlightControllers.load_from()
 	var processor_index := _processor.selected
 	var imu := _selected_imu()
 	if imu == "" and _imu.selected >= 0:
@@ -251,14 +250,13 @@ func submit() -> Array[String]:
 		int(_loop_rate.value), _source.text.strip_edges(),
 		_density_or_nan(), _bias_or_nan())
 
-	_last_problems = document.add(record)
+	_last_problems = OpsCustom.submit("flight_controller", record, CustomParts.SAVE_PATH)
 	if not _last_problems.is_empty():
 		_problems.text = "\n".join(_last_problems)
 		_problems.visible = true
 		return _last_problems
 
 	_problems.visible = false
-	document.save()
 	fc_saved.emit(str(record["part_id"]))
 	hide()
 	return _last_problems

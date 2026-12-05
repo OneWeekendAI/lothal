@@ -406,14 +406,31 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 	_open(document, "The fitted %s. Your edits fly." % document.name)
 
 
+## One frame edit through the command layer (the same ops MCP runs) on the OPEN document, in place; the room keeps its
+## own undo (`editor.history`) and its own Save.
+func _run_op(op_name: String, args: Dictionary = {}) -> Dictionary:
+	var ctx := OpCtx.for_session(null, catalog)
+	ctx.frame_doc = editor.document
+	ctx.frame_persist = false
+	return Ops.run(op_name, ctx, args)
+
+
+## A new document from the command layer (not saved: the room holds it until Save).
+func _new_document(args: Dictionary) -> AirframeDocument:
+	var ctx := OpCtx.for_session(null, catalog)
+	ctx.frame_persist = false
+	var made := Ops.run("frame_new", ctx, args)
+	return made["_document"] if made["ok"] else null
+
+
 func _on_new() -> void:
-	_open(FrameEdits.new_frame("Untitled frame"),
+	_open(_new_document({}),
 		"New frame. Pick a layout on the left, or add a plate.")
 
 
 func _on_layout_chosen(layout_id: String) -> void:
 	var entry := FrameLayouts.template(layout_id)
-	_open(FrameLayouts.build(layout_id),
+	_open(_new_document({"layout": layout_id}),
 		"%s — %d arms, %d motors. Size it on the right." % [
 			str(entry.get("name", layout_id)), (entry.get("arms", []) as Array).size(),
 			(entry.get("arms", []) as Array).size() * int(entry.get("motors_per_arm", 1))])
@@ -477,7 +494,7 @@ func _on_open_chosen(id: int) -> void:
 func _on_save() -> void:
 	if editor.document == null:
 		return
-	if FrameLibrary.save(editor.document):
+	if bool(_run_op("frame_save")["ok"]):
 		shelf.refresh_saved()
 		_set_status("Saved %s." % editor.document.name)
 	else:
@@ -525,7 +542,8 @@ func _on_export_chosen(id: int) -> void:
 		path = "%s/%s-cut.svg" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
 	if str(spec["extension"]) == "html":
 		path = "%s/%s-build-sheet.html" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
-	if not FrameExport.write(editor.document, path, str(spec["layout"])):
+	var done := _run_op("export_frame", {"path": path, "layout": str(spec["layout"])})
+	if not done["ok"]:
 		_set_status("COULD NOT WRITE %s." % path)
 		return
 	_set_status("Wrote %s — %s" % [ProjectSettings.globalize_path(path), str(spec["label"])])
@@ -538,16 +556,14 @@ func _on_export_chosen(id: int) -> void:
 func _export_parts() -> void:
 	var base := _safe_file_name(editor.document.name)
 	var directory := "%s/%s-parts" % [EXPORT_DIRECTORY, base]
-	var results := FrameExport.write_parts(editor.document, directory, base)
-	var refused := PackedStringArray()
-	for entry in results:
-		if not bool(entry["ok"]):
-			refused.append(str(entry["reason"]))
-	if not refused.is_empty():
-		_set_status("REFUSED %d of %d parts: %s" % [refused.size(), results.size(),
-			"; ".join(refused)])
+	var done := _run_op("export_frame_parts", {"dir": directory, "base_name": base})
+	if not done["ok"]:
+		_set_status(String(done["error"]))
+	elif not (done["refused"] as Array).is_empty():
+		_set_status("REFUSED %d of %d parts: %s" % [(done["refused"] as Array).size(), int(done["parts"]),
+			"; ".join(PackedStringArray(done["refused"]))])
 	else:
-		_set_status("Wrote %d printable parts to %s" % [results.size(),
+		_set_status("Wrote %d printable parts to %s" % [int(done["parts"]),
 			ProjectSettings.globalize_path(directory)])
 	if open_in_desktop:
 		OS.shell_open(ProjectSettings.globalize_path(directory))
@@ -558,7 +574,7 @@ func set_cutting_bit(diameter_mm: float) -> bool:
 	if editor.document == null or diameter_mm <= 0.0:
 		return false
 	editor.history.record(editor.document)
-	FrameEdits.set_cutting_bit(editor.document, diameter_mm)
+	_run_op("frame_set_cutting_bit", {"diameter_mm": diameter_mm})
 	_on_document_edited(editor.document)
 	_set_status("Cutting bit set to %.2f mm — the corner and gap checks now assume it." % diameter_mm)
 	return true
@@ -570,18 +586,13 @@ func set_cutting_bit(diameter_mm: float) -> bool:
 func round_tight_corners() -> int:
 	if editor.document == null:
 		return 0
-	var probe := AirframeDocument.from_dictionary(editor.document.to_dictionary())
-	var would := 0
-	for index in probe.plates.size():
-		would += FrameEdits.round_tight_corners(probe, index)
-	if would == 0:
-		_set_status("No inside corner is tighter than the %.2f mm bit." % editor.document.cutting_bit_mm)
+	var before := editor.document.to_dictionary()
+	var done := _run_op("frame_round_corners")
+	if not done["ok"]:
+		_set_status(String(done["error"]))
 		return 0
-	editor.history.record(editor.document)
-	var rounded := 0
-	for index in editor.document.plates.size():
-		rounded += FrameEdits.round_tight_corners(editor.document, index)
-	mark_hand_edited()
+	var rounded := int(done["rounded"])
+	editor.history.record(AirframeDocument.from_dictionary(before))
 	_on_document_edited(editor.document)
 	_set_status("Rounded %d inside corner%s to %.2f mm." % [rounded, "" if rounded == 1 else "s",
 		editor.document.cutting_bit_mm * 0.5])
@@ -598,8 +609,7 @@ func toggle_countersinks() -> int:
 	var plate: Dictionary = editor.document.plates[_selected_plate]
 	var any := not (plate.get(AirframeDocument.PLATE_COUNTERSUNK_HOLES, []) as Array).is_empty()
 	editor.history.record(editor.document)
-	var changed := FrameEdits.set_plate_screw_holes_countersunk(editor.document, _selected_plate,
-		not any)
+	var changed := int(_run_op("frame_toggle_countersinks", {"plate": _selected_plate})["changed"])
 	_on_document_edited(editor.document)
 	_set_status("%s %d screw hole%s on this plate — marked on the DXF's _COUNTERSINK layer." % [
 		"Cleared the countersink on" if any else "Countersunk", changed, "" if changed == 1 else "s"])
@@ -658,27 +668,24 @@ func _on_import() -> void:
 ## only once the read has already succeeded, so a refused import cannot leave an undo step that
 ## undoes nothing.
 func import_file(path: String) -> bool:
-	var result := FrameImport.read_file(path)
-	if str(result["error"]) != "":
-		_set_status(str(result["error"]))
-		return false
-
 	if editor.document == null:
-		_open(FrameEdits.new_frame(path.get_file().get_basename()), "")
-	editor.history.record(editor.document)
-	var added := FrameImport.into_document(editor.document, result["loops"])
-	if int(added["count"]) == 0:
-		_set_status("Nothing in %s was a closed outline big enough to be a part." % path.get_file())
+		_open(_new_document({"name": path.get_file().get_basename()}), "")
+	var before := editor.document.to_dictionary()
+	var added := _run_op("frame_import", {"path": path})
+	if not added["ok"]:
+		_set_status(String(added["error"]))
 		return false
+	editor.history.record(AirframeDocument.from_dictionary(before))
 
-	_select(int(added["first_index"]))
+	_select(int(added["first_plate"]))
 	# An imported outline is a drawing, whatever the frame was before it: the layout sliders cannot
 	# regenerate a shape somebody drew elsewhere, and leaving them live would let one drag throw the
-	# imported geometry away.
-	mark_hand_edited()
+	# imported geometry away (the op clears the generated tag).
 	_on_document_edited(editor.document)
 	editor.fit_to_document()
-	var span: Vector2 = added["span_mm"]
+	var result := {"note": added["note"]}
+	added["count"] = added["imported"]
+	var span := Vector2(added["span_mm"][0], added["span_mm"][1])
 	# The SPAN IS IN THE MESSAGE, always. It is the one number that catches a unit mistake, and a
 	# builder who sees 118 mm where they drew 90 knows in a second — which is the whole reason
 	# `FrameImport` reports what it assumed rather than assuming quietly.
@@ -706,7 +713,7 @@ func _on_print() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(EXPORT_DIRECTORY)
 	var path := "%s/%s.svg" % [EXPORT_DIRECTORY, _safe_file_name(editor.document.name)]
-	if not FrameExport.write(editor.document, path, FrameExport.LAYOUT_ASSEMBLY):
+	if not _run_op("export_frame", {"path": path, "layout": FrameExport.LAYOUT_ASSEMBLY})["ok"]:
 		_set_status("COULD NOT WRITE %s." % path)
 		return
 	var absolute := ProjectSettings.globalize_path(path)
@@ -722,9 +729,7 @@ func _on_print() -> void:
 
 func _on_add_plate() -> void:
 	editor.history.record(editor.document)
-	var index := FrameEdits.add_rectangle(editor.document, Vector2.ZERO,
-		NEW_PLATE_MM, NEW_PLATE_MM, FrameEdits.DEFAULT_PLATE_THICKNESS_MM, 0.0,
-		AirframeDocument.ROLE_BOTTOM)
+	var index := int(_run_op("frame_add_plate")["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
 	_set_status("Added a %.0f mm plate. Size it on the right, or drag its corners." % NEW_PLATE_MM)
@@ -734,8 +739,7 @@ func _on_add_arm() -> void:
 	editor.history.record(editor.document)
 	# Added on the 45 degree diagonal, which is where the first arm of an X goes, and then mirrored.
 	# Starting anywhere else would make the common case two steps.
-	var index := FrameEdits.add_arm(editor.document, 45.0, NEW_ARM_LENGTH_MM,
-		NEW_ARM_ROOT_MM, NEW_ARM_TIP_MM, FrameEdits.DEFAULT_ARM_THICKNESS_MM)
+	var index := int(_run_op("frame_add_arm")["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
 	_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
@@ -752,16 +756,11 @@ func _on_add_hardware() -> void:
 	if editor.document == null:
 		return
 	editor.history.record(editor.document)
-	var at := Vector2.ZERO
-	var base_z := 0.0
-	var thickness := FrameEdits.DEFAULT_PLATE_THICKNESS_MM
-	if _selected_plate >= 0:
-		var plate: Dictionary = editor.document.plates[_selected_plate]
-		at = PolygonProps.centroid(AirframeDocument.plate_outline(plate))
-		base_z = AirframeDocument.plate_z_mm(plate)
-		thickness = AirframeDocument.plate_thickness_mm(plate)
 	var length := float(FrameLayouts.DEFAULTS["standoff_len_mm"])
-	if FrameEdits.add_hardware(editor.document, at, length, base_z, thickness) < 0:
+	var args := {}
+	if _selected_plate >= 0:
+		args["plate"] = _selected_plate
+	if not _run_op("frame_add_hardware", args)["ok"]:
 		_set_status("Could not add hardware to this frame.")
 		return
 	_on_document_edited(editor.document)
@@ -783,22 +782,12 @@ func _on_add_motor_mount() -> void:
 		# why presses it three more times.
 		_set_status("Select the plate the motor bolts to first.")
 		return
-	var plate: Dictionary = editor.document.plates[_selected_plate]
-	var centre := PolygonProps.centroid(AirframeDocument.plate_outline(plate))
-	var angle := 0.0
-	var tip := AirframeDocument.point_of(plate.get("tip_point", [INF, INF]))
-	if is_finite(tip.x):
-		var root := AirframeDocument.point_of(plate.get("root_point", [0.0, 0.0]))
-		centre = tip
-		angle = rad_to_deg((tip - root).angle())
-
 	editor.history.record(editor.document)
 	var pitch := float(FrameLayouts.DEFAULTS["motor_pitch_mm"])
-	var motor := FrameEdits.add_motor_mount(editor.document, _selected_plate, centre, pitch, angle)
-	if motor < 0:
-		_set_status("A %.0f mm bolt pattern does not fit inside that plate." % pitch)
+	var done := _run_op("frame_add_motor_mount", {"plate": _selected_plate})
+	if not done["ok"]:
+		_set_status(String(done["error"]))
 		return
-	mark_hand_edited()
 	_on_document_edited(editor.document)
 	var balance := FrameEdits.spin_balance(editor.document)
 	_set_status("Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
@@ -849,8 +838,7 @@ func add_stack_mount(pattern: String) -> bool:
 		_set_status("A %s stack pattern does not fit inside that plate." % label)
 		return false
 	editor.history.record(editor.document)
-	FrameEdits.add_stack_mount(editor.document, _selected_plate, centre, pattern)
-	mark_hand_edited()
+	_run_op("frame_add_stack_mount", {"plate": _selected_plate, "pattern": pattern})
 	_on_document_edited(editor.document)
 	var spec := AirframeDocument.stack_mount_spec(pattern)
 	_set_status("Cut a %s stack mount: four %s mm holes, checked for edge distance." % [
@@ -877,10 +865,10 @@ func add_camera_cage(size_id: String) -> bool:
 		_set_status("No camera class called %s." % size_id)
 		return false
 	editor.history.record(editor.document)
-	var added := FrameEdits.add_camera_cage(editor.document, width)
-	if added.is_empty():
+	var done := _run_op("frame_add_camera_cage", {"size": size_id})
+	if not done["ok"]:
 		return false
-	mark_hand_edited()
+	var added: Array = done["plates_added"]
 	_select(int(added[0]))
 	_on_document_edited(editor.document)
 	_set_status("Added a camera cage for a %s mm camera: two upright side plates %s mm apart, M2 pivot and a %d–%d° tilt slot." % [
@@ -897,10 +885,7 @@ func _on_duplicate_plate() -> void:
 	if _selected_plate < 0 or editor.document == null:
 		return
 	editor.history.record(editor.document)
-	var copy: Dictionary = (editor.document.plates[_selected_plate] as Dictionary).duplicate(true)
-	editor.document.plates.append(copy)
-	var index := editor.document.plates.size() - 1
-	FrameEdits.move_plate(editor.document, index, Vector2(NEW_PLATE_MM * 0.25, NEW_PLATE_MM * 0.25))
+	var index := int(_run_op("frame_duplicate_plate", {"plate": _selected_plate})["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
 	_set_status("Copied the plate. Drag it, or set its height on the right.")
@@ -917,11 +902,7 @@ func _on_replicate() -> void:
 		_set_status("Select an arm first, then mirror it.")
 		return
 	editor.history.record(editor.document)
-	var count := 4
-	var entry := FrameLayouts.template(FrameLayouts.layout_id_of(editor.document))
-	if not entry.is_empty():
-		count = (entry["arms"] as Array).size()
-	FrameEdits.replicate_radially(editor.document, _selected_plate, count)
+	var count := int(_run_op("frame_replicate_arm", {"plate": _selected_plate})["count"])
 	_on_document_edited(editor.document)
 	_set_status("Repeated %d ways around the origin." % count)
 
@@ -935,14 +916,7 @@ func _on_delete() -> void:
 	if _selected_plate < 0 or editor.document == null:
 		return
 	editor.history.record(editor.document)
-	var plate: Dictionary = editor.document.plates[_selected_plate]
-	var tip := AirframeDocument.point_of(plate.get("tip_point", [INF, INF]))
-	if is_finite(tip.x):
-		for index in range(editor.document.motors.size() - 1, -1, -1):
-			var motor: Dictionary = editor.document.motors[index]
-			if AirframeDocument.point_of(motor.get("position_mm", [0, 0])).distance_to(tip) < 0.001:
-				editor.document.motors.remove_at(index)
-	editor.document.plates.remove_at(_selected_plate)
+	_run_op("frame_delete_plate", {"plate": _selected_plate})
 	_select(-1)
 	_on_document_edited(editor.document)
 	_set_status("Deleted a plate.")
@@ -999,10 +973,10 @@ func _on_3d_drag(plate_index: int, delta_mm: Vector2, delta_z_mm: float) -> void
 		return
 	if not is_zero_approx(delta_z_mm):
 		var plate: Dictionary = editor.document.plates[plate_index]
-		FrameEdits.set_plate_z(editor.document, plate_index,
-			AirframeDocument.plate_z_mm(plate) + delta_z_mm)
+		OpsFrame.run_live("frame_set_plate_height", editor.document, {"plate": plate_index,
+			"z_mm": AirframeDocument.plate_z_mm(plate) + delta_z_mm})
 	if delta_mm != Vector2.ZERO:
-		FrameEdits.move_plate(editor.document, plate_index, delta_mm)
+		OpsFrame.run_live("frame_move_plate", editor.document, {"plate": plate_index, "dx_mm": delta_mm.x, "dy_mm": delta_mm.y})
 	mark_hand_edited()
 	_on_document_edited(editor.document)
 

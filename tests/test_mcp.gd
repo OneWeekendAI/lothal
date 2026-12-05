@@ -192,10 +192,110 @@ static func run() -> Array:
 	r.append(TestResult.new("delete_project: the file moves to the trash and the path is returned",
 		gone["ok"] and not FileAccess.file_exists(path) and FileAccess.file_exists(String(gone["result"]["trash_path"])), str(gone.get("error", ""))))
 	r.append(TestResult.new("unknown tool is an error, not a crash", not _call(core, "no_such_tool")["ok"], ""))
+	r.append_array(_life_cases(core, SCRATCH + "/builds", parts))
 
 	_clean()
 	ProjectLibrary.root = saved_root
 	return r
+
+
+## Area A1: undo history across calls, the trash, duplicate, versions, frame swap, all through the server.
+static func _life_cases(core: McpCore, builds: String, parts: String) -> Array:
+	var r: Array = []
+	var made := _call(core, "create_project", {"name": "Life A"})
+	var id: String = made["result"]["id"]
+	var path: String = made["result"]["path"]
+	var motor0 := String(ProjectContainer.open(path).project.parts["motor"])
+	var alt := ""
+	for p in _call(core, "list_parts", {"category": "motor", "limit": 50})["result"]["parts"]:
+		if String(p["part_id"]) != motor0:
+			alt = String(p["part_id"])
+			break
+	var no_hist := _call(core, "run_operation", {"name": "undo", "project": id, "revision": _rev(made)})
+	r.append(TestResult.new("undo: a fresh file has no history and says why", not no_hist["ok"] and String(no_hist.get("error", "")).contains("nothing to undo") and String(no_hist["error"]).contains("this server"), str(no_hist.get("error", ""))))
+	var swapped := _call(core, "swap_part", {"project": id, "revision": _rev(made), "category": "motor", "part_id": alt})
+	var undone := _call(core, "run_operation", {"name": "undo", "project": id, "revision": _rev(swapped)})
+	r.append(TestResult.new("undo: the next call steps back what the previous call swapped (history kept between calls)",
+		undone["ok"] and ProjectContainer.open(path).project.parts["motor"] == motor0 and (undone.get("result", {}) as Dictionary).get("can_redo", false) == true, str(undone.get("error", ""))))
+	var redone := _call(core, "run_operation", {"name": "redo", "project": id, "revision": _rev(undone)})
+	r.append(TestResult.new("redo: re-applies it", redone["ok"] and ProjectContainer.open(path).project.parts["motor"] == alt, str(redone.get("error", ""))))
+	var again := _call(core, "run_operation", {"name": "redo", "project": id, "revision": _rev(redone)})
+	r.append(TestResult.new("redo: with nothing undone is refused", not again["ok"], ""))
+	# The file moves under the server (the app saved, or another process): the history must not be applied to it.
+	var moved := _call(core, "rename_project", {"project": id, "revision": _rev(redone), "name": "Life A renamed"})
+	var kept := _call(core, "run_operation", {"name": "undo", "project": id, "revision": _rev(moved)})
+	r.append(TestResult.new("undo: rename_project keeps the history (it does not touch the design)", kept["ok"], str(kept.get("error", ""))))
+	var outside := ProjectContainer.open(path)
+	outside.project.name = "Edited outside"
+	outside.write()
+	var after_outside := _call(core, "run_operation", {"name": "undo", "project": id, "revision": OpCtx.revision_of(path)})
+	r.append(TestResult.new("undo: refused once the file changed under the server, with the reason",
+		not after_outside["ok"] and String(after_outside.get("error", "")).contains("changed"), str(after_outside.get("error", ""))))
+	var restarted := McpCore.new(builds, parts)
+	var s2 := _call(restarted, "swap_part", {"project": id, "revision": OpCtx.revision_of(path), "category": "motor", "part_id": motor0})
+	var restarted2 := McpCore.new(builds, parts)
+	var after_restart := _call(restarted2, "run_operation", {"name": "undo", "project": id, "revision": _rev(s2)})
+	r.append(TestResult.new("undo: a restarted server has no history and refuses", s2["ok"] and not after_restart["ok"], str(after_restart.get("error", ""))))
+
+	# duplicate, versions
+	var dup := _call(core, "run_operation", {"name": "duplicate_project", "project": id})
+	r.append(TestResult.new("duplicate_project: a new file, named '<name> copy', the original untouched",
+		dup["ok"] and FileAccess.file_exists(String(dup["result"]["path"])) and String(dup["result"]["name"]).ends_with(" copy") and dup["result"]["id"] != id, str(dup.get("error", ""))))
+	var ver := _call(core, "run_operation", {"name": "save_version", "project": id, "revision": OpCtx.revision_of(path), "args": {"label": "before"}})
+	var vid := String(ver["result"]["version"]["version_id"]) if ver["ok"] else ""
+	var swapped2 := _call(core, "swap_part", {"project": id, "revision": _rev(ver), "category": "motor", "part_id": alt})
+	var back := _call(core, "run_operation", {"name": "restore_version", "project": id, "revision": _rev(swapped2), "args": {"version_id": vid}})
+	r.append(TestResult.new("save_version / restore_version: the named version brings the parts back",
+		ver["ok"] and back["ok"] and ProjectContainer.open(path).project.parts["motor"] == motor0 and ProjectContainer.open(path).project.versions.size() == 1, str(back.get("error", ""))))
+
+	# frame swap
+	var frames: Array = _call(core, "list_parts", {"category": "frame", "limit": 50})["result"]["parts"]
+	var frame0 := String(ProjectContainer.open(path).project.parts["frame"])
+	var other_frame := ""
+	for f in frames:
+		if String(f["part_id"]) != frame0:
+			other_frame = String(f["part_id"])
+			break
+	var fs := _call(core, "run_operation", {"name": "swap_frame", "project": id, "revision": OpCtx.revision_of(path), "args": {"frame_id": other_frame}})
+	r.append(TestResult.new("swap_frame: the frame is replaced and the reply says whether edits were dropped",
+		fs["ok"] and ProjectContainer.open(path).project.parts["frame"] == other_frame and (fs["result"]["swap"] as Dictionary).has("dropped_edits"), str(fs.get("error", ""))))
+	var fu := _call(core, "run_operation", {"name": "undo", "project": id, "revision": _rev(fs)})
+	r.append(TestResult.new("swap_frame: undo puts the old frame back", fu["ok"] and ProjectContainer.open(path).project.parts["frame"] == frame0, str(fu.get("error", ""))))
+	var nof := _call(core, "run_operation", {"name": "swap_frame", "project": id, "revision": _rev(fu), "args": {"frame_id": "no_such_frame"}})
+	r.append(TestResult.new("swap_frame: an unknown frame is refused", not nof["ok"], ""))
+
+	# the trash
+	var gone := _call(core, "delete_project", {"project": id, "revision": OpCtx.revision_of(path)})
+	var listed := _call(core, "run_operation", {"name": "list_trash"})
+	var trashed_file := ""
+	for row in listed["result"]["trashed"]:
+		if String(row["file"]).begins_with(id):
+			trashed_file = String(row["file"])
+	r.append(TestResult.new("list_trash: the deleted project is listed", gone["ok"] and trashed_file != "", str(listed.get("result", ""))))
+	var escape := _call(core, "run_operation", {"name": "restore_project", "args": {"file": "../" + trashed_file}})
+	r.append(TestResult.new("restore_project: a path outside the trash is refused", not escape["ok"], ""))
+	var back_up := _call(core, "run_operation", {"name": "restore_project", "args": {"file": trashed_file}})
+	r.append(TestResult.new("restore_project: the project is back, listed no more in the trash",
+		back_up["ok"] and FileAccess.file_exists(path) and not FileAccess.file_exists(builds + "/trash/" + trashed_file), str(back_up.get("error", ""))))
+	_call(core, "delete_project", {"project": id, "revision": OpCtx.revision_of(path)})
+	var purged := _call(core, "run_operation", {"name": "purge_trashed", "args": {"file": trashed_file}})
+	r.append(TestResult.new("purge_trashed: gone for good", purged["ok"] and not FileAccess.file_exists(builds + "/trash/" + trashed_file), str(purged.get("error", ""))))
+	var emptied := _call(core, "run_operation", {"name": "empty_trash"})
+	r.append(TestResult.new("empty_trash: the trash is empty after", emptied["ok"] and _call(core, "run_operation", {"name": "list_trash"})["result"]["trashed"].is_empty(), str(emptied.get("error", ""))))
+
+	# a design file at an agent-given path
+	var design_path := ProjectSettings.globalize_path(SCRATCH) + "/exports/mine.lothaldesign"
+	var q := _call(core, "create_project", {"name": "Life B", "drone_class": "five_inch"})
+	var sd := _call(core, "run_operation", {"name": "save_design", "project": q["result"]["id"], "args": {"name": "mine", "path": design_path}})
+	var loaded := DesignFile.load_file(design_path, PartsCatalog.load_default())
+	r.append(TestResult.new("save_design: writes a readable design file at the given path",
+		sd["ok"] and loaded["ok"], "%s %s" % [sd.get("error", ""), loaded["reason"]]))
+	return r
+
+
+## A reply's revision, "" when it carries none (a failed call must fail its own result, not crash the suite).
+static func _rev(reply: Dictionary) -> String:
+	return String((reply.get("result", {}) as Dictionary).get("revision", ""))
 
 
 static func _call(core: McpCore, tool_name: String, args: Dictionary = {}) -> Dictionary:

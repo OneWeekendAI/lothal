@@ -698,9 +698,9 @@ func request_rename(path: String, drone_name: String) -> void:
 func submit_rename() -> String:
 	if _rename_path == "":
 		return "No drone chosen."
-	var problem := ProjectLibrary.rename(_rename_path, _rename_field.text, custom_parts_path)
-	if problem != "":
-		return problem
+	var done := Ops.run_on_file("rename_project", OpCtx.for_file(_rename_path, ProjectLibrary.root, custom_parts_path), {"name": _rename_field.text})
+	if not done["ok"]:
+		return String(done["error"])
 	var path := _rename_path
 	_rename_path = ""
 	project_renamed.emit(path, _rename_field.text.strip_edges())
@@ -747,7 +747,7 @@ func _on_delete_confirmed() -> void:
 	var paths := _pending_paths
 	_pending_paths = []
 	for path in paths:
-		ProjectLibrary.delete(str(path))  # a move into the trash folder, never an unlink
+		Ops.run_on_file("delete_project", OpCtx.for_file(str(path), ProjectLibrary.root, custom_parts_path, null, false))  # a move into the trash folder, never an unlink
 		selected.erase(path)
 		project_deleted.emit(str(path))
 	if not paths.is_empty():

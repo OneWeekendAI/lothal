@@ -236,8 +236,8 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 		Drag.PLATE:
 			# Plate drags are snapped by their DELTA rather than by their position, so a plate whose
 			# corners are off-grid keeps its shape instead of being quantised corner by corner.
-			FrameEdits.move_plate(document, selected_plate,
-				FrameEdits.snap(delta * transform.mm_per_pixel(), _active_snap(event.ctrl_pressed)))
+			var moved := FrameEdits.snap(delta * transform.mm_per_pixel(), _active_snap(event.ctrl_pressed))
+			OpsFrame.run_live("frame_move_plate", document, {"plate": selected_plate, "dx_mm": moved.x, "dy_mm": moved.y})
 			document_changed.emit(document)
 		Drag.NONE:
 			var hit := _vertex_at(event.position)
@@ -281,18 +281,8 @@ func undo() -> void:
 func _drag_vertex_to(position_px: Vector2, no_snap: bool) -> void:
 	var target := FrameEdits.snap(
 		transform.to_mm(position_px), _active_snap(no_snap))
-	FrameEdits.move_vertex(document, selected_plate, _drag_vertex, target)
-
-	if symmetric_arms and _is_arm(selected_plate):
-		var arms := _arm_indices()
-		var count := arms.size()
-		var source_slot := arms.find(selected_plate)
-		if count > 1 and source_slot >= 0:
-			for slot in count:
-				if slot == source_slot:
-					continue
-				var angle := TAU * float(slot - source_slot) / float(count)
-				FrameEdits.move_vertex(document, arms[slot], _drag_vertex, target.rotated(angle))
+	OpsFrame.run_live("frame_move_vertex", document, {"plate": selected_plate, "vertex": _drag_vertex,
+		"x_mm": target.x, "y_mm": target.y, "symmetric": symmetric_arms and _is_arm(selected_plate)})
 	document_changed.emit(document)
 
 

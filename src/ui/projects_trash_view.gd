@@ -142,13 +142,17 @@ func restore_selected() -> int:
 	return n
 
 
+func _trash_ctx() -> OpCtx:
+	return OpCtx.for_file("", ProjectLibrary.root, parts_path, null, false)
+
+
 func _restore_keys(keys: Array) -> int:
 	var n := 0
 	var part_indexes: Array = []
 	for k in keys:
 		var key := str(k)
 		if key.begins_with("d:"):
-			var result := ProjectTrash.restore(key.substr(2), parts_path)
+			var result := Ops.run("restore_project", OpCtx.for_file("", ProjectLibrary.root, parts_path, null, false), {"file": key.substr(2)})
 			if bool(result["ok"]):
 				n += 1
 				restored.emit(str(result["path"]))
@@ -158,7 +162,7 @@ func _restore_keys(keys: Array) -> int:
 	part_indexes.sort()
 	part_indexes.reverse()
 	for i in part_indexes:
-		if bool(PartsTrash.restore(i, parts_path)["ok"]):
+		if bool(Ops.run("restore_trashed_part", _trash_ctx(), {"index": i})["ok"]):
 			n += 1
 	return n
 
@@ -206,20 +210,20 @@ func _ask(message: String) -> void:
 
 func _on_forever_confirmed() -> void:
 	if _pending_all:
-		ProjectTrash.empty()
-		PartsTrash.empty(parts_path)
+		Ops.run("empty_trash", _trash_ctx(), {})
+		Ops.run("empty_parts_trash", _trash_ctx(), {})
 		selected.clear()
 	else:
 		var part_indexes: Array = []
 		for k in _pending_keys:
 			var key := str(k)
 			if key.begins_with("d:"):
-				ProjectTrash.delete_forever(key.substr(2))
+				Ops.run("purge_trashed", _trash_ctx(), {"file": key.substr(2)})
 			elif key.begins_with("p:"):
 				part_indexes.append(int(key.substr(2)))
 			selected.erase(key)
 		if not part_indexes.is_empty():
-			PartsTrash.delete_forever(part_indexes, parts_path)
+			Ops.run("purge_trashed_parts", _trash_ctx(), {"indexes": part_indexes})
 	_pending_keys = []
 	_pending_all = false
 	refresh()
