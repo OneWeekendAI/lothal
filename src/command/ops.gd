@@ -219,6 +219,7 @@ static func read(family: String, key: String, ctx: OpCtx, args: Dictionary = {})
 	if not table.has(key):
 		var noun: String = {"room": "room", "sheet": "sheet kind", "curves": "curve kind"}[family]
 		return {"ok": false, "error": "unknown %s \"%s\" (known: %s)" % [noun, key, ", ".join(PackedStringArray(table.keys()))]}
+	DroneClass.use_file(ctx.parts_path)   # as run() does: a reader builds the project, and its custom class lives in this file
 	var out: Dictionary = (table[key]["read"] as Callable).call(ctx, args)
 	out["ok"] = not out.has("error")
 	return out

@@ -88,7 +88,7 @@ func load_class(id: String) -> bool:
 		return false
 	class_id = id
 	_syncing = true
-	_touched = {"arm": true, "mounts": true, "base": true}
+	_touched = {"arm": true, "mounts": true, "base": true, "prop": true}
 	var lay: Dictionary = rec["layout"]
 	name_edit.text = String(rec["name"])
 	arms_spin.value = int(lay["arm_count"])
@@ -220,6 +220,27 @@ func _fill_from_prop() -> void:
 		stack_mount_edit.text = String(d["stack_mount"])
 	if not _touched.has("base"):
 		_select_base(String(d["base_class"]))
+	_syncing = false
+
+
+## The builder picks a base: unless they already typed those fields, the prop size, arm and mounts become the base's own.
+func select_base(id: String) -> void:
+	_select_base(id)
+	_on_base_picked()
+
+
+func _on_base_picked() -> void:
+	var d := CustomClasses.base_defaults(_base_id())
+	if d.is_empty():
+		return
+	_syncing = true
+	if not _touched.has("prop"):
+		prop_spin.value = float(d["max_prop_inches"])
+	if not _touched.has("arm"):
+		arm_spin.value = float(d["arm_mm"])
+	if not _touched.has("mounts"):
+		motor_mount_edit.text = String(d["motor_mount"])
+		stack_mount_edit.text = String(d["stack_mount"])
 	_syncing = false
 
 
@@ -363,6 +384,7 @@ func _build_form() -> void:
 	base_option.item_selected.connect(func(_i: int) -> void:
 		if not _syncing:
 			_touched["base"] = true
+			_on_base_picked()
 		_changed())
 	_row(form, "Starts from", base_option)
 	use_edit = _line(form, "Use", "Custom")
@@ -376,6 +398,7 @@ func _build_form() -> void:
 				_touched["mounts"] = true)
 	prop_spin.value_changed.connect(func(_v: float) -> void:
 		if not _syncing:
+			_touched["prop"] = true
 			_fill_from_prop()
 			_changed())
 

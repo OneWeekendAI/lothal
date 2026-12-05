@@ -27,6 +27,8 @@ static func run() -> Array:
 	r.append_array(_hover())
 	r.append_array(_motor_out())
 	r.append_array(_delete())
+	r.append_array(_base_inheritance())
+	r.append_array(_read_sees_classes())
 	r.append_array(_refusals_and_no_limits())
 	DroneClass.use_file(saved_path)
 	return r
@@ -367,4 +369,58 @@ static func _refusals_and_no_limits() -> Array:
 	var clash := _build_of(path, "custom_props_clash")
 	var warned := clash != null and TestArmMatrix._texts(clash).any(func(t): return "prop" in String(t).to_lower() and ("clear" in String(t).to_lower() or "overlap" in String(t).to_lower() or "gap" in String(t).to_lower()))
 	r.append(TestResult.new("props that clash are warned on, not refused", warned, str(TestArmMatrix._texts(clash).filter(func(t): return "prop" in String(t).to_lower())) if clash != null else "no build"))
+	return r
+
+
+## A class made from a base inherits that base's size fields unless the caller states them (the e2e bug: heavy_lift_x4 + 6
+## arms came out at the 5" defaults, arm_mm 110, so 30" props struck the frame and the electronics budget was 8 g).
+## Expected values are the base frame record's own figures (heavy_lift_frame_x4_1200: arm 600 mm, 32" props, 50x50 motor mount).
+static func _base_inheritance() -> Array:
+	var r: Array = []
+	var path := _fresh("base_inherit")
+	var made := _make(path, {"name": "Inherit Hex", "arm_count": 6, "base_class": "heavy_lift_x4"})
+	var rec := CustomClasses.load_from(path).get_record(String(made["class_id"]))
+	var frame := PartsCatalog.load_default().get_part("heavy_lift_frame_x4_1200")["specs"] as Dictionary
+	r.append(TestResult.new("base heavy_lift_x4: max_prop_inches is the base frame's %s" % frame["max_prop_inches"], is_equal_approx(float(rec["max_prop_inches"]), float(frame["max_prop_inches"])), str(rec["max_prop_inches"])))
+	r.append(TestResult.new("base heavy_lift_x4: arm_mm is the base frame's %s" % frame["arm_mm"], is_equal_approx(float(rec["arm_mm"]), float(frame["arm_mm"])), str(rec["arm_mm"])))
+	r.append(TestResult.new("base heavy_lift_x4: motor mount is the base frame's", String(rec["motor_mount"]) == String(frame["motor_mount"]), String(rec["motor_mount"])))
+	# A quad on the base's arm: the seeded 30x11 prop clears. (Six 600 mm arms put neighbours 600 mm apart, under a 30" prop:
+	# that clearance warning is true geometry, not the defect, so the hex is not asked to be clear.)
+	var quad := _make(path, {"name": "Inherit Quad", "base_class": "heavy_lift_x4"})
+	var b := _build_of(path, String(quad["class_id"]))
+	var texts := TestArmMatrix._texts(b)
+	r.append(TestResult.new("base heavy_lift_x4: the seeded 30x11 prop does not strike the frame", not texts.any(func(t): return "exceed" in String(t) and "clearance" in String(t)), str(texts.filter(func(t): return "clearance" in String(t)))))
+	r.append(TestResult.new("base heavy_lift_x4: the Cube Orange is inside the electronics budget (76 g)", b.fc_budget_g() >= 76.0, "%s g" % b.fc_budget_g()))
+	# The caller's own numbers still win.
+	var own := _make(path, {"name": "Own Hex", "arm_count": 6, "base_class": "heavy_lift_x4", "arm_mm": 700.0, "max_prop_inches": 30.0})
+	var orec := CustomClasses.load_from(path).get_record(String(own["class_id"]))
+	r.append(TestResult.new("explicit arm_mm / max_prop_inches override the base", float(orec["arm_mm"]) == 700.0 and float(orec["max_prop_inches"]) == 30.0, str(orec["arm_mm"])))
+	# No base given: the old behaviour (5" defaults) is unchanged.
+	var plain := _make(path, {"name": "Plain Quad"})
+	var prec := CustomClasses.load_from(path).get_record(String(plain["class_id"]))
+	r.append(TestResult.new("no base_class: still the 5 inch defaults", float(prec["max_prop_inches"]) == 5.0 and String(prec["base_class"]) == "five_inch", str(prec["base_class"])))
+	# The editor form (the UI path) fills the same fields when the base is picked.
+	var ed := ClassEditor.new(path)
+	ed.load_defaults()
+	if ed.has_method("select_base"):
+		ed.call("select_base", "heavy_lift_x4")
+	r.append(TestResult.new("editor: picking heavy_lift_x4 fills prop, arm and mount from the base", is_equal_approx(ed.prop_spin.value, float(frame["max_prop_inches"])) and is_equal_approx(ed.arm_spin.value, float(frame["arm_mm"])) and ed.motor_mount_edit.text == String(frame["motor_mount"]), "%s %s %s" % [ed.prop_spin.value, ed.arm_spin.value, ed.motor_mount_edit.text]))
+	ed.free()
+	return r
+
+
+## The MCP read path (get_sheet / get_room_results -> Ops.read) must see the same custom classes as Ops.run: it had no
+## DroneClass.use_file, so in a fresh process the class read as missing and the FC budget fell to the 8 g default.
+static func _read_sees_classes() -> Array:
+	var r: Array = []
+	var path := _fresh("read_sees")
+	var made := _make(path, {"name": "Read Quad", "base_class": "heavy_lift_x4"})
+	var id := String(made["class_id"])
+	var file := "%s/read_sees.lothal" % DIR
+	ProjectContainer.make(DroneClass.starting_project(id, "reads")).write(file, path)
+	DroneClass.use_file("user://nowhere_%s.json" % id)   # what a fresh MCP process has: the default file, not ours
+	var ctx := OpCtx.for_file(file, DIR, path, null, true)
+	var out := Ops.read("room", "warnings", ctx, {})
+	var missing := JSON.stringify(out).contains("is missing, geometry kept")
+	r.append(TestResult.new("Ops.read: a custom class in the given parts file is not reported missing", not missing, JSON.stringify(out).left(200)))
 	return r
