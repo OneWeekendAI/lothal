@@ -165,7 +165,7 @@ func rebuild_document(
 	var material := _material_for(frame)
 
 	# A drawn plate document is a four-arm X; any other arrangement is drawn procedurally from the geometry.
-	if document != null and not document.plates.is_empty() and not _non_quad():
+	if document != null and not document.plates.is_empty() and not _non_quad() and _tube_model(frame).is_empty():
 		_build_plates(document, material, plate_gap_m)
 	else:
 		# A moulded frame, or a document with nothing drawn in it yet. §7.3: a duct or a moulded
@@ -451,8 +451,12 @@ func _build_placeholder_body(
 	var arm_width: float = arm_m * ARM_WIDTH_TO_LENGTH_RATIO
 	var arm_thickness: float = arm_width * ARM_THICKNESS_TO_WIDTH_RATIO
 
+	var tube := _tube_model(frame)
 	for motor_name in _names():
 		var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
+		if not tube.is_empty():
+			_add_tube_arm(motor_name, tip, tube, material)
+			continue
 		var arm := MeshInstance3D.new()
 		arm.name = "Arm_%s" % motor_name
 		var box := BoxMesh.new()
@@ -473,11 +477,26 @@ func _build_placeholder_body(
 	var gap: float = plate_gap_m if plate_gap_m >= 0.0 else default_plate_gap_m(frame)
 	plate_side_m = side
 
+	var hub_plates: Dictionary = (tube.get("hub", {}) as Dictionary).get("plates", {}) if tube.get("hub") is Dictionary else {}
+	var hub_round := float(hub_plates.get("radius_mm", 0.0)) > 0.0 and float(hub_plates.get("thickness_mm", 0.0)) > 0.0
+	if hub_round:
+		thickness = float(hub_plates["thickness_mm"]) / 1000.0
+		plate_side_m = 2.0 * float(hub_plates["radius_mm"]) / 1000.0
 	for entry in [["PlateTop", gap * 0.5], ["PlateBottom", -gap * 0.5]]:
 		var node := MeshInstance3D.new()
 		node.name = str(entry[0])
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(side, thickness, side)
+		var mesh: Mesh
+		if hub_round:
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = float(hub_plates["radius_mm"]) / 1000.0
+			cyl.bottom_radius = cyl.top_radius
+			cyl.height = thickness
+			cyl.radial_segments = 48
+			mesh = cyl
+		else:
+			var box_mesh := BoxMesh.new()
+			box_mesh.size = Vector3(side, thickness, side)
+			mesh = box_mesh
 		node.mesh = mesh
 		node.material_override = material
 		node.position = Vector3(0.0, float(entry[1]), 0.0)
@@ -485,6 +504,8 @@ func _build_placeholder_body(
 		if entry[0] == "PlateTop":
 			plate_top = node
 			_plate_top_face_m = float(entry[1]) + thickness * 0.5
+	if not tube.is_empty():
+		_add_hub_standoffs(tube, gap, material)
 	# `frame` is unused here beyond what the caller already read; named in the signature so this
 	# function reads the same way as the one it stands in for.
 	var _unused := frame
@@ -553,3 +574,146 @@ func _material_for(frame: Dictionary) -> StandardMaterial3D:
 		mat.roughness = 0.6
 		mat.metallic = 0.05
 	return mat
+
+
+# ---------------------------------------------------------------------------
+# TUBE ARMS (tube-arm T3). The arm of a frame that carries an ArmSection model is drawn at its TRUE size: a round tube is a
+# cylinder of radius OD/2, a rect tube a box of its width and height, a stepped or tapered arm one piece per segment, all in
+# ONE mesh named Arm_<motor> (so its pick address is frame/arm/<motor>). A joint is a sleeve over the tube (a clamp), plus a
+# vertical pin for a fold hinge: Joint_<motor>_root at station 0, Joint_<motor>_mid (then _mid2 ...) along the arm. The hub's
+# plates are cylinders of the declared radius and thickness on the two plate nodes; its standoffs are one mesh, Hub_standoffs.
+# ---------------------------------------------------------------------------
+
+## The frame's arm model when it can be DRAWN (a section is set and evaluable), else {} (the plate or box arms as before).
+static func _tube_model(frame: Dictionary) -> Dictionary:
+	var model: Variant = frame.get("arm_model", {})
+	if model is Dictionary and ArmSection.is_set(model) and ArmSection.problems(model).is_empty():
+		return model
+	return {}
+
+
+## `prim` (a primitive mesh) appended to `into` as a surface, its vertices and normals moved by `xf`.
+static func _add_surface(into: ArrayMesh, prim: Mesh, xf: Transform3D, material: Material) -> void:
+	var arrays: Array = prim.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in verts.size():
+		verts[i] = xf * verts[i]
+		normals[i] = (xf.basis * normals[i]).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays.resize(Mesh.ARRAY_MAX)
+	into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	into.surface_set_material(into.get_surface_count() - 1, material)
+
+
+## A cylinder along local x from x0 to x1 (metres), radius r0 at x0 and r1 at x1.
+static func _x_cylinder(into: ArrayMesh, x0: float, x1: float, r0: float, r1: float, material: Material, offset_y := 0.0) -> void:
+	var cyl := CylinderMesh.new()
+	cyl.bottom_radius = r0
+	cyl.top_radius = r1
+	cyl.height = x1 - x0
+	cyl.radial_segments = 32
+	cyl.rings = 1
+	# The cylinder's axis is y, top at +y: a quarter turn about z lays it along +x with the top at the far end.
+	var xf := Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5), Vector3(0.5 * (x0 + x1), offset_y, 0.0))
+	_add_surface(into, cyl, xf, material)
+
+
+static func _section_radius_m(sec: Dictionary) -> float:
+	return float(sec.get("od_mm", 0.0)) * 0.5e-3
+
+
+## One arm of a tube frame, from the centre toward the motor at `tip`. Local x runs along the arm.
+func _add_tube_arm(motor_name: String, tip: Vector3, model: Dictionary, material: Material) -> void:
+	var forward := Vector3(tip.x, 0.0, tip.z).normalized()
+	if forward == Vector3.ZERO:
+		forward = Vector3.RIGHT
+	var along := Basis(forward, Vector3.UP, forward.cross(Vector3.UP).normalized())
+	var arm := MeshInstance3D.new()
+	arm.name = "Arm_%s" % motor_name
+	var mesh := ArrayMesh.new()
+	var start := 0.0
+	var depth_m := 0.0
+	for seg in ArmSection.segments_of(model):
+		var len_m := float(seg["length_mm"]) * 1.0e-3
+		var a: Dictionary = seg["section"]
+		var b: Dictionary = seg.get("section_end", a)
+		match String(a.get("kind", "")):
+			ArmSection.KIND_ROUND:
+				_x_cylinder(mesh, start, start + len_m, _section_radius_m(a), _section_radius_m(b), material)
+				depth_m = maxf(depth_m, 2.0 * maxf(_section_radius_m(a), _section_radius_m(b)))
+			ArmSection.KIND_RECT:
+				var box := BoxMesh.new()
+				var mid := ArmSection.lerp_section(a, b, 0.5) if seg.has("section_end") else a
+				box.size = Vector3(len_m, float(mid["height_mm"]) * 1.0e-3, float(mid["width_mm"]) * 1.0e-3)
+				_add_surface(mesh, box, Transform3D(Basis.IDENTITY, Vector3(start + len_m * 0.5, 0.0, 0.0)), material)
+				depth_m = maxf(depth_m, box.size.y)
+			_:
+				var plate := BoxMesh.new()
+				plate.size = Vector3(len_m, float(a.get("thickness_mm", 1.0)) * 1.0e-3, float(a.get("width_mm", 10.0)) * 1.0e-3)
+				_add_surface(mesh, plate, Transform3D(Basis.IDENTITY, Vector3(start + len_m * 0.5, 0.0, 0.0)), material)
+				depth_m = maxf(depth_m, plate.size.y)
+		start += len_m
+	arm.mesh = mesh
+	arm.transform = Transform3D(along, Vector3.ZERO)
+	add_child(arm)
+	_add_tube_joints(motor_name, model, along, material)
+
+
+## The joints of one arm: a sleeve over the tube at the joint's station, a pin through it for a fold hinge.
+func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, material: Material) -> void:
+	var mids := 0
+	for j in ArmJoint.joints_of(model):
+		var kind := String(j["kind"])
+		if kind == ArmJoint.KIND_RIGID:
+			continue
+		var station := float(j["station_mm"]) * 1.0e-3
+		var sec := ArmSection.section_at(model, station)
+		var r := maxf(_section_radius_m(sec), 0.5 * float(sec.get("height_mm", sec.get("thickness_mm", 4.0))) * 1.0e-3) * 1.35
+		var length := maxf(4.0 * r, 0.02)
+		var node := MeshInstance3D.new()
+		var suffix := "root"
+		if station > 0.0:
+			mids += 1
+			suffix = "mid" if mids == 1 else "mid%d" % mids
+		node.name = "Joint_%s_%s" % [motor_name, suffix]
+		var mesh := ArrayMesh.new()
+		var x0 := station if station <= 0.0 else station - length * 0.5
+		_x_cylinder(mesh, x0, x0 + length, r, r, material)
+		if kind == ArmJoint.KIND_FOLD:
+			var pin := CylinderMesh.new()
+			pin.top_radius = r * 0.35
+			pin.bottom_radius = pin.top_radius
+			pin.height = r * 3.2
+			pin.radial_segments = 16
+			_add_surface(mesh, pin, Transform3D(Basis.IDENTITY, Vector3(x0 + length * 0.5, 0.0, 0.0)), material)
+		node.mesh = mesh
+		node.transform = Transform3D(along, Vector3.ZERO)
+		add_child(node)
+
+
+## The hub's standoffs: `count` cylinders on a ring inside the plates, as tall as the gap between the plates.
+func _add_hub_standoffs(model: Dictionary, gap_m: float, material: Material) -> void:
+	var hub: Variant = model.get("hub", null)
+	if not (hub is Dictionary):
+		return
+	var plates: Dictionary = (hub as Dictionary).get("plates", {})
+	var so: Dictionary = (hub as Dictionary).get("standoffs", {})
+	var count := int(so.get("count", 0))
+	if count < 1 or float(so.get("od_mm", 0.0)) <= 0.0:
+		return
+	var ring := 0.75 * float(plates.get("radius_mm", 60.0)) * 1.0e-3
+	var mesh := ArrayMesh.new()
+	for i in count:
+		var ang := TAU * float(i) / float(count)
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = float(so["od_mm"]) * 0.5e-3
+		cyl.bottom_radius = cyl.top_radius
+		cyl.height = maxf(gap_m, 0.001)
+		cyl.radial_segments = 16
+		_add_surface(mesh, cyl, Transform3D(Basis.IDENTITY, Vector3(cos(ang) * ring, 0.0, sin(ang) * ring)), material)
+	var node := MeshInstance3D.new()
+	node.name = "Hub_standoffs"
+	node.mesh = mesh
+	add_child(node)

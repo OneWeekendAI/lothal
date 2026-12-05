@@ -61,15 +61,7 @@ static func adapt(root: Node3D, frame: Dictionary) -> bool:
 	var gen := FrameModel.new()
 	gen.name = GEN_NAME
 	gen.rebuild(frame, -1.0, geometry, arm_m)
-	# The pick registry reads the GLB's names: frame_arm_<motor> is "frame/arm/<motor>", whose pad the motor sits on.
-	for child in gen.get_children():
-		var cn := String(child.name)
-		if cn.begins_with("Arm_"):
-			child.name = "frame_arm_" + cn.substr(4)
-		elif cn == "PlateTop":
-			child.name = "frame_plate_top"
-		elif cn == "PlateBottom":
-			child.name = "frame_plate_bottom"
+	pick_names(gen)
 	parent.add_child(gen)
 	var coax := geometry.levels_per_position > 1
 	for i in geometry.count:
@@ -103,3 +95,20 @@ static func motor_nodes(root: Node) -> Dictionary:
 		if not String(mi.name).ends_with("_lo"):
 			out[String(mi.name).substr(6)] = mi
 	return out
+
+
+## The pick registry reads the GLB's names: frame_arm_<motor> is "frame/arm/<motor>", whose pad the motor sits on. The generated
+## frame's nodes are renamed to match (the tube arms' joints and hub standoffs too: frame/joint/<motor>/root|mid, frame/hub).
+static func pick_names(gen: Node) -> void:
+	for child in gen.get_children():
+		var cn := String(child.name)
+		if cn.begins_with("Arm_"):
+			child.name = "frame_arm_" + cn.substr(4)
+		elif cn.begins_with("Joint_"):
+			child.name = "frame_joint_" + cn.substr(6)
+		elif cn == "Hub_standoffs":
+			child.name = "frame_hub_standoffs"
+		elif cn == "PlateTop":
+			child.name = "frame_plate_top"
+		elif cn == "PlateBottom":
+			child.name = "frame_plate_bottom"
