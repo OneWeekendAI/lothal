@@ -904,7 +904,7 @@ func _render_spectrum(p_head: Dictionary) -> void:
 
 	_add_report_title("THE VIBRATION MODEL")
 	var vibration: Dictionary = p_head.get("vibration_model", {})
-	_add_report_row("resonance", "%.1f Hz" % float(vibration.get("resonance_hz", 0.0)))
+	_add_report_row("resonance", "%.1f Hz" % float(vibration.get("resonance_hz", 0.0)) if bool(vibration.get("in_model_range", true)) else "outside model range")
 	_add_report_row("damping", "%.4f" % float(vibration.get("damping_ratio", 0.0)))
 	_add_report_row("imbalance", "%.4f kg" % float(vibration.get("imbalance_kg", 0.0)))
 	_add_report_note(str(vibration.get("caveat", "")))

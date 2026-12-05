@@ -271,7 +271,8 @@ func _measure_d_cost(p_header: Dictionary) -> void:
 
 func _take_spectrum(p_columns: Dictionary, p_header: Dictionary) -> void:
 	var vibration: Dictionary = p_header.get("vibration_model", {})
-	modelled_resonance_hz = float(vibration.get("resonance_hz", 0.0))
+	# A frame mode outside the model's range (arm over 400 mm) is no prediction to mark on a spectrum.
+	modelled_resonance_hz = float(vibration.get("resonance_hz", 0.0)) if bool(vibration.get("in_model_range", true)) else 0.0
 
 	if not p_columns.has(SPECTRUM_CHANNEL):
 		spectrum_reason = "this log has no %s column." % SPECTRUM_CHANNEL

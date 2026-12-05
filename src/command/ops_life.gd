@@ -58,8 +58,9 @@ static func register() -> void:
 		"apply": OpsLife._swap_frame, "parity": {"fixture": "quad", "args": {"frame_id": "$ALT_FRAME"}}})
 	Ops.register({"name": "set_drone_class", "area": "project", "kind": "project", "target": "project",
 		"description": "Make the project another drone class: its seed parts go on the rails; name, id and other decisions stay.",
-		"args": {"drone_class": _a("string", "a drone class id", true)},
-		"apply": OpsLife._set_drone_class, "parity": {"fixture": "quad", "args": {"drone_class": "heavy_lift_x8"}}})
+		"args": {"class_id": _a("string", "a drone class id (canonical name; `drone_class` is accepted as the same argument)", true)},
+		"aliases": {"drone_class": "class_id"},
+		"apply": OpsLife._set_drone_class, "parity": {"fixture": "quad", "args": {"class_id": "heavy_lift_x8"}}})
 
 
 static func _fail(message: String, extra: Dictionary = {}) -> Dictionary:
@@ -202,8 +203,9 @@ static func _swap_frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 static func _set_drone_class(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	if ctx.project == null:
 		return _fail("no project is open")
-	if not DroneClass.apply_to(ctx.project, String(args["drone_class"])):
-		return _fail("unknown drone_class \"%s\". Known: %s" % [args["drone_class"], ", ".join(DroneClass.ids())])
+	if not DroneClass.apply_to(ctx.project, String(args["class_id"])):
+		return _fail("unknown class_id \"%s\". Known: %s" % [args["class_id"], ", ".join(DroneClass.ids())])
 	ctx.project.touch()
 	ctx.session = null   # a new class is a new design: its history does not carry over
-	return {"drone_class": String(args["drone_class"])}
+	ctx.catalog = null   # apply_to may have saved a scaled ESC (EscFit) the catalogue has not read
+	return {"drone_class": String(args["class_id"]), "class_id": String(args["class_id"])}

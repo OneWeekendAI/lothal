@@ -108,6 +108,23 @@ const FC_BUDGET_MASS_G := 8.0
 ## the whole reason the ESC stopped being a constant.
 const ESC_BUDGET_MASS_G := 12.0
 
+## The flight controller share the CLASS budgets, for the "heavier than budgeted" description only (fc_mass_budget): the
+## mass of the board the class seeds (DroneClass seed.flight_controller, a catalogue figure), never below the 5 inch
+## FC_BUDGET_MASS_G. A heavy class budgets its own Cube Orange (76 g), so the Cube is not "68 g over" on a 24 kg
+## aircraft; a lump-and-carve budget gives the same aircraft mass either way (total = lump - carved + parts, and a
+## class's lump grows by what its carve grows), so this moves a message and no physics. Only the FC has a budget message.
+static var _class_fc_cache := {}
+
+
+func fc_budget_g() -> float:
+	if class_id == "":
+		return FC_BUDGET_MASS_G
+	if not _class_fc_cache.has(class_id):
+		var seeded_id := String((DroneClass.by_id(class_id).get("seed", {}) as Dictionary).get("flight_controller", ""))
+		var seeded := PartsCatalog.load_default().get_part(seeded_id) if seeded_id != "" else {}
+		_class_fc_cache[class_id] = maxf(FC_BUDGET_MASS_G, float(seeded.get("mass_g", 0.0)))
+	return float(_class_fc_cache[class_id])
+
 ## Kept as the sum of the two, because several places still speak of "the stack" as one object —
 ## it is still one object on the aircraft, bolted through one pattern.
 const STACK_MASS_G := FC_BUDGET_MASS_G + ESC_BUDGET_MASS_G
@@ -3545,6 +3562,16 @@ func warnings() -> Array[BuildWarning]:
 						float(motor["specs"]["max_amps"]), throttle_cap * 100.0],
 					limit_values))
 
+	# More motors than ESC channels. The board's total current is rating x channels, so every channel it lacks is
+	# a motor's worth of current missing from the limit (a 4-channel board on six motors caps throttle on current
+	# with nothing on screen saying why). LIMITING: it binds the build. EscFit fixes it when a count changes.
+	if esc_channels() < motor_count():
+		out.append(BuildWarning.limiting(&"esc_channels_short",
+			"The %s has %d ESC channels for %d motors, so %d motor%s have no channel of their own and the board's %.0f A total is shared by all of them - throttle is capped at %.0f%% on current because of it. Fit an ESC with at least %d channels (EscFit scales the current board's per-channel ratings to the motor count)." % [
+				esc.get("name", "ESC"), esc_channels(), motor_count(), motor_count() - esc_channels(),
+				"s" if motor_count() - esc_channels() != 1 else "", esc_max_amps(), throttle_cap * 100.0, motor_count()],
+			{"channels": esc_channels(), "motors": motor_count(), "throttle_cap": throttle_cap, "esc_max_amps": esc_max_amps()}))
+
 	# Both boards bolt to the frame through the same centre pattern, and either can be the wrong
 	# one. This is the same check the motors already get, and the same mistake someone makes
 	# exactly once: a 20x20 board and a 30.5x30.5 frame do not meet.
@@ -3557,13 +3584,14 @@ func warnings() -> Array[BuildWarning]:
 	# budgeted share is a position on a continuum. Nothing binds, nothing refuses — the aircraft is
 	# simply heavier, and every number on the panel already says so. LIMITING would claim something
 	# caps this build when nothing does, which is the failure the severity scale exists to prevent.
-	if fc_mass_g() > FC_BUDGET_MASS_G:
+	var fc_budget := fc_budget_g()
+	if fc_mass_g() > fc_budget:
 		out.append(BuildWarning.characteristic(&"fc_mass_budget",
 			"%s is %.0f g against the %.0f g the electronics budget allots — the aircraft carries the extra %.0f g." % [
-				fc.get("name", "The flight controller"), fc_mass_g(), FC_BUDGET_MASS_G,
-				fc_mass_g() - FC_BUDGET_MASS_G],
-			{"board_mass_g": fc_mass_g(), "budget_mass_g": FC_BUDGET_MASS_G,
-				"excess_g": fc_mass_g() - FC_BUDGET_MASS_G}))
+				fc.get("name", "The flight controller"), fc_mass_g(), fc_budget,
+				fc_mass_g() - fc_budget],
+			{"board_mass_g": fc_mass_g(), "budget_mass_g": fc_budget,
+				"excess_g": fc_mass_g() - fc_budget}))
 
 	# Thrust-to-weight is a bench number at nominal voltage (see max_total_thrust_n). On a
 	# high-resistance pack the thrust actually reachable is far below it, which would
@@ -3704,6 +3732,15 @@ func _vibration_character() -> Array[BuildWarning]:
 	var model := VibrationModel.for_build(self)
 	var full_rpm := rpm_at_throttle(1.0)
 	if full_rpm <= 0.0 or model.resonance_hz <= 0.0:
+		return out
+	# OUTSIDE THE MODEL: the cantilever scaling law is anchored on a 110 mm plate arm and checked to the 400 mm edge
+	# (FramePlausibility.ARM_MAX_MM). A long tube arm needs its published tube OD and wall, which no source gives for these
+	# frames, so no frequency is shown: the warning says the mode is outside the model, and the hover-on-mode check is skipped.
+	if not model.in_model_range:
+		out.append(BuildWarning.characteristic(&"frame_resonance_range",
+			"%s arms are %.0f mm, past the %.0f mm the first-bending-mode model covers. Its scaling law is anchored on a 110 mm plate arm and a long tube arm needs a published tube diameter and wall that no source gives for this frame, so no frame resonance is shown — outside model range, not a measurement." % [
+				frame["name"], arm_m * 1000.0, FramePlausibility.ARM_MAX_MM],
+			{"arm_mm": arm_m * 1000.0, "max_mm": FramePlausibility.ARM_MAX_MM}))
 		return out
 
 	var blades: float = prop_geometry().blades

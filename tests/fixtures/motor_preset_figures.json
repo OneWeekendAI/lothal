@@ -28,11 +28,11 @@
 		"top_speed_kmh": 123.19362038977789
 	},
 	"class/heavy_lift_x4": {
-		"auw_g": 22432.337316259236,
-		"flight_time_min": 20.822001172957993,
-		"hover_throttle": 0.6146161184596924,
-		"thrust_to_weight": 2.5054458266566186,
-		"top_speed_kmh": 97.45224846747318
+		"auw_g": 20252.337316259236,
+		"flight_time_min": 23.028334400429255,
+		"hover_throttle": 0.5813282556717222,
+		"thrust_to_weight": 2.775136767352459,
+		"top_speed_kmh": 95.28343094288854
 	},
 	"class/heavy_lift_x8": {
 		"auw_g": 28422.650792780252,

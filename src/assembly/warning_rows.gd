@@ -64,6 +64,7 @@ const TABLE := {
 	&"arm_has_no_centreline": [ARMS, "an arm has no centreline"],
 	&"arm_centreline_leaves_plate": [ARMS, "an arm centreline leaves its plate"],
 	&"implausible_arm": [ARMS, "arm section outside catalog range"],
+	&"frame_resonance_range": [ARMS, "frame mode outside model range"],
 	&"frame_resonance": [ARMS, "{resonance}"],
 	&"hover_on_resonance": [ARMS, "{hover_resonance}"],
 	&"electronics_lump": [LAYOUT, "electronics mass is a lump"],
@@ -150,6 +151,7 @@ const TABLE := {
 	# Arm count
 	&"arm_layout_invalid": [ARMS, "arm layout cannot be built"],
 	&"class_missing": [ARMS, "class missing, geometry kept"],
+	&"esc_channels_short": [ESC, "fewer ESC channels than motors"],
 	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
 	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
 	&"motor_out_survives": [ARMS, "survives a motor out"],

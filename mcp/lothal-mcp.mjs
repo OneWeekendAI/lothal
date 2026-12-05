@@ -17,7 +17,7 @@ const revision = { type: "string", description: "revision from open_project/get_
 const TOOLS = [
   ["list_projects", "List the .lothal projects in the app's folder with id, name, AUW, revision.", obj({})],
   ["open_project", "Full state of a project (document, results incl. warnings) plus its revision.", obj({ project }, ["project"])],
-  ["create_project", "Create a project, optionally from a drone class, with part overrides and/or an arm count (e.g. 6 for a hex).", obj({ name: S, drone_class: S, parts: { type: "object", description: "category -> part_id" }, arm_count: N }, [])],
+  ["create_project", "Create a project, optionally from a drone class (`class_id`, canonical; `drone_class` is the same argument), with part overrides and/or an arm count (e.g. 6 for a hex).", obj({ name: S, class_id: S, drone_class: S, parts: { type: "object", description: "category -> part_id" }, arm_count: N }, [])],
   ["rename_project", "Rename a project (needs revision).", obj({ project, revision, name: S }, ["project", "revision", "name"])],
   ["delete_project", "Move a project to the app's trash (needs revision). Returns the trash path.", obj({ project, revision }, ["project", "revision"])],
   ["list_parts", "Search the parts catalog (shipped + custom). filters: {\"specs.kv\": {\"min\":2000,\"max\":2600}, \"name\": {\"contains\":\"T-Motor\"}, \"specs.x\": value}.", obj({ category: S, query: S, filters: { type: "object" }, limit: N })],

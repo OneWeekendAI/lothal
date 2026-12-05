@@ -133,12 +133,35 @@ static func validate(def: Dictionary, args: Dictionary) -> String:
 	return ""
 
 
+## An op may name aliases ({"drone_class": "class_id"}): the second spelling of an argument, accepted everywhere and
+## renamed to the canonical one before validation. Giving both with different values is an error, not a guess.
+## -> {args} (a renamed copy) or {error}.
+static func normalise_aliases(def: Dictionary, args: Dictionary) -> Dictionary:
+	var aliases: Dictionary = def.get("aliases", {})
+	if aliases.is_empty():
+		return {"args": args}
+	var out := args.duplicate()
+	for alias in aliases:
+		if not out.has(alias):
+			continue
+		var canonical := String(aliases[alias])
+		if out.has(canonical) and out[canonical] != out[alias]:
+			return {"error": "\"%s\" and \"%s\" are the same argument (canonical: %s) but were given different values" % [alias, canonical, canonical]}
+		out[canonical] = out[alias]
+		out.erase(alias)
+	return {"args": out}
+
+
 ## Runs one operation: validate, apply, and (for a project op that `syncs`, when a project is held) copy the session
 ## back into the project. -> {ok: true, ...data} or {ok: false, error, details?}. No file is written here.
 static func run(name: String, ctx: OpCtx, args: Dictionary = {}) -> Dictionary:
 	var d := get_def(name)
 	if d.is_empty():
 		return {"ok": false, "error": "unknown operation \"%s\" (use list_operations)" % name}
+	var renamed := normalise_aliases(d, args)
+	if renamed.has("error"):
+		return {"ok": false, "error": renamed["error"]}
+	args = renamed["args"]
 	var problem := validate(d, args)
 	if problem != "":
 		return {"ok": false, "error": problem}

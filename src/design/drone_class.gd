@@ -206,7 +206,7 @@ const CLASSES: Array[Dictionary] = [
 		# wheelbase, 12S, 30" props and 32 Ah pack as the X8 (kept unchanged beside it). Seed: four Hobbywing X8 G2 100KV motors
 		# (integrated ESC, carried as one 4-channel part) on the Hobbywing MFP 30x11 prop, whose mass is published and whose
 		# C_T is DERIVED from the X8 G2 load table (see the prop's source). Frame = the X8 frame minus four lower motor mounts
-		# (9300 g, ESTIMATED). A quad has no motor-out margin: lose one motor and it cannot hold attitude (4 rotors, no spare).
+		# (7120 g, audited 2026-12-05). A quad has no motor-out margin: lose one motor and it cannot hold attitude (4 rotors, no spare).
 		# MODEL: heavy_lift_x4.glb is built by tools/blender/build_drone.py.
 		# PAYLOAD: 10 kg generic cargo, ESTIMATED; set it to 0 for the light case.
 		"seed": {
@@ -401,7 +401,26 @@ static func apply_to(project: Project, id: String) -> bool:
 	for category in parts:
 		project.parts[category] = parts[category]
 	project.drone_class = id
+	fit_esc(project)
+	fit_harness(project)
 	return true
+
+
+## Keeps the class's ESC covering every motor of its frame (a custom class can have any arm count; the
+## built-in seeds already match, and tests/test_esc_fit.gd asserts it, so they skip the lookup). Uses the custom
+## store the classes are read from. See EscFit.
+static func fit_esc(project: Project) -> Dictionary:
+	var frame_id := String(project.parts.get("frame", ""))
+	if not PartsCatalog.is_custom(frame_id):
+		return {"changed": false, "how": "kept"}
+	return EscFit.fit_project(project, EscFit.catalog_for(frame_id, String(project.parts.get("esc", "")), custom_file()), custom_file())
+
+
+## Heavy classes seed a harness that fits their current and pack voltage (HarnessFit); other classes keep the defaults.
+static func fit_harness(project: Project) -> Dictionary:
+	var frame_id := String(project.parts.get("frame", ""))
+	var catalog := EscFit.catalog_for(frame_id, String(project.parts.get("esc", "")), custom_file())
+	return HarnessFit.fit_project(project, catalog, true)
 
 
 ## A new project of this class. Named like every other new drone.

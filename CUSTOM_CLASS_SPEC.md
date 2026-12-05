@@ -4,7 +4,7 @@ What it is. A custom class is a user-defined entry in the class picker. It store
 
 Storage. One record per class under "classes" in custom_parts.json (CustomClasses, same shared document as every custom part, same trash). Saving a class also saves ONE custom frame part (custom_<slug>_frame) carrying arm_count / arm_angles_deg / motors_per_arm; the class seeds that frame. So Build, the sim, warnings, suggestions and the MCP see an ordinary custom frame and need no special case. A plain even quad keeps no arm_count (standard M1..M4 quad).
 
-Mass is labelled. Typed mass_g is "yours" (mass_basis user). Left blank it is derived: base frame mass x (arms / base arms) x (arm mm / base arm mm), and the formula with its inputs is stored as mass_note and shown on the class screen, the editor and the frame's source line.
+Mass is labelled. Typed mass_g is "yours" (mass_basis user). Left blank it is derived: for a light base, base frame mass x (arms / base arms) x (arm mm / base arm mm); for a heavy (tube-arm) base, from geometry (n x (carbon tube + joint) + motor mounts + two hub plates, CustomClasses._tube_frame_mass, every constant labelled), never by scaling the X4 frame. The formula with its inputs is stored as mass_note and shown on the class screen, the editor and the frame's source line.
 
 No limits. Refused with a reason only: fewer than 1 arm, an angle list whose length is not the arm count, NaN, arm length or mass not positive, a base class that is not built-in. Everything else is accepted and warned on by the existing checks (motor-out, odd arms, prop clearance).
 

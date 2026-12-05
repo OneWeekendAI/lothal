@@ -26,8 +26,9 @@ static func register() -> void:
 		"args": {}, "apply": OpsProject._open_project, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "create_project", "area": "project", "kind": "store",
 		"description": "Create a project, optionally from a drone class, with part overrides and/or an arm count (e.g. 6 for a hex).",
-		"args": {"name": _a("string", "project name"), "drone_class": _a("string", "a drone class id"),
+		"args": {"name": _a("string", "project name"), "class_id": _a("string", "a drone class id (canonical name; `drone_class` is accepted as the same argument)"),
 			"parts": _a("object", "category -> part_id overrides"), "arm_count": _a("number", "whole number of arms, at least 1")},
+		"aliases": {"drone_class": "class_id"},
 		"apply": OpsProject._create_project, "parity": {"fixture": "empty", "args": {"name": "Parity Hex", "arm_count": 6}}})
 	Ops.register({"name": "rename_project", "area": "project", "kind": "project", "target": "project", "history": "keep",
 		"description": "Rename a project.", "args": {"name": _a("string", "the new name", true)},
@@ -118,12 +119,12 @@ static func _get_results(ctx: OpCtx, _args: Dictionary) -> Dictionary:
 
 static func _create_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var name := String(args.get("name", "")).strip_edges()
-	var class_id := String(args.get("drone_class", ""))
+	var class_id := String(args.get("class_id", ""))
 	ProjectLibrary.ensure_dir()
 	var project: Project
 	if class_id != "":
 		if not DroneClass.is_available(class_id):
-			return _fail("unknown drone_class \"%s\". Known: %s" % [class_id, ", ".join(DroneClass.ids())])
+			return _fail("unknown class_id \"%s\". Known: %s" % [class_id, ", ".join(DroneClass.ids())])
 		project = DroneClass.starting_project(class_id, name)
 	else:
 		project = ProjectLibrary.starting_project(name)
@@ -133,15 +134,28 @@ static func _create_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
 			var swapped := _edit_project(ctx, project, "swap", String(category), String(overrides[category]))
 			if not swapped["ok"]:
 				return _fail("parts.%s: %s" % [category, swapped["reason"]])
+	var esc_fit := {}
 	if args.has("arm_count"):
 		var made := _fit_arm_count(ctx, project, args["arm_count"])
 		if made.has("error"):
 			return made
+		esc_fit = made.get("esc_fit", {})
+	elif class_id != "":
+		# a custom class's own layout may carry more motors than the base class's ESC has channels
+		ctx.catalog = null
+		esc_fit = EscFit.fit_project(project, ctx.get_catalog(), ctx.parts_path)
+		if bool(esc_fit.get("changed", false)):
+			ctx.catalog = null
+	# the arm count / ESC may have changed the draw: refit a heavy class's harness to it (HarnessFit)
+	HarnessFit.fit_project(project, ctx.get_catalog(), true)
 	var path := ProjectLibrary.path_for(project)
 	if not ProjectContainer.make(project).write(path, ctx.parts_path):
 		return _fail("could not write %s" % path)
-	return {"id": path.get_file().get_basename(), "revision": OpCtx.revision_of(path), "path": path,
+	var made_project := {"id": path.get_file().get_basename(), "revision": OpCtx.revision_of(path), "path": path,
 		"project": project.to_dict(), "results": OpCtx.results_for(project, ctx.get_catalog())}
+	if bool(esc_fit.get("changed", false)):
+		made_project["esc_fit"] = esc_fit
+	return made_project
 
 
 ## Gives the project a frame with `count` arms: a custom copy of its fitted frame whose specs carry
@@ -164,7 +178,11 @@ static func _fit_arm_count(ctx: OpCtx, project: Project, count: Variant) -> Dict
 	var swapped := _edit_project(ctx, project, "swap", "frame", created["part_id"])
 	if not swapped["ok"]:
 		return _fail(swapped["reason"])
-	return {}
+	# the motor count just changed: keep the ESC's channels covering it (EscFit)
+	var fit := EscFit.fit_project(project, ctx.get_catalog(), ctx.parts_path)
+	if bool(fit["changed"]):
+		ctx.catalog = null
+	return {"esc_fit": fit}
 
 
 static func _rename_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
@@ -298,8 +316,18 @@ static func _edit_op(ctx: OpCtx, mode: String, slot: String, part_id: String) ->
 	if not done.get("ok", false):
 		return _fail(String(done.get("reason", "refused")), {"_raw": done})
 	var key := "swap" if mode == "swap" else "edit"
-	return {key: {"slot": done["slot"], "part_id": done["part_id"], "replaced": done["replaced"],
+	var out := {key: {"slot": done["slot"], "part_id": done["part_id"], "replaced": done["replaced"],
 		"warnings": done["warnings"], "fit_problems": done["fit_problems"]}, "_raw": done}
+	if mode == "swap" and slot == "frame":
+		# a frame with another motor count: keep the ESC's channels covering it (EscFit)
+		var cat := ctx.get_catalog()
+		var fit := EscFit.plan(String(session.selection.get("frame", "")), String(session.selection.get("esc", "")), cat, ctx.parts_path)
+		if bool(fit["changed"]):
+			ctx.catalog = null
+			var esc_done := edit_session(session, ctx.get_catalog(), "swap", "esc", String(fit["esc_id"]))
+			if esc_done.get("ok", false):
+				out["esc_fit"] = fit
+	return out
 
 
 static func _swap_part(ctx: OpCtx, args: Dictionary) -> Dictionary:

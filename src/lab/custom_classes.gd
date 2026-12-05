@@ -20,6 +20,14 @@ const CLASSES_KEY := "classes"
 const FRAME_SUFFIX := " frame"
 const DEFAULT_BASE := "five_inch"
 const DEFAULT_SOURCE := "Entered in the custom class form"
+## Tube-arm frame mass model (_tube_frame_mass). Labels: see that function's note.
+const TUBE_RHO_G_CM3 := 1.54       # PUBLISHED: 140 g / 91.1 cm3 for a 30x28x1000 mm CF tube (Vortex-RC 140 g, Carbonwebshop 148 g, Hobby RC BD 125 g)
+const TUBE_OD_MM := 35.0           # ESTIMATED: Sirin client spec (sirin-a1-replica-spec.md, 35 mm OD, a photo guess)
+const TUBE_WALL_MM := 1.5          # ESTIMATED: same
+const JOINT_G := 148.0             # DERIVED/ESTIMATED: ~300 g per arm incl. fold joint (client spec) minus 152 g tube
+const MOUNT_G := 100.0             # ESTIMATED: per motor mount (plate, clamp, fasteners), as in the X4 frame record
+const PLATE_MM := 6.0              # ESTIMATED: the heavy frame records' plate_thickness_mm
+const HUB_RADIUS_FRACTION := 0.22  # ESTIMATED: Sirin hub 350 mm dia over its 800 mm arm = 0.22
 
 
 func array_key() -> String:
@@ -138,6 +146,8 @@ static func mass_of(spec: Dictionary) -> Dictionary:
 	if user != -1.0:
 		return {"mass_g": user, "basis": "user", "note": "%s g: the mass you entered" % _g(user)}
 	var base := base_frame(String(spec["base_class"]))
+	if String((base.get("catalog", {}) as Dictionary).get("frame_type", "")) == "heavy lift":
+		return _tube_frame_mass(spec)
 	var specs: Dictionary = base.get("specs", {})
 	var base_mass := float(base.get("mass_g", 100.0))
 	var base_arms := maxi(int(specs.get("arm_count", 4)), 1)
@@ -147,6 +157,39 @@ static func mass_of(spec: Dictionary) -> Dictionary:
 	return {"mass_g": mass, "basis": "derived",
 		"note": "%s g derived: base frame %s g x (%d arms / %d arms) x (arm %s mm / %s mm)" % [
 			_g(mass), _g(base_mass), n, base_arms, _g(float(spec["arm_mm"])), _g(base_arm)]}
+
+
+## A heavy (tube-arm) frame's mass from its geometry, never from scaling a base frame: mass_g = n x (lambda x arm_mm +
+## JOINT_G) + n x motors_per_arm x MOUNT_G + 2 x rho x plate_mm x pi x r_hub^2, lambda = rho x pi/4 x (OD^2 - ID^2) and
+## r_hub = HUB_RADIUS_FRACTION x arm_mm. Every constant is labelled at its declaration. Excludes landing gear, payload
+## mounts, harness and the electronics (parts of their own), and fold hardware / fasteners / electronics tray (no
+## source gives a mass for them, so they are NOT in the number: type mass_g to include them).
+static func _tube_frame_mass(spec: Dictionary) -> Dictionary:
+	var n := maxi(int(spec["arm_count"]), 1)
+	var arm := float(spec["arm_mm"])
+	var motors := n * (2 if bool(spec["coaxial"]) else 1)
+	var id_mm := TUBE_OD_MM - 2.0 * TUBE_WALL_MM
+	var lam := TUBE_RHO_G_CM3 * PI / 4.0 * (TUBE_OD_MM * TUBE_OD_MM - id_mm * id_mm) / 100.0  # g per cm of tube
+	var tube_g := lam * arm / 10.0
+	var hub_r_cm := HUB_RADIUS_FRACTION * arm / 10.0
+	var plates_g := 2.0 * TUBE_RHO_G_CM3 * (PLATE_MM / 10.0) * PI * hub_r_cm * hub_r_cm
+	var mass := snappedf(float(n) * (tube_g + JOINT_G) + float(motors) * MOUNT_G + plates_g, 0.1)
+	var note := "%s g derived from geometry: %d arms x (tube %s g + joint %s g) + %d motor mounts x %s g + 2 hub plates %s g. " % [
+		_g(mass), n, _g(snappedf(tube_g, 0.1)), _g(JOINT_G), motors, _g(MOUNT_G), _g(snappedf(plates_g, 0.1))]
+	note += "Tube = %s g/cm3 x pi/4 x (OD %s^2 - ID %s^2) mm x arm %s mm; plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2. " % [
+		_g2(TUBE_RHO_G_CM3), _g(TUBE_OD_MM), _g(id_mm), _g(arm), _g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+	note += "Density %s g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). " % _g2(TUBE_RHO_G_CM3)
+	note += "Tube OD %s mm and wall %s mm ESTIMATED from the Sirin client spec (no published heavy arm tube). " % [_g(TUBE_OD_MM), _g(TUBE_WALL_MM)]
+	note += "Joint %s g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount %s g per motor, plate %s mm and hub radius %s x arm ESTIMATED. " % [
+		_g(JOINT_G), _g(MOUNT_G), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+	note += "Excludes landing gear, payload mounts, harness, electronics and fold hardware"
+	return {"mass_g": mass, "basis": "derived", "note": note}
+
+
+## Two decimals, trailing zeros trimmed (1.54, 0.22): the tube density and hub fraction would read 1.5 and 0.2 with _g.
+static func _g2(x: float) -> String:
+	var t := "%.2f" % x
+	return t.trim_suffix("0").trim_suffix(".0") if "." in t else t
 
 
 static func _g(x: float) -> String:

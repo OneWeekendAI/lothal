@@ -180,6 +180,24 @@
         "typical_use": "heavy-lift packs, 8 mm bullets"
       },
       "source": "QS8-S anti-spark 8 mm. Most seller listings (Blue Robotics, D-MAX) quote 110 A continuous and 300 A for 10 s (D-MAX 500 A max peak); a few listings claim 130-200 A. Carried at the 110 A majority figure; no AMASS datasheet was reachable. Pair mass ~45 g and contact resistance are ROUGH class-typical values."
+    },
+    {
+      "part_id": "connector_as150_x2",
+      "name": "2x AS150 pair, one per pack (parallel)",
+      "category": "connector",
+      "mass_g": 80.0,
+      "specs": {
+        "continuous_a": 140.0,
+        "burst_a": 300.0,
+        "contact_resistance_ohm": 5e-05,
+        "pigtail_mass_g": 0.0
+      },
+      "catalog": {
+        "family": "AS150",
+        "shipped_on_packs": true,
+        "typical_use": "two 12-14S packs in parallel, each with its own plug"
+      },
+      "source": "DERIVED from connector_as150 (AMASS AS150, 70 A continuous per the retailer listing carried there): the heavy pack battery_12s_32000_heavy is TWO Tattu Plus 16 Ah packs in parallel and each pack has its own AS150 plug, so the aircraft's current splits across two plugs. 140 A = 2 x 70 A, burst 300 A = 2 x 150 A, contact resistance 0.0001/2 ohm and pair mass 2 x 40 g. ASSUMES the two plugs share the current equally (ESTIMATED: an unequal pack pair loads one plug more); a single-plug rating is the plain AS150 row. The halved contact resistance, pair mass and the equal sharing are ROUGH class-typical values."
     }
   ]
 }

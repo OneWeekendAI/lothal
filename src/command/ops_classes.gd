@@ -40,22 +40,22 @@ static func register() -> void:
 		"args": _fields(true), "apply": OpsClasses._create,
 		"parity": {"fixture": "custom_parts", "args": {"name": "Parity Hex", "arm_count": 6, "arm_mm": 150.0, "max_prop_inches": 5.1, "mass_g": 140.0}}})
 	var update_args := _fields(false)
-	update_args["class_id"] = _a("string", "the custom class's id (list_classes)", true)
+	update_args["class_id"] = _a("string", "the custom class's id (list_classes). `class_id` is the canonical name of a class everywhere; `drone_class` is accepted as the same argument", true)
 	update_args["derive_mass"] = _a("boolean", "go back to the derived mass (ignored when mass_g is given)")
 	Ops.register({"name": "update_class", "area": "classes", "kind": "store", "target": "none",
 		"description": "Change a custom class (any field; the rest stay). Its frame is rewritten under the same id, so projects that use the class see the new geometry.",
-		"args": update_args, "apply": OpsClasses._update,
+		"args": update_args, "aliases": {"drone_class": "class_id"}, "apply": OpsClasses._update,
 		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}}],
 			"args": {"class_id": "custom_parity_hex", "arm_mm": 170.0, "name": "Parity Hex Long"}}})
 	Ops.register({"name": "duplicate_class", "area": "classes", "kind": "store", "target": "none",
 		"description": "Copy a custom class (and its own frame) under a new name (default \"<name> copy\").",
 		"args": {"class_id": _a("string", "the custom class's id", true), "name": _a("string", "the copy's name")},
-		"apply": OpsClasses._duplicate,
+		"aliases": {"drone_class": "class_id"}, "apply": OpsClasses._duplicate,
 		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}}],
 			"args": {"class_id": "custom_parity_hex"}}})
 	Ops.register({"name": "delete_class", "area": "classes", "kind": "store", "target": "none",
 		"description": "Delete a custom class into the parts trash (restore_trashed_part brings it back). Built-in classes cannot be deleted. Its frame stays, so every project that uses the class keeps flying (with a \"class missing, geometry kept\" warning).",
-		"args": {"class_id": _a("string", "the custom class's id", true)}, "apply": OpsClasses._delete,
+		"args": {"class_id": _a("string", "the custom class's id", true)}, "aliases": {"drone_class": "class_id"}, "apply": OpsClasses._delete,
 		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}}],
 			"args": {"class_id": "custom_parity_hex"}}})
 	Ops.register({"name": "list_classes", "area": "classes", "kind": "read", "target": "none",

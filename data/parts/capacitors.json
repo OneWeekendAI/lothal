@@ -162,6 +162,24 @@
         "dielectric": "aluminium electrolytic"
       },
       "source": "class-typical 12.5 x 20 mm low-ESR aluminium electrolytic, not a specific product. The top of the §3.4 rule's band, and a real object: a 12.5 mm can standing 20 mm off the ESC pads is taller than most stacks have room for, which is exactly why the dimensions are in `specs` and not left implicit. ESR and mass are ROUGH."
+    },
+    {
+      "part_id": "cap_1000uf_63v",
+      "name": "1000 uF 63 V low-ESR",
+      "category": "capacitor",
+      "mass_g": 16.8,
+      "specs": {
+        "capacitance_uf": 1000.0,
+        "voltage_v": 63.0,
+        "esr_ohm": 0.043,
+        "diameter_mm": 16.0,
+        "height_mm": 31.5
+      },
+      "catalog": {
+        "cell_range": "12-14S",
+        "dielectric": "aluminium electrolytic"
+      },
+      "source": "Panasonic EEU-FC1J102U (FC series, 1000 uF, 63 V, radial): ESR 43 mOhm, 16 mm diameter, 31.5 mm height as listed on the datasheets.com page https://www.datasheets.com/panasonic/eeu-fc1j102u (read through a web-search summary 2026-12-05; the page itself and Panasonic's returned 403/bot walls, so NOT confirmed on Panasonic's own sheet). 63 V is the smallest standard rating above a 14S pack's 58.8 V full charge and a 12S pack's 50.4 V; the 50 V part in this file is below 50.4 V. MASS 16.8 g is DERIVED, not published: can volume pi/4 x 16^2 x 31.5 = 6.33 cm3 times this file's own 12.5 x 20 mm part's density (6.5 g / 2.45 cm3 = 2.65 g/cm3), so it is ROUGH like every mass in this file; the ESR and size are the listing's, class-typical for the series."
     }
   ]
 }

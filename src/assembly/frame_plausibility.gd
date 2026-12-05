@@ -156,9 +156,9 @@ static func _bounds(build: Build) -> Array[BuildWarning]:
 			if arm_mm < ARM_MIN_MM \
 			else "longer than the %.0f mm at which a single carbon arm stops holding a motor still, which is why aircraft that size are built as X8s and hexes" % ARM_MAX_MM
 		out.append(BuildWarning.characteristic(&"implausible_arm",
-			"%.0f mm centre-to-motor is %s. Lothal will fly it as a four-motor X because that is the only thing it models — check the number is centre-to-MOTOR and not motor-to-motor." % [
-				arm_mm, where],
-			{"arm_mm": arm_mm, "min_mm": ARM_MIN_MM, "max_mm": ARM_MAX_MM}))
+			"%.0f mm centre-to-motor is %s. Lothal flies it as the %d-motor aircraft this frame describes, with the arm length you gave — check the number is centre-to-MOTOR and not motor-to-motor." % [
+				arm_mm, where, build.motor_count()],
+			{"arm_mm": arm_mm, "min_mm": ARM_MIN_MM, "max_mm": ARM_MAX_MM, "motors": build.motor_count()}))
 
 	# Guarded rather than assumed: arm_mm cannot be zero here (CustomFrames refuses that) but this
 	# function must be safe to call on any frame dictionary, including one a future caller hands it.
