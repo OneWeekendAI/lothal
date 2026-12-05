@@ -26,6 +26,16 @@ const NODES := ["battery", "camera", "stack", "antennas", "gps",
 	"gear", "cine_camera", "payload", "ducts", "aio"]
 
 
+## The swappable nodes a model really has: NODES, plus every motor_* / prop_* it names (a hex's M1..M6).
+static func nodes_in(root: Node) -> Array:
+	var out: Array = NODES.duplicate()
+	for pre in ["motor_*", "prop_*"]:
+		for mi in root.find_children(pre, "MeshInstance3D", true, false):
+			if not out.has(String(mi.name)):
+				out.append(String(mi.name))
+	return out
+
+
 ## Which drawn-only categories each class model draws as their own GLB node (read off the shipped GLBs; a test holds
 ## this table to them). A category a class does not draw can still be ADDED: it is then in the selection and the
 ## build, with no node to show.

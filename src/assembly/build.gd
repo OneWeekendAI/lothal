@@ -3464,12 +3464,13 @@ func _absent_warnings() -> Array[BuildWarning]:
 		if absent.has(category):
 			out.append(BuildWarning.impossible(StringName("absent_" + category), ABSENT_TEXT[category],
 				{"category": category}))
-	if not absent.has("propeller") and float(propeller["specs"]["diameter_inches"]) > float(frame["specs"]["max_prop_inches"]):
+	var clear_in := FrameClearance.max_prop_inches(frame)
+	if not absent.has("propeller") and float(propeller["specs"]["diameter_inches"]) > clear_in:
 		out.append(BuildWarning.limiting(&"prop_clearance",
 			"%s props exceed the %s's %.1f\" clearance — they would strike the frame." % [
-				propeller["name"], frame["name"], float(frame["specs"]["max_prop_inches"])],
+				propeller["name"], frame["name"], clear_in],
 			{"prop_inches": float(propeller["specs"]["diameter_inches"]),
-				"max_prop_inches": float(frame["specs"]["max_prop_inches"])}))
+				"max_prop_inches": clear_in}))
 	if not absent.has("motor") and motor.get("mount_pattern", "") != frame["specs"].get("motor_mount", ""):
 		out.append(BuildWarning.limiting(&"motor_mount",
 			"%s uses a %s mount; the %s is drilled %s." % [
@@ -3499,7 +3500,7 @@ func warnings() -> Array[BuildWarning]:
 			{"cells": ([battery_primary] + battery_extras).map(func(p): return int(p["specs"].get("cells", 0)))}))
 
 	var prop_inches: float = float(propeller["specs"]["diameter_inches"])
-	var max_prop_inches: float = float(frame["specs"]["max_prop_inches"])
+	var max_prop_inches: float = FrameClearance.max_prop_inches(frame)
 	if prop_inches > max_prop_inches:
 		out.append(BuildWarning.limiting(&"prop_clearance",
 			"%s props exceed the %s's %.1f\" clearance — they would strike the frame." % [

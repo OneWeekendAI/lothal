@@ -28,6 +28,10 @@ var lab: LabScreen:
 var container: ProjectContainer
 var printed_export_dir: String = EXPORT_DIRECTORY
 var last_printed_export_summary := ""
+## Categories whose saved part the catalog does not know: {category: [saved id, the rail id at that moment]}.
+var _kept_missing: Dictionary = {}
+## The line said when apply_project kept a part the catalog does not know; "" when none.
+var missing_notice := ""
 var open_folder_after_export := true
 var printed_divergence: Array = []
 var projects_screen: ProjectsScreen
@@ -787,6 +791,9 @@ func apply_project(project: Project) -> Array:
 	# one that moved. Invisible while every drone opened onto the same rails; a reload of a file whose
 	# battery had been changed outside (TestDiskChanges) kept the old battery on screen.
 	var parts := project.parts.duplicate(true)
+	# A part another process made (the MCP server writes the same custom-parts file) is not on the rails the app
+	# built at start-up: re-read the store first, so a class or frame made elsewhere is picked live.
+	_refresh_lab_catalog_for(parts)
 	# One render of the Lab for all of the steps below, not one per step and per rail moved: each
 	# render re-derives every panel's stats, and a project opened through here paid about fourteen.
 	lab.begin_render_batch()
@@ -799,12 +806,43 @@ func apply_project(project: Project) -> Array:
 	# per-drone state, so a sheet cannot go out carrying the previously-opened drone's name.
 	lab.drone_name = project.name
 	var missing := lab.apply_selection(parts)
+	# A part the catalog still does not know is KEPT in the project, never swapped for whatever the rail showed
+	# (the rail's 5" frame on a 30" build was the bug), and said out loud.
+	_kept_missing = {}
+	var sel := lab.selection()
+	for m in missing:
+		var cat := String(m["category"])
+		_kept_missing[cat] = [String(m["part_id"]), str(sel.get(cat, ""))]
+	if not missing.is_empty():
+		var names: Array = []
+		for m in missing:
+			names.append("%s \"%s\"" % [m["category"], m["part_id"]])
+		missing_notice = "Not in the parts catalog, kept as saved (not swapped): %s." % ", ".join(PackedStringArray(names))
+		_say(missing_notice, true)
+	else:
+		missing_notice = ""
 	# After the selection, so the drawing lands on THIS drone's fitted frame — and always, so a drone
 	# with no drawing does not inherit the previous drone's on the same catalogue frame.
 	lab.set_drawn_frame(drawn)
 	lab.end_render_batch()
 	project.airframe = lab.drawn_frame()
 	return missing
+
+
+## Re-reads the custom-parts store into the Lab when `parts` names an id the Lab's catalog lacks but the store has.
+func _refresh_lab_catalog_for(parts: Dictionary) -> void:
+	var absent: Array = []
+	for k in parts:
+		var id := String(parts[k])
+		if id != "" and lab.catalog.get_part(id).is_empty():
+			absent.append(id)
+	if absent.is_empty():
+		return
+	var fresh := PartsCatalog.load_with_custom()
+	for id in absent:
+		if not fresh.get_part(String(id)).is_empty():
+			lab.reload_catalog()
+			return
 
 
 func _remember(path: String) -> void:
@@ -824,6 +862,11 @@ func _sync_project() -> void:
 		return
 	var selection := lab.selection()
 	for category in selection:
+		if _kept_missing.has(category):
+			var kept: Array = _kept_missing[category]
+			if str(selection[category]) == String(kept[1]):
+				continue   # the rail still shows what it showed when the part was not found: the saved id stands
+			_kept_missing.erase(category)
 		container.project.parts[category] = str(selection[category])
 	# The printing block follows the lab's working copy the same way (printed-room PR0). Copied, not
 	# shared, so the dirty check compares two objects rather than one object with itself.

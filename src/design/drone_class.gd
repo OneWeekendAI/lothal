@@ -23,6 +23,7 @@ static var _custom: Array[Dictionary] = []
 static var _custom_path := CustomParts.SAVE_PATH
 static var _custom_stamp := ""
 static var _custom_loaded := false
+static var _custom_cheap := ""
 
 ## Each entry: id, name, use, and the typical figures as display strings. `wheelbase_mm` is the
 ## wheelbase of the class's Blender model (tools/blender/build_drone.py CFGS), shown as the size cue.
@@ -310,8 +311,18 @@ static func refresh_custom() -> void:
 
 
 static func _ensure_custom() -> void:
-	if not _custom_loaded:
+	# Re-read when the file moved under us (another process, the MCP server, wrote a class): the app sees it live.
+	var cheap := _cheap_stamp(_custom_path)
+	if not _custom_loaded or cheap != _custom_cheap:
 		_load_custom(_stamp(_custom_path))
+
+
+static func _cheap_stamp(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "none"
+	var f := FileAccess.open(path, FileAccess.READ)
+	var n := f.get_length() if f != null else -1
+	return "%d:%d" % [FileAccess.get_modified_time(path), n]
 
 
 static func _stamp(path: String) -> String:
@@ -322,6 +333,7 @@ static func _stamp(path: String) -> String:
 
 static func _load_custom(stamp: String) -> void:
 	_custom_loaded = true
+	_custom_cheap = _cheap_stamp(_custom_path)
 	_custom_stamp = stamp
 	_custom = []
 	if stamp == "none":
