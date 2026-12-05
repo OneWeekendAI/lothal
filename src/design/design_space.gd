@@ -439,10 +439,7 @@ func open_readout_warning(key: String) -> void:
 
 ## The address a pin is drawn on: its anchor, or the fallback when that is not drawn; "" if neither.
 func _pin_anchor(w: Dictionary, have: Array) -> String:
-	for a in [String(w["anchor"]), WarningPins.FALLBACK_ANCHOR]:
-		if have.has(a):
-			return a
-	return ""
+	return WarningPins.resolve_anchor(String(w["anchor"]), have)
 
 
 ## The parts a blocking pin tints (their addresses), for the look to colour.

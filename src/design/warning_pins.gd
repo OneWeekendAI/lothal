@@ -52,6 +52,8 @@ const ROW_SLOT := {
 }
 ## Where a pin sits when its own anchor is not drawn (a part removed, a row with no part).
 const FALLBACK_ANCHOR := "frame/plate/top"
+## Where a plate anchor lands on a tube-arm frame, whose plates are its hub.
+const HUB_ANCHOR := "frame/hub"
 ## A missing required part's pin: the part is gone, so it sits on what it mounts to.
 const MISSING_ANCHOR := {"battery": "frame/plate/top", "motor": "frame/arm/FR",
 	"propeller": "part/motor/FR", "esc": "frame/plate/top", "flight_controller": "frame/plate/top",
@@ -157,6 +159,17 @@ const TABLE := {
 
 
 ## The pins of a fitted build: one per IMPOSSIBLE or LIMITING warning, most severe first.
+## The address a pin is drawn on, given the addresses drawn: its anchor, or the fallback; "" if neither is drawn.
+static func resolve_anchor(anchor: String, have: Array) -> String:
+	for a in [anchor, FALLBACK_ANCHOR]:
+		if have.has(a):
+			return a
+	# A tube frame has no plates to pick: its plates are the hub (frame/hub), which stands in for a plate anchor.
+	if (anchor.begins_with("frame/plate/") or anchor == FALLBACK_ANCHOR) and have.has(HUB_ANCHOR):
+		return HUB_ANCHOR
+	return ""
+
+
 static func of_build(b: Build) -> Array:
 	var out: Array = []
 	if b == null:

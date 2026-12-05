@@ -100,6 +100,8 @@ static func motor_nodes(root: Node) -> Dictionary:
 ## The pick registry reads the GLB's names: frame_arm_<motor> is "frame/arm/<motor>", whose pad the motor sits on. The generated
 ## frame's nodes are renamed to match (the tube arms' joints and hub standoffs too: frame/joint/<motor>/root|mid, frame/hub).
 static func pick_names(gen: Node) -> void:
+	# A tube frame's plates are its hub (the hub's standoffs are too): one address, frame/hub.
+	var tube := gen.get_node_or_null("Hub_standoffs") != null or gen.find_children("Arm_*", "MeshInstance3D", false, false).any(func(a): return (a as MeshInstance3D).mesh is ArrayMesh)
 	for child in gen.get_children():
 		var cn := String(child.name)
 		if cn.begins_with("Arm_"):
@@ -109,6 +111,6 @@ static func pick_names(gen: Node) -> void:
 		elif cn == "Hub_standoffs":
 			child.name = "frame_hub_standoffs"
 		elif cn == "PlateTop":
-			child.name = "frame_plate_top"
+			child.name = "frame_hub_top" if tube else "frame_plate_top"
 		elif cn == "PlateBottom":
-			child.name = "frame_plate_bottom"
+			child.name = "frame_hub_bottom" if tube else "frame_plate_bottom"
