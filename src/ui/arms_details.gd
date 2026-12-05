@@ -306,6 +306,8 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 	_specs_grid.visible = not shown
 	# The plate strength ranking footnote is about plate arms; a tube arm's strength is the row above.
 	_strength_note.visible = not shown
+	if shown and _document != null:
+		_apply_tube_footer()
 	for child in _tube_grid.get_children():
 		child.queue_free()
 	_tube_values.clear()
@@ -315,6 +317,37 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 		var value := _add_row(_tube_grid, String(row[0]))
 		value.text = String(row[1])
 		_tube_values[String(row[0])] = value
+
+
+## The footer summary line and the warnings listed, as shown. Test seams.
+func footer_note_text() -> String:
+	return _footer_note.text
+
+
+func warnings_shown() -> Array[BuildWarning]:
+	return _warnings.shown
+
+
+## Plate-derived warnings that say nothing true of a tube arm: the catalog ranking (tube-arm spec section 6 has no catalog
+## comparison for tubes; the safety factor row is the strength) and the plate-centreline checks.
+const _PLATE_ONLY_WARNINGS := [&"arm_weaker_than_class", &"arm_has_no_centreline", &"arm_centreline_leaves_plate", &"frame_has_no_arms"]
+
+
+## The footer for a tube frame: the tube section and material, then the hub, in place of the plate count and plate sheet.
+func _apply_tube_footer() -> void:
+	var kept: Array[BuildWarning] = []
+	for w in _warnings.shown:
+		if not (w.id in _PLATE_ONLY_WARNINGS):
+			kept.append(w)
+	_warnings.show_warnings(kept)
+	var hub := ""
+	for row in _tube_rows:
+		if String(row[0]) == "Hub":
+			hub = String(row[1])
+	_footer_note.text = "%s · %d tube arms · %s · hub %s%s" % [
+		_document.name if _document.name != "" else "Untitled frame",
+		arm_plates().size(), String(_tube_rows[0][1]), hub,
+		"" if _document.author == "" else " · %s" % _document.author]
 
 
 func tube_shown() -> bool:

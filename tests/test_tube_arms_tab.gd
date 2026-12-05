@@ -30,6 +30,16 @@ static func run() -> Array:
 	for token in [" 0 g", " 0 Hz", "0.0 x", "0 x 0", " 0.0 mm"]:
 		zeros = zeros or panel.tube_rendered_text().contains(token)
 	r.append(TestResult.new("arms tab: the tube block prints no zeros", not zeros, panel.tube_rendered_text()))
+	# The footer is about the tube, not a plate sheet: no catalog ranking, a section-and-material summary.
+	var note: String = panel.footer_note_text()
+	var warned := ""
+	for w in panel.warnings_shown():
+		warned += w.message + "\n"
+	r.append(TestResult.new("arms tab: a tube frame carries no catalog strength ranking in its warnings",
+		not warned.contains("in the catalog") and not warned.contains("breaks under a lower"), warned))
+	r.append(TestResult.new("arms tab: a tube frame's summary names the tube section and material, not a plate sheet",
+		note.contains("round tube 30.0 OD x 1.5 wall") and note.contains("4 tube arms") and note.contains("hub 300 g") and note.contains("test tube") and not note.contains(" plates · "), note))
+	r.append(TestResult.new("arms tab: the tube summary shows nothing plate-ranking", not note.contains("catalog"), note))
 	# No strength figure: "not checked", with a reason, not a made-up factor or a 0.
 	var m: Dictionary = b.frame["arm_model"].duplicate(true)
 	m["material_custom"] = ArmSection.custom_material("no strength", 1500.0, 100.0, 0.0)
