@@ -215,9 +215,20 @@ static func _tube_frame_mass(spec: Dictionary) -> Dictionary:
 		tube_g = ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0
 	var hub_r_cm := HUB_RADIUS_FRACTION * arm / 10.0
 	var plates_g := 2.0 * TUBE_RHO_G_CM3 * (PLATE_MM / 10.0) * PI * hub_r_cm * hub_r_cm
-	var mass := snappedf(float(n) * (tube_g + JOINT_G) + float(motors) * MOUNT_G + plates_g, 0.1)
+	# Declared joints replace the single ESTIMATED JOINT_G, and a declared hub replaces the ESTIMATED plates (tube-arm T2):
+	# their masses are the ones the builder entered or the hub's geometry derives, so the estimate steps aside.
+	var joint_g := JOINT_G
+	var hub_note := ""
+	if not ArmJoint.joints_of(model).is_empty():
+		joint_g = ArmJoint.mass_per_arm_kg(model) * 1000.0
+	if model.get("hub") is Dictionary and not (model["hub"] as Dictionary).is_empty():
+		var hub := ArmHub.mass(model, FrameMaterials.load_default())
+		plates_g = float(hub["mass_g"])
+		hub_note = "Hub %s g %s%s. " % [_g(snappedf(plates_g, 0.1)), "YOURS (typed)" if String(hub["basis"]) == "yours" else "DERIVED from plates, standoffs and clamp seats",
+			"" if (hub["missing"] as Array).is_empty() else " (not counted, no size or material given: %s)" % ", ".join(hub["missing"])]
+	var mass := snappedf(float(n) * (tube_g + joint_g) + float(motors) * MOUNT_G + plates_g, 0.1)
 	var note := "%s g derived from geometry: %d arms x (tube %s g + joint %s g) + %d motor mounts x %s g + 2 hub plates %s g. " % [
-		_g(mass), n, _g(snappedf(tube_g, 0.1)), _g(JOINT_G), motors, _g(MOUNT_G), _g(snappedf(plates_g, 0.1))]
+		_g(mass), n, _g(snappedf(tube_g, 0.1)), _g(snappedf(joint_g, 0.1)), motors, _g(MOUNT_G), _g(snappedf(plates_g, 0.1))]
 	if not mat.is_empty():
 		note += "THE ARM TUBE IS YOUR SECTION: %s, %s (%s, %s kg/m3), mass = density x derived area x length. " % [
 			ArmSection.summary(model), String(mat["name"]), String(mat["provenance"]), _g(float(mat["density_kg_m3"]))]
@@ -228,8 +239,16 @@ static func _tube_frame_mass(spec: Dictionary) -> Dictionary:
 		note += "Tube OD %s mm and wall %s mm ESTIMATED from the Sirin client spec (no published heavy arm tube). " % [_g(TUBE_OD_MM), _g(TUBE_WALL_MM)]
 	else:
 		note += "Plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2 ESTIMATED. " % [_g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
-	note += "Joint %s g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount %s g per motor, plate %s mm and hub radius %s x arm ESTIMATED. " % [
-		_g(JOINT_G), _g(MOUNT_G), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+	note += hub_note
+	if not ArmJoint.joints_of(model).is_empty():
+		note += "Joints are the %d you declared, %s g per arm, in the frame mass and, at their stations, in the inertia. " % [ArmJoint.joints_of(model).size(), _g(snappedf(joint_g, 0.1))]
+	else:
+		note += "Joint %s g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). " % _g(JOINT_G)
+	if hub_note == "":
+		note += "Mount %s g per motor, plate %s mm and hub radius %s x arm ESTIMATED. " % [
+			_g(MOUNT_G), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+	else:
+		note += "Mount %s g per motor ESTIMATED. " % _g(MOUNT_G)
 	note += "Excludes landing gear, payload mounts, harness, electronics and fold hardware"
 	return {"mass_g": mass, "basis": "derived", "note": note}
 
