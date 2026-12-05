@@ -29,6 +29,9 @@ static func _fields(required_name: bool) -> Dictionary:
 		"stack_mount": _a("string", "ESC/FC stack pattern, e.g. 30.5x30.5 (default from the prop size)"),
 		"mass_g": _a("number", "frame mass, g: YOUR number. Leave it out and the mass is derived from the base frame, with the formula shown"),
 		"base_class": _a("string", "a built-in class id that supplies the motor, prop, pack and electronics (default: nearest by prop size)"),
+		"arm_section": _a("object", "the arm's tube section (a plate arm if omitted): {kind: round_tube|rect_tube|plate, od_mm, wall_mm, width_mm, height_mm, length_mm (default arm_mm), material_id, material_custom {name, density_kg_m3, youngs_modulus_gpa, strength_mpa}}. {} goes back to a plate arm. Same shape as set_arm_section"),
+		"arm_joints": _a("array", "joints on every arm, replacing the list: [{station_mm (0 = root), kind rigid|clamp|fold_hinge|custom, mass_g, compliance (rad per N.m, optional), rated_moment_nm (optional)}]. Same as set_arm_joint"),
+		"arm_hub": _a("object", "the hub: {plates {count, radius_mm, thickness_mm, material_id}, standoffs {count, od_mm, wall_mm, length_mm, material_id}, clamp_seats {count, mass_g_each}, mass_g (yours)}; {} removes it. Same as set_hub"),
 		"use": _a("string", "one line on what it is for"),
 		"source": _a("string", "where these numbers came from (default: the custom class form)"),
 	}

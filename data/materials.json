@@ -1,5 +1,5 @@
 {
-  "_schema": "The material constants every airframe number multiplies by (airframe.md §6.1). Same two-tier shape as data/parts/*.json and for the same reason: `specs` is physics-bearing — density_kg_m3, youngs_modulus_gpa and strength_mpa are read by the mass, stiffness, resonance and stress maths, and nothing goes in `specs` that the physics does not read. `catalog` is browsing metadata: factual, checkable properties needed to navigate the list (the form the material comes in, where on an aircraft it is used, the honesty tier its modulus is quoted at). Colour, price and vendor links are banned by name from both blocks, exactly as in the parts files; `source` names a datasheet or a published measurement, never a shop. Units are spelled into the field names because a silent unit is how a frame ends up a thousand times too stiff. `youngs_modulus_45_gpa` exists only for materials that HAVE a weave direction: a 3K twill plate is stiff along 0/90 and roughly 30% less stiff at 45°, so an arm cut diagonally across the sheet is a different arm from one cut along it. Where that field is present the modulus is direction-dependent and `modulus_tier` says `characteristic` — airframe.md §8 puts E(θ) anisotropy in the characteristic tier, meaning it may rank two layups and may never put an error bar on the difference. Where it is absent the material is isotropic (or, for a quasi-isotropic layup, engineered to be) and the single modulus is engineering-grade. Strength figures are quoted for the loading the airframe maths actually applies — tensile for plate and fasteners — and are omitted rather than guessed where a material has no meaningful structural strength (TPU 95A is a spring and a bumper, never a load path). `strength_tier` is the honesty tier of `strength_mpa`, separate from the modulus's, and present only where a strength is: `characteristic` for the carbon plates, whose figures are a generic '~600 MPa'-class number for a layup family (tensile, not flexural, with no 45° value and no source for the quasi-isotropic figure at all) and so may RANK arms cut from the same sheet and never size one; `engineering` for the alloys and PA12, whose figures are datasheet values for a named grade. Read by ArmStrength (airframe gaps G4), which prints it beside every strength rating. Fastener mass is NEVER tabulated here or anywhere: it is derived from geometry times the density in this file (§5.1, HardwareMass).",
+  "_schema": "The material constants every airframe number multiplies by (airframe.md §6.1). Same two-tier shape as data/parts/*.json and for the same reason: `specs` is physics-bearing — density_kg_m3, youngs_modulus_gpa and strength_mpa are read by the mass, stiffness, resonance and stress maths, and nothing goes in `specs` that the physics does not read. `catalog` is browsing metadata: factual, checkable properties needed to navigate the list (the form the material comes in, where on an aircraft it is used, the honesty tier its modulus is quoted at). Colour, price and vendor links are banned by name from both blocks, exactly as in the parts files; `source` names a datasheet or a published measurement, never a shop. Units are spelled into the field names because a silent unit is how a frame ends up a thousand times too stiff. `youngs_modulus_45_gpa` exists only for materials that HAVE a weave direction: a 3K twill plate is stiff along 0/90 and roughly 30% less stiff at 45°, so an arm cut diagonally across the sheet is a different arm from one cut along it. Where that field is present the modulus is direction-dependent and `modulus_tier` says `characteristic` — airframe.md §8 puts E(θ) anisotropy in the characteristic tier, meaning it may rank two layups and may never put an error bar on the difference. Where it is absent the material is isotropic (or, for a quasi-isotropic layup, engineered to be) and the single modulus is engineering-grade. Strength figures are quoted for the loading the airframe maths actually applies — tensile for plate and fasteners — and are omitted rather than guessed where a material has no meaningful structural strength (TPU 95A is a spring and a bumper, never a load path). `strength_tier` is the honesty tier of `strength_mpa`, separate from the modulus's, and present only where a strength is: `characteristic` for the carbon plates, whose figures are a generic '~600 MPa'-class number for a layup family (tensile, not flexural, with no 45° value and no source for the quasi-isotropic figure at all) and so may RANK arms cut from the same sheet and never size one; `engineering` for the alloys and PA12, whose figures are datasheet values for a named grade. Read by ArmStrength (airframe gaps G4), which prints it beside every strength rating. Fastener mass is NEVER tabulated here or anywhere: it is derived from geometry times the density in this file (§5.1, HardwareMass). TUBE ROWS (catalog.form \"tube\", tube-arm spec section 2): a tube row is refused unless it carries `source_url` (an https page the value was read from, kept OUT of `source`, which stays prose) and `catalog.tier` of `published` (a vendor datasheet for that product) or `estimated` (a handbook value for the alloy or layup). No source, no row: unsourced tube data is never invented, averaged or borrowed from a sheet row. A builder's own material is not a row; it is a custom material stored with the arm and labelled yours.",
   "materials": [
     {
       "material_id": "carbon_3k_twill_0_90",
@@ -175,6 +175,78 @@
         "strength_tier": "characteristic"
       },
       "source": "Published PA6-CF datasheet density ~1.25-1.45 g/cm3 depending on fill, taken at the middle. Modulus and stress at break from AKRO-PLASTIC AKROMID B3 ICF 20 black 5103 (PA6-CF20, ISO 527-2), the CONDITIONED column, 7000 MPa and 100 MPa, because a prop lives in humid air; dry reads 13500 and 150. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1)."
+    },
+    {
+      "material_id": "carbon_roll_wrapped_uni_tube",
+      "name": "Carbon tube, roll-wrapped unidirectional",
+      "specs": {
+        "density_kg_m3": 1520.0,
+        "youngs_modulus_gpa": 117.2,
+        "strength_mpa": 1896.0
+      },
+      "catalog": {
+        "form": "tube",
+        "used_for": "multirotor arm tubes",
+        "modulus_tier": "characteristic",
+        "strength_tier": "characteristic",
+        "tier": "published"
+      },
+      "source": "ACP Composites unidirectional roll-wrapped carbon tube product page, read 2026-12-05: density 1.52 g/cm3, tensile modulus 17 msi (117.2 GPa), tensile strength 275 ksi (1896 MPa), 58% fibre volume. The page itself says the data is 'a guide only; not a specification', and the modulus and strength are TENSILE along the fibre, not flexural, so both are quoted characteristic. A tube wound with off-axis plies is softer.",
+      "source_url": "https://acpcomposites.com/shop/brands/acp-composites/carbon-fiber-uni-roll-wrapped-tubes"
+    },
+    {
+      "material_id": "carbon_pultruded_tube",
+      "name": "Carbon tube, pultruded",
+      "specs": {
+        "density_kg_m3": 1500.0,
+        "youngs_modulus_gpa": 134.0,
+        "strength_mpa": 1650.0
+      },
+      "catalog": {
+        "form": "tube",
+        "used_for": "straight multirotor arm tubes",
+        "modulus_tier": "engineering",
+        "strength_tier": "characteristic",
+        "tier": "published"
+      },
+      "source": "TAP Plastics 'Pultruded Carbon Rods & Tubes' datasheet, 'Carbon Tube Minimum Properties', read 2026-12-05: density 0.054 lb/in3 / 1.5 g/cm3, tensile modulus 19.5 msi / 134 GPa, tensile strength 240 ksi / 1.65 GPa, flexural strength 200 ksi, flexural modulus 18.5 msi / 127 GPa, 60% fibre volume. These are MINIMUM values; strength is tensile (the flexural 1.37 GPa is not used).",
+      "source_url": "https://www.tapplastics.com/image/pdf/Pultruded_Carbon_Rods__Tubes.pdf"
+    },
+    {
+      "material_id": "aluminium_6061_t6_tube",
+      "name": "Aluminium 6061-T6 tube",
+      "specs": {
+        "density_kg_m3": 2700.0,
+        "youngs_modulus_gpa": 69.0,
+        "strength_mpa": 290.0
+      },
+      "catalog": {
+        "form": "tube",
+        "used_for": "alloy arm tubes",
+        "modulus_tier": "engineering",
+        "strength_tier": "engineering",
+        "tier": "estimated"
+      },
+      "source": "Wikipedia '6061 aluminium alloy', read 2026-12-05 (Aluminum Association values): density 2.70 g/cm3; Young's modulus 69 GPa in the properties section (the infobox says 68 GPa, the two disagree and 69 is used); T6 ultimate tensile strength at least 290 MPa (typical 310), yield at least 240 MPa. The MINIMUM ultimate strength is used. A handbook value for the alloy and temper, not for one tube product.",
+      "source_url": "https://en.wikipedia.org/wiki/6061_aluminium_alloy"
+    },
+    {
+      "material_id": "aluminium_7075_t6_tube",
+      "name": "Aluminium 7075-T6 tube",
+      "specs": {
+        "density_kg_m3": 2810.0,
+        "youngs_modulus_gpa": 71.7,
+        "strength_mpa": 510.0
+      },
+      "catalog": {
+        "form": "tube",
+        "used_for": "alloy arm tubes",
+        "modulus_tier": "engineering",
+        "strength_tier": "engineering",
+        "tier": "estimated"
+      },
+      "source": "Wikipedia '7075 aluminium alloy', read 2026-12-05: density 2.81 g/cm3, Young's modulus 71.7 GPa (no temper stated), T6 ultimate tensile strength 510-540 MPa, yield at least 430-480 MPa. The LOWER end of the stated ultimate range is used, not an average. A handbook value for the alloy and temper, not for one tube product.",
+      "source_url": "https://en.wikipedia.org/wiki/7075_aluminium_alloy"
     }
   ]
 }

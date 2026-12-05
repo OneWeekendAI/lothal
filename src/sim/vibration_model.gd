@@ -250,6 +250,9 @@ var resonance_hz := REFERENCE_RESONANCE_HZ
 ## extrapolation, not a model. `resonance_hz` is still carried (the sim's modal gain reads a number), but nothing that SHOWS a
 ## frequency may show it while this is false: it says "outside model range" instead.
 var in_model_range := true
+## Set only when the mode came from a tube arm's beam (TubeBeam): its tier (weakest input) and whether the bolted-root guess was used.
+var tube_tier := ""
+var tube_guessed_fixity := false
 var damping_ratio := DEFAULT_DAMPING_RATIO
 var blades := 3.0
 var prop_radius_m := 0.0635
@@ -295,6 +298,15 @@ static func for_build(build: Build) -> VibrationModel:
 	var mount_mass := SoftMount.mount_mass_kg(model.soft_mount_m, model.soft_mount_spec)
 	model.resonance_hz = resonance_hz_for(build.arm_m, model.tip_load_kg + mount_mass)
 	model.in_model_range = build.arm_m * 1000.0 <= FramePlausibility.ARM_MAX_MM
+	# A TUBE arm replaces the plate scaling law with a real beam result (tube-arm T2): its mode comes from the section, the
+	# joints and the lumped masses, so it is in model range at any length and carries a tier. A plate frame never enters.
+	if TubeBeam.applies(build.frame):
+		var tube := TubeBeam.analyse(build.frame["arm_model"], FrameMaterials.load_default(), model.tip_load_kg + mount_mass)
+		if float(tube["resonance_hz"]) > 0.0:
+			model.resonance_hz = float(tube["resonance_hz"])
+			model.in_model_range = true
+			model.tube_tier = String(tube["tier"])
+			model.tube_guessed_fixity = bool(tube["root_fixity_guess"])
 	model.imbalance_kg = float(build.assembly_value("prop_imbalance_g")) / 1000.0
 	var pm := float(build.propeller.get("mass_g", 0.0)) / 1000.0
 	if pm > 0.0:

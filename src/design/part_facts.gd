@@ -26,6 +26,14 @@ static func confidence(source: String) -> String:
 	return "published"
 
 
+## Confidence of any catalog part record. A frame answers from its provenance (so a typed class mass is "yours",
+## not "published"); every other part reads its source line as it always did.
+static func part_confidence(part: Dictionary) -> String:
+	if String(part.get("category", "")) == "frame":
+		return provenance_label(frame_provenance(part))
+	return confidence(String(part.get("source", "")))
+
+
 static func _short(source: String) -> String:
 	var s := source.strip_edges()
 	var cut := s.find(";")
@@ -59,8 +67,14 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 			out.append(["Thickness", "%.1f mm" % float(specs.get("plate_thickness_mm", 0.0))])
 			_frame_rows(out, frame)
 		"arm", "arms":
-			out.append(["Arm", "%.0f x %.1f mm (width x thickness)" % [
-				float(specs.get("arm_width_mm", 0.0)), float(specs.get("arm_thickness_mm", 0.0))]])
+			out.append_array(arm_rows(frame))
+			out.append_array(tube_rows(frame, session.build(catalog)))
+			_frame_rows(out, frame)
+		"joint":
+			out.append_array(tube_rows(frame, session.build(catalog), "joint"))
+			_frame_rows(out, frame)
+		"hub":
+			out.append_array(tube_rows(frame, null, "hub"))
 			_frame_rows(out, frame)
 		"pad":
 			out.append(["Motor mount", String(specs.get("motor_mount", "n/a"))])
@@ -112,9 +126,129 @@ static func _part_rows(out: Array, cat: String, session: DesignSession, catalog:
 	out.append(["Confidence", confidence(src)])
 
 
+## The arm's rows. A tube model reads "Arm: round tube 30.0 OD x 1.5 wall x 620 mm, <material>"; a plate arm with
+## both catalog dimensions reads width x thickness; anything else says "Arm section: not set". Never a zero.
+static func arm_rows(frame: Dictionary) -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	if ArmSection.is_set(model) and ArmSection.problems(model).is_empty():
+		var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+		var text := ArmSection.summary(model)
+		if String(mat["name"]) != "":
+			text += ", %s" % mat["name"]
+		return [["Arm", text]]
+	var specs: Dictionary = frame.get("specs", {})
+	var w := float(specs.get("arm_width_mm", 0.0))
+	var t := float(specs.get("arm_thickness_mm", 0.0))
+	if w > 0.0 and t > 0.0:
+		return [["Arm", "%.0f x %.1f mm (width x thickness)" % [w, t]]]
+	if t > 0.0:
+		return [["Arm", "%.1f mm thick (width not set)" % t]]
+	return [["Arm section", "not set"]]
+
+
+## Where a frame's numbers come from: published | typical | yours | derived | unknown. A frame carrying a
+## `provenance` field says so itself. An older record (written before the field) is migrated here, not rewritten:
+## a custom class frame names its mass basis in its own source line, a hand-made custom frame is the builder's,
+## and a catalog frame is read from its source prose as it always was.
+static func frame_provenance(frame: Dictionary) -> String:
+	var explicit := String(frame.get("provenance", ""))
+	if explicit in ["published", "typical", "yours", "derived", "unknown"]:
+		return explicit
+	var kind := String((frame.get("catalog", {}) as Dictionary).get("frame_type", ""))
+	var src := String(frame.get("source", ""))
+	if kind == "custom class":
+		return "yours" if src.contains("the mass you entered") else "derived"
+	if kind == "custom":
+		return "yours"
+	var c := confidence(src)
+	return "typical" if c.begins_with("typical") else c
+
+
+static func provenance_label(provenance: String) -> String:
+	match provenance:
+		"typical": return "typical (not one product)"
+		"yours": return "yours (you entered it)"
+		"derived": return "derived from geometry"
+	return provenance
+
+
+## Tube-arm rows with each number's tier (tube-arm spec section 8): joints, hub, first mode, strength. `only` limits them to
+## "joint" or "hub". Empty for a plate arm. `build` gives the tip mass and the load; null leaves the mode and strength out.
+static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	var out: Array = []
+	if not (ArmSection.is_set(model) and ArmSection.problems(model).is_empty()):
+		return out
+	var mats := FrameMaterials.load_default()
+	if only in ["", "joint"]:
+		for j in ArmJoint.joints_of(model):
+			var where := "root" if float(j["station_mm"]) == 0.0 else "%.0f mm" % float(j["station_mm"])
+			var text := "%s, %.0f g (yours)" % [String(j["kind"]).replace("_", " "), float(j.get("mass_g", 0.0))]
+			text += ", stiffness %s" % ("%s rad per N.m (yours)" % String.num(float(j["compliance"]), 6) if ArmJoint.has_compliance(j) else "not given (characteristic guess)")
+			text += ", rated %s" % ("%.1f N.m (yours)" % float(j["rated_moment_nm"]) if j.has("rated_moment_nm") else "not given: not checked")
+			out.append(["Joint, " + where, text])
+	if only in ["", "hub"]:
+		var hub: Variant = model.get("hub", null)
+		if hub is Dictionary and not (hub as Dictionary).is_empty():
+			var h := ArmHub.mass(model, mats)
+			var basis := "yours (you entered it)" if String(h["basis"]) == "yours" else "derived from plates, standoffs and clamp seats"
+			var miss := "" if (h["missing"] as Array).is_empty() else " (not counted: %s)" % ", ".join(h["missing"])
+			out.append(["Hub", "%.0f g, %s%s" % [float(h["mass_g"]), basis, miss]])
+	if only == "" and build != null and build.absent.is_empty() and bool(ArmSection.resolve_material(model, mats)["ok"]):
+		var a := TubeBeam.analyse(model, mats, VibrationModel.tip_mass_kg_for(build))
+		out.append(["Mode", "%.0f Hz first bending mode, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
+		var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+		if not srows.is_empty() and bool(srows[0]["strength_known"]):
+			out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+	return out
+
+
+## The Arms tab's tube block: [label, value] rows for section, segments, joints, hub, first mode and strength, each number with
+## its tier. [] for a plate arm. Never a zero: what cannot be computed says "not computed" or "not checked" and why.
+static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	if not (ArmSection.is_set(model) and ArmSection.problems(model).is_empty()):
+		return []
+	var mats := FrameMaterials.load_default()
+	var mat := ArmSection.resolve_material(model, mats)
+	var segs := ArmSection.segments_of(model)
+	var out: Array = []
+	var mat_text := "%s (%s)" % [String(mat["name"]), String(mat["provenance"])] if bool(mat["ok"]) else "material not set"
+	out.append(["Section", "%s, %.0f mm, %s" % [ArmSection.section_text(segs[0]["section"]), ArmSection.length_mm(model), mat_text]])
+	var tapered := false
+	for sg in segs:
+		tapered = tapered or (sg as Dictionary).has("section_end")
+	var seg_text := "1 uniform segment"
+	if segs.size() > 1 or tapered:
+		var lens: Array[String] = []
+		for sg in segs:
+			lens.append("%.0f" % float(sg["length_mm"]))
+		seg_text = "%d %s segments (%s mm)" % [segs.size(), "tapered" if tapered else "stepped", ", ".join(lens)]
+	out.append(["Segments", seg_text])
+	var joints := tube_rows(frame, null, "joint")
+	var jt: Array[String] = []
+	for j in joints:
+		jt.append("%s: %s" % [String(j[0]).trim_prefix("Joint, "), j[1]])
+	out.append(["Joints", "none" if jt.is_empty() else "; ".join(jt)])
+	var hub := tube_rows(frame, null, "hub")
+	out.append(["Hub", String(hub[0][1]) if not hub.is_empty() else "not set"])
+	if build == null or not build.absent.is_empty() or not bool(mat["ok"]):
+		out.append(["1st mode", "not computed (no complete build to hang on the arm)"])
+		out.append(["Strength", "not computed (no complete build to load the arm)"])
+		return out
+	var a := TubeBeam.analyse(model, mats, VibrationModel.tip_mass_kg_for(build))
+	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
+	var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+	if srows.is_empty() or not bool(srows[0]["strength_known"]):
+		out.append(["Strength", "not checked (this material has no strength figure) (%s)" % String(mat["provenance"])])
+	else:
+		out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+	return out
+
+
 static func _frame_rows(out: Array, frame: Dictionary) -> void:
 	var src := String(frame.get("source", ""))
 	out.append(["Frame", String(frame.get("name", ""))])
 	out.append(["Frame mass", "%.1f g (whole frame)" % float(frame.get("mass_g", 0.0))])
 	out.append(["Source", _short(src)])
-	out.append(["Confidence", confidence(src)])
+	out.append(["Confidence", provenance_label(frame_provenance(frame))])

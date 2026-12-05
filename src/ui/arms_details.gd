@@ -71,6 +71,10 @@ const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. 
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
+## The tube-arm block (tube-arm spec section 8): shown, with the plate rows hidden, when the fitted frame has a tube arm model.
+var _tube_grid: GridContainer
+var _tube_values := {}
+var _tube_rows: Array = []
 
 
 func _init() -> void:
@@ -78,6 +82,10 @@ func _init() -> void:
 
 
 func _build_footer(root: VBoxContainer) -> void:
+	_tube_grid = GridContainer.new()
+	_tube_grid.columns = 2
+	_tube_grid.visible = false
+	root.add_child(_tube_grid)
 	_strength_note = Label.new()
 	_strength_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strength_note.custom_minimum_size = Vector2(280, 0)
@@ -287,3 +295,68 @@ func row_text(key: String) -> String:
 				int(rating["total"])], str(rating["strength_tier"]))
 
 	return super(key)
+
+
+## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
+## not have); a plate frame shows its plate rows as before. `build` gives the tip mass and load; null says "not computed".
+func render_tube(frame: Dictionary, build: Build) -> void:
+	_tube_rows = PartFacts.tube_panel_rows(frame, build)
+	var shown := not _tube_rows.is_empty()
+	_tube_grid.visible = shown
+	_specs_grid.visible = not shown
+	# The plate strength ranking footnote is about plate arms; a tube arm's strength is the row above.
+	_strength_note.visible = not shown
+	if shown and _document != null:
+		_apply_tube_footer()
+	for child in _tube_grid.get_children():
+		child.queue_free()
+	_tube_values.clear()
+	if not shown:
+		return
+	for row in _tube_rows:
+		var value := _add_row(_tube_grid, String(row[0]))
+		value.text = String(row[1])
+		_tube_values[String(row[0])] = value
+
+
+## The footer summary line and the warnings listed, as shown. Test seams.
+func footer_note_text() -> String:
+	return _footer_note.text
+
+
+func warnings_shown() -> Array[BuildWarning]:
+	return _warnings.shown
+
+
+## Plate-derived warnings that say nothing true of a tube arm: the catalog ranking (tube-arm spec section 6 has no catalog
+## comparison for tubes; the safety factor row is the strength) and the plate-centreline checks.
+const _PLATE_ONLY_WARNINGS := [&"arm_weaker_than_class", &"arm_has_no_centreline", &"arm_centreline_leaves_plate", &"frame_has_no_arms"]
+
+
+## The footer for a tube frame: the tube section and material, then the hub, in place of the plate count and plate sheet.
+func _apply_tube_footer() -> void:
+	var kept: Array[BuildWarning] = []
+	for w in _warnings.shown:
+		if not (w.id in _PLATE_ONLY_WARNINGS):
+			kept.append(w)
+	_warnings.show_warnings(kept)
+	var hub := ""
+	for row in _tube_rows:
+		if String(row[0]) == "Hub":
+			hub = String(row[1])
+	_footer_note.text = "%s · %d tube arms · %s · hub %s%s" % [
+		_document.name if _document.name != "" else "Untitled frame",
+		arm_plates().size(), String(_tube_rows[0][1]), hub,
+		"" if _document.author == "" else " · %s" % _document.author]
+
+
+func tube_shown() -> bool:
+	return _tube_grid != null and _tube_grid.visible
+
+
+## The tube block, label and value per line, for tests.
+func tube_rendered_text() -> String:
+	var lines: Array[String] = []
+	for row in _tube_rows:
+		lines.append("%s: %s" % [row[0], row[1]])
+	return "\n".join(lines)

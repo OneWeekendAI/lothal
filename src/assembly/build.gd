@@ -1402,10 +1402,26 @@ func mass_parts() -> Array:
 	# sharpen is the arm-length exponent in the roll-inertia comparison — which is a question about
 	# arms, and belongs in the slice whose subject is arms.
 	var frame_mass_kg := float(frame["mass_g"]) / 1000.0
+	# TUBE ARMS (tube-arm T2): a declared joint's mass is part of the frame mass, but it hangs at its station on every arm,
+	# not at the centre. So it is carved out of the lumped box and weighed back at the station (zero local diagonal: the
+	# parallel-axis step adds its m r^2 exactly once). Total mass is unchanged; only where it sits moves. A plate frame has
+	# no arm_model, so this is skipped and the entry below is the one it always had.
+	var tube_joint_parts: Array = []
+	var arm_model: Variant = frame.get("arm_model", {})
+	if arm_model is Dictionary and not ArmJoint.joints_of(arm_model).is_empty() and ArmJoint.problems(arm_model).is_empty():
+		for ji in geometry.count:
+			for joint in ArmJoint.joints_of(arm_model):
+				var joint_kg := float(joint.get("mass_g", 0.0)) / 1000.0
+				if joint_kg > 0.0:
+					tube_joint_parts.append(PartMass.new(joint_kg,
+						geometry.position_at(ji, float(joint["station_mm"]) * 1.0e-3), Vector3.ZERO,
+						"Arm joint %s %s" % [geometry.names[ji], String(joint["kind"])]))
+					frame_mass_kg = maxf(frame_mass_kg - joint_kg, 0.0)
 	var plate := arm_m * FRAME_PLATE_TO_ARM_RATIO
 	var frame_size := Vector3(plate, FRAME_BODY_HEIGHT_M, plate)
 	parts.append(PartMass.new(frame_mass_kg, Vector3.ZERO,
 		InertiaPrimitives.box(frame_mass_kg, frame_size), "Frame"))
+	parts.append_array(tube_joint_parts)
 
 	# The pack, where the builder actually strapped it. This is the entry the whole slice is for:
 	# it is the one mass the user can move, so it is the one that proves the offset reached the
@@ -3615,6 +3631,7 @@ func warnings() -> Array[BuildWarning]:
 	out.append_array(_flight_quality())
 	out.append_array(_prop_unloading())
 	out.append_array(_vibration_character())
+	out.append_array(_tube_strength())
 
 	# What this build's frame is, where its numbers came from, and the one place Lothal knows it is
 	# wrong. Its own file because the bounds each need a paragraph of justification and this
@@ -3710,6 +3727,58 @@ func throttle_at_rpm(target_rpm: float) -> float:
 	return (low + high) * 0.5
 
 
+## TUBE ARM STRENGTH (tube-arm T3): TubeBeam.strength's rows as build warnings. The load is one arm's share of the peak static
+## thrust (every motor at its best), applied at the tip. The safety factor is the material's strength over M c / I at the root and
+## at each joint, with the material's tier. A joint with no rated moment says "not checked": never "fine". The strength is the
+## TENSILE strength standing in for flexural, because no source gives a tube's flexural strength; the sentence says so.
+## Warn, never block: a factor under 1 is LIMITING (a pin on the arm), anything else is a note.
+func _tube_strength() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	if not TubeBeam.applies(frame):
+		return out
+	var model: Dictionary = frame["arm_model"]
+	var arm_force_n := float(peak_thrust()["thrust_n"]) / float(maxi(geometry.count, 1))
+	var rows := TubeBeam.strength(model, FrameMaterials.load_default(), arm_force_n)
+	var parts: Array[String] = []
+	var worst := INF
+	var worst_where := ""
+	var tier := ""
+	for row in rows:
+		var kind := "tube"
+		var at := float(row["station_mm"])
+		for j in ArmJoint.joints_of(model):
+			if absf(float(j["station_mm"]) - at) < 1.0e-9:
+				kind = String(j["kind"])
+		var text := "%s (%s) " % [row["where"], kind]
+		if bool(row["strength_known"]):
+			text += "safety factor %.1f (%s)" % [float(row["safety_factor"]), row["tier"]]
+			tier = String(row["tier"])
+			if float(row["safety_factor"]) < worst:
+				worst = float(row["safety_factor"])
+				worst_where = String(row["where"])
+		else:
+			text += "tube strength not known"
+		if kind in [ArmJoint.KIND_CLAMP, ArmJoint.KIND_FOLD, ArmJoint.KIND_CUSTOM]:
+			if String(row["rated"]) == "checked":
+				text += ", joint %.1f x its rated moment" % float(row["rated_factor"])
+				if float(row["rated_factor"]) < worst:
+					worst = float(row["rated_factor"])
+					worst_where = "%s joint" % row["where"]
+			else:
+				text += ", joint slip/yield not checked (no rated moment given)"
+		parts.append(text)
+	var values := {"rows": rows, "arm_force_n": arm_force_n, "min_safety_factor": worst if worst < INF else 0.0,
+		"weakest": worst_where, "tier": tier, "tensile_based": true}
+	out.append(BuildWarning.characteristic(&"tube_arm_strength",
+		"Tube arm strength at %.0f N on one arm (peak thrust): %s. TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction." % [
+			arm_force_n, "; ".join(PackedStringArray(parts))], values))
+	if worst < 1.0:
+		out.append(BuildWarning.limiting(&"tube_arm_overstress",
+			"The tube arm's %s is loaded past its limit at peak thrust: safety factor %.2f (tier %s). Tensile-based, so a rough ranking; the build is not blocked." % [
+				worst_where, worst, tier], values))
+	return out
+
+
 ## Where this airframe rings, and where in the throttle range its own harmonics drive it.
 ##
 ## CHARACTERISTIC, and this is the purest case of the rule in the whole file. There is no throttle
@@ -3759,10 +3828,14 @@ func _vibration_character() -> Array[BuildWarning]:
 	if blade_throttle > 1.0:
 		where = "Neither harmonic reaches it inside the throttle range — this airframe rings above anything its own props can drive"
 
+	var tube_note := ""
+	if model.tube_tier != "":
+		tube_note = " Computed from the tube section%s; tier %s." % [
+			" with today's bolted-root fixity guess where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
 	out.append(BuildWarning.characteristic(&"frame_resonance",
-		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most." % [
-			frame["name"], model.resonance_hz, where],
-		{"resonance_hz": model.resonance_hz,
+		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s" % [
+			frame["name"], model.resonance_hz, where, tube_note],
+		{"resonance_hz": model.resonance_hz, "tube_tier": model.tube_tier,
 			"imbalance_crossing_throttle": imbalance_throttle,
 			"blade_crossing_throttle": blade_throttle,
 			"hover_throttle": hover,

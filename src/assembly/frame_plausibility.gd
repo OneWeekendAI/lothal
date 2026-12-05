@@ -151,7 +151,10 @@ static func _bounds(build: Build) -> Array[BuildWarning]:
 	var arm_mm := float(specs.get("arm_mm", 0.0))
 	var mass_g := float(build.frame.get("mass_g", 0.0))
 
-	if arm_mm < ARM_MIN_MM or arm_mm > ARM_MAX_MM:
+	# A tube arm has a real bending result for any length (TubeBeam), so the 400 mm "one carbon arm stops holding a motor" guess
+	# does not apply to it. The short end still does.
+	var has_tube_result := TubeBeam.applies(build.frame)
+	if arm_mm < ARM_MIN_MM or (arm_mm > ARM_MAX_MM and not has_tube_result):
 		var where := "shorter than the %.0f mm arms of the smallest whoop anyone sells" % ARM_MIN_MM \
 			if arm_mm < ARM_MIN_MM \
 			else "longer than the %.0f mm at which a single carbon arm stops holding a motor still, which is why aircraft that size are built as X8s and hexes" % ARM_MAX_MM

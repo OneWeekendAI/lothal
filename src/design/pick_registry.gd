@@ -132,6 +132,11 @@ static func address_of(mesh_name: String) -> String:
 	if n.begins_with("frame_screw_"):
 		var parts := n.substr(12).split("_")
 		return "frame/screw/%s/%s" % [parts[0], parts[1] if parts.size() > 1 else "1"]
+	if n.begins_with("frame_joint_"):
+		var jp := n.substr(12).split("_", true, 1)
+		return "frame/joint/%s/%s" % [jp[0], jp[1] if jp.size() > 1 else "root"]
+	if n.begins_with("frame_hub"):
+		return "frame/hub"
 	if n == "frame_tail_mount":
 		return "frame/tail_mount"
 	for pre in ["motor_", "prop_"]:
@@ -154,6 +159,8 @@ static func display_name(address: String) -> String:
 		"plate": return "%s plate" % p[2].capitalize()
 		"arm": return "Arm, %s" % _corner(p[2])
 		"pad": return "Motor pad, %s" % _corner(p[2])
+		"joint": return "Arm joint, %s, %s" % [_corner(p[2]), "root" if p.size() < 4 or p[3] == "root" else "mid-arm"]
+		"hub": return "Hub"
 		"standoff": return "Standoff %s" % p[2]
 		"screw": return "Screw %s, %s plate" % [p[3], p[2]]
 		"tail_mount": return "Tail mount"

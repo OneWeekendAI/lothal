@@ -1,0 +1,314 @@
+class_name ArmSection
+extends RefCounted
+## The cross-section model of one arm (tube-arm spec section 1): plate, rect_tube or round_tube, along an arm
+## made of 1..n segments, each segment uniform or tapered. Pure data and closed forms: no scene, no catalog.
+##
+## An arm with NO model is a plate arm, exactly as before: the frame document's plate outline stays the source of
+## truth and nothing here is consulted (the plate default is bit-identical). A model is stored on a frame record as
+##   {"segments": [segment, ...], "material_id": "<materials.json id>" | "material_custom": {...}}
+## segment = {"length_mm", "section", "section_end"?}; section_end present = linear taper from section to it.
+## section = {"kind": "plate", "width_mm", "thickness_mm"}
+##         | {"kind": "rect_tube", "width_mm", "height_mm", "wall_mm"}   (height = depth in the bending direction)
+##         | {"kind": "round_tube", "od_mm", "wall_mm"}
+##
+## EVERYTHING DERIVED, NOTHING TYPED: area, second moment and mass are closed forms of the dimensions and a
+## density. Warnings never block; only a section that cannot be evaluated (non-positive or non-finite size, wall
+## that leaves no hole-free solid is a WARNING, not a refusal) is a problem.
+
+const KIND_PLATE := "plate"
+const KIND_RECT := "rect_tube"
+const KIND_ROUND := "round_tube"
+const KINDS := [KIND_PLATE, KIND_RECT, KIND_ROUND]
+const MIN_WALL_MM := 0.3
+
+
+# ---------------------------------------------------------------------------
+# Building
+# ---------------------------------------------------------------------------
+
+static func round_section(od_mm: float, wall_mm: float) -> Dictionary:
+	return {"kind": KIND_ROUND, "od_mm": od_mm, "wall_mm": wall_mm}
+
+
+static func rect_section(width_mm: float, height_mm: float, wall_mm: float) -> Dictionary:
+	return {"kind": KIND_RECT, "width_mm": width_mm, "height_mm": height_mm, "wall_mm": wall_mm}
+
+
+static func plate_section(width_mm: float, thickness_mm: float) -> Dictionary:
+	return {"kind": KIND_PLATE, "width_mm": width_mm, "thickness_mm": thickness_mm}
+
+
+static func segment(len_mm: float, section: Dictionary, section_end: Dictionary = {}) -> Dictionary:
+	var out := {"length_mm": len_mm, "section": section}
+	if not section_end.is_empty():
+		out["section_end"] = section_end
+	return out
+
+
+## A one-segment arm of one section along its whole length.
+static func uniform(len_mm: float, section: Dictionary, material_id: String = "") -> Dictionary:
+	return {"segments": [segment(len_mm, section)], "material_id": material_id}
+
+
+# ---------------------------------------------------------------------------
+# One section: area and second moment (mm units in, SI out)
+# ---------------------------------------------------------------------------
+
+## Solid area of a section, m^2. 0.0 when the section cannot be evaluated.
+static func area_m2(sec: Dictionary) -> float:
+	var kind := String(sec.get("kind", ""))
+	match kind:
+		KIND_ROUND:
+			var od := float(sec.get("od_mm", 0.0))
+			var id := od - 2.0 * float(sec.get("wall_mm", 0.0))
+			if id < 0.0:
+				id = 0.0
+			return PI / 4.0 * (od * od - id * id) * 1.0e-6
+		KIND_RECT:
+			var w := float(sec.get("width_mm", 0.0))
+			var h := float(sec.get("height_mm", 0.0))
+			var t := float(sec.get("wall_mm", 0.0))
+			var iw := maxf(w - 2.0 * t, 0.0)
+			var ih := maxf(h - 2.0 * t, 0.0)
+			return (w * h - iw * ih) * 1.0e-6
+		KIND_PLATE:
+			return float(sec.get("width_mm", 0.0)) * float(sec.get("thickness_mm", 0.0)) * 1.0e-6
+	return 0.0
+
+
+## Second moment of area about the bending axis, m^4 (round: any axis; rect: height is the depth; plate: thickness).
+static func second_moment_m4(sec: Dictionary) -> float:
+	var kind := String(sec.get("kind", ""))
+	match kind:
+		KIND_ROUND:
+			var od := float(sec.get("od_mm", 0.0))
+			var id := maxf(od - 2.0 * float(sec.get("wall_mm", 0.0)), 0.0)
+			return PI / 64.0 * (pow(od, 4.0) - pow(id, 4.0)) * 1.0e-12
+		KIND_RECT:
+			var w := float(sec.get("width_mm", 0.0))
+			var h := float(sec.get("height_mm", 0.0))
+			var t := float(sec.get("wall_mm", 0.0))
+			var iw := maxf(w - 2.0 * t, 0.0)
+			var ih := maxf(h - 2.0 * t, 0.0)
+			return (w * pow(h, 3.0) - iw * pow(ih, 3.0)) / 12.0 * 1.0e-12
+		KIND_PLATE:
+			return float(sec.get("width_mm", 0.0)) * pow(float(sec.get("thickness_mm", 0.0)), 3.0) / 12.0 * 1.0e-12
+	return 0.0
+
+
+## Every numeric dimension of a section, interpolated: u = 0 is `a`, u = 1 is `b`.
+static func lerp_section(a: Dictionary, b: Dictionary, u: float) -> Dictionary:
+	var out := a.duplicate()
+	for k in a.keys():
+		if k != "kind" and b.has(k):
+			out[k] = lerpf(float(a[k]), float(b[k]), u)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# The arm (segments)
+# ---------------------------------------------------------------------------
+
+static func segments_of(model: Dictionary) -> Array:
+	var s: Variant = model.get("segments", [])
+	return s if s is Array else []
+
+
+## True when the model has at least one segment (the arm is NOT a plate default).
+static func is_set(model: Dictionary) -> bool:
+	return not segments_of(model).is_empty()
+
+
+static func length_mm(model: Dictionary) -> float:
+	var total := 0.0
+	for seg in segments_of(model):
+		total += float((seg as Dictionary).get("length_mm", 0.0))
+	return total
+
+
+## Section at station s (m from the root). Clamped to the arm's ends. {} with no segments.
+static func section_at(model: Dictionary, s_m: float) -> Dictionary:
+	var x_mm := clampf(s_m * 1000.0, 0.0, length_mm(model))
+	var start := 0.0
+	var segs := segments_of(model)
+	for i in range(segs.size()):
+		var seg: Dictionary = segs[i]
+		var seg_len := float(seg.get("length_mm", 0.0))
+		if x_mm <= start + seg_len or i == segs.size() - 1:
+			var sec: Dictionary = seg["section"]
+			if not seg.has("section_end") or seg_len <= 0.0:
+				return sec
+			return lerp_section(sec, seg["section_end"], clampf((x_mm - start) / seg_len, 0.0, 1.0))
+		start += seg_len
+	return {}
+
+
+## Volume of the arm, m^3. Simpson per segment: the area of a linearly tapered tube is a quadratic in the
+## station, which Simpson integrates exactly (uniform segments are trivially exact).
+static func volume_m3(model: Dictionary) -> float:
+	var v := 0.0
+	for seg in segments_of(model):
+		var len_m := float((seg as Dictionary).get("length_mm", 0.0)) * 1.0e-3
+		var a0 := area_m2(seg["section"])
+		var a1 := area_m2(seg["section_end"]) if seg.has("section_end") else a0
+		var am := area_m2(lerp_section(seg["section"], seg["section_end"], 0.5)) if seg.has("section_end") else a0
+		v += len_m / 6.0 * (a0 + 4.0 * am + a1)
+	return v
+
+
+static func mass_kg(model: Dictionary, density_kg_m3: float) -> float:
+	return volume_m3(model) * density_kg_m3
+
+
+# ---------------------------------------------------------------------------
+# Problems (cannot be evaluated) and warnings (can, but look wrong; never block)
+# ---------------------------------------------------------------------------
+
+static func _positive(x: Variant) -> bool:
+	return (x is float or x is int) and is_finite(float(x)) and float(x) > 0.0
+
+
+static func _dims_of(kind: String) -> Array:
+	match kind:
+		KIND_ROUND: return ["od_mm", "wall_mm"]
+		KIND_RECT: return ["width_mm", "height_mm", "wall_mm"]
+		KIND_PLATE: return ["width_mm", "thickness_mm"]
+	return []
+
+
+static func section_problems(sec: Dictionary, where: String) -> Array[String]:
+	var out: Array[String] = []
+	var kind := String(sec.get("kind", ""))
+	if not (kind in KINDS):
+		out.append("%s: section kind \"%s\" is not one of plate, rect_tube, round_tube" % [where, kind])
+		return out
+	for d in _dims_of(kind):
+		if not _positive(sec.get(d)):
+			out.append("%s: %s must be a positive number" % [where, d])
+	return out
+
+
+## Reasons the model cannot be evaluated. Empty = every number below is derivable.
+static func problems(model: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var segs := segments_of(model)
+	if segs.is_empty():
+		out.append("an arm section needs at least one segment")
+		return out
+	for i in range(segs.size()):
+		var seg: Variant = segs[i]
+		var where := "segment %d" % (i + 1)
+		if not (seg is Dictionary) or not (seg as Dictionary).get("section") is Dictionary:
+			out.append("%s has no section" % where)
+			continue
+		if not _positive((seg as Dictionary).get("length_mm")):
+			out.append("%s: length_mm must be a positive number" % where)
+		out.append_array(section_problems(seg["section"], where))
+		if seg.has("section_end"):
+			var end: Variant = seg["section_end"]
+			if not (end is Dictionary):
+				out.append("%s: section_end is not a section" % where)
+			else:
+				out.append_array(section_problems(end, where + " end"))
+				if String(end.get("kind", "")) != String(seg["section"].get("kind", "")):
+					out.append("%s: a taper keeps its section kind (start %s, end %s)" % [
+						where, seg["section"].get("kind", ""), end.get("kind", "")])
+	return out
+
+
+static func _wall_warnings(sec: Dictionary, where: String) -> Array[String]:
+	var out: Array[String] = []
+	var kind := String(sec.get("kind", ""))
+	if kind != KIND_ROUND and kind != KIND_RECT:
+		return out
+	var wall := float(sec.get("wall_mm", 0.0))
+	var smallest := float(sec.get("od_mm", 0.0)) if kind == KIND_ROUND else minf(float(sec.get("width_mm", 0.0)), float(sec.get("height_mm", 0.0)))
+	if wall >= smallest / 2.0:
+		out.append("%s: wall %.1f mm leaves no hole (half the %.1f mm outside is %.1f mm): it is a solid bar, not a tube" % [
+			where, wall, smallest, smallest / 2.0])
+	if wall < MIN_WALL_MM:
+		out.append("%s: wall %.2f mm is under %.1f mm; no tube is made that thin and the wall would buckle" % [
+			where, wall, MIN_WALL_MM])
+	return out
+
+
+## Never blocks. A length is never warned on here (a long tube gets a real resonance figure, not a refusal).
+static func warnings(model: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if not problems(model).is_empty():
+		return out
+	var segs := segments_of(model)
+	for i in range(segs.size()):
+		var where := "segment %d" % (i + 1)
+		out.append_array(_wall_warnings(segs[i]["section"], where))
+		if segs[i].has("section_end"):
+			out.append_array(_wall_warnings(segs[i]["section_end"], where + " end"))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Words
+# ---------------------------------------------------------------------------
+
+static func _mm(x: float) -> String:
+	return "%.1f" % x
+
+
+## One section in words: "round tube 30.0 OD x 1.5 wall", "rect tube 30.0 x 20.0 x 2.0 wall", "plate 12.0 x 3.0".
+static func section_text(sec: Dictionary) -> String:
+	match String(sec.get("kind", "")):
+		KIND_ROUND:
+			return "round tube %s OD x %s wall" % [_mm(float(sec["od_mm"])), _mm(float(sec["wall_mm"]))]
+		KIND_RECT:
+			return "rect tube %s x %s x %s wall" % [_mm(float(sec["width_mm"])), _mm(float(sec["height_mm"])), _mm(float(sec["wall_mm"]))]
+		KIND_PLATE:
+			return "plate %s x %s" % [_mm(float(sec["width_mm"])), _mm(float(sec["thickness_mm"]))]
+	return ""
+
+
+## The inspector's arm sentence, never with a zero in it: "" when the model is unset or cannot be evaluated.
+## One uniform segment: "round tube 30.0 OD x 1.5 wall x 620 mm". Otherwise the root section, then a count.
+static func summary(model: Dictionary) -> String:
+	if not is_set(model) or not problems(model).is_empty():
+		return ""
+	var segs := segments_of(model)
+	var len_txt := "%.0f mm" % length_mm(model)
+	if segs.size() == 1 and not segs[0].has("section_end"):
+		return "%s x %s" % [section_text(segs[0]["section"]), len_txt]
+	var tapered := false
+	for s in segs:
+		tapered = tapered or s.has("section_end")
+	return "%d segments%s, %s at the root, %s long" % [segs.size(), " (tapered)" if tapered else " (stepped)",
+		section_text(segs[0]["section"]), len_txt]
+
+
+# ---------------------------------------------------------------------------
+# Material of the arm
+# ---------------------------------------------------------------------------
+
+## A material the builder typed: always available, always "yours". {} (invalid) unless density and modulus are > 0.
+static func custom_material(name: String, density_kg_m3: float, youngs_modulus_gpa: float, strength_mpa: float = 0.0) -> Dictionary:
+	var specs := {"density_kg_m3": density_kg_m3, "youngs_modulus_gpa": youngs_modulus_gpa}
+	if strength_mpa > 0.0:
+		specs["strength_mpa"] = strength_mpa
+	return {"name": name, "specs": specs, "provenance": "yours"}
+
+
+## {name, density_kg_m3, youngs_modulus_gpa, strength_mpa, provenance, ok}. provenance is "published" /
+## "estimated" for a table row (its own `tier`), "yours" for a custom material. Never borrows another row's
+## moduli: an unknown id is not ok.
+static func resolve_material(model: Dictionary, table: FrameMaterials) -> Dictionary:
+	var custom: Variant = model.get("material_custom", null)
+	if custom is Dictionary:
+		var sp: Dictionary = (custom as Dictionary).get("specs", {})
+		var ok := float(sp.get("density_kg_m3", 0.0)) > 0.0 and float(sp.get("youngs_modulus_gpa", 0.0)) > 0.0
+		return {"name": String(custom.get("name", "custom material")), "density_kg_m3": float(sp.get("density_kg_m3", 0.0)),
+			"youngs_modulus_gpa": float(sp.get("youngs_modulus_gpa", 0.0)), "strength_mpa": float(sp.get("strength_mpa", 0.0)),
+			"provenance": "yours", "ok": ok}
+	var row := table.get_material(String(model.get("material_id", ""))) if table != null else {}
+	if row.is_empty():
+		return {"name": "", "density_kg_m3": 0.0, "youngs_modulus_gpa": 0.0, "strength_mpa": 0.0, "provenance": "unknown", "ok": false}
+	var specs: Dictionary = row["specs"]
+	return {"name": String(row.get("name", "")), "density_kg_m3": float(specs["density_kg_m3"]),
+		"youngs_modulus_gpa": float(specs.get("youngs_modulus_gpa", 0.0)), "strength_mpa": float(specs.get("strength_mpa", 0.0)),
+		"provenance": String((row.get("catalog", {}) as Dictionary).get("tier", "published")), "ok": true}

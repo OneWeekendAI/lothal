@@ -76,6 +76,9 @@ const TABLE := {
 	&"cut_corner_tighter_than_bit": [FRAME, "{tight_corners}"],
 	# G4: ArmStrength's characteristic note — the arm breaks under less tip load than its class.
 	&"arm_weaker_than_class": [ARMS, "{arm_weaker_than_class}"],
+	# Tube arms (T3): TubeBeam.strength; the note always, the overstress only under a safety factor of 1.
+	&"tube_arm_strength": [ARMS, "{tube_arm_strength}"],
+	&"tube_arm_overstress": [ARMS, "{tube_arm_strength}"],
 	&"cut_gap_narrower_than_bit": [FRAME, "a gap narrower than the cutting bit"],
 	# Straps & pads (airframe.md §6): StrapSlots' geometry and PadMount's spring, via StrapsPads.
 	&"no_strap_slots": [STRAPS, "no strap slots in the plate"],
@@ -234,6 +237,8 @@ static func _format(template: String, v: Dictionary) -> String:
 			var size := str(v.get("size_class", ""))
 			return "arm weaker than every %s frame" % size if bool(v.get("class_clean", false)) \
 				and size != "" else "arm weaker than every catalog frame"
+		"{tube_arm_strength}":
+			return "arm safety factor %.1f (%s)" % [float(v.get("min_safety_factor", 0.0)), str(v.get("tier", "?"))]
 		"{tight_corners}":
 			var count := (v.get("corners", []) as Array).size()
 			return "%d corner%s sharper than the bit" % [count, "" if count == 1 else "s"]
