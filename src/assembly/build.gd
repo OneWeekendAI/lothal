@@ -3545,6 +3545,16 @@ func warnings() -> Array[BuildWarning]:
 						float(motor["specs"]["max_amps"]), throttle_cap * 100.0],
 					limit_values))
 
+	# More motors than ESC channels. The board's total current is rating x channels, so every channel it lacks is
+	# a motor's worth of current missing from the limit (a 4-channel board on six motors caps throttle on current
+	# with nothing on screen saying why). LIMITING: it binds the build. EscFit fixes it when a count changes.
+	if esc_channels() < motor_count():
+		out.append(BuildWarning.limiting(&"esc_channels_short",
+			"The %s has %d ESC channels for %d motors, so %d motor%s have no channel of their own and the board's %.0f A total is shared by all of them - throttle is capped at %.0f%% on current because of it. Fit an ESC with at least %d channels (EscFit scales the current board's per-channel ratings to the motor count)." % [
+				esc.get("name", "ESC"), esc_channels(), motor_count(), motor_count() - esc_channels(),
+				"s" if motor_count() - esc_channels() != 1 else "", esc_max_amps(), throttle_cap * 100.0, motor_count()],
+			{"channels": esc_channels(), "motors": motor_count(), "throttle_cap": throttle_cap, "esc_max_amps": esc_max_amps()}))
+
 	# Both boards bolt to the frame through the same centre pattern, and either can be the wrong
 	# one. This is the same check the motors already get, and the same mistake someone makes
 	# exactly once: a 20x20 board and a 30.5x30.5 frame do not meet.

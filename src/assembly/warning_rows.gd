@@ -150,6 +150,7 @@ const TABLE := {
 	# Arm count
 	&"arm_layout_invalid": [ARMS, "arm layout cannot be built"],
 	&"class_missing": [ARMS, "class missing, geometry kept"],
+	&"esc_channels_short": [ESC, "fewer ESC channels than motors"],
 	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
 	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
 	&"motor_out_survives": [ARMS, "survives a motor out"],

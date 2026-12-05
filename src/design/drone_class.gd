@@ -401,7 +401,18 @@ static func apply_to(project: Project, id: String) -> bool:
 	for category in parts:
 		project.parts[category] = parts[category]
 	project.drone_class = id
+	fit_esc(project)
 	return true
+
+
+## Keeps the class's ESC covering every motor of its frame (a custom class can have any arm count; the
+## built-in seeds already match, and tests/test_esc_fit.gd asserts it, so they skip the lookup). Uses the custom
+## store the classes are read from. See EscFit.
+static func fit_esc(project: Project) -> Dictionary:
+	var frame_id := String(project.parts.get("frame", ""))
+	if not PartsCatalog.is_custom(frame_id):
+		return {"changed": false, "how": "kept"}
+	return EscFit.fit_project(project, EscFit.catalog_for(frame_id, String(project.parts.get("esc", "")), custom_file()), custom_file())
 
 
 ## A new project of this class. Named like every other new drone.

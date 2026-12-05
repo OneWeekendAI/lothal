@@ -206,4 +206,5 @@ static func _set_drone_class(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		return _fail("unknown drone_class \"%s\". Known: %s" % [args["drone_class"], ", ".join(DroneClass.ids())])
 	ctx.project.touch()
 	ctx.session = null   # a new class is a new design: its history does not carry over
+	ctx.catalog = null   # apply_to may have saved a scaled ESC (EscFit) the catalogue has not read
 	return {"drone_class": String(args["drone_class"])}

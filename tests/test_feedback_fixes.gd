@@ -1,0 +1,113 @@
+class_name TestFeedbackFixes
+extends RefCounted
+## The 2026-12-05 feedback items 2-8 (landingpage/docs/lothal/feedback-2026-12-05.md). One section per item, each with
+## the mutation that turns it red noted beside it. EXPECTED VALUES ARE DERIVED here (arm count, motors per arm,
+## channel arithmetic), never read off the code under test.
+
+const DIR := "user://test_feedback_fixes"
+
+
+static func run() -> Array:
+	var r: Array = []
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	var saved_path := DroneClass.custom_file()
+	var sections := {}
+	sections["esc"] = _esc_follows_motors()
+	for k in sections:
+		r.append_array(sections[k])
+		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
+	DroneClass.use_file(saved_path)
+	return r
+
+
+static func _fresh(tag: String) -> String:
+	var path := "%s/%s.json" % [DIR, tag]
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DroneClass.use_file(path)
+	return path
+
+
+static func _ctx(path: String) -> OpCtx:
+	return OpCtx.for_file("", DIR, path, null, false)
+
+
+# ---------------------------------------------------------------------------
+# #4 the ESC follows the motor count. Mutation: drop the DroneClass.fit_esc() call (or EscFit.plan's early return)
+# -> every n above the seed's four channels goes red.
+# ---------------------------------------------------------------------------
+
+static func _esc_follows_motors() -> Array:
+	var r: Array = []
+	var path := _fresh("esc")
+	# Built-in classes: the seed's ESC already has a channel per motor (so apply_to skips the lookup for them).
+	var catalog := PartsCatalog.load_default()
+	for entry in DroneClass.CLASSES:
+		var seed_parts: Dictionary = entry["seed"]
+		var frame := catalog.get_part(String(seed_parts["frame"]))
+		var esc := catalog.get_part(String(seed_parts["esc"]))
+		var motors := int(frame["specs"].get("arm_count", 4)) * int(frame["specs"].get("motors_per_arm", 1))
+		r.append(TestResult.new("built-in class %s: %d ESC channels cover %d motors" % [entry["id"], int(esc["specs"]["channels"]), motors],
+			int(esc["specs"]["channels"]) >= motors, ""))
+	# Generated: arm counts 3..12, plain and coaxial, on the 4-channel heavy X4 base. One result per case.
+	for coaxial in [false, true]:
+		for n in range(3, 13):
+			var made := Ops.run("create_class", _ctx(path), {"name": "Gen %d %s" % [n, "c" if coaxial else "p"], "arm_count": n,
+				"coaxial": coaxial, "arm_mm": 600.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+			var motors := n * (2 if coaxial else 1)
+			if not bool(made["ok"]):
+				r.append(TestResult.new("gen %d %s: class made" % [n, coaxial], false, str(made)))
+				continue
+			var project := DroneClass.starting_project(String(made["class_id"]), "g")
+			var b := project.to_build(PartsCatalog.load_with_custom(path))
+			var tag := "%d arms%s" % [n, ", coaxial" if coaxial else ""]
+			r.append(TestResult.new("%s: the build has %d motors" % [tag, motors], b.motor_count() == motors, str(b.motor_count())))
+			r.append(TestResult.new("%s: ESC channels (%d) cover every motor (%d)" % [tag, b.esc_channels(), motors], b.esc_channels() >= motors, ""))
+			var short := false
+			var capped_by_esc := false
+			for w in b.warnings():
+				if w.id == &"esc_channels_short":
+					short = true
+				if w.id == &"current_limit" and String(w.values.get("limited_by", "")) == "esc":
+					capped_by_esc = true
+			r.append(TestResult.new("%s: no 'channels short' warning and no ESC-bound throttle cap" % tag, not short and not capped_by_esc, ""))
+			# per-channel ratings and per-channel mass are the base board's (DERIVED, nothing invented)
+			var base := PartsCatalog.load_default().get_part("esc_x8g2_integrated_4ch")
+			var got := b.esc
+			r.append(TestResult.new("%s: per-channel rating %.0f A and per-channel mass kept" % [tag, 75.0],
+				is_equal_approx(float(got["specs"]["continuous_a"]), 75.0) and absf(float(got["mass_g"]) / float(got["specs"]["channels"]) - float(base["mass_g"]) / 4.0) < 0.06,
+				"%s g / %s ch" % [got["mass_g"], got["specs"]["channels"]]))
+	# The scaled board says what it is.
+	var made6 := Ops.run("create_class", _ctx(path), {"name": "Src Hex", "arm_count": 6, "arm_mm": 600.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+	var p6 := DroneClass.starting_project(String(made6["class_id"]), "s")
+	var esc6 := PartsCatalog.load_with_custom(path).get_part(String(p6.parts["esc"]))
+	r.append(TestResult.new("the scaled ESC is a custom record whose source names its base part and says DERIVED",
+		PartsCatalog.is_custom(String(esc6.get("part_id", ""))) and "DERIVED from esc_x8g2_integrated_4ch" in String(esc6.get("source", "")), str(esc6.get("source", "")).left(120)))
+	# Same class twice reuses the one scaled record (no store spam).
+	var count_before := CustomEscs.load_from(path).escs().size()
+	DroneClass.starting_project(String(made6["class_id"]), "s2")
+	r.append(TestResult.new("a second project of the same class reuses the scaled ESC", CustomEscs.load_from(path).escs().size() == count_before, ""))
+	# A hand-built mismatch (4-channel board on the hex) warns, in words that name both numbers.
+	var hex_frame := PartsCatalog.load_with_custom(path).get_part(String(p6.parts["frame"]))
+	var mism := DroneClass.starting_project(String(made6["class_id"]), "m")
+	mism.parts["esc"] = "esc_x8g2_integrated_4ch"
+	var bm := mism.to_build(PartsCatalog.load_with_custom(path))
+	var found := ""
+	for w in bm.warnings():
+		if w.id == &"esc_channels_short":
+			found = w.message
+	r.append(TestResult.new("a 4-channel ESC on six motors warns: names 4 channels and 6 motors", "4 ESC channels for 6 motors" in found, found))
+	r.append(TestResult.new("the hex frame really is six motors (test premise)", int(hex_frame["specs"].get("arm_count", 0)) == 6, ""))
+	# MCP: create_project with arm_count n on the heavy X4 re-picks the ESC; the result says so.
+	var core := McpCore.new(DIR + "/builds", path)
+	for n in [5, 6, 8, 12]:
+		var reply := core.handle({"id": 1, "tool": "create_project", "args": {"name": "Heavy %d" % n, "drone_class": "heavy_lift_x4", "arm_count": n}})
+		var res: Dictionary = JSON.parse_string(JSON.stringify(reply))
+		var ok: bool = res.get("ok", false)
+		var cnt := int(res["result"]["results"].get("motor_count", 0)) if ok else -1
+		var chans := -1
+		if ok:
+			var esc_part := PartsCatalog.load_with_custom(path).get_part(String(res["result"]["project"]["decisions"]["parts"]["esc"]))
+			chans = int(esc_part.get("specs", {}).get("channels", 0))
+		r.append(TestResult.new("MCP create_project heavy_lift_x4 arm_count %d: %d motors, ESC has %d channels" % [n, cnt, chans], ok and cnt == n and chans >= n, str(res.get("error", ""))))
+	return r
