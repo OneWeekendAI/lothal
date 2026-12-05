@@ -25,3 +25,4 @@
 - [x] inspector (PartFacts.tube_rows): joint, hub, mode, strength rows with tier; typed hub mass reads "yours". tests/test_tube_facts.gd
 - [x] class_editor tube column (section, size, wall, material, root joint, one mid joint, hub mass) via the same ops; UI file bytes == create_class bytes. tests/test_tube_ui.gd
 - [ ] NOT done: ArmsDetails (Arms tab) rows for the tube model (the tab reads a plate AirframeDocument, not a class's arm_model); class editor has no custom-material, multi-segment or hub-geometry fields (MCP only); hub plates keep the frame/plate/top|bottom addresses (warning pins anchor there), only the standoffs are frame/hub
+- [x] Full suite (tools/run_tests_parallel.sh): PASS 12964 FAIL 0, 8 status files all 0. e2e (node mcp/lothal-mcp.mjs, 6-arm round 30x1.5x600 + clamp/fold hinge): mode 21.7 Hz characteristic, root safety factor 20.6 (published, tensile-based). Screenshot: tests/capture_tube_arms.gd
