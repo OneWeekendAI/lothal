@@ -446,6 +446,8 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 		&"arms":
 			# A guessed scale (VibrationModel's one constant), so it carries its `~` (§3).
 			var model := VibrationModel.for_build(build)
+			if not model.in_model_range:
+				return "1st mode: outside model range"
 			return "~%d Hz 1st mode" % roundi(model.resonance_hz) if model.resonance_hz > 0.0 else ""
 		&"motors":
 			# What THIS PACK drives each motor to (sag and the weakest link's ceiling included) —
@@ -552,9 +554,13 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 		return numbers
 	match id:
 		&"arms":
-			var mode := VibrationModel.for_build(build).resonance_hz
+			var vib := VibrationModel.for_build(build)
+			var mode := vib.resonance_hz
 			var stock := FrameHardware.arm_thickness_mm(document)
-			return [["1st mode, motors on", "~%d Hz" % roundi(mode) if mode > 0.0 else "—"],
+			var mode_text := "~%d Hz" % roundi(mode) if mode > 0.0 else "—"
+			if not vib.in_model_range:
+				mode_text = "outside model range"
+			return [["1st mode, motors on", mode_text],
 				["Arm stock", "%.1f mm" % stock if stock > 0.0 else "—"]]
 		&"hardware":
 			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \

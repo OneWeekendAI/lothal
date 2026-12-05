@@ -18,6 +18,7 @@ static func run() -> Array:
 	sections["mass"] = _derived_mass()
 	sections["harness"] = _heavy_harness()
 	sections["budget"] = _fc_budget()
+	sections["resonance"] = _frame_mode_range()
 	for k in sections:
 		r.append_array(sections[k])
 		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
@@ -309,4 +310,52 @@ static func _fc_budget() -> Array:
 	var sw := _budget_warning(sb)
 	r.append(TestResult.new("a 5 inch carrying the Cube is still %.0f g over the 8 g share" % (cube_g - 8.0), not sw.is_empty() and is_equal_approx(float(sw["budget_mass_g"]), 8.0), str(sw)))
 	# The aircraft's mass is not touched: the heavy seed weighs what it did (carve and lump both grow).
+	return r
+
+
+# ---------------------------------------------------------------------------
+# #8 the frame's first bending mode is shown only inside the model's range (arm up to FramePlausibility.ARM_MAX_MM, 400 mm).
+# Mutation: set in_model_range to always true and the heavy classes show "~3 Hz" again.
+# ---------------------------------------------------------------------------
+
+static func _ids_of(b: Build) -> Array:
+	var ids: Array = []
+	for w in b.warnings():
+		ids.append(String(w.id))
+	return ids
+
+
+static func _frame_mode_range() -> Array:
+	var r: Array = []
+	_fresh("range")
+	var catalog := PartsCatalog.load_default()
+	for id in ["heavy_lift_x4", "heavy_lift_x8"]:
+		var b := DroneClass.starting_project(id, "r").to_build(catalog)
+		var ids := _ids_of(b)
+		r.append(TestResult.new("%s (600 mm arm): says outside model range, shows no first-mode frequency" % id,
+			ids.has("frame_resonance_range") and not ids.has("frame_resonance") and not ids.has("hover_on_resonance"), str(ids)))
+		var text := ""
+		for w in b.warnings():
+			if w.id == &"frame_resonance_range":
+				text = String(w.message)
+		r.append(TestResult.new("%s: the message carries no Hz figure and says so" % id, text != "" and not (" Hz" in text) and "outside model range" in text, text))
+		var page := str(SectionRows.page_numbers(&"arms", b))
+		r.append(TestResult.new("%s: the Arms page row reads outside model range, not a number" % id,
+			"outside model range" in page and not ("Hz" in page), page))
+	# The 5 inch is unchanged.
+	var small := DroneClass.starting_project("five_inch", "s").to_build(catalog)
+	var small_ids := _ids_of(small)
+	r.append(TestResult.new("5 inch still shows its first mode (~Hz) and no range warning", small_ids.has("frame_resonance") and not small_ids.has("frame_resonance_range")
+		and "~" in str(SectionRows.page_numbers(&"arms", small)) and "Hz" in str(SectionRows.page_numbers(&"arms", small)), str(small_ids)))
+	# The edge: 400 mm is in range, 401 mm is not.
+	var edge := DroneClass.starting_project("five_inch", "e").to_build(catalog)
+	edge.arm_m = 0.400
+	var at_edge := VibrationModel.for_build(edge).in_model_range
+	edge.arm_m = 0.401
+	var past_edge := VibrationModel.for_build(edge).in_model_range
+	r.append(TestResult.new("the model's edge is the 400 mm plausibility limit (400 in, 401 out)", at_edge and not past_edge, "%s %s" % [at_edge, past_edge]))
+	# A recorded log's header must not mark a spectrum with an out-of-range prediction.
+	var analysis := FlightAnalysis.new()
+	analysis._take_spectrum({}, {"vibration_model": {"resonance_hz": 2.8, "in_model_range": false}})
+	r.append(TestResult.new("a log whose model was out of range marks no modelled resonance on the spectrum", analysis.modelled_resonance_hz == 0.0, str(analysis.modelled_resonance_hz)))
 	return r

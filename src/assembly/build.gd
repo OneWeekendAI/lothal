@@ -3733,6 +3733,15 @@ func _vibration_character() -> Array[BuildWarning]:
 	var full_rpm := rpm_at_throttle(1.0)
 	if full_rpm <= 0.0 or model.resonance_hz <= 0.0:
 		return out
+	# OUTSIDE THE MODEL: the cantilever scaling law is anchored on a 110 mm plate arm and checked to the 400 mm edge
+	# (FramePlausibility.ARM_MAX_MM). A long tube arm needs its published tube OD and wall, which no source gives for these
+	# frames, so no frequency is shown: the warning says the mode is outside the model, and the hover-on-mode check is skipped.
+	if not model.in_model_range:
+		out.append(BuildWarning.characteristic(&"frame_resonance_range",
+			"%s arms are %.0f mm, past the %.0f mm the first-bending-mode model covers. Its scaling law is anchored on a 110 mm plate arm and a long tube arm needs a published tube diameter and wall that no source gives for this frame, so no frame resonance is shown — outside model range, not a measurement." % [
+				frame["name"], arm_m * 1000.0, FramePlausibility.ARM_MAX_MM],
+			{"arm_mm": arm_m * 1000.0, "max_mm": FramePlausibility.ARM_MAX_MM}))
+		return out
 
 	var blades: float = prop_geometry().blades
 	var imbalance_throttle := throttle_at_rpm(model.resonance_hz * 60.0)

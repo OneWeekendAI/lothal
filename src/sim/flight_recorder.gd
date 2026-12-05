@@ -355,6 +355,7 @@ func _header() -> Dictionary:
 		# faster than a number in a source comment.
 		"vibration_model": {
 			"resonance_hz": vibration.resonance_hz,
+			"in_model_range": vibration.in_model_range,
 			"damping_ratio": vibration.damping_ratio,
 			"imbalance_kg": vibration.imbalance_kg,
 			"blade_pass_equivalent_kg": vibration.blade_pass_kg,

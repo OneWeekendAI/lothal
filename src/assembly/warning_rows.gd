@@ -64,6 +64,7 @@ const TABLE := {
 	&"arm_has_no_centreline": [ARMS, "an arm has no centreline"],
 	&"arm_centreline_leaves_plate": [ARMS, "an arm centreline leaves its plate"],
 	&"implausible_arm": [ARMS, "arm section outside catalog range"],
+	&"frame_resonance_range": [ARMS, "frame mode outside model range"],
 	&"frame_resonance": [ARMS, "{resonance}"],
 	&"hover_on_resonance": [ARMS, "{hover_resonance}"],
 	&"electronics_lump": [LAYOUT, "electronics mass is a lump"],

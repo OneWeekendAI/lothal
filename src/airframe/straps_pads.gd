@@ -72,7 +72,9 @@ static func figures(build: Build, document: AirframeDocument) -> Dictionary:
 	var plate := StrapSlots.seat_plate(document, str(out["mount_id"]))
 	out["seat_plate"] = not plate.is_empty()
 	out["slots"] = StrapSlots.slots(plate) if not plate.is_empty() else []
-	out["frame_mode_hz"] = VibrationModel.for_build(build).resonance_hz
+	# 0 = unknown (PadMount skips its frame-mode checks): a first mode outside the vibration model's range is not a prediction.
+	var vib := VibrationModel.for_build(build)
+	out["frame_mode_hz"] = vib.resonance_hz if vib.in_model_range else 0.0
 
 	var found: Array[BuildWarning] = []
 	out["pad_fitted"] = BatteryPad.is_fitted(build.printing)

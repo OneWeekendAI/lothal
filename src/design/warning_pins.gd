@@ -93,6 +93,7 @@ const TABLE := {
 	&"frame_cg_off_axis": {"tag": "CG off axis", "num": "%.1f mm", "of": "offset_mm", "readout": ""},
 	&"frame_is_directional": {"tag": "Directional frame", "num": "%.2f : 1", "of": "ratio", "readout": ""},
 	&"arm_centreline_leaves_plate": {"tag": "Arm leaves plate", "readout": ""},
+	&"frame_resonance_range": {"tag": "Arm mode: no model", "num": "%d mm", "of": "arm_mm", "readout": ""},
 	&"frame_resonance": {"tag": "Arm resonance", "num": "%d Hz", "of": "resonance_hz", "readout": ""},
 	&"hole_to_edge": {"tag": "Hole near edge", "readout": ""},
 	&"cut_corner_tighter_than_bit": {"tag": "Corners too sharp", "readout": ""},

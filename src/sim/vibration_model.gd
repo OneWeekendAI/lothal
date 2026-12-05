@@ -245,6 +245,11 @@ var soft_mount_spec: Dictionary = {}
 ## m_supported term is assembled.
 var tip_load_kg := REFERENCE_TIP_MASS_KG
 var resonance_hz := REFERENCE_RESONANCE_HZ
+## False when the arm is longer than FramePlausibility.ARM_MAX_MM (400 mm): the scaling law above is anchored on a 110 mm plate
+## arm and has been checked no further than that edge, so a heavy tube arm (600 mm, 1 kg tip) would give a "2.8 Hz" that is an
+## extrapolation, not a model. `resonance_hz` is still carried (the sim's modal gain reads a number), but nothing that SHOWS a
+## frequency may show it while this is false: it says "outside model range" instead.
+var in_model_range := true
 var damping_ratio := DEFAULT_DAMPING_RATIO
 var blades := 3.0
 var prop_radius_m := 0.0635
@@ -289,6 +294,7 @@ static func for_build(build: Build) -> VibrationModel:
 	# fitted, so the reference build's resonance is bit-identical to pre-P8.
 	var mount_mass := SoftMount.mount_mass_kg(model.soft_mount_m, model.soft_mount_spec)
 	model.resonance_hz = resonance_hz_for(build.arm_m, model.tip_load_kg + mount_mass)
+	model.in_model_range = build.arm_m * 1000.0 <= FramePlausibility.ARM_MAX_MM
 	model.imbalance_kg = float(build.assembly_value("prop_imbalance_g")) / 1000.0
 	var pm := float(build.propeller.get("mass_g", 0.0)) / 1000.0
 	if pm > 0.0:
