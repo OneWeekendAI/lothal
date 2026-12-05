@@ -16,6 +16,11 @@ const FORM_WIDTH := 400.0
 const TUBE_WIDTH := 436.0
 const SECTION_KINDS := ["plate", "round_tube", "rect_tube"]
 const JOINT_KINDS := ["none", "rigid", "clamp", "fold_hinge", "custom"]
+## Second tube column: segments, custom material, hub geometry.
+const TUBE2_WIDTH := 300.0
+const SEGMENT_KINDS := ["uniform", "stepped", "tapered", "as stored"]
+## Metadata of the material picker's last item: the builder's own numbers, labelled "yours".
+const CUSTOM_MATERIAL := "__custom__"
 
 ## "" = a new class; else the id being edited.
 var class_id := ""
@@ -47,6 +52,24 @@ var mid_station_spin: SpinBox
 var mid_joint_option: OptionButton
 var mid_joint_mass: SpinBox
 var hub_mass_edit: LineEdit
+var segments_option: OptionButton
+var step_at_spin: SpinBox
+var tip_size_spin: SpinBox
+var tip_wall_spin: SpinBox
+var tip_height_spin: SpinBox
+var cm_density_spin: SpinBox
+var cm_modulus_spin: SpinBox
+var cm_strength_spin: SpinBox
+var cm_note: Label
+var plates_count_spin: SpinBox
+var plates_radius_spin: SpinBox
+var plates_thickness_spin: SpinBox
+var standoffs_count_spin: SpinBox
+var standoffs_od_spin: SpinBox
+var standoffs_length_spin: SpinBox
+var hub_material_option: OptionButton
+## Segments of a stored arm the form cannot show (more than two): kept and sent back untouched.
+var _stored_segments: Array = []
 var viewport: SubViewport
 var camera: Camera3D
 
@@ -154,8 +177,24 @@ func tube_args() -> Dictionary:
 		section["width_mm"] = size_spin.value
 		section["height_mm"] = height_spin.value
 	var material_id := String(material_option.get_item_metadata(material_option.selected)) if material_option.selected >= 0 else ""
-	if material_id != "":
-		section["material_id"] = material_id
+	var mat_args := {}
+	if material_id == CUSTOM_MATERIAL:
+		mat_args["material_custom"] = {"name": "yours", "density_kg_m3": cm_density_spin.value,
+			"youngs_modulus_gpa": cm_modulus_spin.value, "strength_mpa": cm_strength_spin.value}
+	elif material_id != "":
+		mat_args["material_id"] = material_id
+	var seg_kind := String(SEGMENT_KINDS[segments_option.selected])
+	if seg_kind == "as stored" and not _stored_segments.is_empty():
+		section = {"segments": _stored_segments.duplicate(true)}
+	elif seg_kind == "stepped" or seg_kind == "tapered":
+		var root_sec := _section_dict(kind, size_spin.value, wall_spin.value, height_spin.value)
+		var tip_sec := _section_dict(kind, tip_size_spin.value, tip_wall_spin.value, tip_height_spin.value)
+		if seg_kind == "stepped":
+			section = {"segments": [{"length_mm": step_at_spin.value, "section": root_sec},
+				{"length_mm": arm_spin.value - step_at_spin.value, "section": tip_sec}]}
+		else:
+			section = {"segments": [{"length_mm": arm_spin.value, "section": root_sec, "section_end": tip_sec}]}
+	section.merge(mat_args)
 	var joints: Array = []
 	var root_kind := String(JOINT_KINDS[root_joint_option.selected])
 	if root_kind != "none":
@@ -164,9 +203,36 @@ func tube_args() -> Dictionary:
 	if mid_kind != "none" and mid_station_spin.value > 0.0:
 		joints.append({"station_mm": mid_station_spin.value, "kind": mid_kind, "mass_g": mid_joint_mass.value})
 	var out := {"arm_section": section, "arm_joints": joints}
-	if hub_mass_edit.text.strip_edges() != "":
-		out["arm_hub"] = {"mass_g": hub_mass_edit.text.strip_edges().to_float()}
+	var hub := _hub_dict()
+	if not hub.is_empty():
+		out["arm_hub"] = hub
 	return out
+
+
+func _section_dict(kind: String, dim: float, wall: float, height: float) -> Dictionary:
+	if kind == "round_tube":
+		return {"kind": kind, "od_mm": dim, "wall_mm": wall}
+	return {"kind": kind, "width_mm": dim, "height_mm": height, "wall_mm": wall}
+
+
+## The hub as arm_hub: plates and standoffs when their counts are above zero, a typed total mass when given.
+func _hub_dict() -> Dictionary:
+	var hub := {}
+	var hub_mat := String(hub_material_option.get_item_metadata(hub_material_option.selected)) if hub_material_option.selected >= 0 else ""
+	if plates_count_spin.value > 0.0:
+		hub["plates"] = {"count": int(plates_count_spin.value), "radius_mm": plates_radius_spin.value,
+			"thickness_mm": plates_thickness_spin.value, "material_id": hub_mat}
+	if standoffs_count_spin.value > 0.0:
+		hub["standoffs"] = {"count": int(standoffs_count_spin.value), "od_mm": standoffs_od_spin.value, "wall_mm": 0.0,
+			"length_mm": standoffs_length_spin.value, "material_id": hub_mat}
+	if hub_mass_edit.text.strip_edges() != "":
+		hub["mass_g"] = hub_mass_edit.text.strip_edges().to_float()
+	return hub
+
+
+## What the material picker says about a typed material (empty for a table row).
+func material_label_text() -> String:
+	return cm_note.text if cm_note != null and cm_note.visible else ""
 
 
 ## Fills the tube fields from a stored arm model ({} = a plate arm).
@@ -176,6 +242,11 @@ func _load_tube(model: Dictionary) -> void:
 	mid_joint_option.select(0)
 	mid_station_spin.value = 0.0
 	hub_mass_edit.text = ""
+	segments_option.select(0)
+	segments_option.set_item_disabled(3, true)
+	_stored_segments = []
+	plates_count_spin.value = 0.0
+	standoffs_count_spin.value = 0.0
 	if ArmSection.is_set(model):
 		var segs := ArmSection.segments_of(model)
 		var sec: Dictionary = (segs[0] as Dictionary)["section"]
@@ -183,8 +254,25 @@ func _load_tube(model: Dictionary) -> void:
 		size_spin.value = float(sec.get("od_mm", sec.get("width_mm", size_spin.value)))
 		wall_spin.value = float(sec.get("wall_mm", wall_spin.value))
 		height_spin.value = float(sec.get("height_mm", height_spin.value))
+		if segs.size() == 1 and (segs[0] as Dictionary).has("section_end"):
+			segments_option.select(2)
+			_load_tip((segs[0] as Dictionary)["section_end"])
+		elif segs.size() == 2:
+			segments_option.select(1)
+			step_at_spin.value = float((segs[0] as Dictionary)["length_mm"])
+			_load_tip((segs[1] as Dictionary)["section"])
+		elif segs.size() > 2:
+			_stored_segments = segs.duplicate(true)
+			segments_option.set_item_disabled(3, false)
+			segments_option.select(3)
+		if model.has("material_custom"):
+			material_option.select(material_option.item_count - 1)
+			var specs: Dictionary = (model["material_custom"] as Dictionary).get("specs", {})
+			cm_density_spin.value = float(specs.get("density_kg_m3", 0.0))
+			cm_modulus_spin.value = float(specs.get("youngs_modulus_gpa", 0.0))
+			cm_strength_spin.value = float(specs.get("strength_mpa", 0.0))
 		for i in material_option.item_count:
-			if String(material_option.get_item_metadata(i)) == String(model.get("material_id", "")):
+			if String(material_option.get_item_metadata(i)) == String(model.get("material_id", "")) and model.has("material_id"):
 				material_option.select(i)
 		for j in ArmJoint.joints_of(model):
 			var k := maxi(JOINT_KINDS.find(String(j["kind"])), 0)
@@ -198,6 +286,40 @@ func _load_tube(model: Dictionary) -> void:
 		var hub: Variant = model.get("hub", {})
 		if hub is Dictionary and (hub as Dictionary).has("mass_g"):
 			hub_mass_edit.text = CustomClasses._g(float(hub["mass_g"]))
+		if hub is Dictionary and (hub as Dictionary).get("plates") is Dictionary:
+			var pl: Dictionary = hub["plates"]
+			plates_count_spin.value = float(pl.get("count", 0))
+			plates_radius_spin.value = float(pl.get("radius_mm", 0.0))
+			plates_thickness_spin.value = float(pl.get("thickness_mm", 0.0))
+			_select_meta(hub_material_option, String(pl.get("material_id", "")))
+		if hub is Dictionary and (hub as Dictionary).get("standoffs") is Dictionary:
+			var so: Dictionary = hub["standoffs"]
+			standoffs_count_spin.value = float(so.get("count", 0))
+			standoffs_od_spin.value = float(so.get("od_mm", 0.0))
+			standoffs_length_spin.value = float(so.get("length_mm", 0.0))
+			_select_meta(hub_material_option, String(so.get("material_id", "")))
+	_sync_tube_enabled()
+
+
+func _load_tip(sec: Dictionary) -> void:
+	tip_size_spin.value = float(sec.get("od_mm", sec.get("width_mm", tip_size_spin.value)))
+	tip_wall_spin.value = float(sec.get("wall_mm", tip_wall_spin.value))
+	tip_height_spin.value = float(sec.get("height_mm", tip_height_spin.value))
+
+
+static func _select_meta(option: OptionButton, value: String) -> void:
+	for i in option.item_count:
+		if String(option.get_item_metadata(i)) == value:
+			option.select(i)
+			return
+
+
+## The builder's own material numbers (labelled "yours"): picks the custom item and fills density, modulus and strength.
+func use_custom_material(density_kg_m3: float, youngs_modulus_gpa: float, strength_mpa: float) -> void:
+	material_option.select(material_option.item_count - 1)
+	cm_density_spin.value = density_kg_m3
+	cm_modulus_spin.value = youngs_modulus_gpa
+	cm_strength_spin.value = strength_mpa
 	_sync_tube_enabled()
 
 
@@ -208,6 +330,20 @@ func _sync_tube_enabled() -> void:
 		(c as Control).visible = tube
 		(c.get_parent() as Control).visible = tube
 	height_spin.get_parent().visible = kind == "rect_tube"
+	var seg := String(SEGMENT_KINDS[segments_option.selected])
+	var two := seg == "stepped" or seg == "tapered"
+	segments_option.get_parent().visible = tube
+	step_at_spin.get_parent().visible = tube and seg == "stepped"
+	tip_size_spin.get_parent().visible = tube and two
+	tip_wall_spin.get_parent().visible = tube and two
+	tip_height_spin.get_parent().visible = tube and two and kind == "rect_tube"
+	var custom := material_option.selected >= 0 and String(material_option.get_item_metadata(material_option.selected)) == CUSTOM_MATERIAL
+	for c in [cm_density_spin, cm_modulus_spin, cm_strength_spin, cm_note]:
+		(c as Control).visible = tube and custom
+		if c.get_parent() != cm_note.get_parent() or c != cm_note:
+			(c.get_parent() as Control).visible = tube and custom
+	for c in [plates_count_spin, plates_radius_spin, plates_thickness_spin, standoffs_count_spin, standoffs_od_spin, standoffs_length_spin, hub_material_option]:
+		(c.get_parent() as Control).visible = tube
 
 
 ## "10, 70, 150" -> [10.0, 70.0, 150.0]; blank -> [] (an even spread).
@@ -431,7 +567,7 @@ func _build_form() -> void:
 	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tex.offset_left = FORM_WIDTH + TUBE_WIDTH + 200.0
+	_tex.offset_left = FORM_WIDTH + TUBE_WIDTH + TUBE2_WIDTH + 80.0
 	_tex.offset_top = 72.0
 	_tex.offset_right = -32.0
 	_tex.offset_bottom = -132.0
@@ -549,7 +685,11 @@ func _build_tube_form() -> void:
 		if String((entry.get("catalog", {}) as Dictionary).get("form", "")) == "tube":
 			material_option.add_item(String(entry.get("name", entry["material_id"])))
 			material_option.set_item_metadata(material_option.item_count - 1, String(entry["material_id"]))
-	material_option.item_selected.connect(func(_i: int) -> void: _changed())
+	material_option.add_item("custom (yours)")
+	material_option.set_item_metadata(material_option.item_count - 1, CUSTOM_MATERIAL)
+	material_option.item_selected.connect(func(_i: int) -> void:
+		_sync_tube_enabled()
+		_changed())
 	_row(col, "Tube material", material_option)
 	root_joint_option = _joint_option(col, "Root joint")
 	root_joint_mass = _spin(col, "Root joint, g", 0, 100000, 0.1, 0)
@@ -557,7 +697,50 @@ func _build_tube_form() -> void:
 	mid_joint_option = _joint_option(col, "Mid joint")
 	mid_joint_mass = _spin(col, "Mid joint, g", 0, 100000, 0.1, 0)
 	hub_mass_edit = _line(col, "Hub mass, g", "blank = derived")
+	_build_tube_form2()
 	_sync_tube_enabled()
+
+
+## Segments, a typed material and the hub's geometry: the second tube column.
+func _build_tube_form2() -> void:
+	var col := VBoxContainer.new()
+	col.name = "TubeForm2"
+	col.position = Vector2(32 + FORM_WIDTH + 16 + TUBE_WIDTH + 16, 72)
+	col.size = Vector2(TUBE2_WIDTH, 520)
+	col.custom_minimum_size = Vector2(TUBE2_WIDTH, 0)
+	col.add_theme_constant_override("separation", 7)
+	add_child(col)
+	segments_option = OptionButton.new()
+	for k in SEGMENT_KINDS:
+		segments_option.add_item(String(k))
+	segments_option.set_item_disabled(3, true)
+	segments_option.item_selected.connect(func(_i: int) -> void:
+		_sync_tube_enabled()
+		_changed())
+	_row(col, "Segments", segments_option)
+	step_at_spin = _spin(col, "Step at, mm", 0, 100000, 1, 300)
+	tip_size_spin = _spin(col, "Tip OD / width, mm", 0, 1000, 0.1, 24)
+	tip_wall_spin = _spin(col, "Tip wall, mm", 0, 100, 0.1, 1.2)
+	tip_height_spin = _spin(col, "Tip height, mm", 0, 1000, 0.1, 20)
+	cm_density_spin = _spin(col, "Density, kg/m3", 0, 30000, 1, 1500)
+	cm_modulus_spin = _spin(col, "Modulus E, GPa", 0, 1000, 0.1, 100)
+	cm_strength_spin = _spin(col, "Strength, MPa", 0, 10000, 1, 0)
+	cm_note = _text(col, INK_MUTED)
+	cm_note.text = "yours: numbers you typed, not a published value"
+	plates_count_spin = _spin(col, "Hub plates, count", 0, 20, 1, 0)
+	plates_radius_spin = _spin(col, "Plate radius, mm", 0, 1000, 0.5, 110)
+	plates_thickness_spin = _spin(col, "Plate thickness, mm", 0, 100, 0.1, 4)
+	standoffs_count_spin = _spin(col, "Standoffs, count", 0, 50, 1, 0)
+	standoffs_od_spin = _spin(col, "Standoff OD, mm", 0, 200, 0.1, 12)
+	standoffs_length_spin = _spin(col, "Standoff length, mm", 0, 1000, 0.5, 50)
+	hub_material_option = OptionButton.new()
+	for entry in FrameMaterials.load_default().ordered:
+		if String((entry.get("catalog", {}) as Dictionary).get("form", "")) != "tube":
+			hub_material_option.add_item(String(entry.get("name", entry["material_id"])))
+			hub_material_option.set_item_metadata(hub_material_option.item_count - 1, String(entry["material_id"]))
+	_select_meta(hub_material_option, "carbon_3k_twill_0_90")
+	hub_material_option.item_selected.connect(func(_i: int) -> void: _changed())
+	_row(col, "Hub material", hub_material_option)
 
 
 func _joint_option(parent: Control, label: String) -> OptionButton:
