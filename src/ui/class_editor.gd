@@ -13,7 +13,7 @@ const INK_MUTED := Color(0.58, 0.58, 0.58)
 const STAGE_BG := Color(0.035, 0.035, 0.038)
 const FORM_WIDTH := 400.0
 ## The tube-arm column (arm section, joints, hub) beside the form; the preview starts after it.
-const TUBE_WIDTH := 300.0
+const TUBE_WIDTH := 436.0
 const SECTION_KINDS := ["plate", "round_tube", "rect_tube"]
 const JOINT_KINDS := ["none", "rigid", "clamp", "fold_hinge", "custom"]
 
@@ -431,7 +431,7 @@ func _build_form() -> void:
 	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tex.offset_left = FORM_WIDTH + TUBE_WIDTH + 64.0
+	_tex.offset_left = FORM_WIDTH + TUBE_WIDTH + 200.0
 	_tex.offset_top = 72.0
 	_tex.offset_right = -32.0
 	_tex.offset_bottom = -132.0
@@ -531,6 +531,7 @@ func _build_tube_form() -> void:
 	col.name = "TubeForm"
 	col.position = Vector2(32 + FORM_WIDTH + 16, 72)
 	col.size = Vector2(TUBE_WIDTH, 520)
+	col.custom_minimum_size = Vector2(TUBE_WIDTH, 0)
 	col.add_theme_constant_override("separation", 7)
 	add_child(col)
 	section_option = OptionButton.new()
