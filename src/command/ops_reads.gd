@@ -142,12 +142,20 @@ static func _room(ctx: OpCtx, _args: Dictionary, key: String) -> Dictionary:
 		context["field_course"] = (libs["courses"] as CourseLibrary).selected()
 		context["field_site"] = OpsField._site_of(libs)
 		context["field_conditions"] = (libs["conditions"] as ConditionsLibrary).selected()
+	var layout_figs := {}
+	if key == "airframe":
+		layout_figs = layout_fit(b)
+		if not layout_figs.is_empty():
+			context["prop_clearance"] = layout_figs["prop_clearance"]
+			context["pack_side_mm"] = layout_figs["pack_side_mm"]
 	var rows := SectionRows.rows(section, b, warnings, context)
 	var out_rows: Array = []
 	for row in rows:
 		out_rows.append(row_view(row, b, context))
 	var out := {"room": key, "section": section, "rows": out_rows, "header": SectionRows.header_text(rows)}
 	match key:
+		"airframe":
+			out["figures"] = layout_figs
 		"propulsion":
 			out["figures"] = {"peak_each_g": PropulsionFigures.peak_each_g(b), "throttle_ceiling": PropulsionFigures.throttle_ceiling(b),
 				"hover_each_g": PropulsionFigures.hover_each_g(b), "hover_rpm": PropulsionFigures.hover_rpm(b)}
@@ -157,6 +165,21 @@ static func _room(ctx: OpCtx, _args: Dictionary, key: String) -> Dictionary:
 			out["divergence"] = divergence(ctx, b)
 		"config":
 			out["settings"] = ConfigFigures.sheet_settings(b)
+	return out
+
+
+## The Lab Assembly panel's two fit numbers, off the assembled airframe: `prop_clearance`
+## ({part, mm}, the part closest to a prop disc; negative is inside) and `pack_side_mm` (the pack's
+## lateral overhang past its plate; negative clears). `{}` when no pack is assembled.
+static func layout_fit(b: Build) -> Dictionary:
+	var airframe := AirframeModel.new()
+	airframe.rebuild(b)
+	var out := {}
+	if airframe.battery_mesh != null:
+		out = {"prop_clearance": airframe.closest_to_prop(),
+			"pack_side_mm": float(airframe.battery_overhang_m()["lateral"]) * 1000.0,
+			"pack_fore_aft_mm": float(airframe.battery_overhang_m()["fore_aft"]) * 1000.0}
+	airframe.free()
 	return out
 
 

@@ -39,6 +39,17 @@ static func run() -> Array:
 			context["field_course"] = (flibs["courses"] as CourseLibrary).selected()
 			context["field_site"] = OpsField._site_of(flibs)
 			context["field_conditions"] = (flibs["conditions"] as ConditionsLibrary).selected()
+		if key == "airframe":
+			# The Lab Assembly panel's own two numbers (AirframeModel), computed here independently of OpsReads.
+			var am := AirframeModel.new()
+			am.rebuild(b)
+			context["prop_clearance"] = am.closest_to_prop()
+			context["pack_side_mm"] = float(am.battery_overhang_m()["lateral"]) * 1000.0
+			var fig: Dictionary = got.get("figures", {})
+			r.append(_same("room airframe (Layout & fit) figures == AirframeModel closest_to_prop / battery_overhang_m",
+				{"c": fig.get("prop_clearance"), "s": fig.get("pack_side_mm")},
+				{"c": am.closest_to_prop(), "s": context["pack_side_mm"]}, not (fig.get("prop_clearance", {}) as Dictionary).is_empty()))
+			am.free()
 		for row in SectionRows.rows(OpsReads.SECTION_OF_ROOM[key], b, warnings, context):
 			expect.append({"id": String(row["id"]), "choice": row["choice"], "number": row["number"], "line3": row["line3"], "status": row["status"]})
 		var seen: Array = []
@@ -105,7 +116,7 @@ static func run() -> Array:
 	r.append(TestResult.new("run_sim: MCP == SimRun.run called directly (gates, laps, final position)",
 		int(direct_run["gates_passed"]) == int(flown.get("gates_passed", -1)) and is_equal_approx(float(direct_run["distance_m"]), float(flown.get("distance_m", -1.0))), "%s vs %s" % [direct_run["gates_passed"], flown.get("gates_passed")]))
 	var capped := _read(core, "run_sim", {"seconds": 5000.0, "pilot": "hover"})
-	r.append(TestResult.new("run_sim: sim time is bounded (5000 s asked, %s s flown)" % capped.get("seconds_flown"), float(capped.get("seconds_flown", 1e9)) <= SimRun.MAX_SECONDS + 0.01 and is_equal_approx(float(capped.get("seconds_requested", 0.0)), 60.0), ""))
+	r.append(TestResult.new("run_sim: sim time is bounded (5000 s asked, %s s flown)" % capped.get("seconds_flown"), float(capped.get("seconds_flown", 1e9)) <= 60.01 and is_equal_approx(float(capped.get("seconds_requested", 0.0)), 60.0), ""))
 	var scripted := _read(core, "run_sim", {"seconds": 2.0, "pilot": "script", "script": [{"t": 0.0, "pitch": 0.5, "throttle": 0.6}]})
 	var hovered := _read(core, "run_sim", {"seconds": 2.0, "pilot": "hover"})
 	r.append(TestResult.new("run_sim: a stick script changes the flight (distance %s vs hover %s)" % [scripted.get("distance_m"), hovered.get("distance_m")],
