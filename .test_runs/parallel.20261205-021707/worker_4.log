@@ -1,0 +1,22 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] airframe tabs
+[time] airframe tabs | 11.1
+[suite] airframe tabs
+[PASS] Structure prints the disagreement with the published mass, and why (computed 124 g, gap -50%  (outline is incomplete))
+[PASS] Structure's yaw inertia is the perpendicular-axis sum, so it exceeds roll and pitch (roll 0.44 g·m²  (0.000445 kg·m²) / pitch 0.44 g·m²  (0.000444 kg·m²) / yaw 0.88 g·m²  (0.000879 kg·m²))
+[PASS] a frame with no vendor shows no published mass and no gap, but still weighs something (published — (no vendor figure — this frame is yours) / gap — / computed 44 g)
+[PASS] Arms prints the arm's own measured section, and four arms weigh four times one (section 12.0 mm × 5.0 mm, one 16 g, all 65 g  (4 arms))
+[PASS] an arm width nobody published is labelled assumed on every figure derived from it (mode 257 Hz  (engineering-grade; arm width assumed); unlabelled: none)
+[PASS] a width the builder drew carries no assumed-width caveat (section 12.0 mm × 5.0 mm / k_tip 16764 N/m / mode 423 Hz)
+[PASS] a moulded frame says it has no plate arm rather than reporting a beam (mode — (no plate arm) / section — (no plate arm) / stock — (not a plate frame))
+[PASS] Fasteners derives a real hardware mass, count and stack height (19.5 g / 4 × 18 mm  (6 mm OD, Aluminium 6061) / 24 × M3 / stack 22.6 mm / 3 of 3 pass  (engagement, bottoming out, edge distance))
+[PASS] fasteners: a flagged joint reads 'N of 3 flagged — <short>', no paragraph ('1 of 3 flagged — hole too close to the edge')
+[PASS] designer drawer: a Catalogue tab shows the fitted frame's published sheet (tabs ["@HBoxContainer@549", "Structure", "Arms", "Fasteners", "Layout", "Catalogue"], mass '110 g')
+[PASS] Layout finds every preset controllable, with the lever arm the geometry implies (yes  (rank 4 of 4) / roll 156.0 pitch 156.0 (expected 155.6) / yaw counter-rotating pairs present  (magnitude needs a propeller) / 4  (2 CW, 2 CCW))
+[PASS] every Airframe row answers for a frame with no motor, propeller or pack (silent rows: none)
+[PASS] every Airframe row renders a real string for every catalog frame, and for none (989 rows rendered; bad: none)
+
+ALL 13 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

@@ -1,0 +1,9 @@
+mcp
+motor designer
+print tab
+design file
+design build sheet
+frame workbench
+airframe
+frame export
+propulsion export

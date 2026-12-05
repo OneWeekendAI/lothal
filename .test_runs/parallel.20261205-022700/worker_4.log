@@ -1,0 +1,44 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] custom propellers
+WARNING: user://custom_parts.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] load_with_custom (res://src/assembly/parts_catalog.gd:154)
+         [4] <anonymous lambda> (res://tests/test_custom_propellers.gd:131)
+         [5] _with_scratch_savepath (res://tests/test_custom_propellers.gd:101)
+         [6] _test_reference_build_is_untouched_by_any_custom_prop (res://tests/test_custom_propellers.gd:141)
+         [7] run (res://tests/test_custom_propellers.gd:22)
+         [8] _run_suite (res://tests/run_tests.gd:459)
+         [9] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_propellers_collision.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] _test_a_colliding_id_is_refused_and_the_catalog_survives (res://tests/test_custom_propellers.gd:182)
+         [4] run (res://tests/test_custom_propellers.gd:23)
+         [5] _run_suite (res://tests/run_tests.gd:459)
+         [6] _init (res://tests/run_tests.gd:49)
+[time] custom propellers | 3.7
+[suite] custom propellers
+[PASS] a defined custom prop does not move the reference build's 507.5 g / 8.13 / 33.0% (27 shipped vs 28 merged props, reference 507.48 g / 8.13 TWR, merged reference 507.48 g / 8.13 TWR)
+[PASS] a propeller id colliding with a catalog id is refused, and the catalog entry is untouched (file refused=true, direct refused=true, catalog prop_5x43x3 still 4.50 g)
+[PASS] a custom 7" prop on a motor tested on a 5" prop warns; the same motor on its own test prop is quiet (far build warns=true, motor on its own test prop warns=false)
+[PASS] deleting a custom prop a custom motor depends on is refused, and the message names the motor (motor accepted=true, block message names motor=true, delete refused=true, prop still present=true, independent prop removed=true)
+[PASS] a custom motor whose thrust_test names a custom prop loads without complaint (direct add ok=true, present after reload=true, reload rejections empty=true)
+[PASS] a custom prop bigger than the frame's max_prop_inches raises the existing prop_clearance warning (10" on a 5" frame warns=true, reference quiet=true)
+[PASS] propeller_mesh produces valid geometry at the extremes and does not crash outside them (4 extreme records, failures: [])
+[PASS] a custom 4-blade and a custom 2-blade of the same diameter differ in blade count and chord (2-blade count=2 chord=0.0149, 4-blade count=4 chord=0.0109)
+[PASS] unknown top-level blocks and unknown record fields survive a save/load round trip (top-level kept=true, record field kept=true)
+[PASS] the extrapolation bound is at least the 1.8x catalog motor-to-motor noise floor (EXTRAPOLATION_BOUND=2.00, floor=1.80)
+[PASS] a custom 5" prop on the reference motor flies, and the build says it is custom (AUW 507 g, TWR 8.13, hover 33.0%, custom warning=true)
+[PASS] the builder's own files are back the way they were found, whatever the sections did (custom_parts.json still absent)
+
+ALL 12 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

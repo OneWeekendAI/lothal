@@ -22,4 +22,5 @@ static func analysis_summary(analysis: FlightAnalysis) -> Dictionary:
 		"gap": analysis.gap, "d_cost": analysis.d_cost, "d_cost_reason": analysis.d_cost_reason, "bin_hz": analysis.bin_hz,
 		"frames": analysis.frames, "skipped_frames": analysis.skipped_frames, "spectrum_reason": analysis.spectrum_reason,
 		"modelled_resonance_hz": analysis.modelled_resonance_hz, "harmonics": analysis.harmonics,
-		"admissible": analysis.admissible, "admissibility": analysis.admissibility}
+		"admissible": analysis.admissible, "admissibility": analysis.admissibility,
+		"spectrum_mags": Array(analysis.mags)}   # the bins the Studio draws, from 0 Hz in steps of bin_hz

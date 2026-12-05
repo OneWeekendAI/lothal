@@ -46,6 +46,7 @@ const BANNED := [
 	{"pat": "FrameLibrary\\.(save|delete)\\(", "what": "saving or deleting a drawn frame", "allow": []},
 	{"pat": "FrameEdits\\.(add_|round_tight_corners|set_cutting_bit|set_plate_screw_holes_countersunk|replicate_radially)", "what": "a workbench frame edit",
 		"allow": ["src/airframe/"]},   # the layouts / library build documents from these
+	{"pat": "FrameEdits\\.(set_role|set_thickness|set_plate_z|scale_plate|rotate_plate|move_plate|move_vertex|set_motor_spin|set_motor_tilt|alternate_spins|set_arm_geometry)\\(", "what": "a frame slider / drag edit", "allow": ["src/airframe/"]},
 	{"pat": "FrameImport\\.into_document\\(", "what": "importing an SVG / DXF outline into a frame", "allow": []},
 	{"pat": "\\.(save_design|save_as|put_record)\\(", "what": "saving a designed prop / motor / pack into the parts file",
 		"allow": ["src/lab/custom_motors.gd", "src/lab/designed_packs.gd", "src/lab/custom_propellers.gd", "src/lab/custom_parts.gd"]},

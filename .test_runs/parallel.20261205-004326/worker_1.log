@@ -1,0 +1,818 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] frame edits design
+[time] frame edits design | 2.1
+[suite] frame edits design
+[PASS] the 5" session loads a frame document with the fitted frame's id and four motors (doc frame_5in_freestyle, 4 motors, 6 plates)
+[PASS] document plate frame_arm_FL coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (-0.091257, 0.0, -0.091257), S: (0.081963, 0.005, 0.081963)], doc [P: (-0.091257, -0.091257), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_FR coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (0.009294, 0.0, -0.091257), S: (0.081963, 0.005, 0.081963)], doc [P: (0.009192, -0.091257), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_BL coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (-0.091257, 0.0, 0.009294), S: (0.081963, 0.005, 0.081963)], doc [P: (-0.091257, 0.009192), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_BR coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (0.009294, 0.0, 0.009294), S: (0.081963, 0.005, 0.081963)], doc [P: (0.009192, 0.009192), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_plate_top coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.0000 mm (GLB [P: (-0.025, 0.0215, -0.074), S: (0.05, 0.002, 0.148)], doc [P: (-0.025, -0.074), S: (0.05, 0.148)] z 0.021..0.024))
+[PASS] document plate frame_plate_bottom coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.0000 mm (GLB [P: (-0.025, -0.002, -0.074), S: (0.05, 0.002, 0.148)], doc [P: (-0.025, -0.074), S: (0.05, 0.148)] z -0.002..0.000))
+[PASS] proxy pick_hole_arm_BL_1 is document hole (2, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_2 is document hole (2, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_3 is document hole (2, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_4 is document hole (2, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_1 is document hole (3, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_2 is document hole (3, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_3 is document hole (3, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_4 is document hole (3, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_1 is document hole (0, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_2 is document hole (0, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_3 is document hole (0, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_4 is document hole (0, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_1 is document hole (1, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_2 is document hole (1, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_3 is document hole (1, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_4 is document hole (1, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_1 is document hole (5, 13), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_2 is document hole (5, 14), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_3 is document hole (5, 15), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_4 is document hole (5, 16), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BL_1 is document hole (2, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BL_2 is document hole (2, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BR_1 is document hole (3, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BR_2 is document hole (3, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FL_1 is document hole (0, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FL_2 is document hole (0, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FR_1 is document hole (1, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FR_2 is document hole (1, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_1 is document hole (5, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_2 is document hole (5, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_3 is document hole (5, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_4 is document hole (5, 11), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_5 is document hole (5, 12), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_1 is document hole (4, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_2 is document hole (4, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_3 is document hole (4, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_4 is document hole (4, 11), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_5 is document hole (4, 12), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_6 is document hole (4, 13), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] every proxy-named document hole has a GLB proxy (both counts equal, non-zero) (document 39, GLB 39)
+[PASS] M4 (front left) sits on arm FL's tip, at -X -Z (nose is -Z) (fl 0)
+[PASS] a 3 mm hole on arm FL lowers the flown frame mass by rho*t*pi*r^2 (within 0.002 g) (drop 0.05367 g, expected 0.05390 g, verdict { "ok": true, "reason": "" })
+[PASS] a 3 mm hole on arm FL lowers the AUW by rho*t*pi*r^2 (within 0.002 g) (drop 0.05367 g, expected 0.05390 g)
+[PASS] the document gains exactly one hole, centred on the drilled point within 0.05 mm (holes 11 -> 12)
+[PASS] the drilled hole is 3 mm across and wound to subtract ()
+[PASS] the drilled hole is named as a pick proxy that resolves back to it (name pick_hole_arm_FL_5 -> (0, 11))
+[PASS] filling the drilled hole flies the frame as weighed again (fill { "ok": true, "reason": "" })
+[PASS] a hole off the arm (at the frame centre) is refused (pure { "ok": false, "reason": "That point is off the arm: there is no material there to drill." } (unchanged true), session { "ok": false, "reason": "That point is off the arm: there is no material there to drill." } (unchanged true))
+[PASS] a hole overlapping the motor pad's screw hole is refused, naming it (pure { "ok": false, "reason": "That hole would cut through the motor pad\'s screw hole." } (unchanged true), session { "ok": false, "reason": "That hole would cut through the motor pad\'s screw hole." } (unchanged true))
+[PASS] a hole 6 mm off the arm's axis breaks the 1.5x edge distance and is refused (pure { "ok": false, "reason": "Too close to the arm\'s edge: a 3.0 mm hole needs 4.5 mm (1.5x diameter) from its centre to the edge, and this is 3.4 mm." } (unchanged true), session { "ok": false, "reason": "Too close to the arm\'s edge: a 3.0 mm hole needs 4.5 mm (1.5x diameter) from its centre to the edge, and this is 3.4 mm." } (unchanged true))
+[PASS] a slot across the whole arm would sever it and is refused (pure { "ok": false, "reason": "That pocket would cut the arm in two." } (unchanged true), session { "ok": false, "reason": "That pocket would cut the arm in two." } (unchanged true))
+[PASS] a pocket breaking through the arm's edge is refused (pure { "ok": false, "reason": "That pocket breaks through the arm\'s edge: a pocket must be closed." } (unchanged true), session { "ok": false, "reason": "That pocket breaks through the arm\'s edge: a pocket must be closed." } (unchanged true))
+[PASS] a pocket leaving a web under the assumed minimum is refused (pure { "ok": false, "reason": "That pocket leaves a 1.4 mm web to the arm\'s edge, under the 2.0 mm assumed minimum." } (unchanged true), session { "ok": false, "reason": "That pocket leaves a 1.4 mm web to the arm\'s edge, under the 2.0 mm assumed minimum." } (unchanged true))
+[PASS] filling a motor screw hole is refused (pure { "ok": false, "reason": "The motor is bolted through that hole; it cannot be filled." } (unchanged true), session { "ok": false, "reason": "The motor is bolted through that hole; it cannot be filled." } (unchanged true))
+[PASS] a 12 mm top plate is refused by the thickness bounds (pure { "ok": false, "reason": "Plate thickness must be 1.0 to 8.0 mm." } (unchanged true), session { "ok": false, "reason": "Plate thickness must be 1.0 to 8.0 mm." } (unchanged true))
+[PASS] narrowing arm FL to 90% is refused: its lightening holes would breach the edge distance (pure { "ok": false, "reason": "That width leaves the motor pad\'s screw hole 4.2 mm from the arm\'s edge, under the 4.8 mm it needs." } (unchanged true), session { "ok": false, "reason": "That width leaves the motor pad\'s screw hole 4.2 mm from the arm\'s edge, under the 4.8 mm it needs." } (unchanged true))
+[PASS] drill then undo gives the reference readouts bit for bit (undo true, drilled differs true)
+[PASS] redo gives the drilled readouts back bit for bit ()
+[PASS] swap then drill: undo steps back the drill, then the swap; redo replays both (other battery_1s_300, steps true true true)
+[PASS] 1 mm more top plate adds rho*1mm*net area to the flown frame (within 1e-5 g) (added 9.555899 g, expected 9.555899 g)
+[PASS] arm FL at 120% width: root 1.2x as wide, and the flown frame gains rho*t*(added outline area) (root 22.000 -> 26.400, mass +2.23565 g vs 2.23565 g, verdict { "ok": true, "reason": "" })
+[PASS] arm width leaves the motor pad's outline exactly as drawn (pad vertices 14, kept true)
+[PASS] the 3" cinewhoop has no frame document and its drill is refused with a reason ({ "ok": false, "reason": "This class\'s frame is moulded or ducted and has no editable drawing." })
+[PASS] with another 5" frame swapped in, frame edits are refused (the drawing is the fitted frame's) (other frame_65mm_whoop, { "ok": false, "reason": "This frame has no drawing yet, so it cannot be edited here; the class model is shown in its place." })
+[start] design buzzer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_buzzer.gd:35)
+         [1] run (res://tests/test_design_buzzer.gd:112)
+         [2] _run_suite (res://tests/run_tests.gd:501)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] design buzzer | 35.7
+[suite] design buzzer
+[PASS] the catalog stocks at least two buzzers (["buzz_passive_pad", "buzz_active_5v", "buzz_selfpowered_cell", "buzz_selfpowered_loud"])
+[PASS] the shelf lists a Buzzer group with every catalog buzzer not fitted (["buzz_passive_pad", "buzz_active_5v", "buzz_selfpowered_cell", "buzz_selfpowered_loud"] vs ["buzz_passive_pad", "buzz_active_5v", "buzz_selfpowered_cell", "buzz_selfpowered_loud"])
+[PASS] the buzzer has a part sheet ()
+[PASS] the default drone builds with the buzzer slot empty (fitted= auw=507.480708465516)
+[PASS] swapping a buzzer in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle.", "Passive beeper, FC-powered takes its power from the flight controller, so it goes silent the moment the pack disconnects — which is the moment it is for, because that is what happens on a hard landing."], "fit_problems": [] } delta 1.49999999999994 want 1.5)
+[PASS] the session's AUW is a direct build of the same selection ()
+[PASS] swapping to another buzzer moves the AUW by exactly the mass difference (delta 0.69999999999999 want 0.7)
+[PASS] the replaced buzzer is back on the shelf and the fitted one is not (["buzz_passive_pad", "buzz_selfpowered_cell", "buzz_selfpowered_loud"])
+[PASS] removing the buzzer works, the drone still flies and says nothing is missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] the AUW drops by exactly the removed buzzer's mass (drop 2.19999999999993 want 2.2)
+[PASS] no impossible warning appears for a drone with no buzzer ([])
+[PASS] removing an empty buzzer slot is refused politely, not crashed ()
+[PASS] selecting the stack shows buzzer cards, a None card first and every catalog buzzer (5 rows)
+[PASS] clicking a buzzer card fits it, and the readout is the direct build's ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle.", "Passive beeper, FC-powered takes its power from the flight controller, so it goes silent the moment the pack disconnects — which is the moment it is for, because that is what happens on a hard landing."], "fit_problems": [] })
+[PASS] the None card removes it again, and undo puts it back ({ "ok": true, "reason": "" })
+[PASS] the buzzer group ends in a New buzzer tile ()
+[PASS] pressing the tile opens the buzzer form (@AcceptDialog@595:<AcceptDialog#5368725906237>)
+[PASS] open_custom_part_form accepts the buzzer category ()
+[PASS] the form saves a buzzer ([])
+[PASS] the saved buzzer is on the shelf at once (["buzz_passive_pad", "buzz_active_5v", "buzz_selfpowered_cell", "buzz_selfpowered_loud", "custom_shed_buzzer"])
+[PASS] the saved buzzer can be chosen and adds exactly its own mass (3.49999999999994)
+[start] design file ui
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:79)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:112)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:119)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:121)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:125)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:134)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:140)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:142)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:150)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:167)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:171)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:179)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:180)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:196)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_design_file_ui.gd:206)
+       [1] _run_suite (res://tests/run_tests.gd:514)
+       [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:224)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_file_ui.gd:18)
+         [1] run (res://tests/test_design_file_ui.gd:253)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] design file ui | 23.6
+[suite] design file ui
+[PASS] the bar has Save, Save as and Open buttons and a name that starts as Untitled (Untitled)
+[PASS] the bar and its open dialog clear the readouts and the shelf at 1280x720 ([[P: (268.0, 20.0), S: (660.0, 32.0)], [P: (460.0, 60.0), S: (360.0, 102.0)]])
+[PASS] the bar and its open dialog clear the frame tool row at 1280x720 ([[P: (268.0, 20.0), S: (660.0, 32.0)], [P: (460.0, 60.0), S: (360.0, 102.0)]] vs [P: (32.0, 64.0), S: (300.0, 265.0)] (tool row visible=true))
+[PASS] the dialog sits inside the window ([[P: (268.0, 20.0), S: (660.0, 32.0)], [P: (460.0, 60.0), S: (360.0, 102.0)]])
+[PASS] callout labels avoid the dialog while it is open ()
+[PASS] the dialog hangs just under the bar row ([[P: (268.0, 20.0), S: (660.0, 32.0)], [P: (460.0, 60.0), S: (360.0, 102.0)]])
+[PASS] closing the dialog takes its rect out of the avoid list ()
+[PASS] Open with nothing saved says so, plainly ()
+[PASS] Save as opens the dialog on a name field (save_as)
+[PASS] confirming writes the file into the scratch folder (user://test_design_file_ui/my build.lothaldesign)
+[PASS] the dialog closes and the bar shows the design's name (my build)
+[PASS] the bar says Saved (Saved)
+[PASS] Save on a named design overwrites it without asking ()
+[PASS] Save leaves no .tmp behind ()
+[PASS] Save on an unnamed design opens Save as and writes nothing (save_as)
+[PASS] a blank name is not saved under an invented one ({ "ok": false, "reason": "Give the design a name." })
+[PASS] Cmd+S on an unnamed design opens Save as (save_as)
+[PASS] Esc closes the dialog and does not leave the Design Space ([false])
+[PASS] Cmd+S on a named design saves it in place ()
+[PASS] Open lists the saved designs, newest first (["z newer.lothaldesign", "a older.lothaldesign"])
+[PASS] Open lists only design files (2)
+[PASS] the recent list is capped (8)
+[PASS] opening the file changes the readouts to the saved ones (["325.5 g", "0.92 : 1", "no hover", "0.0 min", "0 km/h"] vs ["325.5 g", "0.92 : 1", "no hover", "0.0 min", "0 km/h"])
+[PASS] every part id is the saved one ({ "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_1s_300", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" })
+[PASS] the frame document is the saved one, element for element ()
+[PASS] the flown frame mass is bit for bit the saved one ()
+[PASS] the drawn pack is the saved pack (not the one from before the open) (1S 300 MAH 30C)
+[PASS] the dialog closes, the name shows, the bar says Opened (z newer)
+[PASS] a loaded design starts with an empty undo history ()
+[PASS] the old swap mode and selection are gone after a load ()
+[PASS] Save after an open writes back to the same file (z newer)
+[PASS] a newer file is refused ({ "ok": false, "reason": "This design was saved by a newer Lothal (version 6); this one reads up to 1.", "session": <null>, "name": "" })
+[PASS] a refused open shows DesignFile's one line, unaltered, in the dialog (This design was saved by a newer Lothal (version 6); this one reads up to 1.)
+[PASS] the refusal is in the warning amber ()
+[PASS] a refused open keeps the dialog open ()
+[PASS] a refused open leaves the drone untouched ()
+[PASS] a refused open does not leave a stale "Opened" on the bar ()
+[PASS] a refused open does not rename the design (Untitled)
+[PASS] closing the dialog clears the amber line ()
+[PASS] a file that is not JSON is refused, not a crash ()
+[PASS] with no battery the panel keeps "1 issue" and no label says "cannot fly" outside the pin text (1 issue)
+[PASS] a drone with no battery saves and opens with no battery ()
+[PASS] the real user://designs was not created or written by this suite ()
+[start] preset pack pin
+[time] preset pack pin | 2.0
+[suite] preset pack pin
+[PASS] every shelf preset battery is pinned, and every pin is a shelf preset (15 ids: ["battery_12s_32000_heavy", "battery_1s_300", "battery_1s_550", "battery_2s_300", "battery_2s_450", "battery_3s_650", "battery_4s_1300", "battery_4s_1500", "battery_4s_3000_liion", "battery_4s_650", "battery_5s_1200", "battery_6s_1100", "battery_6s_1300", "battery_6s_4000_liion", "battery_6s_5600"]; pinned 15)
+[PASS] battery_12s_32000_heavy flies exactly as before the pack designer (matches golden)
+[PASS] battery_1s_300 flies exactly as before the pack designer (matches golden)
+[PASS] battery_1s_550 flies exactly as before the pack designer (matches golden)
+[PASS] battery_2s_300 flies exactly as before the pack designer (matches golden)
+[PASS] battery_2s_450 flies exactly as before the pack designer (matches golden)
+[PASS] battery_3s_650 flies exactly as before the pack designer (matches golden)
+[PASS] battery_4s_1300 flies exactly as before the pack designer (matches golden)
+[PASS] battery_4s_1500 flies exactly as before the pack designer (matches golden)
+[PASS] battery_4s_3000_liion flies exactly as before the pack designer (matches golden)
+[PASS] battery_4s_650 flies exactly as before the pack designer (matches golden)
+[PASS] battery_5s_1200 flies exactly as before the pack designer (matches golden)
+[PASS] battery_6s_1100 flies exactly as before the pack designer (matches golden)
+[PASS] battery_6s_1300 flies exactly as before the pack designer (matches golden)
+[PASS] battery_6s_4000_liion flies exactly as before the pack designer (matches golden)
+[PASS] battery_6s_5600 flies exactly as before the pack designer (matches golden)
+[start] pack bench
+[time] pack bench | 0.1
+[suite] pack bench
+[PASS] 1C discharge of a 1500 mAh pack runs ~60 min to cutoff (60.0 min, empty)
+[PASS] live V = rest - I*R at t0 (16.7750146564152 16.8)
+[PASS] wh_delivered ~ nominal_v * Ah at low C (22.71 vs 22.20)
+[PASS] temp rises with current and never feeds back into V (hot 53.5 cool 26.4)
+[PASS] a discharge never reports more charge used than the pack holds (capacity 1500:)
+[PASS] peak sag is the largest rest minus live gap (0.9994137433926 vs 0.9994137433926)
+[PASS] recharge from empty at 1C takes > 60 min and ends in CV (3876 s cv@3462 last I 0.075)
+[PASS] recharge of a full pack takes no time ()
+[PASS] this drone current equals Build.average_flight_current_a (7.97598205831234)
+[PASS] peak drone current is the full-throttle draw (105.347482246746)
+[PASS] the default pack on this drone raises no warning ([])
+[PASS] warning: a cell sags under its minimum voltage (["A cell fell below its minimum voltage (3.0 V) after only 0% of the pack was used. The pack cannot hold this load.", "The load is 400 A, over the pack\'s continuous rating of 112 A.", "The pigtail is 14 AWG, rated 32 A, and carries 400 A. Use a thicker wire or the lead will run hot and sag.", "The XT60 connector is rated 60 A continuous and carries 400 A. Use a larger connector."])
+[PASS] warning: current over the cell's continuous rating (["A cell fell below its minimum voltage (3.0 V) after only 41% of the pack was used. The pack cannot hold this load.", "The load is 200 A, over the pack\'s continuous rating of 112 A.", "Cell temperature reaches 67 C, over the 60 C limit for LiPo.", "The pigtail is 14 AWG, rated 32 A, and carries 200 A. Use a thicker wire or the lead will run hot and sag.", "The XT60 connector is rated 60 A continuous and carries 200 A. Use a larger connector."])
+[PASS] warning: temperature over the chemistry limit (["Cell temperature reaches 72 C, over the 60 C limit for LiPo.", "The pigtail is 14 AWG, rated 32 A, and carries 100 A. Use a thicker wire or the lead will run hot and sag.", "The XT60 connector is rated 60 A continuous and carries 100 A. Use a larger connector."])
+[PASS] warning: charge rate over the maximum (["A charge rate of 9.0C is over the 1.0C maximum for LiPo."])
+[PASS] warning: pack cannot supply the drone's peak current (peak 105 A vs burst 68 A: ["This drone can draw a peak of 105 A, more than the pack\'s burst rating of 68 A."])
+[PASS] a charge-rate warning does not drag the discharge warnings with it (["A charge rate of 9.0C is over the 1.0C maximum for LiPo."])
+[PASS] warning: pigtail wire over its ampacity (22 AWG at 20 A) (["The pigtail is 22 AWG, rated 7 A, and carries 20 A. Use a thicker wire or the lead will run hot and sag."])
+[PASS] warning: connector over its continuous rating (XT30 at 40 A) (["The XT30 connector is rated 30 A continuous and carries 40 A. Use a larger connector."])
+[PASS] no lead or connector warning when both clear the load ([])
+[PASS] with a drone the lead is judged on its sustained draw, not the punch-out (8.0 A: ["The pigtail is 22 AWG, rated 7 A, and carries 8 A. Use a thicker wire or the lead will run hot and sag."])
+[PASS] max temperature is per chemistry: LiPo, HV and Li-ion 60 C, LiFePO4 55 C (60.0 60.0 60.0 55.0)
+[PASS] temperature axis keeps its limit inside the chart with a margin, even on a cool run ((20.0, 70.0))
+[PASS] and follows a peak over the limit, with a margin ((20.0, 80.0) peak 71.8)
+[PASS] a LiFePO4 pack's axis is scaled to its own limit ((20.0, 60.0))
+[PASS] voltage axis spans the pack's own empty and full resting voltage ((12.0, 17.0))
+[start] pack charge
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unknown error getting token); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unterminated string); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Expected 'true', 'false', or 'null', got 'this'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not a JSON object; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:44)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json has no readable packs block; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:264)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 is not a pack block; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:270)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: charge_compression is not a number; using the default
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:260)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:255)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _test_every_room_shares_one_shelf (res://tests/test_pack_charge.gd:72)
+       [6] run (res://tests/test_pack_charge.gd:56)
+       [7] _run_suite (res://tests/run_tests.gd:414)
+       [8] _init (res://tests/run_tests.gd:49)
+[time] pack charge | 4.3
+[suite] pack charge
+[PASS] saving pack charge produces an actual file with the value in its text (119 bytes on disk)
+[PASS] a fresh loader that has never seen the writer reads the charge back off disk (read 412.5 mAh where 412.5 was written)
+[PASS] the charging compression setting survives the round trip too (read 1.0:1 where 1.0:1 was written)
+[PASS] a pack that has never been used is absent from the file and reads as full (battery_4s_1300 is not in the file and reads as 100% charged)
+[PASS] a file from the future still yields the charge this version does understand (300 mAh used at 4.0:1)
+[PASS] saving over it keeps every unknown field — top level, inside a pack, and a whole pack (the rewritten file still carries all four unknowns alongside the updated 500 mAh)
+[PASS] the unknowns survive a SECOND round trip, so they are held rather than merely copied once (still present after two saves through two separate loaders)
+[PASS] every way a save file can be broken loads as defaults instead of stopping the app (9 malformed files on disk, all loaded as a full pack)
+[PASS] a value of the wrong type is treated as absent rather than coerced to zero (battery_4s_1500 reads as 100% charged)
+[PASS] flying one 4S pack flat leaves the other one full, across a save and a reload (battery_4s_1500 at 7%, battery_4s_1300 at 100%)
+[PASS] 30 s of integrated drain matches the charge Build's hover current says it should cost (34.46 mAh integrated vs 34.67 mAh predicted (4.2 A for 30 s) — a 60x slip would read 2080)
+[PASS] integrating drain to empty agrees with Build's analytic flight time, which knows nothing of it (1573 s integrated vs 1298 s analytic (1.21x) — a 60x drain error would read 0.02x)
+[PASS] a seven-minute pack takes minutes to flatten in real time, not seconds and not an hour (1573 s (26.2 min) at hover on a 1500 mAh pack drawing 4.2 A)
+[PASS] a full charge takes about 45 minutes at 1:1, and a tenth of that at the default 10:1 (2700 s at 1:1 against 270 s at 10:1)
+[PASS] charging restores at the rate it claims and stops at full rather than overfilling (half a charge left it at 50%; a long charge finished at 0 mAh used)
+[PASS] the compression is a setting: a minute on the charger puts back 10x as much at 10:1 (after 60 s: 1467 mAh still missing at 1:1, 1167 mAh at 10:1)
+[PASS] a bench run costs real charge, because a motor on a stand is drawing current (800 mAh gone after 20 s of full-throttle bench time)
+[PASS] that charge is still gone after the app has been closed and reopened (800 mAh still missing where 800 was used)
+[PASS] a pack model opens as the pack actually is, not freshly charged (model opened at 47% charge)
+[PASS] charging in the garage restores it, and that survives a restart too (battery_4s_1500 back to 100%)
+[PASS] the field and Lab both read and write ONE set of packs (one PackCharge instance across Lab, the bench and Sim)
+[PASS] walking through every room without running anything leaves nothing to save (has_unsaved_changes = false after three room changes)
+[start] project wiring
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_opening_a_drone_moves_the_rails (res://tests/test_project_wiring.gd:130)
+       [5] run (res://tests/test_project_wiring.gd:52)
+       [6] _run_suite (res://tests/run_tests.gd:471)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_a_part_that_has_gone_is_named_and_the_rest_still_fit (res://tests/test_project_wiring.gd:178)
+       [5] run (res://tests/test_project_wiring.gd:53)
+       [6] _run_suite (res://tests/run_tests.gd:471)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_a_filter_cannot_hide_a_saved_drones_parts (res://tests/test_project_wiring.gd:223)
+       [5] run (res://tests/test_project_wiring.gd:54)
+       [6] _run_suite (res://tests/run_tests.gd:471)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _test_delete_leaves_no_project (res://tests/test_project_wiring.gd:435)
+       [7] run (res://tests/test_project_wiring.gd:62)
+       [8] _run_suite (res://tests/run_tests.gd:471)
+       [9] _init (res://tests/run_tests.gd:49)
+[time] project wiring | 32.8
+[suite] project wiring
+[PASS] a new drone is a complete, known-good aircraft rather than an empty canvas (507.48 g)
+[PASS] and it is named after its id on disk, so renaming can never move the file (user://test_wiring_38075/builds/01m917p7ys9jfaee8mfc4rtwjp.lothal)
+[PASS] opening a drone fits every one of its parts on the rails (differed from the opening state: true · failed: [])
+[PASS] and the aircraft on screen is the one in the file (206.74 g on the rails vs 206.74 g from the ids)
+[PASS] a part that has left the catalog is reported by name (failed: [{ "category": "motor", "part_id": "motor_deleted_last_year" }])
+[PASS] and every other part of that drone still fits (after: { "frame": "frame_3in_toothpick", "motor": "motor_2207_1960kv", "propeller": "prop_3x3x3", "battery": "battery_3s_650", "esc": "esc_4in1_20a_20x20", "flight_controller": "fc_f405_20x20", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "gps": "", "buzzer": "", "guard": "", "mount": "" })
+[PASS] and the rail it could not fit was left where it was, not defaulted (motor rail holds motor_2207_1960kv)
+[PASS] a filter the builder left on cannot stop a saved drone's part from being fitted (hidden by the filter first: true · frame now frame_3in_toothpick)
+[PASS] and an id that is not in the catalog at all is still refused (select_id returned false)
+[PASS] a duplicate carries the decisions and takes a new identity ('Weekend 5 copy' vs 'Weekend 5')
+[PASS] and starts its own history rather than inheriting the original's versions (copy has 0 versions, source has 1)
+[PASS] and the copies sort next to what they came from ('Weekend 5 copy' then 'Weekend 5 copy 2')
+[PASS] an idle drone gives autosave nothing to do (has_unsaved_changes=false)
+[PASS] and one that moved is on disk a tick later, tweak and all (offset on disk: -8.0)
+[PASS] a drone opened twice appears once, at the front (["user://test_wiring_38075/deleted.lothal", "user://test_wiring_38075/auto.lothal"])
+[PASS] the list survives a restart (["user://test_wiring_38075/deleted.lothal", "user://test_wiring_38075/auto.lothal"])
+[PASS] and a drone deleted outside Lothal simply stops being offered (["user://test_wiring_38075/auto.lothal"])
+[PASS] and one Lothal deletes is removed from the list, not just hidden (["user://test_wiring_38075/auto.lothal"])
+[PASS] and the list does not grow into something nobody reads (8 entries, newest user://test_wiring_38075/d12.lothal)
+[PASS] a remembered drone is listed by its name, not by the id its file is called (reads back as 'Ritwik's 7" long range' (file is 01m917q0y77hcsa8cgqy6qtzna.lothal))
+[PASS] and a file that will not open still gets a label rather than a blank row (reads back as 'not-a-container')
+[PASS] a deleted drone is gone from where it lived (user://test_wiring_38075/01m917q0y98k7nsf2dqp5e03dd.lothal removed)
+[PASS] and sits in the app's trash, still openable (trash holds user://scratch_wiring_trash_38075/trash/01m917q0y98k7nsf2dqp5e03dd.lothal)
+[PASS] two new drones get different default names ('Untitled build' then 'Untitled build 1')
+[PASS] delete closes the drone and opens nothing (container=<null> projects=true)
+[PASS] and writes no replacement drone (0 files after (before was 0), gone=true)
+[PASS] and the Projects screen is up (projects screen)
+[start] mcp parity
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:84)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.38052.1.15274/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:203)
+       [1] _one (res://tests/test_mcp_parity.gd:85)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+[time] mcp parity | 25.8
+[suite] mcp parity
+[PASS] parity: add_part (UI path == MCP path) ()
+[PASS] parity: apply_suggestion (UI path == MCP path) ()
+[PASS] parity: create_part (UI path == MCP path) ()
+[PASS] parity: create_project (UI path == MCP path) ()
+[PASS] parity: delete_project (UI path == MCP path) ()
+[PASS] parity: get_part (UI path == MCP path) ()
+[PASS] parity: get_results (UI path == MCP path) ()
+[PASS] parity: list_parts (UI path == MCP path) ()
+[PASS] parity: list_projects (UI path == MCP path) ()
+[PASS] parity: open_project (UI path == MCP path) ()
+[PASS] parity: remove_part (UI path == MCP path) ()
+[PASS] parity: rename_project (UI path == MCP path) ()
+[PASS] parity: run_check (UI path == MCP path) ()
+[PASS] parity: set_payload (UI path == MCP path) ()
+[PASS] parity: suggest (UI path == MCP path) ()
+[PASS] parity: swap_part (UI path == MCP path) ()
+[PASS] parity comparator: a differing MCP call is reported as a mismatch (no mismatch was reported)
+[PASS] parity: one result per registered op (16) (16 results for 16 ops)
+[start] control parts
+[time] control parts | 0.0
+[suite] control parts
+[PASS] gps.json and buzzers.json load through PartsCatalog and every row resolves by id (10 gps, 4 buzzer rows, no problems)
+[PASS] every gps row carries every field its schema declares, in the right tier, and nothing banned (10 rows checked, no problems)
+[PASS] every buzzer row carries every field its schema declares, in the right tier, and nothing banned (4 rows checked, no problems)
+[PASS] every gps and buzzer spec field holds its declared type — mast_height a number, self_powered a bool (56 spec fields checked, no problems)
+[PASS] every gps row labels its numbers as rough or class-typical rather than presenting a guess as measured (10 of 10 rows labelled, no problems)
+[PASS] every buzzer row labels its numbers as rough or class-typical rather than presenting a guess as measured (4 of 4 rows labelled, no problems)
+[PASS] gps entries are authored in ascending mass, which is the order the rail shows them in (9 adjacent pairs checked, no problems)
+[PASS] buzzer entries are authored in ascending mass, which is the order the rail shows them in (3 adjacent pairs checked, no problems)
+[PASS] _load_category refuses an entry declaring the wrong category, names it, and keeps its neighbour (mislabelled rejected: true, ordinary loaded: true, error named it: true, fixture really disagrees: true (load_errors: ["res://tests/fixtures/gps_with_wrong_category.json: gps_fixture_mislabelled declares category buzzer"]))
+[PASS] both _schema blocks state the two-tier rule, the ban, and why mast_height_mm and self_powered exist (gps 1612 chars, buzzer 1769 chars, no problems)
+[PASS] the gps catalog offers both a flat module (mast_height_mm 0) and a masted one (> 0) (6 flat ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "rid_dronetag_beacon", "gps_here3plus_rtk", "gps_here4_rtk"], 4 masted ["gps_masted_compact", "gps_masted_long_range", "mapper_gps_rtk", "gps_heavy_cangnss"], no problems)
+[PASS] the buzzer catalog offers both a self-powered module and one that dies with the pack (2 with their own cell ["buzz_selfpowered_cell", "buzz_selfpowered_loud"], 2 on the FC's rail ["buzz_passive_pad", "buzz_active_5v"], no problems)
+
+ALL 256 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 16 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 58 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

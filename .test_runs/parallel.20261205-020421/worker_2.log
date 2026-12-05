@@ -1,0 +1,91 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] design file
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _section7 (res://tests/test_design_file.gd:118)
+         [1] run (res://tests/test_design_file.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] design file | 8.8
+[suite] design file
+[PASS] save lands in the scratch dir, not the real one (user://test_design_file/my drone.lothaldesign)
+[PASS] a saved edited design loads ok ()
+[PASS] the class is in the file and round-trips (five_inch)
+[PASS] every part id round-trips (swapped motor, removed camera) ({ "frame": "frame_5in_freestyle", "motor": "motor_0802_19000kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" })
+[PASS] a removed part stays removed ()
+[PASS] the frame document round-trips element for element ()
+[PASS] readouts are bit-for-bit identical after reload ()
+[PASS] flown frame mass is bit-for-bit identical ()
+[PASS] the edit really is in the design (frame mass differs from the unedited drone) ()
+[PASS] the name round-trips (my drone)
+[PASS] list() shows only design files (["my drone.lothaldesign"])
+[PASS] list() shows the saved file (["my drone.lothaldesign"])
+[PASS] no .tmp is left beside the file ()
+[PASS] refused with one line: unknown part id (Unknown motor part "no_such_motor".)
+[PASS] refused with one line: part id in the wrong category (Unknown motor part "battery_4s_1500".)
+[PASS] refused with one line: newer version (This design was saved by a newer Lothal (version 2); this one reads up to 1.)
+[PASS] refused with one line: version with a fraction (The design file has no usable version.)
+[PASS] refused with one line: version zero (The design file has no usable version.)
+[PASS] refused with one line: version not a number (The design file has no usable version.)
+[PASS] refused with one line: unknown class (Unknown drone class "nine_inch".)
+[PASS] refused with one line: wrong format tag (This is not a Lothal design file.)
+[PASS] refused with one line: unknown category (Unknown part category "flux_capacitor".)
+[PASS] refused with one line: missing category (The design does not say what esc is fitted.)
+[PASS] refused with one line: part id not a string (The esc entry is not a part id.)
+[PASS] refused with one line: missing frame document (The design has no frame document.)
+[PASS] refused with one line: frame document of another frame (The frame document is for a different frame ("other_frame").)
+[PASS] refused with one line: frame document with wrong plate count (The frame document has the wrong plates.)
+[PASS] refused with one line: frame document holes malformed (The frame document has malformed holes.)
+[PASS] refused with one line: frame document plate malformed (The frame document has a malformed plate.)
+[PASS] refused with one line: parts not a dictionary (The design lists no parts.)
+[PASS] file refused: missing file (nope.lothaldesign does not exist.)
+[PASS] file refused: garbage file (junk.lothaldesign is not a readable design file.)
+[PASS] file refused: json array file (arr.lothaldesign is not a design file.)
+[PASS] file refused: empty file (empty.lothaldesign is not a readable design file.)
+[PASS] saving again under the same name replaces the file ()
+[PASS] restore_state clears undo and redo ()
+[PASS] restore_state copies the selection it is given (motor_2207_1960kv)
+[PASS] a name with path characters stays in the dir (user://test_design_file/.._x_y.lothaldesign)
+[PASS] an empty name still gets a file name (user://test_design_file/design.lothaldesign)
+[PASS] the pack-limited build's two warning dots on the pack are at least 20 px apart (24.0 px)
+[PASS] seed: the count is shown ()
+[PASS] no battery: the count stays and says "1 issue" (1 issue)
+[PASS] no battery: no label repeats "cannot fly" (the old flight line is removed) ()
+[PASS] no battery: the warning pin itself still exists (1)
+[start] pid tunes
+WARNING: user://test_pid_tunes.json is not valid JSON (line 0: Expected '}'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pid_tunes.gd:150)
+         [2] run (res://tests/test_pid_tunes.gd:106)
+         [3] _run_suite (res://tests/run_tests.gd:456)
+         [4] _init (res://tests/run_tests.gd:49)
+[time] pid tunes | 2.0
+[suite] pid tunes
+[PASS] a build with nothing saved gets the derived tune (kp (4.919271, 6.024752, 1.162996))
+[PASS] the tune file is written (user://test_pid_tunes.json)
+[PASS] hand-set gains round-trip through the file exactly (roll (3.5, 0.22, 0.05), yaw (1.1, 0.07, 0.0))
+[PASS] an axis that was never set still comes back DERIVED, not stored (pitch kp 6.0248 against the derived 6.0248)
+[PASS] a tune saved on the whoop does NOT follow the builder to the 10" long-range (10" roll kp 13.036, which is its own derived 13.036 and not the whoop's 3.500)
+[PASS] resetting returns the build to its derived baseline in one action (back to kp (4.919271, 6.024752, 1.162996))
+[PASS] a truncated or mistyped tune file loads as the derived tune rather than failing (kp (4.919271, 6.024752, 1.162996))
+[PASS] fields a later version wrote are kept, not dropped (kept: feedforward, schema, tunes)
+[PASS] only Lab writes a tune — nothing in the flight path does (writers: lab_screen.gd)
+[PASS] the field flies the tune the garage set, adopted on the one path a part change lands on (main.gd adopts the tune in _on_build_changed)
+[PASS] the panel opens on the derived tune and says the plant it came from (172 rad/s² at full command  ·  2.03x the reference build  ·  loop 6 ms)
+[PASS] editing a field changes the tune in force and keeps the derived baseline on screen (in force 9.00, still showing derived 13.036)
+[PASS] reverting one axis is one action and leaves the others alone (roll back to 13.036)
+[PASS] an absurd gain typed into the panel is accepted, not clamped away (yaw P held at 380.0)
+
+ALL 58 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

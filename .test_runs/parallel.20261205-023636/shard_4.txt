@@ -1,0 +1,8 @@
+custom parts ui
+design gps
+capacitor choice
+custom escs
+mcp e2e
+custom frames
+electronics parts
+custom control components

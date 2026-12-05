@@ -1,0 +1,18 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] mcp e2e
+[time] mcp e2e | 4.2
+[suite] mcp e2e
+[PASS] MCP end to end: node server + real godot bridge, all checks pass (exit 0: .27846/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_e2e/builds
+PASS create_project hex {"id":"01m9171qcf9p99y28ask2t78ny","path":"/Users/ritwiksingh/.lothal-test-home.par.35961.2.27846/Library/Application Su
+PASS hex has a motor-out warning over the wire current_limit,pack_sag,climb_margin,manoeuvre_headroom,frame_resonance,custom_frame,serial_peripherals,harness_voltage_drop,motor_out_survives,motor_out_survives,motor_out_survives,motor_out_survives,motor_out_survives,motor_out_survives
+PASS rename with the held revision 
+PASS stale revision refused changed by app, re-read: the file is now at revision 0fd7229970a9390d7e9569f01da79d7e54e3c948e9435b7220b491d5f86c0b75, you held 97ce8d43a56343b65132be81cb8e4b0001bd5cf522fd9075c4e86f992cfefb44. Call open_project and redo the change on the current file.
+PASS get_results by name 
+PASS unknown tool is a JSON-RPC error 
+E2E OK
+)
+
+ALL 1 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

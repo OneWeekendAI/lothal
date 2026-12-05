@@ -1,0 +1,302 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] frame swap
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:337)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:337)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:344)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:350)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:360)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_swap (res://tests/test_frame_swap.gd:371)
+         [2] run (res://tests/test_frame_swap.gd:33)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_confirm (res://tests/test_frame_swap.gd:399)
+         [2] run (res://tests/test_frame_swap.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_1' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_2' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_3' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_4' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_pocket_arm_FL_1' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_pocket_arm_FL_2' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2177)
+         [1] regenerate_frame (res://src/design/design_space.gd:2159)
+         [2] _after_change (res://src/design/design_space.gd:301)
+         [3] _sync (res://src/design/design_space.gd:287)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame (res://src/command/ops_life.gd:194)
+         [7] run (res://src/command/ops.gd:139)
+         [8] _swap_frame_now (res://src/design/design_space.gd:2812)
+         [9] <anonymous lambda> (res://src/design/design_space.gd:2801)
+         [10] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [11] run (res://tests/test_frame_swap.gd:34)
+         [12] _run_suite (res://tests/run_tests.gd:511)
+         [13] _init (res://tests/run_tests.gd:49)
+[time] frame swap | 33.8
+[suite] frame swap
+[PASS] shipped data: every class offers every other frame (policy: any part on any drone) ()
+[PASS] shipped data: the DRAWN offers are exactly the other classes' own frames ({ "toothpick": ["frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "sub250_35": ["frame_25in_whoop", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "four_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range"], "five_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "six_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_7in_long_range", "frame_4in_freestyle"], "seven_lr": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_4in_freestyle"] })
+[PASS] shipped swap (3.5-inch class to the 4-inch frame) draws the 4-inch frame's own plates ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.", "The 4S 650mAh 95C sags hard under load — only 66% of that 10.1:1 bench figure is reachable, or 6.6:1 in the air."], "fit_problems": [], "_entries": [<RefCounted#-9223371101155883518>, <RefCounted#-9223371101139106303>, <RefCounted#-9223371101105551872>, <RefCounted#-9223371101088774657>, <RefCounted#-9223371069195287044>, <RefCounted#-9223371069144955397>, <RefCounted#-9223371067249130006>, <RefCounted#-9223371067232352775>, <RefCounted#-9223371067215575575>, <RefCounted#-9223371067198798357>, <RefCounted#-9223371067182021133>], "dropped_edits": false })
+[PASS] the note for a class with a document says an undrawn frame can still be fitted (A frame without a drawing can be fitted too; the class model then stays on screen and says so.)
+[PASS] classes without a frame document offer every frame and say the class model stays on screen ()
+[PASS] swapping to a frame with no drawing is accepted, keeps the class drawing, and says so ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "_entries": [<RefCounted#-9223371064363448811>, <RefCounted#-9223371064329894380>, <RefCounted#-9223371064313117165>, <RefCounted#-9223371028795750896>, <RefCounted#-9223371028745419249>, <RefCounted#-9223371026782484982>, <RefCounted#-9223371026765707763>, <RefCounted#-9223371026748930577>, <RefCounted#-9223371026732153338>, <RefCounted#-9223371026715376144>], "dropped_edits": false })
+[PASS] and undo puts the class frame back ()
+[PASS] shipped swap 3.5 -> 4 inch: the Build weighs the swapped frame (58 -> 70 g), arm 88 -> 96 mm (58.0 -> 70.0)
+[PASS] shipped swap: AUW rises by 12.5205 g (12.0 frame + 0.5205 longer motor leads), not zero (delta 12.5205239184309)
+[PASS] shipped swap: the readouts all move (T/W, hover throttle, flight time) ({ "auw_g": 254.109867503704, "thrust_to_weight": 10.0653739522896, "hover_throttle": 0.22137112621016, "flight_time_min": 6.28296572683641, "top_speed_kmh": 103.827694416516 })
+[PASS] shipped swap: the centre of mass drops 0.227 mm and roll and yaw inertia rise (the longer arms) ((0.0, 0.006474, 0.000519) [X: (0.000503, 0.0, 0.0), Y: (0.0, 0.000917, 0.000001), Z: (0.0, 0.000001, 0.000475)])
+[PASS] shipped swap: the swapped frame's own drawing is weighed with no edit applied (catalog mass, not a delta) ({  })
+[PASS] shipped swap: undo restores the selection, drawing, readouts, centre of mass and inertia bit for bit ()
+[PASS] every frame but the fitted one is offered: drawn, undrawn and 10-inch alike (["frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] each offer says whether it is drawn and whether the class fits it (a note, not a gate) ([true, false])
+[PASS] ClassFit judges the 10-inch frame out of a 5-inch class and the 5-inch frame in ()
+[PASS] the note never names a refusal (A frame without a drawing can be fitted too; the class model then stays on screen and says so.)
+[PASS] the swap is accepted and selects the catalog frame ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "_entries": [<RefCounted#-9223370824466037244>, <RefCounted#-9223370824432482835>, <RefCounted#-9223370824415705635>, <RefCounted#-9223370788898339309>, <RefCounted#-9223370788848007674>, <RefCounted#-9223370786885073430>, <RefCounted#-9223370786868296155>, <RefCounted#-9223370786851518940>, <RefCounted#-9223370786834741773>, <RefCounted#-9223370786817964509>], "dropped_edits": false })
+[PASS] the drawing is the swapped-in frame's own document, not the old frame's plates ()
+[PASS] the swapped-in drawing is editable and carries no edit ()
+[PASS] the build is the catalog frame's: mass, inertia and readouts equal a direct build of that selection (485.191881788891 vs 485.191881788891)
+[PASS] swapping to the fitted frame again is a no-op with no undo step ()
+[PASS] before the swap the drilled frame reports edits to drop ()
+[PASS] swapping away from an edited frame says its edits were dropped and they are gone ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "_entries": [<RefCounted#-9223370589970889242>, <RefCounted#-9223370589937334760>, <RefCounted#-9223370589920557554>, <RefCounted#-9223370554403191271>, <RefCounted#-9223370554352859612>, <RefCounted#-9223370552389925385>, <RefCounted#-9223370552373148163>, <RefCounted#-9223370552356370960>, <RefCounted#-9223370552339593684>, <RefCounted#-9223370552322816529>], "dropped_edits": true })
+[PASS] an unedited frame swap does not claim to drop edits ()
+[PASS] undo restores the selection AND the edited document, bit for bit ()
+[PASS] redo brings the swapped frame back with its own baseline (no phantom edit) ()
+[PASS] a frame whose stack pattern the fitted boards do not fit is ACCEPTED, with the mismatch as a fit-problem warning ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["45A 4-in-1 (30.5x30.5) is a 30.5x30.5 board; the Nazgul Evoque F5 V3 is drilled 20x20 for its stack.", "F405 30.5x30.5 is a 30.5x30.5 board; the Nazgul Evoque F5 V3 is drilled 20x20 for its stack.", "5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [<RefCounted#-9223370391496423917>, <RefCounted#-9223370391479646725>], "_entries": [<RefCounted#-9223370391496423917>, <RefCounted#-9223370391479646725>, <RefCounted#-9223370391513201166>, <RefCounted#-9223370391446092295>, <RefCounted#-9223370391429315066>, <RefCounted#-9223370353630247452>, <RefCounted#-9223370353613470175>, <RefCounted#-9223370353563138545>, <RefCounted#-9223370352321624591>, <RefCounted#-9223370352304847348>, <RefCounted#-9223370352288070105>, <RefCounted#-9223370352271292947>, <RefCounted#-9223370352254515744>], "dropped_edits": false })
+[PASS] and undoing it leaves selection, document and history as before ()
+[PASS] only a frame the catalog does not have is refused, with the reason ({ "ok": false, "reason": "frame_not_in_catalog is not in the catalog." })
+[PASS] reopening a saved swap keeps the frame choice AND its (edited) document ()
+[PASS] a saved swap with no edit reopens drawn as the swapped-in frame, with no phantom edit ()
+[PASS] an old file (class frame, no swap) loads the class's own document as before ()
+[PASS] restore_state of a saved swap restores the document and measures edits against the swapped frame ()
+[PASS] sub250_35: the Frame category lists the fitted frame first, then every other frame, the drawn one among them (["frame_35in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] four_inch: the Frame category lists the fitted frame first, then every other frame, the drawn one among them (["frame_4in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] five_inch: every frame is a card, and the note says an undrawn frame keeps the class model (["frame_5in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"] ["A frame without a drawing can be fitted too; the class model then stays on screen and says so."])
+[PASS] an undrawn frame chosen through the UI path is fitted, and the drone says its frame is not drawn ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["20A 4-in-1 (20x20) is a 20x20 board; the 5\" Deadcat is drilled 30.5x30.5 for its stack.", "F405 20x20 is a 20x20 board; the 5\" Deadcat is drilled 30.5x30.5 for its stack.", "1404 4600KV uses a 12x12 mount; the 5\" Deadcat is drilled 16x16.", "The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.", "The 4S 650mAh 95C sags hard under load — only 66% of that 8.1:1 bench figure is reachable, or 5.3:1 in the air."], "fit_problems": [<RefCounted#-9223369654758534913>, <RefCounted#-9223369654741757698>, <RefCounted#-9223369657359003391>], "_entries": [<RefCounted#-9223369654758534913>, <RefCounted#-9223369654741757698>, <RefCounted#-9223369657359003391>, <RefCounted#-9223369654775312128>, <RefCounted#-9223369654724980483>, <RefCounted#-9223369654691426052>, <RefCounted#-9223369654674648837>, <RefCounted#-9223369622831492872>, <RefCounted#-9223369622814715657>, <RefCounted#-9223369622764384010>, <RefCounted#-9223369620885335833>, <RefCounted#-9223369620868558606>, <RefCounted#-9223369620851781404>, <RefCounted#-9223369620835004187>, <RefCounted#-9223369620818226970>], "dropped_edits": false })
+[PASS] a frame the catalog does not have is refused by the UI path with its reason ({ "ok": false, "reason": "frame_not_in_catalog is not in the catalog." })
+[PASS] a drawn frame of the wrong size class is a card and is fitted by the UI path, with its own drawing ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["2207 1960KV uses a 16x16 mount; the 10\" Long Range is drilled 19x19.", "5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [<RefCounted#-9223369322921978712>], "_entries": [<RefCounted#-9223369322921978712>, <RefCounted#-9223369322016009049>, <RefCounted#-9223369321982454618>, <RefCounted#-9223369321965677403>, <RefCounted#-9223369305238793054>, <RefCounted#-9223369305188461407>, <RefCounted#-9223369303342967664>, <RefCounted#-9223369303326190433>, <RefCounted#-9223369303309413233>, <RefCounted#-9223369303292636015>, <RefCounted#-9223369303275858791>], "dropped_edits": false })
+[PASS] pressing the offered frame card swaps the frame at once (no dialog when there are no edits) (frame_4in_freestyle)
+[PASS] the 3D shows the new frame's document as drawn: baseline is its id, plates are the generated meshes, no phantom edit (frame_4in_freestyle)
+[PASS] the readouts show the swapped build ({ "auw_g": "254.1 g", "thrust_to_weight": "10.07 : 1", "hover_throttle": "22.1 %", "flight_time_min": "6.3 min", "top_speed_kmh": "104 km/h" } vs { "auw_g": "254.1 g", "thrust_to_weight": "10.07 : 1", "hover_throttle": "22.1 %", "flight_time_min": "6.3 min", "top_speed_kmh": "104 km/h" })
+[PASS] the shelf now marks the new frame fitted and offers the old one (["frame_4in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] undo restores the first frame, its drawing baseline and the readouts ()
+[PASS] an edited frame asks first: the dialog is up with the calm sentence and nothing has changed (Swapping the frame drops your edits to 3.5" Freestyle. Undo brings them back.)
+[PASS] Cancel changes nothing: selection, document, history, readouts, baseline ()
+[PASS] closing the dialog without choosing changes nothing either ()
+[PASS] Confirm swaps: the new frame is fitted, drawn as itself and the edits are gone (frame_4in_freestyle)
+[PASS] undo brings the edits back ()
+[start] frame bench
+[time] frame bench | 0.9
+[suite] frame bench
+[PASS] a 7" carries roughly 4x the roll inertia of a 3" on the same build (frames.json's schema) (4.2x — 23846 vs 5745 g*cm^2 (arms 150 vs 75 mm))
+[PASS] the LONGER arm does produce more roll torque — the leverage term is real, not held fixed (0.627 N*m at 150 mm vs 0.278 N*m at 75 mm)
+[PASS] and it STILL rolls slower: peak angular acceleration falls as roughly 1/arm (3" accelerates 1.84x harder (484 vs 263 rad/s^2) on a 2.00x arm ratio)
+[PASS] yaw inertia is roll plus pitch to within the airframe's own thickness (perpendicular axis) (yaw 24081 vs roll+pitch 26357 g*cm^2 — 9.5% apart)
+[PASS] the bench's predicted peak roll acceleration is what the simulator actually achieves (bench 349.5 rad/s^2, sim 361.5 rad/s^2 — 3.31% apart)
+[PASS] prop clearance on frame_5in_freestyle is read off the drawn airframe, to the millimetre (bench 28.56 mm, drawing 28.56 mm)
+[PASS] prop clearance on frame_3in_toothpick is read off the drawn airframe, to the millimetre (bench -20.93 mm, drawing -20.93 mm)
+[PASS] sliding the pack to the end of its travel moves the pack that is drawn (40 mm of travel moved the drawn pack 40.3 mm forward)
+[PASS] and the modelled centre of mass moves with it, by the pack's share of the weight (COM moved to -15.07 mm fore/aft, expected -15.07 mm, with the pack slid 40 mm forward)
+[PASS] sliding the pack does not change how high the centre of mass sits (10.0825 mm up, was 10.0825 mm)
+[PASS] the arm-tip motor/prop assemblies dominate roll inertia, and the frame does not (motors 74% vs frame 17% across 20 parts)
+[PASS] the catalog spans more than an order of magnitude of roll inertia on ONE set of fixed PID gains (2989x — 65mm Whoop (lite) 2155 to Heavy Lift X8 1200 mm 6439519 g*cm^2 (input to labs-and-sim.md §7, not fixed here))
+[PASS] the chart draws this build against the 5" reference, and the two lines are not the same line (23 samples a series, widest separation 71 deg/s)
+[PASS] and the 7" is the slower line: it takes longer to reach 500 deg/s than the 5" reference (7" took 45.1 ms against the reference's 41.2 ms, on 1.9x the roll inertia)
+[PASS] a step response costs pack charge — four motors turning are four motors drawing (§5) (the run took 0.33 mAh out of the pack)
+[PASS] and the yardstick runs on its own pack, so comparing frames never drains the user's (0.33 mAh recorded against the pack; the yardstick alone sits 70% down and is not in it)
+[PASS] the four rotors turn on the rate the powertrain published, and on no rate the room chose (4 rotors turning; M1 at 3728 rpm against the published 3728)
+[PASS] the airframe on screen turned by exactly the angle the measurement says it turned (rolled 9.2 deg about the contract's roll axis (-Z))
+[PASS] 3D audio is routed out of the bench's own SubViewport, or the room is silent and says nothing (audio_listener_enable_3d = true)
+[PASS] the frame bench names no part of the flight half — one axis is free and nothing flies (§6) (checked 3 files for DroneCore, RigidBodyState, RateModeController)
+[start] frame workbench
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_the_canvas_clips_its_own_drawing (res://tests/test_frame_workbench.gd:71)
+         [1] run (res://tests/test_frame_workbench.gd:48)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_the_zoom_controls_move_the_view_and_the_readout_follows (res://tests/test_frame_workbench.gd:124)
+         [1] run (res://tests/test_frame_workbench.gd:50)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:161)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:168)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:179)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] frame workbench | 0.7
+[suite] frame workbench
+[PASS] the plan canvas clips its own drawing, and there is something to clip (8 points outside the canvas at 4x; editor clips: true, host clips: true)
+[PASS] the room paints an opaque floor, so no other room shows through it (backdrop alpha 1.00)
+[PASS] zooming reports its factor and holds the middle of the view still (fit 1.000x -> 2.000x -> 1.000x; centre moved 0.000000 mm)
+[PASS] a resize re-frames a view nobody aimed, and leaves an aimed one alone (after fit: true, after zoom: false, after pan: false, refit changes scale 2.75 -> 1.17 px/mm)
+[PASS] the room opens in plan, switches wholly to 3D, and comes wholly back (plan first: true, in 3D: true, back: true)
+[PASS] an import lands in the open frame and one Undo removes it (6 plates, 7 after import, 6 after undo)
+[PASS] a refused import changes neither the frame nor the undo stack (6 plates, 6 after, 6 after undo)
+
+ALL 77 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 7 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 18 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

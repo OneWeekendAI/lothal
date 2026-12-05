@@ -1,0 +1,1234 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] any part mcp
+[time] any part mcp | 4.7
+[suite] any part mcp
+[PASS] add_part: a second battery lands in battery#2, as PartEdit.add does ()
+[PASS] add_part: the file's parts equal the UI session's selection ({ "battery#2": "battery_4s_1500", "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" } vs { "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "", "battery#2": "battery_4s_1500" })
+[PASS] add_part: the warnings equal PartEdit's (byte for byte) ()
+[PASS] remove_part: camera comes off, file equals the UI's selection ()
+[PASS] remove_part: a required part (battery) is removable and warns it cannot fly, same as the UI ()
+[PASS] get_results: a drone with no battery still reports (never blocks), can_hover false ()
+[PASS] remove_part: the frame is refused with a reason (The frame is the drone; swap it instead of removing it.)
+[PASS] remove_part: an unknown slot is refused ()
+[PASS] remove_part: a stale revision is refused like every write ()
+[PASS] add_part: a removed battery goes back into the primary slot ()
+[start] design space
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _test_choose_lands_on_the_model (res://tests/test_design_space.gd:44)
+       [7] run (res://tests/test_design_space.gd:19)
+       [8] _run_suite (res://tests/run_tests.gd:486)
+       [9] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _test_choose_lands_on_the_model (res://tests/test_design_space.gd:44)
+       [7] run (res://tests/test_design_space.gd:19)
+       [8] _run_suite (res://tests/run_tests.gd:486)
+       [9] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _open (res://tests/test_design_space.gd:292)
+       [7] _test_back_to_picker (res://tests/test_design_space.gd:301)
+       [8] run (res://tests/test_design_space.gd:26)
+       [9] _run_suite (res://tests/run_tests.gd:486)
+       [10] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] refresh (res://src/design/payload_panel.gd:151)
+              [3] _init (res://src/design/payload_panel.gd:126)
+              [4] _build_panel (res://src/design/design_space.gd:1559)
+              [5] _init (res://src/design/design_space.gd:234)
+              [6] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [7] run (res://tests/test_design_space.gd:28)
+              [8] _run_suite (res://tests/run_tests.gd:486)
+              [9] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] describe (res://src/design/ds_identity.gd:25)
+              [3] identity (res://src/design/design_space.gd:307)
+              [4] refresh_identity (res://src/design/design_space.gd:314)
+              [5] _build_file_bar (res://src/design/design_space.gd:1640)
+              [6] _init (res://src/design/design_space.gd:238)
+              [7] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [8] run (res://tests/test_design_space.gd:28)
+              [9] _run_suite (res://tests/run_tests.gd:486)
+              [10] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] readouts (res://src/design/design_session.gd:227)
+              [3] refresh (res://src/design/design_space.gd:335)
+              [4] _init (res://src/design/design_space.gd:239)
+              [5] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [6] run (res://tests/test_design_space.gd:28)
+              [7] _run_suite (res://tests/run_tests.gd:486)
+              [8] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] refresh (res://src/design/design_space.gd:338)
+              [3] _init (res://src/design/design_space.gd:239)
+              [4] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [5] run (res://tests/test_design_space.gd:28)
+              [6] _run_suite (res://tests/run_tests.gd:486)
+              [7] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] flight_state (res://src/design/design_session.gd:349)
+              [3] refresh (res://src/design/design_space.gd:347)
+              [4] _init (res://src/design/design_space.gd:239)
+              [5] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [6] run (res://tests/test_design_space.gd:28)
+              [7] _run_suite (res://tests/run_tests.gd:486)
+              [8] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'battery' on a base object of type 'Dictionary'.
+          at: Project.to_build (res://src/project/project.gd:380)
+          GDScript backtrace (most recent call first):
+              [0] to_build (res://src/project/project.gd:380)
+              [1] build (res://src/design/design_session.gd:164)
+              [2] refresh (res://src/design/payload_panel.gd:151)
+              [3] refresh (res://src/design/design_space.gd:349)
+              [4] _init (res://src/design/design_space.gd:239)
+              [5] _test_charge_chip (res://tests/test_design_space.gd:399)
+              [6] run (res://tests/test_design_space.gd:28)
+              [7] _run_suite (res://tests/run_tests.gd:486)
+              [8] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _open (res://tests/test_design_space.gd:292)
+       [7] _scratch_open (res://tests/test_design_space.gd:457)
+       [8] _test_hidden_does_no_3d_work (res://tests/test_design_space.gd:547)
+       [9] run (res://tests/test_design_space.gd:29)
+       [10] _run_suite (res://tests/run_tests.gd:486)
+       [11] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] _test_hidden_does_no_3d_work (res://tests/test_design_space.gd:552)
+       [1] run (res://tests/test_design_space.gd:29)
+       [2] _run_suite (res://tests/run_tests.gd:486)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _open (res://tests/test_design_space.gd:292)
+       [7] _scratch_open (res://tests/test_design_space.gd:457)
+       [8] _test_fly_it_and_back (res://tests/test_design_space.gd:471)
+       [9] run (res://tests/test_design_space.gd:31)
+       [10] _run_suite (res://tests/run_tests.gd:486)
+       [11] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] _test_fly_it_and_back (res://tests/test_design_space.gd:491)
+       [1] run (res://tests/test_design_space.gd:31)
+       [2] _run_suite (res://tests/run_tests.gd:486)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] end_render_batch (res://src/lab/lab_screen.gd:928)
+       [4] apply_project (res://src/ui/design_app.gd:777)
+       [5] _sync_design_to_lab (res://src/ui/design_app.gd:1000)
+       [6] open_field_from_design (res://src/ui/design_app.gd:974)
+       [7] _test_fly_it_and_back (res://tests/test_design_space.gd:519)
+       [8] run (res://tests/test_design_space.gd:31)
+       [9] _run_suite (res://tests/run_tests.gd:486)
+       [10] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid call. Nonexistent function '_unhandled_key_input' in base 'Control (DesignApp)'.
+          at: _test_fly_it_and_back (res://tests/test_design_space.gd:529)
+          GDScript backtrace (most recent call first):
+              [0] _test_fly_it_and_back (res://tests/test_design_space.gd:529)
+              [1] run (res://tests/test_design_space.gd:31)
+              [2] _run_suite (res://tests/run_tests.gd:486)
+              [3] _init (res://tests/run_tests.gd:49)
+[time] design space | 86.0
+[suite] design space
+[PASS] Choose five_inch lands on the Design Space (before=<null> ds=DesignSpace:<Control#4195444859788>)
+[PASS] and it draws assets/models/classes/five_inch.glb (res://assets/models/classes/five_inch.glb meshes=44)
+[PASS] Choose tiny_whoop lands on the Design Space (before=<null> ds=DesignSpace:<Control#7076998817673>)
+[PASS] and it draws assets/models/classes/tiny_whoop.glb (res://assets/models/classes/tiny_whoop.glb meshes=12)
+[PASS] five_inch: the panel shows the session Build's five figures ()
+[PASS] five_inch: session readouts are the Build's own methods, unrounded ({ "auw_g": 507.480708465516, "thrust_to_weight": 8.13101256738593, "hover_throttle": 0.33030605792066, "flight_time_min": 9.02710154982905, "top_speed_kmh": 108.432978804156 })
+[PASS] seven_lr: the panel shows the session Build's five figures ()
+[PASS] seven_lr: session readouts are the Build's own methods, unrounded ({ "auw_g": 671.074146349915, "thrust_to_weight": 11.9015281896887, "hover_throttle": 0.27007687168311, "flight_time_min": 7.31506890455579, "top_speed_kmh": 115.434535246902 })
+[PASS] the 5" seed reads the oracle: 507.5 g, 8.13:1, 33.0 % ({ "auw_g": 507.480708465516, "thrust_to_weight": 8.13101256738593, "hover_throttle": 0.33030605792066, "flight_time_min": 9.02710154982905, "top_speed_kmh": 108.432978804156 })
+[PASS] changing the battery in data moves the panel to the new Build's figures ()
+[PASS] and every one of the five figures moved (4S 1500 -> 6S 1300) (moved=5)
+[PASS] and every one of the five gauges moved, to the fraction of the new figure (moved=5 right=5)
+[PASS] an unknown category changes nothing ()
+[PASS] auw_g gauge: low end 0, high end 1, midpoint 0.5, quarter 0.25 (mid=0.500000 q=0.250000)
+[PASS] auw_g gauge: clamped outside the range, empty when absent ()
+[PASS] thrust_to_weight gauge: low end 0, high end 1, midpoint 0.5, quarter 0.25 (mid=0.500000 q=0.250000)
+[PASS] thrust_to_weight gauge: clamped outside the range, empty when absent ()
+[PASS] hover_throttle gauge: low end 0, high end 1, midpoint 0.5, quarter 0.25 (mid=0.500000 q=0.250000)
+[PASS] hover_throttle gauge: clamped outside the range, empty when absent ()
+[PASS] flight_time_min gauge: low end 0, high end 1, midpoint 0.5, quarter 0.25 (mid=0.500000 q=0.250000)
+[PASS] flight_time_min gauge: clamped outside the range, empty when absent ()
+[PASS] top_speed_kmh gauge: low end 0, high end 1, midpoint 0.5, quarter 0.25 (mid=0.500000 q=0.250000)
+[PASS] top_speed_kmh gauge: clamped outside the range, empty when absent ()
+[PASS] an unknown readout key has an empty gauge ()
+[PASS] the 5" seed: 507.5 g is half-ish of 1000 g, 11.43:1 is 0.762 of 15 ()
+[PASS] the ring's arc sweeps the fraction of a full turn, for every readout ([])
+[PASS] each readout stacks ring (number inside), then icon, then a label ([])
+[PASS] the readout text is small (the old 22 px numbers are gone) ()
+[PASS] zooming in 400 times stops at the minimum distance (0.02)
+[PASS] zooming out 400 times stops at the maximum distance (1.2)
+[PASS] orbiting down for ever stops short of straight down (1.53588974175501)
+[PASS] orbiting up for ever stops above the floor (0.03490658503989)
+[PASS] panning for ever keeps the target near the drone and off the floor ((-0.225, 0.12, 0.225))
+[PASS] zoom goes toward the cursor: the point under it stays under it ((0.4, -0.300001))
+[PASS] framing a part puts its centre on screen centre ((-0.0, 0.0))
+[PASS] after orbit, pan and zoom the camera is not at home ((0.064554, 0.217058, 0.03747))
+[PASS] pressing H eases the camera back to the isometric home view ((0.433522, 0.415855, 0.3285))
+[PASS] the Home button does the same ((0.433522, 0.415855, 0.3285))
+[PASS] motion is eased: one frame moves part of the way, not all of it (0.60412891647543)
+[PASS] Back opens the picker with the current class selected (ClassPicker:<Control#11301501808106>)
+[PASS] Esc on the picker restores the same Design Space, build unchanged ()
+[PASS] Backspace also goes back (ClassPicker:<Control#11475498315413>)
+[PASS] choosing another class re-seeds the build and the model (DesignSpace:<Control#12206062186930>)
+[PASS] the panel is visible at home (1.0)
+[PASS] it is mid-fade after one frame, not a cut (0.98032408952713)
+[PASS] the panel is hidden when zoomed in (0.0)
+[PASS] and back at home (1.0)
+[PASS] framing a part hides it too (0.0)
+[PASS] charge chip is hidden when no battery is selected ()
+[PASS] a full fitted battery shows its pack and 100% (4S 1500mAh · 100%)
+[PASS] the percentage is read from used_mah (38% used shows 62%) (4S 1500mAh · 62%)
+[PASS] pressing the plug ends at 100% and stores used_mah 0 (4S 1500mAh · 100% stored 0.0)
+[PASS] at 100% the plug is disabled ()
+[PASS] over 3 s the charge counts up, says Charging, then lands on 100% (4S 1500mAh · 100% rose=true said=true)
+[PASS] shown: the stage renders and the frame loop runs (4)
+[PASS] flying: the hidden Design Space stage is UPDATE_DISABLED (0)
+[PASS] flying: the hidden Design Space frame loop is off (4)
+[PASS] back: the stage renders and the loop runs again (4)
+[PASS] picker over it: the Design Space stage is off too ()
+[PASS] charge chip: 60 idle frames request no plug redraw (0)
+[PASS] design space: steady label alpha requests no eye redraw (0)
+[PASS] design space: hiding the labels does request one (1)
+[start] part colour
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:497)
+       [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_cards (res://tests/test_part_colour.gd:188)
+         [1] run (res://tests/test_part_colour.gd:50)
+         [2] _run_suite (res://tests/run_tests.gd:497)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] part colour | 26.5
+[suite] part colour
+[PASS] the battery icon shows capacity as a fill at share 0.226 ({ "property": "capacity", "kind": "fill", "t": 0.22641509433962, "colour": (0.45, 0.7, 0.5, 1.0), "value": 1500.0 })
+[PASS] the motor icon shows KV as a hue at share 0.151 ({ "property": "KV", "kind": "hue", "t": 0.15117591836127, "colour": (0.5968, 0.6944, 0.78, 1.0), "value": 1950.0 })
+[PASS] the propeller icon shows pitch as a hue at share 0.211 ({ "property": "pitch", "kind": "hue", "t": 0.21052631578947, "colour": (0.6347, 0.7158, 0.78, 1.0), "value": 4.5 })
+[PASS] the esc icon shows current as a fill at share 0.500 ({ "property": "current", "kind": "fill", "t": 0.5, "colour": (0.48, 0.62, 0.8, 1.0), "value": 45.0 })
+[PASS] the flight_controller icon shows gyro rate as a fill at share 0.200 ({ "property": "gyro rate", "kind": "fill", "t": 0.2, "colour": (0.62, 0.55, 0.8, 1.0), "value": 8000.0 })
+[PASS] the guard icon shows mass as a fill at share 0.200 ({ "property": "mass", "kind": "fill", "t": 0.2, "colour": (0.76, 0.66, 0.46, 1.0), "value": 30.0 })
+[PASS] the receiver icon shows mass as a fill at share 0.500 ({ "property": "mass", "kind": "fill", "t": 0.5, "colour": (0.45, 0.7, 0.7, 1.0), "value": 3.0 })
+[PASS] the camera icon shows mass as a fill at share 0.200 ({ "property": "mass", "kind": "fill", "t": 0.2, "colour": (0.45, 0.7, 0.7, 1.0), "value": 8.0 })
+[PASS] the vtx icon shows mass as a fill at share 0.333 ({ "property": "mass", "kind": "fill", "t": 0.33333333333333, "colour": (0.45, 0.7, 0.7, 1.0), "value": 15.0 })
+[PASS] the antenna icon shows mass as a fill at share 0.100 ({ "property": "mass", "kind": "fill", "t": 0.1, "colour": (0.45, 0.7, 0.7, 1.0), "value": 2.0 })
+[PASS] unit: the middle of a range is 0.5 (0.500000 vs 0.500000)
+[PASS] unit: the least value is 0 (0.000000 vs 0.000000)
+[PASS] unit: the greatest is 1 (1.000000 vs 1.000000)
+[PASS] unit: above the range is held at 1 (1.000000 vs 1.000000)
+[PASS] unit: below it is held at 0 (0.000000 vs 0.000000)
+[PASS] unit: on a log scale 1000 is the middle of 100..10000 (0.500000 vs 0.500000)
+[PASS] unit: a one-value range makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] unit: a missing value makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] unit: a log scale from zero makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] the ramp starts cool, ends warm and passes a neutral middle ()
+[PASS] a quarter of the way is half way from cool to the middle ((0.66, 0.73, 0.78, 1.0))
+[PASS] as the value climbs the red never falls and the blue never rises (cool to warm) ()
+[PASS] every icon colour, the whole ramp included, is desaturated (HSV saturation at most 0.45) (0.41)
+[PASS] and the fills and the ramp's two ends are not grey (saturation at least 0.15) (0.31)
+[PASS] each category reads its own property (mAh, KV, pitch, A, gyro Hz, then mass) ([1500.0, 1950.0, 4.5, 45.0, 8000.0, 30.0, 3.0, 8.0, 15.0, 2.0])
+[PASS] a part with no such number reads NAN, and an empty slot encodes to nothing ()
+[PASS] the range is the least and greatest among the parts, skipping any without the number ()
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (17 distinct shares of 22)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (16 distinct shares of 19)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (17 distinct shares of 27)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (9 distinct shares of 15)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (4 distinct shares of 8)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (3 distinct shares of 3)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (4 distinct shares of 4)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (9 distinct shares of 9)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (5 distinct shares of 5)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (5 distinct shares of 5)
+[PASS] the smallest pack is empty and the largest full ()
+[PASS] every card's picture carries the encoding of its own part (65 cards) ([])
+[PASS] and the cards of a category are told apart by it ([16, 16, 17])
+[start] ui overlap
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _one_size (res://tests/test_ui_overlap.gd:53)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _one_size (res://tests/test_ui_overlap.gd:53)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _one_size (res://tests/test_ui_overlap.gd:53)
+[time] ui overlap | 59.4
+[suite] ui overlap
+[PASS] overlap detector: 150..270 over 148..256 is flagged ()
+[PASS] overlap detector: 268.. beside ..256 is not flagged ()
+[PASS] overlap detector: touching edges are not an overlap ()
+[PASS] overlap detector: an empty rect never overlaps ()
+[PASS] 1280x720: Projects does not overlap Classes ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1280x720: Projects does not overlap title ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1280x720: Projects does not overlap Fly it ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1280x720: Projects does not overlap menu ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1280x720: Projects does not overlap status ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1280x720: Projects does not overlap parts shelf ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: Projects does not overlap Home ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: Projects does not overlap eye ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: Projects does not overlap readouts ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: Projects does not overlap identity chip ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: Classes does not overlap title ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1280x720: Classes does not overlap Fly it ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1280x720: Classes does not overlap menu ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1280x720: Classes does not overlap status ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1280x720: Classes does not overlap parts shelf ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: Classes does not overlap Home ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: Classes does not overlap eye ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: Classes does not overlap readouts ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: Classes does not overlap identity chip ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: title does not overlap Fly it ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1280x720: title does not overlap menu ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1280x720: title does not overlap status ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1280x720: title does not overlap parts shelf ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: title does not overlap Home ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: title does not overlap eye ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: title does not overlap readouts ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: title does not overlap identity chip ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: Fly it does not overlap menu ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1280x720: Fly it does not overlap status ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1280x720: Fly it does not overlap parts shelf ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: Fly it does not overlap Home ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: Fly it does not overlap eye ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: Fly it does not overlap readouts ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: Fly it does not overlap identity chip ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: menu does not overlap status ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1280x720: menu does not overlap parts shelf ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: menu does not overlap Home ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: menu does not overlap eye ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: menu does not overlap readouts ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: menu does not overlap identity chip ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: status does not overlap parts shelf ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: status does not overlap Home ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: status does not overlap eye ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: status does not overlap readouts ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: status does not overlap identity chip ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: parts shelf does not overlap Home ([P: (32.0, 64.0), S: (240.0, 695.0)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: parts shelf does not overlap eye ([P: (32.0, 64.0), S: (240.0, 695.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: parts shelf does not overlap readouts ([P: (32.0, 64.0), S: (240.0, 695.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: parts shelf does not overlap identity chip ([P: (32.0, 64.0), S: (240.0, 695.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: Home does not overlap eye ([P: (32.0, 1224.0), S: (108.0, 36.0)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: Home does not overlap readouts ([P: (32.0, 1224.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: Home does not overlap identity chip ([P: (32.0, 1224.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: eye does not overlap readouts ([P: (32.0, 1184.0), S: (28.0, 32.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: eye does not overlap identity chip ([P: (32.0, 1184.0), S: (28.0, 32.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: readouts does not overlap identity chip ([P: (1056.0, 48.0), S: (212.0, 504.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1280x720: the 3D drone does not overlap parts shelf (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (32.0, 64.0), S: (240.0, 695.0)])
+[PASS] 1280x720: the 3D drone does not overlap readouts (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1280x720: the 3D drone does not overlap Classes (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1280x720: the 3D drone does not overlap Projects (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (32.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1280x720: the 3D drone does not overlap title (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1280x720: the 3D drone does not overlap Fly it (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1280x720: the 3D drone does not overlap Home (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (32.0, 1224.0), S: (108.0, 36.0)])
+[PASS] 1280x720: the 3D drone does not overlap eye (drone [P: (299.9845, 451.7587), S: (572.0309, 416.4828)] vs [P: (32.0, 1184.0), S: (28.0, 32.0)])
+[PASS] 1280x720: the shelf is inside the window ([P: (32.0, 64.0), S: (240.0, 695.0)] in (1280.0, 1280.0))
+[PASS] 1920x1080: Projects does not overlap Classes ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: Projects does not overlap title ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1920x1080: Projects does not overlap Fly it ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1920x1080: Projects does not overlap menu ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1920x1080: Projects does not overlap status ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1920x1080: Projects does not overlap parts shelf ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: Projects does not overlap Home ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: Projects does not overlap eye ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: Projects does not overlap readouts ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: Projects does not overlap identity chip ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: Classes does not overlap title ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1920x1080: Classes does not overlap Fly it ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1920x1080: Classes does not overlap menu ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1920x1080: Classes does not overlap status ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1920x1080: Classes does not overlap parts shelf ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: Classes does not overlap Home ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: Classes does not overlap eye ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: Classes does not overlap readouts ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: Classes does not overlap identity chip ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: title does not overlap Fly it ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1920x1080: title does not overlap menu ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1920x1080: title does not overlap status ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1920x1080: title does not overlap parts shelf ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: title does not overlap Home ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: title does not overlap eye ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: title does not overlap readouts ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: title does not overlap identity chip ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: Fly it does not overlap menu ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1920x1080: Fly it does not overlap status ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1920x1080: Fly it does not overlap parts shelf ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: Fly it does not overlap Home ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: Fly it does not overlap eye ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: Fly it does not overlap readouts ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: Fly it does not overlap identity chip ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: menu does not overlap status ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1920x1080: menu does not overlap parts shelf ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: menu does not overlap Home ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: menu does not overlap eye ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: menu does not overlap readouts ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: menu does not overlap identity chip ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: status does not overlap parts shelf ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: status does not overlap Home ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: status does not overlap eye ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: status does not overlap readouts ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: status does not overlap identity chip ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: parts shelf does not overlap Home ([P: (32.0, 64.0), S: (240.0, 552.0)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: parts shelf does not overlap eye ([P: (32.0, 64.0), S: (240.0, 552.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: parts shelf does not overlap readouts ([P: (32.0, 64.0), S: (240.0, 552.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: parts shelf does not overlap identity chip ([P: (32.0, 64.0), S: (240.0, 552.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: Home does not overlap eye ([P: (32.0, 664.0), S: (108.0, 36.0)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: Home does not overlap readouts ([P: (32.0, 664.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: Home does not overlap identity chip ([P: (32.0, 664.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: eye does not overlap readouts ([P: (32.0, 624.0), S: (28.0, 32.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: eye does not overlap identity chip ([P: (32.0, 624.0), S: (28.0, 32.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: readouts does not overlap identity chip ([P: (1056.0, 48.0), S: (212.0, 504.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1920x1080: the 3D drone does not overlap parts shelf (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (32.0, 64.0), S: (240.0, 552.0)])
+[PASS] 1920x1080: the 3D drone does not overlap readouts (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1920x1080: the 3D drone does not overlap Classes (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: the 3D drone does not overlap Projects (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (32.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: the 3D drone does not overlap title (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1920x1080: the 3D drone does not overlap Fly it (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1920x1080: the 3D drone does not overlap Home (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (32.0, 664.0), S: (108.0, 36.0)])
+[PASS] 1920x1080: the 3D drone does not overlap eye (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] vs [P: (32.0, 624.0), S: (28.0, 32.0)])
+[PASS] 1920x1080: the shelf is inside the window ([P: (32.0, 64.0), S: (240.0, 552.0)] in (1280.0, 720.0))
+[PASS] 1024x600: Projects does not overlap Classes ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1024x600: Projects does not overlap title ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1024x600: Projects does not overlap Fly it ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1024x600: Projects does not overlap menu ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1024x600: Projects does not overlap status ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1024x600: Projects does not overlap parts shelf ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: Projects does not overlap Home ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: Projects does not overlap eye ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: Projects does not overlap readouts ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: Projects does not overlap identity chip ([P: (32.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: Classes does not overlap title ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1024x600: Classes does not overlap Fly it ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1024x600: Classes does not overlap menu ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1024x600: Classes does not overlap status ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1024x600: Classes does not overlap parts shelf ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: Classes does not overlap Home ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: Classes does not overlap eye ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: Classes does not overlap readouts ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: Classes does not overlap identity chip ([P: (148.0, 20.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: title does not overlap Fly it ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1024x600: title does not overlap menu ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1024x600: title does not overlap status ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1024x600: title does not overlap parts shelf ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: title does not overlap Home ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: title does not overlap eye ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: title does not overlap readouts ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: title does not overlap identity chip ([P: (268.0, 26.0), S: (120.0, 20.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: Fly it does not overlap menu ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (445.0, 20.0), S: (31.0, 33.0)])
+[PASS] 1024x600: Fly it does not overlap status ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1024x600: Fly it does not overlap parts shelf ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: Fly it does not overlap Home ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: Fly it does not overlap eye ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: Fly it does not overlap readouts ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: Fly it does not overlap identity chip ([P: (392.0, 20.0), S: (49.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: menu does not overlap status ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (684.0, 28.0), S: (150.0, 17.0)])
+[PASS] 1024x600: menu does not overlap parts shelf ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: menu does not overlap Home ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: menu does not overlap eye ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: menu does not overlap readouts ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: menu does not overlap identity chip ([P: (445.0, 20.0), S: (31.0, 33.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: status does not overlap parts shelf ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: status does not overlap Home ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: status does not overlap eye ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: status does not overlap readouts ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: status does not overlap identity chip ([P: (684.0, 28.0), S: (150.0, 17.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: parts shelf does not overlap Home ([P: (32.0, 64.0), S: (240.0, 582.0)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: parts shelf does not overlap eye ([P: (32.0, 64.0), S: (240.0, 582.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: parts shelf does not overlap readouts ([P: (32.0, 64.0), S: (240.0, 582.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: parts shelf does not overlap identity chip ([P: (32.0, 64.0), S: (240.0, 582.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: Home does not overlap eye ([P: (32.0, 694.0), S: (108.0, 36.0)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: Home does not overlap readouts ([P: (32.0, 694.0), S: (108.0, 36.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: Home does not overlap identity chip ([P: (32.0, 694.0), S: (108.0, 36.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: eye does not overlap readouts ([P: (32.0, 654.0), S: (28.0, 32.0)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: eye does not overlap identity chip ([P: (32.0, 654.0), S: (28.0, 32.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: readouts does not overlap identity chip ([P: (1056.0, 48.0), S: (212.0, 504.0)] vs [P: (480.0, 20.0), S: (200.0, 33.0)])
+[PASS] 1024x600: the 3D drone does not overlap parts shelf (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (32.0, 64.0), S: (240.0, 582.0)])
+[PASS] 1024x600: the 3D drone does not overlap readouts (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (1056.0, 48.0), S: (212.0, 504.0)])
+[PASS] 1024x600: the 3D drone does not overlap Classes (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (148.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1024x600: the 3D drone does not overlap Projects (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (32.0, 20.0), S: (108.0, 36.0)])
+[PASS] 1024x600: the 3D drone does not overlap title (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (268.0, 26.0), S: (120.0, 20.0)])
+[PASS] 1024x600: the 3D drone does not overlap Fly it (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (392.0, 20.0), S: (49.0, 33.0)])
+[PASS] 1024x600: the 3D drone does not overlap Home (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (32.0, 694.0), S: (108.0, 36.0)])
+[PASS] 1024x600: the 3D drone does not overlap eye (drone [P: (297.5461, 185.5745), S: (576.9078, 418.851)] vs [P: (32.0, 654.0), S: (28.0, 32.0)])
+[PASS] 1024x600: the shelf is inside the window ([P: (32.0, 64.0), S: (240.0, 582.0)] in (1280.0, 750.0))
+[start] design file
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _section7 (res://tests/test_design_file.gd:118)
+         [1] run (res://tests/test_design_file.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:340)
+         [5] run (res://tests/test_ui_overlap.gd:28)
+         [6] _one_size (res://tests/test_ui_overlap.gd:101)
+[time] design file | 5.7
+[suite] design file
+[PASS] save lands in the scratch dir, not the real one (user://test_design_file/my drone.lothaldesign)
+[PASS] a saved edited design loads ok ()
+[PASS] the class is in the file and round-trips (five_inch)
+[PASS] every part id round-trips (swapped motor, removed camera) ({ "frame": "frame_5in_freestyle", "motor": "motor_0802_19000kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" })
+[PASS] a removed part stays removed ()
+[PASS] the frame document round-trips element for element ()
+[PASS] readouts are bit-for-bit identical after reload ()
+[PASS] flown frame mass is bit-for-bit identical ()
+[PASS] the edit really is in the design (frame mass differs from the unedited drone) ()
+[PASS] the name round-trips (my drone)
+[PASS] list() shows only design files (["my drone.lothaldesign"])
+[PASS] list() shows the saved file (["my drone.lothaldesign"])
+[PASS] no .tmp is left beside the file ()
+[PASS] refused with one line: unknown part id (Unknown motor part "no_such_motor".)
+[PASS] refused with one line: part id in the wrong category (Unknown motor part "battery_4s_1500".)
+[PASS] refused with one line: newer version (This design was saved by a newer Lothal (version 2); this one reads up to 1.)
+[PASS] refused with one line: version with a fraction (The design file has no usable version.)
+[PASS] refused with one line: version zero (The design file has no usable version.)
+[PASS] refused with one line: version not a number (The design file has no usable version.)
+[PASS] refused with one line: unknown class (Unknown drone class "nine_inch".)
+[PASS] refused with one line: wrong format tag (This is not a Lothal design file.)
+[PASS] refused with one line: unknown category (Unknown part category "flux_capacitor".)
+[PASS] refused with one line: missing category (The design does not say what esc is fitted.)
+[PASS] refused with one line: part id not a string (The esc entry is not a part id.)
+[PASS] refused with one line: missing frame document (The design has no frame document.)
+[PASS] refused with one line: frame document of another frame (The frame document is for a different frame ("other_frame").)
+[PASS] refused with one line: frame document with wrong plate count (The frame document has the wrong plates.)
+[PASS] refused with one line: frame document holes malformed (The frame document has malformed holes.)
+[PASS] refused with one line: frame document plate malformed (The frame document has a malformed plate.)
+[PASS] refused with one line: parts not a dictionary (The design lists no parts.)
+[PASS] file refused: missing file (nope.lothaldesign does not exist.)
+[PASS] file refused: garbage file (junk.lothaldesign is not a readable design file.)
+[PASS] file refused: json array file (arr.lothaldesign is not a design file.)
+[PASS] file refused: empty file (empty.lothaldesign is not a readable design file.)
+[PASS] saving again under the same name replaces the file ()
+[PASS] restore_state clears undo and redo ()
+[PASS] restore_state copies the selection it is given (motor_2207_1960kv)
+[PASS] a name with path characters stays in the dir (user://test_design_file/.._x_y.lothaldesign)
+[PASS] an empty name still gets a file name (user://test_design_file/design.lothaldesign)
+[PASS] the pack-limited build's two warning dots on the pack are at least 20 px apart (24.0 px)
+[PASS] seed: the count is shown ()
+[PASS] no battery: the count stays and says "1 issue" (1 issue)
+[PASS] no battery: no label repeats "cannot fly" (the old flight line is removed) ()
+[PASS] no battery: the warning pin itself still exists (1)
+[start] survey kit parts
+[time] survey kit parts | 5.7
+[suite] survey kit parts
+[PASS] survey kit parts: cam_micasense_rededge_p_kit is in the catalog at 315.0 g with a URL and a PUBLISHED/ESTIMATED tag in its source (mass 315.0)
+[PASS] survey kit parts: cam_sentera_6x_multispectral is in the catalog at 290.0 g with a URL and a PUBLISHED/ESTIMATED tag in its source (mass 290.0)
+[PASS] survey kit parts: cam_sony_rx0_ii is in the catalog at 132.0 g with a URL and a PUBLISHED/ESTIMATED tag in its source (mass 132.0)
+[PASS] survey kit parts: gps_here3plus_rtk is in the catalog at 51.8 g with a URL and a PUBLISHED/ESTIMATED tag in its source (mass 51.8)
+[PASS] survey kit parts: mapper_battery_4s3p_15000_liion is in the catalog at 870.0 g with a URL and a PUBLISHED/ESTIMATED tag in its source (mass 870.0)
+[PASS] survey kit parts: the 4S3P 15 Ah pack is 216 Wh, in the Li-ion density band, 75 A (5C), 4 series cells (216 Wh )
+[PASS] survey kit parts: Sentera 6X preset (2048 px, 47 deg HFOV, 0.2 s) and RedEdge-P pixel/focal fields tagged published (footprint 52.18 vs 52.18, interval 0.20)
+[PASS] survey kit builds: an unknown sensor is refused with an error, not a build (unknown sensor or pack)
+[PASS] survey kit builds: the RedEdge-P 15 Ah build carries 12 W of payload load (10 W sensor peak + 2 W RTK) and the RedEdge-P camera preset (payload_w 12.0)
+[PASS] survey kit builds: the 15 Ah pack adds exactly the pack mass difference (870 - 580 g) (dm 290.0 g)
+[PASS] survey kit builds: RTK on adds the Here3+ 51.8 g over the stand-in 30 g and 2 W ()
+[PASS] survey kit builds: the RGB add-on adds 132 g and 2 W ()
+[PASS] survey kit farm: 300 acres at 100 (80-125) acres per battery is 3.0 (2.4-3.75) batteries, 3 to 4 whole packs ({ "value": 3.0, "low": 2.4, "high": 3.75, "packs_value": 3, "packs_low": 3, "packs_high": 4 })
+[PASS] survey kit farm: a zero acres-per-battery figure reports unknown (-1), not infinity ({ "value": -1.0, "low": -1.0, "high": -1.0, "packs_value": -1, "packs_low": -1, "packs_high": -1 })
+[PASS] survey kit parts: rid_dronetag_beacon is in the catalog at 16 g, PUBLISHED, with the maker URL (16.0)
+[PASS] survey kit builds: remote_id adds the Beacon's 16 g and 0.37 W to the flown build (dm 16.00 g dw 0.370 W)
+[PASS] survey kit builds: payload_items list the add-ons by part id and sum to the build's payload mass (["cam_micasense_rededge_p_kit", "gps_here3plus_rtk", "rid_dronetag_beacon"])
+[PASS] survey kit parts: pack 20 is 1160.0 g, 288.0 Wh, 100.0 A, 4S, tagged ESTIMATED with the cell source (1160 g 288 Wh )
+[PASS] survey kit builds: pack 20 builds and adds exactly its mass over the 870 g pack (plus the harness's own change: 0.0 g) ( dm 290.0)
+[PASS] survey kit parts: pack 25 is 1450.0 g, 360.0 Wh, 125.0 A, 4S, tagged ESTIMATED with the cell source (1450 g 360 Wh )
+[PASS] survey kit builds: pack 25 builds and adds exactly its mass over the 870 g pack (plus the harness's own change: 0.0 g) ( dm 580.0)
+[PASS] survey kit parts: pack 6s10 is 870.0 g, 216.0 Wh, 50.0 A, 6S, tagged ESTIMATED with the cell source (870 g 216 Wh )
+[PASS] survey kit builds: pack 6s10 builds and adds exactly its mass over the 870 g pack (plus the harness's own change: 3.0 g) ( dm 3.0)
+[PASS] survey kit parts: pack 6s15 is 1305.0 g, 324.0 Wh, 75.0 A, 6S, tagged ESTIMATED with the cell source (1305 g 324 Wh )
+[PASS] survey kit builds: pack 6s15 builds and adds exactly its mass over the 870 g pack (plus the harness's own change: 3.0 g) ( dm 438.0)
+[start] designed packs
+WARNING: battery not saved: specs.mah must be present and positive; specs.c_rating must be present and positive; specs.length_mm must be present and positive — the pack is drawn from these three numbers; specs.width_mm must be present and positive — the pack is drawn from these three numbers; specs.height_mm must be present and positive — the pack is drawn from these three numbers
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] put_record (res://src/lab/custom_parts.gd:164)
+         [1] save_design (res://src/lab/designed_packs.gd:95)
+         [2] _charge_rules (res://tests/test_designed_packs.gd:255)
+         [3] run (res://tests/test_designed_packs.gd:39)
+         [4] _run_suite (res://tests/run_tests.gd:392)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:340)
+         [7] run (res://tests/test_ui_overlap.gd:28)
+         [8] _one_size (res://tests/test_ui_overlap.gd:101)
+WARNING: user://test_designed_packs_scratch.json: 1 record(s) refused: specs.chemistry "Unobtainium" is not a chemistry Lothal knows about (LiPo, LiPo HV, Li-ion, LiFePO4)
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] load_from (res://src/lab/designed_packs.gd:31)
+         [2] _unknown_and_chemistry (res://tests/test_designed_packs.gd:281)
+         [3] run (res://tests/test_designed_packs.gd:40)
+         [4] _run_suite (res://tests/run_tests.gd:392)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:340)
+         [7] run (res://tests/test_ui_overlap.gd:28)
+         [8] _one_size (res://tests/test_ui_overlap.gd:101)
+[time] designed packs | 0.5
+[suite] designed packs
+[PASS] v1 battery records load with identical specs and mass ()
+[PASS] migrated records are marked legacy with a custom cell ()
+[PASS] designs() gives legacy designs that reproduce the typed specs ()
+[PASS] rebuild_from_cells turns a legacy pack into a derived one ()
+[PASS] migrated pack flies as the v1 path did (frozen golden table) ()
+[PASS] the merged catalog carries the migrated packs ()
+[PASS] loading a v1 file does not rewrite it ()
+[PASS] CustomParts is at schema 4 ()
+[PASS] save writes schema 4, keeps ids and other blocks (["custom_shed_4s_1300", "custom_long_range_6s", "custom_whoop_1s"])
+[PASS] a new pack saves under a custom_ id (custom_rule_pack)
+[PASS] a rename keeps the id and the charge ()
+[PASS] saving with no electrical change keeps the charge ()
+[PASS] editing S resets charge to full under the same id ()
+[PASS] editing P resets charge ()
+[PASS] changing the cell resets charge ()
+[PASS] changing only the wiring keeps charge ()
+[PASS] save_as creates a new id at full charge and leaves the original alone (custom_rule_pack_renamed)
+[PASS] a second save_as on the same name gets yet another id ()
+[PASS] saved designs reload as the same derived pack ()
+[PASS] a design with no cell is refused and nothing is stored ()
+[PASS] unknown fields survive a round trip at schema 2 (["catalog", "category", "derivation", "design", "mass_g", "mounting", "name", "part_id", "source", "specs", "x_note_from_the_future"])
+[PASS] a migrated record with an unknown chemistry is rejected loudly (["specs.chemistry \"Unobtainium\" is not a chemistry Lothal knows about (LiPo, LiPo HV, Li-ion, LiFePO4)"])
+[PASS] every migrated chemistry is known ()
+[start] pack current limit
+[time] pack current limit | 0.4
+[suite] pack current limit
+[PASS] every pack's continuous current limit is its capacity times its C-rating (checked 22 packs; all agree)
+[PASS] a 300 mAh 30C whoop pack is a 9 A pack, not a 100 A one (9.0 A continuous)
+[PASS] a whoop pack on 2207 2400KVs is driven past its own 9 A at 4.2 V, so its rating binds — and it still cannot hover (11.4 A flat out against a 9.0 A rating, capped at 88.1% (9.00 A), hovers: false)
+[PASS] a 3000 mAh Li-ion is a 30 A pack: the biggest battery here is among the most limiting (30 A continuous, limited to 72% throttle)
+[PASS] small motors on a 130 A pack are limited by the MOTORS, and say so (limited by motors (pack 130 A / 100%, motors 73%))
+[PASS] a pack that cannot supply the motors reaches less thrust than one that can (12.2 N on a 30 A pack against 44.0 N on a 130 A one)
+[PASS] raising only the C-rating raises the throttle ceiling, so it is the rating doing the work (72% at 10C -> 100% at 100C, same cells and same 150 mOhm)
+[PASS] the reference build is motor-limited by a hair (98%) and its 1500 pack carries it with margin (112.5 A pack, limited by motors to 98.2% throttle)
+[PASS] the 8.13:1 bench figure is quoted at the motor limit and does not move with the pack (8.13:1 at the motor's 98% ceiling, while the pack caps flight at 98.2%)
+[PASS] hover is nowhere near any current limit, so the 33% oracle cannot be moved by one (4.7 A at a 33.0% hover, against a 112 A pack)
+[PASS] a fresh pack at the pack-limited ceiling draws its rating, not more (61.75 A at 79.5% against 61.8 A)
+[PASS] on every pack the fresh-pack draw at the ceiling stays within the pack and ESC ratings (worst margin 0.00 A; [])
+[PASS] Battery row, Battery page draw, Motors page ceiling and warning agree (row '⚠ pack limits you to 79% throttle' · page '62 A of 62 A' (want '62 A of 62 A') · motors '79% · pack' · warning 'The 4S 650mAh 95C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 62 A continuous caps this build at 79% throttle.')
+[PASS] motor-limited: one motor draws its rated max amps at the ceiling on a fresh pack, not more (motors at 73.4%: 14.04 A per motor against 14.0 A)
+[start] project container
+WARNING: user://test_container/newer.lothal was written by a later Lothal (container 2)
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] open (res://src/project/project_container.gd:275)
+         [1] _test_a_later_container_is_refused (res://tests/test_project_container.gd:246)
+         [2] run (res://tests/test_project_container.gd:38)
+         [3] _run_suite (res://tests/run_tests.gd:470)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:340)
+         [6] run (res://tests/test_ui_overlap.gd:28)
+         [7] _one_size (res://tests/test_ui_overlap.gd:101)
+WARNING: user://test_container/garbage.lothal is not a readable Lothal container
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] open (res://src/project/project_container.gd:256)
+         [1] _test_a_broken_file_does_not_take_the_others_with_it (res://tests/test_project_container.gd:259)
+         [2] run (res://tests/test_project_container.gd:39)
+         [3] _run_suite (res://tests/run_tests.gd:470)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:340)
+         [6] run (res://tests/test_ui_overlap.gd:28)
+         [7] _one_size (res://tests/test_ui_overlap.gd:101)
+WARNING: could not write user://test_container/precious.lothal.tmp
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] write (res://src/project/project_container.gd:185)
+         [1] _test_a_failed_write_leaves_the_previous_container_whole (res://tests/test_project_container.gd:288)
+         [2] run (res://tests/test_project_container.gd:40)
+         [3] _run_suite (res://tests/run_tests.gd:470)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:340)
+         [6] run (res://tests/test_ui_overlap.gd:28)
+         [7] _one_size (res://tests/test_ui_overlap.gd:101)
+[time] project container | 0.0
+[suite] project container
+[PASS] a drone writes to one file (wrote=true exists=true)
+[PASS] and reopens with the same id, name, parts, tweaks, tune and versions (reopened=Weekend 5)
+[PASS] and it is still the same aircraft, to the gram (507.48 g)
+[PASS] the file is an archive with the members the design names, not JSON at a .lothal path (members: ["MANIFEST.json", "project.json"])
+[PASS] a member a later Lothal wrote survives this one saving the file (members: ["printed/camera_mount_v3.stl", "wiring/harness.svg"])
+[PASS] the custom part the drone uses is copied into the file (motors: 1)
+[PASS] and so is the custom prop its thrust table cites, though nothing fitted it (propellers: 1)
+[PASS] a custom part this drone does not use stays out of its file (propellers carried: ["prop_custom_tri"])
+[PASS] a container whose layout has changed is refused rather than half-read (container major 2)
+[PASS] a file that is not a container opens as nothing, not as a crash (opened null)
+[PASS] and it is left exactly as it was, for a builder to rescue by hand (still 17 bytes)
+[PASS] and the drone next to it still opens (weekend.lothal opened)
+[PASS] a container write that cannot complete says so (write returned false)
+[PASS] and the drone that was already there is still openable, and still itself (name after the failed write: Precious)
+[PASS] a project just written has nothing to write (has_unsaved_changes=false)
+[PASS] and one that changed by a single tweak does (has_unsaved_changes=true)
+[start] mcp coverage
+[time] mcp coverage | 1.9
+[suite] mcp coverage
+[PASS] coverage: no direct moving a project to the trash outside the command layer (ProjectLibrary\.delete\() (call it through Ops.run: )
+[PASS] coverage: no direct renaming a project file outside the command layer (ProjectLibrary\.rename\() (call it through Ops.run: )
+[PASS] coverage: no direct setting the payload on a session outside the command layer (\bsession\.set_payload\() (call it through Ops.run: )
+[PASS] coverage: no direct a part edit outside the command layer (PartEdit\.(swap|add|remove)\() (call it through Ops.run: )
+[PASS] coverage: no direct a part swap on a session outside the command layer (\bsession\.swap\() (call it through Ops.run: )
+[PASS] coverage: no direct applying a suggestion outside the command layer (Suggestions\.apply\() (call it through Ops.run: )
+[PASS] coverage scanner: really read the source tree (not vacuous) (413 files)
+[PASS] coverage scanner: reads the command layer and the UI files ()
+[PASS] coverage scanner: flags a planted bypass with file and line ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "ProjectLibrary\\.delete\\(" }])
+[PASS] coverage scanner: flags a part-edit bypass inside an expression ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "PartEdit\\.(swap|add|remove)\\(" }])
+[PASS] coverage scanner: ignores comments and string literals ([])
+[PASS] coverage scanner: an allowed file is not flagged ([])
+[PASS] coverage scanner: src/command and src/mcp may call the mutators ([])
+[start] power parts
+[time] power parts | 0.0
+[suite] power parts
+[PASS] every connector family joins: packs' catalog.connector and connectors' catalog.family are one spelling (6 pack families ["BT2.0", "PH2.0", "XT30", "XT60", "XT90", "AS150"] against 10 connector rows, no problems)
+[PASS] every connector and capacitor row carries every field its schema declares, in the right tier (19 rows checked, no problems)
+[PASS] connector and capacitor both load through PartsCatalog and return by id (connector 10 rows, capacitor 9 rows, no problems)
+[PASS] nothing but numbers lives in specs — no browsing field smuggled into the physics tier (85 spec fields checked, no problems)
+[PASS] every connector and capacitor row labels its numbers as published or as class-typical (19 rows labelled, no problems)
+[PASS] connector burst never sits below continuous, and no capacitor is rated under the pack it claims (10 connectors, 9 capacitors (4 in the 6S band), no problems)
+
+ALL 449 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 47 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 2088 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: 7208 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 323 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketSmallE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 1 RID allocations of type 'P10JoltBody3D' were leaked at exit.
+ERROR: 43 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 4 RID allocations of type 'N26RendererEnvironmentStorage11EnvironmentE' were leaked at exit.
+ERROR: 118 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 12 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 274 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 77 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 221 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N17RendererSceneCull8ScenarioE' were leaked at exit.
+ERROR: 4 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N24RendererCameraAttributes16CameraAttributesE' were leaked at exit.
+ERROR: 1383 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

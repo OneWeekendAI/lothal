@@ -1,0 +1,45 @@
+design space
+open projects
+fly feedback
+drawn frame persists
+side swap
+design picking
+warning pins
+payload
+gps mast
+airframe tabs
+conditions
+part filter
+component registration
+motor pickers
+flight recorder
+label toggle
+ready to cut
+frame workbench
+sim visual
+sim math
+rate tune
+asset ledger
+limits b3
+design buzzer
+frame docs
+terrain mesh
+heavy audit
+vbat compensation
+bemt converge
+r17 realism
+arm count motor out
+config page
+b5 damage shake
+electronics parts
+collisions
+custom control components
+warning rows
+hud
+pack bench
+frame export
+control components
+rate mode release
+gyro
+airframe properties
+camera view

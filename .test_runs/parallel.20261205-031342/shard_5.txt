@@ -1,0 +1,3 @@
+prop export
+mcp e2e
+studio ds

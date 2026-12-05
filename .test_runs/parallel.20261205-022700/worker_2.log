@@ -1,0 +1,36 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] designed motors
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _save_reload_shelf_drone (res://tests/test_designed_motors.gd:113)
+         [1] run (res://tests/test_designed_motors.gd:70)
+         [2] _run_suite (res://tests/run_tests.gd:376)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] designed motors | 29.2
+[suite] designed motors
+[PASS] schema-2 file: every hand-typed motor loads with every field identical, marked legacy ([])
+[PASS] and the merged catalog still flies them (typed thrust and specs, not redesigned) ()
+[PASS] the designed pack in the same file loads unchanged ()
+[PASS] loading does not rewrite the file; CustomParts is at schema 4 ()
+[PASS] the Save button is enabled ()
+[PASS] Save stores a designer record: choices, derived figures, a thrust test, at schema 4 (custom_hill_climber { "basis": "ideal / model", "kv": 2400.0, "magnet": "N52H", "mount": "16 x 16 mm, M3", "overrides": {  }, "poles": 12.0, "shaft_mm": 5.0, "size": "2207", "thrust_reference": "motor_2207_2400kv" })
+[PASS] saving keeps everything else: both typed motors, the pack, the frames block ()
+[PASS] save -> reload -> identical figures (derived again and as stored) and choices ()
+[PASS] the motor shelf shows it at once: its name and one key spec (Hill climber / 2207 2400KV)
+[PASS] the drone's thrust fit lands on the reference prop's k_t (thrust from this motor's Kv/Rm/Io) (motor_2207_2400kv 0.00000136077979 vs 0.00000136077979)
+[PASS] fitted on the reference drone: AUW moves by 4x its mass difference, and T:W, hover, flight time and top speed all change (auw +4.90 vs 4x+1.22; tw 8.13/11.66 hover 0.330/0.271 ft 9.03/9.31 top 108.4/109.0)
+[PASS] reopened from the shelf it edits in place (same id), and Save as new adds a copy (true kv 2650.0 copy custom_hill_climber_copy n 4)
+[PASS] a typed motor opens on the nearest grid point as a new design ( 2207)
+[PASS] delete asks twice, then the motor leaves the file and the shelf; a fitted one is swapped back (swap true armed true gone true)
+
+ALL 14 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

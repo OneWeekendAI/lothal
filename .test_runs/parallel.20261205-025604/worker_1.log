@@ -1,0 +1,49 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] printed drawn
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _the_cheeks_are_fitted_from_the_panel (res://tests/test_printed_drawn.gd:294)
+       [7] run (res://tests/test_printed_drawn.gd:20)
+       [8] _run_suite (res://tests/run_tests.gd:273)
+       [9] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _the_antenna_mount_is_fitted_from_the_panel (res://tests/test_printed_drawn.gd:369)
+       [7] run (res://tests/test_printed_drawn.gd:22)
+       [8] _run_suite (res://tests/run_tests.gd:273)
+       [9] _init (res://tests/run_tests.gd:49)
+[time] printed drawn | 12.6
+[suite] printed drawn
+[PASS] the fitted mast is drawn from the exported triangles, wound as printed (648 vertices for 216 triangles; drawn 2461.1891 mm³ vs printed 2461.1902 mm³)
+[PASS] its flange stands on the GPS bay, 30 mm tall pad included, centred over the weighed point half the mast up (foot 0.008750 vs bay 0.008750; height 0.030000 m; centre (0.0, 0.02375, 0.0) vs weighed (0.0, 0.02375, 0.0))
+[PASS] the fitted pad is drawn from the exported triangles, wound as printed (252 vertices for 84 triangles; drawn 8803.8010 mm³ vs printed 8803.7997 mm³)
+[PASS] it is the pad's width × length × 3 mm, its top on the slid pack's underside, centred on the weighed point (box [P: (-0.0195, 0.00875, -0.0305), S: (0.039, 0.003, 0.079)]; top 0.011750 vs pack underside 0.011750; centre (0.0, 0.01025, 0.009) vs weighed (0.0, 0.01025, 0.009))
+[PASS] under the bottom plate the 3 mm pad spans from the pack's top to the plate's underside, wound outward (on bottom true; pad -0.011750..-0.008750, pack top -0.011750, plate -0.008750; volume 8803.8009 mm³)
+[PASS] a build that fits a GPS and a pack but ticks nothing draws no printed part (0 meshes, 0 nodes)
+[PASS] two fitted cheeks are drawn from the exported triangles, from clearance off the camera's side to half the gap, as tall as the camera tipped to 40° (left: 624 verts for 208 triangles, volume 1239.0198 vs 1239.0199 mm³, near off 0.000000000 far off -0.000000001, tall off -0.000000002, centre y off 0.000000000; right: 624 verts for 208 triangles, volume 1239.0198 vs 1239.0199 mm³, near off 0.000000000 far off -0.000000001, tall off -0.000000002, centre y off 0.000000000; )
+[PASS] a 19 mm camera in an 18 mm gap is refused, so nothing is drawn beside it (0 meshes)
+[PASS] fitting the cheeks changes no camera-view angle, view warning or fit warning (unfitted [{ "Plate_arm_0": 130.936597860977, "Plate_arm_1": 69.7616328993535, "Plate_arm_2": 130.936597860977, "Plate_arm_3": 69.7616328993535, "PlateBottom": 141.555137793759, "PlateTop": 125.992374184967 }, []] / fitted [{ "Plate_arm_0": 130.936597860977, "Plate_arm_1": 69.7616328993535, "Plate_arm_2": 130.936597860977, "Plate_arm_3": 69.7616328993535, "PlateBottom": 141.555137793759, "PlateTop": 125.992374184967 }, []])
+[PASS] every drawn cheek point is more than 90° off the boresight, so a cheek can never be in the picture (nearest 93.425°)
+[PASS] the camera mount's Fitted toggle draws both cheeks and adds no weight (before 0, after ["camera_mount_left", "camera_mount_right"], pressed true, +0.000000 g)
+[PASS] the fitted antenna mount is drawn from the exported triangles, wound as printed (1764 vertices for 588 triangles)
+[PASS] every tube vertex lies on the 7.85 mm bore or the 9.05 mm wall about the drawn whip's axis, and the bed is the whip's foot (worst 0.000000002 m over 576 tube vertices; axis (0.0, 0.906308, 0.422618); bed 0.008750 vs foot 0.008750)
+[PASS] the antenna mount's Fitted toggle draws it and adds no weight (before 0, after ["antenna_mount"], pressed true)
+
+ALL 14 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

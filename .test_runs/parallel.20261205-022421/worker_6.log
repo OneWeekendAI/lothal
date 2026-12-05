@@ -1,0 +1,187 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] any part mcp
+[time] any part mcp | 3.9
+[suite] any part mcp
+[PASS] add_part: a second battery lands in battery#2, as PartEdit.add does ()
+[PASS] add_part: the file's parts equal the UI session's selection ({ "battery#2": "battery_4s_1500", "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" } vs { "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "", "battery#2": "battery_4s_1500" })
+[PASS] add_part: the warnings equal PartEdit's (byte for byte) ()
+[PASS] remove_part: camera comes off, file equals the UI's selection ()
+[PASS] remove_part: a required part (battery) is removable and warns it cannot fly, same as the UI ()
+[PASS] get_results: a drone with no battery still reports (never blocks), can_hover false ()
+[PASS] remove_part: the frame is refused with a reason (The frame is the drone; swap it instead of removing it.)
+[PASS] remove_part: an unknown slot is refused ()
+[PASS] remove_part: a stale revision is refused like every write ()
+[PASS] add_part: a removed battery goes back into the primary slot ()
+[start] designed motors
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _save_reload_shelf_drone (res://tests/test_designed_motors.gd:113)
+         [1] run (res://tests/test_designed_motors.gd:70)
+         [2] _run_suite (res://tests/run_tests.gd:376)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] designed motors | 27.3
+[suite] designed motors
+[PASS] schema-2 file: every hand-typed motor loads with every field identical, marked legacy ([])
+[PASS] and the merged catalog still flies them (typed thrust and specs, not redesigned) ()
+[PASS] the designed pack in the same file loads unchanged ()
+[PASS] loading does not rewrite the file; CustomParts is at schema 4 ()
+[PASS] the Save button is enabled ()
+[PASS] Save stores a designer record: choices, derived figures, a thrust test, at schema 4 (custom_hill_climber { "basis": "ideal / model", "kv": 2400.0, "magnet": "N52H", "mount": "16 x 16 mm, M3", "overrides": {  }, "poles": 12.0, "shaft_mm": 5.0, "size": "2207", "thrust_reference": "motor_2207_2400kv" })
+[PASS] saving keeps everything else: both typed motors, the pack, the frames block ()
+[PASS] save -> reload -> identical figures (derived again and as stored) and choices ()
+[PASS] the motor shelf shows it at once: its name and one key spec (Hill climber / 2207 2400KV)
+[PASS] the drone's thrust fit lands on the reference prop's k_t (thrust from this motor's Kv/Rm/Io) (motor_2207_2400kv 0.00000136077979 vs 0.00000136077979)
+[PASS] fitted on the reference drone: AUW moves by 4x its mass difference, and T:W, hover, flight time and top speed all change (auw +4.90 vs 4x+1.22; tw 8.13/11.66 hover 0.330/0.271 ft 9.03/9.31 top 108.4/109.0)
+[PASS] reopened from the shelf it edits in place (same id), and Save as new adds a copy (true kv 2650.0 copy custom_hill_climber_copy n 4)
+[PASS] a typed motor opens on the nearest grid point as a new design ( 2207)
+[PASS] delete asks twice, then the motor leaves the file and the shelf; a fitted one is swapped back (swap true armed true gone true)
+[start] charge readouts
+[time] charge readouts | 1.8
+[suite] charge readouts
+[PASS] the charger says the state of charge as a percentage AND in mAh (summary reads "50 %   ·   750 of 1500 mAh")
+[PASS] resting voltage and per-cell voltage are BatteryModel's, shown to the digit (panel reads "15.16 V resting   ·   3.79 V per cell   ·   4S"; model says 15.16 V / 3.79 V per cell)
+[PASS] the per-cell figure is a cell voltage, not the pack's divided by nothing (3.79 V per cell across 4 cells = 15.16 V)
+[PASS] the charger shows the compressed wait AND the real one it stands for (clock reads "To full: 2:15 left, compressed 10:1 from a real 22:30." (compressed 135 s, real 1350 s))
+[PASS] the real wait is the compressed wait times the compression factor (1350 s = 135 s x 10)
+[PASS] at 1:1 the charger says so plainly instead of quoting a compression of one (clock reads "To full: 22:30, in real time.")
+[PASS] a minute on the charger puts charge in and takes it off the countdown (2:15 -> 1:15)
+[PASS] the charger stops itself at full and says so ("Full — nothing to put back." / button "Full")
+[PASS] changing a part that is not the pack leaves the charger running (charger reports charging = true after the frame changed)
+[PASS] ...and it is still actually putting charge in, not merely claiming to be on (583.3 mAh used -> 416.7 mAh used over 30 s after the change)
+[PASS] a pack left on the charger keeps charging while a different pack is on screen (416.7 -> 250.0 mAh used on the charged pack; the pack being looked at moved 0.0 mAh)
+[PASS] and the panel names the pack that is on the charger when it is not the one shown (clock reads "Charging 4S 1500mAh 75C: 45 s left, compressed 10:1 from a real 7:30.")
+[PASS] the charge rate is the charged pack's, not the displayed pack's (delivered 166.67 mAh in 30 s; the 1500 mAh pack's rate gives 166.67, the 1300 mAh pack's 144.44)
+[PASS] taking a DIFFERENT pack out of the garage leaves the charger alone (released the 6S; charger reports charging = true)
+[PASS] taking the CHARGED pack out unplugs it, rather than letting the room overwrite it (released the charged pack; charger reports charging = false)
+[PASS] the shelf names the flat pack as flat and the part-used one as part-used (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] packs that have never been flown are not listed, because a full pack needs no decision (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] a shelf of untouched packs says so in one line rather than listing them all (reads "Shelf: every pack full.")
+[PASS] the HUD reports a full pack as full, with flying time left on it (HUD reads "100 %  ·  10:16 left")
+[PASS] a minute of flying moves both the charge and the time remaining, downward ("100 %  ·  10:16 left" -> "92 %  ·  9:02 left" (10.27 min -> 9.04 min, 7.9% used))
+[PASS] the charge on the HUD is the fraction the powertrain published, not a second count (HUD reads "92 %  ·  9:02 left"; observables say 92% remaining)
+[PASS] voltage and current are still on the HUD beside the new pack line (reads "16.40 V  ·  2 A")
+[start] pack charge
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unknown error getting token); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unterminated string); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Expected 'true', 'false', or 'null', got 'this'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not a JSON object; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:44)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json has no readable packs block; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:264)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 is not a pack block; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:270)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: charge_compression is not a number; using the default
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:260)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:255)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _test_every_room_shares_one_shelf (res://tests/test_pack_charge.gd:72)
+       [6] run (res://tests/test_pack_charge.gd:56)
+       [7] _run_suite (res://tests/run_tests.gd:414)
+       [8] _init (res://tests/run_tests.gd:49)
+[time] pack charge | 3.7
+[suite] pack charge
+[PASS] saving pack charge produces an actual file with the value in its text (119 bytes on disk)
+[PASS] a fresh loader that has never seen the writer reads the charge back off disk (read 412.5 mAh where 412.5 was written)
+[PASS] the charging compression setting survives the round trip too (read 1.0:1 where 1.0:1 was written)
+[PASS] a pack that has never been used is absent from the file and reads as full (battery_4s_1300 is not in the file and reads as 100% charged)
+[PASS] a file from the future still yields the charge this version does understand (300 mAh used at 4.0:1)
+[PASS] saving over it keeps every unknown field — top level, inside a pack, and a whole pack (the rewritten file still carries all four unknowns alongside the updated 500 mAh)
+[PASS] the unknowns survive a SECOND round trip, so they are held rather than merely copied once (still present after two saves through two separate loaders)
+[PASS] every way a save file can be broken loads as defaults instead of stopping the app (9 malformed files on disk, all loaded as a full pack)
+[PASS] a value of the wrong type is treated as absent rather than coerced to zero (battery_4s_1500 reads as 100% charged)
+[PASS] flying one 4S pack flat leaves the other one full, across a save and a reload (battery_4s_1500 at 7%, battery_4s_1300 at 100%)
+[PASS] 30 s of integrated drain matches the charge Build's hover current says it should cost (34.46 mAh integrated vs 34.67 mAh predicted (4.2 A for 30 s) — a 60x slip would read 2080)
+[PASS] integrating drain to empty agrees with Build's analytic flight time, which knows nothing of it (1573 s integrated vs 1298 s analytic (1.21x) — a 60x drain error would read 0.02x)
+[PASS] a seven-minute pack takes minutes to flatten in real time, not seconds and not an hour (1573 s (26.2 min) at hover on a 1500 mAh pack drawing 4.2 A)
+[PASS] a full charge takes about 45 minutes at 1:1, and a tenth of that at the default 10:1 (2700 s at 1:1 against 270 s at 10:1)
+[PASS] charging restores at the rate it claims and stops at full rather than overfilling (half a charge left it at 50%; a long charge finished at 0 mAh used)
+[PASS] the compression is a setting: a minute on the charger puts back 10x as much at 10:1 (after 60 s: 1467 mAh still missing at 1:1, 1167 mAh at 10:1)
+[PASS] a bench run costs real charge, because a motor on a stand is drawing current (800 mAh gone after 20 s of full-throttle bench time)
+[PASS] that charge is still gone after the app has been closed and reopened (800 mAh still missing where 800 was used)
+[PASS] a pack model opens as the pack actually is, not freshly charged (model opened at 47% charge)
+[PASS] charging in the garage restores it, and that survives a restart too (battery_4s_1500 back to 100%)
+[PASS] the field and Lab both read and write ONE set of packs (one PackCharge instance across Lab, the bench and Sim)
+[PASS] walking through every room without running anything leaves nothing to save (has_unsaved_changes = false after three room changes)
+
+ALL 68 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

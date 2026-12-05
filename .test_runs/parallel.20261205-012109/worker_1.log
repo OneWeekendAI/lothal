@@ -1,0 +1,889 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] mcp
+[time] mcp | 6.4
+[suite] mcp
+[PASS] create_project: ok and the file exists ()
+[PASS] create_project: arm_count 6 makes a six-motor aircraft (6.0)
+[PASS] create_project: zero arms is refused with a reason (arm_count must be a whole number of at least 1 (an aircraft needs an arm))
+[PASS] create_project: from a drone class ()
+[PASS] list_projects: lists the new projects with revisions (["Hex B", "Heavy", "Quad A"])
+[PASS] open_project: by name; revision is the file's SHA-256 (ProjectContainer's own fingerprint) ()
+[PASS] list_parts: a category lists parts, limited, with a total ()
+[PASS] list_parts: query finds a part by id ()
+[PASS] list_parts: a filter nothing satisfies returns none (filter really filters) ({ "parts": [], "returned": 0.0, "total": 0.0 })
+[PASS] list_parts: and a satisfiable one returns many ()
+[PASS] get_part: returns the full record ()
+[PASS] get_part: unknown id says so ()
+[PASS] get_results: AUW, T:W, hover, flight time, top speed, can_hover are present and sane (507.480708465516)
+[PASS] swap_part: the biggest prop goes on the small frame (no limits), and is in the file ()
+[PASS] swap_part: returns a NEW revision equal to the file's hash ()
+[PASS] swap_part: a propeller as a motor is refused with the app's reason (T-Motor G40x13.1 carbon prop is a propeller part, not a motor.)
+[PASS] swap_part: unknown part refused (ghost is not in the catalog.)
+[PASS] swap_part: a write with no revision is refused (revision required: pass the `revision` from open_project / get_results / the last write)
+[PASS] set_payload: the payload is in the file ()
+[PASS] set_payload: the build is 400 g heavier than the same drone empty (1837.48070846552)
+[PASS] set_payload: negative mass refused, file untouched (payload mass_g cannot be negative or not a number)
+[PASS] run_check: a heavier payload raises AUW and lowers T:W, on a copy (file unchanged) ()
+[PASS] run_check: thin air at 5000 m changes the thrust ()
+[PASS] run_check: a 1 s hover sim reports tilt and does not diverge ({ "altitude_change_m": -0.08780860900879, "diverged": false, "lowest_m": -0.08780860900879, "max_tilt_deg": 13.3467576605849, "seconds": 1.0 })
+[PASS] create_part: a custom motor is saved and appears in the catalog ()
+[PASS] create_part: negative mass is refused with an explanation (not created: mass_g must be positive — a zero-mass part has infinite thrust-to-weight)
+[PASS] create_part: the new part can be fitted ()
+[PASS] PARITY: MCP warnings are byte-identical to the app's build path (DesignSession.build + Build.warnings) (14 warnings)
+[PASS] PARITY: the HUD lines the app prints are what MCP returns (["pack limits you to 87% throttle", "sag cuts max thrust to 65%", "spare thrust = 9.6× its own weight", "hovers at 29% — little headroom", "~180 Hz mode inside throttle range", "+ 9 more"])
+[PASS] HEX: a hex created through MCP reports motor-out SURVIVES (and not cannot-hold) (["current_limit", "pack_sag", "climb_margin", "manoeuvre_headroom", "frame_resonance", "custom_frame", "serial_peripherals", "harness_voltage_drop", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives"])
+[PASS] HEX control: a plain quad reports motor-out CANNOT HOLD (and not survives) (["prop_clearance", "motor_mount", "current_limit", "pack_sag", "cannot_hover", "frame_resonance", "custom_motor", "prop_extrapolation", "serial_peripherals", "harness_ampacity", "harness_ampacity", "harness_voltage_drop", "connector_rating", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold"])
+[PASS] revision control: the app sees no change before anyone writes ()
+[PASS] STALE: an agent holding an old revision is refused after the app wrote (changed by app, re-read: the file is now at revision 7eaf7b0f7b4b3266ca3cc4feeb2f6c6e56527c2919af37e6ab0cffde57db537b, you held fc5089e9ad3d8a96a1abdca8da9ec236bdca49f732a7e6ead68dc15f0daedfe8. Call open_project and redo the change on the current file.)
+[PASS] STALE: the refused write changed nothing ()
+[PASS] STALE: rename_project refuses a stale revision too (changed by app, re-read: the file is now at revision 7eaf7b0f7b4b3266ca3cc4feeb2f6c6e56527c2919af37e6ab0cffde57db537b, you held fc5089e9ad3d8a96a1abdca8da9ec236bdca49f732a7e6ead68dc15f0daedfe8. Call open_project and redo the change on the current file.)
+[PASS] STALE: set_payload refuses a stale revision too (changed by app, re-read: the file is now at revision 7eaf7b0f7b4b3266ca3cc4feeb2f6c6e56527c2919af37e6ab0cffde57db537b, you held fc5089e9ad3d8a96a1abdca8da9ec236bdca49f732a7e6ead68dc15f0daedfe8. Call open_project and redo the change on the current file.)
+[PASS] MCP write: rename_project succeeds ()
+[PASS] MCP write: the app's changed_on_disk detects it ()
+[PASS] MCP write: the app reloads the new content intact (parts, payload, name) ()
+[PASS] ATOMIC: no .tmp file left beside the project ([])
+[PASS] ATOMIC: the write replaced the file (a hard link to the old one still holds the old content whole) (witness name=Renamed by app)
+[PASS] MCP write: the file's revision is the hash the app's container will take ()
+[PASS] STALE: delete_project refuses a stale revision and the file stays (changed by app, re-read: the file is now at revision 04f0719360e5ed3f1cecd5fcc36ec793a2a04172f840c200286d8779db45899b, you held fc5089e9ad3d8a96a1abdca8da9ec236bdca49f732a7e6ead68dc15f0daedfe8. Call open_project and redo the change on the current file.)
+[PASS] delete_project: the file moves to the trash and the path is returned ()
+[PASS] unknown tool is an error, not a crash ()
+[start] mcp parity
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:28)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/a/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:93)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/trash".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:233)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Couldn't open directory at path "/Users/ritwiksingh/.lothal-test-home.par.46404.1.16378/Library/Application Support/Godot/app_userdata/Lothal/test_mcp_parity/b/builds/out".
+   at: get_files_at (core/io/dir_access.cpp:578)
+   GDScript backtrace (most recent call first):
+       [0] _files (res://tests/test_mcp_parity.gd:237)
+       [1] _one (res://tests/test_mcp_parity.gd:94)
+       [2] run (res://tests/test_mcp_parity.gd:32)
+       [3] _run_suite (res://tests/run_tests.gd:475)
+       [4] _init (res://tests/run_tests.gd:49)
+[time] mcp parity | 18.4
+[suite] mcp parity
+[PASS] parity: add_part (UI path == MCP path) ()
+[PASS] parity: apply_suggestion (UI path == MCP path) ()
+[PASS] parity: create_part (UI path == MCP path) ()
+[PASS] parity: create_project (UI path == MCP path) ()
+[PASS] parity: delete_project (UI path == MCP path) ()
+[PASS] parity: duplicate_project (UI path == MCP path) ()
+[PASS] parity: empty_trash (UI path == MCP path) ()
+[PASS] parity: get_part (UI path == MCP path) ()
+[PASS] parity: get_results (UI path == MCP path) ()
+[PASS] parity: list_parts (UI path == MCP path) ()
+[PASS] parity: list_projects (UI path == MCP path) ()
+[PASS] parity: list_trash (UI path == MCP path) ()
+[PASS] parity: open_project (UI path == MCP path) ()
+[PASS] parity: purge_trashed (UI path == MCP path) ()
+[PASS] parity: redo (UI path == MCP path) ()
+[PASS] parity: remove_part (UI path == MCP path) ()
+[PASS] parity: rename_project (UI path == MCP path) ()
+[PASS] parity: restore_project (UI path == MCP path) ()
+[FAIL] parity: restore_version (UI path == MCP path) (replies differ:
+UI  {"restored":"01m919sbfqw21gwbp2sdbr36j0"}
+MCP {"restored":"01m919sbfs0t45egx9jz57ejta"})
+[PASS] parity: run_check (UI path == MCP path) ()
+[PASS] parity: save_design (UI path == MCP path) ()
+[PASS] parity: save_version (UI path == MCP path) ()
+[PASS] parity: set_drone_class (UI path == MCP path) ()
+[PASS] parity: set_payload (UI path == MCP path) ()
+[PASS] parity: suggest (UI path == MCP path) ()
+[PASS] parity: swap_frame (UI path == MCP path) ()
+[PASS] parity: swap_part (UI path == MCP path) ()
+[PASS] parity: undo (UI path == MCP path) ()
+[PASS] parity comparator: a differing MCP call is reported as a mismatch (no mismatch was reported)
+[PASS] parity: one result per registered op (28) (28 results for 28 ops)
+
+1/75 TESTS FAILED
+[runner] run_tests.gd reached the end of _init(); exiting 1

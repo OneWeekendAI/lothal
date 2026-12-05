@@ -1,0 +1,10 @@
+any part core
+projects nav
+part sheet
+design gps
+save reopen
+motor designer
+pack designer
+electronics parts
+projects delete
+design build sheet

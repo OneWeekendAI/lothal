@@ -1,0 +1,77 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] print tab
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_print_tab.gd:21)
+[time] print tab | 3.4
+[suite] print tab
+[PASS] frame sheet has a Print tab ()
+[PASS] camera sheet has a Print tab ()
+[PASS] antenna sheet has a Print tab ()
+[PASS] battery sheet has a Print tab ()
+[PASS] guard sheet has a Print tab ()
+[PASS] the camera Print tab shows the camera mount only (["camera_mount"])
+[PASS] a clearance edit reaches the session and the Build ({ "fit_clearance_mm": 0.3 })
+[PASS] Export notes a print record (Wrote /Users/ritwiksingh/.lothal-test-home.par.87487.4.13476/Library/Application Support/Godot/app_userdata/Lothal/test_print_tab/camera_mount-cam_micro_analog.stl)
+[PASS] and the STL is on disk ()
+[PASS] nothing differs from what was just printed ([])
+[PASS] turning the camera up makes the mount differ ([{ "part": "camera_mount", "kind": "differs", "key": "camera_mount|17a2139409e44653c86815372d6c0cd82d9c97928cf21c02f18d35ca78a81328|145a80b467daa20ffc49981cc5e4a3c67bb6cb40fa4b70f329539bfbb1ccb8c4", "date": "2026-12-04", "message": "The camera mount you printed on 2026-12-04 differs from what this build now generates (the camera tilt changed from 25° to 45° — the tilt is shared by every drone). Keep the printed one, or reprint it?" }])
+[PASS] the design file carries records and settings ()
+[PASS] Keep clears the finding ()
+[PASS] a different change finds it again ([{ "part": "camera_mount", "kind": "differs", "key": "camera_mount|17a2139409e44653c86815372d6c0cd82d9c97928cf21c02f18d35ca78a81328|4a3968c7b8007225e2ad5325540d2cc0ebe85f041e5a5aca5adf379f7d7620e0", "date": "2026-12-04", "message": "The camera mount you printed on 2026-12-04 differs from what this build now generates (the camera tilt changed from 25° to 20° — the tilt is shared by every drone). Keep the printed one, or reprint it?" }])
+[PASS] Reprint writes a second record and the finding goes (2 records)
+[start] mcp e2e
+[time] mcp e2e | 4.0
+[suite] mcp e2e
+[PASS] MCP end to end: node server + real godot bridge, all checks pass (exit 0: ead: the file is now at revision 13e369630fc806c16aa0d84d533b57cfaf75736eead7d85c791b9b088efbf848, you held 10b449fa101d2917af55eff8cb0d4c9e83c55c86cfdc435f7b06e02e7336ccbf. Call open_project and redo the change on the current file.
+PASS get_results by name 
+PASS list_operations over the wire lists the registry {"operations":[{"area":"field","description":"Add a gate on the selected course, halfway along the l
+PASS describe_operation gives the schema and envelope 
+PASS run_operation runs a registry op and returns a new revision {"id":"01m91f8x826wc81vk73mckakyy","project":{"drone_class":"","name":"Via run_operation","parts":{"
+PASS run_operation refuses an argument the schema does not know unknown argument "nme" for rename_project (known: name)
+PASS get_room_results is wired (unknown room names the known ones) unknown room "design" (known: )
+PASS unknown tool is a JSON-RPC error 
+E2E OK
+)
+[start] printed export
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _the_menu_entry_is_live_and_routes (res://tests/test_printed_export.gd:158)
+       [7] run (res://tests/test_printed_export.gd:29)
+       [8] _run_suite (res://tests/run_tests.gd:252)
+       [9] _init (res://tests/run_tests.gd:49)
+       [10] _run_suite (res://tests/run_tests.gd:546)
+       [11] run (res://tests/test_print_tab.gd:68)
+[time] printed export | 7.9
+[suite] printed export
+[PASS] the reference build exports its four printable parts, and refuses nothing (wrote ["arm_guard", "camera_mount", "antenna_mount", "battery_pad"], listed ["arm_guard", "camera_mount", "antenna_mount", "battery_pad"], refused [])
+[PASS] each lands in the drone as printed/… with a record that describes those exact bytes at 0.35 mm (problems []; 4 records on the project)
+[PASS] and the STL written to the exports folder is byte-for-byte the one kept in the drone (disk copies match: true)
+[PASS] the records and their STLs survive writing the .lothal and opening it again (problems [])
+[PASS] the whoop's arm guard is refused by name, and the camera mount, antenna mount and battery pad still write (refused ["arm_guard: frame_65mm_whoop publishes no arm_thickness_mm, and the bore cannot be guessed twice"], wrote ["camera_mount", "antenna_mount", "battery_pad"], 0 arm-guard files)
+[PASS] and the summary names both what was written and what was not ("Exported 3 printed parts into this drone and the exports folder: camera_mount ×2, antenna_mount ×1, battery_pad ×1. NOT EXPORTED — arm_guard: frame_65mm_whoop publishes no arm_thickness_mm, and the bore cannot be guessed twice")
+[PASS] Export printed parts… is live in the project menu (live true)
+[PASS] choosing it exports the open drone's parts at the Camera tilt (40°), records them on its project, and says so (safe true, records ["arm_guard", "camera_mount", "battery_pad"], 1 camera files, cheek 28.30 mm tall vs 28.30 at 40°, summary "Exported 3 printed parts into this drone and the exports folder: arm_guard ×4, camera_mount ×2, battery_pad ×1.")
+[PASS] and the camera mount's own Export button writes exactly the bytes the room export recorded (button 8f47c1d90b09…, record 8f47c1d90b09…)
+[PASS] a drone fitting the 5" bumper exports its prop guard through the room export: one ring, print four (record { "part": "prop_guard", "file": "printed/guard_bumper_5in_abs-7989bd36.stl", "printed_at": "2026-12-04T21:27:36Z", "generator": "prop_guard@2", "geometry_sha256": "7989bd3618419585bc97cdbbcd8848753bd3e4932e575e61691ce901baf211ea", "material": "tpu_95a", "clearance_mm": 0.2, "triangles": 256, "bbox_mm": [144.0, 144.0, 12.0], "quantity": 4, "exported_to": "user://exports/_test_printed/guard_bumper_5in_abs.stl" })
+[PASS] and the bytes kept in the drone are exactly the ones Propulsion's own guard export writes (propulsion 7989bd361841…, member 7989bd361841…, record 7989bd361841…)
+
+ALL 27 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 12 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

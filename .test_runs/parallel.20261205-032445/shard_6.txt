@@ -1,0 +1,46 @@
+class picker
+design swap
+no old ui
+lab
+antenna mount
+printed drawn
+mcp reads
+design file ui
+battery pad
+mcp coverage
+mcp e2e
+designed motors
+room host
+camera cage
+custom frames
+spectrum
+frame gen
+wind
+custom flight controllers
+translation
+frame look
+observables
+realistic parts
+limits b2
+ui overlap
+straps harness
+b5 camera debris
+heavy motor
+attitude estimator
+suggestions
+payload position
+arm count hold
+airframe page
+video page
+custom propellers
+details footers
+vibration
+motor sheet
+build sheet
+control path
+prop guard
+prop page fit
+prop gap
+powertrain
+project
+calibration

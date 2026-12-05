@@ -1,0 +1,6 @@
+project wiring
+warning pins
+projects nav
+save reopen
+design shelf
+frame edits design

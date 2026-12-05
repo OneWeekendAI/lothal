@@ -1,0 +1,228 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] prop pin
+[time] prop pin | 16.4
+[suite] prop pin
+[PASS] prop pin: covers exactly the shelf props (shelf 27, fixture 27)
+[PASS] prop pin: comparator sees one ulp and passes an equal value ()
+[PASS] prop pin: prop_16x12x4 unmoved on tiny_whoop ()
+[PASS] prop pin: prop_25x25x4 unmoved on toothpick ()
+[PASS] prop pin: prop_3x3x3 unmoved on cinewhoop_3 ()
+[PASS] prop pin: prop_35x28x3 unmoved on sub250_35 ()
+[PASS] prop pin: prop_5x43x2 unmoved on five_inch ()
+[PASS] prop pin: prop_5x43x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x45x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x46x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x48x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x5x2 unmoved on five_inch ()
+[PASS] prop pin: prop_nazgul_f5_51x35x3 unmoved on five_inch ()
+[PASS] prop pin: prop_hq_ethix_s5_5x4x3 unmoved on five_inch ()
+[PASS] prop pin: prop_gemfan_vannystyle_5136x3 unmoved on five_inch ()
+[PASS] prop pin: prop_6x4x2 unmoved on six_inch ()
+[PASS] prop pin: prop_6x45x3 unmoved on six_inch ()
+[PASS] prop pin: prop_7x35x2 unmoved on seven_lr ()
+[PASS] prop pin: prop_7x4x3 unmoved on seven_lr ()
+[PASS] prop pin: prop_8x45x3 unmoved on cinelifter ()
+[PASS] prop pin: prop_10x5x2 unmoved on x_class ()
+[PASS] prop pin: prop_4x25x3 unmoved on four_inch ()
+[PASS] prop pin: mapper_prop_94x53 unmoved on mapper ()
+[PASS] prop pin: prop_30x105x2 unmoved on heavy_lift_x8 ()
+[PASS] prop pin: prop_hobbywing_30x11 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_g30x105 unmoved on heavy_lift_x8 ()
+[PASS] prop pin: prop_tmotor_g32x11 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_hepl_36x12 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_g40x131 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: every shelf planform is flagged assumed ()
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] motor designer | 6.6
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@407", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] custom propellers
+WARNING: user://custom_parts.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] load_with_custom (res://src/assembly/parts_catalog.gd:154)
+         [4] <anonymous lambda> (res://tests/test_custom_propellers.gd:131)
+         [5] _with_scratch_savepath (res://tests/test_custom_propellers.gd:101)
+         [6] _test_reference_build_is_untouched_by_any_custom_prop (res://tests/test_custom_propellers.gd:141)
+         [7] run (res://tests/test_custom_propellers.gd:22)
+         [8] _run_suite (res://tests/run_tests.gd:459)
+         [9] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_propellers_collision.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] _test_a_colliding_id_is_refused_and_the_catalog_survives (res://tests/test_custom_propellers.gd:182)
+         [4] run (res://tests/test_custom_propellers.gd:23)
+         [5] _run_suite (res://tests/run_tests.gd:459)
+         [6] _init (res://tests/run_tests.gd:49)
+[time] custom propellers | 2.1
+[suite] custom propellers
+[PASS] a defined custom prop does not move the reference build's 507.5 g / 8.13 / 33.0% (27 shipped vs 28 merged props, reference 507.48 g / 8.13 TWR, merged reference 507.48 g / 8.13 TWR)
+[PASS] a propeller id colliding with a catalog id is refused, and the catalog entry is untouched (file refused=true, direct refused=true, catalog prop_5x43x3 still 4.50 g)
+[PASS] a custom 7" prop on a motor tested on a 5" prop warns; the same motor on its own test prop is quiet (far build warns=true, motor on its own test prop warns=false)
+[PASS] deleting a custom prop a custom motor depends on is refused, and the message names the motor (motor accepted=true, block message names motor=true, delete refused=true, prop still present=true, independent prop removed=true)
+[PASS] a custom motor whose thrust_test names a custom prop loads without complaint (direct add ok=true, present after reload=true, reload rejections empty=true)
+[PASS] a custom prop bigger than the frame's max_prop_inches raises the existing prop_clearance warning (10" on a 5" frame warns=true, reference quiet=true)
+[PASS] propeller_mesh produces valid geometry at the extremes and does not crash outside them (4 extreme records, failures: [])
+[PASS] a custom 4-blade and a custom 2-blade of the same diameter differ in blade count and chord (2-blade count=2 chord=0.0149, 4-blade count=4 chord=0.0109)
+[PASS] unknown top-level blocks and unknown record fields survive a save/load round trip (top-level kept=true, record field kept=true)
+[PASS] the extrapolation bound is at least the 1.8x catalog motor-to-motor noise floor (EXTRAPOLATION_BOUND=2.00, floor=1.80)
+[PASS] a custom 5" prop on the reference motor flies, and the build says it is custom (AUW 507 g, TWR 8.13, hover 33.0%, custom warning=true)
+[PASS] the builder's own files are back the way they were found, whatever the sections did (custom_parts.json still absent)
+[start] mcp coverage
+[time] mcp coverage | 7.0
+[suite] mcp coverage
+[PASS] coverage: no direct moving a project to the trash outside the command layer (ProjectLibrary\.delete\() (call it through Ops.run: )
+[PASS] coverage: no direct renaming a project file outside the command layer (ProjectLibrary\.rename\() (call it through Ops.run: )
+[PASS] coverage: no direct setting the payload on a session outside the command layer (\bsession\.set_payload\() (call it through Ops.run: )
+[PASS] coverage: no direct a part edit outside the command layer (PartEdit\.(swap|add|remove)\() (call it through Ops.run: )
+[PASS] coverage: no direct a part swap on a session outside the command layer (\bsession\.swap\() (call it through Ops.run: )
+[PASS] coverage: no direct applying a suggestion outside the command layer (Suggestions\.apply\() (call it through Ops.run: )
+[PASS] coverage: no direct duplicating a project outside the command layer (ProjectLibrary\.duplicate_of\() (call it through Ops.run: )
+[PASS] coverage: no direct restoring, emptying or purging the project trash outside the command layer (ProjectTrash\.(restore|empty|delete_forever)\() (call it through Ops.run: )
+[PASS] coverage: no direct a named version outside the command layer (\.(add_version|restore_version)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving a design file outside the command layer (DesignFile\.save\() (call it through Ops.run: )
+[PASS] coverage: no direct undo or redo on a session outside the command layer (\bsession\.(undo|redo)\() (call it through Ops.run: )
+[PASS] coverage: no direct swapping the frame on a session outside the command layer (\bsession\.swap_frame\() (call it through Ops.run: )
+[PASS] coverage: no direct a shelf drop on a session outside the command layer (\bsession\.drop\() (call it through Ops.run: )
+[PASS] coverage: no direct writing a drone class into a project outside the command layer (DroneClass\.apply_to\() (call it through Ops.run: )
+[PASS] coverage: no direct a config / printing / tweaks / harness edit on a session outside the command layer (\bsession\.set_(config|printing|tweaks|harness_overrides)\() (call it through Ops.run: )
+[PASS] coverage: no direct a print record on a session outside the command layer (\.add_print_record\() (call it through Ops.run: )
+[PASS] coverage: no direct exporting a printed part outside the command layer (PrintedExport\.export_(part|all)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving or forgetting a PID tune outside the command layer (\b_?tunes\.(remember|forget)\() (call it through Ops.run: )
+[PASS] coverage: no direct a frame-editor edit on a session outside the command layer (\bsession\.(drill|pocket|fill|set_plate_thickness|set_arm_width|adopt_frame_document)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving or deleting a drawn frame outside the command layer (FrameLibrary\.(save|delete)\() (call it through Ops.run: )
+[PASS] coverage: no direct a workbench frame edit outside the command layer (FrameEdits\.(add_|round_tight_corners|set_cutting_bit|set_plate_screw_holes_countersunk|replicate_radially)) (call it through Ops.run: )
+[PASS] coverage: no direct importing an SVG / DXF outline into a frame outside the command layer (FrameImport\.into_document\() (call it through Ops.run: )
+[PASS] coverage: no direct saving a designed prop / motor / pack into the parts file outside the command layer (\.(save_design|save_as|put_record)\() (call it through Ops.run: )
+[PASS] coverage: no direct deleting a saved prop outside the command layer (\.remove_or_refuse\() (call it through Ops.run: )
+[PASS] coverage: no direct a designer deleting / saving through its parts store outside the command layer (\bstore\.(delete|remove|save)\() (call it through Ops.run: )
+[PASS] coverage: no direct writing the drawn-blade library outside the command layer (BladeLibrary\.(save|delete|duplicate_of)\() (call it through Ops.run: )
+[PASS] coverage: no direct setting a pack's stored charge outside the command layer (\.set_used_mah\() (call it through Ops.run: )
+[PASS] coverage: no direct a designer / chip writing the pack charge file outside the command layer (\bcharge\.save\() (call it through Ops.run: )
+[PASS] coverage: no direct the Lab bench saving a PID tune outside the command layer (\bpid_tunes\.(remember|forget|save)\() (call it through Ops.run: )
+[PASS] coverage scanner: really read the source tree (not vacuous) (417 files)
+[PASS] coverage scanner: reads the command layer and the UI files ()
+[PASS] coverage scanner: flags a planted bypass with file and line ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "ProjectLibrary\\.delete\\(" }])
+[PASS] coverage scanner: flags a part-edit bypass inside an expression ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "PartEdit\\.(swap|add|remove)\\(" }])
+[PASS] coverage scanner: ignores comments and string literals ([])
+[PASS] coverage scanner: an allowed file is not flagged ([])
+[PASS] coverage scanner: src/command and src/mcp may call the mutators ([])
+[start] blade room
+[time] blade room | 0.0
+[suite] blade room
+[PASS] the top view looks down the shaft (eye (0.0, 0.999847, 0.017495), horizontal offset 0.0175)
+[PASS] front and side lie in the disc plane, a quarter turn apart (front (0.0, 0.0, 1.0), side (1.0, 0.0, -0.000004))
+[PASS] a whoop blade and a cinelifter blade are framed at the same multiple of radius (2.600 R and 2.600 R)
+[PASS] every reachable pitch, including past the poles, keeps an orthonormal camera basis (61 poses, worst determinant error 0.00000023841858)
+[PASS] every named view points the camera at the hub, not away from it (4 views, worst forward-vector error 0.00000011922384)
+[PASS] every point of the angle-of-attack curve lands inside the plot (40 points, 0 outside [P: (34.0, 46.0), S: (232.0, 140.0)])
+[PASS] the radius axis runs root-left to tip-right, spanning the plot (root at x=34.0, tip at x=266.0, plot [P: (34.0, 46.0), S: (232.0, 140.0)])
+[PASS] a refused solve draws no curve and no shading (curve 0 points, 0 shaded rects)
+[PASS] each shaded band spans the capped radii it stands for, full plot height (1 bands, 1 matching)
+
+ALL 108 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 5 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 16 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

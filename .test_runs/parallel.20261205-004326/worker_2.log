@@ -1,0 +1,1775 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] any part core
+WARNING: Build.build_drone_core: no battery fitted: cannot fly
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] build_drone_core (res://src/assembly/build.gd:2551)
+         [1] _absent_cases (res://tests/test_any_part_core.gd:276)
+         [2] run (res://tests/test_any_part_core.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:209)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Build.build_drone_core: no flight controller fitted: cannot fly
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] build_drone_core (res://src/assembly/build.gd:2551)
+         [1] _absent_cases (res://tests/test_any_part_core.gd:276)
+         [2] run (res://tests/test_any_part_core.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:209)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Build.build_drone_core: no motors fitted: cannot fly
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] build_drone_core (res://src/assembly/build.gd:2551)
+         [1] _absent_cases (res://tests/test_any_part_core.gd:276)
+         [2] run (res://tests/test_any_part_core.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:209)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Build.build_drone_core: no propellers fitted: cannot fly
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] build_drone_core (res://src/assembly/build.gd:2551)
+         [1] _absent_cases (res://tests/test_any_part_core.gd:276)
+         [2] run (res://tests/test_any_part_core.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:209)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Build.build_drone_core: no ESC fitted: cannot fly
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] build_drone_core (res://src/assembly/build.gd:2551)
+         [1] _absent_cases (res://tests/test_any_part_core.gd:276)
+         [2] run (res://tests/test_any_part_core.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:209)
+         [4] _init (res://tests/run_tests.gd:49)
+[time] any part core | 70.6
+[suite] any part core
+[PASS] pin: tiny_whoop auw_g unchanged ()
+[PASS] pin: tiny_whoop com unchanged ()
+[PASS] pin: tiny_whoop inertia_diag unchanged ()
+[PASS] pin: tiny_whoop hover unchanged ()
+[PASS] pin: tiny_whoop warning_ids unchanged ()
+[PASS] pin: tiny_whoop warning_texts unchanged ()
+[PASS] pin: toothpick auw_g unchanged ()
+[PASS] pin: toothpick com unchanged ()
+[PASS] pin: toothpick inertia_diag unchanged ()
+[PASS] pin: toothpick hover unchanged ()
+[PASS] pin: toothpick warning_ids unchanged ()
+[PASS] pin: toothpick warning_texts unchanged ()
+[PASS] pin: sub250_35 auw_g unchanged ()
+[PASS] pin: sub250_35 com unchanged ()
+[PASS] pin: sub250_35 inertia_diag unchanged ()
+[PASS] pin: sub250_35 hover unchanged ()
+[PASS] pin: sub250_35 warning_ids unchanged ()
+[PASS] pin: sub250_35 warning_texts unchanged ()
+[PASS] pin: cinewhoop_3 auw_g unchanged ()
+[PASS] pin: cinewhoop_3 com unchanged ()
+[PASS] pin: cinewhoop_3 inertia_diag unchanged ()
+[PASS] pin: cinewhoop_3 hover unchanged ()
+[PASS] pin: cinewhoop_3 warning_ids unchanged ()
+[PASS] pin: cinewhoop_3 warning_texts unchanged ()
+[PASS] pin: four_inch auw_g unchanged ()
+[PASS] pin: four_inch com unchanged ()
+[PASS] pin: four_inch inertia_diag unchanged ()
+[PASS] pin: four_inch hover unchanged ()
+[PASS] pin: four_inch warning_ids unchanged ()
+[PASS] pin: four_inch warning_texts unchanged ()
+[PASS] pin: five_inch auw_g unchanged ()
+[PASS] pin: five_inch com unchanged ()
+[PASS] pin: five_inch inertia_diag unchanged ()
+[PASS] pin: five_inch hover unchanged ()
+[PASS] pin: five_inch warning_ids unchanged ()
+[PASS] pin: five_inch warning_texts unchanged ()
+[PASS] pin: six_inch auw_g unchanged ()
+[PASS] pin: six_inch com unchanged ()
+[PASS] pin: six_inch inertia_diag unchanged ()
+[PASS] pin: six_inch hover unchanged ()
+[PASS] pin: six_inch warning_ids unchanged ()
+[PASS] pin: six_inch warning_texts unchanged ()
+[PASS] pin: seven_lr auw_g unchanged ()
+[PASS] pin: seven_lr com unchanged ()
+[PASS] pin: seven_lr inertia_diag unchanged ()
+[PASS] pin: seven_lr hover unchanged ()
+[PASS] pin: seven_lr warning_ids unchanged ()
+[PASS] pin: seven_lr warning_texts unchanged ()
+[PASS] pin: cinelifter auw_g unchanged ()
+[PASS] pin: cinelifter com unchanged ()
+[PASS] pin: cinelifter inertia_diag unchanged ()
+[PASS] pin: cinelifter hover unchanged ()
+[PASS] pin: cinelifter warning_ids unchanged ()
+[PASS] pin: cinelifter warning_texts unchanged ()
+[PASS] pin: mapper auw_g unchanged ()
+[PASS] pin: mapper com unchanged ()
+[PASS] pin: mapper inertia_diag unchanged ()
+[PASS] pin: mapper hover unchanged ()
+[PASS] pin: mapper warning_ids unchanged ()
+[PASS] pin: mapper warning_texts unchanged ()
+[PASS] pin: x_class auw_g unchanged ()
+[PASS] pin: x_class com unchanged ()
+[PASS] pin: x_class inertia_diag unchanged ()
+[PASS] pin: x_class hover unchanged ()
+[PASS] pin: x_class warning_ids unchanged ()
+[PASS] pin: x_class warning_texts unchanged ()
+[PASS] pin: heavy_lift_x4 auw_g unchanged ()
+[PASS] pin: heavy_lift_x4 com unchanged ()
+[PASS] pin: heavy_lift_x4 inertia_diag unchanged ()
+[PASS] pin: heavy_lift_x4 hover unchanged ()
+[PASS] pin: heavy_lift_x4 warning_ids unchanged ()
+[PASS] pin: heavy_lift_x4 warning_texts unchanged ()
+[PASS] pin: heavy_lift_x8 auw_g unchanged ()
+[PASS] pin: heavy_lift_x8 com unchanged ()
+[PASS] pin: heavy_lift_x8 inertia_diag unchanged ()
+[PASS] pin: heavy_lift_x8 hover unchanged ()
+[PASS] pin: heavy_lift_x8 warning_ids unchanged ()
+[PASS] pin: heavy_lift_x8 warning_texts unchanged ()
+[PASS] 2nd battery: a same-cell second pack exists in the catalogue (battery_4s_1500)
+[PASS] 2nd battery: add goes to slot battery#2 (battery#2)
+[PASS] 2nd battery: AUW rises by exactly the second pack's mass (78.000000000 vs 78.000000000)
+[PASS] 2nd battery: capacity is the sum (2150.0)
+[PASS] 2nd battery: pack mass is the sum (263.0)
+[PASS] 2nd battery: internal resistance is the parallel combination (0.00818181818182)
+[PASS] 2nd battery: max continuous discharge adds (174.250000 vs 174.250000)
+[PASS] 2nd battery: cells and voltage unchanged ()
+[PASS] 2nd battery: mass_parts lists each pack as its own entry (["Motor + prop M1", "Motor + prop M2", "Motor + prop M3", "Motor + prop M4", "Frame", "Pack", "Pack 2", "Flight controller", "ESC", "Micro analog (19 mm)", "400 mW analog (20x20)", "RHCP u.FL (5.8 GHz)", "ExpressLRS 2.4 GHz", "Connector", "Main lead", "Motor lead M1", "Motor lead M2", "Motor lead M3", "Motor lead M4", "Capacitor", "Harness remainder"])
+[PASS] 2nd battery: flight time equals one pack with the summed numbers (11.183724 vs 11.183724 (single 9.027102))
+[PASS] 2nd battery: the second pack is seated above the first (ESTIMATED stacking) ((0.0, 0.05825, 0.0))
+[PASS] 2nd battery: a cell-count mismatch still builds and warns (battery_1s_300)
+[PASS] remove camera: ok and slot empty ({ "ok": true, "reason": "", "slot": "camera", "part_id": "", "replaced": "cam_micro_analog", "warnings": [{ "id": "current_limit", "severity": "limiting", "message": "5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle.", "item": "motors", "short": "motor limits you to 98% throttle" }], "fit_problems": [] })
+[PASS] remove camera: AUW falls by exactly the camera's mass (8.000000 vs 8.000000)
+[PASS] remove camera: COM moves by the derived amount ((0.0, 0.010176, 0.000666) vs (0.0, 0.010176, 0.000666))
+[PASS] remove camera: avionics draw falls by the camera's draw (8.200000 -> 6.700000)
+[PASS] camera#2: slot, mass and avionics draw count the second camera (camera#2 1.500000)
+[PASS] camera#2: inertia and COM both move ()
+[PASS] absent battery: build is not null ()
+[PASS] absent battery: warning absent_battery is raised (1)
+[PASS] absent battery: the warning rides in the edit result ()
+[PASS] absent battery: cannot fly numbers ()
+[PASS] absent battery: mass numbers stay finite and lower (308.976534)
+[PASS] absent battery: flight_state says flies=false, missing, and the line ({ "flies": false, "missing": ["battery"], "line": "no battery: cannot fly" })
+[PASS] absent battery: build_drone_core refuses (null) ()
+[PASS] absent battery: refitting restores the AUW exactly ()
+[PASS] absent flight_controller: build is not null ()
+[PASS] absent flight_controller: warning absent_flight_controller is raised (1)
+[PASS] absent flight_controller: the warning rides in the edit result ()
+[PASS] absent flight_controller: cannot fly numbers ()
+[PASS] absent flight_controller: mass numbers stay finite and lower (499.480708)
+[PASS] absent flight_controller: flight_state says flies=false, missing, and the line ({ "flies": false, "missing": ["flight_controller"], "line": "no flight controller: cannot fly" })
+[PASS] absent flight_controller: build_drone_core refuses (null) ()
+[PASS] absent flight_controller: refitting restores the AUW exactly ()
+[PASS] absent motor: build is not null ()
+[PASS] absent motor: warning absent_motor is raised (1)
+[PASS] absent motor: the warning rides in the edit result ()
+[PASS] absent motor: cannot fly numbers ()
+[PASS] absent motor: mass numbers stay finite and lower (379.480708)
+[PASS] absent motor: flight_state says flies=false, missing, and the line ({ "flies": false, "missing": ["motor"], "line": "no motors: cannot fly" })
+[PASS] absent motor: build_drone_core refuses (null) ()
+[PASS] absent motor: refitting restores the AUW exactly ()
+[PASS] absent propeller: build is not null ()
+[PASS] absent propeller: warning absent_propeller is raised (1)
+[PASS] absent propeller: the warning rides in the edit result ()
+[PASS] absent propeller: cannot fly numbers ()
+[PASS] absent propeller: mass numbers stay finite and lower (489.480708)
+[PASS] absent propeller: flight_state says flies=false, missing, and the line ({ "flies": false, "missing": ["propeller"], "line": "no props: cannot fly" })
+[PASS] absent propeller: build_drone_core refuses (null) ()
+[PASS] absent propeller: refitting restores the AUW exactly ()
+[PASS] absent esc: build is not null ()
+[PASS] absent esc: warning absent_esc is raised (1)
+[PASS] absent esc: the warning rides in the edit result ()
+[PASS] absent esc: cannot fly numbers ()
+[PASS] absent esc: mass numbers stay finite and lower (495.480708)
+[PASS] absent esc: flight_state says flies=false, missing, and the line ({ "flies": false, "missing": ["esc"], "line": "no ESC: cannot fly" })
+[PASS] absent esc: build_drone_core refuses (null) ()
+[PASS] absent esc: refitting restores the AUW exactly ()
+[PASS] absent all five: still builds, five absent warnings ()
+[PASS] absent all five: each absent id once (["absent_motor", "absent_propeller", "absent_battery", "absent_esc", "absent_flight_controller"])
+[PASS] any instance: primary battery removed ()
+[PASS] any instance: no battery at all -> flies=false, missing battery ({ "flies": false, "missing": ["battery"], "line": "no battery: cannot fly" })
+[PASS] any instance: battery#2 alone -> can_hover ()
+[PASS] any instance: battery#2 alone -> flies, nothing missing ({ "flies": true, "missing": [], "line": "" })
+[PASS] any instance: flies and can_hover agree ()
+[PASS] any instance: motor#2 alone is not missing ([])
+[PASS] any instance: motor with nothing fitted is missing ()
+[PASS] any instance: propeller#2 alone is not missing ([])
+[PASS] any instance: propeller with nothing fitted is missing ()
+[PASS] any instance: battery#2 alone is not missing ([])
+[PASS] any instance: battery with nothing fitted is missing ()
+[PASS] any instance: esc#2 alone is not missing ([])
+[PASS] any instance: esc with nothing fitted is missing ()
+[PASS] any instance: flight_controller#2 alone is not missing ([])
+[PASS] any instance: flight_controller with nothing fitted is missing ()
+[PASS] series: cells and nominal voltage add (8)
+[PASS] series: capacity is the smaller pack's (650.0)
+[PASS] series: resistances add ()
+[PASS] series: max discharge is the weaker pack's (61.750000 vs 61.750000)
+[PASS] series: mass is the sum ()
+[PASS] series: hover throttle equals one pack with the series numbers (0.178065 vs 0.178065)
+[PASS] series: absent key means parallel ()
+[PASS] slots: gps goes to the empty primary first (["frame", "motor", "propeller", "battery", "esc", "flight_controller", "camera", "vtx", "antenna", "receiver", "guard", "gps", "buzzer", "mount", "battery#2"])
+[PASS] slots: next extra is gps#2, battery extra is battery#2 ()
+[PASS] slots: DesignFile save/load carries battery#2 and gps#2 ()
+[PASS] slots: Project save/load keeps extra slots untouched (["battery#2", "camera#3", "frame", "motor", "propeller", "battery", "esc", "flight_controller", "camera", "vtx", "antenna", "receiver", "guard", "gps", "buzzer", "mount"])
+[PASS] slots: extras are written exactly once ({ "": {  }, "decisions": {  }, "decisions.parts": {  } })
+[PASS] slots: Project builds with the extra pack ()
+[PASS] PartEdit: frame cannot be removed, with a reason ()
+[PASS] PartEdit: motor has one slot, a second is refused ()
+[PASS] PartEdit: wrong-category part refused ()
+[PASS] PartEdit: every edit is one undo step (3)
+[PASS] PartSnap: address part/battery#2 resolves to the slot ()
+[PASS] remove_at: extra address deletes the slot ()
+[PASS] tiny_whoop x remove motor (no absent_motor warning or T:W not 0 drop 12.800000 vs 3.200000 x 4)
+[PASS] tiny_whoop x remove propeller (no absent_propeller warning or T:W not 0 drop 2.000000 vs 0.500000 x 4)
+[PASS] tiny_whoop x remove battery (no absent_battery warning or T:W not 0 non-harness drop 8.000000 vs mass 8.000000)
+[PASS] tiny_whoop x remove esc (no absent_esc warning or T:W not 0 drop 3.000000 vs mass 3.000000)
+[PASS] tiny_whoop x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 3.000000 vs mass 3.000000)
+[PASS] tiny_whoop x remove camera ( drop 3.000000 vs mass 3.000000)
+[PASS] tiny_whoop x remove vtx ( drop 1.500000 vs mass 1.500000)
+[PASS] tiny_whoop x remove antenna ( drop 2.000000 vs mass 2.000000)
+[PASS] tiny_whoop x remove receiver ( drop 1.000000 vs mass 1.000000)
+[PASS] tiny_whoop x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] tiny_whoop x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] tiny_whoop x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] tiny_whoop x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] toothpick x remove motor (no absent_motor warning or T:W not 0 drop 24.000000 vs 6.000000 x 4)
+[PASS] toothpick x remove propeller (no absent_propeller warning or T:W not 0 drop 5.600000 vs 1.400000 x 4)
+[PASS] toothpick x remove battery (no absent_battery warning or T:W not 0 non-harness drop 28.000000 vs mass 28.000000)
+[PASS] toothpick x remove esc (no absent_esc warning or T:W not 0 drop 3.000000 vs mass 3.000000)
+[PASS] toothpick x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 3.000000 vs mass 3.000000)
+[PASS] toothpick x remove camera ( drop 3.000000 vs mass 3.000000)
+[PASS] toothpick x remove vtx ( drop 1.500000 vs mass 1.500000)
+[PASS] toothpick x remove antenna ( drop 2.000000 vs mass 2.000000)
+[PASS] toothpick x remove receiver ( drop 1.000000 vs mass 1.000000)
+[PASS] toothpick x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] toothpick x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] toothpick x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] toothpick x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] sub250_35 x remove motor (no absent_motor warning or T:W not 0 drop 60.000000 vs 15.000000 x 4)
+[PASS] sub250_35 x remove propeller (no absent_propeller warning or T:W not 0 drop 8.800000 vs 2.200000 x 4)
+[PASS] sub250_35 x remove battery (no absent_battery warning or T:W not 0 non-harness drop 78.000000 vs mass 78.000000)
+[PASS] sub250_35 x remove esc (no absent_esc warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] sub250_35 x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] sub250_35 x remove camera ( drop 3.000000 vs mass 3.000000)
+[PASS] sub250_35 x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] sub250_35 x remove antenna ( drop 2.000000 vs mass 2.000000)
+[PASS] sub250_35 x remove receiver ( drop 1.000000 vs mass 1.000000)
+[PASS] sub250_35 x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] sub250_35 x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] sub250_35 x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] sub250_35 x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] cinewhoop_3 x remove motor (no absent_motor warning or T:W not 0 drop 60.000000 vs 15.000000 x 4)
+[PASS] cinewhoop_3 x remove propeller (no absent_propeller warning or T:W not 0 drop 13.379715 vs 1.200000 x 4)
+[PASS] cinewhoop_3 x remove battery (no absent_battery warning or T:W not 0 non-harness drop 78.000000 vs mass 78.000000)
+[PASS] cinewhoop_3 x remove esc (no absent_esc warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] cinewhoop_3 x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] cinewhoop_3 x remove camera ( drop 3.000000 vs mass 3.000000)
+[PASS] cinewhoop_3 x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] cinewhoop_3 x remove antenna ( drop 2.000000 vs mass 2.000000)
+[PASS] cinewhoop_3 x remove receiver ( drop 1.000000 vs mass 1.000000)
+[PASS] cinewhoop_3 x remove guard ( drop 19.301945 vs 4.830000 x 4)
+[PASS] cinewhoop_3 x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] cinewhoop_3 x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] cinewhoop_3 x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] four_inch x remove motor (no absent_motor warning or T:W not 0 drop 84.000000 vs 21.000000 x 4)
+[PASS] four_inch x remove propeller (no absent_propeller warning or T:W not 0 drop 10.400000 vs 2.600000 x 4)
+[PASS] four_inch x remove battery (no absent_battery warning or T:W not 0 non-harness drop 155.000000 vs mass 155.000000)
+[PASS] four_inch x remove esc (no absent_esc warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] four_inch x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 5.000000 vs mass 5.000000)
+[PASS] four_inch x remove camera ( drop 3.000000 vs mass 3.000000)
+[PASS] four_inch x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] four_inch x remove antenna ( drop 2.000000 vs mass 2.000000)
+[PASS] four_inch x remove receiver ( drop 1.000000 vs mass 1.000000)
+[PASS] four_inch x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] four_inch x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] four_inch x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] four_inch x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] five_inch x remove motor (no absent_motor warning or T:W not 0 drop 128.000000 vs 32.000000 x 4)
+[PASS] five_inch x remove propeller (no absent_propeller warning or T:W not 0 drop 18.000000 vs 4.500000 x 4)
+[PASS] five_inch x remove battery (no absent_battery warning or T:W not 0 non-harness drop 185.000000 vs mass 185.000000)
+[PASS] five_inch x remove esc (no absent_esc warning or T:W not 0 drop 12.000000 vs mass 12.000000)
+[PASS] five_inch x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] five_inch x remove camera ( drop 8.000000 vs mass 8.000000)
+[PASS] five_inch x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] five_inch x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] five_inch x remove receiver ( drop 2.000000 vs mass 2.000000)
+[PASS] five_inch x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] five_inch x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] five_inch x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] five_inch x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] six_inch x remove motor (no absent_motor warning or T:W not 0 drop 152.000000 vs 38.000000 x 4)
+[PASS] six_inch x remove propeller (no absent_propeller warning or T:W not 0 drop 28.800000 vs 7.200000 x 4)
+[PASS] six_inch x remove battery (no absent_battery warning or T:W not 0 non-harness drop 205.000000 vs mass 205.000000)
+[PASS] six_inch x remove esc (no absent_esc warning or T:W not 0 drop 12.000000 vs mass 12.000000)
+[PASS] six_inch x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] six_inch x remove camera ( drop 8.000000 vs mass 8.000000)
+[PASS] six_inch x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] six_inch x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] six_inch x remove receiver ( drop 2.000000 vs mass 2.000000)
+[PASS] six_inch x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] six_inch x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] six_inch x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] six_inch x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] seven_lr x remove motor (no absent_motor warning or T:W not 0 drop 208.000000 vs 52.000000 x 4)
+[PASS] seven_lr x remove propeller (no absent_propeller warning or T:W not 0 drop 30.000000 vs 7.500000 x 4)
+[PASS] seven_lr x remove battery (no absent_battery warning or T:W not 0 non-harness drop 205.000000 vs mass 205.000000)
+[PASS] seven_lr x remove esc (no absent_esc warning or T:W not 0 drop 12.000000 vs mass 12.000000)
+[PASS] seven_lr x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] seven_lr x remove camera ( drop 8.000000 vs mass 8.000000)
+[PASS] seven_lr x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] seven_lr x remove antenna ( drop 12.000000 vs mass 12.000000)
+[PASS] seven_lr x remove receiver ( drop 3.000000 vs mass 3.000000)
+[PASS] seven_lr x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] seven_lr x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] seven_lr x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] seven_lr x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] cinelifter x remove motor (no absent_motor warning or T:W not 0 drop 464.000000 vs 58.000000 x 8)
+[PASS] cinelifter x remove propeller (no absent_propeller warning or T:W not 0 drop 96.000000 vs 12.000000 x 8)
+[PASS] cinelifter x remove battery (no absent_battery warning or T:W not 0 non-harness drop 892.000000 vs mass 892.000000)
+[PASS] cinelifter x remove esc (no absent_esc warning or T:W not 0 drop 36.000000 vs mass 36.000000)
+[PASS] cinelifter x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] cinelifter x remove camera ( drop 16.400000 vs mass 16.400000)
+[PASS] cinelifter x remove vtx ( drop 15.600000 vs mass 15.600000)
+[PASS] cinelifter x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] cinelifter x remove receiver ( drop 2.000000 vs mass 2.000000)
+[PASS] cinelifter x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] cinelifter x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] cinelifter x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] cinelifter x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] mapper x remove motor (no absent_motor warning or T:W not 0 drop 208.000000 vs 52.000000 x 4)
+[PASS] mapper x remove propeller (no absent_propeller warning or T:W not 0 drop 36.000000 vs 9.000000 x 4)
+[PASS] mapper x remove battery (no absent_battery warning or T:W not 0 non-harness drop 580.000000 vs mass 580.000000)
+[PASS] mapper x remove esc (no absent_esc warning or T:W not 0 drop 12.000000 vs mass 12.000000)
+[PASS] mapper x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] mapper x remove camera ( drop 430.000000 vs mass 430.000000)
+[PASS] mapper x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] mapper x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] mapper x remove receiver ( drop 2.000000 vs mass 2.000000)
+[PASS] mapper x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] mapper x remove gps ( drop 30.000000 vs mass 30.000000)
+[PASS] mapper x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] mapper x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] x_class x remove motor (no absent_motor warning or T:W not 0 drop 232.000000 vs 58.000000 x 4)
+[PASS] x_class x remove propeller (no absent_propeller warning or T:W not 0 drop 72.000000 vs 18.000000 x 4)
+[PASS] x_class x remove battery (no absent_battery warning or T:W not 0 non-harness drop 590.000000 vs mass 590.000000)
+[PASS] x_class x remove esc (no absent_esc warning or T:W not 0 drop 18.000000 vs mass 18.000000)
+[PASS] x_class x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 8.000000 vs mass 8.000000)
+[PASS] x_class x remove camera ( drop 15.000000 vs mass 15.000000)
+[PASS] x_class x remove vtx ( drop 20.000000 vs mass 20.000000)
+[PASS] x_class x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] x_class x remove receiver ( drop 2.000000 vs mass 2.000000)
+[PASS] x_class x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] x_class x remove gps (empty by default: add then remove round-trips) ( )
+[PASS] x_class x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] x_class x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x4 x remove motor (no absent_motor warning or T:W not 0 drop 3000.000000 vs 750.000000 x 4)
+[PASS] heavy_lift_x4 x remove propeller (no absent_propeller warning or T:W not 0 drop 752.000000 vs 188.000000 x 4)
+[PASS] heavy_lift_x4 x remove battery (no absent_battery warning or T:W not 0 non-harness drop 8500.000000 vs mass 8500.000000)
+[PASS] heavy_lift_x4 x remove esc (no absent_esc warning or T:W not 0 drop 608.000000 vs mass 608.000000)
+[PASS] heavy_lift_x4 x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 76.000000 vs mass 76.000000)
+[PASS] heavy_lift_x4 x remove camera ( drop 8.000000 vs mass 8.000000)
+[PASS] heavy_lift_x4 x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] heavy_lift_x4 x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] heavy_lift_x4 x remove receiver ( drop 5.000000 vs mass 5.000000)
+[PASS] heavy_lift_x4 x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x4 x remove gps ( drop 40.000000 vs mass 40.000000)
+[PASS] heavy_lift_x4 x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x4 x remove mount (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x8 x remove motor (no absent_motor warning or T:W not 0 drop 6224.000000 vs 778.000000 x 8)
+[PASS] heavy_lift_x8 x remove propeller (no absent_propeller warning or T:W not 0 drop 1600.000000 vs 200.000000 x 8)
+[PASS] heavy_lift_x8 x remove battery (no absent_battery warning or T:W not 0 non-harness drop 8500.000000 vs mass 8500.000000)
+[PASS] heavy_lift_x8 x remove esc (no absent_esc warning or T:W not 0 drop 2000.000000 vs mass 2000.000000)
+[PASS] heavy_lift_x8 x remove flight_controller (no absent_flight_controller warning or T:W not 0 drop 76.000000 vs mass 76.000000)
+[PASS] heavy_lift_x8 x remove camera ( drop 8.000000 vs mass 8.000000)
+[PASS] heavy_lift_x8 x remove vtx ( drop 6.000000 vs mass 6.000000)
+[PASS] heavy_lift_x8 x remove antenna ( drop 5.000000 vs mass 5.000000)
+[PASS] heavy_lift_x8 x remove receiver ( drop 5.000000 vs mass 5.000000)
+[PASS] heavy_lift_x8 x remove guard (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x8 x remove gps ( drop 40.000000 vs mass 40.000000)
+[PASS] heavy_lift_x8 x remove buzzer (empty by default: add then remove round-trips) ( )
+[PASS] heavy_lift_x8 x remove mount (empty by default: add then remove round-trips) ( )
+[start] projects nav
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] run (res://tests/test_projects_nav.gd:12)
+       [7] _run_suite (res://tests/run_tests.gd:487)
+       [8] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] run (res://tests/test_projects_nav.gd:25)
+       [7] _run_suite (res://tests/run_tests.gd:487)
+       [8] _init (res://tests/run_tests.gd:49)
+[time] projects nav | 21.4
+[suite] projects nav
+[PASS] starts on the projects list ()
+[PASS] New puts the picker up ()
+[PASS] picker Back (new drone) lands on the projects list ()
+[PASS] design page has a visible Projects control, top-left ()
+[PASS] Classes opens the picker over the design ()
+[PASS] change-class Back returns to the same design ()
+[PASS] Projects lands on the projects list (no loop) ()
+[PASS] the drone was saved first (user://builds/01m917ppbg484sqcvhdd6mahxy.lothal)
+[start] part sheet
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_part_sheet.gd:17)
+         [1] _run_suite (res://tests/run_tests.gd:535)
+         [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] run (res://tests/test_part_sheet.gd:20)
+       [2] _run_suite (res://tests/run_tests.gd:535)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_part_sheet.gd:36)
+       [1] _run_suite (res://tests/run_tests.gd:535)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] <anonymous lambda> (res://src/design/design_space.gd:658)
+       [2] run (res://tests/test_part_sheet.gd:36)
+       [3] _run_suite (res://tests/run_tests.gd:535)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_part_sheet.gd:42)
+       [1] _run_suite (res://tests/run_tests.gd:535)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] <anonymous lambda> (res://src/design/design_space.gd:658)
+       [2] run (res://tests/test_part_sheet.gd:42)
+       [3] _run_suite (res://tests/run_tests.gd:535)
+       [4] _init (res://tests/run_tests.gd:49)
+[time] part sheet | 5.1
+[suite] part sheet
+[PASS] the sheet opens, with its tabs, on every shelf category and the frame ([])
+[PASS] a category without a sheet opens nothing ()
+[PASS] a tab the category lacks opens nothing ()
+[PASS] the inspector offers Open sheet for a picked frame region ()
+[PASS] Open sheet opens the frame's sheet ()
+[PASS] Open sheet on the battery opens the battery's sheet ()
+[PASS] closing the sheet says so and drops it from the design space ()
+[start] design gps
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _the_chrome (res://tests/test_design_gps.gd:129)
+         [1] run (res://tests/test_design_gps.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:502)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_gps.gd:56)
+         [1] _the_space (res://tests/test_design_gps.gd:306)
+         [2] run (res://tests/test_design_gps.gd:100)
+         [3] _run_suite (res://tests/run_tests.gd:502)
+         [4] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2429)
+       [1] _the_space (res://tests/test_design_gps.gd:321)
+       [2] run (res://tests/test_design_gps.gd:100)
+       [3] _run_suite (res://tests/run_tests.gd:502)
+       [4] _init (res://tests/run_tests.gd:49)
+[time] design gps | 54.6
+[suite] design gps
+[PASS] the catalog stocks the masted and the flat GPS the checks use (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] GPS is a shelf category with a name, a stack slot and no drawn mount of its own ()
+[PASS] the GPS has a part sheet with the Link and Print (mast) tabs ()
+[PASS] the shelf's GPS card names the mast, the number that moves the centre of mass (["22 x 22 mm", "45 mm mast", "11 g"])
+[PASS] tiny_whoop: the model has no a GPS mesh (["battery", "camera", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "aio"])
+[PASS] tiny_whoop: no pick address names a GPS (it is not drawn) ()
+[PASS] tiny_whoop: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] toothpick: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] toothpick: no pick address names a GPS (it is not drawn) ()
+[PASS] toothpick: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] sub250_35: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] sub250_35: no pick address names a GPS (it is not drawn) ()
+[PASS] sub250_35: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] cinewhoop_3: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "ducts"])
+[PASS] cinewhoop_3: no pick address names a GPS (it is not drawn) ()
+[PASS] cinewhoop_3: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] four_inch: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] four_inch: no pick address names a GPS (it is not drawn) ()
+[PASS] four_inch: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] five_inch: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] five_inch: no pick address names a GPS (it is not drawn) ()
+[PASS] five_inch: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] six_inch: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] six_inch: no pick address names a GPS (it is not drawn) ()
+[PASS] six_inch: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] seven_lr: the model draws a GPS mesh (["battery", "camera", "stack", "antennas", "gps", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR"])
+[PASS] seven_lr: with no GPS fitted its drawn GPS is hidden, and not pickable (false)
+[PASS] seven_lr: fitting a GPS shows the drawn puck and makes it pickable (["part/gps"])
+[PASS] seven_lr: taking the GPS off hides it again ()
+[PASS] seven_lr: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] cinelifter: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "motor_FL_lo", "motor_FR_lo", "motor_BL_lo", "motor_BR_lo", "prop_FL_lo", "prop_FR_lo", "prop_BL_lo", "prop_BR_lo", "gear", "cine_camera", "payload"])
+[PASS] cinelifter: no pick address names a GPS (it is not drawn) ()
+[PASS] cinelifter: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] mapper: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "motor_FL_lo", "motor_FR_lo", "motor_BL_lo", "motor_BR_lo", "prop_FL_lo", "prop_FR_lo", "prop_BL_lo", "prop_BR_lo", "gear", "cine_camera", "payload"])
+[PASS] mapper: no pick address names a GPS (it is not drawn) ()
+[PASS] mapper: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] x_class: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "gear", "cine_camera", "payload"])
+[PASS] x_class: no pick address names a GPS (it is not drawn) ()
+[PASS] x_class: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] heavy_lift_x4: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "gear", "cine_camera", "payload"])
+[PASS] heavy_lift_x4: no pick address names a GPS (it is not drawn) ()
+[PASS] heavy_lift_x4: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] heavy_lift_x8: the model has no a GPS mesh (["battery", "camera", "stack", "antennas", "motor_FL", "motor_FR", "motor_BL", "motor_BR", "prop_FL", "prop_FR", "prop_BL", "prop_BR", "motor_FL_lo", "motor_FR_lo", "motor_BL_lo", "motor_BR_lo", "prop_FL_lo", "prop_FR_lo", "prop_BL_lo", "prop_BR_lo", "gear", "cine_camera", "payload"])
+[PASS] heavy_lift_x8: no pick address names a GPS (it is not drawn) ()
+[PASS] heavy_lift_x8: a drag-off cannot remove a GPS (no mount address maps to it) ()
+[PASS] tiny_whoop: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] tiny_whoop: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] tiny_whoop: removing a GPS that is not fitted is refused politely ()
+[PASS] tiny_whoop: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 1S 300mAh 30C runs out of current before the motors or the 5A 1-2S AIO (whoop) do — 9 A continuous caps this build at 76% throttle.", "The 1S 300mAh 30C sags hard under load — only 45% of that 3.4:1 bench figure is reachable, or 1.6:1 in the air.", "The main lead is 26 AWG, rated 2.2 A, and carries 5.6 A of this build\'s 6 A sustained draw — 22 AWG clears it.", "Each motor lead is 28 AWG, rated 1.4 A, and carries 1.4 A of this build\'s 6 A sustained draw — 26 AWG clears it.", "At 9 A the pack rests at 4.20 V, sags 0.81 V in its own cells and loses a further 0.17 V in the main lead and its plug — 3.22 V at the ESC\'s pads."], "fit_problems": [] } delta 11.0)
+[PASS] tiny_whoop: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.061, 0.0)] want (0.0, 0.061, 0.0))
+[PASS] tiny_whoop: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.014453, 0.000074) want (0.0, 0.014453, 0.000074) (shift (0.0, 0.010575, -0.000017)))
+[PASS] tiny_whoop: the stalk raises the centre of mass (the mast is the point of the part) (0.00387799693272 -> 0.0144526110962)
+[PASS] tiny_whoop: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.4 want 0.4; t 3.1853303852192 -> 2.55904847817805)
+[PASS] tiny_whoop: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.004765, 0.000084) want (0.0, 0.004765, 0.000084))
+[PASS] tiny_whoop: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] tiny_whoop: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] tiny_whoop: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] tiny_whoop: a drone with no GPS has no impossible warning ()
+[PASS] toothpick: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] toothpick: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] toothpick: removing a GPS that is not fitted is refused politely ()
+[PASS] toothpick: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 5A 1-2S AIO (whoop) runs out of current first — 20 A across 4 channels caps this build at 65% throttle, where the 1103 8000KV would take 98% and the 2S 450mAh 75C would pass 34 A.", "The 2S 450mAh 75C sags hard under load — only 47% of that 7.2:1 bench figure is reachable, or 3.4:1 in the air."], "fit_problems": [] } delta 11.0)
+[PASS] toothpick: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.061, 0.0)] want (0.0, 0.061, 0.0))
+[PASS] toothpick: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.010641, 0.000068) want (0.0, 0.010641, 0.000068) (shift (0.0, 0.00505, -0.000007)))
+[PASS] toothpick: the stalk raises the centre of mass (the mast is the point of the part) (0.0055907163769 -> 0.01064083911479)
+[PASS] toothpick: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.4 want 0.4; t 5.1330434946095 -> 4.6973447216765)
+[PASS] toothpick: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.005939, 0.000073) want (0.0, 0.005939, 0.000073))
+[PASS] toothpick: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] toothpick: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] toothpick: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] toothpick: a drone with no GPS has no impossible warning ()
+[PASS] sub250_35: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] sub250_35: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] sub250_35: removing a GPS that is not fitted is refused politely ()
+[PASS] sub250_35: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.", "The 4S 650mAh 95C sags hard under load — only 66% of that 10.1:1 bench figure is reachable, or 6.7:1 in the air."], "fit_problems": [] } delta 11.0)
+[PASS] sub250_35: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.057, 0.0)] want (0.0, 0.057, 0.0))
+[PASS] sub250_35: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.008892, 0.000479) want (0.0, 0.008892, 0.000479) (shift (0.0, 0.00219, -0.000022)))
+[PASS] sub250_35: the stalk raises the centre of mass (the mast is the point of the part) (0.00670133018866 -> 0.00889178365469)
+[PASS] sub250_35: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.5 want 0.5; t 6.89213455981536 -> 6.62502672694985)
+[PASS] sub250_35: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.006779, 0.000493) want (0.0, 0.006779, 0.000493))
+[PASS] sub250_35: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] sub250_35: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] sub250_35: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] sub250_35: a drone with no GPS has no impossible warning ()
+[PASS] cinewhoop_3: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] cinewhoop_3: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] cinewhoop_3: removing a GPS that is not fitted is refused politely ()
+[PASS] cinewhoop_3: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["3x3x3 is too much prop for the 1404 3800KV — it hits its 12 A limit at 96% throttle."], "fit_problems": [] } delta 11.0)
+[PASS] cinewhoop_3: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.057, 0.0)] want (0.0, 0.057, 0.0))
+[PASS] cinewhoop_3: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.008784, 0.000375) want (0.0, 0.008784, 0.000375) (shift (0.0, 0.002161, -0.000017)))
+[PASS] cinewhoop_3: the stalk raises the centre of mass (the mast is the point of the part) (0.00662362761796 -> 0.008784474805)
+[PASS] cinewhoop_3: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.4 want 0.4; t 7.21282740269884 -> 6.82072098899217)
+[PASS] cinewhoop_3: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.006702, 0.000386) want (0.0, 0.006702, 0.000386))
+[PASS] cinewhoop_3: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] cinewhoop_3: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] cinewhoop_3: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] cinewhoop_3: a drone with no GPS has no impossible warning ()
+[PASS] four_inch: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] four_inch: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] four_inch: removing a GPS that is not fitted is refused politely ()
+[PASS] four_inch: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 20A 4-in-1 (20x20) runs out of current first — 80 A across 4 channels caps this build at 76% throttle, where the 1507 3600KV would take 86% and the 4S 1300mAh 95C would pass 124 A.", "The 4S 1300mAh 95C sags hard under load — only 69% of that 8.6:1 bench figure is reachable, or 6.0:1 in the air.", "At 80 A the pack rests at 16.80 V, sags 0.88 V in its own cells and loses a further 0.52 V in the main lead and its plug — 15.40 V at the ESC\'s pads."], "fit_problems": [] } delta 11.0000000000001)
+[PASS] four_inch: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.05725, 0.0)] want (0.0, 0.05725, 0.0))
+[PASS] four_inch: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.011121, 0.000357) want (0.0, 0.011121, 0.000357) (shift (0.0, 0.001415, -0.000011)))
+[PASS] four_inch: the stalk raises the centre of mass (the mast is the point of the part) (0.0097066918388 -> 0.01112125255167)
+[PASS] four_inch: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.5 want 0.5; t 9.02944827116771 -> 8.77463631738478)
+[PASS] four_inch: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.009729, 0.000364) want (0.0, 0.009729, 0.000364))
+[PASS] four_inch: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] four_inch: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] four_inch: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] four_inch: a drone with no GPS has no impossible warning ()
+[PASS] five_inch: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] five_inch: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] five_inch: removing a GPS that is not fitted is refused politely ()
+[PASS] five_inch: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [] } delta 10.9999999999998)
+[PASS] five_inch: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.05725, 0.0)] want (0.0, 0.05725, 0.0))
+[PASS] five_inch: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.011083, 0.000175) want (0.0, 0.011083, 0.000175) (shift (0.0, 0.001001, -0.000004)))
+[PASS] five_inch: the stalk raises the centre of mass (the mast is the point of the part) (0.01008254941553 -> 0.01108324620873)
+[PASS] five_inch: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.5 want 0.5; t 9.02710154982905 -> 8.83532538678457)
+[PASS] five_inch: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.010096, 0.000177) want (0.0, 0.010096, 0.000177))
+[PASS] five_inch: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] five_inch: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] five_inch: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] five_inch: a drone with no GPS has no impossible warning ()
+[PASS] six_inch: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] six_inch: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] six_inch: removing a GPS that is not fitted is refused politely ()
+[PASS] six_inch: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 85% throttle.", "The 6S 1300mAh 100C sags hard under load — only 65% of that 14.6:1 bench figure is reachable, or 9.4:1 in the air."], "fit_problems": [] } delta 11.0000000000001)
+[PASS] six_inch: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.0575, 0.0)] want (0.0, 0.0575, 0.0))
+[PASS] six_inch: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.010784, 0.00018) want (0.0, 0.010784, 0.00018) (shift (0.0, 0.000877, -0.000003)))
+[PASS] six_inch: the stalk raises the centre of mass (the mast is the point of the part) (0.00990669243038 -> 0.01078411843628)
+[PASS] six_inch: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.5 want 0.5; t 9.86145146326056 -> 9.72360098410293)
+[PASS] six_inch: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.009921, 0.000182) want (0.0, 0.009921, 0.000182))
+[PASS] six_inch: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] six_inch: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] six_inch: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] six_inch: a drone with no GPS has no impossible warning ()
+[PASS] seven_lr: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] seven_lr: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] seven_lr: removing a GPS that is not fitted is refused politely ()
+[PASS] seven_lr: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 90% throttle.", "The 6S 1300mAh 100C sags hard under load — only 71% of that 11.7:1 bench figure is reachable, or 8.3:1 in the air."], "fit_problems": [] } delta 11.0)
+[PASS] seven_lr: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.0575, 0.0)] want (0.0, 0.0575, 0.0))
+[PASS] seven_lr: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.009668, 0.000605) want (0.0, 0.009668, 0.000605) (shift (0.0, 0.000784, -0.00001)))
+[PASS] seven_lr: the stalk raises the centre of mass (the mast is the point of the part) (0.00888421759009 -> 0.00966825801879)
+[PASS] seven_lr: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 7.31506890455579 -> 7.25927522791494)
+[PASS] seven_lr: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.008903, 0.000611) want (0.0, 0.008903, 0.000611))
+[PASS] seven_lr: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] seven_lr: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] seven_lr: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] seven_lr: a drone with no GPS has no impossible warning ()
+[PASS] cinelifter: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] cinelifter: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] cinelifter: removing a GPS that is not fitted is refused politely ()
+[PASS] cinelifter: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 6S 5600mAh 95C runs out of current before the motors or the 2x 80A 4-in-1 (X8, 8 channels) do — 532 A continuous caps this build at 91% throttle.", "The 6S 5600mAh 95C sags hard under load — only 67% of that 10.4:1 bench figure is reachable, or 6.9:1 in the air.", "At 532 A the pack rests at 25.20 V, sags 3.46 V in its own cells and loses a further 1.16 V in the main lead and its plug — 20.58 V at the ESC\'s pads."], "fit_problems": [] } delta 11.0000000000005)
+[PASS] cinelifter: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.0575, 0.0)] want (0.0, 0.0575, 0.0))
+[PASS] cinelifter: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.010286, 0.000091) want (0.0, 0.010286, 0.000091) (shift (0.0, 0.000205, -0.0)))
+[PASS] cinelifter: the stalk raises the centre of mass (the mast is the point of the part) (0.01008039526641 -> 0.01028554141521)
+[PASS] cinelifter: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 8.86161012282045 -> 8.81855331432671)
+[PASS] cinelifter: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.010083, 0.000091) want (0.0, 0.010083, 0.000091))
+[PASS] cinelifter: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] cinelifter: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] cinelifter: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] cinelifter: a drone with no GPS has no impossible warning ()
+[PASS] mapper: the default drone names a gps slot (seeded or empty), never an absent key (mapper_gps_rtk)
+[PASS] mapper: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] mapper: its seeded GPS (mapper_gps_rtk) can be removed ({ "ok": true, "reason": "" })
+[PASS] mapper: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The Mapper 4S 10000mAh Li-ion runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 50 A continuous caps this build at 57% throttle.", "The Mapper 4S 10000mAh Li-ion sags hard under load — only 47% of that 3.4:1 bench figure is reachable, or 1.6:1 in the air."], "fit_problems": [] } delta 11.0)
+[PASS] mapper: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.0575, 0.0)] want (0.0, 0.0575, 0.0))
+[PASS] mapper: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.019882, -0.012917) want (0.0, 0.019882, -0.012917) (shift (0.0, 0.000246, 0.000084)))
+[PASS] mapper: the stalk raises the centre of mass (the mast is the point of the part) (0.019636541605 -> 0.01988227851689)
+[PASS] mapper: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 22.48071600863 -> 22.2992533398656)
+[PASS] mapper: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.019618, -0.01297) want (0.0, 0.019618, -0.01297))
+[PASS] mapper: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] mapper: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] mapper: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] mapper: a drone with no GPS has no impossible warning ()
+[PASS] x_class: the default drone names a gps slot (seeded or empty), never an absent key ()
+[PASS] x_class: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] x_class: removing a GPS that is not fitted is refused politely ()
+[PASS] x_class: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 6S 4000mAh Li-ion runs out of current before the motors or the 80A 4-in-1 (30.5x30.5) do — 40 A continuous caps this build at 44% throttle.", "The 6S 4000mAh Li-ion sags hard under load — only 18% of that 12.3:1 bench figure is reachable, or 2.2:1 in the air."], "fit_problems": [] } delta 11.0)
+[PASS] x_class: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.0575, 0.0)] want (0.0, 0.0575, 0.0))
+[PASS] x_class: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.014568, 0.000461) want (0.0, 0.014568, 0.000461) (shift (0.0, 0.000371, -0.000004)))
+[PASS] x_class: the stalk raises the centre of mass (the mast is the point of the part) (0.01419670879841 -> 0.01456790603697)
+[PASS] x_class: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 12.6975976362836 -> 12.5610581978185)
+[PASS] x_class: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.01419, 0.000463) want (0.0, 0.01419, 0.000463))
+[PASS] x_class: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] x_class: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] x_class: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] x_class: a drone with no GPS has no impossible warning ()
+[PASS] heavy_lift_x4: the default drone names a gps slot (seeded or empty), never an absent key (gps_heavy_cangnss)
+[PASS] heavy_lift_x4: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] heavy_lift_x4: its seeded GPS (gps_heavy_cangnss) can be removed ({ "ok": true, "reason": "" })
+[PASS] heavy_lift_x4: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["Hobbywing MFP 30x11 is too much prop for the Hobbywing X8 G2 KV100 — it hits its 75 A limit at 96% throttle.", "The main lead is 12 AWG, rated 41.0 A, and carries 73.8 A of this build\'s 74 A sustained draw — 6 AWG clears it.", "The AS150 pair (anti-spark) is rated 70.0 A continuous and this build draws 73.8 A sustained, peaking at 235 A.", "The 1000 uF 35 V low-ESR is rated 35 V and this 12S LiPo pack charges to 50.4 V."], "fit_problems": [] } delta 11.0)
+[PASS] heavy_lift_x4: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.059, 0.0)] want (0.0, 0.059, 0.0))
+[PASS] heavy_lift_x4: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.020064, 0.000022) want (0.0, 0.020064, 0.000022) (shift (0.0, 0.000019, -0.0)))
+[PASS] heavy_lift_x4: the stalk raises the centre of mass (the mast is the point of the part) (0.02004500478506 -> 0.0200640950352)
+[PASS] heavy_lift_x4: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 20.8191043621799 -> 20.8084853567112)
+[PASS] heavy_lift_x4: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.020044, 0.000022) want (0.0, 0.020044, 0.000022))
+[PASS] heavy_lift_x4: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] heavy_lift_x4: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] heavy_lift_x4: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] heavy_lift_x4: a drone with no GPS has no impossible warning ()
+[PASS] heavy_lift_x8: the default drone names a gps slot (seeded or empty), never an absent key (gps_heavy_cangnss)
+[PASS] heavy_lift_x8: the shelf lists a GPS group with every catalog GPS not fitted (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_here3plus_rtk", "gps_here4_rtk"] vs ["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] heavy_lift_x8: its seeded GPS (gps_heavy_cangnss) can be removed ({ "ok": true, "reason": "" })
+[PASS] heavy_lift_x8: swapping the GPS in fits it and adds exactly its mass to the AUW ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 12S 32000mAh (2x16Ah parallel) runs out of current before the motors or the 8x 80A 12S ESC (X8, 8 channels) do — 480 A continuous caps this build at 92% throttle.", "The main lead is 12 AWG, rated 41.0 A, and carries 90.1 A of this build\'s 90 A sustained draw — 6 AWG clears it.", "Each motor lead is 16 AWG, rated 22.0 A, and carries 22.5 A of this build\'s 90 A sustained draw — 14 AWG clears it.", "The AS150 pair (anti-spark) is rated 70.0 A continuous and this build draws 90.1 A sustained, peaking at 480 A.", "The 1000 uF 35 V low-ESR is rated 35 V and this 12S LiPo pack charges to 50.4 V."], "fit_problems": [] } delta 11.0)
+[PASS] heavy_lift_x8: the GPS is weighed ONCE, at its bay plus half its height plus its 45 mm mast ([(0.0, 0.059, 0.0)] want (0.0, 0.059, 0.0))
+[PASS] heavy_lift_x8: the centre of mass moved by the first moment m*(seat - com)/(M+m) ((0.0, 0.01263, 0.000017) want (0.0, 0.01263, 0.000017) (shift (-0.0, 0.000018, -0.0)))
+[PASS] heavy_lift_x8: the stalk raises the centre of mass (the mast is the point of the part) (0.01261191815138 -> 0.01262986287475)
+[PASS] heavy_lift_x8: avionics power rises by the GPS's own row of the size-class table, and flight time falls (dW 0.6 want 0.6; t 17.0512797899284 -> 17.0424400794964)
+[PASS] heavy_lift_x8: swapping to a flat GPS moves AUW by the mass difference and seats it on the plate ((0.0, 0.012612, 0.000017) want (0.0, 0.012612, 0.000017))
+[PASS] heavy_lift_x8: the replaced GPS is back on the shelf and the fitted one is not (["gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk"])
+[PASS] heavy_lift_x8: removing the GPS leaves a flying drone with nothing reported missing ({ "ok": true, "reason": "" } { "flies": true, "missing": [], "line": "" })
+[PASS] heavy_lift_x8: removing it returns AUW, the centre of mass and the power draw to the no-GPS build exactly ()
+[PASS] heavy_lift_x8: a drone with no GPS has no impossible warning ()
+[PASS] a 20 mm mast tweak lowers the centre of mass by m*dh/M (45 -> 20 mm) and AUW does not move (dy -0.00053039565682 want -0.000530395819)
+[PASS] the mast tweak leaves the sideways and fore-aft centre alone ()
+[PASS] five_inch: GPS rescue configured and no GPS fitted raises the rescue warning ()
+[PASS] five_inch: fitting a GPS clears the rescue warning ()
+[PASS] five_inch: fitting a GPS takes one more UART, named in the serial-peripherals row (2 -> 3 { "serial_peripherals": 3, "peripherals": ["ExpressLRS 2.4 GHz", "Masted GPS + compass, short mast", "400 mW analog (20x20)"], "reasons": { "receiver": "the link from the transmitter", "gps": "position over a UART; its compass rides I²C and costs no port", "vtx": "channel and power control over SmartAudio or Tramp" }, "fc": "F405 30.5x30.5", "uart_provenance": "class_typical", "uart_low": 4, "uart_high": 5 })
+[PASS] five_inch: removing the GPS with rescue still on brings the warning back, and the UART with it ()
+[PASS] five_inch: without GPS rescue configured, no GPS is no rescue warning ()
+[PASS] mapper: GPS rescue configured and no GPS fitted raises the rescue warning ()
+[PASS] mapper: fitting a GPS clears the rescue warning ()
+[PASS] mapper: fitting a GPS takes one more UART, named in the serial-peripherals row (2 -> 3 { "serial_peripherals": 3, "peripherals": ["ExpressLRS 2.4 GHz", "Masted GPS + compass, short mast", "400 mW analog (20x20)"], "reasons": { "receiver": "the link from the transmitter", "gps": "position over a UART; its compass rides I²C and costs no port", "vtx": "channel and power control over SmartAudio or Tramp" }, "fc": "F405 30.5x30.5", "uart_provenance": "class_typical", "uart_low": 4, "uart_high": 5 })
+[PASS] mapper: removing the GPS with rescue still on brings the warning back, and the UART with it ()
+[PASS] mapper: without GPS rescue configured, no GPS is no rescue warning ()
+[PASS] selecting the stack shows GPS cards, a None card first and every catalog GPS (11 rows)
+[PASS] clicking a GPS card fits it, the shelf marks it fitted, AUW rises by its mass ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [] })
+[PASS] the None card removes it again, and undo puts it back ({ "ok": true, "reason": "" })
+[PASS] the GPS Print tab shows the GPS mast only (["gps_mast"])
+[PASS] the GPS group ends in a New GPS tile ()
+[PASS] pressing the tile opens the GPS form (@AcceptDialog@6588:<AcceptDialog#29231094443586>)
+[PASS] open_custom_part_form accepts the gps category ()
+[PASS] the form refuses a GPS whose mast was not entered (mass in the wrong place is not defaulted) (["specs.mast_height_mm is required — 0 for a flat module, the stalk\'s height for a masted one. Left out, the module is seated flat on the top plate whatever it really stands on, and the mast field beside it does nothing"])
+[PASS] the form saves a GPS with its mast ([])
+[PASS] the saved GPS is on the shelf at once (["gps_micro_flat", "gps_compact_flat", "gps_standard_flat", "gps_masted_compact", "gps_masted_long_range", "rid_dronetag_beacon", "mapper_gps_rtk", "gps_heavy_cangnss", "gps_here3plus_rtk", "gps_here4_rtk", "custom_shed_gps"])
+[PASS] the saved GPS can be chosen: it adds exactly 8 g and stands on its own 55 mm mast ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [] })
+[PASS] the custom GPS is weighed at its seat on that mast ()
+[PASS] the live Design Space block finished ()
+[PASS] the live Design Space checks ran to their last line (a crash would drop them silently) (13 results)
+[start] save reopen
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] run (res://tests/test_save_reopen.gd:40)
+       [7] _run_suite (res://tests/run_tests.gd:516)
+       [8] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] run (res://tests/test_save_reopen.gd:118)
+[time] save reopen | 22.8
+[suite] save reopen
+[PASS] a buzzer was fitted and weighed (AUW up by its mass) (buzz_passive_pad 1.5)
+[PASS] a GPS was fitted and weighed (AUW up by its mass) (gps_masted_compact 11.0)
+[PASS] the edits took (swap, frame, tweak) ({ "ok": true, "reason": "" })
+[PASS] the harness override took ({ "main_lead_awg": 12.0, "main_lead_length_mm": 85.0, "capacitor_id": "cap_680uf_35v" })
+[PASS] the chosen capacitor is the one weighed on the edited design (409.5587 -> 410.9296 g)
+[PASS] a payload was fitted 20 mm aft of the thrust centroid ({ "kind": "payload_custom", "mass_g": 200.0, "size_mm": [60.0, 50.0, 40.0], "fore_mm": -20.0 })
+[PASS] sliding it 20 mm aft moves the CG by +m*d/M (5.6539 mm) (0.00565386466042)
+[PASS] the edited design's figures differ from the class seed (610.9296296888456|1.3135843613233293|0.22905529735228392|0.0|70.66550947724784|114.77794961329299)
+[PASS] the autosave wrote the project file (user://test_save_reopen/01m917s0jm873k1rdxqw84ee4m.lothal)
+[PASS] the fresh app resumed the saved project on its own (user://test_save_reopen/01m917s0jm873k1rdxqw84ee4m.lothal)
+[PASS] drone class identical (five_inch)
+[PASS] parts identical ({ "frame": "frame_5in_freestyle", "motor": "motor_0802_19000kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "gps_masted_compact", "buzzer": "buzz_passive_pad", "mount": "" })
+[PASS] the fitted buzzer is still fitted after reopen (buzz_passive_pad)
+[PASS] the fitted GPS is still fitted after reopen (gps_masted_compact)
+[PASS] the reopened GPS sits at the 30 mm mast the builder set, centre of mass bit-identical (Vector3(0, -0.0045948, 0.0067702155))
+[PASS] the payload and its 20 mm aft seat are identical after reopen ({"fore_mm":-20.0,"kind":"payload_custom","mass_g":200.0,"size_mm":[60.0,50.0,40.0]})
+[PASS] the reopened payload still hangs 20 mm aft of the thrust centroid ()
+[PASS] frame document identical ()
+[PASS] tweaks identical ({"camera_tilt_deg":40.0,"mast_height_mm":30.0})
+[PASS] the chosen capacitor is still fitted after reopen, weighed identically (cap_680uf_35v)
+[PASS] harness overrides identical ({"capacitor_id":"cap_680uf_35v","main_lead_awg":12.0,"main_lead_length_mm":85.0})
+[PASS] readout figures bit-identical (610.9296296888456|1.3135843613233293|0.22905529735228392|0.0|70.66550947724784|114.77794961329299 vs 610.9296296888456|1.3135843613233293|0.22905529735228392|0.0|70.66550947724784|114.77794961329299)
+[PASS] a project file without the harness field loads with none ({  })
+[PASS] a harness block without a capacitor key opens with the pack's default capacitor ()
+[PASS] a payload block without the fore key loads at the default seat (centroid, shift 0) ({ "kind": "payload_custom", "mass_g": 200.0, "size_mm": [60.0, 50.0, 40.0] })
+[PASS] sub250_35: the saved project weighs the same through Project.to_build (sim, list): 241.54641152718 vs 241.54641152718 g (241.54641152718 vs 241.54641152718)
+[PASS] sub250_35: a drilled, saved and reopened frame weighs bit-identically (241.54641152718 vs 241.54641152718 g) (241.54641152718 vs 241.54641152718 { "ok": true, "reason": "" })
+[PASS] four_inch: the saved project weighs the same through Project.to_build (sim, list): 358.666935445611 vs 358.666935445611 g (358.666935445611 vs 358.666935445611)
+[PASS] four_inch: a drilled, saved and reopened frame weighs bit-identically (358.666935445611 vs 358.666935445611 g) (358.666935445611 vs 358.666935445611 { "ok": true, "reason": "" })
+[PASS] sub250_35 swapped to frame_4in_freestyle: the saved project weighs the same through Project.to_build (sim, list): 254.066935445611 vs 254.066935445611 g (254.066935445611 vs 254.066935445611)
+[PASS] sub250_35 swapped to frame_4in_freestyle: a drilled, saved and reopened frame weighs bit-identically (254.066935445611 vs 254.066935445611 g) (254.066935445611 vs 254.066935445611 { "ok": true, "reason": "" })
+[PASS] four_inch swapped to frame_35in_freestyle: the saved project weighs the same through Project.to_build (sim, list): 346.14641152718 vs 346.14641152718 g (346.14641152718 vs 346.14641152718)
+[PASS] four_inch swapped to frame_35in_freestyle: a drilled, saved and reopened frame weighs bit-identically (346.14641152718 vs 346.14641152718 g) (346.14641152718 vs 346.14641152718 { "ok": true, "reason": "" })
+[PASS] five_inch: the saved project weighs the same through Project.to_build (sim, list): 507.427043322404 vs 507.427043322404 g (507.427043322404 vs 507.427043322404)
+[PASS] five_inch: a drilled, saved and reopened frame weighs bit-identically (507.427043322404 vs 507.427043322404 g) (507.427043322404 vs 507.427043322404 { "ok": true, "reason": "" })
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:516)
+         [5] run (res://tests/test_save_reopen.gd:176)
+[time] motor designer | 4.7
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@11851", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] pack designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_tile (res://tests/test_pack_designer.gd:102)
+         [1] run (res://tests/test_pack_designer.gd:80)
+         [2] _run_suite (res://tests/run_tests.gd:394)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:516)
+         [5] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _misfits_shown (res://tests/test_pack_designer.gd:156)
+         [1] _test_tile (res://tests/test_pack_designer.gd:132)
+         [2] run (res://tests/test_pack_designer.gd:80)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_opens_valid (res://tests/test_pack_designer.gd:188)
+         [2] run (res://tests/test_pack_designer.gd:81)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_default_load (res://tests/test_pack_designer.gd:267)
+         [2] run (res://tests/test_pack_designer.gd:82)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_default_load (res://tests/test_pack_designer.gd:275)
+         [2] run (res://tests/test_pack_designer.gd:82)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_motor_picker (res://tests/test_pack_designer.gd:203)
+         [2] run (res://tests/test_pack_designer.gd:83)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_motor_picker (res://tests/test_pack_designer.gd:249)
+         [2] run (res://tests/test_pack_designer.gd:83)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_series_rederives (res://tests/test_pack_designer.gd:286)
+         [2] run (res://tests/test_pack_designer.gd:84)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_label (res://tests/test_pack_designer.gd:312)
+         [2] run (res://tests/test_pack_designer.gd:85)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_typed_fields (res://tests/test_pack_designer.gd:352)
+         [2] run (res://tests/test_pack_designer.gd:86)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_recharge (res://tests/test_pack_designer.gd:399)
+         [2] run (res://tests/test_pack_designer.gd:87)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_recharge (res://tests/test_pack_designer.gd:413)
+         [2] run (res://tests/test_pack_designer.gd:87)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_range (res://tests/test_pack_designer.gd:435)
+         [2] run (res://tests/test_pack_designer.gd:88)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:449)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:472)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:480)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_my_packs (res://tests/test_pack_designer.gd:491)
+         [2] run (res://tests/test_pack_designer.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_cell_voltage_and_knee (res://tests/test_pack_designer.gd:557)
+         [2] run (res://tests/test_pack_designer.gd:91)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_delete (res://tests/test_pack_designer.gd:586)
+         [2] run (res://tests/test_pack_designer.gd:92)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:516)
+         [6] run (res://tests/test_save_reopen.gd:176)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_modal (res://tests/test_pack_designer.gd:541)
+         [1] run (res://tests/test_pack_designer.gd:93)
+         [2] _run_suite (res://tests/run_tests.gd:394)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:516)
+         [5] run (res://tests/test_save_reopen.gd:176)
+[time] pack designer | 16.4
+[suite] pack designer
+[PASS] battery shelf ends with an AddPack tile and no other new button exists (named ["AddPack", "Back", "Cat_antenna", "Cat_battery", "Cat_buzzer", "Cat_camera", "Cat_esc", "Cat_flight_controller", "Cat_frame", "Cat_gps", "Cat_guard", "Cat_motor", "Cat_mount", "Cat_propeller", "Cat_receiver", "Cat_vtx", "Chip_cells_n1", "Chip_cells_n10", "Chip_cells_n12", "Chip_cells_n14", "Chip_cells_n2", "Chip_cells_n3", "Chip_cells_n4", "Chip_cells_n5", "Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "PayloadKind", "Plug", "Projects", "ShelfHeader", "mark_auw_g", "mark_flight_time_min", "mark_hover_throttle", "mark_thrust_to_weight", "mark_top_speed_kmh"] unnamed 22)
+[PASS] the AddPack tile comes right after the last battery card, and misfits shown or not (plain=true)
+[PASS] pressing the tile asks for the designer ()
+[PASS] no tile in any other category ()
+[PASS] pop-up opens on a valid 4S1P pack with a bench result (S4 P1 mah 1500.0 run 678.0 warn [])
+[PASS] the bench defaults to 'This drone' when a build is present (this_drone 7.97598205831234)
+[PASS] with no build the bench defaults to a steady 10 A (constant 10.0)
+[PASS] the Motor dropdown lists this drone's motors first, then every shelf motor (["This drone\'s motors", "0802 19000KV", "1103 8000KV"])
+[PASS] choosing a motor drives the Discharge run: the current is that motor's average flight draw on this drone (motor_u12ii_kv120 3.46)
+[PASS] a small and a big motor load the same pack differently, and the run time follows the load (18.1 A 298 s vs 3.5 A 1563 s)
+[PASS] This drone's motors puts the drone's own load back (7.98 vs 7.98)
+[PASS] with no drone the list has no 'This drone's motors' and a picked motor drives the run on the reference airframe (18.15 3.46)
+[PASS] changing S re-derives figures and reruns the bench (nominal 14.8 -> 22.2, count 1 -> 2)
+[PASS] changing P doubles capacity ()
+[PASS] set_wiring shows the new gauge and length in the controls (wire box shows 22 AWG)
+[PASS] figures carry the ideal / datasheet label (datasheet cell) ({ "nominal_v": "ideal / datasheet", "full_v": "ideal / datasheet", "empty_v": "ideal / datasheet", "mah": "ideal / datasheet", "wh": "ideal / datasheet", "mass_g": "estimate", "dims_mm": "ideal / datasheet", "cont_a": "ideal / datasheet", "burst_a": "ideal / datasheet", "internal_r_ohm": "ideal / datasheet" })
+[PASS] the burst figure is marked (est.) when the datasheet does not publish it (45 A steady   ·   100 A burst (est.))
+[PASS] an estimated resistance is marked (est.) too (54 mΩ (est.))
+[PASS] and is not marked for a published burst (35 A steady   ·   45 A burst)
+[PASS] a class-typical cell says typical, in the header and on every figure (Pack figures   ·   typical { "nominal_v": "typical", "full_v": "typical", "empty_v": "typical", "mah": "typical", "wh": "typical", "mass_g": "estimate", "dims_mm": "typical", "cont_a": "typical", "burst_a": "typical", "internal_r_ohm": "typical" })
+[PASS] no typed field can override derived figures (named cell) (typed ["NameField", "SeriesInput", "ParallelInput", "WireGaugeCustom", "LeadLength", "PlugAmps", "PlugMohm", "PlugMass", "DischargeAmps", "ChargeC"])
+[PASS] custom cell fields appear only for a custom cell, and are the only extra (["CustomMah", "CustomContA", "CustomBurstA", "CustomRmohm", "CustomMass", "CustomLength", "CustomWidth", "CustomThickness", "Customnominal_v", "Customfull_v", "Customempty_v", "SeriesInput", "ParallelInput", "WireGaugeCustom", "LeadLength", "PlugAmps", "PlugMohm", "PlugMass", "DischargeAmps", "ChargeC"])
+[PASS] custom cell fields are hidden until Custom cell is chosen ()
+[PASS] recharge sets stored used_mah to 0 (id custom_my_pack before 700.0 after 0.0)
+[PASS] recharge tab states the charge before: percent and mAh used (Charge: 38% (930 of 1500 mAh used) | Charge: 38% (930 of 1500 mAh used))
+[PASS] and 'Charged to 100% ✓' with a full bar after (Charged to 100% ✓)
+[PASS] the steppers keep 20S and 20P as set (14S/6P is the usual range, not a stop) (20S)
+[PASS] opening and editing a saved pack does not drain it (0.0)
+[PASS] a Discharge run on a saved pack leaves its stored used_mah at the run's end (run end 1500.0 stored 1500.0 file 1500.0)
+[PASS] and the bench says so (This test used the pack's charge)
+[PASS] the charge line then reads the drained state (Charge: 0% (1500 of 1500 mAh used))
+[PASS] the note clears on the next change ()
+[PASS] a new unsaved design is not drained and shows no note ({  })
+[PASS] a shelf preset's charge is drained by the run too (1300.0)
+[PASS] My packs lists presets and saved packs (24 rows)
+[PASS] a legacy pack shows its badge and Rebuild from cells (legacy (typed figures))
+[PASS] a legacy pack's figures cannot be edited until rebuilt ()
+[PASS] Rebuild from cells makes it a derived pack ()
+[PASS] a preset opens read-only: it cannot be saved over, only started from ()
+[PASS] Start from this makes an editable copy with no id yet ()
+[PASS] bench row shows the per-cell voltage under load (cell 4.16678622464112 v0 16.6671448985645 row 'Runs 11 min to empty   ·   22.6 Wh   ·   sags 0.1 V   ·   4.17 V/cell loaded')
+[PASS] capacity chart turns red past the knee at 20 % left (chart 1200.0 mah 1500.0)
+[PASS] charge left reads 100 % at the start and under 20 % at the end (start 100.0 end 0.0)
+[PASS] My packs delete asks first and removes nothing on the first press (pending 'custom_my_pack')
+[PASS] My packs delete removes the pack on confirm and persists it ()
+[PASS] My packs delete refuses a shelf preset ()
+[PASS] the Design Space opens the designer as a modal over itself ()
+[PASS] closing removes the pop-up ()
+[start] electronics parts
+[time] electronics parts | 0.4
+[suite] electronics parts
+[PASS] the reference build still weighs 507.5 g with the default components fitted (got 507.4807 g)
+[PASS] and its thrust-to-weight is still 8.13:1 (got 8.1310)
+[PASS] and it still hovers at 33.0% (got 33.0306%)
+[PASS] a fully-fitted build's electronics are the carved shares plus its harness, to the gram (66.480708466 g against 41.0 g of carved shares + 25.480708466 g of harness)
+[PASS] every default component weighs exactly the share carved out for it (4 carved categories checked)
+[PASS] omitting the camera takes off exactly the camera's own mass (507.4807 g -> 499.4807 g, a difference of 8.0000 g against the camera's 8.0 g)
+[PASS] and omitting a heavier camera takes off ITS mass, not the budgeted 8 g share (a 12.0 g camera against a 8.0 g share; removing it moved 12.0000 g)
+[PASS] each of the four is omittable, and each costs its own mass (4 carved categories checked)
+[PASS] a build with none of the four weighs its shares and harness less all four shares (45.4807 g of electronics against 41.0 + 25.4807 - 21.0 = 45.4807)
+[PASS] and the aircraft is lighter by exactly that, all the way through to all-up weight (507.5 g -> 486.4807 g, a difference of 21.0000 g)
+[PASS] what is left is the two stack boards and the harness, and nothing else (45.5 g = 8.0 FC + 12.0 ESC + 25.4807 harness)
+[PASS] and its centre of mass is back on the origin fore and aft (com (0.0, 0.010303, 0.0))
+[PASS] fitting a heavier-than-budget component costs exactly the excess, in all four categories (["camera +4.0 g", "vtx +14.0 g", "antenna +3.0 g", "receiver +3.0 g"])
+[PASS] the carved shares never exceed the electronics budget (41.0 g carved out of a 55.0 g budget)
+[PASS] and the budget remainder is what is left, never a number of its own (41.0 carved + 14.0 remaining = 55.0)
+[PASS] every component has a mount, the carved ones have shares and defaults, the added ones have neither (6 components: 4 carved, 2 added)
+[PASS] each of the four names a mount its frame actually offers (["camera_bay", "vtx_bay", "antenna_mount", "rx_bay", "gps_mount", "buzzer_mount"])
+[PASS] and each one's mass is exactly where that mount seats it (4 components checked against MountLayout)
+[PASS] taller standoffs move all four, because their bays are on the plates (gap 0.0150 -> 0.0303 m)
+[PASS] fitting the camera moves the centre of mass FORWARD (0.000666 m -> 0.000179 m (forward is -Z))
+[PASS] by the weighted mean of the aircraft and the camera, and by nothing else (got 0.000178825 m, predicted 0.000178824 m from an 8 g camera seated at z = -0.0302 m)
+[PASS] and it moves nothing sideways (com.x 0.000000000000 -> 0.000000000000)
+[PASS] a builder's own part is accepted in all four categories (4 records written to one document)
+[PASS] and it is loaded back into its own category and fitted to a build (4 of 4 fitted, load errors [])
+[PASS] a custom component comes out of the budget too, and costs only its excess (44 g of custom parts against a 21 g share gained 23.0000 g)
+[PASS] and a component with no dimensions is refused, naming all three fields (["specs.length_mm must be present and positive — without all three, the camera is weighed in the right place with a stand-in box, and nothing on screen says so", "specs.width_mm must be present and positive — without all three, the camera is weighed in the right place with a stand-in box, and nothing on screen says so", "specs.height_mm must be present and positive — without all three, the camera is weighed in the right place with a stand-in box, and nothing on screen says so"])
+[PASS] a whoop on an AIO, with no separate camera, VTX or receiver, is lighter by exactly their shares (79.9 g -> 60.9 g, a saving of 19.0 g)
+[PASS] and it is still about 2.7x too heavy, which this slice did not fix and does not hide (60.9 g against a real 22 g: 38.4 g of residual, of which 8 g is the flat wiring term and the rest is whoop-class catalog masses (the frame entry alone is 22 g against a real ~6 g))
+[PASS] the catalog's span moves the way unbundling says it should: lighter at the bottom, heavier at the top, unmoved in the middle (whoop 79.9 -> 60.9 g (66.9% hover -> 54.1%); reference 507.5 -> 507.5 g (exact); 10" 1251.2 -> 1266.2 g (21.0% hover -> 21.2%))
+[start] projects delete
+[time] projects delete | 0.0
+[suite] projects delete
+[PASS] every row has a ⋯ button (more=More:<Button#43259548145631>)
+[PASS] pressing ⋯ opens the menu and does not open the project (visible=true chosen=[])
+[PASS] the menu has Rename, a file-manager item and Delete (Rename / Show in Finder / Delete)
+[PASS] on macOS the item reads 'Show in Finder' (got 'Show in Finder')
+[PASS] on Windows the item reads 'Show in Explorer' (got 'Show in Explorer')
+[PASS] on Linux the item reads 'Show in file manager' (got 'Show in file manager')
+[PASS] on FreeBSD the item reads 'Show in file manager' (got 'Show in file manager')
+[PASS] macOS reveal runs `open -R <file>` on the build file (opened=[{ "kind": "execute", "program": "open", "args": ["-R", "/Users/ritwiksingh/.lothal-test-home.par.38052.2.5631/Library/Application Support/Godot/app_userdata/Lothal/test_projects_delete/01m917t5e3jyca9pwq5r3bnhpw.lothal"] }])
+[PASS] Windows reveal runs `explorer /select,<file>` with backslashes (opened=[{ "kind": "execute", "program": "explorer", "args": ["/select,\\Users\\ritwiksingh\\.lothal-test-home.par.38052.2.5631\\Library\\Application Support\\Godot\\app_userdata\\Lothal\\test_projects_delete\\01m917t5e3jyca9pwq5r3bnhpw.lothal"] }])
+[PASS] Linux reveal opens the file's folder (opened=[{ "kind": "shell_open", "path": "/Users/ritwiksingh/.lothal-test-home.par.38052.2.5631/Library/Application Support/Godot/app_userdata/Lothal/test_projects_delete" }])
+[PASS] revealing never opens the project (chosen=[])
+[PASS] Rename shows a dialog prefilled with the current name (visible=true text='Doomed')
+[PASS] an empty name is refused and the dialog stays visible (visible=true problem='A drone needs a name.' renamed=[] name='Doomed')
+[PASS] a valid name is written to the file, trimmed (name='Phoenix' renamed=[["user://test_projects_delete/01m917t5e3jyca9pwq5r3bnhpw.lothal", "Phoenix"]])
+[PASS] the dialog goes away after a good rename (visible=false)
+[PASS] the list refreshes: new name shown, old name gone (entries=2)
+[PASS] the file keeps its path, so a recents entry still points at it (exists=true)
+[PASS] renaming never opens the project (chosen=[])
+[PASS] menu Delete asks "Delete 'Phoenix'?" and touches nothing yet (visible=true text='Delete 'Phoenix'?' exists=true)
+[PASS] Cancel keeps the project, on disk and in the list (exists=true entries=2)
+[PASS] a confirm after Cancel deletes nothing (exists=true)
+[PASS] Delete moves it to the trash folder, not an unlink (original=false trash=true keeper=true)
+[PASS] after Delete the list, the count and the pager refresh (entries=1 range='1–1 of 1' gone=["user://test_projects_delete/01m917t5e3jyca9pwq5r3bnhpw.lothal"])
+[PASS] the project is never opened by deleting it (chosen=[])
+[PASS] the header carries the drawn Lothal mark, square, not the old text glyph (mark=LogoMark:<Control#43252115837428>)
+[PASS] dialog has an in-panel title and a collapsed native title bar (title_height=0)
+[PASS] dialog has an in-panel title and a collapsed native title bar (title_height=0)
+[start] design build sheet
+[time] design build sheet | 2.2
+[suite] design build sheet
+[PASS] the menu entry is live ()
+[PASS] the default file name is '<project> build sheet.md' (Untitled build sheet.md)
+[PASS] writing produces a file ()
+[PASS] a bad path degrades to false ()
+[PASS] the header names project, class, date and version ()
+[PASS] the Weight line is the readout's text (- Weight: 507.5 g)
+[PASS] Thrust : weight equals its Build method (8.13 : 1)
+[PASS] Hover equals its Build method (33.0 %)
+[PASS] Flight (est.) equals its Build method (9.0 min)
+[PASS] Top speed (est.) equals its Build method (108 km/h)
+[PASS] the current cap is the limiting component's ()
+[PASS] no row is derived by subtraction ()
+[PASS] the parts table's total is the Weight readout (**507.5 g**)
+[PASS] the printed rows sum to the Weight readout (print rounding only) (507.50 vs 507.48)
+[PASS] the rows' exact masses sum to all_up_weight_g (display rounding of the readout) (507.4807 vs 507.4807)
+[PASS] the rows include the split harness rows and no 'other' bucket on the default build (["motor + propeller", "frame", "battery", "flight controller", "esc", "camera", "vtx", "antenna", "receiver", "wiring", "connector", "capacitor", "sundries"])
+[PASS] each fitted part's mass is its catalog mass times its count ()
+[PASS] Source values are only catalog/custom/est. ()
+[PASS] the connector row names the harness's connector ()
+[PASS] the default strap is shown as unchosen inside the sundries row ()
+[PASS] mutation: a sheet without the connector row no longer sums to the Weight (504.481 vs 507.481)
+[PASS] the warnings listed are Build.warnings() exactly (13 vs 13)
+[PASS] a custom part's source reads 'custom' ()
+[PASS] a catalog part's source is not 'custom' ()
+[PASS] an unedited frame says so ()
+[PASS] the harness lines are the Harness's own ()
+[PASS] an edited frame reports its mass delta and flown mass ({ "ok": true, "reason": "" } { "part_id": "frame_5in_freestyle", "mass_g": 109.946334908472, "arm_mm": 110.0, "published_mass_g": 110.0, "drawn_delta_g": -0.05366509152786, "specs": { "plate_thickness_mm": 2.0 } })
+
+ALL 783 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 14 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 1445 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: 5965 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 251 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketSmallE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 14 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N26RendererEnvironmentStorage11EnvironmentE' were leaked at exit.
+ERROR: 70 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 18 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 239 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 45 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 488 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N17RendererSceneCull8ScenarioE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 1124 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

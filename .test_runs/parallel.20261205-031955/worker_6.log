@@ -1,0 +1,107 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] frame sheet io
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_frame_sheet_io.gd:22)
+         [1] _run_suite (res://tests/run_tests.gd:540)
+         [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_sheet_io.gd:23)
+       [2] _run_suite (res://tests/run_tests.gd:540)
+       [3] _init (res://tests/run_tests.gd:49)
+[time] frame sheet io | 3.7
+[suite] frame sheet io
+[PASS] export "Print sheet (SVG, 1:1)" writes a file that parses (26980 bytes)
+[PASS] export "Cut sheet (SVG, nested)" writes a file that parses (27303 bytes)
+[PASS] export "Cut file (DXF)" writes a file that parses (72372 bytes)
+[PASS] export "Assembly (STL)" writes a file that parses (990901 bytes)
+[PASS] export "Build sheet (HTML: parts, hardware, cost)" writes a file that parses (4916 bytes)
+[PASS] Printable parts writes one STL per part (5 files)
+[PASS] DXF import brings the exported outline back as plates (0 -> 6 (was 6))
+[PASS] SVG import brings the exported outline back as plates (0 -> 6 (was 6))
+[PASS] a file with no outline is refused, and nothing is added ()
+[start] custom frames
+WARNING: user://test_custom_frames_truncated.json is not valid JSON (line 0: Expected ']'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] read_from (res://src/lab/custom_parts.gd:258)
+         [2] load_from (res://src/lab/custom_frames.gd:81)
+         [3] _test_a_broken_document_is_no_custom_frames (res://tests/test_custom_frames.gd:137)
+         [4] run (res://tests/test_custom_frames.gd:16)
+         [5] _run_suite (res://tests/run_tests.gd:457)
+         [6] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_frames_not_an_object.json is not a JSON object; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:44)
+         [1] read_from (res://src/lab/custom_parts.gd:258)
+         [2] load_from (res://src/lab/custom_frames.gd:81)
+         [3] _test_a_broken_document_is_no_custom_frames (res://tests/test_custom_frames.gd:137)
+         [4] run (res://tests/test_custom_frames.gd:16)
+         [5] _run_suite (res://tests/run_tests.gd:457)
+         [6] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_frames_frames_not_an_array.json has no readable "frames" array; nothing you entered was loaded
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:267)
+         [1] load_from (res://src/lab/custom_frames.gd:81)
+         [2] _test_a_broken_document_is_no_custom_frames (res://tests/test_custom_frames.gd:137)
+         [3] run (res://tests/test_custom_frames.gd:16)
+         [4] _run_suite (res://tests/run_tests.gd:457)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_frames_entry_not_an_object.json: 1 record(s) refused: an entry in "frames" is not an object
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] load_from (res://src/lab/custom_frames.gd:81)
+         [2] _test_a_broken_document_is_no_custom_frames (res://tests/test_custom_frames.gd:137)
+         [3] run (res://tests/test_custom_frames.gd:16)
+         [4] _run_suite (res://tests/run_tests.gd:457)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_frames_collision.json: 1 record(s) refused: part_id "frame_5in_freestyle" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] load_from (res://src/lab/custom_frames.gd:81)
+         [2] _test_a_colliding_id_is_refused_and_the_catalog_survives (res://tests/test_custom_frames.gd:187)
+         [3] run (res://tests/test_custom_frames.gd:18)
+         [4] _run_suite (res://tests/run_tests.gd:457)
+         [5] _init (res://tests/run_tests.gd:49)
+[time] custom frames | 3.7
+[suite] custom frames
+[PASS] no shipped part claims the reserved custom_ prefix (186 parts loaded, 0 reserved-prefix offenders [])
+[PASS] _load_category refuses a custom_-prefixed entry without dropping its neighbours (impostor rejected: true, ordinary loaded: true, error named it: true (load_errors: ["res://tests/fixtures/frames_with_custom_id.json: custom_impostor claims the reserved \"custom_\" prefix, which only a builder\'s own parts may use"]))
+[PASS] the reference build is 507.5 g / 8.13 : 1 / 33.0% hover (AUW 507.48 g, TWR 8.13, hover 33.0%)
+[PASS] no file at all is zero custom frames and zero complaints (0 frames, 0 rejections)
+[PASS] every shape of broken document loads as no custom frames (4 cases, failures: [])
+[PASS] a frame with no defined geometry, no mass or no provenance is refused (5 cases, accepted-when-it-should-not-have: [])
+[PASS] an id that is not custom_-prefixed is refused, and the catalog entry is untouched (file refused=true, direct refused=true, catalog 5in freestyle still 110 g)
+[PASS] unknown top-level blocks and unknown record fields survive a save/load round trip (top-level kept=true, record field kept=true)
+[PASS] a custom frame's size_class matches a bucket the shipped catalog already uses (derived "5"", catalog buckets: ["65mm", "2.5\"", "3\"", "3.5\"", "5\"", "6\"", "7\"", "10\"", "4\"", "8\"", "harness", "30-32\""])
+[PASS] a defined custom frame does not move the reference build's 507.5 g / 8.13 / 33.0% (merged sees it=true, 22 shipped vs 23 merged frames, AUW 507.48 g, TWR 8.13, hover 33.0%)
+[PASS] a 350 mm custom frame draws 350 mm arms and carries (350/110)^2 the motor roll inertia (arm tip 0.3500 m (want 0.3500), motor roll inertia ratio 10.072 (want 10.124))
+[PASS] the largest arm Lab frames for includes a custom frame bigger than the catalog's biggest (largest arm 0.600 m without the custom frame, 0.750 m with it)
+[PASS] a custom-frame build carries the provenance warning; the reference build does not (custom warning=true, reference warning=false, quotes source=true)
+[PASS] a 900 mm 40 g frame still produces a flyable build, and says all three things about itself (flies=true, arm=true, mass=true, prop overlap=true)
+[PASS] a build where the electronics dominate says so, names LTHL-11, and does not call the wiring flat while a harness warning names its gauge (whoop AUW=79.9 g (want 79.9), TWR=2.56 (want 1.40), hover=66.9% (want 80.2), warns=true (68.8% of AUW), reference warns=false (10.8% of AUW), calls the wiring flat=false, harness warnings naming a gauge=["harness_ampacity (26 AWG)", "harness_ampacity (28 AWG)"])
+[PASS] the header table's 10" long-range row is a real build, not an unchecked figure (AUW=1251.24 g (row says 1251.2), TWR=12.568 (row says 12.57), hover=21.00% (row says 21.0))
+[PASS] the header table's 65 mm whoop row is a real build, not an unchecked figure (build AUW=79.92 g, TWR=2.563, hover=66.91% against the row's 79.9 / 2.56 / 66.9)
+[PASS] a rail row says a custom frame is custom, and a catalog row says nothing extra (custom row "Shed 5  (custom)", catalog row "5" Freestyle")
+[PASS] the frame panel has a provenance row that separates a custom frame from a catalog one (custom "Custom (yours, unchecked)", catalog "Catalog")
+[PASS] the dialog saves a good frame and hands back words for the two it must refuse (accepted=[], on disk=true, refusals 1 (names source=true) / 1 (names arm_mm=true), 1 frames in the file)
+
+ALL 29 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

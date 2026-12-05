@@ -1,0 +1,104 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] mcp reads
+DBGTRACK { "speed_mps": 0.29589468240738, "t": 0.1, "x": 18.0, "y": 2.51421999931335, "z": -6.99574947357178 }
+DBGTRACK { "speed_mps": 7.50017690658569, "t": 2.1, "x": 17.9918060302734, "y": 2.62022376060486, "z": 1.00299024581909 }
+DBGTRACK { "speed_mps": 6.72338151931763, "t": 4.1, "x": 11.7603712081909, "y": 3.8599681854248, "z": 13.7040395736694 }
+DBGTRACK { "speed_mps": 6.78176879882812, "t": 6.1, "x": -0.72251605987549, "y": 2.44301176071167, "z": 17.4485816955566 }
+DBGTRACK { "speed_mps": 6.56844902038574, "t": 8.1, "x": -12.908802986145, "y": 3.8217613697052, "z": 11.5338115692139 }
+DBGTRACK { "speed_mps": 7.06113910675049, "t": 10.1, "x": -17.1206703186035, "y": 2.50908589363098, "z": -1.02235448360443 }
+DBGTRACK { "speed_mps": 6.77175712585449, "t": 12.1, "x": -10.9103708267212, "y": 3.82544422149658, "z": -13.4633026123047 }
+DBGTRACK { "speed_mps": 7.47639608383179, "t": 14.1, "x": 2.06480860710144, "y": 2.61325669288635, "z": -17.0731334686279 }
+DBGTRACK { "speed_mps": 6.88063716888428, "t": 16.1, "x": 14.1653890609741, "y": 3.78896236419678, "z": -10.1397075653076 }
+DBGTRACK { "speed_mps": 7.72826337814331, "t": 18.1, "x": 16.8964595794678, "y": 2.74180579185486, "z": 3.20099949836731 }
+DBGTRACK { "speed_mps": 6.96517992019653, "t": 20.1, "x": 9.26804733276367, "y": 3.6872980594635, "z": 14.8321685791016 }
+DBGTRACK { "speed_mps": 7.77063703536987, "t": 22.1, "x": -4.41658115386963, "y": 2.88980007171631, "z": 16.6189422607422 }
+DBGTRACK { "speed_mps": 7.00223541259766, "t": 24.1, "x": -15.4272565841675, "y": 3.56249332427979, "z": 8.35229873657227 }
+DBGTRACK { "speed_mps": 7.64594602584839, "t": 26.1, "x": -16.2554397583008, "y": 3.04797124862671, "z": -5.52700614929199 }
+DBGTRACK { "speed_mps": 7.01722431182861, "t": 28.1, "x": -7.42719411849976, "y": 3.43201065063477, "z": -15.8769807815552 }
+DBGTRACK { "speed_mps": 7.48512411117554, "t": 30.1, "x": 6.54505634307861, "y": 3.19289970397949, "z": -15.8297109603882 }
+DBGTRACK { "speed_mps": 7.03507328033447, "t": 32.1, "x": 16.2441387176514, "y": 3.28948259353638, "z": -6.45200347900391 }
+DBGTRACK { "speed_mps": 7.3108606338501, "t": 34.1, "x": 15.348934173584, "y": 3.32960510253906, "z": 7.55511808395386 }
+DBGTRACK { "speed_mps": 7.03888130187988, "t": 36.1, "x": 5.42372369766235, "y": 3.13608694076538, "z": 16.5398197174072 }
+DBGTRACK { "speed_mps": 7.13668727874756, "t": 38.1, "x": -8.5192928314209, "y": 3.45362186431885, "z": 14.8217267990112 }
+DBGGATES [(18.0, 2.5, 0.0), (12.72792, 4.0, 12.72792), (0.0, 2.5, 18.0), (-12.72792, 4.0, 12.72792), (-18.0, 2.5, 0.0), (-12.72792, 4.0, -12.72792), (-0.0, 2.5, -18.0), (12.72792, 4.0, -12.72792)]
+[time] mcp reads | 11.1
+[suite] mcp reads
+[PASS] room design == OpCtx.results_for (MCP {"auw_g":507.480708465516,"builds":true,"can_hover":true,"flies":true,"flight_time_min":9.02710154982905,"hover_throttle":0.330306057920656,"hud_lines":["motor limits you to 98% throttle","spare thrust = 7.1× its own weight","hovers at 33% 
+UI  {"auw_g":507.480708465516,"builds":true,"can_hover":true,"flies":true,"flight_time_min":9.02710154982905,"hover_throttle":0.330306057920656,"hud_lines":["motor limits you to 98% throttle","spare thrust = 7.1× its own weight","hovers at 33% )
+[PASS] room airframe rows == SectionRows.rows (MCP {"v":[{"choice":"5\" · 220 mm","id":"frame","line3":"110 g","number":"110 g","status":"ok"},{"choice":"carbon fibre 3K","id":"arms","line3":"~180 Hz 1st mode","number":"~180 Hz 1st mode","status":"ok"},{"choice":"","id":"hardware","line3":"
+UI  {"v":[{"choice":"5\" · 220 mm","id":"frame","line3":"110 g","number":"110 g","status":"ok"},{"choice":"carbon fibre 3K","id":"arms","line3":"~180 Hz 1st mode","number":"~180 Hz 1st mode","status":"ok"},{"choice":"","id":"hardware","line3":")
+[PASS] room propulsion rows == SectionRows.rows (MCP {"v":[{"choice":"2207 · 1960 KV","id":"motors","line3":"⚠ motor limits you to 98% throttle","number":"846 g max each on this pack","status":"warn"},{"choice":"5 × 4.3 × 3","id":"propellers","line3":"hover 33%","number":"hover 33%","status":
+UI  {"v":[{"choice":"2207 · 1960 KV","id":"motors","line3":"⚠ motor limits you to 98% throttle","number":"846 g max each on this pack","status":"warn"},{"choice":"5 × 4.3 × 3","id":"propellers","line3":"hover 33%","number":"hover 33%","status":)
+[PASS] room power rows == SectionRows.rows (MCP {"v":[{"choice":"4S 1500 mAh","id":"battery","line3":"~9:02 flight","number":"~9:02 flight","status":"ok"},{"choice":"4-in-1 45 A","id":"esc","line3":"41% headroom","number":"41% headroom","status":"ok"},{"choice":"14 AWG · XT60 pair","id":
+UI  {"v":[{"choice":"4S 1500 mAh","id":"battery","line3":"~9:02 flight","number":"~9:02 flight","status":"ok"},{"choice":"4-in-1 45 A","id":"esc","line3":"41% headroom","number":"41% headroom","status":"ok"},{"choice":"14 AWG · XT60 pair","id":)
+[PASS] room control rows == SectionRows.rows (MCP {"v":[{"choice":"F405 · 30.5x30.5","id":"fc","line3":"2 of ~4–5 UARTs used","number":"2 of ~4–5 UARTs used","status":"ok"},{"choice":"ExpressLRS 2.4 GHz","id":"receiver","line3":"","number":"","status":"ok"},{"choice":"derived","id":"tune",
+UI  {"v":[{"choice":"F405 · 30.5x30.5","id":"fc","line3":"2 of ~4–5 UARTs used","number":"2 of ~4–5 UARTs used","status":"ok"},{"choice":"ExpressLRS 2.4 GHz","id":"receiver","line3":"","number":"","status":"ok"},{"choice":"derived","id":"tune",)
+[PASS] room video rows == SectionRows.rows (MCP {"v":[{"choice":"Micro analog (19 mm) · 25° up","id":"camera","line3":"","number":"","status":"ok"},{"choice":"400 mW analog (20x20)","id":"vtx","line3":"11.0 g with antenna","number":"11.0 g with antenna","status":"ok"}]}
+UI  {"v":[{"choice":"Micro analog (19 mm) · 25° up","id":"camera","line3":"","number":"","status":"ok"},{"choice":"400 mW analog (20x20)","id":"vtx","line3":"11.0 g with antenna","number":"11.0 g with antenna","status":"ok"}]})
+[PASS] room printed rows == SectionRows.rows (MCP {"v":[{"choice":"TPU 95A","id":"printed:arm_guard","line3":"~1.5 g each · print 4","number":"~1.5 g each · print 4","status":"ok"},{"choice":"TPU 95A","id":"printed:camera_mount","line3":"~1.1 g each · print 2","number":"~1.1 g each · print
+UI  {"v":[{"choice":"TPU 95A","id":"printed:arm_guard","line3":"~1.5 g each · print 4","number":"~1.5 g each · print 4","status":"ok"},{"choice":"TPU 95A","id":"printed:camera_mount","line3":"~1.1 g each · print 2","number":"~1.1 g each · print)
+[PASS] room print rows == SectionRows.rows (MCP {"v":[{"choice":"TPU 95A","id":"printed:arm_guard","line3":"~1.5 g each · print 4","number":"~1.5 g each · print 4","status":"ok"},{"choice":"TPU 95A","id":"printed:camera_mount","line3":"~1.1 g each · print 2","number":"~1.1 g each · print
+UI  {"v":[{"choice":"TPU 95A","id":"printed:arm_guard","line3":"~1.5 g each · print 4","number":"~1.5 g each · print 4","status":"ok"},{"choice":"TPU 95A","id":"printed:camera_mount","line3":"~1.1 g each · print 2","number":"~1.1 g each · print)
+[PASS] room config rows == SectionRows.rows (MCP {"v":[{"choice":"props out","id":"motor_direction","line3":"✓ yaw torques cancel","number":"✓ yaw torques cancel","status":"ok"},{"choice":"RX · VTX","id":"ports","line3":"✓ 2 of ~4–5 UARTs used","number":"✓ 2 of ~4–5 UARTs used","status":"
+UI  {"v":[{"choice":"props out","id":"motor_direction","line3":"✓ yaw torques cancel","number":"✓ yaw torques cancel","status":"ok"},{"choice":"RX · VTX","id":"ports","line3":"✓ 2 of ~4–5 UARTs used","number":"✓ 2 of ~4–5 UARTs used","status":")
+[PASS] room ground_kit rows == SectionRows.rows (MCP {"v":[{"choice":"","id":"radio","line3":"","number":"","status":"soon"},{"choice":"","id":"goggles","line3":"","number":"","status":"soon"},{"choice":"","id":"charger","line3":"","number":"","status":"soon"},{"choice":"","id":"tools","line3
+UI  {"v":[{"choice":"","id":"radio","line3":"","number":"","status":"soon"},{"choice":"","id":"goggles","line3":"","number":"","status":"soon"},{"choice":"","id":"charger","line3":"","number":"","status":"soon"},{"choice":"","id":"tools","line3)
+[PASS] room field rows == SectionRows.rows (MCP {"v":[{"choice":"","id":"site","line3":"0 m · ~1.22 kg/m³","number":"0 m · ~1.22 kg/m³","status":"ok"},{"choice":"","id":"course","line3":"8 gates · 111 m gate to gate","number":"8 gates · 111 m gate to gate","status":"ok"},{"choice":"","id
+UI  {"v":[{"choice":"","id":"site","line3":"0 m · ~1.22 kg/m³","number":"0 m · ~1.22 kg/m³","status":"ok"},{"choice":"","id":"course","line3":"8 gates · 111 m gate to gate","number":"8 gates · 111 m gate to gate","status":"ok"},{"choice":"","id)
+[PASS] room propulsion figures == PropulsionFigures (MCP {"v":845.925959907771}
+UI  {"v":845.925959907771})
+[PASS] room power draw == HarnessChecks.draw (MCP {"v":{"open_circuit_v":16.8,"peak_a":105.347482246746,"sustained_a":7.97598205831234,"terminal_v":15.2197877662988,"throttle":0.982279579592469}}
+UI  {"v":{"open_circuit_v":16.8,"peak_a":105.347482246746,"sustained_a":7.97598205831234,"terminal_v":15.2197877662988,"throttle":0.982279579592469}})
+[PASS] room fit tweaks == the session's (MCP {"v":{}}
+UI  {"v":{}})
+[PASS] room harness draw == HarnessChecks.draw (MCP {"v":{"open_circuit_v":16.8,"peak_a":105.347482246746,"sustained_a":7.97598205831234,"terminal_v":15.2197877662988,"throttle":0.982279579592469}}
+UI  {"v":{"open_circuit_v":16.8,"peak_a":105.347482246746,"sustained_a":7.97598205831234,"terminal_v":15.2197877662988,"throttle":0.982279579592469}})
+[PASS] warnings by room: every warning is in exactly one room (10) (10 grouped of 10)
+[PASS] print divergence == PrintedDivergence.check (MCP {"v":[]}
+UI  {"v":[]})
+[PASS] sheet build == DesignBuildSheet.compose (MCP {"text":"# Build sheet — Parity quad\n\n- Class: \n- Date: 2026-01-01\n- Lothal version: 0.5.0\n\n## Parts\n\n| Category | Part | Qty | Mass | Source |\n|---|---|---|---|---|\n| motor + propeller | 2207 1960KV + 5x4.3x3 | 4 | 146.0 g | cata
+UI  {"text":"# Build sheet — Parity quad\n\n- Class: \n- Date: 2026-01-01\n- Lothal version: 0.5.0\n\n## Parts\n\n| Category | Part | Qty | Mass | Source |\n|---|---|---|---|---|\n| motor + propeller | 2207 1960KV + 5x4.3x3 | 4 | 146.0 g | cata)
+[PASS] sheet config == ConfigSheet.to_markdown (MCP {"text":"# Config sheet — Parity quad\n\nWritten: 2026-01-01. Project schema 1.5.\n\nLothal has not run any of these settings. This is a list to work through with a USB cable in your hand and your Configurator open: it is what to set and wh
+UI  {"text":"# Config sheet — Parity quad\n\nWritten: 2026-01-01. Project schema 1.5.\n\nLothal has not run any of these settings. This is a list to work through with a USB cable in your hand and your Configurator open: it is what to set and wh)
+[PASS] sheet parts == DesignBuildSheet.part_rows (MCP {"v":[{"category":"motor + propeller","mass_g":146.0,"name":"2207 1960KV + 5x4.3x3","qty":4.0,"source":"catalog"},{"category":"frame","mass_g":110.0,"name":"5\" Freestyle","qty":1.0,"source":"catalog"},{"category":"battery","mass_g":185.0,"
+UI  {"v":[{"category":"motor + propeller","mass_g":146.0,"name":"2207 1960KV + 5x4.3x3","qty":4.0,"source":"catalog"},{"category":"frame","mass_g":110.0,"name":"5\" Freestyle","qty":1.0,"source":"catalog"},{"category":"battery","mass_g":185.0,")
+[PASS] sheet prop == export_prop_specs file (MCP PROP MAKING SHEET: Parity prop
+Figures are ideal / model, not measured.
+
+Size: 1)
+[PASS] sheet motor == export_motor_specs file (MCP MOTOR BUILD SHEET: Reads motor
+Figures are ideal / model, not measured.
+
+MOTOR T)
+[PASS] sheet pack == export_pack_specs file (MCP PACK BUILD SHEET: Reads pack
+Figures are ideal / datasheet, not measured.
+
+CELLS)
+[PASS] curves thrust == PropulsionFigures.thrust_curve_each_g (MCP {"v":[[0.0,0.0],[0.0818566307425499,8.30540657043457],[0.1637132614851,32.5737113952637],[0.24556989967823,71.7821655273438],[0.3274265229702,124.771301269531],[0.40928316116333,190.187896728516],[0.491139799356461,266.463317871094],[0.5729
+UI  {"v":[[0.0,0.0],[0.0818566307425499,8.30540657043457],[0.1637132614851,32.5737113952637],[0.24556989967823,71.7821655273438],[0.3274265229702,124.771301269531],[0.40928316116333,190.187896728516],[0.491139799356461,266.463317871094],[0.5729)
+[PASS] curves blade_aero == BladeAero.analyse (MCP {"v":{"capped_to_r_frac":0.55,"disc_area_m2":0.00129717114648959,"figure_of_merit":0.419678242693671,"grams_per_watt":9.48501972736478,"power_w":0.695535868929181,"refused":false,"residual":0.00000477885595011,"stall_fraction":0.5,"stations
+UI  {"v":{"capped_to_r_frac":0.55,"disc_area_m2":0.00129717114648959,"figure_of_merit":0.419678242693671,"grams_per_watt":9.48501972736478,"power_w":0.695535868929181,"refused":false,"residual":0.00000477885595011,"stall_fraction":0.5,"stations)
+[PASS] curves prop_tunnel == PropTunnel.sweep (MCP {"end":"zero_thrust","end_reason":"Curve ends here: thrust reaches zero.","j0":0.830437850952149,"points":[{"angle_deg":30.0,"flag":"","j":0.0,"mu_edge":0.0,"ok":true,"power_w":0.707110626199047,"thrust_n":0.0646961512813162,"tip_mach":0.12
+UI  {"end":"zero_thrust","end_reason":"Curve ends here: thrust reaches zero.","j0":0.830437850952149,"points":[{"angle_deg":30.0,"flag":"","j":0.0,"mu_edge":0.0,"ok":true,"power_w":0.707110626199047,"thrust_n":0.0646961512813162,"tip_mach":0.12)
+[PASS] curves motor_map == MotorBench.run (MCP {"can_hover":true,"current_a":[0.0,0.00818546134960823,0.0463292936184395,0.134319837142543,0.291387729152083,0.536093074867011,0.886299955351221,1.35914034788862,1.97096948761776,2.73731467684936,3.67281953650771,4.79118568002254,6.1051137
+UI  {"can_hover":true,"current_a":[0.0,0.00818546134960823,0.0463292936184395,0.134319837142543,0.291387729152083,0.536093074867011,0.886299955351221,1.35914034788862,1.97096948761776,2.73731467684936,3.67281953650771,4.79118568002254,6.1051137)
+[PASS] curves pack_discharge == PackBench.discharge (MCP {"cell_temp_c":[25.0,25.0634920634921,25.1268430335097,25.190053223594,25.2531229465892,25.3160525146444,25.378842239215,25.4414924310643,25.5040034002652,25.5663754562011,25.6286089075682,25.6907040623768,25.7526612279525,25.814480710938,2
+UI  {"cell_temp_c":[25.0,25.0634920634921,25.1268430335097,25.190053223594,25.2531229465892,25.3160525146444,25.378842239215,25.4414924310643,25.5040034002652,25.5663754562011,25.6286089075682,25.6907040623768,25.7526612279525,25.814480710938,2)
+[PASS] flight log row + header == FlightLogLibrary (MCP {"v":[{"aircraft":"frame/motor/prop/…","duration_s":12.5,"readable":true,"warn":false,"when":"2026-01-01  00:00"},{"aircraft":{"fingerprint":"frame/motor/prop/esc/fc/battery"},"discontinuities":0.0,"duration_s":12.5}]}
+UI  {"v":[{"aircraft":"frame/motor/prop/…","duration_s":12.5,"readable":true,"warn":false,"when":"2026-01-01  00:00"},{"aircraft":{"fingerprint":"frame/motor/prop/esc/fc/battery"},"discontinuities":0.0,"duration_s":12.5}]})
+[PASS] flight log series == LogViews.channels (MCP {"v":[true,1.0,""]}
+UI  {"v":[true,1.0,""]})
+[PASS] flight log: an unknown id is refused ()
+[PASS] run_sim: deterministic (same args twice, identical) (MCP {"best_lap_s":13.7180000000013,"best_lap_text":"0:13.72","course":"default_circuit","crash_s":-1.0,"crashed":false,"distance_m":275.781834601776,"ended":"time","final_position":[-16.6222343444824,3.0851354598999,5.07202672958374],"final_vba
+UI  {"best_lap_s":13.7180000000013,"best_lap_text":"0:13.72","course":"default_circuit","crash_s":-1.0,"crashed":false,"distance_m":275.781834601776,"ended":"time","final_position":[-16.6222343444824,3.0851354598999,5.07202672958374],"final_vba)
+[PASS] run_sim: the autopilot takes gates and the lap table matches (20.0 gates, 2.0 laps) ({"best_lap_s":13.7180000000013,"best_lap_text":"0:13.72","course":"default_circuit","crash_s":-1.0,"crashed":false,"distance_m":275.781834601776,"ended":"time","final_position":[-16.6222343444824,3.0851354598999,5.07202672958374],"final_vbat":16.4976676414852,"gates":8.0,"gates_passed":20.0,"laps":[)
+[PASS] run_sim: MCP == SimRun.run called directly (gates, laps, final position) (20 vs 20.0)
+[PASS] run_sim: sim time is bounded (5000 s asked, 60.0 s flown) ()
+[PASS] run_sim: a stick script changes the flight (distance 31.0485833735365 vs hover 0.11275476541664) ()
+[PASS] run_sim: a bad pilot is refused ()
+[PASS] get_room_results: an unknown room is refused with the known ones ()
+
+ALL 38 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

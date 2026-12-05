@@ -1,0 +1,58 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] motor pickers
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_motor_pickers.gd:71)
+         [1] _run_suite (res://tests/run_tests.gd:374)
+         [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _round_trip (res://tests/test_motor_pickers.gd:289)
+         [1] run (res://tests/test_motor_pickers.gd:241)
+         [2] _run_suite (res://tests/run_tests.gd:374)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] motor pickers | 3.8
+[suite] motor pickers
+[PASS] the bench opens with one row of two dropdowns, Pack and Prop ()
+[PASS] Pack lists this drone's pack first, shelf packs, then designed packs, and ends with Design a pack… (["This drone\'s pack", "1S 300mAh 30C", "1S 550mAh 40C", "2S 300mAh 75C", "2S 450mAh 75C", "3S 650mAh 75C", "4S 650mAh 95C", "4S 1300mAh 95C", "5S 1200mAh 100C", "6S 1100mAh 120C", "6S 1300mAh 100C", "4S 3000mAh Li-ion", "6S 4000mAh Li-ion", "6S 5600mAh 95C", "Mapper 4S 5000mAh LiPo", "Mapper 4S 10000mAh Li-ion", "Mapper 4S3P 15000mAh Li-ion", "Mapper 4S4P 20000mAh Li-ion", "Mapper 4S5P 25000mAh Li-ion", "Mapper 6S2P 10000mAh Li-ion", "Mapper 6S3P 15000mAh Li-ion", "12S 32000mAh (2x16Ah parallel)", "Weak pack", "Design a pack…"])
+[PASS] Prop lists shelf props and blade-generator props (["1.6x1.2x4", "2.5x2.5x4", "3x3x3", "3.5x2.8x3", "5x4.3x2", "5x4.3x3", "5x4.5x3", "5x4.6x3", "5x4.8x3", "5x5.0x2", "Nazgul F5 5.1x3.5x3", "HQProp Ethix S5 5x4x3", "Gemfan Vannystyle 5136-3", "6x4.0x2", "6x4.5x3", "7x3.5x2", "7x4x3", "8x4.5x3", "10x5.0x2", "4x2.5x3", "Mapper prop 9.4x5.3 (9453F-like)", "30x10.5x2", "Hobbywing MFP 30x11", "T-Motor G30x10.5 carbon prop", "T-Motor G32x11 carbon prop", "T-Motor HEP-L 36x12 carbon prop", "T-Motor G40x13.1 carbon prop", "Blade generator prop"])
+[PASS] choosing a pack reruns the bench and figures at once (result line, run and derive count change) (100% for 15 s  ·  121 °C  ·  pack sags from 16.8 to 14.1 V at 110 A -> 100% for 15 s  ·  89 °C  ·  pack sags from 16.8 to 12.4 V at 84 A)
+[PASS] a weaker (3x resistance) pack lowers punch-out rpm and pack voltage (rpm 22061 vs 24895)
+[PASS] choosing a prop reruns the bench and figures at once and loads the motor differently (100% for 15 s  ·  89 °C  ·  pack sags from 16.8 to 12.4 V at 84 A -> 100% for 15 s  ·  102 °C  ·  pack sags from 16.8 to 11.5 V at 102 A)
+[PASS] the middle view draws the picked prop (7x4x3 vs 6x4x2: radius, blades) and the caption names it (Shown with a 7x4x3 prop | Shown with a 6x4.0x2 prop | 0.0889 0.0762)
+[PASS] Compare with… lists None first, then the shelf motors, with no line yet drawn (["None", "0802 19000KV", "1103 8000KV"])
+[PASS] choosing a motor draws two lines on the sweep (this one and the other, same pack and prop) with a two-item legend ([{ "name": "2207 1960KV", "color": (0.96, 0.96, 0.96, 1.0) }, { "name": "SpeedX GR2306 2450KV", "color": (0.62, 0.64, 0.68, 1.0) }])
+[PASS] the other line is that motor's own sweep on the same pack and prop, and it differs from this motor's ()
+[PASS] compare flies a shelf motor's exact record (Kv, Rm, Io, mass), not the nearest grid design ( motor_1507_3600kv: shown 5023.5 record 5023.5 grid 4076.3; motor_f60proii_2207_1750kv: shown 3165.5 record 3165.5 grid 3216.6;)
+[PASS] swapping the pack reruns both lines on the new pack ()
+[PASS] the other tabs stay single-line and hide the compare row (compare is the sweep's) ()
+[PASS] the compare dropdown sits in its own row, shown on the sweep tab only ()
+[PASS] choosing None puts the single line back ()
+[PASS] This drone's pack goes back to the drone's own (the first run's result returns) ()
+[PASS] Limited by: pack current on the drone's pack, pack current on a small pack, prop load with a big stator, motor heat when the winding burns out (pack pack prop Limited by: motor heat, burns out in 12.5 s.)
+[PASS] the line is one short sentence beginning 'Limited by:' and shows on screen under the chart (Limited by: pack current, 110 A of 112 A.)
+[PASS] a pack that is over its rating says so with the numbers (Limited by: pack current, 106 A of 62 A.)
+[PASS] choosing Design a pack… asks the host to open the pack designer (once) and keeps the old pack shown ([1])
+[PASS] select_pack puts a returning pack on the bench (custom_weak_pack)
+[PASS] the designer's theme has no blue left (selected tab, chips, focus, menu highlight) ()
+[PASS] a selected tab reads as ink, not a hue ((0.93, 0.93, 0.93, 1.0))
+[PASS] chart lines are ink; the only colour any of them takes is the warning amber ()
+[PASS] a line a warning is about turns amber (0802 punch-out heat) (["Winding burns out after 0.4 s", "Over current rating: 39 A vs 8 A", "Prop too big: 5% of no-load rpm"])
+[PASS] Design a pack… opens the pack designer over the Design Space ()
+[PASS] the pack saves (custom_round_trip_pack)
+[PASS] back on the motor designer the new pack is in the list, selected, and the bench runs on it (custom_round_trip_pack)
+[PASS] the motor designer's own catalog knows the new pack (the bench really ran on it) ()
+
+ALL 29 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

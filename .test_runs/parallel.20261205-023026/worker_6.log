@@ -1,0 +1,807 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] motor designer | 7.6
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@407", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] motor pickers
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_motor_pickers.gd:71)
+         [1] _run_suite (res://tests/run_tests.gd:374)
+         [2] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _round_trip (res://tests/test_motor_pickers.gd:289)
+         [1] run (res://tests/test_motor_pickers.gd:241)
+         [2] _run_suite (res://tests/run_tests.gd:374)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] motor pickers | 2.8
+[suite] motor pickers
+[PASS] the bench opens with one row of two dropdowns, Pack and Prop ()
+[PASS] Pack lists this drone's pack first, shelf packs, then designed packs, and ends with Design a pack… (["This drone\'s pack", "1S 300mAh 30C", "1S 550mAh 40C", "2S 300mAh 75C", "2S 450mAh 75C", "3S 650mAh 75C", "4S 650mAh 95C", "4S 1300mAh 95C", "5S 1200mAh 100C", "6S 1100mAh 120C", "6S 1300mAh 100C", "4S 3000mAh Li-ion", "6S 4000mAh Li-ion", "6S 5600mAh 95C", "Mapper 4S 5000mAh LiPo", "Mapper 4S 10000mAh Li-ion", "Mapper 4S3P 15000mAh Li-ion", "Mapper 4S4P 20000mAh Li-ion", "Mapper 4S5P 25000mAh Li-ion", "Mapper 6S2P 10000mAh Li-ion", "Mapper 6S3P 15000mAh Li-ion", "12S 32000mAh (2x16Ah parallel)", "Weak pack", "Design a pack…"])
+[PASS] Prop lists shelf props and blade-generator props (["1.6x1.2x4", "2.5x2.5x4", "3x3x3", "3.5x2.8x3", "5x4.3x2", "5x4.3x3", "5x4.5x3", "5x4.6x3", "5x4.8x3", "5x5.0x2", "Nazgul F5 5.1x3.5x3", "HQProp Ethix S5 5x4x3", "Gemfan Vannystyle 5136-3", "6x4.0x2", "6x4.5x3", "7x3.5x2", "7x4x3", "8x4.5x3", "10x5.0x2", "4x2.5x3", "Mapper prop 9.4x5.3 (9453F-like)", "30x10.5x2", "Hobbywing MFP 30x11", "T-Motor G30x10.5 carbon prop", "T-Motor G32x11 carbon prop", "T-Motor HEP-L 36x12 carbon prop", "T-Motor G40x13.1 carbon prop", "Blade generator prop"])
+[PASS] choosing a pack reruns the bench and figures at once (result line, run and derive count change) (100% for 15 s  ·  121 °C  ·  pack sags from 16.8 to 14.1 V at 110 A -> 100% for 15 s  ·  89 °C  ·  pack sags from 16.8 to 12.4 V at 84 A)
+[PASS] a weaker (3x resistance) pack lowers punch-out rpm and pack voltage (rpm 22061 vs 24895)
+[PASS] choosing a prop reruns the bench and figures at once and loads the motor differently (100% for 15 s  ·  89 °C  ·  pack sags from 16.8 to 12.4 V at 84 A -> 100% for 15 s  ·  102 °C  ·  pack sags from 16.8 to 11.5 V at 102 A)
+[PASS] the middle view draws the picked prop (7x4x3 vs 6x4x2: radius, blades) and the caption names it (Shown with a 7x4x3 prop | Shown with a 6x4.0x2 prop | 0.0889 0.0762)
+[PASS] Compare with… lists None first, then the shelf motors, with no line yet drawn (["None", "0802 19000KV", "1103 8000KV"])
+[PASS] choosing a motor draws two lines on the sweep (this one and the other, same pack and prop) with a two-item legend ([{ "name": "2207 1960KV", "color": (0.96, 0.96, 0.96, 1.0) }, { "name": "SpeedX GR2306 2450KV", "color": (0.62, 0.64, 0.68, 1.0) }])
+[PASS] the other line is that motor's own sweep on the same pack and prop, and it differs from this motor's ()
+[PASS] compare flies a shelf motor's exact record (Kv, Rm, Io, mass), not the nearest grid design ( motor_1507_3600kv: shown 5023.5 record 5023.5 grid 4076.3; motor_f60proii_2207_1750kv: shown 3165.5 record 3165.5 grid 3216.6;)
+[PASS] swapping the pack reruns both lines on the new pack ()
+[PASS] the other tabs stay single-line and hide the compare row (compare is the sweep's) ()
+[PASS] the compare dropdown sits in its own row, shown on the sweep tab only ()
+[PASS] choosing None puts the single line back ()
+[PASS] This drone's pack goes back to the drone's own (the first run's result returns) ()
+[PASS] Limited by: pack current on the drone's pack, pack current on a small pack, prop load with a big stator, motor heat when the winding burns out (pack pack prop Limited by: motor heat, burns out in 12.5 s.)
+[PASS] the line is one short sentence beginning 'Limited by:' and shows on screen under the chart (Limited by: pack current, 110 A of 112 A.)
+[PASS] a pack that is over its rating says so with the numbers (Limited by: pack current, 106 A of 62 A.)
+[PASS] choosing Design a pack… asks the host to open the pack designer (once) and keeps the old pack shown ([1])
+[PASS] select_pack puts a returning pack on the bench (custom_weak_pack)
+[PASS] the designer's theme has no blue left (selected tab, chips, focus, menu highlight) ()
+[PASS] a selected tab reads as ink, not a hue ((0.93, 0.93, 0.93, 1.0))
+[PASS] chart lines are ink; the only colour any of them takes is the warning amber ()
+[PASS] a line a warning is about turns amber (0802 punch-out heat) (["Winding burns out after 0.4 s", "Over current rating: 39 A vs 8 A", "Prop too big: 5% of no-load rpm"])
+[PASS] Design a pack… opens the pack designer over the Design Space ()
+[PASS] the pack saves (custom_round_trip_pack)
+[PASS] back on the motor designer the new pack is in the list, selected, and the bench runs on it (custom_round_trip_pack)
+[PASS] the motor designer's own catalog knows the new pack (the bench really ran on it) ()
+[start] pack designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_tile (res://tests/test_pack_designer.gd:102)
+         [1] run (res://tests/test_pack_designer.gd:80)
+         [2] _run_suite (res://tests/run_tests.gd:394)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _misfits_shown (res://tests/test_pack_designer.gd:156)
+         [1] _test_tile (res://tests/test_pack_designer.gd:132)
+         [2] run (res://tests/test_pack_designer.gd:80)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_opens_valid (res://tests/test_pack_designer.gd:188)
+         [2] run (res://tests/test_pack_designer.gd:81)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_default_load (res://tests/test_pack_designer.gd:267)
+         [2] run (res://tests/test_pack_designer.gd:82)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_default_load (res://tests/test_pack_designer.gd:275)
+         [2] run (res://tests/test_pack_designer.gd:82)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_motor_picker (res://tests/test_pack_designer.gd:203)
+         [2] run (res://tests/test_pack_designer.gd:83)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_motor_picker (res://tests/test_pack_designer.gd:249)
+         [2] run (res://tests/test_pack_designer.gd:83)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_series_rederives (res://tests/test_pack_designer.gd:286)
+         [2] run (res://tests/test_pack_designer.gd:84)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_label (res://tests/test_pack_designer.gd:312)
+         [2] run (res://tests/test_pack_designer.gd:85)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_typed_fields (res://tests/test_pack_designer.gd:352)
+         [2] run (res://tests/test_pack_designer.gd:86)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_recharge (res://tests/test_pack_designer.gd:399)
+         [2] run (res://tests/test_pack_designer.gd:87)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_recharge (res://tests/test_pack_designer.gd:413)
+         [2] run (res://tests/test_pack_designer.gd:87)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_range (res://tests/test_pack_designer.gd:435)
+         [2] run (res://tests/test_pack_designer.gd:88)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:449)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:472)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_drain (res://tests/test_pack_designer.gd:480)
+         [2] run (res://tests/test_pack_designer.gd:89)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_my_packs (res://tests/test_pack_designer.gd:491)
+         [2] run (res://tests/test_pack_designer.gd:90)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_cell_voltage_and_knee (res://tests/test_pack_designer.gd:557)
+         [2] run (res://tests/test_pack_designer.gd:91)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_pack_designer.gd:66)
+         [1] _test_delete (res://tests/test_pack_designer.gd:586)
+         [2] run (res://tests/test_pack_designer.gd:92)
+         [3] _run_suite (res://tests/run_tests.gd:394)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_modal (res://tests/test_pack_designer.gd:541)
+         [1] run (res://tests/test_pack_designer.gd:93)
+         [2] _run_suite (res://tests/run_tests.gd:394)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] pack designer | 22.0
+[suite] pack designer
+[PASS] battery shelf ends with an AddPack tile and no other new button exists (named ["AddPack", "Back", "Cat_antenna", "Cat_battery", "Cat_buzzer", "Cat_camera", "Cat_esc", "Cat_flight_controller", "Cat_frame", "Cat_gps", "Cat_guard", "Cat_motor", "Cat_mount", "Cat_propeller", "Cat_receiver", "Cat_vtx", "Chip_cells_n1", "Chip_cells_n10", "Chip_cells_n12", "Chip_cells_n14", "Chip_cells_n2", "Chip_cells_n3", "Chip_cells_n4", "Chip_cells_n5", "Chip_cells_n6", "Chip_cells_n7", "Chip_cells_n8", "Home", "IdentityChip", "LabelsToggle", "MenuButton", "PayloadKind", "Plug", "Projects", "ShelfHeader", "mark_auw_g", "mark_flight_time_min", "mark_hover_throttle", "mark_thrust_to_weight", "mark_top_speed_kmh"] unnamed 22)
+[PASS] the AddPack tile comes right after the last battery card, and misfits shown or not (plain=true)
+[PASS] pressing the tile asks for the designer ()
+[PASS] no tile in any other category ()
+[PASS] pop-up opens on a valid 4S1P pack with a bench result (S4 P1 mah 1500.0 run 678.0 warn [])
+[PASS] the bench defaults to 'This drone' when a build is present (this_drone 7.97598205831234)
+[PASS] with no build the bench defaults to a steady 10 A (constant 10.0)
+[PASS] the Motor dropdown lists this drone's motors first, then every shelf motor (["This drone\'s motors", "0802 19000KV", "1103 8000KV"])
+[PASS] choosing a motor drives the Discharge run: the current is that motor's average flight draw on this drone (motor_u12ii_kv120 3.46)
+[PASS] a small and a big motor load the same pack differently, and the run time follows the load (18.1 A 298 s vs 3.5 A 1563 s)
+[PASS] This drone's motors puts the drone's own load back (7.98 vs 7.98)
+[PASS] with no drone the list has no 'This drone's motors' and a picked motor drives the run on the reference airframe (18.15 3.46)
+[PASS] changing S re-derives figures and reruns the bench (nominal 14.8 -> 22.2, count 1 -> 2)
+[PASS] changing P doubles capacity ()
+[PASS] set_wiring shows the new gauge and length in the controls (wire box shows 22 AWG)
+[PASS] figures carry the ideal / datasheet label (datasheet cell) ({ "nominal_v": "ideal / datasheet", "full_v": "ideal / datasheet", "empty_v": "ideal / datasheet", "mah": "ideal / datasheet", "wh": "ideal / datasheet", "mass_g": "estimate", "dims_mm": "ideal / datasheet", "cont_a": "ideal / datasheet", "burst_a": "ideal / datasheet", "internal_r_ohm": "ideal / datasheet" })
+[PASS] the burst figure is marked (est.) when the datasheet does not publish it (45 A steady   ·   100 A burst (est.))
+[PASS] an estimated resistance is marked (est.) too (54 mΩ (est.))
+[PASS] and is not marked for a published burst (35 A steady   ·   45 A burst)
+[PASS] a class-typical cell says typical, in the header and on every figure (Pack figures   ·   typical { "nominal_v": "typical", "full_v": "typical", "empty_v": "typical", "mah": "typical", "wh": "typical", "mass_g": "estimate", "dims_mm": "typical", "cont_a": "typical", "burst_a": "typical", "internal_r_ohm": "typical" })
+[PASS] no typed field can override derived figures (named cell) (typed ["NameField", "SeriesInput", "ParallelInput", "WireGaugeCustom", "LeadLength", "PlugAmps", "PlugMohm", "PlugMass", "DischargeAmps", "ChargeC"])
+[PASS] custom cell fields appear only for a custom cell, and are the only extra (["CustomMah", "CustomContA", "CustomBurstA", "CustomRmohm", "CustomMass", "CustomLength", "CustomWidth", "CustomThickness", "Customnominal_v", "Customfull_v", "Customempty_v", "SeriesInput", "ParallelInput", "WireGaugeCustom", "LeadLength", "PlugAmps", "PlugMohm", "PlugMass", "DischargeAmps", "ChargeC"])
+[PASS] custom cell fields are hidden until Custom cell is chosen ()
+[PASS] recharge sets stored used_mah to 0 (id custom_my_pack before 700.0 after 0.0)
+[PASS] recharge tab states the charge before: percent and mAh used (Charge: 38% (930 of 1500 mAh used) | Charge: 38% (930 of 1500 mAh used))
+[PASS] and 'Charged to 100% ✓' with a full bar after (Charged to 100% ✓)
+[PASS] the steppers keep 20S and 20P as set (14S/6P is the usual range, not a stop) (20S)
+[PASS] opening and editing a saved pack does not drain it (0.0)
+[PASS] a Discharge run on a saved pack leaves its stored used_mah at the run's end (run end 1500.0 stored 1500.0 file 1500.0)
+[PASS] and the bench says so (This test used the pack's charge)
+[PASS] the charge line then reads the drained state (Charge: 0% (1500 of 1500 mAh used))
+[PASS] the note clears on the next change ()
+[PASS] a new unsaved design is not drained and shows no note ({  })
+[PASS] a shelf preset's charge is drained by the run too (1300.0)
+[PASS] My packs lists presets and saved packs (24 rows)
+[PASS] a legacy pack shows its badge and Rebuild from cells (legacy (typed figures))
+[PASS] a legacy pack's figures cannot be edited until rebuilt ()
+[PASS] Rebuild from cells makes it a derived pack ()
+[PASS] a preset opens read-only: it cannot be saved over, only started from ()
+[PASS] Start from this makes an editable copy with no id yet ()
+[PASS] bench row shows the per-cell voltage under load (cell 4.16678622464112 v0 16.6671448985645 row 'Runs 11 min to empty   ·   22.6 Wh   ·   sags 0.1 V   ·   4.17 V/cell loaded')
+[PASS] capacity chart turns red past the knee at 20 % left (chart 1200.0 mah 1500.0)
+[PASS] charge left reads 100 % at the start and under 20 % at the end (start 100.0 end 0.0)
+[PASS] My packs delete asks first and removes nothing on the first press (pending 'custom_my_pack')
+[PASS] My packs delete removes the pack on confirm and persists it ()
+[PASS] My packs delete refuses a shelf preset ()
+[PASS] the Design Space opens the designer as a modal over itself ()
+[PASS] closing removes the pop-up ()
+[start] pack charge
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unknown error getting token); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unterminated string); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Expected 'true', 'false', or 'null', got 'this'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json is not a JSON object; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:44)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json has no readable packs block; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:264)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 is not a pack block; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:270)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: charge_compression is not a number; using the default
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:260)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:255)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _test_every_room_shares_one_shelf (res://tests/test_pack_charge.gd:72)
+       [6] run (res://tests/test_pack_charge.gd:56)
+       [7] _run_suite (res://tests/run_tests.gd:414)
+       [8] _init (res://tests/run_tests.gd:49)
+[time] pack charge | 4.1
+[suite] pack charge
+[PASS] saving pack charge produces an actual file with the value in its text (119 bytes on disk)
+[PASS] a fresh loader that has never seen the writer reads the charge back off disk (read 412.5 mAh where 412.5 was written)
+[PASS] the charging compression setting survives the round trip too (read 1.0:1 where 1.0:1 was written)
+[PASS] a pack that has never been used is absent from the file and reads as full (battery_4s_1300 is not in the file and reads as 100% charged)
+[PASS] a file from the future still yields the charge this version does understand (300 mAh used at 4.0:1)
+[PASS] saving over it keeps every unknown field — top level, inside a pack, and a whole pack (the rewritten file still carries all four unknowns alongside the updated 500 mAh)
+[PASS] the unknowns survive a SECOND round trip, so they are held rather than merely copied once (still present after two saves through two separate loaders)
+[PASS] every way a save file can be broken loads as defaults instead of stopping the app (9 malformed files on disk, all loaded as a full pack)
+[PASS] a value of the wrong type is treated as absent rather than coerced to zero (battery_4s_1500 reads as 100% charged)
+[PASS] flying one 4S pack flat leaves the other one full, across a save and a reload (battery_4s_1500 at 7%, battery_4s_1300 at 100%)
+[PASS] 30 s of integrated drain matches the charge Build's hover current says it should cost (34.46 mAh integrated vs 34.67 mAh predicted (4.2 A for 30 s) — a 60x slip would read 2080)
+[PASS] integrating drain to empty agrees with Build's analytic flight time, which knows nothing of it (1573 s integrated vs 1298 s analytic (1.21x) — a 60x drain error would read 0.02x)
+[PASS] a seven-minute pack takes minutes to flatten in real time, not seconds and not an hour (1573 s (26.2 min) at hover on a 1500 mAh pack drawing 4.2 A)
+[PASS] a full charge takes about 45 minutes at 1:1, and a tenth of that at the default 10:1 (2700 s at 1:1 against 270 s at 10:1)
+[PASS] charging restores at the rate it claims and stops at full rather than overfilling (half a charge left it at 50%; a long charge finished at 0 mAh used)
+[PASS] the compression is a setting: a minute on the charger puts back 10x as much at 10:1 (after 60 s: 1467 mAh still missing at 1:1, 1167 mAh at 10:1)
+[PASS] a bench run costs real charge, because a motor on a stand is drawing current (800 mAh gone after 20 s of full-throttle bench time)
+[PASS] that charge is still gone after the app has been closed and reopened (800 mAh still missing where 800 was used)
+[PASS] a pack model opens as the pack actually is, not freshly charged (model opened at 47% charge)
+[PASS] charging in the garage restores it, and that survives a restart too (battery_4s_1500 back to 100%)
+[PASS] the field and Lab both read and write ONE set of packs (one PackCharge instance across Lab, the bench and Sim)
+[PASS] walking through every room without running anything leaves nothing to save (has_unsaved_changes = false after three room changes)
+
+ALL 120 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 12 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 1404 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: 6528 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 251 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketSmallE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 12 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N26RendererEnvironmentStorage11EnvironmentE' were leaked at exit.
+ERROR: 70 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 18 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 239 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 27 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 488 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N17RendererSceneCull8ScenarioE' were leaked at exit.
+ERROR: 5 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 1108 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

@@ -1,0 +1,199 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] any part mcp
+[time] any part mcp | 4.6
+[suite] any part mcp
+[PASS] add_part: a second battery lands in battery#2, as PartEdit.add does ()
+[PASS] add_part: the file's parts equal the UI session's selection ({ "battery#2": "battery_4s_1500", "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" } vs { "frame": "frame_5in_freestyle", "motor": "motor_2207_1960kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "cam_micro_analog", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "", "battery#2": "battery_4s_1500" })
+[PASS] add_part: the warnings equal PartEdit's (byte for byte) ()
+[PASS] remove_part: camera comes off, file equals the UI's selection ()
+[PASS] remove_part: a required part (battery) is removable and warns it cannot fly, same as the UI ()
+[PASS] get_results: a drone with no battery still reports (never blocks), can_hover false ()
+[PASS] remove_part: the frame is refused with a reason (The frame is the drone; swap it instead of removing it.)
+[PASS] remove_part: an unknown slot is refused ()
+[PASS] remove_part: a stale revision is refused like every write ()
+[PASS] add_part: a removed battery goes back into the primary slot ()
+[start] charge readouts
+[time] charge readouts | 2.2
+[suite] charge readouts
+[PASS] the charger says the state of charge as a percentage AND in mAh (summary reads "50 %   ·   750 of 1500 mAh")
+[PASS] resting voltage and per-cell voltage are BatteryModel's, shown to the digit (panel reads "15.16 V resting   ·   3.79 V per cell   ·   4S"; model says 15.16 V / 3.79 V per cell)
+[PASS] the per-cell figure is a cell voltage, not the pack's divided by nothing (3.79 V per cell across 4 cells = 15.16 V)
+[PASS] the charger shows the compressed wait AND the real one it stands for (clock reads "To full: 2:15 left, compressed 10:1 from a real 22:30." (compressed 135 s, real 1350 s))
+[PASS] the real wait is the compressed wait times the compression factor (1350 s = 135 s x 10)
+[PASS] at 1:1 the charger says so plainly instead of quoting a compression of one (clock reads "To full: 22:30, in real time.")
+[PASS] a minute on the charger puts charge in and takes it off the countdown (2:15 -> 1:15)
+[PASS] the charger stops itself at full and says so ("Full — nothing to put back." / button "Full")
+[PASS] changing a part that is not the pack leaves the charger running (charger reports charging = true after the frame changed)
+[PASS] ...and it is still actually putting charge in, not merely claiming to be on (583.3 mAh used -> 416.7 mAh used over 30 s after the change)
+[PASS] a pack left on the charger keeps charging while a different pack is on screen (416.7 -> 250.0 mAh used on the charged pack; the pack being looked at moved 0.0 mAh)
+[PASS] and the panel names the pack that is on the charger when it is not the one shown (clock reads "Charging 4S 1500mAh 75C: 45 s left, compressed 10:1 from a real 7:30.")
+[PASS] the charge rate is the charged pack's, not the displayed pack's (delivered 166.67 mAh in 30 s; the 1500 mAh pack's rate gives 166.67, the 1300 mAh pack's 144.44)
+[PASS] taking a DIFFERENT pack out of the garage leaves the charger alone (released the 6S; charger reports charging = true)
+[PASS] taking the CHARGED pack out unplugs it, rather than letting the room overwrite it (released the charged pack; charger reports charging = false)
+[PASS] the shelf names the flat pack as flat and the part-used one as part-used (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] packs that have never been flown are not listed, because a full pack needs no decision (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] a shelf of untouched packs says so in one line rather than listing them all (reads "Shelf: every pack full.")
+[PASS] the HUD reports a full pack as full, with flying time left on it (HUD reads "100 %  ·  10:16 left")
+[PASS] a minute of flying moves both the charge and the time remaining, downward ("100 %  ·  10:16 left" -> "92 %  ·  9:02 left" (10.27 min -> 9.04 min, 7.9% used))
+[PASS] the charge on the HUD is the fraction the powertrain published, not a second count (HUD reads "92 %  ·  9:02 left"; observables say 92% remaining)
+[PASS] voltage and current are still on the HUD beside the new pack line (reads "16.40 V  ·  2 A")
+[start] custom propellers
+WARNING: user://custom_parts.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] load_with_custom (res://src/assembly/parts_catalog.gd:154)
+         [4] <anonymous lambda> (res://tests/test_custom_propellers.gd:131)
+         [5] _with_scratch_savepath (res://tests/test_custom_propellers.gd:101)
+         [6] _test_reference_build_is_untouched_by_any_custom_prop (res://tests/test_custom_propellers.gd:141)
+         [7] run (res://tests/test_custom_propellers.gd:22)
+         [8] _run_suite (res://tests/run_tests.gd:459)
+         [9] _init (res://tests/run_tests.gd:49)
+WARNING: user://test_custom_propellers_collision.json: 1 record(s) refused: part_id "prop_5x43x3" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] read_from (res://src/lab/custom_propellers.gd:111)
+         [2] load_from (res://src/lab/custom_propellers.gd:58)
+         [3] _test_a_colliding_id_is_refused_and_the_catalog_survives (res://tests/test_custom_propellers.gd:182)
+         [4] run (res://tests/test_custom_propellers.gd:23)
+         [5] _run_suite (res://tests/run_tests.gd:459)
+         [6] _init (res://tests/run_tests.gd:49)
+[time] custom propellers | 3.1
+[suite] custom propellers
+[PASS] a defined custom prop does not move the reference build's 507.5 g / 8.13 / 33.0% (27 shipped vs 28 merged props, reference 507.48 g / 8.13 TWR, merged reference 507.48 g / 8.13 TWR)
+[PASS] a propeller id colliding with a catalog id is refused, and the catalog entry is untouched (file refused=true, direct refused=true, catalog prop_5x43x3 still 4.50 g)
+[PASS] a custom 7" prop on a motor tested on a 5" prop warns; the same motor on its own test prop is quiet (far build warns=true, motor on its own test prop warns=false)
+[PASS] deleting a custom prop a custom motor depends on is refused, and the message names the motor (motor accepted=true, block message names motor=true, delete refused=true, prop still present=true, independent prop removed=true)
+[PASS] a custom motor whose thrust_test names a custom prop loads without complaint (direct add ok=true, present after reload=true, reload rejections empty=true)
+[PASS] a custom prop bigger than the frame's max_prop_inches raises the existing prop_clearance warning (10" on a 5" frame warns=true, reference quiet=true)
+[PASS] propeller_mesh produces valid geometry at the extremes and does not crash outside them (4 extreme records, failures: [])
+[PASS] a custom 4-blade and a custom 2-blade of the same diameter differ in blade count and chord (2-blade count=2 chord=0.0149, 4-blade count=4 chord=0.0109)
+[PASS] unknown top-level blocks and unknown record fields survive a save/load round trip (top-level kept=true, record field kept=true)
+[PASS] the extrapolation bound is at least the 1.8x catalog motor-to-motor noise floor (EXTRAPOLATION_BOUND=2.00, floor=1.80)
+[PASS] a custom 5" prop on the reference motor flies, and the build says it is custom (AUW 507 g, TWR 8.13, hover 33.0%, custom warning=true)
+[PASS] the builder's own files are back the way they were found, whatever the sections did (custom_parts.json still absent)
+[start] custom parts ui
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_payload_rail_reloads_the_catalog (res://tests/test_custom_parts_ui.gd:223)
+       [5] run (res://tests/test_custom_parts_ui.gd:42)
+       [6] _run_suite (res://tests/run_tests.gd:464)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _test_payload_rail_reloads_the_catalog (res://tests/test_custom_parts_ui.gd:223)
+       [5] run (res://tests/test_custom_parts_ui.gd:43)
+       [6] _run_suite (res://tests/run_tests.gd:464)
+       [7] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: popup_centered (scene/main/window.cpp:2138)
+   GDScript backtrace (most recent call first):
+       [0] _open_dialog (res://src/ui/electronics_picker.gd:345)
+       [1] open_dialog (res://src/ui/electronics_picker.gd:336)
+       [2] _test_link_rail_new_opens_the_chosen_category (res://tests/test_custom_parts_ui.gd:286)
+       [3] run (res://tests/test_custom_parts_ui.gd:50)
+       [4] _run_suite (res://tests/run_tests.gd:464)
+       [5] _init (res://tests/run_tests.gd:49)
+[time] custom parts ui | 9.9
+[suite] custom parts ui
+[PASS] every rail with a custom-parts document offers New and Delete (all 7 reachable)
+[PASS] every authoring rail carries the change signal LabScreen reloads on (all seven present)
+[PASS] Delete is disabled on a catalog prop, enabled on the builder's own (prop: catalog disabled=true custom enabled=true)
+[PASS] Save leaves a refused dialog open and closes an accepted one (all 10, both ways)
+[PASS] the prop rail's Delete refuses a prop a custom motor is measured on, names it, and the motor survives (motor accepted=true, prop survived=true, motor survived=true, reload emitted=false (want false), refusal shown naming the motor=true)
+[PASS] the prop rail's Delete removes a prop nothing depends on, and asks Lab to reload (prop removed=true, catalog reload emitted=true)
+[PASS] the ESC dialog saves a record CustomEscs accepts, with continuous and burst the right way round (problems=[], announced=custom_shed_60a_4in1, stored=true, 60 A continuous / 70 A burst x4, 13 g, 30.5x30.5)
+[PASS] the FC dialog shows the derived noise floor, names its datasheet, and calls the bias illustrative (noise 0.0044 shown=true, datasheet named=true, bias called illustrative=true, says derived=true)
+[PASS] LabScreen reloads the catalog when a custom part is saved or deleted on the Electronics rail (rail found=true, connected=true)
+[PASS] LabScreen reloads the catalog when a custom part is saved or deleted on the Link rail (rail found=true, connected=true)
+[PASS] Electronics rail: Delete is disabled on a catalog camera, enabled on the builder's own, and removes it (added problems=[], disabled on catalog=true, custom selectable=true, enabled on custom=true, removed=true, reload emitted=true)
+[PASS] Link rail: Delete is disabled on a catalog gps, enabled on the builder's own, and removes it (added problems=[], disabled on catalog=true, custom selectable=true, enabled on custom=true, removed=true, reload emitted=true)
+[PASS] the Link rail's New opens the dialog for the category the builder chose (chose buzzer, dialog opened for "buzzer")
+[PASS] the component dialog saves a camera its store accepts, dimensions and extras in place (problems=[], id=custom_shed_camera, dims ok=true, extra ok=true, stored={"catalog":{"sensor":"CMOS","signal":"digital","size_class":"nano"},"category":"camera","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed camera","part_id":"custom_shed_camera","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"width_mm":21.0}})
+[PASS] the component dialog saves a vtx its store accepts, dimensions and extras in place (problems=[], id=custom_shed_vtx, dims ok=true, extra ok=true, stored={"catalog":{"band":"5.8 GHz","power_class":"1 W","signal":"digital"},"category":"vtx","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed vtx","part_id":"custom_shed_vtx","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"width_mm":21.0}})
+[PASS] the component dialog saves a antenna its store accepts, dimensions and extras in place (problems=[], id=custom_shed_antenna, dims ok=true, extra ok=true, stored={"catalog":{"connector":"u.FL","gain_class":"3 dBi","polarisation":"LHCP"},"category":"antenna","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed antenna","part_id":"custom_shed_antenna","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"width_mm":21.0}})
+[PASS] the component dialog saves a receiver its store accepts, dimensions and extras in place (problems=[], id=custom_shed_receiver, dims ok=true, extra ok=true, stored={"catalog":{"antenna_type":"T","band":"900 MHz","protocol":"ExpressLRS"},"category":"receiver","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed receiver","part_id":"custom_shed_receiver","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"width_mm":21.0}})
+[PASS] the component dialog saves a gps its store accepts, dimensions and extras in place (problems=[], id=custom_shed_gps, dims ok=true, extra ok=true, stored={"catalog":{"compass":true,"constellations":"GPS","protocol":"UBX"},"category":"gps","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed gps","part_id":"custom_shed_gps","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"mast_height_mm":55.0,"width_mm":21.0}})
+[PASS] the component dialog saves a buzzer its store accepts, dimensions and extras in place (problems=[], id=custom_shed_buzzer, dims ok=true, extra ok=true, stored={"catalog":{"loudness_db":85.0},"category":"buzzer","mass_g":7.5,"mounting":{"attachment":"tray"},"name":"Shed buzzer","part_id":"custom_shed_buzzer","source":"measured on my scale","specs":{"height_mm":11.0,"length_mm":31.0,"self_powered":false,"width_mm":21.0}})
+[PASS] the builder's own files are back the way they were found, whatever the sections did (custom_parts.json still absent)
+[start] mcp coverage
+[time] mcp coverage | 8.6
+[suite] mcp coverage
+[PASS] coverage: no direct moving a project to the trash outside the command layer (ProjectLibrary\.delete\() (call it through Ops.run: )
+[PASS] coverage: no direct renaming a project file outside the command layer (ProjectLibrary\.rename\() (call it through Ops.run: )
+[PASS] coverage: no direct setting the payload on a session outside the command layer (\bsession\.set_payload\() (call it through Ops.run: )
+[PASS] coverage: no direct a part edit outside the command layer (PartEdit\.(swap|add|remove)\() (call it through Ops.run: )
+[PASS] coverage: no direct a part swap on a session outside the command layer (\bsession\.swap\() (call it through Ops.run: )
+[PASS] coverage: no direct applying a suggestion outside the command layer (Suggestions\.apply\() (call it through Ops.run: )
+[PASS] coverage: no direct duplicating a project outside the command layer (ProjectLibrary\.duplicate_of\() (call it through Ops.run: )
+[PASS] coverage: no direct restoring, emptying or purging the project trash outside the command layer (ProjectTrash\.(restore|empty|delete_forever)\() (call it through Ops.run: )
+[PASS] coverage: no direct a named version outside the command layer (\.(add_version|restore_version)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving a design file outside the command layer (DesignFile\.save\() (call it through Ops.run: )
+[PASS] coverage: no direct undo or redo on a session outside the command layer (\bsession\.(undo|redo)\() (call it through Ops.run: )
+[PASS] coverage: no direct swapping the frame on a session outside the command layer (\bsession\.swap_frame\() (call it through Ops.run: )
+[PASS] coverage: no direct a shelf drop on a session outside the command layer (\bsession\.drop\() (call it through Ops.run: )
+[PASS] coverage: no direct writing a drone class into a project outside the command layer (DroneClass\.apply_to\() (call it through Ops.run: )
+[PASS] coverage: no direct a config / printing / tweaks / harness edit on a session outside the command layer (\bsession\.set_(config|printing|tweaks|harness_overrides)\() (call it through Ops.run: )
+[PASS] coverage: no direct a print record on a session outside the command layer (\.add_print_record\() (call it through Ops.run: )
+[PASS] coverage: no direct exporting a printed part outside the command layer (PrintedExport\.export_(part|all)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving or forgetting a PID tune outside the command layer (\b_?tunes\.(remember|forget)\() (call it through Ops.run: )
+[PASS] coverage: no direct a frame-editor edit on a session outside the command layer (\bsession\.(drill|pocket|fill|set_plate_thickness|set_arm_width|adopt_frame_document)\() (call it through Ops.run: )
+[PASS] coverage: no direct saving or deleting a drawn frame outside the command layer (FrameLibrary\.(save|delete)\() (call it through Ops.run: )
+[PASS] coverage: no direct a workbench frame edit outside the command layer (FrameEdits\.(add_|round_tight_corners|set_cutting_bit|set_plate_screw_holes_countersunk|replicate_radially)) (call it through Ops.run: )
+[PASS] coverage: no direct importing an SVG / DXF outline into a frame outside the command layer (FrameImport\.into_document\() (call it through Ops.run: )
+[PASS] coverage: no direct saving a designed prop / motor / pack into the parts file outside the command layer (\.(save_design|save_as|put_record)\() (call it through Ops.run: )
+[PASS] coverage: no direct deleting a saved prop outside the command layer (\.remove_or_refuse\() (call it through Ops.run: )
+[PASS] coverage: no direct a designer deleting / saving through its parts store outside the command layer (\bstore\.(delete|remove|save)\() (call it through Ops.run: )
+[PASS] coverage: no direct writing the drawn-blade library outside the command layer (BladeLibrary\.(save|delete|duplicate_of)\() (call it through Ops.run: )
+[PASS] coverage: no direct setting a pack's stored charge outside the command layer (\.set_used_mah\() (call it through Ops.run: )
+[PASS] coverage: no direct a designer / chip writing the pack charge file outside the command layer (\bcharge\.save\() (call it through Ops.run: )
+[PASS] coverage: no direct the Lab bench saving a PID tune outside the command layer (\bpid_tunes\.(remember|forget|save)\() (call it through Ops.run: )
+[PASS] coverage scanner: really read the source tree (not vacuous) (417 files)
+[PASS] coverage scanner: reads the command layer and the UI files ()
+[PASS] coverage scanner: flags a planted bypass with file and line ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "ProjectLibrary\\.delete\\(" }])
+[PASS] coverage scanner: flags a part-edit bypass inside an expression ([{ "file": "src/ui/planted.gd", "line": 2, "pat": "PartEdit\\.(swap|add|remove)\\(" }])
+[PASS] coverage scanner: ignores comments and string literals ([])
+[PASS] coverage scanner: an allowed file is not flagged ([])
+[PASS] coverage scanner: src/command and src/mcp may call the mutators ([])
+[start] blade room
+[time] blade room | 0.1
+[suite] blade room
+[PASS] the top view looks down the shaft (eye (0.0, 0.999847, 0.017495), horizontal offset 0.0175)
+[PASS] front and side lie in the disc plane, a quarter turn apart (front (0.0, 0.0, 1.0), side (1.0, 0.0, -0.000004))
+[PASS] a whoop blade and a cinelifter blade are framed at the same multiple of radius (2.600 R and 2.600 R)
+[PASS] every reachable pitch, including past the poles, keeps an orthonormal camera basis (61 poses, worst determinant error 0.00000023841858)
+[PASS] every named view points the camera at the hub, not away from it (4 views, worst forward-vector error 0.00000011922384)
+[PASS] every point of the angle-of-attack curve lands inside the plot (40 points, 0 outside [P: (34.0, 46.0), S: (232.0, 140.0)])
+[PASS] the radius axis runs root-left to tip-right, spanning the plot (root at x=34.0, tip at x=266.0, plot [P: (34.0, 46.0), S: (232.0, 140.0)])
+[PASS] a refused solve draws no curve and no shading (curve 0 points, 0 shaded rects)
+[PASS] each shaded band spans the capped radii it stands for, full plot height (1 bands, 1 matching)
+
+ALL 109 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 17 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 244 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 692 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 17 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 18 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 122 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

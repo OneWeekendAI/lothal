@@ -1,0 +1,994 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] realistic parts
+five_inch triangles: motor 9760, flight_controller 2104, battery 1012, camera 920, vtx 840, antenna 1088, receiver 280, propellers (4) 2960, frame 24316, total 43280 (budget 60000)
+[time] realistic parts | 0.4
+[suite] realistic parts
+[PASS] motor motor_0802_19000kv: drawn box = catalog box, seated (motor; catalog 10.2 x 5.2 x 10.2 mm; measured 10.2 x 5.2 x 10.2 mm, min.y 0.00 mm)
+[PASS] motor motor_1103_8000kv: drawn box = catalog box, seated (motor; catalog 14.0 x 7.8 x 14.0 mm; measured 14.0 x 7.8 x 14.0 mm, min.y 0.00 mm)
+[PASS] motor motor_1404_3800kv: drawn box = catalog box, seated (motor; catalog 17.8 x 10.4 x 17.8 mm; measured 17.8 x 10.4 x 17.8 mm, min.y 0.00 mm)
+[PASS] motor motor_1404_4600kv: drawn box = catalog box, seated (motor; catalog 17.8 x 10.4 x 17.8 mm; measured 17.8 x 10.4 x 17.8 mm, min.y 0.00 mm)
+[PASS] motor motor_1507_3600kv: drawn box = catalog box, seated (motor; catalog 19.0 x 18.2 x 19.0 mm; measured 19.0 x 18.2 x 19.0 mm, min.y 0.00 mm)
+[PASS] motor motor_speedx2_2107_1960kv: drawn box = catalog box, seated (motor; catalog 26.7 x 19.5 x 26.7 mm; measured 26.7 x 19.5 x 26.7 mm, min.y 0.00 mm)
+[PASS] motor motor_2207_1750kv: drawn box = catalog box, seated (motor; catalog 27.9 x 18.2 x 27.9 mm; measured 27.9 x 18.2 x 27.9 mm, min.y 0.00 mm)
+[PASS] motor motor_xing2_2207_1750kv: drawn box = catalog box, seated (motor; catalog 27.9 x 18.2 x 27.9 mm; measured 27.9 x 18.2 x 27.9 mm, min.y 0.00 mm)
+[PASS] motor motor_2207_1960kv: drawn box = catalog box, seated (motor; catalog 27.9 x 18.2 x 27.9 mm; measured 27.9 x 18.2 x 27.9 mm, min.y 0.00 mm)
+[PASS] motor motor_2207_2400kv: drawn box = catalog box, seated (motor; catalog 27.9 x 18.2 x 27.9 mm; measured 27.9 x 18.2 x 27.9 mm, min.y 0.00 mm)
+[PASS] motor motor_f60proii_2207_1750kv: drawn box = catalog box, seated (motor; catalog 27.9 x 18.2 x 27.9 mm; measured 27.9 x 18.2 x 27.9 mm, min.y 0.00 mm)
+[PASS] motor motor_speedx_gr2306_2450kv: drawn box = catalog box, seated (motor; catalog 29.2 x 15.6 x 29.2 mm; measured 29.2 x 15.6 x 29.2 mm, min.y 0.00 mm)
+[PASS] motor motor_2306_2450kv: drawn box = catalog box, seated (motor; catalog 29.2 x 15.6 x 29.2 mm; measured 29.2 x 15.6 x 29.2 mm, min.y 0.00 mm)
+[PASS] motor motor_2506_1500kv: drawn box = catalog box, seated (motor; catalog 31.8 x 15.6 x 31.8 mm; measured 31.8 x 15.6 x 31.8 mm, min.y 0.00 mm)
+[PASS] motor motor_2807_1300kv: drawn box = catalog box, seated (motor; catalog 35.6 x 18.2 x 35.6 mm; measured 35.6 x 18.2 x 35.6 mm, min.y 0.00 mm)
+[PASS] motor motor_2808_1300kv: drawn box = catalog box, seated (motor; catalog 35.6 x 20.8 x 35.6 mm; measured 35.6 x 20.8 x 35.6 mm, min.y 0.00 mm)
+[PASS] motor mapper_motor_2008: drawn box = catalog box, seated (motor; catalog 25.4 x 20.8 x 25.4 mm; measured 25.4 x 20.8 x 25.4 mm, min.y 0.00 mm)
+[PASS] motor motor_u12ii_kv120: drawn box = catalog box, seated (motor; catalog 114.3 x 31.2 x 114.3 mm; measured 114.3 x 31.2 x 114.3 mm, min.y 0.00 mm)
+[PASS] motor motor_hobbywing_x8g2_kv100: drawn box = catalog box, seated (motor; catalog 102.9 x 52.0 x 102.9 mm; measured 102.9 x 52.0 x 102.9 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_f411_25x25_whoop: drawn box = catalog box, seated (flight_controller; catalog 31.5 x 10.2 x 31.5 mm; measured 31.5 x 10.2 x 31.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_f405_20x20: drawn box = catalog box, seated (flight_controller; catalog 26.0 x 10.2 x 26.0 mm; measured 26.0 x 10.2 x 26.0 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_f405_30x30: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_f722_30x30: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_h743_30x30: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_f405_30x30_budget: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_heavy_cube_orange: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] flight_controller fc_heavy_pixhawk_6x: drawn box = catalog box, seated (flight_controller; catalog 36.5 x 10.2 x 36.5 mm; measured 36.5 x 10.2 x 36.5 mm, min.y 0.00 mm)
+[PASS] battery battery_1s_300: drawn box = catalog box, seated (battery; catalog 11.0 x 6.4 x 63.5 mm; measured 11.0 x 6.4 x 63.5 mm, min.y 0.00 mm)
+[PASS] battery battery_1s_550: drawn box = catalog box, seated (battery; catalog 15.5 x 6.7 x 68.0 mm; measured 15.5 x 6.7 x 68.0 mm, min.y 0.00 mm)
+[PASS] battery battery_2s_300: drawn box = catalog box, seated (battery; catalog 16.5 x 12.0 x 45.0 mm; measured 16.5 x 12.0 x 45.0 mm, min.y 0.00 mm)
+[PASS] battery battery_2s_450: drawn box = catalog box, seated (battery; catalog 15.5 x 13.5 x 63.0 mm; measured 15.5 x 13.5 x 63.0 mm, min.y 0.00 mm)
+[PASS] battery battery_3s_650: drawn box = catalog box, seated (battery; catalog 31.0 x 18.0 x 59.0 mm; measured 31.0 x 18.0 x 59.0 mm, min.y 0.00 mm)
+[PASS] battery battery_4s_650: drawn box = catalog box, seated (battery; catalog 31.0 x 25.0 x 61.0 mm; measured 31.0 x 25.0 x 61.0 mm, min.y 0.00 mm)
+[PASS] battery battery_4s_1300: drawn box = catalog box, seated (battery; catalog 38.5 x 27.0 x 77.0 mm; measured 38.5 x 27.0 x 77.0 mm, min.y 0.00 mm)
+[PASS] battery battery_4s_1500: drawn box = catalog box, seated (battery; catalog 35.0 x 37.0 x 75.0 mm; measured 35.0 x 37.0 x 75.0 mm, min.y 0.00 mm)
+[PASS] battery battery_5s_1200: drawn box = catalog box, seated (battery; catalog 39.5 x 26.0 x 79.0 mm; measured 39.5 x 26.0 x 79.0 mm, min.y 0.00 mm)
+[PASS] battery battery_6s_1100: drawn box = catalog box, seated (battery; catalog 35.0 x 39.5 x 75.0 mm; measured 35.0 x 39.5 x 75.0 mm, min.y 0.00 mm)
+[PASS] battery battery_6s_1300: drawn box = catalog box, seated (battery; catalog 38.0 x 38.0 x 75.0 mm; measured 38.0 x 38.0 x 75.0 mm, min.y 0.00 mm)
+[PASS] battery battery_4s_3000_liion: drawn box = catalog box, seated (battery; catalog 37.0 x 37.0 x 74.0 mm; measured 37.0 x 37.0 x 74.0 mm, min.y 0.00 mm)
+[PASS] battery battery_6s_4000_liion: drawn box = catalog box, seated (battery; catalog 64.0 x 43.0 x 78.0 mm; measured 64.0 x 43.0 x 78.0 mm, min.y 0.00 mm)
+[PASS] battery battery_6s_5600: drawn box = catalog box, seated (battery; catalog 50.0 x 50.0 x 160.0 mm; measured 50.0 x 50.0 x 160.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_4s_5000: drawn box = catalog box, seated (battery; catalog 50.0 x 44.0 x 100.0 mm; measured 50.0 x 44.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_4s_10000_liion: drawn box = catalog box, seated (battery; catalog 60.0 x 50.0 x 100.0 mm; measured 60.0 x 50.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_4s3p_15000_liion: drawn box = catalog box, seated (battery; catalog 75.0 x 65.0 x 100.0 mm; measured 75.0 x 65.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_4s4p_20000_liion: drawn box = catalog box, seated (battery; catalog 95.0 x 65.0 x 100.0 mm; measured 95.0 x 65.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_4s5p_25000_liion: drawn box = catalog box, seated (battery; catalog 115.0 x 65.0 x 100.0 mm; measured 115.0 x 65.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_6s2p_10000_liion: drawn box = catalog box, seated (battery; catalog 75.0 x 65.0 x 100.0 mm; measured 75.0 x 65.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery mapper_battery_6s3p_15000_liion: drawn box = catalog box, seated (battery; catalog 95.0 x 75.0 x 100.0 mm; measured 95.0 x 75.0 x 100.0 mm, min.y 0.00 mm)
+[PASS] battery battery_12s_32000_heavy: drawn box = catalog box, seated (battery; catalog 190.0 x 85.0 x 280.0 mm; measured 190.0 x 85.0 x 280.0 mm, min.y 0.00 mm)
+[PASS] camera cam_nano_analog: drawn box = catalog box, seated (camera; catalog 14.0 x 15.0 x 14.0 mm; measured 14.0 x 15.0 x 14.0 mm, min.y -0.00 mm)
+[PASS] camera cam_micro_analog: drawn box = catalog box, seated (camera; catalog 19.0 x 21.0 x 19.0 mm; measured 19.0 x 21.0 x 19.0 mm, min.y -0.00 mm)
+[PASS] camera cam_fullsize_analog: drawn box = catalog box, seated (camera; catalog 26.0 x 26.0 x 26.0 mm; measured 26.0 x 26.0 x 26.0 mm, min.y -0.00 mm)
+[PASS] camera cam_digital_hd: drawn box = catalog box, seated (camera; catalog 19.0 x 24.0 x 19.0 mm; measured 19.0 x 24.0 x 19.0 mm, min.y -0.00 mm)
+[PASS] camera cam_dji_o4_pro: drawn box = catalog box, seated (camera; catalog 20.0 x 23.3 x 25.5 mm; measured 20.0 x 23.3 x 25.5 mm, min.y -0.00 mm)
+[PASS] camera mapper_cam_multispectral_rededge: drawn box = catalog box, seated (camera; catalog 87.0 x 74.0 x 112.0 mm; measured 87.0 x 74.0 x 112.0 mm, min.y -0.00 mm)
+[PASS] camera cam_micasense_rededge_p_kit: drawn box = catalog box, seated (camera; catalog 63.0 x 67.4 x 86.8 mm; measured 63.0 x 67.4 x 86.8 mm, min.y -0.00 mm)
+[PASS] camera cam_sentera_6x_multispectral: drawn box = catalog box, seated (camera; catalog 66.0 x 67.5 x 79.5 mm; measured 66.0 x 67.5 x 79.5 mm, min.y -0.00 mm)
+[PASS] camera cam_sony_rx0_ii: drawn box = catalog box, seated (camera; catalog 40.5 x 35.0 x 59.0 mm; measured 40.5 x 35.0 x 59.0 mm, min.y -0.00 mm)
+[PASS] vtx vtx_analog_25mw_whoop: drawn box = catalog box, seated (vtx; catalog 12.0 x 4.0 x 15.0 mm; measured 12.0 x 4.0 x 15.0 mm, min.y 0.00 mm)
+[PASS] vtx vtx_analog_400mw: drawn box = catalog box, seated (vtx; catalog 20.0 x 6.0 x 30.0 mm; measured 20.0 x 6.0 x 30.0 mm, min.y 0.00 mm)
+[PASS] vtx vtx_analog_1w6: drawn box = catalog box, seated (vtx; catalog 32.0 x 8.0 x 32.0 mm; measured 32.0 x 8.0 x 32.0 mm, min.y 0.00 mm)
+[PASS] vtx vtx_dji_o4_pro: drawn box = catalog box, seated (vtx; catalog 33.5 x 13.0 x 33.5 mm; measured 33.5 x 13.0 x 33.5 mm, min.y 0.00 mm)
+[PASS] vtx vtx_digital_hd: drawn box = catalog box, seated (vtx; catalog 30.0 x 12.0 x 32.0 mm; measured 30.0 x 12.0 x 32.0 mm, min.y 0.00 mm)
+[PASS] antenna antenna_dipole_ufl_nano: drawn box = catalog box, seated (antenna; catalog 4.0 x 40.0 x 4.0 mm; measured 4.0 x 40.0 x 4.0 mm, min.y 0.00 mm)
+[PASS] antenna antenna_dji_o4_pro: drawn box = catalog box, seated (antenna; catalog 10.0 x 110.0 x 10.0 mm; measured 10.0 x 110.0 x 10.0 mm, min.y 0.00 mm)
+[PASS] antenna antenna_rhcp_ufl: drawn box = catalog box, seated (antenna; catalog 15.0 x 55.0 x 15.0 mm; measured 15.0 x 55.0 x 15.0 mm, min.y 0.00 mm)
+[PASS] antenna antenna_rhcp_sma: drawn box = catalog box, seated (antenna; catalog 18.0 x 70.0 x 18.0 mm; measured 18.0 x 70.0 x 18.0 mm, min.y 0.00 mm)
+[PASS] antenna antenna_rhcp_sma_long_range: drawn box = catalog box, seated (antenna; catalog 22.0 x 95.0 x 22.0 mm; measured 22.0 x 95.0 x 22.0 mm, min.y 0.00 mm)
+[PASS] receiver rx_elrs_2400_nano: drawn box = catalog box, seated (receiver; catalog 8.0 x 3.0 x 12.0 mm; measured 8.0 x 3.0 x 12.0 mm, min.y 0.00 mm)
+[PASS] receiver rx_elrs_2400: drawn box = catalog box, seated (receiver; catalog 11.0 x 4.0 x 16.0 mm; measured 11.0 x 4.0 x 16.0 mm, min.y 0.00 mm)
+[PASS] receiver rx_elrs_900: drawn box = catalog box, seated (receiver; catalog 13.0 x 5.0 x 22.0 mm; measured 13.0 x 5.0 x 22.0 mm, min.y 0.00 mm)
+[PASS] receiver rx_diversity_900: drawn box = catalog box, seated (receiver; catalog 15.0 x 6.0 x 30.0 mm; measured 15.0 x 6.0 x 30.0 mm, min.y 0.00 mm)
+[PASS] swap truth: two motors draw in the catalog ratio (27.9 x 18.2 x 27.9 mm vs 10.2 x 5.2 x 10.2 mm (want ratio x 2.750, y 3.500))
+[PASS] fit_prop motor_0802_19000kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 5.20 mm, hub 6.00 mm, nut bottom 11.20 mm, shaft top 12.76 mm)
+[PASS] fit_prop motor_1103_8000kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 7.80 mm, hub 6.00 mm, nut bottom 13.80 mm, shaft top 16.14 mm)
+[PASS] fit_prop motor_1404_3800kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 10.40 mm, hub 6.00 mm, nut bottom 16.40 mm, shaft top 19.52 mm)
+[PASS] fit_prop motor_1404_4600kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 10.40 mm, hub 6.00 mm, nut bottom 16.40 mm, shaft top 19.52 mm)
+[PASS] fit_prop motor_1507_3600kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_speedx2_2107_1960kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 19.50 mm, hub 6.00 mm, nut bottom 25.50 mm, shaft top 31.35 mm)
+[PASS] fit_prop motor_2207_1750kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_xing2_2207_1750kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_2207_1960kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_2207_2400kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_f60proii_2207_1750kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_speedx_gr2306_2450kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 15.60 mm, hub 6.00 mm, nut bottom 21.60 mm, shaft top 26.28 mm)
+[PASS] fit_prop motor_2306_2450kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 15.60 mm, hub 6.00 mm, nut bottom 21.60 mm, shaft top 26.28 mm)
+[PASS] fit_prop motor_2506_1500kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 15.60 mm, hub 6.00 mm, nut bottom 21.60 mm, shaft top 26.28 mm)
+[PASS] fit_prop motor_2807_1300kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 18.20 mm, hub 6.00 mm, nut bottom 24.20 mm, shaft top 29.66 mm)
+[PASS] fit_prop motor_2808_1300kv: nut sits on bell top + hub height, shaft reaches the nut (bell top 20.80 mm, hub 6.00 mm, nut bottom 26.80 mm, shaft top 33.04 mm)
+[PASS] fit_prop mapper_motor_2008: nut sits on bell top + hub height, shaft reaches the nut (bell top 20.80 mm, hub 6.00 mm, nut bottom 26.80 mm, shaft top 33.04 mm)
+[PASS] fit_prop motor_u12ii_kv120: nut sits on bell top + hub height, shaft reaches the nut (bell top 31.20 mm, hub 6.00 mm, nut bottom 37.20 mm, shaft top 46.56 mm)
+[PASS] fit_prop motor_hobbywing_x8g2_kv100: nut sits on bell top + hub height, shaft reaches the nut (bell top 52.00 mm, hub 6.00 mm, nut bottom 58.00 mm, shaft top 73.60 mm)
+[PASS] budget: five_inch whole drone under 60000 triangles (total 43280; motor 9760, flight_controller 2104, battery 1012, camera 920, vtx 840, antenna 1088, receiver 280, propellers (4) 2960, frame 24316, )
+[PASS] budget: every texture in the part and five_inch GLBs <= 2048 px (largest 1024 px (res://assets/models/classes/five_inch.glb))
+[start] side swap
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_side_swap.gd:67)
+         [1] run (res://tests/test_side_swap.gd:35)
+         [2] _run_suite (res://tests/run_tests.gd:496)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_side_swap.gd:67)
+         [1] run (res://tests/test_side_swap.gd:58)
+         [2] _run_suite (res://tests/run_tests.gd:496)
+         [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_side_swap.gd:67)
+         [1] run (res://tests/test_side_swap.gd:58)
+         [2] _run_suite (res://tests/run_tests.gd:496)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] side swap | 109.7
+[suite] side swap
+[PASS] the bottom swap strip no longer exists: no strip properties on the stage ([])
+[PASS] no strip methods either (dock, rect, scroll, card rows) ()
+[PASS] and no node called SwapStrip or SwapPicker anywhere under the stage ()
+[PASS] the strip's layout constants are gone ()
+[PASS] clicking the battery part opens the Parts panel on exactly the battery categories, fitted part marked (open true slot 'battery' expanded ["battery"]; 22 cards in tree; fitted ok true; got ["battery/battery_12s_32000_heavy", "battery/battery_1s_300", "battery/battery_1s_550", "battery/battery_2s_300", "battery/battery_2s_450", "battery/battery_3s_650", "battery/battery_4s_1300", "battery/battery_4s_1500", "battery/battery_4s_3000_liion", "battery/battery_4s_650", "battery/battery_5s_1200", "battery/battery_6s_1100", "battery/battery_6s_1300", "battery/battery_6s_4000_liion", "battery/battery_6s_5600", "battery/mapper_battery_4s3p_15000_liion", "battery/mapper_battery_4s4p_20000_liion", "battery/mapper_battery_4s5p_25000_liion", "battery/mapper_battery_4s_10000_liion", "battery/mapper_battery_4s_5000", "battery/mapper_battery_6s2p_10000_liion", "battery/mapper_battery_6s3p_15000_liion"] want ["battery/battery_12s_32000_heavy", "battery/battery_1s_300", "battery/battery_1s_550", "battery/battery_2s_300", "battery/battery_2s_450", "battery/battery_3s_650", "battery/battery_4s_1300", "battery/battery_4s_1500", "battery/battery_4s_3000_liion", "battery/battery_4s_650", "battery/battery_5s_1200", "battery/battery_6s_1100", "battery/battery_6s_1300", "battery/battery_6s_4000_liion", "battery/battery_6s_5600", "battery/mapper_battery_4s3p_15000_liion", "battery/mapper_battery_4s4p_20000_liion", "battery/mapper_battery_4s5p_25000_liion", "battery/mapper_battery_4s_10000_liion", "battery/mapper_battery_4s_5000", "battery/mapper_battery_6s2p_10000_liion", "battery/mapper_battery_6s3p_15000_liion"])
+[PASS] clicking the motor part opens the Parts panel on exactly the motor categories, fitted part marked (open true slot 'motor' expanded ["motor", "mount"]; 23 cards in tree; fitted ok true; got ["motor/mapper_motor_2008", "motor/motor_0802_19000kv", "motor/motor_1103_8000kv", "motor/motor_1404_3800kv", "motor/motor_1404_4600kv", "motor/motor_1507_3600kv", "motor/motor_2207_1750kv", "motor/motor_2207_1960kv", "motor/motor_2207_2400kv", "motor/motor_2306_2450kv", "motor/motor_2506_1500kv", "motor/motor_2807_1300kv", "motor/motor_2808_1300kv", "motor/motor_f60proii_2207_1750kv", "motor/motor_hobbywing_x8g2_kv100", "motor/motor_speedx2_2107_1960kv", "motor/motor_speedx_gr2306_2450kv", "motor/motor_u12ii_kv120", "motor/motor_xing2_2207_1750kv", "mount/", "mount/mount_grommet_50a_soft", "mount/mount_grommet_60a", "mount/mount_grommet_70a_firm"] want ["motor/mapper_motor_2008", "motor/motor_0802_19000kv", "motor/motor_1103_8000kv", "motor/motor_1404_3800kv", "motor/motor_1404_4600kv", "motor/motor_1507_3600kv", "motor/motor_2207_1750kv", "motor/motor_2207_1960kv", "motor/motor_2207_2400kv", "motor/motor_2306_2450kv", "motor/motor_2506_1500kv", "motor/motor_2807_1300kv", "motor/motor_2808_1300kv", "motor/motor_f60proii_2207_1750kv", "motor/motor_hobbywing_x8g2_kv100", "motor/motor_speedx2_2107_1960kv", "motor/motor_speedx_gr2306_2450kv", "motor/motor_u12ii_kv120", "motor/motor_xing2_2207_1750kv", "mount/", "mount/mount_grommet_50a_soft", "mount/mount_grommet_60a", "mount/mount_grommet_70a_firm"])
+[PASS] clicking the prop part opens the Parts panel on exactly the prop categories, fitted part marked (open true slot 'prop' expanded ["guard", "propeller"]; 31 cards in tree; fitted ok true; got ["guard/", "guard/guard_bumper_5in_abs", "guard/guard_duct_3in_tpu", "guard/guard_duct_5in_cinewhoop", "propeller/mapper_prop_94x53", "propeller/prop_10x5x2", "propeller/prop_16x12x4", "propeller/prop_25x25x4", "propeller/prop_30x105x2", "propeller/prop_35x28x3", "propeller/prop_3x3x3", "propeller/prop_4x25x3", "propeller/prop_5x43x2", "propeller/prop_5x43x3", "propeller/prop_5x45x3", "propeller/prop_5x46x3", "propeller/prop_5x48x3", "propeller/prop_5x5x2", "propeller/prop_6x45x3", "propeller/prop_6x4x2", "propeller/prop_7x35x2", "propeller/prop_7x4x3", "propeller/prop_8x45x3", "propeller/prop_gemfan_vannystyle_5136x3", "propeller/prop_hobbywing_30x11", "propeller/prop_hq_ethix_s5_5x4x3", "propeller/prop_nazgul_f5_51x35x3", "propeller/prop_tmotor_g30x105", "propeller/prop_tmotor_g32x11", "propeller/prop_tmotor_g40x131", "propeller/prop_tmotor_hepl_36x12"] want ["guard/", "guard/guard_bumper_5in_abs", "guard/guard_duct_3in_tpu", "guard/guard_duct_5in_cinewhoop", "propeller/mapper_prop_94x53", "propeller/prop_10x5x2", "propeller/prop_16x12x4", "propeller/prop_25x25x4", "propeller/prop_30x105x2", "propeller/prop_35x28x3", "propeller/prop_3x3x3", "propeller/prop_4x25x3", "propeller/prop_5x43x2", "propeller/prop_5x43x3", "propeller/prop_5x45x3", "propeller/prop_5x46x3", "propeller/prop_5x48x3", "propeller/prop_5x5x2", "propeller/prop_6x45x3", "propeller/prop_6x4x2", "propeller/prop_7x35x2", "propeller/prop_7x4x3", "propeller/prop_8x45x3", "propeller/prop_gemfan_vannystyle_5136x3", "propeller/prop_hobbywing_30x11", "propeller/prop_hq_ethix_s5_5x4x3", "propeller/prop_nazgul_f5_51x35x3", "propeller/prop_tmotor_g30x105", "propeller/prop_tmotor_g32x11", "propeller/prop_tmotor_g40x131", "propeller/prop_tmotor_hepl_36x12"])
+[PASS] clicking the stack part opens the Parts panel on exactly the stack categories, fitted part marked (open true slot 'stack' expanded ["buzzer", "esc", "flight_controller", "gps", "receiver"]; 44 cards in tree; fitted ok true; got ["buzzer/", "buzzer/buzz_active_5v", "buzzer/buzz_passive_pad", "buzzer/buzz_selfpowered_cell", "buzzer/buzz_selfpowered_loud", "esc/esc_4in1_20a_20x20", "esc/esc_4in1_35a_20x20", "esc/esc_4in1_45a_30x30", "esc/esc_4in1_60a_30x30", "esc/esc_4in1_80a_30x30", "esc/esc_aio_5a_whoop", "esc/esc_hw_h200a_14s_4x", "esc/esc_hw_h200a_14s_8x", "esc/esc_hw_h200a_24s_4x", "esc/esc_hw_h200a_24s_8x", "esc/esc_tmotor_flame_100a_14s_4x", "esc/esc_tmotor_flame_100a_14s_8x", "esc/esc_x8_2x80a", "esc/esc_x8_8x80a_heavy", "esc/esc_x8g2_integrated_4ch", "flight_controller/fc_f405_20x20", "flight_controller/fc_f405_30x30", "flight_controller/fc_f405_30x30_budget", "flight_controller/fc_f411_25x25_whoop", "flight_controller/fc_f722_30x30", "flight_controller/fc_h743_30x30", "flight_controller/fc_heavy_cube_orange", "flight_controller/fc_heavy_pixhawk_6x", "gps/", "gps/gps_compact_flat", "gps/gps_heavy_cangnss", "gps/gps_here3plus_rtk", "gps/gps_here4_rtk", "gps/gps_masted_compact", "gps/gps_masted_long_range", "gps/gps_micro_flat", "gps/gps_standard_flat", "gps/mapper_gps_rtk", "gps/rid_dronetag_beacon", "receiver/", "receiver/rx_diversity_900", "receiver/rx_elrs_2400", "receiver/rx_elrs_2400_nano", "receiver/rx_elrs_900"] want ["buzzer/", "buzzer/buzz_active_5v", "buzzer/buzz_passive_pad", "buzzer/buzz_selfpowered_cell", "buzzer/buzz_selfpowered_loud", "esc/esc_4in1_20a_20x20", "esc/esc_4in1_35a_20x20", "esc/esc_4in1_45a_30x30", "esc/esc_4in1_60a_30x30", "esc/esc_4in1_80a_30x30", "esc/esc_aio_5a_whoop", "esc/esc_hw_h200a_14s_4x", "esc/esc_hw_h200a_14s_8x", "esc/esc_hw_h200a_24s_4x", "esc/esc_hw_h200a_24s_8x", "esc/esc_tmotor_flame_100a_14s_4x", "esc/esc_tmotor_flame_100a_14s_8x", "esc/esc_x8_2x80a", "esc/esc_x8_8x80a_heavy", "esc/esc_x8g2_integrated_4ch", "flight_controller/fc_f405_20x20", "flight_controller/fc_f405_30x30", "flight_controller/fc_f405_30x30_budget", "flight_controller/fc_f411_25x25_whoop", "flight_controller/fc_f722_30x30", "flight_controller/fc_h743_30x30", "flight_controller/fc_heavy_cube_orange", "flight_controller/fc_heavy_pixhawk_6x", "gps/", "gps/gps_compact_flat", "gps/gps_heavy_cangnss", "gps/gps_here3plus_rtk", "gps/gps_here4_rtk", "gps/gps_masted_compact", "gps/gps_masted_long_range", "gps/gps_micro_flat", "gps/gps_standard_flat", "gps/mapper_gps_rtk", "gps/rid_dronetag_beacon", "receiver/", "receiver/rx_diversity_900", "receiver/rx_elrs_2400", "receiver/rx_elrs_2400_nano", "receiver/rx_elrs_900"])
+[PASS] clicking the camera part opens the Parts panel on exactly the camera categories, fitted part marked (open true slot 'camera' expanded ["camera"]; 10 cards in tree; fitted ok true; got ["camera/", "camera/cam_digital_hd", "camera/cam_dji_o4_pro", "camera/cam_fullsize_analog", "camera/cam_micasense_rededge_p_kit", "camera/cam_micro_analog", "camera/cam_nano_analog", "camera/cam_sentera_6x_multispectral", "camera/cam_sony_rx0_ii", "camera/mapper_cam_multispectral_rededge"] want ["camera/", "camera/cam_digital_hd", "camera/cam_dji_o4_pro", "camera/cam_fullsize_analog", "camera/cam_micasense_rededge_p_kit", "camera/cam_micro_analog", "camera/cam_nano_analog", "camera/cam_sentera_6x_multispectral", "camera/cam_sony_rx0_ii", "camera/mapper_cam_multispectral_rededge"])
+[PASS] clicking the antennas part opens the Parts panel on exactly the antennas categories, fitted part marked (open true slot 'antennas' expanded ["antenna", "vtx"]; 12 cards in tree; fitted ok true; got ["antenna/", "antenna/antenna_dipole_ufl_nano", "antenna/antenna_dji_o4_pro", "antenna/antenna_rhcp_sma", "antenna/antenna_rhcp_sma_long_range", "antenna/antenna_rhcp_ufl", "vtx/", "vtx/vtx_analog_1w6", "vtx/vtx_analog_25mw_whoop", "vtx/vtx_analog_400mw", "vtx/vtx_digital_hd", "vtx/vtx_dji_o4_pro"] want ["antenna/", "antenna/antenna_dipole_ufl_nano", "antenna/antenna_dji_o4_pro", "antenna/antenna_rhcp_sma", "antenna/antenna_rhcp_sma_long_range", "antenna/antenna_rhcp_ufl", "vtx/", "vtx/vtx_analog_1w6", "vtx/vtx_analog_25mw_whoop", "vtx/vtx_analog_400mw", "vtx/vtx_digital_hd", "vtx/vtx_dji_o4_pro"])
+[PASS] selecting a part opens the shut panel, expands its category and collapses the ones left open (expanded ["battery"])
+[PASS] a swap from the panel moves the fitted mark to the new part, and only there (battery_4s_1500 -> battery_1s_300, marked ["battery_1s_300"])
+[PASS] the swap went through the session: one undo step ()
+[PASS] undo puts the old part back, and the mark with it ()
+[PASS] redo swaps it in again ()
+[PASS] with a far card fitted, the panel's scroll goal is its position less a little of the heading (y 852 target 796)
+[PASS] selecting the part again scrolls to it again (not left where it was) (target 796)
+[PASS] a fitted card that is already in view leaves the list at the top, head and chips showing (y 153 target 0)
+[PASS] a misfit card shows its one-line reason on the card, no hover needed ('Tested on a 1.6" prop; this class flies 5" props.')
+[PASS] and the card is dimmed ()
+[PASS] a card that fits has no reason line ()
+[PASS] with nothing selected the misfit cards carry no reason line (the drag-and-drop shelf as before) ()
+[PASS] pressed on a card and released away from it swaps nothing in place ()
+[PASS] pressed and released on the same card swaps it in, through the session ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["This build cannot lift its own 326 g — it will not leave the ground.", "The 1S 300mAh 30C sags hard under load — only 72% of that 0.9:1 bench figure is reachable, or 0.7:1 in the air."], "fit_problems": [] })
+[PASS] with no part selected a click on a card swaps nothing ()
+[PASS] the pointer on a card previews its readout deltas, through the card's own signal (["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"])
+[PASS] and leaving it clears them ()
+[PASS] a class-misfit card previews like any other (nothing is refused for fit) ()
+[PASS] with nothing selected a hover previews nothing ()
+[PASS] Escape clears the selection and the swap mode, and the panel stays open ()
+[PASS] a click on empty space clears it too ()
+[PASS] closing the panel puts the camera back where it was (it moved while open: true) (now (0.052511, 0.034844, -0.052511) 0.659930 (was (0.052511, 0.034844, -0.052511) 0.659930))
+[PASS] 1280x720, battery selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1280x720, motor selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1280x720, prop selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1280x720, stack selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1280x720, camera selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1280x720, antennas selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], panel edge 272)
+[PASS] 1920x1080, battery selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[PASS] 1920x1080, motor selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[PASS] 1920x1080, prop selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[PASS] 1920x1080, stack selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[PASS] 1920x1080, camera selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[PASS] 1920x1080, antennas selected: the drone is right of the panel, clear of the right column and on screen (drone [P: (322.9019, 142.3431), S: (1166.196, 835.3141)], panel edge 272)
+[start] design shelf ui
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_shelf (res://tests/test_design_shelf_ui.gd:153)
+         [2] run (res://tests/test_design_shelf_ui.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_ghost_fit (res://tests/test_design_shelf_ui.gd:195)
+         [2] run (res://tests/test_design_shelf_ui.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_ghost_motor (res://tests/test_design_shelf_ui.gd:226)
+         [2] run (res://tests/test_design_shelf_ui.gd:38)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_refused (res://tests/test_design_shelf_ui.gd:239)
+         [2] run (res://tests/test_design_shelf_ui.gd:39)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_far_release (res://tests/test_design_shelf_ui.gd:258)
+         [2] run (res://tests/test_design_shelf_ui.gd:40)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_release_attaches (res://tests/test_design_shelf_ui.gd:277)
+         [2] run (res://tests/test_design_shelf_ui.gd:41)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_drag_off (res://tests/test_design_shelf_ui.gd:305)
+         [2] run (res://tests/test_design_shelf_ui.gd:42)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_delete (res://tests/test_design_shelf_ui.gd:335)
+         [2] run (res://tests/test_design_shelf_ui.gd:43)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_cannot_fly (res://tests/test_design_shelf_ui.gd:353)
+         [2] run (res://tests/test_design_shelf_ui.gd:44)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_tool_button_mono (res://tests/test_design_shelf_ui.gd:389)
+         [2] run (res://tests/test_design_shelf_ui.gd:45)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_not_modelled_contrast (res://tests/test_design_shelf_ui.gd:421)
+         [2] run (res://tests/test_design_shelf_ui.gd:46)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_home_selected_part (res://tests/test_design_shelf_ui.gd:443)
+         [2] run (res://tests/test_design_shelf_ui.gd:47)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_home_shelf (res://tests/test_design_shelf_ui.gd:462)
+         [2] run (res://tests/test_design_shelf_ui.gd:48)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_cards (res://tests/test_design_shelf_ui.gd:510)
+         [2] run (res://tests/test_design_shelf_ui.gd:50)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_design_shelf_ui.gd:57)
+         [1] _test_card_size (res://tests/test_design_shelf_ui.gd:535)
+         [2] run (res://tests/test_design_shelf_ui.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:500)
+         [4] _init (res://tests/run_tests.gd:49)
+[time] design shelf ui | 83.8
+[suite] design shelf ui
+[PASS] the shelf starts collapsed to its Parts header (no rows) (open=false)
+[PASS] an opened category lists the motors that fit this 5" first, then the ones that do not ([true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false])
+[PASS] a motor that does not fit is faint and carries its reason (Tested on a 1.6" prop; this class flies 5" props.)
+[PASS] among packs that mount, every 4S-6S pack is listed before any 1S whoop pack ([6, 5, 6, 4, 4, 4, 4, 4, 6, 4, 6, 6, 4, 6, 4, 1, 1, 2, 2, 3, 12])
+[PASS] dragging a fitting pack from the shelf over the drone shows one ghost (snap, 1 ghosts)
+[PASS] the ghost sits on the battery mount (box centres within 15 mm) ((0.0, 0.03326, 0.016233) vs (0.0, 0.034889, 0.019966))
+[PASS] the ghost is translucent ((0.96, 0.96, 0.96, 0.32))
+[PASS] the battery mount lights up (outlined) while the ghost shows (["part/battery"])
+[PASS] the hint beside the cursor names the target mount ('On Battery' at (474.8625, 392.8154))
+[PASS] a fitting motor dragged over a corner ghosts and lights all four motor mounts (4 ghosts, ["part/motor/FL", "part/motor/FR", "part/motor/BL", "part/motor/BR"], 'On Motor (all four)')
+[PASS] a motor made for another class still shows its ghost and lights its mounts (never refused) (motor_0802_19000kv snap)
+[PASS] releasing it fits the motor with one undo step, and the hint is cleared ()
+[PASS] a release far from the drone does nothing (no ghost, no change, no undo step) (nothing, 0 ghosts)
+[PASS] releasing the fitting pack on the drone fits it (battery_4s_650)
+[PASS] the readouts update to the new build's own figures (["398.5 g", "10.36 : 1", "29.1 %", "4.8 min", "96 km/h"] vs ["398.5 g", "10.36 : 1", "29.1 %", "4.8 min", "96 km/h"])
+[PASS] the replaced pack is back on the shelf and the new one is not (battery_4s_1500)
+[PASS] after the drop no ghost or hint is left ()
+[PASS] carrying the selected camera and releasing it still over the drone keeps it (camera 'cam_micro_analog')
+[PASS] dragging the selected camera off the drone and releasing removes it ('Remove Camera', camera '')
+[PASS] the removed camera is back on the shelf and no longer drawn or pickable ()
+[PASS] Delete removes the selected part (antenna '')
+[PASS] Delete on the frame removes nothing ()
+[PASS] with the battery removed the panel reads "1 issue" in the warning accent, with no flight line ('1 issue')
+[PASS] every readout shows a dash, not a zero (["—", "—", "—", "—", "—"])
+[PASS] apply_look hides the pack, its printed label goes with it, and it cannot be picked (visible=false label='')
+[PASS] the inspector still fills for another part with no build (["Camera", "Part: Micro analog (19 mm)", "Mass: 8.0 g", "Source: representative 19x19 micro analog camera — the 5\" freestyle class\'s default, and the re...", "Confidence: typical (not one product)"])
+[PASS] the battery panel opens on the empty slot and offers packs (22 rows)
+[PASS] undo puts the pack back: the count returns to the seed's and the readouts return (["398.5 g", "10.36 : 1", "29.1 %", "4.8 min", "96 km/h"])
+[PASS] the selected Drill button is monochrome (fill, border and text saturation <= 0.08) (0.00 at )
+[PASS] the free-diameter field's focus ring is monochrome too ((0.58, 0.58, 0.58, 1.0))
+[PASS] the "Not modelled" line reads at >= 4.5:1 against the stage (6.56:1)
+[PASS] Home with a part selected (its panel open) frames the drone clear of the panel and the right column (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)] panel edge 272)
+[PASS] Home with the shelf open frames the drone clear of the shelf (drone [P: (297.2982, 170.4554), S: (577.4036, 419.0891)], shelf edge 272)
+[PASS] closing the shelf gives the plain home view back (0.659930 vs 0.659930)
+[PASS] the shelf caption for a battery is its one key spec (94 g) (got '94 g')
+[PASS] the shelf caption for a motor is its one key spec (2207 1950KV) (got '2207 1950KV')
+[PASS] the shelf caption for a propeller is its one key spec (5.1 in 3-blade) (got '5.1 in 3-blade')
+[PASS] the shelf caption for a esc is its one key spec (45 A 4-ch) (got '45 A 4-ch')
+[PASS] the shelf caption for a flight_controller is its one key spec (30.5x30.5 mm) (got '30.5x30.5 mm')
+[PASS] the shelf caption for a guard is its one key spec (bumper 144 mm) (got 'bumper 144 mm')
+[PASS] the shelf caption for a receiver is its one key spec (12 x 8 mm) (got '12 x 8 mm')
+[PASS] the shelf caption for a camera is its one key spec (19 x 19 mm) (got '19 x 19 mm')
+[PASS] the shelf caption for a vtx is its one key spec (28.5 x 22 mm) (got '28.5 x 22 mm')
+[PASS] the shelf caption for a antenna is its one key spec (40 x 4 mm) (got '40 x 4 mm')
+[PASS] every shelf row is a card with a drawn picture (0 of 65 without)
+[PASS] every shelf card carries its key-spec caption (0 without)
+[PASS] every card's icon is 40-48 px wide (0 of 65 off)
+[PASS] the card type is smaller than the shelf's old caption size, and monochrome (0 large, 0 coloured)
+[PASS] three cards fit across the shelf's rows, and not four (card 68 row 218)
+[PASS] the first three cards of a category share a row, the fourth starts the next ([114.0, 114.0, 114.0, 226.0])
+[PASS] a card is tall enough for the icon, a four-line name and its spec (106 of 108 px) ()
+[PASS] no card is wider than the shelf's rows ()
+[PASS] a card that does not fit has its icon dimmed, its colour code kept ()
+[start] frame swap
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:337)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:337)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:344)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:350)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_cards (res://tests/test_frame_swap.gd:360)
+         [2] run (res://tests/test_frame_swap.gd:32)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_swap (res://tests/test_frame_swap.gd:371)
+         [2] run (res://tests/test_frame_swap.gd:33)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _ds (res://tests/test_frame_swap.gd:279)
+         [1] _test_ui_confirm (res://tests/test_frame_swap.gd:399)
+         [2] run (res://tests/test_frame_swap.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:511)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_1' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_2' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_3' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_hole_arm_FL_4' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_pocket_arm_FL_1' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+WARNING: Adding 'pick_pocket_arm_FL_2' as child to 'sub250_35' will make owner 'sub250_352' inconsistent. Consider unsetting the owner beforehand.
+     at: add_child (scene/main/node.cpp:1728)
+     GDScript backtrace (most recent call first):
+         [0] _draw_plate (res://src/design/design_space.gd:2179)
+         [1] regenerate_frame (res://src/design/design_space.gd:2161)
+         [2] _after_change (res://src/design/design_space.gd:294)
+         [3] _sync (res://src/design/design_space.gd:280)
+         [4] _changed (res://src/design/design_session.gd:582)
+         [5] swap_frame (res://src/design/design_session.gd:275)
+         [6] _swap_frame_now (res://src/design/design_space.gd:2814)
+         [7] <anonymous lambda> (res://src/design/design_space.gd:2803)
+         [8] _test_ui_confirm (res://tests/test_frame_swap.gd:423)
+         [9] run (res://tests/test_frame_swap.gd:34)
+         [10] _run_suite (res://tests/run_tests.gd:511)
+         [11] _init (res://tests/run_tests.gd:49)
+[time] frame swap | 12.6
+[suite] frame swap
+[PASS] shipped data: every class offers every other frame (policy: any part on any drone) ()
+[PASS] shipped data: the DRAWN offers are exactly the other classes' own frames ({ "toothpick": ["frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "sub250_35": ["frame_25in_whoop", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "four_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range"], "five_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_6in_long_range", "frame_7in_long_range", "frame_4in_freestyle"], "six_inch": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_7in_long_range", "frame_4in_freestyle"], "seven_lr": ["frame_25in_whoop", "frame_35in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_4in_freestyle"] })
+[PASS] shipped swap (3.5-inch class to the 4-inch frame) draws the 4-inch frame's own plates ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.", "The 4S 650mAh 95C sags hard under load — only 66% of that 10.1:1 bench figure is reachable, or 6.6:1 in the air."], "fit_problems": [], "dropped_edits": false })
+[PASS] the note for a class with a document says an undrawn frame can still be fitted (A frame without a drawing can be fitted too; the class model then stays on screen and says so.)
+[PASS] classes without a frame document offer every frame and say the class model stays on screen ()
+[PASS] swapping to a frame with no drawing is accepted, keeps the class drawing, and says so ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "dropped_edits": false })
+[PASS] and undo puts the class frame back ()
+[PASS] shipped swap 3.5 -> 4 inch: the Build weighs the swapped frame (58 -> 70 g), arm 88 -> 96 mm (58.0 -> 70.0)
+[PASS] shipped swap: AUW rises by 12.5205 g (12.0 frame + 0.5205 longer motor leads), not zero (delta 12.5205239184309)
+[PASS] shipped swap: the readouts all move (T/W, hover throttle, flight time) ({ "auw_g": 254.109867503704, "thrust_to_weight": 10.0653739522896, "hover_throttle": 0.22137112621016, "flight_time_min": 6.28296572683641, "top_speed_kmh": 103.827694416516 })
+[PASS] shipped swap: the centre of mass drops 0.227 mm and roll and yaw inertia rise (the longer arms) ((0.0, 0.006474, 0.000519) [X: (0.000503, 0.0, 0.0), Y: (0.0, 0.000917, 0.000001), Z: (0.0, 0.000001, 0.000475)])
+[PASS] shipped swap: the swapped frame's own drawing is weighed with no edit applied (catalog mass, not a delta) ({  })
+[PASS] shipped swap: undo restores the selection, drawing, readouts, centre of mass and inertia bit for bit ()
+[PASS] every frame but the fitted one is offered: drawn, undrawn and 10-inch alike (["frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] each offer says whether it is drawn and whether the class fits it (a note, not a gate) ([true, false])
+[PASS] ClassFit judges the 10-inch frame out of a 5-inch class and the 5-inch frame in ()
+[PASS] the note never names a refusal (A frame without a drawing can be fitted too; the class model then stays on screen and says so.)
+[PASS] the swap is accepted and selects the catalog frame ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "dropped_edits": false })
+[PASS] the drawing is the swapped-in frame's own document, not the old frame's plates ()
+[PASS] the swapped-in drawing is editable and carries no edit ()
+[PASS] the build is the catalog frame's: mass, inertia and readouts equal a direct build of that selection (485.191881788891 vs 485.191881788891)
+[PASS] swapping to the fitted frame again is a no-op with no undo step ()
+[PASS] before the swap the drilled frame reports edits to drop ()
+[PASS] swapping away from an edited frame says its edits were dropped and they are gone ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [], "dropped_edits": true })
+[PASS] an unedited frame swap does not claim to drop edits ()
+[PASS] undo restores the selection AND the edited document, bit for bit ()
+[PASS] redo brings the swapped frame back with its own baseline (no phantom edit) ()
+[PASS] a frame whose stack pattern the fitted boards do not fit is ACCEPTED, with the mismatch as a fit-problem warning ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["45A 4-in-1 (30.5x30.5) is a 30.5x30.5 board; the Nazgul Evoque F5 V3 is drilled 20x20 for its stack.", "F405 30.5x30.5 is a 30.5x30.5 board; the Nazgul Evoque F5 V3 is drilled 20x20 for its stack.", "5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [<RefCounted#-9223329465189212887>, <RefCounted#-9223329465172435676>], "dropped_edits": false })
+[PASS] and undoing it leaves selection, document and history as before ()
+[PASS] only a frame the catalog does not have is refused, with the reason ({ "ok": false, "reason": "frame_not_in_catalog is not in the catalog." })
+[PASS] reopening a saved swap keeps the frame choice AND its (edited) document ()
+[PASS] a saved swap with no edit reopens drawn as the swapped-in frame, with no phantom edit ()
+[PASS] an old file (class frame, no swap) loads the class's own document as before ()
+[PASS] restore_state of a saved swap restores the document and measures edits against the swapped frame ()
+[PASS] sub250_35: the Frame category lists the fitted frame first, then every other frame, the drawn one among them (["frame_35in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] four_inch: the Frame category lists the fitted frame first, then every other frame, the drawn one among them (["frame_4in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] five_inch: every frame is a card, and the note says an undrawn frame keeps the class model (["frame_5in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_4in_freestyle", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"] ["A frame without a drawing can be fitted too; the class model then stays on screen and says so."])
+[PASS] an undrawn frame chosen through the UI path is fitted, and the drone says its frame is not drawn ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["20A 4-in-1 (20x20) is a 20x20 board; the 5\" Deadcat is drilled 30.5x30.5 for its stack.", "F405 20x20 is a 20x20 board; the 5\" Deadcat is drilled 30.5x30.5 for its stack.", "1404 4600KV uses a 12x12 mount; the 5\" Deadcat is drilled 16x16.", "The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.", "The 4S 650mAh 95C sags hard under load — only 66% of that 8.1:1 bench figure is reachable, or 5.3:1 in the air."], "fit_problems": [<RefCounted#-9223328736168839373>, <RefCounted#-9223328736152062158>, <RefCounted#-9223328738769307851>], "dropped_edits": false })
+[PASS] a frame the catalog does not have is refused by the UI path with its reason ({ "ok": false, "reason": "frame_not_in_catalog is not in the catalog." })
+[PASS] a drawn frame of the wrong size class is a card and is fitted by the UI path, with its own drawing ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["2207 1960KV uses a 16x16 mount; the 10\" Long Range is drilled 19x19.", "5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle."], "fit_problems": [<RefCounted#-9223328410606963142>], "dropped_edits": false })
+[PASS] pressing the offered frame card swaps the frame at once (no dialog when there are no edits) (frame_4in_freestyle)
+[PASS] the 3D shows the new frame's document as drawn: baseline is its id, plates are the generated meshes, no phantom edit (frame_4in_freestyle)
+[PASS] the readouts show the swapped build ({ "auw_g": "254.1 g", "thrust_to_weight": "10.07 : 1", "hover_throttle": "22.1 %", "flight_time_min": "6.3 min", "top_speed_kmh": "104 km/h" } vs { "auw_g": "254.1 g", "thrust_to_weight": "10.07 : 1", "hover_throttle": "22.1 %", "flight_time_min": "6.3 min", "top_speed_kmh": "104 km/h" })
+[PASS] the shelf now marks the new frame fitted and offers the old one (["frame_4in_freestyle", "frame_65mm_whoop", "frame_25in_whoop", "frame_3in_toothpick", "frame_35in_freestyle", "frame_5in_race", "frame_5in_freestyle", "frame_5in_deadcat", "frame_iflight_evoque_f5_v2_o4", "frame_iflight_evoque_f5_v3", "frame_geprc_mk5_o4_pro_wide_x", "frame_5in_cinewhoop", "frame_6in_long_range", "frame_7in_long_range", "frame_7in_cinelifter", "frame_10in_long_range", "frame_3in_cinewhoop", "frame_8in_cinelifter", "frame_65mm_whoop_lite", "mapper_frame_380", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x4_1200"])
+[PASS] undo restores the first frame, its drawing baseline and the readouts ()
+[PASS] an edited frame asks first: the dialog is up with the calm sentence and nothing has changed (Swapping the frame drops your edits to 3.5" Freestyle. Undo brings them back.)
+[PASS] Cancel changes nothing: selection, document, history, readouts, baseline ()
+[PASS] closing the dialog without choosing changes nothing either ()
+[PASS] Confirm swaps: the new frame is fitted, drawn as itself and the edits are gone (frame_4in_freestyle)
+[PASS] undo brings the edits back ()
+[start] real files
+SCRIPT ERROR: Invalid access to property or key 'terrain' on a base object of type 'Nil'.
+          at: _a_section_that_poisons_then_aborts (res://tests/test_real_files.gd:75)
+          GDScript backtrace (most recent call first):
+              [0] _a_section_that_poisons_then_aborts (res://tests/test_real_files.gd:75)
+              [1] _an_aborting_section_still_puts_the_file_back (res://tests/test_real_files.gd:98)
+              [2] run (res://tests/test_real_files.gd:42)
+              [3] _run_suite (res://tests/run_tests.gd:190)
+              [4] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'terrain' on a base object of type 'Nil'.
+          at: _a_section_that_poisons_then_aborts (res://tests/test_real_files.gd:75)
+          GDScript backtrace (most recent call first):
+              [0] _a_section_that_poisons_then_aborts (res://tests/test_real_files.gd:75)
+              [1] _an_aborting_section_still_puts_the_file_back (res://tests/test_real_files.gd:120)
+              [2] run (res://tests/test_real_files.gd:42)
+              [3] _run_suite (res://tests/run_tests.gd:190)
+              [4] _init (res://tests/run_tests.gd:49)
+SCRIPT ERROR: Invalid access to property or key 'terrain' on a base object of type 'Nil'.
+          at: _a_section_that_creates_then_aborts (res://tests/test_real_files.gd:85)
+          GDScript backtrace (most recent call first):
+              [0] _a_section_that_creates_then_aborts (res://tests/test_real_files.gd:85)
+              [1] _a_file_that_was_not_there_stays_absent (res://tests/test_real_files.gd:146)
+              [2] run (res://tests/test_real_files.gd:42)
+              [3] _run_suite (res://tests/run_tests.gd:190)
+              [4] _init (res://tests/run_tests.gd:49)
+[time] real files | 0.0
+[suite] real files
+[PASS] section "an aborting section" produced results (3 checks)
+[PASS] the section really did abort part-way — it produced nothing (the section returned 0 result(s); its last line writes the file back and must not run)
+[PASS] and the held file is byte-identical to what was there before the hold (on disk: {"this": "is the builder's own file", "elevation_m": 0.0})
+[PASS] and without the release the poison survives — the damage this prevents is real (on disk without a restore: {"this": "is what a half-finished section leaves behind"} (intact() says false))
+[PASS] section "a file that was not there" produced results (2 checks)
+[PASS] the file really was created by the aborting section, so there is something to remove (exists after the abort: true)
+[PASS] and the release removes it again — absent is restored to absent (exists after the release: false (intact() says true))
+[PASS] section "the report" produced results (2 checks)
+[PASS] an untouched hold reports the file as identical and names it (test_real_files_held.json identical)
+[PASS] a changed file is reported as CHANGED before the release, not after the damage is done (test_real_files_held.json CHANGED)
+[start] pack design
+[time] pack design | 0.1
+[suite] pack design
+[PASS] default design derives a valid pack ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1500.0, "wh": 22.2, "mass_g": 185.836812444177, "mass_parts": { "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 }, "dims_mm": (75.0, 35.0, 37.0), "cont_a": 112.5, "burst_a": 225.0, "internal_r_ohm": 0.01665689572321, "r_parts": { "cells": 0.015, "lead": 0.00165689572321 }, "connector_contact_r_ohm_info": 0.0005, "basis": "typical", "burst_estimated": false, "resistance_estimated": false })
+[PASS] 4S1P pouch: nominal = 4 x chemistry nominal, mah = cell mah ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1500.0, "wh": 22.2, "mass_g": 185.836812444177, "mass_parts": { "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 }, "dims_mm": (75.0, 35.0, 37.0), "cont_a": 112.5, "burst_a": 225.0, "internal_r_ohm": 0.01665689572321, "r_parts": { "cells": 0.015, "lead": 0.00165689572321 }, "connector_contact_r_ohm_info": 0.0005, "basis": "typical", "burst_estimated": false, "resistance_estimated": false })
+[PASS] a LiFePO4 pack uses the cell's own nominal (A123: 3 x 3.3 V, not the 3.2 V chemistry default) (9.9)
+[PASS] a cell whose nominal equals its chemistry's changes nothing ()
+[PASS] basis: class-typical cells say typical, datasheet cells say ideal / datasheet (typical ideal / datasheet ideal / datasheet)
+[PASS] burst_estimated follows the cell's burst_basis (true false)
+[PASS] resistance_estimated follows the cell's r_basis ()
+[PASS] 2P doubles mAh and halves the cell R share ({ "cells": 0.0075, "lead": 0.00165689572321 })
+[PASS] pack R is cells plus the pigtail, nothing else (0.01665689572321 vs 0.01665689572321)
+[PASS] mass = sum of mass_parts ({ "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 })
+[PASS] only the pack half of the connector is counted ({ "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 })
+[PASS] pack R excludes connector contact (harness owns it) (contact 0.0005 trunk 0.00248827486785 pack R 0.01665689572321)
+[PASS] the build flies the derived pack's mass and cell count ()
+[PASS] record passes the DesignedPacks refusals ([])
+[PASS] record is catalog-shaped ({ "cells": 4, "nominal_v": 14.8, "mah": 1500.0, "internal_r_ohm": 0.01665689572321, "chemistry": "LiPo", "c_rating": 75.0, "length_mm": 75.0, "width_mm": 35.0, "height_mm": 37.0 })
+[PASS] from_record(to_record()) round-trips ()
+[PASS] a custom-cell pack round-trips with its cell ()
+[PASS] a legacy design reports its typed figures untouched ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1300.0, "wh": 19.24, "mass_g": 155.0, "mass_parts": { "cells": 155.0 }, "dims_mm": (77.0, 38.5, 27.0), "cont_a": 123.5, "burst_a": 123.5, "internal_r_ohm": 0.011, "r_parts": { "pack": 0.011 }, "connector_contact_r_ohm_info": 0.0005, "basis": "legacy (typed figures)", "burst_estimated": false, "resistance_estimated": false })
+[PASS] series of 0 is read as 1 cell, and the usual range is kept as the warning threshold ()
+[PASS] 14S6P derives, and 15S7P beyond the usual range is derived as typed, not clamped (51.8 9000.0)
+[start] pack sheet
+[time] pack sheet | 0.0
+[suite] pack sheet
+[PASS] sheet names cell model and S.P count ({ "model": "Molicel INR-21700-P42A", "chemistry": "Li-ion", "count": 18, "mah_each": 4200.0, "form": "cylindrical", "source": "Molicel INR-21700-P42A product data sheet (molicel.com): 4200 mAh, 3.6 V nominal, 45 A max continuous, 70 g", "basis": "datasheet", "typed": false })
+[PASS] balance text counts S-1 junctions between cells and S+1 wires (4S: 3 junctions, 5 wires) (5-pin JST-XH balance lead: one wire on the pack's negative, one on each of the 3 junctions between cells in order, and one on the positive. | 7-pin JST-XH balance lead: one wire on the pack's negative, one on each of the 5 junctions between cells in order, and one on the positive.)
+[PASS] wiring order reads series then parallel (["6S3P: 6 cells in series, 3 in parallel at each step (18 cells)", "1. Check every cell reads the same voltage (within 0.05 V) before joining anything.", "2. Join the 3 cells of each step in parallel first (all positives together, all negatives together).", "3. Join the 6 steps in series, positive of one step to negative of the next.", "4. Solder the balance lead, then the main lead, then wrap the pack."])
+[PASS] a single-string pack says plain series (["4S1P: 4 cells in series", "1. Check every cell reads the same voltage (within 0.05 V) before joining anything.", "2. Join the cells one after another, positive of one to negative of the next, 3 joints in all.", "3. Solder the balance lead, then the main lead, then wrap the pack."])
+[PASS] balance lead has S+1 pins ({ "pins": 7, "connector": "JST-XH", "text": "7-pin JST-XH balance lead: one wire on the pack\'s negative, one on each of the 5 junctions between cells in order, and one on the positive." })
+[PASS] includes the ideal / datasheet label and a safety note (ideal / datasheet)
+[PASS] expected figures equal derive() ()
+[PASS] lead and connector come from the design ()
+[PASS] changing the wiring changes the sheet ()
+[PASS] the sheet marks an estimated resistance (est.) (PACK BUILD SHEET: Sheet test pack
+Figures are ideal / datasheet, not measured.
+
+CELLS TO BUY
+  4 x Sony/Murata US18650VTC5A (Li-ion, cylindrical, 2600 mAh each)
+  Layout: 4S1P
+  Source: Murata US18650VTC5A product data sheet (murata.com): 2600 mAh nominal (2500 rated), 3.6 V nominal, 44.9 g typical, size 18.5 x 65.2 mm max; the 35 A continuous figure is from the Sony/Murata power-cell listing (megacellmonitor.com vendor spec table) and About:Energy's library, not the one-page Murata sheet; the burst figure and the 13 mOhm resistance (a mid-range guess from the sister VTC6 specification, 8 to 18 mOhm) are NOT published for this cell
+
+ARRANGEMENT AND WIRING ORDER
+  4S1P: 4 cells in series
+  1. Check every cell reads the same voltage (within 0.05 V) before joining anything.
+  2. Join the cells one after another, positive of one to negative of the next, 3 joints in all.
+  3. Solder the balance lead, then the main lead, then wrap the pack.
+  Busbar: join round cells with pure nickel strip, spot-welded; size and stack the strip for the pack's 35 A steady current, and use more layers if unsure.
+
+LEAD AND CONNECTOR
+  Lead: 14 AWG silicone wire, 100 mm, 2 conductors (red positive, black negative), about 6.8 g.
+  Connector: XT60. Fit the pack half of the XT60 connector (the aircraft half is on the drone).
+
+BALANCE LEAD
+  5-pin JST-XH balance lead: one wire on the pack's negative, one on each of the 3 junctions between cells in order, and one on the positive.
+
+EXPECTED FIGURES (ideal / datasheet)
+  Voltage: 14.4 V nominal, 16.8 V full, 10.0 V empty
+  Capacity: 2600 mAh, 37.4 Wh
+  Mass: about 193 g (the wrap and solder allowance is an estimate)
+  Size: 65 x 74 x 18 mm
+  Current: 35 A steady, 60 A burst (est.)
+  Internal resistance: 54 mOhm (est.)
+
+SAFETY
+  - Lithium cells can start a fire. Build and charge on a fireproof surface, away from anything that burns, and never leave a charging pack alone.
+  - Check polarity at every joint before connecting; a short circuit can ignite a cell.
+  - Charge only with a charger set for Li-ion, at no more than 0.5C, and stop at 4.20 V per cell.
+  - Never discharge below 2.50 V per cell, and stop using a puffed, dented or hot cell.
+  - These figures are ideal / datasheet values for the cells named; a real pack built by hand will differ.
+)
+[PASS] a class-typical pack's sheet says typical (typical)
+[PASS] a pack whose cell burst is only an estimate says (est.) beside the burst figure (PACK BUILD SHEET: Sheet test pack
+Figures are ideal / datasheet, not measured.
+
+CELLS TO BUY
+  18 x Molicel INR-21700-P42A (Li-ion, cylindrical, 4200 mAh each)
+  Layout: 6S3P
+  Source: Molicel INR-21700-P42A product data sheet (molicel.com): 4200 mAh, 3.6 V nominal, 45 A max continuous, 70 g
+
+ARRANGEMENT AND WIRING ORDER
+  6S3P: 6 cells in series, 3 in parallel at each step (18 cells)
+  1. Check every cell reads the same voltage (within 0.05 V) before joining anything.
+  2. Join the 3 cells of each step in parallel first (all positives together, all negatives together).
+  3. Join the 6 steps in series, positive of one step to negative of the next.
+  4. Solder the balance lead, then the main lead, then wrap the pack.
+  Busbar: join round cells with pure nickel strip, spot-welded; size and stack the strip for the pack's 135 A steady current, and use more layers if unsure.
+
+LEAD AND CONNECTOR
+  Lead: 14 AWG silicone wire, 100 mm, 2 conductors (red positive, black negative), about 6.8 g.
+  Connector: XT60. Fit the pack half of the XT60 connector (the aircraft half is on the drone).
+
+BALANCE LEAD
+  7-pin JST-XH balance lead: one wire on the pack's negative, one on each of the 5 junctions between cells in order, and one on the positive.
+
+EXPECTED FIGURES (ideal / datasheet)
+  Voltage: 21.6 V nominal, 25.2 V full, 15.0 V empty
+  Capacity: 12600 mAh, 272.2 Wh
+  Mass: about 1288 g (the wrap and solder allowance is an estimate)
+  Size: 70 x 128 x 64 mm
+  Current: 135 A steady, 300 A burst (est.)
+  Internal resistance: 22 mOhm
+
+SAFETY
+  - Lithium cells can start a fire. Build and charge on a fireproof surface, away from anything that burns, and never leave a charging pack alone.
+  - Check polarity at every joint before connecting; a short circuit can ignite a cell.
+  - Charge only with a charger set for Li-ion, at no more than 0.5C, and stop at 4.20 V per cell.
+  - Never discharge below 2.50 V per cell, and stop using a puffed, dented or hot cell.
+  - These figures are ideal / datasheet values for the cells named; a real pack built by hand will differ.
+)
+[PASS] legacy pack sheet says typed figures (legacy (typed figures))
+[PASS] the designer's Copy specs and Save as text give the sheet (wrote=true)
+[PASS] no planned-hardware words ()
+[start] project menu
+ERROR: Condition "!is_inside_tree()" is true.
+   at: popup_centered (scene/main/window.cpp:2138)
+   GDScript backtrace (most recent call first):
+       [0] begin_rename (res://src/ui/project_chip.gd:210)
+       [1] _test_a_refused_rename_does_not_vanish (res://tests/test_project_menu.gd:176)
+       [2] run (res://tests/test_project_menu.gd:30)
+       [3] _run_suite (res://tests/run_tests.gd:469)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] begin_rename (res://src/ui/project_chip.gd:211)
+       [1] _test_a_refused_rename_does_not_vanish (res://tests/test_project_menu.gd:176)
+       [2] run (res://tests/test_project_menu.gd:30)
+       [3] _run_suite (res://tests/run_tests.gd:469)
+       [4] _init (res://tests/run_tests.gd:49)
+[time] project menu | 0.0
+[suite] project menu
+[PASS] every entry in the menu has a distinct id (9 entries: ["projects", "new", "open", "duplicate", "rename", "export_build_sheet", "export_printed", "reveal", "delete"])
+[PASS] and the menu still offers everything the design put in it (["projects", "new", "open", "duplicate", "rename", "export_build_sheet", "export_printed", "reveal", "delete"])
+[PASS] a greyed entry is disabled and says what it waits on; a live one is clickable (problems: [])
+[PASS] the shortcuts the design promises are shown, even while greyed (new=134217806 open=134217807 duplicate=134217796)
+[PASS] the recent section exists and says it is empty rather than being empty (found=true disabled=true)
+[PASS] everything the container made possible is live, and so is the printed export (PR4); only the build sheet waits (new=true open=true duplicate=true reveal=true delete=true sheet=true printed=true)
+[PASS] renaming trims, applies and announces itself (problem='' name='Weekend 5"' heard=["Weekend 5\""])
+[PASS] a blank name is refused, and the old one is left alone (problem='A drone needs a name.' name='Named once')
+[PASS] a refused rename puts the form straight back up instead of closing on nothing (dialog visible=true problem visible=true)
+[PASS] with nowhere to write it, the chip says exactly that ('not saved anywhere yet')
+[PASS] and once there is a path, it reports when it was written ('saved just now')
+[PASS] the age of a save is worded the way the design writes it, at every boundary (problems: [])
+[PASS] with no drone open, only New, Open and Reveal stay clickable — Export printed parts greys too (problems: [])
+[PASS] and the chip that adopts no drone greys the same entries (delete disabled=true open disabled=false)
+[PASS] and the chip's state line says there is no drone ('no drone open')
+[start] mcp e2e
+[time] mcp e2e | 4.1
+[suite] mcp e2e
+[PASS] MCP end to end: node server + real godot bridge, all checks pass (exit 0: ead: the file is now at revision 089cf0be43030ee814cd83fc070b0aeedd9959aa7ce5c67151b8ec37d66e7fa5, you held 45f86c93f5eb46217d5a2233aadf923d238435115b6e4de980e757c7c39d1b8a. Call open_project and redo the change on the current file.
+PASS get_results by name 
+PASS list_operations over the wire lists the registry {"operations":[{"area":"parts","description":"Fit one MORE part of a category (a second battery is w
+PASS describe_operation gives the schema and envelope 
+PASS run_operation runs a registry op and returns a new revision {"id":"01m917thm73me6cmkhgvja5wsb","project":{"drone_class":"","name":"Via run_operation","parts":{"
+PASS run_operation refuses an argument the schema does not know unknown argument "nme" for rename_project (known: name)
+PASS get_room_results is wired (unknown room names the known ones) unknown room "design" (known: )
+PASS unknown tool is a JSON-RPC error 
+E2E OK
+)
+[start] arm profile
+[time] arm profile | 0.0
+[suite] arm profile
+[PASS] A rectangular arm measures 12 mm wide at every station (worst deviation 0.0000000000 mm over 17 stations)
+[PASS] A tapered arm measures its taper, not its root (worst deviation 0.0000000000 mm from the exact taper)
+[PASS] An arm's width is measured perpendicular to its own centreline (worst deviation 0.0000000000 mm across four rotations)
+[PASS] The root and tip stations are measured, not dropped off the ends (root 12.000000 mm, tip 12.000000 mm)
+[PASS] A notch narrows the arm at the station it bites (notched station 8.000 mm, clear station 12.000 mm)
+[PASS] A centreline that misses the plate is refused, not guessed (errors: ["the centreline leaves the outline at s = 0.00 mm"])
+[PASS] A zero-length centreline is refused (errors: ["centreline has zero length"])
+[PASS] A measured rectangle produces the same beam as the uniform one (measured 22312.5000 N/m, uniform 22312.5000 N/m, relative 0.0000000000)
+
+ALL 310 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 2 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 626 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: 2557 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 234 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketSmallE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N26RendererEnvironmentStorage11EnvironmentE' were leaked at exit.
+ERROR: 42 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 9 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 186 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 14 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 119 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N17RendererSceneCull8ScenarioE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 393 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

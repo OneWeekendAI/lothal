@@ -1,0 +1,321 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] motor designer | 4.2
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@407", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] mcp
+[time] mcp | 8.1
+[suite] mcp
+[PASS] create_project: ok and the file exists ()
+[PASS] create_project: arm_count 6 makes a six-motor aircraft (6.0)
+[PASS] create_project: zero arms is refused with a reason (arm_count must be a whole number of at least 1 (an aircraft needs an arm))
+[PASS] create_project: from a drone class ()
+[PASS] list_projects: lists the new projects with revisions (["Quad A", "Hex B", "Heavy"])
+[PASS] open_project: by name; revision is the file's SHA-256 (ProjectContainer's own fingerprint) ()
+[PASS] list_parts: a category lists parts, limited, with a total ()
+[PASS] list_parts: query finds a part by id ()
+[PASS] list_parts: a filter nothing satisfies returns none (filter really filters) ({ "parts": [], "returned": 0.0, "total": 0.0 })
+[PASS] list_parts: and a satisfiable one returns many ()
+[PASS] get_part: returns the full record ()
+[PASS] get_part: unknown id says so ()
+[PASS] get_results: AUW, T:W, hover, flight time, top speed, can_hover are present and sane (507.480708465516)
+[PASS] swap_part: the biggest prop goes on the small frame (no limits), and is in the file ()
+[PASS] swap_part: returns a NEW revision equal to the file's hash ()
+[PASS] swap_part: a propeller as a motor is refused with the app's reason (T-Motor G40x13.1 carbon prop is a propeller part, not a motor.)
+[PASS] swap_part: unknown part refused (ghost is not in the catalog.)
+[PASS] swap_part: a write with no revision is refused (revision required: pass the `revision` from open_project / get_results / the last write)
+[PASS] set_payload: the payload is in the file ()
+[PASS] set_payload: the build is 400 g heavier than the same drone empty (1837.48070846552)
+[PASS] set_payload: negative mass refused, file untouched (payload mass_g cannot be negative or not a number)
+[PASS] run_check: a heavier payload raises AUW and lowers T:W, on a copy (file unchanged) ()
+[PASS] run_check: thin air at 5000 m changes the thrust ()
+[PASS] run_check: a 1 s hover sim reports tilt and does not diverge ({ "altitude_change_m": -0.08780860900879, "diverged": false, "lowest_m": -0.08780860900879, "max_tilt_deg": 13.3467576605849, "seconds": 1.0 })
+[PASS] create_part: a custom motor is saved and appears in the catalog ()
+[PASS] create_part: negative mass is refused with an explanation (not created: mass_g must be positive — a zero-mass part has infinite thrust-to-weight)
+[PASS] create_part: the new part can be fitted ()
+[PASS] PARITY: MCP warnings are byte-identical to the app's build path (DesignSession.build + Build.warnings) (14 warnings)
+[PASS] PARITY: the HUD lines the app prints are what MCP returns (["pack limits you to 87% throttle", "sag cuts max thrust to 65%", "spare thrust = 9.6× its own weight", "hovers at 29% — little headroom", "~180 Hz mode inside throttle range", "+ 9 more"])
+[PASS] HEX: a hex created through MCP reports motor-out SURVIVES (and not cannot-hold) (["current_limit", "pack_sag", "climb_margin", "manoeuvre_headroom", "frame_resonance", "custom_frame", "serial_peripherals", "harness_voltage_drop", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives"])
+[PASS] HEX control: a plain quad reports motor-out CANNOT HOLD (and not survives) (["prop_clearance", "motor_mount", "current_limit", "pack_sag", "cannot_hover", "frame_resonance", "custom_motor", "prop_extrapolation", "serial_peripherals", "harness_ampacity", "harness_ampacity", "harness_voltage_drop", "connector_rating", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold"])
+[PASS] revision control: the app sees no change before anyone writes ()
+[PASS] STALE: an agent holding an old revision is refused after the app wrote (changed by app, re-read: the file is now at revision f05993dc94bc710865e6a1e2e0f46cac7ab465d9d5b8ae5e67e753aec9bc21ad, you held a7d6c4a710558d3c84fbe76c5b3ec4589b595eff6ce6f875cf17dfedc958b601. Call open_project and redo the change on the current file.)
+[PASS] STALE: the refused write changed nothing ()
+[PASS] STALE: rename_project refuses a stale revision too (changed by app, re-read: the file is now at revision f05993dc94bc710865e6a1e2e0f46cac7ab465d9d5b8ae5e67e753aec9bc21ad, you held a7d6c4a710558d3c84fbe76c5b3ec4589b595eff6ce6f875cf17dfedc958b601. Call open_project and redo the change on the current file.)
+[PASS] STALE: set_payload refuses a stale revision too (changed by app, re-read: the file is now at revision f05993dc94bc710865e6a1e2e0f46cac7ab465d9d5b8ae5e67e753aec9bc21ad, you held a7d6c4a710558d3c84fbe76c5b3ec4589b595eff6ce6f875cf17dfedc958b601. Call open_project and redo the change on the current file.)
+[PASS] MCP write: rename_project succeeds ()
+[PASS] MCP write: the app's changed_on_disk detects it ()
+[PASS] MCP write: the app reloads the new content intact (parts, payload, name) ()
+[PASS] ATOMIC: no .tmp file left beside the project ([])
+[PASS] ATOMIC: the write replaced the file (a hard link to the old one still holds the old content whole) (witness name=Renamed by app)
+[PASS] MCP write: the file's revision is the hash the app's container will take ()
+[PASS] STALE: delete_project refuses a stale revision and the file stays (changed by app, re-read: the file is now at revision f23030d497d729bb5fa9c55bf6dded8ee56ca37651b597412629ea02619e7e38, you held a7d6c4a710558d3c84fbe76c5b3ec4589b595eff6ce6f875cf17dfedc958b601. Call open_project and redo the change on the current file.)
+[PASS] delete_project: the file moves to the trash and the path is returned ()
+[PASS] unknown tool is an error, not a crash ()
+[PASS] undo: a fresh file has no history and says why (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] undo: the next call steps back what the previous call swapped (history kept between calls) ()
+[PASS] redo: re-applies it ()
+[PASS] redo: with nothing undone is refused ()
+[PASS] undo: rename_project keeps the history (it does not touch the design) ()
+[PASS] undo: refused once the file changed under the server, with the reason (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] undo: a restarted server has no history and refuses (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] duplicate_project: a new file, named '<name> copy', the original untouched ()
+[PASS] save_version / restore_version: the named version brings the parts back ()
+[PASS] swap_frame: the frame is replaced and the reply says whether edits were dropped ()
+[PASS] swap_frame: undo puts the old frame back ()
+[PASS] swap_frame: an unknown frame is refused ()
+[PASS] list_trash: the deleted project is listed ({ "trashed": [{ "deleted_at": 1796419697.0, "file": "01m91facr4804qyypyd5yr0n98.lothal", "legacy": false, "name": "Edited outside", "size_bytes": 862.0 }, { "deleted_at": 1796419695.0, "file": "01m91fa7hkn8dj3c1g76z0fpn5.lothal", "legacy": false, "name": "Agent name", "size_bytes": 1357.0 }] })
+[PASS] restore_project: a path outside the trash is refused ()
+[PASS] restore_project: the project is back, listed no more in the trash ()
+[PASS] purge_trashed: gone for good ()
+[PASS] empty_trash: the trash is empty after ()
+[PASS] save_design: writes a readable design file at the given path ( )
+[start] prop guard
+[time] prop guard | 0.4
+[suite] prop guard
+[PASS] a guard with no kind field refuses — tier reports unknown_kind, all figures zero (tier unknown_kind, mass 0.0000 g, I 0.000000 kg·m²)
+[PASS] a guard with an unrecognised kind refuses — no fallback to a class-typical model (tier unknown_kind (kind 'cage'))
+[PASS] bumper mass is rho · 2π · R_mean · height · wall — pinned to the arithmetic (4.50881 g against 4.50881 g predicted (rho=1150, R_mean=39 mm, h=8 mm, w=2 mm))
+[PASS] doubling density doubles mass (rho=1150: 4.5088 g   rho=2300: 9.0176 g   ratio 2.000000)
+[PASS] doubling height doubles mass (h=8mm: 4.5088 g   h=16mm: 9.0176 g   ratio 2.000000)
+[PASS] roll inertia contribution is m · R_guard² — pinned to the arithmetic (0.000007 kg·m² against 0.000007 predicted (m=4.5088 g, R_guard=40 mm))
+[PASS] doubling R_guard (via mount_radius) quadruples the inertia contribution at fixed mass (R_guard=40mm: 0.000007   R_guard=80mm: 0.000029   ratio 4.000000)
+[PASS] a 16 g guard on a 5in cinewhoop out-contributes a 32 g motor to roll inertia — the finding (guard 15.794 g at R=164 mm: I=0.000425 kg·m²   motor 32.0 g at R=96 mm: I=0.000295 kg·m²   ratio 1.440)
+[PASS] the cinewhoop ratio lies in [1.0, 2.0] — the band §6.2's example places it in (ratio 1.440 (guard 15.78 g at R_guard=164 mm, motor 32 g at R_motor=96 mm))
+[PASS] tip clearance is (outer - wall) - tip_radius — pinned to 1.5 mm on the cinewhoop ring (outer 68 mm, wall 3 mm, inner 65 mm against a 63.5 mm tip: 1.5000 mm)
+[PASS] clearance measures from the INNER wall — a model ignoring wall_mm would say 4.5 mm (inner-wall answer 1.500 mm against the outer-radius answer 4.500 mm)
+[PASS] a guard whose inner wall is inside the disc reports NEGATIVE clearance, not zero and not a refusal (inner 59 mm against a 63.5 mm tip: -4.5000 mm (must be -4.5))
+[PASS] a shroud flush with the tip reports clearance exactly 0.0 — a real answer, not a refusal (inner 63.5 mm against a 63.5 mm tip: 0.000000 mm)
+[PASS] clearance against no prop, or on a spec compute() refuses, is NAN rather than 0.0 (tip_radius=0: nan   negative wall: nan)
+[PASS] the cinewhoop ring is geometrically a duct and declares itself one — no disagreement (clearance 1.50 mm = 0.188 tip chords -> geometric duct, declared duct, disagrees false)
+[PASS] a 1.5 mm shroud declared a bumper is flagged — §6.1's cinewhoop-as-bumper, made visible (declared bumper at 0.188 tip chords of gap -> geometric duct, disagrees true)
+[PASS] a 23.5 mm open ring declared a duct is flagged too — the free lunch, in the other direction (declared duct at 2.938 tip chords of gap -> geometric bumper, disagrees true)
+[PASS] a genuinely open bumper agrees with its label — the detector is not stuck at 'disagrees' (declared bumper at 2.938 tip chords of gap -> geometric bumper, disagrees false)
+[PASS] a guard intersecting its own disc classifies as interference and disagrees with any kind (clearance -4.50 mm -> geometric interference, disagrees true)
+[PASS] with no tip chord the kind classification is withheld, but the exact clearance still stands (chord=0: geometric unknown, disagrees false, clearance 1.5000 mm)
+[PASS] the bumper/duct split sits where tip_loss_closure = 1/2 exactly — no threshold of its own (gap 8.000 mm = 1.0000 tip chords, closure there = 0.500000)
+[PASS] a bumper carrying a tip_gap_mm spec still returns closure 0.0 — the silent failure §6.1 exists to prevent (kind=bumper, tip_gap_mm=0.5, chord=8 mm: closure = 0.000000 (must be exactly 0.0))
+[PASS] bumper.thrust_change_claim == 'unchanged' — the hard NO §8 requires (claim: unchanged)
+[PASS] duct with tip_gap = 0 gives closure = 1 exactly — F → 1, the leak fully closes (gap=0 mm, chord=8 mm: closure = 1.000000 (must be exactly 1.0))
+[PASS] duct with an enormous tip gap gives closure ≈ 0 — the shroud that isn't there (gap=1000 mm, chord=8 mm: closure = 0.007937)
+[PASS] duct closure falls monotonically as tip_gap grows — the physics's direction (scanned gap ∈ {0, 0.5, 1, 2, 4, 8} mm at chord 8 mm — monotone)
+[PASS] duct closure is 1/(1 + gap/chord) — pinned at gap=1 mm, chord=8 mm to 8/9 (closure = 0.888888889 against 8/9 = 0.888888889)
+[PASS] duct with no tip_gap_mm spec returns closure 0.0 — no claim without a measured gap (missing tip_gap_mm: closure = 0.000000 (must be 0.0))
+[PASS] duct with chord_at_tip = 0 returns closure 0.0 — no constant length scale, per §0 (chord=0: closure = 0.000000 (must be 0.0))
+[PASS] duct.thrust_change_claim == 'characteristic' — §8's honesty tier (claim: characteristic)
+[PASS] a negative wall_mm refuses via insufficient_data, not via a negative mass (tier insufficient_data:wall_non_positive, mass 0.0000 g)
+[PASS] a wall thicker than the ring's outer radius refuses — no negative circumference (tier insufficient_data:wall_thicker_than_ring (outer=5 mm, wall=12 mm))
+[PASS] as_part_mass returns a PartMass — not null — for a well-formed bumper spec (pm is PartMass(mass=15.794 g))
+[PASS] as_part_mass mass_kg equals PropGuard.mass_kg — the physics is the ONE source (as_part_mass=0.015794043 kg, mass_kg=0.015794043 kg)
+[PASS] as_part_mass position is the motor's, exactly — mount_radius_mm is a length, not a position (pm.position=(0.096, 0.0, 0.0), motor_pos=(0.096, 0.0, 0.0))
+[PASS] as_part_mass local_inertia_diag is Vector3.ZERO — the R² bite arrives once, via parallel-axis (pm.local_inertia_diag=(0.0, 0.0, 0.0) (must be ZERO))
+[PASS] as_part_mass returns null for a spec with no kind — no zero-mass caption in the frame bench (pm_missing is null)
+[PASS] as_part_mass returns null for a spec compute() refuses — no fallback to a class-typical part (pm_bad_wall is null)
+[PASS] as_part_mass on a duct returns the SAME mass as the equivalent bumper — mass does not read kind (duct pm.mass=0.015794043, bumper pm.mass=0.015794043)
+[PASS] [P10b] a build with guard_id "" is the reference build, bit-identical in mass and thrust (mass 0.50748070846551596 / 0.50748070846551596, k_t 0.00000136077978872 / 0.00000136077978872)
+[PASS] [P10b] and the 507.5 g / 8.13:1 / 33.0% oracles are where they were (507.5 g, 8.1310:1, 0.33031 hover, closure 0.0)
+[PASS] [P10b] a fitted guard adds exactly four rings of mass — one per motor, not one per build (delta 0.066976242 kg against 4 x 0.016744061 = 0.066976242)
+[PASS] [P10b] and the roll-inertia bite lands on its point-mass floor, not at zero and not doubled (roll delta 0.000411221 kg·m² against the 2·m·arm² floor 0.000405206 (ratio 1.0148))
+[PASS] [P10b] a fitted BUMPER leaves k_t, k_q and the current limit bit-identical (closure 0.0, k_t 0.00000136077978872 / 0.00000136077978872)
+[PASS] [P10b] while its mass and inertia genuinely moved, so the check above is not vacuous (574.5 g against 507.5 g, I_ZZ 0.00168083 against 0.00126961)
+[PASS] [P10b] a fitted duct raises k_t — the thrust the closed tip leak earns, +1.0% (k_t ratio 1.01002069)
+[PASS] [P10b] and LOWERS k_q, which no multiple of a raised k_t can do — the shortcut is dead (k_q ratio 0.99559130 (the k_t-derived shortcut would give 1.01002069))
+[PASS] [P10b] and the current limit follows the torque, not the thrust (31.8589 A against 32.0000 A)
+[PASS] [P10b] the closure on prop_5x43x3 reads that blade's OWN tip chord, not a constant (closure 0.561526901888 from tip chord 1.92096 mm)
+[PASS] [P10b] the closure on prop_8x45x3 reads that blade's OWN tip chord, not a constant (closure 0.672026475991 from tip chord 3.07354 mm)
+[PASS] [P10b] and the two propellers really do have different tip chords, so a constant fails (tip chords [1.92096244093373, 3.07353990549397] mm)
+[PASS] [P10b] fitting a guard replaces the cached ratio surface — object AND closure both move (open closure 0.0000, ducted surface closure 0.56152690188829291, build closure 0.56152690188829291)
+[PASS] [P10b] and removing it invalidates the surface again, back to the open rotor (reopened surface closure 0.0000)
+[PASS] [P10b] a build re-flown at another air keeps its guard, its mass and its closure (twin guard guard_duct_5in_cinewhoop, closure 0.561526901888, mass 570.6569 g)
+[PASS] [P10b] and the thin air still moved its k_t, so the twin is genuinely a twin at 3500 m (k_t 0.000000924130 at 3500 m against 0.000001374416 at sea level)
+[PASS] [P10b] a guard whose geometry compute() refuses adds no mass — bit-identical, not close (0.50748070846551596 kg against 0.50748070846551596 kg)
+[PASS] [P10b] and claims no tip-loss suppression either, though its tip_gap_mm is readable (closure 0.0, k_t 0.00000136077978872 / 0.00000136077978872)
+[PASS] [PG1] guard_bumper_5in_abs fitted to prop_5x43x3 is the 72.0 mm ring it is sold as (fitted outer 72.000000000000 mm)
+[PASS] [PG1] guard_duct_5in_cinewhoop fitted to prop_5x43x3 is the 68.0 mm ring it is sold as (fitted outer 68.000000000000 mm)
+[PASS] [PG1] guard_duct_3in_tpu fitted to prop_3x3x3 is the 41.0 mm ring it is sold as (fitted outer 41.000000000000 mm)
+[PASS] [PG1] the 5" bumper on a 3" prop is a 46.6 mm ring, weighed as one (outer 46.600 mm, ring 10.711 g (as sold 16.744 g), four rings 42.846 g)
+[PASS] [PG1] and its roll-inertia bite is the smaller ring's, on the same point-mass floor (roll delta 0.000263442 kg·m² against 2·m·arm² 0.000259217 (ratio 1.0163))
+[PASS] [PG1] fitting a fitted ring to the same prop changes nothing (once 46.600000000000 mm, twice 46.600000000000 mm)
+[PASS] [PG1] a duct with no tip gap is ringed at the labelled default and claims no closure (outer 72.000 mm, closure 0.000, assumed true)
+[PASS] [PG1] the cinewhoop finding on its own 5" prop: the shroud still out-weighs a 32 g motor in roll, 1.44 (ratio 1.4404)
+[PASS] [PG1] and round a 3" prop the same shroud is a 42.6 mm ring that no longer does, 0.64 (ratio 0.6358)
+[PASS] [PG1] the guard sheet marks guard_bumper_5in_abs's tip gap assumed: true (gap_assumed true)
+[PASS] [PG1] the guard sheet marks guard_duct_5in_cinewhoop's tip gap assumed: false (gap_assumed false)
+[start] config sheet
+[time] config sheet | 4.3
+[suite] config sheet
+[PASS] the ports section pastes the ports sentence whole, with its provenance attached (
+3 fitted parts need a serial port (ExpressLRS 2.4 GHz, Micr)
+[PASS] the sheet pastes FailsafeSettings' stage-2 sentence whole (Stage 2 failsafe: Land — descend under power — your setting for this build.)
+[PASS] the sheet pastes RateSettings' max-rate sentence whole (Max rate: 400 deg/s at full stick — your figure for this aircraft.)
+[PASS] the sheet pastes the sim-versus-real statement whole (The sim flies 800 deg/s at full stick. This aircraft is set to 400, so at full deflection your quad will roll slower than anything you practise here. 800 deg/s is the sim's number, not your aircraft's — do not read the sim's stick feel as yours.)
+[PASS] the sheet pastes the expo sentence whole, admission included (Expo: 0.35 on roll, pitch and yaw. Lothal's stick is linear and this figure is not applied to it: it is carried for the sheet you will type into your radio, and the sim does not fly it.)
+[PASS] the sheet pastes the modes sentence whole (Lothal flies two modes — ANGLE and ACRO — and switches between them with a key. Betaflight has many more, and which mode sits on which switch is a radio setup Lothal does not model and cannot check: nothing here is simulated as a switch.)
+[PASS] the sheet pastes the motor-order refusal whole (Lothal cannot tell you your ESC's motor order — that is how )
+[PASS] the sheet pastes the arming preamble whole (A flight controller refuses to arm for a long list of reason)
+[PASS] every arming line reaches the sheet, each still ending in the disclaimer (15 lines, 0 missing)
+[PASS] every arming line on the sheet still ends with "Lothal cannot see the live flag" (15 of 15)
+[PASS] a class-typical port figure reaches the sheet labelled class-typical (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A)
+[PASS] a typed port figure reads as the builder's own and drops the class-typical label (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). Y)
+[PASS] the two sheets differ, so the provenance is not lost by being off-screen (differ)
+[PASS] an untouched failsafe reads on the sheet as Betaflight's default, not Lothal's advice (Stage 2 failsafe: Drop — cut the motors. That is Betaflight's own default, quoted as Betaflight's and not as Lothal's advice about what yours should do — choose it here.)
+[PASS] an untouched rate reads on the sheet as the sim's number, labelled as the sim's (Max rate: 800 deg/s at full stick. That is the rate the sim flies, not a reading from your build — set yours here.)
+[PASS] an unpublished port count reaches the sheet as "not published", never as a figure (unpublished)
+[PASS] no verdict is printed when there is no figure behind it (silent)
+[PASS] the derived roll gains are on the sheet (P 6.4058 D 0.0741)
+[PASS] the tune ships with the boundary that it is not a Betaflight tune (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has fil)
+[PASS] the boundary says the ratios between axes are the confident part (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has filters and feedforward this model does not have. Treat them as a starting point with roughly the right ratio between the axes, not as numbers to type and trust.)
+[PASS] the sheet recommends no filter setting and says that is deliberate (Nothing here recommends a filter setting — no gyro or D-term)
+[PASS] every motor's direction on the sheet is the one the mixer flies (missing [])
+[PASS] choosing props-in changes the sheet, so the map is read and not hardcoded (differ)
+[PASS] the sheet's body is identical run to run, so it can be a pre-registration (identical)
+[PASS] two sheets a day apart differ on the dated line and nowhere else (1 lines differ: ["Written: 2026-09-21. Project schema 1.5."])
+[PASS] the date is a line of its own, so a body change cannot hide behind it (# Config sheet — Bench quad
+
+Written: 2026-09-21. Project schema 1.5.
+
+Lothal ha)
+[PASS] the body carries no date at all, so it is the same document every run (# Config sheet — Bench quad
+
+Lothal has not run any of these settings. This is a)
+[PASS] emitting a sheet writes nothing back into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] every BuildWarning on the build reaches the sheet, at the severity it already has (11 warnings, missing [])
+[PASS] each warning's severity is named on the sheet rather than compressed to a score (11 of 11)
+[PASS] the sheet carries no aggregate config score (none)
+[PASS] the sheet states in its own voice that Lothal has not run these settings (Lothal has not run any of these settings. This is a list to work through with a )
+[PASS] the drone's name is on the sheet, so two sheets on a bench are told apart (# Config sheet — Bench quad
+
+Lothal has not run any of these)
+[PASS] writing lands the same text the sheet returns (wrote=true, 7292 bytes)
+[PASS] a path that cannot be written returns false rather than crashing the room (returned true)
+[PASS] the default path is dated and named, and survives a name with punctuation in it (user://sheets/2026-09-21-5____v2.md)
+[PASS] the preview is the sheet itself, not a second wording of it (7311 against 7311 characters)
+[PASS] rendering the preview writes nothing into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] pressing Export asks for a sheet rather than writing one itself (asked=true)
+[PASS] a sheet that landed names where it went, and one that did not says so (Wrote user://sheets/2026-09-21-Bench_quad.md / COULD NOT WRITE user://sheets/2026-09-21-Bench_quad.md)
+[start] printed export
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _the_menu_entry_is_live_and_routes (res://tests/test_printed_export.gd:158)
+       [7] run (res://tests/test_printed_export.gd:29)
+       [8] _run_suite (res://tests/run_tests.gd:252)
+       [9] _init (res://tests/run_tests.gd:49)
+[time] printed export | 6.8
+[suite] printed export
+[PASS] the reference build exports its four printable parts, and refuses nothing (wrote ["arm_guard", "camera_mount", "antenna_mount", "battery_pad"], listed ["arm_guard", "camera_mount", "antenna_mount", "battery_pad"], refused [])
+[PASS] each lands in the drone as printed/… with a record that describes those exact bytes at 0.35 mm (problems []; 4 records on the project)
+[PASS] and the STL written to the exports folder is byte-for-byte the one kept in the drone (disk copies match: true)
+[PASS] the records and their STLs survive writing the .lothal and opening it again (problems [])
+[PASS] the whoop's arm guard is refused by name, and the camera mount, antenna mount and battery pad still write (refused ["arm_guard: frame_65mm_whoop publishes no arm_thickness_mm, and the bore cannot be guessed twice"], wrote ["camera_mount", "antenna_mount", "battery_pad"], 0 arm-guard files)
+[PASS] and the summary names both what was written and what was not ("Exported 3 printed parts into this drone and the exports folder: camera_mount ×2, antenna_mount ×1, battery_pad ×1. NOT EXPORTED — arm_guard: frame_65mm_whoop publishes no arm_thickness_mm, and the bore cannot be guessed twice")
+[PASS] Export printed parts… is live in the project menu (live true)
+[PASS] choosing it exports the open drone's parts at the Camera tilt (40°), records them on its project, and says so (safe true, records ["arm_guard", "camera_mount", "battery_pad"], 1 camera files, cheek 28.30 mm tall vs 28.30 at 40°, summary "Exported 3 printed parts into this drone and the exports folder: arm_guard ×4, camera_mount ×2, battery_pad ×1.")
+[PASS] and the camera mount's own Export button writes exactly the bytes the room export recorded (button 8f47c1d90b09…, record 8f47c1d90b09…)
+[PASS] a drone fitting the 5" bumper exports its prop guard through the room export: one ring, print four (record { "part": "prop_guard", "file": "printed/guard_bumper_5in_abs-7989bd36.stl", "printed_at": "2026-12-04T21:28:29Z", "generator": "prop_guard@2", "geometry_sha256": "7989bd3618419585bc97cdbbcd8848753bd3e4932e575e61691ce901baf211ea", "material": "tpu_95a", "clearance_mm": 0.2, "triangles": 256, "bbox_mm": [144.0, 144.0, 12.0], "quantity": 4, "exported_to": "user://exports/_test_printed/guard_bumper_5in_abs.stl" })
+[PASS] and the bytes kept in the drone are exactly the ones Propulsion's own guard export writes (propulsion 7989bd361841…, member 7989bd361841…, record 7989bd361841…)
+
+ALL 203 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 12 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

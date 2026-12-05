@@ -1,0 +1,14 @@
+motor pickers
+config tab
+custom motors
+limits b5
+design buzzer
+mounts connector
+pid tunes
+mcp
+mcp coverage
+frame bench
+parts system
+pack bench
+power parts
+control parts

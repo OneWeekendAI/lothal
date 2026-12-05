@@ -168,7 +168,7 @@ func _build_layout_section() -> void:
 		if document == null:
 			return
 		edit_began.emit()
-		FrameEdits.alternate_spins(document)
+		OpsFrame.run_live("frame_alternate_spins", document)
 		document_changed.emit(document))
 	box.add_child(alternate)
 
@@ -210,7 +210,7 @@ func _build_plate_section() -> void:
 		if _syncing or selected_plate < 0:
 			return
 		edit_began.emit()
-		FrameEdits.set_role(document, selected_plate, role.get_item_text(index))
+		OpsFrame.run_live("frame_set_plate_role", document, {"plate": selected_plate, "role": role.get_item_text(index)})
 		document_changed.emit(document))
 	_fields["role"] = role
 	box.add_child(_labelled("Role", role))
@@ -220,7 +220,7 @@ func _build_plate_section() -> void:
 			if selected_plate < 0:
 				return
 			edit_began.emit()
-			FrameEdits.set_thickness(document, selected_plate, value)
+			OpsFrame.run_live("frame_set_plate_stock", document, {"plate": selected_plate, "thickness_mm": value})
 			document_changed.emit(document)))
 
 	box.add_child(_slider_row("z", "Height", -60.0, 120.0, 0.5,
@@ -228,7 +228,7 @@ func _build_plate_section() -> void:
 			if selected_plate < 0:
 				return
 			edit_began.emit()
-			FrameEdits.set_plate_z(document, selected_plate, value)
+			OpsFrame.run_live("frame_set_plate_height", document, {"plate": selected_plate, "z_mm": value})
 			document_changed.emit(document)))
 
 	# Scale and rotate are RELATIVE, so they read 100% and 0° whatever the plate is: they are
@@ -239,7 +239,7 @@ func _build_plate_section() -> void:
 			if selected_plate < 0:
 				return
 			edit_began.emit()
-			FrameEdits.scale_plate(document, selected_plate, value / 100.0)
+			OpsFrame.run_live("frame_scale_plate", document, {"plate": selected_plate, "factor": value / 100.0})
 			_set_value("scale", 100.0)
 			document_changed.emit(document), "%"))
 
@@ -248,7 +248,7 @@ func _build_plate_section() -> void:
 			if selected_plate < 0:
 				return
 			edit_began.emit()
-			FrameEdits.rotate_plate(document, selected_plate, value)
+			OpsFrame.run_live("frame_rotate_plate", document, {"plate": selected_plate, "degrees": value})
 			_set_value("rotate", 0.0)
 			document_changed.emit(document), "°"))
 
@@ -262,7 +262,7 @@ func _build_motor_section() -> void:
 		if _syncing or selected_motor < 0:
 			return
 		edit_began.emit()
-		FrameEdits.set_motor_spin(document, selected_motor, 1.0 if on else -1.0)
+		OpsFrame.run_live("frame_set_motor_spin", document, {"motor": selected_motor, "clockwise": on})
 		document_changed.emit(document))
 	_fields["spin"] = spin
 	box.add_child(spin)
@@ -272,7 +272,7 @@ func _build_motor_section() -> void:
 			if selected_motor < 0:
 				return
 			edit_began.emit()
-			FrameEdits.set_motor_tilt(document, selected_motor, value)
+			OpsFrame.run_live("frame_set_motor_tilt", document, {"motor": selected_motor, "tilt_deg": value})
 			document_changed.emit(document), "°"))
 
 
@@ -380,8 +380,8 @@ func _apply_arm() -> void:
 	if _syncing or selected_plate < 0:
 		return
 	edit_began.emit()
-	FrameEdits.set_arm_geometry(document, selected_plate,
-		_value("arm_angle"), _value("arm_length"), _value("arm_root"), _value("arm_tip"))
+	OpsFrame.run_live("frame_set_arm_geometry", document, {"plate": selected_plate,
+		"angle_deg": _value("arm_angle"), "length_mm": _value("arm_length"), "root_mm": _value("arm_root"), "tip_mm": _value("arm_tip")})
 	document_changed.emit(document)
 
 

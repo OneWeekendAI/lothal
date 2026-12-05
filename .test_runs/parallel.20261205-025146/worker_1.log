@@ -1,0 +1,19 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] mcp e2e
+[time] mcp e2e | 3.1
+[suite] mcp e2e
+[PASS] MCP end to end: node server + real godot bridge, all checks pass (exit 0: ead: the file is now at revision 29a763466dd53e150d9fedbef29a19baedb1a97996d27e887554f4d545c0ad2b, you held ac60923015e2d783fba50155c6a57378f818bd22ef53921f932f9be08d8ff306. Call open_project and redo the change on the current file.
+PASS get_results by name 
+PASS list_operations over the wire lists the registry {"operations":[{"area":"field","description":"Add a gate on the selected course, halfway along the l
+PASS describe_operation gives the schema and envelope 
+PASS run_operation runs a registry op and returns a new revision {"id":"01m91eys78ej68w5a9rctzytrb","project":{"drone_class":"","name":"Via run_operation","parts":{"
+PASS run_operation refuses an argument the schema does not know unknown argument "nme" for rename_project (known: name)
+PASS get_room_results is wired (unknown room names the known ones) unknown room "design" (known: )
+PASS unknown tool is a JSON-RPC error 
+E2E OK
+)
+
+ALL 1 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0

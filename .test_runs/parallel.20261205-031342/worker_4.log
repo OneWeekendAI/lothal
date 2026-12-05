@@ -1,0 +1,129 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] config tab
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_config_tab.gd:18)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] refresh (res://src/design/config_tab.gd:151)
+       [3] _init (res://src/design/config_tab.gd:40)
+       [4] build (res://src/design/part_sheet_tabs.gd:99)
+       [5] show_tab (res://src/design/part_sheet.gd:106)
+       [6] open_part_sheet (res://src/design/design_space.gd:2423)
+       [7] run (res://tests/test_config_tab.gd:54)
+[time] config tab | 16.3
+[suite] config tab
+[PASS] the FC sheet has Board, Tune, Rates, Ports, Failsafe, Config sheet (["sheet", "board", "tune", "rates", "ports", "failsafe", "configsheet"])
+[PASS] the Rates tab is up ()
+[PASS] a max-rate edit reaches the session's config ({ "max_rate_deg_s": 899.999999085867 })
+[PASS] and the Build the design makes ()
+[PASS] and the DroneCore the sim flies ()
+[PASS] and the panel says it (want=899.999999085867 Max rate: 900 deg/s at full stick — your figure for this aircraft.)
+[PASS] and the design file ()
+[PASS] session undo takes it back ()
+[PASS] a ports edit lands ({ "uart_count": 5 })
+[PASS] a bidirectional DShot edit lands in the Build ()
+[PASS] a motor-spin edit lands ({ "uart_count": 5, "bidir_dshot": true, "motor_spin": "props_in" })
+[PASS] a tune edit is written to the gain store the sim reads ()
+[PASS] the config sheet shows this design's rate ()
+[PASS] export writes a file (["2026-12-05-Design.md"])
+[PASS] and the preview is that file, character for character (bar its dated line) (7293 vs 7251 chars)
+[PASS] and the panel says where it went (Wrote /Users/ritwiksingh/.lothal-test-home.par.91960.4.17989/Library/Application Support/Godot/app_userdata/Lothal/test_config_tab_sheet/2026-12-05-Design.md)
+[start] design file
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _section7 (res://tests/test_design_file.gd:118)
+         [1] run (res://tests/test_design_file.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:514)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:545)
+         [5] run (res://tests/test_config_tab.gd:99)
+[time] design file | 7.8
+[suite] design file
+[PASS] save lands in the scratch dir, not the real one (user://test_design_file/my drone.lothaldesign)
+[PASS] a saved edited design loads ok ()
+[PASS] the class is in the file and round-trips (five_inch)
+[PASS] every part id round-trips (swapped motor, removed camera) ({ "frame": "frame_5in_freestyle", "motor": "motor_0802_19000kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" })
+[PASS] a removed part stays removed ()
+[PASS] the frame document round-trips element for element ()
+[PASS] readouts are bit-for-bit identical after reload ()
+[PASS] flown frame mass is bit-for-bit identical ()
+[PASS] the edit really is in the design (frame mass differs from the unedited drone) ()
+[PASS] the name round-trips (my drone)
+[PASS] list() shows only design files (["my drone.lothaldesign"])
+[PASS] list() shows the saved file (["my drone.lothaldesign"])
+[PASS] no .tmp is left beside the file ()
+[PASS] refused with one line: unknown part id (Unknown motor part "no_such_motor".)
+[PASS] refused with one line: part id in the wrong category (Unknown motor part "battery_4s_1500".)
+[PASS] refused with one line: newer version (This design was saved by a newer Lothal (version 2); this one reads up to 1.)
+[PASS] refused with one line: version with a fraction (The design file has no usable version.)
+[PASS] refused with one line: version zero (The design file has no usable version.)
+[PASS] refused with one line: version not a number (The design file has no usable version.)
+[PASS] refused with one line: unknown class (Unknown drone class "nine_inch".)
+[PASS] refused with one line: wrong format tag (This is not a Lothal design file.)
+[PASS] refused with one line: unknown category (Unknown part category "flux_capacitor".)
+[PASS] refused with one line: missing category (The design does not say what esc is fitted.)
+[PASS] refused with one line: part id not a string (The esc entry is not a part id.)
+[PASS] refused with one line: missing frame document (The design has no frame document.)
+[PASS] refused with one line: frame document of another frame (The frame document is for a different frame ("other_frame").)
+[PASS] refused with one line: frame document with wrong plate count (The frame document has the wrong plates.)
+[PASS] refused with one line: frame document holes malformed (The frame document has malformed holes.)
+[PASS] refused with one line: frame document plate malformed (The frame document has a malformed plate.)
+[PASS] refused with one line: parts not a dictionary (The design lists no parts.)
+[PASS] file refused: missing file (nope.lothaldesign does not exist.)
+[PASS] file refused: garbage file (junk.lothaldesign is not a readable design file.)
+[PASS] file refused: json array file (arr.lothaldesign is not a design file.)
+[PASS] file refused: empty file (empty.lothaldesign is not a readable design file.)
+[PASS] saving again under the same name replaces the file ()
+[PASS] restore_state clears undo and redo ()
+[PASS] restore_state copies the selection it is given (motor_2207_1960kv)
+[PASS] a name with path characters stays in the dir (user://test_design_file/.._x_y.lothaldesign)
+[PASS] an empty name still gets a file name (user://test_design_file/design.lothaldesign)
+[PASS] the pack-limited build's two warning dots on the pack are at least 20 px apart (24.0 px)
+[PASS] seed: the count is shown ()
+[PASS] no battery: the count stays and says "1 issue" (1 issue)
+[PASS] no battery: no label repeats "cannot fly" (the old flight line is removed) ()
+[PASS] no battery: the warning pin itself still exists (1)
+[start] gate course
+[time] gate course | 0.0
+[suite] gate course
+[PASS] course is eight gates in a closed loop (8 gates)
+[PASS] every gate faces the next one (the circuit is flyable in order) (worst normal-to-next alignment = 0.918)
+[PASS] no gate's ring intersects the ground (lowest ring edge sits 1.00 m above ground)
+[PASS] flying through the middle of a gate counts (centred crossing)
+[PASS] a single huge step straight through a gate still counts (no tunnelling) (6 m step across the ring in one frame)
+[PASS] passing the gate plane outside the ring does not count (crossed 2.1 m off-centre through a 1.5 m ring)
+[PASS] flying over the top of a gate does not count (crossed the plane 3 m above the ring)
+[PASS] flying backwards through a gate does not count (the course has a direction) (reverse crossing of a centred gate)
+[PASS] hovering near a gate without crossing it does not count (moved 10 cm, stayed on the approach side)
+[PASS] flying straight ahead from the start goes through gate 1 (start (18.000000, 2.500000, -7.000000) -> (18.000000, 2.500000, 4.000000))
+[PASS] the start line is above the ground and short of gate 1 (start is 2.5 m up, 7.0 m short of gate 1)
+[PASS] gates must be taken in order — a skipped gate scores nothing (flew gate 3 first; next gate is still 1)
+[PASS] flying all eight in order completes exactly one lap (8 gates, 1 lap(s), re-armed at gate 1)
+[PASS] a crash respawns at the last gate cleared, not at the start (respawn 1.0 m from gate 1, 2.5 m up)
+[PASS] respawning past a gate does not immediately re-trigger it (respawn sits beyond gate 1, and gate 2 is the one now due)
+[PASS] the clock does not run before the first gate is taken (5 s of pre-start idling recorded as 0.00 s)
+[PASS] a completed lap is timed from the first gate (lap = 7.00 s, best = 7.00 s)
+[PASS] the next lap starts from zero, not from the last lap's total (current lap = 0.00 s immediately after completing one)
+[PASS] a slower lap does not overwrite the best time (9.00 s lap flown; best still 7.00 s)
+[PASS] a faster lap takes the best time (4.00 s lap flown; best now 4.00 s)
+[PASS] the best time survives a restart (persisted to disk) (reloaded best = 4.00 s)
+[PASS] a crash voids the lap in progress instead of timing through the respawn (post-crash clock = 0.00 s, running = false)
+[PASS] lap times render as m:ss.hh (83.25 s -> 1:23.25, no lap -> --:--.--)
+
+ALL 83 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 2 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

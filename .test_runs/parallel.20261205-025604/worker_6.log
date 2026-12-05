@@ -1,0 +1,404 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] print tab
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_print_tab.gd:21)
+[time] print tab | 3.4
+[suite] print tab
+[PASS] frame sheet has a Print tab ()
+[PASS] camera sheet has a Print tab ()
+[PASS] antenna sheet has a Print tab ()
+[PASS] battery sheet has a Print tab ()
+[PASS] guard sheet has a Print tab ()
+[PASS] the camera Print tab shows the camera mount only (["camera_mount"])
+[PASS] a clearance edit reaches the session and the Build ({ "fit_clearance_mm": 0.3 })
+[PASS] Export notes a print record (Wrote /Users/ritwiksingh/.lothal-test-home.par.86978.6.6603/Library/Application Support/Godot/app_userdata/Lothal/test_print_tab/camera_mount-cam_micro_analog.stl)
+[PASS] and the STL is on disk ()
+[PASS] nothing differs from what was just printed ([])
+[PASS] turning the camera up makes the mount differ ([{ "part": "camera_mount", "kind": "differs", "key": "camera_mount|17a2139409e44653c86815372d6c0cd82d9c97928cf21c02f18d35ca78a81328|145a80b467daa20ffc49981cc5e4a3c67bb6cb40fa4b70f329539bfbb1ccb8c4", "date": "2026-12-04", "message": "The camera mount you printed on 2026-12-04 differs from what this build now generates (the camera tilt changed from 25° to 45° — the tilt is shared by every drone). Keep the printed one, or reprint it?" }])
+[PASS] the design file carries records and settings ()
+[PASS] Keep clears the finding ()
+[PASS] a different change finds it again ([{ "part": "camera_mount", "kind": "differs", "key": "camera_mount|17a2139409e44653c86815372d6c0cd82d9c97928cf21c02f18d35ca78a81328|4a3968c7b8007225e2ad5325540d2cc0ebe85f041e5a5aca5adf379f7d7620e0", "date": "2026-12-04", "message": "The camera mount you printed on 2026-12-04 differs from what this build now generates (the camera tilt changed from 25° to 20° — the tilt is shared by every drone). Keep the printed one, or reprint it?" }])
+[PASS] Reprint writes a second record and the finding goes (2 records)
+[start] design file
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _section7 (res://tests/test_design_file.gd:118)
+         [1] run (res://tests/test_design_file.gd:94)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+[time] design file | 3.8
+[suite] design file
+[PASS] save lands in the scratch dir, not the real one (user://test_design_file/my drone.lothaldesign)
+[PASS] a saved edited design loads ok ()
+[PASS] the class is in the file and round-trips (five_inch)
+[PASS] every part id round-trips (swapped motor, removed camera) ({ "frame": "frame_5in_freestyle", "motor": "motor_0802_19000kv", "propeller": "prop_5x43x3", "battery": "battery_4s_1500", "esc": "esc_4in1_45a_30x30", "flight_controller": "fc_f405_30x30", "camera": "", "vtx": "vtx_analog_400mw", "antenna": "antenna_rhcp_ufl", "receiver": "rx_elrs_2400", "guard": "", "gps": "", "buzzer": "", "mount": "" })
+[PASS] a removed part stays removed ()
+[PASS] the frame document round-trips element for element ()
+[PASS] readouts are bit-for-bit identical after reload ()
+[PASS] flown frame mass is bit-for-bit identical ()
+[PASS] the edit really is in the design (frame mass differs from the unedited drone) ()
+[PASS] the name round-trips (my drone)
+[PASS] list() shows only design files (["my drone.lothaldesign"])
+[PASS] list() shows the saved file (["my drone.lothaldesign"])
+[PASS] no .tmp is left beside the file ()
+[PASS] refused with one line: unknown part id (Unknown motor part "no_such_motor".)
+[PASS] refused with one line: part id in the wrong category (Unknown motor part "battery_4s_1500".)
+[PASS] refused with one line: newer version (This design was saved by a newer Lothal (version 2); this one reads up to 1.)
+[PASS] refused with one line: version with a fraction (The design file has no usable version.)
+[PASS] refused with one line: version zero (The design file has no usable version.)
+[PASS] refused with one line: version not a number (The design file has no usable version.)
+[PASS] refused with one line: unknown class (Unknown drone class "nine_inch".)
+[PASS] refused with one line: wrong format tag (This is not a Lothal design file.)
+[PASS] refused with one line: unknown category (Unknown part category "flux_capacitor".)
+[PASS] refused with one line: missing category (The design does not say what esc is fitted.)
+[PASS] refused with one line: part id not a string (The esc entry is not a part id.)
+[PASS] refused with one line: missing frame document (The design has no frame document.)
+[PASS] refused with one line: frame document of another frame (The frame document is for a different frame ("other_frame").)
+[PASS] refused with one line: frame document with wrong plate count (The frame document has the wrong plates.)
+[PASS] refused with one line: frame document holes malformed (The frame document has malformed holes.)
+[PASS] refused with one line: frame document plate malformed (The frame document has a malformed plate.)
+[PASS] refused with one line: parts not a dictionary (The design lists no parts.)
+[PASS] file refused: missing file (nope.lothaldesign does not exist.)
+[PASS] file refused: garbage file (junk.lothaldesign is not a readable design file.)
+[PASS] file refused: json array file (arr.lothaldesign is not a design file.)
+[PASS] file refused: empty file (empty.lothaldesign is not a readable design file.)
+[PASS] saving again under the same name replaces the file ()
+[PASS] restore_state clears undo and redo ()
+[PASS] restore_state copies the selection it is given (motor_2207_1960kv)
+[PASS] a name with path characters stays in the dir (user://test_design_file/.._x_y.lothaldesign)
+[PASS] an empty name still gets a file name (user://test_design_file/design.lothaldesign)
+[PASS] the pack-limited build's two warning dots on the pack are at least 20 px apart (24.0 px)
+[PASS] seed: the count is shown ()
+[PASS] no battery: the count stays and says "1 issue" (1 issue)
+[PASS] no battery: no label repeats "cannot fly" (the old flight line is removed) ()
+[PASS] no battery: the warning pin itself still exists (1)
+[start] airframe
+[time] airframe | 0.5
+[suite] airframe
+[PASS] all four motors hang off the frame's own arm-tip pads (4 motors, all mounted)
+[PASS] a frame change moves the motors and detaches the old ones (motor reach 0.0750 -> 0.1500 m, 4 motors, old M1 still in the airframe: false)
+[PASS] swapping a 1404 for a 2807 changes the motors on the same frame (bell radius 0.0089 -> 0.0178 m, motor height 0.0275 -> 0.0424 m)
+[PASS] every propeller sits on its own motor's shaft, clear of the bell (prop height 2207 0.0287 m -> 2807 0.0303 m, all seated)
+[PASS] swapping a 3-blade 5" for a 2-blade 7" changes all four props (4 props: 3-blade r=0.0635 m -> 2-blade r=0.0889 m)
+[PASS] an oversized prop intersects the airframe on screen, and still says so in words (5" prop on a 5" frame: +0.0286 m clearance; 7" prop on a 3" frame: -0.0717 m; warning fired: true)
+[PASS] with nothing chosen, the pack is on the top strap mount, lying fore-and-aft (underside 0.0087 m on a plate face at 0.0088 m, seated)
+[PASS] choosing a different pack changes the block on the aircraft, and re-seats it (2S 450 (0.0155, 0.0135, 0.063) (2 cells) at y=0.0155 -> 6S 4000 Li-ion (0.064, 0.043, 0.078) (6 cells) at y=0.0303)
+[PASS] a frame change re-seats the pack, and the pack rides the standoffs up with the plate (plate side 0.0355 -> 0.0645 m, 1 packs, old one still inside: false; standoffs to the limit moved the face 0.0090 -> 0.0311 m and the pack's underside 0.0090 -> 0.0311 m)
+[PASS] the pack's overhang past the centre plate is measured, and reads both ways (2S 450 on a 10": -27.6 mm fore/aft, -51.4 mm lateral; 6S 4000 Li-ion on a 3": +18.4 mm fore/aft, +11.4 mm lateral)
+[PASS] a pack big enough to reach the props says so, and the reference build says nothing (reference build clears the discs by +9.0 mm with 0 warnings; 6S 4000 Li-ion on a 3" toothpick is -12.8 mm and says ["The pack is 23 mm wider than the centre plate — 11 mm hangs over each side, with nothing for a strap to hold down.", "The pack reaches 13 mm into the propeller discs — there is no room on this airframe for it."])
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:546)
+         [6] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:546)
+         [6] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:546)
+         [6] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:546)
+         [6] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+[time] motor designer | 3.3
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@1108", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] mcp
+[time] mcp | 6.7
+[suite] mcp
+[PASS] create_project: ok and the file exists ()
+[PASS] create_project: arm_count 6 makes a six-motor aircraft (6.0)
+[PASS] create_project: zero arms is refused with a reason (arm_count must be a whole number of at least 1 (an aircraft needs an arm))
+[PASS] create_project: from a drone class ()
+[PASS] list_projects: lists the new projects with revisions (["Quad A", "Hex B", "Heavy"])
+[PASS] open_project: by name; revision is the file's SHA-256 (ProjectContainer's own fingerprint) ()
+[PASS] list_parts: a category lists parts, limited, with a total ()
+[PASS] list_parts: query finds a part by id ()
+[PASS] list_parts: a filter nothing satisfies returns none (filter really filters) ({ "parts": [], "returned": 0.0, "total": 0.0 })
+[PASS] list_parts: and a satisfiable one returns many ()
+[PASS] get_part: returns the full record ()
+[PASS] get_part: unknown id says so ()
+[PASS] get_results: AUW, T:W, hover, flight time, top speed, can_hover are present and sane (507.480708465516)
+[PASS] swap_part: the biggest prop goes on the small frame (no limits), and is in the file ()
+[PASS] swap_part: returns a NEW revision equal to the file's hash ()
+[PASS] swap_part: a propeller as a motor is refused with the app's reason (T-Motor G40x13.1 carbon prop is a propeller part, not a motor.)
+[PASS] swap_part: unknown part refused (ghost is not in the catalog.)
+[PASS] swap_part: a write with no revision is refused (revision required: pass the `revision` from open_project / get_results / the last write)
+[PASS] set_payload: the payload is in the file ()
+[PASS] set_payload: the build is 400 g heavier than the same drone empty (1837.48070846552)
+[PASS] set_payload: negative mass refused, file untouched (payload mass_g cannot be negative or not a number)
+[PASS] run_check: a heavier payload raises AUW and lowers T:W, on a copy (file unchanged) ()
+[PASS] run_check: thin air at 5000 m changes the thrust ()
+[PASS] run_check: a 1 s hover sim reports tilt and does not diverge ({ "altitude_change_m": -0.08780860900879, "diverged": false, "lowest_m": -0.08780860900879, "max_tilt_deg": 13.3467576605849, "seconds": 1.0 })
+[PASS] create_part: a custom motor is saved and appears in the catalog ()
+[PASS] create_part: negative mass is refused with an explanation (not created: mass_g must be positive — a zero-mass part has infinite thrust-to-weight)
+[PASS] create_part: the new part can be fitted ()
+[PASS] PARITY: MCP warnings are byte-identical to the app's build path (DesignSession.build + Build.warnings) (14 warnings)
+[PASS] PARITY: the HUD lines the app prints are what MCP returns (["pack limits you to 87% throttle", "sag cuts max thrust to 65%", "spare thrust = 9.6× its own weight", "hovers at 29% — little headroom", "~180 Hz mode inside throttle range", "+ 9 more"])
+[PASS] HEX: a hex created through MCP reports motor-out SURVIVES (and not cannot-hold) (["current_limit", "pack_sag", "climb_margin", "manoeuvre_headroom", "frame_resonance", "custom_frame", "serial_peripherals", "harness_voltage_drop", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives", "motor_out_survives"])
+[PASS] HEX control: a plain quad reports motor-out CANNOT HOLD (and not survives) (["prop_clearance", "motor_mount", "current_limit", "pack_sag", "cannot_hover", "frame_resonance", "custom_motor", "prop_extrapolation", "serial_peripherals", "harness_ampacity", "harness_ampacity", "harness_voltage_drop", "connector_rating", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold", "motor_out_cannot_hold"])
+[PASS] revision control: the app sees no change before anyone writes ()
+[PASS] STALE: an agent holding an old revision is refused after the app wrote (changed by app, re-read: the file is now at revision e089ad2f611ce575f4fa8a5b7786f2e92b91baaf8c2e74234a405311c465ff9c, you held d0bf4fede4f0429fca73e535a64f4927b4dfdcb84698fb3398fe229d6c554f43. Call open_project and redo the change on the current file.)
+[PASS] STALE: the refused write changed nothing ()
+[PASS] STALE: rename_project refuses a stale revision too (changed by app, re-read: the file is now at revision e089ad2f611ce575f4fa8a5b7786f2e92b91baaf8c2e74234a405311c465ff9c, you held d0bf4fede4f0429fca73e535a64f4927b4dfdcb84698fb3398fe229d6c554f43. Call open_project and redo the change on the current file.)
+[PASS] STALE: set_payload refuses a stale revision too (changed by app, re-read: the file is now at revision e089ad2f611ce575f4fa8a5b7786f2e92b91baaf8c2e74234a405311c465ff9c, you held d0bf4fede4f0429fca73e535a64f4927b4dfdcb84698fb3398fe229d6c554f43. Call open_project and redo the change on the current file.)
+[PASS] MCP write: rename_project succeeds ()
+[PASS] MCP write: the app's changed_on_disk detects it ()
+[PASS] MCP write: the app reloads the new content intact (parts, payload, name) ()
+[PASS] ATOMIC: no .tmp file left beside the project ([])
+[PASS] ATOMIC: the write replaced the file (a hard link to the old one still holds the old content whole) (witness name=Renamed by app)
+[PASS] MCP write: the file's revision is the hash the app's container will take ()
+[PASS] STALE: delete_project refuses a stale revision and the file stays (changed by app, re-read: the file is now at revision 4e972bb1d3bc5bafac94ddd455ff319c957447f33c3f15939b8c24e3c7ea34a7, you held d0bf4fede4f0429fca73e535a64f4927b4dfdcb84698fb3398fe229d6c554f43. Call open_project and redo the change on the current file.)
+[PASS] delete_project: the file moves to the trash and the path is returned ()
+[PASS] unknown tool is an error, not a crash ()
+[PASS] undo: a fresh file has no history and says why (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] undo: the next call steps back what the previous call swapped (history kept between calls) ()
+[PASS] redo: re-applies it ()
+[PASS] redo: with nothing undone is refused ()
+[PASS] undo: rename_project keeps the history (it does not touch the design) ()
+[PASS] undo: refused once the file changed under the server, with the reason (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] undo: a restarted server has no history and refuses (nothing to undo: history is kept only for edits this server made to the file since it last changed (the app or another process changed the file, or the server restarted). Make an edit first.)
+[PASS] duplicate_project: a new file, named '<name> copy', the original untouched ()
+[PASS] save_version / restore_version: the named version brings the parts back ()
+[PASS] swap_frame: the frame is replaced and the reply says whether edits were dropped ()
+[PASS] swap_frame: undo puts the old frame back ()
+[PASS] swap_frame: an unknown frame is refused ()
+[PASS] list_trash: the deleted project is listed ({ "trashed": [{ "deleted_at": 1796419592.0, "file": "01m91f76qz4mjqze3zr10g72br.lothal", "legacy": false, "name": "Edited outside", "size_bytes": 863.0 }, { "deleted_at": 1796419590.0, "file": "01m91f727dnj4m6sy2c1jhvb4e.lothal", "legacy": false, "name": "Agent name", "size_bytes": 1357.0 }] })
+[PASS] restore_project: a path outside the trash is refused ()
+[PASS] restore_project: the project is back, listed no more in the trash ()
+[PASS] purge_trashed: gone for good ()
+[PASS] empty_trash: the trash is empty after ()
+[PASS] save_design: writes a readable design file at the given path ( )
+[start] frame export
+[time] frame export | 0.1
+[suite] frame export
+[PASS] the printed sheet is 1:1 — its millimetre size and its user units are the same number (211.7 × 256.7 mm over a 211.7 × 256.7 viewBox)
+[PASS] every plate outline and every hole is drawn on the sheet (32 paths for 32 contours)
+[PASS] a cut sheet separates the plates that an assembly drawing shows overlapping (0 overlaps nested, 15 in the assembly drawing)
+[PASS] every contour in the cut file is a closed polyline with all of its vertices (32 polylines, 32 closed, 368 vertices (wanted 32/32/368))
+[PASS] the exported solid is closed — unit normals that cancel over the whole body (1552 facets, 0 off-length, normals sum to 2.9011)
+[PASS] an exported plate is a closed solid with its holes cut through (volume net of the holes) (3496.226 mm³ against 3496.226 net (3600.000 with the holes filled); )
+[PASS] arms and bottom plate on one layer export as one closed solid, stack holes cut through (2 parts, unibody found: true, 4 of 4 stack holes; )
+[PASS] a zero-area triangle from the triangulator is folded away, not dropped — the solid stays closed (2 sliver(s) met; )
+[PASS] every printable part writes to its own closed STL, lying on the bed (4 parts, 4 written, 4 on the bed: [{"name":"bottom+4arm","ok":true,"path":"user://test_exports/parts/frame-part-01-bottom+4arm.stl","reason":"","volume_mm3":32468.4486678441},{"name":"top","ok":true,"path":"user://test_exports/parts/frame-part-02-top.stl","reason":"","volume_mm3":5669.94951363405},{"name":"side","ok":true,"path":"user://test_exports/parts/frame-part-03-side.stl","reason":"","volume_mm3":904.548234621683},{"name":"side","ok":true,"path":"user://test_exports/parts/frame-part-04-side.stl","reason":"","volume_mm3":904.550821304322}])
+[PASS] a frame name with quotes and angle brackets is escaped rather than emitted raw (5&quot; X &lt;v2&gt; &amp; co)
+[PASS] the extension picks the format, and an unknown one is refused rather than mis-written (svg 9622 bytes, dxf 22048 bytes, .step refused: true)
+[start] frame workbench
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_the_canvas_clips_its_own_drawing (res://tests/test_frame_workbench.gd:71)
+         [1] run (res://tests/test_frame_workbench.gd:48)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_the_zoom_controls_move_the_view_and_the_readout_follows (res://tests/test_frame_workbench.gd:124)
+         [1] run (res://tests/test_frame_workbench.gd:50)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:161)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:168)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_a_resize_reframes_an_untouched_view_only (res://tests/test_frame_workbench.gd:179)
+         [1] run (res://tests/test_frame_workbench.gd:51)
+         [2] _run_suite (res://tests/run_tests.gd:311)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:546)
+         [5] run (res://tests/test_print_tab.gd:68)
+[time] frame workbench | 0.4
+[suite] frame workbench
+[PASS] the plan canvas clips its own drawing, and there is something to clip (8 points outside the canvas at 4x; editor clips: true, host clips: true)
+[PASS] the room paints an opaque floor, so no other room shows through it (backdrop alpha 1.00)
+[PASS] zooming reports its factor and holds the middle of the view still (fit 1.000x -> 2.000x -> 1.000x; centre moved 0.000000 mm)
+[PASS] a resize re-frames a view nobody aimed, and leaves an aimed one alone (after fit: true, after zoom: false, after pan: false, refit changes scale 2.75 -> 1.17 px/mm)
+[PASS] the room opens in plan, switches wholly to 3D, and comes wholly back (plan first: true, in 3D: true, back: true)
+[PASS] an import lands in the open frame and one Undo removes it (6 plates, 7 after import, 6 after undo)
+[PASS] a refused import changes neither the frame nor the undo stack (6 plates, 6 after, 6 after undo)
+[start] propulsion export
+[time] propulsion export | 0.1
+[suite] propulsion export
+[PASS] guard_bumper_5in_abs exports a closed, outward-wound solid (256 facets, 15844.454 mm³ · )
+[PASS] guard_duct_5in_cinewhoop exports a closed, outward-wound solid (256 facets, 14945.476 mm³ · )
+[PASS] guard_duct_3in_tpu exports a closed, outward-wound solid (256 facets, 3995.452 mm³ · )
+[PASS] and all three catalog guards were actually checked (checked 3)
+[PASS] guard_bumper_5in_abs: the export is the ring drawn around its own prop, and around a prop half that size (exports ["b240241c2ae7", "1922a9545ea2"])
+[PASS] guard_duct_5in_cinewhoop: the export is the ring drawn around its own prop, and around a prop half that size (exports ["91f9e8bf023f", "96f8ce997689"])
+[PASS] guard_duct_3in_tpu: the export is the ring drawn around its own prop, and around a prop half that size (exports ["2546b130e55f", "9727ec9f50f6"])
+[PASS] [PG1] guard_bumper_5in_abs exported for a prop half its class is a ring of that prop, not of its class (outer 40.250 mm against tip/2 + gap + wall = 40.250 mm (as sold 72.0 mm))
+[PASS] [PG1] guard_duct_5in_cinewhoop exported for a prop half its class is a ring of that prop, not of its class (outer 36.250 mm against tip/2 + gap + wall = 36.250 mm (as sold 68.0 mm))
+[PASS] [PG1] guard_duct_3in_tpu exported for a prop half its class is a ring of that prop, not of its class (outer 21.950 mm against tip/2 + gap + wall = 21.950 mm (as sold 41.0 mm))
+[PASS] the exported cinewhoop ring encloses its own annulus, not merely some volume (14945.477 mm³ against π(68.00² − 65.00²)·12.0 = 15041.946 mm³ (ratio 0.99359))
+[PASS] guard_bumper_5in_abs around a 5.0" prop lies on the bed: underside at z = 0, top at its 12.0 mm height (z from 0.0000 to 12.0000 mm)
+[PASS] guard_bumper_5in_abs around a 3.0" prop lies on the bed: underside at z = 0, top at its 12.0 mm height (z from 0.0000 to 12.0000 mm)
+[PASS] guard_duct_5in_cinewhoop around a 5.0" prop lies on the bed: underside at z = 0, top at its 12.0 mm height (z from 0.0000 to 12.0000 mm)
+[PASS] guard_duct_5in_cinewhoop around a 3.0" prop lies on the bed: underside at z = 0, top at its 12.0 mm height (z from 0.0000 to 12.0000 mm)
+[PASS] guard_duct_3in_tpu around a 3.0" prop lies on the bed: underside at z = 0, top at its 8.0 mm height (z from 0.0000 to 8.0000 mm)
+[PASS] guard_duct_3in_tpu around a 3.0" prop lies on the bed: underside at z = 0, top at its 8.0 mm height (z from 0.0000 to 8.0000 mm)
+[PASS] the same ring wound the other way is refused as inside out (the solid is inside out — its facets enclose 15844.458 mm³ of outside)
+[PASS] a build that fits no guard exports no triangles, and writes no file (0 triangles, wrote=false)
+[PASS] a guard whose spec PropGuard refuses exports nothing rather than a default ring (0 triangles)
+[PASS] the motor's mount stack exports as closed, outward-wound shells (768 facets, 13773.0 mm³ · )
+[PASS] and it spans exactly the height MotorMesh built, from the pad up (0.000000 mm to 39.718887 mm against MotorMesh.total_height_m = 39.718889 mm)
+[start] design build sheet
+[time] design build sheet | 1.4
+[suite] design build sheet
+[PASS] the menu entry is live ()
+[PASS] the default file name is '<project> build sheet.md' (Untitled build sheet.md)
+[PASS] writing produces a file ()
+[PASS] a bad path degrades to false ()
+[PASS] the header names project, class, date and version ()
+[PASS] the Weight line is the readout's text (- Weight: 507.5 g)
+[PASS] Thrust : weight equals its Build method (8.13 : 1)
+[PASS] Hover equals its Build method (33.0 %)
+[PASS] Flight (est.) equals its Build method (9.0 min)
+[PASS] Top speed (est.) equals its Build method (108 km/h)
+[PASS] the current cap is the limiting component's ()
+[PASS] no row is derived by subtraction ()
+[PASS] the parts table's total is the Weight readout (**507.5 g**)
+[PASS] the printed rows sum to the Weight readout (print rounding only) (507.50 vs 507.48)
+[PASS] the rows' exact masses sum to all_up_weight_g (display rounding of the readout) (507.4807 vs 507.4807)
+[PASS] the rows include the split harness rows and no 'other' bucket on the default build (["motor + propeller", "frame", "battery", "flight controller", "esc", "camera", "vtx", "antenna", "receiver", "wiring", "connector", "capacitor", "sundries"])
+[PASS] each fitted part's mass is its catalog mass times its count ()
+[PASS] Source values are only catalog/custom/est. ()
+[PASS] the connector row names the harness's connector ()
+[PASS] the default strap is shown as unchosen inside the sundries row ()
+[PASS] mutation: a sheet without the connector row no longer sums to the Weight (504.481 vs 507.481)
+[PASS] the warnings listed are Build.warnings() exactly (13 vs 13)
+[PASS] a custom part's source reads 'custom' ()
+[PASS] a catalog part's source is not 'custom' ()
+[PASS] an unedited frame says so ()
+[PASS] the harness lines are the Harness's own ()
+[PASS] an edited frame reports its mass delta and flown mass ({ "ok": true, "reason": "" } { "part_id": "frame_5in_freestyle", "mass_g": 109.946334908472, "arm_mm": 110.0, "published_mass_g": 110.0, "drawn_delta_g": -0.05366509152786, "specs": { "plate_thickness_mm": 2.0 } })
+
+ALL 221 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 3 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 16 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

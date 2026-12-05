@@ -39,6 +39,11 @@ static func register() -> void:
 		"args": {"path": _a("string", "file to write: .svg .dxf .stl or .html", true), "frame": _a("string", "the drawn frame's library id (list_frames)"),
 			"layout": {"type": "string", "required": false, "description": "assembly (default) or nest", "enum": ["assembly", "nest"]}},
 		"apply": OpsExport._frame, "parity": {"fixture": "frames", "frame_ui": "live_nosave", "args": {"frame": "parity_frame", "path": "$OUT/frame.svg", "layout": "nest"}}})
+	Ops.register({"name": "export_fitted_frame", "area": "export", "kind": "export", "target": "project",
+		"description": "Write the OPEN project's fitted frame (its own editable drawing, get_frame) as SVG, DXF, STL or HTML like export_frame; the extension of `path` picks the format. Refused for a class whose frame has no drawing.",
+		"args": {"path": _a("string", "file to write: .svg .dxf .stl or .html", true),
+			"layout": {"type": "string", "required": false, "description": "assembly (default) or nest", "enum": ["assembly", "nest"]}},
+		"apply": OpsExport._fitted_frame, "parity": {"fixture": "five", "args": {"path": "$OUT/fitted.svg", "layout": "nest"}}})
 	Ops.register({"name": "export_frame_parts", "area": "export", "kind": "export", "target": "none",
 		"description": "Write every printable part of a drawn frame as its own STL into `dir` (a part that is not a closed solid is refused by name, the rest still write).",
 		"args": {"dir": _a("string", "folder to write into", true), "base_name": _a("string", "file name prefix (default: the frame's name)"), "frame": _a("string", "the drawn frame's library id")},
@@ -171,10 +176,22 @@ static func _frame_document(ctx: OpCtx, args: Dictionary) -> Variant:
 	return doc
 
 
+static func _fitted_frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var session := ctx.session_of()
+	var doc := session.frame_document() if session != null else null
+	if doc == null:
+		return _fail("this project's frame has no drawing to export (get_frame says why)")
+	return _write_frame(doc, args)
+
+
 static func _frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var doc: Variant = _frame_document(ctx, args)
 	if doc is Dictionary:
 		return doc
+	return _write_frame(doc, args)
+
+
+static func _write_frame(doc: AirframeDocument, args: Dictionary) -> Dictionary:
 	var path := String(args["path"])
 	if not path.get_extension().to_lower() in ["svg", "dxf", "stl", "html"]:
 		return _fail("the path must end in .svg, .dxf, .stl or .html (it picks the format)")
@@ -183,7 +200,7 @@ static func _frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		return _fail(bad)
 	if not FrameExport.write(doc, path, String(args.get("layout", FrameExport.LAYOUT_ASSEMBLY))):
 		return _fail("COULD NOT WRITE %s." % path)
-	return _wrote(path, {"format": path.get_extension().to_lower(), "frame": (doc as AirframeDocument).name})
+	return _wrote(path, {"format": path.get_extension().to_lower(), "frame": doc.name})
 
 
 static func _frame_parts(ctx: OpCtx, args: Dictionary) -> Dictionary:

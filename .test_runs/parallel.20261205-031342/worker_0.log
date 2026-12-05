@@ -1,0 +1,106 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] sim chrome
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] run (res://tests/test_sim_chrome.gd:8)
+       [7] _run_suite (res://tests/run_tests.gd:518)
+       [8] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1329)
+   GDScript backtrace (most recent call first):
+       [0] _init (res://src/sim/fpv_view.gd:138)
+       [1] _ready (res://src/scenes/main.gd:443)
+       [2] run (res://tests/test_sim_chrome.gd:27)
+       [3] _run_suite (res://tests/run_tests.gd:518)
+       [4] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_sim_chrome.gd:108)
+       [1] _run_suite (res://tests/run_tests.gd:518)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_sim_chrome.gd:117)
+       [1] _run_suite (res://tests/run_tests.gd:518)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_sim_chrome.gd:120)
+       [1] _run_suite (res://tests/run_tests.gd:518)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_sim_chrome.gd:125)
+       [1] _run_suite (res://tests/run_tests.gd:518)
+       [2] _init (res://tests/run_tests.gd:49)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] end_render_batch (res://src/lab/lab_screen.gd:928)
+       [4] apply_project (res://src/ui/design_app.gd:805)
+       [5] _sync_design_to_lab (res://src/ui/design_app.gd:1028)
+       [6] fly_it (res://src/ui/design_app.gd:945)
+       [7] run (res://tests/test_sim_chrome.gd:137)
+       [8] _run_suite (res://tests/run_tests.gd:518)
+       [9] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_sim_chrome.gd:142)
+       [1] _run_suite (res://tests/run_tests.gd:518)
+       [2] _init (res://tests/run_tests.gd:49)
+[time] sim chrome | 38.6
+[suite] sim chrome
+[PASS] fly_it enters the sim ()
+[PASS] sim: no BuildPanel node and no OptionButton under the shell's sim ([])
+[PASS] sim: a booted main.tscn reaches its HUD (the walk is not vacuous) (nodes walked: 122)
+[PASS] sim: a booted main.tscn flies a Build with no build_panel member (flies build true, build_panel member false)
+[PASS] sim: a booted main.tscn has no BuildPanel node and no OptionButton ([])
+[PASS] the BuildPanel global class no longer exists (global class registered: false)
+[PASS] sim: no Dock, RoomMenu, away button or Lab/Sim toggle on screen ([])
+[PASS] sim: there is no old Lab/Sim toggle node on the shell ()
+[PASS] sim: exactly one top bar (1)
+[PASS] the sim bar rides a CanvasLayer above the sim's HUD (AwayLayer:<CanvasLayer#4148653205682>)
+[PASS] sim bar has Back (["Back", "IdentityChip", "Mission", "Field"])
+[PASS] sim bar has IdentityChip (["Back", "IdentityChip", "Mission", "Field"])
+[PASS] sim bar has Mission (["Back", "IdentityChip", "Mission", "Field"])
+[PASS] sim bar has Field (["Back", "IdentityChip", "Mission", "Field"])
+[PASS] sim bar has only those four buttons (["Back", "IdentityChip", "Mission", "Field"])
+[PASS] Back: normal/hover/pressed differ ({ "normal": "(1.0, 1.0, 1.0, 0.05)|(1.0, 1.0, 1.0, 0.12)|8", "hover": "(1.0, 1.0, 1.0, 0.12)|(1.0, 1.0, 1.0, 0.22)|8", "pressed": "(1.0, 1.0, 1.0, 0.02)|(0.93, 0.93, 0.93, 1.0)|9" })
+[PASS] IdentityChip: normal/hover/pressed differ ({ "normal": "(1.0, 1.0, 1.0, 0.05)|(1.0, 1.0, 1.0, 0.12)|8", "hover": "(1.0, 1.0, 1.0, 0.12)|(1.0, 1.0, 1.0, 0.22)|8", "pressed": "(1.0, 1.0, 1.0, 0.02)|(0.93, 0.93, 0.93, 1.0)|9" })
+[PASS] Mission: normal/hover/pressed differ ({ "normal": "(1.0, 1.0, 1.0, 0.05)|(1.0, 1.0, 1.0, 0.12)|8", "hover": "(1.0, 1.0, 1.0, 0.12)|(1.0, 1.0, 1.0, 0.22)|8", "pressed": "(1.0, 1.0, 1.0, 0.02)|(0.93, 0.93, 0.93, 1.0)|9" })
+[PASS] Field: normal/hover/pressed differ ({ "normal": "(1.0, 1.0, 1.0, 0.05)|(1.0, 1.0, 1.0, 0.12)|8", "hover": "(1.0, 1.0, 1.0, 0.12)|(1.0, 1.0, 1.0, 0.22)|8", "pressed": "(1.0, 1.0, 1.0, 0.02)|(0.93, 0.93, 0.93, 1.0)|9" })
+[PASS] chip text equals the identity chip (Untitled build  ·  5"  ·  507 g)
+[PASS] chip tooltip is the identity text ()
+[PASS] sim bar ink is full ink, readable over a bright sky ((0.93, 0.93, 0.93, 1.0))
+[PASS] chip opens the This build sheet in the sim (Untitled build|5"|Frame  5" Freestyle|Motor  2207 1960KV|Propeller  5x4.3x3|Battery  4S 1500mAh 75C|All-up weight  507 g|Class seed, unedited|)
+[PASS] chip again closes the sheet ()
+[PASS] Mission opens the picker ()
+[PASS] Back returns to the design ()
+[PASS] Back takes the sim bar away ()
+[PASS] Field opens the field room ()
+
+ALL 28 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 12 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

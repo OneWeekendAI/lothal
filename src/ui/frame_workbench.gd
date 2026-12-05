@@ -973,10 +973,10 @@ func _on_3d_drag(plate_index: int, delta_mm: Vector2, delta_z_mm: float) -> void
 		return
 	if not is_zero_approx(delta_z_mm):
 		var plate: Dictionary = editor.document.plates[plate_index]
-		FrameEdits.set_plate_z(editor.document, plate_index,
-			AirframeDocument.plate_z_mm(plate) + delta_z_mm)
+		OpsFrame.run_live("frame_set_plate_height", editor.document, {"plate": plate_index,
+			"z_mm": AirframeDocument.plate_z_mm(plate) + delta_z_mm})
 	if delta_mm != Vector2.ZERO:
-		FrameEdits.move_plate(editor.document, plate_index, delta_mm)
+		OpsFrame.run_live("frame_move_plate", editor.document, {"plate": plate_index, "dx_mm": delta_mm.x, "dy_mm": delta_mm.y})
 	mark_hand_edited()
 	_on_document_edited(editor.document)
 

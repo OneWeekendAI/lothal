@@ -1,0 +1,106 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] flights sheet
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_flights_sheet.gd:20)
+         [1] _run_suite (res://tests/run_tests.gd:538)
+         [2] _init (res://tests/run_tests.gd:49)
+[time] flights sheet | 8.0
+[suite] flights sheet
+[PASS] the menu has a Flights item ()
+[PASS] pressing Flights in the menu opens the drawer (FlightsSheet:<Control#1072131214860>)
+[PASS] the drawer hosts Studio over the flights already flown ()
+[PASS] a flight can be selected and its report is drawn in the drawer ()
+[PASS] reading a flight leaves the design as it was ()
+[PASS] Esc closes the drawer and it is released ()
+[PASS] Back closes the drawer ()
+[PASS] the drawer's source builds no Build ([])
+[start] hud
+[time] hud | 3.6
+[suite] hud
+[PASS] throttle bar reads a sane fraction at hover, not 0 or pinned (bar = 44 % at hover)
+[PASS] throttle bar follows actual motor RPM, not the stick (hover 44 % -> full 100 %)
+[PASS] voltage readout shows live pack voltage and current (reads "15.20 V  ·  106 A" (V_live = 15.20 V))
+[PASS] a hard-sagging pack turns the voltage readout red, a healthy one does not (70% of nominal -> (1.0, 0.42, 0.36, 1.0), nominal -> (0.93, 0.93, 0.93, 1.0))
+[PASS] speed readout converts m/s to km/h (10 m/s reads "36 km/h")
+[PASS] gate counter names the gate that is actually due (reads "Gate 1 of 8" with next_gate_index = 0)
+[PASS] the gate counter advances, and the mode readout follows the flight mode (reads "Gate 2 of 8" / "Full manual (acro)")
+[PASS] flight mode reads in plain words, never ANGLE or ACRO alone (reads "Self-levelling")
+[PASS] lap and best read as clock times ("Lap  0:12.34" / "Best  1:01.50")
+[PASS] pack line reads percent and time left (reads "100 %  ·  10:16 left")
+[PASS] S7 the HUD's message is a DsToast carrying its text, and clear() empties it (text "")
+[PASS] REC line shows elapsed clock and rows, and hides when stopped (reads "Recording  1:15  ·  1200 rows")
+[PASS] REC line hides when recording stops ()
+[PASS] the HUD lists the build's warnings (props over the frame clearance) (reads "props exceed 5.1" clearance
+motor limits you to 70% throttle
+spare thrust = 7.7× its own weight
+hovers at 21% — little headroom
+19% thrust left at top speed
++ 8 more")
+[PASS] the warnings panel matches Build.warnings() for a quieter build (10 warnings)
+[PASS] no node carries ReadoutLabel, TitleLabel or MutedLabel ([])
+[PASS] the scene walk is not vacuous (27 nodes)
+[start] config sheet
+[time] config sheet | 10.4
+[suite] config sheet
+[PASS] the ports section pastes the ports sentence whole, with its provenance attached (
+3 fitted parts need a serial port (ExpressLRS 2.4 GHz, Micr)
+[PASS] the sheet pastes FailsafeSettings' stage-2 sentence whole (Stage 2 failsafe: Land — descend under power — your setting for this build.)
+[PASS] the sheet pastes RateSettings' max-rate sentence whole (Max rate: 400 deg/s at full stick — your figure for this aircraft.)
+[PASS] the sheet pastes the sim-versus-real statement whole (The sim flies 800 deg/s at full stick. This aircraft is set to 400, so at full deflection your quad will roll slower than anything you practise here. 800 deg/s is the sim's number, not your aircraft's — do not read the sim's stick feel as yours.)
+[PASS] the sheet pastes the expo sentence whole, admission included (Expo: 0.35 on roll, pitch and yaw. Lothal's stick is linear and this figure is not applied to it: it is carried for the sheet you will type into your radio, and the sim does not fly it.)
+[PASS] the sheet pastes the modes sentence whole (Lothal flies two modes — ANGLE and ACRO — and switches between them with a key. Betaflight has many more, and which mode sits on which switch is a radio setup Lothal does not model and cannot check: nothing here is simulated as a switch.)
+[PASS] the sheet pastes the motor-order refusal whole (Lothal cannot tell you your ESC's motor order — that is how )
+[PASS] the sheet pastes the arming preamble whole (A flight controller refuses to arm for a long list of reason)
+[PASS] every arming line reaches the sheet, each still ending in the disclaimer (15 lines, 0 missing)
+[PASS] every arming line on the sheet still ends with "Lothal cannot see the live flag" (15 of 15)
+[PASS] a class-typical port figure reaches the sheet labelled class-typical (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A)
+[PASS] a typed port figure reads as the builder's own and drops the class-typical label (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). Y)
+[PASS] the two sheets differ, so the provenance is not lost by being off-screen (differ)
+[PASS] an untouched failsafe reads on the sheet as Betaflight's default, not Lothal's advice (Stage 2 failsafe: Drop — cut the motors. That is Betaflight's own default, quoted as Betaflight's and not as Lothal's advice about what yours should do — choose it here.)
+[PASS] an untouched rate reads on the sheet as the sim's number, labelled as the sim's (Max rate: 800 deg/s at full stick. That is the rate the sim flies, not a reading from your build — set yours here.)
+[PASS] an unpublished port count reaches the sheet as "not published", never as a figure (unpublished)
+[PASS] no verdict is printed when there is no figure behind it (silent)
+[PASS] the derived roll gains are on the sheet (P 6.4058 D 0.0741)
+[PASS] the tune ships with the boundary that it is not a Betaflight tune (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has fil)
+[PASS] the boundary says the ratios between axes are the confident part (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has filters and feedforward this model does not have. Treat them as a starting point with roughly the right ratio between the axes, not as numbers to type and trust.)
+[PASS] the sheet recommends no filter setting and says that is deliberate (Nothing here recommends a filter setting — no gyro or D-term)
+[PASS] every motor's direction on the sheet is the one the mixer flies (missing [])
+[PASS] choosing props-in changes the sheet, so the map is read and not hardcoded (differ)
+[PASS] the sheet's body is identical run to run, so it can be a pre-registration (identical)
+[PASS] two sheets a day apart differ on the dated line and nowhere else (1 lines differ: ["Written: 2026-09-21. Project schema 1.5."])
+[PASS] the date is a line of its own, so a body change cannot hide behind it (# Config sheet — Bench quad
+
+Written: 2026-09-21. Project schema 1.5.
+
+Lothal ha)
+[PASS] the body carries no date at all, so it is the same document every run (# Config sheet — Bench quad
+
+Lothal has not run any of these settings. This is a)
+[PASS] emitting a sheet writes nothing back into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] every BuildWarning on the build reaches the sheet, at the severity it already has (11 warnings, missing [])
+[PASS] each warning's severity is named on the sheet rather than compressed to a score (11 of 11)
+[PASS] the sheet carries no aggregate config score (none)
+[PASS] the sheet states in its own voice that Lothal has not run these settings (Lothal has not run any of these settings. This is a list to work through with a )
+[PASS] the drone's name is on the sheet, so two sheets on a bench are told apart (# Config sheet — Bench quad
+
+Lothal has not run any of these)
+[PASS] writing lands the same text the sheet returns (wrote=true, 7292 bytes)
+[PASS] a path that cannot be written returns false rather than crashing the room (returned true)
+[PASS] the default path is dated and named, and survives a name with punctuation in it (user://sheets/2026-09-21-5____v2.md)
+[PASS] the preview is the sheet itself, not a second wording of it (7311 against 7311 characters)
+[PASS] rendering the preview writes nothing into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] pressing Export asks for a sheet rather than writing one itself (asked=true)
+[PASS] a sheet that landed names where it went, and one that did not says so (Wrote user://sheets/2026-09-21-Bench_quad.md / COULD NOT WRITE user://sheets/2026-09-21-Bench_quad.md)
+
+ALL 65 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

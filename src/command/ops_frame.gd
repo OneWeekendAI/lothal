@@ -119,6 +119,40 @@ static func register() -> void:
 	_edit_def("frame_delete_plate", "Delete a plate (an arm's tip motor goes with it).",
 		{"plate": _a("integer", "plate index", true)}, OpsFrame._delete_plate, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
 
+	_edit_def("frame_set_plate_role", "Set a drawn plate's role (bottom, top, arm, side, mid).",
+		{"plate": _a("integer", "plate index", true), "role": {"type": "string", "required": true, "description": "plate role", "enum": ["bottom", "top", "arm", "side", "mid"]}},
+		OpsFrame._plate_role, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "role": "top"})
+	_edit_def("frame_set_plate_stock", "Set a drawn plate's stock thickness, mm.",
+		{"plate": _a("integer", "plate index", true), "thickness_mm": _a("number", "thickness, mm", true)},
+		OpsFrame._plate_stock, {"frame": "parity_frame", "plate": "$FRAME_ARM", "thickness_mm": 4.0})
+	_edit_def("frame_set_plate_height", "Set a drawn plate's height (z), mm.",
+		{"plate": _a("integer", "plate index", true), "z_mm": _a("number", "z, mm", true)},
+		OpsFrame._plate_height, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "z_mm": 12.5})
+	_edit_def("frame_scale_plate", "Resize a drawn plate about its centre (factor 1.0 = no change).",
+		{"plate": _a("integer", "plate index", true), "factor": _a("number", "scale factor (0.25..4)", true)},
+		OpsFrame._plate_scale, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "factor": 1.25})
+	_edit_def("frame_rotate_plate", "Rotate a drawn plate about its centre by degrees (relative).",
+		{"plate": _a("integer", "plate index", true), "degrees": _a("number", "degrees, relative", true)},
+		OpsFrame._plate_rotate, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "degrees": 15.0})
+	_edit_def("frame_move_plate", "Move a whole drawn plate by a plan offset, mm (the plan room's plate drag; holes, hardware and arm points go with it).",
+		{"plate": _a("integer", "plate index", true), "dx_mm": _a("number", "plan x offset, mm", true), "dy_mm": _a("number", "plan y offset, mm", true)},
+		OpsFrame._plate_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "dx_mm": 3.0, "dy_mm": -2.0})
+	_edit_def("frame_move_vertex", "Move one outline vertex of a drawn plate to a plan position, mm (the plan room's vertex drag). Set symmetric true to move the same vertex of every other arm, rotated about the origin.",
+		{"plate": _a("integer", "plate index", true), "vertex": _a("integer", "vertex index (get_library_frame outline)", true),
+			"x_mm": _a("number", "plan x, mm", true), "y_mm": _a("number", "plan y, mm", true), "symmetric": _a("boolean", "also move the matching vertex on the other arms (arm plates only)")},
+		OpsFrame._vertex_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "vertex": 1, "x_mm": 22.0, "y_mm": -3.0})
+	_edit_def("frame_set_motor_spin", "Set a drawn frame motor's spin: true = clockwise.",
+		{"motor": _a("integer", "motor index (get_library_frame motors)", true), "clockwise": _a("boolean", "clockwise?", true)},
+		OpsFrame._motor_spin, {"frame": "parity_frame", "motor": 0, "clockwise": false})
+	_edit_def("frame_set_motor_tilt", "Set a drawn frame motor's tilt, degrees (-45..45).",
+		{"motor": _a("integer", "motor index", true), "tilt_deg": _a("number", "tilt, degrees", true)},
+		OpsFrame._motor_tilt, {"frame": "parity_frame", "motor": 0, "tilt_deg": 5.0})
+	_edit_def("frame_alternate_spins", "Alternate motor spin around the ring (by bearing) so the layout holds heading.", {},
+		OpsFrame._alternate, {"frame": "parity_frame"})
+	_edit_def("frame_set_arm_geometry", "Re-cut one arm to an angle, length and root/tip widths (holes, centreline and motor travel with it).",
+		{"plate": _a("integer", "arm plate index", true), "angle_deg": _a("number", "bearing, degrees", true), "length_mm": _a("number", "length, mm", true),
+			"root_mm": _a("number", "root width, mm", true), "tip_mm": _a("number", "tip width, mm", true)},
+		OpsFrame._arm_geometry, {"frame": "parity_frame", "plate": "$FRAME_ARM", "angle_deg": 40.0, "length_mm": 120.0, "root_mm": 18.0, "tip_mm": 12.0})
 
 static func _fail(message: String, extra: Dictionary = {}) -> Dictionary:
 	var out := {"error": message}
@@ -527,3 +561,101 @@ static func _delete_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
 					doc.motors.remove_at(m)
 		doc.plates.remove_at(index)
 		return {"deleted": index})
+
+
+# ---------------------------------------------------------------------------
+# Plate / motor / vertex edits of a drawn frame (frame_controls sliders, the plan room's drags)
+# ---------------------------------------------------------------------------
+
+## Runs one frame edit op on a document the room holds open, in place and unsaved (the room has its own undo and Save).
+static func run_live(op_name: String, doc: AirframeDocument, args: Dictionary = {}) -> Dictionary:
+	var ctx := OpCtx.for_session(null, null)
+	ctx.frame_doc = doc
+	ctx.frame_persist = false
+	return Ops.run(op_name, ctx, args)
+
+
+static func _refused(what: String) -> Dictionary:
+	return _fail("%s was refused (check the index and the value)" % what)
+
+
+static func _plate_edit(ctx: OpCtx, args: Dictionary, what: String, edit: Callable) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["plate"])
+		if not _plate_ok(doc, index):
+			return _no_plate(index)
+		if not bool(edit.call(doc, index)):
+			return _refused(what)
+		_hand_edited(doc)
+		return {"plate": index})
+
+
+static func _plate_role(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "set role", func(d, i): return FrameEdits.set_role(d, i, String(args["role"])))
+
+
+static func _plate_stock(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "set stock", func(d, i): return FrameEdits.set_thickness(d, i, float(args["thickness_mm"])))
+
+
+static func _plate_height(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "set height", func(d, i): return FrameEdits.set_plate_z(d, i, float(args["z_mm"])))
+
+
+static func _plate_scale(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "resize", func(d, i): return FrameEdits.scale_plate(d, i, float(args["factor"])))
+
+
+static func _plate_rotate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "rotate", func(d, i): return FrameEdits.rotate_plate(d, i, float(args["degrees"])))
+
+
+static func _plate_move(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "move", func(d, i): return FrameEdits.move_plate(d, i, Vector2(float(args["dx_mm"]), float(args["dy_mm"]))))
+
+
+static func _arm_geometry(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "arm geometry", func(d, i): return FrameEdits.set_arm_geometry(
+		d, i, float(args["angle_deg"]), float(args["length_mm"]), float(args["root_mm"]), float(args["tip_mm"])))
+
+
+static func _vertex_move(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _plate_edit(ctx, args, "move vertex", func(d, i) -> bool:
+		var target := Vector2(float(args["x_mm"]), float(args["y_mm"]))
+		var vertex := int(args["vertex"])
+		if not FrameEdits.move_vertex(d, i, vertex, target):
+			return false
+		if bool(args.get("symmetric", false)):
+			var arms: Array = []
+			for p in d.plates.size():
+				if str((d.plates[p] as Dictionary).get("role", "")) == AirframeDocument.ROLE_ARM:
+					arms.append(p)
+			var source := arms.find(i)
+			if arms.size() > 1 and source >= 0:
+				for slot in arms.size():
+					if slot != source:
+						FrameEdits.move_vertex(d, arms[slot], vertex, target.rotated(TAU * float(slot - source) / float(arms.size())))
+		return true)
+
+
+static func _motor_edit(ctx: OpCtx, args: Dictionary, _what: String, edit: Callable) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var index := int(args["motor"])
+		if not bool(edit.call(doc, index)):
+			return _fail("there is no motor %d on this frame" % index)
+		return {"motor": index})
+
+
+static func _motor_spin(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _motor_edit(ctx, args, "spin", func(d, i): return FrameEdits.set_motor_spin(d, i, 1.0 if bool(args["clockwise"]) else -1.0))
+
+
+static func _motor_tilt(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _motor_edit(ctx, args, "tilt", func(d, i): return FrameEdits.set_motor_tilt(d, i, float(args["tilt_deg"])))
+
+
+static func _alternate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		if not FrameEdits.alternate_spins(doc):
+			return _fail("this frame has no motors")
+		return {"balance": FrameEdits.spin_balance(doc)})

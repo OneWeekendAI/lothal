@@ -1,0 +1,1952 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.1.stable.official, safeguards balanced)
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+[start] prop pin
+[time] prop pin | 36.9
+[suite] prop pin
+[PASS] prop pin: covers exactly the shelf props (shelf 27, fixture 27)
+[PASS] prop pin: comparator sees one ulp and passes an equal value ()
+[PASS] prop pin: prop_16x12x4 unmoved on tiny_whoop ()
+[PASS] prop pin: prop_25x25x4 unmoved on toothpick ()
+[PASS] prop pin: prop_3x3x3 unmoved on cinewhoop_3 ()
+[PASS] prop pin: prop_35x28x3 unmoved on sub250_35 ()
+[PASS] prop pin: prop_5x43x2 unmoved on five_inch ()
+[PASS] prop pin: prop_5x43x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x45x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x46x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x48x3 unmoved on five_inch ()
+[PASS] prop pin: prop_5x5x2 unmoved on five_inch ()
+[PASS] prop pin: prop_nazgul_f5_51x35x3 unmoved on five_inch ()
+[PASS] prop pin: prop_hq_ethix_s5_5x4x3 unmoved on five_inch ()
+[PASS] prop pin: prop_gemfan_vannystyle_5136x3 unmoved on five_inch ()
+[PASS] prop pin: prop_6x4x2 unmoved on six_inch ()
+[PASS] prop pin: prop_6x45x3 unmoved on six_inch ()
+[PASS] prop pin: prop_7x35x2 unmoved on seven_lr ()
+[PASS] prop pin: prop_7x4x3 unmoved on seven_lr ()
+[PASS] prop pin: prop_8x45x3 unmoved on cinelifter ()
+[PASS] prop pin: prop_10x5x2 unmoved on x_class ()
+[PASS] prop pin: prop_4x25x3 unmoved on four_inch ()
+[PASS] prop pin: mapper_prop_94x53 unmoved on mapper ()
+[PASS] prop pin: prop_30x105x2 unmoved on heavy_lift_x8 ()
+[PASS] prop pin: prop_hobbywing_30x11 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_g30x105 unmoved on heavy_lift_x8 ()
+[PASS] prop pin: prop_tmotor_g32x11 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_hepl_36x12 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: prop_tmotor_g40x131 unmoved on heavy_lift_x4 ()
+[PASS] prop pin: every shelf planform is flagged assumed ()
+[start] prop balance
+[time] prop balance | 1.0
+[suite] prop balance
+[PASS] uniform chord: blade CG at mid-span (31.750000000 (want 31.750000000))
+[PASS] triangle, apex at root: CG at 3R/4 by the c² law (c alone gives 2R/3) (47.625000000 (want 47.625000000))
+[PASS] triangle, apex at tip: CG at R/4 by the c² law (c alone gives R/3) (15.875000000 (want 15.875000000))
+[PASS] uniform blade starting at 0.2 R: CG at 0.6 R, measured from the axis (30.000000075 (want 30.000000000))
+[PASS] a blade cut into more stations has the same CG (47.625000132 (want 47.625000000))
+[PASS] one blade is the set's mass over the blade count (0.762000000 (want 0.762000000))
+[PASS] section mass of a uniform blade is mass per mm of span (0.012000000 (want 0.012000000))
+[PASS] section mass goes as c²: half chord, quarter mass (0.003000000 (want 0.003000000))
+[PASS] no blade drawn inboard of the hub cut means no section mass there (0.000000000 (want 0.000000000))
+[PASS] prop mass is the blades plus the hub field (3.524000000 (want 3.524000000))
+[PASS] a set with no error has its prop CG on the axis (0.000000000 (want 0.000000000))
+[PASS] 10 mg over moves the prop CG by m·r_cg over the total (0.089841539 (want 0.089841539))
+[PASS] 10 mg at 50 mm at 25,000 rpm is 3.43 N (3.426945973 (want 3.426900000))
+[PASS] force goes as ω²: half the rpm, quarter the force (0.856736493 (want 0.856725000))
+[PASS] force goes as the arm (1.713472986 (want 1.713450000))
+[PASS] a blade 10 mg over, CG at R/2, is 5 mg at the blade radius (0.005000000 (want 0.005000000))
+[PASS] and that conversion keeps the force (1.713472986 (want 1.713472986))
+[PASS] tracking couple is m·r_cg·ω² times the CG's height out of the disc (0.082909817 (want 0.082909817))
+[PASS] a blade in track has no couple (0.000000000 (want 0.000000000))
+[PASS] every shelf prop's CG sits on its own blade (27 props, outside: [])
+[PASS] section mass integrates to the blade's mass on every shelf prop (worst relative error 0.000000)
+[PASS] the stock build's figure is 20 mg at its own prop radius (8.704442770 (want 8.704442770))
+[PASS] interface: the vibration model reads the imbalance that was set (0.000400000 (want 0.000400000))
+[PASS] interface: 20x the imbalance is 20x the force (174.088855408 (want 174.088855408))
+[PASS] consequence: more imbalance moves the vibration read-out (25.85563 -> 516.76914)
+[PASS] setting the default back restores the read-out exactly (25.855633024 vs 25.855633024)
+[PASS] imbalance stays on the build: the prop record never learns it (propeller keys: ["part_id", "name", "category", "mass_g", "specs", "catalog", "source"])
+[start] limits b1
+[time] limits b1 | 130.0
+[suite] limits b1
+[PASS] 13in prop on the 5in frame: accepted, not refused ()
+[PASS] 13in prop on the 5in frame: swap applied and the build computes ()
+[PASS] 13in prop on the 5in frame: 'props strike the frame' warning present ([&"prop_clearance", &"current_limit", &"climb_margin", &"manoeuvre_headroom", &"prop_unloading", &"frame_resonance", &"hover_on_resonance", &"prop_extrapolation", &"custom_propeller", &"serial_peripherals", &"harness_voltage_drop", &"motor_out_cannot_hold", &"motor_out_cannot_hold", &"motor_out_cannot_hold", &"motor_out_cannot_hold"])
+[PASS] 13in prop warning is specific (names the 13x5 prop and the frame clearance) (Test 13 inch props exceed the 5" Freestyle's 5.1" clearance — they would strike the frame.)
+[PASS] 12S heavy pack on a whoop: accepted, not refused ()
+[PASS] 12S heavy pack on a whoop: swap applied and the build computes ()
+[PASS] 12S heavy pack on a whoop: warns it cannot lift itself and the ESC runs out of current (This build cannot lift its own 8565 g — it will not leave the ground. | The 5A 1-2S AIO (whoop) runs out of current first — 20 A across 4 channels caps this build at 20% throttle, where the 0802 19000KV would take 20% and the 12S 32000mAh (2x16Ah parallel) would pass 480 A. | The 12S 32000mAh (2x16Ah parallel) sags hard under load — only 11% of that 0.9:1 bench figure is reachable, or 0.1:1 in the air. | The main lead is 26 AWG, rated 2.2 A, and carries 17.4 A of this build's 17 A sustained draw — 16 AWG clears it. | Each motor lead is 28 AWG, rated 1.4 A, and carries 4.4 A of this build's 17 A sustained draw — 22 AWG clears it. | The 1000 uF 35 V low-ESR is rated 35 V and this 12S LiPo pack charges to 50.4 V.)
+[PASS] tiny_whoop: every other catalogue frame is offered (21)
+[PASS] tiny_whoop: swapping the frame is accepted and builds ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["5A 1-2S AIO (whoop) is a 25.5x25.5 board; the 5\" Race is drilled 30.5x30.5 for its stack.", "F411 25.5x25.5 (whoop) is a 25.5x25.5 board; the 5\" Race is drilled 30.5x30.5 for its stack.", "This build cannot lift its own 145 g — it will not leave the ground.", "0802 19000KV uses a 6x6 mount; the 5\" Race is drilled 16x16.", "The 1S 300mAh 30C runs out of current before the motors or the 5A 1-2S AIO (whoop) do — 9 A continuous caps this build at 76% throttle.", "The 1S 300mAh 30C sags hard under load — only 45% of that 1.4:1 bench figure is reachable, or 0.6:1 in the air."], "fit_problems": [<RefCounted#-9223370017515502015>, <RefCounted#-9223370017498724794>, <RefCounted#-9223370018438248875>], "_entries": [<RefCounted#-9223370017515502015>, <RefCounted#-9223370017498724794>, <RefCounted#-9223370017431615922>, <RefCounted#-9223370018438248875>, <RefCounted#-9223370017532279228>, <RefCounted#-9223370017481947577>, <RefCounted#-9223370017398061590>, <RefCounted#-9223370017381284343>, <RefCounted#-9223370017330952734>, <RefCounted#-9223370016173324694>, <RefCounted#-9223370016156547564>, <RefCounted#-9223370016139770408>, <RefCounted#-9223370016122993044>, <RefCounted#-9223370016106215877>], "dropped_edits": false })
+[PASS] tiny_whoop: undo restores the frame ()
+[PASS] tiny_whoop: no-drawing frame says so, with a callout pin, and edits explain rather than crash ()
+[PASS] cinelifter: every other catalogue frame is offered (21)
+[PASS] cinelifter: swapping the frame is accepted and builds ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["8x4.5x3 props exceed the 5\" Race\'s 5.0\" clearance — they would strike the frame.", "2808 1300KV uses a 19x19 mount; the 5\" Race is drilled 16x16.", "8x4.5x3 is too much prop for the 2808 1300KV — it hits its 50 A limit at 98% throttle.", "At 359 A the pack rests at 25.20 V, sags 2.33 V in its own cells and loses a further 0.82 V in the main lead and its plug — 22.04 V at the ESC\'s pads."], "fit_problems": [<RefCounted#-9223370010385185150>, <RefCounted#-9223370010368407959>], "_entries": [<RefCounted#-9223370010385185150>, <RefCounted#-9223370010368407959>, <RefCounted#-9223370009462438417>, <RefCounted#-9223369927975500164>, <RefCounted#-9223370009428883861>, <RefCounted#-9223370009412106710>, <RefCounted#-9223369929149905429>, <RefCounted#-9223369929116350875>, <RefCounted#-9223369929099573660>, <RefCounted#-9223369929049242046>, <RefCounted#-9223369927958722957>, <RefCounted#-9223369927941945734>, <RefCounted#-9223369927925168515>, <RefCounted#-9223369927908391296>], "dropped_edits": false })
+[PASS] cinelifter: undo restores the frame ()
+[PASS] cinelifter: no-drawing frame says so, with a callout pin, and edits explain rather than crash ()
+[PASS] heavy_lift_x4: every other catalogue frame is offered (21)
+[PASS] heavy_lift_x4: swapping the frame is accepted and builds ({ "ok": true, "reason": "", "readouts": {  }, "warnings": ["Hobbywing MFP 30x11 props exceed the 5\" Race\'s 5.0\" clearance — they would strike the frame.", "Hobbywing X8 G2 KV100 uses a 50x50 mount; the 5\" Race is drilled 16x16.", "Hobbywing MFP 30x11 is too much prop for the Hobbywing X8 G2 KV100 — it hits its 75 A limit at 96% throttle.", "The 1000 uF 35 V low-ESR is rated 35 V and this 12S LiPo pack charges to 50.4 V."], "fit_problems": [<RefCounted#-9223369842025822585>, <RefCounted#-9223369842009045370>], "_entries": [<RefCounted#-9223369842025822585>, <RefCounted#-9223369842009045370>, <RefCounted#-9223369841103075734>, <RefCounted#-9223369758257183165>, <RefCounted#-9223369841086298562>, <RefCounted#-9223369841052744114>, <RefCounted#-9223369841035966905>, <RefCounted#-9223369759398033911>, <RefCounted#-9223369759364479380>, <RefCounted#-9223369759347702252>, <RefCounted#-9223369759280593442>, <RefCounted#-9223369758273960317>, <RefCounted#-9223369758240406039>, <RefCounted#-9223369758223628799>, <RefCounted#-9223369758206851512>, <RefCounted#-9223369758190074313>], "dropped_edits": false })
+[PASS] heavy_lift_x4: undo restores the frame ()
+[PASS] heavy_lift_x4: no-drawing frame says so, with a callout pin, and edits explain rather than crash ()
+[PASS] tiny_whoop: no catalogue part of any category is refused ([])
+[PASS] cinelifter: no catalogue part of any category is refused ([])
+[PASS] heavy_lift_x4: no catalogue part of any category is refused ([])
+[PASS] the shelf filter shows misfits by default (nothing hidden) ({ "fits": [{ "part": {  }, "ok": true }], "misfits": [{ "part": {  }, "ok": false }], "hidden": 0, "total_misfits": 1 })
+[start] part colour
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: String formatting error: unsupported format character.
+   at: validated_evaluate (core/variant/variant_op.h:770)
+   GDScript backtrace (most recent call first):
+       [0] _test_catalogue (res://tests/test_part_colour.gd:168)
+       [1] run (res://tests/test_part_colour.gd:49)
+       [2] _run_suite (res://tests/run_tests.gd:498)
+       [3] _init (res://tests/run_tests.gd:49)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_cards (res://tests/test_part_colour.gd:188)
+         [1] run (res://tests/test_part_colour.gd:50)
+         [2] _run_suite (res://tests/run_tests.gd:498)
+         [3] _init (res://tests/run_tests.gd:49)
+[time] part colour | 17.2
+[suite] part colour
+[PASS] the battery icon shows capacity as a fill at share 0.226 ({ "property": "capacity", "kind": "fill", "t": 0.22641509433962, "colour": (0.45, 0.7, 0.5, 1.0), "value": 1500.0 })
+[PASS] the motor icon shows KV as a hue at share 0.151 ({ "property": "KV", "kind": "hue", "t": 0.15117591836127, "colour": (0.5968, 0.6944, 0.78, 1.0), "value": 1950.0 })
+[PASS] the propeller icon shows pitch as a hue at share 0.211 ({ "property": "pitch", "kind": "hue", "t": 0.21052631578947, "colour": (0.6347, 0.7158, 0.78, 1.0), "value": 4.5 })
+[PASS] the esc icon shows current as a fill at share 0.500 ({ "property": "current", "kind": "fill", "t": 0.5, "colour": (0.48, 0.62, 0.8, 1.0), "value": 45.0 })
+[PASS] the flight_controller icon shows gyro rate as a fill at share 0.200 ({ "property": "gyro rate", "kind": "fill", "t": 0.2, "colour": (0.62, 0.55, 0.8, 1.0), "value": 8000.0 })
+[PASS] the guard icon shows mass as a fill at share 0.200 ({ "property": "mass", "kind": "fill", "t": 0.2, "colour": (0.76, 0.66, 0.46, 1.0), "value": 30.0 })
+[PASS] the receiver icon shows mass as a fill at share 0.500 ({ "property": "mass", "kind": "fill", "t": 0.5, "colour": (0.45, 0.7, 0.7, 1.0), "value": 3.0 })
+[PASS] the camera icon shows mass as a fill at share 0.200 ({ "property": "mass", "kind": "fill", "t": 0.2, "colour": (0.45, 0.7, 0.7, 1.0), "value": 8.0 })
+[PASS] the vtx icon shows mass as a fill at share 0.333 ({ "property": "mass", "kind": "fill", "t": 0.33333333333333, "colour": (0.45, 0.7, 0.7, 1.0), "value": 15.0 })
+[PASS] the antenna icon shows mass as a fill at share 0.100 ({ "property": "mass", "kind": "fill", "t": 0.1, "colour": (0.45, 0.7, 0.7, 1.0), "value": 2.0 })
+[PASS] unit: the middle of a range is 0.5 (0.500000 vs 0.500000)
+[PASS] unit: the least value is 0 (0.000000 vs 0.000000)
+[PASS] unit: the greatest is 1 (1.000000 vs 1.000000)
+[PASS] unit: above the range is held at 1 (1.000000 vs 1.000000)
+[PASS] unit: below it is held at 0 (0.000000 vs 0.000000)
+[PASS] unit: on a log scale 1000 is the middle of 100..10000 (0.500000 vs 0.500000)
+[PASS] unit: a one-value range makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] unit: a missing value makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] unit: a log scale from zero makes no claim (0.5) (0.500000 vs 0.500000)
+[PASS] the ramp starts cool, ends warm and passes a neutral middle ()
+[PASS] a quarter of the way is half way from cool to the middle ((0.66, 0.73, 0.78, 1.0))
+[PASS] as the value climbs the red never falls and the blue never rises (cool to warm) ()
+[PASS] every icon colour, the whole ramp included, is desaturated (HSV saturation at most 0.45) (0.41)
+[PASS] and the fills and the ramp's two ends are not grey (saturation at least 0.15) (0.31)
+[PASS] each category reads its own property (mAh, KV, pitch, A, gyro Hz, then mass) ([1500.0, 1950.0, 4.5, 45.0, 8000.0, 30.0, 3.0, 8.0, 15.0, 2.0])
+[PASS] a part with no such number reads NAN, and an empty slot encodes to nothing ()
+[PASS] the range is the least and greatest among the parts, skipping any without the number ()
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (17 distinct shares of 22)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (16 distinct shares of 19)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (17 distinct shares of 27)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (9 distinct shares of 15)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (4 distinct shares of 8)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (3 distinct shares of 3)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (4 distinct shares of 4)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (9 distinct shares of 9)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (5 distinct shares of 5)
+[PASS] %s: the catalogue's range is %.3g..%.3g, shares stay in 0..1 and tell its %d parts apart (5 distinct shares of 5)
+[PASS] the smallest pack is empty and the largest full ()
+[PASS] every card's picture carries the encoding of its own part (65 cards) ([])
+[PASS] and the cards of a category are told apart by it ([16, 16, 17])
+[start] frame edits design
+[time] frame edits design | 1.5
+[suite] frame edits design
+[PASS] the 5" session loads a frame document with the fitted frame's id and four motors (doc frame_5in_freestyle, 4 motors, 6 plates)
+[PASS] document plate frame_arm_FL coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (-0.091257, 0.0, -0.091257), S: (0.081963, 0.005, 0.081963)], doc [P: (-0.091257, -0.091257), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_FR coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (0.009294, 0.0, -0.091257), S: (0.081963, 0.005, 0.081963)], doc [P: (0.009192, -0.091257), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_BL coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (-0.091257, 0.0, 0.009294), S: (0.081963, 0.005, 0.081963)], doc [P: (-0.091257, 0.009192), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_arm_BR coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.1016 mm (GLB [P: (0.009294, 0.0, 0.009294), S: (0.081963, 0.005, 0.081963)], doc [P: (0.009192, 0.009192), S: (0.082065, 0.082065)] z 0.000..0.005))
+[PASS] document plate frame_plate_top coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.0000 mm (GLB [P: (-0.025, 0.0215, -0.074), S: (0.05, 0.002, 0.148)], doc [P: (-0.025, -0.074), S: (0.05, 0.148)] z 0.021..0.024))
+[PASS] document plate frame_plate_bottom coincides with its GLB mesh (within the 0.30 mm bevel) (worst edge 0.0000 mm (GLB [P: (-0.025, -0.002, -0.074), S: (0.05, 0.002, 0.148)], doc [P: (-0.025, -0.074), S: (0.05, 0.148)] z -0.002..0.000))
+[PASS] proxy pick_hole_arm_BL_1 is document hole (2, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_2 is document hole (2, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_3 is document hole (2, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BL_4 is document hole (2, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_1 is document hole (3, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_2 is document hole (3, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_3 is document hole (3, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_BR_4 is document hole (3, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_1 is document hole (0, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_2 is document hole (0, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_3 is document hole (0, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FL_4 is document hole (0, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_1 is document hole (1, 7), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_2 is document hole (1, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_3 is document hole (1, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_arm_FR_4 is document hole (1, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_1 is document hole (5, 13), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_2 is document hole (5, 14), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_3 is document hole (5, 15), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_hole_plate_bottom_4 is document hole (5, 16), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BL_1 is document hole (2, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BL_2 is document hole (2, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BR_1 is document hole (3, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_BR_2 is document hole (3, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FL_1 is document hole (0, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FL_2 is document hole (0, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FR_1 is document hole (1, 5), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_arm_FR_2 is document hole (1, 6), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_1 is document hole (5, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_2 is document hole (5, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_3 is document hole (5, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_4 is document hole (5, 11), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_bottom_5 is document hole (5, 12), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_1 is document hole (4, 8), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_2 is document hole (4, 9), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_3 is document hole (4, 10), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_4 is document hole (4, 11), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_5 is document hole (4, 12), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] proxy pick_pocket_plate_top_6 is document hole (4, 13), edge for edge (within 0.02 mm) (worst edge 0.0000 mm)
+[PASS] every proxy-named document hole has a GLB proxy (both counts equal, non-zero) (document 39, GLB 39)
+[PASS] M4 (front left) sits on arm FL's tip, at -X -Z (nose is -Z) (fl 0)
+[PASS] a 3 mm hole on arm FL lowers the flown frame mass by rho*t*pi*r^2 (within 0.002 g) (drop 0.05367 g, expected 0.05390 g, verdict { "ok": true, "reason": "" })
+[PASS] a 3 mm hole on arm FL lowers the AUW by rho*t*pi*r^2 (within 0.002 g) (drop 0.05367 g, expected 0.05390 g)
+[PASS] the document gains exactly one hole, centred on the drilled point within 0.05 mm (holes 11 -> 12)
+[PASS] the drilled hole is 3 mm across and wound to subtract ()
+[PASS] the drilled hole is named as a pick proxy that resolves back to it (name pick_hole_arm_FL_5 -> (0, 11))
+[PASS] filling the drilled hole flies the frame as weighed again (fill { "ok": true, "reason": "" })
+[PASS] a hole off the arm (at the frame centre) is refused (pure { "ok": false, "reason": "That point is off the arm: there is no material there to drill." } (unchanged true), session { "ok": false, "reason": "That point is off the arm: there is no material there to drill." } (unchanged true))
+[PASS] a hole overlapping the motor pad's screw hole is refused, naming it (pure { "ok": false, "reason": "That hole would cut through the motor pad\'s screw hole." } (unchanged true), session { "ok": false, "reason": "That hole would cut through the motor pad\'s screw hole." } (unchanged true))
+[PASS] a hole 6 mm off the arm's axis breaks the 1.5x edge distance and is refused (pure { "ok": false, "reason": "Too close to the arm\'s edge: a 3.0 mm hole needs 4.5 mm (1.5x diameter) from its centre to the edge, and this is 3.4 mm." } (unchanged true), session { "ok": false, "reason": "Too close to the arm\'s edge: a 3.0 mm hole needs 4.5 mm (1.5x diameter) from its centre to the edge, and this is 3.4 mm." } (unchanged true))
+[PASS] a slot across the whole arm would sever it and is refused (pure { "ok": false, "reason": "That pocket would cut the arm in two." } (unchanged true), session { "ok": false, "reason": "That pocket would cut the arm in two." } (unchanged true))
+[PASS] a pocket breaking through the arm's edge is refused (pure { "ok": false, "reason": "That pocket breaks through the arm\'s edge: a pocket must be closed." } (unchanged true), session { "ok": false, "reason": "That pocket breaks through the arm\'s edge: a pocket must be closed." } (unchanged true))
+[PASS] a pocket leaving a web under the assumed minimum is refused (pure { "ok": false, "reason": "That pocket leaves a 1.4 mm web to the arm\'s edge, under the 2.0 mm assumed minimum." } (unchanged true), session { "ok": false, "reason": "That pocket leaves a 1.4 mm web to the arm\'s edge, under the 2.0 mm assumed minimum." } (unchanged true))
+[PASS] filling a motor screw hole is refused (pure { "ok": false, "reason": "The motor is bolted through that hole; it cannot be filled." } (unchanged true), session { "ok": false, "reason": "The motor is bolted through that hole; it cannot be filled." } (unchanged true))
+[PASS] a 12 mm top plate is refused by the thickness bounds (pure { "ok": false, "reason": "Plate thickness must be 1.0 to 8.0 mm." } (unchanged true), session { "ok": false, "reason": "Plate thickness must be 1.0 to 8.0 mm." } (unchanged true))
+[PASS] narrowing arm FL to 90% is refused: its lightening holes would breach the edge distance (pure { "ok": false, "reason": "That width leaves the motor pad\'s screw hole 4.2 mm from the arm\'s edge, under the 4.8 mm it needs." } (unchanged true), session { "ok": false, "reason": "That width leaves the motor pad\'s screw hole 4.2 mm from the arm\'s edge, under the 4.8 mm it needs." } (unchanged true))
+[PASS] drill then undo gives the reference readouts bit for bit (undo true, drilled differs true)
+[PASS] redo gives the drilled readouts back bit for bit ()
+[PASS] swap then drill: undo steps back the drill, then the swap; redo replays both (other battery_1s_300, steps true true true)
+[PASS] 1 mm more top plate adds rho*1mm*net area to the flown frame (within 1e-5 g) (added 9.555899 g, expected 9.555899 g)
+[PASS] arm FL at 120% width: root 1.2x as wide, and the flown frame gains rho*t*(added outline area) (root 22.000 -> 26.400, mass +2.23565 g vs 2.23565 g, verdict { "ok": true, "reason": "" })
+[PASS] arm width leaves the motor pad's outline exactly as drawn (pad vertices 14, kept true)
+[PASS] the 3" cinewhoop has no frame document and its drill is refused with a reason ({ "ok": false, "reason": "This class\'s frame is moulded or ducted and has no editable drawing." })
+[PASS] with another 5" frame swapped in, frame edits are refused (the drawing is the fitted frame's) (other frame_65mm_whoop, { "ok": false, "reason": "This frame has no drawing yet, so it cannot be edited here; the class model is shown in its place." })
+[start] frame figures
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_frame_figures.gd:16)
+         [1] _run_suite (res://tests/run_tests.gd:541)
+         [2] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_figures.gd:19)
+       [2] _run_suite (res://tests/run_tests.gd:541)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_figures.gd:19)
+       [2] _run_suite (res://tests/run_tests.gd:541)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_figures.gd:19)
+       [2] _run_suite (res://tests/run_tests.gd:541)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_figures.gd:19)
+       [2] _run_suite (res://tests/run_tests.gd:541)
+       [3] _init (res://tests/run_tests.gd:49)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: grab_focus (scene/gui/control.cpp:2996)
+   GDScript backtrace (most recent call first):
+       [0] open_part_sheet (res://src/design/design_space.gd:2427)
+       [1] run (res://tests/test_frame_figures.gd:45)
+       [2] _run_suite (res://tests/run_tests.gd:541)
+       [3] _init (res://tests/run_tests.gd:49)
+[time] frame figures | 2.8
+[suite] frame figures
+[PASS] the frame sheet has a numbers tab ()
+[PASS] numbers tab: every structure row reads the same as the Setup page's ([])
+[PASS] numbers tab: the structure figures are not all blank (1 of 11 blank)
+[PASS] the frame sheet has a arms tab ()
+[PASS] arms tab: every arms row reads the same as the Setup page's ([])
+[PASS] arms tab: the arms figures are not all blank (0 of 15 blank)
+[PASS] the frame sheet has a hardware tab ()
+[PASS] hardware tab: every fasteners row reads the same as the Setup page's ([])
+[PASS] hardware tab: the fasteners figures are not all blank (0 of 8 blank)
+[PASS] hardware tab: every straps row reads the same as the Setup page's ([])
+[PASS] hardware tab: the straps figures are not all blank (6 of 11 blank)
+[PASS] the frame sheet has a layout tab ()
+[PASS] layout tab: every layout row reads the same as the Setup page's ([])
+[PASS] layout tab: the layout figures are not all blank (0 of 9 blank)
+[PASS] the edit is accepted ({ "ok": true, "reason": "" })
+[PASS] an edit moves the figures on the open tab (104 g -> 101 g)
+[start] capacitor choice
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_capacitor_choice.gd:161)
+[time] capacitor choice | 5.0
+[suite] capacitor choice
+[PASS] the catalog has 25, 35 and 50 V parts and 470, 680 and 1000 uF parts ([16.0, 16.0, 25.0, 35.0, 25.0, 35.0, 50.0, 35.0, 35.0] / [100.0, 220.0, 220.0, 330.0, 470.0, 470.0, 470.0, 680.0, 1000.0])
+[PASS] cap_100uf_16v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 6.3 x 11 mm low-ESR alumin)
+[PASS] cap_220uf_16v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 6.3 x 11 mm low-ESR alumin)
+[PASS] cap_220uf_25v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 8 x 12 mm low-ESR aluminiu)
+[PASS] cap_330uf_35v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 10 x 12.5 mm low-ESR alumi)
+[PASS] cap_470uf_25v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 10 x 12.5 mm low-ESR alumi)
+[PASS] cap_470uf_35v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 10 x 16 mm low-ESR alumini)
+[PASS] cap_470uf_50v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 12.5 x 16 mm low-ESR alumi)
+[PASS] cap_680uf_35v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 12.5 x 16 mm low-ESR alumi)
+[PASS] cap_1000uf_35v: capacitance, rating, ESR, size, mass and a typical-labelled source (class-typical 12.5 x 20 mm low-ESR alumi)
+[PASS] a design with no capacitor choice keeps today's default (4S -> 470 uF 35 V, 3.5 g) (cap_470uf_35v)
+[PASS] choosing the default part by name weighs exactly what no choice weighs (507.480708466)
+[PASS] None removes exactly the default part's mass (507.480708 -> 503.980708)
+[PASS] None leaves no capacitor in the mass list and no capacitor row ()
+[PASS] cap_100uf_16v: AUW is the no-capacitor AUW plus its catalog mass (504.980708 vs 503.980708 + 1.0)
+[PASS] cap_100uf_16v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_220uf_16v: AUW is the no-capacitor AUW plus its catalog mass (505.180708 vs 503.980708 + 1.2)
+[PASS] cap_220uf_16v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_220uf_25v: AUW is the no-capacitor AUW plus its catalog mass (505.980708 vs 503.980708 + 2.0)
+[PASS] cap_220uf_25v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_330uf_35v: AUW is the no-capacitor AUW plus its catalog mass (506.480708 vs 503.980708 + 2.5)
+[PASS] cap_330uf_35v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_470uf_25v: AUW is the no-capacitor AUW plus its catalog mass (506.780708 vs 503.980708 + 2.8)
+[PASS] cap_470uf_25v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_470uf_35v: AUW is the no-capacitor AUW plus its catalog mass (507.480708 vs 503.980708 + 3.5)
+[PASS] cap_470uf_35v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_470uf_50v: AUW is the no-capacitor AUW plus its catalog mass (509.480708 vs 503.980708 + 5.5)
+[PASS] cap_470uf_50v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_680uf_35v: AUW is the no-capacitor AUW plus its catalog mass (508.780708 vs 503.980708 + 4.8)
+[PASS] cap_680uf_35v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] cap_1000uf_35v: AUW is the no-capacitor AUW plus its catalog mass (510.480708 vs 503.980708 + 6.5)
+[PASS] cap_1000uf_35v: weighed on the ESC pads (stack seat + half the board) ((0.0, -0.00545, 0.0) vs (0.0, -0.00545, 0.0))
+[PASS] the can's own box follows the part (a 12.5 x 20 mm can has more roll inertia than a 6.3 x 11) ()
+[PASS] 6S with the default 35 V part: no voltage warning ()
+[PASS] 6S with a 25 V part (pack charges to 25.2 V): a limiting capacitor_voltage warning ()
+[PASS] 6S with a 50 V part: no voltage warning ()
+[PASS] 6S with none: the existing capacitor_rule speaks and the voltage rule does not ()
+[PASS] 4S (16.8 V) with a 25 V part: no voltage warning ()
+[PASS] 4S with a 16 V part: warns, and the pack's full voltage is 16.8 ()
+[PASS] a LiPo HV pack's full voltage is 4.35 V per cell (4S -> 17.4 V) ()
+[PASS] the voltage warning has a row and a pin tag that names the rating (Capacitor under-rated · 25 V)
+[PASS] ESR is read by nothing: x10 changes neither the warnings nor the mass (["harness_voltage_drop"])
+[PASS] the Harness tab opens ()
+[PASS] selecting the capacitor shows a picker, and no gauge or length ()
+[PASS] the picker lists None first, then every catalog capacitor in order (["None", "100 uF 16 V low-ESR  1.0 g", "220 uF 16 V low-ESR  1.2 g", "220 uF 25 V low-ESR  2.0 g", "330 uF 35 V low-ESR  2.5 g", "470 uF 25 V low-ESR  2.8 g", "470 uF 35 V low-ESR  3.5 g", "470 uF 50 V low-ESR  5.5 g", "680 uF 35 V low-ESR  4.8 g", "1000 uF 35 V low-ESR  6.5 g"])
+[PASS] it starts on today's default part, which it calls 'from the parts' (from the parts (470 uF 35 V low-ESR))
+[PASS] the facts line carries ESR, size and the source string (470 uF, 35 V, ESR 35 mOhm, 3.5 g, 10.0 x 16.0 mm can.
+ESR is shown and not model)
+[PASS] choosing a part reaches the session's harness overrides ({ "capacitor_id": "cap_680uf_35v" })
+[PASS] and the aircraft the design builds weighs the new part (exact delta) ()
+[PASS] the inspector now says 'authored' and names the part (authored — the parts imply 470 uF 35 V low-ESR)
+[PASS] None writes an empty capacitor id and removes the part's mass ()
+[PASS] with none fitted the existing hint appears in the build's warnings (4S: characteristic) ()
+[PASS] Default drops the override and the default part is back, AUW as before ()
+[PASS] undo steps the session back over the capacitor choice ({  })
+[PASS] the design file carries the capacitor choice (AUW identical) ()
+[PASS] the capacitor choice checks ran to their last line ()
+[start] callouts
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _set_size (res://tests/test_callouts.gd:77)
+         [1] run (res://tests/test_callouts.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:506)
+         [5] run (res://tests/test_capacitor_choice.gd:224)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _set_size (res://tests/test_callouts.gd:77)
+         [1] run (res://tests/test_callouts.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:506)
+         [5] run (res://tests/test_capacitor_choice.gd:224)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _set_size (res://tests/test_callouts.gd:77)
+         [1] run (res://tests/test_callouts.gd:49)
+         [2] _run_suite (res://tests/run_tests.gd:513)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:506)
+         [5] run (res://tests/test_capacitor_choice.gd:224)
+[time] callouts | 33.2
+[suite] callouts
+[PASS] 1280x720 home: no label covers another label (7 shown; )
+[PASS] 1280x720 home: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1280x720 home: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home: no two leaders cross (7 shown; )
+[PASS] 1280x720 home+90: no label covers another label (7 shown; )
+[PASS] 1280x720 home+90: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home+90: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1280x720 home+90: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home+90: no two leaders cross (7 shown; )
+[PASS] 1280x720 home-90: no label covers another label (7 shown; )
+[PASS] 1280x720 home-90: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home-90: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1280x720 home-90: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home-90: no two leaders cross (7 shown; )
+[PASS] 1280x720 orbited low: no label covers another label (5 shown; )
+[PASS] 1280x720 orbited low: no label covers the drone's silhouette (5 shown, 44 meshes; )
+[PASS] 1280x720 orbited low: no label covers a panel (back link, home link, readouts, shelf) (5 shown; )
+[PASS] 1280x720 orbited low: 3 to 6 labels, all on screen (5 shown, 4 callouts; )
+[PASS] 1280x720 orbited low: no two leaders cross (5 shown; )
+[PASS] 1280x720 home, battery hovered: no label covers another label (7 shown; )
+[PASS] 1280x720 home, battery hovered: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home, battery hovered: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1280x720 home, battery hovered: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home, battery hovered: no two leaders cross (7 shown; )
+[PASS] 1280x720 home, battery selected (side panel): no label covers another label (7 shown; )
+[PASS] 1280x720 home, battery selected (side panel): no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home, battery selected (side panel): no label covers a panel (back link, home link, readouts, inspector, shelf) (7 shown; )
+[PASS] 1280x720 home, battery selected (side panel): 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home, battery selected (side panel): no two leaders cross (7 shown; )
+[PASS] 1280x720 home, shelf open: no label covers another label (7 shown; )
+[PASS] 1280x720 home, shelf open: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home, shelf open: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1280x720 home, shelf open: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home, shelf open: no two leaders cross (7 shown; )
+[PASS] 1280x720 home, frame selected (tool row): no label covers another label (7 shown; )
+[PASS] 1280x720 home, frame selected (tool row): no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1280x720 home, frame selected (tool row): no label covers a panel (back link, home link, readouts, inspector, tool row) (7 shown; )
+[PASS] 1280x720 home, frame selected (tool row): 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1280x720 home, frame selected (tool row): no two leaders cross (7 shown; )
+[PASS] 1920x1080 home: no label covers another label (7 shown; )
+[PASS] 1920x1080 home: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1920x1080 home: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home: no two leaders cross (7 shown; )
+[PASS] 1920x1080 home+90: no label covers another label (7 shown; )
+[PASS] 1920x1080 home+90: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home+90: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1920x1080 home+90: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home+90: no two leaders cross (7 shown; )
+[PASS] 1920x1080 home-90: no label covers another label (7 shown; )
+[PASS] 1920x1080 home-90: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home-90: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1920x1080 home-90: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home-90: no two leaders cross (7 shown; )
+[PASS] 1920x1080 orbited low: no label covers another label (6 shown; )
+[PASS] 1920x1080 orbited low: no label covers the drone's silhouette (6 shown, 44 meshes; )
+[PASS] 1920x1080 orbited low: no label covers a panel (back link, home link, readouts, shelf) (6 shown; )
+[PASS] 1920x1080 orbited low: 3 to 6 labels, all on screen (6 shown, 5 callouts; )
+[PASS] 1920x1080 orbited low: no two leaders cross (6 shown; )
+[PASS] 1920x1080 home, battery hovered: no label covers another label (7 shown; )
+[PASS] 1920x1080 home, battery hovered: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home, battery hovered: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1920x1080 home, battery hovered: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home, battery hovered: no two leaders cross (7 shown; )
+[PASS] 1920x1080 home, battery selected (side panel): no label covers another label (7 shown; )
+[PASS] 1920x1080 home, battery selected (side panel): no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home, battery selected (side panel): no label covers a panel (back link, home link, readouts, inspector, shelf) (7 shown; )
+[PASS] 1920x1080 home, battery selected (side panel): 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home, battery selected (side panel): no two leaders cross (7 shown; )
+[PASS] 1920x1080 home, shelf open: no label covers another label (7 shown; )
+[PASS] 1920x1080 home, shelf open: no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home, shelf open: no label covers a panel (back link, home link, readouts, shelf) (7 shown; )
+[PASS] 1920x1080 home, shelf open: 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home, shelf open: no two leaders cross (7 shown; )
+[PASS] 1920x1080 home, frame selected (tool row): no label covers another label (7 shown; )
+[PASS] 1920x1080 home, frame selected (tool row): no label covers the drone's silhouette (7 shown, 44 meshes; )
+[PASS] 1920x1080 home, frame selected (tool row): no label covers a panel (back link, home link, readouts, inspector, tool row) (7 shown; )
+[PASS] 1920x1080 home, frame selected (tool row): 3 to 6 labels, all on screen (7 shown, 6 callouts; )
+[PASS] 1920x1080 home, frame selected (tool row): no two leaders cross (7 shown; )
+[PASS] callout battery shows Build.battery_mass_g() = 185 g pack (label: '185 g pack  ·  typical (not one product)')
+[PASS] callout battery carries its confidence tag 'typical (not one product)' (label: '185 g pack  ·  typical (not one product)')
+[PASS] callout motors shows Build.max_rpm_at_nominal() = 26041 rpm top (label: '26041 rpm top  ·  published')
+[PASS] callout motors carries its confidence tag 'published' (label: '26041 rpm top  ·  published')
+[PASS] callout props shows Build.max_total_thrust_n() = 40.5 N bench thrust (label: '40.5 N bench thrust  ·  typical (not one product)')
+[PASS] callout props carries its confidence tag 'typical (not one product)' (label: '40.5 N bench thrust  ·  typical (not one product)')
+[PASS] callout frame shows Build.frame_mass_g() = 110 g frame (label: '110 g frame  ·  typical (not one product)')
+[PASS] callout frame carries its confidence tag 'typical (not one product)' (label: '110 g frame  ·  typical (not one product)')
+[PASS] callout stack shows Build.esc_max_amps() = 180 A continuous (label: '180 A continuous  ·  typical (not one product)')
+[PASS] callout stack carries its confidence tag 'typical (not one product)' (label: '180 A continuous  ·  typical (not one product)')
+[PASS] callout wiring shows Build.harness_mass_g() = 25.5 g harness (label: '25.5 g harness  ·  computed')
+[PASS] callout wiring carries its confidence tag 'computed' (label: '25.5 g harness  ·  computed')
+[PASS] Build.battery_mass_g is the fitted pack's catalogue mass (185.0 vs 185.0)
+[PASS] Build.frame_mass_g is the unedited frame's catalogue mass (110.0 vs 110.0)
+[PASS] at rest every label is collapsed (number + name only) (7 shown; )
+[PASS] hovering the battery expands its callout with its why-sentence (["Cells in series set the speed; capacity sets the time. It is also a third of your weight.", "185 g pack  ·  typical (not one product)"])
+[PASS] selecting any motor expands the motors callout (["KV times the pack\'s volts sets how fast the props can spin; the current limit sets how hard.", "26041 rpm top  ·  published"])
+[PASS] hovering a pocket expands the frame callout, which says stiffness is not modelled (The arms carry every motor's thrust into one body; the pockets cut weight. Stiffness is not modelled. 110 g frame  ·  typical (not one product))
+[PASS] the battery pin follows the battery when the camera orbits (moved 175.1 px; off by 0.00)
+[PASS] each frame re-lays the callouts out for the camera (orbit + one _process) ((712.0794, 378.9068) -> (677.5048, 417.1284), want (677.5048, 417.1284))
+[PASS] a battery swap moves the battery callout's number (battery_1s_300 -> '8 g pack  ·  typical (not one product)' (want 8 g pack))
+[PASS] with no build there are no callouts (before 7, build null true, after 0)
+[PASS] zoomed in, the callouts step aside (0 shown)
+[PASS] battery selected (side panel): the callouts avoid the back link ([P: (32.0, 20.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] battery selected (side panel): the callouts avoid the home link ([P: (32.0, 664.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] battery selected (side panel): the callouts avoid the readouts ([P: (1056.0, 48.0), S: (212.0, 352.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] battery selected (side panel): the callouts avoid the inspector ([P: (740.0, 696.0), S: (300.0, 0.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] battery selected (side panel): the callouts avoid the shelf ([P: (32.0, 64.0), S: (240.0, 31.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] shelf open: the callouts avoid the back link ([P: (32.0, 20.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] shelf open: the callouts avoid the home link ([P: (32.0, 664.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] shelf open: the callouts avoid the readouts ([P: (1056.0, 48.0), S: (212.0, 352.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] shelf open: the callouts avoid the shelf ([P: (32.0, 64.0), S: (240.0, 31.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (240.0, 31.0)]])
+[PASS] frame selected (tool row): the callouts avoid the back link ([P: (32.0, 20.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (300.0, 265.0)]])
+[PASS] frame selected (tool row): the callouts avoid the home link ([P: (32.0, 664.0), S: (108.0, 32.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (300.0, 265.0)]])
+[PASS] frame selected (tool row): the callouts avoid the readouts ([P: (1056.0, 48.0), S: (212.0, 352.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (300.0, 265.0)]])
+[PASS] frame selected (tool row): the callouts avoid the inspector ([P: (740.0, 696.0), S: (300.0, 0.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (300.0, 265.0)]])
+[PASS] frame selected (tool row): the callouts avoid the tool row ([P: (32.0, 64.0), S: (300.0, 265.0)] in [[P: (32.0, 20.0), S: (108.0, 32.0)], [P: (148.0, 20.0), S: (108.0, 32.0)], [P: (32.0, 664.0), S: (108.0, 32.0)], [P: (32.0, 624.0), S: (28.0, 32.0)], [P: (1056.0, 48.0), S: (212.0, 352.0)], [P: (740.0, 696.0), S: (300.0, 0.0)], [P: (268.0, 20.0), S: (660.0, 32.0)], [P: (32.0, 64.0), S: (300.0, 265.0)]])
+[PASS] layout shows at most six of nine items, the six most important (["i0", "i1", "i2", "i3", "i4", "i5"])
+[PASS] a crowded layout keeps its most important items and drops the rest (["i0", "i1"])
+[PASS] labels on one side keep their pins' top-to-bottom order ({ "upper": 388.0 })
+[PASS] labels on opposite sides never overlap each other ([["a", "right", [P: (318.0, 289.0), S: (80.0, 24.0)]], ["b", "left", [P: (322.0, 256.0), S: (80.0, 24.0)]]])
+[start] sim drone model
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1329)
+   GDScript backtrace (most recent call first):
+       [0] _init (res://src/sim/fpv_view.gd:138)
+       [1] _ready (res://src/scenes/main.gd:443)
+       [2] run (res://tests/test_sim_drone_model.gd:25)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] _init (res://tests/run_tests.gd:49)
+       [5] _run_suite (res://tests/run_tests.gd:506)
+       [6] run (res://tests/test_capacitor_choice.gd:224)
+[time] sim drone model | 4.2
+[suite] sim drone model
+[PASS] the sim's drone node holds a SimDroneModel (the Design Space model) (SimDroneModel:<Node3D#25817316853499>)
+[PASS] it is the five_inch GLB: its own frame plates, screws and wiring are there (five_inch)
+[PASS] no generated AirframeModel is drawn beside it ()
+[PASS] no picking proxy mesh survives into the field ()
+[PASS] four motors on the arm tips of this Build, each with its prop above it ()
+[PASS] the body origin is the Build's centre of mass (model shifted by -com) ((0.0, -0.010083, -0.000179) vs com (0.0, 0.010083, 0.000179))
+[PASS] the pack sits where Build weighs it (centre height within 4 mm of battery_seat) (drawn 0.0308 vs seat 0.0272)
+[PASS] a bigger catalog pack is drawn bigger (SwapLook ratio), not the seed pack ((1.0, 1.0, 1.0) -> (1.067568, 0.742857, 1.053333))
+[PASS] a build with no camera draws no camera and offers no lens ()
+[PASS] each prop turns at its own motor's rpm, in MotorLayout.SPIN's direction ()
+[PASS] a slow rotor shows blades; a 28,000 rpm rotor shows the swept disc ()
+[PASS] the FPV lens is on the model and tipped up by the saved tilt (25 deg default) (Eye:<Node3D#25874611052113>)
+[PASS] tiny_whoop: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] toothpick: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] sub250_35: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] cinewhoop_3: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] four_inch: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] five_inch: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] six_inch: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] seven_lr: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] cinelifter: its seed build draws 8 motors and 4 spinning props (4 props)
+[PASS] mapper: its seed build draws 8 motors and 4 spinning props (4 props)
+[PASS] x_class: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] heavy_lift_x4: its seed build draws 4 motors and 4 spinning props (4 props)
+[PASS] heavy_lift_x8: its seed build draws 8 motors and 4 spinning props (4 props)
+[PASS] a saved 0 deg camera tilt tips the Sim lens by exactly that (0.000)
+[PASS] a saved 35 deg camera tilt tips the Sim lens by exactly that (35.000)
+[PASS] cinelifter: the coaxial lower rotor shows a swept disc at speed too (BlurDisc:<MeshInstance3D#26251360215770>)
+[PASS] cinelifter: the lower rotor turns, and the opposite way to the upper ()
+[start] b4 live weather
+[time] b4 live weather | 3.0
+[suite] b4 live weather
+[PASS] b4 e2: live apply rebuilds the Wind (8 m/s from 90) and the core flies it (wind 8.0 from 90, new object true)
+[PASS] b4 e2: live apply keeps position, velocity, attitude and body rates exactly (p (19.65829, 2.547628, -6.19004) -> (19.65829, 2.547628, -6.19004), |v| 1.49 -> 1.49)
+[PASS] b4 e2: live apply keeps the pack and the rotor speeds (used 2.0790 -> 2.0790 mAh, rpm0 9229 -> 9229)
+[PASS] b4 e2: the apply is labelled live with its blend time (Applied: Custom  (live, wind blends over 1.5 s))
+[PASS] b4 e2: live apply rebuilds the air density (35 C at 1500 m is thinner); the core reaches it after the blend (rho 1.2250 -> build 0.9559, core 0.9559)
+[PASS] b4 e2: no force step on apply (specific force <= 0.2 m/s^2, wind <= 0.5 m/s per frame) (control 0.002; worst force step 0.039 m/s^2, wind step 0.052 m/s, wind now 6.2 m/s)
+[PASS] b4 e2: a world switch respawns at the start and the status says so ((18.0, 2.5, -7.0) vs start (18.0, 2.5, -7.0); 'World: Windy coast, 25 mph (respawned at the start)')
+[PASS] b4 q1: a grass band is culled only past where its every tuft is already faded out (worst keep - pick_lo -0.0232 over 4 bands)
+[PASS] b4 q1: every tuft is drawn once, in the band its pick names (43200 tufts of 43200, 0 misplaced)
+[start] mass properties
+[time] mass properties | 0.1
+[suite] mass properties
+[PASS] total mass = sum of part masses (~507 g) (got 0.5075 kg)
+[PASS] COM of a symmetric build is laterally exact: no X, and no Z once the bays are empty (fitted (0.0, 0.010083, 0.000179), bays empty (0.0, 0.010303, 0.0))
+[PASS] and the fitted build's 0.18 mm aft offset is exactly the four components' own moment (com.z = 0.000178825 m, the components' moment / total mass = 0.000178825 m)
+[PASS] COM sits above the plates, because the pack is strapped on top of them (got 0.01008 m up)
+[PASS] inertia tensor of a symmetric X-quad is diagonal (max off-diagonal = 0.000000000000 with the bays empty)
+[PASS] and with the bays filled the only off-diagonal term is I_yz, the camera against the antenna (I_xy = 0.000000000000, I_xz = 0.000000000000, I_yz = 0.000000075559)
+[PASS] I_yy (yaw) > I_xx and I_zz (yaw inertia highest on a flat quad) (I_xx=0.00136610 I_yy=0.00240810 I_zz=0.00126961)
+[PASS] pitch inertia exceeds roll inertia, and the parts lying fore-and-aft are the whole of it (I_xx - I_zz = 0.000096487, of which the pack accounts for 0.000067839, the camera, VTX and antenna for 0.000018794 and the main lead for 0.000009845; the 293 g of symmetric parts add 0.000000009378 against a predicted com.z^2 * m of 0.000000009378)
+[PASS] the pack's inertia is built from its published dimensions, length along the forward axis (I=(0.000108, 0.000106, 0.00004) from 75 x 35 x 37 mm; the mass estimate would have said (0.000089, 0.000094, 0.000033))
+[PASS] a pack with no published dimensions falls back to the estimate from mass (I=(0.000089, 0.000094, 0.000033), which is the 70x30x35 box scaled by the cube root of 0.185 kg)
+[start] hover stability
+[time] hover stability | 3.3
+[suite] hover stability
+[PASS] 60s hands-off hover: no divergence (NaN/Inf) (diverged=false)
+[PASS] 60s hands-off hover: angular velocity stays bounded (< 20 rad/s) (max |omega| = 0.0983 rad/s)
+[PASS] 60s hands-off hover: linear velocity stays bounded (< 50 m/s) (max |v| = 1.7949 m/s)
+[PASS] 60s hands-off hover: self-levels from a 5deg tilt to < 1deg (final tilt = 0.6814 deg)
+[start] rate step response
+[time] rate step response | 0.2
+[suite] rate step response
+[PASS] 500deg/s roll step: overshoot < 10% (overshoot = 0.95%)
+[PASS] 500deg/s roll step: settles within 80ms (settle time = 68.0 ms)
+[PASS] 500deg/s roll step: settles within 100ms (pinned, B) (settle time = 68.0 ms)
+[PASS] 500deg/s yaw step: overshoot < 10% (overshoot = 0.00%)
+[PASS] 500deg/s yaw step: the LOOP's share of settling is roll's, scaled by yaw's time constant (settle 404.0 ms against 437.0 (yaw slew floor 353.0 + 3.0x roll's 28.0 ms of loop); roll: 68.0 ms total, 40.0 ms floor)
+[PASS] the yaw slew floor is a genuine limit: the closed loop cannot beat the open one (closed loop 404.0 ms vs open-loop floor 353.0 ms)
+[start] airframe
+[time] airframe | 0.4
+[suite] airframe
+[PASS] all four motors hang off the frame's own arm-tip pads (4 motors, all mounted)
+[PASS] a frame change moves the motors and detaches the old ones (motor reach 0.0750 -> 0.1500 m, 4 motors, old M1 still in the airframe: false)
+[PASS] swapping a 1404 for a 2807 changes the motors on the same frame (bell radius 0.0089 -> 0.0178 m, motor height 0.0275 -> 0.0424 m)
+[PASS] every propeller sits on its own motor's shaft, clear of the bell (prop height 2207 0.0287 m -> 2807 0.0303 m, all seated)
+[PASS] swapping a 3-blade 5" for a 2-blade 7" changes all four props (4 props: 3-blade r=0.0635 m -> 2-blade r=0.0889 m)
+[PASS] an oversized prop intersects the airframe on screen, and still says so in words (5" prop on a 5" frame: +0.0286 m clearance; 7" prop on a 3" frame: -0.0717 m; warning fired: true)
+[PASS] with nothing chosen, the pack is on the top strap mount, lying fore-and-aft (underside 0.0087 m on a plate face at 0.0088 m, seated)
+[PASS] choosing a different pack changes the block on the aircraft, and re-seats it (2S 450 (0.0155, 0.0135, 0.063) (2 cells) at y=0.0155 -> 6S 4000 Li-ion (0.064, 0.043, 0.078) (6 cells) at y=0.0303)
+[PASS] a frame change re-seats the pack, and the pack rides the standoffs up with the plate (plate side 0.0355 -> 0.0645 m, 1 packs, old one still inside: false; standoffs to the limit moved the face 0.0090 -> 0.0311 m and the pack's underside 0.0090 -> 0.0311 m)
+[PASS] the pack's overhang past the centre plate is measured, and reads both ways (2S 450 on a 10": -27.6 mm fore/aft, -51.4 mm lateral; 6S 4000 Li-ion on a 3": +18.4 mm fore/aft, +11.4 mm lateral)
+[PASS] a pack big enough to reach the props says so, and the reference build says nothing (reference build clears the discs by +9.0 mm with 0 warnings; 6S 4000 Li-ion on a 3" toothpick is -12.8 mm and says ["The pack is 23 mm wider than the centre plate — 11 mm hangs over each side, with nothing for a strap to hold down.", "The pack reaches 13 mm into the propeller discs — there is no room on this airframe for it."])
+[start] motor designer
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_default (res://tests/test_motor_designer.gd:50)
+         [2] run (res://tests/test_motor_designer.gd:34)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_size_limits_kv (res://tests/test_motor_designer.gd:68)
+         [2] run (res://tests/test_motor_designer.gd:35)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_selection_to_figures (res://tests/test_motor_designer.gd:112)
+         [2] run (res://tests/test_motor_designer.gd:36)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _designer (res://tests/test_motor_designer.gd:44)
+         [1] _test_labels (res://tests/test_motor_designer.gd:165)
+         [2] run (res://tests/test_motor_designer.gd:37)
+         [3] _run_suite (res://tests/run_tests.gd:370)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _test_shelf_tile (res://tests/test_motor_designer.gd:214)
+         [1] run (res://tests/test_motor_designer.gd:38)
+         [2] _run_suite (res://tests/run_tests.gd:370)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:519)
+         [5] run (res://tests/test_sim_drone_model.gd:169)
+[time] motor designer | 5.7
+[suite] motor designer
+[PASS] opens on a 2207 at 1960 KV, 12N14P, with its figures already derived (2207 1960.0 12N14P { "size": "2207", "kv": 1960.0, "config": "12N14P", "poles": 14, "stator_volume_cm3": 2.66092897759055, "kt": 0.00487209009465, "rm_ohm": 0.05746562730402, "io_a": 1.12131547115666, "io_voltage_v": 10.0, "mass_g": 31.7702187534961, "copper_g": 6.35404375069922, "stator_g": 11.1195765637236, "bell_g": 12.7080875013984, "max_continuous_loss_w": 70.2174160108481, "max_current_a": 34.9557275539175, "max_cells": 6, "max_power_w": 776.017151696968, "basis": "est.", "magnet": "N52", "magnet_max_c": 80.0, "shaft_mm": 4.0, "mount": "16 x 16 mm, M3", "off_grid": false, "stator_diameter_mm": 22.0, "stator_height_mm": 7.0, "typed": [] })
+[PASS] the 3D view holds a motor with a bell and a prop on it (prop_5x43x3)
+[PASS] for every size the KV chips on screen are exactly that size's options, and KV is one of them ([])
+[PASS] a 2207 at 2400 KV moved to 1404 lands on 1404's nearest option, and 1960 KV is KEPT there with a warning (limits policy) (moved 2750.0 accepted true now 1960.0 opts [2750.0, 3800.0, 3850.0, 4600.0, 5000.0, 7000.0])
+[PASS] the size stepper walks the grid in order and stops at both ends (2306)
+[PASS] a size change resets shaft and mount to that size's own options (5.0 19 x 19 mm, M3)
+[PASS] choosing a higher KV re-derives at once: Rm falls as 1/KV^2 and the column shows it (0.05746562730402 -> 0.03832638087693, 57 mΩ -> 38 mΩ)
+[PASS] 12 poles instead of 14 on a 2207 cuts Io by 12/14 and the summary reads 9N12P (1.37303935243673 -> 1.17689087351719 2207  ·  2400 KV  ·  9N12P)
+[PASS] the N52H magnet raises the heat limit to 120 C on screen (120 °C  (N52H))
+[PASS] a 5 mm shaft instead of 4 mm adds its steel to the mass (31.7702187534961 -> 33.2240143158897 want +1.45379556239358)
+[PASS] a shaft, mount or pole count not offered for the size is KEPT and warned about (limits policy) (["16 poles is not a count this size is sold in; no-load current follows the pole count.", "3.0 mm shaft is not one this size is sold with.", "Mount \"25 x 25 mm, M3\" is not one this size is sold with."])
+[PASS] a 0 mm shaft, an odd pole count and an empty mount are impossible and refused ()
+[PASS] on 1404 every figure is the grid law for 1404 (rm, io, kt, max current, max power) ({ "size": "1404", "kv": 2750.0, "config": "9N12P", "poles": 12, "stator_volume_cm3": 0.6157521601036, "kt": 0.00347247148564, "rm_ohm": 0.33468311714952, "io_a": 0.26940696384933, "io_voltage_v": 7.4, "mass_g": 9.27327376113959, "copper_g": 1.85465475222792, "stator_g": 3.24564581639886, "bell_g": 3.70930950445584, "max_continuous_loss_w": 30.8972690036248, "max_current_a": 9.60822455340242, "max_cells": 4, "max_power_w": 142.201723390356, "basis": "est.", "magnet": "N52H", "magnet_max_c": 120.0, "shaft_mm": 1.5, "mount": "9 x 9 mm, M2", "off_grid": false, "stator_diameter_mm": 14.0, "stator_height_mm": 4.0, "typed": [] })
+[PASS] every figure shows a value and its tag; Rm, Io, mass and the limits are marked est.; header says ideal / model ([])
+[PASS] nothing in the figures column can be typed into ([])
+[PASS] top bar: Back, name, Copy specs, Save; and a bench region (["Back", "NameField", "@Control@2567", "CopySpecs", "SaveSpecs", "SaveAs", "Save"])
+[PASS] Copy specs is the buy-and-build sheet: spec, per-motor figures, ideal / model label, screw note (MOTOR BUILD SHEET: Hill climber
+Figures are ideal / model, not measured.
+
+MOTOR TO BUY OR SPEC
+  Stator: 2207 (22 x 7 mm)
+  KV: 1960
+  Poles: 14 (12N14P)
+  Magnets: N52 (heat limit 80 °C)
+  Shaft: 4 mm
+  Mount: 16 x 16 mm, M3
+  Mass: about 31.8 g (est.)
+  Winding resistance about 57.5 mOhm; no-load current about 1.12 A at 10 V (est.)
+  Rated current about 35 A (est.)
+
+EXPECTED FIGURES PER MOTOR (ideal / model)
+  On: 5x4.3x3, 4S 1500mAh 75C, 4 motors
+  Full throttle: 868 g thrust, 22 A
+  Efficiency: 7.3 g/W at hover
+  Hover throttle: 33 %
+  Hover for 5 min: winding 49 °C, bell 31 °C
+  Full throttle for 15 s: winding 121 °C, bell 31 °C
+  All 4 motors together: 3,470 g, 89 A
+
+SAFETY
+  - M3 screws: measure before fitting. The screw must be no longer than the arm plus the motor base's thread depth; a longer one reaches the windings, shorts the coils and kills the motor.
+)
+[PASS] Save as .txt writes the same sheet, and the bar carries both buttons (wrote=true)
+[PASS] the motor shelf ends with a Design your own tile ()
+[PASS] pressing it opens the motor designer over the Design Space ()
+[PASS] Back closes it and the Design Space forgets it ()
+[start] motor bench
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _screen (res://tests/test_motor_bench.gd:322)
+         [1] run (res://tests/test_motor_bench.gd:43)
+         [2] _run_suite (res://tests/run_tests.gd:373)
+         [3] _init (res://tests/run_tests.gd:49)
+         [4] _run_suite (res://tests/run_tests.gd:519)
+         [5] run (res://tests/test_sim_drone_model.gd:169)
+[time] motor bench | 0.5
+[suite] motor bench
+[PASS] sweep: thrust rises strictly with throttle from 0 g, for four motors ()
+[PASS] sweep: current also rises with throttle and the result line quotes max thrust, A and g/W (Per motor, full throttle: 868 g  ·  22 A  ·  7.3 g/W at hover)
+[PASS] sweep: the result line is per motor (a quarter of the quad's total) and a small line gives x4 = the total (Per motor, full throttle: 868 g  ·  22 A  ·  7.3 g/W at hover | x4 = 3,470 g  ·  89 A in total)
+[PASS] magnet limit is read on the bell: a winding at ~121 C (over 80 C) with the bell near 31 C does not warn the magnets (winding 121 bell 31 [])
+[PASS] a bell between the N52 limit (80 C) and the N52H limit (120 C) warns the N52 magnets, not the N52H ones, and names the bell (["Magnets overheat: bell 100 °C vs 80 °C"])
+[PASS] a winding at 170 C with a cool bell warns no magnets (the enamel limit is the burn-out's, 180 C) ([])
+[PASS] the soak line compares the BELL with the magnet limit ()
+[PASS] a higher-resistance pack lowers punch-out rpm and pack voltage (rpm 22061 vs 24895, V 12.4 vs 14.1)
+[PASS] soak: winding starts at ambient, rises, ends below the limit with a headroom line; no warnings at hover (Winding 49 °C, bell 31 °C after 5 min of hover  ·  49 °C below the 80 °C magnet limit)
+[PASS] thermal: 2207 1960 KV from physics: punch-out ~121 C (115-127), hover soak ~49 C (45-54), no burn-out (punch 121 C soak 49 C)
+[PASS] burn-out: 2207 on a 7 inch prop on 6S stops at the enamel limit, never plots past it, and says when (2.45 s, last t 2.45, Burns out after 2.5 s at full throttle  ·  the winding reached 180 °C)
+[PASS] burn-out: below the limit the run is not cut short (hover on the same build, 2207 reference punch) (100% for 15 s  ·  121 °C  ·  pack sags from 16.8 to 14.1 V at 110 A)
+[PASS] burn-out: the hover soak stops at the limit too (Burns out after 56.9 s of hover  ·  the winding reached 180 °C)
+[PASS] warnings: each is 8 words or fewer; a real burn-out run names the winding first, then the current (the bell stays cool, so no magnet line) (["Winding burns out after 2.5 s", "Over current rating: 93 A vs 35 A", "Prop too big: 56% of no-load rpm"])
+[PASS] warnings: burn-out comes first, then magnets, then current, then prop, each 8 words or fewer (["Winding burns out after 2.5 s", "Magnets overheat: bell 100 °C vs 80 °C", "Over current rating: 93 A vs 35 A", "Prop too big: 56% of no-load rpm"])
+[PASS] thermal: the bell is a second lump (winding hotter than bell; tighter coupling cools the winding) (301/42 vs 246)
+[PASS] thermal: the same loss runs cooler at high rpm than at low rpm (bell at once, winding over minutes) (143 vs 196, bell 44 vs 99)
+[PASS] thermal: air through the bell cools the stator (same loss, 8 m/s of wash vs none) (92.5 vs 143.3)
+[PASS] thermal: the prop wash is v_i = sqrt(T / 2 rho A) of one rotor, and is faster at full throttle than at hover (16.56)
+[PASS] thermal: punch and soak both run cooler than the same runs with no air through the bell (punch 130.2 vs 120.7, soak 64.0 vs 48.5)
+[PASS] limited by: a pack 3x over its rating is the limit while the motor is fine ({ "key": "pack", "ratios": { "pack": 3.0, "motor": 0.11628757823597, "prop": 0.72877863080625 }, "text": "Limited by: pack current, 338 A of 112 A." })
+[PASS] limited by: a winding that burns out is the limit even with the pack 3x over ({ "key": "motor", "ratios": { "pack": 3.0, "motor": 1.0, "prop": 0.72877863080625 }, "text": "Limited by: motor heat, burns out in 6.0 s." })
+[PASS] limited by: passing the magnet limit is the limit when nothing else is over ({ "key": "motor", "ratios": { "pack": 0.5, "motor": 1.01818181818182, "prop": 0.72877863080625 }, "text": "Limited by: magnet heat, bell 81 °C of 80 °C." })
+[PASS] limited by: a pack over its rating from the first instant comes before magnets passed later ({ "key": "pack", "ratios": { "pack": 3.0, "motor": 1.01818181818182, "prop": 0.72877863080625 }, "text": "Limited by: pack current, 338 A of 112 A." })
+[PASS] limited by: a winding at 170 C (bell cool) is winding heat against 180 C, not magnet heat ({ "key": "motor", "ratios": { "pack": 0.5, "motor": 0.93548387096774, "prop": 0.72877863080625 }, "text": "Limited by: winding heat, 170 °C of 180 °C." })
+[PASS] limited by: a bell at 79 C (winding 90 C) is magnet heat on the bell against 80 C ({ "key": "motor", "ratios": { "pack": 0.5, "motor": 0.98181818181818, "prop": 0.72877863080625 }, "text": "Limited by: magnet heat, bell 79 °C of 80 °C." })
+[PASS] limited by: a pack just over its rating (first instant) beats a much larger heat ratio reached later, short of burn-out ({ "pack": 1.2, "motor": 1.36363636363636, "prop": 0.72877863080625 })
+[PASS] limited by: every real punch-out that burned out names motor heat and says it burns out ()
+[PASS] limited by: the reference 2207 on a 7 inch prop and 6S burns out and (pack ratio above the motor's) still says motor ({ "key": "motor", "ratios": { "pack": 2.85199526890676, "motor": 2.65163544648013, "prop": 1.07164617068321 }, "text": "Limited by: motor heat, burns out in 2.5 s." })
+[PASS] a tiny motor on a 5 inch prop is told the prop is too big and that its current is over rating (["Over current rating: 69 A vs 11 A", "Prop too big: 5% of no-load rpm"])
+[PASS] a well-matched big motor has no prop warning ()
+[PASS] three-way selector: sweep draws one chart (thrust), soak one, punch-out two; one result line each ({ "sweep": 1, "soak": 1, "punch": 2 })
+[PASS] sweep chart toggle: thrust by default; Current and Efficiency each swap the one chart; pressing it again returns to thrust (true true true true)
+[PASS] punch chart: the winding at ~121 C over the 80 C magnet limit but a cool bell draws in the normal colour ((0.96, 0.96, 0.96, 1.0))
+[PASS] sweep chart is per motor too: its last point is the result line's per-motor thrust, not the total (867.606692584549)
+[PASS] the result line is per motor with the x4 total in its own small label (Per motor, full throttle: 868 g  ·  22 A  ·  7.3 g/W at hover | x4 = 3,470 g  ·  89 A in total)
+[PASS] a designer change reruns the bench at once (result line changes with KV) (Per motor, full throttle: 868 g  ·  22 A  ·  7.3 g/W at hover -> Per motor, full throttle: 1,132 g  ·  35 A  ·  7.5 g/W at hover)
+[PASS] warnings: at most the two most severe show as amber lines; the rest sit behind Details (Winding burns out after 0.2 s
+Over current rating: 55 A vs 8 A | Details (1 more))
+[PASS] warnings: Details opens every line, pressing it again folds back to two ()
+[PASS] punch chart: a burn-out draws in the warning colour ()
+[PASS] the burn-out chart ends at the burn-out time and the other punch chart too (0.19191711482871)
+[PASS] the bench is labelled ideal / model and the stale 'current reads high' note is gone (ideal / model)
+[start] pack design
+[time] pack design | 0.2
+[suite] pack design
+[PASS] default design derives a valid pack ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1500.0, "wh": 22.2, "mass_g": 185.836812444177, "mass_parts": { "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 }, "dims_mm": (75.0, 35.0, 37.0), "cont_a": 112.5, "burst_a": 225.0, "internal_r_ohm": 0.01665689572321, "r_parts": { "cells": 0.015, "lead": 0.00165689572321 }, "connector_contact_r_ohm_info": 0.0005, "basis": "typical", "burst_estimated": false, "resistance_estimated": false })
+[PASS] 4S1P pouch: nominal = 4 x chemistry nominal, mah = cell mah ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1500.0, "wh": 22.2, "mass_g": 185.836812444177, "mass_parts": { "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 }, "dims_mm": (75.0, 35.0, 37.0), "cont_a": 112.5, "burst_a": 225.0, "internal_r_ohm": 0.01665689572321, "r_parts": { "cells": 0.015, "lead": 0.00165689572321 }, "connector_contact_r_ohm_info": 0.0005, "basis": "typical", "burst_estimated": false, "resistance_estimated": false })
+[PASS] a LiFePO4 pack uses the cell's own nominal (A123: 3 x 3.3 V, not the 3.2 V chemistry default) (9.9)
+[PASS] a cell whose nominal equals its chemistry's changes nothing ()
+[PASS] basis: class-typical cells say typical, datasheet cells say ideal / datasheet (typical ideal / datasheet ideal / datasheet)
+[PASS] burst_estimated follows the cell's burst_basis (true false)
+[PASS] resistance_estimated follows the cell's r_basis ()
+[PASS] 2P doubles mAh and halves the cell R share ({ "cells": 0.0075, "lead": 0.00165689572321 })
+[PASS] pack R is cells plus the pigtail, nothing else (0.01665689572321 vs 0.01665689572321)
+[PASS] mass = sum of mass_parts ({ "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 })
+[PASS] only the pack half of the connector is counted ({ "cells": 172.0, "interconnect_wrap": 4.0, "lead": 6.83681244417698, "connector_half": 3.0 })
+[PASS] pack R excludes connector contact (harness owns it) (contact 0.0005 trunk 0.00248827486785 pack R 0.01665689572321)
+[PASS] the build flies the derived pack's mass and cell count ()
+[PASS] record passes the DesignedPacks refusals ([])
+[PASS] record is catalog-shaped ({ "cells": 4, "nominal_v": 14.8, "mah": 1500.0, "internal_r_ohm": 0.01665689572321, "chemistry": "LiPo", "c_rating": 75.0, "length_mm": 75.0, "width_mm": 35.0, "height_mm": 37.0 })
+[PASS] from_record(to_record()) round-trips ()
+[PASS] a custom-cell pack round-trips with its cell ()
+[PASS] a legacy design reports its typed figures untouched ({ "nominal_v": 14.8, "full_v": 16.8, "empty_v": 12.0, "mah": 1300.0, "wh": 19.24, "mass_g": 155.0, "mass_parts": { "cells": 155.0 }, "dims_mm": (77.0, 38.5, 27.0), "cont_a": 123.5, "burst_a": 123.5, "internal_r_ohm": 0.011, "r_parts": { "pack": 0.011 }, "connector_contact_r_ohm_info": 0.0005, "basis": "legacy (typed figures)", "burst_estimated": false, "resistance_estimated": false })
+[PASS] series of 0 is read as 1 cell, and the usual range is kept as the warning threshold ()
+[PASS] 14S6P derives, and 15S7P beyond the usual range is derived as typed, not clamped (51.8 9000.0)
+[start] heavy pack
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] run (res://tests/test_heavy_pack.gd:24)
+         [1] _run_suite (res://tests/run_tests.gd:402)
+         [2] _init (res://tests/run_tests.gd:49)
+         [3] _run_suite (res://tests/run_tests.gd:519)
+         [4] run (res://tests/test_sim_drone_model.gd:169)
+[time] heavy pack | 1.9
+[suite] heavy pack
+[PASS] the typed figures survive the designer's own limits (S12 P2 awg 8 AS150 mah 44000.0 v 44.4 mass 12077.1517785313)
+[PASS] it saves, as a 12-cell 44 Ah record (id 'custom_heavy_12s2p_22ah')
+[PASS] the Heavy Lift X8 battery shelf offers it as made for the class ()
+[PASS] and the project can fit it ()
+[start] charge readouts
+[time] charge readouts | 2.3
+[suite] charge readouts
+[PASS] the charger says the state of charge as a percentage AND in mAh (summary reads "50 %   ·   750 of 1500 mAh")
+[PASS] resting voltage and per-cell voltage are BatteryModel's, shown to the digit (panel reads "15.16 V resting   ·   3.79 V per cell   ·   4S"; model says 15.16 V / 3.79 V per cell)
+[PASS] the per-cell figure is a cell voltage, not the pack's divided by nothing (3.79 V per cell across 4 cells = 15.16 V)
+[PASS] the charger shows the compressed wait AND the real one it stands for (clock reads "To full: 2:15 left, compressed 10:1 from a real 22:30." (compressed 135 s, real 1350 s))
+[PASS] the real wait is the compressed wait times the compression factor (1350 s = 135 s x 10)
+[PASS] at 1:1 the charger says so plainly instead of quoting a compression of one (clock reads "To full: 22:30, in real time.")
+[PASS] a minute on the charger puts charge in and takes it off the countdown (2:15 -> 1:15)
+[PASS] the charger stops itself at full and says so ("Full — nothing to put back." / button "Full")
+[PASS] changing a part that is not the pack leaves the charger running (charger reports charging = true after the frame changed)
+[PASS] ...and it is still actually putting charge in, not merely claiming to be on (583.3 mAh used -> 416.7 mAh used over 30 s after the change)
+[PASS] a pack left on the charger keeps charging while a different pack is on screen (416.7 -> 250.0 mAh used on the charged pack; the pack being looked at moved 0.0 mAh)
+[PASS] and the panel names the pack that is on the charger when it is not the one shown (clock reads "Charging 4S 1500mAh 75C: 45 s left, compressed 10:1 from a real 7:30.")
+[PASS] the charge rate is the charged pack's, not the displayed pack's (delivered 166.67 mAh in 30 s; the 1500 mAh pack's rate gives 166.67, the 1300 mAh pack's 144.44)
+[PASS] taking a DIFFERENT pack out of the garage leaves the charger alone (released the 6S; charger reports charging = true)
+[PASS] taking the CHARGED pack out unplugs it, rather than letting the room overwrite it (released the charged pack; charger reports charging = false)
+[PASS] the shelf names the flat pack as flat and the part-used one as part-used (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] packs that have never been flown are not listed, because a full pack needs no decision (shelf reads "Shelf: flat — 4S 1300mAh 95C 5%; part-used — 4S 1500mAh 75C 60%. Everything else is full.")
+[PASS] a shelf of untouched packs says so in one line rather than listing them all (reads "Shelf: every pack full.")
+[PASS] the HUD reports a full pack as full, with flying time left on it (HUD reads "100 %  ·  10:16 left")
+[PASS] a minute of flying moves both the charge and the time remaining, downward ("100 %  ·  10:16 left" -> "92 %  ·  9:02 left" (10.27 min -> 9.04 min, 7.9% used))
+[PASS] the charge on the HUD is the fraction the powertrain published, not a second count (HUD reads "92 %  ·  9:02 left"; observables say 92% remaining)
+[PASS] voltage and current are still on the HUD beside the new pack line (reads "16.40 V  ·  2 A")
+[start] esc
+[time] esc | 0.9
+[suite] esc
+[PASS] the ESC catalog loads as a category alongside the other four (15 boards; catalog errors: none)
+[PASS] every board states its ratings, its mass, its bolt pattern and where the numbers came from (checked 15 boards; all complete)
+[PASS] burst is above continuous and is NOT what the limit is taken from (20 A continuous / 25 A burst per channel; limit uses 80 A total)
+[PASS] a 45 A 4-in-1 passes 180 A in total, because the rating is per channel (180 A across 4 channels)
+[PASS] the reference build's board has headroom over both its pack and its motors (ESC 180 A vs pack 112 A vs motors 128 A; limited by motors)
+[PASS] the binding constraint is named correctly in all three directions (esc (80 A, 67%); battery (30 A, 72%); motors (56 A, 73%))
+[PASS] the ceiling the binding component reports is the ceiling the build is actually flown at (all three agree)
+[PASS] an ESC-limited build is TOLD it is the board, not the prop or the pack (warnings: The 20A 4-in-1 (20x20) runs out of current first — 80 A across 4 channels caps this build at 67% throttle, where the 2207 1960KV would take 75% and the 6S 1300mAh 100C would pass 130 A. | 20A 4-in-1 (20x20) is a 20x20 board; the 5" Freestyle is drilled 30.5x30.5 for its stack. | The 6S 1300mAh 100C sags hard under load — only 44% of that 16.3:1 bench figure is reachable, or 7.2:1 in the air. | Thrust-to-weight 16.3:1 — 150.3 m/s² of climb available above hover, about 15.3 g. | Hover sits at 22% throttle and holds it through any input the mixer can ask for. | 5" Freestyle arms put the first bending mode near 180 Hz. Prop imbalance sweeps through it at 26% throttle and blade passage at 8% — that is where the gyro is noisiest and where the D term costs the most. | Prop imbalance sits at 155 Hz at hover, right on the 180 Hz frame mode — this one will be shaking the gyro the whole flight rather than only on the way past. | 2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART. | At 80 A the pack rests at 25.20 V, sags 1.36 V in its own cells and loses a further 0.20 V in the main lead and its plug — 23.64 V at the ESC's pads. The 0.20 V is the harness's alone: shorter or thicker leads recover it, a better pack does not. | Motor M1 out: cannot hold level flight. | Motor M2 out: cannot hold level flight. | Motor M3 out: cannot hold level flight. | Motor M4 out: cannot hold level flight.)
+[PASS] swapping only the ESC changes what the same motors on the same pack can reach (37.3 N at 55% on the 80 A board vs 50.3 N at 67% on the 320 A one)
+[PASS] the reference build still weighs its re-baselined 507.5 g with the ESC unbundled (507.5 g (FC 8 g + ESC 12 g + 21 g of camera, VTX, antenna and receiver + 25.5 g of harness = 66.5 g of electronics))
+[PASS] the carved shares are still spent exactly, with the harness weighed beside them (66.5 g of fitted electronics = 41.0 g of carved shares + 25.5 g of harness, ESC at its 12 g share)
+[PASS] and with a GPS and a buzzer fitted the identity holds with the added mass named (71.98 g of fitted electronics = 41.0 g carved + 25.48 g harness + 5.50 g added (gps, buzzer))
+[PASS] fitting a bigger board makes the aircraft heavier by exactly the difference between them (513.5 g vs 507.5 g, a 18 g board against a 12 g one)
+[PASS] a 20x20 board on a 30.5x30.5 frame is warned about rather than silently fitted (warnings: The 20A 4-in-1 (20x20) runs out of current first — 80 A across 4 channels caps this build at 88% throttle, where the 2207 1960KV would take 98% and the 4S 1500mAh 75C would pass 112 A. | 20A 4-in-1 (20x20) is a 20x20 board; the 5" Freestyle is drilled 30.5x30.5 for its stack. | The 4S 1500mAh 75C sags hard under load — only 69% of that 8.2:1 bench figure is reachable, or 5.7:1 in the air. | Thrust-to-weight 8.2:1 — 71.1 m/s² of climb available above hover, about 7.2 g. | Hover sits at 33% throttle and holds it through any input the mixer can ask for. | 5" Freestyle arms put the first bending mode near 180 Hz. Prop imbalance sweeps through it at 39% throttle and blade passage at 13% — that is where the gyro is noisiest and where the D term costs the most. | 2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART. | At 80 A the pack rests at 16.80 V, sags 1.20 V in its own cells and loses a further 0.20 V in the main lead and its plug — 15.40 V at the ESC's pads. The 0.20 V is the harness's alone: shorter or thicker leads recover it, a better pack does not. | Motor M1 out: cannot hold level flight. | Motor M2 out: cannot hold level flight. | Motor M3 out: cannot hold level flight. | Motor M4 out: cannot hold level flight.)
+[PASS] the reference board bolts to the reference frame without complaint (no fit warnings)
+[start] pack charge
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unknown error getting token); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Unterminated string); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json is not valid JSON (line 0: Expected 'true', 'false', or 'null', got 'this'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json is not a JSON object; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:44)
+         [1] load_from (res://src/lab/pack_charge.gd:250)
+         [2] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [3] run (res://tests/test_pack_charge.gd:51)
+         [4] _run_suite (res://tests/run_tests.gd:414)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json has no readable packs block; using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:264)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json: battery_4s_1500 is not a pack block; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:270)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json: charge_compression is not a number; using the default
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:260)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:236)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+WARNING: user://test_pack_charge.json: battery_4s_1500 used_mah is not a number; treating it as full
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] load_from (res://src/lab/pack_charge.gd:279)
+         [1] _test_a_broken_file_loads_as_defaults (res://tests/test_pack_charge.gd:255)
+         [2] run (res://tests/test_pack_charge.gd:51)
+         [3] _run_suite (res://tests/run_tests.gd:414)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _test_every_room_shares_one_shelf (res://tests/test_pack_charge.gd:72)
+       [6] run (res://tests/test_pack_charge.gd:56)
+       [7] _run_suite (res://tests/run_tests.gd:414)
+       [8] _init (res://tests/run_tests.gd:49)
+       [9] _run_suite (res://tests/run_tests.gd:519)
+       [10] run (res://tests/test_sim_drone_model.gd:169)
+[time] pack charge | 4.1
+[suite] pack charge
+[PASS] saving pack charge produces an actual file with the value in its text (119 bytes on disk)
+[PASS] a fresh loader that has never seen the writer reads the charge back off disk (read 412.5 mAh where 412.5 was written)
+[PASS] the charging compression setting survives the round trip too (read 1.0:1 where 1.0:1 was written)
+[PASS] a pack that has never been used is absent from the file and reads as full (battery_4s_1300 is not in the file and reads as 100% charged)
+[PASS] a file from the future still yields the charge this version does understand (300 mAh used at 4.0:1)
+[PASS] saving over it keeps every unknown field — top level, inside a pack, and a whole pack (the rewritten file still carries all four unknowns alongside the updated 500 mAh)
+[PASS] the unknowns survive a SECOND round trip, so they are held rather than merely copied once (still present after two saves through two separate loaders)
+[PASS] every way a save file can be broken loads as defaults instead of stopping the app (9 malformed files on disk, all loaded as a full pack)
+[PASS] a value of the wrong type is treated as absent rather than coerced to zero (battery_4s_1500 reads as 100% charged)
+[PASS] flying one 4S pack flat leaves the other one full, across a save and a reload (battery_4s_1500 at 7%, battery_4s_1300 at 100%)
+[PASS] 30 s of integrated drain matches the charge Build's hover current says it should cost (34.46 mAh integrated vs 34.67 mAh predicted (4.2 A for 30 s) — a 60x slip would read 2080)
+[PASS] integrating drain to empty agrees with Build's analytic flight time, which knows nothing of it (1573 s integrated vs 1298 s analytic (1.21x) — a 60x drain error would read 0.02x)
+[PASS] a seven-minute pack takes minutes to flatten in real time, not seconds and not an hour (1573 s (26.2 min) at hover on a 1500 mAh pack drawing 4.2 A)
+[PASS] a full charge takes about 45 minutes at 1:1, and a tenth of that at the default 10:1 (2700 s at 1:1 against 270 s at 10:1)
+[PASS] charging restores at the rate it claims and stops at full rather than overfilling (half a charge left it at 50%; a long charge finished at 0 mAh used)
+[PASS] the compression is a setting: a minute on the charger puts back 10x as much at 10:1 (after 60 s: 1467 mAh still missing at 1:1, 1167 mAh at 10:1)
+[PASS] a bench run costs real charge, because a motor on a stand is drawing current (800 mAh gone after 20 s of full-throttle bench time)
+[PASS] that charge is still gone after the app has been closed and reopened (800 mAh still missing where 800 was used)
+[PASS] a pack model opens as the pack actually is, not freshly charged (model opened at 47% charge)
+[PASS] charging in the garage restores it, and that survives a restart too (battery_4s_1500 back to 100%)
+[PASS] the field and Lab both read and write ONE set of packs (one PackCharge instance across Lab, the bench and Sim)
+[PASS] walking through every room without running anything leaves nothing to save (has_unsaved_changes = false after three room changes)
+[start] component mesh
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _lab_reports_the_components_it_just_fitted (res://tests/test_component_mesh.gd:274)
+       [5] run (res://tests/test_component_mesh.gd:35)
+       [6] _run_suite (res://tests/run_tests.gd:416)
+       [7] _init (res://tests/run_tests.gd:49)
+       [8] _run_suite (res://tests/run_tests.gd:519)
+       [9] run (res://tests/test_sim_drone_model.gd:169)
+[time] component mesh | 8.2
+[suite] component mesh
+[PASS] a fitted component is drawn and an omitted one leaves nothing behind (reference build draws 4 of 4 (camera node: true); nothing fitted draws 0 (camera node: false))
+[PASS] each component is drawn exactly where the mass model weighs it (4 categories, worst disagreement 0.000000 mm — camera drawn 0.0000/0.0042/-0.0302 vs weighed 0.0000/0.0042/-0.0302; vtx drawn 0.0000/-0.0033/0.0302 vs weighed 0.0000/-0.0033/0.0302; antenna drawn 0.0000/0.0162/0.0302 vs weighed 0.0000/0.0162/0.0302; receiver drawn 0.0000/0.0043/0.0000 vs weighed 0.0000/0.0043/0.0000; )
+[PASS] the antenna reaches its published length along its own axis (antenna_dipole_ufl_nano: drawn 40.0 mm vs published 40.0 mm; antenna_rhcp_ufl: drawn 55.0 mm vs published 55.0 mm; antenna_rhcp_sma_long_range: drawn 95.0 mm vs published 95.0 mm; )
+[PASS] a frame change moves the components and leaves none of the old ones behind (camera nose-ward -8.8 mm -> -59.1 mm; nodes 4 then 4 (4 expected, not 8))
+[PASS] generalising the clearance left the pack's own number unchanged (reference 0.00900 m (0.00900 expected), direct 0.00900 m, 6S on a 3" toothpick -0.01282 m)
+[PASS] a component reaching into the propeller discs is warned about, and a clear one is not (reference: []; 95 mm whip on a 3" toothpick clears by 4.5 mm: []; 65 mm whoop's antenna is 16.3 mm inside the discs: ["component_in_prop_disc", "component_larger_than_plate", "component_in_prop_disc", "component_larger_than_plate", "component_in_prop_disc", "component_in_prop_disc", "components_overlap", "components_overlap", "components_overlap"])
+[PASS] a component bigger than the plate it sits on is warned about (reference: []; full-size electronics on a 65 mm whoop: ["component_in_prop_disc", "component_larger_than_plate", "component_in_prop_disc", "component_larger_than_plate", "component_in_prop_disc", "component_in_prop_disc", "components_overlap", "components_overlap", "components_overlap"])
+[PASS] Lab reports the fit of the components it has just fitted (reference build: ""; 65 mm whoop: "The pack reaches 27 mm into the propeller discs — there is no room on this airframe for it.
+The camera reaches 18 mm into the propeller discs — the props would strike it.
+The video transmitter reaches 19 mm into the propeller discs — the props would strike it.
+The antenna reaches 16 mm into the propeller discs — the props would strike it.
+The receiver reaches 9 mm into the propeller discs — the props would strike it.
+The FC/ESC stack is drilled 30.5x30.5 and the standoff stack is 25.5x25.5 — it will not bolt down, and needs an adapter plate or soft mounts.
+The FC/ESC stack is 36 mm across and the standoff stack offers 18 mm — it overhangs the plate it is bolted to.
+The pack is 17 mm wider than the centre plate — 9 mm hangs over each side, with nothing for a strap to hold down.
+The camera is 19 mm across and the camera bay offers 18 mm — it is bigger than the plate it sits on.
+The video transmitter is 30 mm across and the transmitter bay offers 18 mm — it is bigger than the plate it sits on.
+The camera and the video transmitter occupy the same 19 x 10 mm of the airframe — they will not both fit where they are meant to go.
+The camera and the receiver occupy the same 11 x 12 mm of the airframe — they will not both fit where they are meant to go.
+The video transmitter and the receiver occupy the same 11 x 14 mm of the airframe — they will not both fit where they are meant to go.")
+[start] fpv lens
+[time] fpv lens | 0.1
+[suite] fpv lens
+[PASS] the projected FOV equals the part's FOV (edge ray, engine projection vs shader mapping) (cam_micro_analog hfov 133 -> source cam 148.7 deg; cam_fullsize_analog hfov 108 -> source cam 112.8 deg; cam_dji_o4_pro hfov 137 -> source cam 153.9 deg; cam_sentera_6x_multispectral hfov 47 -> source cam 47.0 deg)
+[PASS] the CPU mirror of the distortion formula matches the lens model at sampled radii (18 samples, ok)
+[PASS] the source render is wide enough to hold the picture's corners (ok)
+[PASS] changing the camera part changes the FOV and the distortion reaching the shader (micro { "fov": 148.744964599609, "hfov": 133.0, "k1": 0.0, "fisheye": 1.0, "half": 1.16064395257623 } | full-size { "fov": 112.760429382324, "hfov": 108.0, "k1": 0.3, "fisheye": 0.0, "half": 0.94247779607694 })
+[PASS] a part with no lens data renders through a labelled default, not 90 deg (default 125 deg; ok)
+[PASS] every catalog camera carries a valid lens block labelled ESTIMATE or PUBLISHED (9 cameras, ok)
+[PASS] the distortion shader repeats the CPU mirror's formula and constants (ok)
+[PASS] vignette and chromatic aberration are slight and scale with the distortion (ca fisheye 0.00222, barrel 0.00037, vignette corner 0.713)
+[PASS] b3 e4: the lens colour fringe at the picture edge is at most 2 px at 1280 wide (worst 1.80 px (DJI O4 Air Unit Pro camera module))
+[start] wind numbers
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _gustiness_moves_nothing (res://tests/test_wind_numbers.gd:438)
+       [5] run (res://tests/test_wind_numbers.gd:34)
+       [6] _run_suite (res://tests/run_tests.gd:435)
+       [7] _init (res://tests/run_tests.gd:49)
+       [8] _run_suite (res://tests/run_tests.gd:519)
+       [9] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _conditional_rows_name_conditions (res://tests/test_wind_numbers.gd:506)
+       [5] run (res://tests/test_wind_numbers.gd:34)
+       [6] _run_suite (res://tests/run_tests.gd:435)
+       [7] _init (res://tests/run_tests.gd:49)
+       [8] _run_suite (res://tests/run_tests.gd:519)
+       [9] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _auw_unconditional (res://tests/test_wind_numbers.gd:558)
+       [5] run (res://tests/test_wind_numbers.gd:34)
+       [6] _run_suite (res://tests/run_tests.gd:435)
+       [7] _init (res://tests/run_tests.gd:49)
+       [8] _run_suite (res://tests/run_tests.gd:519)
+       [9] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _conditions_change_without_reload (res://tests/test_wind_numbers.gd:591)
+       [5] run (res://tests/test_wind_numbers.gd:34)
+       [6] _run_suite (res://tests/run_tests.gd:435)
+       [7] _init (res://tests/run_tests.gd:49)
+       [8] _run_suite (res://tests/run_tests.gd:519)
+       [9] run (res://tests/test_sim_drone_model.gd:169)
+[time] wind numbers | 48.9
+[suite] wind numbers
+[PASS] section "golden calm bit-identity" produced results (6 checks)
+[PASS] average_flight_current_a() at zero wind is bit-identical to the pre-F8 figure (got 7.97598205831233731, golden 7.97598205831233731)
+[PASS] flight_time_min() at zero wind is bit-identical to the pre-F8 figure (got 9.02710154982905166, golden 9.02710154982905166)
+[PASS] average_flight_current_a(AT_NOMINAL, 0.0) matches the no-argument call (got 7.97598205831233731)
+[PASS] flight_time_min(0.0) matches the no-argument call (got 9.02710154982905166)
+[PASS] average_flight_current_a() with NO argument answers in this Build's own field_wind_mps, not calm — the omitted argument cannot quote the wrong weather (no-argument 13.751629166, explicit 8 m/s 13.751629166, calm 7.975982058)
+[PASS] flight_time_min() with NO argument does the same (no-argument 5.235743280, explicit 8 m/s 5.235743280, calm 9.027101550)
+[PASS] section "hover_current_in_wind_a delegates" produced results (5 checks)
+[PASS] hover_current_in_wind_a(6.9) equals flight_current_at_a(6.9, 1.0, ceiling) exactly (hover_current_in_wind_a=4.48808336794491680 flight_current_at_a=4.48808336794491680)
+[PASS] hover_current_in_wind_a(15.0, 16.0) equals flight_current_at_a(15.0, 1.0, ceiling, 16.0) (hover_current_in_wind_a=4.59805540979919680 flight_current_at_a=4.59805540979919680)
+[PASS] build.gd declares hover_current_in_wind_a and its body was located (2 code lines)
+[PASS] hover_current_in_wind_a's body CALLS flight_current_at_a — the delegation is in the code, not merely in the agreement of two numbers (body: var ceiling: float = peak_thrust(open_circuit_v)["throttle"] / return flight_current_at_a(wind_mps, 1.0, ceiling, open_circuit_v))
+[PASS] hover_current_in_wind_a's body contains NO second lean solve — one implementation, not two (a faithful inline copy agrees to the bit, so only the source can say this) (second-solve tokens present:  | body: var ceiling: float = peak_thrust(open_circuit_v)["throttle"] / return flight_current_at_a(wind_mps, 1.0, ceiling, open_circuit_v))
+[PASS] section "flight time falls across the measured range" produced results (5 checks)
+[PASS] flight_time_min(0) matches the measured literal (got 9.02710154982905166, pinned 9.02710154982905166)
+[PASS] flight_time_min(3) matches the measured literal (got 7.65420037231767925, pinned 7.65420037231767925)
+[PASS] flight_time_min(7) matches the measured literal (got 5.70401561659598233, pinned 5.70401561659598233)
+[PASS] flight_time_min(12) matches the measured literal (got 3.61242880855468318, pinned 3.61242880855468274)
+[PASS] flight time falls monotonically across 0 / 3 / 7 / 12 m/s of wind (measured, weighted over the whole mission profile — see Ruling 57 for why this is a DIFFERENT claim from single-point hover current, which does not) (9.0271 -> 7.6542 -> 5.7040 -> 3.6124 min)
+[PASS] section "hover current in wind: the measured, non-monotonic shape" produced results (8 checks)
+[PASS] hover_current_in_wind_a(0) matches the measured literal (got 4.72773575204462837, pinned 4.72773575204462837)
+[PASS] hover_current_in_wind_a(3) matches the measured literal (got 4.63298230874360417, pinned 4.63298230874360417)
+[PASS] hover_current_in_wind_a(7) matches the measured literal (got 4.47604024164529157, pinned 4.47604024164529157)
+[PASS] hover_current_in_wind_a(12) matches the measured literal (got 4.38440741883959184, pinned 4.38440741883959184)
+[PASS] 3 m/s of headwind draws LESS hover current than calm (translational lift, Ruling 57) (calm=4.7277, 3 m/s=4.6330)
+[PASS] 7 m/s of headwind draws LESS hover current than calm, and less than 3 m/s does — the measured minimum sits at or past 7 m/s for this build (calm=4.7277, 3 m/s=4.6330, 7 m/s=4.4760)
+[PASS] 22 m/s of headwind draws MORE hover current than calm — the drag term has overtaken the lift saved by this point (SR1: the crossing moved from between 7 and 12 m/s to between 12 and 22 m/s once edgewise flow raises thrust and drag is directional; SR1 bucket terms: the induced-power factor, profile growth and rear-rotor interference move it again, to between 7 and 12 m/s; B1 rotor H + flapping with the TPP power path deepens the bucket and moves it back to between 12 and 22 m/s: 12 m/s draws less than calm, 22 m/s more) (calm=4.7277, 12 m/s=4.3844, 22 m/s=10.3146)
+[PASS] the curve is genuinely non-monotonic: it falls from calm through 12 m/s, then rises past it by 22 m/s (B1: bucket minimum near 10-12 m/s) (4.7277 -> 4.6330 -> 4.4760 -> 4.3844 -> 10.3146 A (0/3/7/12/22))
+[PASS] section "wind reaches every mission-profile segment" produced results (7 checks)
+[PASS] FREESTYLE_FLIGHT_PROFILE still has five segments (got 5)
+[PASS] average_flight_current_a(AT_NOMINAL, 7.0) IS the weighted sum with the wind on every leg (average_flight_current_a=12.62268633881613411, leg-by-leg reconstruction=12.62268633881613411)
+[PASS] the wind term reaches segment "hover / slow": average_flight_current_a differs from the sum that leaves exactly this leg calm (average_flight_current_a=12.622686339, with "hover / slow" left calm=12.670016835)
+[PASS] the wind term reaches segment "cruise": average_flight_current_a differs from the sum that leaves exactly this leg calm (average_flight_current_a=12.622686339, with "cruise" left calm=11.512294311)
+[PASS] the wind term reaches segment "fast": average_flight_current_a differs from the sum that leaves exactly this leg calm (average_flight_current_a=12.622686339, with "fast" left calm=9.300971379)
+[PASS] the wind term reaches segment "manoeuvre": average_flight_current_a differs from the sum that leaves exactly this leg calm (average_flight_current_a=12.622686339, with "manoeuvre" left calm=12.264320490)
+[PASS] the wind term reaches segment "punch": average_flight_current_a differs from the sum that leaves exactly this leg calm (average_flight_current_a=12.622686339, with "punch" left calm=12.719124398)
+[PASS] section "gustiness moves no Lab number" produced results (4 checks)
+[PASS] flight time is identical across gustiness 0.0 and 6.0 at the same steady wind (4.8 min (Breezy, calm gusts) vs 4.8 min (Breezy, calm gusts))
+[PASS] flight current is identical across gustiness 0.0 and 6.0 at the same steady wind (15.0 A (Breezy, calm gusts) vs 15.0 A (Breezy, calm gusts))
+[PASS] the field_wind row EXISTS on both sides — without this, the comparison below is two identical "(no field_wind row)" strings and cannot fail (a: This day's wind is 32 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it. | b: This day's wind is 32 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the field_wind row reads identically across gustiness 0.0 and 6.0 at the same steady wind (This day's wind is 32 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it. vs This day's wind is 32 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] section "conditional rows name their conditions" produced results (4 checks)
+[PASS] the flight-time row names the selected conditions (row reads 5.2 min (Gusty afternoon))
+[PASS] the flight-current row names the selected conditions (row reads 13.8 A (Gusty afternoon))
+[PASS] current_build() hands out a Build that CARRIES the room's wind and conditions name — every caller of it, not only the handler that renders these panels (field_wind_mps=8.0000, field_conditions_name=Gusty afternoon)
+[PASS] the motor panel's flight-time row also names the selected conditions (row reads 5.2 min (Gusty afternoon))
+[PASS] section "AUW stays unconditional" produced results (2 checks)
+[PASS] AUW's row does not carry the conditions name (row reads 507 g)
+[PASS] AUW's row is still exactly the unconditional format (row reads 507 g)
+[PASS] section "conditions change without a Lab reload" produced results (2 checks)
+[PASS] switching to windy conditions changes the flight-time row's TEXT (calm: 9.0 min (Standard), windy: 2.7 min (Windy))
+[PASS] switching back to calm restores the calm row, still on the same LabScreen (first calm: 9.0 min (Standard), restored: 9.0 min (Standard))
+[PASS] section "the wind row is characteristic and never grades" produced results (14 checks)
+[PASS] a field_wind warning is present once wind is set (warning ids: current_limit, field_wind, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_ampacity, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[PASS] the wind row is CHARACTERISTIC even at 70% of top speed — it never grades (severity 2)
+[PASS] the wind row quotes units (km/h) for both the wind and the top speed (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row names the build's own computed top speed (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it., top_speed_kmh=108.4330)
+[PASS] the wind row's message does not contain the grading word "too windy" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row's message does not contain the grading word "too much wind" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row's message does not contain the grading word "grade" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row's message does not contain the grading word "graded" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row's message does not contain the grading word "verdict" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row's message does not contain the grading word "difficulty" (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] the wind row is silent at zero wind (warning ids: current_limit, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[PASS] a wind BELOW Conditions.CALM_TOLERANCE_MPS is not a wind: no field_wind row at 0.0050 m/s, which would otherwise print as "0 km/h" (warning ids: current_limit, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[PASS] a wind just ABOVE Conditions.CALM_TOLERANCE_MPS still emits the row (at 0.0200 m/s)
+[PASS] the wind row carries a consequence clause, not only the comparison (message: This day's wind is 76 km/h against this build's 108 km/h top speed. The flight time and flight current quoted beside this are quoted in it.)
+[PASS] section "no wind grade, and still no difficulty score" produced results (4 checks)
+[PASS] every warning id raised under wind is on the allow-list — an allow-list rather than a list of banned spellings, because a denylist is something a new grading row only has to avoid (see this section's header) (unlisted ids:  | full list: current_limit, field_wind, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[PASS] the field_wind row IS raised at 20 m/s — so the allow-list above cannot be satisfied by a build that says nothing about the wind at all (full list: current_limit, field_wind, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[PASS] every row wind ADDS is one the allow-list already names — a grading row that appears only in weather is caught here even if someone also listed it above (added by wind: field_wind | unlisted among them: )
+[PASS] no build warning is given a difficulty score, even under wind — asserted by id over the whole list (difficulty-shaped ids:  | full list: current_limit, field_wind, climb_margin, manoeuvre_headroom, frame_resonance, serial_peripherals, harness_voltage_drop, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold, motor_out_cannot_hold)
+[start] stick release
+[time] stick release | 0.6
+[suite] stick release
+[PASS] angle mode, roll: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual roll rate = 0.0066 rad/s (0.38 deg/s))
+[PASS] angle mode, roll: and the attitude has stopped changing (attitude moved 0.079 deg over the final 200 ms)
+[PASS] angle mode, pitch: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual pitch rate = 0.0050 rad/s (0.29 deg/s))
+[PASS] angle mode, pitch: and the attitude has stopped changing (attitude moved 0.000 deg over the final 200 ms)
+[PASS] angle mode, yaw: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual yaw rate = 0.0121 rad/s (0.69 deg/s))
+[PASS] angle mode, yaw: and the attitude has stopped changing (attitude moved 0.143 deg over the final 200 ms)
+[PASS] acro mode, roll: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual roll rate = 0.0373 rad/s (2.14 deg/s))
+[PASS] acro mode, roll: and the attitude has stopped changing (attitude moved 0.485 deg over the final 200 ms)
+[PASS] acro mode, pitch: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual pitch rate = 0.0395 rad/s (2.26 deg/s))
+[PASS] acro mode, pitch: and the attitude has stopped changing (attitude moved 0.471 deg over the final 200 ms)
+[PASS] acro mode, yaw: unequal opposing taps, then hands off -> rate returns to zero within 1.0 s (residual yaw rate = 0.0121 rad/s (0.69 deg/s))
+[PASS] acro mode, yaw: and the attitude has stopped changing (attitude moved 0.137 deg over the final 200 ms)
+[start] warnings
+[time] warnings | 572.9
+[suite] warnings
+[PASS] the sweep actually found the project's scripts to check (810 .gd files under res://src, res://tests)
+[PASS] the project reports zero GDScript warnings (810 files clean)
+[start] custom escs
+WARNING: user://test_custom_escs_collision.json: 1 record(s) refused: part_id "esc_4in1_45a_30x30" must start with "custom_" — that prefix is what keeps a part you entered out of the shipped catalog's id space
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] load_from (res://src/lab/custom_escs.gd:69)
+         [2] _test_a_colliding_id_is_refused_and_the_catalog_survives (res://tests/test_custom_escs.gd:143)
+         [3] run (res://tests/test_custom_escs.gd:23)
+         [4] _run_suite (res://tests/run_tests.gd:460)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+[time] custom escs | 1.8
+[suite] custom escs
+[PASS] a defined custom ESC does not move the reference build's 507.5 g / 8.13 / 33.0% (merged sees it=true, AUW 507.48 g, TWR 8.13, hover 33.0%)
+[PASS] an ESC claiming a shipped id is refused from the file and from add(), and the shipped board is untouched (file refused=true (["part_id \"esc_4in1_45a_30x30\" must start with \"custom_\" — that prefix is what keeps a part you entered out of the shipped catalog\'s id space"]), add refused=true, shipped mass 12.0 g)
+[PASS] a 4x whole-board ESC rating is caught and named; a plausible per-channel one is not (240 A warns=true (names the mistake=true, quotes 60 A per channel=true), 60 A warns=false (want false))
+[PASS] an ESC whose burst rating is below its continuous rating warns; a coherent one does not (backwards warns=true, coherent warns=false (want false))
+[PASS] burst_a is carried and never used as a limit: 22 A and 200 A burst give the same throttle ceiling (ESC is the binding component=true, modest 0.8756 vs wild 0.8756)
+[PASS] a custom 20x20 ESC on the 30.5x30.5 reference frame raises the ESC's own fit warning (raised=true, names both patterns=true, reference build clear=true)
+[PASS] an ESC at the budget mass leaves the aircraft at 507.5 g; 7 g over adds exactly 7 g (at budget 507.48 g, heavy 514.48 g, difference 7.00 g (want 7.00))
+[PASS] a custom-ESC build warns, quotes its provenance and restates the per-channel reading; a catalog build does not (raised=true, quotes source=true, says per channel=true, characteristic=true, reference clear=true)
+[PASS] a field this version does not know about survives a save and load (accepted=true, unknown spec kept=true, unknown block kept=true)
+[PASS] an ESC with no rating, no channels or no bolt pattern is refused by name; a complete one is accepted (no rating=["specs.continuous_a must be present and positive, PER CHANNEL — a board with no rating is read as a board with no limit"], no channels=["specs.channels must be present and at least 1 — a quad\'s 4-in-1 is 4"], no pattern=["mounting.pattern is required — without it nothing can tell you the board does not fit your frame"], good accepted=true)
+[start] update check
+ERROR: Parse JSON failed. Error at line 0: Unexpected character
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] parse_manifest (res://src/app/update_check.gd:112)
+       [1] _test_junk_never_crashes_and_never_offers (res://tests/test_update_check.gd:244)
+       [2] run (res://tests/test_update_check.gd:55)
+       [3] _run_suite (res://tests/run_tests.gd:465)
+       [4] _init (res://tests/run_tests.gd:49)
+       [5] _run_suite (res://tests/run_tests.gd:519)
+       [6] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Parse JSON failed. Error at line 0: Unterminated string
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] parse_manifest (res://src/app/update_check.gd:112)
+       [1] _test_junk_never_crashes_and_never_offers (res://tests/test_update_check.gd:244)
+       [2] run (res://tests/test_update_check.gd:55)
+       [3] _run_suite (res://tests/run_tests.gd:465)
+       [4] _init (res://tests/run_tests.gd:49)
+       [5] _run_suite (res://tests/run_tests.gd:519)
+       [6] run (res://tests/test_sim_drone_model.gd:169)
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (ff)
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (fe)
+ERROR: Parse JSON failed. Error at line 0: Unexpected character
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] parse_manifest (res://src/app/update_check.gd:112)
+       [1] _test_junk_never_crashes_and_never_offers (res://tests/test_update_check.gd:244)
+       [2] run (res://tests/test_update_check.gd:55)
+       [3] _run_suite (res://tests/run_tests.gd:465)
+       [4] _init (res://tests/run_tests.gd:49)
+       [5] _run_suite (res://tests/run_tests.gd:519)
+       [6] run (res://tests/test_sim_drone_model.gd:169)
+[time] update check | 3.6
+[suite] update check
+[PASS] a signed newer manifest is offered (available=true reason=)
+[PASS] the offered version is the manifest's (0.2.0)
+[PASS] the platform's own build is selected (https://dl.lothal.example/v0.2.0/Lothal-0.2.0-macos-universal.zip)
+[PASS] the digest is carried through (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+[PASS] 0.10.0 is newer than 0.9.0 (compare=1)
+[PASS] 0.9.0 is older than 0.10.0 (compare=-1)
+[PASS] a missing patch component reads as zero (1.2.0 vs 1.2)
+[PASS] patch numbers compare numerically (1.2.10 vs 1.2.9)
+[PASS] v0.10.0 is offered to a v0.9.0 install ()
+[PASS] a redirected download url is refused (signature did not verify)
+[PASS] any edit after signing is refused (signature did not verify)
+[PASS] a signature from another key is refused (signature did not verify)
+[PASS] a bare unsigned manifest is refused (no signature)
+[PASS] an empty signature is refused (signature did not verify)
+[PASS] an html error page offers nothing (body is not a JSON object)
+[PASS] a truncated document offers nothing (body is not a JSON object)
+[PASS] an empty body offers nothing (empty body)
+[PASS] a json array offers nothing (body is not a JSON object)
+[PASS] undecodable bytes offers nothing (body is not a JSON object)
+[PASS] an unknown schema is declined (unsupported schema)
+[PASS] the installed version is not offered to itself (not newer)
+[PASS] an older release is not offered (not newer)
+[PASS] an http download url is refused even when signed (download url is not https)
+[PASS] a blank digest is refused (malformed sha256)
+[PASS] a truncated digest is refused (malformed sha256)
+[PASS] a non-hex digest is refused (malformed sha256)
+[PASS] an unshipped platform is offered nothing (unsupported platform)
+[PASS] windows is offered the windows build (https://dl.lothal.example/v0.2.0/Lothal-0.2.0-windows-x64.zip)
+[PASS] linux is offered the linux build (https://dl.lothal.example/v0.2.0/Lothal-0.2.0-linux-x64.zip)
+[PASS] macOS maps to "macos" (macos)
+[PASS] Windows maps to "windows" (windows)
+[PASS] Linux maps to "linux" (linux)
+[PASS] an unshipped OS maps to nothing ()
+[PASS] the injectable key seam defaults to the real key (signature did not verify)
+[start] project trash
+WARNING: user://test_project_trash/parts.json: 6 record(s) refused: mass_g must be positive — a zero-mass part has infinite thrust-to-weight; source is required: where these numbers came from. "Measured on my scale" is a complete answer; nothing is not; specs.arm_mm (centre to motor, in mm) is required — the whole frame is drawn from it; mass_g must be positive — a zero-mass part has infinite thrust-to-weight; source is required: where these numbers came from. "Measured on my scale" is a complete answer; nothing is not; specs.arm_mm (centre to motor, in mm) is required — the whole frame is drawn from it
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_from (res://src/lab/custom_parts.gd:284)
+         [1] load_from (res://src/lab/custom_frames.gd:81)
+         [2] run (res://tests/test_project_trash.gd:204)
+         [3] _run_suite (res://tests/run_tests.gd:479)
+         [4] _init (res://tests/run_tests.gd:49)
+         [5] _run_suite (res://tests/run_tests.gd:519)
+         [6] run (res://tests/test_sim_drone_model.gd:169)
+[time] project trash | 0.1
+[suite] project trash
+[PASS] soft delete: file leaves builds and sits in the trash (trash=[{ "file": "01m91hqqrs2xzvphx4v4rw9y1x.lothal", "path": "user://test_project_trash/trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal", "name": "Alpha", "deleted_at": 1796422229, "size_bytes": 608, "original_path": "user://test_project_trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal", "legacy": false }])
+[PASS] soft delete: metadata has name, original path, a deleted_at ([{ "file": "01m91hqqrs2xzvphx4v4rw9y1x.lothal", "path": "user://test_project_trash/trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal", "name": "Alpha", "deleted_at": 1796422229, "size_bytes": 608, "original_path": "user://test_project_trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal", "legacy": false }])
+[PASS] restore: back at its original path, byte-identical, trash empty ({ "ok": true, "path": "user://test_project_trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal", "kept_both": false })
+[PASS] trashed file exists before delete forever (user://test_project_trash/trash/01m91hqqrs2xzvphx4v4rw9y1x.lothal)
+[PASS] delete forever: container and sidecar are gone from disk (exists=false)
+[PASS] empty trash: removes every trashed file, leaves live drones (removed=2 left=false)
+[PASS] batch: three rows ticked, Delete 3 offered (sel=3 text=Delete 3)
+[PASS] batch: asks first and touches nothing until confirmed (visible=true)
+[PASS] batch: cancel leaves all three on disk ()
+[PASS] batch: confirm moves all three to the trash, none unlinked (trash=3 deleted=3)
+[PASS] view: shows the 3 trashed drones, table hidden (n=3)
+[PASS] view: delete forever asks, and says it can't be undone, before touching anything (Delete 3 items forever?
+This can't be undone.)
+[PASS] view: cancel keeps all three ()
+[PASS] view: only the ticked row is queued for forever (pending=2)
+[PASS] view: confirming deletes just those two forever (count=1)
+[PASS] view: restore puts the last one back and refreshes (n=1)
+[PASS] view: empty trash on an empty trash asks nothing ()
+[PASS] view: back shows the table again ()
+[PASS] clash: both files exist, the one in place is untouched ({ "ok": true, "path": "user://test_project_trash/01m91hqqt492x3zngtvba40fgn-restored.lothal", "kept_both": true })
+[PASS] clash: the restored copy is named so it can be told apart (name=Clash (restored))
+[PASS] clash: a second clash picks another name, never overwrites ({ "ok": true, "path": "user://test_project_trash/01m91hqqt89ana0kxzwpx3b0f2-restored.lothal", "kept_both": true })
+[PASS] legacy: a bare file in trash/ is listed, flagged, named from its contents ([{ "file": "01m91hqqtd9ewz0ajvp47g00yv.lothal", "path": "user://test_project_trash/trash/01m91hqqtd9ewz0ajvp47g00yv.lothal", "name": "Old trash", "deleted_at": 1796422229, "size_bytes": 611, "original_path": "user://test_project_trash/01m91hqqtd9ewz0ajvp47g00yv.lothal", "legacy": true }])
+[PASS] legacy: it restores to the builds folder ({ "ok": true, "path": "user://test_project_trash/01m91hqqtd9ewz0ajvp47g00yv.lothal", "kept_both": false })
+[PASS] parts: remove is soft - the record moves to the trash block, neighbours untouched ([{ "index": 0, "array_key": "frames", "name": "Frame One", "part_id": "custom_f1", "deleted_at": 1796422229 }])
+[PASS] parts: restore puts the record back and empties the trash ({ "ok": true, "kept_both": false })
+[PASS] parts: restoring onto a taken id keeps both under a new id (["custom_f9", "custom_f9_restored"])
+[PASS] parts: delete forever and empty drop them from the file ()
+[start] control effectiveness
+[time] control effectiveness | 0.2
+[suite] control effectiveness
+[PASS] B matrix agrees with MotorLayout's cross product, sign for sign (B reproduces MotorLayout.torque_from_motor for 4 thrust sets (max err 0.000000007451); lone M1 gives -roll,-pitch)
+[PASS] pseudo-inverse mixer reproduces the existing MotorMixer exactly (B+ reproduces MotorMixer's per-motor commands for 6 stick inputs (max err 0.000000019158))
+[PASS] 3 motors: rank 3, refused, and the reason names the motor count (rank=3 ok=false reason='3 motors cannot command 4 axes: at least 4 independent thrusts are needed' kappa=inf)
+[PASS] 4 collinear motors: rank 3, refused, and the mixer stays finite with a null pitch column (rank=3 reason='pitch authority is zero — motors have no lever arm for pitch' pitch_auth=0.000000 roll_auth=0.268328 pitch_cmd=[0.0, 0.0, 0.0, 0.0] roll_cmd=[2.5, 0.83333333333333, -0.83333333333333, -2.5])
+[PASS] near-collinear (1e-14 m of pitch lever) is refused, not flown at kappa 1e14 (rank=3 kappa=inf reason='layout commands only 3 of 4 axes (rank 3): two axes are driven by the same motor pattern (motors are collinear or duplicated)')
+[PASS] stretched X: fore-aft stretch buys pitch authority and costs roll (roll=0.140000 (expect 0.140000) pitch=0.300000 (expect 0.300000) yaw=0.024000)
+[PASS] deadcat layout is rank 4 and its mixer inverts on all four axes (rank=4 kappa=84.7 max round-trip err 0.000000000000)
+[PASS] 6 and 8 motor layouts build and invert with no special-casing (n=6 rank=4 kappa=83.3 err=0.000000000000; n=8 rank=4 kappa=83.3 err=0.000000000000; )
+[PASS] pseudo-inverse is exact on the achievable wrench space (B B+ v = v for 40 achievable wrenches across a full-rank and a rank-3 layout (max err 0.000000000000))
+[start] airframe document
+WARNING: user://test_airframe_broken.json is not valid JSON (line 0: Expected 'true', 'false', or 'null', got 'not'); using defaults
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] read_document (res://src/lab/json_store.gd:38)
+         [1] load_from (res://src/airframe/airframe_document.gd:413)
+         [2] _test_a_bad_file_loads_as_an_empty_airframe (res://tests/test_airframe_document.gd:272)
+         [3] run (res://tests/test_airframe_document.gd:24)
+         [4] _run_suite (res://tests/run_tests.gd:301)
+         [5] _init (res://tests/run_tests.gd:49)
+         [6] _run_suite (res://tests/run_tests.gd:519)
+         [7] run (res://tests/test_sim_drone_model.gd:169)
+[time] airframe document | 0.1
+[suite] airframe document
+[PASS] every catalog frame migrates to an AirframeDocument with no authored mass, and only a plate frame gets plates (22 frames migrated)
+[PASS] preset motors land on MotorLayout's positions and spins (22 frames x 4 motors within 1e-5 m)
+[PASS] preset bolt holes are wound opposite their outline (520 holes, all negative-area against a positive outline)
+[PASS] a preset round-trips through save/load byte-identically (22 documents identical after save/load/save)
+[PASS] unknown fields survive a load/save at document, plate and motor depth (ply_schedule, fillet_radius_mm, nesting.rotation_deg and esc_channel all returned)
+[PASS] generated thicknesses snap to the nearest real plate stock (7 values snapped into [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0])
+[PASS] catalog material prose maps to a FrameMaterials id that has a density (4 descriptions mapped and all have densities)
+[PASS] a truncated or missing airframe file loads as an empty document, not a crash (malformed: 0 plates; missing: 0 plates)
+[PASS] a frame WITH sourced geometry uses it, and its arms stay thicker than its plates (arms 5.0 mm x 12.0 mm wide, plates 2.5 mm, all from frames.json)
+[PASS] a frame with NO plate or arm thickness still loads, on the documented fallback (fallback gave 5.0 mm arms on 2.0 mm plates)
+[start] airframe room
+[time] airframe room | 0.4
+[suite] airframe room
+[PASS] the shelf carries a chip per layout and each one opens the layout it draws (9 chips for 9 layouts; the third emitted "hex_plus" (wanted "hex_plus"))
+[PASS] pointing the controls at a frame is not an edit and does not touch the undo stack (0 edits, 0 undo snapshots from two opens)
+[PASS] typing an arm length re-cuts the plate, carries its holes and takes the motor with it (100 mm → 160 mm, 112.9 g → 123.7 g, motor followed: true, 4 holes kept)
+[PASS] the layout sliders are live for a generated frame and gone once it has been drawn on (generated: true, drawn: false)
+[PASS] dragging the layout's arm length rebuilds the same topology at the new size (6 motors at 200 mm, 179.2 g → 272.7 g, 1 edit(s))
+[PASS] the numbers strip repaints from the frame rather than caching what it first saw (120 g ·  · centred · 0.35 g·m² · 0.68 g·m² · all clear   →   235 g ·  · centred · 2.46 g·m² · 4.91 g·m² · all clear)
+[PASS] clicking a layout chip opens it in the canvas, the controls and the numbers together (8 motors, controls agree: true, numbers: true)
+[PASS] deleting an arm deletes the motor that stood on it (4 motors before, 3 after)
+[PASS] mirroring repeats an arm as many ways as the open layout has arms, not always four (6 arms, 6 motors after mirroring a hex's single arm)
+[start] guard mesh
+[time] guard mesh | 0.0
+[suite] guard mesh
+[PASS] an empty build.guard leaves the mesh with no ring (child count 0, inner_radius_m 0.000000)
+[PASS] the cinewhoop ring's inner wall reads from PropGuard.tip_clearance_mm (expected inner 0.065000, drawn inner 0.065000, outer 0.068000, cached clearance 1.500000 mm)
+[PASS] reading outer_radius instead of tip_clearance draws the gap 3x too fat and is caught (drawn 0.065000 m (true 0.065000, mutation 0.068000), delta 3.0000 mm (wall 3.0), ratio 3.0000)
+[PASS] drawn mesh vertices reach the reported inner and outer radii (vertex extrema 0.065000..0.068000 m, reported 0.065000..0.068000 m)
+[PASS] an unreadable guard spec draws no ring rather than a default one (child count 0, inner 0.000000, cached clearance NAN)
+[PASS] rebuild clears a stale ring and restores it on refit (fit: 1 children inner 0.065000; unfit: 0 children inner 0.000000; old parented: false; refit inner 0.065000)
+[PASS] the ring polygon is a 32-vertex circle at outer_radius in the mesh's XZ frame (polygon size 32, max radial error 0.000000004 m, outer 0.068000 m)
+[PASS] guard_mesh.gd declares no member named for a rate (0 rate-named declaration(s) found)
+[PASS] a fitted guard hangs a ring on every motor's own pad, at the propeller disc plane (4 rings, all seated)
+[PASS] an unfitted build draws no rings, and a refit-then-remove leaves none behind (unfitted 0 -> fitted 4 -> unfitted 0 (0 polygons), stale ring parented: false)
+[PASS] each ring's plan polygon is centred on its own motor, not on the aircraft's origin (4 polygons, closest two centroids 0.1556 m apart, all placed)
+[PASS] [PG1] the 5" bumper drawn round a 3" disc has its bore at 43.6 mm, not 69 (inner 43.6000 mm, outer 46.6000 mm)
+[PASS] [PG1] a 3" drone fitting the 5" bumper draws 46.6 mm rings on its props (outer 46.6000 mm)
+[start] harness
+[time] harness | 0.1
+[suite] harness
+[PASS] harness defaults derive from the frame and the pack, and move when either does (5": connector_xt60 / cap_470uf_35v / 14 AWG / 140 mm     whoop: connector_bt20 / cap_220uf_16v / 26 AWG / 62 mm)
+[PASS] an authored lead length wins, and the derived default is still readable beside it (derived 120.0 mm, authored 75.0 mm, cleared back to 120.0 mm)
+[PASS] a symmetric harness contributes zero net centre-of-mass offset (4 leads, 5.7765 g, first moment 0.000000000000 kg·m; whole-harness X moment 0.000000000000 kg·m)
+[PASS] four motor leads raise I_ZZ (roll) by the parallel-axis amount, applied exactly once (I_ZZ 0.001269612 vs independent 0.001269612 (I_XX 0.001366099 vs 0.001366099); delta 0.000040260 vs independent 0.000040253)
+[PASS] harness mass is exactly connector + main lead + four motor leads + capacitor + remainder (appended 25.480708 g, term-by-term 25.480708 g, reported 25.480708 g (3.00 + 8.20 + 4x1.44 + 3.50 + 5.00))
+[PASS] halving the main lead lightens the aircraft and lifts its centre of mass off the plate (507.4807 g -> 503.3786 g; centre of mass 0.010083 m up -> 0.010216 m up (0.016334 m from the stack -> 0.016467 m))
+[PASS] the reference build weighs 507.5 g at 8.13 : 1 and hovers at 33.0%, and the harness is why (507.48 g (was 496.0), 8.131 : 1, 33.03% hover; harness 25.48 g against the old 14.0 g lump)
+[PASS] the aircraft carries its half of the connector pair, not the pack's half as well (XT60 pair 6.0 g published, 3.00 g on the aircraft, against a 185 g pack that was weighed with its own half on)
+[PASS] a connector's shipped pigtail is not weighed on top of the lead the model already draws (XT60H pair 8.0 g (half of it on the aircraft), published pigtail 5.0 g not counted; harness 26.48 g)
+[PASS] a whoop's arms are shorter than its motors' own leads, so the harness adds none (62 mm run against a 25 mm supplied stub (100 mm on the 5"); 0.279 g of added lead per motor; harness 8.12 g against the old 14.0 g lump)
+[start] control warnings
+[time] control warnings | 1.0
+[suite] control warnings
+[PASS] the fixtures this file names are in the catalog, and the two buzzers really do differ (missing none, differ=true)
+[PASS] an empty receiver bay reads "not fitted", not "0 g" and not an em dash (the receiver row reads "not fitted" (whole panel: Receiver: not fitted | GPS: not fitted | — mast height: not fitted | Buzzer: not fitted | — own power: not fitted | Link total: 0.0 g))
+[PASS] an empty gps bay reads "not fitted", not "0 g" and not an em dash (the gps row reads "not fitted" (whole panel: Receiver: not fitted | GPS: not fitted | — mast height: not fitted | Buzzer: not fitted | — own power: not fitted | Link total: 0.0 g))
+[PASS] an empty buzzer bay reads "not fitted", not "0 g" and not an em dash (the buzzer row reads "not fitted" (whole panel: Receiver: not fitted | GPS: not fitted | — mast height: not fitted | Buzzer: not fitted | — own power: not fitted | Link total: 0.0 g))
+[PASS] the Link total on screen is the sum of the model's own fitted masses (expected 19.2 g in: Receiver: ExpressLRS 2.4 GHz   2.0 g | GPS: Long-range GPS + compass, tall mast   14.0 g | — mast height: 70 mm above the top plate | Buzzer: Self-powered buzzer with cell   3.2 g | — own power: yes | Link total: 19.2 g)
+[PASS] the receiver is gone from ElectronicsDetails (Electronics says: Camera: not fitted | Video TX: not fitted | — output: not fitted | Antenna: not fitted | — type: not fitted | Wiring, solder, tape: 25.5 g | Electronics total: 47.5 g)
+[PASS] and it is named in LinkDetails instead (Link says: Receiver: ExpressLRS 2.4 GHz   2.0 g | GPS: not fitted | — mast height: not fitted | Buzzer: not fitted | — own power: not fitted | Link total: 2.0 g)
+[PASS] a masted GPS puts the centre of mass higher than a flat one does (flat 0.010290656 m, masted 0.012311815 m)
+[PASS] typing a mast height raises the fitted module by that amount, over the catalog's own (rise 0.120000 m (catalog says 0.000000), CoM 0.011265314 m against the flat build's 0.010290656)
+[PASS] a mast height far beyond the catalog's tallest is stored exactly as typed (typed 250.0 mm, stored 250.000 mm (catalog's tallest mast is 70 mm))
+[PASS] a build with no receiver is told nothing receives the sticks (warnings: ["no_receiver", "serial_peripherals"])
+[PASS] and a build with one is not (warnings: ["serial_peripherals"])
+[PASS] and the warning names the AIO case rather than pretending to a check it cannot make (message: Nothing on this build receives the sticks: no receiver is fitted, so there is no path from the transmitter to the flight controller. If your board is an AIO with the receiver built in — which is the commonest reason a small build carries none — this is correct and Lothal cannot tell, because no board in this catalog says whether it has one. Otherwise the aircraft will arm and never respond.)
+[PASS] a buzzer wired to the flight controller is warned about (warnings: ["buzzer_not_self_powered", "serial_peripherals"])
+[PASS] a buzzer with its own cell is not (warnings: ["serial_peripherals"])
+[PASS] and no buzzer at all is not warned about, because that is a legitimate build (warnings: ["serial_peripherals"])
+[PASS] the port row counts the receiver and the GPS, and does not count the buzzer (counted 2 with a buzzer also fitted)
+[PASS] and it states the board's own port figure together with the fact that it is a class-typical guess (message: 2 fitted parts need a serial port (ExpressLRS 2.4 GHz, Long-range GPS + compass, tall mast). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.)
+[PASS] and it states no headroom, no spare-port count, and no port figure without its provenance (values carries ["serial_peripherals", "peripherals", "reasons", "fc", "uart_provenance", "uart_low", "uart_high"]; forbidden keys present: none)
+[PASS] an analog VTX is counted — SmartAudio or Tramp control rides a UART (3 fitted with the analog VTX against 2 without)
+[PASS] a digital VTX is counted too — its OSD and telemetry link is a UART (3 fitted with the digital VTX against 2 without)
+[PASS] and the VTX is named in the row, not merely added to its total (peripherals: ["ExpressLRS 2.4 GHz", "Long-range GPS + compass, tall mast", "400 mW analog (20x20)"])
+[PASS] the analog VTX's reason and the digital VTX's reason are not the same sentence (analog: { "receiver": "the link from the transmitter", "gps": "position over a UART; its compass rides I²C and costs no port", "vtx": "channel and power control over SmartAudio or Tramp" } / digital: { "receiver": "the link from the transmitter", "gps": "position over a UART; its compass rides I²C and costs no port", "vtx": "the OSD and telemetry link of a digital system" })
+[PASS] a DShot ESC costs no serial port, because telemetry returns on the signal wire (counted 2 on a build whose only serial parts are the receiver and the GPS)
+[PASS] an ESC that does not speak DShot wants a telemetry port, and it is counted (counted 3 with a Multishot ESC against 2 with the DShot one)
+[PASS] and even then the board's figure is stated as a class-typical guess, never as this board's (message: 3 fitted parts need a serial port (ExpressLRS 2.4 GHz, Long-range GPS + compass, tall mast, 45A 4-in-1 (30.5x30.5)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 3 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.)
+[PASS] every ESC in the catalog today publishes a DShot protocol, so the no-port row is real (14 entries carry a protocol; not DShot or unpublished: none)
+[PASS] every control warning carries the values it was computed from (3 warnings, empty values on none)
+[start] config sheet
+[time] config sheet | 5.1
+[suite] config sheet
+[PASS] the ports section pastes the ports sentence whole, with its provenance attached (
+3 fitted parts need a serial port (ExpressLRS 2.4 GHz, Micr)
+[PASS] the sheet pastes FailsafeSettings' stage-2 sentence whole (Stage 2 failsafe: Land — descend under power — your setting for this build.)
+[PASS] the sheet pastes RateSettings' max-rate sentence whole (Max rate: 400 deg/s at full stick — your figure for this aircraft.)
+[PASS] the sheet pastes the sim-versus-real statement whole (The sim flies 800 deg/s at full stick. This aircraft is set to 400, so at full deflection your quad will roll slower than anything you practise here. 800 deg/s is the sim's number, not your aircraft's — do not read the sim's stick feel as yours.)
+[PASS] the sheet pastes the expo sentence whole, admission included (Expo: 0.35 on roll, pitch and yaw. Lothal's stick is linear and this figure is not applied to it: it is carried for the sheet you will type into your radio, and the sim does not fly it.)
+[PASS] the sheet pastes the modes sentence whole (Lothal flies two modes — ANGLE and ACRO — and switches between them with a key. Betaflight has many more, and which mode sits on which switch is a radio setup Lothal does not model and cannot check: nothing here is simulated as a switch.)
+[PASS] the sheet pastes the motor-order refusal whole (Lothal cannot tell you your ESC's motor order — that is how )
+[PASS] the sheet pastes the arming preamble whole (A flight controller refuses to arm for a long list of reason)
+[PASS] every arming line reaches the sheet, each still ending in the disclaimer (15 lines, 0 missing)
+[PASS] every arming line on the sheet still ends with "Lothal cannot see the live flag" (15 of 15)
+[PASS] a class-typical port figure reaches the sheet labelled class-typical (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A)
+[PASS] a typed port figure reads as the builder's own and drops the class-typical label (2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). Y)
+[PASS] the two sheets differ, so the provenance is not lost by being off-screen (differ)
+[PASS] an untouched failsafe reads on the sheet as Betaflight's default, not Lothal's advice (Stage 2 failsafe: Drop — cut the motors. That is Betaflight's own default, quoted as Betaflight's and not as Lothal's advice about what yours should do — choose it here.)
+[PASS] an untouched rate reads on the sheet as the sim's number, labelled as the sim's (Max rate: 800 deg/s at full stick. That is the rate the sim flies, not a reading from your build — set yours here.)
+[PASS] an unpublished port count reaches the sheet as "not published", never as a figure (unpublished)
+[PASS] no verdict is printed when there is no figure behind it (silent)
+[PASS] the derived roll gains are on the sheet (P 6.4058 D 0.0741)
+[PASS] the tune ships with the boundary that it is not a Betaflight tune (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has fil)
+[PASS] the boundary says the ratios between axes are the confident part (These gains come out of Lothal's own loop, not Betaflight's — Betaflight has filters and feedforward this model does not have. Treat them as a starting point with roughly the right ratio between the axes, not as numbers to type and trust.)
+[PASS] the sheet recommends no filter setting and says that is deliberate (Nothing here recommends a filter setting — no gyro or D-term)
+[PASS] every motor's direction on the sheet is the one the mixer flies (missing [])
+[PASS] choosing props-in changes the sheet, so the map is read and not hardcoded (differ)
+[PASS] the sheet's body is identical run to run, so it can be a pre-registration (identical)
+[PASS] two sheets a day apart differ on the dated line and nowhere else (1 lines differ: ["Written: 2026-09-21. Project schema 1.5."])
+[PASS] the date is a line of its own, so a body change cannot hide behind it (# Config sheet — Bench quad
+
+Written: 2026-09-21. Project schema 1.5.
+
+Lothal ha)
+[PASS] the body carries no date at all, so it is the same document every run (# Config sheet — Bench quad
+
+Lothal has not run any of these settings. This is a)
+[PASS] emitting a sheet writes nothing back into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] every BuildWarning on the build reaches the sheet, at the severity it already has (11 warnings, missing [])
+[PASS] each warning's severity is named on the sheet rather than compressed to a score (11 of 11)
+[PASS] the sheet carries no aggregate config score (none)
+[PASS] the sheet states in its own voice that Lothal has not run these settings (Lothal has not run any of these settings. This is a list to work through with a )
+[PASS] the drone's name is on the sheet, so two sheets on a bench are told apart (# Config sheet — Bench quad
+
+Lothal has not run any of these)
+[PASS] writing lands the same text the sheet returns (wrote=true, 7292 bytes)
+[PASS] a path that cannot be written returns false rather than crashing the room (returned true)
+[PASS] the default path is dated and named, and survives a name with punctuation in it (user://sheets/2026-09-21-5____v2.md)
+[PASS] the preview is the sheet itself, not a second wording of it (7311 against 7311 characters)
+[PASS] rendering the preview writes nothing into the drone's config block ({ "motor_spin": "props_in", "max_rate_deg_s": 400.0 } against { "motor_spin": "props_in", "max_rate_deg_s": 400.0 })
+[PASS] pressing Export asks for a sheet rather than writing one itself (asked=true)
+[PASS] a sheet that landed names where it went, and one that did not says so (Wrote user://sheets/2026-09-21-Bench_quad.md / COULD NOT WRITE user://sheets/2026-09-21-Bench_quad.md)
+[start] camera mount
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] _init (res://src/lab/lab_screen.gd:564)
+       [4] _init (res://src/ui/room_host.gd:143)
+       [5] _init (res://src/ui/design_app.gd:64)
+       [6] _the_gap_is_a_labelled_guess_per_drone (res://tests/test_camera_mount.gd:129)
+       [7] run (res://tests/test_camera_mount.gd:35)
+       [8] _run_suite (res://tests/run_tests.gd:248)
+       [9] _init (res://tests/run_tests.gd:49)
+       [10] _run_suite (res://tests/run_tests.gd:519)
+       [11] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Invalid new child index: 12.
+   at: move_child (scene/main/node.cpp:526)
+   GDScript backtrace (most recent call first):
+       [0] _sync_rows (res://src/ui/config_motors_panel.gd:173)
+       [1] render (res://src/ui/config_motors_panel.gd:108)
+       [2] _on_selection_changed (res://src/lab/lab_screen.gd:1000)
+       [3] end_render_batch (res://src/lab/lab_screen.gd:928)
+       [4] apply_project (res://src/ui/design_app.gd:805)
+       [5] _the_gap_is_a_labelled_guess_per_drone (res://tests/test_camera_mount.gd:146)
+       [6] run (res://tests/test_camera_mount.gd:35)
+       [7] _run_suite (res://tests/run_tests.gd:248)
+       [8] _init (res://tests/run_tests.gd:49)
+       [9] _run_suite (res://tests/run_tests.gd:519)
+       [10] run (res://tests/test_sim_drone_model.gd:169)
+[time] camera mount | 15.4
+[suite] camera mount
+[PASS] the micro camera's cheek has triangles to check (208 triangles)
+[PASS] and they close into an outward solid whose volume is the camera's side minus the screw hole (ok true, 907.4135 mm³ vs 907.4135 mm³ (N 24, r 1.200), reasons [])
+[PASS] printed at 40°, the cheek stands as tall as the tipped camera (l·sin θ + h·cos θ), and level it is h (40°: 28.2999 vs 28.2999 mm; 0°: 21.0000 vs 21 mm)
+[PASS] 0.25 mm more clearance takes 0.25 mm off the cheek, in the solid, and opens the screw hole's radius by 0.25 mm (cheek −0.2500 mm, hole radius +0.2500 mm)
+[PASS] swapping the micro camera for the nano changes the cheek: 19 → 14 mm long, and 2.5 mm thicker each side (lengths 19.000 / 14.000 mm, cheeks 2.300 / 4.800 mm)
+[PASS] a 26 mm camera in the 24 mm guessed gap is refused, naming the part, the camera and both widths (camera_mount: cam_fullsize_analog is 26.0 mm wide and the plate gap is 24.0 mm (guess), which leaves a -1.20 mm cheek (under 1.0 mm))
+[PASS] its export writes nothing; the 19 mm camera is accepted, and so is the 26 mm one in a 34 mm gap (write ok false; micro ok true; full in 34 mm ok true)
+[PASS] the plate gap is per drone: A 30 mm, B the 24 mm guess (said so on the row), A 30 mm again (A "Camera 19.0 × 19.0 × 21.0 mm (published). Plate gap 30.0 mm → 5.3 mm cheek each side. M2 screw at the box centre (guess). Printed at 25°, the Camera tilt shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two." | B "Camera 19.0 × 19.0 × 21.0 mm (published). Plate gap 24.0 mm (guess) → 2.3 mm cheek each side. M2 screw at the box centre (guess). Printed at 25°, the Camera tilt shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two." | A "Camera 19.0 × 19.0 × 21.0 mm (published). Plate gap 30.0 mm → 5.3 mm cheek each side. M2 screw at the box centre (guess). Printed at 25°, the Camera tilt shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two.")
+[PASS] a gap edited on the panel shows on the row, reaches the project and survives a round trip (note "Camera 19.0 × 19.0 × 21.0 mm (published). Plate gap 27.5 mm → 4.0 mm cheek each side. M2 screw at the box centre (guess). Printed at 25°, the Camera tilt shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two.", reloaded 27.50)
+[PASS] a camera mount adds no mass: the camera's 8 g is the camera as mounted, so the build is still 507.48 g (507.481 g with a camera mount set, 507.481 g without)
+[PASS] a build with a camera lists the camera mount; with no camera it lists none, and no error (with ["arm_guard", "camera_mount", "antenna_mount", "battery_pad"], without ["arm_guard", "antenna_mount", "battery_pad"])
+[start] arm strength
+[time] arm strength | 0.1
+[suite] arm strength
+[PASS] arm strength: a uniform arm breaks at sigma*b*t^2/(6L), from the material's own strength (F 203.64 N, stronger than 2 of 20, 'between the 3" Toothpick and the 3.5" Freestyle', want 203.64 N)
+[PASS] arm strength: a thicker arm rates above a thinner one, by (t1/t0)^2 and in rank (thin F 203.64 N, stronger than 2 of 20, 'between the 3" Toothpick and the 3.5" Freestyle' / thick F 458.18 N, stronger than 13 of 20, 'about as strong as the Nazgul Evoque F5 V3')
+[PASS] arm strength: a wider arm rates above a narrower one, linearly in b and in rank (narrow F 272.73 N, stronger than 5 of 20, 'about as strong as the 5" Freestyle' / wide F 454.55 N, stronger than 13 of 20, 'about as strong as the 6" Long Range')
+[PASS] arm strength: a weaker material lowers the rating, by the strength ratio and in rank (carbon F 318.18 N, stronger than 7 of 20, 'about as strong as the 4" Freestyle' / nylon F 25.45 N, stronger than 0 of 20, 'weaker than all (24% of the 2.5" Micro Whoop)')
+[PASS] arm strength: a necked arm breaks at its neck, not its root (plain F 454.55 N, stronger than 13 of 20, 'about as strong as the 6" Long Range' / necked F 272.73 N, stronger than 5 of 20, 'about as strong as the 5" Freestyle' at s=0.0550, want 272.73 N)
+[PASS] arm strength: the strength figure's tier comes from materials.json (carbon characteristic, PA12 engineering) (carbon characteristic / nylon engineering)
+[PASS] arm strength: the reference table is ordered weakest first (20 references)
+[PASS] arm strength: every plate frame in the catalog is a reference, and the moulded whoop is not (20 references, 20 plate frames)
+[PASS] arm strength: a tie ranks the same whichever order it arrives in (["frame_5in_freestyle", "frame_5in_freestyle_twin"] / ["frame_5in_freestyle", "frame_5in_freestyle_twin"])
+[PASS] arm strength: each catalog frame rates as itself, stronger than exactly the frames below it (none)
+[PASS] arm strength: an arm far from every reference says which two it falls between (F 203.64 N, stronger than 2 of 20, 'between the 3" Toothpick and the 3.5" Freestyle')
+[PASS] arm strength: a 110 mm arm is cleanly a 5" and compares against the 5" frames (5", 7 members of 7)
+[PASS] arm strength: an arm between two classes is not forced into one — it compares against all frames (clean=false class='' members=20)
+[PASS] arm strength: an arm much weaker than every 5" frame raises the CHARACTERISTIC note, on the Arms row (arms / arm weaker than every 5" frame / This arm breaks under a lower tip force than every 5" frame in the catalog (25 N against the 5" Race's 233 N). A ranking, not a crash prediction.)
+[PASS] arm strength: a typical 5" arm raises no strength note (fired: )
+[PASS] arm strength: the weakest 5" frame is not flagged as weaker than itself (fired: )
+[PASS] arm strength: the Arms page names the nearest frame and the rank, with the strength's tier (about as strong as the 5" Freestyle / stronger than 5 of 20 frames  (characteristic))
+[PASS] arm strength: the break load is quoted in newtons and as a weight, with the strength's tier (273 N ≈ 28 kg, at root  (characteristic))
+[PASS] arm strength: the page footnote says impact is not modelled, gives no fall height, and stays on the dock ('Strength ranks arms under one steady load at the motor. Impact energy is not modelled, so this gives no fall height and does not say an arm survives a crash. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where unpublished); a moulded frame has no plate arm to rank.' / dock 'Strength ranks arms under one steady load at the motor. Impact energy is not modelled, so this gives no fall height and does not say an arm survives a crash. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where unpublished); a moulded frame has no plate arm to rank.')
+[start] design build sheet
+[time] design build sheet | 1.9
+[suite] design build sheet
+[PASS] the menu entry is live ()
+[PASS] the default file name is '<project> build sheet.md' (Untitled build sheet.md)
+[PASS] writing produces a file ()
+[PASS] a bad path degrades to false ()
+[PASS] the header names project, class, date and version ()
+[PASS] the Weight line is the readout's text (- Weight: 507.5 g)
+[PASS] Thrust : weight equals its Build method (8.13 : 1)
+[PASS] Hover equals its Build method (33.0 %)
+[PASS] Flight (est.) equals its Build method (9.0 min)
+[PASS] Top speed (est.) equals its Build method (108 km/h)
+[PASS] the current cap is the limiting component's ()
+[PASS] no row is derived by subtraction ()
+[PASS] the parts table's total is the Weight readout (**507.5 g**)
+[PASS] the printed rows sum to the Weight readout (print rounding only) (507.50 vs 507.48)
+[PASS] the rows' exact masses sum to all_up_weight_g (display rounding of the readout) (507.4807 vs 507.4807)
+[PASS] the rows include the split harness rows and no 'other' bucket on the default build (["motor + propeller", "frame", "battery", "flight controller", "esc", "camera", "vtx", "antenna", "receiver", "wiring", "connector", "capacitor", "sundries"])
+[PASS] each fitted part's mass is its catalog mass times its count ()
+[PASS] Source values are only catalog/custom/est. ()
+[PASS] the connector row names the harness's connector ()
+[PASS] the default strap is shown as unchosen inside the sundries row ()
+[PASS] mutation: a sheet without the connector row no longer sums to the Weight (504.481 vs 507.481)
+[PASS] the warnings listed are Build.warnings() exactly (13 vs 13)
+[PASS] a custom part's source reads 'custom' ()
+[PASS] a catalog part's source is not 'custom' ()
+[PASS] an unedited frame says so ()
+[PASS] the harness lines are the Harness's own ()
+[PASS] an edited frame reports its mass delta and flown mass ({ "ok": true, "reason": "" } { "part_id": "frame_5in_freestyle", "mass_g": 109.946334908472, "arm_mm": 110.0, "published_mass_g": 110.0, "drawn_delta_g": -0.05366509152786, "specs": { "plate_thickness_mm": 2.0 } })
+[start] arm count 3d
+[time] arm count 3d | 0.0
+[suite] arm count 3d
+[PASS] ClassModelFit: quad GLB matches the quad geometry ()
+[PASS] ClassModelFit: quad GLB does NOT match a hex (count) ()
+[PASS] ClassModelFit: quad GLB does NOT match a stretched quad (angles) ()
+[PASS] ClassModelFit: a six-motor layout matches the hex, at another radius ()
+[PASS] quad keeps its class GLB ()
+[PASS] the real five_inch GLB's motor nodes match the quad geometry and not a hex ([(-0.077782, 0.0, -0.077782), (0.077782, 0.0, -0.077782), (-0.077782, 0.0, 0.077782), (0.077782, 0.0, 0.077782)])
+[PASS] 6 arms: GLB hidden, procedural frame drawn ()
+[PASS] 6 arms: 6 motors, 6 props, 6 pads (6 6 6)
+[PASS] 6 arms: pads sit at geometry positions ()
+[PASS] 6 arms: 6 arm bars radiate from the centre (6)
+[PASS] 6 arms: props take rates for every motor ()
+[PASS] 8 arms: GLB hidden, procedural frame drawn ()
+[PASS] 8 arms: 8 motors, 8 props, 8 pads (8 8 8)
+[PASS] 8 arms: pads sit at geometry positions ()
+[PASS] 8 arms: 8 arm bars radiate from the centre (8)
+[PASS] 8 arms: props take rates for every motor ()
+[start] flight controls
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+ERROR: Condition "!is_inside_tree()" is true.
+   at: release_focus (scene/gui/control.cpp:3022)
+   GDScript backtrace (most recent call first):
+       [0] run (res://tests/test_flight_controls.gd:60)
+       [1] _run_suite (res://tests/run_tests.gd:551)
+       [2] _init (res://tests/run_tests.gd:49)
+       [3] _run_suite (res://tests/run_tests.gd:519)
+       [4] run (res://tests/test_sim_drone_model.gd:169)
+[time] flight controls | 11.5
+[suite] flight controls
+[PASS] the Sim builds a flight controls strip ()
+[PASS] the strip covers pause, reset, respawn, view, mode, turtle, listener, record, weather (["pause", "reset", "respawn", "view", "mode", "turtle", "listener", "record", "weather"])
+[PASS] the old keys stay on their actions (C view, L listener, R record, Space mode) ()
+[PASS] no two actions share a key ()
+[PASS] button 'pause' changes state (before false after true)
+[PASS] button 'pause' makes the same change as its key (button true key true)
+[PASS] button 'reset' changes state (before (25.0, 7.5, -4.0) after (18.0, 2.5, -7.0))
+[PASS] button 'reset' makes the same change as its key (button (18.0, 2.5, -7.0) key (18.0, 2.5, -7.0))
+[PASS] button 'respawn' changes state (before (25.0, 7.5, -4.0) after (18.0, 2.5, -7.0))
+[PASS] button 'respawn' makes the same change as its key (button (18.0, 2.5, -7.0) key (18.0, 2.5, -7.0))
+[PASS] button 'view' changes state (before [true, false] after [true, true])
+[PASS] button 'view' makes the same change as its key (button [true, true] key [true, true])
+[PASS] button 'mode' changes state (before false after true)
+[PASS] button 'mode' makes the same change as its key (button true key true)
+[PASS] button 'turtle' changes state (before false after true)
+[PASS] button 'turtle' makes the same change as its key (button true key true)
+[PASS] button 'listener' changes state (before 0 after 1)
+[PASS] button 'listener' makes the same change as its key (button 1 key 1)
+[PASS] button 'record' changes state (before false after true)
+[PASS] button 'record' makes the same change as its key (button true key true)
+[PASS] button 'weather' changes state (before false after true)
+[PASS] button 'weather' makes the same change as its key (button true key true)
+[start] propulsion page
+[time] propulsion page | 1.7
+[suite] propulsion page
+[PASS] propulsion figures: peak each is Build.peak_thrust / 4, in grams (845.9 vs 845.9)
+[PASS] propulsion figures: the reference pack reaches less than the catalogue figure (846 g vs catalogue 1450 g)
+[PASS] propulsion figures: the throttle ceiling is the weakest link's, named ({ "fraction": 0.98227957959247, "limiter": "motors" } / { "fraction": 0.79490378708092, "limiter": "pack" })
+[PASS] propulsion figures: the thrust curve runs 0 to the throttle ceiling (21 points, last (0.98228, 845.926))
+[PASS] propulsion figures: the curve's highest point is the row's peak (curve 845.9, peak 845.9)
+[PASS] propulsion figures: the catalogue point is the motor's published test ({ "grams": 1450.0, "volts": 14.8, "prop": "5x4.3x3" })
+[PASS] propulsion figures: hover each is a quarter of the all-up weight (126.9)
+[PASS] propulsion figures: hover rpm is rpm_at_throttle(hover throttle) (9133)
+[PASS] propulsion figures: guard mass is four rings from PropGuard.mass_kg (66.98 vs 4 × 16.74)
+[PASS] propulsion figures: no guard adds 0 g and 0 roll inertia ()
+[PASS] propulsion figures: guard roll inertia is the with/without I_ZZ difference (0.3239 vs 0.3239)
+[PASS] propulsion figures: the guard's tip gap is PropGuard.tip_clearance_mm (5.50 vs 5.50)
+[PASS] propulsion rows: Motors reads '<g> max each on this pack' ('846 g max each on this pack' want '846 g max each on this pack')
+[PASS] propulsion rows: a fitted guard reads its added mass and roll inertia ('+67 g · roll inertia +32%' want '+67 g · roll inertia +32%')
+[PASS] page numbers: Motors shows this pack's peak and the throttle ceiling ([["Max each, this pack", "846 g"], ["Throttle ceiling", "98% · motors"]] want [["Max each, this pack", "846 g"], ["Throttle ceiling", "98% · motors"]])
+[PASS] page numbers: Propellers shows hover throttle and hover rpm ([["Hover throttle", "33%"], ["Hover rpm", "9133 rpm"]] want [["Hover throttle", "33%"], ["Hover rpm", "9133 rpm"]])
+[PASS] page numbers: Prop guards shows added mass and roll inertia when fitted ([["Added mass", "+67 g"], ["Roll inertia", "+32%"]] want [["Added mass", "+67 g"], ["Roll inertia", "+32%"]])
+[PASS] page numbers: with no guard fitted the page says so, no invented figure ([["Added mass", "none fitted"], ["Roll inertia", "—"]])
+[PASS] propulsion drawing: the thrust chart plots PropulsionFigures' curve ()
+[PASS] propulsion drawing: the marked peak is the row's grams, at its throttle ((0.98228, 845.926))
+[PASS] propulsion drawing: hover line and throttle ceiling are the build's (hover 126.9, ceiling { "fraction": 0.98227957959247, "limiter": "motors" })
+[PASS] propulsion drawing: the catalogue figure is labelled as its test, not this pack (catalogue 1450 g · 5x4.3x3 at 14.8 V test)
+[PASS] propulsion drawing: the catalogue caption is clear of every gridline (label [P: (66.0, 83.39286), S: (213.0, 17.0)] crossed at [])
+[PASS] propulsion drawing: the prop drawing is the Prop sheet's document, 3 blades ()
+[PASS] propulsion drawing: the guard ring is drawn at the spec's radii (69.0 / 72.0)
+[PASS] propulsion drawing: the marked tip gap is PropulsionFigures' (5.50)
+[PASS] propulsion drawing: no guard fitted draws the bare disc, no ring ()
+[PASS] propulsion rows: each page names its drawing and which part of the sheet ([{ "panels": ["Motor"], "diagram": "thrust", "sheet": "motor" }, { "panels": ["Prop"], "diagram": "prop", "sheet": "prop" }, { "panels": ["Prop"], "diagram": "guard", "sheet": "guard" }, { "panels": ["Motor"], "diagram": "mount", "sheet": "mount" }])
+[PASS] motor sheet: on a dock page the whole-build warning list stays hidden (build has 10 warnings, list shown false)
+[PASS] prop sheet: the Propellers page shows the blade rows and the designer door, no guard, no note ({ "rows": true, "design": true, "blade_note": false, "guard": false, "guard_note": false })
+[PASS] prop sheet: the Prop guards page shows the guard selector and export alone ({ "rows": false, "design": false, "blade_note": false, "guard": true, "guard_note": false })
+[PASS] prop sheet: the guard page is titled for the guard, not the prop (PROP GUARD)
+[PASS] prop sheet: with no dock sheet set, every block is there as before ({ "rows": true, "design": true, "blade_note": true, "guard": true, "guard_note": true })
+
+ALL 1020 TESTS PASSED
+[runner] run_tests.gd reached the end of _init(); exiting 0
+WARNING: 6 RIDs of type "Canvas" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 760 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: 2605 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 142 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketSmallE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 6 RID allocations of type 'N16RendererViewport8ViewportE' were leaked at exit.
+ERROR: 2 RID allocations of type 'N26RendererEnvironmentStorage11EnvironmentE' were leaked at exit.
+ERROR: 68 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 8 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 109 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 29 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 87 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+ERROR: 2 RID allocations of type 'N17RendererSceneCull8ScenarioE' were leaked at exit.
+ERROR: 2 RID allocations of type 'N17RendererSceneCull6CameraE' were leaked at exit.
+ERROR: 356 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

@@ -1,0 +1,4 @@
+mcp
+mcp e2e
+motor pickers
+custom motors
