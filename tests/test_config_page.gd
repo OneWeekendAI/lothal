@@ -64,6 +64,9 @@ static func run() -> Array:
 	out.append(_rates_drawing_reads_both_rates())
 	out.append(_sheet_drawing_reads_the_sheet_settings(build))
 	out.append(_motors_panel_warnings_stay_hidden_after_render())
+	for n in [4, 6, 8, 12]:
+		out.append(_motors_panel_rows_follow_geometry_order(n))
+	out.append(_motors_panel_rows_follow_geometry_order_after_shrink())
 	out.append(_failsafe_panel_prose_hides_the_teaching_half(build))
 	out.append(_ports_panel_says_what_its_box_means_on_the_dock())
 	return out
@@ -434,6 +437,49 @@ static func _motors_panel_warnings_stay_hidden_after_render() -> TestResult:
 	panel.free()
 	return TestResult.new("config panels: a hidden warning list stays hidden when an unflyable map renders",
 		text == "", text)
+
+
+static func _panel_row_labels(panel: ConfigMotorsPanel) -> Array:
+	## Row texts in child order, from the first row label to just before the refusal text.
+	var kids := panel._rows_root.get_children()
+	var out: Array = []
+	var started := false
+	for k in kids:
+		if k == panel._refusal:
+			break
+		if started or (k is Label and panel._rows.values().has(k)):
+			started = true
+			out.append(String((k as Label).text).split(" ")[0])
+	return out
+
+
+static func _motors_panel_rows_follow_geometry_order(n: int) -> TestResult:
+	var build := TestArmCountHold.build_with_arms(n)
+	var panel := ConfigMotorsPanel.new()
+	panel.render(build)
+	var got := _panel_row_labels(panel)
+	var want: Array = []
+	for name in build.geometry.names:
+		want.append(String(name))
+	var ok := got == want and want.size() == n
+	var shown := "%s vs %s" % [got, want]
+	panel.free()
+	return TestResult.new("config panels: a %d-motor build's rows sit in geometry order before the refusal text" % n, ok, shown)
+
+
+static func _motors_panel_rows_follow_geometry_order_after_shrink() -> TestResult:
+	var panel := ConfigMotorsPanel.new()
+	panel.render(TestArmCountHold.build_with_arms(12))
+	var small := TestArmCountHold.build_with_arms(6)
+	panel.render(small)
+	var got := _panel_row_labels(panel)
+	var want: Array = []
+	for name in small.geometry.names:
+		want.append(String(name))
+	var ok := got == want
+	var shown := "%s vs %s" % [got, want]
+	panel.free()
+	return TestResult.new("config panels: 12 motors then 6 leaves six rows, in order", ok, shown)
 
 
 static func _failsafe_panel_prose_hides_the_teaching_half(build: Build) -> TestResult:
