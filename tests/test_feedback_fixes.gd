@@ -13,6 +13,8 @@ static func run() -> Array:
 	var saved_path := DroneClass.custom_file()
 	var sections := {}
 	sections["esc"] = _esc_follows_motors()
+	sections["arm wording"] = _arm_wording()
+	sections["class id"] = _class_id_names()
 	for k in sections:
 		r.append_array(sections[k])
 		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
@@ -110,4 +112,74 @@ static func _esc_follows_motors() -> Array:
 			var esc_part := PartsCatalog.load_with_custom(path).get_part(String(res["result"]["project"]["decisions"]["parts"]["esc"]))
 			chans = int(esc_part.get("specs", {}).get("channels", 0))
 		r.append(TestResult.new("MCP create_project heavy_lift_x4 arm_count %d: %d motors, ESC has %d channels" % [n, cnt, chans], ok and cnt == n and chans >= n, str(res.get("error", ""))))
+	return r
+
+
+# ---------------------------------------------------------------------------
+# #2 implausible_arm names the real motor count. Mutation: restore the literal "four-motor X" -> red for 6 and 8.
+# ---------------------------------------------------------------------------
+
+static func _arm_wording() -> Array:
+	var r: Array = []
+	var path := _fresh("arm")
+	for case in [[4, false, 4], [6, false, 6], [3, false, 3], [4, true, 8], [8, false, 8]]:
+		var n: int = case[0]
+		var motors: int = case[2]
+		var made := Ops.run("create_class", _ctx(path), {"name": "Arm %d %s" % [n, case[1]], "arm_count": n, "coaxial": case[1], "arm_mm": 600.0,
+			"max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+		var wp := DroneClass.starting_project(String(made["class_id"]), "w")
+		var missing: Array = []
+		var b := wp.to_build(PartsCatalog.load_with_custom(path), missing)
+		if b == null:
+			r.append(TestResult.new("%d arms: build exists" % n, false, "%s %s" % [missing, wp.parts.get("esc")]))
+			continue
+		var msg := ""
+		for w in b.warnings():
+			if w.id == &"implausible_arm":
+				msg = w.message
+		r.append(TestResult.new("%d motors: the 600 mm arm warning says %d-motor and never 'four-motor' unless it is four" % [motors, motors],
+			("%d-motor" % motors) in msg and (motors == 4 or not ("four-motor" in msg)) and int(w_values(b, &"implausible_arm").get("motors", -1)) == motors, msg.left(140)))
+	return r
+
+
+static func w_values(b: Build, id: StringName) -> Dictionary:
+	for w in b.warnings():
+		if w.id == id:
+			return w.values
+	return {}
+
+
+# ---------------------------------------------------------------------------
+# #7 class_id is canonical, drone_class is the same argument, everywhere. Mutation: drop the aliases entry of any op.
+# ---------------------------------------------------------------------------
+
+static func _class_id_names() -> Array:
+	var r: Array = []
+	var path := _fresh("ids")
+	var made := Ops.run("create_class", _ctx(path), {"name": "Alias Hex", "arm_count": 6})
+	var id := String(made["class_id"])
+	var core := McpCore.new(DIR + "/ids_builds", path)
+	for key in ["class_id", "drone_class"]:
+		var reply: Dictionary = JSON.parse_string(JSON.stringify(core.handle({"id": 1, "tool": "create_project", "args": {"name": "P %s" % key, key: id}})))
+		var ok: bool = reply.get("ok", false)
+		r.append(TestResult.new("create_project accepts %s and makes the class's project" % key,
+			ok and reply["result"]["project"]["drone_class"] == id, str(reply.get("error", ""))))
+		var project_id := String(reply["result"]["id"]) if ok else ""
+		var rev := String(reply["result"]["revision"]) if ok else ""
+		var set_reply: Dictionary = JSON.parse_string(JSON.stringify(core.handle({"id": 2, "tool": "run_operation", "args": {"name": "set_drone_class", "project": project_id, "revision": rev, "args": {key: "heavy_lift_x8"}}})))
+		r.append(TestResult.new("set_drone_class accepts %s" % key, bool(set_reply.get("ok", false)), str(set_reply.get("error", ""))))
+		for op in ["update_class", "duplicate_class"]:
+			var args := {key: id}
+			if op == "update_class":
+				args["arm_mm"] = 160.0
+			var res := Ops.run(op, _ctx(path), args)
+			r.append(TestResult.new("%s accepts %s" % [op, key], bool(res.get("ok", false)), str(res)))
+	var both := Ops.run("update_class", _ctx(path), {"class_id": id, "drone_class": "five_inch"})
+	r.append(TestResult.new("two different values for the same argument are refused, not guessed", not bool(both["ok"]) and "same argument" in String(both["error"]), str(both)))
+	var same := Ops.run("update_class", _ctx(path), {"class_id": id, "drone_class": id})
+	r.append(TestResult.new("the same value under both names is fine", bool(same["ok"]), str(same)))
+	var gone := Ops.run("delete_class", _ctx(path), {"drone_class": id})
+	r.append(TestResult.new("delete_class accepts drone_class", bool(gone["ok"]), str(gone)))
+	var def := Ops.get_def("set_drone_class")
+	r.append(TestResult.new("the schema names class_id as the canonical argument (documented)", (def["args"] as Dictionary).has("class_id") and "canonical" in String(def["args"]["class_id"]["description"]), ""))
 	return r

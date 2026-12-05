@@ -26,8 +26,9 @@ static func register() -> void:
 		"args": {}, "apply": OpsProject._open_project, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "create_project", "area": "project", "kind": "store",
 		"description": "Create a project, optionally from a drone class, with part overrides and/or an arm count (e.g. 6 for a hex).",
-		"args": {"name": _a("string", "project name"), "drone_class": _a("string", "a drone class id"),
+		"args": {"name": _a("string", "project name"), "class_id": _a("string", "a drone class id (canonical name; `drone_class` is accepted as the same argument)"),
 			"parts": _a("object", "category -> part_id overrides"), "arm_count": _a("number", "whole number of arms, at least 1")},
+		"aliases": {"drone_class": "class_id"},
 		"apply": OpsProject._create_project, "parity": {"fixture": "empty", "args": {"name": "Parity Hex", "arm_count": 6}}})
 	Ops.register({"name": "rename_project", "area": "project", "kind": "project", "target": "project", "history": "keep",
 		"description": "Rename a project.", "args": {"name": _a("string", "the new name", true)},
@@ -118,12 +119,12 @@ static func _get_results(ctx: OpCtx, _args: Dictionary) -> Dictionary:
 
 static func _create_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var name := String(args.get("name", "")).strip_edges()
-	var class_id := String(args.get("drone_class", ""))
+	var class_id := String(args.get("class_id", ""))
 	ProjectLibrary.ensure_dir()
 	var project: Project
 	if class_id != "":
 		if not DroneClass.is_available(class_id):
-			return _fail("unknown drone_class \"%s\". Known: %s" % [class_id, ", ".join(DroneClass.ids())])
+			return _fail("unknown class_id \"%s\". Known: %s" % [class_id, ", ".join(DroneClass.ids())])
 		project = DroneClass.starting_project(class_id, name)
 	else:
 		project = ProjectLibrary.starting_project(name)
