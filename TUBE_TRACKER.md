@@ -7,7 +7,7 @@
 - [x] Inspector arm row (never "0 x 0.0"), provenance field, confidence (PartFacts.arm_rows / frame_provenance / part_confidence)
 - [x] Class/frame record carries arm_model (CustomClasses.spec_from arg arm_section); mass_basis user->yours read-migrated (basis_of); legacy frames infer provenance
   - NOT done (T3): UI form + MCP args for arm_section; class_editor UI
-- [ ] Full suite green
+- [x] Full suite green: PASS 12887 FAIL 0 (8 status files all 0)
 
 ## T2 joints, hub, bending, strength
 - [ ] joints (root + mid; rigid/clamp/fold/custom; mass, compliance, rated moment)
