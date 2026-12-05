@@ -180,14 +180,14 @@ static func _reopen() -> Array:
 	# What the builder typed is what comes back, by value (not just "the same as before the reopen").
 	for i in ids.size():
 		var spec: Dictionary = specs[i]
-		var b := _build_of(path, String(ids[i]))
+		var built := _build_of(path, String(ids[i]))
 		var frame := PartsCatalog.load_with_custom(path).get_part("%s_frame" % ids[i])
 		var fs: Dictionary = frame.get("specs", {})
 		var coax := bool(spec.get("coaxial", false))
 		var angles_ok := (not spec.has("arm_angles_deg")) or JSON.stringify(fs.get("arm_angles_deg", [])) == JSON.stringify(spec["arm_angles_deg"])
 		var mass_ok := (not spec.has("mass_g")) or is_equal_approx(float(frame.get("mass_g", 0.0)), float(spec["mass_g"]))
 		r.append(TestResult.new("%s: reopened it is the layout that was typed (%d arms%s, arm %s mm, angles, mass)" % [spec["name"], spec["arm_count"], ", coaxial" if coax else "", spec["arm_mm"]],
-			b != null and b.geometry.count == int(spec["arm_count"]) and b.motor_count() == int(spec["arm_count"]) * (2 if coax else 1)
+			built != null and built.geometry.count == int(spec["arm_count"]) and built.motor_count() == int(spec["arm_count"]) * (2 if coax else 1)
 			and is_equal_approx(float(fs.get("arm_mm", 0.0)), float(spec["arm_mm"])) and angles_ok and mass_ok
 			and String(DroneClass.by_id(String(ids[i])).get("name", "")) == String(spec["name"]), str(fs)))
 	for id in ids:
