@@ -40,6 +40,7 @@ signal motor_spin_edited(value: String)
 var _chooser: OptionButton
 var _rows: Dictionary = {}   # motor name -> Label
 var _rows_root: VBoxContainer
+var _first_row_index := 0   # where the rows begin in _rows_root: just after the chooser's separator
 var _refusal: Label
 var _warnings: WarningList
 var _updating := false
@@ -82,6 +83,7 @@ func _init() -> void:
 	root.add_child(HSeparator.new())
 
 	_rows_root = root
+	_first_row_index = root.get_child_count()
 	for motor_name in MotorLayout.MOTOR_NAMES:
 		var row := Label.new()
 		row.text = "%s —" % motor_name
@@ -164,7 +166,7 @@ func _sync_rows(names: Array) -> void:
 			_rows_root.remove_child(gone)
 			gone.queue_free()
 			_rows.erase(existing)
-	var slot := _refusal.get_index()
+	var slot := _first_row_index
 	for motor_name in names:
 		if not _rows.has(motor_name):
 			var row := Label.new()
