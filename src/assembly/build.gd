@@ -3631,6 +3631,7 @@ func warnings() -> Array[BuildWarning]:
 	out.append_array(_flight_quality())
 	out.append_array(_prop_unloading())
 	out.append_array(_vibration_character())
+	out.append_array(_tube_strength())
 
 	# What this build's frame is, where its numbers came from, and the one place Lothal knows it is
 	# wrong. Its own file because the bounds each need a paragraph of justification and this
@@ -3724,6 +3725,58 @@ func throttle_at_rpm(target_rpm: float) -> float:
 		else:
 			high = mid
 	return (low + high) * 0.5
+
+
+## TUBE ARM STRENGTH (tube-arm T3): TubeBeam.strength's rows as build warnings. The load is one arm's share of the peak static
+## thrust (every motor at its best), applied at the tip. The safety factor is the material's strength over M c / I at the root and
+## at each joint, with the material's tier. A joint with no rated moment says "not checked": never "fine". The strength is the
+## TENSILE strength standing in for flexural, because no source gives a tube's flexural strength; the sentence says so.
+## Warn, never block: a factor under 1 is LIMITING (a pin on the arm), anything else is a note.
+func _tube_strength() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	if not TubeBeam.applies(frame):
+		return out
+	var model: Dictionary = frame["arm_model"]
+	var arm_force_n := float(peak_thrust()["thrust_n"]) / float(maxi(geometry.count, 1))
+	var rows := TubeBeam.strength(model, FrameMaterials.load_default(), arm_force_n)
+	var parts: Array[String] = []
+	var worst := INF
+	var worst_where := ""
+	var tier := ""
+	for row in rows:
+		var kind := "tube"
+		var at := float(row["station_mm"])
+		for j in ArmJoint.joints_of(model):
+			if absf(float(j["station_mm"]) - at) < 1.0e-9:
+				kind = String(j["kind"])
+		var text := "%s (%s) " % [row["where"], kind]
+		if bool(row["strength_known"]):
+			text += "safety factor %.1f (%s)" % [float(row["safety_factor"]), row["tier"]]
+			tier = String(row["tier"])
+			if float(row["safety_factor"]) < worst:
+				worst = float(row["safety_factor"])
+				worst_where = String(row["where"])
+		else:
+			text += "tube strength not known"
+		if kind in [ArmJoint.KIND_CLAMP, ArmJoint.KIND_FOLD, ArmJoint.KIND_CUSTOM]:
+			if String(row["rated"]) == "checked":
+				text += ", joint %.1f x its rated moment" % float(row["rated_factor"])
+				if float(row["rated_factor"]) < worst:
+					worst = float(row["rated_factor"])
+					worst_where = "%s joint" % row["where"]
+			else:
+				text += ", joint slip/yield not checked (no rated moment given)"
+		parts.append(text)
+	var values := {"rows": rows, "arm_force_n": arm_force_n, "min_safety_factor": worst if worst < INF else 0.0,
+		"weakest": worst_where, "tier": tier, "tensile_based": true}
+	out.append(BuildWarning.characteristic(&"tube_arm_strength",
+		"Tube arm strength at %.0f N on one arm (peak thrust): %s. TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction." % [
+			arm_force_n, "; ".join(PackedStringArray(parts))], values))
+	if worst < 1.0:
+		out.append(BuildWarning.limiting(&"tube_arm_overstress",
+			"The tube arm's %s is loaded past its limit at peak thrust: safety factor %.2f (tier %s). Tensile-based, so a rough ranking; the build is not blocked." % [
+				worst_where, worst, tier], values))
+	return out
 
 
 ## Where this airframe rings, and where in the throttle range its own harmonics drive it.

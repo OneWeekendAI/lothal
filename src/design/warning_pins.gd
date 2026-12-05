@@ -98,6 +98,8 @@ const TABLE := {
 	&"hole_to_edge": {"tag": "Hole near edge", "readout": ""},
 	&"cut_corner_tighter_than_bit": {"tag": "Corners too sharp", "readout": ""},
 	&"arm_weaker_than_class": {"tag": "Weak arm", "readout": ""},
+	&"tube_arm_strength": {"tag": "Tube arm strength", "readout": ""},
+	&"tube_arm_overstress": {"tag": "Tube arm overloaded", "num": "%.1f x safety", "of": "min_safety_factor", "readout": ""},
 	&"cut_gap_narrower_than_bit": {"tag": "Gap below bit", "readout": ""},
 	&"no_strap_slots": {"tag": "No strap slots", "readout": ""},
 	&"strap_slot_narrow": {"tag": "Strap slot narrow", "num": "%.0f mm", "of": "slot_mm", "readout": ""},
