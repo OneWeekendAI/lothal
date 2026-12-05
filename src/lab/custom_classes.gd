@@ -71,6 +71,16 @@ static func defaults_for_prop(prop_in: float) -> Dictionary:
 		"motor_mount": String(specs.get("motor_mount", "16x16")), "stack_mount": String(specs.get("stack_mount", "30.5x30.5"))}
 
 
+## The size fields a class made FROM `base_id` starts with: the base's own frame figures (its arm, biggest prop and
+## mounts), not the 5 inch defaults. {} when the base has no frame. DEFAULTS ONLY, typed over freely.
+static func base_defaults(base_id: String) -> Dictionary:
+	var specs: Dictionary = base_frame(base_id).get("specs", {})
+	if specs.is_empty():
+		return {}
+	return {"max_prop_inches": float(specs.get("max_prop_inches", 5.0)), "arm_mm": float(specs.get("arm_mm", 110.0)),
+		"motor_mount": String(specs.get("motor_mount", "16x16")), "stack_mount": String(specs.get("stack_mount", "30.5x30.5"))}
+
+
 ## The seed frame record of a built-in class ({} when unknown).
 static func base_frame(base_id: String) -> Dictionary:
 	var seed_frame := String((DroneClass.by_id(base_id).get("seed", {}) as Dictionary).get("frame", ""))
@@ -82,8 +92,13 @@ static func base_frame(base_id: String) -> Dictionary:
 ## use, source, user_mass_g (-1 = derive it), plus `frame_id` carried from the previous record.
 static func spec_from(args: Dictionary, previous: Dictionary = {}) -> Dictionary:
 	var lay: Dictionary = previous.get("layout", {})
-	var prop_in := float(args.get("max_prop_inches", previous.get("max_prop_inches", 5.0)))
+	# A NEW class made from a named base inherits that base's size fields (the heavy base is not a 5 inch); an edit keeps
+	# what the class already has.
+	var from_base: Dictionary = base_defaults(String(args["base_class"])) if previous.is_empty() and args.has("base_class") else {}
+	var prop_in := float(args.get("max_prop_inches", previous.get("max_prop_inches", from_base.get("max_prop_inches", 5.0))))
 	var defaults := defaults_for_prop(prop_in)
+	defaults.merge(from_base, true)
+	defaults["base_class"] = String(args.get("base_class", defaults["base_class"]))
 	var user_mass := -1.0
 	if args.has("mass_g"):
 		user_mass = float(args["mass_g"])
