@@ -85,7 +85,8 @@ static func _fresh_build(ds: DesignSpace) -> Build:
 static func _capacitor(ds: DesignSpace) -> Array:
 	var out: Array = []
 	var b0 := _fresh_build(ds)
-	var default_cap := ds._catalog.get_part(String(Harness.defaults(b0)[Harness.CAPACITOR]))
+	# The can the baseline build actually carries: a heavy class seeds its fitted harness (HarnessFit, 63 V), not the table default.
+	var default_cap := b0.harness.capacitor_row(b0)
 	var auw0 := b0.all_up_weight_g()
 
 	# A refused form first: zero capacitance is no capacitor, and nothing is saved.
@@ -118,12 +119,15 @@ static func _capacitor(ds: DesignSpace) -> Array:
 		and float(rec.get("mass_g", 0)) == 120.0 and _near(float(sp.get("esr_ohm", 0)), 0.03) and float(sp.get("diameter_mm", 0)) == 25.0, str(rec)))
 	out.append(_t("the Design Space catalogue picks the saved capacitor up", not ds._catalog.get_part(id).is_empty()))
 
-	ds.session.set_harness_overrides({Harness.CAPACITOR: id})
+	# Keep the project's fitted wire and plug (a heavy class seeds them): only the capacitor changes.
+	var fitted: Dictionary = ds.session.harness_overrides.duplicate(true)
+	fitted[Harness.CAPACITOR] = id
+	ds.session.set_harness_overrides(fitted)
 	var b := _fresh_build(ds)
 	var row := b.harness.capacitor_row(b)
 	out.append(_t("fitted on the X8: the harness reads 4700 uF / 10 V", float((row.get("specs", {}) as Dictionary).get("capacitance_uf", 0)) == 4700.0 and float((row.get("specs", {}) as Dictionary).get("voltage_v", 0)) == 10.0))
 	out.append(_t("fitted on the X8: the capacitor weighs the typed 120 g", _near(b.harness.capacitor_mass_g(b), 120.0)))
-	out.append(_t("fitted on the X8: the aircraft is heavier by 120 g less the default can",
+	out.append(_t("fitted on the X8: the aircraft is heavier by 120 g less the can it replaces",
 		_near(b.all_up_weight_g() - auw0, 120.0 - float(default_cap.get("mass_g", 0.0)), 1e-6), "%s vs %s" % [b.all_up_weight_g() - auw0, 120.0 - float(default_cap.get("mass_g", 0.0))]))
 	var cells := int(float((b.battery["specs"] as Dictionary)["cells"]))
 	var chem := String((b.battery["specs"] as Dictionary).get("chemistry", "LiPo"))
