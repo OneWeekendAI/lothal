@@ -177,13 +177,19 @@ static func _tube_frame_mass(spec: Dictionary) -> Dictionary:
 	var note := "%s g derived from geometry: %d arms x (tube %s g + joint %s g) + %d motor mounts x %s g + 2 hub plates %s g. " % [
 		_g(mass), n, _g(snappedf(tube_g, 0.1)), _g(JOINT_G), motors, _g(MOUNT_G), _g(snappedf(plates_g, 0.1))]
 	note += "Tube = %s g/cm3 x pi/4 x (OD %s^2 - ID %s^2) mm x arm %s mm; plates = 2 x %s g/cm3 x %s mm x pi x (%s x arm)^2. " % [
-		_g(TUBE_RHO_G_CM3), _g(TUBE_OD_MM), _g(id_mm), _g(arm), _g(TUBE_RHO_G_CM3), _g(PLATE_MM), _g(HUB_RADIUS_FRACTION)]
-	note += "Density %s g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). " % _g(TUBE_RHO_G_CM3)
+		_g2(TUBE_RHO_G_CM3), _g(TUBE_OD_MM), _g(id_mm), _g(arm), _g2(TUBE_RHO_G_CM3), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
+	note += "Density %s g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). " % _g2(TUBE_RHO_G_CM3)
 	note += "Tube OD %s mm and wall %s mm ESTIMATED from the Sirin client spec (no published heavy arm tube). " % [_g(TUBE_OD_MM), _g(TUBE_WALL_MM)]
 	note += "Joint %s g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount %s g per motor, plate %s mm and hub radius %s x arm ESTIMATED. " % [
-		_g(JOINT_G), _g(MOUNT_G), _g(PLATE_MM), _g(HUB_RADIUS_FRACTION)]
+		_g(JOINT_G), _g(MOUNT_G), _g(PLATE_MM), _g2(HUB_RADIUS_FRACTION)]
 	note += "Excludes landing gear, payload mounts, harness, electronics and fold hardware"
 	return {"mass_g": mass, "basis": "derived", "note": note}
+
+
+## Two decimals, trailing zeros trimmed (1.54, 0.22): the tube density and hub fraction would read 1.5 and 0.2 with _g.
+static func _g2(x: float) -> String:
+	var t := "%.2f" % x
+	return t.trim_suffix("0").trim_suffix(".0") if "." in t else t
 
 
 static func _g(x: float) -> String:
