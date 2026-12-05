@@ -17,6 +17,7 @@ static func run() -> Array:
 	sections["class id"] = _class_id_names()
 	sections["mass"] = _derived_mass()
 	sections["harness"] = _heavy_harness()
+	sections["budget"] = _fc_budget()
 	for k in sections:
 		r.append_array(sections[k])
 		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
@@ -270,4 +271,42 @@ static func _heavy_harness() -> Array:
 	var reply: Dictionary = JSON.parse_string(JSON.stringify(core.handle({"id": 1, "tool": "create_project", "args": {"name": "H6", "class_id": "heavy_lift_x4", "arm_count": 6}})))
 	var proj_dict: Dictionary = reply.get("result", {}).get("project", {})
 	r.append(TestResult.new("create_project class heavy_lift_x4 arm_count 6 carries a fitted harness", bool(reply.get("ok", false)) and ((proj_dict.get("decisions", {}) as Dictionary).get("harness", {}) as Dictionary).has("capacitor_id"), str(reply.get("error", proj_dict.keys()))))
+	return r
+
+
+# ---------------------------------------------------------------------------
+# #6 the FC share of the electronics budget is the class's, not a fixed 8 g. Mutation: make fc_budget_g() return
+# FC_BUDGET_MASS_G and the heavy classes say "Cube Orange is 76 g against 8 g" again.
+# ---------------------------------------------------------------------------
+
+static func _budget_warning(b: Build) -> Dictionary:
+	for w in b.warnings():
+		if w.id == &"fc_mass_budget":
+			return w.values
+	return {}
+
+
+static func _fc_budget() -> Array:
+	var r: Array = []
+	_fresh("budget")
+	var catalog := PartsCatalog.load_default()
+	var cube := catalog.get_part("fc_heavy_cube_orange")
+	var cube_g := float(cube["mass_g"])
+	for id in ["heavy_lift_x4", "heavy_lift_x8"]:
+		var b := DroneClass.starting_project(id, "b").to_build(catalog)
+		r.append(TestResult.new("%s seeds the Cube Orange (%.0f g) and says nothing about the electronics budget" % [id, cube_g],
+			float(b.fc["mass_g"]) == cube_g and _budget_warning(b).is_empty(), str(_budget_warning(b))))
+		# A board heavier than the class's own is still described, against the class's figure (the Cube's catalogue mass).
+		b.fc = b.fc.duplicate(true)
+		b.fc["mass_g"] = cube_g + 30.0
+		var over := _budget_warning(b)
+		r.append(TestResult.new("%s: a board 30 g over the class's own is described as 30 g over a %.0f g share" % [id, cube_g],
+			not over.is_empty() and is_equal_approx(float(over["excess_g"]), 30.0) and is_equal_approx(float(over["budget_mass_g"]), cube_g), str(over)))
+	# A 5 inch with the same Cube still warns against the 5 inch 8 g (the budget follows the class, it is not removed).
+	var small := DroneClass.starting_project("five_inch", "s")
+	small.parts["flight_controller"] = "fc_heavy_cube_orange"
+	var sb := small.to_build(catalog)
+	var sw := _budget_warning(sb)
+	r.append(TestResult.new("a 5 inch carrying the Cube is still %.0f g over the 8 g share" % (cube_g - 8.0), not sw.is_empty() and is_equal_approx(float(sw["budget_mass_g"]), 8.0), str(sw)))
+	# The aircraft's mass is not touched: the heavy seed weighs what it did (carve and lump both grow).
 	return r

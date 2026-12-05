@@ -108,6 +108,23 @@ const FC_BUDGET_MASS_G := 8.0
 ## the whole reason the ESC stopped being a constant.
 const ESC_BUDGET_MASS_G := 12.0
 
+## The flight controller share the CLASS budgets, for the "heavier than budgeted" description only (fc_mass_budget): the
+## mass of the board the class seeds (DroneClass seed.flight_controller, a catalogue figure), never below the 5 inch
+## FC_BUDGET_MASS_G. A heavy class budgets its own Cube Orange (76 g), so the Cube is not "68 g over" on a 24 kg
+## aircraft; a lump-and-carve budget gives the same aircraft mass either way (total = lump - carved + parts, and a
+## class's lump grows by what its carve grows), so this moves a message and no physics. Only the FC has a budget message.
+static var _class_fc_cache := {}
+
+
+func fc_budget_g() -> float:
+	if class_id == "":
+		return FC_BUDGET_MASS_G
+	if not _class_fc_cache.has(class_id):
+		var seeded_id := String((DroneClass.by_id(class_id).get("seed", {}) as Dictionary).get("flight_controller", ""))
+		var seeded := PartsCatalog.load_default().get_part(seeded_id) if seeded_id != "" else {}
+		_class_fc_cache[class_id] = maxf(FC_BUDGET_MASS_G, float(seeded.get("mass_g", 0.0)))
+	return float(_class_fc_cache[class_id])
+
 ## Kept as the sum of the two, because several places still speak of "the stack" as one object —
 ## it is still one object on the aircraft, bolted through one pattern.
 const STACK_MASS_G := FC_BUDGET_MASS_G + ESC_BUDGET_MASS_G
@@ -3567,13 +3584,14 @@ func warnings() -> Array[BuildWarning]:
 	# budgeted share is a position on a continuum. Nothing binds, nothing refuses — the aircraft is
 	# simply heavier, and every number on the panel already says so. LIMITING would claim something
 	# caps this build when nothing does, which is the failure the severity scale exists to prevent.
-	if fc_mass_g() > FC_BUDGET_MASS_G:
+	var fc_budget := fc_budget_g()
+	if fc_mass_g() > fc_budget:
 		out.append(BuildWarning.characteristic(&"fc_mass_budget",
 			"%s is %.0f g against the %.0f g the electronics budget allots — the aircraft carries the extra %.0f g." % [
-				fc.get("name", "The flight controller"), fc_mass_g(), FC_BUDGET_MASS_G,
-				fc_mass_g() - FC_BUDGET_MASS_G],
-			{"board_mass_g": fc_mass_g(), "budget_mass_g": FC_BUDGET_MASS_G,
-				"excess_g": fc_mass_g() - FC_BUDGET_MASS_G}))
+				fc.get("name", "The flight controller"), fc_mass_g(), fc_budget,
+				fc_mass_g() - fc_budget],
+			{"board_mass_g": fc_mass_g(), "budget_mass_g": fc_budget,
+				"excess_g": fc_mass_g() - fc_budget}))
 
 	# Thrust-to-weight is a bench number at nominal voltage (see max_total_thrust_n). On a
 	# high-resistance pack the thrust actually reachable is far below it, which would
