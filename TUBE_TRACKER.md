@@ -10,10 +10,13 @@
 - [x] Full suite green: PASS 12887 FAIL 0 (8 status files all 0)
 
 ## T2 joints, hub, bending, strength
-- [ ] joints (root + mid; rigid/clamp/fold/custom; mass, compliance, rated moment)
-- [ ] hub (plates + standoffs + clamp seats)
-- [ ] bending: beam integral + sum compliance*(L-x)^2, Rayleigh with lumped masses; unknown compliance -> ROOT_FIXITY guess labelled CHARACTERISTIC
-- [ ] strength M*c/I at root and joints; >400 mm tube gives resonance not implausible_arm
+- [x] joints: ArmJoint (root + mid; rigid/clamp/fold_hinge/custom; mass_g, compliance, rated_moment_nm); joint mass in frame mass (replaces JOINT_G) and weighed at its station in Build.mass_parts
+  - Only sourced joint mass: FlyingTech 25 mm fold hinge 86 g (re-opened). HobbyKing 7.8 g clamp returned 403 -> left open; RCDrone not tied to OD.
+- [x] hub: ArmHub derived mass (plates + standoffs + clamp seats); typed mass = "yours"; missing parts named
+- [x] bending: TubeBeam beam integral + sum c(L-x)^2, Rayleigh with mid-joint lumped masses, unknown compliance -> 0.85 guess, CHARACTERISTIC; weakest-tier output; feeds VibrationModel/frame_resonance/hover_on_resonance; no implausible_arm over 400 mm for tube arms
+- [x] strength: TubeBeam.strength rows (M c/I, safety factor + tier, rated moment or "not checked")
+  - NOT done: strength is an API only, no build warning/pin yet; no UI/MCP (T3); tensile strength stands in for flexural
+- [x] Full suite: PASS 12908 FAIL 0, 8 status files; test_tube_beam mutants M1-M7 each fail it
 
 ## T3 3D + MCP + UI parity
 - [ ] 3D cylinder at true OD, sleeves, hub
