@@ -11,7 +11,7 @@ extends RefCounted
 ##  - the prop's authored blade removed (generated chord): the thrust-at-46 V and 54 V checks.
 ##  - motor rm_ohm back to 0.040: the rpm-within-3-percent check.
 ##  - (blade-torque, 2026-12-04) bemt.rs TURBULENT_RE raised above every heavy section (the old global polar): the 3 percent rpm check, the 15 percent Alta X check, both hover windows and the X8 pin.
-##  - frame mass_g 9300 -> 12000: the dry-AUW window.
+##  - frame mass_g 7120 -> 12000: the dry-AUW window (and the 5600 + 1520 frame check).
 ##  - Build.COAXIAL_LOWER_ROTOR_THRUST 0.75 -> 0.70: the X8 pin (the X4 must not have moved it).
 ##  - the class model swapped for the X8's GLB: the model checks.
 
@@ -162,10 +162,11 @@ static func run() -> Array:
 	out.append(TestResult.new("heavy lift x4: lumped k_t is exactly four whole rotors (rotor-equivalents / 4 = 1) (the 18 percent coaxial loss is not applied)",
 		is_equal_approx(b.lumped_k_t(), b.k_t * b.thrust_rotor_equivalents() / 4.0) and is_equal_approx(b.lumped_k_t(), b.k_t), "%s vs k_t %s" % [str(b.lumped_k_t()), str(b.k_t)]))
 	var dry := b.all_up_weight_g() / 1000.0
-	out.append(TestResult.new("heavy lift x4: dry AUW (no payload) is 21-24 kg (X8 seed 22.4 kg less its four lower motors and eight ESCs, plus the integrated ESCs)",
-		dry > 21.0 and dry < 24.0, "%.2f kg" % dry))
-	out.append(TestResult.new("heavy lift x4: the frame is the X8's 9700 g less four 100 g mounts",
-		is_equal_approx(float(b.frame["mass_g"]), 9300.0) and is_equal_approx(float(catalog.get_part("heavy_lift_frame_x8_1200")["mass_g"]), 9700.0), str(b.frame["mass_g"])))
+	# Re-pinned 2026-12-05 (frame audit): the frame lost the research's 2.2 kg margin (9300 -> 7120 g), so the old 22.45 kg dry is 20.27 kg.
+	out.append(TestResult.new("heavy lift x4: dry AUW (no payload) is 19.5-21.5 kg (X8 seed 22.4 kg less its four lower motors and eight ESCs, plus the integrated ESCs, less the 2.18 kg the frame audit removed)",
+		dry > 19.5 and dry < 21.5, "%.2f kg" % dry))
+	out.append(TestResult.new("heavy lift x4: the frame is 5600 g (6.0 kg research frame less four 100 g mounts) plus the published 1520 g Alta X Cargo gear; the X8 record is untouched at 9700 g",
+		is_equal_approx(float(b.frame["mass_g"]), 5600.0 + 1520.0) and is_equal_approx(float(catalog.get_part("heavy_lift_frame_x8_1200")["mass_g"]), 9700.0), str(b.frame["mass_g"])))
 
 	# --- 2. X8 G2 + MFP 30x11 flat out ---------------------------------------------------------------------------------
 	var f46 := _flat_out_kg(b, 46.0)

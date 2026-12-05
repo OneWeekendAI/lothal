@@ -15,6 +15,7 @@ static func run() -> Array:
 	sections["esc"] = _esc_follows_motors()
 	sections["arm wording"] = _arm_wording()
 	sections["class id"] = _class_id_names()
+	sections["mass"] = _derived_mass()
 	for k in sections:
 		r.append_array(sections[k])
 		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
@@ -182,4 +183,41 @@ static func _class_id_names() -> Array:
 	r.append(TestResult.new("delete_class accepts drone_class", bool(gone["ok"]), str(gone)))
 	var def := Ops.get_def("set_drone_class")
 	r.append(TestResult.new("the schema names class_id as the canonical argument (documented)", (def["args"] as Dictionary).has("class_id") and "canonical" in String(def["args"]["class_id"]["description"]), ""))
+	return r
+
+
+# ---------------------------------------------------------------------------
+# #3 a heavy custom class's derived frame mass comes from geometry, not from scaling the X4's frame. Expected values are
+# worked by hand below. Mutation: restore the old `base_mass * n / base_arms * arm / base_arm` line for heavy bases (or
+# change TUBE_OD_MM) and the hand-worked figures, the not-scaled and the note checks go red.
+# ---------------------------------------------------------------------------
+
+static func _derived_mass() -> Array:
+	var r: Array = []
+	var path := _fresh("mass")
+	# By hand, 6 arms, 800 mm, plain: lambda = 1.54 g/cm3 x pi/4 x (35^2 - 32^2) mm2 / 100 = 2.4311 g/cm; tube 80 cm = 194.49 g;
+	# joint 148 g; mounts 6 x 100 = 600 g; hub r = 0.22 x 80 cm = 17.6 cm, 2 plates x 1.54 x 0.6 cm x pi x 17.6^2 = 1798.5 g.
+	# Total 6 x (194.49 + 148) + 600 + 1798.5 = 4453.4 g.
+	var made := Ops.run("create_class", _ctx(path), {"name": "Mass Hex", "arm_count": 6, "arm_mm": 800.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+	var mass := float(made["mass_g"])
+	r.append(TestResult.new("derived 6 x 800 mm tube frame is 4453 g by hand (got %.1f)" % mass, absf(mass - 4453.4) < 1.0, str(made)))
+	# The old rule gave 9300 x 6/4 x 800/600 = 18600 g: not a frame, and four times this.
+	r.append(TestResult.new("the derived mass is nowhere near the old linear scaling (18600 g)", mass < 6000.0, "%.1f" % mass))
+	# Coaxial adds only motor mounts (100 g each), not a doubled frame: 6 arms coaxial = 600 g more.
+	var coax := Ops.run("create_class", _ctx(path), {"name": "Mass Coax", "arm_count": 6, "arm_mm": 800.0, "coaxial": true, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+	r.append(TestResult.new("coaxial adds six more motor mounts (600 g) and nothing else", absf(float(coax["mass_g"]) - mass - 600.0) < 0.2, "%.1f vs %.1f" % [coax["mass_g"], mass]))
+	# Physical scaling: the tube term is linear in arm, the plates quadratic. Doubling the arm must NOT double the mass.
+	var long_arm := Ops.run("create_class", _ctx(path), {"name": "Mass Long", "arm_count": 6, "arm_mm": 1600.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+	var long_mass := float(long_arm["mass_g"])
+	r.append(TestResult.new("doubling the arm gives tube x2 and plates x4, not x2 or x4 overall", long_mass > 2.0 * mass + 100.0 and long_mass < 4.0 * mass - 100.0,
+		"%.1f vs %.1f" % [long_mass, mass]))
+	var note := String(made["mass_note"])
+	var labelled := true
+	for word in ["PUBLISHED", "ESTIMATED", "pi/4", "OD 35", "Excludes landing gear"]:
+		labelled = labelled and word in note
+	r.append(TestResult.new("the note states the formula and labels each input", labelled and made["mass_basis"] == "derived", note))
+	# A typed mass is still the user's own number; a light (5 inch) base keeps its old rule (110 g x 6/4 x 220/110 = 330 g).
+	var typed := Ops.run("create_class", _ctx(path), {"name": "Mass Typed", "arm_count": 6, "arm_mm": 800.0, "base_class": "heavy_lift_x4", "mass_g": 3000.0})
+	var light := Ops.run("create_class", _ctx(path), {"name": "Mass Light", "arm_count": 6, "arm_mm": 220.0, "max_prop_inches": 5.0})
+	r.append(TestResult.new("a typed mass stays exact and a 5 inch base keeps its own rule (330 g)", is_equal_approx(float(typed["mass_g"]), 3000.0) and is_equal_approx(float(light["mass_g"]), 330.0), "%s %s" % [typed["mass_g"], light["mass_g"]]))
 	return r

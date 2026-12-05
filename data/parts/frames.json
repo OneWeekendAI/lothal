@@ -437,7 +437,7 @@
       "part_id": "heavy_lift_frame_x4_1200",
       "name": "Heavy Lift X4 1200 mm",
       "category": "frame",
-      "mass_g": 9300.0,
+      "mass_g": 7120.0,
       "specs": {
         "arm_mm": 600.0,
         "plate_thickness_mm": 6.0,
@@ -452,7 +452,7 @@
         "material": "carbon fibre tube arms, carbon plates",
         "size_class": "30-32\""
       },
-      "source": "ESTIMATED, class-typical civil heavy-lift X4 (one prop per arm, on top), not a specific product. Derived from the Heavy Lift X8 frame (heavy_lift_frame_x8_1200, 9700 g) by removing the four lower motor mounts: 9700 g - 4 x 100 g = 9300 g. The 100 g per motor mount (plate, clamp, fasteners) is ESTIMATED, no source found; the rest of the X8's budget (6.0 kg frame/arms/plates, 1.5 kg landing gear, 2.2 kg margin: landingpage/docs/lothal/heavy-lift-research.md section 5) is kept unchanged, so the tall landing gear and the central pod are folded into this mass exactly as they are on the X8. 600 mm arm (centre to motor) gives the 1200 mm wheelbase; 30 in props on a 4-arm X leave 1200/sqrt(2) - 762 = 86 mm between prop tips. plate_thickness_mm 6, arm_thickness_mm 12, motor_mount 50x50 (the X8 G2's 50x50 pattern is the sheet's mount, per the X8 frame) and stack_mount 30.5x30.5 are ESTIMATED as on the X8. motors_per_arm 1: one motor on top of each of four arm tips."
+      "source": "ESTIMATED, class-typical civil heavy-lift X4 (one prop per arm, on top), not a specific product. MASS 7120 g (audited 2026-12-05; was 9300 g) = 5600 g frame + 1520 g landing gear. 5600 g is the research budget (landingpage/docs/lothal/heavy-lift-research.md section 5, 6.0 kg frame, four arms and centre plates, itself scaled from the Alta X: ESTIMATED) less the four lower motor mounts of the X8 (4 x 100 g, ESTIMATED, no source). 1520 g is the PUBLISHED Freefly Alta X Cargo Landing Gear (https://store.freeflysystems.com/products/cargo-landing-gear: Weight in flight 3.35lbs/1.52kg), the nearest published heavy-lift gear, replacing the research's 1.5 kg no-source estimate; no separate gear part exists so it is folded into this mass, sitting on the arms/plates in the model so pitch and roll inertia are a little off. REMOVED from the old 9300 g: the research's 2.2 kg 'margin (mounts, gimbal plate, harness)', which is MTOW headroom for parts that exist on their own (payload mounts, harness, avionics) and is not frame. Cross-check: a geometry formula for four 600 mm tube arms (CustomClasses._tube_frame_mass) gives about 2.5 kg without fold hardware, fasteners or electronics tray, so 5600 g is not low; Sirin client spec frame excl. gear 4.0 kg for a 1600 mm hex (given figure, not verified). The X8 record (9700 g) still carries the 2.2 kg margin: OPEN. 600 mm arm (centre to motor) gives the 1200 mm wheelbase; 30 in props on a 4-arm X leave 1200/sqrt(2) - 762 = 86 mm between prop tips. plate_thickness_mm 6, arm_thickness_mm 12, motor_mount 50x50 (the X8 G2 sheet's pattern) and stack_mount 30.5x30.5 are ESTIMATED as on the X8. motors_per_arm 1: one motor on top of each of four arm tips."
     }
   ]
 }
