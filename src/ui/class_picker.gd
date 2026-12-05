@@ -76,6 +76,13 @@ var details_label: Label
 var parts_label: Label
 var warning_label: Label
 var choose_button: Button
+## Top-right: define a class of your own, and (on a custom class) change, copy or delete it.
+var custom_button: Button
+var edit_button: Button
+var duplicate_button: Button
+var delete_button: Button
+var status_label: Label
+var editor: ClassEditor
 var prev_button: Button
 var next_button: Button
 
@@ -149,7 +156,7 @@ func choose(class_id: String = "") -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or (editor != null and editor.visible):
 		return
 	if event.is_action_pressed("ui_left"):
 		step(-1)
@@ -235,9 +242,9 @@ func fitted_width_fraction(vp_size: Vector2) -> float:
 func size_row() -> Array:
 	var out: Array = []
 	var widest := 0.0
-	for entry in DroneClass.CLASSES:
+	for entry in DroneClass.all():
 		widest = maxf(widest, float(entry["wheelbase_mm"]))
-	for entry in DroneClass.CLASSES:
+	for entry in DroneClass.all():
 		out.append({"id": entry["id"], "diameter_px": SIZE_ROW_MAX_PX * float(entry["wheelbase_mm"]) / widest,
 			"current": entry["id"] == current_id})
 	return out
@@ -401,11 +408,18 @@ func _ensure_model(class_id: String) -> void:
 		return
 	var path := DroneClass.model_path(class_id)
 	var root: Node = null
-	if ResourceLoader.exists(path):
+	if DroneClass.is_custom(class_id):
+		# No GLB: drawn from the class's geometry (the same preview the editor shows).
+		var entry := DroneClass.by_id(class_id)
+		if not entry.is_empty():
+			var rec := CustomClasses.load_from(DroneClass.custom_file()).get_record(class_id)
+			var frame := CustomClasses.frame_record(CustomClasses.spec_from({}, rec), String(rec.get("frame_id", "")))
+			root = ClassPreview.node_for_entry(entry, frame)
+	elif ResourceLoader.exists(path):
 		var scene := load(path) as PackedScene
 		if scene != null:
 			root = scene.instantiate()
-	if root == null:
+	if root == null and not DroneClass.is_custom(class_id):
 		var doc := GLTFDocument.new()
 		var state := GLTFState.new()
 		if doc.append_from_file(path, state) == OK:
@@ -565,6 +579,7 @@ func _build_layout() -> void:
 	dot_gap.custom_minimum_size = Vector2(0, 8)
 	dot_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(dot_gap)
+	_build_custom_controls()
 	_size_row = Control.new()
 	_size_row.name = "SizeRow"
 	_size_row.custom_minimum_size = Vector2(0, SIZE_ROW_MAX_PX + 4.0)
@@ -584,18 +599,24 @@ func _refresh_text() -> void:
 	prev_button.disabled = index <= 0
 	next_button.disabled = index >= order.size() - 1
 	_size_row.queue_redraw()
+	var is_custom := DroneClass.is_custom(current_id)
+	for b in [edit_button, duplicate_button, delete_button]:
+		(b as Button).visible = is_custom
+	status_label.text = ""
 
 	var parts := DroneClass.parts_for(current_id)
+	# A custom class's frame is a custom part: read it through the catalog that carries the builder's parts.
+	var catalog := PartsCatalog.load_with_custom(DroneClass.custom_file()) if is_custom else _catalog
 	var names: Array[String] = []
 	for category in ["frame", "motor", "propeller", "battery", "guard"]:
-		var part := _catalog.get_part(String(parts.get(category, "")))
+		var part := catalog.get_part(String(parts.get(category, "")))
 		if not part.is_empty():
 			names.append(String(part["name"]))
 	parts_label.text = "Starts from: %s" % ", ".join(PackedStringArray(names))
 	# A seed that cannot be a working aircraft says so, in the screen's one accent colour.
 	var blocking := ""
 	var session := DesignSession.default_for_class(current_id)
-	var build := session.build(_catalog) if session != null else null
+	var build := session.build(catalog) if session != null else null
 	if build != null:
 		for warning in build.warnings():
 			if warning.severity == BuildWarning.Severity.IMPOSSIBLE:
@@ -657,3 +678,143 @@ func _button_box(fill: Color) -> StyleBoxFlat:
 	box.content_margin_left = 18
 	box.content_margin_right = 18
 	return box
+
+
+# ---------------------------------------------------------------------------
+# Custom classes
+# ---------------------------------------------------------------------------
+
+func _build_custom_controls() -> void:
+	custom_button = _top_button("CustomClass", "+ Custom class", 28.0)
+	custom_button.pressed.connect(func() -> void: open_editor(""))
+	var row := HBoxContainer.new()
+	row.name = "CustomRow"
+	row.anchor_left = 1.0
+	row.anchor_right = 1.0
+	row.offset_left = -300.0
+	row.offset_right = -32.0
+	row.offset_top = 68.0
+	row.offset_bottom = 102.0
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	edit_button = _row_button(row, "Edit", func() -> void: open_editor(current_id))
+	duplicate_button = _row_button(row, "Duplicate", func() -> void: duplicate_current())
+	delete_button = _row_button(row, "Delete", func() -> void: delete_current())
+	status_label = _centred_label(LothalTheme.FONT_SIZE_SMALL, INK_MUTED)
+	status_label.name = "Status"
+	status_label.anchor_left = 1.0
+	status_label.anchor_right = 1.0
+	status_label.offset_left = -420.0
+	status_label.offset_right = -32.0
+	status_label.offset_top = 108.0
+	status_label.offset_bottom = 130.0
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	status_label.text = ""
+	add_child(status_label)
+
+
+func _top_button(node_name: String, text: String, top: float) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.anchor_left = 1.0
+	b.anchor_right = 1.0
+	b.offset_left = -220.0
+	b.offset_right = -32.0
+	b.offset_top = top
+	b.offset_bottom = top + 32.0
+	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_BODY)
+	b.add_theme_color_override("font_color", INK_MUTED)
+	b.add_theme_color_override("font_hover_color", INK)
+	b.add_theme_color_override("font_pressed_color", INK)
+	add_child(b)
+	return b
+
+
+func _row_button(row: Control, text: String, handler: Callable) -> Button:
+	var b := Button.new()
+	b.name = text
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
+	b.add_theme_color_override("font_color", INK_MUTED)
+	b.add_theme_color_override("font_hover_color", INK)
+	b.pressed.connect(handler)
+	row.add_child(b)
+	return b
+
+
+## Opens the class editor: a new class when `id` is "", else that custom class. Returns the editor.
+func open_editor(id: String) -> ClassEditor:
+	if editor != null:
+		editor.queue_free()
+	editor = ClassEditor.new()
+	editor.saved.connect(_on_editor_saved)
+	editor.cancelled.connect(close_editor)
+	add_child(editor)
+	if id != "":
+		editor.load_class(id)
+	return editor
+
+
+func close_editor() -> void:
+	if editor != null:
+		editor.queue_free()
+		editor = null
+
+
+func _on_editor_saved(id: String) -> void:
+	close_editor()
+	_forget_model(id)
+	show_class(id)
+
+
+## Drops a class's cached model so the next show redraws it (an edit changed its geometry).
+func _forget_model(id: String) -> void:
+	if models.has(id):
+		(models[id] as Node).queue_free()
+		models.erase(id)
+	_radius.erase(id)
+	_preloaded_for = ""
+
+
+## Copies the custom class on show (through the duplicate_class op) and shows the copy.
+func duplicate_current() -> bool:
+	if not DroneClass.is_custom(current_id):
+		return false
+	var done := Ops.run("duplicate_class", _ops_ctx(), {"class_id": current_id})
+	if not bool(done["ok"]):
+		status_label.text = String(done.get("error", "not copied"))
+		return false
+	show_class(String(done["class_id"]))
+	status_label.text = "Copied."
+	return true
+
+
+## Moves the custom class on show to the parts trash (delete_class) and shows its neighbour.
+func delete_current() -> bool:
+	if not DroneClass.is_custom(current_id):
+		return false
+	var gone := current_id
+	var order := DroneClass.ids()
+	var neighbour := order[maxi(order.find(gone) - 1, 0)]
+	var done := Ops.run("delete_class", _ops_ctx(), {"class_id": gone})
+	if not bool(done["ok"]):
+		status_label.text = String(done.get("error", "not deleted"))
+		return false
+	_forget_model(gone)
+	show_class(neighbour)
+	status_label.text = "Moved to the trash. Projects that use it keep their frame."
+	return true
+
+
+func _ops_ctx() -> OpCtx:
+	return OpCtx.for_file("", ProjectLibrary.root, DroneClass.custom_file(), null, false)

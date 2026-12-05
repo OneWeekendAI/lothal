@@ -2242,6 +2242,8 @@ const AVIONICS_W := {
 ## its published flight time). Reaches the powertrain as constant power beside avionics, so a sagging pack
 ## draws more amps for it.
 const PAYLOAD_W_DEFAULT := {"small": 0.0, "mid": 0.0, "large": 0.0}
+## The drone class the project names (DroneClass id, "" when none). Read only by ClassPlausibility.
+var class_id := ""
 var payload_w := 0.0
 
 ## SR1.8. Capacity lost to cycling, fraction of rated (0 = a new pack). A FIELD, default 0, tagged ESTIMATED: no
@@ -3644,6 +3646,7 @@ func warnings() -> Array[BuildWarning]:
 
 	# Any number of arms is allowed; what an odd count, a bad layout or a dead motor does is said here.
 	out.append_array(ArmCountPlausibility.warnings_for(self))
+	out.append_array(ClassPlausibility.warnings_for(self))
 	return out
 
 

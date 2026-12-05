@@ -116,6 +116,9 @@ static func register() -> void:
 	_edit_def("frame_replicate_arm", "Repeat an arm around the origin (count defaults to the frame layout's arm count, else 4).",
 		{"plate": _a("integer", "arm plate index", true), "count": _a("integer", "arms in all")},
 		OpsFrame._replicate, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
+	_edit_def("frame_regenerate_layout", "Rebuild a drawn frame's arms, motors, centre plates and hardware from a generated layout and its parameters (the layout sliders). Identity and material stay; any hand drawing is replaced.",
+		{"layout": _a("string", "a layout id (list_frames: layouts)", true), "params": _a("object", "FrameLayouts parameters to override (arm_length_mm, arm_thickness_mm, plate_side_mm, ...); the rest keep their defaults")},
+		OpsFrame._regenerate, {"frame": "parity_frame", "layout": "hex_plus", "params": {"arm_length_mm": 140.0}})
 	_edit_def("frame_delete_plate", "Delete a plate (an arm's tip motor goes with it).",
 		{"plate": _a("integer", "plate index", true)}, OpsFrame._delete_plate, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
 
@@ -588,6 +591,21 @@ static func _plate_edit(ctx: OpCtx, args: Dictionary, what: String, edit: Callab
 			return _refused(what)
 		_hand_edited(doc)
 		return {"plate": index})
+
+
+static func _regenerate(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var layout_id := String(args["layout"])
+	var entry := FrameLayouts.template(layout_id)
+	if entry.is_empty():
+		return _fail("unknown layout \"%s\" (known: %s)" % [layout_id, ", ".join(FrameLayouts.ids())])
+	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
+		var given: Dictionary = args["params"] if args.get("params") is Dictionary else {}
+		var p := FrameLayouts.params(given)
+		if not given.has("material_id"):
+			p["material_id"] = doc.material_id
+		FrameLayouts.apply_layout(doc, entry, p)
+		doc.revision = "generated: %s" % layout_id
+		return {"layout": layout_id})
 
 
 static func _plate_role(ctx: OpCtx, args: Dictionary) -> Dictionary:

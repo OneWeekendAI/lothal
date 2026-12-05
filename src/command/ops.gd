@@ -47,6 +47,7 @@ static func _load_all() -> void:
 	OpsFrame.register()
 	OpsParts.register()
 	OpsCustom.register()
+	OpsClasses.register()
 	OpsField.register()
 	OpsExport.register()
 	OpsReads.register()
@@ -141,7 +142,10 @@ static func run(name: String, ctx: OpCtx, args: Dictionary = {}) -> Dictionary:
 	var problem := validate(d, args)
 	if problem != "":
 		return {"ok": false, "error": problem}
+	DroneClass.use_file(ctx.parts_path)   # custom classes live in the parts file; every op sees the file it was given
 	var out: Dictionary = (d["apply"] as Callable).call(ctx, args)
+	if d["kind"] == "store":
+		DroneClass.use_file(ctx.parts_path)   # a store op may have changed the file (a class restored from the trash)
 	if out.has("error"):
 		out["ok"] = false
 		return out

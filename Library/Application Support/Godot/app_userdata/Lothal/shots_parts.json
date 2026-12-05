@@ -1,0 +1,140 @@
+{
+  "classes": [
+    {
+      "arm_mm": 150.0,
+      "base_class": "five_inch",
+      "category": "class",
+      "frame_id": "custom_hex_5_inch_frame",
+      "layout": {
+        "arm_angles_deg": [],
+        "arm_count": 6.0,
+        "coaxial": false
+      },
+      "mass_basis": "derived",
+      "mass_g": 225.0,
+      "mass_note": "225 g derived: base frame 110 g x (6 arms / 4 arms) x (arm 150 mm / 110 mm)",
+      "max_prop_inches": 5.1,
+      "motor_mount": "16x16",
+      "name": "Hex 5 inch",
+      "part_id": "custom_hex_5_inch",
+      "source": "Entered in the custom class form",
+      "stack_mount": "30.5x30.5",
+      "use": "Redundant freestyle"
+    },
+    {
+      "arm_mm": 300.0,
+      "base_class": "mapper",
+      "category": "class",
+      "frame_id": "custom_coax_x4_frame",
+      "layout": {
+        "arm_angles_deg": [],
+        "arm_count": 4.0,
+        "coaxial": true
+      },
+      "mass_basis": "user",
+      "mass_g": 640.0,
+      "mass_note": "640 g: the mass you entered",
+      "max_prop_inches": 10.0,
+      "motor_mount": "16x16",
+      "name": "Coax X4",
+      "part_id": "custom_coax_x4",
+      "source": "Entered in the custom class form",
+      "stack_mount": "30.5x30.5",
+      "use": "Custom"
+    },
+    {
+      "arm_mm": 130.0,
+      "base_class": "four_inch",
+      "category": "class",
+      "frame_id": "custom_uneven_5_frame",
+      "layout": {
+        "arm_angles_deg": [
+          0.0,
+          70.0,
+          150.0,
+          210.0,
+          300.0
+        ],
+        "arm_count": 5,
+        "coaxial": false
+      },
+      "mass_basis": "derived",
+      "mass_g": 118.5,
+      "mass_note": "118.5 g derived: base frame 70 g x (5 arms / 4 arms) x (arm 130 mm / 96 mm)",
+      "max_prop_inches": 4.0,
+      "motor_mount": "12x12",
+      "name": "Uneven 5",
+      "part_id": "custom_uneven_5",
+      "source": "Entered in the custom class form",
+      "stack_mount": "20x20",
+      "use": "Custom"
+    }
+  ],
+  "frames": [
+    {
+      "catalog": {
+        "frame_type": "custom class",
+        "material": "carbon fibre",
+        "size_class": "5\""
+      },
+      "category": "frame",
+      "mass_g": 225.0,
+      "name": "Hex 5 inch frame",
+      "part_id": "custom_hex_5_inch_frame",
+      "source": "Custom class \"Hex 5 inch\": Entered in the custom class form. Mass 225 g derived: base frame 110 g x (6 arms / 4 arms) x (arm 150 mm / 110 mm).",
+      "specs": {
+        "arm_count": 6.0,
+        "arm_mm": 150.0,
+        "max_prop_inches": 5.1,
+        "motor_mount": "16x16",
+        "stack_mount": "30.5x30.5"
+      }
+    },
+    {
+      "catalog": {
+        "frame_type": "custom class",
+        "material": "carbon fibre",
+        "size_class": "10\""
+      },
+      "category": "frame",
+      "mass_g": 640.0,
+      "name": "Coax X4 frame",
+      "part_id": "custom_coax_x4_frame",
+      "source": "Custom class \"Coax X4\": Entered in the custom class form. Mass 640 g: the mass you entered.",
+      "specs": {
+        "arm_mm": 300.0,
+        "max_prop_inches": 10.0,
+        "motor_mount": "16x16",
+        "motors_per_arm": 2.0,
+        "stack_mount": "30.5x30.5"
+      }
+    },
+    {
+      "catalog": {
+        "frame_type": "custom class",
+        "material": "carbon fibre",
+        "size_class": "4\""
+      },
+      "category": "frame",
+      "mass_g": 118.5,
+      "name": "Uneven 5 frame",
+      "part_id": "custom_uneven_5_frame",
+      "source": "Custom class \"Uneven 5\": Entered in the custom class form. Mass 118.5 g derived: base frame 70 g x (5 arms / 4 arms) x (arm 130 mm / 96 mm).",
+      "specs": {
+        "arm_angles_deg": [
+          0.0,
+          70.0,
+          150.0,
+          210.0,
+          300.0
+        ],
+        "arm_count": 5.0,
+        "arm_mm": 130.0,
+        "max_prop_inches": 4.0,
+        "motor_mount": "12x12",
+        "stack_mount": "20x20"
+      }
+    }
+  ],
+  "schema": 4
+}

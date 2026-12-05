@@ -1,0 +1,13 @@
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+ERROR: Can't create shader cache folder, no shader caching will happen: user://
+   at: RendererCompositorRD (servers/rendering/renderer_rd/renderer_compositor_rd.cpp:345)
+
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/picker_hex.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/picker_coax.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/picker_builtin.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/editor_new.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/editor_octo.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/editor_hex.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/editor_uneven.png
+saved /Users/ritwiksingh/Desktop/OneWeekendAI/lothal/.claude/worktrees/custom-class/shots/editor_uneven_coax.png

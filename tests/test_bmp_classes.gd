@@ -268,7 +268,7 @@ static func _battery(id: String, catalog: PartsCatalog) -> Array:
 	var before := ds.session.readouts(catalog)
 	var v := ds.choose("battery", alt) if alt != "" else {"ok": false}
 	var after := ds.session.readouts(catalog)
-	var want_auw := "%.1f g" % float(after.get("auw_g", NAN))
+	var want_auw := DesignSpace.format_readout("auw_g", after)
 	out.append(_t(p + "swap applies and the readouts are finite and change",
 		bool(v["ok"]) and _finite(after) and not _same(before, after) and (ds.value_labels["auw_g"] as Label).text == want_auw,
 		"alt=%s %s" % [alt, str(v.get("reason", ""))]))

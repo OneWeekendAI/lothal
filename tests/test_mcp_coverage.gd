@@ -63,6 +63,7 @@ const BANNED := [
 		"allow": ["src/course/", "src/ui/room_host.gd"]},   # the libraries themselves; RoomHost's startup migration + absorption (not a user edit)
 	{"pat": "\\bworlds\\.(put|import_from|ensure_presets)\\(", "what": "writing the worlds folder", "allow": ["src/world/", "src/ui/field_system.gd"]},   # the room seeds presets when its folder is empty (setup)
 	{"pat": "\\blibrary\\.remove\\(", "what": "deleting a recorded flight log", "allow": ["src/sim/flight_log_library.gd"]},
+	{"pat": "FrameLayouts\\.apply_layout\\(", "what": "regenerating a frame from its layout (the layout sliders)", "allow": ["src/airframe/"]},   # FrameLayouts.build uses it; the sliders go through frame_regenerate_layout
 	{"pat": "PartsTrash\\.(restore|delete_forever|empty)\\(", "what": "restoring or forgetting trashed custom parts", "allow": ["src/lab/parts_trash.gd"]},
 ]
 const EXCLUDED_DIRS := ["src/command/", "src/mcp/"]
@@ -96,6 +97,9 @@ static func run() -> Array:
 	r.append(TestResult.new("coverage scanner: ignores comments and string literals", quiet.is_empty(), str(quiet)))
 	var allowed := scan({"src/design/part_edit.gd": "\tsession.swap(catalog, slot, id)\n"}, BANNED)
 	r.append(TestResult.new("coverage scanner: an allowed file is not flagged", allowed.is_empty(), str(allowed)))
+	var layout_bypass := scan({"src/ui/frame_controls.gd": "func _regenerate(id):\n\tFrameLayouts.apply_layout(document, entry, _layout_params())\n"}, BANNED)
+	r.append(TestResult.new("coverage scanner: flags a layout-slider bypass (FrameLayouts.apply_layout in a UI file)",
+		layout_bypass.size() == 1 and layout_bypass[0]["line"] == 2, str(layout_bypass)))
 	var skipped := scan({"src/command/ops_project.gd": "\tProjectLibrary.delete(p)\n", "src/mcp/mcp_core.gd": "\tProjectLibrary.delete(p)\n"}, BANNED)
 	r.append(TestResult.new("coverage scanner: src/command and src/mcp may call the mutators", skipped.is_empty(), str(skipped)))
 	return r

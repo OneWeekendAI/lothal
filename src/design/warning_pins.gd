@@ -123,6 +123,7 @@ const TABLE := {
 	&"implausible_frame_mass": {"tag": "Frame mass implausible", "readout": ""},
 	&"layout_not_controllable": {"tag": "Layout uncontrollable", "readout": ""},
 	&"arm_has_no_centreline": {"tag": "Arm lacks centreline", "readout": ""},
+	&"class_missing": {"tag": "Class missing", "readout": ""},
 	&"arm_count_odd": {"tag": "Odd arm count", "readout": ""},
 	&"arm_layout_invalid": {"tag": "Arm layout invalid", "readout": ""},
 	&"motor_out_cannot_hold": {"tag": "Motor out: cannot hold", "readout": ""},

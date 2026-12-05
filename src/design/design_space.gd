@@ -57,6 +57,8 @@ const WARN_PIN_STEP := 24.0
 const PANEL_W := 212.0
 const PANEL_EDGE := 12.0
 ## Readout delta bars: a delta of this size fills half the track.
+## From this all-up weight the readout is written in kg, so it fits the ring.
+const WEIGHT_KG_FROM_G := 10000.0
 const DELTA_SCALE := {"auw_g": 150.0, "thrust_to_weight": 4.0, "hover_throttle": 0.2,
 	"flight_time_min": 3.0, "top_speed_kmh": 40.0}
 const DELTA_TRACK_W := 56.0
@@ -505,7 +507,8 @@ static func format_readout(key: String, r: Dictionary) -> String:
 		return "—"
 	var v := float(r[key])
 	match key:
-		"auw_g": return "%.1f g" % v
+		# The weight ring is 58 px wide: "50465.7 g" ran out of it on the X8. From 10 kg up the figure is in kg.
+		"auw_g": return "%.1f g" % v if v < WEIGHT_KG_FROM_G else "%.1f kg" % (v / 1000.0)
 		"thrust_to_weight": return "%.2f : 1" % v
 		# Flat out and still sinking is not a hover throttle: the figure would be the peak-thrust throttle, a number
 		# the aircraft never hovers at. Say so instead of printing it as if it did.

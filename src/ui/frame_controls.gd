@@ -365,8 +365,7 @@ func _regenerate(layout_id: String) -> void:
 	var entry := FrameLayouts.template(layout_id)
 	if entry.is_empty():
 		return
-	FrameLayouts.apply_layout(document, entry, _layout_params())
-	document.revision = "generated: %s" % layout_id
+	OpsFrame.run_live("frame_regenerate_layout", document, {"layout": layout_id, "params": _layout_params()})
 	selected_plate = -1
 	selected_motor = -1
 	refresh()
