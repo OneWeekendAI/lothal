@@ -16,6 +16,7 @@ static func run() -> Array:
 	sections["arm wording"] = _arm_wording()
 	sections["class id"] = _class_id_names()
 	sections["mass"] = _derived_mass()
+	sections["harness"] = _heavy_harness()
 	for k in sections:
 		r.append_array(sections[k])
 		r.append(TestResult.new("section %s ran (a section that dies is not green)" % k, (sections[k] as Array).size() > 0, ""))
@@ -220,4 +221,53 @@ static func _derived_mass() -> Array:
 	var typed := Ops.run("create_class", _ctx(path), {"name": "Mass Typed", "arm_count": 6, "arm_mm": 800.0, "base_class": "heavy_lift_x4", "mass_g": 3000.0})
 	var light := Ops.run("create_class", _ctx(path), {"name": "Mass Light", "arm_count": 6, "arm_mm": 220.0, "max_prop_inches": 5.0})
 	r.append(TestResult.new("a typed mass stays exact and a 5 inch base keeps its own rule (330 g)", is_equal_approx(float(typed["mass_g"]), 3000.0) and is_equal_approx(float(light["mass_g"]), 330.0), "%s %s" % [typed["mass_g"], light["mass_g"]]))
+	return r
+
+
+# ---------------------------------------------------------------------------
+# #5 heavy classes seed a harness that fits their current and pack voltage. Mutation: delete DroneClass.fit_harness()
+# (or HarnessFit.applies returning false) and the warnings come back (12 AWG, 70 A plug, 35 V can on a 50.4 V pack).
+# ---------------------------------------------------------------------------
+
+const _HARNESS_WARNINGS := ["harness_ampacity", "connector_rating", "connector_mismatch", "capacitor_voltage"]
+
+
+static func _harness_problems(project: Project, catalog: PartsCatalog) -> Array:
+	var b := DesignSession.from_project(project).build(catalog)
+	var bad: Array = []
+	for w in b.warnings():
+		if _HARNESS_WARNINGS.has(String(w.id)):
+			bad.append(String(w.id))
+	return bad
+
+
+static func _heavy_harness() -> Array:
+	var r: Array = []
+	var path := _fresh("harness")
+	var made := Ops.run("create_class", _ctx(path), {"name": "Harness Hex", "arm_count": 6, "arm_mm": 800.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4"})
+	for id in ["heavy_lift_x4", "heavy_lift_x8", String(made["class_id"])]:
+		var project := DroneClass.starting_project(id, "h")
+		var cat := PartsCatalog.load_with_custom(path)  # after the project: a scaled ESC may have been saved
+		var bad := _harness_problems(project, cat)
+		r.append(TestResult.new("%s: no ampacity / plug rating / mismatch / capacitor-voltage warning (got %s)" % [id, str(bad)], bad.is_empty(), str(project.harness)))
+		# Worked independently: the wire must carry the draw and the next thinner gauge must not; the can must exceed the full pack.
+		var b := DesignSession.from_project(project).build(cat)
+		var amps := float(HarnessChecks.draw(b)["sustained_a"])
+		var awg := int(project.harness.get(Harness.MAIN_LEAD_AWG, 0))
+		r.append(TestResult.new("%s: main lead %d AWG carries %.1f A and the next thinner gauge does not" % [id, awg, amps],
+			awg > 0 and WireGauge.ampacity_a(awg) >= amps and WireGauge.ampacity_a(awg + 2) < amps, str(project.harness)))
+		var cap := cat.get_part(String(project.harness.get(Harness.CAPACITOR, "")))
+		var full_v := float(b.battery["specs"]["cells"]) * 4.2
+		r.append(TestResult.new("%s: capacitor %s is rated above the %.1f V full pack" % [id, cap.get("part_id", "none"), full_v],
+			not cap.is_empty() and float(cap["specs"]["voltage_v"]) > full_v, ""))
+		var plug := cat.get_part(String(project.harness.get(Harness.CONNECTOR, "")))
+		r.append(TestResult.new("%s: plug %s mates the pack's own connector family and carries %.1f A" % [id, plug.get("part_id", "none"), amps],
+			not plug.is_empty() and plug["catalog"]["family"] == b.battery["catalog"]["connector"] and float(plug["specs"]["continuous_a"]) >= amps, ""))
+	# A light class keeps the class-typical defaults untouched.
+	r.append(TestResult.new("five_inch keeps the default harness (no overrides)", DroneClass.starting_project("five_inch", "l").harness.is_empty(), ""))
+	# The MCP path: create_project with an arm count refits to the new motor count.
+	var core := McpCore.new(DIR + "/harness_builds", path)
+	var reply: Dictionary = JSON.parse_string(JSON.stringify(core.handle({"id": 1, "tool": "create_project", "args": {"name": "H6", "class_id": "heavy_lift_x4", "arm_count": 6}})))
+	var proj_dict: Dictionary = reply.get("result", {}).get("project", {})
+	r.append(TestResult.new("create_project class heavy_lift_x4 arm_count 6 carries a fitted harness", bool(reply.get("ok", false)) and ((proj_dict.get("decisions", {}) as Dictionary).get("harness", {}) as Dictionary).has("capacitor_id"), str(reply.get("error", proj_dict.keys()))))
 	return r

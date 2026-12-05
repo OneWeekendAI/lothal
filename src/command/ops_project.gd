@@ -146,6 +146,8 @@ static func _create_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		esc_fit = EscFit.fit_project(project, ctx.get_catalog(), ctx.parts_path)
 		if bool(esc_fit.get("changed", false)):
 			ctx.catalog = null
+	# the arm count / ESC may have changed the draw: refit a heavy class's harness to it (HarnessFit)
+	HarnessFit.fit_project(project, ctx.get_catalog(), true)
 	var path := ProjectLibrary.path_for(project)
 	if not ProjectContainer.make(project).write(path, ctx.parts_path):
 		return _fail("could not write %s" % path)

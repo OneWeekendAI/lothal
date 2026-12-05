@@ -402,6 +402,7 @@ static func apply_to(project: Project, id: String) -> bool:
 		project.parts[category] = parts[category]
 	project.drone_class = id
 	fit_esc(project)
+	fit_harness(project)
 	return true
 
 
@@ -413,6 +414,13 @@ static func fit_esc(project: Project) -> Dictionary:
 	if not PartsCatalog.is_custom(frame_id):
 		return {"changed": false, "how": "kept"}
 	return EscFit.fit_project(project, EscFit.catalog_for(frame_id, String(project.parts.get("esc", "")), custom_file()), custom_file())
+
+
+## Heavy classes seed a harness that fits their current and pack voltage (HarnessFit); other classes keep the defaults.
+static func fit_harness(project: Project) -> Dictionary:
+	var frame_id := String(project.parts.get("frame", ""))
+	var catalog := EscFit.catalog_for(frame_id, String(project.parts.get("esc", "")), custom_file())
+	return HarnessFit.fit_project(project, catalog, true)
 
 
 ## A new project of this class. Named like every other new drone.
