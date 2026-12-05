@@ -963,6 +963,7 @@ func _on_selection_changed() -> void:
 	_refresh_frame_document(build.frame)
 	structure_details.render(frame_document)
 	arms_details.render(frame_document)
+	arms_details.render_tube(build.frame, build)
 	fasteners_details.render(frame_document)
 	layout_details.render(frame_document)
 	# The pad needs the pack on it, so this one is handed the build's figures as data (StrapsDetails).

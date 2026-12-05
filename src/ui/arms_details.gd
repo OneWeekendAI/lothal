@@ -71,6 +71,10 @@ const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. 
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
+## The tube-arm block (tube-arm spec section 8): shown, with the plate rows hidden, when the fitted frame has a tube arm model.
+var _tube_grid: GridContainer
+var _tube_values := {}
+var _tube_rows: Array = []
 
 
 func _init() -> void:
@@ -78,6 +82,10 @@ func _init() -> void:
 
 
 func _build_footer(root: VBoxContainer) -> void:
+	_tube_grid = GridContainer.new()
+	_tube_grid.columns = 2
+	_tube_grid.visible = false
+	root.add_child(_tube_grid)
 	_strength_note = Label.new()
 	_strength_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strength_note.custom_minimum_size = Vector2(280, 0)
@@ -287,3 +295,33 @@ func row_text(key: String) -> String:
 				int(rating["total"])], str(rating["strength_tier"]))
 
 	return super(key)
+
+
+## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
+## not have); a plate frame shows its plate rows as before. `build` gives the tip mass and load; null says "not computed".
+func render_tube(frame: Dictionary, build: Build) -> void:
+	_tube_rows = PartFacts.tube_panel_rows(frame, build)
+	var shown := not _tube_rows.is_empty()
+	_tube_grid.visible = shown
+	_specs_grid.visible = not shown
+	for child in _tube_grid.get_children():
+		child.queue_free()
+	_tube_values.clear()
+	if not shown:
+		return
+	for row in _tube_rows:
+		var value := _add_row(_tube_grid, String(row[0]))
+		value.text = String(row[1])
+		_tube_values[String(row[0])] = value
+
+
+func tube_shown() -> bool:
+	return _tube_grid != null and _tube_grid.visible
+
+
+## The tube block, label and value per line, for tests.
+func tube_rendered_text() -> String:
+	var lines: Array[String] = []
+	for row in _tube_rows:
+		lines.append("%s: %s" % [row[0], row[1]])
+	return "\n".join(lines)

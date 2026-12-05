@@ -61,6 +61,9 @@ func refresh() -> void:
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})
 		else:
 			panels[k].render(doc)
+			if k == "arms":
+				var fitted: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+				(panels[k] as ArmsDetails).render_tube(fitted, ds.session.build(ds._catalog))
 	renders += 1
 	# The rows are measured after they are drawn: ask again next frame, so a long value is not clipped.
 	_fit_widths.call_deferred()

@@ -203,6 +203,49 @@ static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
 	return out
 
 
+## The Arms tab's tube block: [label, value] rows for section, segments, joints, hub, first mode and strength, each number with
+## its tier. [] for a plate arm. Never a zero: what cannot be computed says "not computed" or "not checked" and why.
+static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	if not (ArmSection.is_set(model) and ArmSection.problems(model).is_empty()):
+		return []
+	var mats := FrameMaterials.load_default()
+	var mat := ArmSection.resolve_material(model, mats)
+	var segs := ArmSection.segments_of(model)
+	var out: Array = []
+	var mat_text := "%s (%s)" % [String(mat["name"]), String(mat["provenance"])] if bool(mat["ok"]) else "material not set"
+	out.append(["Section", "%s, %.0f mm, %s" % [ArmSection.section_text(segs[0]["section"]), ArmSection.length_mm(model), mat_text]])
+	var tapered := false
+	for sg in segs:
+		tapered = tapered or (sg as Dictionary).has("section_end")
+	var seg_text := "1 uniform segment"
+	if segs.size() > 1 or tapered:
+		var lens: Array[String] = []
+		for sg in segs:
+			lens.append("%.0f" % float(sg["length_mm"]))
+		seg_text = "%d %s segments (%s mm)" % [segs.size(), "tapered" if tapered else "stepped", ", ".join(lens)]
+	out.append(["Segments", seg_text])
+	var joints := tube_rows(frame, null, "joint")
+	var jt: Array[String] = []
+	for j in joints:
+		jt.append("%s: %s" % [String(j[0]).trim_prefix("Joint, "), j[1]])
+	out.append(["Joints", "none" if jt.is_empty() else "; ".join(jt)])
+	var hub := tube_rows(frame, null, "hub")
+	out.append(["Hub", String(hub[0][1]) if not hub.is_empty() else "not set"])
+	if build == null or not build.absent.is_empty() or not bool(mat["ok"]):
+		out.append(["1st mode", "not computed (no complete build to hang on the arm)"])
+		out.append(["Strength", "not computed (no complete build to load the arm)"])
+		return out
+	var a := TubeBeam.analyse(model, mats, VibrationModel.tip_mass_kg_for(build))
+	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
+	var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+	if srows.is_empty() or not bool(srows[0]["strength_known"]):
+		out.append(["Strength", "not checked (this material has no strength figure) (%s)" % String(mat["provenance"])])
+	else:
+		out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+	return out
+
+
 static func _frame_rows(out: Array, frame: Dictionary) -> void:
 	var src := String(frame.get("source", ""))
 	out.append(["Frame", String(frame.get("name", ""))])
