@@ -108,4 +108,6 @@ static func _tinted(c: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Drawn after the picker's translucent floor, or the floor's own blend washes out the discs behind the aircraft.
+	m.render_priority = 5
 	return m

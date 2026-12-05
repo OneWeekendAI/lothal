@@ -267,9 +267,10 @@ func _fit_camera() -> void:
 	var fov := 30.0
 	var vp := Vector2(maxf(viewport.size.x, 1), maxf(viewport.size.y, 1))
 	var tan_half := tan(deg_to_rad(fov) * 0.5)
-	var by_height := r / tan_half
+	# Seen from above-front the ground circle is foreshortened, so height is not the limit; width is, then a little height.
+	var by_height := r * 0.8 / tan_half
 	var by_width := r / (tan_half * vp.x / vp.y)
-	var dist := maxf(by_height, by_width) * 1.18 + box.size.y
+	var dist := maxf(by_height, by_width) * 1.1 + box.size.y
 	camera.fov = fov
 	var forward := Vector3(0.0, -sin(pitch), -cos(pitch))
 	camera.position = Vector3(0.0, box.size.y * 0.5, 0.0) - forward * dist
