@@ -1,5 +1,0 @@
-prop designer
-prop export
-designed packs
-pack bench
-propulsion panel

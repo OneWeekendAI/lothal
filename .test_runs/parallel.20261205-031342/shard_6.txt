@@ -1,3 +1,0 @@
-mcp
-mcp coverage
-build sheet

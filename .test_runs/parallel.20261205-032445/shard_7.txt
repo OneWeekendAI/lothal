@@ -1,3 +1,0 @@
-sim perf
-rotor synth
-studio

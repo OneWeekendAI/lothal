@@ -1,4 +1,0 @@
-prop designer
-prop export
-propulsion page
-part sheet

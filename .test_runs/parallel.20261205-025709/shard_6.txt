@@ -1,4 +1,0 @@
-mcp coverage
-design file
-motor designer
-propulsion page

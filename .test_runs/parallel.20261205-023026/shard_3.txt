@@ -1,6 +1,0 @@
-custom parts ui
-any part mcp
-mcp coverage
-charge readouts
-custom propellers
-blade room

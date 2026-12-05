@@ -1,2 +1,0 @@
-mcp e2e
-fit tab

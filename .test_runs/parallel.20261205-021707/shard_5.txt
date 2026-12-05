@@ -1,7 +1,0 @@
-mcp coverage
-frame export
-airframe document
-frame layouts
-frame import
-frame edits
-frame plan editor

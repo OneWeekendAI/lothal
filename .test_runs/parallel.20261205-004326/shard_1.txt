@@ -1,9 +1,0 @@
-mcp parity
-frame edits design
-design buzzer
-design file ui
-preset pack pin
-pack bench
-pack charge
-project wiring
-control parts

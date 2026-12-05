@@ -1,5 +1,0 @@
-mcp
-printed export
-motor designer
-config sheet
-prop guard

@@ -1,3 +1,0 @@
-mcp parity
-printed page
-frame sheet io

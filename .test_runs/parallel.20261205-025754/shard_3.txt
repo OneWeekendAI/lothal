@@ -1,6 +1,0 @@
-printed divergence
-print tab
-propulsion page
-frame export
-propulsion export
-build sheet

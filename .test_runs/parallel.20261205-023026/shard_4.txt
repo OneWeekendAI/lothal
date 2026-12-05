@@ -1,4 +1,0 @@
-prop pin
-bench tab
-mcp
-prop export

@@ -1,9 +1,0 @@
-side swap
-design picking
-design file ui
-project trash
-part filter
-mcp coverage
-project
-project menu
-projects delete

@@ -1,4 +1,0 @@
-open projects
-frame swap
-mcp
-design file

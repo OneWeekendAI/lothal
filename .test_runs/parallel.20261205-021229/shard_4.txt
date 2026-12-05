@@ -1,6 +1,0 @@
-frame gen
-mcp
-airframe
-frame layouts
-frame import
-frame plan editor
