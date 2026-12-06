@@ -1,0 +1,14 @@
+name: cargo-cache
+description: Cache the cargo registry and rust/target, keyed on the OS and rust/Cargo.lock.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          rust/target
+        key: cargo-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+        restore-keys: |
+          cargo-${{ runner.os }}-
