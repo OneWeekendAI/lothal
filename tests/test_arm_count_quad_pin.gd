@@ -18,6 +18,28 @@ static func _hex(values: Array) -> String:
 	return PackedFloat64Array(values).to_byte_array().hex_encode()
 
 
+## The pins hold raw IEEE bytes recorded on an Apple Silicon Mac. On that machine they are compared byte for
+## byte. Anywhere else (x86 Windows or Linux) libm and fused-multiply-add differ in the last bit, so the same
+## code lands one ULP away and a byte compare reports a change nobody made. There the doubles are decoded and
+## compared to a relative 1e-6 (plus 1e-7 absolute, for values that sit at zero): a real change to the mixer,
+## the mass model or the controller moves these numbers by whole percents, far outside that.
+## LOTHAL_PIN_TOLERANT=1 forces the tolerant path on a Mac, which is how its ability to fail is checked.
+static func _pin_same(now, want) -> bool:
+	if now == want:
+		return true
+	var exact := OS.get_name() == "macOS" and Engine.get_architecture_name() == "arm64" and OS.get_environment("LOTHAL_PIN_TOLERANT") != "1"
+	if exact or not (now is String and want is String) or now.length() != want.length() or now.length() % 16 != 0:
+		return false
+	var a := (now as String).hex_decode().to_float64_array()
+	var b := (want as String).hex_decode().to_float64_array()
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if is_nan(a[i]) != is_nan(b[i]) or absf(a[i] - b[i]) > 1e-6 * maxf(absf(a[i]), absf(b[i])) + 1e-7:
+			return false
+	return true
+
+
 static func _mixer_grid() -> String:
 	var out: Array = []
 	for thr in [0.0, 0.1, 0.29, 0.5, 0.9, 1.0]:
@@ -90,6 +112,6 @@ static func run() -> Array:
 		var want: Dictionary = golden[id]
 		for key in ["mixer", "auw_g", "com", "inertia", "hover", "trace"]:
 			results.append(TestResult.new("quad pin: %s %s is bit-identical" % [id, key],
-				String(now[key]) == String(want[key]),
-				"" if String(now[key]) == String(want[key]) else "differs (first 40 chars %s vs %s)" % [String(now[key]).substr(0, 40), String(want[key]).substr(0, 40)]))
+				_pin_same(String(now[key]), String(want[key])),
+				"" if _pin_same(String(now[key]), String(want[key])) else "differs (first 40 chars %s vs %s)" % [String(now[key]).substr(0, 40), String(want[key]).substr(0, 40)]))
 	return results

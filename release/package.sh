@@ -330,7 +330,7 @@ ENTRIES="$OUT/.entries"
 for p in $PLATFORMS; do
   zip=$(zip_name "$p")
   sha=$(awk -v f="$zip" '$2 == f {print $1}' "$OUT/SHA256SUMS.txt")
-  size=$(stat -f%z "$OUT/$zip")
+  size=$(wc -c < "$OUT/$zip" | tr -d ' ')
   [ -n "$sha" ] || { echo "error: no hash for $zip in SHA256SUMS.txt" >&2; exit 1; }
   printf '%s\t%s\t%s\t%s\n' "$p" "$zip" "$sha" "$size" >> "$ENTRIES"
 done

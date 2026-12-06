@@ -1,6 +1,6 @@
 // End to end: spawns the real Node MCP server (which spawns the real headless Godot bridge) against a
 // scratch data dir, and speaks JSON-RPC to it. Exit 0 and a final line "E2E OK" when every check passes.
-// usage: node tests/mcp_e2e.mjs <scratch dir>   (env LOTHAL_GODOT = godot binary)
+// usage: node tests/mcp_e2e.mjs <scratch dir> [godot binary]   (or env LOTHAL_GODOT)
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const scratch = resolve(process.argv[2]);
 const srv = spawn("node", [resolve(here, "../mcp/lothal-mcp.mjs")], {
   stdio: ["pipe", "pipe", "inherit"],
-  env: { ...process.env, LOTHAL_PROJECT_DIR: scratch + "/builds", LOTHAL_PARTS_FILE: scratch + "/parts.json" } });
+  env: { ...process.env, LOTHAL_GODOT: process.env.LOTHAL_GODOT || process.argv[3], LOTHAL_PROJECT_DIR: scratch + "/builds", LOTHAL_PARTS_FILE: scratch + "/parts.json" } });
 const waiting = new Map(); let id = 0;
 createInterface({ input: srv.stdout }).on("line", (l) => { const m = JSON.parse(l); waiting.get(m.id)?.(m); });
 const rpc = (method, params) => new Promise((res) => { const i = ++id; waiting.set(i, res); srv.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: i, method, params }) + "\n"); });

@@ -12,8 +12,9 @@ static func run() -> Array:
 	TestMcp._rm(scratch)
 	DirAccess.make_dir_recursive_absolute(scratch)
 	var output: Array = []
-	var code := OS.execute("/usr/bin/env", ["LOTHAL_GODOT=%s" % OS.get_executable_path(), "node",
-		ProjectSettings.globalize_path("res://tests/mcp_e2e.mjs"), scratch], output, true)
+	# The godot binary travels as an argument, not through `env`: Windows has no /usr/bin/env.
+	var code := OS.execute("node", [ProjectSettings.globalize_path("res://tests/mcp_e2e.mjs"), scratch,
+		OS.get_executable_path()], output, true)
 	TestMcp._rm(scratch)
 	var text := "\n".join(PackedStringArray(output))
 	var tail := text.substr(maxi(0, text.length() - 900))

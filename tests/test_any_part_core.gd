@@ -42,6 +42,28 @@ static func _cat() -> PartsCatalog:
 	return _catalog
 
 
+## The pins hold raw IEEE bytes recorded on an Apple Silicon Mac. On that machine they are compared byte for
+## byte. Anywhere else (x86 Windows or Linux) libm and fused-multiply-add differ in the last bit, so the same
+## code lands one ULP away and a byte compare reports a change nobody made. There the doubles are decoded and
+## compared to a relative 1e-6 (plus 1e-7 absolute, for values that sit at zero): a real change to the mixer,
+## the mass model or the controller moves these numbers by whole percents, far outside that.
+## LOTHAL_PIN_TOLERANT=1 forces the tolerant path on a Mac, which is how its ability to fail is checked.
+static func _pin_same(now, want) -> bool:
+	if now == want:
+		return true
+	var exact := OS.get_name() == "macOS" and Engine.get_architecture_name() == "arm64" and OS.get_environment("LOTHAL_PIN_TOLERANT") != "1"
+	if exact or not (now is String and want is String) or now.length() != want.length() or now.length() % 16 != 0:
+		return false
+	var a := (now as String).hex_decode().to_float64_array()
+	var b := (want as String).hex_decode().to_float64_array()
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if is_nan(a[i]) != is_nan(b[i]) or absf(a[i] - b[i]) > 1e-6 * maxf(absf(a[i]), absf(b[i])) + 1e-7:
+			return false
+	return true
+
+
 static func _session(class_id: String) -> DesignSession:
 	return DesignSession.default_for_class(class_id)
 
@@ -112,8 +134,9 @@ static func _pin_cases() -> Array:
 		var now := snapshot(id)
 		var want: Dictionary = pin[id]
 		for key in ["auw_g", "com", "inertia_diag", "hover", "warning_ids", "warning_texts"]:
-			out.append(TestResult.new("pin: %s %s unchanged" % [id, key], now[key] == want[key],
-				"" if now[key] == want[key] else "now %s, pinned %s" % [str(now[key]).left(120), str(want[key]).left(120)]))
+			var same: bool = _pin_same(now[key], want[key]) if key in ["auw_g", "com", "inertia_diag", "hover"] else now[key] == want[key]
+			out.append(TestResult.new("pin: %s %s unchanged" % [id, key], same,
+				"" if same else "now %s, pinned %s" % [str(now[key]).left(120), str(want[key]).left(120)]))
 	return out
 
 

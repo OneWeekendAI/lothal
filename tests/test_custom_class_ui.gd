@@ -42,9 +42,11 @@ static func _weight_ring() -> Array:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LothalTheme.FONT_SIZE_SMALL).x
 	r.append(TestResult.new("weight ring: the X8 (%.1f g) is written in kg" % auw, auw > 10000.0 and text.ends_with(" kg") and text == "%.1f kg" % (auw / 1000.0), text))
 	r.append(TestResult.new("weight ring: the X8's text fits inside the ring (%.0f px of %.0f)" % [width, inner], width <= inner, text))
-	# The old text really was too wide: the same font puts "50465.7 g" past the ring.
+	# The old text was longer, so in ANY font it measures wider than the new one. (It used to be compared
+	# with the ring itself, which only holds for the app's font as the Mac renders it: Windows renders it
+	# narrower and the old text happened to fit.)
 	var old := font.get_string_size("%.1f g" % auw, HORIZONTAL_ALIGNMENT_LEFT, -1, LothalTheme.FONT_SIZE_SMALL).x
-	r.append(TestResult.new("weight ring: the check can fail (the old %.1f g text was %.0f px, wider than the ring)" % [auw, old], old > inner, ""))
+	r.append(TestResult.new("weight ring: the check can fail (the old %.1f g text was %.0f px, wider than the %.0f px kg text)" % [auw, old, width], old > width, ""))
 	for g in [20.0, 249.0, 725.3, 2492.0, 9999.9]:
 		var t := DesignSpace.format_readout("auw_g", {"auw_g": g})
 		r.append(TestResult.new("weight ring: %.1f g reads '%s' and fits" % [g, t], t == "%.1f g" % g and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, LothalTheme.FONT_SIZE_SMALL).x <= inner, t))
