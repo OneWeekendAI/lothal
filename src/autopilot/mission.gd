@@ -52,9 +52,9 @@ static func is_mission(id: String) -> bool:
 	return id in IDS
 
 
-## True for a Design Space class id or a tests/sim_reality/references.json id.
+## True for a Design Space class id or a data/reference_builds.json id (ReferenceBuilds).
 static func is_known_class(class_id: String) -> bool:
-	return DroneClass.is_available(class_id) or not SimRealityHarness.find_reference(class_id).is_empty()
+	return DroneClass.is_available(class_id) or not ReferenceBuilds.find_reference(class_id).is_empty()
 
 
 static func _f(value: float, note: String) -> Dictionary:
@@ -79,7 +79,7 @@ static func defaults_for(class_id: String, mission_id: String, build: Build = nu
 	if not is_mission(mission_id):
 		return {"ok": false, "error": "unknown mission '%s' (known: %s)" % [mission_id, ", ".join(IDS)]}
 	if not is_known_class(class_id):
-		return {"ok": false, "error": "unknown class '%s' (not a Design Space class id nor a references.json id)" % class_id}
+		return {"ok": false, "error": "unknown class '%s' (not a Design Space class id nor a reference build id)" % class_id}
 	var row: Dictionary
 	var src: String
 	if TABLE.has(class_id):

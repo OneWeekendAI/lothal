@@ -1,6 +1,6 @@
 class_name TestSr9Mapper
 extends RefCounted
-## SR9 / L4.1 mapping-drone catalog parts (mapper_*), promoted from tests/sim_reality/references.json (mavic_3m) plus a Li-ion survey pack.
+## SR9 / L4.1 mapping-drone catalog parts (mapper_*), promoted from data/reference_builds.json (was tests/sim_reality/references.json) (mavic_3m) plus a Li-ion survey pack.
 ## One TestResult per case: each id loads and is non-empty, each carries a source naming ESTIMATED or published, and a Build from them
 ## weighs 1000-1500 g all-up (the plan's ~1.2 kg mapper; the Mavic-like body alone solves to 951 g, the survey pack adds the rest).
 ## FAIL-PROOFS (observed 2026-11-10): MT1 parts not yet in the data files: every load case FAILS (RED run). MT2 one source blanked in

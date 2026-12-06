@@ -23,7 +23,7 @@ const SUITES := ["any part core", "any part view", "any part mcp", "prop page fi
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "feedback fixes",
-	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link"]
+	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks"]
 
 func _init() -> void:
 	var total := 0
@@ -572,5 +572,7 @@ func _run_suite(suite_name: String) -> Array:
 		"video page": return TestVideoPage.run()
 		"b5 damage shake": return TestB5DamageShake.run()
 		"video link": return TestVideoLink.run()
+		# v0.6.0 hotfix: nothing exported may need a class, path or uid that export_presets.cfg excludes
+		"export leaks": return TestExportLeaks.run()
 	push_error("unknown suite: %s" % suite_name)
 	return []

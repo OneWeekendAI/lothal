@@ -206,6 +206,11 @@ if selected macos; then
     echo "error: $MAC_APP signature does not verify; it would not launch on another Mac." >&2
     exit 1
   }
+  # Boot the bundle before it becomes a download. v0.6.0 passed every check above and every test,
+  # and still could not compile design_app.gd once exported (a src/ file used a class from tests/,
+  # which the export excludes). Only running the artifact shows that. See release/boot_gate.sh.
+  echo "==> boot gate (macOS)"
+  release/boot_gate.sh "$MAC_APP" || exit 1
 fi
 
 if selected windows; then
