@@ -47,6 +47,7 @@ const KEY_BITS := 2048
 static func run() -> Array:
 	var results: Array = []
 
+	results.append_array(_test_github_only_distribution())
 	results.append_array(_test_a_good_manifest_is_offered())
 	results.append_array(_test_double_digit_versions_compare_numerically())
 	results.append_array(_test_a_tampered_payload_is_refused())
@@ -344,3 +345,19 @@ static func _test_a_missing_key_verifies_nothing() -> Array:
 	var result := UpdateCheck.parse_manifest(_envelope(_payload("0.2.0"), key), "macos", "0.1.0")
 
 	return [TestResult.new("the injectable key seam defaults to the real key", not result.available, result.reason)]
+
+
+static func _test_github_only_distribution() -> Array:
+	# Distribution is GitHub Releases only: the in-app check reads latest.json from the latest release's
+	# assets, and package.sh emits that file beside the zips and SHA256SUMS.txt in one folder.
+	var url: String = LothalVersion.MANIFEST_URL
+	var out: Array = []
+	out.append(TestResult.new("the update URL is the GitHub latest-release asset",
+		url == "https://github.com/OneWeekendAI/lothal/releases/latest/download/latest.json", url))
+	var upload_gone := not FileAccess.file_exists("res://release/upload.sh")
+	out.append(TestResult.new("no bucket upload script remains", upload_gone, ""))
+	var lines: Array = []
+	var code := OS.execute("bash", [ProjectSettings.globalize_path("res://tests/release_package_check.sh")], lines, true)
+	out.append(TestResult.new("package.sh output holds the zip, SHA256SUMS.txt and latest.json",
+		code == 0, "".join(lines).right(600)))
+	return out

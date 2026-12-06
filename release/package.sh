@@ -9,9 +9,9 @@
 # latest.json — the signed document every installed Lothal reads to learn that this release
 # exists.
 #
-# Nothing here talks to the network. Uploading is release/upload.sh, deliberately separate, so
-# that the step which signs with the private key and the step which touches the public bucket
-# are never the same command.
+# Distribution is GitHub Releases only. Everything in the output folder is attached to the release
+# as-is (zips, SHA256SUMS.txt, latest.json); nothing here talks to the network, and signing
+# stays local with the private key.
 #
 # ---------------------------------------------------------------------------
 # WHY THIS IS TABLE-DRIVEN RATHER THAN A PAIR OF IF-BLOCKS
@@ -83,17 +83,17 @@ done
 selected() { case " $PLATFORMS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 PRIVATE_KEY="${LOTHAL_SIGNING_KEY:-$HOME/.lothal/update_private.pem}"
-# Downloads are the GitHub Release assets: parse_manifest accepts any https:// URL, and since
-# 0.3.0 the release on github.com/OneWeekendAI/lothal IS the distribution. The URL is only
-# live once `gh release create v<version>` has uploaded the zips — create the release before
-# upload.sh publishes latest.json, or clients are pointed at 404s.
+# Downloads are the GitHub Release assets, and latest.json is itself an asset of the release
+# (the app reads .../releases/latest/download/latest.json). Attach all files in one go, so the
+# manifest never points at zips that are not there yet.
+PUBLIC_KEY="${LOTHAL_PUBLIC_KEY:-keys/update_public.pem}"
 BASE_URL="${LOTHAL_BASE_URL:-https://github.com/OneWeekendAI/lothal/releases/download}"
 NOTES_URL="${LOTHAL_NOTES_URL:-https://github.com/OneWeekendAI/lothal/releases/tag/v$VERSION}"
 
 MAC_APP="build/Lothal.app"
 WIN_DIR="${LOTHAL_WIN_DIR:-build/windows}"
 LINUX_DIR="${LOTHAL_LINUX_DIR:-build/linux}"
-OUT="build/release/v$VERSION"
+OUT="${LOTHAL_OUT_DIR:-build/release/v$VERSION}"
 
 echo "==> packaging v$VERSION for: $PLATFORMS"
 
@@ -141,8 +141,8 @@ done
 # not the one compiled into the binaries produces a manifest that verifies nowhere — and the
 # only symptom is that nobody is ever offered an update, which is indistinguishable from
 # nobody having run the app.
-openssl rsa -in "$PRIVATE_KEY" -pubout 2>/dev/null | diff -q - keys/update_public.pem >/dev/null || {
-  echo "error: $PRIVATE_KEY is not the mate of keys/update_public.pem." >&2
+openssl rsa -in "$PRIVATE_KEY" -pubout 2>/dev/null | diff -q - "$PUBLIC_KEY" >/dev/null || {
+  echo "error: $PRIVATE_KEY is not the mate of $PUBLIC_KEY." >&2
   echo "       Manifests signed with it would verify on no installed copy of Lothal." >&2
   exit 1
 }
@@ -272,10 +272,10 @@ for p in $PLATFORMS; do
       ditto -c -k --sequesterRsrc --keepParent "$MAC_APP" "$OUT/$zip"
       ;;
     windows)
-      zip_dir_clean "$WIN_DIR" "$(pwd)/$OUT/$zip" "${zip%.zip}"
+      zip_dir_clean "$WIN_DIR" "$(cd "$OUT" && pwd)/$zip" "${zip%.zip}"
       ;;
     linux)
-      zip_dir_clean "$LINUX_DIR" "$(pwd)/$OUT/$zip" "${zip%.zip}"
+      zip_dir_clean "$LINUX_DIR" "$(cd "$OUT" && pwd)/$zip" "${zip%.zip}"
       ;;
   esac
 done
@@ -388,9 +388,9 @@ doc = json.load(open(sys.argv[1]))
 open(sys.argv[2], "wb").write(base64.b64decode(doc["signature"]))
 ' "$OUT/latest.json" "$OUT/.verify_sig"
 
-if openssl dgst -sha256 -verify keys/update_public.pem \
+if openssl dgst -sha256 -verify "$PUBLIC_KEY" \
      -signature "$OUT/.verify_sig" "$OUT/.verify_payload" >/dev/null 2>&1; then
-  echo "  manifest signature verifies against keys/update_public.pem"
+  echo "  manifest signature verifies against $PUBLIC_KEY"
 else
   echo "error: the manifest just written does NOT verify against the shipped public key." >&2
   rm -f "$OUT/.verify_payload" "$OUT/.verify_sig"
@@ -421,7 +421,7 @@ print("  manifest, SHA256SUMS.txt and the zips all describe: %s" % " ".join(sort
 ' "$OUT" "$PLATFORMS"
 
 echo
-echo "packaged: $(pwd)/$OUT"
+echo "packaged: $(cd "$OUT" && pwd)"
 ls -lh "$OUT" | sed 's/^/  /'
 echo
-echo "next: release/upload.sh $VERSION --dry-run"
+echo "next: gh release create v$VERSION $OUT/* (attach every file in the folder)"
