@@ -11,19 +11,15 @@ extends RefCounted
 
 const CURRENT := "0.5.0"
 
-## Where the signed release manifest lives. A Cloudflare hostname in front of the GCS bucket
-## rather than the bucket's own URL, so the origin can be moved — to another bucket, another
-## provider — without stranding every copy of Lothal already installed, which reads this string
-## from a binary that was compiled before the move.
+## Where the signed release manifest lives: latest.json, an asset of the newest GitHub Release.
+## Downloads and updates come only from GitHub Releases.
 ##
 ## CHANGING THIS STRANDS EVERY INSTALL THAT PREDATES THE CHANGE. It is compiled in, so an older
 ## copy of Lothal goes on asking the old address for ever and simply stops being offered
 ## updates — silently, because a failed check is indistinguishable from being up to date. The
 ## download URLs are NOT like this: they live inside the manifest and are re-signed every
-## release, so payloads can move hosts freely. This one line is the only permanent commitment
-## in the update channel, which is why it points at a hostname on a domain rather than at a
-## bucket.
-const MANIFEST_URL := "https://dl.meetdev.in/latest.json"
+## release. The manifest is signed, so the host is not trusted; keys/update_public.pem is.
+const MANIFEST_URL := "https://github.com/OneWeekendAI/lothal/releases/latest/download/latest.json"
 
 ## Where "Contact us" in the tab row sends people.
 ##

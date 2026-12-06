@@ -265,7 +265,7 @@ def right_column():
     c.append("")
     c.append(rule(RIGHT_W))
     c.append("  " + fg(MUTED) + "download" + RESET + "   "
-             + BOLD + fg(CYAN) + "dl.meetdev.in" + RESET)
+             + BOLD + fg(CYAN) + "github.com/OneWeekendAI/lothal/releases" + RESET)
     return c
 
 def build_poster():

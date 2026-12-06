@@ -1,8 +1,8 @@
 name: linux-build
 
 # Linux counterpart to windows.yml. Builds the Rust core for Linux, runs the test suite under
-# Godot on a Linux runner, and uploads the exported build as an artifact. Signing and bucket
-# upload stay out of CI for the same reasons documented in windows.yml.
+# Godot on a Linux runner, and uploads the exported build as an artifact. Signing and
+# publishing stay out of CI for the same reasons documented in windows.yml.
 
 on:
   workflow_dispatch:

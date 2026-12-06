@@ -24,12 +24,12 @@ name: windows-build
 # WHAT THIS DELIBERATELY DOES NOT DO
 # ---------------------------------------------------------------------------
 #
-# It does not sign the manifest and it does not touch the bucket. release/package.sh signs with
+# It does not sign the manifest and it does not publish anything. release/package.sh signs with
 # a private key that lives on one machine and is deliberately not a CI secret, and
-# release/upload.sh is the only thing that writes to the public bucket. Splitting those two off
+# a human attaches the files to a GitHub Release. Splitting those two off
 # from the build is the existing design; putting the update-signing key into a GitHub secret
 # would undo it, because a compromised workflow would then be able to sign a release. CI hands
-# back a zip; a human runs package.sh and upload.sh.
+# back a zip; a human runs package.sh and gh release create.
 
 on:
   workflow_dispatch:

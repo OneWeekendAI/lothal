@@ -45,8 +45,8 @@ reference for parts data, file formats and controls.
 
 ## Download
 
-Get the latest build for **Windows, macOS and Linux** from
-[Releases](https://github.com/OneWeekendAI/lothal/releases).
+Download the latest build for **Windows, macOS and Linux** from GitHub Releases:
+<https://github.com/OneWeekendAI/lothal/releases/latest>. In-app updates also come from there.
 
 **First launch:** builds are not yet code-signed, so your OS will warn you once.
 
