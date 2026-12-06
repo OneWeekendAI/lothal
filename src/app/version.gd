@@ -9,7 +9,7 @@ extends RefCounted
 ## constant matches the tag being packaged and refuses to build otherwise, so the two cannot
 ## drift apart silently.
 
-const CURRENT := "0.6.0"
+const CURRENT := "0.6.1"
 
 ## Where the signed release manifest lives: latest.json, an asset of the newest GitHub Release.
 ## Downloads and updates come only from GitHub Releases.
