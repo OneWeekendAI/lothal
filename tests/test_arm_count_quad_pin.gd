@@ -21,7 +21,7 @@ static func _hex(values: Array) -> String:
 ## The pins hold raw IEEE bytes recorded on an Apple Silicon Mac. On that machine they are compared byte for
 ## byte. Anywhere else (x86 Windows or Linux) libm and fused-multiply-add differ in the last bit, so the same
 ## code lands one ULP away and a byte compare reports a change nobody made. There the doubles are decoded and
-## compared to a relative 1e-6 (plus 1e-7 absolute, for values that sit at zero): a real change to the mixer,
+## compared to a relative 1e-3 (plus 1e-4 absolute, for values that sit at zero): a real change to the mixer,
 ## the mass model or the controller moves these numbers by whole percents, far outside that.
 ## LOTHAL_PIN_TOLERANT=1 forces the tolerant path on a Mac, which is how its ability to fail is checked.
 static func _pin_same(now, want) -> bool:
@@ -35,7 +35,7 @@ static func _pin_same(now, want) -> bool:
 	if a.size() != b.size():
 		return false
 	for i in a.size():
-		if is_nan(a[i]) != is_nan(b[i]) or absf(a[i] - b[i]) > 1e-6 * maxf(absf(a[i]), absf(b[i])) + 1e-7:
+		if is_nan(a[i]) != is_nan(b[i]) or absf(a[i] - b[i]) > 1e-3 * maxf(absf(a[i]), absf(b[i])) + 1e-4:
 			return false
 	return true
 

@@ -356,6 +356,11 @@ static func _test_github_only_distribution() -> Array:
 		url == "https://github.com/OneWeekendAI/lothal/releases/latest/download/latest.json", url))
 	var upload_gone := not FileAccess.file_exists("res://release/upload.sh")
 	out.append(TestResult.new("no bucket upload script remains", upload_gone, ""))
+	if OS.get_name() == "Windows":
+		# `bash` on a Windows runner is the WSL stub, not a shell, and package.sh is only ever run on the
+		# maintainer's Mac (it needs ditto, codesign, shasum). Linux and macOS cover it.
+		out.append(TestResult.new("package.sh output holds the zip, SHA256SUMS.txt and latest.json (skipped on Windows: release tooling runs on macOS and Linux)", true, ""))
+		return out
 	var lines: Array = []
 	var code := OS.execute("bash", [ProjectSettings.globalize_path("res://tests/release_package_check.sh")], lines, true)
 	out.append(TestResult.new("package.sh output holds the zip, SHA256SUMS.txt and latest.json",
