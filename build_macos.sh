@@ -75,6 +75,15 @@ lipo -create \
   -output build/liblothal_core.dylib
 [ -f build/liblothal_core.dylib ] || { echo "error: native core build produced no dylib" >&2; exit 1; }
 
+# A fresh clone (the release workflow's macOS runner) has no .godot/ import cache, and a headless
+# export from an unimported tree ships without its imported resources. Import once, AFTER the dylib
+# is staged so the GDExtension is registered while scanning. `|| true` as in the CI workflows: the
+# import exits non-zero on harmless warnings; the export and the boot gate judge the result.
+if [ ! -d .godot/imported ]; then
+  echo "==> importing resources (no .godot/imported yet)"
+  "$GODOT" --headless --import || true
+fi
+
 # Regenerate the bundle icon whenever the vector source is newer than the .icns.
 if [ ! -f icon.icns ] || [ icon.svg -nt icon.icns ]; then
   echo "==> rendering icon.icns from icon.svg"
