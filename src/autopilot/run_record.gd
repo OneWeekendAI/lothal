@@ -221,7 +221,7 @@ static func _git_sha() -> String:
 
 
 static func _references_sha() -> String:
-	var t := FileAccess.get_file_as_string("res://tests/sim_reality/references.json")
+	var t := FileAccess.get_file_as_string(ReferenceBuilds.REFERENCES_PATH)
 	return t.sha256_text() if t != "" else "unknown"
 
 

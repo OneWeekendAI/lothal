@@ -5,7 +5,7 @@ extends RefCounted
 ## Deterministic: the seed drives Wind and Gyro through FlightRig; nothing else is random and no wall clock is read
 ## into the result. Same params twice => byte-identical MissionResult.to_json.
 ##
-## params: class_id (DroneClass id or references.json id), mission, seed, wind_speed_mps, wind_from_deg, gust_mps,
+## params: class_id (DroneClass id or reference_builds.json id), mission, seed, wind_speed_mps, wind_from_deg, gust_mps,
 ## fields {height_m, speed_mps, front_overlap, side_overlap, reserve_pct}, polygon, path, capacity_scale (default 1),
 ## max_sorties, camera (CameraParams), dt (default 1/500), camera_on (non-survey), hover_s, laps, range_heading_deg,
 ## end ("land"|"rth", follow_path), max_sim_min (default 120), debug_skip_line (survey, test only),
@@ -222,9 +222,9 @@ static func _catalog_shared() -> PartsCatalog:
 
 
 static func make_build(cls: String, capacity_scale: float) -> Build:
-	var ref := SimRealityHarness.find_reference(cls)
+	var ref := ReferenceBuilds.find_reference(cls)
 	if not ref.is_empty():
-		return SimRealityHarness.build_for(ref, capacity_scale)
+		return ReferenceBuilds.build_for(ref, capacity_scale)
 	return DesignSession.default_for_class(cls).build(_catalog_shared())
 
 
@@ -322,7 +322,7 @@ func _run(params: Dictionary) -> Dictionary:
 		rig.core.powertrain.motor_model.esc_r_ohm *= esc_scale
 		rig.core.powertrain.motor_model.esc_sw_frac *= esc_scale
 	bat = rig.core.powertrain.battery
-	if given != null or SimRealityHarness.find_reference(class_id).is_empty():
+	if given != null or ReferenceBuilds.find_reference(class_id).is_empty():
 		bat.capacity_mah = bat.capacity_mah * scale
 	rig.nav.heading_mode = NavPilot.HeadingMode.CRAB
 	nominal_pack_wh = bat.capacity_mah / 1000.0 * bat.nominal_v
