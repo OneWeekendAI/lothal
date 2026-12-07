@@ -230,7 +230,8 @@ static func _payload_same_place(id: String) -> TestResult:
 	var at_ds: Vector3 = ds._payload_node.position - ds._doc_root.position
 	ds.free()
 	var m := _sim(id)
-	var at_sim: Vector3 = (m.content.get_node("Payload") as Node3D).position
+	var box := m.content.get_node_or_null("Payload") as Node3D
+	var at_sim: Vector3 = box.position if box != null else Vector3.INF
 	m.free()
 	return TestResult.new("%s: the payload hangs in one place in the workbench and the sim" % id, at_ds.distance_to(at_sim) < 0.001, "%s vs %s" % [at_ds, at_sim])
 
