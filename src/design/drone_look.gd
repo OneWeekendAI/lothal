@@ -153,11 +153,16 @@ static func _box(size: Vector3) -> MeshInstance3D:
 	return mi
 
 
-## A fitted payload takes the place of the class model's dummy pod, which fills the same space under the belly and hid it.
+## The class model's drawn-only stand-ins under the belly (node -> slot): a fitted payload is drawn in their place. The pod fills
+## the same space; the cine camera hangs from the pod, and a larger box cuts through it.
+const PAYLOAD_HIDES := {"payload": "pod", "cine_camera": "gimbal"}
+
+
 static func payload_replaces_pod(nodes: Dictionary, has_payload: bool) -> void:
-	var pod := nodes.get("payload") as MeshInstance3D
-	if pod != null and has_payload:
-		pod.visible = false
+	for nm in PAYLOAD_HIDES:
+		var dummy := nodes.get(nm) as MeshInstance3D
+		if dummy != null and has_payload:
+			dummy.visible = false
 
 
 ## The packs as fitted: "12S 32000mAh", or "12S 64000mAh (2 packs, parallel)".

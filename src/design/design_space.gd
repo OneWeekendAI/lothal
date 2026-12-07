@@ -1180,9 +1180,11 @@ func refresh_payload_model() -> void:
 	# it is raised only by what the box reaches past the feet. With no gear the drone stands on the box.
 	var b := session.build(_catalog)
 	var gear := _look_nodes.get("gear") as MeshInstance3D
-	var pod := _look_nodes.get("payload") as MeshInstance3D
-	if pod != null:
-		pod.visible = spec.is_empty() and (not session.selection.has("pod") or String(session.selection["pod"]) != "")
+	for nm in DroneLook.PAYLOAD_HIDES:
+		var dummy := _look_nodes.get(nm) as MeshInstance3D
+		var slot: String = DroneLook.PAYLOAD_HIDES[nm]
+		if dummy != null:
+			dummy.visible = spec.is_empty() and (not session.selection.has(slot) or String(session.selection[slot]) != "")
 	var on_gear := not spec.is_empty() and b != null and gear != null and gear.visible
 	var hang := drop
 	if on_gear:

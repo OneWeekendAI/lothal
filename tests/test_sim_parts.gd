@@ -135,7 +135,7 @@ static func _payload(id: String) -> TestResult:
 	var m := _sim(id)
 	var p := m.content.get_node_or_null("Payload") as Node3D
 	var ok := p != null and p.visible and p.find_children("*", "MeshInstance3D", true, false).size() > 0
-	var hidden := _shown(m, "payload") == null   # the dummy pod, which would cover it
+	var hidden := _shown(m, "payload") == null and _shown(m, "cine_camera") == null   # the dummy pod and its camera
 	m.free()
 	return TestResult.new("sim %s: the payload is drawn, with no dummy pod over it" % id, ok and hidden, "box %s pod gone %s" % [ok, hidden])
 
