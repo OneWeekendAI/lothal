@@ -15,7 +15,7 @@ extends RefCounted
 ## every block it generates, and a string-keyed Dictionary lookup in that path is real
 ## measurable cost for no readability gain at four elements.
 
-## The QUAD's count: fixed-width consumers (audio synth, recorder columns) read this many. Other readers use rpm.size().
+## The QUAD's count, and the size the arrays below start at. Readers use rpm.size().
 const MOTOR_COUNT := 4
 const GRAVITY_MPS2 := 9.81
 const SPEED_OF_SOUND_MPS := 343.0
@@ -81,6 +81,8 @@ var g_force: float = 0.0
 var prop_radius_m: float = 0.0
 var blades: float = 3.0
 var pole_pairs: float = 7.0
+## Motors turning as one published thruster: 2 on a coaxial frame (Build.lumped_k_t), else 1.
+var motors_per_thruster: int = 1
 
 static func index_of(motor_name: String, geometry: MotorGeometry = null) -> int:
 	return MotorLayout.geometry_for(geometry).index_of(motor_name)

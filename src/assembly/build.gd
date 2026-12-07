@@ -2604,6 +2604,7 @@ func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:
 	core.config = config
 	core.geometry = geometry
 	core.powertrain.set_motor_count(geometry.count)
+	core.powertrain.observables.motors_per_thruster = motors_per_arm()
 	core.powertrain.set_rear_flags(_rear_flags())
 	# `rear_thrust_loss` in `field_opts` turns the SR1.5 thrust-loss form on for THIS core without touching
 	# the Build, so a free-flight caller (the interactive sim) can fly it while every harness, mission and
