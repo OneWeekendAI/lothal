@@ -4,6 +4,10 @@ extends SceneTree
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() < 4:
+		printerr("usage: -- <out_dir> <x6_tube|class id> <packs> <payload_g>")
+		quit(1)
+		return
 	var which := String(args[1])
 	var out := "%s/%s" % [args[0], which]
 	DisplayServer.window_set_size(Vector2i(1280, 800))
@@ -52,6 +56,12 @@ func _init() -> void:
 			cam.current = true
 			await process_frame
 		_save(out + "_sim_close.png")
+		# From the side and just below: the payload sits under the hub, out of sight from above.
+		for i in 4:
+			cam.global_position = m.global_position + Vector3(1.0, -0.12, 0.25).normalized() * r * 1.3
+			cam.look_at(m.global_position)
+			await process_frame
+		_save(out + "_sim_low.png")
 	quit()
 
 

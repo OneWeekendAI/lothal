@@ -107,6 +107,7 @@ func _init() -> void:
 	_pack_label = _line(flight, SIZE_BODY, COLOR_OK)
 	_full_label = _line(flight, SIZE_BODY, LothalTheme.TEXT_MUTED)
 	_full_label.name = "DesignFlightTime"
+	_full_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # never widens the panel over the key bar
 	_link_label = _line(flight, SIZE_BODY, COLOR_OK)
 	_link_label.name = "VideoLink"
 	_link_label.visible = false
