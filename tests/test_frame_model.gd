@@ -37,7 +37,8 @@ static func _test_arm_tips_match_layout(catalog: PartsCatalog) -> TestResult:
 		for motor_name in MotorLayout.MOTOR_NAMES:
 			var expected := MotorLayout.motor_position(motor_name, arm_m)
 			var pad: Node3D = model.arm_tips[motor_name]
-			var actual: Vector3 = pad.position
+			# Plan position: the pad lies on its arm, whose height test_arm_seat measures.
+			var actual := Vector3(pad.position.x, 0.0, pad.position.z)
 			var d := (actual - expected).length()
 			if d > EPS:
 				all_ok = false
@@ -125,6 +126,7 @@ static func _test_rebuild_no_stale_children(catalog: PartsCatalog) -> TestResult
 	# of these two specific frames, not evidence of a leftover child.
 	var old_node_still_parented := old_m1_node.get_parent() == model
 	var new_m1_pos: Vector3 = model.arm_tips["M1"].position
+	new_m1_pos.y = 0.0  # plan position; the height is test_arm_seat's
 	var new_m1_matches_new_frame := new_m1_pos.is_equal_approx(MotorLayout.motor_position("M1", arm_7in_m))
 	var new_m1_matches_old_frame := new_m1_pos.is_equal_approx(MotorLayout.motor_position("M1", arm_3in_m))
 

@@ -117,7 +117,28 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 	out.append_array(_custom_provenance(build))
 	if PartsCatalog.is_custom(str(build.frame.get("part_id", ""))):
 		out.append_array(_bounds(build))
+	out.append_array(_short_tube(build))
 	out.append_array(_electronics_lump(build))
+	return out
+
+
+## A tube shorter than its motor is far out, by more than the hub covers: drawn ending at the motor, so its root floats.
+static func _short_tube(build: Build) -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	if not TubeBeam.applies(build.frame):
+		return out
+	var model: Dictionary = build.frame["arm_model"]
+	var root_mm := ArmSection.root_m(model, build.arm_m) * 1000.0
+	var hub: Dictionary = model["hub"] if model.get("hub") is Dictionary else {}
+	var plates: Dictionary = hub["plates"] if hub.get("plates") is Dictionary else {}
+	var hub_mm := float(plates.get("radius_mm", 0.0))
+	if hub_mm <= 0.0:
+		hub_mm = 500.0 * build.arm_m * MountLayout.CENTRE_PLATE_TO_ARM_RATIO
+	if root_mm > hub_mm + 0.5:
+		out.append(BuildWarning.characteristic(&"tube_arm_short",
+			"The arm tube is %.0f mm long and its motor is %.0f mm from the centre, so it starts %.0f mm out, past the %.0f mm hub: nothing holds its inner end." % [
+				ArmSection.length_mm(model), build.arm_m * 1000.0, root_mm, hub_mm],
+			{"tube_mm": ArmSection.length_mm(model), "arm_mm": build.arm_m * 1000.0, "root_mm": root_mm, "hub_mm": hub_mm}))
 	return out
 
 

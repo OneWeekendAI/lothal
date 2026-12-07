@@ -41,6 +41,9 @@ const PAD_THICKNESS_M := 0.003
 ## dict of MotorLayout motor name -> the Node3D sitting exactly at that motor's position
 ## (the mount pad). Tests assert against this rather than walking get_children().
 var arm_tips: Dictionary = {}
+## THE ONE SOURCE for how high an arm's end stands: motor name -> Vector2(top, bottom) of the arm's surfaces at its motor, metres.
+## The pads are placed from it; motors and props from motor_seat_y / lower_seat_y.
+var _arm_faces: Dictionary = {}
 ## The arrangement the arms and pads follow (null = the quad). A non-quad one replaces the plate document
 ## with the stand-in body: arms radiating at geometry.angles_deg from centre plates.
 var geometry: MotorGeometry = null
@@ -153,6 +156,7 @@ func rebuild_document(
 		remove_child(child)
 		child.queue_free()
 	arm_tips.clear()
+	_arm_faces.clear()
 	plate_polygons.clear()
 	side_plates.clear()
 	plate_top = null
@@ -173,10 +177,49 @@ func rebuild_document(
 		# explicit stand-in rather than a claim about the shape.
 		_build_placeholder_body(arm_m, frame, material, plate_gap_m)
 
-	_build_pads(arm_m, frame, material)
 	mount_points = mount_points_for(frame, plate_gap_m)
 	_seat_top_plate_on_its_mount()
 	_stand_side_plates()
+	# Last: a pad lies on its arm, and the seating above moves the plates the arms are part of.
+	_build_pads(arm_m, frame, material)
+
+
+## Height of the face a motor bolts down onto (its pad's upper face), metres.
+func motor_seat_y(motor_name: String) -> float:
+	var pad := arm_tips.get(motor_name) as Node3D
+	return pad.position.y + PAD_THICKNESS_M * 0.5 if pad != null else 0.0
+
+
+## Height of the face a coaxial arm's lower motor hangs from (the arm's underside), metres.
+func lower_seat_y(motor_name: String) -> float:
+	return (_arm_faces.get(motor_name, Vector2.ZERO) as Vector2).y
+
+
+## Vector2(top, bottom) of the arm at a motor standing at `tip`.
+func _arm_faces_at(tip: Vector3, arm_m: float, tube: Dictionary) -> Vector2:
+	if not tube.is_empty():
+		var half := ArmSection.half_depth_m(ArmSection.section_at(tube, arm_m - ArmSection.root_m(tube, arm_m)))
+		return Vector2(half, -half)
+	if plate_polygons.is_empty():
+		var half_box := 0.5 * arm_m * ARM_WIDTH_TO_LENGTH_RATIO * ARM_THICKNESS_TO_WIDTH_RATIO
+		return Vector2(half_box, -half_box)
+	# The plate under the motor (the highest one if several are); none there, the nearest plate.
+	var at := Vector2(tip.x, tip.z) * 1000.0
+	var best := Vector2.ZERO
+	var best_gap := INF
+	for record in plate_polygons_m():
+		var outline: PackedVector2Array = record["outline_mm"]
+		var gap := 0.0
+		if not Geometry2D.is_point_in_polygon(at, outline):
+			gap = INF
+			for i in outline.size():
+				gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()])))
+		var half_t := float(record["thickness_mm"]) * 0.5e-3
+		var faces := Vector2(float(record["y_m"]) + half_t, float(record["y_m"]) - half_t)
+		if gap < best_gap or (gap == best_gap and faces.x > best.x):
+			best_gap = gap
+			best = faces
+	return best
 
 
 ## Standoff height when nobody has chosen one. Forwards to MountLayout, which decides it — asking
@@ -455,12 +498,12 @@ func _build_placeholder_body(
 	for motor_name in _names():
 		var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
 		if not tube.is_empty():
-			_add_tube_arm(motor_name, tip, tube, material)
+			_add_tube_arm(motor_name, tip, tube, ArmSection.root_m(tube, arm_m), material)
 			continue
 		var arm := MeshInstance3D.new()
 		arm.name = "Arm_%s" % motor_name
 		var box := BoxMesh.new()
-		box.size = Vector3(tip.length(), arm_width, arm_thickness)
+		box.size = Vector3(tip.length(), arm_thickness, arm_width)
 		arm.mesh = box
 		arm.material_override = material
 		arm.position = tip * 0.5
@@ -518,6 +561,7 @@ func _build_placeholder_body(
 ## with it — and the plate under it is drawn by the extrusion like every other plate.
 func _build_pads(arm_m: float, frame: Dictionary, material: StandardMaterial3D) -> void:
 	var pad_size := _pad_size_m(frame, arm_m)
+	var tube := _tube_model(frame)
 	for motor_name in _names():
 		var tip := MotorLayout.motor_position(motor_name, arm_m, geometry)
 		var pad := MeshInstance3D.new()
@@ -525,8 +569,21 @@ func _build_pads(arm_m: float, frame: Dictionary, material: StandardMaterial3D) 
 		var pad_mesh := BoxMesh.new()
 		pad_mesh.size = Vector3(pad_size, PAD_THICKNESS_M, pad_size)
 		pad.mesh = pad_mesh
+		var faces := _arm_faces_at(tip, arm_m, tube)
+		_arm_faces[motor_name] = faces
+		if not tube.is_empty():
+			# A tube touches a flat pad along one line, so the pad carries the block that clamps it: the arm's own depth, around its end.
+			var mount := ArrayMesh.new()
+			var along := _along(tip)
+			var depth := faces.x - faces.y
+			var sec := ArmSection.section_at(tube, arm_m - ArmSection.root_m(tube, arm_m))
+			var block := BoxMesh.new()
+			block.size = Vector3(pad_size, depth, float(sec.get("width_mm", depth * 1000.0)) * 1.0e-3 * 1.2)
+			_add_surface(mount, pad_mesh, Transform3D(along, Vector3.ZERO), material)
+			_add_surface(mount, block, Transform3D(along, Vector3(0.0, -0.5 * (PAD_THICKNESS_M + depth), 0.0)), material)
+			pad.mesh = mount
 		pad.material_override = material
-		pad.position = tip
+		pad.position = Vector3(tip.x, faces.x + PAD_THICKNESS_M * 0.5, tip.z)
 		add_child(pad)
 		arm_tips[motor_name] = pad
 
@@ -620,21 +677,40 @@ static func _x_cylinder(into: ArrayMesh, x0: float, x1: float, r0: float, r1: fl
 	_add_surface(into, cyl, xf, material)
 
 
+## A box along local x, `len_m` long from x0, its (height, width) `a` at the near end and `b` at the far one.
+static func _x_box(into: ArrayMesh, x0: float, len_m: float, a: Vector2, b: Vector2, material: Material) -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(len_m, a.x, a.y)
+	var arrays: Array = box.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in verts.size():
+		var v := verts[i]
+		var end := b if v.x > 0.0 else a
+		verts[i] = Vector3(v.x + x0 + len_m * 0.5, signf(v.y) * end.x * 0.5, signf(v.z) * end.y * 0.5)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	into.surface_set_material(into.get_surface_count() - 1, material)
+
+
 static func _section_radius_m(sec: Dictionary) -> float:
 	return float(sec.get("od_mm", 0.0)) * 0.5e-3
 
 
-## One arm of a tube frame, from the centre toward the motor at `tip`. Local x runs along the arm.
-func _add_tube_arm(motor_name: String, tip: Vector3, model: Dictionary, material: Material) -> void:
+## Local x along the arm to `tip`, y up.
+static func _along(tip: Vector3) -> Basis:
 	var forward := Vector3(tip.x, 0.0, tip.z).normalized()
 	if forward == Vector3.ZERO:
 		forward = Vector3.RIGHT
-	var along := Basis(forward, Vector3.UP, forward.cross(Vector3.UP).normalized())
+	return Basis(forward, Vector3.UP, forward.cross(Vector3.UP).normalized())
+
+
+## One arm of a tube frame, its root `root_m` from the centre, toward the motor at `tip`.
+func _add_tube_arm(motor_name: String, tip: Vector3, model: Dictionary, root_m: float, material: Material) -> void:
+	var along := _along(tip)
 	var arm := MeshInstance3D.new()
 	arm.name = "Arm_%s" % motor_name
 	var mesh := ArrayMesh.new()
-	var start := 0.0
-	var depth_m := 0.0
+	var start := root_m
 	for seg in ArmSection.segments_of(model):
 		var len_m := float(seg["length_mm"]) * 1.0e-3
 		var a: Dictionary = seg["section"]
@@ -642,27 +718,21 @@ func _add_tube_arm(motor_name: String, tip: Vector3, model: Dictionary, material
 		match String(a.get("kind", "")):
 			ArmSection.KIND_ROUND:
 				_x_cylinder(mesh, start, start + len_m, _section_radius_m(a), _section_radius_m(b), material)
-				depth_m = maxf(depth_m, 2.0 * maxf(_section_radius_m(a), _section_radius_m(b)))
 			ArmSection.KIND_RECT:
-				var box := BoxMesh.new()
-				var mid := ArmSection.lerp_section(a, b, 0.5) if seg.has("section_end") else a
-				box.size = Vector3(len_m, float(mid["height_mm"]) * 1.0e-3, float(mid["width_mm"]) * 1.0e-3)
-				_add_surface(mesh, box, Transform3D(Basis.IDENTITY, Vector3(start + len_m * 0.5, 0.0, 0.0)), material)
-				depth_m = maxf(depth_m, box.size.y)
+				_x_box(mesh, start, len_m, Vector2(float(a["height_mm"]), float(a["width_mm"])) * 1.0e-3,
+					Vector2(float(b["height_mm"]), float(b["width_mm"])) * 1.0e-3, material)
 			_:
-				var plate := BoxMesh.new()
-				plate.size = Vector3(len_m, float(a.get("thickness_mm", 1.0)) * 1.0e-3, float(a.get("width_mm", 10.0)) * 1.0e-3)
-				_add_surface(mesh, plate, Transform3D(Basis.IDENTITY, Vector3(start + len_m * 0.5, 0.0, 0.0)), material)
-				depth_m = maxf(depth_m, plate.size.y)
+				_x_box(mesh, start, len_m, Vector2(float(a["thickness_mm"]), float(a["width_mm"])) * 1.0e-3,
+					Vector2(float(b["thickness_mm"]), float(b["width_mm"])) * 1.0e-3, material)
 		start += len_m
 	arm.mesh = mesh
 	arm.transform = Transform3D(along, Vector3.ZERO)
 	add_child(arm)
-	_add_tube_joints(motor_name, model, along, material)
+	_add_tube_joints(motor_name, model, along, root_m, material)
 
 
 ## The joints of one arm: a sleeve over the tube at the joint's station, a pin through it for a fold hinge.
-func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, material: Material) -> void:
+func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, root_m: float, material: Material) -> void:
 	var mids := 0
 	for j in ArmJoint.joints_of(model):
 		var kind := String(j["kind"])
@@ -689,7 +759,7 @@ func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, mater
 			pin.radial_segments = 16
 			_add_surface(mesh, pin, Transform3D(Basis.IDENTITY, Vector3(x0 + length * 0.5, 0.0, 0.0)), material)
 		node.mesh = mesh
-		node.transform = Transform3D(along, Vector3.ZERO)
+		node.transform = Transform3D(along, along.x * root_m)
 		add_child(node)
 
 

@@ -36,8 +36,7 @@ static func node_for_frame(frame: Dictionary, prop_in: float) -> Node3D:
 	var coax := geometry.levels_per_position > 1
 	for i in geometry.count:
 		var at := geometry.position_at(i, arm_m)
-		var pad := model.arm_tips.get(geometry.names[i]) as Node3D
-		var y := (pad.position.y if pad != null else 0.0) + FrameModel.PAD_THICKNESS_M
+		var y := model.motor_seat_y(geometry.names[i])
 		var spin := geometry.spins[i]
 		var motor := MeshInstance3D.new()
 		var stub := CylinderMesh.new()
@@ -58,7 +57,7 @@ static func node_for_frame(frame: Dictionary, prop_in: float) -> Node3D:
 			cyl.height = 0.0008
 			cyl.radial_segments = 48
 			disc.mesh = cyl
-			disc.position = Vector3(at.x, y + 0.022 - 0.012 * level, at.z)
+			disc.position = Vector3(at.x, y + 0.022 if level == 0 else model.lower_seat_y(geometry.names[i]) - 0.022, at.z)
 			disc.material_override = _tinted(CW_TINT if (spin > 0.0) != (level == 1) else CCW_TINT)
 			root.add_child(disc)
 	_stand_on_floor(root)

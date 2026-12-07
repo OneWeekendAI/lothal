@@ -318,7 +318,8 @@ static func _test_a_custom_frame_is_selectable_and_flyable() -> TestResult:
 	# Geometry: the arms really are 350 mm long, measured off the generated pads.
 	var model := FrameModel.new()
 	model.rebuild(catalog.get_part("custom_shed_350"))
-	var tip_m: float = (model.arm_tips[MotorLayout.MOTOR_NAMES[0]] as Node3D).position.length()
+	var tip_at: Vector3 = (model.arm_tips[MotorLayout.MOTOR_NAMES[0]] as Node3D).position
+	var tip_m := Vector2(tip_at.x, tip_at.z).length()
 	var geometry_ok := absf(tip_m - 0.350) < 0.0005
 	model.free()
 

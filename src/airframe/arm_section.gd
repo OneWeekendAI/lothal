@@ -143,6 +143,22 @@ static func section_at(model: Dictionary, s_m: float) -> Dictionary:
 	return {}
 
 
+## Half the section's depth (the up direction), metres: how far its top and bottom surfaces sit from the arm's axis.
+static func half_depth_m(sec: Dictionary) -> float:
+	match String(sec.get("kind", "")):
+		KIND_ROUND: return float(sec.get("od_mm", 0.0)) * 0.5e-3
+		KIND_RECT: return float(sec.get("height_mm", 0.0)) * 0.5e-3
+		KIND_PLATE: return float(sec.get("thickness_mm", 0.0)) * 0.5e-3
+	return 0.0
+
+
+## Where the arm's root stands from the aircraft's centre when its motor is `arm_m` out, metres. 0 = it runs from the centre.
+## An arm shorter than that is drawn ENDING at its motor: the motor's position is the one the physics flies.
+static func root_m(model: Dictionary, arm_m: float) -> float:
+	var gap := arm_m - length_mm(model) * 1.0e-3
+	return gap if gap > 1.0e-6 else 0.0
+
+
 ## Volume of the arm, m^3. Simpson per segment: the area of a linearly tapered tube is a quadratic in the
 ## station, which Simpson integrates exactly (uniform segments are trivially exact).
 static func volume_m3(model: Dictionary) -> float:

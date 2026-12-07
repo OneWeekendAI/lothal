@@ -373,7 +373,7 @@ static func _test_motors_hang_off_the_arm_tips(catalog: PartsCatalog) -> TestRes
 		var expected := MotorLayout.motor_position(motor_name, build.arm_m)
 		if absf(world.origin.x - expected.x) > EPS or absf(world.origin.z - expected.z) > EPS:
 			problems.append("%s at %s, expected x/z of %s" % [motor_name, world.origin, expected])
-		if world.origin.y <= expected.y:
+		if world.origin.y <= pad.position.y:
 			problems.append("%s sits at or below the arm (y=%.4f)" % [motor_name, world.origin.y])
 
 	var motor_count := airframe.motor_meshes.size()

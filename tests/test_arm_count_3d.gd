@@ -55,7 +55,7 @@ static func run() -> Array:
 			for i in n:
 				var hub: Vector3 = model.fallback.frame_model.arm_tips[build.geometry.names[i]].position
 				var want := build.geometry.position_at(i, build.arm_m)
-				if hub.distance_to(want) > 1e-6:
+				if Vector2(hub.x - want.x, hub.z - want.z).length() > 1e-6:
 					spread = false
 			results.append(TestResult.new("%d arms: pads sit at geometry positions" % n, spread, ""))
 			var arm_nodes := 0
