@@ -30,10 +30,11 @@ extends RefCounted
 ## consequences of summing four honest sources; neither is an effect that was added.
 
 const DEFAULT_SAMPLE_RATE_HZ := 44100.0
-const MOTOR_COUNT := 4
+## The rotor count BROADBAND_GAIN was set on.
+const REFERENCE_ROTORS := 4
 
 ## Loudness of one rotor's tonal component at a thrust equal to the whole aircraft's
-## weight. Four rotors at hover each carry a quarter of that, so the tonal sum at hover
+## weight. The rotors share it at hover however many there are, so the tonal sum at hover
 ## sits near a quarter of full scale, leaving headroom for a full-throttle punch out.
 const TONAL_GAIN := 0.55
 const BROADBAND_GAIN := 0.42
@@ -109,18 +110,29 @@ func render_block(obs: Observables, p_doppler_scale: float, frame_count: int) ->
 	if frame_count <= 0:
 		return out
 
+	# One voice per thruster the aircraft publishes: four, six, eight. A coaxial pair is one thruster
+	# (the sim turns both rotors at one rpm), so it is one voice carrying the pair's thrust.
+	var motors := obs.rpm.size()
+	if motors == 0:
+		return out
+	if _blade_phase.size() != motors:
+		_resize(motors)
+
 	var nyquist := sample_rate_hz * 0.5
 	var weight_n := maxf(obs.weight_n, 0.001)
 
 	# --- This block's targets ---
-	var blade_inc := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var elec_inc := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var tonal_amp := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var elec_amp := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var blade_inc := _zeros(motors)
+	var elec_inc := _zeros(motors)
+	var tonal_amp := _zeros(motors)
+	var elec_amp := _zeros(motors)
 	var highest_blade_hz := 0.0
 	var mean_tip := 0.0
 
-	for i in MOTOR_COUNT:
+	# Two commutating motors on one thruster sum as power. 1.0 wherever there is one motor per arm.
+	var pair_gain := sqrt(float(maxi(obs.motors_per_thruster, 1)))
+
+	for i in motors:
 		# Read the PUBLISHED frequencies. Deriving them from obs.rpm here would work today
 		# and would be the bug the observables layer exists to prevent.
 		var blade_hz: float = obs.blade_pass_hz[i] * p_doppler_scale
@@ -138,22 +150,24 @@ func render_block(obs: Observables, p_doppler_scale: float, frame_count: int) ->
 			# Commutation whine follows motor torque, which goes as RPM squared just as
 			# thrust does.
 			var rpm_fraction: float = obs.rpm[i] / REFERENCE_RPM
-			elec_amp[i] = ELECTRICAL_GAIN * rpm_fraction * rpm_fraction
+			elec_amp[i] = ELECTRICAL_GAIN * pair_gain * rpm_fraction * rpm_fraction
 
 		mean_tip += obs.tip_speed_mps[i]
 
-	mean_tip /= float(MOTOR_COUNT)
+	mean_tip /= float(motors)
 
 	# --- Broadband target ---
-	# The four rotors' broadband contributions are turbulent and mutually incoherent, so
-	# they sum as POWER rather than as pressure. Four separate noise generators and filters
-	# would cost four times as much and be indistinguishable from one at the summed level,
-	# so this is one band whose level carries all four.
+	# The rotors' broadband contributions are turbulent and mutually incoherent, so
+	# they sum as POWER rather than as pressure. Separate noise generators and filters
+	# would each cost as much again and be indistinguishable from one at the summed level,
+	# so this is one band whose level carries all of
+	# them: the gain is a quad's, and N rotors are sqrt(N/4) of it.
 	var chord_m := maxf(BROADBAND_CHORD_TO_DIAMETER * obs.prop_radius_m * 2.0, 0.001)
 	var noise_f := clampf(BROADBAND_STROUHAL * mean_tip / chord_m,
 		BROADBAND_MIN_HZ, sample_rate_hz * MAX_FILTER_FRACTION)
 	var tip_ratio := mean_tip / REFERENCE_TIP_SPEED_MPS
-	var noise_amp := BROADBAND_GAIN * tip_ratio * tip_ratio * tip_ratio
+	var noise_amp := BROADBAND_GAIN * tip_ratio * tip_ratio * tip_ratio \
+		* sqrt(float(motors * maxi(obs.motors_per_thruster, 1)) / float(REFERENCE_ROTORS))
 
 	# The very first block has no previous target to ramp from. Ramping up from silence
 	# instead would put a fade-in on the first few milliseconds of every respawn.
@@ -168,11 +182,11 @@ func render_block(obs: Observables, p_doppler_scale: float, frame_count: int) ->
 
 	# --- Per-sample ramp steps ---
 	var inv := 1.0 / float(frame_count)
-	var d_blade_inc := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var d_elec_inc := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var d_tonal_amp := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var d_elec_amp := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	for i in MOTOR_COUNT:
+	var d_blade_inc := _zeros(motors)
+	var d_elec_inc := _zeros(motors)
+	var d_tonal_amp := _zeros(motors)
+	var d_elec_amp := _zeros(motors)
+	for i in motors:
 		d_blade_inc[i] = (blade_inc[i] - _prev_blade_inc[i]) * inv
 		d_elec_inc[i] = (elec_inc[i] - _prev_elec_inc[i]) * inv
 		d_tonal_amp[i] = (tonal_amp[i] - _prev_tonal_amp[i]) * inv
@@ -202,7 +216,7 @@ func render_block(obs: Observables, p_doppler_scale: float, frame_count: int) ->
 	for n in frame_count:
 		var sample := 0.0
 
-		for i in MOTOR_COUNT:
+		for i in motors:
 			var p: float = blade_phase[i] + cur_blade_inc[i]
 			if p >= 1.0:
 				p -= 1.0
@@ -256,6 +270,19 @@ func render_block(obs: Observables, p_doppler_scale: float, frame_count: int) ->
 	_rng_state = rng
 
 	return out
+
+static func _zeros(n: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(n)
+	return out
+
+
+## A different aircraft: fresh oscillators, and the next block opens on its own targets.
+func _resize(n: int) -> void:
+	_blade_phase = _zeros(n)
+	_elec_phase = _zeros(n)
+	_primed = false
+
 
 ## Mono rendered into the interleaved stereo frames AudioStreamGeneratorPlayback expects.
 ## Deliberately identical in both channels: the source is a point in space, and where it

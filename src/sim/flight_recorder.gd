@@ -110,6 +110,47 @@ const COLUMNS := [
 	"weight_n",
 ]
 
+## The per-motor columns, in capture() order, for a motor past the quad's four.
+const EXTRA_MOTOR_UNITS := {"rpm": "rpm", "thrust_n": "N", "torque_n_m": "N*m", "current_a": "A",
+	"blade_pass_hz": "Hz", "electrical_hz": "Hz", "tip_speed_mps": "m/s"}
+
+
+## This aircraft's columns. Four thrusters is COLUMNS exactly. Motors past the fourth APPEND theirs after
+## it, so every quad column keeps its place and an old reader still finds m1..m4; under four, the columns
+## of the motors that are not there are left out.
+static func columns_for(motors: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for column: String in COLUMNS:
+		if _motor_of(column) <= motors:
+			out.append(column)
+	for m in range(Observables.MOTOR_COUNT + 1, motors + 1):
+		for quantity: String in EXTRA_MOTOR_UNITS:
+			out.append("m%d_%s" % [m, quantity])
+	return out
+
+
+static func units_for(motors: int) -> Dictionary:
+	var out := {}
+	for column in columns_for(motors):
+		out[column] = UNITS[column] if UNITS.has(column) else EXTRA_MOTOR_UNITS[column.substr(column.find("_") + 1)]
+	return out
+
+
+## Which motor a column belongs to, 1-based; 0 for the rest of the aircraft.
+static func _motor_of(column: String) -> int:
+	var stem := column.get_slice("_", 0)
+	return int(stem.substr(1)) if stem.begins_with("m") and stem.substr(1).is_valid_int() else 0
+
+
+## The rpm columns a log's header lists; a header that lists none (or is absent) is read as a quad's.
+static func rpm_columns(header: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for column in header.get("columns", []):
+		if _motor_of(str(column)) > 0 and str(column).ends_with("_rpm"):
+			out.append(str(column))
+	return out if not out.is_empty() else PackedStringArray(["m1_rpm", "m2_rpm", "m3_rpm", "m4_rpm"])
+
+
 ## EVERY COLUMN STATES ITS UNIT, and the file carries this table so a reader never has to guess.
 ## Internally Lothal is rad/s throughout; Betaflight blackbox is deg/s. That factor of 57.3 is the
 ## single easiest way to ruin a comparison whose entire purpose is to line two spectra up, so
@@ -184,6 +225,9 @@ var _tick := 0
 var discontinuities := 0
 
 var _build: Build
+## Thrusters recorded (a coaxial pair flies as one), and the columns they make.
+var _motors: int
+var _columns: PackedStringArray
 var _tune: RateTune
 ## The sensor that is actually flying, when the caller has one. Optional, and null falls back
 ## to a fresh Gyro off the build — see _gyro_block().
@@ -191,6 +235,8 @@ var _gyro: Gyro
 
 func _init(p_build: Build, p_decimation: int = 1, p_tune: RateTune = null, p_gyro: Gyro = null) -> void:
 	_build = p_build
+	_motors = p_build.geometry.count
+	_columns = columns_for(_motors)
 	_tune = p_tune
 	_gyro = p_gyro
 	decimation = maxi(1, p_decimation)
@@ -203,9 +249,10 @@ func capture(obs: Observables) -> void:
 	if not keep:
 		return
 
+	var quad := mini(_motors, Observables.MOTOR_COUNT)
 	_rows.append(obs.elapsed_s)
 
-	for i in Observables.MOTOR_COUNT:
+	for i in quad:
 		_rows.append(obs.rpm[i])
 		_rows.append(obs.thrust_n[i])
 		_rows.append(obs.reaction_torque_n_m[i])
@@ -246,11 +293,21 @@ func capture(obs: Observables) -> void:
 	# the columns are grouped by QUANTITY up there and a single loop would interleave them —
 	# the kind of mismatch that writes a tip speed into an electrical-frequency column and
 	# still produces a file full of plausible floats.
-	for i in Observables.MOTOR_COUNT:
+	for i in quad:
 		_rows.append(obs.electrical_hz[i])
-	for i in Observables.MOTOR_COUNT:
+	for i in quad:
 		_rows.append(obs.tip_speed_mps[i])
 	_rows.append(obs.weight_n)
+
+	# Motors past the fourth, in EXTRA_MOTOR_UNITS order.
+	for i in range(quad, _motors):
+		_rows.append(obs.rpm[i])
+		_rows.append(obs.thrust_n[i])
+		_rows.append(obs.reaction_torque_n_m[i])
+		_rows.append(obs.current_a[i])
+		_rows.append(obs.blade_pass_hz[i])
+		_rows.append(obs.electrical_hz[i])
+		_rows.append(obs.tip_speed_mps[i])
 
 
 ## Simulated seconds spanned by the rows captured so far. The same figure the header declares,
@@ -262,7 +319,7 @@ func duration_s() -> float:
 
 
 func row_count() -> int:
-	return floori(float(_rows.size()) / float(COLUMNS.size()))
+	return floori(float(_rows.size()) / float(_columns.size()))
 
 
 ## Writes the log. One JSON header line commented with '#', then a CSV header row, then the rows.
@@ -279,7 +336,7 @@ func row_count() -> int:
 ## small values, and either would mean a log that had quietly rounded its own physics — which is a
 ## log you cannot check a residual against.
 func save(path: String) -> bool:
-	var stride := COLUMNS.size()
+	var stride := _columns.size()
 	if _rows.size() % stride != 0:
 		push_error("flight log buffer is %d floats, not a multiple of %d columns" % [_rows.size(), stride])
 		return false
@@ -290,7 +347,7 @@ func save(path: String) -> bool:
 		return false
 
 	handle.store_line("#" + JSON.stringify(_header()))
-	handle.store_line(",".join(COLUMNS))
+	handle.store_line(",".join(_columns))
 
 	var cells := PackedStringArray()
 	cells.resize(stride)
@@ -336,13 +393,7 @@ func _header() -> Dictionary:
 			+ " differencing position or velocity across one yields an acceleration that never"
 			+ " happened. Nonzero means the trace is not continuous.",
 
-		"aircraft": {
-			"fingerprint": _build.fingerprint(),
-			"arm_m": _build.arm_m,
-			"mass_kg": _build.mass_properties.total_mass_kg,
-			"blades": _build.prop_geometry().blades,
-			"prop_diameter_m": _build.prop_geometry().diameter_m,
-		},
+		"aircraft": _aircraft_block(),
 
 		# The builder's assembly, in full. Prop imbalance especially: it is a builder-settable
 		# value that directly changes the spectrum, so a log recording the shake without recording
@@ -386,11 +437,27 @@ func _header() -> Dictionary:
 
 		"tune": _tune_block(),
 
-		"columns": COLUMNS,
-		"units": UNITS,
+		"columns": _columns,
+		"units": units_for(_motors),
 		"frames": "position/velocity are WORLD; accel and gyro/omega are BODY. Betaflight blackbox"
 			+ " is deg/s — these rates are rad/s and are NOT converted.",
 	}
+
+
+## The aircraft. A plain four-motor one writes exactly the five keys it always has; any other states its
+## motors too, because a coaxial log's m1..m4 are PAIRS and a reader cannot tell that from the columns.
+func _aircraft_block() -> Dictionary:
+	var out := {
+		"fingerprint": _build.fingerprint(),
+		"arm_m": _build.arm_m,
+		"mass_kg": _build.mass_properties.total_mass_kg,
+		"blades": _build.prop_geometry().blades,
+		"prop_diameter_m": _build.prop_geometry().diameter_m,
+	}
+	if _build.motor_count() != Observables.MOTOR_COUNT:
+		out["motors"] = _build.motor_count()
+		out["motors_per_column_group"] = _build.motors_per_arm()
+	return out
 
 
 ## What the sensor did to the signal before it reached the gyro_* columns.
@@ -436,7 +503,7 @@ func _duration_s() -> float:
 	var rows := row_count()
 	if rows < 2:
 		return 0.0
-	return _rows[(rows - 1) * COLUMNS.size()] - _rows[0]
+	return _rows[(rows - 1) * _columns.size()] - _rows[0]
 
 
 func _measured_sample_rate_hz() -> float:

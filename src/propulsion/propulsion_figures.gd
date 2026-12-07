@@ -11,9 +11,10 @@ extends RefCounted
 ## 1450 g; the row and the chart say which one they are.
 
 
-## Peak thrust per motor on this pack, grams: `Build.peak_thrust` (sagged, capped) over four.
+## Peak thrust per motor on this pack, grams: `Build.peak_thrust` (sagged, capped) over the motors
+## (Build.motor_count; a coaxial pair's two rotors are averaged).
 static func peak_each_g(build: Build) -> float:
-	return float(build.peak_thrust()["thrust_n"]) / 4.0 / Build.GRAVITY_MPS2 * 1000.0
+	return float(build.peak_thrust()["thrust_n"]) / float(build.motor_count()) / Build.GRAVITY_MPS2 * 1000.0
 
 
 ## The throttle the weakest link lets this build reach: `{fraction, limiter}`, limiter one of
@@ -32,7 +33,7 @@ static func thrust_curve_each_g(build: Build, samples: int = 60) -> Array:
 	var cap := build.max_throttle_fraction()
 	for i in samples + 1:
 		var t := cap * float(i) / float(samples)
-		out.append(Vector2(t, build.thrust_at_throttle_n(t) / 4.0 / Build.GRAVITY_MPS2 * 1000.0))
+		out.append(Vector2(t, build.thrust_at_throttle_n(t) / float(build.motor_count()) / Build.GRAVITY_MPS2 * 1000.0))
 	return out
 
 
@@ -48,9 +49,9 @@ static func catalogue_test(build: Build) -> Dictionary:
 		"prop": str(prop.get("name", "")) if not prop.is_empty() else ""}
 
 
-## What each motor must lift to hover: a quarter of the all-up weight, grams.
+## What each motor must lift to hover: its share of the all-up weight, grams.
 static func hover_each_g(build: Build) -> float:
-	return build.all_up_weight_g() / 4.0
+	return build.all_up_weight_g() / float(build.motor_count())
 
 
 ## The rpm the props turn at hover (sag included). 0 for a build that cannot hover.
@@ -60,7 +61,7 @@ static func hover_rpm(build: Build) -> float:
 	return build.rpm_at_throttle(build.hover_throttle())
 
 
-## The guards' added mass, grams: four rings, each `PropGuard.mass_kg` — the mass `Build.mass_parts`
+## The guards' added mass, grams: one ring an arm, each `PropGuard.mass_kg` — the mass `Build.mass_parts`
 ## adds, not the catalogue's browsing figure. 0 with none fitted or a spec PropGuard refuses.
 static func guard_added_g(build: Build) -> float:
 	if build.guard.is_empty():

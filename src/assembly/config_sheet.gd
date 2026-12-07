@@ -63,6 +63,11 @@ const PREAMBLE := ("Lothal has not run any of these settings. This is a list to 
 	+ "not a record of anything that has been flown. Every figure below says where it came from — "
 	+ "read those labels, because some of them are guesses and they are marked as such.")
 
+## A coaxial frame: the map is one line per arm, the aircraft has two motors on each.
+const COAXIAL_MOTORS := ("This frame has %d motors, two to an arm. The map above is one line per arm, as Lothal "
+	+ "flies it: each pair is one thruster. The motor outputs and the lower motors' directions are set on your "
+	+ "flight controller and are not in this list.")
+
 ## §4.1's boundary on the tune, and it is deliberately the WEAKER claim. The derivation is
 ## confident about the PROPORTIONS between axes; it is not confident that these numbers belong in
 ## another firmware's loop, which has filters and feedforward Lothal does not model.
@@ -142,15 +147,31 @@ static func default_path(drone_name: String, date: String) -> String:
 ## Lothal cannot know about it.
 static func _motors(build: Build, out: PackedStringArray) -> void:
 	_heading(out, "Motors")
-	var spin := MotorLayout.spin_map(build.config)
-	for motor_name in MotorLayout.MOTOR_NAMES:
-		var place := "%s %s" % [
-			"front" if MotorLayout.IS_FRONT[motor_name] else "rear",
-			"right" if MotorLayout.IS_RIGHT[motor_name] else "left"]
-		out.append("- %s %s — %s arm." % [motor_name,
-			MotorLayout.direction_name(float(spin[motor_name])), place])
+	var geometry := build.geometry
+	var spin := MotorLayout.spin_map(build.config, geometry)
+	for i in geometry.count:
+		out.append("- %s %s — %s." % [geometry.names[i],
+			MotorLayout.direction_name(float(spin[geometry.names[i]])), _arm_place(geometry, i)])
+	if build.motors_per_arm() > 1:
+		out.append("")
+		out.append(COAXIAL_MOTORS % build.motor_count())
 	out.append("")
 	out.append(ConfigMotorsPanel.REFUSAL)
+
+
+## Where arm `i` is, in words. Past the X quad "rear right" can be two arms, or neither (an arm straight out
+## to the side), so the angle is stated too.
+static func _arm_place(geometry: MotorGeometry, i: int) -> String:
+	if geometry.standard_quad:
+		return "%s %s arm" % ["front" if geometry.is_front[i] else "rear",
+			"right" if geometry.is_right[i] else "left"]
+	var at := deg_to_rad(geometry.angles_deg[i])
+	var words := PackedStringArray()
+	if absf(cos(at)) > MotorGeometry.MIX_EPS:
+		words.append("front" if cos(at) > 0.0 else "rear")
+	if absf(sin(at)) > MotorGeometry.MIX_EPS:
+		words.append("right" if sin(at) > 0.0 else "left")
+	return "%s arm, %s° clockwise from the nose" % [" ".join(words), String.num(geometry.angles_deg[i], 1).trim_suffix(".0")]
 
 
 ## §4.2. One line, and it is not this file's line: `ControlPlausibility` composes demand, supply

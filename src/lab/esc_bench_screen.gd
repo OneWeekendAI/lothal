@@ -188,6 +188,9 @@ func _rebuild() -> void:
 		_build.pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, geometry.pitch_m,
 		_build.air.kgm3(), _build.blade_chord(), _build.blade_twist()
 	)
+	# One ESC channel per MOTOR, so a coaxial pair is two here, not the sim's one lumped thruster.
+	if _build.motor_count() != Observables.MOTOR_COUNT:
+		powertrain.set_motor_count(_build.motor_count())
 
 	# The pack arrives as it actually is, not as it came off the shelf — the same line that makes
 	# the second run of the evening different from the first on the other two benches.
@@ -238,8 +241,8 @@ func _configure_axis() -> void:
 
 
 func _refresh_labels() -> void:
-	_title.text = "%s under four %s — %s" % [
-		_build.esc.get("name", "ESC"), _build.motor["name"], _build.propeller["name"]]
+	_title.text = "%s under %s %s — %s" % [
+		_build.esc.get("name", "ESC"), MotorGeometry.count_word(_build.motor_count()), _build.motor["name"], _build.propeller["name"]]
 	if _run_button != null:
 		_run_button.text = "Sweeping…" if running else "Sweep throttle"
 		_run_button.disabled = running
@@ -280,7 +283,9 @@ func advance(delta: float) -> void:
 
 	var substeps := clampi(int(ceil(delta * PHYSICS_HZ)), 1, MAX_SUBSTEPS)
 	var dt := delta / float(substeps)
-	var cmds := PackedFloat64Array([throttle, throttle, throttle, throttle])
+	var cmds := PackedFloat64Array()
+	cmds.resize(powertrain.motor_rpm.size())
+	cmds.fill(throttle)
 	for _i in substeps:
 		powertrain.step(cmds, dt)
 
@@ -319,10 +324,10 @@ func current_build() -> Build:
 func readings() -> Dictionary:
 	# PER CHANNEL, and this division is the whole point of the bench. A 4-in-1 gives each motor its
 	# own channel, so what one channel passes is what one motor pulls — total current divided by
-	# four — and that is what the board's per-channel rating is a rating OF. Comparing the total
+	# the motors — and that is what the board's per-channel rating is a rating OF. Comparing the total
 	# against the per-channel rating instead would report every board in the catalog as the binding
 	# constraint on every build.
-	var draw_per_channel: float = powertrain.observables.current_total_a / 4.0
+	var draw_per_channel: float = powertrain.observables.current_total_a / float(powertrain.motor_rpm.size())
 
 	return {
 		"rating_a": _build.esc_continuous_a(),

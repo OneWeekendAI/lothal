@@ -47,7 +47,8 @@ func _raise() -> void:
 	_charge = PackCharge.load_from(ds.pack_charge_path)
 	match kind:
 		"thrust":
-			screen = BenchScreen.new(catalog, String(sel["motor"]), String(sel["propeller"]), String(sel["battery"]), _charge)
+			screen = BenchScreen.new(catalog, String(sel["motor"]), String(sel["propeller"]), String(sel["battery"]), _charge,
+				String(sel["frame"]), String(sel["esc"]))
 		"esc":
 			screen = EscBenchScreen.new(catalog, String(sel["motor"]), String(sel["propeller"]), String(sel["battery"]),
 				String(sel["esc"]), _charge, String(sel["frame"]))
