@@ -147,8 +147,103 @@ func fail_motor(index: int) -> void:
 		prop_damage[index] = 1.0
 
 
+## Motors that have stopped (thruster index): commanded 0, so thrust, reaction torque and current all go as the rotor
+## runs down. Empty on a sound aircraft.
+var stopped: Array = []
+## Arms of a split coaxial core, 0 while the pairs are lumped (always, until one rotor is stopped).
+var split_arms := 0
+var _lumped := {}
+
+func stop_motor(index: int) -> void:
+	if index >= 0 and index < _motor_count() and not stopped.has(index):
+		stopped.append(index)
+
+
+## Stops the UPPER (level 0) or LOWER (level 1) rotor of coaxial arm `arm`. The first call splits the lumped pairs
+## (`MotorGeometry.split_levels`), so `geometry` changes: hand it to the FC afterwards (MotorOut.apply does both).
+func stop_rotor(arm: int, level: int) -> void:
+	if split_arms == 0:
+		_split_levels()
+	if split_arms > 0 and arm >= 0 and arm < split_arms:
+		stop_motor(arm + level * split_arms)
+
+
+## The lumped pair into its two rotors: each gets one motor's constants (Build.lumped_*, undone) and the arm's rpm.
+## The H-force coefficients are shared over the two, so the in-plane drag does not jump at the failure.
+func _split_levels() -> void:
+	if geometry == null or geometry.levels_per_position != 2:
+		return
+	var pt := powertrain
+	_lumped = {"geometry": geometry, "k_t": pt.k_t, "k_q": pt.k_q, "amps": pt.motor_max_amps, "_k_t": _k_t, "h": h_coeffs}
+	var n := geometry.count
+	var damage := prop_damage.duplicate()
+	var cmds := last_motor_cmds.duplicate()
+	var rpm: PackedFloat64Array = pt.motor_rpm.duplicate()
+	geometry = geometry.split_levels()
+	_set_level_constants(1.0 + Build.COAXIAL_LOWER_ROTOR_THRUST, 2.0)
+	split_arms = n
+	for i in n * 2:
+		prop_damage[i] = damage[i % n]
+		last_motor_cmds[i] = cmds[i % n]
+		pt.set_motor_rpm_at(i, rpm[i % n])
+	pt.publish()
+
+
+func _set_level_constants(thrust_div: float, motor_div: float) -> void:
+	var pt := powertrain
+	pt.set_motor_count(geometry.count)
+	pt.set_rear_flags(geometry.rear_flags(arm_m))
+	pt.k_t = float(_lumped["k_t"]) / thrust_div
+	pt.k_q = float(_lumped["k_q"]) / motor_div
+	pt.motor_max_amps = float(_lumped["amps"]) / motor_div
+	pt.motor_model.set_dc_count(2.0 / motor_div)
+	pt.observables.motors_per_thruster = int(2.0 / motor_div)
+	_k_t = float(_lumped["_k_t"]) / thrust_div
+	h_coeffs = (_lumped["h"] as Vector2) / motor_div
+
+
+## The lower rotors' published thrust, with the pair's interference (Build.COAXIAL_LOWER_ROTOR_THRUST, an estimate)
+## only where the upper rotor still turns. A stopped upper leaves its lower in clean air at once: ESTIMATE, the wake
+## dying over the run-down and the drag of the stopped blades are not modelled.
+func _apply_level_interference() -> void:
+	var obs := powertrain.observables
+	var t: PackedFloat32Array = obs.thrust_n
+	var total := 0.0
+	for i in t.size():
+		if i >= split_arms and not stopped.has(i - split_arms):
+			t[i] *= Build.COAXIAL_LOWER_ROTOR_THRUST
+		total += t[i]
+	obs.thrust_n = t
+	obs.total_thrust_n = total
+
+
+## Every stopped motor runs again and a split coaxial core goes back to its lumped pairs. Prop damage is kept.
+func restart_motors() -> void:
+	stopped = []
+	if split_arms == 0:
+		return
+	var n := split_arms
+	var damage := prop_damage.duplicate()
+	var rpm: PackedFloat64Array = powertrain.motor_rpm.duplicate()
+	split_arms = 0
+	geometry = _lumped["geometry"]
+	_set_level_constants(1.0, 1.0)
+	for i in n:
+		prop_damage[i] = damage[i]
+		powertrain.set_motor_rpm_at(i, maxf(rpm[i], rpm[i + n]))
+	powertrain.publish()
+
+
+## The same rotors stopped on this core as on `from` (a core rebuilt in flight, e.g. new weather).
+func copy_stopped(from: DroneCore) -> void:
+	if from.split_arms > 0 and split_arms == 0:
+		_split_levels()
+	stopped = from.stopped.duplicate()
+
+
 ## Back to a sound aircraft: damage and the crash flag cleared (a respawn is a new airframe).
 func repair() -> void:
+	restart_motors()
 	prop_damage = PackedFloat64Array()
 	prop_damage.resize(_motor_count())
 	prop_damage.fill(0.0)
@@ -220,6 +315,8 @@ func current_at_rpm(rpm: float) -> float:
 ## velocity never comes back — the drone spawns and sinks forever at a constant rate.
 func prime_motors(throttle: float) -> void:
 	powertrain.prime(throttle)
+	for i in stopped:
+		powertrain.set_motor_rpm_at(i, 0.0)
 	# Priming is a state change like any other, and consumers read observables between a
 	# respawn and the next step(). Leaving the flight half stale here means the HUD spends
 	# one frame reporting the g-force of the flight that just ended in a crash.
@@ -329,6 +426,8 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	var cmds := PackedFloat64Array()
 	for name in (MotorLayout.MOTOR_NAMES if geometry == null else geometry.names):
 		cmds.append(motor_throttle_cmds.get(name, 0.0))
+	for i in stopped:
+		cmds[i] = 0.0
 	last_motor_cmds = cmds
 	# The powertrain is told how the aircraft is MOVING, not just what the sticks asked for. Without
 	# this line the propeller behaves identically parked and at 120 km/h: no unloading at speed, and
@@ -365,6 +464,8 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 			var dir := e / e_len
 			v_power = Vector3(dir.x * tpp.y, tpp.x, dir.y * tpp.y)
 	powertrain.step_in_flight(cmds, dt, v_power)
+	if split_arms > 0:
+		_apply_level_interference()
 
 	var total_force := Vector3(0, -GRAVITY_MPS2 * mass_properties.total_mass_kg, 0)
 	var total_torque := Vector3.ZERO
@@ -567,7 +668,8 @@ var _contact_cache: Array[Dictionary] = []
 func _build_contact_points() -> Array[Dictionary]:
 	var points: Array[Dictionary] = [{"r": Vector3.ZERO, "radius": CollisionConstants.BODY_RADIUS_M, "motor": -1}]
 	var geo := _geo()
-	for i in geo.count:
+	# A split coaxial pair is still one arm to bump into.
+	for i in (split_arms if split_arms > 0 else geo.count):
 		var hub := geo.position_at(i, arm_m) - mass_properties.com_m
 		hub.y = rotor_above_com_m
 		var outward := Vector3(hub.x, 0.0, hub.z).normalized()
@@ -616,6 +718,8 @@ func _damage_from_hit(motor: int, speed: float) -> void:
 	var lost := severity * CollisionConstants.MAX_DAMAGE_PER_HIT
 	if motor >= 0:
 		prop_damage[motor] = minf(1.0, prop_damage[motor] + lost)
+		if split_arms > 0:
+			prop_damage[motor + split_arms] = prop_damage[motor]
 	else:
 		for i in prop_damage.size():
 			prop_damage[i] = minf(1.0, prop_damage[i] + lost * CollisionConstants.BODY_HIT_DAMAGE_SHARE)

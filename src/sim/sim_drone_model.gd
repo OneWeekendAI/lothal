@@ -49,6 +49,9 @@ var part_nodes: Dictionary = {}
 ## shares its corner's rate and is turned with it (`_lower_props`).
 var prop_nodes: Dictionary = {}
 var _lower_props: Dictionary = {}
+## A lower prop's own angle and rate, only once a rotor of a coaxial pair has been out.
+var _lower_angle := {}
+var _lower_rate := {}
 var _blur_discs: Dictionary = {}
 var _faded_blade: Dictionary = {}
 var _blade_surface: Dictionary = {}
@@ -133,6 +136,8 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 	part_nodes.clear()
 	prop_nodes.clear()
 	_lower_props.clear()
+	_lower_angle.clear()
+	_lower_rate.clear()
 	_blur_discs.clear()
 	_faded_blade.clear()
 	_blade_surface.clear()
@@ -382,7 +387,8 @@ func set_rates_rpm(rpm: PackedFloat32Array) -> void:
 	for i in _names.size():
 		if i >= rpm.size():
 			return
-		_set_rate(_names[i], rpm[i])
+		# A coaxial aircraft with a rotor out reports uppers then lowers (DroneCore.stop_rotor): each turns at its own.
+		_set_rate(_names[i], rpm[i], rpm[i + _names.size()] if rpm.size() == 2 * _names.size() else rpm[i])
 
 
 func set_all_rates_rpm(rpm: float) -> void:
@@ -390,21 +396,29 @@ func set_all_rates_rpm(rpm: float) -> void:
 		fallback.set_all_rates_rpm(rpm)
 		return
 	for motor_name in _names:
-		_set_rate(motor_name, rpm)
+		_set_rate(motor_name, rpm, rpm)
 
 
-func _set_rate(motor_name: String, rpm: float) -> void:
+func _set_rate(motor_name: String, rpm: float, lower_rpm: float) -> void:
 	_rate_rad_s[motor_name] = absf(rpm) / 60.0 * TAU * float(_spin.get(motor_name, 1.0)) * _axis_sign(motor_name)
 	var f := blur_fraction(rpm, _blades)
 	_blurred[motor_name] = f
+	var f_lo := f
+	if lower_rpm != rpm or _lower_angle.has(motor_name):
+		# Once its rates have differed, a lower prop keeps its own angle.
+		if not _lower_angle.has(motor_name):
+			_lower_angle[motor_name] = -float(_angle.get(motor_name, 0.0))
+		_lower_rate[motor_name] = -absf(lower_rpm) / 60.0 * TAU * float(_spin.get(motor_name, 1.0)) * _axis_sign(motor_name)
+		f_lo = blur_fraction(lower_rpm, _blades)
 	# Both redraws return at once when the blur and damage they last drew are within tolerance, which is nearly every
 	# tick of a steady hover; saying so here skips the string join and four lookups they cost to find that out.
 	var d := float(_damage.get(motor_name, 0.0))
 	var lo_key := _lo_key(motor_name)
 	var last: Vector2 = _drawn.get(motor_name, Vector2(-1.0, -1.0))
 	var last_lo: Vector2 = _drawn.get(lo_key, Vector2(-1.0, -1.0))
-	if absf(last.x - f) < 0.005 and absf(last.y - d) < 1e-6 and absf(last_lo.x - f) < 0.005 and absf(last_lo.y - d) < 1e-6:
+	if absf(last.x - f) < 0.005 and absf(last.y - d) < 1e-6 and absf(last_lo.x - f_lo) < 0.005 and absf(last_lo.y - d) < 1e-6:
 		return
+	_blurred[lo_key] = f_lo
 	_redraw(motor_name, prop_nodes.get(motor_name))
 	_redraw(lo_key, _lower_props.get(motor_name))
 
@@ -482,7 +496,7 @@ func _redraw(key: String, prop: MeshInstance3D) -> void:
 	if prop == null or not _blur_discs.has(key):
 		return
 	var motor_name := key.trim_suffix("_lo")
-	var f := float(_blurred.get(motor_name, 0.0))
+	var f := float(_blurred.get(key, _blurred.get(motor_name, 0.0)))
 	var d := float(_damage.get(motor_name, 0.0))
 	var last: Vector2 = _drawn.get(key, Vector2(-1.0, -1.0))
 	if absf(last.x - f) < 0.005 and absf(last.y - d) < 1e-6:
@@ -559,12 +573,15 @@ func prop_angle(motor_name: String) -> float:
 func advance(delta: float) -> void:
 	for motor_name in prop_nodes:
 		var rate: float = _rate_rad_s[motor_name]
+		if _lower_angle.has(motor_name) and _lower_props.has(motor_name):
+			_lower_angle[motor_name] = fposmod(float(_lower_angle[motor_name]) + float(_lower_rate[motor_name]) * delta, TAU)
+			_apply_angle(_lower_props[motor_name], _lower_angle[motor_name])
 		if rate == 0.0:
 			continue
 		var a := fposmod(float(_angle[motor_name]) + rate * delta, TAU)
 		_angle[motor_name] = a
 		_apply_angle(prop_nodes[motor_name], a)
-		if _lower_props.has(motor_name):
+		if _lower_props.has(motor_name) and not _lower_angle.has(motor_name):
 			_apply_angle(_lower_props[motor_name], -a)
 
 

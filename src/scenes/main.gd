@@ -564,7 +564,8 @@ func _on_build_changed(new_build: Build) -> void:
 	# core above already flies it, and a mixer commanding yaw through a different map than the
 	# physics reacts with is the disagreement config-room design §5.1 exists to prevent.
 	fc.rate_loop.config = build.config
-	fc.set_geometry(build.geometry)
+	MotorOut.sync_fc(core, fc)
+	_motor_out = ""
 	# One call, and the airframe on screen is the airframe being flown — frame, motors and
 	# props, all from this same Build. There is no second description of the aircraft to keep
 	# in step, which is what the old _fit_drone_mesh_to_arm was: a scale factor applied to a
@@ -688,7 +689,11 @@ func _respawn_after_crash() -> void:
 ## Places the drone level, stationary, and pointed at `forward` (yaw only — respawning
 ## already banked would just hand the pilot a second crash).
 func _reset_to(p_position: Vector3, forward: Vector3) -> void:
+	if core.split_arms > 0:
+		_step_air_blend(Wind.CROSSFADE_S)   # a blend under way must not write one layout's constants over the other's
 	core.repair()
+	MotorOut.sync_fc(core, fc)
+	_motor_out = ""
 	camera_mount.reset()
 	core.rigid_body.position_m = p_position
 	core.rigid_body.velocity_mps = Vector3.ZERO
@@ -777,6 +782,7 @@ func toggle_conditions_panel() -> void:
 		conditions_panel.apply_requested.connect(apply_conditions_edit)
 		conditions_panel.conditions_chosen.connect(select_conditions)
 		conditions_panel.world_chosen.connect(apply_world)
+		conditions_panel.motor_out_chosen.connect(set_motor_out)
 		conditions_panel.closed.connect(_on_conditions_panel_closed)
 		conditions_panel.visible = false
 		hud.get_parent().add_child(conditions_panel)
@@ -804,7 +810,29 @@ func _refresh_conditions_panel(note := "") -> void:
 	if lib.count() == 0:
 		lib.ensure_presets()
 	conditions_panel.refresh(conditions_library, _course_site(), lib)
+	conditions_panel.refresh_motors(MotorOut.choices(build.geometry), _motor_out)
 	conditions_panel.status_label.text = note
+
+
+## The motor the pilot failed (a MotorOut.choices name), "" for none.
+var _motor_out := ""
+
+## Fails `motor` in flight, or restarts every motor for "". One choice at a time: picking another replaces it.
+func set_motor_out(motor: String) -> void:
+	if core == null or motor == _motor_out:
+		return
+	if _recorder != null:
+		_stop_recording()   # a log's columns name one set of motors
+	if not _air_blend.is_empty():
+		_step_air_blend(Wind.CROSSFADE_S)
+	core.restart_motors()
+	MotorOut.sync_fc(core, fc)
+	_motor_out = motor
+	if motor != "":
+		MotorOut.apply(core, fc, build.geometry, motor)
+	if drone_audio != null:
+		drone_audio.reset()
+	hud.say("All motors running." if motor == "" else "Motor out: %s." % motor, motor != "", 4.0)
 
 
 ## Makes the typed numbers the flown weather: onto the selected set (Standard is never edited in place: it is forked to
@@ -882,7 +910,8 @@ func _apply_weather(note := "", live := true) -> void:
 		hud.show_warnings(build)
 	fc.rate_loop.adopt_tune(pid_tunes.tune_for(build))   # adopted: the integrators holding trim survive
 	fc.rate_loop.config = build.config
-	fc.set_geometry(build.geometry)
+	core.copy_stopped(old_core)
+	MotorOut.sync_fc(core, fc)
 	_carry_flight_state(old_core, core)
 	var old_hover := _hover_throttle
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)

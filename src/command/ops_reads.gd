@@ -72,6 +72,8 @@ static func register() -> void:
 			"pilot": {"type": "string", "required": false, "description": "autopilot | hover | script", "enum": SimRun.PILOTS},
 			"script": _a("array", "[{t, roll, pitch, yaw, throttle}] held from t; for pilot script"),
 			"speed_mps": _a("number", "autopilot cruise speed (default 8)"),
+			"motor_out": _a("string", "fail one motor in flight: \"M1\"; on a coaxial aircraft \"M1 upper\", \"M1 lower\" or \"M1 both\""),
+			"motor_out_at_s": _a("number", "when it fails, sim seconds (default 1)"),
 			"course": _a("string", "course id (default: the selected course)"), "conditions": _a("string", "weather set id (default: the selected one)"),
 			"wind_speed_mps": _a("number", "override the wind speed"), "wind_from_deg": _a("number", "override the wind bearing (from)"),
 			"gust_mps": _a("number", "override the gust strength"), "temperature_c": _a("number", "override the air temperature")},

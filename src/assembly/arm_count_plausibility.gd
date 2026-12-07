@@ -57,8 +57,7 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 	return out
 
 
-## One row per motor (a coaxial pair lists its upper motor under the position name and its lower motor as
-## "<name> lower"): {name, holds, percent (max level thrust over weight x 100), yaw_holds}.
+## One row per motor (a coaxial pair lists "<arm> upper" and "<arm> lower"): {name, holds, percent (max level thrust over weight x 100), yaw_holds}.
 static func motor_out_rows(build: Build) -> Array:
 	var g := build.geometry
 	var rows: Array = []
@@ -94,10 +93,14 @@ static func motor_out_rows(build: Build) -> Array:
 					if not (j == i and lvl == 0):
 						thr.append([b[0], b[1], unit_n, b[2]])
 					if not (j == i and lvl == 1):
-						thr.append([b[0], b[1], unit_n * lower_share, -float(b[2])])
+						# With its upper out, the lower rotor is in clean air and gives its full thrust.
+						var share: float = 1.0 if j == i else lower_share
+						thr.append([b[0], b[1], unit_n * share, -float(b[2])])
 			var level := max_thrust(thr, false)
 			var heading := max_thrust(thr, true)
-			var label: String = String(g.names[i]) if lvl == 0 else "%s lower" % g.names[i]
+			var label := String(g.names[i])
+			if g.levels_per_position > 1:
+				label += " upper" if lvl == 0 else " lower"
 			rows.append({"name": label, "holds": level >= weight * (1.0 - HOLD_EPS),
 				"percent": level / weight * 100.0, "yaw_holds": heading >= weight * (1.0 - HOLD_EPS)})
 	return rows

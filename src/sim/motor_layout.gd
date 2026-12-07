@@ -42,10 +42,15 @@ static func spin_map(config: Dictionary = {}, geometry: MotorGeometry = null) ->
 			value = -value
 		elif authored is Dictionary:
 			var per_motor: Dictionary = authored
-			if per_motor.has(name):
-				var raw: Variant = per_motor[name]
+			# A split coaxial rotor is authored by its arm; the lower one turns the other way.
+			var split := geometry != null and not geometry.arm_names.is_empty()
+			var key: String = geometry.arm_names[k] if split else name
+			if per_motor.has(key):
+				var raw: Variant = per_motor[key]
 				if raw is float or raw is int:
 					value = -1.0 if float(raw) < 0.0 else 1.0
+					if split and k * 2 >= names.size():
+						value = -value
 		out[name] = value
 	return out
 
