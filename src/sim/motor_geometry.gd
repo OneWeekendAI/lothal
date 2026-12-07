@@ -113,6 +113,12 @@ func motor_total() -> int:
 	return count * levels_per_position
 
 
+## A motor count as a word in running prose ("four"), a numeral past eight.
+static func count_word(n: int) -> String:
+	const WORDS := ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"]
+	return WORDS[n] if n >= 0 and n < WORDS.size() else str(n)
+
+
 func index_of(motor_name: String) -> int:
 	return names.find(motor_name)
 

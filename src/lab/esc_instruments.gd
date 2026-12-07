@@ -80,17 +80,17 @@ func render_build(build: Build) -> void:
 func _verdict(build: Build, headroom: float, adequate: bool) -> String:
 	var limit := build.limiting_component()
 	if not adequate:
-		return ("The %s is undersized for four %s — %.0f A a channel against the %.0f A one motor "
+		return ("The %s is undersized for %s %s — %.0f A a channel against the %.0f A one motor "
 			+ "pulls flat out. It is %.0f A short, and it is the part that fails.") % [
-			build.esc.get("name", "board"), build.motor["name"],
+			build.esc.get("name", "board"), MotorGeometry.count_word(build.motor_count()), build.motor["name"],
 			build.esc_continuous_a(), build.motor_demand_per_channel_a(), -headroom]
 	if str(limit["name"]) == "esc":
-		return ("The %s has %.0f A a channel spare, but across four channels it is still the "
+		return ("The %s has %.0f A a channel spare, but across %s channels it is still the "
 			+ "first thing this build runs out of.") % [
-			build.esc.get("name", "board"), headroom]
-	return ("The %s has %.0f A a channel spare behind four %s. The %s runs out first — that is "
+			build.esc.get("name", "board"), headroom, MotorGeometry.count_word(build.esc_channels())]
+	return ("The %s has %.0f A a channel spare behind %s %s. The %s runs out first — that is "
 		+ "where the money goes.") % [
-		build.esc.get("name", "board"), headroom, build.motor["name"], limit["label"]]
+		build.esc.get("name", "board"), headroom, MotorGeometry.count_word(build.motor_count()), build.motor["name"], limit["label"]]
 
 
 ## The live half, once per frame during a sweep. Everything comes from the reading dictionary the

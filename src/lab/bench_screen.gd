@@ -46,6 +46,10 @@ const AIM_DROP_FRACTION := 0.42
 var catalog: PartsCatalog
 ## The pairing under test, handed in by whoever opened the bench. Lab's rails decide it.
 var motor_id: String
+## The aircraft the pairing is for. The stand reads only how many motors share the pack, and only when that
+## is not four: the pack sags under all of them, and a supply limit is split between all of them.
+var frame_id: String = ""
+var esc_id: String = ""
 var propeller_id: String
 var battery_id: String
 
@@ -74,12 +78,15 @@ var _sweep_elapsed := 0.0
 var _applying_sweep := false
 
 
-func _init(p_catalog: PartsCatalog, p_motor_id: String = "", p_propeller_id: String = "", p_battery_id: String = "", p_pack_charge: PackCharge = null) -> void:
+func _init(p_catalog: PartsCatalog, p_motor_id: String = "", p_propeller_id: String = "", p_battery_id: String = "", p_pack_charge: PackCharge = null,
+		p_frame_id: String = "", p_esc_id: String = "") -> void:
 	catalog = p_catalog
 	pack_charge = p_pack_charge
 	motor_id = p_motor_id if p_motor_id != "" else ReferenceBuild.MOTOR_ID
 	propeller_id = p_propeller_id if p_propeller_id != "" else ReferenceBuild.PROPELLER_ID
 	battery_id = p_battery_id if p_battery_id != "" else ReferenceBuild.BATTERY_ID
+	frame_id = p_frame_id
+	esc_id = p_esc_id
 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	anchor_right = 1.0
@@ -218,7 +225,14 @@ func _build_throttle(stage: VBoxContainer) -> void:
 ## A new pairing is a new powertrain: the pack starts full and the motor starts stopped,
 ## because that is what putting a different motor on the stand means.
 func _rebuild() -> void:
-	_build = Build.from_ids(catalog, ReferenceBuild.FRAME_ID, motor_id, propeller_id, battery_id)
+	var motors := Observables.MOTOR_COUNT
+	if frame_id != "" and catalog.by_id.has(frame_id):
+		motors = EscFit.motor_count_of(catalog.get_part(frame_id))
+	if motors == Observables.MOTOR_COUNT:
+		_build = Build.from_ids(catalog, ReferenceBuild.FRAME_ID, motor_id, propeller_id, battery_id)
+	else:
+		_build = Build.from_ids(catalog, frame_id, motor_id, propeller_id, battery_id,
+			esc_id if esc_id != "" else ReferenceBuild.ESC_ID)
 
 	var geometry := _build.prop_geometry()
 	powertrain = Powertrain.create(
@@ -227,6 +241,8 @@ func _rebuild() -> void:
 		_build.pole_pairs(), geometry.blades, geometry.diameter_m * 0.5, geometry.pitch_m,
 		_build.air.kgm3(), _build.blade_chord(), _build.blade_twist()
 	)
+	if motors != Observables.MOTOR_COUNT:
+		powertrain.set_motor_count(motors)
 
 	if pack_charge != null:
 		pack_charge.apply_to(battery_id, powertrain.battery)
@@ -365,7 +381,9 @@ func advance(delta: float) -> void:
 
 	var substeps := clampi(int(ceil(delta * PHYSICS_HZ)), 1, MAX_SUBSTEPS)
 	var dt := delta / float(substeps)
-	var cmds := PackedFloat64Array([throttle, throttle, throttle, throttle])
+	var cmds := PackedFloat64Array()
+	cmds.resize(powertrain.motor_rpm.size())
+	cmds.fill(throttle)
 	for _i in substeps:
 		powertrain.step(cmds, dt)
 

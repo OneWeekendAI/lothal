@@ -93,13 +93,13 @@ func render_live(observables: Observables) -> void:
 ## else. Exposed as data rather than only as text so the tests can assert on the numbers
 ## instead of parsing labels.
 ##
-## The powertrain runs four identical motors because that is the one electrical model the
+## The powertrain runs as many identical motors as the aircraft has (four unless told otherwise) because that is the one electrical model the
 ## project has; a thrust stand holds ONE. So thrust is read per motor and current is the pack
-## total divided by four. Modelling a single motor separately would be a second copy of the
+## total divided by that many. Modelling a single motor separately would be a second copy of the
 ## electrical model, which is the thing the Powertrain split exists to prevent.
 static func readings(observables: Observables) -> Dictionary:
 	var thrust_g := observables.thrust_n[0] / 9.81 * 1000.0
-	var current_a := observables.current_total_a / float(Observables.MOTOR_COUNT)
+	var current_a := observables.current_total_a / float(observables.rpm.size())
 	var voltage_v := observables.voltage_live_v
 	var watts := voltage_v * current_a
 
