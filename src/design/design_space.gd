@@ -547,7 +547,7 @@ func pick(ndc: Vector2) -> Dictionary:
 		return {}
 	var address := String(h["address"])
 	return {"address": address, "name": PickRegistry.display_name(address),
-		"position": h["position"], "box": picks.box_of(address)}
+		"position": h["position"], "box": picks.close_up_box(address, h["position"])}
 
 
 ## Double-click: frames what is under `ndc`. False if the click hit nothing.
@@ -3154,7 +3154,7 @@ func callout_avoid_rects() -> Array:
 
 ## The frame loop's call: lays out again only when something the layout reads has changed (the
 ## shown camera, the size, hover, selection, the panels, the numbers or the meshes). A layout costs
-## about 5 ms; a still frame costs a comparison.
+## 3 to 5 ms; a still frame costs a comparison.
 func _update_callouts_if_moved() -> void:
 	var inputs := [rig.yaw, rig.pitch, rig.distance, rig.target, size, hovered, selected, callout_focus,
 		drag_kind, _callout_version, shelf.visible, side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible,
@@ -3191,16 +3191,19 @@ func update_callouts() -> void:
 	for i in Callouts.TABLE.size():
 		var e: Dictionary = Callouts.TABLE[i]
 		var id := String(e["id"])
-		if not _callout_numbers.has(id) or not have.has(String(e["anchor"])):
+		var anchor := Callouts.anchor_for(e, have)
+		if not _callout_numbers.has(id) or anchor == "":
 			continue
 		var expanded := callout_focus == id or Callouts.matches(e, hovered) or Callouts.matches(e, selected)
 		var n: Dictionary = _callout_numbers[id]
 		var lines := [String(e["why"]), "%s  \u00b7  %s" % [n["number"], n["confidence"]]]
-		var pin := PickerPlace.to_px(rig.project(picks.box_of(String(e["anchor"])).get_center()), size)
+		# One mesh for all the arms: pin one arm, not the middle of the drone.
+		var box := picks.close_up_box(anchor, picks.box_of("part/motor/BL").get_center())
+		var pin := PickerPlace.to_px(rig.project(box.get_center()), size)
 		# The one being looked at is placed first, so a crowded view never drops it.
 		items.append({"id": id, "kind": "callout", "pin": pin, "priority": -1 if expanded else i,
 			"size": CalloutLayer.label_size(String(e["name"]), lines, expanded)})
-		info[id] = {"number": i + 1, "name": String(e["name"]), "lines": lines, "expanded": expanded}
+		info[id] = {"number": 0, "name": String(e["name"]), "lines": lines, "expanded": expanded}
 	# The warning pins, in the same layout so every no-overlap rule holds between the kinds. Placed
 	# before any callout (blocking first), so a crowded view drops callouts, never a warning; the
 	# cap is the callouts' six plus the warnings.
@@ -3225,6 +3228,7 @@ func update_callouts() -> void:
 		Callouts.MAX_SHOWN + n_warn)
 	for p in placed:
 		p.merge(info[String(p["id"])])
+	Callouts.number_shown(placed)
 	callouts.show_items(placed)
 
 

@@ -11,8 +11,57 @@ static func _value(panel: ArmsDetails, label: String) -> String:
 	return ""
 
 
+## F3: the footer counts the class's arms, not the generated document's four plates.
+static func _footer_arms(n: int) -> TestResult:
+	var b := TestTubeBeam._tube_build(620.0, [])
+	var frame: Dictionary = b.frame.duplicate(true)
+	frame["specs"]["arm_count"] = n
+	var panel := ArmsDetails.new()
+	panel.render(AirframeDocument.from_catalog_frame(frame))
+	panel.render_tube(frame, null)
+	var note := panel.footer_note_text()
+	panel.free()
+	return TestResult.new("arms tab: a %d-arm tube class's footer says %d tube arms" % [n, n], note.contains("· %d tube arms ·" % n), note)
+
+
+static func footer_4_arms() -> TestResult:
+	return _footer_arms(4)
+
+
+static func footer_6_arms() -> TestResult:
+	return _footer_arms(6)
+
+
+static func footer_8_arms() -> TestResult:
+	return _footer_arms(8)
+
+
+## A plate frame's "Mass, all arms" row counts them the same way, in the row as drawn.
+static func _plate_arms(n: int) -> TestResult:
+	var frame: Dictionary = PartsCatalog.load_default().get_part("heavy_lift_frame_x4_1200").duplicate(true)
+	frame["specs"]["arm_count"] = n
+	var panel := ArmsDetails.new()
+	panel.render(AirframeDocument.from_catalog_frame(frame))
+	panel.render_tube(frame, null)
+	var text: String = (panel._detail_values["arms_mass"] as Label).text
+	panel.free()
+	return TestResult.new("arms tab: a %d-arm plate class's arm mass counts %d arms" % [n, n], text.contains("(%d arms)" % n), text)
+
+
+static func plate_4_arms() -> TestResult:
+	return _plate_arms(4)
+
+
+static func plate_6_arms() -> TestResult:
+	return _plate_arms(6)
+
+
+static func plate_8_arms() -> TestResult:
+	return _plate_arms(8)
+
+
 static func run() -> Array:
-	var r: Array = []
+	var r: Array = [footer_4_arms(), footer_6_arms(), footer_8_arms(), plate_4_arms(), plate_6_arms(), plate_8_arms()]
 	var b := TestTubeBeam._tube_build(620.0, [ArmJoint.make(0.0, "clamp", 40.0), ArmJoint.make(300.0, "fold_hinge", 86.0, 0.001, 60.0)])
 	b.frame["arm_model"]["hub"] = {"mass_g": 300.0}
 	var panel := ArmsDetails.new()

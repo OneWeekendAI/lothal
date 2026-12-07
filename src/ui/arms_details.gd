@@ -75,6 +75,8 @@ var _strength_note: Label
 var _tube_grid: GridContainer
 var _tube_values := {}
 var _tube_rows: Array = []
+## The fitted frame's specs, for its arm count: a generated document draws four arms whatever the class has.
+var _frame_specs: Dictionary = {}
 
 
 func _init() -> void:
@@ -188,7 +190,7 @@ func row_text(key: String) -> String:
 				return no_beam_reason()
 			# Counted off the document rather than assumed to be four. A tricopter and a hex are
 			# both drawable here, and "all four" would be a caption that lies about the picture.
-			var count := arm_plates().size()
+			var count := arm_count()
 			return "%s  (%d arms)" % [grams(beam.arm_mass_kg() * float(count)), count]
 
 		"k_tip":
@@ -300,6 +302,8 @@ func row_text(key: String) -> String:
 ## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
 ## not have); a plate frame shows its plate rows as before. `build` gives the tip mass and load; null says "not computed".
 func render_tube(frame: Dictionary, build: Build) -> void:
+	_frame_specs = frame.get("specs", {})
+	_detail_values["arms_mass"].text = row_text("arms_mass")
 	_tube_rows = PartFacts.tube_panel_rows(frame, build)
 	var shown := not _tube_rows.is_empty()
 	_tube_grid.visible = shown
@@ -317,6 +321,13 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 		var value := _add_row(_tube_grid, String(row[0]))
 		value.text = String(row[1])
 		_tube_values[String(row[0])] = value
+
+
+## How many arms: the fitted frame's own count when it states one, else the document's.
+func arm_count() -> int:
+	if _frame_specs.has("arm_count") or _frame_specs.has("arm_angles_deg"):
+		return MotorLayout.geometry_from_specs(_frame_specs).count
+	return arm_plates().size()
 
 
 ## The footer summary line and the warnings listed, as shown. Test seams.
@@ -346,7 +357,7 @@ func _apply_tube_footer() -> void:
 			hub = String(row[1])
 	_footer_note.text = "%s · %d tube arms · %s · hub %s%s" % [
 		_document.name if _document.name != "" else "Untitled frame",
-		arm_plates().size(), String(_tube_rows[0][1]), hub,
+		MotorLayout.geometry_from_specs(_frame_specs).count, String(_tube_rows[0][1]), hub,
 		"" if _document.author == "" else " · %s" % _document.author]
 
 

@@ -48,6 +48,10 @@ const TO_PICK := Transform3D(Vector3(1000, 0, 0), Vector3(0, 1000, 0), Vector3(0
 ## {address, node, xform (model-space), tm: TriangleMesh in mm, tm_xform/tm_inv (mm <-> model),
 ##  box (model-space AABB), proxy: bool}
 var entries: Array = []
+## One arm's box out of a one-mesh arm set, by its tip. Every triangle of the mesh is read to find one, so once a rebuild.
+var _arm_boxes := {}
+## Meshes read for an arm's box so far: what a test counts.
+var arm_scans := 0
 ## arm address -> {address, centre (model space), axis_up, radius}
 var pads: Dictionary = {}
 
@@ -55,6 +59,7 @@ var pads: Dictionary = {}
 ## Makes every pick shape from `root`'s meshes. `space` is the node whose frame the rays are given
 ## in (the stage); proxies are hidden. Call again whenever a mesh is regenerated.
 func rebuild(root: Node, space: Node) -> void:
+	_arm_boxes = {}
 	entries.clear()
 	pads.clear()
 	if root == null:
@@ -137,6 +142,8 @@ static func address_of(mesh_name: String) -> String:
 		return "frame/joint/%s/%s" % [jp[0], jp[1] if jp.size() > 1 else "root"]
 	if n.begins_with("frame_hub"):
 		return "frame/hub"
+	if n.begins_with("Pad_"):
+		return "frame/pad/" + n.substr(4)
 	if n == "frame_tail_mount":
 		return "frame/tail_mount"
 	for pre in ["motor_", "prop_"]:
@@ -170,6 +177,9 @@ static func display_name(address: String) -> String:
 
 
 static func _corner(c: String) -> String:
+	# A coaxial pair's lower rotor is "FL_lo".
+	if c.ends_with("_lo"):
+		return _corner(c.trim_suffix("_lo")) + ", lower"
 	return String(CORNER_NAMES.get(c, c))
 
 
@@ -188,7 +198,8 @@ func addresses() -> Array:
 		if not out.has(entry["address"]):
 			out.append(entry["address"])
 	for a in pads:
-		out.append(pads[a]["address"])
+		if not out.has(pads[a]["address"]):
+			out.append(pads[a]["address"])
 	return out
 
 
@@ -258,6 +269,44 @@ func box_of(address: String) -> AABB:
 			return AABB(Vector3(c.x - r, arm.position.y, c.z - r), Vector3(2 * r, arm.size.y, 2 * r))
 	var e := entry_for(address)
 	return e["box"] if not e.is_empty() else AABB()
+
+
+## The box a close-up of `address`, clicked at `p`, frames. A model whose arms are ONE mesh (frame/arms) frames the arm that
+## was clicked, root to tip: the mesh's whole box is the whole drone, so framing it moved nothing. Anything else: `box_of`.
+func close_up_box(address: String, p: Vector3) -> AABB:
+	var whole := box_of(address)
+	if address != "frame/arms":
+		return whole
+	var tips: Array[Vector2] = []
+	for entry in entries:
+		if String(entry["address"]).begins_with("part/motor/"):
+			var c := (entry["box"] as AABB).get_center()
+			tips.append(Vector2(c.x, c.z))
+	if tips.is_empty():
+		return whole
+	var mine := _nearest(tips, p)
+	if _arm_boxes.has(tips[mine]):
+		return _arm_boxes[tips[mine]]
+	arm_scans += 1
+	var entry := entry_for(address)
+	var out := AABB()
+	var any := false
+	for v in (entry["xform"] as Transform3D) * (entry["node"] as MeshInstance3D).mesh.get_faces():
+		# A coaxial pair shares one tip, so compare places, not indices.
+		if tips[_nearest(tips, v)].distance_to(tips[mine]) > 0.001:
+			continue
+		out = out.expand(v) if any else AABB(v, Vector3.ZERO)
+		any = true
+	_arm_boxes[tips[mine]] = out if any else whole
+	return _arm_boxes[tips[mine]]
+
+
+static func _nearest(tips: Array[Vector2], p: Vector3) -> int:
+	var best := 0
+	for i in tips.size():
+		if Vector2(p.x, p.z).distance_squared_to(tips[i]) < Vector2(p.x, p.z).distance_squared_to(tips[best]):
+			best = i
+	return best
 
 
 ## The box a cut is MEASURED by: for a hole or pocket, its footprint in its own long direction

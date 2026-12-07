@@ -96,6 +96,22 @@ static func motor_nodes(root: Node) -> Dictionary:
 	return out
 
 
+## The motor whose pad is nearest this arm mesh's middle, "" with no pads.
+static func _pad_of(gen: Node, arm: MeshInstance3D) -> String:
+	var best := ""
+	var best_d := INF
+	if arm == null:
+		return best
+	var c := arm.transform * arm.get_aabb().get_center()
+	for pad in gen.find_children("Pad_*", "MeshInstance3D", false, false):
+		var p := (pad as Node3D).position
+		var d := Vector2(p.x, p.z).distance_to(Vector2(c.x, c.z))
+		if d < best_d:
+			best_d = d
+			best = String(pad.name).substr(4)
+	return best
+
+
 ## The pick registry reads the GLB's names: frame_arm_<motor> is "frame/arm/<motor>", whose pad the motor sits on. The generated
 ## frame's nodes are renamed to match (the tube arms' joints and hub standoffs too: frame/joint/<motor>/root|mid, frame/hub).
 static func pick_names(gen: Node) -> void:
@@ -103,7 +119,12 @@ static func pick_names(gen: Node) -> void:
 	var tube := gen.get_node_or_null("Hub_standoffs") != null or gen.find_children("Arm_*", "MeshInstance3D", false, false).any(func(a): return (a as MeshInstance3D).mesh is ArrayMesh)
 	for child in gen.get_children():
 		var cn := String(child.name)
-		if cn.begins_with("Arm_"):
+		if cn.begins_with("Plate_arm_"):
+			# A plate quad's arms are drawn from its document, by plate index: each is the arm of the pad it reaches.
+			var motor := _pad_of(gen, child as MeshInstance3D)
+			if motor != "":
+				child.name = "frame_arm_" + motor
+		elif cn.begins_with("Arm_"):
 			child.name = "frame_arm_" + cn.substr(4)
 		elif cn.begins_with("Joint_"):
 			child.name = "frame_joint_" + cn.substr(6)
