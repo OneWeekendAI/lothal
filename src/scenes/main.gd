@@ -605,7 +605,10 @@ static func dynamic_hover_throttle(p_build: Build, guess: float, p_pack_charge =
 		if p_pack_charge != null:
 			p_pack_charge.apply_to(p_build.battery["part_id"], probe.powertrain.battery)
 		probe.prime_motors(thr)
-		var cmds := PackedFloat64Array([thr, thr, thr, thr])
+		# One command per motor the core has: the powertrain reads a missing one as a stopped motor.
+		var cmds := PackedFloat64Array()
+		cmds.resize(probe.geometry.count)
+		cmds.fill(thr)
 		for _k in int(HOVER_SETTLE_S / HOVER_SETTLE_DT):
 			probe.powertrain.step(cmds, HOVER_SETTLE_DT)
 		var thrust := 0.0
