@@ -63,7 +63,6 @@ const TIME_COLUMN := "t_s"
 const SENSOR_PREFIX := "gyro_"
 const TRUTH_PREFIX := "omega_"
 const RATE_SUFFIX := "_rad_s"
-const MOTOR_RPM_COLUMNS := ["m1_rpm", "m2_rpm", "m3_rpm", "m4_rpm"]
 
 ## The channel the spectrum is taken of. Roll, and the SENSOR rather than ground truth: the whole
 ## question a spectrum answers here is what the flight controller was fed, and omega is by
@@ -145,7 +144,7 @@ static func of(p_path: String, p_header: Dictionary) -> FlightAnalysis:
 	for axis in AXES:
 		request.append(SENSOR_PREFIX + axis + RATE_SUFFIX)
 		request.append(TRUTH_PREFIX + axis + RATE_SUFFIX)
-	for column_name in MOTOR_RPM_COLUMNS:
+	for column_name in FlightRecorder.rpm_columns(p_header):
 		request.append(column_name)
 
 	var read: Dictionary = LogReader.read_columns(p_path, request)
@@ -301,7 +300,7 @@ func _take_spectrum(p_columns: Dictionary, p_header: Dictionary) -> void:
 func _mean_harmonics(p_columns: Dictionary, p_header: Dictionary) -> Array:
 	var total := 0.0
 	var counted := 0
-	for column_name in MOTOR_RPM_COLUMNS:
+	for column_name in FlightRecorder.rpm_columns(p_header):
 		if not p_columns.has(column_name):
 			continue
 		var motor_stats: Dictionary = LogReader.stats(p_columns[column_name], PackedFloat64Array())
@@ -355,7 +354,7 @@ func _judge_admissibility(p_columns: Dictionary, p_header: Dictionary) -> void:
 	var judged := 0
 	var swept_lo := INF
 	var swept_hi := -INF
-	for column_name in MOTOR_RPM_COLUMNS:
+	for column_name in FlightRecorder.rpm_columns(p_header):
 		if not p_columns.has(column_name):
 			continue
 		var extents: Dictionary = LogReader.frame_extents(p_columns[column_name], frame_len, hop)

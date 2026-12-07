@@ -223,6 +223,7 @@ RAD_TO_DEG = 57.29577951308232
 import argparse
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass, field
 
@@ -429,7 +430,7 @@ def load_lothal(path: str, blades: int) -> Trace:
     # states intent and the rows are what gets FFT'd — the same gap between claim and data that
     # _looks_prefilter exists for. t_s is in SECONDS here, not microseconds.
     _, sampling_evidence = check_uniform_sampling(rows[:, col["t_s"]], path, 1.0)
-    rpm = np.column_stack([rows[:, col[f"m{i}_rpm"]] for i in (1, 2, 3, 4)])
+    rpm = np.column_stack([rows[:, col[n]] for n in names if re.fullmatch(r"m\d+_rpm", n)])
     return Trace(
         name=header.get("aircraft", {}).get("fingerprint", path),
         source="lothal",
