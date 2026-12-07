@@ -24,8 +24,10 @@ extends RefCounted
 ##   another label, all grown by GAP;
 ## - labels on one side keep their pins' vertical order, and no leader crosses another leader or
 ##   passes through another label;
-## - items are placed in priority order (1 first); one that cannot be placed is dropped, so a
-##   crowded view loses its least important callouts first; at most `cap` are shown.
+## - of the free rows, the one whose leader runs over the least of the drone wins (then the nearest);
+## - items are placed in priority order (1 first). One with no free row beside the drone goes in a gap
+##   between its parts; a WARNING with no gap either goes over the drone, so a warning is never lost for want
+##   of room. Any other that cannot be placed is dropped, least important first; at most `cap` are shown.
 
 const MAX_SHOWN := 6
 const GAP := 8.0             ## label to silhouette, to a UI rect, to another label (px)
@@ -33,8 +35,15 @@ const MARGIN := 16.0         ## label to the screen edge (px)
 const LEADER_MIN := 18.0     ## shortest leader, where nothing drawn is in the label's rows (px)
 const ROW_PX := 2.0          ## the silhouette profile's row height (px)
 const SCAN_STEP := 3.0       ## label y candidates (px)
+const CELL_PX := 8.0         ## the coverage grid's cell: where on screen the drone is drawn (px)
+const COVER_COST := 2.0      ## a leader px over the drone costs this many px of distance
+const PIN_CLEAR := 9.0       ## a leader passing this close to another pin runs through its disc (px)
+const PIN_COST := 300.0      ## and costs this many px of distance
+const SIDE_COST := 60.0      ## what crossing to the other side must save (px), so a label does not hop sides
+const GAP_STEP := 24.0       ## the gap search's grid (px)
 
-## Callouts, in priority order (also their pin numbers: row i is pin i + 1).
+## Callouts, in priority order. A pin's number is its place among the callouts SHOWN (1..n), not its row.
+## anchor: the 5"'s address; `anchor_for` finds the same part on a model that names its arms otherwise.
 ## method: a Build method returning the number; format: printf for it; confidence: the selection
 ## category whose catalogue source sets the tag, or "computed".
 const TABLE := [
@@ -50,7 +59,7 @@ const TABLE := [
 	{"id": "frame", "anchor": "frame/arm/BL", "match": ["frame/"], "name": "Frame",
 		"why": "The arms carry every motor's thrust into one body; the pockets cut weight. Stiffness is not modelled.",
 		"method": "frame_mass_g", "format": "%.0f g frame", "confidence": "frame"},
-	{"id": "stack", "anchor": "part/stack", "match": ["part/stack"], "name": "FC / ESC stack",
+	{"id": "stack", "anchor": "part/stack", "match": ["part/stack", "part/aio"], "name": "FC / ESC stack",
 		"why": "The ESC hands the pack's current to the motors; its rating caps how hard they can pull.",
 		"method": "esc_max_amps", "format": "%.0f A continuous", "confidence": "esc"},
 	{"id": "wiring", "anchor": "part/wires", "match": ["part/wires"], "name": "Wiring",
@@ -64,6 +73,24 @@ static func entry(id: String) -> Dictionary:
 		if String(e["id"]) == id:
 			return e
 	return {}
+
+
+## The address callout `e`'s pin sits on, given the addresses drawn: the same part on another arm's name (a hex's
+## part/motor/M1), or the frame however this model draws it. "" when the part is not drawn at all.
+static func anchor_for(e: Dictionary, have: Array) -> String:
+	var a := String(e["anchor"])
+	var same := WarningPins.same_part(a, have)
+	return same if same != "" or not a.begins_with("frame/") else WarningPins.resolve_anchor(a, have)
+
+
+## Numbers the placed callouts 1..n in table order (warnings keep no number).
+static func number_shown(placed: Array) -> void:
+	var n := 0
+	for e in TABLE:
+		for p in placed:
+			if String(p["kind"]) == "callout" and String(p["id"]) == String(e["id"]):
+				n += 1
+				p["number"] = n
 
 
 ## The callout's number, from its named Build method. NAN without a build or a method.
@@ -132,6 +159,10 @@ static func silhouette(view: CameraRig, hulls: Array, size: Vector2) -> Array:
 ## for an empty row). Exact for polygons: within a band, a polygon's extreme x lies on its boundary.
 static func row_profile(polys: Array, size: Vector2) -> Dictionary:
 	var rows := int(ceil(size.y / ROW_PX)) + 1
+	return _spans(polys, size, rows, ROW_PX)
+
+
+static func _spans(polys: Array, size: Vector2, rows: int, row_px: float) -> Dictionary:
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	lo.resize(rows)
@@ -145,13 +176,13 @@ static func row_profile(polys: Array, size: Vector2) -> Dictionary:
 			var c: Vector2 = poly[(i + 1) % n]
 			var y0 := minf(a.y, c.y)
 			var y1 := maxf(a.y, c.y)
-			var r0 := clampi(int(floor(y0 / ROW_PX)), 0, rows - 1)
-			var r1 := clampi(int(floor(y1 / ROW_PX)), 0, rows - 1)
+			var r0 := clampi(int(floor(y0 / row_px)), 0, rows - 1)
+			var r1 := clampi(int(floor(y1 / row_px)), 0, rows - 1)
 			if y1 < 0.0 or y0 > size.y:
 				continue
 			for r in range(r0, r1 + 1):
-				var b0 := maxf(y0, r * ROW_PX)
-				var b1 := minf(y1, (r + 1) * ROW_PX)
+				var b0 := maxf(y0, r * row_px)
+				var b1 := minf(y1, (r + 1) * row_px)
 				var xa: float
 				var xb: float
 				if is_equal_approx(a.y, c.y):
@@ -178,6 +209,59 @@ static func band_extent(profile: Dictionary, y0: float, y1: float) -> Vector2:
 	return out
 
 
+## Which CELL_PX cells anything is drawn in: {cols, rows, cells (1 = drawn)}. A cell a polygon only touches counts.
+static func coverage(polys: Array, size: Vector2) -> Dictionary:
+	var cols := int(ceil(size.x / CELL_PX))
+	var rows := int(ceil(size.y / CELL_PX))
+	var cells := PackedByteArray()
+	cells.resize(cols * rows)
+	for poly in polys:
+		var s := _spans([poly], size, rows, CELL_PX)
+		var lo: PackedFloat32Array = s["lo"]
+		var hi: PackedFloat32Array = s["hi"]
+		for r in rows:
+			if lo[r] > hi[r] or hi[r] < 0.0 or lo[r] > size.x:
+				continue
+			for c in range(maxi(0, int(lo[r] / CELL_PX)), mini(cols - 1, int(hi[r] / CELL_PX)) + 1):
+				cells[r * cols + c] = 1
+	return {"cols": cols, "rows": rows, "cells": cells}
+
+
+## How much of the segment runs over the drone (px).
+static func covered_px(cover: Dictionary, a: Vector2, b: Vector2) -> float:
+	var cols: int = cover["cols"]
+	var rows: int = cover["rows"]
+	var cells: PackedByteArray = cover["cells"]
+	var n := maxi(1, int(a.distance_to(b) / (2.0 * CELL_PX)))
+	var on := 0
+	for k in n:
+		var p := a.lerp(b, (k + 0.5) / n) / CELL_PX
+		var x := int(p.x)
+		var y := int(p.y)
+		if x >= 0 and y >= 0 and x < cols and y < rows:
+			on += cells[y * cols + x]
+	return on * a.distance_to(b) / n
+
+
+## How many other pins the leader runs through (one beside its own pin is nudged clear when drawn).
+static func _pins_hit(pins: Array, pin: Vector2, end: Vector2) -> int:
+	var n := 0
+	for q: Vector2 in pins:
+		if q.distance_to(pin) > 2.0 * PIN_CLEAR and Geometry2D.get_closest_point_to_segment(q, pin, end).distance_to(q) < PIN_CLEAR:
+			n += 1
+	return n
+
+
+static func _rect_covered(cover: Dictionary, r: Rect2) -> bool:
+	var cols: int = cover["cols"]
+	var cells: PackedByteArray = cover["cells"]
+	for y in range(maxi(0, int(r.position.y / CELL_PX)), mini(int(cover["rows"]) - 1, int(r.end.y / CELL_PX)) + 1):
+		for x in range(maxi(0, int(r.position.x / CELL_PX)), mini(cols - 1, int(r.end.x / CELL_PX)) + 1):
+			if cells[y * cols + x] == 1:
+				return true
+	return false
+
+
 # ---------------------------------------------------------------------------
 # Layout
 # ---------------------------------------------------------------------------
@@ -187,6 +271,7 @@ static func band_extent(profile: Dictionary, y0: float, y1: float) -> Vector2:
 ## [{id, kind, pin, rect, side ("left"|"right"), end (the leader's label end)}], in priority order.
 static func layout(items: Array, polys: Array, avoid: Array, size: Vector2, cap: int = MAX_SHOWN) -> Array:
 	var profile := row_profile(polys, size)
+	var cover := coverage(polys, size)
 	var mid := 0.5 * size.x
 	var ext := Vector2(INF, -INF)
 	for poly in polys:
@@ -199,6 +284,18 @@ static func layout(items: Array, polys: Array, avoid: Array, size: Vector2, cap:
 		var p: Vector2 = it["pin"]
 		return p.x >= 0.0 and p.y >= 0.0 and p.x <= size.x and p.y <= size.y)
 	pool.sort_custom(func(a, b): return int(a["priority"]) < int(b["priority"]))
+	cover["pins"] = pool.map(func(it): return it["pin"])
+	# Short leaders first; but a label lost to them is worse than a long leader, so a tighter packing that shows more wins.
+	var placed := _place_all(pool, mid, profile, cover, avoid, size, cap, true)
+	if placed.size() < mini(cap, pool.size()):
+		var tight := _place_all(pool, mid, profile, cover, avoid, size, cap, false)
+		if tight.size() > placed.size():
+			return tight
+	return placed
+
+
+static func _place_all(pool: Array, mid: float, profile: Dictionary, cover: Dictionary, avoid: Array, size: Vector2, cap: int,
+		hop: bool) -> Array:
 	var placed: Array = []
 	for it in pool:
 		if placed.size() >= cap:
@@ -206,16 +303,23 @@ static func layout(items: Array, polys: Array, avoid: Array, size: Vector2, cap:
 		var pin: Vector2 = it["pin"]
 		var first := "left" if pin.x < mid else "right"
 		var second := "right" if first == "left" else "left"
-		var got := _place(it, first, placed, profile, avoid, size)
+		var got := _place(it, first, placed, profile, cover, avoid, size)
+		if got.is_empty() or (hop and float(got["cost"]) > SIDE_COST):
+			# Far across the drone on its own side: the other side may be clear.
+			var other := _place(it, second, placed, profile, cover, avoid, size)
+			if not other.is_empty() and (got.is_empty() or float(other["cost"]) + SIDE_COST < float(got["cost"])):
+				got = other
 		if got.is_empty():
-			got = _place(it, second, placed, profile, avoid, size)
+			got = _place_in_gap(it, placed, cover, avoid, size, true)
+		if got.is_empty() and String(it.get("kind", "callout")) == "warning":
+			got = _place_in_gap(it, placed, cover, avoid, size, false)
 		if not got.is_empty():
 			placed.append(got)
 	return placed
 
 
-static func _place(it: Dictionary, side: String, placed: Array, profile: Dictionary, avoid: Array,
-		size: Vector2) -> Dictionary:
+static func _place(it: Dictionary, side: String, placed: Array, profile: Dictionary, cover: Dictionary,
+		avoid: Array, size: Vector2) -> Dictionary:
 	var pin: Vector2 = it["pin"]
 	var sz: Vector2 = it["size"]
 	# Same-side neighbours by pin y: this label must sit between their labels.
@@ -240,7 +344,12 @@ static func _place(it: Dictionary, side: String, placed: Array, profile: Diction
 		y += SCAN_STEP
 	ys.append(bottom - sz.y)
 	ys.sort_custom(func(a, b): return absf(a - want) < absf(b - want))
+	var best := {}
+	var best_cost := INF
 	for cy in ys:
+		# Nearest first: once the distance alone costs more than the best, nothing further can win.
+		if absf(cy - want) >= best_cost:
+			break
 		var band := band_extent(profile, cy - GAP, cy + sz.y + GAP)
 		var r: Rect2
 		if side == "left":
@@ -256,9 +365,41 @@ static func _place(it: Dictionary, side: String, placed: Array, profile: Diction
 		if r.position.x < MARGIN or r.end.x > size.x - MARGIN:
 			continue
 		var end := Vector2(r.end.x if side == "left" else r.position.x, r.get_center().y)
-		if _clear(r, pin, end, placed, avoid):
+		if not _clear(r, pin, end, placed, avoid):
+			continue
+		var cost := absf(cy - want) + COVER_COST * covered_px(cover, pin, end) + PIN_COST * _pins_hit(cover["pins"], pin, end)
+		if cost < best_cost:
+			best_cost = cost
+			best = {"id": it["id"], "kind": it.get("kind", "callout"), "pin": pin, "rect": r,
+				"side": side, "end": end, "cost": cost}
+	return best
+
+
+## The free spot nearest the pin anywhere on screen: clear of the drone too when `off_drone`.
+static func _place_in_gap(it: Dictionary, placed: Array, cover: Dictionary, avoid: Array, size: Vector2,
+		off_drone: bool) -> Dictionary:
+	var pin: Vector2 = it["pin"]
+	var sz: Vector2 = it["size"]
+	var spots: Array = []
+	var y := MARGIN
+	while y + sz.y <= size.y - MARGIN:
+		var x := MARGIN
+		while x + sz.x <= size.x - MARGIN:
+			var side := "left" if x + 0.5 * sz.x < pin.x else "right"
+			var end := Vector2(x + sz.x if side == "left" else x, y + 0.5 * sz.y)
+			# The label is wholly beside its pin, never over it.
+			if (side == "left" and end.x <= pin.x - LEADER_MIN) or (side == "right" and end.x >= pin.x + LEADER_MIN):
+				spots.append([pin.distance_squared_to(end), Rect2(x, y, sz.x, sz.y), side, end])
+			x += GAP_STEP
+		y += GAP_STEP
+	spots.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for s in spots:
+		var r: Rect2 = s[1]
+		if off_drone and _rect_covered(cover, r.grow(GAP)):
+			continue
+		if _clear(r, pin, s[3], placed, avoid):
 			return {"id": it["id"], "kind": it.get("kind", "callout"), "pin": pin, "rect": r,
-				"side": side, "end": end}
+				"side": s[2], "end": s[3]}
 	return {}
 
 

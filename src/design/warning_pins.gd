@@ -54,6 +54,8 @@ const ROW_SLOT := {
 const FALLBACK_ANCHOR := "frame/plate/top"
 ## Where a plate anchor lands on a tube-arm frame, whose plates are its hub.
 const HUB_ANCHOR := "frame/hub"
+## How far round the clockwise motor order (0 = the first, front right) each corner name sits.
+const CORNER_TURN := {"FR": 0.0, "BR": 0.34, "BL": 0.5, "FL": 0.99}
 ## A missing required part's pin: the part is gone, so it sits on what it mounts to.
 const MISSING_ANCHOR := {"battery": "frame/plate/top", "motor": "frame/arm/FR",
 	"propeller": "part/motor/FR", "esc": "frame/plate/top", "flight_controller": "frame/plate/top",
@@ -162,13 +164,31 @@ const TABLE := {
 ## The pins of a fitted build: one per IMPOSSIBLE or LIMITING warning, most severe first.
 ## The address a pin is drawn on, given the addresses drawn: its anchor, or the fallback; "" if neither is drawn.
 static func resolve_anchor(anchor: String, have: Array) -> String:
-	for a in [anchor, FALLBACK_ANCHOR]:
+	var same := same_part(anchor, have)
+	if same != "":
+		return same
+	# However this model draws its frame: plates, a tube frame's hub, or a GLB's one-piece body.
+	for a in [FALLBACK_ANCHOR, HUB_ANCHOR, "frame/body"]:
 		if have.has(a):
 			return a
-	# A tube frame has no plates to pick: its plates are the hub (frame/hub), which stands in for a plate anchor.
-	if (anchor.begins_with("frame/plate/") or anchor == FALLBACK_ANCHOR) and have.has(HUB_ANCHOR):
-		return HUB_ANCHOR
 	return ""
+
+
+## `anchor` on this model, "" when that part is not drawn. The anchors name the 5"'s arms (FL, FR, BL, BR); a frame that
+## draws its own layout names them M1..MN, so the pin goes to the motor numbered nearest that corner (clockwise from front right).
+static func same_part(anchor: String, have: Array) -> String:
+	if have.has(anchor):
+		return anchor
+	if anchor == "part/stack" and have.has("part/aio"):
+		return "part/aio"
+	var cut := anchor.rfind("/")
+	var corner := anchor.substr(cut + 1)
+	if not CORNER_TURN.has(corner):
+		return ""
+	var others: Array = have.filter(func(a): return String(a).begins_with(anchor.substr(0, cut + 1)) and not String(a).ends_with("_lo"))
+	if others.is_empty():
+		return "frame/arms" if anchor.begins_with("frame/arm/") and have.has("frame/arms") else ""
+	return String(others[mini(int(float(CORNER_TURN[corner]) * others.size()), others.size() - 1)])
 
 
 static func of_build(b: Build) -> Array:

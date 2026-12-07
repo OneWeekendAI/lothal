@@ -3191,16 +3191,19 @@ func update_callouts() -> void:
 	for i in Callouts.TABLE.size():
 		var e: Dictionary = Callouts.TABLE[i]
 		var id := String(e["id"])
-		if not _callout_numbers.has(id) or not have.has(String(e["anchor"])):
+		var anchor := Callouts.anchor_for(e, have)
+		if not _callout_numbers.has(id) or anchor == "":
 			continue
 		var expanded := callout_focus == id or Callouts.matches(e, hovered) or Callouts.matches(e, selected)
 		var n: Dictionary = _callout_numbers[id]
 		var lines := [String(e["why"]), "%s  \u00b7  %s" % [n["number"], n["confidence"]]]
-		var pin := PickerPlace.to_px(rig.project(picks.box_of(String(e["anchor"])).get_center()), size)
+		# One mesh for all the arms: pin one arm, not the middle of the drone.
+		var box := picks.close_up_box(anchor, picks.box_of("part/motor/BL").get_center())
+		var pin := PickerPlace.to_px(rig.project(box.get_center()), size)
 		# The one being looked at is placed first, so a crowded view never drops it.
 		items.append({"id": id, "kind": "callout", "pin": pin, "priority": -1 if expanded else i,
 			"size": CalloutLayer.label_size(String(e["name"]), lines, expanded)})
-		info[id] = {"number": i + 1, "name": String(e["name"]), "lines": lines, "expanded": expanded}
+		info[id] = {"number": 0, "name": String(e["name"]), "lines": lines, "expanded": expanded}
 	# The warning pins, in the same layout so every no-overlap rule holds between the kinds. Placed
 	# before any callout (blocking first), so a crowded view drops callouts, never a warning; the
 	# cap is the callouts' six plus the warnings.
@@ -3225,6 +3228,7 @@ func update_callouts() -> void:
 		Callouts.MAX_SHOWN + n_warn)
 	for p in placed:
 		p.merge(info[String(p["id"])])
+	Callouts.number_shown(placed)
 	callouts.show_items(placed)
 
 

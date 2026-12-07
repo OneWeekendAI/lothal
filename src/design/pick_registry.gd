@@ -137,6 +137,8 @@ static func address_of(mesh_name: String) -> String:
 		return "frame/joint/%s/%s" % [jp[0], jp[1] if jp.size() > 1 else "root"]
 	if n.begins_with("frame_hub"):
 		return "frame/hub"
+	if n.begins_with("Pad_"):
+		return "frame/pad/" + n.substr(4)
 	if n == "frame_tail_mount":
 		return "frame/tail_mount"
 	for pre in ["motor_", "prop_"]:
@@ -170,6 +172,9 @@ static func display_name(address: String) -> String:
 
 
 static func _corner(c: String) -> String:
+	# A coaxial pair's lower rotor is "FL_lo".
+	if c.ends_with("_lo"):
+		return _corner(c.trim_suffix("_lo")) + ", lower"
 	return String(CORNER_NAMES.get(c, c))
 
 
@@ -188,7 +193,8 @@ func addresses() -> Array:
 		if not out.has(entry["address"]):
 			out.append(entry["address"])
 	for a in pads:
-		out.append(pads[a]["address"])
+		if not out.has(pads[a]["address"]):
+			out.append(pads[a]["address"])
 	return out
 
 
