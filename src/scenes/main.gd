@@ -57,6 +57,8 @@ const SPAWN_POSITION := Vector3(0, 2.0, 0)
 ## below the altitude this test rejects — a respawn loop, with no evidence but a drone that will
 ## not stay put.
 const CRASH_ALTITUDE_M := GateCourse.GROUND_CLEARANCE_M
+## F11: the daylight left under an aircraft that had to be raised clear of the ground at a spawn.
+const SPAWN_GAP_M := 1.0e-4
 
 ## What the interactive sim switches on that a headless harness leaves off, because here there IS a
 ## ground under the aircraft and a pilot who trims through the wake:
@@ -351,9 +353,49 @@ func _rebuild_ground() -> void:
 ## and pure so the decision can be tested by calling it as well as by reading it.
 ##
 ## `p_terrain` null is flat at zero, the ground this scene tested against before F4.
-static func _check_crash(at: Vector3, p_terrain: Terrain) -> bool:
+## `margin_m` is how near the ground the centre may honestly be: an aircraft standing on its drawn belly can have its centre
+## of mass lower than CRASH_ALTITUDE_M, and that is a landing.
+static func _check_crash(at: Vector3, p_terrain: Terrain, margin_m := CRASH_ALTITUDE_M) -> bool:
 	var ground := p_terrain.height_at(at.x, at.z) if p_terrain != null else 0.0
-	return at.y < ground + CRASH_ALTITUDE_M
+	return at.y < ground + margin_m
+
+
+## F11: half the aircraft's least reach where it is under the clearance, and the drawn ground where that is below `height_at`.
+func _crash_margin() -> float:
+	var gc := core.ground_contact
+	if gc == null or core.collision_world == null:
+		return CRASH_ALTITUDE_M
+	var at := core.rigid_body.position_m
+	var drawn_below := 0.0
+	if terrain != null:
+		drawn_below = minf(0.0, TerrainMesh.drawn_height(terrain, at.x, at.z) - terrain.height_at(at.x, at.z))
+	return minf(CRASH_ALTITUDE_M, 0.5 * gc.min_reach_m) + drawn_below
+
+
+## F11: a flight controller standing on the ground with centred sticks has nothing to correct, and its integrators wind up on
+## an error the ground will not let it fix until a motor throws the aircraft over (real firmware relaxes them here too).
+## ESTIMATES: how lately its underside touched, how upright it is, and the share of hover throttle under which the motors just idle
+## together. Over that it keeps its attitude control and loses only the wind-up.
+const LANDED_S := 0.1
+const LANDED_UP := 0.7
+const LANDED_THROTTLE := 0.5
+
+var _landed_throttle := 0.0
+
+func _on_the_ground() -> bool:
+	var gc := core.ground_contact
+	return gc != null and gc.since_touch_s < LANDED_S and not fc.turtle \
+		and (core.rigid_body.orientation * Vector3.UP).y > LANDED_UP \
+		and absf(rc.roll) < 0.05 and absf(rc.pitch) < 0.05 and absf(rc.yaw) < 0.05
+
+
+func _ground_idle(motor_cmds: Dictionary) -> Dictionary:
+	for pid in [fc.rate_loop.pid_roll, fc.rate_loop.pid_pitch, fc.rate_loop.pid_yaw]:
+		pid._integral = 0.0
+	if rc.throttle <= _landed_throttle:
+		for motor_name in motor_cmds:
+			motor_cmds[motor_name] = rc.throttle
+	return motor_cmds
 
 
 ## THE AIR'S OWN MOTION, built from the builder's selected conditions — the settling time
@@ -512,6 +554,7 @@ func _on_build_changed(new_build: Build) -> void:
 	# here: the pack drains as you fly and the aircraft drifts slowly down, which is the
 	# consequence, not a bug.
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)
+	_landed_throttle = LANDED_THROTTLE * build.hover_throttle_for(core.powertrain.battery)
 	# The gains follow the aircraft. Adopted rather than reconstructed, so the integrator state
 	# holding the aircraft trimmed survives — and adopted HERE, on the one path every part change
 	# lands on, so there is no ordering in which the airframe on screen is one aircraft and the
@@ -530,6 +573,8 @@ func _on_build_changed(new_build: Build) -> void:
 		_model_catalog = PartsCatalog.load_with_custom()
 	_camera_scale = clampf((2.0 * build.arm_m + 2.0 * core.prop_radius_m) / CAMERA_REF_SPAN_M, 0.6, 3.0)
 	airframe.rebuild(build, SimDroneModel.class_for(build, initial_drone_class), _model_catalog, tweaks)
+	# F11: what meets the ground is what is drawn.
+	core.ground_contact = GroundContact.from_model(airframe)
 	# Re-pointed on every rebuild, and it has to be: a rebuild frees the old ComponentMesh, so a
 	# lens held across one is a freed node. Handed the airframe's own answer to where its camera is
 	# rather than looking one up here.
@@ -653,6 +698,12 @@ func _reset_to(p_position: Vector3, forward: Vector3) -> void:
 		core.rigid_body.orientation = Basis.looking_at(flat.normalized(), Vector3.UP).get_rotation_quaternion()
 	else:
 		core.rigid_body.orientation = Quaternion.IDENTITY
+
+	# F11: never placed with a leg or a load under the ground. Only ever raised, and only when something is.
+	if core.ground_contact != null:
+		var lift := core.ground_contact.lift_needed(core.rigid_body, CollisionWorld.new(terrain))
+		if lift > 0.0:
+			core.rigid_body.position_m.y += lift + SPAWN_GAP_M
 
 	# Spawn with the motors already at hover RPM. Spinning up from dead through the ~30 ms
 	# lag costs ~0.4 m/s of sink, and with no altitude hold this week that never comes back.
@@ -832,6 +883,7 @@ func _apply_weather(note := "", live := true) -> void:
 	_carry_flight_state(old_core, core)
 	var old_hover := _hover_throttle
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)
+	_landed_throttle = LANDED_THROTTLE * build.hover_throttle_for(core.powertrain.battery)
 	# The stick's centre (the hover throttle) moves with the air, on the same blend, so centred sticks stay level flight.
 	_start_air_blend(old_core, core, old_hover, _hover_throttle)
 	core.collision_world = old_core.collision_world
@@ -891,6 +943,7 @@ static func _carry_flight_state(from: DroneCore, to: DroneCore) -> void:
 	to.flap_tilt_rad = from.flap_tilt_rad
 	to.last_motor_cmds = from.last_motor_cmds
 	to.ground_y_m = from.ground_y_m
+	to.ground_contact = from.ground_contact
 	var a := from.powertrain
 	var b := to.powertrain
 	b.battery = a.battery
@@ -1047,6 +1100,8 @@ func _physics_process(delta: float) -> void:
 	var hit_at := Vector3.ZERO
 	for i in SUBSTEPS:
 		var motor_cmds := fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, rc, substep_dt, core.vbat)
+		if core.ground_contact != null and core.ground_contact.since_touch_s < LANDED_S and _on_the_ground():
+			motor_cmds = _ground_idle(motor_cmds)
 		var v_before := core.rigid_body.velocity_mps
 		core.motors_reversed = fc.turtle
 		core.step(motor_cmds, substep_dt)
@@ -1075,7 +1130,8 @@ func _physics_process(delta: float) -> void:
 
 	# A hit past CollisionConstants.CRASH_SPEED_MPS crashes (R1.1); the altitude test stays as the backstop
 	# for a body that tunnelled through the ground in one frame.
-	if core.crashed or _check_crash(core.rigid_body.position_m, terrain):
+	if core.crashed or (_check_crash(core.rigid_body.position_m, terrain) \
+			and _check_crash(core.rigid_body.position_m, terrain, _crash_margin())):
 		_respawn_after_crash()
 	elif out_of_range(core.rigid_body.position_m, terrain):
 		_respawn_after_crash()

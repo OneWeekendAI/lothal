@@ -64,6 +64,9 @@ var motors_reversed := false
 const REVERSED_THRUST_FRACTION := 0.5
 ## How high the centre of mass sits above the lowest point of the aircraft when it rests, m (Build.rest_height_m).
 var rest_height_m := 0.0
+## F11: the drawn model's own points, which meet the ground in place of the spheres and of `rest_height_m`. Null (a core no
+## one is looking at) leaves the ground exactly as it was.
+var ground_contact: GroundContact = null
 ## B1 ROTOR H-FORCE: the in-plane drag of each rotor in edgewise flow, from blade-element theory (RotorHForce,
 ## Leishman / Johnson). Per rotor, H = -(Omega * P + Lambda * I) * v_inplane at that rotor's hub, against the AIR.
 ## `h_coeffs` is (P, I) for the fitted blade, set at construction; zero (no planform) means no H-force.
@@ -474,8 +477,11 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	# integrated quantity, which is both noisier and one tick late.
 	var specific_force := total_force + Vector3(0, GRAVITY_MPS2 * mass_properties.total_mass_kg, 0)
 
-	rigid_body.integrate(total_force, total_torque, mass_properties.total_mass_kg, mass_properties.inertia, mass_properties.inertia_inverse, dt)
-	if ground_contact_enabled:
+	var by_model := ground_contact != null and collision_world != null
+	var standing := by_model and ground_contact.held and ground_contact.holds(self, total_force, total_torque)
+	if not standing:
+		rigid_body.integrate(total_force, total_torque, mass_properties.total_mass_kg, mass_properties.inertia, mass_properties.inertia_inverse, dt)
+	if ground_contact_enabled and not by_model:
 		var floor_y := ground_y_m + rest_height_m
 		if rigid_body.position_m.y <= floor_y and rigid_body.velocity_mps.y <= 0.0:
 			rigid_body.position_m.y = floor_y
@@ -485,8 +491,19 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 			# And it pushes back: an accelerometer on the ground reads 1 g, not the near-zero a
 			# bare thrust sum would give.
 			specific_force.y += maxf(0.0, -total_force.y)
-	if collision_world != null:
+	if standing:
+		last_impact_speed_mps = 0.0
+	elif collision_world != null:
 		_resolve_collisions()
+		if by_model:
+			# In the air over flat ground one comparison answers, in place of a call that asks the terrain its height.
+			if rigid_body.position_m.y > ground_contact.clear_above_y and collision_world == ground_contact.clear_world:
+				ground_contact.since_touch_s += dt
+			else:
+				ground_contact.resolve(self, total_force, total_torque, dt)
+				standing = ground_contact.held
+	if standing:
+		specific_force -= total_force   # the ground carries what is left: an accelerometer standing on it reads 1 g
 
 	# The sensor's shake follows the MOTORS, so the four current rpms are handed over before the
 	# sample. Four rather than one average: they are not equal while the aircraft is manoeuvring,
@@ -572,7 +589,7 @@ func _resolve_collisions() -> void:
 	for point in points:
 		var r_body: Vector3 = point["r"]
 		var r_world := rigid_body.orientation * r_body
-		var hit := collision_world.contact(rigid_body.position_m + r_world, float(point["radius"]))
+		var hit := collision_world.contact(rigid_body.position_m + r_world, float(point["radius"]), ground_contact == null)
 		if hit.is_empty():
 			continue
 		var normal: Vector3 = hit["normal"]

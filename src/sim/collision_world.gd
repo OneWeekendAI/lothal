@@ -60,14 +60,15 @@ func clear_of(centre: Vector3, bound_r: float) -> bool:
 
 ## The deepest overlap of a sphere with the world, or {} when clear. {normal (out of the surface,
 ## unit), depth (m, > 0), surface ("ground" | "obstacle" | "gate")}.
-func contact(centre: Vector3, radius: float) -> Dictionary:
+## `with_ground` false leaves the ground out: GroundContact owns it for an aircraft with a drawn model (F11).
+func contact(centre: Vector3, radius: float, with_ground := true) -> Dictionary:
 	point_queries += 1
 	var best := {}
 	var best_depth := 0.0
 
 	var ground_y := terrain.height_at(centre.x, centre.z) if terrain != null else 0.0
 	var ground_depth := ground_y + radius - centre.y
-	if ground_depth > best_depth:
+	if with_ground and ground_depth > best_depth:
 		best_depth = ground_depth
 		best = {"normal": _ground_normal(centre), "depth": ground_depth, "surface": "ground"}
 
@@ -112,6 +113,16 @@ func contact(centre: Vector3, radius: float) -> Dictionary:
 				best_depth = depth
 				best = {"normal": to_tube / dist if dist > 1.0e-9 else Vector3.UP, "depth": depth, "surface": "gate"}
 	return best
+
+
+## F11: the height of the ground AS DRAWN. `TerrainMesh` draws flat facets between samples of `height_at`, and over a curved
+## bank or a heightfield those stand above it, so feet resting on `height_at` would be buried in the picture.
+func ground_at(x: float, z: float) -> float:
+	return TerrainMesh.drawn_height(terrain, x, z) if terrain != null else 0.0
+
+
+func ground_is_flat() -> bool:
+	return terrain == null or terrain.is_flat_at_zero()
 
 
 func _ground_normal(at: Vector3) -> Vector3:

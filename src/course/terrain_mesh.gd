@@ -70,6 +70,35 @@ static func vertices(p_terrain: Terrain) -> PackedVector3Array:
 	return out
 
 
+## The height of the floor grid's own facet under a world x/z: what the pilot sees, where `height_at` is what it samples.
+## A plane is its own facet and off the grid nothing is drawn, so both are `height_at` itself.
+static func drawn_height(terrain: Terrain, x: float, z: float) -> float:
+	if (terrain.heightfield == null and terrain.shape != Terrain.BOWL and terrain.shape != Terrain.BANKED) \
+			or not terrain.contains(x, z):
+		return terrain.height_at(x, z)
+	var dims := _grid_dims(terrain)
+	var half := terrain.half_extent()
+	var lo_x := terrain.center_x_m - half.x
+	var lo_z := terrain.center_z_m - half.y
+	var fx := (x - lo_x) / maxf(2.0 * half.x, 1.0e-9) * dims.x
+	var fz := (z - lo_z) / maxf(2.0 * half.y, 1.0e-9) * dims.y
+	var col := clampi(int(fx), 0, dims.x - 1)
+	var row := clampi(int(fz), 0, dims.y - 1)
+	var u := fx - col
+	var v := fz - row
+	var x0 := _lerp_index(col, dims.x, lo_x, lo_x + 2.0 * half.x)
+	var x1 := _lerp_index(col + 1, dims.x, lo_x, lo_x + 2.0 * half.x)
+	var z0 := _lerp_index(row, dims.y, lo_z, lo_z + 2.0 * half.y)
+	var z1 := _lerp_index(row + 1, dims.y, lo_z, lo_z + 2.0 * half.y)
+	var b := terrain.height_at(x1, z0)
+	var c := terrain.height_at(x0, z1)
+	if u + v <= 1.0:
+		var a := terrain.height_at(x0, z0)
+		return a + u * (b - a) + v * (c - a)
+	var d := terrain.height_at(x1, z1)
+	return d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
+
+
 ## The drawn ground: the floor grid, plus an enclosure's walls, pillars and roof when the shape
 ## calls for them, plus whatever `p_obstacles` (F6) stands on it. Defaulted to empty so every
 ## caller from before F6 — and F5's own suite, which pins its calls by exact text — keeps reading
