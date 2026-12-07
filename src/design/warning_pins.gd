@@ -135,6 +135,7 @@ const TABLE := {
 	&"motor_out_cannot_hold": {"tag": "Motor out: cannot hold", "readout": ""},
 	&"motor_out_survives": {"tag": "Motor out: survives", "readout": ""},
 	&"motor_out_yaw_degraded": {"tag": "Yaw degraded", "readout": ""},
+	&"tube_arm_short": {"tag": "Tube too short", "readout": ""},
 	&"implausible_arm": {"tag": "Arm implausible", "readout": ""},
 	&"hover_on_resonance": {"tag": "Hover on resonance", "num": "%d Hz", "of": "resonance_hz", "readout": ""},
 	&"electronics_lump": {"tag": "Electronics as lump", "readout": ""},

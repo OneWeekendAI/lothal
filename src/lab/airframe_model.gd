@@ -238,7 +238,7 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 		var propeller: PropellerMesh = pair["propeller"]
 		var motor: MotorMesh = pair["motor"]
 		# Sits on top of the pad, not centred in it — MotorMesh measures upward from y = 0.
-		motor.position = Vector3(0, FrameModel.PAD_THICKNESS_M * 0.5, 0)
+		motor.position = Vector3(0, frame_model.motor_seat_y(motor_name) - pad.position.y, 0)
 		pad.add_child(motor)
 		motor_meshes[motor_name] = motor
 
@@ -271,7 +271,7 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 			lower_motor.name = "MotorLower_%s" % motor_name
 			lower_motor.rebuild(build.motor, lower_prop.stack_height_m,
 				tweak_m["prop_spacer_m"], tweak_m["soft_mount_m"])
-			lower_motor.position = Vector3(0, -FrameModel.PAD_THICKNESS_M * 0.5, 0)
+			lower_motor.position = Vector3(0, frame_model.lower_seat_y(motor_name) - pad.position.y, 0)
 			lower_motor.basis = Basis(Vector3.RIGHT, PI)
 			lower_prop.position = Vector3(0, lower_motor.prop_mount_height_m + lower_prop.underside_m, 0)
 			lower_motor.add_child(lower_prop)

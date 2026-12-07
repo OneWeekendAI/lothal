@@ -358,9 +358,10 @@ static func _the_warning_names_the_closest_part(catalog: PartsCatalog) -> TestRe
 		var closest_deg: float = values["closest_deg"]
 		var frame_deg: float = values["frame_deg"]
 		# The closest thing on a cinewhoop is a duct, not the frame — that is what a cinewhoop IS.
+		# 17.9 deg since F6 seated the motors (and so the rings) on their arm plates; 20 when they stood at y = 0.
 		passed = warning.id == &"camera_obstruction" \
 			and str(values["closest_name"]).begins_with("guard ") \
-			and closest_deg > 19.0 and closest_deg < 21.0 \
+			and closest_deg > 17.0 and closest_deg < 19.0 \
 			and frame_deg > 50.0 and frame_deg < 60.0 \
 			and int(values["worse_count"]) == 2 \
 			and warning.message.contains("geometry rather than a verdict") \

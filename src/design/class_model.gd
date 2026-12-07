@@ -10,8 +10,6 @@ extends RefCounted
 
 const MOTOR_TEMPLATE := "motor_FL"
 const PROP_TEMPLATES := ["prop_FL", "prop_FR"]
-## A coaxial arm's lower rotor sits this far under the upper one (metres).
-const LOWER_DROP_M := 0.09
 const GEN_NAME := "ClassFrame"
 
 
@@ -66,19 +64,20 @@ static func adapt(root: Node3D, frame: Dictionary) -> bool:
 	var coax := geometry.levels_per_position > 1
 	for i in geometry.count:
 		var at := geometry.position_at(i, arm_m)
-		var pad := gen.arm_tips.get(geometry.names[i]) as Node3D
-		var lift := (pad.position.y + FrameModel.PAD_THICKNESS_M) if pad != null else 0.0
 		var up_prop := 0 if geometry.spins[i] > 0.0 else mini(1, prop_copies.size() - 1)
 		for level in (2 if coax else 1):
 			var suffix := "" if level == 0 else "_lo"
-			var drop := -LOWER_DROP_M * level
+			# The drawn motor's origin is its base. Upper: base on the pad. Lower: the pair upside down under the arm, as the X8's GLB.
+			var seat := gen.motor_seat_y(geometry.names[i]) if level == 0 else gen.lower_seat_y(geometry.names[i])
+			var turn := Basis.IDENTITY if level == 0 else Basis(Vector3.RIGHT, PI)
 			var m := motor_copy.duplicate() as MeshInstance3D
 			m.name = "motor_%s%s" % [geometry.names[i], suffix]
-			m.position = Vector3(at.x, motor_y + lift + drop, at.z)
+			m.transform = Transform3D(turn * m.basis, Vector3(at.x, seat, at.z))
 			parent.add_child(m)
 			var pr := prop_copies[up_prop].duplicate() as MeshInstance3D
 			pr.name = "prop_%s%s" % [geometry.names[i], suffix]
-			pr.position = Vector3(at.x, prop_y[up_prop] + lift + drop, at.z)
+			var stand := (prop_y[up_prop] - motor_y) * (1.0 if level == 0 else -1.0)
+			pr.transform = Transform3D(turn * pr.basis, Vector3(at.x, seat + stand, at.z))
 			parent.add_child(pr)
 	motor_copy.free()
 	for p in prop_copies:
