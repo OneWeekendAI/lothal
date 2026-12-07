@@ -260,6 +260,40 @@ func box_of(address: String) -> AABB:
 	return e["box"] if not e.is_empty() else AABB()
 
 
+## The box a close-up of `address`, clicked at `p`, frames. A model whose arms are ONE mesh (frame/arms) frames the arm that
+## was clicked, root to tip: the mesh's whole box is the whole drone, so framing it moved nothing. Anything else: `box_of`.
+func close_up_box(address: String, p: Vector3) -> AABB:
+	var whole := box_of(address)
+	if address != "frame/arms":
+		return whole
+	var tips: Array[Vector2] = []
+	for entry in entries:
+		if String(entry["address"]).begins_with("part/motor/"):
+			var c := (entry["box"] as AABB).get_center()
+			tips.append(Vector2(c.x, c.z))
+	if tips.is_empty():
+		return whole
+	var mine := _nearest(tips, p)
+	var entry := entry_for(address)
+	var out := AABB()
+	var any := false
+	for v in (entry["xform"] as Transform3D) * (entry["node"] as MeshInstance3D).mesh.get_faces():
+		# A coaxial pair shares one tip, so compare places, not indices.
+		if tips[_nearest(tips, v)].distance_to(tips[mine]) > 0.001:
+			continue
+		out = out.expand(v) if any else AABB(v, Vector3.ZERO)
+		any = true
+	return out if any else whole
+
+
+static func _nearest(tips: Array[Vector2], p: Vector3) -> int:
+	var best := 0
+	for i in tips.size():
+		if Vector2(p.x, p.z).distance_squared_to(tips[i]) < Vector2(p.x, p.z).distance_squared_to(tips[best]):
+			best = i
+	return best
+
+
 ## The box a cut is MEASURED by: for a hole or pocket, its footprint in its own long direction
 ## (x = length, y = through, z = width, metres), so a slot on a diagonal arm reads as a slot and
 ## not as its square axis-aligned bounds. Anything else: `box_of`.

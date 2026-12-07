@@ -547,7 +547,7 @@ func pick(ndc: Vector2) -> Dictionary:
 		return {}
 	var address := String(h["address"])
 	return {"address": address, "name": PickRegistry.display_name(address),
-		"position": h["position"], "box": picks.box_of(address)}
+		"position": h["position"], "box": picks.close_up_box(address, h["position"])}
 
 
 ## Double-click: frames what is under `ndc`. False if the click hit nothing.
