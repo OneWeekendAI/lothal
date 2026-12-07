@@ -24,5 +24,9 @@ const BODY_HIT_DAMAGE_SHARE := 0.25
 const BODY_RADIUS_M := 0.03
 ## ESTIMATE. Radius of the arm-hub and prop-tip contact spheres.
 const POINT_RADIUS_M := 0.01
+## F11 ESTIMATES (GroundContact). A drawn point this near the ground is touching it.
+const TOUCH_M := 1.0e-3
+## An aircraft standing on three or more points and slower than this comes to rest.
+const STILL_SPEED_MPS := 0.02
 ## Gate ring tube radius, from the drawn ring (GateCourse.RING_THICKNESS_M is the tube diameter).
 const GATE_TUBE_RADIUS_M := GateCourse.RING_THICKNESS_M * 0.5
