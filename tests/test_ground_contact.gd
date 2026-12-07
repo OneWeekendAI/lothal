@@ -27,6 +27,8 @@ static func run(tree: SceneTree) -> Array:
 			out.append(await _level(tree, id))
 	out.append(await _crash_still_crashes(tree))
 	out.append(await _one_g(tree))
+	out.append(await _standing_is_cheap(tree))
+	out.append(await _hold_lets_go(tree))
 	out.append(await _far_flight_unchanged(tree))
 	out.append(await _broad_phase(tree))
 	out.append(_drawn_height())
@@ -269,6 +271,47 @@ static func _one_g(tree: SceneTree) -> TestResult:
 	_fly(sim, 3.0, 0.0)
 	var g: float = sim.core.observables.g_force
 	var r := TestResult.new("ground contact: standing on its gear reads 1 g", absf(g - 1.0) < 0.01, "%.3f g" % g)
+	sim.free()
+	return r
+
+
+## Standing still, the hold answers each substep: nothing is integrated and no contact point is queried.
+## Fail-without-fix: make GroundContact.holds return false.
+static func _standing_is_cheap(tree: SceneTree) -> TestResult:
+	var sim: Node = await _boot(tree, "heavy_lift_x4")
+	_place(sim, 0.05)
+	_fly(sim, 3.0, 0.0)
+	var world: CollisionWorld = sim.core.collision_world
+	var before := world.point_queries
+	var t0 := Time.get_ticks_usec()
+	_fly(sim, 1.0, 0.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 120.0
+	var asked := world.point_queries - before
+	var r := TestResult.new("ground contact: standing still runs no contact queries",
+		world == sim.core.collision_world and before > 0 and asked == 0 and sim.core.ground_contact.held,
+		"%d queries in 1 s (%d landing), %.3f ms a tick" % [asked, before, ms])
+	sim.free()
+	return r
+
+
+## The hold is of one place: an aircraft lifted off its feet, or knocked, is free again.
+## Fail-without-fix: drop the _held_pos or the velocity comparison in GroundContact.holds.
+static func _hold_lets_go(tree: SceneTree) -> TestResult:
+	var sim: Node = await _boot(tree, "heavy_lift_x4")
+	_place(sim, 0.05)
+	_fly(sim, 3.0, 0.0)
+	var rb: RigidBodyState = sim.core.rigid_body
+	var stood: bool = sim.core.ground_contact.held
+	rb.velocity_mps = Vector3(0.0, 1.0, 0.0)
+	_fly(sim, 0.05, 0.0)
+	var knocked := _gap(sim)
+	_fly(sim, 3.0, 0.0)
+	stood = stood and sim.core.ground_contact.held
+	rb.position_m.y += 0.3
+	_fly(sim, 0.1, 0.0)
+	var fell := 0.3 - _gap(sim)
+	var r := TestResult.new("ground contact: lifted or knocked while standing, it is let go",
+		stood and knocked > 0.02 and fell > 0.02, "stood %s, knocked up %.1f mm, fell %.1f mm" % [stood, knocked * 1000.0, fell * 1000.0])
 	sim.free()
 	return r
 
