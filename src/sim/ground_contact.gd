@@ -21,6 +21,8 @@ var bound_r := 0.0
 var min_reach_m := 0.0
 
 var held := false
+## Seconds since its underside (not a prop) last touched. Large in flight.
+var since_touch_s := 1.0e6
 var _held_pos := Vector3.ZERO
 var _held_q := Quaternion.IDENTITY
 var _held_world: CollisionWorld = null
@@ -156,6 +158,7 @@ func _can_carry(force_n: Vector3, torque_w: Vector3) -> bool:
 ## After integration: stands the aircraft on whatever of its points touch, and stops it there if it can stand.
 func resolve(core: DroneCore, force_n: Vector3, torque_n_m: Vector3, dt: float) -> void:
 	held = false
+	since_touch_s += dt
 	var rb := core.rigid_body
 	var world := core.collision_world
 	var com_gap := rb.position_m.y - world.ground_at(rb.position_m.x, rb.position_m.z)
@@ -184,11 +187,14 @@ func resolve(core: DroneCore, force_n: Vector3, torque_n_m: Vector3, dt: float) 
 	# Straight up, not along the normal: along it, the fall of each tick would come back as a creep downhill.
 	rb.position_m.y -= deepest
 	var rows := PackedInt32Array()
-	var row_gap := PackedFloat64Array()
+	var lowest := -1
+	var lowest_gap := INF
 	for k in touch.size():
 		if gaps[k] - deepest < CollisionConstants.TOUCH_M:
 			rows.append(touch[k])
-			row_gap.append(gaps[k] - deepest)
+			if lowest < 0 or gaps[k] < lowest_gap:
+				lowest = touch[k]
+				lowest_gap = gaps[k]
 	if rows.is_empty():
 		return
 	var first := rb.position_m + basis * points[rows[0]]
@@ -196,7 +202,9 @@ func resolve(core: DroneCore, force_n: Vector3, torque_n_m: Vector3, dt: float) 
 	_t = _n.cross(Vector3.FORWARD if absf(_n.z) < 0.9 else Vector3.RIGHT).normalized()
 	_b = _n.cross(_t)
 	var polygon := _footprint(basis, rows)
-	_impulses(core, basis, _four(basis, rows), deepest < 0.0, dt, rows, row_gap)
+	if motors[lowest] < 0:
+		since_touch_s = 0.0
+	_impulses(core, basis, _four(basis, rows, lowest), deepest < 0.0, rows)
 	if polygon.size() < 4 or rb.velocity_mps.length() > CollisionConstants.STILL_SPEED_MPS \
 			or rb.angular_velocity_rad_s.length() * bound_r > CollisionConstants.STILL_SPEED_MPS * 2.0:
 		return
@@ -224,11 +232,11 @@ func _footprint(basis: Basis, rows: PackedInt32Array) -> PackedVector2Array:
 	return Geometry2D.convex_hull(flat) if flat.size() > 2 else PackedVector2Array()
 
 
-## At most four of the touching points: the furthest each way. Four feet carry what forty vertices of a foot do.
-func _four(basis: Basis, rows: PackedInt32Array) -> PackedInt32Array:
+## At most five of the touching points: the deepest, and the furthest each way. Four feet carry what forty vertices of a foot do.
+func _four(basis: Basis, rows: PackedInt32Array, lowest: int) -> PackedInt32Array:
 	if rows.size() <= 4:
 		return rows
-	var out := PackedInt32Array()
+	var out := PackedInt32Array([lowest])
 	for d in [_t + _b, _t - _b, -_t + _b, -_t - _b]:
 		var best := -INF
 		var best_i := rows[0]
@@ -244,8 +252,8 @@ func _four(basis: Basis, rows: PackedInt32Array) -> PackedInt32Array:
 
 const ITERATIONS := 8
 
-func _impulses(core: DroneCore, basis: Basis, feet: PackedInt32Array, pressed: bool, dt: float,
-		rows: PackedInt32Array, row_gap: PackedFloat64Array) -> void:
+func _impulses(core: DroneCore, basis: Basis, feet: PackedInt32Array, pressed: bool,
+		rows: PackedInt32Array) -> void:
 	var rb := core.rigid_body
 	var inv := basis.transposed()
 	var i_inv := core.mass_properties.inertia_inverse
@@ -262,6 +270,11 @@ func _impulses(core: DroneCore, basis: Basis, feet: PackedInt32Array, pressed: b
 	if pressed:
 		for i in rows:
 			var s := -(v + w.cross(points[i])).dot(n)
+			if motors[i] < 0 and s > 0.0:
+				# The far end of a frame rocking onto its feet moves fast but carries little of the aircraft's weight: it
+				# counts as the whole aircraft arriving with the same energy, and never less than its centre's own speed.
+				var x := points[i].cross(n)
+				s = maxf(minf(s, -v.dot(n)), s * sqrt(m_inv / (m_inv + x.dot(i_inv * x))))
 			if s > worst:
 				worst = s
 				worst_i = i
@@ -283,11 +296,8 @@ func _impulses(core: DroneCore, basis: Basis, feet: PackedInt32Array, pressed: b
 	var sum := PackedFloat64Array()
 	for i in feet:
 		var s := -(v + w.cross(points[i])).dot(n)
-		# A point not quite down may still close its gap; one that struck rebounds, as a single sphere does.
-		var target := -row_gap[rows.find(i)] / dt
-		if restitution > 0.0 and s >= CollisionConstants.REST_SPEED_MPS and target > -REBOUND_GAP_M / dt:
-			target = restitution * s
-		want.append(target)
+		# One that struck rebounds, as a single sphere does; one at rest stops.
+		want.append(restitution * s if s >= CollisionConstants.REST_SPEED_MPS else 0.0)
 		for d in dirs:
 			var x := points[i].cross(d)
 			rxd.append(x)
@@ -316,6 +326,3 @@ func _impulses(core: DroneCore, basis: Basis, feet: PackedInt32Array, pressed: b
 			break
 	rb.velocity_mps = basis * v
 	rb.angular_velocity_rad_s = w
-
-
-const REBOUND_GAP_M := 1.0e-4

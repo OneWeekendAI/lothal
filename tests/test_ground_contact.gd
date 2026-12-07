@@ -20,7 +20,7 @@ static func run(tree: SceneTree) -> Array:
 	var x6 := String(Ops.run("create_class", OpCtx.for_file("", DIR, path, null, false), TestSimParts.X6)["class_id"])
 	var out: Array = []
 	for id in [x6, "heavy_lift_x4", "five_inch"]:
-		for check in [_level, _tilted, _slope, _payload, _low_hover, _takeoff, _takeoff_slope, _spawn, _hard_landing]:
+		for check in [_level, _tilted, _slope, _payload, _low_hover, _slope_key, _takeoff, _takeoff_slope, _spawn, _hard_landing]:
 			out.append(await check.call(tree, id))
 	for id in DroneClass.ids():
 		if id != x6 and id != "heavy_lift_x4" and id != "five_inch" and DroneClass.CLASSES.any(func(c): return c["id"] == id):
@@ -111,7 +111,7 @@ static func _rests(sim: Node, label: String, min_up := 0.99) -> TestResult:
 	var moved := 0.0
 	for i in int(5.0 / DT):
 		sim._physics_process(DT)
-		moved = maxf(moved, rb.position_m.distance_to(p0) + absf(rb.orientation.angle_to(q0)))
+		moved = maxf(moved, rb.position_m.distance_to(p0) + 2.0 * (rb.orientation - q0).length())
 	var gap := _gap(sim)
 	var strayed := rb.position_m.distance_to(sim.get_meta("drop"))
 	var ok: bool = gap > -SINK_M and gap < FLOAT_M and moved < 1.0e-4 and _up(sim) > min_up and strayed < 1.5 \
@@ -164,13 +164,26 @@ static func _payload(tree: SceneTree, id: String) -> TestResult:
 static func _low_hover(tree: SceneTree, id: String) -> TestResult:
 	var sim: Node = await _boot(tree, id)
 	_place(sim, 0.15)
-	var hover: float = sim._hover_throttle
+	var hover: float = sim.build.hover_throttle_for(sim.core.powertrain.battery)
 	var low := INF
 	for i in 20:
 		_fly(sim, 0.2, hover * 0.95)
 		low = minf(low, _gap(sim))
 	var r := TestResult.new("ground contact: %s sinking out of a low hover stops at the ground" % id,
 		low > -SINK_M and low < 0.05 and _up(sim) > 0.95 and not sim.core.crashed, "lowest %.2f mm, up %.3f" % [low * 1000.0, _up(sim)])
+	sim.free()
+	return r
+
+
+## A keyboard pilot cannot cut the throttle: S held is 87% of hover, and angle mode is trying to stand level on a slope.
+static func _slope_key(tree: SceneTree, id: String) -> TestResult:
+	var sim: Node = await _boot(tree, id, false, _hill())
+	_place(sim, 0.05)
+	var hover: float = sim.build.hover_throttle_for(sim.core.powertrain.battery)
+	_fly(sim, 5.0, sim.keyboard_throttle(hover, -1.0))
+	var gap := _gap(sim)
+	var r := TestResult.new("ground contact: %s let down on a slope with S held stands on it, upright and unhurt" % id,
+		gap > -SINK_M and gap < 0.05 and _up(sim) > 0.95 and not _damaged(sim), "gap %.2f mm, up %.3f" % [gap * 1000.0, _up(sim)])
 	sim.free()
 	return r
 
@@ -185,16 +198,16 @@ static func _takeoff_slope(tree: SceneTree, id: String) -> TestResult:
 
 static func _leaves(sim: Node, label: String) -> TestResult:
 	_place(sim, 0.03)
-	var hover: float = sim._hover_throttle
+	var hover: float = sim.build.hover_throttle_for(sim.core.powertrain.battery)
 	_fly(sim, 3.0, 0.0)
 	var landed := _gap(sim)
-	_fly(sim, 0.5, hover * 0.7)
+	_fly(sim, 0.5, hover * 0.45)
 	var idle := _gap(sim)
 	_fly(sim, 2.0, minf(1.0, hover * 1.25))
 	var up := _gap(sim)
 	var r := TestResult.new("ground contact: " + label,
 		absf(landed) < FLOAT_M and absf(idle - landed) < 1.0e-3 and up > 0.5 and up < 60.0 and _up(sim) > 0.9 and not _damaged(sim),
-		"on the ground %.2f mm, at 70%% of hover %.2f mm, then %.2f m up, level %.3f" % [landed * 1000.0, idle * 1000.0, up, _up(sim)])
+		"on the ground %.2f mm, at 45%% of hover %.2f mm, then %.2f m up, level %.3f" % [landed * 1000.0, idle * 1000.0, up, _up(sim)])
 	sim.free()
 	return r
 

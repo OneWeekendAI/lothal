@@ -607,7 +607,9 @@ static func sim_path(tree: SceneTree) -> Array:
 	held["sim"].queue_free()
 
 	# Mutant 1: ground contact off in the real path. It sinks, hits the crash line and the sim teleports it back up.
-	var m1: Dictionary = await _sim_run(tree, heavy, 3.0, func(s): s.core.ground_contact_enabled = false)
+	var m1: Dictionary = await _sim_run(tree, heavy, 3.0, func(s):
+		s.core.ground_contact_enabled = false
+		s.core.ground_contact = null)   # F11: the drawn model holds it up too
 	out.append(_t("MUTANT: with ground contact off in the sim the same run does NOT stay at rest height (sinks / respawns)",
 		float(m1["min_y"]) - rest_y < -1e-6 or float(m1["max_y"]) - rest_y > 1e-3, "min %.4f max %.4f" % [float(m1["min_y"]), float(m1["max_y"])]))
 	m1["sim"].queue_free()

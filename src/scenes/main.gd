@@ -372,6 +372,32 @@ func _crash_margin() -> float:
 	return minf(CRASH_ALTITUDE_M, 0.5 * gc.min_reach_m) + drawn_below
 
 
+## F11: a flight controller standing on the ground with centred sticks has nothing to correct, and its integrators wind up on
+## an error the ground will not let it fix until a motor throws the aircraft over (real firmware relaxes them here too).
+## ESTIMATES: how lately its underside touched, how upright it is, and the share of hover throttle under which the motors just idle
+## together. Over that it keeps its attitude control and loses only the wind-up.
+const LANDED_S := 0.1
+const LANDED_UP := 0.7
+const LANDED_THROTTLE := 0.5
+
+var _landed_throttle := 0.0
+
+func _on_the_ground() -> bool:
+	var gc := core.ground_contact
+	return gc != null and gc.since_touch_s < LANDED_S and not fc.turtle \
+		and (core.rigid_body.orientation * Vector3.UP).y > LANDED_UP \
+		and absf(rc.roll) < 0.05 and absf(rc.pitch) < 0.05 and absf(rc.yaw) < 0.05
+
+
+func _ground_idle(motor_cmds: Dictionary) -> Dictionary:
+	for pid in [fc.rate_loop.pid_roll, fc.rate_loop.pid_pitch, fc.rate_loop.pid_yaw]:
+		pid._integral = 0.0
+	if rc.throttle <= _landed_throttle:
+		for motor_name in motor_cmds:
+			motor_cmds[motor_name] = rc.throttle
+	return motor_cmds
+
+
 ## THE AIR'S OWN MOTION, built from the builder's selected conditions — the settling time
 ## included. `Wind._init` takes `p_gust_tau_s` as a defaulted argument rather than reading it off
 ## the set, so a bare `Wind.new(conditions)` silently flies at the shipped default no matter what
@@ -528,6 +554,7 @@ func _on_build_changed(new_build: Build) -> void:
 	# here: the pack drains as you fly and the aircraft drifts slowly down, which is the
 	# consequence, not a bug.
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)
+	_landed_throttle = LANDED_THROTTLE * build.hover_throttle_for(core.powertrain.battery)
 	# The gains follow the aircraft. Adopted rather than reconstructed, so the integrator state
 	# holding the aircraft trimmed survives — and adopted HERE, on the one path every part change
 	# lands on, so there is no ordering in which the airframe on screen is one aircraft and the
@@ -856,6 +883,7 @@ func _apply_weather(note := "", live := true) -> void:
 	_carry_flight_state(old_core, core)
 	var old_hover := _hover_throttle
 	_hover_throttle = dynamic_hover_throttle(build, build.hover_throttle_for(core.powertrain.battery), pack_charge)
+	_landed_throttle = LANDED_THROTTLE * build.hover_throttle_for(core.powertrain.battery)
 	# The stick's centre (the hover throttle) moves with the air, on the same blend, so centred sticks stay level flight.
 	_start_air_blend(old_core, core, old_hover, _hover_throttle)
 	core.collision_world = old_core.collision_world
@@ -1072,6 +1100,8 @@ func _physics_process(delta: float) -> void:
 	var hit_at := Vector3.ZERO
 	for i in SUBSTEPS:
 		var motor_cmds := fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, rc, substep_dt, core.vbat)
+		if _on_the_ground():
+			motor_cmds = _ground_idle(motor_cmds)
 		var v_before := core.rigid_body.velocity_mps
 		core.motors_reversed = fc.turtle
 		core.step(motor_cmds, substep_dt)
