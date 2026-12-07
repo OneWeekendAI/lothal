@@ -162,7 +162,9 @@ func preview_text() -> String:
 	var g := PropGuard.mass_kg(specs) * 1000.0
 	if g <= 0.0:
 		return "The ring cannot be read yet: check the wall, height and density."
-	return "Each ring weighs %.2f g (%.2f g for the four)." % [g, g * 4.0]
+	# One ring per arm position, as Build weighs them: a coaxial pair shares one.
+	var rings := bench.geometry.count if bench != null else Observables.MOTOR_COUNT
+	return "Each ring weighs %.2f g (%.2f g for the %s)." % [g, g * rings, MotorGeometry.count_word(rings)]
 
 
 func submit() -> Array[String]:
