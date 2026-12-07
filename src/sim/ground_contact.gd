@@ -23,6 +23,9 @@ var min_reach_m := 0.0
 var held := false
 ## Seconds since its underside (not a prop) last touched. Large in flight.
 var since_touch_s := 1.0e6
+## Over `clear_world`, an aircraft whose centre is above this cannot touch the ground (INF: it has to be asked).
+var clear_above_y := INF
+var clear_world: CollisionWorld = null
 var _held_pos := Vector3.ZERO
 var _held_q := Quaternion.IDENTITY
 var _held_world: CollisionWorld = null
@@ -163,6 +166,8 @@ func resolve(core: DroneCore, force_n: Vector3, torque_n_m: Vector3, dt: float) 
 	var world := core.collision_world
 	var com_gap := rb.position_m.y - world.ground_at(rb.position_m.x, rb.position_m.z)
 	var flat := world.ground_is_flat()
+	clear_world = world
+	clear_above_y = bound_r + CollisionConstants.TOUCH_M if flat else INF
 	# Flat: nothing reaches past bound_r. Elsewhere the ground may rise under the rim: 3x clears any slope under 63 degrees.
 	if com_gap > (bound_r if flat else 3.0 * bound_r) + CollisionConstants.TOUCH_M:
 		return

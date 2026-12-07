@@ -1100,7 +1100,7 @@ func _physics_process(delta: float) -> void:
 	var hit_at := Vector3.ZERO
 	for i in SUBSTEPS:
 		var motor_cmds := fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, rc, substep_dt, core.vbat)
-		if _on_the_ground():
+		if core.ground_contact != null and core.ground_contact.since_touch_s < LANDED_S and _on_the_ground():
 			motor_cmds = _ground_idle(motor_cmds)
 		var v_before := core.rigid_body.velocity_mps
 		core.motors_reversed = fc.turtle
@@ -1130,7 +1130,8 @@ func _physics_process(delta: float) -> void:
 
 	# A hit past CollisionConstants.CRASH_SPEED_MPS crashes (R1.1); the altitude test stays as the backstop
 	# for a body that tunnelled through the ground in one frame.
-	if core.crashed or _check_crash(core.rigid_body.position_m, terrain, _crash_margin()):
+	if core.crashed or (_check_crash(core.rigid_body.position_m, terrain) \
+			and _check_crash(core.rigid_body.position_m, terrain, _crash_margin())):
 		_respawn_after_crash()
 	elif out_of_range(core.rigid_body.position_m, terrain):
 		_respawn_after_crash()

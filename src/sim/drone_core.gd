@@ -478,7 +478,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	var specific_force := total_force + Vector3(0, GRAVITY_MPS2 * mass_properties.total_mass_kg, 0)
 
 	var by_model := ground_contact != null and collision_world != null
-	var standing := by_model and ground_contact.holds(self, total_force, total_torque)
+	var standing := by_model and ground_contact.held and ground_contact.holds(self, total_force, total_torque)
 	if not standing:
 		rigid_body.integrate(total_force, total_torque, mass_properties.total_mass_kg, mass_properties.inertia, mass_properties.inertia_inverse, dt)
 	if ground_contact_enabled and not by_model:
@@ -496,8 +496,12 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 	elif collision_world != null:
 		_resolve_collisions()
 		if by_model:
-			ground_contact.resolve(self, total_force, total_torque, dt)
-			standing = ground_contact.held
+			# In the air over flat ground one comparison answers, in place of a call that asks the terrain its height.
+			if rigid_body.position_m.y > ground_contact.clear_above_y and collision_world == ground_contact.clear_world:
+				ground_contact.since_touch_s += dt
+			else:
+				ground_contact.resolve(self, total_force, total_torque, dt)
+				standing = ground_contact.held
 	if standing:
 		specific_force -= total_force   # the ground carries what is left: an accelerometer standing on it reads 1 g
 
