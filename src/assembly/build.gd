@@ -2885,12 +2885,23 @@ static func datasheet_reference(m: Dictionary, test_prop: Dictionary) -> Diction
 	return out
 
 
-## The rpm at the build's own throttle ceiling, at the nominal pack: what the flying HUD scales its throttle bar by,
-## every tick. Solved once and kept until the build recomputes (same lifetime as the throttle limits it comes from).
+## The rpm at the build's own throttle ceiling, at the nominal pack: the scale of the flying HUD's throttle bar
+## for a motor with no DC figures. Solved once and kept until the build recomputes (same lifetime as the throttle limits it comes from).
 func throttle_ceiling_rpm() -> float:
 	if _ceiling_rpm_cache < 0.0:
 		_ceiling_rpm_cache = rpm_at_throttle(max_throttle_fraction())
 	return _ceiling_rpm_cache
+
+
+## The throttle that holds one motor at `rpm` on a supply already sagged to `supply_v`: `rpm_at_throttle` backwards
+## (back-EMF plus the winding's drop, over the supply). The flying HUD asks every tick.
+func duty_at_rpm(rpm: float, supply_v: float) -> float:
+	if rpm <= 0.0 or supply_v <= 0.0:
+		return 0.0
+	var a := _dc_args()
+	if a.is_empty():
+		return rpm / maxf(throttle_ceiling_rpm(), 1.0)
+	return (rpm / float(a[0]) + Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3], a[4]) * float(a[1])) / supply_v
 
 
 func rpm_at_throttle(throttle: float, open_circuit_v: float = AT_NOMINAL) -> float:

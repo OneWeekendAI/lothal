@@ -331,13 +331,11 @@ func set_idle(idle: bool) -> void:
 	_race_panel.visible = false
 
 
-## Mean RPM against the ceiling this pack and prop can reach, not the stick: in angle mode the
-## controller moves the motors away from the commanded throttle constantly.
+## The throttle the motors are really turning at, not the stick: in angle mode the controller moves them away from the
+## commanded throttle constantly. Mean rpm read back through the motor law at the pack's live voltage, and not rpm over the
+## top rpm, so it is the throttle the workbench quotes a hover in (the 5" hovers at 29% on a full pack, 39% of its top rpm).
 func _average_throttle_fraction(obs: Observables, build: Build) -> float:
-	var ceiling := build.throttle_ceiling_rpm()
-	if ceiling <= 0.0:
-		return 0.0
-	return clampf(obs.mean_rpm() / ceiling, 0.0, 1.0)
+	return clampf(build.duty_at_rpm(obs.mean_rpm(), obs.voltage_live_v), 0.0, 1.0)
 
 
 func _voltage_color(obs: Observables, build: Build) -> Color:
