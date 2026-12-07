@@ -26,6 +26,7 @@ static func run(tree: SceneTree) -> Array:
 		if id != x6 and id != "heavy_lift_x4" and id != "five_inch" and DroneClass.CLASSES.any(func(c): return c["id"] == id):
 			out.append(await _level(tree, id))
 	out.append(await _crash_still_crashes(tree))
+	out.append(await _one_g(tree))
 	out.append(await _far_flight_unchanged(tree))
 	out.append(await _broad_phase(tree))
 	out.append(_drawn_height())
@@ -257,6 +258,17 @@ static func _crash_still_crashes(tree: SceneTree) -> TestResult:
 		sim.core.step({}, 0.001)
 	var r := TestResult.new("ground contact: a legged aircraft hitting at 9 m/s is a crash, at its legs",
 		sim.core.crashed and _gap(sim) > -0.01, "crashed %s, gap %.2f mm" % [sim.core.crashed, _gap(sim) * 1000.0])
+	sim.free()
+	return r
+
+
+## The ground pushes back: the accelerometer (which the flight controller levels itself by) reads 1 g, not free fall.
+static func _one_g(tree: SceneTree) -> TestResult:
+	var sim: Node = await _boot(tree, "heavy_lift_x4")
+	_place(sim, 0.05)
+	_fly(sim, 3.0, 0.0)
+	var g: float = sim.core.observables.g_force
+	var r := TestResult.new("ground contact: standing on its gear reads 1 g", absf(g - 1.0) < 0.01, "%.3f g" % g)
 	sim.free()
 	return r
 
