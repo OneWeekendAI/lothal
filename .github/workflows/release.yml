@@ -5,9 +5,10 @@ name: release
 # re-downloads it to prove the published bytes match SHA256SUMS.txt. How to cut one:
 # release/README.md.
 #
-#   preflight ──> test ──┬──> build-windows ──┐
-#                        ├──> build-linux ────┼──> release
-#                        └──> build-macos ────┘
+#   preflight ──┬──> test ───────────┐
+#               ├──> build-windows ──┤
+#               ├──> build-linux ────┼──> release (needs all four)
+#               └──> build-macos ────┘
 #
 # windows.yml and linux.yml stay as they are: manual test-and-build runs for a branch.
 #
@@ -144,7 +145,7 @@ jobs:
           }
 
   build-windows:
-    needs: [preflight, test]
+    needs: preflight
     if: github.actor == 'datasciritwik'
     runs-on: windows-latest
     timeout-minutes: 60
@@ -210,7 +211,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    needs: [preflight, test]
+    needs: preflight
     if: github.actor == 'datasciritwik'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -260,7 +261,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    needs: [preflight, test]
+    needs: preflight
     if: github.actor == 'datasciritwik'
     runs-on: macos-latest
     timeout-minutes: 60
@@ -282,12 +283,14 @@ jobs:
       - name: Keep the committed icon
         run: touch icon.icns
       # The same script a local release uses: universal Rust core, export, ad-hoc sign, verify.
-      # SKIP_TESTS=1 because the test job already ran the suite on this exact commit.
+      # SKIP_TESTS=1 because the test job runs the suite on this exact commit and gates the release.
       - name: Build Lothal.app (build_macos.sh)
         timeout-minutes: 40
         env:
           SKIP_TESTS: "1"
-        run: ./build_macos.sh
+        run: |
+          mkdir -p build  # gitignored, so absent in a fresh checkout; lipo will not create it
+          ./build_macos.sh
       - name: Assert universal binaries and the Rust core
         run: |
           set -euo pipefail
@@ -308,7 +311,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [preflight, build-windows, build-linux, build-macos]
+    needs: [preflight, test, build-windows, build-linux, build-macos]
     if: github.actor == 'datasciritwik'
     # package.sh needs codesign and ditto.
     runs-on: macos-latest

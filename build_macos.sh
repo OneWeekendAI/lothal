@@ -69,6 +69,7 @@ export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME/.cargo=/cargo --remap
 (cd rust && \
   cargo build --release --target aarch64-apple-darwin && \
   cargo build --release --target x86_64-apple-darwin)
+mkdir -p build  # gitignored, so absent in a fresh clone
 lipo -create \
   rust/target/aarch64-apple-darwin/release/liblothal_core.dylib \
   rust/target/x86_64-apple-darwin/release/liblothal_core.dylib \
