@@ -6,6 +6,7 @@ extends RefCounted
 
 const FILE := "user://test_design_labels.json"
 const SIZE := Vector2(1280, 720)
+const ORBIT_ROWS := 850.0    ## it is 776; weighing the far side with no bound is more
 const VIEWS := [[45.0, -1.0], [45.0, 4.0], [135.0, -1.0], [0.0, 60.0], [200.0, 18.0]]
 
 
@@ -146,6 +147,64 @@ static func warning_over_full_screen() -> TestResult:
 	var items := [{"id": "w", "kind": "warning", "pin": Vector2(640, 360), "size": Vector2(120, 24), "priority": -100}]
 	var placed := Callouts.layout(items, [full], [], Vector2(1280, 720))
 	return TestResult.new("labels: a warning shows even when the drone fills the screen", placed.size() == 1, str(placed))
+
+
+## A camera that counts how often its basis is worked out.
+class CountingRig extends CameraRig:
+	var bases := 0
+	func basis() -> Basis:
+		bases += 1
+		return super.basis()
+
+
+## The layout runs on every frame of an orbit, so these count its work: the camera is read once for the whole drone,
+static func silhouette_reads_camera_once() -> TestResult:
+	var rig := CountingRig.new()
+	var hulls: Array = []
+	for k in 20:
+		hulls.append(PackedVector3Array([Vector3(0, 0, 0), Vector3(0.1, 0, 0.01 * k), Vector3(0, 0.1, 0)]))
+	var polys := Callouts.silhouette(rig, hulls, SIZE)
+	var at := PickerPlace.to_px(rig.project(Vector3(0.1, 0, 0.05)), SIZE)
+	var same := Array(polys[5]).any(func(p): return p.distance_to(at) < 0.01)
+	return TestResult.new("labels: outlining the drone works the camera out once, and lands where it projects", rig.bases <= 3 and polys.size() == 20 and same,
+		"%d bases, %d polygons, same place %s" % [rig.bases, polys.size(), same])
+
+
+## the rows weighed over an orbit of the 5" stay few,
+static func orbit_rows() -> TestResult:
+	var ds := space("five_inch")
+	var before := Callouts.tried
+	for k in 24:
+		view(ds, [45.0 + 15.0 * k, 20.0])
+	var per := (Callouts.tried - before) / 24.0
+	ds.free()
+	return TestResult.new("labels: an orbit frame weighs few rows", per > 0.0 and per < ORBIT_ROWS, "%.0f a frame" % per)
+
+
+## and a one-mesh arm set is read once, not once a frame.
+static func orbit_arm_scans() -> TestResult:
+	var ds := space("heavy_lift_x4")
+	for k in 24:
+		view(ds, [45.0 + 15.0 * k, 20.0])
+	var n := ds.picks.arm_scans
+	var one_mesh := ds.picks.addresses().has("frame/arms")
+	ds.free()
+	return TestResult.new("labels: an orbit reads a one-mesh arm set once", one_mesh and n == 1, "%d, one mesh %s" % [n, one_mesh])
+
+
+## A label's band is read in runs of rows: the same extent as row by row, whatever its height.
+static func band_runs() -> TestResult:
+	var polys := [PackedVector2Array([Vector2(300, 50), Vector2(500, 200), Vector2(250, 333)]), PackedVector2Array([Vector2(700, 280), Vector2(640, 520), Vector2(90, 411)])]
+	var prof := Callouts.row_profile(polys, SIZE)
+	var bad: Array = []
+	for h in [4, 31, 32, 34, 50, 64, 130]:
+		for y in range(0, 700, 7):
+			var want := Vector2(INF, -INF)
+			for r in range(int(y / Callouts.ROW_PX), mini(int((y + h) / Callouts.ROW_PX), prof["lo"].size() - 1) + 1):
+				want = Vector2(minf(want.x, prof["lo"][r]), maxf(want.y, prof["hi"][r]))
+			if Callouts.band_extent(prof, y, y + h) != want:
+				bad.append([y, h])
+	return TestResult.new("labels: a band's extent is its rows'", bad.is_empty(), str(bad))
 
 
 static func x4_tube_numbers() -> TestResult:
@@ -382,6 +441,10 @@ static func run() -> Array:
 		pad_tag(),
 		leader_avoids_drone(),
 		warning_over_full_screen(),
+		silhouette_reads_camera_once(),
+		orbit_rows(),
+		orbit_arm_scans(),
+		band_runs(),
 	]
 	DroneClass.use_file(saved)
 	return r

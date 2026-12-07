@@ -3154,7 +3154,7 @@ func callout_avoid_rects() -> Array:
 
 ## The frame loop's call: lays out again only when something the layout reads has changed (the
 ## shown camera, the size, hover, selection, the panels, the numbers or the meshes). A layout costs
-## about 5 ms; a still frame costs a comparison.
+## 3 to 5 ms; a still frame costs a comparison.
 func _update_callouts_if_moved() -> void:
 	var inputs := [rig.yaw, rig.pitch, rig.distance, rig.target, size, hovered, selected, callout_focus,
 		drag_kind, _callout_version, shelf.visible, side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible,

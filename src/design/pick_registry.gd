@@ -48,6 +48,10 @@ const TO_PICK := Transform3D(Vector3(1000, 0, 0), Vector3(0, 1000, 0), Vector3(0
 ## {address, node, xform (model-space), tm: TriangleMesh in mm, tm_xform/tm_inv (mm <-> model),
 ##  box (model-space AABB), proxy: bool}
 var entries: Array = []
+## One arm's box out of a one-mesh arm set, by its tip. Every triangle of the mesh is read to find one, so once a rebuild.
+var _arm_boxes := {}
+## Meshes read for an arm's box so far: what a test counts.
+var arm_scans := 0
 ## arm address -> {address, centre (model space), axis_up, radius}
 var pads: Dictionary = {}
 
@@ -55,6 +59,7 @@ var pads: Dictionary = {}
 ## Makes every pick shape from `root`'s meshes. `space` is the node whose frame the rays are given
 ## in (the stage); proxies are hidden. Call again whenever a mesh is regenerated.
 func rebuild(root: Node, space: Node) -> void:
+	_arm_boxes = {}
 	entries.clear()
 	pads.clear()
 	if root == null:
@@ -280,6 +285,9 @@ func close_up_box(address: String, p: Vector3) -> AABB:
 	if tips.is_empty():
 		return whole
 	var mine := _nearest(tips, p)
+	if _arm_boxes.has(tips[mine]):
+		return _arm_boxes[tips[mine]]
+	arm_scans += 1
 	var entry := entry_for(address)
 	var out := AABB()
 	var any := false
@@ -289,7 +297,8 @@ func close_up_box(address: String, p: Vector3) -> AABB:
 			continue
 		out = out.expand(v) if any else AABB(v, Vector3.ZERO)
 		any = true
-	return out if any else whole
+	_arm_boxes[tips[mine]] = out if any else whole
+	return _arm_boxes[tips[mine]]
 
 
 static func _nearest(tips: Array[Vector2], p: Vector3) -> int:
