@@ -30,6 +30,7 @@ var _wind_label: Label
 var _voltage_label: Label
 var _link_label: Label
 var _pack_label: Label
+var _full_label: Label
 var _mode_label: Label
 var _current_lap_label: Label
 var _best_lap_label: Label
@@ -104,6 +105,8 @@ func _init() -> void:
 	_wind_label = _line(flight, SIZE_BODY, COLOR_OK)
 	_voltage_label = _line(flight, SIZE_BODY, COLOR_OK)
 	_pack_label = _line(flight, SIZE_BODY, COLOR_OK)
+	_full_label = _line(flight, SIZE_BODY, LothalTheme.TEXT_MUTED)
+	_full_label.name = "DesignFlightTime"
 	_link_label = _line(flight, SIZE_BODY, COLOR_OK)
 	_link_label.name = "VideoLink"
 	_link_label.visible = false
@@ -235,6 +238,8 @@ func render(core: DroneCore, build: Build, course: GateCourse, timer: LapTimer, 
 	var remaining := 1.0 - obs.capacity_used_fraction
 	var minutes := _remaining_minutes(core, build)
 	_pack_label.text = "%.0f %%  ·  %s" % [remaining * 100.0, _format_minutes(minutes)]
+	_full_label.text = _full_text(build)
+	_full_label.visible = _full_label.text != ""
 	var pack_color := COLOR_CRITICAL if minutes <= 0.0 else (COLOR_WARN if remaining < 0.2 else COLOR_OK)
 	if pack_color != _pack_color_shown:
 		_pack_color_shown = pack_color
@@ -271,6 +276,24 @@ func _remaining_minutes(core: DroneCore, build: Build) -> float:
 		_remaining_cache_min = build.remaining_flight_time_min(pack)
 		remaining_solves += 1
 	return _remaining_cache_min
+
+
+## "Design est. 22:42: full to 20 %, nominal V". Why "N left" is not the Design Space's flight time: that one starts from a full
+## pack and prices the current at nominal volts; "N left" starts from the charge aboard and prices it at the live volts. Both
+## stop at the same reserve. Solved once per Build and wind: it costs what "N left" costs.
+var _full_build: Build = null
+var _full_wind := -1.0
+var _full_min := 0.0
+
+
+func _full_text(build: Build) -> String:
+	if build != _full_build or not is_equal_approx(build.field_wind_mps, _full_wind):
+		_full_build = build
+		_full_wind = build.field_wind_mps
+		_full_min = build.flight_time_min()
+	if _full_min <= 0.0:
+		return ""
+	return "Design est. %s: full to %.0f %%, nominal V" % [Duration.clock(round(_full_min * 60.0)), (1.0 - Build.USABLE_CAPACITY_FRACTION) * 100.0]
 
 
 ## "2:24 left", because "2.4 min" is a number to convert mid-flight. Zero reads as spent.

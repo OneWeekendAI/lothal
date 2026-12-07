@@ -45,7 +45,7 @@ var content: Node3D
 var com_m := Vector3.ZERO
 ## SwapLook node name -> MeshInstance3D ("battery", "motor_FL", "prop_FL", "stack", ...).
 var part_nodes: Dictionary = {}
-## MotorLayout name (M1..M4) -> that corner's prop mesh. A coaxial lower prop is not in here: it
+## Motor name (M1..M4, M1..Mn on a generated layout) -> that corner's prop mesh. A coaxial lower prop is not in here: it
 ## shares its corner's rate and is turned with it (`_lower_props`).
 var prop_nodes: Dictionary = {}
 var _lower_props: Dictionary = {}
@@ -64,6 +64,8 @@ var _disc_center: Dictionary = {}
 var _drawn: Dictionary = {}
 var _damage: Dictionary = {}
 var _spin: Dictionary = {}
+## The drawn motors in Observables.rpm order: M1..M4, or a generated layout's own names.
+var _names: Array = MotorLayout.MOTOR_NAMES.duplicate()
 var _angle: Dictionary = {}
 var _blades := 2
 var _eye: Node3D = null
@@ -115,6 +117,9 @@ static func selection_of(build: Build) -> Dictionary:
 	if not build.guard.is_empty():
 		sel["guard"] = String(build.guard.get("part_id", ""))
 	sel.merge(build.visual)
+	# The extra instances ("battery#2" ...), so a second pack is drawn as well as flown.
+	for slot in build._extra_ids:
+		sel[String(slot)] = String(build._extra_ids[slot])
 	return sel
 
 
@@ -161,15 +166,21 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 		if mi != null:
 			part_nodes[node_name] = mi
 
-	# A custom class has no model of its own (its "GLB" is its base class's stand-in): draw the airframe from the geometry.
-	if DroneClass.is_custom(class_id):
+	# A frame that draws its own layout: the Design Space's own model of it (ClassModel), gear, packs and all. A custom class
+	# ClassModel cannot draw falls back to the procedural airframe.
+	var frame_id := String(build.frame.get("part_id", ""))
+	var class_drawn := ClassModel.wanted(build.frame, frame_id) and ClassModel.adapt(content, build.frame)
+	if DroneClass.is_custom(class_id) and not class_drawn:
 		_draw_procedural(build, tweaks)
 		return
+	var look := DroneLook.capture(content)
+	part_nodes = look["nodes"]
+	uses_glb = not class_drawn
 
 	# The GLB is a quad. For any other arrangement it would draw the wrong number of arms, so it is dropped
 	# and the airframe is drawn procedurally from the geometry. The standard quad always uses its GLB.
 	var geometry := build.geometry
-	if geometry != null and not geometry.standard_quad \
+	if not class_drawn and geometry != null and not geometry.standard_quad \
 			and not ClassModelFit.matches(ClassModelFit.glb_motor_positions(part_nodes), geometry):
 		_draw_procedural(build, tweaks)
 		return
@@ -179,25 +190,14 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 	var seed_session := DesignSession.default_for_class(class_id)
 	_drawn_selection = seed_session.selection.duplicate() if seed_session != null else drawn
 	var now := selection_of(build)
-	var base := {}
-	for node_name in part_nodes:
-		var mi := part_nodes[node_name] as MeshInstance3D
-		var pivot := Vector3.ZERO
-		match node_name:
-			"battery":
-				pivot = Vector3(0, _wrap_bottom(mi.mesh), 0)
-			"stack":
-				pivot = Vector3(0, mi.mesh.get_aabb().position.y, 0)
-			"antennas":
-				var box := mi.mesh.get_aabb()
-				pivot = Vector3(0, box.position.y, box.position.z)
-		base[node_name] = {"xf": mi.transform, "pivot": pivot}
-	var t := SwapLook.transforms(base, _drawn_selection, now, catalog)
+	var t := SwapLook.transforms(look["base"], _drawn_selection, now, catalog)
 	for node_name in t:
 		var mi := part_nodes[node_name] as MeshInstance3D
 		mi.transform = t[node_name]["xf"]
 		mi.visible = t[node_name]["visible"]
+	DroneLook.payload_replaces_pod(part_nodes, not build.payload_part.is_empty())
 	_plain_label_if_swapped(now)
+	DroneLook.draw_extras(look, _drawn_selection, now, catalog)
 
 	# The CG is the origin of the body the physics flies.
 	com_m = build.mass_properties.com_m if build.mass_properties != null else Vector3.ZERO
@@ -213,9 +213,14 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 
 	_blades = maxi(int(build.propeller.get("specs", {}).get("blades", 3)), 1)
 	var spin_map := MotorLayout.spin_map(build.config)
-	for corner in CORNER_TO_MOTOR:
-		var motor_name: String = CORNER_TO_MOTOR[corner]
-		_spin[motor_name] = float(spin_map.get(motor_name, 1.0))
+	_names = geometry.names.duplicate() if class_drawn else MotorLayout.MOTOR_NAMES.duplicate()
+	_spin.clear()
+	for i in _names.size():
+		var motor_name: String = _names[i]
+		var corner: String = motor_name if class_drawn else String(CORNER_TO_MOTOR.find_key(motor_name))
+		# The quad's map is the one the builder configured; any other layout's is its geometry's.
+		var own_spin: float = geometry.spins[i] if class_drawn else 1.0
+		_spin[motor_name] = own_spin if class_drawn and not geometry.standard_quad else float(spin_map.get(motor_name, own_spin))
 		_angle[motor_name] = 0.0
 		_rate_rad_s[motor_name] = 0.0
 		var prop := part_nodes.get("prop_" + corner) as MeshInstance3D
@@ -249,18 +254,6 @@ func _draw_procedural(build: Build, tweaks: AssemblyTweaks) -> void:
 	content.position = -com_m
 	add_child(content)
 	_blades = maxi(int(build.propeller.get("specs", {}).get("blades", 3)), 1)
-
-
-## Where the pack's cells start (the wrap's lowest vertex), as the Design Space measures it.
-static func _wrap_bottom(mesh: Mesh) -> float:
-	var lo := INF
-	for i in mesh.get_surface_count():
-		var mat := mesh.surface_get_material(i)
-		if mat == null or not String(mat.resource_name).begins_with("lipo_"):
-			continue
-		for v in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			lo = minf(lo, (v as Vector3).y)
-	return lo if lo != INF else mesh.get_aabb().position.y
 
 
 ## A swapped pack loses the printed wrap of the seed pack (it would lie about the cells).
@@ -386,17 +379,17 @@ func set_rates_rpm(rpm: PackedFloat32Array) -> void:
 	if fallback != null:
 		fallback.set_rates_rpm(rpm)
 		return
-	for i in MotorLayout.MOTOR_NAMES.size():
+	for i in _names.size():
 		if i >= rpm.size():
 			return
-		_set_rate(MotorLayout.MOTOR_NAMES[i], rpm[i])
+		_set_rate(_names[i], rpm[i])
 
 
 func set_all_rates_rpm(rpm: float) -> void:
 	if fallback != null:
 		fallback.set_all_rates_rpm(rpm)
 		return
-	for motor_name in MotorLayout.MOTOR_NAMES:
+	for motor_name in _names:
 		_set_rate(motor_name, rpm)
 
 
@@ -445,12 +438,12 @@ static func chip_radius_fraction(damage: float, blades: int) -> float:
 	return pow(maxf(0.0, 1.0 - float(maxi(blades, 1)) * clampf(damage, 0.0, 1.0)), 0.25)
 
 
-## R2.5a: hands the props R1.1's damage state, MotorLayout.MOTOR_NAMES order (DroneCore.prop_damage).
+## R2.5a: hands the props R1.1's damage state, _names order (DroneCore.prop_damage).
 func set_damage(damage: PackedFloat64Array) -> void:
-	for i in MotorLayout.MOTOR_NAMES.size():
+	for i in _names.size():
 		if i >= damage.size():
 			return
-		var n: String = MotorLayout.MOTOR_NAMES[i]
+		var n: String = _names[i]
 		if absf(float(_damage.get(n, 0.0)) - damage[i]) < 1e-6:
 			continue
 		_damage[n] = damage[i]
