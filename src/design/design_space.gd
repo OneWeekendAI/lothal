@@ -154,6 +154,7 @@ var _motor_hulls := {}
 var _drawn_selection: Dictionary = {}
 ## True when the model on stage is the generated class geometry (ClassModel), not the class GLB.
 var class_drawn := false
+var _look: Dictionary = {}
 var _look_base: Dictionary = {}
 var _look_nodes: Dictionary = {}
 var _extra_nodes: Array = []
@@ -1175,6 +1176,21 @@ func refresh_payload_model() -> void:
 	var drop := 0.0
 	if not spec.is_empty():
 		drop = PayloadPart.mount_gap_m(spec) + PayloadPart.size_m(spec).y
+	# A model on landing gear carries the box at the belly, at the point Build weighs it and the sim draws it, between the legs;
+	# it is raised only by what the box reaches past the feet. With no gear the drone stands on the box.
+	var b := session.build(_catalog)
+	var gear := _look_nodes.get("gear") as MeshInstance3D
+	for nm in DroneLook.PAYLOAD_HIDES:
+		var dummy := _look_nodes.get(nm) as MeshInstance3D
+		var slot: String = DroneLook.PAYLOAD_HIDES[nm]
+		if dummy != null:
+			dummy.visible = spec.is_empty() and (not session.selection.has(slot) or String(session.selection[slot]) != "")
+	var on_gear := not spec.is_empty() and b != null and gear != null and gear.visible
+	var hang := drop
+	if on_gear:
+		hang = _payload_rest_y + b.payload_attach_m().y
+		drop = maxf(0.0, drop - hang)
+		hang += drop
 	var moved := not is_equal_approx(drop, _payload_drop_m)
 	_payload_drop_m = drop
 	_doc_root.position.y = _payload_rest_y + drop
@@ -1193,9 +1209,10 @@ func refresh_payload_model() -> void:
 	var centre := sum / float(n) if n > 0 else Vector2.ZERO
 	_payload_node = PayloadMesh.build(spec)
 	# Slid along the centreline by the builder's fore-aft figure, as Build holds it to the frame (nose is -Z).
-	var b := session.build(_catalog)
 	var fore_m := b.payload_fore_m() if b != null else 0.0
-	_payload_node.position = Vector3(centre.x, drop, centre.y - fore_m)
+	_payload_node.position = Vector3(centre.x, hang, centre.y - fore_m)
+	if on_gear:
+		_payload_node.position = Vector3(0.0, hang, 0.0) + (_doc_root.position + b.payload_attach_m()) * Vector3(1, 0, 1)
 	_stage.add_child(_payload_node)
 
 
@@ -1261,38 +1278,14 @@ func _load_model() -> void:
 func _capture_look(root: Node) -> void:
 	var drawn := DesignSession.default_for_class(session.drone_class)
 	_drawn_selection = drawn.selection.duplicate() if drawn != null else session.selection.duplicate()
-	for node_name in SwapLook.nodes_in(root):
-		var mi := root.find_child(node_name, true, false) as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var box := mi.mesh.get_aabb()
-		var pivot := Vector3.ZERO
-		match node_name:
-			"battery":
-				pivot = Vector3(0, _wrap_extent_y(mi.mesh).x, 0)
-			"stack":
-				pivot = Vector3(0, box.position.y, 0)
-			"antennas":
-				pivot = Vector3(0, box.position.y, box.position.z)
-		_look_base[node_name] = {"xf": mi.transform, "pivot": pivot}
-		_look_nodes[node_name] = mi
+	_look = DroneLook.capture(root)
+	_look_base = _look["base"]
+	_look_nodes = _look["nodes"]
 
 
 ## The pack's cells (wrap and end shrink), bottom and top (local y): the strap and pad excluded.
 static func _wrap_extent_y(mesh: Mesh) -> Vector2:
-	var lo := INF
-	var hi := -INF
-	for i in mesh.get_surface_count():
-		var mat := mesh.surface_get_material(i)
-		if mat == null or not String(mat.resource_name).begins_with("lipo_"):
-			continue
-		for v in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			lo = minf(lo, (v as Vector3).y)
-			hi = maxf(hi, (v as Vector3).y)
-	if lo == INF:
-		var box := mesh.get_aabb()
-		return Vector2(box.position.y, box.end.y)
-	return Vector2(lo, hi)
+	return DroneLook.wrap_extent_y(mesh)
 
 
 ## Redraws every swappable part at its fitted part's catalog size (SwapLook), relabels a swapped
@@ -1305,43 +1298,21 @@ func apply_look() -> void:
 		var node := _look_nodes[node_name] as MeshInstance3D
 		node.transform = t[node_name]["xf"]
 		node.visible = t[node_name]["visible"]
+	DroneLook.payload_replaces_pod(_look_nodes, not PayloadPart.resolve(session.payload()).is_empty())
 	_update_pack_label()
 	_draw_extra_instances()
 	rebuild_picks()
 	_apply_marks()
 
 
-## EXTRA INSTANCES (any-part): each "battery#2", "gps#2" ... slot in the selection is drawn as a copy of its
-## category's node, stood beside/above it by a deterministic seat (a second pack stacks on the first, any other part
-## steps sideways by its own width per instance). The seat is ESTIMATED: Lothal knows the instance exists and what it
-## weighs, not where the builder would have put it (the node carries meta seat = "ESTIMATED").
-const EXTRA_NODE_OF := {"battery": "battery", "camera": "camera", "antenna": "antennas", "gps": "gps"}
-
-
+## The extra instances ("battery#2" ...) and the packs' mounts: DroneLook, the same drawing the sim flies.
 func _draw_extra_instances() -> void:
 	for old in _extra_nodes:
 		if is_instance_valid(old):
 			(old as Node).get_parent().remove_child(old)
 			(old as Node).free()
 	_extra_nodes.clear()
-	for slot in session.selection:
-		var key := String(slot)
-		if not ProjectSchema.is_extra_slot(key) or String(session.selection[slot]) == "":
-			continue
-		var cat := ProjectSchema.base_category(key)
-		var src := _look_nodes.get(String(EXTRA_NODE_OF.get(cat, ""))) as MeshInstance3D
-		if src == null or not src.visible:
-			continue
-		var box := src.mesh.get_aabb()
-		var n := ProjectSchema.slot_index(key) - 1
-		var step := Vector3(0, box.size.y * 1.05, 0) if cat == "battery" else Vector3(box.size.x * 1.2, 0, 0)
-		var copy := src.duplicate() as MeshInstance3D
-		copy.name = key
-		src.get_parent().add_child(copy)
-		copy.transform = src.transform
-		copy.position += src.transform.basis * (step * float(n))
-		copy.set_meta("seat", "ESTIMATED")
-		_extra_nodes.append(copy)
+	_extra_nodes = DroneLook.draw_extras(_look, _drawn_selection, session.selection, _catalog)
 
 
 ## The model is printed with its seed pack's label; a swapped pack loses that print (it would lie)
@@ -3250,8 +3221,14 @@ func refresh_charge_chip() -> void:
 	if part.is_empty() or mah <= 0.0:
 		charge_chip.clear_pack()
 		return
-	var cells := int(specs.get("cells", 0))
-	var text := "%s%dmAh" % ["%dS " % cells if cells > 0 else "", roundi(mah)]
+	# The pack the drone flies: with several fitted, all of them, which is what the sim drains under this id.
+	var fitted := part
+	if id == String(session.selection.get("battery", "")):
+		var b := session.build(_catalog)
+		if b != null and int(b.battery["specs"].get("pack_instances", 1)) > 1:
+			fitted = b.battery
+			mah = float(fitted["specs"]["mah"])
+	var text := DroneLook.pack_text(fitted)
 	charge_chip.set_pack(id, text, mah, PackCharge.load_from(pack_charge_path).used_mah(id))
 
 

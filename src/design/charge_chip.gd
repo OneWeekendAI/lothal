@@ -36,6 +36,10 @@ func _init() -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	label.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
+	# Wraps, so a long text ("... (2 packs, parallel)") never widens the panel it sits in.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(label)
 	plug = PlugButton.new()
 	plug.name = "Plug"

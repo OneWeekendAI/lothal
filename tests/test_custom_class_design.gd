@@ -203,8 +203,8 @@ static func _sim(_catalog: PartsCatalog, class_id: String) -> Array:
 	var build := project.to_build(fresh)
 	var m := SimDroneModel.new()
 	m.rebuild(build, class_id, fresh)
-	r.append(TestResult.new("sim: the X6 is drawn from its geometry, not the GLB", not m.uses_glb and m.fallback != null, str(m.uses_glb)))
-	r.append(TestResult.new("sim: six rotors turn", m.fallback.propeller_meshes.size() == 6 and m.fallback.motor_meshes.size() == 6, str(m.fallback.propeller_meshes.keys())))
+	r.append(TestResult.new("sim: the X6 is drawn from its geometry, not the GLB", not m.uses_glb and m.fallback == null and m.content != null, str(m.uses_glb)))
+	r.append(TestResult.new("sim: six rotors turn", m.prop_nodes.size() == 6 and m.part_nodes.keys().filter(func(n): return String(n).begins_with("motor_")).size() == 6, str(m.prop_nodes.keys())))
 	m.free()
 	return r
 

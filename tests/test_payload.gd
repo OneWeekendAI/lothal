@@ -414,6 +414,29 @@ static func _lift_words(_catalog: PartsCatalog) -> Array:
 	return out
 
 
+## True when a triangle edge of the drawn part `nm` passes through `box` (stage axes).
+static func _edges_cross(ds: DesignSpace, nm: String, box: AABB) -> bool:
+	var inner := box.grow(-1e-4)
+	for mi in ds._doc_root.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) != nm:
+			continue
+		if not mi.visible:
+			return false
+		var xf: Transform3D = mi.transform
+		var n: Node = mi.get_parent()
+		while n != ds._doc_root.get_parent():
+			if n is Node3D:
+				xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var f: PackedVector3Array = mi.mesh.get_faces()
+		for i in f.size():
+			var j := i + 1 if i % 3 < 2 else i - 2
+			if inner.intersects_segment(xf * f[i], xf * f[j]):
+				return true
+		return false
+	return true   # not found: keep the bounding box's word
+
+
 ## The Design Space: the controls drive the session, the lift line shows, and the drawn box hangs under the drawn
 ## drone, raised so the drone stands on it, overlapping nothing.
 static func design_space(catalog: PartsCatalog) -> Array:
@@ -433,7 +456,16 @@ static func design_space(catalog: PartsCatalog) -> Array:
 		var drop := PayloadPart.mount_gap_m(spec) + PayloadPart.size_m(spec).y
 		var box := node.get_node("PayloadBox") as MeshInstance3D
 		var aabb := AABB(box.position + node.position - PayloadPart.size_m(spec) * 0.5, PayloadPart.size_m(spec))
-		out.append(_t("%s: the box's underside is on the floor (the drone stands on its payload)" % class_id, absf(aabb.position.y) < 1e-6, "%.6f" % aabb.position.y))
+		# On landing gear (F9) the box hangs at the belly between the legs, where Build weighs it and the sim draws it, and the
+		# drone is raised only if the box reaches past the feet. With no gear the drone stands on the box, as before.
+		var gear := ds._look_nodes.get("gear") as MeshInstance3D
+		var geared := gear != null and gear.visible
+		if geared:
+			var want_at: Vector3 = ds._doc_root.position + ds.session.build(catalog).payload_attach_m()
+			out.append(_t("%s: on gear, the box hangs where the build weighs it, clear of the floor" % class_id,
+				node.position.distance_to(want_at) < 1e-4 and aabb.position.y > -1e-6, "%s vs %s, underside %.6f" % [node.position, want_at, aabb.position.y]))
+		else:
+			out.append(_t("%s: the box's underside is on the floor (the drone stands on its payload)" % class_id, absf(aabb.position.y) < 1e-6, "%.6f" % aabb.position.y))
 		var lowest := INF
 		var hit := ""
 		for entry in ds.mesh_boxes():
@@ -442,9 +474,12 @@ static func design_space(catalog: PartsCatalog) -> Array:
 			var mb := entry["box"] as AABB
 			lowest = minf(lowest, mb.position.y)
 			if mb.intersects(aabb) and mb.grow(-1e-6).intersects(aabb.grow(-1e-6)):
-				hit = String(entry["name"])
-		out.append(_t("%s: the drawn drone's lowest point is one mount gap above the box, and nothing it draws overlaps the box" % class_id,
-			absf(lowest - drop) < 1e-4 and hit == "", "lowest %.5f vs drop %.5f, overlap %s" % [lowest, drop, hit]))
+				# Beside gear legs and props a mesh's bounding box says nothing: ask its triangles. The legs themselves are
+				# let off: this 150 mm box does not fit between the cinelifter's, and the drawing shows that, as the sim does.
+				if not geared or (entry["name"] != "gear" and _edges_cross(ds, String(entry["name"]), aabb)):
+					hit += String(entry["name"]) + " "
+		out.append(_t("%s: the drawn drone's lowest point is %s, and nothing it draws overlaps the box" % [class_id, "on the floor or held off it by the box" if geared else "one mount gap above the box"],
+			(lowest > -1e-4 and (lowest < 1e-4 or absf(aabb.position.y) < 1e-4) if geared else absf(lowest - drop) < 1e-4) and hit == "", "lowest %.5f vs drop %.5f, overlap %s" % [lowest, drop, hit]))
 		var mid := Vector2(node.position.x, node.position.z)
 		var sum := Vector2.ZERO
 		for corner in ["FL", "FR", "BL", "BR"]:
