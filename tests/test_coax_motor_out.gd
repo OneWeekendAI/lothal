@@ -25,7 +25,7 @@ static func run() -> Array:
 			_current_upper_out, _current_lower_out, _current_both_out, _rpm_upper_out, _rpm_lower_out,
 			_hover_upper_out, _hover_lower_out, _hover_both_out, _mixer_drops_it, _restart,
 			_sim_result, _sim_refuses_unknown, _row_names, _row_survivor_share, _row_heading, _warning_lines, _scene_panel_motor,
-			_healthy_x8, _healthy_quad]:
+			_healthy_x8, _hover_rpm_x8, _healthy_quad]:
 		out.append(check.call())
 	return out
 
@@ -324,7 +324,36 @@ static func _healthy_case(name: String, b: Build, want: String) -> TestResult:
 	return _t("sound %s flies exactly as before" % name, got == want, got)
 
 
-static func _healthy_x8() -> TestResult: return _healthy_case("X8", _b, X8_PIN)
+## On the plate frame: the pin is one instant of a hard roll, where the rpm swings 1160 to 4960, so it can only be held against
+## the airframe it was taken on (the tube frame's yaw inertia is 0.7% lower, the hinges' weight being off the frame's wide lump).
+static func _healthy_x8() -> TestResult:
+	return _healthy_case("X8", _x8_plate(), X8_PIN)
+
+
+static func _x8_plate() -> Build:
+	var s := DesignSession.default_for_class("heavy_lift_x8")
+	s.set_part("frame", String(DroneClass.by_id("heavy_lift_x8")["plate_frame"]))
+	return s.build(PartsCatalog.load_default())
+
+
+## In steady hover the tube X8 turns its props at the plate X8's speed: same weight, same thrust.
+static func _hover_rpm_x8() -> TestResult:
+	var rpm: Array = []
+	for b in [_b, _x8_plate()]:
+		var core: DroneCore = b.build_drone_core()
+		var fc := FlightController.new()
+		fc.rate_loop.adopt_tune(PidTunes.new().tune_for(b))
+		fc.set_geometry(b.geometry)
+		core.rigid_body.position_m = Vector3(0, 30, 0)
+		core.prime_motors(0.45)
+		var total := 0.0
+		for i in 1500:
+			core.step(fc.update(core.accel.reading_mps2, core.gyro.rate_rad_s, {"roll": 0.0, "pitch": 0.0, "yaw": 0.0, "throttle": 0.45}, 0.002, core.vbat), 0.002)
+			total += core.observables.rpm[0] if i >= 1000 else 0.0
+		rpm.append(total / 500.0)
+	return _t("tube and plate X8 hover at the same rpm", rpm[0] > 500.0 and absf(rpm[0] / rpm[1] - 1.0) < 0.001, str(rpm))
+
+
 static func _healthy_quad() -> TestResult: return _healthy_case("quad", ReferenceBuild.build(), QUAD_PIN)
 
 const X8_PIN := "[0.7284416, 13.093671, 0.1254431, 1826.3453, 311.4783359956443]"

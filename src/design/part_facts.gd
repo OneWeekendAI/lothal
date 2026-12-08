@@ -135,6 +135,8 @@ static func arm_rows(frame: Dictionary) -> Array:
 		var text := ArmSection.summary(model)
 		if String(mat["name"]) != "":
 			text += ", %s" % mat["name"]
+		if ArmSection.owner_tier(model) == "estimated":
+			text += " (estimated)"
 		return [["Arm", text]]
 	var specs: Dictionary = frame.get("specs", {})
 	var w := float(specs.get("arm_width_mm", 0.0))
@@ -183,7 +185,7 @@ static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
 	if only in ["", "joint"]:
 		for j in ArmJoint.joints_of(model):
 			var where := "root" if float(j["station_mm"]) == 0.0 else "%.0f mm" % float(j["station_mm"])
-			var text := "%s, %.0f g (yours)" % [String(j["kind"]).replace("_", " "), float(j.get("mass_g", 0.0))]
+			var text := "%s, %.0f g (%s)" % [String(j["kind"]).replace("_", " "), float(j.get("mass_g", 0.0)), ArmSection.owner_tier(model)]
 			text += ", stiffness %s" % ("%s rad per N.m (yours)" % String.num(float(j["compliance"]), 6) if ArmJoint.has_compliance(j) else "not given (characteristic guess)")
 			text += ", rated %s" % ("%.1f N.m (yours)" % float(j["rated_moment_nm"]) if j.has("rated_moment_nm") else "not given: not checked")
 			out.append(["Joint, " + where, text])
@@ -192,10 +194,12 @@ static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
 		if hub is Dictionary and not (hub as Dictionary).is_empty():
 			var h := ArmHub.mass(model, mats)
 			var basis := "yours (you entered it)" if String(h["basis"]) == "yours" else "derived from plates, standoffs and clamp seats"
-			var miss := "" if (h["missing"] as Array).is_empty() else " (not counted: %s)" % ", ".join(h["missing"])
+			if ArmSection.owner_tier(model) == "estimated":
+				basis = "estimated, inside the frame mass"
+			var miss := "" if ArmSection.owner_tier(model) == "estimated" or (h["missing"] as Array).is_empty() else " (not counted: %s)" % ", ".join(h["missing"])
 			out.append(["Hub", "%.0f g, %s%s" % [float(h["mass_g"]), basis, miss]])
 	if only == "" and build != null and build.absent.is_empty() and bool(ArmSection.resolve_material(model, mats)["ok"]):
-		var a := TubeBeam.analyse(model, mats, VibrationModel.tip_mass_kg_for(build))
+		var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
 		out.append(["Mode", "%.0f Hz first bending mode, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
 		var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
 		if not srows.is_empty() and bool(srows[0]["strength_known"]):
@@ -236,7 +240,7 @@ static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
 		out.append(["1st mode", "not computed (no complete build to hang on the arm)"])
 		out.append(["Strength", "not computed (no complete build to load the arm)"])
 		return out
-	var a := TubeBeam.analyse(model, mats, VibrationModel.tip_mass_kg_for(build))
+	var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
 	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
 	var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
 	if srows.is_empty() or not bool(srows[0]["strength_known"]):

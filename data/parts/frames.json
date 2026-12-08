@@ -453,6 +453,76 @@
         "size_class": "30-32\""
       },
       "source": "ESTIMATED, class-typical civil heavy-lift X4 (one prop per arm, on top), not a specific product. MASS 7120 g (audited 2026-12-05; was 9300 g) = 5600 g frame + 1520 g landing gear. 5600 g is the research budget (landingpage/docs/lothal/heavy-lift-research.md section 5, 6.0 kg frame, four arms and centre plates, itself scaled from the Alta X: ESTIMATED) less the four lower motor mounts of the X8 (4 x 100 g, ESTIMATED, no source). 1520 g is the PUBLISHED Freefly Alta X Cargo Landing Gear (https://store.freeflysystems.com/products/cargo-landing-gear: Weight in flight 3.35lbs/1.52kg), the nearest published heavy-lift gear, replacing the research's 1.5 kg no-source estimate; no separate gear part exists so it is folded into this mass, sitting on the arms/plates in the model so pitch and roll inertia are a little off. REMOVED from the old 9300 g: the research's 2.2 kg 'margin (mounts, gimbal plate, harness)', which is MTOW headroom for parts that exist on their own (payload mounts, harness, avionics) and is not frame. Cross-check: a geometry formula for four 600 mm tube arms (CustomClasses._tube_frame_mass) gives about 2.5 kg without fold hardware, fasteners or electronics tray, so 5600 g is not low; Sirin client spec frame excl. gear 4.0 kg for a 1600 mm hex (given figure, not verified). The X8 record (9700 g) still carries the 2.2 kg margin: OPEN. 600 mm arm (centre to motor) gives the 1200 mm wheelbase; 30 in props on a 4-arm X leave 1200/sqrt(2) - 762 = 86 mm between prop tips. plate_thickness_mm 6, arm_thickness_mm 12, motor_mount 50x50 (the X8 G2 sheet's pattern) and stack_mount 30.5x30.5 are ESTIMATED as on the X8. motors_per_arm 1: one motor on top of each of four arm tips."
+    },
+    {
+      "part_id": "heavy_lift_frame_x8_1200_tube",
+      "name": "Heavy Lift X8 1200 mm, tube",
+      "category": "frame",
+      "mass_g": 9700.0,
+      "specs": {
+        "arm_mm": 600.0,
+        "plate_thickness_mm": 6.0,
+        "arm_thickness_mm": 12.0,
+        "max_prop_inches": 32.0,
+        "motors_per_arm": 2,
+        "motor_mount": "50x50",
+        "stack_mount": "30.5x30.5"
+      },
+      "arm_model": {
+        "tier": "estimated",
+        "segments": [
+          { "length_mm": 600.0, "section": { "kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5 } }
+        ],
+        "material_id": "carbon_roll_wrapped_uni_tube",
+        "joints": [
+          { "station_mm": 175.0, "kind": "fold_hinge", "mass_g": 86.0 }
+        ],
+        "hub": {
+          "plates": { "count": 2, "radius_mm": 132.0, "thickness_mm": 6.0, "material_id": "carbon_3k_twill_0_90" },
+          "standoffs": { "count": 8, "od_mm": 12.0, "wall_mm": 0.0, "length_mm": 30.0, "material_id": "carbon_3k_twill_0_90" }
+        }
+      },
+      "catalog": {
+        "frame_type": "heavy lift",
+        "material": "carbon fibre tube arms, carbon plates",
+        "size_class": "30-32\""
+      },
+      "source": "ESTIMATED tube-arm version (F5, 2026-12-09) of heavy_lift_frame_x8_1200, same mass: that mass already budgets the arms ('frame, four carbon arms and centre plates', 6.0 kg), so the four tubes (122 g each) and hinges (86 g each), 0.83 kg together, are INSIDE it and are not added again. ARMS, all ESTIMATED: round carbon tube 30 mm OD x 1.5 mm wall x 600 mm centre to motor; 86 g fold hinge (a 25 mm hinge listing carried to 30 mm) just outside the hub at 175 mm; hub plates 132 mm radius. The tube row's moduli stand in for an unnamed tube. Base frame: ESTIMATED, class-typical civil heavy-lift coaxial X8, not a specific product. Layout and size follow the Tarot X8 (TL8X000, motor-to-motor 1058 mm, a retailer figure, page not fetched) and the Foxtech D130 X8 V2 ('1300mm diameter', retailer rcdrone.top); Freefly Alta X (freeflysystems.com/alta-x/specs, unfolded 1415 mm excl. props) is the published size anchor for a 30+ kg lifter. 600 mm arm (centre to motor) gives the 1200 mm wheelbase. MASS 9700 g is the research budget landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5: 6.0 kg for frame, four carbon arms and centre plates plus 1.5 kg for landing gear plus the research's 2.2 kg margin (mounts, gimbal plate, harness) that no catalog part carries. THE LANDING GEAR IS FOLDED INTO THIS FRAME MASS (no separate gear part exists): the 1.5 kg is an estimate with no source found, and its mass sits on the arms/plates in the model rather than below the body, so pitch and roll inertia are a little off. 6.0 kg is itself scaled from the Alta X (10.86 kg empty incl. motors, ESC, props) and the Foxtech D130 combo (12 kg, listed, may be shipping weight). plate_thickness_mm 6, arm_thickness_mm 12 (tube wall stock), motor_mount 50x50 and stack_mount 30.5x30.5 are ESTIMATED; no arm tube diameter was found in any source, and no arm width, so arm_width_mm is absent. motors_per_arm 2: coaxial, a motor above and below each of four arm tips."
+    },
+    {
+      "part_id": "heavy_lift_frame_x4_1200_tube",
+      "name": "Heavy Lift X4 1200 mm, tube",
+      "category": "frame",
+      "mass_g": 7120.0,
+      "specs": {
+        "arm_mm": 600.0,
+        "plate_thickness_mm": 6.0,
+        "arm_thickness_mm": 12.0,
+        "max_prop_inches": 32.0,
+        "motors_per_arm": 1,
+        "motor_mount": "50x50",
+        "stack_mount": "30.5x30.5"
+      },
+      "arm_model": {
+        "tier": "estimated",
+        "segments": [
+          { "length_mm": 600.0, "section": { "kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5 } }
+        ],
+        "material_id": "carbon_roll_wrapped_uni_tube",
+        "joints": [
+          { "station_mm": 175.0, "kind": "fold_hinge", "mass_g": 86.0 }
+        ],
+        "hub": {
+          "plates": { "count": 2, "radius_mm": 132.0, "thickness_mm": 6.0, "material_id": "carbon_3k_twill_0_90" },
+          "standoffs": { "count": 8, "od_mm": 12.0, "wall_mm": 0.0, "length_mm": 30.0, "material_id": "carbon_3k_twill_0_90" }
+        }
+      },
+      "catalog": {
+        "frame_type": "heavy lift",
+        "material": "carbon fibre tube arms, carbon plates",
+        "size_class": "30-32\""
+      },
+      "source": "ESTIMATED tube-arm version (F5, 2026-12-09) of heavy_lift_frame_x4_1200, same mass: that mass already budgets the arms ('frame, four carbon arms and centre plates', 5.6 kg), so the four tubes (122 g each) and hinges (86 g each), 0.83 kg together, are INSIDE it and are not added again. ARMS, all ESTIMATED: round carbon tube 30 mm OD x 1.5 mm wall x 600 mm centre to motor; 86 g fold hinge (a 25 mm hinge listing carried to 30 mm) just outside the hub at 175 mm; hub plates 132 mm radius. The tube row's moduli stand in for an unnamed tube. Base frame: ESTIMATED, class-typical civil heavy-lift X4 (one prop per arm, on top), not a specific product. MASS 7120 g (audited 2026-12-05; was 9300 g) = 5600 g frame + 1520 g landing gear. 5600 g is the research budget (landingpage/docs/lothal/heavy-lift-research.md section 5, 6.0 kg frame, four arms and centre plates, itself scaled from the Alta X: ESTIMATED) less the four lower motor mounts of the X8 (4 x 100 g, ESTIMATED, no source). 1520 g is the PUBLISHED Freefly Alta X Cargo Landing Gear (https://store.freeflysystems.com/products/cargo-landing-gear: Weight in flight 3.35lbs/1.52kg), the nearest published heavy-lift gear, replacing the research's 1.5 kg no-source estimate; no separate gear part exists so it is folded into this mass, sitting on the arms/plates in the model so pitch and roll inertia are a little off. REMOVED from the old 9300 g: the research's 2.2 kg 'margin (mounts, gimbal plate, harness)', which is MTOW headroom for parts that exist on their own (payload mounts, harness, avionics) and is not frame. Cross-check: a geometry formula for four 600 mm tube arms (CustomClasses._tube_frame_mass) gives about 2.5 kg without fold hardware, fasteners or electronics tray, so 5600 g is not low; Sirin client spec frame excl. gear 4.0 kg for a 1600 mm hex (given figure, not verified). The X8 record (9700 g) still carries the 2.2 kg margin: OPEN. 600 mm arm (centre to motor) gives the 1200 mm wheelbase; 30 in props on a 4-arm X leave 1200/sqrt(2) - 762 = 86 mm between prop tips. plate_thickness_mm 6, arm_thickness_mm 12, motor_mount 50x50 (the X8 G2 sheet's pattern) and stack_mount 30.5x30.5 are ESTIMATED as on the X8. motors_per_arm 1: one motor on top of each of four arm tips."
     }
   ]
 }

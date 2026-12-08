@@ -1,0 +1,269 @@
+{
+	"custom": {
+		"class_id": "custom_old_heavy",
+		"figures": {
+			"auw_g": 15745.487447929518,
+			"flight_min": 28.320967367400627,
+			"ixx": 0.9125144481658936,
+			"iyy": 1.760056734085083,
+			"izz": 0.8819625377655029,
+			"mode_hz": 2.7872740425882316,
+			"warnings": [
+				"climb_margin",
+				"current_limit",
+				"custom_frame",
+				"frame_resonance_range",
+				"harness_voltage_drop",
+				"implausible_arm",
+				"manoeuvre_headroom",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"prop_unloading",
+				"serial_peripherals"
+			]
+		},
+		"parts_file": "{\n  \"classes\": [\n    {\n      \"arm_mm\": 600.0,\n      \"base_class\": \"heavy_lift_x4\",\n      \"category\": \"class\",\n      \"frame_id\": \"custom_old_heavy_frame\",\n      \"layout\": {\n        \"arm_angles_deg\": [],\n        \"arm_count\": 4,\n        \"coaxial\": false\n      },\n      \"mass_basis\": \"derived\",\n      \"mass_g\": 2587.0,\n      \"mass_note\": \"2587 g derived from geometry: 4 arms x (tube 145.9 g + joint 148 g) + 4 motor mounts x 100 g + 2 hub plates 1011.6 g. Tube = 1.54 g/cm3 x pi/4 x (OD 35^2 - ID 32^2) mm x arm 600 mm; plates = 2 x 1.54 g/cm3 x 6 mm x pi x (0.22 x arm)^2. Density 1.54 g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). Tube OD 35 mm and wall 1.5 mm ESTIMATED from the Sirin client spec (no published heavy arm tube). Joint 148 g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount 100 g per motor, plate 6 mm and hub radius 0.22 x arm ESTIMATED. Excludes landing gear, payload mounts, harness, electronics and fold hardware\",\n      \"max_prop_inches\": 32.0,\n      \"motor_mount\": \"50x50\",\n      \"name\": \"Old Heavy\",\n      \"part_id\": \"custom_old_heavy\",\n      \"source\": \"Entered in the custom class form\",\n      \"stack_mount\": \"30.5x30.5\",\n      \"use\": \"Custom\"\n    }\n  ],\n  \"frames\": [\n    {\n      \"catalog\": {\n        \"frame_type\": \"custom class\",\n        \"material\": \"carbon fibre\",\n        \"size_class\": \"32\\\"\"\n      },\n      \"category\": \"frame\",\n      \"mass_g\": 2587.0,\n      \"name\": \"Old Heavy frame\",\n      \"part_id\": \"custom_old_heavy_frame\",\n      \"provenance\": \"derived\",\n      \"source\": \"Custom class \\\"Old Heavy\\\": Entered in the custom class form. Mass 2587 g derived from geometry: 4 arms x (tube 145.9 g + joint 148 g) + 4 motor mounts x 100 g + 2 hub plates 1011.6 g. Tube = 1.54 g/cm3 x pi/4 x (OD 35^2 - ID 32^2) mm x arm 600 mm; plates = 2 x 1.54 g/cm3 x 6 mm x pi x (0.22 x arm)^2. Density 1.54 g/cm3 PUBLISHED (a 30x28x1000 mm CF tube sells at 125-148 g, matching data/materials.json). Tube OD 35 mm and wall 1.5 mm ESTIMATED from the Sirin client spec (no published heavy arm tube). Joint 148 g DERIVED from the client's ~300 g per arm incl. fold joint less its 152 g tube (ESTIMATED). Mount 100 g per motor, plate 6 mm and hub radius 0.22 x arm ESTIMATED. Excludes landing gear, payload mounts, harness, electronics and fold hardware.\",\n      \"specs\": {\n        \"arm_mm\": 600.0,\n        \"max_prop_inches\": 32.0,\n        \"motor_mount\": \"50x50\",\n        \"stack_mount\": \"30.5x30.5\"\n      }\n    }\n  ],\n  \"schema\": 4\n}",
+		"project": {
+			"created_at": "2026-12-08T20:12:11Z",
+			"decisions": {
+				"air": {},
+				"airframe": {},
+				"assembly": {},
+				"config": {},
+				"harness": {
+					"capacitor_id": "cap_1000uf_63v",
+					"connector_id": "connector_as150",
+					"main_lead_awg": 10,
+					"motor_lead_awg": 18
+				},
+				"parts": {
+					"antenna": "antenna_rhcp_ufl",
+					"battery": "battery_12s_32000_heavy",
+					"buzzer": "",
+					"camera": "cam_micro_analog",
+					"esc": "esc_x8g2_integrated_4ch",
+					"flight_controller": "fc_heavy_cube_orange",
+					"frame": "custom_old_heavy_frame",
+					"gps": "gps_heavy_cangnss",
+					"guard": "",
+					"motor": "motor_hobbywing_x8g2_kv100",
+					"mount": "",
+					"propeller": "prop_hobbywing_30x11",
+					"receiver": "rx_diversity_900",
+					"vtx": "vtx_analog_400mw"
+				},
+				"payload": {},
+				"printing": {},
+				"tune": {}
+			},
+			"drone_class": "custom_old_heavy",
+			"lothal_version": "0.6.2",
+			"name": "Custom before tubes",
+			"notes": "",
+			"prints": [],
+			"project_id": "01m9bmj01m6v4be1pm68frdqdw",
+			"schema": {
+				"major": 1,
+				"minor": 5
+			},
+			"updated_at": "2026-12-08T20:12:11Z",
+			"versions": []
+		}
+	},
+	"heavy_lift_x4": {
+		"design": {
+			"class": "heavy_lift_x4",
+			"format": "lothal-design",
+			"harness": {
+				"capacitor_id": "cap_1000uf_63v",
+				"connector_id": "connector_as150",
+				"main_lead_awg": 8,
+				"motor_lead_awg": 16
+			},
+			"name": "saved",
+			"parts": {
+				"antenna": "antenna_rhcp_ufl",
+				"battery": "battery_12s_32000_heavy",
+				"buzzer": "",
+				"camera": "cam_micro_analog",
+				"esc": "esc_x8g2_integrated_4ch",
+				"flight_controller": "fc_heavy_cube_orange",
+				"frame": "heavy_lift_frame_x4_1200",
+				"gps": "gps_heavy_cangnss",
+				"guard": "",
+				"motor": "motor_hobbywing_x8g2_kv100",
+				"mount": "",
+				"propeller": "prop_hobbywing_30x11",
+				"receiver": "rx_diversity_900",
+				"vtx": "vtx_analog_400mw"
+			},
+			"version": 1
+		},
+		"figures": {
+			"auw_g": 20327.895610758605,
+			"flight_min": 22.947841741687228,
+			"ixx": 1.174804925918579,
+			"iyy": 2.280161142349243,
+			"izz": 1.1442162990570068,
+			"mode_hz": 2.7872740425882316,
+			"warnings": [
+				"climb_margin",
+				"current_limit",
+				"frame_resonance_range",
+				"harness_voltage_drop",
+				"manoeuvre_headroom",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"prop_unloading",
+				"serial_peripherals"
+			]
+		},
+		"project": {
+			"created_at": "2026-12-08T20:12:10Z",
+			"decisions": {
+				"air": {},
+				"airframe": {},
+				"assembly": {},
+				"config": {},
+				"harness": {
+					"capacitor_id": "cap_1000uf_63v",
+					"connector_id": "connector_as150",
+					"main_lead_awg": 8,
+					"motor_lead_awg": 16
+				},
+				"parts": {
+					"antenna": "antenna_rhcp_ufl",
+					"battery": "battery_12s_32000_heavy",
+					"buzzer": "",
+					"camera": "cam_micro_analog",
+					"esc": "esc_x8g2_integrated_4ch",
+					"flight_controller": "fc_heavy_cube_orange",
+					"frame": "heavy_lift_frame_x4_1200",
+					"gps": "gps_heavy_cangnss",
+					"guard": "",
+					"motor": "motor_hobbywing_x8g2_kv100",
+					"mount": "",
+					"propeller": "prop_hobbywing_30x11",
+					"receiver": "rx_diversity_900",
+					"vtx": "vtx_analog_400mw"
+				},
+				"payload": {},
+				"printing": {},
+				"tune": {}
+			},
+			"drone_class": "heavy_lift_x4",
+			"lothal_version": "0.6.2",
+			"name": "Saved before tubes",
+			"notes": "",
+			"prints": [],
+			"project_id": "01m9bmhypnf2vyw7j4d1rz098z",
+			"schema": {
+				"major": 1,
+				"minor": 5
+			},
+			"updated_at": "2026-12-08T20:12:10Z",
+			"versions": []
+		}
+	},
+	"heavy_lift_x8": {
+		"design": {
+			"class": "heavy_lift_x8",
+			"format": "lothal-design",
+			"harness": {
+				"capacitor_id": "cap_1000uf_63v",
+				"connector_id": "connector_as150_x2",
+				"main_lead_awg": 6,
+				"motor_lead_awg": 14
+			},
+			"name": "saved",
+			"parts": {
+				"antenna": "antenna_rhcp_ufl",
+				"battery": "battery_12s_32000_heavy",
+				"buzzer": "",
+				"camera": "cam_micro_analog",
+				"esc": "esc_x8_8x80a_heavy",
+				"flight_controller": "fc_heavy_cube_orange",
+				"frame": "heavy_lift_frame_x8_1200",
+				"gps": "gps_heavy_cangnss",
+				"guard": "",
+				"motor": "motor_u12ii_kv120",
+				"mount": "",
+				"propeller": "prop_30x105x2",
+				"receiver": "rx_diversity_900",
+				"vtx": "vtx_analog_400mw"
+			},
+			"version": 1
+		},
+		"figures": {
+			"auw_g": 28639.63962379372,
+			"flight_min": 16.88125906673897,
+			"ixx": 2.1063787937164307,
+			"iyy": 4.128316879272461,
+			"izz": 2.075732469558716,
+			"mode_hz": 2.7296795245501744,
+			"warnings": [
+				"climb_margin",
+				"current_limit",
+				"frame_resonance_range",
+				"harness_voltage_drop",
+				"manoeuvre_headroom",
+				"motor_out_survives",
+				"motor_out_survives",
+				"motor_out_survives",
+				"motor_out_survives",
+				"prop_unloading",
+				"serial_peripherals"
+			]
+		},
+		"project": {
+			"created_at": "2026-12-08T20:12:10Z",
+			"decisions": {
+				"air": {},
+				"airframe": {},
+				"assembly": {},
+				"config": {},
+				"harness": {
+					"capacitor_id": "cap_1000uf_63v",
+					"connector_id": "connector_as150_x2",
+					"main_lead_awg": 6,
+					"motor_lead_awg": 14
+				},
+				"parts": {
+					"antenna": "antenna_rhcp_ufl",
+					"battery": "battery_12s_32000_heavy",
+					"buzzer": "",
+					"camera": "cam_micro_analog",
+					"esc": "esc_x8_8x80a_heavy",
+					"flight_controller": "fc_heavy_cube_orange",
+					"frame": "heavy_lift_frame_x8_1200",
+					"gps": "gps_heavy_cangnss",
+					"guard": "",
+					"motor": "motor_u12ii_kv120",
+					"mount": "",
+					"propeller": "prop_30x105x2",
+					"receiver": "rx_diversity_900",
+					"vtx": "vtx_analog_400mw"
+				},
+				"payload": {},
+				"printing": {},
+				"tune": {}
+			},
+			"drone_class": "heavy_lift_x8",
+			"lothal_version": "0.6.2",
+			"name": "Saved before tubes",
+			"notes": "",
+			"prints": [],
+			"project_id": "01m9bmhzbqs4hajhthsz8nx9f1",
+			"schema": {
+				"major": 1,
+				"minor": 5
+			},
+			"updated_at": "2026-12-08T20:12:10Z",
+			"versions": []
+		}
+	}
+}

@@ -183,7 +183,7 @@ static func orbit_rows() -> TestResult:
 
 ## and a one-mesh arm set is read once, not once a frame.
 static func orbit_arm_scans() -> TestResult:
-	var ds := space("heavy_lift_x4")
+	var ds := space("x_class")
 	for k in 24:
 		view(ds, [45.0 + 15.0 * k, 20.0])
 	var n := ds.picks.arm_scans
@@ -328,19 +328,19 @@ static func x8_plate_close_up_m1() -> TestResult:
 
 
 static func heavy_x4_close_up_fl() -> TestResult:
-	return _close_up("heavy_x4", "heavy_lift_x4", "FL")
+	return _close_up("heavy_x4", "heavy_lift_x4", "M4")
 
 
 static func heavy_x4_close_up_br() -> TestResult:
-	return _close_up("heavy_x4", "heavy_lift_x4", "BR")
+	return _close_up("heavy_x4", "heavy_lift_x4", "M1")
 
 
 static func heavy_x8_close_up_fl() -> TestResult:
-	return _close_up("heavy_x8", "heavy_lift_x8", "FL")
+	return _close_up("heavy_x8", "heavy_lift_x8", "M4")
 
 
 static func heavy_x8_close_up_br() -> TestResult:
-	return _close_up("heavy_x8", "heavy_lift_x8", "BR")
+	return _close_up("heavy_x8", "heavy_lift_x8", "M1")
 
 
 static func x_class_close_up() -> TestResult:

@@ -206,7 +206,7 @@ func frame_edit(catalog: PartsCatalog) -> Dictionary:
 ## shows the class model, and the design says so (a callout) instead of drawing a frame it does not have.
 func frame_has_no_drawing() -> bool:
 	var id := String(selection.get("frame", ""))
-	if id == "" or id == String(DroneClass.parts_for(drone_class).get("frame", "")):
+	if id == "" or DroneClass.is_own_frame(drone_class, id):
 		return false
 	return frame_document_path(id) == ""
 

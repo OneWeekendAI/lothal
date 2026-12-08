@@ -209,8 +209,9 @@ const CLASSES: Array[Dictionary] = [
 		# (7120 g, audited 2026-12-05). A quad has no motor-out margin: lose one motor and it cannot hold attitude (4 rotors, no spare).
 		# MODEL: heavy_lift_x4.glb is built by tools/blender/build_drone.py.
 		# PAYLOAD: 10 kg generic cargo, ESTIMATED; set it to 0 for the light case.
+		"plate_frame": "heavy_lift_frame_x4_1200",
 		"seed": {
-			"frame": "heavy_lift_frame_x4_1200", "motor": "motor_hobbywing_x8g2_kv100", "propeller": "prop_hobbywing_30x11",
+			"frame": "heavy_lift_frame_x4_1200_tube", "motor": "motor_hobbywing_x8g2_kv100", "propeller": "prop_hobbywing_30x11",
 			"battery": "battery_12s_32000_heavy", "esc": "esc_x8g2_integrated_4ch", "flight_controller": "fc_heavy_cube_orange",
 			"gps": "gps_heavy_cangnss", "receiver": "rx_diversity_900",
 		},
@@ -230,8 +231,9 @@ const CLASSES: Array[Dictionary] = [
 		# MODEL: heavy_lift_x8.glb is built by tools/blender/build_drone.py at the REAL 1200 mm wheelbase with 30"
 		# props (its own arm length, motor plates and pack), not a scaled stand-in.
 		# PAYLOAD: 10 kg generic cargo, ESTIMATED (the research's 40 kg MTOW build); set it to 0 for the ~30 kg case.
+		"plate_frame": "heavy_lift_frame_x8_1200",
 		"seed": {
-			"frame": "heavy_lift_frame_x8_1200", "motor": "motor_u12ii_kv120", "propeller": "prop_30x105x2",
+			"frame": "heavy_lift_frame_x8_1200_tube", "motor": "motor_u12ii_kv120", "propeller": "prop_30x105x2",
 			"battery": "battery_12s_32000_heavy", "esc": "esc_x8_8x80a_heavy", "flight_controller": "fc_heavy_cube_orange",
 			"gps": "gps_heavy_cangnss", "receiver": "rx_diversity_900",
 		},
@@ -384,6 +386,13 @@ static func parts_for(id: String) -> Dictionary:
 	for category in seeded:
 		out[category] = String(seeded[category])
 	return out
+
+
+## Is `frame_id` this class's own frame: the one it seeds, or the plate-arm one it seeded before its arms became tubes (F5).
+## A project saved on the plate frame keeps it, and still reads as an unedited drone of its class.
+static func is_own_frame(id: String, frame_id: String) -> bool:
+	var entry := by_id(id)
+	return frame_id != "" and (frame_id == String((entry.get("seed", {}) as Dictionary).get("frame", "")) or frame_id == String(entry.get("plate_frame", "")))
 
 
 ## Writes the class and its seed parts into `project`. Returns false (and changes nothing) for an

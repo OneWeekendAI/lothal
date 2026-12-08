@@ -167,6 +167,7 @@ func rebuild_document(
 	if p_arm_m >= 0.0 and _non_quad():
 		arm_m = p_arm_m
 	var material := _material_for(frame)
+	plate_gap_m = drawn_gap_m(frame, plate_gap_m, arm_m)
 
 	# A drawn plate document is a four-arm X; any other arrangement is drawn procedurally from the geometry.
 	if document != null and not document.plates.is_empty() and not _non_quad() and _tube_model(frame).is_empty():
@@ -649,6 +650,48 @@ static func _tube_model(frame: Dictionary) -> Dictionary:
 	return {}
 
 
+## The plate gap (centre to centre) to DRAW: the one asked for, opened on a tube frame until the arms, and any joint sleeve
+## between the plates, fit inside the hub. Drawing only: MountLayout, which the mass model reads, keeps the gap asked for.
+static func drawn_gap_m(frame: Dictionary, plate_gap_m: float, arm_m: float) -> float:
+	var tube := _tube_model(frame)
+	if tube.is_empty():
+		return plate_gap_m
+	var thickness := MountLayout.plate_thickness_m(frame)
+	var hub_r := arm_m * CENTRE_PLATE_TO_ARM_RATIO * sqrt(0.5)   # a square plate's corner
+	var plates: Dictionary = (tube["hub"] as Dictionary).get("plates", {}) if tube.get("hub") is Dictionary else {}
+	if float(plates.get("radius_mm", 0.0)) > 0.0 and float(plates.get("thickness_mm", 0.0)) > 0.0:
+		thickness = float(plates["thickness_mm"]) * 1.0e-3
+		hub_r = float(plates["radius_mm"]) * 1.0e-3
+	var start := ArmSection.root_m(tube, arm_m)
+	var half := 0.0
+	for seg in ArmSection.segments_of(tube):
+		if start < hub_r:
+			for sec in [seg["section"], seg.get("section_end", seg["section"])]:
+				half = maxf(half, ArmSection.half_depth_m(sec))
+		start += float(seg["length_mm"]) * 1.0e-3
+	for j in ArmJoint.joints_of(tube):
+		if String(j["kind"]) != ArmJoint.KIND_RIGID:
+			var r := _joint_radius_m(tube, j)
+			var len_m := _joint_length_m(r)
+			var station := float(j["station_mm"]) * 1.0e-3
+			var sleeve := ArmSection.root_m(tube, arm_m) + station - (0.5 * len_m if station > 0.0 else 0.0)
+			if sleeve < hub_r:
+				half = maxf(half, r)
+			# The fold's pin is taller than its sleeve, and stands at its middle.
+			if String(j["kind"]) == ArmJoint.KIND_FOLD and sleeve + 0.5 * len_m - 0.35 * r < hub_r:
+				half = maxf(half, 1.6 * r)
+	return maxf(plate_gap_m if plate_gap_m >= 0.0 else default_plate_gap_m(frame), 2.0 * half + thickness)
+
+
+static func _joint_radius_m(model: Dictionary, joint: Dictionary) -> float:
+	var sec := ArmSection.section_at(model, float(joint["station_mm"]) * 1.0e-3)
+	return maxf(_section_radius_m(sec), 0.5 * float(sec.get("height_mm", sec.get("thickness_mm", 4.0))) * 1.0e-3) * 1.35
+
+
+static func _joint_length_m(r: float) -> float:
+	return maxf(4.0 * r, 0.02)
+
+
 ## `prim` (a primitive mesh) appended to `into` as a surface, its vertices and normals moved by `xf`.
 static func _add_surface(into: ArrayMesh, prim: Mesh, xf: Transform3D, material: Material) -> void:
 	var arrays: Array = prim.get_mesh_arrays()
@@ -739,9 +782,8 @@ func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, root_
 		if kind == ArmJoint.KIND_RIGID:
 			continue
 		var station := float(j["station_mm"]) * 1.0e-3
-		var sec := ArmSection.section_at(model, station)
-		var r := maxf(_section_radius_m(sec), 0.5 * float(sec.get("height_mm", sec.get("thickness_mm", 4.0))) * 1.0e-3) * 1.35
-		var length := maxf(4.0 * r, 0.02)
+		var r := _joint_radius_m(model, j)
+		var length := _joint_length_m(r)
 		var node := MeshInstance3D.new()
 		var suffix := "root"
 		if station > 0.0:

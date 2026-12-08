@@ -318,6 +318,15 @@ static func _tested_dia(catalog: PartsCatalog, motor: Dictionary) -> float:
 	return float(pr.get("specs", {}).get("diameter_inches", 0.0))
 
 
+## The address of the GLB node `n` as this space draws it: a tube-arm class (F5) names its motors M1..M4, not by corner.
+static func _drawn_address(ds: DesignSpace, n: String) -> String:
+	var a := _address(n)
+	if ds.class_drawn:
+		for corner in SimDroneModel.CORNER_TO_MOTOR:
+			a = a.replace("/" + corner, "/" + String(SimDroneModel.CORNER_TO_MOTOR[corner]))
+	return a
+
+
 static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var p := "[%s] motor: " % id
@@ -347,7 +356,7 @@ static func _motor(id: String, catalog: PartsCatalog) -> Array:
 	var detail := ""
 	for n in nodes:
 		var sv := _snap_at(ds, id, seed_id, String(n), boxes)
-		if sv["kind"] != "snap" or sv["mount"] != _address(String(n)):
+		if sv["kind"] != "snap" or sv["mount"] != _drawn_address(ds, String(n)):
 			mounts_ok = false
 			detail += " %s->%s/%s" % [n, sv["kind"], sv["mount"]]
 	out.append(_t(p + "a drop on each drawn motor snaps to that motor", mounts_ok, detail))
@@ -421,7 +430,7 @@ static func _prop(id: String, catalog: PartsCatalog) -> Array:
 	var detail := ""
 	for n in nodes:
 		var sv := _snap_at(ds, id, seed_id, String(n), boxes)
-		if sv["kind"] != "snap" or sv["mount"] != _address(String(n)):
+		if sv["kind"] != "snap" or sv["mount"] != _drawn_address(ds, String(n)):
 			mounts_ok = false
 			detail += " %s->%s/%s" % [n, sv["kind"], sv["mount"]]
 	out.append(_t(p + "a drop on each drawn prop snaps to that prop", mounts_ok, detail))

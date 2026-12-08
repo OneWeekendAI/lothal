@@ -310,6 +310,12 @@ static func custom_material(name: String, density_kg_m3: float, youngs_modulus_g
 	return {"name": name, "specs": specs, "provenance": "yours"}
 
 
+## Whose numbers the model's sizes and joints are: "estimated" when the model says so itself (a built-in frame's, F5), else
+## "yours" (the only other way to get a model is to type one).
+static func owner_tier(model: Dictionary) -> String:
+	return String(model.get("tier", "yours"))
+
+
 ## {name, density_kg_m3, youngs_modulus_gpa, strength_mpa, provenance, ok}. provenance is "published" /
 ## "estimated" for a table row (its own `tier`), "yours" for a custom material. Never borrows another row's
 ## moduli: an unknown id is not ok.
@@ -327,4 +333,5 @@ static func resolve_material(model: Dictionary, table: FrameMaterials) -> Dictio
 	var specs: Dictionary = row["specs"]
 	return {"name": String(row.get("name", "")), "density_kg_m3": float(specs["density_kg_m3"]),
 		"youngs_modulus_gpa": float(specs.get("youngs_modulus_gpa", 0.0)), "strength_mpa": float(specs.get("strength_mpa", 0.0)),
-		"provenance": String((row.get("catalog", {}) as Dictionary).get("tier", "published")), "ok": true}
+		# A model that is itself an estimate names a tube nobody specified, so a published row is only a stand-in for it.
+		"provenance": "estimated" if owner_tier(model) == "estimated" else String((row.get("catalog", {}) as Dictionary).get("tier", "published")), "ok": true}

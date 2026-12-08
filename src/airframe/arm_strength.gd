@@ -167,6 +167,9 @@ static func references(catalog: PartsCatalog, materials: FrameMaterials) -> Arra
 static func references_of_frames(frames: Array, materials: FrameMaterials) -> Array:
 	var out: Array = []
 	for frame in frames:
+		# A tube frame has no plate arm to rank: its generated plates are not its arms.
+		if TubeBeam.applies(frame):
+			continue
 		var document := AirframeDocument.from_catalog_frame(frame)
 		var beam := beam_of(document, materials)
 		var cap := capacity(beam, materials)

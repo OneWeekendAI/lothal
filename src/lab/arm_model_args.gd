@@ -105,10 +105,11 @@ static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float) 
 		return {"arm": "plate", "note": "no tube section set: a plate arm"}
 	var mat := ArmSection.resolve_material(model, mats)
 	var out := {"arm": ArmSection.summary(model), "length_mm": _n(ArmSection.length_mm(model), "derived"), "problems": ArmSection.problems(model) + ArmJoint.problems(model)}
+	var who := ArmSection.owner_tier(model)
 	var segs: Array = []
 	for seg in ArmSection.segments_of(model):
 		var sec: Dictionary = seg["section"]
-		segs.append({"length_mm": _n(float(seg["length_mm"]), "yours"), "section": sec,
+		segs.append({"length_mm": _n(float(seg["length_mm"]), who), "section": sec,
 			"area_mm2": _n(ArmSection.area_m2(sec) * 1.0e6, "derived"), "second_moment_mm4": _n(ArmSection.second_moment_m4(sec) * 1.0e12, "derived")})
 	out["segments"] = segs
 	out["material"] = {"name": String(mat["name"]), "tier": String(mat["provenance"]), "ok": bool(mat["ok"]),
@@ -118,12 +119,12 @@ static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float) 
 		out["arm_mass_g"] = _n(ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0, "derived")
 	var joints: Array = []
 	for j in ArmJoint.joints_of(model):
-		joints.append({"station_mm": _n(float(j["station_mm"]), "yours"), "kind": String(j["kind"]), "mass_g": _n(float(j.get("mass_g", 0.0)), "yours"),
-			"compliance_rad_per_nm": _n(float(j["compliance"]), "yours") if ArmJoint.has_compliance(j) else {"value": null, "tier": "unknown"},
-			"rated_moment_nm": _n(float(j["rated_moment_nm"]), "yours") if j.has("rated_moment_nm") else {"value": null, "tier": "unknown", "note": "not checked"}})
+		joints.append({"station_mm": _n(float(j["station_mm"]), who), "kind": String(j["kind"]), "mass_g": _n(float(j.get("mass_g", 0.0)), who),
+			"compliance_rad_per_nm": _n(float(j["compliance"]), who) if ArmJoint.has_compliance(j) else {"value": null, "tier": "unknown"},
+			"rated_moment_nm": _n(float(j["rated_moment_nm"]), who) if j.has("rated_moment_nm") else {"value": null, "tier": "unknown", "note": "not checked"}})
 	out["joints"] = joints
 	var hub := ArmHub.mass(model, mats)
-	out["hub"] = {"mass_g": _n(float(hub["mass_g"]), String(hub["basis"])), "missing": hub["missing"]}
+	out["hub"] = {"mass_g": _n(float(hub["mass_g"]), who if who == "estimated" else String(hub["basis"])), "missing": hub["missing"]}
 	if bool(mat["ok"]) and tip_mass_kg > 0.0 and ArmSection.problems(model).is_empty() and ArmJoint.problems(model).is_empty():
 		var a := TubeBeam.analyse(model, mats, tip_mass_kg)
 		out["mode"] = {"resonance_hz": _n(float(a["resonance_hz"]), String(a["tier"])), "tier": String(a["tier"]), "root_fixity_guess": bool(a["root_fixity_guess"]),
@@ -132,7 +133,7 @@ static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float) 
 		for row in TubeBeam.strength(model, mats, arm_force_n):
 			rows.append({"where": row["where"], "stress_mpa": _n(float(row["stress_mpa"]), "derived"),
 				"safety_factor": _n(float(row["safety_factor"]), String(row["tier"])) if bool(row["strength_known"]) else {"value": null, "tier": "unknown"},
-				"rated": row["rated"], "rated_factor": _n(float(row["rated_factor"]), "yours") if String(row["rated"]) == "checked" else {"value": null, "tier": "unknown", "note": "not checked"}})
+				"rated": row["rated"], "rated_factor": _n(float(row["rated_factor"]), who) if String(row["rated"]) == "checked" else {"value": null, "tier": "unknown", "note": "not checked"}})
 		out["strength"] = {"basis": "tensile strength standing in for flexural (no source gives a tube's flexural strength)", "arm_force_n": _n(arm_force_n, "derived"), "rows": rows}
 	return out
 
