@@ -208,9 +208,12 @@ static func _ampacity(build: Build, reading: Dictionary) -> Array[BuildWarning]:
 		var segment_peak_a := peak_a * share
 		var burst_a := WireGauge.burst_a(int(segment["awg"]))
 		var over_continuous := segment_a > rating_a
-		if not over_continuous and segment_peak_a <= burst_a:
+		# The burst limit is the main lead's alone. It is adiabatic, so it is harshest on the thinnest wire, and a
+		# motor lead is short, thin and in the prop wash: it would call ordinary, working leads too thin.
+		var burst_applies := String(segment["id"]) == "main_lead"
+		if not over_continuous and not (burst_applies and segment_peak_a > burst_a):
 			continue
-		var clears := gauge_that_clears(segment_a, segment_peak_a)
+		var clears := gauge_that_clears(segment_a, segment_peak_a if burst_applies else 0.0)
 		# A draw past the thickest wire the picker lists. Naming no gauge is the honest answer —
 		# the fix is a second pack lead or a different aircraft, not a gauge. (A typed heavier gauge,
 		# 0 AWG and below, still gets its own rating from WireGauge.)
@@ -218,9 +221,10 @@ static func _ampacity(build: Build, reading: Dictionary) -> Array[BuildWarning]:
 			if clears == 0 else "%d AWG clears it" % clears
 		var message := ""
 		if over_continuous:
-			message = "%s is %d AWG, rated %.1f A, and carries %.1f A of this build's %.0f A sustained draw — %s. It sees %.1f A on a full-throttle punch, against an estimated %.0f A it can take for %.0f s. Wire over its rating gets hot and sags voltage; it does not refuse to conduct." % [
+			var punch := ", against an estimated %.0f A it can take for %.0f s" % [burst_a, WireGauge.BURST_S] if burst_applies else ""
+			message = "%s is %d AWG, rated %.1f A, and carries %.1f A of this build's %.0f A sustained draw — %s. It sees %.1f A on a full-throttle punch%s. Wire over its rating gets hot and sags voltage; it does not refuse to conduct." % [
 				segment["label"], int(segment["awg"]), rating_a, segment_a, sustained_a, remedy,
-				segment_peak_a, burst_a, WireGauge.BURST_S]
+				segment_peak_a, punch]
 		else:
 			message = "%s is %d AWG and carries %.1f A at full throttle; it is good for an estimated %.1f A for %.0f s before its silicone reaches %.0f C — %s. Cruising at %.1f A it is inside its %.1f A continuous rating." % [
 				segment["label"], int(segment["awg"]), segment_peak_a, burst_a, WireGauge.BURST_S,

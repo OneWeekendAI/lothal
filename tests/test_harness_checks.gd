@@ -50,7 +50,7 @@ static func run() -> Array:
 	results.append(_test_field_losses_add_to_the_published_peak_draw())
 	results.append(_test_wire_main_lead_too_thin_for_a_punch_warns())
 	results.append(_test_wire_main_lead_that_takes_the_punch_is_silent())
-	results.append(_test_wire_motor_lead_too_thin_for_a_punch_warns())
+	results.append(_test_wire_motor_lead_has_no_burst_limit())
 	results.append(_test_wire_named_gauge_silences_it())
 	results.append(_test_wire_burst_limit_is_iec_60949())
 	results.append(_test_wire_x6_lead_carries_a_sixth())
@@ -621,9 +621,9 @@ static func _test_wire_main_lead_that_takes_the_punch_is_silent() -> TestResult:
 	return _wr("the stock 14 AWG main lead on a 5-inch is silent", w == null, w)
 
 
-static func _test_wire_motor_lead_too_thin_for_a_punch_warns() -> TestResult:
+static func _test_wire_motor_lead_has_no_burst_limit() -> TestResult:
 	var w := _wire(_class_build("five_inch", Harness.MOTOR_LEAD_AWG, 24), "motor_lead")
-	return _wr("24 AWG motor leads on a 5-inch warn for the punch", w != null and w.message.contains("Each motor lead is 24 AWG"), w)
+	return _wr("24 AWG motor leads on a 5-inch, inside their continuous rating, are silent about the punch", w == null, w)
 
 
 static func _test_wire_named_gauge_silences_it() -> TestResult:
