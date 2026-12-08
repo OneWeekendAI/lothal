@@ -651,7 +651,15 @@ static func _check_g(c: Dictionary, catalog: PartsCatalog) -> TestResult:
 	model.rebuild(b, String(c["model_class"]), catalog)
 	var ok := false
 	var detail := ""
-	if g.standard_quad:
+	if TubeBeam.applies(b.frame) and not PartsCatalog.is_custom(String(b.frame["part_id"])):
+		# A built-in tube frame (F5) is drawn by ClassModel: its own tubes, motors and props in the class model.
+		var gen := model.find_child(ClassModel.GEN_NAME, true, false) as FrameModel
+		var drawn_motors := model.find_children("motor_*", "MeshInstance3D", true, false).size()
+		var drawn_props := model.find_children("prop_*", "MeshInstance3D", true, false).size()
+		var want := g.count * g.levels_per_position
+		ok = gen != null and not model.uses_glb and drawn_motors == want and drawn_props == want and gen.arm_tips.size() == g.count
+		detail = "motors %d props %d of %d" % [drawn_motors, drawn_props, want]
+	elif g.standard_quad:
 		# A standard quad keeps its class GLB.
 		ok = model.uses_glb and model.fallback == null and model.get_child_count() > 0
 		detail = "uses_glb %s children %d" % [model.uses_glb, model.get_child_count()]

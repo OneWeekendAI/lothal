@@ -330,7 +330,10 @@ static func _frame_mode_range() -> Array:
 	_fresh("range")
 	var catalog := PartsCatalog.load_default()
 	for id in ["heavy_lift_x4", "heavy_lift_x8"]:
-		var b := DroneClass.starting_project(id, "r").to_build(catalog)
+		# On the class's plate-arm frame: its tube arms (F5) have a real mode.
+		var project := DroneClass.starting_project(id, "r")
+		project.parts["frame"] = String(DroneClass.by_id(id)["plate_frame"])
+		var b := project.to_build(catalog)
 		var ids := _ids_of(b)
 		r.append(TestResult.new("%s (600 mm arm): says outside model range, shows no first-mode frequency" % id,
 			ids.has("frame_resonance_range") and not ids.has("frame_resonance") and not ids.has("hover_on_resonance"), str(ids)))
