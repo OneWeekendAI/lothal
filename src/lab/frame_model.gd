@@ -672,9 +672,14 @@ static func drawn_gap_m(frame: Dictionary, plate_gap_m: float, arm_m: float) -> 
 	for j in ArmJoint.joints_of(tube):
 		if String(j["kind"]) != ArmJoint.KIND_RIGID:
 			var r := _joint_radius_m(tube, j)
+			var len_m := _joint_length_m(r)
 			var station := float(j["station_mm"]) * 1.0e-3
-			if ArmSection.root_m(tube, arm_m) + station - (0.5 * _joint_length_m(r) if station > 0.0 else 0.0) < hub_r:
-				half = maxf(half, r * 1.6 if String(j["kind"]) == ArmJoint.KIND_FOLD else r)
+			var sleeve := ArmSection.root_m(tube, arm_m) + station - (0.5 * len_m if station > 0.0 else 0.0)
+			if sleeve < hub_r:
+				half = maxf(half, r)
+			# The fold's pin is taller than its sleeve, and stands at its middle.
+			if String(j["kind"]) == ArmJoint.KIND_FOLD and sleeve + 0.5 * len_m - 0.35 * r < hub_r:
+				half = maxf(half, 1.6 * r)
 	return maxf(plate_gap_m if plate_gap_m >= 0.0 else default_plate_gap_m(frame), 2.0 * half + thickness)
 
 

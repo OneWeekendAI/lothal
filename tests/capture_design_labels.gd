@@ -27,23 +27,36 @@ func _init() -> void:
 	ds.update_callouts()
 	await _wait(5)
 	_save(out + "_callouts.png")
-	for nm in ["M6", "FL"]:
-		var box := ds.picks.box_of("part/prop/" + nm)
+	# A generated frame (tube arms, custom classes) names its motors M1.., a class model by corner.
+	var hover := ""
+	for nm in ["M6", "FL", "M4", "M1"]:
+		var box := ds.picks.box_of("part/motor/" + nm)
 		if box.size != Vector3.ZERO:
-			var ndc := ds.rig.project(ds.picks.box_of("part/motor/" + nm).get_center())
-			ds.hover_at(ndc, PickerPlace.to_px(ndc, ds.size))
+			var ndc := ds.rig.project(box.get_center())
+			hover = ds.hover_at(ndc, PickerPlace.to_px(ndc, ds.size))
+			if hover != "":
+				break
+	print("HOVER %s: %s" % [which, hover if hover != "" else "NOTHING UNDER THE POINTER"])
 	ds.note_input()
 	await _wait(3)
 	_save(out + "_hover.png")
 	ds.hover_at(Vector2(5, 5))
 	# Double-click the first place on an arm, out from the middle towards a motor.
-	for nm in ["M3", "BR"]:
+	var closed := ""
+	for nm in ["M3", "BR", "M1", "M2"]:
 		var tip := ds.picks.box_of("part/motor/" + nm)
+		var arm := ds.picks.box_of("frame/arm/" + nm)
+		var y := arm.get_center().y if arm.size != Vector3.ZERO else tip.position.y
 		for k in (range(30, 85, 2) if tip.size != Vector3.ZERO else []):
-			var ndc := ds.rig.project(Vector3(tip.get_center().x * k / 100.0, tip.position.y, tip.get_center().z * k / 100.0))
-			if String(ds.pick(ndc).get("address", "")).begins_with("frame/arm"):
+			var ndc := ds.rig.project(Vector3(tip.get_center().x * k / 100.0, y, tip.get_center().z * k / 100.0))
+			var under := String(ds.pick(ndc).get("address", ""))
+			if under.begins_with("frame/arm"):
 				ds.frame_at(ndc)
+				closed = under
 				break
+		if closed != "":
+			break
+	print("CLOSE-UP %s: %s" % [which, closed if closed != "" else "NO ARM FOUND"])
 	await _wait(90)
 	_save(out + "_arm_closeup.png")
 	var bg := ColorRect.new()
