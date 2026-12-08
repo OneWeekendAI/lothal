@@ -406,10 +406,10 @@ static func _reference_build_matches_the_documented_table(_catalog: PartsCatalog
 		b.all_up_weight_g() >= 500.0 - 50.0 and b.all_up_weight_g() <= 650.0
 			and b.thrust_to_weight() >= 7.0 and b.thrust_to_weight() <= 12.0
 			and b.hover_throttle() >= 0.25 and b.hover_throttle() <= 0.40
-			and b.top_speed_kmh() >= 100.0 and b.top_speed_kmh() <= 130.0,
+			and b.drag_cal_speed_kmh() >= 100.0 and b.drag_cal_speed_kmh() <= 130.0,
 		"%.0f g, %.1f:1, %.1f%% hover, %.0f km/h" % [
 			b.all_up_weight_g(), b.thrust_to_weight(), b.hover_throttle() * 100.0,
-			b.top_speed_kmh()]
+			b.drag_cal_speed_kmh()]
 	))
 	# The flight-time band is the one claim the prop chapter's model does not meet (9.1 min vs 4-6):
 	# kept at its real edges and recorded as a known gap, never widened. MOTOR_REBASELINE.md.

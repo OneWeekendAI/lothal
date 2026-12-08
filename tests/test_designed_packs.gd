@@ -98,11 +98,12 @@ static func _migration() -> Array:
 ## bucket (min near 10-12 m/s), so every freestyle-profile pack flies longer (4S 1500 7.73 -> 9.03 min, +17 %; +4 to +27 % across the
 ## shelf, Li-ion least), and the body Cd*A recalibration (body + rotor drag reproduce the 108.2 km/h calibration) moves top speed by
 ## under 1.5 %. AUW, T:W, hover throttle, R and mass are unchanged to 1e-9: hover physics did not move.
+## Top speed RE-PINNED at F10 (2026-12-09): full throttle with the lean free. No other column moved.
 const V1_GOLDEN := {
 	"custom_shed_4s_1300": [477.480708465516, 8.64188216420273, 0.31956843668757,
-		8.18543948376607, 104.64419087627809, 0.0113, 155.0],
+		8.18543948376607, 138.328283040226, 0.0113, 155.0],
 	"custom_long_range_6s": [944.980708465516, 8.61511446938397, 0.34437748810877,
-		16.17967084338341, 149.63064746494766, 0.2345, 612.5],
+		16.17967084338341, 118.243610233068, 0.2345, 612.5],
 	"custom_whoop_1s": [327.030708465516, 0.91282443245776, 1.0,
 		0.0, 0.0, 0.0721, 9.5],   # top speed 46.9 -> 0.0 at SR1.3 (T:W 0.91 cannot hover; see test_preset_pack_pin.gd)
 }

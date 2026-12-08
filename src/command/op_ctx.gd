@@ -175,7 +175,7 @@ static func results_of(b: Build, flight: Dictionary) -> Dictionary:
 		"auw_g": b.all_up_weight_g(), "thrust_to_weight": b.thrust_to_weight(),
 		"reachable_thrust_to_weight": b.reachable_thrust_to_weight(), "can_hover": b.can_hover(),
 		"hover_throttle": b.hover_throttle(), "flight_time_min": b.flight_time_min(),
-		"top_speed_kmh": b.top_speed_kmh(), "motor_count": b.motor_count(),
+		"top_speed_kmh": b.top_speed_kmh(), "top_speed_basis": b.top_speed_basis(), "motor_count": b.motor_count(),
 		"warnings": views, "hud_lines": Array(hud["lines"]), "hud_serious": hud["serious"],
 	}
 

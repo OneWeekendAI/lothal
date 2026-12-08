@@ -434,10 +434,10 @@ const FRAME_PLATE_TO_ARM_RATIO := 1.364   # 110 mm arm -> 150 mm plate
 const FRAME_BODY_HEIGHT_M := 0.010
 
 ## Drag area (Cd*A) of the reference 5" build, scaled by frame size. Calibrated so the
-## reference build's top speed lands inside physics.md §8's real-world 100-130 km/h band;
+## reference build's speed at DRAG_CAL_LEAN_DEG lands inside physics.md §8's real-world 100-130 km/h band;
 ## the previous hard-coded lumped coefficient capped it at ~56 km/h.
 ## B1 (2026-11-17): recalibrated from 0.009 (which assumed a 45 degree lean and no rotor drag) so that body drag PLUS the
-## rotors H-force (RotorHForce: BET profile + induced + blade flapping) hold 108.2 km/h at TOP_SPEED_LEAN_DEG = 62. There the rotors carry
+## rotors H-force (RotorHForce: BET profile + induced + blade flapping) hold 108.2 km/h at DRAG_CAL_LEAN_DEG = 62. There the rotors carry
 ## 3.71 N of in-plane H-force (1.74 N of it horizontal) of 4.97 N total horizontal drag (0.005185 before flapping, with an
 ## rpm solve that under-read the unloaded rotor at speed). The sim, flown to terminal speed at 62 deg, agrees (r17).
 ## Reproduce with tools/b1_drag_cal.gd.
@@ -452,31 +452,13 @@ const DRAG_MIN_BODY_M := 0.040
 const DRAG_ARM_WIDTH_M := 0.016
 const DRAG_TOP_CD_RATIO := 1.1
 
-## Top speed is quoted at a sustained lean of TOP_SPEED_LEAN_DEG, the lean a speed run actually sits at.
-##
-## B1 (2026-11-17): 62 degrees, a LABELLED ESTIMATE. 5" speed runs are flown at 60-70 degrees of lean (onboard
-## footage and the Betaflight angle limits racers set; no measured source in this repo), and 45 was too shallow:
-## at 45 degrees the whole calibrated drag at 108.2 km/h is only W tan 45 = 3.5 N, less than the rotors' own
-## in-plane drag under the old tuned law. The body Cd*A (REFERENCE_DRAG_AREA_M2) is calibrated at THIS lean,
-## together with the rotors' BET H-force (RotorHForce), to the same 108.2 km/h.
-##
-## History, kept because it records why the lean is a pilot's number and not a computed one:
-## This constant's ORIGINAL justification has expired and is worth recording, because the obvious
-## reading of the new physics is the wrong one. It used to say that the geometric maximum lean was
-## about 85 degrees and that a model with no prop unloading would badly over-predict there — the
-## implication being that once unloading existed the lean could be computed rather than assumed.
-##
-## It can be, and it was, and the answer is 66.6 degrees at 163 km/h for the reference build
-## (2026-08-14): full throttle, lean free, limited by the airspeed at which the prop can no longer
-## make the thrust that lean needs. That is ABOVE physics.md §8's 100-130 km/h band, while the
-## fixed 45 degrees gives 107 km/h inside it.
-##
-## So 45 degrees was never standing in for missing propeller physics. It is a statement about what a
-## PILOT holds, which is a different kind of claim and one the propeller model has nothing to say
-## about. It stays. What the model adds is a ceiling it can now be checked against, and an honest
-## thrust cap below.
-const TOP_SPEED_LEAN_DEG := 62.0
-const TOP_SPEED_LEAN_RAD := TOP_SPEED_LEAN_DEG * PI / 180.0
+## The lean REFERENCE_DRAG_AREA_M2 is calibrated at: the reference 5" held at 62 degrees settles at 108.2 km/h
+## (`drag_cal_speed_kmh`). An ESTIMATE of the lean a fast FPV run sits at. It anchors the drag and nothing else: until F10
+## (2026-12-09) the quoted top speed was capped at it, so the horizontal force was W tan 62 and weight bought speed.
+const DRAG_CAL_LEAN_DEG := 62.0
+const DRAG_CAL_LEAN_RAD := DRAG_CAL_LEAN_DEG * PI / 180.0
+## Where `top_speed_point` gives up looking (m/s). Nothing in the catalogue comes near it.
+const TOP_SPEED_SEARCH_MPS := 150.0
 
 ## Passed as `open_circuit_v` to mean "at the pack's NOMINAL voltage" — the datum every figure on
 ## the stats panel is quoted at, and the one the 11.7:1 and 29% oracles are defined at
@@ -658,6 +640,8 @@ var mass_properties: MassProperties
 ## Rust-side cache key alone cannot save.
 var _forward_ratios: BemtRatios = null
 var _h_coeffs_cache: Array = []
+## The last `top_speed_point` and what it was solved from: [key, point]. The readouts, tooltip and warnings all ask.
+var _top_speed_cache: Array = []
 
 ## SR1 (PUBLISHED, editable field): fraction of thrust the REAR rotors of an X quadcopter lose to the
 ## front rotors' wake in forward flight, 0.11 at 5-15 m/s and negligible in hover and at 25 m/s
@@ -1136,6 +1120,7 @@ func _recompute() -> void:
 	# what changed — a stale surface is what §4.0's third bullet warns against.
 	_forward_ratios = null
 	_h_coeffs_cache = []
+	_top_speed_cache = []
 
 	# --- Thrust coefficient, fit from the manufacturer table, then moved to this prop ---
 	# physics.md §4 is explicit that C_T must be fit from published thrust tables rather
@@ -3232,7 +3217,8 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 ## B1: the rotors' own in-plane H-force (RotorHForce, blade-element theory) enters the same balance. It acts in the
 ## rotor plane against the edgewise airspeed v cos(lean), so it adds h cos(lean) of horizontal drag and h sin(lean) of
 ## lift, and it depends on the thrust through the rpm and the inflow, so it rides the same fixed point. This is the
-## same law DroneCore flies, which is what keeps top_speed_kmh() and the flown terminal speed one number.
+## same law DroneCore flies, which is what keeps the analytic and the flown speeds one number. CONVERGES only to about 70 degrees
+## of lean; past that the fixed point oscillates, so top speed has its own solve (`top_speed_point`).
 func trim_lean(airspeed_mps: float, lift_n: float, side_on: bool = false) -> Dictionary:
 	var az := drag_axes.x if side_on else drag_axes.z
 	var ay := drag_axes.y
@@ -3440,44 +3426,155 @@ func remaining_flight_time_min(pack: BatteryModel) -> float:
 	return (usable_mah / (average_current_a * 1000.0)) * 60.0
 
 
-## Terminal speed at the reference lean: horizontal thrust balances aerodynamic drag.
-##
-## The thrust ceiling is evaluated AT THE SPEED BEING SOLVED FOR, which is why this bisects rather
-## than evaluating one expression. A leaned rotor at speed has the freestream partly along its own
-## axis and makes less thrust than the same rotor on a stand, so "can this aircraft hold 45 degrees
-## at 40 m/s" is a question about 40 m/s and not about a bench.
-##
-## For the reference build this changes NOTHING — 107 km/h before and after — because at a fixed 45
-## degrees the thrust required is weight over cos(45), 6.9 N against 34 N still available. That is
-## the honest result and it is worth saying plainly rather than implying the correction earned its
-## place here. It earns it on builds the reference build cannot exercise: a heavy or low-TWR
-## aircraft, or a high-pitch prop whose thrust runs out early, is where the cap actually binds, and
-## for those the previous figure was an over-estimate.
-func top_speed_kmh() -> float:
+## The calibration's own speed: the fastest level flight at a lean of DRAG_CAL_LEAN_DEG or less. What
+## REFERENCE_DRAG_AREA_M2 is fitted to (108.2 km/h on the reference 5"), and a brisk cruise the mission planner and the
+## prop-unloading check lean on. NOT the top speed: see `top_speed_kmh`.
+func drag_cal_speed_kmh() -> float:
 	if not absent.is_empty():
 		return 0.0
 	var weight := weight_n()
 	var max_rpm := max_rpm_at_nominal()
 	var ratios := forward_ratios()
 
-	# SR1.3: the lean-capped answer, which is an upper bound. At the 45 degree cap the top-area term
-	# cancels exactly (see trim_lean), so only the frontal Cd*A sets it: v = sqrt(W tan(cap) / front).
 	# An upper bound: the horizontal drag at any lean is at least the smaller of the top and frontal Cd*A terms.
-	var high := sqrt(weight * tan(TOP_SPEED_LEAN_RAD) / maxf(minf(drag_coefficient, minf(drag_axes.y, drag_axes.z)), 1e-9))
+	var high := sqrt(weight * tan(DRAG_CAL_LEAN_RAD) / maxf(minf(drag_coefficient, minf(drag_axes.y, drag_axes.z)), 1e-9))
 	var low := 0.0
 	for _i in 40:
 		var mid := (low + high) * 0.5
-		# The lean the aircraft actually settles at (directional drag, so the top area enters), and
-		# the thrust that lean needs, against what the rotors make at that lean and that speed.
 		var trim := trim_lean(mid, weight)
 		var lean: float = trim["lean_rad"]
 		var available_n := thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, max_rpm) \
 			* ratios.thrust_ratio(max_rpm, mid * sin(lean), mid * cos(lean))
-		if lean <= TOP_SPEED_LEAN_RAD and float(trim["thrust_n"]) <= available_n:
+		if lean <= DRAG_CAL_LEAN_RAD and float(trim["thrust_n"]) <= available_n:
 			low = mid
 		else:
 			high = mid
 	return low * 3.6
+
+
+## Top speed: the fastest LEVEL flight at full throttle, the lean free. Full throttle is the reachable rpm (the motor, pack
+## and ESC current limits) on a pack resting at NOMINAL volts and sagging under its load.
+func top_speed_kmh() -> float:
+	return float(top_speed_point()["speed_mps"]) * 3.6
+
+
+## The flight `top_speed_kmh` quotes: {speed_mps, lean_rad, rpm, thrust_ratio}; thrust_ratio is the share of their static
+## thrust the props still make there. All zero for a build that cannot fly level.
+##
+## At each speed full throttle holds height at one lean; the aircraft accelerates while that lean leaves forward force over,
+## and top speed is where it stops. `rpm` is for a caller that knows the flown rpm (a test against the sim).
+func top_speed_point(rpm: float = -1.0) -> Dictionary:
+	var none := {"speed_mps": 0.0, "lean_rad": 0.0, "rpm": 0.0, "thrust_ratio": 0.0}
+	if not absent.is_empty():
+		return none
+	if rpm < 0.0:
+		var peak := peak_thrust()
+		if float(peak["thrust_n"]) <= weight_n():
+			return none   # it cannot hover, so it never gets to a speed
+		rpm = rpm_at_throttle(peak["throttle"])
+	if rpm <= 0.0:
+		return none
+	var key := [rpm, weight_n(), drag_axes, k_t, air.kgm3()]
+	if not _top_speed_cache.is_empty() and _top_speed_cache[0] == key:
+		return _top_speed_cache[1].duplicate()
+	var ctx := _flat_out_context(rpm)
+	# Up in steps to the first speed that cannot be held, then bisected: past it the balance may cross again.
+	var low := 0.0
+	var high := 0.0
+	while high < TOP_SPEED_SEARCH_MPS:
+		high += 4.0
+		if not _accelerates_at(high, ctx):
+			break
+		low = high
+	for _i in 30:
+		var mid := (low + high) * 0.5
+		if _accelerates_at(mid, ctx):
+			low = mid
+		else:
+			high = mid
+	if low <= 1e-6:
+		return none
+	var lean := _level_lean(low, ctx)
+	var point := {"speed_mps": low, "lean_rad": lean, "rpm": rpm, "thrust_ratio": _flat_out_forces(low, lean, ctx).z}
+	_top_speed_cache = [key, point]
+	return point.duplicate()
+
+
+## What `_flat_out_forces` reads that neither the speed nor the lean moves.
+func _flat_out_context(rpm: float) -> Dictionary:
+	var g := _prop_geometry(propeller)
+	var r: float = g.diameter_m * 0.5
+	if _h_coeffs_cache.is_empty():
+		_h_coeffs_cache = [rotor_h_coeffs()]
+	return {"rpm": rpm, "omega": rpm * TAU / 60.0, "static_n": PropellerModel.thrust_n(k_t, rpm), "coeffs": _h_coeffs_cache[0],
+		"n": thrust_rotor_equivalents(), "r": r, "th75": RotorHForce.theta_75(r, g.pitch_m, blade_twist()), "rho": air.kgm3(),
+		"weight_n": weight_n(), "ratios": forward_ratios()}
+
+
+func _accelerates_at(speed_mps: float, ctx: Dictionary) -> bool:
+	var lean := _level_lean(speed_mps, ctx)
+	return lean >= 0.0 and _flat_out_forces(speed_mps, lean, ctx).y > 0.0
+
+
+## The lean at which full throttle just holds height at this speed, or -1 when it cannot even level.
+func _level_lean(speed_mps: float, ctx: Dictionary) -> float:
+	if _flat_out_forces(speed_mps, 0.0, ctx).x < 0.0:
+		return -1.0
+	var low := 0.0
+	var high := PI * 0.5
+	for _i in 30:
+		var mid := (low + high) * 0.5
+		if _flat_out_forces(speed_mps, mid, ctx).x >= 0.0:
+			low = mid
+		else:
+			high = mid
+	return low
+
+
+## Net force on the aircraft at a fixed rpm, as (up N, forward N, the props' share of their static thrust). The laws are `trim_lean`'s (directional drag,
+## rotor H-force) with the rotor read in its tip-path plane, as the sim reads it.
+func _flat_out_forces(speed_mps: float, lean_rad: float, ctx: Dictionary) -> Vector3:
+	var coeffs: Vector2 = ctx["coeffs"]
+	var ratios: BemtRatios = ctx["ratios"]
+	var n: float = ctx["n"]
+	var r: float = ctx["r"]
+	var th75: float = ctx["th75"]
+	var rpm: float = ctx["rpm"]
+	var omega: float = ctx["omega"]
+	var static_n: float = ctx["static_n"]
+	var s := sin(lean_rad)
+	var c := cos(lean_rad)
+	var v_ax := speed_mps * s
+	var v_e := speed_mps * c
+	var a1 := 0.0
+	var h := 0.0
+	var ratio := 1.0
+	for _p in 4:
+		var flow := RotorHForce.tpp_flow(v_ax, v_e, a1) if a1 != 0.0 else Vector2(v_ax, v_e)
+		ratio = ratios.thrust_ratio(rpm, flow.x, flow.y)
+		var per := static_n * ratio
+		if coeffs == Vector2.ZERO or speed_mps <= 0.0:
+			break
+		if per <= 0.0:
+			h = n * RotorHForce.per_mps(coeffs, omega, v_ax) * v_e
+			break
+		var inflow := RotorHForce.inflow_mps(per, v_ax, v_e, ctx["rho"], r)
+		var flap := RotorHForce.flap_per_mps(per, omega, r, inflow, v_e, th75)
+		a1 = flap * v_e / per
+		h = n * (RotorHForce.per_mps(coeffs, omega, inflow) + flap) * v_e
+	var thrust := n * static_n * ratio
+	var v2 := speed_mps * speed_mps
+	return Vector3(thrust * c + h * s - v2 * (drag_axes.y - drag_axes.z) * s * c - float(ctx["weight_n"]),
+		thrust * s - h * c - v2 * (drag_axes.y * s * s + drag_axes.z * c * c), ratio)
+
+
+## One line saying what the top speed assumes, for a tooltip or a client.
+func top_speed_basis() -> String:
+	var top := top_speed_point()
+	if float(top["speed_mps"]) <= 0.0:
+		return ""
+	return "Level, full throttle at %.0f° lean, pack at nominal %.1f V (est.)" % [
+		rad_to_deg(float(top["lean_rad"])), float(battery["specs"]["nominal_v"])]
 
 
 # ---------------------------------------------------------------------------
@@ -3940,16 +4037,20 @@ func _prop_unloading() -> Array[BuildWarning]:
 	if not can_hover():
 		return out
 
+	# TRIGGERED at the calibration cruise, not at top speed: flat out every fast build has spent its props (that is what
+	# stops it), so there the line would fire on all of them. What it QUOTES is the top speed the panel shows.
+	var cal_mps := drag_cal_speed_kmh() / 3.6
+	var cal_lean: float = trim_lean(cal_mps, weight_n())["lean_rad"]
+	if forward_ratios().thrust_ratio(max_rpm_at_nominal(), cal_mps * sin(cal_lean), cal_mps * cos(cal_lean)) \
+			>= UNLOADING_WORTH_NAMING:
+		return out
 	var prop_geo := prop_geometry()
-	var top_mps := top_speed_kmh() / 3.6
-	# SR1.3: the lean the aircraft actually flies at its top speed (45 degrees only when lean-capped).
-	var top_lean: float = trim_lean(top_mps, weight_n())["lean_rad"]
-	var v_axial := top_mps * sin(top_lean)
-	var max_rpm := max_rpm_at_nominal()
-	var v_edge := top_mps * cos(top_lean)
-	var remaining := forward_ratios().thrust_ratio(max_rpm, v_axial, v_edge)
-
-	if remaining >= UNLOADING_WORTH_NAMING:
+	var top := top_speed_point()
+	var top_mps: float = top["speed_mps"]
+	var v_axial := top_mps * sin(float(top["lean_rad"]))
+	var max_rpm: float = top["rpm"]
+	var remaining: float = top["thrust_ratio"]
+	if top_mps <= 0.0 or remaining >= UNLOADING_WORTH_NAMING:
 		return out
 
 	out.append(BuildWarning.characteristic(&"prop_unloading",
@@ -3960,7 +4061,7 @@ func _prop_unloading() -> Array[BuildWarning]:
 		{"thrust_fraction_at_top_speed": remaining,
 			"advance_ratio": PropellerModel.advance_ratio(max_rpm, prop_geo.diameter_m, v_axial),
 			"j_zero": PropellerModel.j_zero(prop_geo.diameter_m, prop_geo.pitch_m),
-			"top_speed_kmh": top_speed_kmh()}))
+			"top_speed_kmh": top_mps * 3.6}))
 	return out
 
 

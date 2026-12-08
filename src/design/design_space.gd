@@ -357,6 +357,7 @@ func refresh() -> void:
 	for key in keys:
 		(value_labels[key] as Label).text = format_readout(key, r)
 		(gauges[key] as ReadoutGauge).set_value(r.get(key, null))
+	(gauges["top_speed_kmh"] as ReadoutGauge).tooltip_text = b.top_speed_basis() if b != null else ""
 	var fs := session.flight_state(_catalog)
 	if payload_panel != null:
 		payload_panel.refresh()
@@ -1509,6 +1510,8 @@ func _build_panel() -> void:
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var gauge := ReadoutGauge.new(String(row[0]))
+		if row[0] == "top_speed_kmh":
+			gauge.mouse_filter = Control.MOUSE_FILTER_PASS   # so its tooltip (what the figure assumes) can show
 		var val := Label.new()
 		val.name = String(row[0])
 		val.set_anchors_preset(Control.PRESET_FULL_RECT)

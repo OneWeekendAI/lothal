@@ -296,9 +296,9 @@ static func _flight_time_comes_from_the_profile(build: Build) -> Array:
 ## bind and the figure does not move. Asserting only this would be a test that cannot fail — which
 ## is exactly why the next one exists and why neither may be kept without the other.
 static func _top_speed_is_unchanged_for_the_reference_build(build: Build) -> TestResult:
-	var kmh := build.top_speed_kmh()
+	var kmh := build.drag_cal_speed_kmh()
 	return TestResult.new(
-		"top speed for the reference build is unmoved, and still inside the 100-130 km/h band",
+		"the reference build's drag-calibration speed is unmoved, and still inside the 100-130 km/h band",
 		absf(kmh - 108.2) < 1.0,
 		"%.1f km/h" % kmh
 	)
@@ -306,7 +306,7 @@ static func _top_speed_is_unchanged_for_the_reference_build(build: Build) -> Tes
 
 ## The other half, and the one with teeth.
 ##
-## TO MAKE THIS FAIL: evaluate top_speed_kmh()'s thrust ceiling at zero airspeed, as it was before.
+## TO MAKE THIS FAIL: evaluate drag_cal_speed_kmh()'s thrust ceiling at zero airspeed, as it was before.
 ## Measured: this check goes red at 79.4 km/h against a modelled 56.8, and the reference-build check
 ## above STAYS GREEN — one failure in a thousand. That is the trap made visible, and it is why
 ## neither of these two may be kept without the other.
@@ -326,9 +326,9 @@ static func _the_unloading_cap_binds_on_a_build_that_needs_it() -> TestResult:
 	var draggy := Build.from_ids(catalog, "frame_8in_cinelifter", "motor_2808_1300kv",
 		"prop_7x35x2", "battery_4s_1500")
 
-	var lean_horizontal_n := draggy.weight_n() * tan(Build.TOP_SPEED_LEAN_RAD)
+	var lean_horizontal_n := draggy.weight_n() * tan(Build.DRAG_CAL_LEAN_RAD)
 	var drag_only_mps := sqrt(lean_horizontal_n / draggy.drag_coefficient)
-	var modelled_mps := draggy.top_speed_kmh() / 3.6
+	var modelled_mps := draggy.drag_cal_speed_kmh() / 3.6
 
 	return TestResult.new(
 		"a build whose props run out before its drag does reports the LOWER top speed",
@@ -376,11 +376,11 @@ static func _the_builder_is_told_when_the_prop_is_the_limit(baseline: Build) -> 
 				and float(warned.values["thrust_fraction_at_top_speed"]) < Build.UNLOADING_WORTH_NAMING,
 			"7\" cinelifter on 2808 1300KVs with a 7x3.5x2: %s" % ("(no warning)" if warned == null else warned.message)),
 		TestResult.new(
-			"and the reference build, whose props have plenty left at its top speed, is not",
+			"and the reference build, whose props have plenty left at the calibration cruise, is not",
 			quiet,
 			"reference build carries no prop_unloading warning (props at %.0f%% of static thrust at %.0f km/h)" % [
 				baseline.forward_ratios().thrust_ratio(baseline.max_rpm_at_nominal(),
-					baseline.top_speed_kmh() / 3.6 * sin(Build.TOP_SPEED_LEAN_RAD),
-					baseline.top_speed_kmh() / 3.6 * cos(Build.TOP_SPEED_LEAN_RAD)) * 100.0,
-				baseline.top_speed_kmh()]),
+					baseline.drag_cal_speed_kmh() / 3.6 * sin(Build.DRAG_CAL_LEAN_RAD),
+					baseline.drag_cal_speed_kmh() / 3.6 * cos(Build.DRAG_CAL_LEAN_RAD)) * 100.0,
+				baseline.drag_cal_speed_kmh()]),
 	]

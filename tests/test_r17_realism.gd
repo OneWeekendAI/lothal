@@ -44,7 +44,7 @@ const BUCKET_SETTLE_S := 22.0
 const BUCKET_AVERAGE_S := 3.0
 const BUCKET_MU_BAND := Vector2(0.10, 0.25)
 const BUCKET_MIN_DIP := 0.05
-## B1 terminal-speed flight: the sim must settle within the 2 percent the drag calibration is quoted to (Build.top_speed_kmh
+## B1 terminal-speed flight: the sim must settle within the 2 percent the drag calibration is quoted to (Build.drag_cal_speed_kmh
 ## and the flown balance use the same H-force law; the residue is the rear-rotor wake loss and the pack sag in the sim).
 const TOP_SPEED_TOLERANCE := 0.02
 const TOP_SPEED_FLIGHT_S := 25.0
@@ -417,12 +417,12 @@ static func run() -> Array:
 	r.append(TestResult.new("R17 held still in a 3 m/s side wind the accelerometer reads the same -mu*airspeed (%.3f /s): wind acts through rotor drag" % mu_wind_want,
 		absf(mu_wind - mu_wind_want) < MU_TOLERANCE * mu_wind_want, "air x %.2f m/s, mu %.3f /s (sf %s)" % [air_x, mu_wind, held["sf"]]))
 
-	# --- flown to terminal speed at the calibration lean, the sim agrees with Build.top_speed_kmh (B1) ---
-	# Mutations: Build.TOP_SPEED_LEAN_DEG held at 45 for the flight (lean_deg arg) -> 77 km/h, fails; the rotor H-force
+	# --- flown to terminal speed at the calibration lean, the sim agrees with Build.drag_cal_speed_kmh (B1) ---
+	# Mutations: Build.DRAG_CAL_LEAN_DEG held at 45 for the flight (lean_deg arg) -> 77 km/h, fails; the rotor H-force
 	# replaced by the old K law (2.5 T v / (Omega R)) -> 152 km/h, fails.
-	var flown := fly_terminal_kmh(Build.TOP_SPEED_LEAN_DEG)
-	var analytic := ReferenceBuild.build().top_speed_kmh()
-	r.append(TestResult.new("R17 the sim flown level at a %.0f deg lean settles within %.0f percent of Build.top_speed_kmh (%.1f km/h)" % [Build.TOP_SPEED_LEAN_DEG, 100.0 * TOP_SPEED_TOLERANCE, analytic],
+	var flown := fly_terminal_kmh(Build.DRAG_CAL_LEAN_DEG)
+	var analytic := ReferenceBuild.build().drag_cal_speed_kmh()
+	r.append(TestResult.new("R17 the sim flown level at a %.0f deg lean settles within %.0f percent of Build.drag_cal_speed_kmh (%.1f km/h)" % [Build.DRAG_CAL_LEAN_DEG, 100.0 * TOP_SPEED_TOLERANCE, analytic],
 		absf(flown - analytic) < TOP_SPEED_TOLERANCE * analytic, "flown %.2f km/h" % flown))
 
 	# --- the forward-flight power bucket (B1): flown, level, power dips below hover and climbs again --------

@@ -124,6 +124,8 @@ func render(part: Dictionary, build: Build) -> void:
 		_stat_values["time"].text = "—"
 		_stat_values["current"].text = "—"
 	_stat_values["speed"].text = "%.0f km/h" % build.top_speed_kmh()
+	_stat_values["speed"].tooltip_text = build.top_speed_basis()
+	_stat_values["speed"].mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Warn, never block (parts.md). A 3" frame under a 7" prop is a legitimate thing to look at;
 	# the consequence is the lesson, and the choice stays selectable.
