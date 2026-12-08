@@ -335,6 +335,13 @@ func add_slot(slot: String, part_id: String) -> void:
 	_changed()
 
 
+## Fills several slots at once (PartEdit.many), as one undo step.
+func set_slots(parts: Dictionary) -> void:
+	_push_undo()
+	selection.merge(parts, true)
+	_changed()
+
+
 ## Removes whatever is drawn on a mount address ("part/battery", "part/motor/FL").
 func remove_at(address: String) -> Dictionary:
 	var category := PartSnap.category_at(address)

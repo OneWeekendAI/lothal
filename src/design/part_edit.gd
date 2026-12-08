@@ -108,6 +108,25 @@ static func add(session: DesignSession, catalog: PartsCatalog, category: String,
 	return _finish(session, catalog, slot, part_id, "", judged.get("_entries", null))
 
 
+## Several swaps / adds ({slot, part_id} each, all to different slots) as ONE undo step and one change. Refused whole,
+## nothing touched, when any of them would be.
+static func many(session: DesignSession, catalog: PartsCatalog, edits: Array) -> Dictionary:
+	var parts := {}
+	var trial := DesignSession.from_selection(session, "frame", String(session.selection["frame"]))
+	var judged := {}
+	for e in edits:
+		var slot := String(e["slot"])
+		if slot == "frame":
+			return _refuse("The frame is swapped on its own.", slot)
+		judged = PartSwap.judge(trial, catalog, slot, String(e["part_id"]), false)
+		if not judged["ok"]:
+			return _refuse(String(judged["reason"]), slot)
+		trial.selection[slot] = String(e["part_id"])
+		parts[slot] = String(e["part_id"])
+	session.set_slots(parts)
+	return _finish(session, catalog, String(edits[0]["slot"]), String(edits[0]["part_id"]), "", judged.get("_entries", null))
+
+
 ## Takes the slot's part off: an extra instance is deleted, a primary is set to "" (a REQUIRED one too: the drone
 ## still builds and says "cannot fly"). The frame is refused with its reason.
 static func remove(session: DesignSession, catalog: PartsCatalog, slot: String) -> Dictionary:
