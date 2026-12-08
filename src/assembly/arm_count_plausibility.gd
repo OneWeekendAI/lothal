@@ -41,7 +41,7 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 	# torque zero; the two left are the diagonal pair and share a spin direction, so their yaw reaction torque
 	# cannot be cancelled and the craft spins. No controlled level flight, however much thrust is left.
 	var plain_quad: bool = g.standard_quad and g.levels_per_position == 1
-	for row in motor_out_rows(build):
+	for row in _merged(motor_out_rows(build), g.levels_per_position):
 		var name: String = row["name"]
 		if plain_quad:
 			# Characteristic, not limiting: every standard quad says this about all four motors, so it is what a
@@ -57,7 +57,26 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 	return out
 
 
-## One row per motor (a coaxial pair lists "<arm> upper" and "<arm> lower"): {name, holds, percent (max level thrust over weight x 100), yaw_holds}.
+## One row per arm where a coaxial pair says the same whichever of its rotors is lost ("M1 upper or lower"), so an X8
+## has four lines and not eight; the rows as they come otherwise.
+static func _merged(rows: Array, levels: int) -> Array:
+	if levels != 2:
+		return rows
+	var out: Array = []
+	for k in range(0, rows.size(), 2):
+		var a: Dictionary = rows[k]
+		var b: Dictionary = rows[k + 1]
+		if a["holds"] == b["holds"] and a["yaw_holds"] == b["yaw_holds"] and int(a["percent"]) == int(b["percent"]):
+			var both := a.duplicate()
+			both["name"] = "%s or lower" % a["name"]
+			out.append(both)
+		else:
+			out.append_array([a, b])
+	return out
+
+
+## One row per motor (a coaxial pair lists "<arm> upper" and "<arm> lower"): {name, holds, percent (max level thrust over weight x 100), yaw_holds,
+## yaw_percent (the same holding heading too)}.
 static func motor_out_rows(build: Build) -> Array:
 	var g := build.geometry
 	var rows: Array = []
@@ -95,14 +114,16 @@ static func motor_out_rows(build: Build) -> Array:
 					if not (j == i and lvl == 1):
 						# With its upper out, the lower rotor is in clean air and gives its full thrust.
 						var share: float = 1.0 if j == i else lower_share
-						thr.append([b[0], b[1], unit_n * share, -float(b[2])])
+						# A lower in the wake loses thrust, not torque (as the sim flies it): more torque per newton.
+						thr.append([b[0], b[1], unit_n * share, -float(b[2]) / share])
 			var level := max_thrust(thr, false)
 			var heading := max_thrust(thr, true)
 			var label := String(g.names[i])
 			if g.levels_per_position > 1:
 				label += " upper" if lvl == 0 else " lower"
 			rows.append({"name": label, "holds": level >= weight * (1.0 - HOLD_EPS),
-				"percent": level / weight * 100.0, "yaw_holds": heading >= weight * (1.0 - HOLD_EPS)})
+				"percent": level / weight * 100.0, "yaw_holds": heading >= weight * (1.0 - HOLD_EPS),
+				"yaw_percent": heading / weight * 100.0})
 	return rows
 
 

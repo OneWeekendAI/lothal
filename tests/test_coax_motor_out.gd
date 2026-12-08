@@ -24,7 +24,7 @@ static func run() -> Array:
 			_yaw_upper_out, _yaw_lower_out, _yaw_both_out, _yaw_authored_spin,
 			_current_upper_out, _current_lower_out, _current_both_out, _rpm_upper_out, _rpm_lower_out,
 			_hover_upper_out, _hover_lower_out, _hover_both_out, _mixer_drops_it, _restart,
-			_sim_result, _sim_refuses_unknown, _row_names, _row_survivor_share, _scene_panel_motor,
+			_sim_result, _sim_refuses_unknown, _row_names, _row_survivor_share, _row_heading, _warning_lines, _scene_panel_motor,
 			_healthy_x8, _healthy_quad]:
 		out.append(check.call())
 	return out
@@ -264,6 +264,30 @@ static func _row_survivor_share() -> TestResult:
 	var row: Dictionary = ArmCountPlausibility.motor_out_rows(_b)[0]
 	var want := float(_b.peak_thrust()["thrust_n"]) / _b.weight_n() * 100.0 * 5.5 / 7.0
 	return _t("M1 upper out: the warning's margin gives the lower its clean thrust", absf(float(row["percent"]) - want) < 0.005 * want, "%.1f vs %.1f" % [row["percent"], want])
+
+
+## Holding heading too, by hand (clean rotors; a lower in the wake gives 0.75 thrust but a whole rotor's torque).
+## M1 upper lost: M1's lower (1) against M4's upper (1) cancel, the M2-M3 diagonal is whole: 5.5 still.
+## M1 lower lost: M1's upper (+1) needs -1; M4 gives 1 of thrust as 0.75 lower (-1) and 0.25 upper (+0.25), so M2 and M3
+## shed 0.25 of lower torque, 0.1875 of thrust: 5.3125.
+static func _row_heading() -> TestResult:
+	var rows := ArmCountPlausibility.motor_out_rows(_b)
+	var unit := float(_b.peak_thrust()["thrust_n"]) / _b.weight_n() * 100.0 / 7.0
+	var got := [float(rows[0].get("yaw_percent", 0.0)) / unit, float(rows[1].get("yaw_percent", 0.0)) / unit]
+	return _t("heading held on 5.5 clean rotors (upper out), 5.3125 (lower out)", absf(got[0] - 5.5) < 0.02 and absf(got[1] - 5.3125) < 0.02, str(got))
+
+
+## Four lines, one per arm, naming both rotors with the margin by hand (as _row_survivor_share).
+static func _warning_lines() -> TestResult:
+	var got: Array = []
+	for w in _b.warnings():
+		if w.message.begins_with("Motor "):
+			got.append(w.message)
+	var pct := int(float(_b.peak_thrust()["thrust_n"]) / _b.weight_n() * 100.0 * 5.5 / 7.0)
+	var want: Array = []
+	for m in ["M1", "M2", "M3", "M4"]:
+		want.append("Motor %s upper or lower out: survives at %d%% of hover thrust." % [m, pct])
+	return _t("one warning line per arm, naming both rotors", got == want, "%s want %s" % [got, want])
 
 
 ## The Sim drawer offers the aircraft's motors and emits the one picked.

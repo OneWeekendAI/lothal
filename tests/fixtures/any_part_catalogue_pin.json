@@ -16,10 +16,6 @@
 			"motor_out_survives",
 			"motor_out_survives",
 			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
 			"motor_out_survives"
 		],
 		"warning_texts": [
@@ -31,14 +27,10 @@
 			"8\" Cinelifter arms put the first bending mode near 53 Hz. Prop imbalance sweeps through it at 11% throttle and blade passage at 4% — that is where the gyro is noisiest and where the D term costs the most.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz, DJI O4 Air Unit Pro transmission module). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
 			"At 532 A the pack rests at 25.20 V, sags 3.46 V in its own cells and loses a further 1.16 V in the main lead and its plug — 20.58 V at the ESC's pads. The 1.16 V is the harness's alone: shorter or thicker leads recover it, a better pack does not. That is 5% of pack voltage thrown away between the pack and the board, which is past the 3% worth naming.",
-			"Motor M1 out: survives at 498% of hover thrust.",
-			"Motor M1 lower out: survives at 547% of hover thrust.",
-			"Motor M2 out: survives at 498% of hover thrust.",
-			"Motor M2 lower out: survives at 547% of hover thrust.",
-			"Motor M3 out: survives at 498% of hover thrust.",
-			"Motor M3 lower out: survives at 547% of hover thrust.",
-			"Motor M4 out: survives at 498% of hover thrust.",
-			"Motor M4 lower out: survives at 547% of hover thrust."
+			"Motor M1 upper or lower out: survives at 547% of hover thrust.",
+			"Motor M2 upper or lower out: survives at 547% of hover thrust.",
+			"Motor M3 upper or lower out: survives at 547% of hover thrust.",
+			"Motor M4 upper or lower out: survives at 547% of hover thrust."
 		]
 	},
 	"cinewhoop_3": {
@@ -183,10 +175,6 @@
 			"motor_out_survives",
 			"motor_out_survives",
 			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
-			"motor_out_survives",
 			"motor_out_survives"
 		],
 		"warning_texts": [
@@ -197,14 +185,10 @@
 			"Heavy Lift X8 1200 mm arms are 600 mm, past the 400 mm the first-bending-mode model covers. Its scaling law is anchored on a 110 mm plate arm and a long tube arm needs a published tube diameter and wall that no source gives for this frame, so no frame resonance is shown — outside model range, not a measurement.",
 			"3 fitted parts need a serial port (Diversity 900 MHz, CAN GNSS + compass, mast-mounted, 400 mW analog (20x20)). A Cube Orange class (30.5x30.5 carrier) board typically has 5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. 3 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
 			"At 480 A the pack rests at 50.40 V, sags 3.60 V in its own cells and loses a further 0.27 V in the main lead and its plug — 46.53 V at the ESC's pads. The 0.27 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
-			"Motor M1 out: survives at 212% of hover thrust.",
-			"Motor M1 lower out: survives at 233% of hover thrust.",
-			"Motor M2 out: survives at 212% of hover thrust.",
-			"Motor M2 lower out: survives at 233% of hover thrust.",
-			"Motor M3 out: survives at 212% of hover thrust.",
-			"Motor M3 lower out: survives at 233% of hover thrust.",
-			"Motor M4 out: survives at 212% of hover thrust.",
-			"Motor M4 lower out: survives at 233% of hover thrust."
+			"Motor M1 upper or lower out: survives at 233% of hover thrust.",
+			"Motor M2 upper or lower out: survives at 233% of hover thrust.",
+			"Motor M3 upper or lower out: survives at 233% of hover thrust.",
+			"Motor M4 upper or lower out: survives at 233% of hover thrust."
 		]
 	},
 	"mapper": {

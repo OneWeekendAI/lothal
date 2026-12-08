@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func run(tree: SceneTree) -> Array:
-	return [await _pick_level(tree), await _all_running(tree), await _respawn(tree), await _weather(tree)]
+	return [await _pick_level(tree), await _hud_throttle(tree), await _all_running(tree), await _respawn(tree), await _weather(tree)]
 
 
 static func _boot(tree: SceneTree) -> Node:
@@ -38,6 +38,21 @@ static func _pick_level(tree: SceneTree) -> TestResult:
 	var r := _t("M1 lower stops, on the aircraft and in the drawing", o.rpm.size() == 8 and o.rpm[4] < 1.0 and o.rpm[0] > 500.0
 		and absf(float(rates.get("M1", 99.0))) < 1.0 and absf(float(rates.get("M2", 0.0))) > 50.0
 		and absf(sim.airframe._rate_rad_s["M1"]) > 50.0, "%s %s" % [o.rpm, rates])
+	sim.free()
+	return r
+
+
+## The HUD's throttle is what the seven live motors are commanded, not dragged down by the dead one.
+static func _hud_throttle(tree: SceneTree) -> TestResult:
+	var sim: Node = await _boot(tree)
+	_fly(sim, 3.0)
+	var cmds: PackedFloat64Array = sim.core.last_motor_cmds
+	var total := 0.0
+	for c in cmds:
+		total += c
+	var want := total / 7.0 * 100.0
+	var got: float = sim.hud._throttle_bar.value
+	var r := _t("the HUD throttle is the live motors'", cmds.size() == 8 and absf(got - want) < 1.0, "%.2f vs %.2f, label %s" % [got, want, sim.hud._throttle_label.text])
 	sim.free()
 	return r
 
