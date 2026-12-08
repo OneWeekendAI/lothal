@@ -50,6 +50,8 @@ static func describe(session: DesignSession, catalog: PartsCatalog, build_name: 
 static func is_edited(session: DesignSession, catalog: PartsCatalog) -> bool:
 	var seed_parts := DroneClass.parts_for(session.drone_class)
 	for category in seed_parts:
+		if category == "frame" and DroneClass.is_own_frame(session.drone_class, String(session.selection.get(category, ""))):
+			continue
 		if String(session.selection.get(category, "")) != String(seed_parts[category]):
 			return true
 	return not session.frame_edit(catalog).is_empty()

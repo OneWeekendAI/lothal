@@ -301,7 +301,7 @@ static func for_build(build: Build) -> VibrationModel:
 	# A TUBE arm replaces the plate scaling law with a real beam result (tube-arm T2): its mode comes from the section, the
 	# joints and the lumped masses, so it is in model range at any length and carries a tier. A plate frame never enters.
 	if TubeBeam.applies(build.frame):
-		var tube := TubeBeam.analyse(build.frame["arm_model"], FrameMaterials.load_default(), model.tip_load_kg + mount_mass)
+		var tube := TubeBeam.analyse(build.frame["arm_model"], FrameMaterials.load_default(), tube_tip_mass_kg(build) + mount_mass * float(build.motors_per_arm()))
 		if float(tube["resonance_hz"]) > 0.0:
 			model.resonance_hz = float(tube["resonance_hz"])
 			model.in_model_range = true
@@ -326,6 +326,12 @@ func set_damage(damage: PackedFloat64Array) -> void:
 ## motor mass at fixed mount hardware still gets the answer it asked for.
 static func tip_mass_kg_for(build: Build) -> float:
 	return tip_mass_kg(build.motor, float(build.propeller.get("mass_g", 0.0)))
+
+
+## What hangs off one TUBE arm: a coaxial arm carries two motors and two props. (The plate law below keeps one motor, as its
+## scale was set.)
+static func tube_tip_mass_kg(build: Build) -> float:
+	return tip_mass_kg_for(build) * float(build.motors_per_arm())
 
 
 ## THE ONE TIP-MASS FUNCTION (slice SM4): a motor record and the grams of propeller on its shaft, in

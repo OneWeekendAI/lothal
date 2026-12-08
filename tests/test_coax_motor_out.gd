@@ -327,5 +327,5 @@ static func _healthy_case(name: String, b: Build, want: String) -> TestResult:
 static func _healthy_x8() -> TestResult: return _healthy_case("X8", _b, X8_PIN)
 static func _healthy_quad() -> TestResult: return _healthy_case("quad", ReferenceBuild.build(), QUAD_PIN)
 
-const X8_PIN := "[0.7284416, 13.093671, 0.1254431, 1826.3453, 311.4783359956443]"
+const X8_PIN := "[0.703231, 13.091026, 0.10130369, 1704.4558, 319.5205758214216]"
 const QUAD_PIN := "[-2.3586822, 58.819206, 17.183687, 14084.911, 14.787882336283605]"

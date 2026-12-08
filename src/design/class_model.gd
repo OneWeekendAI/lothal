@@ -13,9 +13,10 @@ const PROP_TEMPLATES := ["prop_FL", "prop_FR"]
 const GEN_NAME := "ClassFrame"
 
 
-## Does this frame get the generated model? A custom frame that draws its own layout.
+## Does this frame get the generated model? A custom frame that draws its own layout, or any frame with tube arms (F5: the
+## built-in heavy lifters), whose GLB would draw arms it does not have.
 static func wanted(frame: Dictionary, frame_id: String) -> bool:
-	return not frame.is_empty() and PartsCatalog.is_custom(frame_id) and FrameClearance.applies(frame)
+	return not FrameModel._tube_model(frame).is_empty() or not frame.is_empty() and PartsCatalog.is_custom(frame_id) and FrameClearance.applies(frame)
 
 
 ## The geometry the frame describes.

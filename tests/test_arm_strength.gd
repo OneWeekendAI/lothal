@@ -194,7 +194,7 @@ static func _references() -> Array:
 	# Every plate frame with an arm, and the moulded one left out — counted, so the "of N" is honest.
 	var plate_frames := 0
 	for frame in catalog.list_category("frame"):
-		if str((frame.get("specs", {}) as Dictionary).get("construction", "plate")) != "moulded":
+		if str((frame.get("specs", {}) as Dictionary).get("construction", "plate")) != "moulded" and not TubeBeam.applies(frame):
 			plate_frames += 1
 	out.append(TestResult.new(
 		"arm strength: every plate frame in the catalog is a reference, and the moulded whoop is not",

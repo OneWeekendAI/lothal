@@ -99,8 +99,8 @@ static func register() -> void:
 			{"op": "set_arm_section", "args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0, "material_id": "carbon_roll_wrapped_uni_tube"}}}],
 			"args": {"class_id": "custom_parity_hex", "mass_g": 320.0}}})
 	Ops.register({"name": "get_arm_model", "area": "frame", "kind": "read", "target": "none",
-		"description": "A custom class's arm model with every number's tier (published | estimated | derived | yours | characteristic | unknown): section, derived area, second moment and mass, material, joints, hub, first bending mode, and the strength rows (safety factor, tensile-based). A plate class answers 'a plate arm'.",
-		"args": {"class_id": _a("string", "the custom class's id", true)}, "aliases": {"drone_class": "class_id"}, "apply": OpsFrame._get_arm_model,
+		"description": "A class's arm model (custom or built-in) with every number's tier (published | estimated | derived | yours | characteristic | unknown): section, derived area, second moment and mass, material, joints, hub, first bending mode, and the strength rows (safety factor, tensile-based). A plate class answers 'a plate arm'.",
+		"args": {"class_id": _a("string", "the class's id", true)}, "aliases": {"drone_class": "class_id"}, "apply": OpsFrame._get_arm_model,
 		"parity": {"fixture": "custom_parts", "pre": [{"op": "create_class", "args": {"name": "Parity Hex", "arm_count": 6}},
 			{"op": "set_arm_section", "args": {"class_id": "custom_parity_hex", "arm_section": {"kind": "round_tube", "od_mm": 30.0, "wall_mm": 1.5, "length_mm": 600.0, "material_id": "carbon_roll_wrapped_uni_tube"}}}],
 			"args": {"class_id": "custom_parity_hex"}}})
@@ -765,6 +765,11 @@ static func _set_hub(ctx: OpCtx, args: Dictionary) -> Dictionary:
 
 static func _get_arm_model(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var got := _class_model(ctx, args)
+	var built_in := CustomClasses.base_frame(String(args["class_id"])) if not DroneClass.builtin_by_id(String(args["class_id"])).is_empty() else {}
+	if not built_in.is_empty():
+		# A built-in class is read (its seed frame's arms), never changed.
+		got = {"model": built_in.get("arm_model", {}), "record": {"base_class": String(args["class_id"]), "frame_id": String(built_in["part_id"]),
+			"mass_g": float(built_in["mass_g"])}}
 	if got.has("error"):
 		return got
 	var rec: Dictionary = got["record"]
@@ -776,9 +781,9 @@ static func _get_arm_model(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		var b := Build.from_ids(catalog, String(rec["frame_id"]), String(parts.get("motor", "")), String(parts.get("propeller", "")),
 			String(parts.get("battery", "")), String(parts.get("esc", "")), String(parts.get("flight_controller", "")))
 		if b != null and b.absent.is_empty():
-			tip_kg = VibrationModel.tip_mass_kg_for(b)
+			tip_kg = VibrationModel.tube_tip_mass_kg(b)
 			force = float(b.peak_thrust()["thrust_n"]) / float(maxi(b.geometry.count, 1))
 	var out := ArmModelArgs.describe(got["model"], tip_kg, force)
 	out["class_id"] = String(args["class_id"])
-	out["frame_mass_g"] = {"value": float(rec["mass_g"]), "tier": CustomClasses.basis_of(rec)}
+	out["frame_mass_g"] = {"value": float(rec["mass_g"]), "tier": CustomClasses.basis_of(rec) if built_in.is_empty() else PartFacts.frame_provenance(built_in)}
 	return out

@@ -154,6 +154,7 @@ var _motor_hulls := {}
 var _drawn_selection: Dictionary = {}
 ## True when the model on stage is the generated class geometry (ClassModel), not the class GLB.
 var class_drawn := false
+var _drawn_frame := ""   ## the frame ClassModel draws in the model now, "" for the plain GLB
 var _look: Dictionary = {}
 var _look_base: Dictionary = {}
 var _look_nodes: Dictionary = {}
@@ -1237,7 +1238,8 @@ func _load_model() -> void:
 		# A custom frame draws its OWN layout: the class's arms, motors and props, not the base GLB's four.
 		var fid := String(session.selection.get("frame", ""))
 		var frame_rec := _catalog.get_part(fid)
-		class_drawn = ClassModel.wanted(frame_rec, fid) and ClassModel.adapt(root as Node3D, frame_rec)
+		_drawn_frame = _own_layout_frame()
+		class_drawn = _drawn_frame != "" and ClassModel.adapt(root as Node3D, frame_rec)
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			var inst := mi as MeshInstance3D
 			if inst.mesh == null:
@@ -1274,6 +1276,29 @@ func _load_model() -> void:
 	rebuild_picks()
 
 
+## The fitted frame's id when ClassModel draws it (a custom layout, tube arms), "" when the class GLB does.
+func _own_layout_frame() -> String:
+	var fid := String(session.selection.get("frame", ""))
+	return fid if ClassModel.wanted(_catalog.get_part(fid), fid) else ""
+
+
+## A frame swap that changes what draws the frame (tube arms to plate arms, F5): the model is loaded again for the frame now
+## fitted, the camera left where it is. A drone with an editable frame document redraws its own plates and never comes here.
+func _redraw_swapped_frame() -> void:
+	if model == null or _frame_orig != null or _own_layout_frame() == _drawn_frame:
+		return
+	var kept := rig
+	_clear_drawn_extras()
+	if _pack_label != null:
+		_pack_label.get_parent().remove_child(_pack_label)
+		_pack_label.queue_free()
+		_pack_label = null
+	_stage.remove_child(model)
+	model.queue_free()
+	_load_model()
+	rig = kept
+
+
 ## Records each swappable node as drawn, with the local point it is scaled about (SwapLook).
 func _capture_look(root: Node) -> void:
 	var drawn := DesignSession.default_for_class(session.drone_class)
@@ -1291,6 +1316,7 @@ static func _wrap_extent_y(mesh: Mesh) -> Vector2:
 ## Redraws every swappable part at its fitted part's catalog size (SwapLook), relabels a swapped
 ## pack, and regenerates the pick shapes from the moved meshes.
 func apply_look() -> void:
+	_redraw_swapped_frame()
 	if _look_base.is_empty():
 		return
 	var t := SwapLook.transforms(_look_base, _drawn_selection, session.selection, _catalog)
@@ -1307,12 +1333,16 @@ func apply_look() -> void:
 
 ## The extra instances ("battery#2" ...) and the packs' mounts: DroneLook, the same drawing the sim flies.
 func _draw_extra_instances() -> void:
+	_clear_drawn_extras()
+	_extra_nodes = DroneLook.draw_extras(_look, _drawn_selection, session.selection, _catalog)
+
+
+func _clear_drawn_extras() -> void:
 	for old in _extra_nodes:
 		if is_instance_valid(old):
 			(old as Node).get_parent().remove_child(old)
 			(old as Node).free()
 	_extra_nodes.clear()
-	_extra_nodes = DroneLook.draw_extras(_look, _drawn_selection, session.selection, _catalog)
 
 
 ## The model is printed with its seed pack's label; a swapped pack loses that print (it would lie)

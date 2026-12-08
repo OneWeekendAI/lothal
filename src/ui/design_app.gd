@@ -583,6 +583,8 @@ func show_design_space() -> DesignSpace:
 	# A project the builder already changed is a saved project; an untouched one is the class seed.
 	var seed_parts := DroneClass.parts_for(container.project.drone_class)
 	for category in seed_parts:
+		if category == "frame" and DroneClass.is_own_frame(container.project.drone_class, String(container.project.parts.get(category, ""))):
+			continue
 		if String(container.project.parts.get(category, "")) != String(seed_parts[category]):
 			design_space.design_source = "saved project"
 			design_space.refresh_identity()

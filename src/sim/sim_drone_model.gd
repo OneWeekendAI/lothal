@@ -95,8 +95,7 @@ static func class_for(build: Build, hint: String = "") -> String:
 	for id in DroneClass.ids():
 		if not ResourceLoader.exists(DroneClass.model_path(id)):
 			continue
-		var seed_parts := DroneClass.parts_for(id)
-		if frame_id != "" and String(seed_parts.get("frame", "")) == frame_id:
+		if DroneClass.is_own_frame(id, frame_id):
 			return id
 		var d := absf(float(DroneClass.by_id(id).get("wheelbase_mm", 0.0)) * 0.001 - 2.0 * build.arm_m)
 		if d < best_d:
