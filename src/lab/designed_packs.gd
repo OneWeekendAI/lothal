@@ -80,6 +80,20 @@ static func migrate_v1_record(rec: Dictionary) -> Dictionary:
 # Designs
 # ---------------------------------------------------------------------------
 
+## The pack behind an id as the designer opens it: a saved one, or a shelf preset on its typed figures. Null when neither.
+func design_of(part_id: String, catalog: PartsCatalog, lib: CellLibrary) -> PackDesign:
+	var rec := get_record(part_id)
+	if not rec.is_empty():
+		return PackDesign.from_record(rec, lib)
+	var preset := catalog.get_part(part_id)
+	if preset.is_empty():
+		return null
+	var out := PackDesign.from_record(migrate_v1_record(preset), lib)
+	out.part_id = part_id
+	out.name = String(preset.get("name", part_id))
+	return out
+
+
 func designs(lib: CellLibrary) -> Array[PackDesign]:
 	var out: Array[PackDesign] = []
 	for rec in _records:

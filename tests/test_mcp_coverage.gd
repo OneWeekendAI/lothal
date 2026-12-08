@@ -60,7 +60,8 @@ const BANNED := [
 	{"pat": "\\.record_from\\(", "what": "a bench / flight run writing a pack's drain", "allow": ["src/lab/pack_charge.gd"]},
 	{"pat": "\\bdocument\\.(add|remove)\\(", "what": "a creator form / picker editing a custom parts document", "allow": ["src/lab/"]},
 	{"pat": "\\b(courses|sites|conditions|site_library|conditions_library|course_library)\\.(save|create|remove|rename|put|select)\\(", "what": "a Field room / Sim edit of the courses, sites or weather libraries",
-		"allow": ["src/course/", "src/ui/room_host.gd"]},   # the libraries themselves; RoomHost's startup migration + absorption (not a user edit)
+		"allow": ["src/course/"]},   # the libraries themselves
+	{"pat": "\\.absorb_parked_temperatures\\(", "what": "moving parked site temperatures into weather sets", "allow": []},
 	{"pat": "\\bworlds\\.(put|import_from|ensure_presets)\\(", "what": "writing the worlds folder", "allow": ["src/world/", "src/ui/field_system.gd"]},   # the room seeds presets when its folder is empty (setup)
 	{"pat": "\\blibrary\\.remove\\(", "what": "deleting a recorded flight log", "allow": ["src/sim/flight_log_library.gd"]},
 	{"pat": "FrameLayouts\\.apply_layout\\(", "what": "regenerating a frame from its layout (the layout sliders)", "allow": ["src/airframe/"]},   # FrameLayouts.build uses it; the sliders go through frame_regenerate_layout

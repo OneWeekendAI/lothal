@@ -5,11 +5,12 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { writeFileSync } from "node:fs";
 const here = dirname(fileURLToPath(import.meta.url));
 const scratch = resolve(process.argv[2]);
 const srv = spawn("node", [resolve(here, "../mcp/lothal-mcp.mjs")], {
   stdio: ["pipe", "pipe", "inherit"],
-  env: { ...process.env, LOTHAL_GODOT: process.env.LOTHAL_GODOT || process.argv[3], LOTHAL_PROJECT_DIR: scratch + "/builds", LOTHAL_PARTS_FILE: scratch + "/parts.json" } });
+  env: { ...process.env, LOTHAL_GODOT: process.env.LOTHAL_GODOT || process.argv[3], LOTHAL_PROJECT_DIR: scratch + "/builds", LOTHAL_PARTS_FILE: scratch + "/parts.json", LOTHAL_DATA_DIR: scratch + "/data" } });
 const waiting = new Map(); let id = 0;
 createInterface({ input: srv.stdout }).on("line", (l) => { const m = JSON.parse(l); waiting.get(m.id)?.(m); });
 const rpc = (method, params) => new Promise((res) => { const i = ++id; waiting.set(i, res); srv.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: i, method, params }) + "\n"); });
@@ -48,6 +49,22 @@ const power = await tool("get_room_results", { project: hex.body.id, room: "powe
 check("get_room_results power answers rows over the wire", !power.err && power.body.rows.length === 3, JSON.stringify(power.body).slice(0, 200));
 const sim = await tool("run_operation", { name: "run_sim", args: { seconds: 1, pilot: "hover" }, project: hex.body.id });
 check("run_sim answers over the wire", !sim.err && sim.body.ended === "time" && sim.body.gates > 0, JSON.stringify(sim.body).slice(0, 200));
+const op = (name, args) => tool("run_operation", { name, args });
+const firstId = async (category) => (await tool("list_parts", { category })).body.parts[0].part_id;
+const motorMap = await op("get_part_motor_map", { part_id: await firstId("motor") });
+check("get_part_motor_map answers a sweep by id over the wire", !motorMap.err && motorMap.body.run.x.length > 10 && motorMap.body.run.max_thrust_g > 0, JSON.stringify(motorMap.body).slice(0, 200));
+const packChart = await op("get_part_pack_chart", { part_id: await firstId("battery"), current_a: 3 });
+check("get_part_pack_chart answers a discharge by id over the wire", !packChart.err && packChart.body.run.v_live.length > 10 && packChart.body.run.run_time_s > 0, JSON.stringify(packChart.body).slice(0, 200));
+const noPart = await op("get_part_motor_map", { part_id: "no_such_motor" });
+check("an unknown part id is named in the error", noPart.err && noPart.body.error.includes("no_such_motor"), noPart.body.error);
+// A v1 courses file: the server migrates it (parking 35 C on the site), then absorbs it, then finds nothing left.
+writeFileSync(scratch + "/data/courses.json", JSON.stringify({ schema: 1, selected: "old", courses: [{ id: "old", name: "Old", gates: [{ position: [0, 2, -10], normal: [0, 0, 1], radius: 1 }], air: { elevation_m: 500, temperature_c: 35 } }] }));
+const absorbed = await op("absorb_parked_temperatures", {});
+check("absorb_parked_temperatures moves an old course's 35 C over the wire", !absorbed.err && absorbed.body.moved === true && absorbed.body.temperatures_c.site_old === 35, JSON.stringify(absorbed.body).slice(0, 200));
+const field = await op("list_field", {});
+check("and it is the saved, selected weather", !field.err && field.body.conditions.find((c) => c.id === field.body.selected_conditions)?.temperature_c === 35, JSON.stringify(field.body).slice(0, 300));
+const absorbedAgain = await op("absorb_parked_temperatures", {});
+check("a second absorb moves nothing", !absorbedAgain.err && absorbedAgain.body.moved === false);
 const bogus = await rpc("tools/call", { name: "nope", arguments: {} });
 check("unknown tool is a JSON-RPC error", !!bogus.error);
 srv.stdin.end();
