@@ -164,22 +164,13 @@ func open_new() -> void:
 
 ## A shelf pack: a saved one (editable), or a preset (read-only: recharge, or start from it).
 func open_pack(p_part_id: String) -> void:
-	var rec := store.get_record(p_part_id)
-	if not rec.is_empty():
-		design = PackDesign.from_record(rec, lib)
-		part_id = p_part_id
-		read_only = false
-		_after_open()
-		return
-	var preset := catalog.get_part(p_part_id)
-	if preset.is_empty():
+	var opened := store.design_of(p_part_id, catalog, lib)
+	if opened == null:
 		open_new()
 		return
-	design = PackDesign.from_record(DesignedPacks.migrate_v1_record(preset), lib)
-	design.part_id = p_part_id
-	design.name = String(preset.get("name", p_part_id))
+	design = opened
 	part_id = p_part_id
-	read_only = true
+	read_only = store.get_record(p_part_id).is_empty()
 	_after_open()
 
 
@@ -494,20 +485,12 @@ func _discharge_current() -> float:
 
 
 func _run_discharge() -> Dictionary:
-	var amps := _discharge_current()
-	var est_s := float(_figs.get("mah", 1000.0)) / 1000.0 / maxf(amps, 0.1) * 3600.0
-	return PackBench.discharge(design, amps, maxf(1.0, ceilf(est_s / 600.0)))
+	return PackBench.discharge_chart(design, _discharge_current())
 
 
 ## The recharge from where the pack stands now (from empty when it is full, as a preview).
-func _recharge_start_mah() -> float:
-	var used := charge.used_mah(part_id) if part_id != "" else 0.0
-	return used if used > 0.0 else float(_figs.get("mah", 0.0))
-
-
 func _run_recharge_preview() -> Dictionary:
-	var est_s := float(_figs.get("mah", 1000.0)) / 1000.0 / maxf(charge_c, 0.1) * 3600.0 * 1.4
-	return PackBench.recharge(design, _recharge_start_mah(), charge_c, maxf(1.0, ceilf(est_s / 600.0)))
+	return PackBench.recharge_chart(design, charge.used_mah(part_id) if part_id != "" else 0.0, charge_c)
 
 
 ## Charges the pack: plays the recharge, and when it completes the stored state is back to full.

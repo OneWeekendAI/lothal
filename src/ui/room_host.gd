@@ -124,9 +124,13 @@ func _init(p_catalog: PartsCatalog = null, p_tweaks: AssemblyTweaks = null,
 	# would rewrite `sites.json` and `conditions.json` on every launch for ever, which is exactly
 	# the quiet rewrite of a builder's own file that the byte-identity checks exist to prevent.
 	conditions_library = ConditionsLibrary.load_from()
-	if conditions_library.absorb_parked_temperatures(site_library, site_of_selected_course()):
-		site_library.save()
-		conditions_library.save()
+	var field := OpCtx.new()
+	field.courses = course_library
+	field.sites = site_library
+	field.conditions = conditions_library
+	var absorbed := Ops.run("absorb_parked_temperatures", field)
+	if not absorbed["ok"]:
+		push_warning(String(absorbed["error"]))
 
 	pack_charge = p_pack_charge if p_pack_charge != null else PackCharge.load_from()
 

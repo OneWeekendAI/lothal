@@ -78,6 +78,19 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 	}
 
 
+## The pack chart's two runs, as the designer draws them: the step is sized so a run is about 600 points.
+static func discharge_chart(design: PackDesign, current_a: float) -> Dictionary:
+	var est_s := float(design.derive().get("mah", 1000.0)) / 1000.0 / maxf(current_a, 0.1) * 3600.0
+	return discharge(design, current_a, maxf(1.0, ceilf(est_s / 600.0)))
+
+
+## `used_mah` is the charge taken out; a full pack (0) is charted from empty.
+static func recharge_chart(design: PackDesign, used_mah: float, c_rate: float) -> Dictionary:
+	var mah := float(design.derive().get("mah", 1000.0))
+	var est_s := mah / 1000.0 / maxf(c_rate, 0.1) * 3600.0 * 1.4
+	return recharge(design, used_mah if used_mah > 0.0 else mah, c_rate, maxf(1.0, ceilf(est_s / 600.0)))
+
+
 ## CC to the chemistry's maximum cell voltage, then CV until the current falls under C/20.
 ## `from_used_mah` is the charge already taken out of the pack; 0 means already full.
 static func recharge(design: PackDesign, from_used_mah: float, c_rate: float, dt_s: float = 1.0) -> Dictionary:

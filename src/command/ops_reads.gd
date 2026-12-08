@@ -10,7 +10,7 @@ extends RefCounted
 ##                                    fit harness warnings
 ##   get_sheet {kind, args?}          kinds: build config parts prop motor pack
 ##   get_curves {kind, args?}         kinds: thrust blade_aero prop_tunnel motor_map pack_discharge
-## plus get_warnings, get_print_divergence, get_flight_log, get_flight_log_series and run_sim.
+## plus get_part_motor_map / get_part_pack_chart (a shelf or saved part's chart by id, no project), get_warnings, get_print_divergence, get_flight_log, get_flight_log_series and run_sim.
 
 const SECTION_OF_ROOM := {"airframe": "Airframe", "propulsion": "Propulsion", "power": "Power", "control": "Control",
 	"video": "Video", "printed": "Printed", "print": "Printed", "config": "Config", "ground_kit": "Ground kit", "field": "Field"}
@@ -51,6 +51,19 @@ static func register() -> void:
 		"args": {"kind": {"type": "string", "required": true, "description": "the chart", "enum": CURVE_KEYS},
 			"args": _a("object", "thrust: {samples?}; blade_aero: {document, rpm}; prop_tunnel: {document, rpm, angle_deg?}; motor_map: {design, bench?, parts?}; pack_discharge: {design, current_a, dt_s?}")},
 		"apply": OpsReads._op.bind("curves"), "parity": {"fixture": "quad", "args": {"kind": "thrust", "args": {"samples": 12}}}})
+	Ops.register({"name": "get_part_motor_map", "area": "reads", "kind": "read", "target": "none",
+		"description": "The motor bench (sweep | soak | punch) of a shelf or saved motor, by id; needs no project and writes nothing. `run` holds the chart's series and figures, `limited_by` the limit sentence, `parts` the frame, propeller and battery it ran on. `basis` says what was run: \"design\" (a motor you designed), \"record\" (a shelf or hand-typed motor's own figures: its sweep) or \"nearest_design\" (its soak / punch, which the app can only run on the nearest designable motor).",
+		"args": {"part_id": _a("string", "a motor's id (list_parts category motor)", true),
+			"bench": {"type": "string", "required": false, "description": "sweep (default) | soak | punch", "enum": Array(MotorBench.KINDS)},
+			"parts": _a("object", "{frame?, propeller?, battery?} ids to run it on; the reference build's where left out")},
+		"apply": OpsReads._part_motor_map, "parity": {"fixture": "quad", "args": {"part_id": ReferenceBuild.MOTOR_ID}}})
+	Ops.register({"name": "get_part_pack_chart", "area": "reads", "kind": "read", "target": "none",
+		"description": "The pack designer's chart of a shelf or saved battery, by id; needs no project and writes nothing (the stored charge is not drained). discharge: constant current from full to the floor; recharge: CC/CV from the pack's stored charge, or from empty when it is full. Answers `run` (the chart's series and figures), `figures` (the pack's derived numbers) and `warnings`.",
+		"args": {"part_id": _a("string", "a battery's id (list_parts category battery)", true),
+			"chart": {"type": "string", "required": false, "description": "discharge (default) | recharge", "enum": ["discharge", "recharge"]},
+			"current_a": _a("number", "discharge: amps, above 0 (default %.0f)" % PackDesigner.STEADY_DEFAULT_A),
+			"charge_c": _a("number", "recharge: C rate, above 0 (default 1)")},
+		"apply": OpsReads._part_pack_chart, "parity": {"fixture": "quad", "args": {"part_id": ReferenceBuild.BATTERY_ID}}})
 	Ops.register({"name": "get_warnings", "area": "reads", "kind": "read", "target": "project",
 		"description": "Every warning of the design (the build's plus the print divergence), grouped by the room that owns it.",
 		"args": {}, "apply": OpsReads._warnings_op, "parity": {"fixture": "quad", "args": {}}})
@@ -294,6 +307,73 @@ static func _curves(ctx: OpCtx, args: Dictionary, key: String) -> Dictionary:
 			if pack is String:
 				return _fail(String(pack))
 			return PackBench.discharge(pack, float(args["current_a"]), float(args.get("dt_s", 1.0)))
+
+
+# ---------------------------------------------------------------------------
+# A part's own chart, by id
+# ---------------------------------------------------------------------------
+
+## "" when `id` is a `category` part of the catalog, else what is wrong with it.
+static func _bad_part(catalog: PartsCatalog, id: String, category: String) -> String:
+	for part in catalog.list_category(category):
+		if String(part["part_id"]) == id:
+			return ""
+	if catalog.get_part(id).is_empty():
+		return "no part \"%s\" in the catalog (list_parts)" % id
+	return "\"%s\" is not a %s" % [id, category]
+
+
+static func _part_motor_map(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var id := String(args["part_id"])
+	var catalog := ctx.get_catalog()
+	var bad := _bad_part(catalog, id, "motor")
+	if bad != "":
+		return _fail(bad)
+	var parts := MotorBench.resolve_parts(args.get("parts", {}))
+	for category in parts:
+		bad = _bad_part(catalog, parts[category], category)
+		if bad != "":
+			return _fail("parts.%s: %s" % [category, bad])
+	var cfg := ctx.motor_cfg if ctx.motor_cfg != null else MotorConfigs.load_default()
+	var rec := OpsParts._motors_of(ctx).get_record(id)
+	if rec.is_empty():
+		rec = catalog.get_part(id)
+	var bench := String(args.get("bench", "sweep"))
+	var basis := "design"
+	var run := {}
+	var limited := {}
+	if CustomMotors.is_legacy(rec):
+		# Not a designer motor: its sweep is the designer's compare line, its soak / punch the design it starts as.
+		basis = "record" if bench == "sweep" else "nearest_design"
+		run = MotorBench.sweep_of_record(rec, parts, {}, catalog) if bench == "sweep" \
+			else MotorBench.run(bench, MotorDesign.like(rec, cfg), cfg, parts, {}, catalog)
+		limited = MotorBench.limited_of_record(rec, cfg, parts, {}, catalog)
+	else:
+		var design := MotorDesign.from_record(rec, cfg)
+		run = MotorBench.run(bench, design, cfg, parts, {}, catalog)
+		limited = MotorBench.limited_by(design, cfg, parts, {}, catalog)
+	if run.is_empty():
+		return _fail("motor \"%s\" cannot be flown on these parts" % id)
+	return {"part_id": id, "name": String(rec.get("name", id)), "basis": basis, "parts": parts, "run": run, "limited_by": limited}
+
+
+static func _part_pack_chart(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var id := String(args["part_id"])
+	var catalog := ctx.get_catalog()
+	var bad := _bad_part(catalog, id, "battery")
+	if bad != "":
+		return _fail(bad)
+	for key in ["current_a", "charge_c"]:
+		if args.has(key) and float(args[key]) <= 0.0:
+			return _fail("%s must be above 0" % key)
+	var design := OpsParts._packs_of(ctx).design_of(id, catalog, CellLibrary.load_default())
+	var chart := String(args.get("chart", "discharge"))
+	var c_rate := float(args.get("charge_c", 1.0))
+	var run := PackBench.discharge_chart(design, float(args.get("current_a", PackDesigner.STEADY_DEFAULT_A)))
+	var warnings := PackBench.warnings(design, run, null, c_rate if chart == "recharge" else NAN)
+	if chart == "recharge":
+		run = PackBench.recharge_chart(design, OpsParts._charge_of(ctx).used_mah(id), c_rate)
+	return {"part_id": id, "name": design.name, "chart": chart, "run": run, "figures": design.derive(), "warnings": warnings}
 
 
 # ---------------------------------------------------------------------------

@@ -103,6 +103,9 @@ static func register() -> void:
 		"description": "Select a saved weather set. Saved.",
 		"args": {"conditions": _a("string", "conditions set id (list_field)", true)},
 		"apply": OpsField._select_conditions, "parity": {"fixture": "field", "args": {"conditions": "$CALM_SET"}}})
+	Ops.register({"name": "absorb_parked_temperatures", "area": "field", "kind": "store", "target": "none",
+		"description": "What the app does when it opens: move every temperature an old course left parked on its site into a weather set (the calm set at that temperature, made if there is none), clear it from the site, and select the set of the open course's site. CHANGES USER DATA: writes the sites and conditions files, and can change the selected weather; cannot be undone. With nothing parked it writes nothing (`moved` false).",
+		"args": {}, "apply": OpsField._absorb_parked_temperatures, "parity": {"fixture": "field_parked", "args": {}}})
 	Ops.register({"name": "apply_world_to_conditions", "area": "field", "kind": "store", "target": "none",
 		"description": "The Sim's World chips: the world's weather onto a set of its own (never Standard, id world_<id>), its ground onto the open course's site, both saved.",
 		"args": {"world": _a("string", "world id", true)},
@@ -569,6 +572,24 @@ static func _select_conditions(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	if not conditions.save(conditions_path_of(ctx)):
 		return _fail("could not write %s" % conditions_path_of(ctx))
 	return {"selected_conditions": conditions.selected_id}
+
+
+static func _absorb_parked_temperatures(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+	var libs := _libs(ctx)
+	var sites: SiteLibrary = libs["sites"]
+	var conditions: ConditionsLibrary = libs["conditions"]
+	var parked := {}
+	for id in sites.ids():
+		if sites.site(id).parked_temperature_c != null:
+			parked[id] = sites.site(id).parked_temperature_c
+	var moved := conditions.absorb_parked_temperatures(sites, _site_of(libs))
+	if moved:
+		# The weather first: if a write fails, the temperature is still parked on its site and a retry finds its set.
+		if not conditions.save(conditions_path_of(ctx)):
+			return _fail("could not write %s" % conditions_path_of(ctx))
+		if not sites.save(sites_path_of(ctx)):
+			return _fail("could not write %s" % sites_path_of(ctx))
+	return {"moved": moved, "temperatures_c": parked, "selected_conditions": conditions.selected_id}
 
 
 static func _apply_world_to_conditions(ctx: OpCtx, args: Dictionary) -> Dictionary:

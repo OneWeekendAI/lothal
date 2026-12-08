@@ -210,6 +210,12 @@ static func _world(tag: String, fixture: String) -> Dictionary:
 		_designs_world(w)
 	if fixture == "field":   # two sites + courses, a calm 30 C set, a world, two flight logs
 		_field_world(w)
+	if fixture == "field_parked":   # the same, with a temperature an old course left on the open site
+		_field_world(w)
+		var sites_file := SiteLibrary.path_beside(w["dir"] + "/courses.json")
+		var sites := SiteLibrary.load_from(sites_file)
+		sites.site(Site.DEFAULT_ID).parked_temperature_c = 35.0
+		assert(sites.save(sites_file))
 	if fixture == "custom_parts":   # two saved ESCs, one of them already deleted into the parts trash
 		_custom_parts_world(w)
 	if fixture == "frames":   # one drawn frame in the library, under a fixed id

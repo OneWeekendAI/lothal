@@ -15,7 +15,7 @@ const SUITES := ["any part core", "any part view", "any part mcp", "prop page fi
 	"battery rail", "survey kit parts", "survey matrix", "survey bom", "battery model", "preset pack pin", "cell library", "motor dc", "motor configs", "motor designer", "prop designer", "motor detail mesh", "motor bench", "motor pickers", "motor sheet", "designed motors", "motor presets", "motor current", "pack design", "designed packs", "pack bench", "pack designer", "battery audit", "battery density", "drag range", "designed pack flies", "heavy pack", "heavy motor", "heavy audit", "heavy data gaps", "blade torque", "pack sheet", "hover at charge", "pack current limit", "charge readouts", "esc", "esc bench", "frame bench", "pack charge", "battery mesh", "component mesh", "fpv view", "fpv lens",
 	"yaw authority", "gyro", "attitude estimator", "vbat compensation", "wind", "wind numbers", "r16 wind", "r21 field look", "motor mixer", "control path", "stick release", "warnings", "build warnings", "warning rows", "section list",
 	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
-	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete", "project trash", "mcp", "mcp e2e", "mcp parity", "mcp coverage", "mcp reads", "suggestions",
+	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete", "project trash", "mcp", "mcp e2e", "mcp parity", "mcp coverage", "mcp reads", "mcp gaps", "suggestions",
 	"polygon props", "control effectiveness", "frame materials", "hardware mass",
 	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "arm seat", "heavy tube default", "tube facts", "tube ui", "tube arms tab", "tube ui full", "tube hub pins", "design labels", "arm profile", "frame edits", "fitted frame", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "field page",
 	"propeller document", "blade geometry", "blade aero", "blade room", "bemt", "bemt converge", "calibration", "bemt forward", "propulsion panel", "motor spin up", "esc dynamics", "soft mount", "bemt ratios", "prop guard", "guard mesh", "planform edits", "authored blade", "stl writer", "propulsion export", "guard row", "mount row", "camera view",
@@ -498,6 +498,7 @@ func _run_suite(suite_name: String) -> Array:
 		"mcp parity": return TestMcpParity.run()
 		"mcp coverage": return TestMcpCoverage.run()
 		"mcp reads": return TestMcpReads.run()
+		"mcp gaps": return TestMcpGaps.run()
 		"suggestions": return await TestSuggestions.run(self)
 		"project trash": return TestProjectTrash.run()
 		"class picker": return TestClassPicker.run()
