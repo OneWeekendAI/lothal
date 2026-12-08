@@ -124,10 +124,18 @@ static func _deck_under(pack: MeshInstance3D, cells: AABB) -> Node3D:
 		return null
 	var deck := _tray("PackDeck", Vector3(cells.get_center().x, under + TRAY_M * 0.5, cells.get_center().z), Vector2(cells.size.x, cells.size.z))
 	var w := cells.size.x * POST_RATIO
+	# A post stands on the plate: a corner of the pack past its edge gets its post at the edge, still under the tray.
+	var plate := hub.transform * hub.get_aabb()
+	var reach := minf(plate.size.x, plate.size.z) * 0.5 - w * 0.75
+	var room := (Vector2(cells.size.x, cells.size.z) - Vector2(w, w)) * 0.5
+	var deck_at := Vector2(deck.position.x, deck.position.z)
+	var hub_at := Vector2(plate.get_center().x, plate.get_center().z)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var post := _box(Vector3(w, under - top, w))
-			post.position = Vector3(sx * (cells.size.x - w) * 0.5, (top + under) * 0.5 - deck.position.y, sz * (cells.size.z - w) * 0.5)
+			var at := hub_at + (deck_at + Vector2(sx, sz) * room - hub_at).limit_length(reach) - deck_at
+			at = at.clamp(-room, room)
+			post.position = Vector3(at.x, (top + under) * 0.5 - deck.position.y, at.y)
 			deck.add_child(post)
 	pack.get_parent().add_child(deck)
 	return deck

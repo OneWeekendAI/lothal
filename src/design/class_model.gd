@@ -62,6 +62,7 @@ static func adapt(root: Node3D, frame: Dictionary) -> bool:
 	gen.rebuild(frame, -1.0, geometry, arm_m)
 	pick_names(gen)
 	parent.add_child(gen)
+	_rest_on_hub(parent, gen)
 	var coax := geometry.levels_per_position > 1
 	for i in geometry.count:
 		var at := geometry.position_at(i, arm_m)
@@ -84,6 +85,21 @@ static func adapt(root: Node3D, frame: Dictionary) -> bool:
 	for p in prop_copies:
 		p.free()
 	return true
+
+
+## A tube frame's hub is as tall as its tubes: the GLB's stack is stood on its top plate, and what is carried above the stack
+## is raised with it when the hub is taller than the GLB's own body.
+static func _rest_on_hub(parent: Node, gen: Node) -> void:
+	var top := gen.get_node_or_null("frame_hub_top") as MeshInstance3D
+	var stack := parent.get_node_or_null("stack") as MeshInstance3D
+	if top == null or stack == null:
+		return
+	var lift := (top.transform * top.get_aabb()).end.y - (stack.transform * stack.get_aabb()).position.y
+	stack.position.y += lift
+	for n in ["battery", "antennas", "camera"]:
+		var mi := parent.get_node_or_null(n) as MeshInstance3D
+		if mi != null:
+			mi.position.y += maxf(lift, 0.0)
 
 
 ## The generated model's motors, name -> node (empty when the root carries the plain GLB).

@@ -101,6 +101,58 @@ static func _seated(id: String) -> Array:
 	return out
 
 
+static func _y(mi: MeshInstance3D) -> Vector2:
+	var b := mi.transform * mi.get_aabb()
+	return Vector2(b.position.y, b.end.y)
+
+
+## Off the built meshes: every arm lies between the plates, the stack stands on the top one, the pack above it on four posts.
+static func _hub_case(od: float, joint_mm: float, hub := true) -> TestResult:
+	var frame := _frame("heavy_lift_x4").duplicate(true)
+	var m: Dictionary = frame["arm_model"]
+	m["segments"][0]["section"] = ArmSection.round_section(od, 1.5)
+	m["joints"][0]["station_mm"] = joint_mm
+	if joint_mm == 0.0:
+		m["joints"][0]["kind"] = ArmJoint.KIND_CLAMP
+	if not hub:
+		m.erase("hub")
+	var root := (load(DroneClass.model_path("heavy_lift_x4")) as PackedScene).instantiate() as Node3D
+	var ok := ClassModel.adapt(root, frame)
+	var gen := root.find_child(ClassModel.GEN_NAME, true, false) as Node3D
+	var top := _y(gen.get_node("frame_hub_top"))
+	var bottom := _y(gen.get_node("frame_hub_bottom"))
+	var why := ""
+	for c in gen.get_children():
+		var inner := String(c.name).begins_with("frame_arm_") or joint_mm == 0.0 and String(c.name).begins_with("frame_joint_")
+		if inner and (_y(c).y > top.x + 1.0e-5 or _y(c).x < bottom.y - 1.0e-5):
+			why += " %s %s" % [c.name, _y(c)]
+	if hub and _y(gen.get_node("frame_hub_standoffs")).y < top.x - 1.0e-5:
+		why += " standoffs short"
+	var stack := root.find_child("stack", true, false) as MeshInstance3D
+	var pack := root.find_child("battery", true, false) as MeshInstance3D
+	if absf(_y(stack).x - top.y) > 1.0e-4:
+		why += " stack at %.4f, hub top %.4f" % [_y(stack).x, top.y]
+	var look := DroneLook.capture(root)
+	var made := DroneLook.draw_extras(look, {}, {}, PartsCatalog.load_default())
+	var cells := pack.transform * DroneLook.cells_box(pack.mesh)
+	if cells.position.y < _y(stack).x + 0.03:
+		why += " pack sunk into the stack"
+	var feet := 0
+	for post in (made[0] as Node3D).get_children() if not made.is_empty() else []:
+		var box: AABB = (made[0] as Node3D).transform * (post as Node3D).transform * (post as MeshInstance3D).get_aabb()
+		var at := box.get_center()
+		if absf(box.position.y - top.y) < 1.0e-4 and Vector2(at.x, at.z).length() < (gen.get_node("frame_hub_top") as MeshInstance3D).get_aabb().size.x * 0.5:
+			feet += 1
+	if feet != 4:
+		why += " %d of 4 pack posts on the hub" % feet
+	root.free()
+	return _ok("%.0f mm tubes, joint at %.0f mm%s: arms inside the hub, stack and pack on it" % [od, joint_mm, "" if hub else ", plain plates"], ok and why == "", "top %s bottom %s:%s" % [top, bottom, why])
+
+
+static func _hub() -> Array:
+	return [_hub_case(16.0, 175.0), _hub_case(30.0, 175.0), _hub_case(40.0, 175.0), _hub_case(80.0, 400.0), _hub_case(30.0, 0.0), _hub_case(30.0, 175.0, false)]
+
+
 static func _figures(b: Build) -> Dictionary:
 	var ids: Array = []
 	for w in b.warnings():
@@ -204,6 +256,6 @@ static func back_x8() -> Array: return _back_to_plate("heavy_lift_x8")
 static func run() -> Array:
 	var out: Array = []
 	for part in [new_build_x4(), new_build_x8(), estimated_x4(), estimated_x8(), mass_x4(), mass_x8(), mode_x4(), mode_x8(),
-			seated_x4(), seated_x8(), saved_x4(), saved_x8(), _saved_custom(), back_x4(), back_x8()]:
+			seated_x4(), seated_x8(), _hub(), saved_x4(), saved_x8(), _saved_custom(), back_x4(), back_x8()]:
 		out.append_array(part)
 	return out
