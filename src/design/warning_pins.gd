@@ -85,7 +85,7 @@ const TABLE := {
 	&"connector_rating": {"tag": "Plug overloaded", "num": "%.0f A", "of": "sustained_a", "readout": ""},
 	&"capacitor_voltage": {"tag": "Capacitor under-rated", "num": "%.0f V", "of": "rated_v", "readout": ""},
 	&"connector_mismatch": {"tag": "Plug does not mate", "readout": ""},
-	&"harness_ampacity": {"tag": "Wire overloaded", "num": "%.0f A", "of": "segment_current_a", "readout": ""},
+	&"harness_ampacity": {"tag": "Wire overloaded", "num": "%.0f A", "of": "over_a", "readout": ""},
 	&"no_receiver": {"tag": "No receiver", "readout": ""},
 	&"buzzer_not_self_powered": {"tag": "Buzzer dies with pack", "readout": ""},
 	&"prop_clearance": {"tag": "Props too big", "num": "%.1f\" max", "of": "max_prop_inches", "readout": ""},
@@ -252,6 +252,9 @@ static func of_warning(w: BuildWarning, b: Build) -> Dictionary:
 	var pin_id := "w:%s:%s" % [w.id, item]
 	if String(w.id).begins_with("motor_out_") and w.values.has("name"):
 		pin_id += ":" + String(w.values["name"])
+	# Both wires can be too thin at once; the main lead keeps the plain id.
+	if w.id == &"harness_ampacity" and w.values.get("segment", "") == "motor_lead":
+		pin_id += ":motor_lead"
 	return {"id": pin_id, "warning": w.id, "tag": tag,
 		"anchor": String(ROW_ANCHOR.get(item, FALLBACK_ANCHOR)), "slot": String(ROW_SLOT.get(item, "")),
 		"readout": readout, "mark_value": mark_value,

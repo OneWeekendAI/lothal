@@ -281,8 +281,8 @@ static func _format(template: String, v: Dictionary) -> String:
 		"{hover_resonance}":
 			return "hover excites ~%d Hz mode" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{ampacity}":
-			return "%s: %d AWG over its rating" % [str(v.get("segment", "lead")),
-				int(v.get("awg", 0))]
+			return "%s: %d AWG over its %s" % [str(v.get("segment", "lead")),
+				int(v.get("awg", 0)), "burst limit" if v.get("basis", "") == "burst" else "rating"]
 		"{lead_drop}":
 			# `~`: class-typical lead lengths and a guessed contact resistance (HarnessChecks).
 			return "~%.2f V lost in main lead + plug" % float(v.get("harness_drop_v", 0.0))

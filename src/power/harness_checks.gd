@@ -46,8 +46,8 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 ##
 ## Design §3.1 fixes the split and it is deliberately coarse: **the trunk carries the whole
-## aircraft's draw and each motor lead carries a quarter of it.** Four motors, four leads, one
-## quarter each — which is exactly right on a hovering aircraft with four equal commands, and an
+## aircraft's draw and each motor lead carries one motor's share of it.** Four motors, four leads, one
+## quarter each (an eighth on an X8, see `motor_lead_share`) — which is exactly right on a hovering aircraft with four equal commands, and an
 ## approximation on a rolling one, where the two motors on the rising side are drawing more than
 ## the two on the falling side. Modelling that split would need a manoeuvre to model it during, and
 ## an ampacity rating is not a temperature (§3.5); a wire sized for the mean of a roll is sized for
@@ -126,8 +126,9 @@ const CAP_RULE_ROWS := [
 ## in the loop — positive out and negative back — and `connectors.json`'s figure is per contact.
 const CONNECTOR_CONTACTS_IN_LOOP := 2
 
-## What one motor lead carries, as a share of the aircraft's draw. Design §3.1, and see the header
-## for why it is a flat quarter rather than a manoeuvre.
+## The QUAD's share, kept for `HarnessFit` alone: it seeds a new heavy build's wire, so moving it would
+## re-weigh existing classes. On more than four motors it only fits a thicker lead than needed. Every
+## check reads `motor_lead_share`.
 const MOTOR_LEAD_CURRENT_SHARE := 0.25
 
 
@@ -204,21 +205,34 @@ static func _ampacity(build: Build, reading: Dictionary) -> Array[BuildWarning]:
 		var rating_a := WireGauge.ampacity_a(int(segment["awg"]))
 		var share := float(segment["current_share"])
 		var segment_a := sustained_a * share
-		if segment_a <= rating_a:
+		var segment_peak_a := peak_a * share
+		var burst_a := WireGauge.burst_a(int(segment["awg"]))
+		var over_continuous := segment_a > rating_a
+		if not over_continuous and segment_peak_a <= burst_a:
 			continue
-		var clears := gauge_that_clears(segment_a)
+		var clears := gauge_that_clears(segment_a, segment_peak_a)
 		# A draw past the thickest wire the picker lists. Naming no gauge is the honest answer —
 		# the fix is a second pack lead or a different aircraft, not a gauge. (A typed heavier gauge,
 		# 0 AWG and below, still gets its own rating from WireGauge.)
 		var remedy := "no listed gauge clears it, which means this segment wants more than one run of wire" \
 			if clears == 0 else "%d AWG clears it" % clears
-		out.append(BuildWarning.limiting(&"harness_ampacity",
-			"%s is %d AWG, rated %.1f A, and carries %.1f A of this build's %.0f A sustained draw — %s. It sees %.1f A on a full-throttle punch, which is a rating this table has nothing to say about. Wire over its rating gets hot and sags voltage; it does not refuse to conduct." % [
+		var message := ""
+		if over_continuous:
+			message = "%s is %d AWG, rated %.1f A, and carries %.1f A of this build's %.0f A sustained draw — %s. It sees %.1f A on a full-throttle punch, against an estimated %.0f A it can take for %.0f s. Wire over its rating gets hot and sags voltage; it does not refuse to conduct." % [
 				segment["label"], int(segment["awg"]), rating_a, segment_a, sustained_a, remedy,
-				peak_a * share],
+				segment_peak_a, burst_a, WireGauge.BURST_S]
+		else:
+			message = "%s is %d AWG and carries %.1f A at full throttle; it is good for an estimated %.1f A for %.0f s before its silicone reaches %.0f C — %s. Cruising at %.1f A it is inside its %.1f A continuous rating." % [
+				segment["label"], int(segment["awg"]), segment_peak_a, burst_a, WireGauge.BURST_S,
+				WireGauge.SILICONE_MAX_C, remedy, segment_a, rating_a]
+		# `segment_current_a` is the sustained share; `over_a` is whichever current is past its limit,
+		# the one a short tag should print.
+		out.append(BuildWarning.limiting(&"harness_ampacity", message,
 			{"segment": String(segment["id"]), "awg": int(segment["awg"]),
-				"ampacity_a": rating_a, "segment_current_a": segment_a,
-				"segment_peak_a": peak_a * share, "current_share": share,
+				"basis": "continuous" if over_continuous else "burst",
+				"over_a": segment_a if over_continuous else segment_peak_a,
+				"ampacity_a": rating_a, "burst_a": burst_a, "segment_current_a": segment_a,
+				"segment_peak_a": segment_peak_a, "current_share": share,
 				"sustained_a": sustained_a, "peak_a": peak_a,
 				"gauge_that_clears": clears, "throttle": float(reading["throttle"])}))
 	return out
@@ -402,9 +416,15 @@ static func segments(build: Build) -> Array:
 			"awg": int(harness.value(Harness.MOTOR_LEAD_AWG, build)),
 			"length_mm": float(harness.value(Harness.MOTOR_LEAD_LENGTH_MM, build)),
 			"conductors": Harness.MOTOR_LEAD_CONDUCTORS,
-			"current_share": MOTOR_LEAD_CURRENT_SHARE,
+			"current_share": motor_lead_share(build),
 		},
 	]
+
+
+## What one motor lead carries, as a share of the aircraft's draw: one motor's. A coaxial arm carries
+## two motors and two sets of leads, and `motor_count` counts both (8 on an X8).
+static func motor_lead_share(build: Build) -> float:
+	return 1.0 / float(maxi(build.motor_count(), 1))
 
 
 ## The resistance the pack's current sees on its way to the ESC's pads: down the main lead, through
@@ -427,10 +447,12 @@ static func trunk_resistance_ohm(build: Build) -> float:
 ## The thinnest gauge in the table that still carries `current_a`, or 0 for a draw past the
 ## thickest row there is. Thin-first would name 28 AWG for everything; this walks thick to thin and
 ## keeps the last one that clears, which is the gauge a builder would actually buy.
-static func gauge_that_clears(current_a: float) -> int:
+##
+## `peak_a`, when given, must also be inside the gauge's burst limit.
+static func gauge_that_clears(current_a: float, peak_a := 0.0) -> int:
 	var best := 0
 	for awg in WireGauge.gauges():
-		if WireGauge.ampacity_a(int(awg)) >= current_a:
+		if WireGauge.ampacity_a(int(awg)) >= current_a and WireGauge.burst_a(int(awg)) >= peak_a:
 			best = int(awg)
 	return best
 

@@ -90,11 +90,11 @@ static func load_line(build: Build, rest_v: float, max_a: float, samples: int = 
 
 ## One ESC channel (= one motor), amps: `{rating, burst, motor_max, drawn, headroom}`. `motor_max`
 ## is what the motors can ask at their own limit (`Build.motor_demand_per_channel_a`, the figure
-## headroom is quoted against); `drawn` is a quarter of the worst draw on this pack.
+## headroom is quoted against); `drawn` is one motor's share of the worst draw on this pack.
 static func esc_channel(build: Build) -> Dictionary:
 	return {"rating": build.esc_continuous_a(), "burst": build.esc_burst_a(),
 		"motor_max": build.motor_demand_per_channel_a(),
-		"drawn": worst_draw_a(build) * HarnessChecks.MOTOR_LEAD_CURRENT_SHARE,
+		"drawn": worst_draw_a(build) * HarnessChecks.motor_lead_share(build),
 		"headroom": build.esc_channel_headroom_a()}
 
 
