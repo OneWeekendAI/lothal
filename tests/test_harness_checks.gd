@@ -48,6 +48,17 @@ static func run() -> Array:
 	results.append(_test_every_warning_carries_the_current_it_was_computed_from())
 	results.append(_test_the_current_is_the_powertrains_own_published_figure())
 	results.append(_test_field_losses_add_to_the_published_peak_draw())
+	results.append(_test_wire_main_lead_too_thin_for_a_punch_warns())
+	results.append(_test_wire_main_lead_that_takes_the_punch_is_silent())
+	results.append(_test_wire_motor_lead_has_no_burst_limit())
+	results.append(_test_wire_named_gauge_silences_it())
+	results.append(_test_wire_burst_limit_is_iec_60949())
+	results.append(_test_wire_x6_lead_carries_a_sixth())
+	results.append(_test_wire_x8_lead_carries_an_eighth())
+	results.append(_test_wire_x8_adequate_lead_is_silent())
+	results.append(_test_wire_x8_thin_lead_warns())
+	results.append(_test_wire_warning_leaves_the_choice_and_the_mass())
+	results.append(_test_wire_both_leads_thin_are_two_pins())
 
 	return results
 
@@ -572,3 +583,120 @@ static func _ids_of(entries: Array[BuildWarning], id: StringName) -> Array:
 		if entry.id == id:
 			out.append(entry)
 	return out
+
+
+# ---------------------------------------------------------------------------
+# Wire too thin: the full-throttle burst, and any motor count
+# ---------------------------------------------------------------------------
+
+static func _class_build(id: String, key: String = "", awg: int = 0) -> Build:
+	var b := DesignSession.default_for_class(id).build(PartsCatalog.load_default())
+	if key != "":
+		b.harness.set_value(key, awg)
+	return b
+
+
+static func _wire(b: Build, segment: String) -> BuildWarning:
+	for w in HarnessChecks.warnings_for(b):
+		if w.id == &"harness_ampacity" and String(w.values["segment"]) == segment:
+			return w
+	return null
+
+
+static func _wr(what: String, ok: bool, w: BuildWarning) -> TestResult:
+	return TestResult.new("wire: " + what, ok, "no warning" if w == null else w.message)
+
+
+## 20 AWG carries the 5-inch's 8 A cruise (11 A) and not its full-throttle 105 A.
+static func _test_wire_main_lead_too_thin_for_a_punch_warns() -> TestResult:
+	var w := _wire(_class_build("five_inch", Harness.MAIN_LEAD_AWG, 20), "main_lead")
+	return _wr("a 20 AWG main lead on a 5-inch warns for the punch, naming wire, gauge, current and a fix",
+		w != null and w.severity == BuildWarning.Severity.LIMITING and w.values.get("basis", "") == "burst"
+		and w.message.contains("The main lead is 20 AWG") and w.message.contains("%.1f A at full throttle" % float(w.values["segment_peak_a"]))
+		and w.message.contains("%.1f A for" % float(w.values["burst_a"])) and w.message.contains("AWG clears it"), w)
+
+
+static func _test_wire_main_lead_that_takes_the_punch_is_silent() -> TestResult:
+	var w := _wire(_class_build("five_inch"), "main_lead")
+	return _wr("the stock 14 AWG main lead on a 5-inch is silent", w == null, w)
+
+
+static func _test_wire_motor_lead_has_no_burst_limit() -> TestResult:
+	var w := _wire(_class_build("five_inch", Harness.MOTOR_LEAD_AWG, 24), "motor_lead")
+	return _wr("24 AWG motor leads on a 5-inch, inside their continuous rating, are silent about the punch", w == null, w)
+
+
+static func _test_wire_named_gauge_silences_it() -> TestResult:
+	var b := _class_build("five_inch", Harness.MAIN_LEAD_AWG, 20)
+	var w := _wire(b, "main_lead")
+	var fix := 0 if w == null else int(w.values["gauge_that_clears"])
+	b.harness.set_value(Harness.MAIN_LEAD_AWG, fix)
+	return _wr("fitting the gauge the warning names silences it", fix > 0 and _wire(b, "main_lead") == null, w)
+
+
+## I = 226 * S * sqrt(ln((200 + 234.5) / (60 + 234.5)) / 5 s), worked by hand for 2.081 mm2: 131 A.
+static func _test_wire_burst_limit_is_iec_60949() -> TestResult:
+	var got := WireGauge.burst_a(14)
+	return _wr("14 AWG takes 131 A for 5 s (IEC 60949, 60 to 200 C), got %.1f" % got, absf(got - 131.2) < 0.3, null)
+
+
+static func _test_wire_x6_lead_carries_a_sixth() -> TestResult:
+	var dir := "user://wire_x6"
+	var path := dir + "/parts.json"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var saved := DroneClass.custom_file()
+	DroneClass.use_file(path)
+	var id := String(Ops.run("create_class", OpCtx.for_file("", dir, path, null, false), {"name": "Wire X6",
+		"arm_count": 6, "arm_mm": 800.0, "max_prop_inches": 30.0, "base_class": "heavy_lift_x4", "motor_mount": "50x50", "mass_g": 5200.0}).get("class_id", ""))
+	# default_for_class saves the class's scaled ESC, so it goes before the catalog is read.
+	var session := DesignSession.default_for_class(id)
+	var b := session.build(PartsCatalog.load_with_custom(path))
+	DroneClass.use_file(saved)
+	var n := b.motor_count()
+	var share := float(HarnessChecks.segments(b)[1]["current_share"])
+	b.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
+	var w := _wire(b, "motor_lead")
+	return _wr("an X6's motor lead carries a sixth of the draw and a thin one warns at it (%d motors, share %.4f)" % [n, share],
+		n == 6 and is_equal_approx(share, 1.0 / 6.0) and w != null
+		and is_equal_approx(float(w.values["segment_current_a"]), float(w.values["sustained_a"]) / 6.0), w)
+
+
+static func _test_wire_x8_lead_carries_an_eighth() -> TestResult:
+	var share := float(HarnessChecks.segments(_class_build("heavy_lift_x8"))[1]["current_share"])
+	return _wr("a coaxial X8's motor lead carries an eighth of the draw (%.4f)" % share, is_equal_approx(share, 0.125), null)
+
+
+## 16 AWG is good for 22 A; an eighth of the X8's 91 A is 11.4 A and the quarter it used to be given is 22.8 A.
+static func _test_wire_x8_adequate_lead_is_silent() -> TestResult:
+	var w := _wire(_class_build("heavy_lift_x8", Harness.MOTOR_LEAD_AWG, 16), "motor_lead")
+	return _wr("16 AWG motor leads on the X8 are silent", w == null, w)
+
+
+static func _test_wire_x8_thin_lead_warns() -> TestResult:
+	var w := _wire(_class_build("heavy_lift_x8", Harness.MOTOR_LEAD_AWG, 20), "motor_lead")
+	return _wr("20 AWG motor leads on the X8 warn, quoting one motor's current", w != null
+		and is_equal_approx(float(w.values["segment_current_a"]), float(w.values["sustained_a"]) / 8.0), w)
+
+
+static func _test_wire_warning_leaves_the_choice_and_the_mass() -> TestResult:
+	var b := _class_build("five_inch", Harness.MAIN_LEAD_AWG, 20)
+	var before := b.harness.overrides().duplicate(true)
+	var mass := b.all_up_weight_g()
+	var ceiling := b.max_throttle_fraction()
+	var w := _wire(b, "main_lead")
+	return _wr("the warning changes neither the chosen gauge, the mass nor the throttle ceiling", w != null
+		and b.harness.overrides() == before and int(b.harness.value(Harness.MAIN_LEAD_AWG, b)) == 20
+		and b.all_up_weight_g() == mass and b.max_throttle_fraction() == ceiling, w)
+
+
+static func _test_wire_both_leads_thin_are_two_pins() -> TestResult:
+	var b := _class_build("five_inch", Harness.MAIN_LEAD_AWG, 28)
+	b.harness.set_value(Harness.MOTOR_LEAD_AWG, 28)
+	var ids := {}
+	var n := 0
+	for p in WarningPins.of_build(b):
+		if p["warning"] == &"harness_ampacity":
+			n += 1
+			ids[p["id"]] = true
+	return _wr("both leads too thin make two pins with their own ids (%d, %s)" % [n, ids.keys()], n == 2 and ids.size() == 2, null)

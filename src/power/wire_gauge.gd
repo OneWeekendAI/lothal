@@ -60,7 +60,8 @@ const STRAND_PACKING_FACTOR := 0.75
 ##
 ## Areas are the standard AWG series and are not negotiable. Ampacity is the CHASSIS-WIRING column
 ## of the standard table — free air, single conductor, not the far lower power-transmission column,
-## because a motor lead is chassis wiring in the literal sense.
+## because a motor lead is chassis wiring in the literal sense. The table is the "maximum amps for
+## chassis wiring" column of the Handbook of Electronic Tables and Formulas (as reprinted by PowerStream).
 ##
 ## Range: 1 AWG at the heavy-lift end down to 28 AWG at the whoop end. A gauge outside it (or an odd
 ## one) is derived from the AWG formula by _row, never refused: any part on any drone.
@@ -154,6 +155,27 @@ static func mass_g(awg: int, length_m: float) -> float:
 ## are labelled estimates.
 static func ampacity_a(awg: int) -> float:
 	return float(_row(awg)[1])
+
+
+## How long a full-throttle punch is held, and how warm the lead already is when it starts. Both are
+## ESTIMATES (nobody publishes either). SILICONE_MAX_C is the 200 C class silicone lead wire is sold as.
+const BURST_S := 5.0
+const BURST_START_C := 60.0
+const SILICONE_MAX_C := 200.0
+## Copper's constants in the adiabatic equation of IEC 60949 (the one cable fault ratings use).
+const IEC60949_COPPER_K := 226.0
+const IEC60949_COPPER_BETA_C := 234.5
+
+
+## The current that takes one conductor from BURST_START_C to its insulation's SILICONE_MAX_C in
+## BURST_S seconds: IEC 60949, I = K * S * sqrt(ln((end + beta) / (start + beta)) / t).
+##
+## ADIABATIC: every joule stays in the copper, none reaches the jacket or the air, so it errs towards
+## warning, most on the thinnest wire. About 63 A/mm2: far above the continuous chassis column, as
+## short silicone drone leads really are run.
+static func burst_a(awg: int) -> float:
+	return IEC60949_COPPER_K * float(_row(awg)[0]) * sqrt(log((SILICONE_MAX_C + IEC60949_COPPER_BETA_C)
+		/ (BURST_START_C + IEC60949_COPPER_BETA_C)) / BURST_S)
 
 
 ## The gauges this table covers, ascending — the order a picker wants, thickest wire last.
