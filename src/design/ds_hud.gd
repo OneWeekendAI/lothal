@@ -211,7 +211,7 @@ func render(core: DroneCore, build: Build, course: GateCourse, timer: LapTimer, 
 	_flight_panel.visible = true
 	_race_panel.visible = timer.running or timer.best_lap_s > 0.0 or _record_label.visible
 	var obs := core.observables
-	var throttle_fraction := _average_throttle_fraction(obs, build)
+	var throttle_fraction := _average_throttle_fraction(core, build)
 	# Only touched when they move: a Range/Label/theme override each notify and re-layout, which at 120 Hz was
 	# most of this function's cost for numbers that mostly do not change tick to tick.
 	if _throttle_bar.value != throttle_fraction * 100.0:
@@ -334,8 +334,17 @@ func set_idle(idle: bool) -> void:
 ## The throttle the motors are really turning at, not the stick: in angle mode the controller moves them away from the
 ## commanded throttle constantly. Mean rpm read back through the motor law at the pack's live voltage, and not rpm over the
 ## top rpm, so it is the throttle the workbench quotes a hover in (the 5" hovers at 29% on a full pack, 39% of its top rpm).
-func _average_throttle_fraction(obs: Observables, build: Build) -> float:
-	return clampf(build.duty_at_rpm(obs.mean_rpm(), obs.voltage_live_v), 0.0, 1.0)
+## A stopped motor is not one of them.
+func _average_throttle_fraction(core: DroneCore, build: Build) -> float:
+	var obs := core.observables
+	var rpm := obs.mean_rpm()
+	if not core.stopped.is_empty() and core.stopped.size() < obs.rpm.size():
+		var total := 0.0
+		for i in obs.rpm.size():
+			if not core.stopped.has(i):
+				total += obs.rpm[i]
+		rpm = total / float(obs.rpm.size() - core.stopped.size())
+	return clampf(build.duty_at_rpm(rpm, obs.voltage_live_v), 0.0, 1.0)
 
 
 func _voltage_color(obs: Observables, build: Build) -> Color:

@@ -14,6 +14,8 @@ extends DsDrawer
 signal apply_requested(edit: Dictionary)
 signal conditions_chosen(id: String)
 signal world_chosen(id: String)
+## A motor to fail (MotorOut.choices), or "" for all running.
+signal motor_out_chosen(motor: String)
 
 var sim: Node
 var set_list: DsList
@@ -31,6 +33,8 @@ var status_label: Label
 var apply_button: Button
 var _set_ids: Array[String] = []
 var _world_ids: Array[String] = []
+var motor_list: DsList
+var _motors: Array = []
 var _filling := false
 
 
@@ -70,6 +74,13 @@ func _init(p_sim: Node) -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(WIDTH - 40.0, 0)
 	c.add_child(note)
+	c.add_child(DsUi.section("Motor out (until the next respawn)"))
+	motor_list = DsList.new(true)
+	motor_list.name = "MotorOut"
+	motor_list.item_selected.connect(func(i: int) -> void:
+		if not _filling and i >= 0 and i <= _motors.size():
+			motor_out_chosen.emit("" if i == 0 else String(_motors[i - 1])))
+	c.add_child(motor_list)
 
 	apply_button = DsUi.button("Apply live", false, true)
 	apply_button.name = "Apply"
@@ -139,6 +150,18 @@ func refresh(conditions: ConditionsLibrary, site: Site, worlds: WorldLibrary) ->
 	speed_var_field.value = now.speed_sigma_frac * 100.0
 	_filling = false
 	_update_pressure()
+
+
+## The flown aircraft's motors, with `out` (a MotorOut.choices name, "" for none) picked.
+func refresh_motors(motors: Array, out: String) -> void:
+	_filling = true
+	_motors = motors
+	motor_list.clear()
+	motor_list.add_item("All running")
+	for m in motors:
+		motor_list.add_item(String(m))
+	motor_list.select(motors.find(out) + 1)
+	_filling = false
 
 
 func _update_pressure() -> void:

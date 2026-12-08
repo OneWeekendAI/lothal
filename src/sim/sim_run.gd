@@ -25,12 +25,15 @@ const BEYOND_GATE_M := 2.5
 const APPROACH_M := 9.0
 
 
-## `params`: seconds, seed, pilot, script, speed_mps. `world`: {course: GateCourse, site: Site, conditions: Conditions}
+## `params`: seconds, seed, pilot, script, speed_mps, motor_out (MotorOut.choices), motor_out_at_s. `world`: {course: GateCourse, site: Site, conditions: Conditions}
 ## (course / site may be null: flat ground, no gates). -> the result, or {"error"}.
 static func run(build: Build, params: Dictionary, world: Dictionary) -> Dictionary:
 	var pilot := String(params.get("pilot", "autopilot" if world.get("course") != null and (world["course"] as GateCourse).gate_count() > 0 else "hover"))
 	if not PILOTS.has(pilot):
 		return {"error": "pilot must be one of %s" % str(PILOTS)}
+	var motor_out := String(params.get("motor_out", ""))
+	if motor_out != "" and MotorOut.parse(build.geometry, motor_out).is_empty():
+		return {"error": "motor_out must be one of: %s" % ", ".join(PackedStringArray(MotorOut.choices(build.geometry)))}
 	var seconds := clampf(float(params.get("seconds", 10.0)), 0.1, MAX_SECONDS)
 	var seed_value := int(params.get("seed", 1))
 	var course: GateCourse = world.get("course")
@@ -70,7 +73,16 @@ static func run(build: Build, params: Dictionary, world: Dictionary) -> Dictiona
 	var ticks := int(round(seconds / DT))
 	var tick := 0
 	var autopilot_leg := -1
+	var out_tick := maxi(int(round(float(params.get("motor_out_at_s", 1.0)) / DT)), 0)
+	var out := {}
+	var out_from := Vector3.ZERO
+	var out_heading := 0.0
 	while tick < ticks:
+		if motor_out != "" and out.is_empty() and tick >= out_tick:
+			MotorOut.apply(core, rig.fc, build.geometry, motor_out)
+			out_from = core.rigid_body.position_m
+			out_heading = heading_deg(core)
+			out = {"motor": motor_out, "at_s": tick * DT, "max_tilt_deg": 0.0, "height_lost_m": 0.0, "heading_change_deg": 0.0}
 		var previous := core.rigid_body.position_m
 		if pilot == "autopilot" and course.gate_count() > 0:
 			if autopilot_leg != course.next_gate_index or rig.nav.arrived():   # a missed gate re-aims along the approach line again
@@ -85,6 +97,12 @@ static func run(build: Build, params: Dictionary, world: Dictionary) -> Dictiona
 		tick += 1
 		var here := core.rigid_body.position_m
 		distance += here.distance_to(previous)
+		if not out.is_empty():
+			var up := core.rigid_body.orientation * Vector3.UP
+			out["max_tilt_deg"] = maxf(out["max_tilt_deg"], rad_to_deg(acos(clampf(up.y, -1.0, 1.0))))
+			out["height_lost_m"] = maxf(out["height_lost_m"], out_from.y - here.y)
+			var turned := wrapf(heading_deg(core) - out_heading, -180.0, 180.0)
+			out["heading_change_deg"] = maxf(out["heading_change_deg"], absf(turned))
 		max_speed = maxf(max_speed, core.rigid_body.velocity_mps.length())
 		var scored := timer.score(course, DT, previous, here)
 		if bool(scored["passed"]):
@@ -99,13 +117,29 @@ static func run(build: Build, params: Dictionary, world: Dictionary) -> Dictiona
 			crash_s = tick * DT
 			break
 	var end := core.rigid_body.position_m
-	return {"pilot": pilot, "seed": seed_value, "seconds_requested": seconds, "seconds_flown": tick * DT, "ticks": tick,
+	var result := {"pilot": pilot, "seed": seed_value, "seconds_requested": seconds, "seconds_flown": tick * DT, "ticks": tick,
 		"ended": "crashed" if crashed else "time", "crashed": crashed, "crash_s": crash_s,
 		"gates": course.gate_count(), "gates_passed": gates_passed, "next_gate": course.next_gate_index,
 		"laps": laps, "laps_completed": laps.size(), "best_lap_s": timer.best_lap_s, "best_lap_text": LapTimer.format(timer.best_lap_s),
 		"last_lap_s": timer.last_lap_s, "last_lap_text": LapTimer.format(timer.last_lap_s),
 		"distance_m": distance, "max_speed_mps": max_speed, "final_position": end, "final_vbat": core.vbat.filtered_v,
 		"wind_speed_mps": conditions.wind_speed_mps, "temperature_c": conditions.temperature_c, "track": samples}
+	if not out.is_empty():
+		var obs := core.observables
+		var motors: Array = []
+		for i in core.geometry.count:
+			motors.append({"motor": core.geometry.names[i], "running": not core.stopped.has(i), "thrust_n": obs.thrust_n[i],
+				"rpm": obs.rpm[i], "current_a": obs.current_a[i]})
+		out["motors"] = motors
+		out["estimate"] = "Coaxial interference is an estimate: a lower rotor gives %d%% of a clean rotor's thrust while its upper turns." % int(Build.COAXIAL_LOWER_ROTOR_THRUST * 100.0) if core.split_arms > 0 else ""
+		result["motor_out"] = out
+	return result
+
+
+## Nose direction about the vertical, degrees clockwise from -Z.
+static func heading_deg(core: DroneCore) -> float:
+	var nose := core.rigid_body.orientation * Vector3.FORWARD
+	return rad_to_deg(atan2(nose.x, -nose.z))
 
 
 ## Hover pilot, or the script's stick row at time `t`.

@@ -2572,12 +2572,7 @@ func apply_field_physics(core: DroneCore, opts: Dictionary = {}) -> void:
 ## Fore/aft side of every motor for the rotor-rotor interference: +1 rear (body +Z), -1 front, 0 within 5% of an
 ## arm of the centreline (in nobody's wake). The standard quad gives [+1, -1, +1, -1], the old even-index rule.
 func _rear_flags() -> PackedInt32Array:
-	var flags := PackedInt32Array()
-	var dead_band := 0.05 * maxf(arm_m, 1.0e-6)
-	for i in geometry.count:
-		var z := geometry.position_at(i, arm_m).z
-		flags.append(1 if z > dead_band else (-1 if z < -dead_band else 0))
-	return flags
+	return geometry.rear_flags(arm_m)
 
 
 func build_drone_core(field_opts: Dictionary = {}) -> DroneCore:

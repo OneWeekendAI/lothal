@@ -296,9 +296,9 @@ static func _motor_out() -> Array:
 		var spec: Dictionary = case
 		var id := String(_make(path, spec)["class_id"])
 		var b := _build_of(path, id)
-		var n := int(spec["arm_count"]) * (2 if bool(spec.get("coaxial", false)) else 1)
+		var n := int(spec["arm_count"])   # a coaxial arm's one line names both its rotors
 		var lines := _motor_lines(b)
-		r.append(TestResult.new("%s: one motor-out line per motor (%d)" % [spec["name"], n], lines.size() == n, "%d lines: %s" % [lines.size(), str(lines).left(200)]))
+		r.append(TestResult.new("%s: one motor-out line per arm (%d)" % [spec["name"], n], lines.size() == n, "%d lines: %s" % [lines.size(), str(lines).left(200)]))
 		var cannot := 0
 		var survives := 0
 		for l in lines:
@@ -313,7 +313,8 @@ static func _motor_out() -> Array:
 			r.append(TestResult.new("%s: every motor-out line says survives" % spec["name"], survives == n and cannot == 0, "cannot %d survives %d" % [cannot, survives]))
 		var named := true
 		for nm in b.geometry.names:
-			named = named and lines.any(func(l): return String(l).begins_with("Motor %s out:" % nm))
+			var who := "%s upper or lower" % nm if bool(spec.get("coaxial", false)) else String(nm)
+			named = named and lines.filter(func(l): return String(l).begins_with("Motor %s out:" % who)).size() == 1
 		r.append(TestResult.new("%s: each motor in the class's own geometry has its line" % spec["name"], named, str(b.geometry.names)))
 	return r
 

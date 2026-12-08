@@ -29,6 +29,9 @@ var standard_quad := true
 ## Why this arrangement cannot be built, "" when it can (see validate()).
 var _invalid_reason := ""
 
+## Non-empty only on a split coaxial geometry (`split_levels`): the arm name of each rotor, uppers first.
+var arm_names: Array = []
+
 var _cache_mask: Array = []
 var _cache_spins := PackedFloat64Array()
 var _cache_gains := PackedFloat64Array()
@@ -106,6 +109,37 @@ func validate(arm_m: float = 1.0) -> String:
 	if arm_m == 0.0:
 		return "the arm length is zero"
 	return ""
+
+
+## This coaxial arrangement with every rotor its own thruster: the N uppers ("M1 upper".., arm order), then the N
+## lowers ("M1 lower"..), each lower turning against its upper. What a core flies once ONE rotor of a pair is out;
+## a healthy aircraft keeps the lumped pairs.
+func split_levels() -> MotorGeometry:
+	var g := MotorGeometry.new()
+	g.standard_quad = false
+	g.levels_per_position = 1
+	g.count = count * 2
+	g.names = []
+	g.arm_names = names + names
+	g.angles_deg = angles_deg + angles_deg
+	g.is_front = is_front + is_front
+	g.is_right = is_right + is_right
+	g.spins = PackedFloat64Array()
+	for lower in 2:
+		for i in count:
+			g.names.append("%s %s" % [names[i], "lower" if lower == 1 else "upper"])
+			g.spins.append(-spins[i] if lower == 1 else spins[i])
+	return g
+
+
+## +1 for a rotor behind the centre, -1 ahead, 0 within 5 % of an arm of the centreline.
+func rear_flags(arm_m: float) -> PackedInt32Array:
+	var flags := PackedInt32Array()
+	var dead_band := 0.05 * maxf(arm_m, 1.0e-6)
+	for i in count:
+		var z := position_at(i, arm_m).z
+		flags.append(1 if z > dead_band else (-1 if z < -dead_band else 0))
+	return flags
 
 
 ## Number of motors on the airframe (positions times the motors stacked on each).

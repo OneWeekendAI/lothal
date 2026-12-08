@@ -112,6 +112,10 @@ func set_motor_out(index_or_name: Variant) -> void:
 	rate_loop.set_motor_out(index_or_name)
 
 
+func clear_motors_out() -> void:
+	rate_loop.clear_motors_out()
+
+
 func is_rate_mode() -> bool:
 	return mode == Mode.ACRO
 

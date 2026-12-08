@@ -500,14 +500,15 @@ static func _expected_rows(c: Dictionary) -> Array:
 	var plain_quad := g.standard_quad and g.levels_per_position == 1
 	for i in g.count:
 		for lvl in g.levels_per_position:
-			var label: String = String(g.names[i]) if lvl == 0 else "%s lower" % g.names[i]
+			var label: String = String(g.names[i]) if g.levels_per_position == 1 else "%s %s" % [g.names[i], "upper" if lvl == 0 else "lower"]
 			var live: Array = []
 			var upper := 0.0
 			for j in g.count:
 				for l2 in g.levels_per_position:
 					if j == i and l2 == lvl:
 						continue
-					var cap := t_up if l2 == 0 else t_up * COAX_LOWER_SHARE
+					# The dead rotor's partner is in clean air, whichever level it is on.
+					var cap := t_up if l2 == 0 or j == i else t_up * COAX_LOWER_SHARE
 					upper += cap
 					live.append([cos(deg_to_rad(g.angles_deg[j] - g.angles_deg[i])), cap])
 			var row := {"label": label, "verdict": "either", "lo": 0.0, "hi": upper / w * 100.0, "yaw": "unknown"}
@@ -573,6 +574,15 @@ static func _antipode(g: MotorGeometry, i: int) -> int:
 	return -1
 
 
+## Lines giving a verdict (not the yaw one) on `who` out.
+static func _verdict_lines(texts: Array, who: String) -> int:
+	var n := 0
+	for t in texts:
+		if String(t).begins_with("Motor %s out: cannot hold" % who) or String(t).begins_with("Motor %s out: survives" % who):
+			n += 1
+	return n
+
+
 static func _check_f(c: Dictionary) -> Array:
 	var b: Build = c["build"]
 	var out: Array = []
@@ -589,6 +599,15 @@ static func _check_f(c: Dictionary) -> Array:
 		return out
 	for row in _expected_rows(c):
 		var label: String = row["label"]
+		var rotor := label
+		if b.geometry.levels_per_position == 2:
+			# One line may speak for both rotors of the arm. Exactly one line must cover this rotor.
+			var pair := "%s upper or lower" % label.get_slice(" ", 0)
+			var own := _verdict_lines(texts, rotor)
+			var shared := _verdict_lines(texts, pair)
+			out.append(_r(c, "motor-out %s has exactly one line" % rotor, own + shared == 1, "own %d shared %d" % [own, shared]))
+			if shared > 0:
+				label = pair
 		var cannot := "Motor %s out: cannot hold level flight." % label
 		var surv_prefix := "Motor %s out: survives at " % label
 		var yaw_text := "Motor %s out: yaw degraded." % label
@@ -613,13 +632,13 @@ static func _check_f(c: Dictionary) -> Array:
 				if verdict == "either":
 					ok = (has_cannot and surv_text == "") or (surv_text != "" and not has_cannot and pct <= float(row["hi"]) + 1.0)
 				detail += " pct=%.0f want %.1f..%.1f" % [pct, float(row["lo"]), float(row["hi"])]
-		out.append(_r(c, "motor-out %s warning" % label, ok, detail))
+		out.append(_r(c, "motor-out %s warning" % rotor, ok, detail))
 		var yaw: String = row["yaw"]
 		# Yaw line: never together with "cannot hold"; present exactly when the physics says heading cannot be held.
 		if yaw == "degraded":
-			out.append(_r(c, "motor-out %s yaw degraded line" % label, has_yaw and not has_cannot, ""))
+			out.append(_r(c, "motor-out %s yaw degraded line" % rotor, has_yaw and not has_cannot, ""))
 		elif yaw == "fine" or yaw == "none":
-			out.append(_r(c, "motor-out %s has no yaw degraded line" % label, not has_yaw, ""))
+			out.append(_r(c, "motor-out %s has no yaw degraded line" % rotor, not has_yaw, ""))
 	return out
 
 
