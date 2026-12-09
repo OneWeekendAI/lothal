@@ -5,7 +5,7 @@ extends RefCounted
 ## wrong at 12S and 90 A: a 12 AWG lead carries 41 A and a 35 V can sits under a 50.4 V pack.
 ##
 ## EVERYTHING is chosen from the build's own numbers and SHIPPED catalogue parts, never invented:
-##   main lead AWG   = HarnessChecks.gauge_that_clears(sustained draw)           (the thinnest that carries it)
+##   main lead AWG   = HarnessChecks.gauge_that_clears(sustained draw, peak)     (the thinnest that carries it and its burst)
 ##   motor lead AWG  = gauge_that_clears(sustained draw x MOTOR_LEAD_CURRENT_SHARE)
 ##   plug            = the lowest-rated catalogue connector of the PACK's own family whose continuous rating covers the draw
 ##   capacitor       = lowest voltage rating above the pack's full-charge voltage, then the largest capacitance
@@ -33,8 +33,11 @@ static func plan(build: Build, catalog: PartsCatalog) -> Dictionary:
 	if build == null or build.battery.is_empty():
 		return out
 	var ov: Dictionary = out["overrides"]
-	var current := float(HarnessChecks.draw(build)["sustained_a"])
-	var main_awg := HarnessChecks.gauge_that_clears(current)
+	var reading := HarnessChecks.draw(build)
+	var current := float(reading["sustained_a"])
+	# The main lead must also clear the burst limit HarnessChecks._ampacity holds it to (peak draw), or the fit seeds
+	# a lead its own check then warns about (F10: full-throttle peaks rose as unloaded props spin up).
+	var main_awg := HarnessChecks.gauge_that_clears(current, float(reading.get("peak_a", 0.0)))
 	if main_awg > 0:
 		ov[Harness.MAIN_LEAD_AWG] = main_awg
 	var motor_awg := HarnessChecks.gauge_that_clears(current * HarnessChecks.MOTOR_LEAD_CURRENT_SHARE)
