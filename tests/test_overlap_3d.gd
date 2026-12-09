@@ -37,7 +37,6 @@ const RULES := {
 ## camera|prop     and its mount's cheeks reach into the front discs (the 4"'s screws with them, its loose|prop)
 ## arm|motor       the cinelifter's and X-Class's arm-end clamp has the motors' bases in it
 ## belly|camera    the belly rail's posts and the camera's mount cross
-## gear|prop       HEAVY "belly|camera": [3.04, 2], "camera|plate": [3.97, 12] X8: the legs stand in the lower propeller discs
 const KNOWN := {
 	"tiny_whoop": {"battery|plate": [1.17, 6], "camera|plate": [1.60, 2]},   # one-piece printed frame: the pack's rails and the canopy seat
 	"toothpick": {"camera|plate": [0.90, 10], "camera|prop": [1.60, 2]},
@@ -51,21 +50,12 @@ const KNOWN := {
 	"cinelifter": {"arm|motor": [2.16, 16], "belly|camera": [3.04, 2], "camera|plate": [3.97, 12]},
 	"mapper": {"arm|motor": [2.16, 16], "belly|camera": [3.04, 2], "camera|plate": [3.97, 12]},
 	"x_class": {"arm|motor": [4.08, 8], "belly|camera": [1.31, 2], "camera|plate": [4.00, 12], "gear|plate": [0.83, 4]},
-	"heavy_lift_x4": {"belly|camera": [8.27, 2]},
-	"heavy_lift_x8": {"belly|camera": [8.27, 2], "gear|prop": [18.60, 4]},
-	# A wider hub than the base model's body reaches the rail's posts and the camera, which the base model draws clear of it.
-	"custom X6": {"belly|camera": [8.27, 2], "belly|plate": [3.00, 4], "camera|plate": [3.00, 4]},
-	"custom coaxial X6": {"belly|camera": [8.27, 2], "belly|plate": [3.00, 4], "camera|plate": [3.00, 4]},
 }
 ## Parts drawn touching nothing.
-## The cinewhoop's motors stand 2.9 mm over their ducts' mounts. The heavy lifters' hub is smaller than the body their model was
-## drawn on, so its camera, legs and belly rail hang beside it.
+## The cinewhoop's motors stand 2.9 mm over their ducts' mounts. (A tube frame's hub carries the GLB's legs, belly rail and
+## camera itself: ClassModel bolts them to it, and the X8's legs come down inboard of the lower propeller discs.)
 const KNOWN_FLOATING := {
 	"cinewhoop_3": ["motor_BL", "motor_BR", "motor_FL", "motor_FR"],
-	"heavy_lift_x4": ["camera", "gear", "payload"],
-	"heavy_lift_x8": ["camera", "gear", "payload"],
-	"custom X6": ["gear"],
-	"custom coaxial X6": ["gear"],
 }
 
 
@@ -248,15 +238,15 @@ static func _can_fail(five: Array[DrawnSolids], x8: Array[DrawnSolids]) -> Array
 		_caught("a prop disc into its own arm", five, "prop_FL", Vector3(0, -22, 0), "frame_arm_FL", "arm|prop"),
 		_caught("a prop disc into another's motor", five, "prop_FL", Vector3(0, 0, 110), "motor_BL", "motor|prop"),
 		_caught("a prop disc into an antenna", five, "prop_BL", Vector3(50, 10, 10), "antennas", "loose|prop"),
-		_caught("a leg up into an upper prop disc", x8, "gear", Vector3(60, 100, 40), "prop_M1", "gear|prop"),
+		_caught("a leg up into an upper prop disc", x8, "gear", Vector3(100, 110, 100), "prop_M1", "gear|prop"),
 		_caught("the pack 1 mm into the top plate", five, "battery", Vector3(0, -4, 0), "frame_plate_top", "battery|plate"),
 		_caught("the pack into the stack", five, "battery", Vector3(0, -15, 0), "stack", "battery|stack"),
 		_caught("a motor 1 mm into its arm", five, "motor_FL", Vector3(0, -1, 0), "frame_arm_FL", "arm|motor"),
 		_caught("a tube 1 mm up through the hub plate", x8, "frame_arm_M1", Vector3(0, 1, 0), "frame_hub_top", "arm|plate"),
 		_caught("a tube into a hub standoff", x8, "frame_hub_standoffs", Vector3(30, 0, 0), "frame_arm_M1", "arm|post"),
-		_caught("a leg into a tube", x8, "gear", Vector3(80, 20, -40), "frame_arm_M1", "arm|gear"),
+		_caught("a leg into a tube", x8, "gear", Vector3(40, 25, 40), "frame_arm_M1", "arm|gear"),
 		_caught("the camera into the stack", five, "camera", Vector3(0, 0, 45), "stack", "camera|stack"),
-		_caught("the slung camera into the hub", x8, "cine_camera", Vector3(0, 70, 0), "frame_hub_bottom", "belly|plate"),
+		_caught("the slung camera into the hub", x8, "cine_camera", Vector3(0, 90, 0), "frame_hub_bottom", "belly|plate"),
 		_caught("the pack deck into the stack", x8, "PackDeck", Vector3(0, -50, 0), "stack", "deck|stack"),
 		_floats("a motor 4 mm off its arm", five, "motor_FL", Vector3(0, 4, 0)),
 		_floats("a motor sunk clean through its arm", five, "motor_FL", Vector3(0, -60, 0)),

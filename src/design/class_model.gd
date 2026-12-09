@@ -100,6 +100,61 @@ static func _rest_on_hub(parent: Node, gen: Node) -> void:
 		var mi := parent.get_node_or_null(n) as MeshInstance3D
 		if mi != null:
 			mi.position.y += maxf(lift, 0.0)
+	# What the GLB hangs under its own body (the legs, the belly rail and the cinema camera slung from it) is bolted under the
+	# hub's bottom plate instead: their tops meet its underside. The FPV camera, drawn on the GLB's longer nose, is bolted to the
+	# hub's front edge, standing on the bottom plate's level. Drawing only: Build weighs none of these by where they are drawn.
+	var bottom := gen.get_node_or_null("frame_hub_bottom") as MeshInstance3D
+	if bottom == null:
+		return
+	var hub: AABB = bottom.transform * bottom.get_aabb()
+	for group in [["gear"], ["payload", "cine_camera"]]:
+		var lead := parent.get_node_or_null(group[0]) as MeshInstance3D
+		if lead == null:
+			continue
+		var drop: float = hub.position.y - (lead.transform * lead.get_aabb()).end.y
+		for n in group:
+			var mi := parent.get_node_or_null(n) as MeshInstance3D
+			if mi != null:
+				mi.position.y += drop
+	var cam := parent.get_node_or_null("camera") as MeshInstance3D
+	if cam != null and cam.mesh != null:
+		var c: AABB = cam.transform * cam.get_aabb()
+		cam.position.y += hub.position.y + 0.001 - c.position.y
+		cam.position.z += _clear_of_hub(cam, hub, top.transform * top.get_aabb()) - cam.position.z
+
+
+## The camera's z that leaves its nearest drawn surface 1 mm in front of the hub's edge (its plates are squares, side = 2 x radius), between the plates' heights.
+## Points on its triangles (not only its corners: a tilted box's faces cross the plates' band between them) are tested.
+static func _clear_of_hub(cam: MeshInstance3D, hub: AABB, top: AABB) -> float:
+	var faces := cam.mesh.get_faces()
+	var pts: Array[Vector3] = []
+	for i in range(0, faces.size(), 3):
+		for u in 5:
+			for v in 5 - u:
+				var w := 4 - u - v
+				pts.append(cam.transform * ((faces[i] * u + faces[i + 1] * v + faces[i + 2] * w) / 4.0))
+	var r := hub.size.x / 2.0
+	var half := Vector2(hub.size.x, hub.size.z) / 2.0
+	var centre := hub.get_center()
+	var lo := hub.position.y
+	var hi := top.end.y
+	var clear := func(dz: float) -> float:
+		var best := INF
+		for p in pts:
+			if p.y >= lo and p.y <= hi:
+				var out := (Vector2(p.x - centre.x, p.z + dz - centre.z).abs() - half)
+				best = minf(best, Vector2(maxf(out.x, 0.0), maxf(out.y, 0.0)).length() if out.x > 0.0 or out.y > 0.0 else maxf(out.x, out.y))
+		return best
+	# Slide from well in front (clear) back toward the hub until the gap is 1 mm.
+	var front := -(r + 1.0)
+	var back := 1.0 * r
+	for _i in 40:
+		var mid := (front + back) / 2.0
+		if clear.call(mid) > 0.001:
+			front = mid
+		else:
+			back = mid
+	return cam.position.z + front
 
 
 ## The generated model's motors, name -> node (empty when the root carries the plain GLB).
