@@ -91,9 +91,10 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 	var groups := {}
 	var built := 0
 	var total := 0
+	var skip_for := String(opts.get("warning", "")) if base_ids.values().any(func(w): return w["id"] == opts.get("warning", "") and w["id"] in PAIR_TARGETS) else ""
 	for cand in _candidates(session, catalog, focus):
 		total += 1
-		if not _stage_a(session, catalog, cand, base_quick):
+		if not _stage_a(session, catalog, cand, base_quick, skip_for):
 			built += 1 if cand.has("built") else 0
 			continue
 		built += 1
