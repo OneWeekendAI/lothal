@@ -538,7 +538,7 @@ static func _measure(b: Build) -> Dictionary:
 ## {warning id: severity} of the build's serious warnings (impossible, limiting).
 static func _serious(b: Build) -> Dictionary:
 	var out := {}
-	for w in b.warnings():
+	for w in b.warnings(true):
 		if w.severity != BuildWarning.Severity.CHARACTERISTIC:
 			out[String(w.id) + "|" + String(w.item)] = {"id": String(w.id), "severity": w.severity, "short": w.short if w.short != "" else String(w.id)}
 	return out

@@ -3224,10 +3224,14 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 
 	var low := 0.0
 	var high := throttle_ceiling
+	# Loop invariants, read once: the ceilings, DC figures and pack figures do not move inside this solve, and
+	# re-reading them per step (3 ceilings x 1240 steps a segment) was most of the F10 cost. Same values, same order.
+	var lp := _loaded_rpm_params(open_circuit_v)
+	var rotors := thrust_rotor_equivalents()
 	for _i in 40:
 		var mid := (low + high) * 0.5
-		var mid_rpm := _loaded_rpm_at_throttle(mid, throttle_ceiling, open_circuit_v, ratios, v_axial, v_edge)
-		var thrust_n := thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, mid_rpm) \
+		var mid_rpm := _loaded_rpm_fast(lp, mid, throttle_ceiling, ratios, v_axial, v_edge)
+		var thrust_n := rotors * PropellerModel.thrust_n(k_t, mid_rpm) \
 			* ratios.thrust_ratio(mid_rpm, v_axial, v_edge)
 		if thrust_n < target_n:
 			low = mid
@@ -3248,7 +3252,7 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 		var rpm0 := rpm_at_throttle(high, open_circuit_v)
 		return float(motor_count()) * clampf(high, 0.0, max_throttle_fraction()) * winding_current_at_rpm(rpm0) \
 			* ratios.power_ratio(rpm0, v_axial, v_edge)
-	var rpm := _loaded_rpm_at_throttle(high, throttle_ceiling, open_circuit_v, ratios, v_axial, v_edge)
+	var rpm := _loaded_rpm_fast(lp, high, throttle_ceiling, ratios, v_axial, v_edge)
 	var duty := clampf(high, 0.0, max_throttle_fraction())
 	return float(motor_count()) * duty * Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3],
 		float(a[4]) * ratios.power_ratio(rpm, v_axial, v_edge))
@@ -3271,6 +3275,41 @@ func _loaded_rpm_at_throttle(throttle: float, ceiling: float, open_circuit_v: fl
 		var mid := (lo + hi) * 0.5
 		var f := Fitting.dc_rpm_at_throttle(t, max_throttle_fraction(), a[0], a[1], a[2], a[3],
 			float(a[4]) * ratios.power_ratio(mid, v_axial, v_edge), v, r_int, float(motor_count()))
+		if f > mid:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
+
+
+## `_loaded_rpm_at_throttle` with its build-constant inputs read once: [dc args, max throttle fraction, resolved volts,
+## pack resistance, motor count]. Bit-identical to calling it directly.
+func _loaded_rpm_params(open_circuit_v: float) -> Array:
+	var a := _dc_args()
+	return [a, max_throttle_fraction(), resolve_open_circuit_v(open_circuit_v),
+		float(battery["specs"]["internal_r_ohm"]) if not a.is_empty() else 0.0, float(motor_count())]
+
+
+func _loaded_rpm_fast(lp: Array, throttle: float, ceiling: float, ratios: BemtRatios, v_axial: float,
+		v_edge: float) -> float:
+	var a: Array = lp[0]
+	if a.is_empty():
+		return 0.0
+	var mtf: float = lp[1]
+	var v: float = lp[2]
+	var n: float = lp[4]
+	var t := minf(throttle, ceiling)
+	var static_rpm := Fitting.dc_rpm_at_throttle(t, mtf, a[0], a[1], a[2], a[3], a[4], v, lp[3], n)
+	if (v_axial == 0.0 and v_edge == 0.0) or static_rpm <= 0.0:
+		return static_rpm
+	var r_int: float = lp[3]
+	var kq := float(a[4])
+	var lo := static_rpm * 0.5
+	var hi := static_rpm * 3.0
+	for _q in 30:
+		var mid := (lo + hi) * 0.5
+		var f := Fitting.dc_rpm_at_throttle(t, mtf, a[0], a[1], a[2], a[3],
+			kq * ratios.power_ratio(mid, v_axial, v_edge), v, r_int, n)
 		if f > mid:
 			lo = mid
 		else:
@@ -3745,7 +3784,10 @@ func _absent_warnings() -> Array[BuildWarning]:
 	return out
 
 
-func warnings() -> Array[BuildWarning]:
+## `serious_only` drops the CHARACTERISTIC rows and skips `_prop_unloading` (which only ever emits one, and pays for
+## the calibration-cruise and top-speed solves to do it): the same impossible/limiting rows as the full call, for a
+## caller that reads no other kind (Suggestions ranks thousands of trial builds on exactly these).
+func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not absent.is_empty():
 		return _absent_warnings()
@@ -3855,7 +3897,8 @@ func warnings() -> Array[BuildWarning]:
 	out.append_array(_field_air())
 	out.append_array(_field_wind())
 	out.append_array(_flight_quality())
-	out.append_array(_prop_unloading())
+	if not serious_only:
+		out.append_array(_prop_unloading())
 	out.append_array(_vibration_character())
 	out.append_array(_tube_strength())
 
@@ -3919,6 +3962,12 @@ func warnings() -> Array[BuildWarning]:
 	# Any number of arms is allowed; what an odd count, a bad layout or a dead motor does is said here.
 	out.append_array(ArmCountPlausibility.warnings_for(self))
 	out.append_array(ClassPlausibility.warnings_for(self))
+	if serious_only:
+		var serious: Array[BuildWarning] = []
+		for w in out:
+			if w.severity != BuildWarning.Severity.CHARACTERISTIC:
+				serious.append(w)
+		return serious
 	return out
 
 
