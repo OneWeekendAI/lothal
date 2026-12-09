@@ -92,9 +92,11 @@ def pack(rt, timings, jobs, outdir):
         len(items), jobs, ", ".join("%.0f" % l for l in load), len([i for i in items if i not in t]), default))
 
 
+# A runtime "SCRIPT ERROR:" aborts the function it is in, so the checks after it never ran. The runners fail on
+# these themselves (tests/script_error_watch.gd); reading the log too catches one raised during exit.
 # Godot reports a script that failed to parse or compile with these; any one of them in a worker log
 # means some code (and maybe some checks) never ran, so it fails the run naming the file.
-SCRIPT_ERR = re.compile(r"(Parse Error|Compile Error|Failed to load script|Could not resolve class|Could not find type|Failed to compile)")
+SCRIPT_ERR = re.compile(r"(^SCRIPT ERROR:|Parse Error|Compile Error|Failed to load script|Could not resolve class|Could not find type|Failed to compile)")
 SCRIPT_AT = re.compile(r"(res://[^\s:)]+\.gd)")
 
 
@@ -139,7 +141,7 @@ def summary(outdir, timings, wall, jobs, statuses):
             line = line.rstrip("\n")
             if pending_err is not None:
                 fm = SCRIPT_AT.search(line)
-                script_errs.append("w%d %s -> %s" % (k, pending_err, fm.group(1) if fm else "?"))
+                script_errs.append("w%d %s -> %s" % (k, pending_err, (line.strip()[:160] if pending_err.startswith("SCRIPT ERROR:") else fm.group(1)) if fm else "?"))
                 pending_err = None
             if SCRIPT_ERR.search(line):
                 fm = SCRIPT_AT.search(line)
@@ -201,7 +203,7 @@ def summary(outdir, timings, wall, jobs, statuses):
         m = re.search(r'Could not resolve class "(\w+)"', e)
         if m:
             e += " [class %s is defined in %s]" % (m.group(1), class_file(m.group(1)))
-        problems.append("script parse/compile error: %s" % e)
+        problems.append("script error: %s" % e)
     old = load_timings(timings)
     old.update(times)
     with open(timings, "w") as f:

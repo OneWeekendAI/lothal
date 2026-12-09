@@ -521,11 +521,15 @@ static func _test_fly_it_and_back() -> Array:
 		not ds.visible and shell.away_from_design() and shell._field != null and shell._field.world_picker != null
 			and shell._field.visible, "ds=%s away=%s field=%s picker=%s vis=%s" % [ds.visible, shell.away_from_design(), shell._field, shell._field.world_picker, shell._field.visible]))
 	ds._unhandled_key_input(_key(KEY_F))
-	shell.back_to_drone_from_room()
-	results.append(TestResult.new("F on the Design Space flies it too, and Esc-path Back restores it",
-		ds.visible and shell.rooms.sim == null, ""))
-	ds._unhandled_key_input(_key(KEY_F))
+	results.append(TestResult.new("F does nothing while the Design Space is hidden behind the Field room",
+		shell.rooms.sim == null, ""))
 	var esc := _key(KEY_ESCAPE)
+	shell._unhandled_key_input(esc)
+	results.append(TestResult.new("Esc in the Field room goes back to the Design Space",
+		ds.visible and not shell._field.visible and not shell.away_from_design(), ""))
+	ds._unhandled_key_input(_key(KEY_F))
+	results.append(TestResult.new("F on the Design Space flies it too",
+		shell.rooms.sim != null and shell.away_from_design() and not ds.visible, ""))
 	shell._unhandled_key_input(esc)
 	results.append(TestResult.new("Esc in the sim goes back to the Design Space",
 		ds.visible and shell.rooms.sim == null and not shell.away_from_design(), ""))

@@ -139,6 +139,10 @@ jobs:
         run: |
           set -o pipefail
           "$GODOT" --headless --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          if grep -A1 '^SCRIPT ERROR:' "$RUNNER_TEMP/suite.log"; then
+            echo "error: a script error cut a test short" >&2
+            exit 1
+          fi
           grep -Eq '^ALL [0-9]+ TESTS PASSED' "$RUNNER_TEMP/suite.log" || {
             echo "error: the suite did not report \"ALL n TESTS PASSED\"" >&2
             exit 1

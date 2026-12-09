@@ -41,7 +41,7 @@ static func run() -> Array:
 	results.append_array(_bidir_dshot_against_the_protocol(catalog))
 	results.append_array(_the_fields_all_three_read_exist(catalog))
 	results.append_array(_the_panel_shows_all_three_and_writes_nothing(catalog))
-	results.append_array(_the_room_carries_the_panel_and_the_edit_reaches_the_drone())
+	results.append_array(_the_sheet_carries_the_panel_and_the_edit_reaches_the_drone(catalog))
 	return results
 
 
@@ -317,42 +317,45 @@ static func _the_panel_shows_all_three_and_writes_nothing(catalog: PartsCatalog)
 	return results
 
 
-## §7's wiring, both halves in one edit as the P10f lesson asks: the panel is in the room's list and
-## the edit made in it reaches the drone's `config` block through LabScreen, which is the only
-## writer.
-static func _the_room_carries_the_panel_and_the_edit_reaches_the_drone() -> Array:
+## The wiring: the flight controller's sheet has the Failsafe tab, and an edit made in it reaches this design's
+## config and the aircraft it builds. ConfigTab is the only writer.
+static func _the_sheet_carries_the_panel_and_the_edit_reaches_the_drone(catalog: PartsCatalog) -> Array:
 	var results: Array = []
-	var shell := DesignApp.new()
-	shell.apply_project(Project.create("Failsafed"))
-	shell.select_system_by_name("Config")
-
-	var shown: Array = []
-	for i in shell.lab.panels.get_tab_count():
-		if not shell.lab.panels.is_tab_hidden(i):
-			shown.append(shell.lab.panels.get_tab_title(i))
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.open_part_sheet("flight_controller", "failsafe")
+	var tab := ds.part_sheet.tab("failsafe") as ConfigTab
+	var panel := tab.panel as ConfigFailsafePanel if tab != null else null
 	results.append(TestResult.new(
-		"selecting Config shows Motors, Ports, Failsafe, Rates and Sheet, and nothing else",
-		shown == ["Motors", "Ports", "Failsafe", "Rates", "Sheet"], "showing %s" % [shown]))
+		"the flight controller's sheet opens on the Failsafe panel",
+		ds.part_sheet.current_tab == "failsafe" and panel != null, "tab %s" % ds.part_sheet.current_tab))
+	if panel == null:
+		ds.free()
+		return results
+	results.append(TestResult.new(
+		"and it starts on Betaflight's drop, so the edits below are changes",
+		panel.selected_stage2() == FailsafeSettings.DROP and not panel.bidir_enabled(),
+		"stage2 %s, bidir %s" % [panel.selected_stage2(), panel.bidir_enabled()]))
 
-	shell.lab.failsafe_panel.failsafe_stage2_edited.emit(FailsafeSettings.GPS_RESCUE)
+	panel.failsafe_stage2_edited.emit(FailsafeSettings.GPS_RESCUE)
 	results.append(TestResult.new(
 		"a failsafe choice made in the panel lands in the drone's config block",
-		FailsafeSettings.stage2(shell.lab.config) == FailsafeSettings.GPS_RESCUE,
-		"config %s" % [shell.lab.config]))
+		FailsafeSettings.stage2(ds.session.config()) == FailsafeSettings.GPS_RESCUE
+			and FailsafeSettings.stage2(ds.session.build(catalog).config) == FailsafeSettings.GPS_RESCUE,
+		"config %s" % [ds.session.config()]))
 
-	# The panel must SHOW the new setting too, which it only can if the room re-rendered it. A
+	# The panel must SHOW the new setting too, which it only can if the sheet re-rendered it. A
 	# writer wired without a render leaves a builder looking at the choice they just replaced.
 	results.append(TestResult.new(
 		"and the panel is re-rendered with it, rather than still showing the old choice",
-		shell.lab.failsafe_panel.selected_stage2() == FailsafeSettings.GPS_RESCUE,
-		"panel shows \"%s\"" % [shell.lab.failsafe_panel.selected_stage2()]))
+		panel.selected_stage2() == FailsafeSettings.GPS_RESCUE, "panel shows \"%s\"" % panel.selected_stage2()))
 
-	shell.lab.failsafe_panel.bidir_dshot_edited.emit(true)
+	panel.bidir_dshot_edited.emit(true)
 	results.append(TestResult.new(
-		"and so does the bidirectional-DShot setting",
-		FailsafeSettings.bidir_dshot(shell.lab.config), "config %s" % [shell.lab.config]))
-
-	shell.free()
+		"and so does the bidirectional-DShot setting, beside it rather than instead of it",
+		FailsafeSettings.bidir_dshot(ds.session.config())
+			and FailsafeSettings.stage2(ds.session.config()) == FailsafeSettings.GPS_RESCUE,
+		"config %s" % [ds.session.config()]))
+	ds.free()
 	return results
 
 

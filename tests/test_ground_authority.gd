@@ -34,6 +34,22 @@ extends RefCounted
 ## cannot see a sign error. The scan also asserts the things it expects to FIND, so deleting or
 ## renaming the function reddens it instead of making it vacuously true.
 
+## A Field room whose list fill stops dead when told to (see `_a_library_with_no_sites`).
+class AbortingField extends FieldSystem:
+	var aborts := false
+	var aborted_with_latch := false
+
+	func _init(p_sites: SiteLibrary, p_courses: CourseLibrary, p_conditions: ConditionsLibrary,
+			p_build: Build, p_save_path: String) -> void:
+		super(p_sites, p_courses, p_conditions, p_build, p_save_path)
+
+	func _fill_lists_body() -> void:
+		if aborts:
+			aborted_with_latch = _filling
+			return
+		super()
+
+
 const MAIN_SCRIPT := preload("res://src/scenes/main.gd")
 const MAIN_PATH := "res://src/scenes/main.gd"
 
@@ -726,23 +742,18 @@ static func _a_library_with_no_sites() -> Array:
 	# `_fill_lists_body()` and clears it, and the abort is local to the body — so the latch
 	# clears. Move `_filling = false` back inside the body and this goes red.
 	#
-	# THE ABORT IS REAL AND NOT SIMULATED. `_fill_lists_body()`'s very first statement is
-	# `site_list.clear()`, so taking the list away is a genuine null dereference inside the body —
-	# the same kind of abort the null site used to cause, raised somewhere a guard cannot be
-	# written for every case. It is driven on a throwaway room, never on one under test elsewhere.
-	# `SCRIPT ERROR: ... 'clear()' ... on a base object of type 'null instance'` in a green run of
-	# this suite is THIS check, and its absence means the check stopped testing anything.
-	var doomed := FieldSystem.new(
+	# THE ABORT IS SIMULATED, because the runners fail on any SCRIPT ERROR (tests/script_error_watch.gd).
+	# `AbortingField` overrides the body with one that stops at its first line, which is all an abort is to
+	# `_fill_lists()`. A latch cleared only at the end of the real body would stay stuck here.
+	var doomed := AbortingField.new(
 		SiteLibrary.with_default(), CourseLibrary.load_from(EMPTY_COURSES_PATH),
 		ConditionsLibrary.with_default(), ReferenceBuild.build(), EMPTY_COURSES_PATH)
-	var had_list: bool = doomed.site_list != null
-	doomed.site_list = null
-	doomed._filling = false
+	doomed.aborts = true
 	doomed._fill_lists()
 	results.append(TestResult.new(
-		"[F4] the aborting-fill fixture is a room that really did have a list to lose",
-		had_list,
-		"site_list before the fixture took it away: %s" % ["built" if had_list else "null"]))
+		"[F4] the aborting-fill fixture really did abort its fill, with the latch up",
+		doomed.aborted_with_latch,
+		"aborted_with_latch = %s" % doomed.aborted_with_latch))
 	results.append(TestResult.new(
 		"[F4] and the latch is clear after a fill that ABORTED: an aborted fill cannot leave " +
 			"the rail dead",

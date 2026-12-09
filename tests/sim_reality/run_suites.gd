@@ -2,7 +2,11 @@ extends SceneTree
 ## SR1: runs the suites that touch the powertrain, battery, sim and Design Space classes (the set the
 ## SR0 plan names) plus the new SR1 subsystem suite. Not the full run_tests.gd.
 ##   godot --headless --script res://tests/sim_reality/run_suites.gd [-- only=<name>]
+const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
+
 func _init() -> void:
+	var watch := ScriptErrorWatch.new()
+	OS.add_logger(watch)
 	var only := ""
 	var prefix := ""
 	for a in OS.get_cmdline_user_args():
@@ -32,6 +36,11 @@ func _init() -> void:
 			continue
 		var results: Array = suites[name].run()
 		var bad := 0
+		for e in watch.drain():
+			total += 1
+			bad += 1
+			failed += 1
+			print("  [FAIL] %s: a script error cut its checks short (%s)" % [name, e])
 		for r in results:
 			total += 1
 			if not r.passed:

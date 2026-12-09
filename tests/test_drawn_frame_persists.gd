@@ -31,6 +31,7 @@ static func run() -> Array:
 	results.append_array(_the_shell_saves_and_reopens_the_drawing())
 	results.append_array(_an_old_file_opens_as_the_catalogue_frame(catalog))
 	results.append_array(_the_list_row_weighs_the_drawing(catalog))
+	results.append_array(_the_list_row_weighs_the_wiring(catalog))
 
 	_clean(TEST_DIR)
 	return results
@@ -106,39 +107,68 @@ static func _the_drawing_survives_save_and_open(catalog: PartsCatalog) -> Array:
 	]
 
 
-## Through the shell's own save and open path: `_sync_project` writes what Lab holds, and
-## `apply_project` (what `open_project` calls) puts it back in the room and on the aircraft.
+## Through the shell's own save and open path: what `_on_autosave_tick` copies into the project, and what
+## `apply_project` / `show_design_space` (what `open_project` calls) put back.
 static func _the_shell_saves_and_reopens_the_drawing() -> Array:
 	var results: Array = []
 	var shell := DesignApp.new()
-	_open(shell, ProjectLibrary.starting_project("Shell drawn"))
+	_open(shell, DroneClass.starting_project("five_inch", "Shell drawn"))
+	var catalog := shell.rooms.catalog_for_lab()
+	var ds := shell.show_design_space()
 	shell._sync_project()
+	shell._sync_design_space()
 	results.append(TestResult.new(
 		"drawn frame: an untouched drone saves no drawing (the catalogue frame keeps flying)",
 		shell.container.project.airframe.is_empty(),
 		"saved %d keys" % shell.container.project.airframe.size()))
 
-	var drawing := _drawing()
-	shell._on_frame_edited(drawing)
-	shell._sync_project()
+	# The edit, made where a builder makes one: the frame sheet's Shape tab.
+	var as_fitted_g := float(ds.session.build(catalog).frame["mass_g"])
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_add_plate()
+	var took := shape.flush()
+	var plates := ds.session.frame_document().plates.size()
+	var edited_g := float(ds.session.build(catalog).frame["mass_g"])
 	var path := "%s/shell.%s" % [TEST_DIR, ProjectContainer.EXTENSION]
+	shell._sync_project()
+	shell._sync_design_space()
 	shell.container.write(path)
-	var drawn_g := float(FittedFrame.drawn(drawing)["mass_g"])
-
 	# A fresh shell, so nothing the first one held can answer for the file.
 	shell.free()
 	var again := DesignApp.new()
-	var opened := ProjectContainer.open(path)
-	_open(again, opened.project)
-	var doc := again.lab.frame_document
-	var build := again.lab.current_build()
+	_open(again, ProjectContainer.open(path).project)
+	var ds2 := again.show_design_space()
+	var doc := ds2.session.frame_document()
+	var flown_g := float(ds2.session.build(catalog).frame["mass_g"])
 	results.append(TestResult.new(
-		"drawn frame: reopening the drone puts the drawing back in the Airframe room and on the aircraft",
-		doc != null and doc.id == drawing.id
-			and absf(float(build.frame["mass_g"]) - drawn_g) < 1e-3,
-		"room %s, flown %.2f g, drawn %.2f g" % ["(none)" if doc == null else doc.id,
-			float(build.frame["mass_g"]), drawn_g]))
+		"drawn frame: a frame edited in the Design Space is drawn and flown again when the drone is reopened",
+		took and doc != null and doc.plates.size() == plates
+			and absf(edited_g - as_fitted_g) > 0.05 and absf(flown_g - edited_g) < 1e-3,
+		"took %s, plates %d -> %d, frame %.3f g as fitted, %.3f g edited, %.3f g reopened" % [took, plates,
+			doc.plates.size() if doc != null else -1, as_fitted_g, edited_g, flown_g]))
 	again.free()
+
+	# A drawing of ANOTHER frame: no room edits it now, so saving the drone again must hand it back whole.
+	var drawing := _drawing()
+	var third := DesignApp.new()
+	_open(third, _drawn_project("Foreign"))
+	third.show_design_space()
+	third._sync_project()
+	third._sync_design_space()
+	third.container.write(path)
+	third.free()
+	var fourth := DesignApp.new()
+	_open(fourth, ProjectContainer.open(path).project)
+	var lab_doc := fourth.lab.frame_document
+	var drawn_g := float(FittedFrame.drawn(drawing)["mass_g"])
+	var build := fourth.lab.current_build()
+	results.append(TestResult.new(
+		"drawn frame: a drawing of another frame survives a re-save and is on the aircraft when reopened",
+		lab_doc != null and lab_doc.id == drawing.id and absf(float(build.frame["mass_g"]) - drawn_g) < 1e-3,
+		"document %s, flown %.2f g, drawn %.2f g" % ["(none)" if lab_doc == null else lab_doc.id,
+			float(build.frame["mass_g"]), drawn_g]))
+	fourth.free()
 	return results
 
 
@@ -212,6 +242,25 @@ static func _the_list_row_weighs_the_drawing(catalog: PartsCatalog) -> Array:
 		ok,
 		"drawn row %s, plain row %s, drawn frame %.2f g" % [
 			drawn_row.get("dry_g", "(missing)"), plain_row.get("dry_g", "(missing)"), drawn_frame_g])]
+
+
+## A class with its own heavy wiring: the row reads what the Design Space reads, not the parts without the harness.
+static func _the_list_row_weighs_the_wiring(catalog: PartsCatalog) -> Array:
+	ProjectLibrary.ensure_dir()
+	var heavy := DroneClass.starting_project("heavy_lift_x8", "Listed heavy")
+	var path := ProjectLibrary.path_for(heavy)
+	ProjectContainer.make(heavy).write(path)
+	var row := {}
+	for entry in ProjectsScreen.list_builds(catalog):
+		if str(entry["path"]) == path:
+			row = entry
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var shown := float(DesignSession.from_project(heavy).readouts(catalog)["auw_g"])
+	var parts_only := heavy.to_build(catalog).all_up_weight_g()
+	return [TestResult.new(
+		"projects list: a drone with its own wiring weighs in the list what it weighs when opened",
+		not row.is_empty() and absf(float(row["auw_g"]) - shown) < 1e-6 and shown - parts_only > 1.0,
+		"row %s g, opened %.1f g, parts alone %.1f g" % [row.get("auw_g", "(missing)"), shown, parts_only])]
 
 
 ## What `open_project` does once the file is read, minus the settings and the chip: the container
