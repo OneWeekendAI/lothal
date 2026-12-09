@@ -53,10 +53,11 @@ static func _drag_defaults_are_labelled() -> Array:
 	var mavic := SimRealityHarness.build_for(SimRealityHarness.find_reference("mavic_3m"))
 	var f: Vector3 = fpv.drag_cda_m2
 	var m: Vector3 = mavic.drag_cda_m2
-	return [TestResult.new("drag default per class (ESTIMATED): an open FPV frame keeps the legacy frontal Cd*A, a shelled body has the stated fraction of the same scaling, and the side and top areas differ from the frontal (not one scalar)",
+	return [TestResult.new("drag default per class (ESTIMATED): the reference FPV frame keeps its calibrated frontal Cd*A, a shelled body has the stated fraction of its own projected area, and the side and top areas differ from the frontal (not one scalar)",
 		fpv.drag_class() == "open frame" and mavic.drag_class() == "streamlined"
 		and absf(f.z - Build.REFERENCE_DRAG_AREA_M2 * pow(fpv.arm_m / Build.REFERENCE_ARM_M, 2.0)) < 1e-6
-		and absf(m.z - Build.REFERENCE_DRAG_AREA_M2 * pow(mavic.arm_m / Build.REFERENCE_ARM_M, 2.0) * Build.DRAG_STREAMLINED_FRONT) < 1e-6
+		# F10: a shelled body is its own projected front area x the body Cd x the stated streamlined fraction (plus any ducts).
+		and absf(m.z - (mavic.drag_projected_areas_m2().z * Build.DRAG_BODY_CD * Build.DRAG_STREAMLINED_FRONT + mavic.duct_cda_m2().z)) < 1e-6
 		and absf(f.x - f.z) > 0.02 * f.z and absf(f.y - f.z) > 0.1 * f.z and absf(m.y - m.z) > 0.1 * m.z,
 		"FPV Cd*A side/top/front %.4f/%.4f/%.4f (%s), Mavic %.4f/%.4f/%.4f (%s)" % [f.x, f.y, f.z, fpv.drag_class(), m.x, m.y, m.z, mavic.drag_class()])]
 
@@ -79,8 +80,14 @@ static func _head_on_vs_side_on() -> Array:
 	var head := power_w(b, 12.0, false)
 	var side := power_w(b, 12.0, true)
 	var diff: float = absf(side - head) / head
-	results.append(TestResult.new("directional drag: the same build at 12 m/s needs different power head-on and side-on (more than 3 percent apart)",
-		diff > 0.03, "head-on %.1f W, side-on %.1f W (%.1f%% apart; side Cd*A %.4f vs front %.4f m2)" % [head, side, diff * 100.0, b.drag_cda_m2.x, b.drag_cda_m2.z]))
+	# F10: the areas are now the body's own projections, and on the Mavic the side is 1.6x the front, not the old ratio; at
+	# 12 m/s parasite power is a small share of the total, so a fixed percentage gap said nothing physical. The gap must be
+	# the parasite power the extra side area costs, 0.5 rho V^3 dCd*A at the shaft, over a powertrain efficiency between
+	# 1/3 and 1 (electrical >= shaft; no multirotor powertrain is below a third at cruise).
+	var shaft_gap := 0.5 * b.air.kgm3() * pow(12.0, 3.0) * (b.drag_cda_m2.x - b.drag_cda_m2.z)
+	var gap_ratio := (side - head) / shaft_gap
+	results.append(TestResult.new("directional drag: the same build at 12 m/s needs more power side-on, by the extra side area's parasite power over an efficiency of 1/3..1",
+		shaft_gap > 0.0 and gap_ratio >= 1.0 and gap_ratio <= 3.0, "head-on %.1f W, side-on %.1f W (%.1f%% apart; shaft parasite gap %.2f W, ratio %.2f; side Cd*A %.4f vs front %.4f m2)" % [head, side, diff * 100.0, shaft_gap, gap_ratio, b.drag_cda_m2.x, b.drag_cda_m2.z]))
 	# Fail-proof inside the test: one scalar for every axis (what the code did before) gives no difference.
 	var iso := SimRealityHarness.build_for(SimRealityHarness.find_reference("mavic_3m"))
 	var a: float = iso.drag_cda_m2.z

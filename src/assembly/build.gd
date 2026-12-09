@@ -3226,7 +3226,7 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	var high := throttle_ceiling
 	for _i in 40:
 		var mid := (low + high) * 0.5
-		var mid_rpm := rpm_at_throttle(mid, open_circuit_v)
+		var mid_rpm := _loaded_rpm_at_throttle(mid, throttle_ceiling, open_circuit_v, ratios, v_axial, v_edge)
 		var thrust_n := thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, mid_rpm) \
 			* ratios.thrust_ratio(mid_rpm, v_axial, v_edge)
 		if thrust_n < target_n:
@@ -3239,10 +3239,43 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	# hold itself up, rather than a number quietly clamped into looking achievable.
 	# Pack current = duty x winding current: the duty is the throttle (clamped to the ceiling, as
 	# rpm_at_throttle clamps it), the winding carries the airspeed-scaled torque.
-	var rpm := rpm_at_throttle(high, open_circuit_v)
+	# F10: the motors fly the prop's torque at this airspeed (k_q x the power ratio, step_dynamic_loaded), so an unloaded
+	# prop spins faster at a given throttle: the throttle, and so the ESC duty, that holds the needed rpm is LOWER than
+	# the static law's. Reading the duty off the static rpm curve overstated forward-flight current by ~3.5% at 15 m/s
+	# on the reference build against the settled DroneCore; Io is not scaled (the sim scales only the prop's k_q).
+	var a := _dc_args()
+	if a.is_empty():
+		var rpm0 := rpm_at_throttle(high, open_circuit_v)
+		return float(motor_count()) * clampf(high, 0.0, max_throttle_fraction()) * winding_current_at_rpm(rpm0) \
+			* ratios.power_ratio(rpm0, v_axial, v_edge)
+	var rpm := _loaded_rpm_at_throttle(high, throttle_ceiling, open_circuit_v, ratios, v_axial, v_edge)
 	var duty := clampf(high, 0.0, max_throttle_fraction())
-	return float(motor_count()) * duty * winding_current_at_rpm(rpm) \
-		* ratios.power_ratio(rpm, v_axial, v_edge)
+	return float(motor_count()) * duty * Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3],
+		float(a[4]) * ratios.power_ratio(rpm, v_axial, v_edge))
+
+
+## F10: the steady rpm at a throttle with the prop's torque scaled by the BEMT power ratio at this flow (the law
+## DroneCore's motors fly). rpm = f(rpm) is bisected as in `_flat_out_forces`; static law when there are no DC figures.
+func _loaded_rpm_at_throttle(throttle: float, ceiling: float, open_circuit_v: float, ratios: BemtRatios,
+		v_axial: float, v_edge: float) -> float:
+	var a := _dc_args()
+	var static_rpm := rpm_at_throttle(minf(throttle, ceiling), open_circuit_v)
+	if a.is_empty() or (v_axial == 0.0 and v_edge == 0.0) or static_rpm <= 0.0:
+		return static_rpm
+	var t := minf(throttle, ceiling)
+	var v := resolve_open_circuit_v(open_circuit_v)
+	var r_int := float(battery["specs"]["internal_r_ohm"])
+	var lo := static_rpm * 0.5
+	var hi := static_rpm * 3.0
+	for _q in 30:
+		var mid := (lo + hi) * 0.5
+		var f := Fitting.dc_rpm_at_throttle(t, max_throttle_fraction(), a[0], a[1], a[2], a[3],
+			float(a[4]) * ratios.power_ratio(mid, v_axial, v_edge), v, r_int, float(motor_count()))
+		if f > mid:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
 
 
 ## SR1: the steady lean for level flight at one airspeed, with DIRECTIONAL drag. The body is leaned

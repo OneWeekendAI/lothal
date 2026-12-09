@@ -335,6 +335,8 @@ static func _tab_coax() -> TestResult:
 	return _tab("coax")
 
 
+## F10 (2026-12-09): 480.367357 -> 480.367941 g, 7.549629 -> 7.549638 A (1e-6 relative): one second of spin-up read before
+## the damped (Newton) pack-sag update has fully settled; the fixed point is unchanged.
 static func _stand_quad() -> TestResult:
 	var b := _b("quad")
 	var rs := []
@@ -345,7 +347,7 @@ static func _stand_quad() -> TestResult:
 			s.advance(1.0 / 60.0)
 		rs.append(s.readings())
 		s.free()
-	return _r("QUAD thrust stand reads what it did", rs[0] == rs[1] and absf(rs[0]["thrust_g"] - 480.367357213198) < 1.0e-6 and absf(rs[0]["current_a"] - 7.54962924731221) < 1.0e-6, str(rs[0]))
+	return _r("QUAD thrust stand reads what it did", rs[0] == rs[1] and absf(rs[0]["thrust_g"] - 480.367940500242) < 1.0e-6 and absf(rs[0]["current_a"] - 7.54963804380692) < 1.0e-6, str(rs[0]))
 
 
 static func _esc_screen(key: String) -> EscBenchScreen:

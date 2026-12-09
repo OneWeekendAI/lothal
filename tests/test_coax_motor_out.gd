@@ -356,5 +356,8 @@ static func _hover_rpm_x8() -> TestResult:
 
 static func _healthy_quad() -> TestResult: return _healthy_case("quad", ReferenceBuild.build(), QUAD_PIN)
 
-const X8_PIN := "[0.7284416, 13.093671, 0.1254431, 1826.3453, 311.4783359956443]"
-const QUAD_PIN := "[-2.3586822, 58.819206, 17.183687, 14084.911, 14.787882336283605]"
+## Re-pinned at F10 (2026-12-09): the motors fly the prop's airspeed-unloaded torque, and every rotor of a coaxial pair carries
+## its own H-force (a lumped pair is charged twice). X8 rpm 1826 -> 1697, current 311.5 -> 286.0 A, x 0.73 -> 0.70 m; quad
+## rpm 14085 -> 13908, current 14.79 -> 16.40 A, position moved 1.2 m over the 3 s rolling climb.
+const X8_PIN := "[0.69952327, 13.249098, -0.017877534, 1697.1809, 285.97610231937165]"
+const QUAD_PIN := "[-3.5161529, 58.658066, 16.156631, 13907.777, 16.395996274527935]"
