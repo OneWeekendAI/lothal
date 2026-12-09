@@ -2,6 +2,8 @@ class_name TestAnyPartCore
 extends RefCounted
 ## Any-part core (PARTS_TRACKER.md). The catalogue pin lives here; see the rest of the file.
 
+## RE-PINNED at F10 (2026-12-10): warnings only, for tiny_whoop (new harness_ampacity: 28 AWG motor lead rated 1.4 A now carries
+## 1.5 A sustained as forward-flight current rose), sub250_35 (cruise 4.7 -> 4.8 A in the text), cinelifter (30.2 -> 30.3 A).
 const FIXTURE := "res://tests/fixtures/any_part_catalogue_pin.json"
 
 
