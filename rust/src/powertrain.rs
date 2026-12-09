@@ -667,7 +667,13 @@ impl Powertrain {
         // state, is the same; only the approach to it is damped.
         let target_v = self.battery.bind().voltage_live(total_current_a);
         let r_live = self.battery.bind().internal_r_ohm * self.battery.bind().r_temp_factor();
-        self.last_voltage_v += (target_v - self.last_voltage_v) / (1.0 + r_live * di_dv);
+        let gain = r_live * di_dv;
+        // With no voltage-dependent draw (the steady-state law, a cut motor) it is the plain update, bit for bit.
+        self.last_voltage_v = if gain > 0.0 && gain.is_finite() && target_v.is_finite() && self.last_voltage_v.is_finite() {
+            self.last_voltage_v + (target_v - self.last_voltage_v) / (1.0 + gain)
+        } else {
+            target_v
+        };
 
         self.publish();
     }
