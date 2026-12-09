@@ -6,6 +6,7 @@ extends RefCounted
 const EXTRA_NODE_OF := {"battery": "battery", "camera": "camera", "antenna": "antennas", "gps": "gps"}
 ## ESTIMATED: the tray under a pack, metres. Drawn only: its mass is not in the mass model (no catalogue part is a tray).
 const TRAY_M := 0.002
+const TRAY_LIP := 1.04          ## a tray over the plan of what it carries, ESTIMATED
 const POST_RATIO := 0.06        ## post thickness over the pack's width, ESTIMATED
 const TOUCH_M := 0.004          ## closer than this, a pack already sits on the plate and needs no posts
 
@@ -119,10 +120,11 @@ static func _deck_under(pack: MeshInstance3D, cells: AABB) -> Node3D:
 	if hub == null:
 		return null
 	var top := (hub.transform * hub.get_aabb()).end.y
-	var under := cells.position.y - TRAY_M
+	var under := minf(cells.position.y, _pad_bottom(pack)) - TRAY_M
 	if under - top < TOUCH_M:
 		return null
-	var deck := _tray("PackDeck", Vector3(cells.get_center().x, under + TRAY_M * 0.5, cells.get_center().z), Vector2(cells.size.x, cells.size.z))
+	# No wider than the pack (a tray is, by TRAY_LIP): its rear corners would stand in the propeller discs.
+	var deck := _tray("PackDeck", Vector3(cells.get_center().x, under + TRAY_M * 0.5, cells.get_center().z), Vector2(cells.size.x, cells.size.z) / TRAY_LIP)
 	var w := cells.size.x * POST_RATIO
 	# A post stands on the plate: a corner of the pack past its edge gets its post at the edge, still under the tray.
 	var plate := hub.transform * hub.get_aabb()
@@ -133,7 +135,11 @@ static func _deck_under(pack: MeshInstance3D, cells: AABB) -> Node3D:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var post := _box(Vector3(w, under - top, w))
-			var at := hub_at + (deck_at + Vector2(sx, sz) * room - hub_at).limit_length(reach) - deck_at
+			var at := deck_at + Vector2(sx, sz) * room - hub_at
+			# Slid in along the pack, not towards the middle: the stack stands there.
+			if absf(at.x) < reach:
+				at.y = clampf(at.y, -sqrt(reach * reach - at.x * at.x), sqrt(reach * reach - at.x * at.x))
+			at = hub_at + at.limit_length(reach) - deck_at
 			at = at.clamp(-room, room)
 			post.position = Vector3(at.x, (top + under) * 0.5 - deck.position.y, at.y)
 			deck.add_child(post)
@@ -141,8 +147,19 @@ static func _deck_under(pack: MeshInstance3D, cells: AABB) -> Node3D:
 	return deck
 
 
+## The underside of the rubber pad a pack lies on, as drawn (INF without one): the deck goes under the pad, not through it.
+static func _pad_bottom(pack: MeshInstance3D) -> float:
+	var low := INF
+	for i in pack.mesh.get_surface_count():
+		var mat := pack.mesh.surface_get_material(i)
+		if mat != null and String(mat.resource_name) == "battery_pad_rubber":
+			for v in pack.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				low = minf(low, (pack.transform * v).y)
+	return low
+
+
 static func _tray(nm: String, at: Vector3, plan: Vector2) -> MeshInstance3D:
-	var t := _box(Vector3(plan.x * 1.04, TRAY_M, plan.y * 1.04))
+	var t := _box(Vector3(plan.x * TRAY_LIP, TRAY_M, plan.y * TRAY_LIP))
 	t.name = nm
 	t.position = at
 	t.set_meta("seat", "ESTIMATED")
