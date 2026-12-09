@@ -27,6 +27,15 @@ extends RefCounted
 ## drone hovers, else air-reachable thrust:weight gained. An edit that adds serious warnings, makes a hovering drone
 ## unable to hover, or gains nothing is not offered.
 ##
+## PAIRS. When NO single edit that may be offered clears a warning (the one opened, or on an unfocused ask the first such), the best COMBINATION OF TWO that does is offered, after the singles. Only for PAIR_TARGETS, the warnings with
+## a cheap exact test, so "no single clears it" is checked on EVERY swap of every default category and every extra
+## pack. A pair is a real Build of both edits, must clear the target outright, must come out ahead on the warning score
+## and may add nothing more severe than what it clears. Pruned: PAIR_PER_GROUP best singles per group (half nearest to
+## clearing the target, half by gain), every two groups crossed on the cheap test, PAIR_CHECKS of them fully checked. Both parts
+## must be made for the class. A single that clears the opened warning from another slot is listed too, and those that clear it come first.
+##
+## WIRE. Under "Wire overloaded" the gauges that clear it (the warning's own `gauge_that_clears`) are offered as one edit.
+##
 ## COST IS BOUNDED BY COUNT, NOT BY LUCK. Stage A builds EVERY candidate (about 10 ms each: build, hover check,
 ## reachable thrust:weight, flight time). Stage B runs the 50 ms warning check on only the best FULL_PER_GROUP
 ## per group by relative capability gain (the group list is capped at FULL_MAX in all). Measured on this Mac:
@@ -44,11 +53,24 @@ const MIN_TWR_GAIN := 0.01
 const WEIGHT_IMPOSSIBLE := 3
 const WEIGHT_LIMITING := 1
 const MINUS := "−"
+## The warnings a pair may be looked for. `_margin` is the cheap test of each: >= 0 means clear.
+const PAIR_TARGETS := ["cannot_hover", "current_limit", "pack_sag"]
+const PAIR_PER_GROUP := 4
+const PAIR_HALF := 2
+## Full warning checks spent on singles that clear a target, and on pairs. With a warning open the focused groups get
+## fewer, so the total stays within FULL_MAX.
+const SINGLE_CHECKS := 3
+const PAIR_CHECKS := 2
+const FULL_PER_GROUP_WARNING := 4
+## For a warning of PAIR_TARGETS: the singles that clear it are found by the cheap test instead.
+const FULL_PER_GROUP_TARGET := 2
+const WIRE_WARNING := "harness_ampacity"
+const PAIR_JOIN := "+"
 
 
 ## {context, base, items, stats}. `opts`: slot ("battery", "battery#2", "motor"), category (same, primary slot),
 ## warning (a Build warning id: its slot is the focus), limit (default LIMIT).
-## Items: {id, rank, kind "swap"|"add", slot, category, part_id, replaced, title, line, text, tier, class_note,
+## Items: {id, rank, kind "swap"|"add"|"wire"|"pair" (slot and part_id are then its first edit's), edits, after_harness, slot, category, part_id, replaced, title, line, text, tier, class_note,
 ## score {warnings, capability}, before, after, delta, clears [{id, short}], adds [{id, short}], preview, after_selection}.
 static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Dictionary = {}) -> Dictionary:
 	var out := {"context": {}, "base": {}, "items": [], "stats": {"candidates": 0, "built": 0, "checked": 0},
@@ -69,18 +91,13 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 	var groups := {}
 	var built := 0
 	var total := 0
+	var skip_for := String(opts.get("warning", "")) if base_ids.values().any(func(w): return w["id"] == opts.get("warning", "") and w["id"] in PAIR_TARGETS) else ""
 	for cand in _candidates(session, catalog, focus):
 		total += 1
-		var trial := DesignSession.from_selection(session, String(cand["slot"]), String(cand["part_id"]))
-		var b := trial.build(catalog)
-		if b == null:
+		if not _stage_a(session, catalog, cand, base_quick, skip_for):
+			built += 1 if cand.has("built") else 0
 			continue
 		built += 1
-		var quick := _quick(b)
-		if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
-			continue
-		cand["gain"] = _relative_gain(base_quick, quick)
-		cand["tier"] = 0 if ClassFit.verdict(session.drone_class, String(cand["category"]), String(cand["part_id"]), catalog)["fits"] else 1
 		var key := String(cand["group"])
 		if not groups.has(key):
 			groups[key] = []
@@ -89,6 +106,9 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 	out["stats"]["built"] = built
 	# Stage B: the warning check on the best of each group.
 	var per_group := FULL_PER_GROUP_FOCUSED if groups.size() <= 2 and (focus["slots"] as Array).size() <= 1 else FULL_PER_GROUP_WIDE
+	var opened := String(opts.get("warning", ""))
+	if opened != "":
+		per_group = mini(per_group, FULL_PER_GROUP_TARGET if opened in PAIR_TARGETS else FULL_PER_GROUP_WARNING)
 	var chosen: Array = []
 	var group_keys: Array = groups.keys()
 	group_keys.sort()
@@ -111,15 +131,68 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 		chosen = chosen.slice(0, FULL_MAX)
 	var items: Array = []
 	var checked := 0
+	var seen := {}
+	if opened == WIRE_WARNING:
+		var wire := _wire_candidate(b0)
+		if not wire.is_empty():
+			chosen.push_front(wire)
 	for cand in chosen:
-		var item := _full_item(session, catalog, cand, base, base_ids)
+		var item := _full_item(session, catalog, [cand], base, base_ids)
 		checked += 1
+		seen[String(cand["id"])] = true
 		if not item.is_empty() and _offered(item):
 			items.append(item)
+	var pair := {}
+	var b0_has := PAIR_TARGETS.filter(func(t): return _margin(b0, t) < 0.0)
+	if not focus["slot_asked"]:
+		var all := groups
+		var targets := PAIR_TARGETS.filter(func(t): return base_ids.values().any(func(w): return String(w["id"]) == t) and (opened == "" or opened == t))
+		for target in targets:
+			if items.any(func(it): return _clears(it, target)):
+				continue
+			if opened != "" and all == groups:
+				all = _all_groups(session, catalog, groups, base_quick, target)
+			# Every single that clears it, best first; those the warning check lets through are offered instead of a pair.
+			var singles := _clearing_singles(all, target, seen)
+			var single_found := false
+			for cand in singles.slice(0, SINGLE_CHECKS):
+				if checked >= FULL_MAX:
+					break
+				var item := _full_item(session, catalog, [cand], base, base_ids)
+				checked += 1
+				seen[String(cand["id"])] = true
+				if not item.is_empty() and _offered(item) and _clears(item, target):
+					items.append(item)
+					single_found = true
+					if opened == "":
+						break   # unfocused, knowing there is one is enough
+			# One not checked that could still be offered: assume it would be, never a pair where a single does.
+			for cand in singles.slice(SINGLE_CHECKS):
+				if not single_found and _cheap_score(b0_has, cand["build"]) >= 0:
+					single_found = true
+			if single_found:
+				continue
+			for edits in _pairs(session, catalog, all, target, b0_has, base_quick).slice(0, PAIR_CHECKS):
+				if checked >= FULL_MAX:
+					break
+				var item := _full_item(session, catalog, edits, base, base_ids)
+				checked += 1
+				if not item.is_empty() and _pair_offered(item, target) and (pair.is_empty() or _better(item, pair)):
+					pair = item
+			if not pair.is_empty():
+				# The warning it is offered for is the one its line names.
+				pair["clears"].sort_custom(func(a, c): return String(a["id"]) == target and String(c["id"]) != target)
+				_word(pair)
+			break   # one pair search per ask, found or not: it is the costly part
 	out["stats"]["checked"] = checked
-	items.sort_custom(_better)
-	if limit > 0 and items.size() > limit:
-		items = items.slice(0, limit)
+	items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
+		if opened != "" and _clears(a, opened) != _clears(c, opened):
+			return _clears(a, opened)
+		return _better(a, c))
+	if limit > 0:
+		items = items.slice(0, maxi(limit - (0 if pair.is_empty() else 1), 1))
+	if not pair.is_empty() and (limit <= 0 or items.size() < limit):
+		items.append(pair)
 	for i in items.size():
 		items[i]["rank"] = i + 1
 	out["items"] = items
@@ -132,27 +205,41 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 ## a suggestion previews and what `apply` re-derives to check the drone has not moved. {} for a malformed id, an
 ## unknown slot or part, or a drone that does not build.
 static func item_for(session: DesignSession, catalog: PartsCatalog, id: String) -> Dictionary:
+	var b0 := session.build(catalog)
+	if b0 == null:
+		return {}
+	var ids := id.split(PAIR_JOIN)
+	var edits: Array = []
+	for one in ids:
+		var edit := _parse(session, catalog, one)
+		if edit.is_empty() or edits.any(func(e): return e["slot"] == edit["slot"]):
+			return {}
+		edits.append(edit)
+	if edits.size() > 2 or (edits.size() == 2 and edits.any(func(e): return e["kind"] == "wire")):
+		return {}
+	return _full_item(session, catalog, edits, _measure(b0), _serious(b0))
+
+
+## One edit's id as a candidate, {} when malformed or not for this drone.
+static func _parse(session: DesignSession, catalog: PartsCatalog, id: String) -> Dictionary:
 	var bits := id.split(":")
-	if bits.size() != 3 or not (bits[0] in ["swap", "add"]):
+	if bits.size() != 3 or not (bits[0] in ["swap", "add", "wire"]):
 		return {}
 	var kind := String(bits[0])
 	var category := String(bits[1])
 	var part_id := String(bits[2])
-	var b0 := session.build(catalog)
-	if b0 == null or catalog.get_part(part_id).is_empty() or String(catalog.get_part(part_id).get("category", "")) != ProjectSchema.base_category(category):
+	if kind == "wire":
+		var gauges := _gauges(part_id)
+		return {} if gauges.is_empty() or category != "harness" else _wire(gauges)
+	if catalog.get_part(part_id).is_empty() or String(catalog.get_part(part_id).get("category", "")) != ProjectSchema.base_category(category):
 		return {}
 	var slot := category
 	if kind == "add":
 		slot = _next_slot(session, category)
 	elif not session.selection.has(slot):
 		return {}
-	var cand := {"id": id, "kind": kind, "slot": slot, "category": ProjectSchema.base_category(slot), "part_id": part_id,
+	return {"id": id, "kind": kind, "slot": slot, "category": ProjectSchema.base_category(slot), "part_id": part_id,
 		"group": category}
-	var trial := DesignSession.from_selection(session, slot, part_id)
-	var b := trial.build(catalog)
-	if b == null:
-		return {}
-	return _full_item(session, catalog, cand, _measure(b0), _serious(b0))
 
 
 ## Applies the suggestion `item` (as returned by `suggest`) through PartEdit: undoable, one step. Refused (nothing
@@ -162,10 +249,16 @@ static func apply(session: DesignSession, catalog: PartsCatalog, item: Dictionar
 	if item.is_empty():
 		return {"ok": false, "reason": "No such suggestion."}
 	var fresh := item_for(session, catalog, String(item.get("id", "")))
-	if fresh.is_empty() or JSON.stringify(fresh["after_selection"]) != JSON.stringify(item.get("after_selection", {})):
+	if fresh.is_empty() or JSON.stringify(fresh["after_selection"]) != JSON.stringify(item.get("after_selection", {})) \
+			or JSON.stringify(fresh["after_harness"]) != JSON.stringify(item.get("after_harness", {})):
 		return {"ok": false, "reason": "The drone changed since this was suggested; ask again."}
 	var done: Dictionary
-	if String(item["kind"]) == "add":
+	if String(item["kind"]) == "pair":
+		done = PartEdit.many(session, catalog, item["edits"])
+	elif String(item["kind"]) == "wire":
+		session.set_harness_overrides(item["after_harness"])
+		done = {"ok": true, "slot": item["slot"]}
+	elif String(item["kind"]) == "add":
 		done = PartEdit.add(session, catalog, String(item["category"]), String(item["part_id"]))
 	else:
 		done = PartEdit.swap(session, catalog, String(item["slot"]), String(item["part_id"]))
@@ -176,6 +269,7 @@ static func apply(session: DesignSession, catalog: PartsCatalog, item: Dictionar
 	return {"ok": true, "reason": "", "slot": String(done["slot"]), "part_id": String(item["part_id"]),
 		"after": after, "selection": session.selection.duplicate(true),
 		"matches_preview": JSON.stringify(session.selection) == JSON.stringify(item["after_selection"])
+			and JSON.stringify(session.harness_overrides) == JSON.stringify(item["after_harness"])
 			and JSON.stringify(after) == JSON.stringify(item["after"])}
 
 
@@ -189,7 +283,7 @@ static func _context(session: DesignSession, b: Build) -> Dictionary:
 		"arm_count": b.geometry.count, "motor_count": b.motor_count()}
 
 
-## Which slots to swap and whether to offer one more battery. {slots, add}.
+## Which slots to swap and whether to offer one more battery. {slots, add, slot_asked: the caller named a slot}.
 static func _focus(session: DesignSession, catalog: PartsCatalog, b: Build, opts: Dictionary) -> Dictionary:
 	var slots: Array = []
 	var wanted := String(opts.get("slot", opts.get("category", "")))
@@ -210,7 +304,8 @@ static func _focus(session: DesignSession, catalog: PartsCatalog, b: Build, opts
 			add = true
 	if wanted == "" or wanted == "frame":
 		add = true
-	return {"slots": slots, "add": add}
+	return {"slots": slots, "add": add,
+		"slot_asked": String(opts.get("slot", opts.get("category", ""))) != ""}
 
 
 static func _next_slot(session: DesignSession, category: String) -> String:
@@ -238,6 +333,193 @@ static func _candidates(session: DesignSession, catalog: PartsCatalog, focus: Di
 			if id != "":
 				out.append({"id": "add:battery:%s" % id, "kind": "add", "slot": next, "category": "battery",
 					"part_id": id, "group": "add:battery"})
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Pairs and wire
+# ---------------------------------------------------------------------------
+
+## The session with every edit of `edits` made.
+static func _trial(session: DesignSession, edits: Array) -> DesignSession:
+	var trial := DesignSession.from_selection(session, "frame", String(session.selection.get("frame", "")))
+	for e in edits:
+		if e["kind"] == "wire":
+			trial.harness_overrides = session.harness_overrides.duplicate(true)
+			trial.harness_overrides.merge(_gauges(String(e["part_id"])), true)
+		else:
+			trial.selection[String(e["slot"])] = String(e["part_id"])
+	return trial
+
+
+static func _replaced(session: DesignSession, edit: Dictionary) -> String:
+	return String(session.selection.get(edit["slot"], "")) if String(edit["kind"]) == "swap" else ""
+
+
+## Builds the candidate and notes its gain and tier. False when it does not build or would ground a drone that hovers,
+## or (with `target`) is a misfit that does not clear that warning: no use as a single, and never half of a pair.
+static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base_quick: Dictionary, target := "") -> bool:
+	var b := _trial(session, [cand]).build(catalog)
+	if b == null:
+		return false
+	cand["built"] = true
+	cand["tier"] = 0 if ClassFit.verdict(session.drone_class, String(cand["category"]), String(cand["part_id"]), catalog)["fits"] else 1
+	if target != "" and int(cand["tier"]) > 0 and _margin(b, target) < 0.0:
+		return false
+	var quick := _quick(b)
+	if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
+		return false
+	cand["build"] = b
+	cand["gain"] = _relative_gain(base_quick, quick)
+	return true
+
+
+## `groups` plus the default categories (and one more pack) it did not scan.
+static func _all_groups(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, base_quick: Dictionary, target: String) -> Dictionary:
+	var out := groups.duplicate()
+	for cand in _candidates(session, catalog, {"slots": DEFAULT_CATEGORIES.filter(func(c): return session.selection.has(c)), "add": true}):
+		var key := String(cand["group"])
+		if not groups.has(key) and _stage_a(session, catalog, cand, base_quick, target):
+			if not out.has(key):
+				out[key] = []
+			(out[key] as Array).append(cand)
+	return out
+
+
+## How far `b` is from the target warning: below 0 it has it, as Build.warnings words each rule.
+static func _margin(b: Build, target: String) -> float:
+	match target:
+		"current_limit":
+			return b.max_throttle_fraction() - 0.99
+		"pack_sag":
+			return float(b.peak_thrust()["thrust_n"]) / b.max_total_thrust_n() - Build.SAG_WORTH_NAMING
+		_:
+			return 0.0 if b.can_hover() else minf(b.reachable_thrust_to_weight() - 1.0, -0.000001)
+
+
+## The warning score of PAIR_TARGETS alone (no 50 ms check); `b0_has` are those the drone has now.
+static func _cheap_score(b0_has: Array, b: Build) -> int:
+	var score := 0
+	for t in PAIR_TARGETS:
+		var weight := WEIGHT_IMPOSSIBLE if t == "cannot_hover" else WEIGHT_LIMITING
+		score += weight * (int(b0_has.has(t)) - int(_margin(b, t) < 0.0))
+	return score
+
+
+## Does `item` leave the drone without the warning `id`? (A current cap that only moves to another part is not cleared.)
+static func _clears(item: Dictionary, id: String) -> bool:
+	var of_id := func(w): return String(w["id"]) == id
+	return (item["clears"] as Array).any(of_id) and not (item["adds"] as Array).any(of_id)
+
+
+static func _pair_offered(item: Dictionary, target: String) -> bool:
+	if not _clears(item, target) or int(item["score"]["warnings"]) <= 0 or not _offered(item):
+		return false
+	if bool(item["before"]["can_hover"]) and not bool(item["after"]["can_hover"]):
+		return false
+	var cleared := 0
+	for c in item["clears"]:
+		if String(c["id"]) == target:
+			cleared = maxi(cleared, _weight(int(c["severity"])))
+	return not (item["adds"] as Array).any(func(w): return _weight(int(w["severity"])) > cleared)
+
+
+## Best first: class fit, then `rank` (higher is better), then id.
+static func _by_rank(a: Dictionary, c: Dictionary) -> bool:
+	if int(a["tier"]) != int(c["tier"]):
+		return int(a["tier"]) < int(c["tier"])
+	if not is_equal_approx(float(a["rank"]), float(c["rank"])):
+		return float(a["rank"]) > float(c["rank"])
+	return String(a["id"]) < String(c["id"])
+
+
+## Every candidate not in `seen` whose own build is free of the target warning, best first.
+static func _clearing_singles(groups: Dictionary, target: String, seen: Dictionary) -> Array:
+	var out: Array = []
+	for key in groups:
+		for cand in groups[key]:
+			cand["margin"] = _margin(cand["build"], target)
+			if not seen.has(cand["id"]) and float(cand["margin"]) >= 0.0:
+				cand["rank"] = float(cand["gain"])
+				out.append(cand)
+	out.sort_custom(_by_rank)
+	return out
+
+
+## (After `_clearing_singles`, which notes each candidate's margin. Only parts made for the class: two misfits are no fix.)
+## Two-edit candidates whose combined real Build is free of the target warning, best first: [[edit, edit], ...].
+static func _pairs(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, target: String, b0_has: Array, base_quick: Dictionary) -> Array:
+	var short := {}
+	for key in groups:
+		var picks: Array = []
+		for by_margin in [true, false]:
+			var list: Array = (groups[key] as Array).filter(func(c): return int(c["tier"]) == 0)
+			for cand in list:
+				cand["rank"] = float(cand["margin"]) if by_margin else float(cand["gain"])
+			list.sort_custom(_by_rank)
+			var want: int = picks.size() + PAIR_HALF if by_margin else PAIR_PER_GROUP
+			for cand in list:
+				if picks.size() >= want:
+					break
+				if not picks.has(cand):
+					picks.append(cand)
+		short[key] = picks
+	var keys: Array = short.keys()
+	keys.sort()
+	var found: Array = []
+	for i in keys.size():
+		for j in range(i + 1, keys.size()):
+			for one in short[keys[i]]:
+				for two in short[keys[j]]:
+					if one["slot"] == two["slot"]:
+						continue
+					var b := _trial(session, [one, two]).build(catalog)
+					if b == null or _margin(b, target) < 0.0:
+						continue
+					var score := _cheap_score(b0_has, b)
+					if score <= 0:
+						continue
+					var quick := _quick(b)
+					if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
+						continue
+					found.append({"edits": [one, two], "id": String(one["id"]) + PAIR_JOIN + String(two["id"]),
+						"tier": maxi(int(one["tier"]), int(two["tier"])), "rank": 1000.0 * score + _relative_gain(base_quick, quick)})
+	found.sort_custom(_by_rank)
+	return found.map(func(f): return f["edits"])
+
+
+## "main_lead_awg=12,motor_lead_awg=18" -> {key: gauge}; {} when malformed.
+static func _gauges(text: String) -> Dictionary:
+	var out := {}
+	for bit in text.split(","):
+		var kv := bit.split("=")
+		if kv.size() != 2 or not (kv[0] in [Harness.MAIN_LEAD_AWG, Harness.MOTOR_LEAD_AWG]) or not WireGauge.gauges().has(int(kv[1])):
+			return {}
+		out[String(kv[0])] = int(kv[1])
+	return out
+
+
+static func _wire(gauges: Dictionary) -> Dictionary:
+	var text := ",".join(PackedStringArray(gauges.keys().map(func(k): return "%s=%d" % [k, gauges[k]])))
+	return {"id": "wire:harness:%s" % text, "kind": "wire", "slot": "harness", "category": "harness", "part_id": text, "group": "wire"}
+
+
+## The gauge each overloaded lead's own warning names, as one edit; {} when there is none to name.
+static func _wire_candidate(b0: Build) -> Dictionary:
+	var gauges := {}
+	for w in HarnessChecks.warnings_for(b0):
+		if String(w.id) == WIRE_WARNING and int(w.values["gauge_that_clears"]) > 0:
+			gauges[Harness.MAIN_LEAD_AWG if String(w.values["segment"]) == "main_lead" else Harness.MOTOR_LEAD_AWG] = int(w.values["gauge_that_clears"])
+	return {} if gauges.is_empty() else _wire(gauges)
+
+
+static func _wire_edits(edit: Dictionary, b0: Build) -> Array:
+	var out: Array = []
+	var gauges := _gauges(String(edit["part_id"]))
+	for key in gauges:
+		out.append({"op": "wire", "slot": "harness", "category": "harness", "part_id": "%s=%d" % [key, gauges[key]], "from_part_id": "",
+			"text": "%s: %d AWG" % ["Main lead" if key == Harness.MAIN_LEAD_AWG else "Motor leads", gauges[key]],
+			"from_name": "%d AWG" % int(b0.harness.value(key, b0)), "to_name": "%d AWG" % gauges[key]})
 	return out
 
 
@@ -281,8 +563,10 @@ static func _relative_gain(base: Dictionary, now: Dictionary) -> float:
 	return g
 
 
-static func _full_item(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base: Dictionary, base_ids: Dictionary) -> Dictionary:
-	var trial := DesignSession.from_selection(session, String(cand["slot"]), String(cand["part_id"]))
+## `edits`: one candidate, or the two of a pair.
+static func _full_item(session: DesignSession, catalog: PartsCatalog, edits: Array, base: Dictionary, base_ids: Dictionary) -> Dictionary:
+	var cand: Dictionary = edits[0]
+	var trial := _trial(session, edits)
 	var b := trial.build(catalog)
 	if b == null:
 		return {}
@@ -293,30 +577,44 @@ static func _full_item(session: DesignSession, catalog: PartsCatalog, cand: Dict
 	var score_w := 0
 	for k in base_ids:
 		if not ids.has(k):
-			clears.append({"id": base_ids[k]["id"], "short": base_ids[k]["short"]})
+			clears.append({"id": base_ids[k]["id"], "short": base_ids[k]["short"], "severity": base_ids[k]["severity"]})
 			score_w += _weight(int(base_ids[k]["severity"]))
 	for k in ids:
 		if not base_ids.has(k):
-			adds.append({"id": ids[k]["id"], "short": ids[k]["short"]})
+			adds.append({"id": ids[k]["id"], "short": ids[k]["short"], "severity": ids[k]["severity"]})
 			score_w -= _weight(int(ids[k]["severity"]))
 	var hovers := bool(base["can_hover"])
 	var capability := (float(after["flight_time_min"]) - float(base["flight_time_min"])) if hovers \
 			else (float(after["reachable_thrust_to_weight"]) - float(base["reachable_thrust_to_weight"]))
-	var fit := ClassFit.verdict(session.drone_class, String(cand["category"]), String(cand["part_id"]), catalog)
-	var part := catalog.get_part(String(cand["part_id"]))
-	var replaced_id := String(session.selection.get(cand["slot"], "")) if String(cand["kind"]) == "swap" else ""
-	var item := {"id": String(cand["id"]), "rank": 0, "kind": cand["kind"], "slot": cand["slot"], "category": cand["category"],
-		"part_id": cand["part_id"], "replaced": replaced_id,
-		"tier": 0 if fit["fits"] else 1, "class_note": String(fit["reason"]),
+	var tier := 0
+	var class_note := ""
+	var mass := 0.0
+	var plain: Array = []   # the edits as data: no Build travels in an item
+	for e in edits:
+		if e["kind"] != "wire":
+			var fit := ClassFit.verdict(session.drone_class, String(e["category"]), String(e["part_id"]), catalog)
+			tier = maxi(tier, 0 if fit["fits"] else 1)
+			class_note = class_note if class_note != "" else String(fit["reason"])
+			mass += float(catalog.get_part(String(e["part_id"])).get("mass_g", 0.0))
+		plain.append({"id": String(e["id"]), "kind": e["kind"], "slot": e["slot"], "category": e["category"], "part_id": e["part_id"],
+			"replaced": _replaced(session, e)})
+	var id := PAIR_JOIN.join(PackedStringArray(edits.map(func(e): return String(e["id"]))))
+	var item := {"id": id, "rank": 0, "kind": "pair" if edits.size() > 1 else cand["kind"], "edits": plain,
+		"slot": cand["slot"], "category": cand["category"], "part_id": cand["part_id"], "replaced": plain[0]["replaced"],
+		"tier": tier, "class_note": class_note,
 		"score": {"warnings": score_w, "capability": capability},
 		"before": base, "after": after, "delta": _delta(base, after),
 		"clears": clears, "adds": adds,
-		"after_selection": trial.selection.duplicate(true), "mass_g": float(part.get("mass_g", 0.0))}
-	item["preview"] = _preview(item, catalog)
-	item["title"] = String(item["preview"]["edits"][0]["text"])
-	item["line"] = _line(item, base["can_hover"])
-	item["text"] = "%s: %s" % [item["title"], item["line"]]
+		"after_selection": trial.selection.duplicate(true), "after_harness": trial.harness_overrides.duplicate(true), "mass_g": mass}
+	item["preview"] = _preview(item, catalog, session.build(catalog))
+	item["title"] = " + ".join(PackedStringArray(item["preview"]["edits"].map(func(e): return String(e["text"]))))
+	_word(item)
 	return item
+
+
+static func _word(item: Dictionary) -> void:
+	item["line"] = _line(item, item["before"]["can_hover"])
+	item["text"] = "%s: %s" % [item["title"], item["line"]]
 
 
 static func _delta(base: Dictionary, after: Dictionary) -> Dictionary:
@@ -363,22 +661,28 @@ static func _part_name(catalog: PartsCatalog, id: String) -> String:
 
 
 ## The edit as a sentence and as fields, and the figure rows of the preview. Everything the card prints.
-static func _preview(item: Dictionary, catalog: PartsCatalog) -> Dictionary:
-	var category := String(item["category"])
-	var label := String(PartSwap.CATEGORY_NAMES.get(category, category))
-	var new_name := _part_name(catalog, String(item["part_id"]))
-	var edit := {"op": item["kind"], "slot": item["slot"], "category": category, "part_id": item["part_id"],
-		"from_part_id": item["replaced"]}
-	if String(item["kind"]) == "add":
-		edit["text"] = "Add a %s: %s" % [label.to_lower(), new_name]
-		edit["from_name"] = ""
-	else:
-		var old_name := _part_name(catalog, String(item["replaced"]))
-		var n := int(item["before"]["motor_count"])
-		var count := "%d× " % n if category in ["motor", "propeller"] and n > 1 else ""
-		edit["text"] = "%s: %s%s" % [label, count, new_name]
-		edit["from_name"] = old_name
-	edit["to_name"] = new_name
+static func _preview(item: Dictionary, catalog: PartsCatalog, b0: Build) -> Dictionary:
+	var edits: Array = []
+	for e in item["edits"]:
+		if String(e["kind"]) == "wire":
+			edits.append_array(_wire_edits(e, b0))
+			continue
+		var category := String(e["category"])
+		var label := String(PartSwap.CATEGORY_NAMES.get(category, category))
+		var new_name := _part_name(catalog, String(e["part_id"]))
+		var edit := {"op": e["kind"], "slot": e["slot"], "category": category, "part_id": e["part_id"],
+			"from_part_id": e["replaced"]}
+		if String(e["kind"]) == "add":
+			edit["text"] = "Add a %s: %s" % [label.to_lower(), new_name]
+			edit["from_name"] = ""
+		else:
+			var old_name := _part_name(catalog, String(e["replaced"]))
+			var n := int(item["before"]["motor_count"])
+			var count := "%d× " % n if category in ["motor", "propeller"] and n > 1 else ""
+			edit["text"] = "%s: %s%s" % [label, count, new_name]
+			edit["from_name"] = old_name
+		edit["to_name"] = new_name
+		edits.append(edit)
 	var b: Dictionary = item["before"]
 	var a: Dictionary = item["after"]
 	var rows: Array = [
@@ -386,7 +690,7 @@ static func _preview(item: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		_row("auw_g", "Weight", _mass(float(b["auw_g"])), _mass(float(a["auw_g"]))),
 		_row("thrust_to_weight", "Thrust:weight", "%.2f" % float(b["thrust_to_weight"]), "%.2f" % float(a["thrust_to_weight"])),
 		_row("hover_throttle", "Hover throttle", "%.0f%%" % (float(b["hover_throttle"]) * 100.0), "%.0f%%" % (float(a["hover_throttle"]) * 100.0))]
-	return {"edits": [edit], "figures": rows, "clears": item["clears"], "adds": item["adds"]}
+	return {"edits": edits, "figures": rows, "clears": _gone(item), "adds": item["adds"]}
 
 
 static func _row(key: String, label: String, before: String, after: String) -> Dictionary:
@@ -412,19 +716,30 @@ static func _signed_mass(g: float) -> String:
 static func _line(item: Dictionary, hovers: bool) -> String:
 	var d: Dictionary = item["delta"]
 	var bits: PackedStringArray = []
-	if not hovers:
+	if not hovers and (bool(item["after"]["can_hover"]) or absf(float(d["reachable_thrust_to_weight"])) >= 0.05):
 		bits.append("lifts off: thrust:weight %.1f in air" % float(item["after"]["reachable_thrust_to_weight"]) if bool(item["after"]["can_hover"]) \
 				else "thrust:weight %s in air" % _signed(float(d["reachable_thrust_to_weight"]), "", 1).strip_edges())
-	elif absf(float(d["flight_time_min"])) >= 0.05:
+	elif hovers and absf(float(d["flight_time_min"])) >= 0.05:
 		bits.append(_signed(float(d["flight_time_min"]), "min hover", 1))
 	if absf(float(d["auw_g"])) >= 1.0:
 		bits.append(_signed_mass(float(d["auw_g"])))
-	var room := 3 - bits.size() - (1 if String(item["class_note"]) != "" else 0)
-	for c in item["clears"]:
+	# A pair or a gauge is offered FOR the warning it clears, so that clause is never the one squeezed out.
+	var room := maxi(3 - bits.size() - (1 if String(item["class_note"]) != "" else 0), 1 if String(item["kind"]) in ["pair", "wire"] else 0)
+	for c in _gone(item):
 		if room <= 0:
 			break
-		bits.append("clears %s" % String(c["short"]).left(28))
+		bits.append("clears %s" % _clear_name(c))
 		room -= 1
 	if String(item["class_note"]) != "":
 		bits.append("not made for this class")
 	return ", ".join(bits)
+
+
+## The warnings really gone: one that only moved to another part (a current cap from the pack to the ESC) is not.
+static func _gone(item: Dictionary) -> Array:
+	return (item["clears"] as Array).filter(func(c): return _clears(item, String(c["id"])))
+
+
+## What a cleared warning is called in a line: its pin's words ("Current cap"), else its short text.
+static func _clear_name(c: Dictionary) -> String:
+	return String((WarningPins.TABLE.get(StringName(c["id"]), {}) as Dictionary).get("tag", c["short"]))

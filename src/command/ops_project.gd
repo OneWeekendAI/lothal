@@ -65,7 +65,7 @@ static func register() -> void:
 		"args": {"payload": _a("object", "payload spec; {} clears", true)},
 		"apply": OpsProject._set_payload, "parity": {"fixture": "quad", "args": {"payload": {"kind": "payload_custom", "mass_g": 120}}}})
 	Ops.register({"name": "suggest", "area": "suggestions", "kind": "read", "target": "project",
-		"description": "Ranked, explained suggestions for the project (swap a part, or add one more battery). Writes nothing.",
+		"description": "Ranked, explained suggestions for the project (swap a part, add one more battery, a thicker wire, or two changes together when no single one clears a warning: ids joined by +). Writes nothing.",
 		"args": {"slot": _a("string", "focus slot"), "category": _a("string", "focus category"), "warning": _a("string", "a warning id from get_results"),
 			"limit": _a("number", "max suggestions"), "suggestion": _a("string", "one candidate's id, for its preview")},
 		"apply": OpsProject._suggest, "parity": {"fixture": "quad", "args": {"limit": 3}}})
@@ -428,7 +428,7 @@ static func _apply_suggestion(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var done := Suggestions.apply(session, ctx.get_catalog(), item)
 	if not done["ok"]:
 		return _fail(String(done["reason"]), {"_done": done})
-	return {"_done": done, "applied": {"suggestion": id, "slot": done["slot"], "part_id": done["part_id"],
+	return {"_done": done, "applied": {"suggestion": id, "slot": done["slot"], "part_id": done["part_id"], "edits": item["edits"],
 		"before": item["before"], "after": done["after"], "matches_preview": done["matches_preview"]}}
 
 

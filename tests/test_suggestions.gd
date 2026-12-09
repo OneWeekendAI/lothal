@@ -61,6 +61,12 @@ static func run(tree: SceneTree) -> Array:
 	r.append_array(_apply_undo(catalog))
 	r.append_array(_mcp_ui(catalog))
 	r.append_array(_bounded(catalog))
+	# One function per case: each returns its own result, so the failure count is the case count.
+	for case in [_pair_only, _pair_last, _pair_words, _pair_numbers, _pair_no_single, _single_no_pair, _slot_no_pair, _pair_undo, _pair_redo,
+			_pair_one_change, _pair_really_clears, _pair_adds_nothing_worse, _pair_worse_refused, _pair_half_bad_refused,
+			_pair_budget_warning, _pair_budget_wide, _pair_budget_hard, _pair_mcp, _moved_not_cleared, _wire_offered, _wire_clears, _wire_undo, _wire_mcp]:
+		var got: Variant = case.call(catalog)
+		r.append(got if got is TestResult else TestResult.new("%s ran to its end" % case, false, "aborted"))
 	# A script error inside the UI section aborts it and returns null (the runner would then just see fewer
 	# results), so the section's completion is itself a result, with a floor on how many checks it made.
 	var ui: Variant = await _ui(tree)
@@ -343,6 +349,265 @@ static func _bounded(catalog: PartsCatalog) -> Array:
 	r.append(TestResult.new("the 5 inch (whose giant-prop builds are slow) also stays within %d ms (measured %d)" % [UNFOCUSED_MS, five_ms],
 		five_ms <= UNFOCUSED_MS, "%d ms" % five_ms))
 	return r
+
+
+# ---------------------------------------------------------------------------
+# Pairs (two edits when no one edit clears a warning), and the wire gauge
+# ---------------------------------------------------------------------------
+
+## An X8 whose prop is too much for its motors: no one part clears the current cap; a motor and a prop together do.
+static func _pair_drone() -> DesignSession:
+	var s := DesignSession.default_for_class("heavy_lift_x8")
+	s.selection["motor"] = "motor_u12ii_kv120"
+	s.selection["propeller"] = "prop_hobbywing_30x11"
+	return s
+
+
+static func _pair_item(s: DesignSession, catalog: PartsCatalog) -> Dictionary:
+	for it in Suggestions.suggest(s, catalog, {"warning": "current_limit"})["items"]:
+		if it["kind"] == "pair":
+			return it
+	return {}
+
+
+static func _has_warning(s: DesignSession, catalog: PartsCatalog, id: String) -> bool:
+	return s.build(catalog).warnings().any(func(w): return String(w.id) == id)
+
+
+static func _pair_only(catalog: PartsCatalog) -> TestResult:
+	var it := _pair_item(_pair_drone(), catalog)
+	return TestResult.new("pair: a build no one change fixes is offered two, in different slots",
+		not it.is_empty() and it["edits"].size() == 2 and it["edits"][0]["slot"] != it["edits"][1]["slot"], str(it.get("id", "none")))
+
+
+static func _pair_last(catalog: PartsCatalog) -> TestResult:
+	var items: Array = Suggestions.suggest(_pair_drone(), catalog, {})["items"]
+	return TestResult.new("pair: unfocused, it is listed once, after the singles, inside the limit of three",
+		items.size() == 3 and items.map(func(i): return i["kind"] == "pair") == [false, false, true], str(items.map(func(i): return i["id"])))
+
+
+static func _pair_words(catalog: PartsCatalog) -> TestResult:
+	var it := _pair_item(_pair_drone(), catalog)
+	var ok := not it.is_empty()
+	for e in it.get("edits", []):
+		ok = ok and String(it["text"]).contains(String(catalog.get_part(String(e["part_id"]))["name"]))
+	return TestResult.new("pair: the text names both parts, the net hover and weight, and the warning it clears",
+		ok and String(it["text"]).contains("min hover") and String(it["text"]).contains("g, ") and String(it["text"]).contains("clears Current cap"), str(it.get("text", "")))
+
+
+static func _pair_numbers(catalog: PartsCatalog) -> TestResult:
+	var it := _pair_item(_pair_drone(), catalog)
+	var hand := _pair_drone()
+	for e in it.get("edits", []):
+		hand.selection[String(e["slot"])] = String(e["part_id"])
+	return TestResult.new("pair: its figures are the real Build with both edits made, byte for byte",
+		not it.is_empty() and JSON.stringify(it["after"]) == JSON.stringify(_figures(hand, catalog)), "")
+
+
+## Brute force: every single edit, fully checked.
+static func _pair_no_single(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var by: Array = []
+	var tried := 0
+	for cand in Suggestions._candidates(s, catalog, {"slots": Suggestions.DEFAULT_CATEGORIES, "add": true}):
+		tried += 1
+		var one := Suggestions.item_for(s, catalog, String(cand["id"]))
+		if not one.is_empty() and Suggestions._offered(one) and not one["clears"].filter(func(c): return c["id"] == "current_limit").is_empty() \
+				and one["adds"].filter(func(c): return c["id"] == "current_limit").is_empty():
+			by.append(one["id"])
+	return TestResult.new("pair: brute force agrees no offerable single clears that warning, and a pair was offered",
+		tried > 90 and by.is_empty() and not _pair_item(s, catalog).is_empty(), "%d tried, %s" % [tried, by])
+
+
+static func _single_no_pair(catalog: PartsCatalog) -> TestResult:
+	var items: Array = Suggestions.suggest(DesignSession.default_for_class("mapper"), catalog, {"warning": "current_limit", "limit": 0})["items"]
+	return TestResult.new("pair: a build one change fixes lists that change first and no pair",
+		not items.is_empty() and items[0]["edits"].size() == 1 and items[0]["clears"].any(func(c): return c["id"] == "current_limit")
+		and not items.any(func(i): return i["kind"] == "pair"), str(items.map(func(i): return i["id"])))
+
+
+static func _slot_no_pair(catalog: PartsCatalog) -> TestResult:
+	var items: Array = Suggestions.suggest(_pair_drone(), catalog, {"slot": "propeller", "warning": "current_limit", "limit": 0})["items"]
+	return TestResult.new("pair: asking about one slot never suggests changing another", not items.is_empty()
+		and items.all(func(i): return i["slot"] == "propeller" and i["edits"].size() == 1), "")
+
+
+static func _pair_undo(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var original := JSON.stringify(s.selection)
+	var it := _pair_item(s, catalog)
+	var done := Suggestions.apply(s, catalog, it)
+	var moved := JSON.stringify(s.selection) == JSON.stringify(it.get("after_selection", {}))
+	return TestResult.new("pair: apply makes both edits as previewed and ONE undo restores both, with no step left",
+		done["ok"] and done["matches_preview"] and moved and s.undo() and JSON.stringify(s.selection) == original and not s.can_undo(), str(done.get("reason", "")))
+
+
+static func _pair_redo(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var it := _pair_item(s, catalog)
+	Suggestions.apply(s, catalog, it)
+	s.undo()
+	return TestResult.new("pair: one redo puts both back", s.redo() and JSON.stringify(s.selection) == JSON.stringify(it.get("after_selection", {})), "")
+
+
+## Two change signals would refill the inspector (and recompute) in between, on a half-made edit.
+static func _pair_one_change(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var it := _pair_item(s, catalog)
+	var rev := s.revision
+	Suggestions.apply(s, catalog, it)
+	return TestResult.new("pair: applying is one change of the design, never a half-made one", s.revision == rev + 1, str(s.revision - rev))
+
+
+static func _pair_really_clears(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var before := _has_warning(s, catalog, "current_limit")
+	var done := Suggestions.apply(s, catalog, _pair_item(s, catalog))
+	return TestResult.new("pair: the applied drone's own warnings no longer hold the one it was offered for",
+		before and done["ok"] and not _has_warning(s, catalog, "current_limit"), str(_serious_ids(s, catalog)))
+
+
+static func _pair_adds_nothing_worse(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var before := _serious_ids(s, catalog)
+	var done := Suggestions.apply(s, catalog, _pair_item(s, catalog))
+	var worse := s.build(catalog).warnings().filter(func(w): return w.severity == BuildWarning.Severity.IMPOSSIBLE)
+	var came := _serious_ids(s, catalog).filter(func(k): return not before.has(k))
+	return TestResult.new("pair: the applied drone has no impossible warning and fewer serious ones than before",
+		done["ok"] and worse.is_empty() and came.size() < before.filter(func(k): return not _serious_ids(s, catalog).has(k)).size(), str(came))
+
+
+## The gate itself: a pair that clears plenty but adds one warning more severe than its target is not offered.
+static func _pair_worse_refused(catalog: PartsCatalog) -> TestResult:
+	var it := _pair_item(_pair_drone(), catalog)
+	if it.is_empty():
+		return TestResult.new("pair: one that adds a worse warning is not offered", false, "no pair")
+	var ok := Suggestions._pair_offered(it, "current_limit")
+	it["score"]["warnings"] = 5
+	it["adds"] = [{"id": "component_in_prop_disc", "short": "x", "severity": BuildWarning.Severity.IMPOSSIBLE}]
+	return TestResult.new("pair: one that adds a worse warning is not offered", ok and not Suggestions._pair_offered(it, "current_limit"), "")
+
+
+static func _pair_half_bad_refused(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var original := JSON.stringify(s.selection)
+	var done := PartEdit.many(s, catalog, [{"slot": "motor", "part_id": "motor_hobbywing_x8g2"}, {"slot": "esc", "part_id": "nope"}])
+	return TestResult.new("pair: when one half cannot be made neither is", not done["ok"] and JSON.stringify(s.selection) == original and not s.can_undo(), "")
+
+
+static func _pair_budget_warning(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var t0 := Time.get_ticks_msec()
+	var got := Suggestions.suggest(s, catalog, {"warning": "current_limit"})
+	var ms := Time.get_ticks_msec() - t0
+	# The better of two: the cost of the search, not of whatever else this Mac ran meanwhile.
+	t0 = Time.get_ticks_msec()
+	Suggestions.suggest(s, catalog, {"warning": "current_limit"})
+	ms = mini(ms, Time.get_ticks_msec() - t0)
+	return TestResult.new("pair: with a warning open the search holds the focused %d ms and 16 checks" % FOCUSED_MS,
+		got["items"].any(func(i): return i["kind"] == "pair") and ms <= FOCUSED_MS and int(got["stats"]["checked"]) <= 16, "%d ms, %s" % [ms, got["stats"]])
+
+
+static func _pair_budget_wide(catalog: PartsCatalog) -> TestResult:
+	var s := _pair_drone()
+	var t0 := Time.get_ticks_msec()
+	var got := Suggestions.suggest(s, catalog, {})
+	var ms := Time.get_ticks_msec() - t0
+	return TestResult.new("pair: unfocused the search holds the %d ms and 16 checks" % UNFOCUSED_MS,
+		got["items"].any(func(i): return i["kind"] == "pair") and ms <= UNFOCUSED_MS and int(got["stats"]["checked"]) <= 16, "%d ms, %s" % [ms, got["stats"]])
+
+
+## A drone with many class-fitting pairs to try and three warnings to try them for: uncapped, it checks more.
+## Counted, not timed: its singles alone cost most of the ceiling.
+static func _pair_budget_hard(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("cinelifter")
+	s.selection["propeller"] = "prop_10x5x2"
+	s.selection["battery"] = "mapper_battery_6s3p_15000_liion"
+	var t0 := Time.get_ticks_msec()
+	var got := Suggestions.suggest(s, catalog, {})
+	var ms := Time.get_ticks_msec() - t0
+	return TestResult.new("pair: a drone with many pairs to try still holds the 16 checks",
+		int(got["stats"]["checked"]) <= 16, "%d ms, %s" % [ms, got["stats"]])
+
+
+## A project file through MCP: `parts` are fitted, then the item of `kind` that suggest lists is applied. {ok, project, item}.
+static func _through_mcp(class_id: String, parts: Dictionary, warning: String, kind: String) -> Dictionary:
+	var saved_root := ProjectLibrary.root
+	var dir := ProjectSettings.globalize_path(SCRATCH)
+	OS.execute("rm", ["-rf", dir])
+	var core := McpCore.new(SCRATCH + "/builds", SCRATCH + "/parts.json")
+	var made := _call(core, "create_project", {"name": "Sp", "drone_class": class_id})
+	var id: String = made["result"]["id"]
+	var rev := String(_call(core, "open_project", {"project": id})["result"]["revision"])
+	for slot in parts:
+		rev = String(_call(core, "swap_part", {"project": id, "revision": rev, "category": slot, "part_id": parts[slot]}).get("result", {}).get("revision", rev))
+	var out := {"ok": false, "item": {}, "project": null}
+	for it in _call(core, "suggest", {"project": id, "warning": warning}).get("result", {}).get("suggestions", {}).get("items", []):
+		if it["kind"] == kind:
+			out["item"] = it
+	if not (out["item"] as Dictionary).is_empty():
+		var applied := _call(core, "apply_suggestion", {"project": id, "revision": rev, "suggestion": out["item"]["id"]})
+		out["ok"] = applied["ok"] and bool(applied["result"]["applied"]["matches_preview"])
+		out["project"] = ProjectContainer.open(made["result"]["path"]).project
+	ProjectLibrary.root = saved_root
+	OS.execute("rm", ["-rf", dir])
+	return out
+
+
+static func _pair_mcp(_catalog: PartsCatalog) -> TestResult:
+	var got := _through_mcp("heavy_lift_x8", {"motor": "motor_u12ii_kv120", "propeller": "prop_hobbywing_30x11"}, "current_limit", "pair")
+	var ok: bool = got["ok"]
+	for e in got["item"].get("edits", []):
+		ok = ok and got["project"].parts[e["slot"]] == e["part_id"]
+	return TestResult.new("pair: MCP suggest lists it and apply_suggestion writes both parts", ok, str(got["item"].get("id", "none")))
+
+
+## The ESC swap on this X8 only moves the current cap from the ESC to another part.
+static func _moved_not_cleared(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("heavy_lift_x8")
+	s.selection["motor"] = "motor_u12ii_kv120"
+	s.selection["esc"] = "esc_4in1_60a_30x30"
+	var it := Suggestions.item_for(s, catalog, "swap:esc:esc_tmotor_flame_100a_14s_8x")
+	var moved: bool = it.get("adds", []).any(func(w): return w["id"] == "current_limit") and it["clears"].any(func(w): return w["id"] == "current_limit")
+	return TestResult.new("a current cap that only moves to another part is not called cleared", moved and not String(it["text"]).contains("Current cap")
+		and not it["preview"]["clears"].any(func(w): return w["id"] == "current_limit"), str(it.get("text", "")))
+
+
+static func _wire_item(s: DesignSession, catalog: PartsCatalog) -> Dictionary:
+	var items: Array = Suggestions.suggest(s, catalog, {"warning": "harness_ampacity"})["items"]
+	return items[0] if not items.is_empty() and items[0]["kind"] == "wire" else {}
+
+
+static func _wire_offered(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("four_inch")
+	var gauge := 0
+	for w in s.build(catalog).warnings():
+		if String(w.id) == "harness_ampacity":
+			gauge = int(w.values["gauge_that_clears"])
+	var it := _wire_item(s, catalog)
+	return TestResult.new("wire: under Wire overloaded the warning's own gauge is offered first", gauge > 0 and not it.is_empty()
+		and String(it["title"]) == "Main lead: %d AWG" % gauge and String(it["line"]).contains("clears Wire overloaded"), str(it.get("text", "none")))
+
+
+static func _wire_clears(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("four_inch")
+	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
+	return TestResult.new("wire: applied, the overload is really gone and the figures are the preview's",
+		done["ok"] and done["matches_preview"] and not _has_warning(s, catalog, "harness_ampacity"), str(done.get("reason", "")))
+
+
+static func _wire_undo(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("four_inch")
+	var original := JSON.stringify(s.harness_overrides)
+	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
+	return TestResult.new("wire: one undo puts the old gauge back", done["ok"] and JSON.stringify(s.harness_overrides) != original and s.undo()
+		and JSON.stringify(s.harness_overrides) == original and not s.can_undo() and _has_warning(s, catalog, "harness_ampacity"), "")
+
+
+static func _wire_mcp(_catalog: PartsCatalog) -> TestResult:
+	var got := _through_mcp("four_inch", {}, "harness_ampacity", "wire")
+	return TestResult.new("wire: MCP suggest lists it and apply_suggestion writes the gauge", got["ok"]
+		and int(got["project"].harness.get("main_lead_awg", 0)) == 16, str(got["item"].get("id", "none")))
 
 
 # ---------------------------------------------------------------------------

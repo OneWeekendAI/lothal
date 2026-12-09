@@ -17,9 +17,10 @@ const BANNED := [
 	{"pat": "ProjectLibrary\\.rename\\(", "what": "renaming a project file",
 		"allow": ["src/project/project_trash.gd"]},   # restore appends "(restored)": inside the restore_project op's library
 	{"pat": "\\bsession\\.set_payload\\(", "what": "setting the payload on a session", "allow": []},
-	{"pat": "PartEdit\\.(swap|add|remove)\\(", "what": "a part edit",
+	{"pat": "PartEdit\\.(swap|add|remove|many)\\(", "what": "a part edit",
 		"allow": ["src/design/suggestions.gd"]},   # the library behind the apply_suggestion op
 	{"pat": "\\bsession\\.swap\\(", "what": "a part swap on a session", "allow": ["src/design/part_edit.gd"]},
+	{"pat": "\\bsession\\.set_slots\\(", "what": "several part edits on a session", "allow": ["src/design/part_edit.gd"]},
 	{"pat": "Suggestions\\.apply\\(", "what": "applying a suggestion", "allow": []},
 	{"pat": "ProjectLibrary\\.duplicate_of\\(", "what": "duplicating a project", "allow": []},
 	{"pat": "ProjectTrash\\.(restore|empty|delete_forever)\\(", "what": "restoring, emptying or purging the project trash", "allow": []},
@@ -29,7 +30,8 @@ const BANNED := [
 	{"pat": "\\bsession\\.swap_frame\\(", "what": "swapping the frame on a session", "allow": ["src/design/part_edit.gd"]},
 	{"pat": "\\bsession\\.drop\\(", "what": "a shelf drop on a session", "allow": []},
 	{"pat": "DroneClass\\.apply_to\\(", "what": "writing a drone class into a project", "allow": ["src/design/drone_class.gd"]},
-	{"pat": "\\bsession\\.set_(config|printing|tweaks|harness_overrides)\\(", "what": "a config / printing / tweaks / harness edit on a session", "allow": []},
+	{"pat": "\\bsession\\.set_(config|printing|tweaks|harness_overrides)\\(", "what": "a config / printing / tweaks / harness edit on a session",
+		"allow": ["src/design/suggestions.gd"]},   # the wire gauge of a suggestion: the library behind the apply_suggestion op
 	{"pat": "\\.add_print_record\\(", "what": "a print record on a session", "allow": []},
 	{"pat": "PrintedExport\\.export_(part|all)\\(", "what": "exporting a printed part", "allow": []},
 	# A7: every file an export button writes goes through an export op (the writers' own files may call each other).
