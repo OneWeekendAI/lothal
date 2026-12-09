@@ -169,7 +169,14 @@ jobs:
         shell: bash
         timeout-minutes: 150
         run: |
-          "$GODOT" --headless --script res://tests/run_tests.gd
+          set -o pipefail
+          "$GODOT" --headless --script res://tests/run_tests.gd 2>&1 | tee suite.log
+          # run_tests.gd fails on these itself; this also catches one raised at parse time or exit.
+          if grep -A1 '^SCRIPT ERROR:' suite.log; then
+            echo "error: a script error cut a test short" >&2
+            exit 1
+          fi
+          rm -f suite.log
 
       - name: Export Windows build
         shell: bash

@@ -27,7 +27,9 @@ static func list(catalog: PartsCatalog) -> Array:
 			"updated_unix": unix_of(project.updated_at),
 			"size": "—", "dry_g": -1.0, "auw_g": -1.0,
 		}
-		var build: Build = project.to_build(catalog) if catalog != null else null
+		# The Design Space's own path, so the row weighs what opening the drone shows: `Project.to_build` is the parts
+		# without the drone's wiring, mounting or printed parts (a heavy lift X8 read 174 g light).
+		var build: Build = DesignSession.from_project(project).build(catalog) if catalog != null else null
 		if build != null:
 			entry["auw_g"] = build.all_up_weight_g()
 			entry["dry_g"] = build.all_up_weight_g() - float(build.battery.get("mass_g", 0.0))

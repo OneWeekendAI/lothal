@@ -110,11 +110,29 @@ static func run() -> Array:
 	results.append_array(_second_battery_cases())
 	results.append_array(_remove_camera_cases())
 	results.append_array(_absent_cases())
+	results.append_array(_missing_key_cases())
 	results.append_array(_any_instance_cases())
 	results.append_array(_series_cases())
 	results.append_array(_slot_key_cases())
 	results.append_array(_generated_cases())
 	return results
+
+
+## A part list with no KEY for a category reads as that part taken off, exactly as an empty id does.
+static func _missing_key_cases() -> Array:
+	var r: Array = []
+	var catalog := PartsCatalog.load_default()
+	for category in ["motor", "propeller", "battery", "esc", "flight_controller"]:
+		var emptied := DroneClass.starting_project("five_inch", "t")
+		emptied.parts[category] = ""
+		var erased := DroneClass.starting_project("five_inch", "t")
+		erased.parts.erase(category)
+		var want := emptied.to_build(catalog)
+		var got := erased.to_build(catalog)
+		r.append(TestResult.new("no %s key in the parts builds as a drone with the %s taken off" % [category, category],
+			want != null and got != null and got.all_up_weight_g() == want.all_up_weight_g(),
+			"got %s, want %s" % [str(got.all_up_weight_g()) if got != null else "null", str(want.all_up_weight_g()) if want != null else "null"]))
+	return r
 
 
 # ---------------------------------------------------------------------------

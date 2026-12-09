@@ -25,7 +25,11 @@ const SUITES := ["any part core", "any part view", "any part mcp", "prop page fi
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
 	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks"]
 
+const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
+var _watch := ScriptErrorWatch.new()
+
 func _init() -> void:
+	OS.add_logger(_watch)
 	var total := 0
 	var fail_count := 0
 
@@ -49,6 +53,10 @@ func _init() -> void:
 		var results: Array = await _run_suite(suite_name)
 		# Wall time per suite, read by tools/run_tests_parallel.sh to balance shards next run.
 		print("[time] %s | %.1f" % [suite_name, (Time.get_ticks_msec() - suite_t0) / 1000.0])
+		print("[suite] %s" % suite_name)
+		var script_errors := _script_errors("suite \"%s\"" % suite_name)
+		fail_count += script_errors
+		total += script_errors
 		# A suite that returns nothing has crashed, or its class failed to register. Left
 		# unchecked that reads as zero failures, and the runner cheerfully reports success
 		# for tests it never ran — the one outcome a test runner must never produce.
@@ -58,7 +66,6 @@ func _init() -> void:
 			print("[FAIL] suite \"%s\" produced no results (crashed, or class not registered)" % suite_name)
 			continue
 
-		print("[suite] %s" % suite_name)
 		for result in results:
 			var status: String = "PASS" if result.passed else "FAIL"
 			if not result.passed:
@@ -129,6 +136,9 @@ func _init() -> void:
 		total += 1
 		print("[%s] %s (%s)" % [status, result.name, result.detail])
 
+	var tail_errors := _script_errors("the tail")
+	fail_count += tail_errors
+	total += tail_errors
 	print("[time] @tail | %.1f" % ((Time.get_ticks_msec() - tail_t0) / 1000.0))
 	print("")
 	if fail_count == 0:
@@ -144,6 +154,14 @@ func _init() -> void:
 	# telling them apart was costing a re-run every time.
 	print("[runner] run_tests.gd reached the end of _init(); exiting %d" % (1 if fail_count > 0 else 0))
 	quit(1 if fail_count > 0 else 0)
+
+## Script errors heard since the last call, each printed as a failed check: the suite that raised one was cut short.
+func _script_errors(where: String) -> int:
+	var errors := _watch.drain()
+	for e in errors:
+		print("[FAIL] %s raised a script error, so its checks were cut short (%s)" % [where, e])
+	return errors.size()
+
 
 func _call_pickers_run() -> Variant:
 	return await TestShellPickers.run(self)

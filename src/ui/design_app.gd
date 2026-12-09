@@ -1159,6 +1159,17 @@ func _toggle_sim_identity() -> void:
 	_sim_identity.show()
 
 
+## Esc in the sim or Field is the bar's Back button, as its tooltip says. Unhandled, so an open dialog or a field
+## being typed in takes the key first.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE or not away_from_design():
+		return
+	back_to_drone_from_room()
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
 ## Back from the sim or Field: the Design Space layer is shown again, untouched.
 func back_to_drone_from_room() -> void:
 	if design_space == null:

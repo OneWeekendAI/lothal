@@ -102,6 +102,14 @@ static func cases() -> Array:
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
+	# A refused layout flies the quad, so its pack may slide as far as the quad's: not 0, which pinned it in place.
+	var quad_z := absf(MountLayout.reach_m(0.1))
+	var bad := MountLayout.for_frame({"specs": {"arm_mm": 100.0, "arm_count": 4, "arm_angles_deg": [45.0, NAN, 225.0, 315.0]}}, -1.0)
+	var good := MountLayout.for_frame({"specs": {"arm_mm": 100.0}}, -1.0)
+	var same := quad_z > 0.0 and bad.size() == good.size()
+	for i in mini(bad.size(), good.size()):
+		same = same and bad[i].reach_m == good[i].reach_m
+	results.append(TestResult.new("refusal: the mounts of a refused layout have the quad's reach", same, ""))
 	for c in cases():
 		var label: String = c["label"]
 		var b: Build = c["build"]

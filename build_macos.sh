@@ -106,6 +106,11 @@ if [ "${SKIP_TESTS:-0}" != "1" ]; then
     exit 1
   }
 
+  if grep -A1 '^SCRIPT ERROR:' <<<"$SUITE_OUT"; then
+    echo "error: a script error cut a test short" >&2
+    exit 1
+  fi
+
   # The golden cross-checks compare the Rust crate against the GDScript it replaced. The
   # unit suite CANNOT stand in for them: a 1% error in plausibility.rs's log_log_fit passes
   # all 911 tests and is caught only here. They are not in run_tests.gd's SUITES because a

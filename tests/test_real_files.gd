@@ -65,25 +65,18 @@ static func _forget(path: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## Writes the poison, then dereferences null. THE LAST LINE NEVER RUNS, and neither would a
-## restore written here — which is precisely the shape of every hand-rolled restore this mechanism
-## replaces. Returns an Array so the abort hands the caller `[]`, exactly as a real section does.
+## Writes the poison and stops before its own restore, returning the `[]` a script error would hand the
+## caller: the shape of every hand-rolled restore this mechanism replaces. SIMULATED, not a real null
+## dereference, because the runners fail on any SCRIPT ERROR (tests/script_error_watch.gd).
 static func _a_section_that_poisons_then_aborts() -> Array:
-	var out: Array = []
 	_write(HELD_PATH, POISON)
-	var nothing: Site = null
-	out.append(nothing.terrain)
-	_write(HELD_PATH, ORIGINAL)   # unreachable, and that is the point
-	return out
+	return []
 
 
 ## The same, for a path that did not exist when the hold was taken.
 static func _a_section_that_creates_then_aborts() -> Array:
-	var out: Array = []
 	_write(HELD_PATH, POISON)
-	var nothing: Site = null
-	out.append(nothing.terrain)
-	return out
+	return []
 
 
 # ---------------------------------------------------------------------------
@@ -103,7 +96,7 @@ static func _an_aborting_section_still_puts_the_file_back() -> Array:
 	results.append(TestResult.new(
 		"the section really did abort part-way — it produced nothing",
 		section.is_empty(),
-		"the section returned %d result(s); its last line writes the file back and must not run"
+		"the section returned %d result(s); it must stop before writing the file back"
 			% section.size()
 	))
 

@@ -114,7 +114,9 @@ static func for_frame(frame: Dictionary, plate_gap_m: float) -> Array[MountPoint
 		gap = default_plate_gap_m(frame)
 
 	var span := Vector2(side, side)
-	var reach := reach_m(arm_m, MotorLayout.geometry_from_specs(frame.get("specs", {})))
+	# A REFUSED arm layout (NaN angle, wrong count) has no hub positions: the quad's reach, which is what Build flies.
+	var geometry := MotorLayout.geometry_from_specs(frame.get("specs", {}))
+	var reach := reach_m(arm_m, geometry if geometry.validate(arm_m) == "" else null)
 	var pattern: String = String(frame.get("specs", {}).get("stack_mount", ""))
 	var pattern_m := MountPoint.parse_pattern_m(pattern)
 

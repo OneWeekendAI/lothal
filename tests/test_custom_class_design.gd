@@ -26,6 +26,9 @@ static func run() -> Array:
 	var made := {}
 	for spec in [X6, OCTO, TRI]:
 		made[spec["name"]] = Ops.run("create_class", ctx, spec)
+	# starting_project saves the class's scaled ESC to the store, so the catalogue is read after it.
+	for spec in [X6, OCTO, TRI]:
+		DroneClass.starting_project(String(made[spec["name"]]["class_id"]), "t")
 	var catalog := PartsCatalog.load_with_custom(path)
 	for spec in [X6, OCTO, TRI]:
 		r.append_array(_geometry_on_screen(spec, String(made[spec["name"]]["class_id"]), catalog))
@@ -110,8 +113,8 @@ static func _fit_warnings(catalog: PartsCatalog, x6_id: String, path: String, ct
 		is_equal_approx(FrameClearance.max_prop_inches(build.frame), minf(30.0, spacing)), ""))
 	# Props that really overlap: a hex of 150 mm arms (neighbours 150 mm = 5.9" apart) declared "max 10 in", flying 7" props.
 	var small := Ops.run("create_class", ctx, {"name": "Tight Hex", "arm_count": 6, "arm_mm": 150.0, "max_prop_inches": 10.0, "mass_g": 150.0})
-	var cat2 := PartsCatalog.load_with_custom(path)
 	var project := DroneClass.starting_project(String(small["class_id"]), "t")
+	var cat2 := PartsCatalog.load_with_custom(path)
 	project.parts["propeller"] = "prop_7040_tri" if not cat2.get_part("prop_7040_tri").is_empty() else _prop_of(cat2, 7.0)
 	var tight := project.to_build(cat2)
 	var tight_ids := _warning_ids(tight) if tight != null else []
@@ -141,7 +144,11 @@ static func _warning_ids(build: Build) -> Array:
 static func _figures(catalog: PartsCatalog, class_id: String) -> Array:
 	var r: Array = []
 	var ds := _space(class_id, catalog)
-	var build := DroneClass.starting_project(class_id, "t").to_build(catalog)
+	var project := DroneClass.starting_project(class_id, "t")
+	var build := project.to_build(catalog)
+	# The class's own wiring and mounting are the project's decisions too; `Project.to_build` is the parts alone.
+	build.harness = Harness.from_overrides(project.harness)
+	build.set_assembly(AssemblyTweaks.from_dict(project.assembly).resolved_m(build))
 	var fig := ds.session.readouts(catalog)
 	r.append(TestResult.new("figures: the session builds from the class's own frame (%d motors)" % build.motor_count(), build.motor_count() == 6 and String(ds.session.selection["frame"]) == String(DroneClass.parts_for(class_id)["frame"]), ""))
 	r.append(TestResult.new("figures: weight equals a Build of the class (%.0f g)" % build.all_up_weight_g(), is_equal_approx(float(fig["auw_g"]), build.all_up_weight_g()), str(fig.get("auw_g"))))

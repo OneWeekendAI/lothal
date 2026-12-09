@@ -111,7 +111,14 @@ jobs:
 
       - name: Run the test suite on Linux
         timeout-minutes: 150
-        run: godot --headless --script res://tests/run_tests.gd
+        run: |
+          set -o pipefail
+          godot --headless --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          # run_tests.gd fails on these itself; this also catches one raised at parse time or exit.
+          if grep -A1 '^SCRIPT ERROR:' "$RUNNER_TEMP/suite.log"; then
+            echo "error: a script error cut a test short" >&2
+            exit 1
+          fi
 
       - name: Export Linux build
         timeout-minutes: 15

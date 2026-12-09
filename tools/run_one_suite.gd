@@ -6,7 +6,11 @@ extends SceneTree
 ## break something on purpose, check that the right assertion fires, revert again — is a loop you
 ## run a dozen times, and the full suite is minutes per turn.
 
+const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
+
 func _init() -> void:
+	var watch := ScriptErrorWatch.new()
+	OS.add_logger(watch)
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
 		print("usage: run_one_suite.gd -- <SuiteClass>")
@@ -131,7 +135,11 @@ func _init() -> void:
 		print("[%s] %s (%s)" % ["PASS" if result.passed else "FAIL", result.name, result.detail])
 
 	print("")
-	print("%d/%d failed in %s" % [failed, results.size(), suite_name])
+	var errors := watch.drain()
+	failed += errors.size()
+	for e in errors:
+		print("[FAIL] a script error cut the suite's checks short (%s)" % e)
+	print("%d/%d failed in %s" % [failed, results.size() + errors.size(), suite_name])
 	quit(1 if failed > 0 else 0)
 
 
