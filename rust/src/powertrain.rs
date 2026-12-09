@@ -188,7 +188,8 @@ impl Powertrain {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
             let i_w = if dynamics {
-                self.motor_winding_a[i] * ratio
+                // F10: the dynamic winding current is already the loaded one (step_dynamic_loaded).
+                self.motor_winding_a[i]
             } else {
                 self.motor_model.bind().dc_current_at_rpm(rpm) / count * ratio
             };
@@ -228,7 +229,8 @@ impl Powertrain {
         for i in 0..self.motor_count {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
-            self.motor_winding_a[i] = self.motor_model.bind().dc_current_at_rpm(rpm) / count;
+            // F10: placed rpm, so the steady winding current at this airspeed's load (as step_dynamic_loaded holds it).
+            self.motor_winding_a[i] = self.motor_model.bind().dc_current_at_rpm(rpm) / count * ratio;
             self.motor_pack_a[i] = self.current_at_rpm_on(rpm, self.current_supply_v) * ratio;
         }
     }
@@ -591,10 +593,14 @@ impl Powertrain {
             let rpm = if dynamics {
                 // R1.4: voltage- and current-limited electromechanical response; its pack current
                 // (spin-up transient included) is what drains and sags the battery below.
-                let out = self.motor_model.bind().step_dynamic(
-                    self.motor_rpm[i], cmd, self.last_voltage_v, dt);
+                // F10: the prop's torque at this airspeed loads the motor (the power ratio at the rpm it starts the
+                // step at), so an unloaded prop spins up. The winding and pack currents then already carry the
+                // unloading; until F10 the rpm ran on the static load and only the pack current was scaled after.
+                let load = self.forward_ratios.bind().power_ratio(self.motor_rpm[i], v_axial, v_edge);
+                let out = self.motor_model.bind().step_dynamic_loaded(
+                    self.motor_rpm[i], cmd, self.last_voltage_v, dt, load);
                 self.motor_winding_a[i] = out[1];
-                pack_a = out[2] * self.forward_ratios.bind().power_ratio(out[0], v_axial, v_edge);
+                pack_a = out[2];
                 self.motor_pack_a[i] = pack_a;
                 out[0]
             } else {
