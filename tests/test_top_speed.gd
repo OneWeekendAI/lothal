@@ -20,12 +20,16 @@ const SIM_TOLERANCE := 0.02
 ## Estimate vs the flown sim for every stock class (F10 brief: 5 percent).
 const CLASS_SIM_TOLERANCE := 0.05
 const MASS_STEP := 1.3
-## Sourced bands, km/h. five_inch: DJI FPV manual mode 140 (dji.com dji-fpv/specs). cinewhoop_3: DJI Avata manual 97.
+## Sourced bands, km/h. five_inch: DJI FPV manual mode 140 (dji.com dji-fpv/specs). cinewhoop_3: low end DJI Avata manual 97,
+## a FIRMWARE cap so a floor, not a ceiling; high end GEPRC Cinebot35 O4 Pro, 6S, 583 g AUW, measured 140-150 km/h by Oscar
+## Liang (quoted at unmannedtechshop.co.uk geprc-cinebot35-o4-pro-cinewhoop-review). Was 70-100 until 2026-12-09, which read
+## the Avata's cap as a physical limit; the stock 3" at 143 km/h is inside a measured ducted build's range.
 ## tiny_whoop: retailer figures 50-70 (weak). heavy lift: Matrice 350 83 (firmware cap), Alta X >95 (weak).
-const BANDS := {"five_inch": Vector2(130, 160), "cinewhoop_3": Vector2(70, 100), "tiny_whoop": Vector2(40, 60),
+const BANDS := {"five_inch": Vector2(130, 160), "cinewhoop_3": Vector2(97, 150), "tiny_whoop": Vector2(40, 60),
 	"heavy_lift_x4": Vector2(60, 80), "heavy_lift_x8": Vector2(60, 80)}
 ## Known misses, reported not hidden: no per-class fudge brings them in. A class entering or leaving its band fails the ledger.
-const BAND_MISSES := ["cinewhoop_3", "heavy_lift_x4", "heavy_lift_x8"]
+## Heavy lift: both sources are firmware-capped products (M350 83 km/h), so the lean-free physics top speed may lawfully exceed them.
+const BAND_MISSES := ["heavy_lift_x4", "heavy_lift_x8"]
 const FLIGHT_S := 30.0
 
 static var _builds := {}
@@ -52,6 +56,7 @@ static func run() -> Array:
 		var b: Build = DesignSession.default_for_class(c["id"]).build(catalog)
 		out.append(_mass_rule(c["id"], b))
 		out.append(_class_sim(c["id"], b))
+		out.append(_zero_thrust_advance(c["id"], b))
 	DroneClass.use_file(saved)
 	_builds = {}
 	return out
@@ -197,6 +202,27 @@ static func _ducts_cost_speed() -> TestResult:
 	var open := b.top_speed_kmh()
 	return _r("cinewhoop_3: ducted is slower than open", duct.z > 0.0 and open > ducted * 1.02,
 		"ducted %.1f, open %.1f km/h, ring Cd*A front %.5f m2" % [ducted, open, duct.z])
+
+
+## Pitch speed: the props' AXIAL advance at top speed, J = V sin(lean) / (n D), stays below the J where the model's own
+## pure-axial thrust ratio reaches zero, and below 1.3 P/D. Real props reach zero thrust at about 1.1-1.3 x P/D (UIUC
+## propeller data, Brandt & Selig 2011, as the review cites it; not re-fetched here); this BEMT reaches it at ~1.0 P/D (helix
+## twist, zero-lift angle 0), so it unloads EARLY, not late. The heavy classes' V / (rpm x pitch) of ~1.6 is not past
+## zero thrust: at ~33 degrees of lean most of the airspeed runs edgewise across the disc, which pitch speed does not bound.
+## TO MAKE IT FAIL: in Build._flat_out_forces pass `flow.x * 0.5` to ratios.thrust_ratio (props that unload half as fast).
+static func _zero_thrust_advance(id: String, b: Build) -> TestResult:
+	var p := b.top_speed_point()
+	var g := b.prop_geometry()
+	var nd: float = float(p["rpm"]) / 60.0 * g.diameter_m
+	var j_ax: float = float(p["speed_mps"]) * sin(float(p["lean_rad"])) / nd
+	var j0 := 9.0
+	for i in range(1, 600):
+		if b.forward_ratios().thrust_ratio(p["rpm"], i * 0.005 * nd, 0.0) <= 1e-4:
+			j0 = i * 0.005
+			break
+	var pd: float = g.pitch_m / g.diameter_m
+	return _r("%s: axial advance at top speed is below zero thrust" % id, nd > 0.0 and j_ax < j0 and j_ax < 1.3 * pd,
+		"J_ax %.3f, model J0 %.3f, P/D %.3f, V/(rpm x pitch) %.2f" % [j_ax, j0, pd, float(p["speed_mps"]) / (pd * nd)])
 
 
 ## The sourced bands as a ledger: the classes listed in BAND_MISSES are outside their band, every other one inside.
