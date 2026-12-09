@@ -587,6 +587,8 @@ impl Powertrain {
         let mut thrusts = vec![0.0f64; n];
 
         let dynamics = self.motor_model.bind().dynamics_on();
+        // F10: d(pack current)/d(supply volts), summed over the motors, for the implicit sag below.
+        let mut di_dv = 0.0;
         for i in 0..n {
             let cmd = if self.cutoff_latched { 0.0 } else { motor_throttle_cmds.get(i).unwrap_or(0.0) };
             let mut pack_a = 0.0;
@@ -602,6 +604,13 @@ impl Powertrain {
                 self.motor_winding_a[i] = out[1];
                 pack_a = out[2];
                 self.motor_pack_a[i] = pack_a;
+                {
+                    let m = self.motor_model.bind();
+                    let t = cmd.clamp(0.0, m.max_throttle);
+                    if m.esc_i_limit_a <= 0.0 || out[1].abs() < m.esc_i_limit_a {
+                        di_dv += m.dc_count * (1.0 + m.esc_sw_frac) * t * t / m.series_r_ohm().max(1e-6);
+                    }
+                }
                 out[0]
             } else {
                 self.motor_model.bind().step(self.motor_rpm[i], cmd, self.last_voltage_v, dt)
@@ -652,7 +661,13 @@ impl Powertrain {
         self.current_supply_v = self.last_voltage_v;
         // The live voltage the NEXT step's RPM ceiling is taken against. This one line is the
         // difference between a bench and a spreadsheet.
-        self.last_voltage_v = self.battery.bind().voltage_live(total_current_a);
+        // F10: one Newton step on V = rest - r I(V), not the plain lag V' = rest - r I(V). The plain lag is stable only
+        // while r x dI/dV < 1; a stiff motor on a high-resistance pack (the X-class: 0.2 ohm, four 0.047 ohm windings)
+        // has it near 3, and the pack voltage rang to below zero at full throttle. The fixed point, and so every steady
+        // state, is the same; only the approach to it is damped.
+        let target_v = self.battery.bind().voltage_live(total_current_a);
+        let r_live = self.battery.bind().internal_r_ohm * self.battery.bind().r_temp_factor();
+        self.last_voltage_v += (target_v - self.last_voltage_v) / (1.0 + r_live * di_dv);
 
         self.publish();
     }

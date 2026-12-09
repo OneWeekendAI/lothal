@@ -1302,8 +1302,8 @@ func _derived_drag_cda_m2() -> Vector3:
 ## F10: the Cd*A the rotor rings add, (side, top, front) m2. Zero for an open rotor and for a bumper-free build.
 ## A ring seen edge-on (front or side) is a short open cylinder, 2R x height; seen down the rotor axis it is its annulus.
 ## Every ring on the front or side counts: the rings are spread over the span, so the rear ones sit in little of the
-## front ones' wake (ESTIMATED; no source measures quad-duct shielding). DUCT_RING_CD is ESTIMATED: Hoerner, Fluid-Dynamic
-## Drag (1965), ch. 3, gives Cd about 0.6-1.2 for short open rings/cylinders across the flow, so 1.0.
+## front ones' wake (ESTIMATED; no source measures quad-duct shielding). DUCT_RING_CD = 1.0 is ESTIMATED, unsourced: a bluff short
+## ring across the flow, order one; no measured Cd for an FPV duct was found.
 ## A frame with moulded ducts and no guard part (frame_type "tinywhoop") is charged a ring at the prop tip + DUCT_TIP_GAP_MM,
 ## DUCT_IMPLICIT_HEIGHT_RATIO of the prop diameter tall (ESTIMATED from a 65 mm whoop's ~12 mm ducts on 31 mm props).
 func duct_cda_m2() -> Vector3:
@@ -3528,14 +3528,7 @@ func top_speed_point(rpm: float = -1.0) -> Dictionary:
 	var key := [rpm, pinned, weight_n(), drag_axes, k_t, air.kgm3()]
 	if not _top_speed_cache.is_empty() and _top_speed_cache[0] == key:
 		return _top_speed_cache[1].duplicate()
-	var ctx := _flat_out_context(rpm)
-	if not pinned and not _dc_args().is_empty():
-		ctx["dc"] = _dc_args()
-		ctx["throttle"] = float(peak_thrust()["throttle"])
-		ctx["cap"] = max_throttle_fraction()
-		ctx["rest_v"] = resolve_open_circuit_v(AT_NOMINAL)
-		ctx["r_int"] = float(battery["specs"]["internal_r_ohm"])
-		ctx["n_motors"] = float(motor_count())
+	var ctx := top_speed_context(rpm, pinned)
 	# Up in steps to the first speed that cannot be held, then bisected: past it the balance may cross again.
 	var low := 0.0
 	var high := 0.0
@@ -3557,6 +3550,26 @@ func top_speed_point(rpm: float = -1.0) -> Dictionary:
 	var point := {"speed_mps": low, "lean_rad": lean, "rpm": at.w if not pinned else rpm, "thrust_ratio": at.z}
 	_top_speed_cache = [key, point]
 	return point.duplicate()
+
+
+## `top_speed_point`'s context: `_flat_out_context` plus, unless the rpm is pinned, the motors' DC balance. Public so a
+## test can read the forward force's slope in lean at the top-speed point (the mass rule in test_top_speed).
+func top_speed_context(rpm: float, pinned: bool) -> Dictionary:
+	var ctx := _flat_out_context(rpm)
+	if not pinned and not _dc_args().is_empty():
+		# The sim's own field physics (apply_field_physics): the ESC's conduction path in series with the winding, its
+		# switching loss on the pack side, and the avionics drawing from the same sagging pack.
+		var a := _dc_args()
+		a[1] = float(a[1]) + esc_r_ohm()
+		ctx["dc"] = a
+		ctx["throttle"] = float(peak_thrust()["throttle"])
+		ctx["cap"] = max_throttle_fraction()
+		var r_int := float(battery["specs"]["internal_r_ohm"])
+		var rest := resolve_open_circuit_v(AT_NOMINAL)
+		ctx["rest_v"] = rest - r_int * non_motor_load_w() / maxf(rest, 1.0)
+		ctx["r_int"] = r_int * (1.0 + esc_sw_loss_frac())
+		ctx["n_motors"] = float(motor_count())
+	return ctx
 
 
 ## What `_flat_out_forces` reads that neither the speed nor the lean moves.

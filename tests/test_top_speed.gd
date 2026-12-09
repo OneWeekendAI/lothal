@@ -4,8 +4,12 @@ extends RefCounted
 ## One function per case. With the cap restored (`top_speed_kmh` returning `drag_cal_speed_kmh`) 6 of the 15 fail. The heavy
 ## classes' ballast cases stay green either way: those aircraft run out of thrust before 62 degrees, so the cap never bound.
 ##
-## Heavier is NOT asserted slower: in this model a heavier aircraft leans less at full throttle, so less of the airspeed runs
-## down the rotor axis and the fixed-pitch props keep more thrust. `_x2_*` hold that to the flown sim.
+## Mass: heavier is slower only where more lean still buys forward force. A pitch-limited build (props near their pitch
+## speed, keeping ~15-50 percent of static thrust) is forced past the lean that maximises its forward force, because a
+## light aircraft must lean further to stay level and the airspeed then runs down the rotor axis and unloads the
+## fixed-pitch props. There extra weight lets it lean less and it goes FASTER, and the sim agrees (`_x2_*`). Ablated, with
+## the props' thrust ratio held at 1, every stock class is slower heavier. `_mass_rule_*` asserts the sign per class from
+## the slope of forward force in lean at the top-speed point.
 
 const DIR := "user://test_top_speed"
 const BALLAST_KG := 0.1
@@ -13,6 +17,15 @@ const BALLAST_TOLERANCE := 0.02
 ## The drag calibration's own 2 percent. The residue is the sim's hot windings and ESC resistance (rpm 1 to 2 percent low)
 ## and its rear-rotor wake loss (about 0.6 percent).
 const SIM_TOLERANCE := 0.02
+## Estimate vs the flown sim for every stock class (F10 brief: 5 percent).
+const CLASS_SIM_TOLERANCE := 0.05
+const MASS_STEP := 1.3
+## Sourced bands, km/h. five_inch: DJI FPV manual mode 140 (dji.com dji-fpv/specs). cinewhoop_3: DJI Avata manual 97.
+## tiny_whoop: retailer figures 50-70 (weak). heavy lift: Matrice 350 83 (firmware cap), Alta X >95 (weak).
+const BANDS := {"five_inch": Vector2(130, 160), "cinewhoop_3": Vector2(70, 100), "tiny_whoop": Vector2(40, 60),
+	"heavy_lift_x4": Vector2(60, 80), "heavy_lift_x8": Vector2(60, 80)}
+## Known misses, reported not hidden: no per-class fudge brings them in. A class entering or leaving its band fails the ledger.
+const BAND_MISSES := ["cinewhoop_3", "heavy_lift_x4", "heavy_lift_x8"]
 const FLIGHT_S := 30.0
 
 static var _builds := {}
@@ -33,8 +46,12 @@ static func run() -> Array:
 		_builds[id] = DesignSession.default_for_class(id).build(catalog)
 	var out: Array = []
 	for check: Callable in [_ballast_5in, _ballast_x4, _ballast_x6, _ballast_x8, _ballast_30in, _sim_5in, _sim_x4, _sim_x6,
-			_sim_x8, _x8_gap_is_the_rotor_drag, _x2_5in, _x2_x4, _too_heavy_is_zero, _calibration_anchor, _basis]:
+			_sim_x8, _x2_5in, _x2_x4, _too_heavy_is_zero, _calibration_anchor, _basis, _ducts_cost_speed, _band_ledger]:
 		out.append(check.call())
+	for c in DroneClass.CLASSES:
+		var b: Build = DesignSession.default_for_class(c["id"]).build(catalog)
+		out.append(_mass_rule(c["id"], b))
+		out.append(_class_sim(c["id"], b))
 	DroneClass.use_file(saved)
 	_builds = {}
 	return out
@@ -74,6 +91,10 @@ static func _fly(b: Build, rotor_drag: bool = true) -> Dictionary:
 	core.rotor_h_force_enabled = rotor_drag
 	var pack := core.powertrain.battery
 	pack.set_to_nominal_datum()
+	# The figure's datum: pack held at its nominal rest, windings cold, so neither drain, heat nor the low-voltage
+	# cutoff (a 1S whoop flat out sags onto it) moves the flight away from what the estimate states.
+	pack.cutoff_enabled = false
+	core.powertrain.thermal_on = false
 	var used := pack.used_mah
 	core.prime_motors(1.0)
 	core.rigid_body.position_m = Vector3(0.0, 1000.0, 0.0)
@@ -132,24 +153,64 @@ static func _x2_5in() -> TestResult: return _x2("5in")
 static func _x2_x4() -> TestResult: return _x2("heavy_lift_x4")
 
 
-## The coaxial X8 flies FASTER in the sim: DroneCore lumps each pair into one rotor, so it charges four rotors' in-plane drag
-## where the estimate charges every rotor's. A known simplification of the sim, so a band, not the 2 percent.
+## The coaxial X8: the sim charges each lumped pair both rotors' in-plane drag, so it agrees like any other class.
 static func _sim_x8() -> TestResult:
 	var b: Build = _builds["heavy_lift_x8"]
 	var flown := _fly(b)
 	var ratio := b.top_speed_kmh() / float(flown["kmh"])
-	return _r("X8: 8 to 14 percent under the sim, which charges a coaxial pair one rotor's drag", ratio > 0.86 and ratio < 0.92,
+	return _r("X8 coax: within 5 percent of the sim", absf(ratio - 1.0) < CLASS_SIM_TOLERANCE,
 		"est %.2f, flown %.2f km/h" % [b.top_speed_kmh(), flown["kmh"]])
 
 
-## With the rotor drag out of both, the X8 gap closes: that drag is all of it.
-static func _x8_gap_is_the_rotor_drag() -> TestResult:
-	var b: Build = DesignSession.default_for_class("heavy_lift_x8").build(PartsCatalog.load_default())
-	var flown := _fly(b, false)
-	b._h_coeffs_cache = [Vector2.ZERO]
+## Every stock class: estimate within 5 percent of the sim flown flat out and level.
+static func _class_sim(id: String, b: Build) -> TestResult:
+	var flown := _fly(b)
 	var est := b.top_speed_kmh()
-	return _r("X8: without rotor drag the estimate and the sim agree to 2 percent", absf(est / float(flown["kmh"]) - 1.0) < SIM_TOLERANCE,
-		"est %.2f, flown %.2f km/h" % [est, flown["kmh"]])
+	return _r("%s: estimate within 5 percent of the sim" % id,
+		est > 0.0 and absf(float(flown["climb_mps"])) < 0.3 and absf(est / float(flown["kmh"]) - 1.0) < CLASS_SIM_TOLERANCE,
+		"est %.2f, flown %.2f km/h (climb %.2f)" % [est, flown["kmh"], flown["climb_mps"]])
+
+
+## Mass up: slower where more lean still buys forward force at the top-speed point, faster where it does not (the
+## pitch-limited exception in the header). The slope is the forward force's, at the top speed, one degree either side.
+static func _mass_rule(id: String, b: Build) -> TestResult:
+	var p := b.top_speed_point()
+	var v: float = p["speed_mps"]
+	var lean: float = p["lean_rad"]
+	var ctx := b.top_speed_context(b.rpm_at_throttle(b.peak_thrust()["throttle"]), false)
+	var d := deg_to_rad(1.0)
+	var slope: float = b._flat_out_forces(v, lean + d, ctx).y - b._flat_out_forces(v, lean - d, ctx).y
+	var heavy: float = _at_mass(b, b.mass_properties.total_mass_kg * MASS_STEP, b.top_speed_kmh)
+	var base := v * 3.6
+	var ok := v > 0.0 and heavy > 0.0 and absf(heavy - base) > 0.05 and signf(heavy - base) == -signf(slope)
+	return _r("%s: %.1fx mass moves top speed against the forward force's slope in lean" % [id, MASS_STEP], ok,
+		"%.2f -> %.2f km/h, lean %.1f deg, dF/dlean %+.3f N/2deg" % [base, heavy, rad_to_deg(lean), slope])
+
+
+## The cinewhoop's rings cost speed: with only their drag taken off (mass kept) it is faster.
+static func _ducts_cost_speed() -> TestResult:
+	var b: Build = DesignSession.default_for_class("cinewhoop_3").build(PartsCatalog.load_default())
+	var ducted := b.top_speed_kmh()
+	var duct := b.duct_cda_m2()
+	b.drag_axes -= duct
+	b._top_speed_cache = []
+	var open := b.top_speed_kmh()
+	return _r("cinewhoop_3: ducted is slower than open", duct.z > 0.0 and open > ducted * 1.02,
+		"ducted %.1f, open %.1f km/h, ring Cd*A front %.5f m2" % [ducted, open, duct.z])
+
+
+## The sourced bands as a ledger: the classes listed in BAND_MISSES are outside their band, every other one inside.
+static func _band_ledger() -> TestResult:
+	var ok := true
+	var detail := PackedStringArray()
+	var catalog := PartsCatalog.load_default()
+	for id: String in BANDS:
+		var kmh := DesignSession.default_for_class(id).build(catalog).top_speed_kmh()
+		var band: Vector2 = BANDS[id]
+		var inside := kmh >= band.x and kmh <= band.y
+		ok = ok and inside != BAND_MISSES.has(id)
+		detail.append("%s %.1f [%d-%d]%s" % [id, kmh, band.x, band.y, "" if inside else " MISS"])
+	return _r("sourced bands: inside, or a listed miss", ok, ", ".join(detail))
 
 
 static func _too_heavy_is_zero() -> TestResult:
