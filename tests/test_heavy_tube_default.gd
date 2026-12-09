@@ -3,6 +3,11 @@ extends RefCounted
 ## F5: the built-in heavy-lift classes start on tube arms (round carbon 30 x 1.5 mm, 86 g hinge), all ESTIMATED, and nothing saved
 ## before that changes. fixtures/heavy_lift_before_tube.json was written by main at 28726d8, before the tube frames existed.
 
+## RE-PINNED at F10 (2026-12-10): flight_min of all three (x4 22.95 -> 25.90, x8 16.88 -> 17.54, custom 28.32 -> 36.16 min): body drag from projected areas and
+## unloaded props. The saved project's figures otherwise stand (a saved harness is the user's, mass unchanged). A NEW build of the custom class gets
+## its own pin, `fresh_figures`: it is fitted a fresh harness from the current, and the sustained draw (42.38 A, a quarter 10.6 A) now sits under 20 AWG's
+## 11 A, so the motor lead is fitted 20 AWG (15.5 g each) where the saved project keeps its 18 AWG (22.6 g each): auw_g 15745.49 -> 15717.01 g (4 x 7.1 g),
+## inertia follows. Only the four motor leads differ; frame, motors, pack, ESC, FC and main lead are the same.
 const FIXTURE := "res://tests/fixtures/heavy_lift_before_tube.json"
 const PARTS := "user://test_heavy_tube_parts.json"
 
@@ -212,7 +217,7 @@ static func _saved_custom() -> Array:
 	var b := DesignSession.from_project(Project.from_dict(fx["project"])).build(PartsCatalog.load_with_custom(PARTS))
 	var why := _differs(b, fx["figures"])
 	var fresh := DroneClass.starting_project(String(fx["class_id"]), "t")
-	var why_new := _differs(DesignSession.from_project(fresh).build(PartsCatalog.load_with_custom(PARTS)), fx["figures"])
+	var why_new := _differs(DesignSession.from_project(fresh).build(PartsCatalog.load_with_custom(PARTS)), fx.get("fresh_figures", fx["figures"]))
 	DroneClass.use_file(was)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PARTS))
 	return [_ok("a saved custom class on a heavy base opens unchanged", why == "", why),

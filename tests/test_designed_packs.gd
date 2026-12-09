@@ -101,11 +101,13 @@ static func _migration() -> Array:
 ## Top speed and flight time RE-PINNED at F10 (2026-12-09): top speed is full throttle with the lean free, the props unloading the
 ## motors (F10 second pass, +3 to +6 percent); flight time moves where the pack's own size changes the body's projected
 ## drag area (6S 5600 -1.6 percent, 6S 4000 Li-ion -3.6, 2S packs -1 to +7). AUW, T:W, hover throttle, R, mass unchanged.
+## RE-PINNED at F10 (2026-12-10): flight time (col 3) only, the two moved rows (shed 4S 1300 8.345 -> 8.434, long-range 6S 15.608 -> 15.748): the forward-flight current reads the loaded motor's duty (props unloaded at airspeed). LiPo packs +0.2 to +1.1 %
+## (4S 1500 9.027 -> 9.116, 6S 1300 11.273 -> 11.388), Li-ion and the 2S 300 lose 0.7 to 1.1 % (4S 3000 12.881 -> 12.741, 6S 4000 15.658 -> 15.541, 2S 300 1.457 -> 1.441). Other columns bit-identical.
 const V1_GOLDEN := {
 	"custom_shed_4s_1300": [477.480708465516, 8.64188216420273, 0.31956843668757,
-		8.34507928455462, 145.026489731669, 0.0113, 155.0],
+		8.43420311500957, 145.026489731669, 0.0113, 155.0],
 	"custom_long_range_6s": [944.980708465516, 8.61511446938397, 0.34437748810877,
-		15.60807537501541, 113.421736206114, 0.2345, 612.5],
+		15.7482397069752, 113.421736206114, 0.2345, 612.5],
 	"custom_whoop_1s": [327.030708465516, 0.91282443245776, 1.0,
 		0.0, 0.0, 0.0721, 9.5],   # top speed 46.9 -> 0.0 at SR1.3 (T:W 0.91 cannot hover; see test_preset_pack_pin.gd)
 }

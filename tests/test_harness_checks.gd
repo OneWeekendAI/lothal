@@ -93,7 +93,7 @@ static func _test_the_reference_build_has_no_ampacity_complaint() -> TestResult:
 ##
 ## MUTATION CONFIRMED RED: widen the ampacity threshold (`segment_a <= rating_a * 4.0`).
 static func _test_thin_motor_leads_on_a_six_s_build_name_the_segment_and_a_fix() -> TestResult:
-	var build := _six_s_cinelifter()
+	var build := _six_s_loaded()
 	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
 	var entry := _find(HarnessChecks.warnings_for(build), &"harness_ampacity")
 
@@ -459,7 +459,7 @@ static func _test_the_capacitor_severity_scales_with_cell_count() -> TestResult:
 ## MUTATION CONFIRMED RED: blank one `values` entry (`"sustained_a": 0.0` in `_connector`'s
 ## mismatch warning).
 static func _test_every_warning_carries_the_current_it_was_computed_from() -> TestResult:
-	var build := _six_s_cinelifter()
+	var build := _six_s_loaded()
 	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
 	build.harness.set_value(Harness.CONNECTOR, "connector_xt30")
 	build.harness.set_value(Harness.CAPACITOR, "")
@@ -561,6 +561,16 @@ static func _test_field_losses_add_to_the_published_peak_draw() -> TestResult:
 static func _six_s_cinelifter() -> Build:
 	return Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
 		"motor_2808_1300kv", "prop_10x5x2", "battery_6s_1300", "esc_4in1_80a_30x30",
+		Build.DEFAULT_FC_ID, Build.no_components())
+
+
+## The 24 AWG motor-lead checks need a 6S build whose sustained draw is over four times 24 AWG's 3.5 A rating (14 A). RE-PINNED at F10 (2026-12-10):
+## _six_s_cinelifter now averages 9.5 A (a lead carries 2.4 A, under the rating) because unloaded props and the loaded-motor duty reprice its flight, so
+## these two checks fly the same 10" long-range frame and 2808 on a 7x4x3 prop and a 6S 4000 Li-ion pack instead: 15.8 A sustained, 3.95 A per lead against 3.5 A (the Li-ion pack is current-limited to 40 A, so the main lead stays clean and the only ampacity warning is the motor lead's; a 6S 5600 pack draws 255 A at full throttle and
+## warns on the 12 AWG main lead first).
+static func _six_s_loaded() -> Build:
+	return Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
+		"motor_2808_1300kv", "prop_7x4x3", "battery_6s_4000_liion", "esc_4in1_80a_30x30",
 		Build.DEFAULT_FC_ID, Build.no_components())
 
 
@@ -667,15 +677,16 @@ static func _test_wire_x8_lead_carries_an_eighth() -> TestResult:
 	return _wr("a coaxial X8's motor lead carries an eighth of the draw (%.4f)" % share, is_equal_approx(share, 0.125), null)
 
 
-## 16 AWG is good for 22 A; an eighth of the X8's 91 A is 11.4 A and the quarter it used to be given is 22.8 A.
+## 16 AWG is good for 22 A; an eighth of the X8's 87.1 A (91 A before F10) is 10.9 A (was 11.4 A) and the quarter it used to be given is 21.8 A.
+## The thin-lead check below moved from 20 AWG (11 A, now just clear of 10.9 A) to 22 AWG (7 A), RE-PINNED at F10 (2026-12-10).
 static func _test_wire_x8_adequate_lead_is_silent() -> TestResult:
 	var w := _wire(_class_build("heavy_lift_x8", Harness.MOTOR_LEAD_AWG, 16), "motor_lead")
 	return _wr("16 AWG motor leads on the X8 are silent", w == null, w)
 
 
 static func _test_wire_x8_thin_lead_warns() -> TestResult:
-	var w := _wire(_class_build("heavy_lift_x8", Harness.MOTOR_LEAD_AWG, 20), "motor_lead")
-	return _wr("20 AWG motor leads on the X8 warn, quoting one motor's current", w != null
+	var w := _wire(_class_build("heavy_lift_x8", Harness.MOTOR_LEAD_AWG, 22), "motor_lead")
+	return _wr("22 AWG motor leads on the X8 warn, quoting one motor's current", w != null
 		and is_equal_approx(float(w.values["segment_current_a"]), float(w.values["sustained_a"]) / 8.0), w)
 
 

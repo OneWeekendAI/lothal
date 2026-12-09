@@ -9,6 +9,8 @@ extends RefCounted
 ## PROOF IT CAN FAIL (run 2026-12-03, ARM_COUNT_TRACKER.md): flip one motor's spin sign, or swap the order of two
 ## motors in the mixer output, and the grid and trace entries go red.
 
+## RE-PINNED at F10 (2026-12-10): the 2 s closed-loop trace hex of all 13 classes (re-recorded by tools/arm_count_pin_record.gd, throwaway custom classes dropped). The motors now
+## fly airspeed-unloaded prop torque and body drag comes from projected areas, so the stepped trajectory moved. Mixer grid, AUW, COM, inertia and hover throttle are bit-identical.
 const FIXTURE := "res://tests/fixtures/arm_count_quad_pin.json"
 const DT := 0.001
 const STEPS := 2000

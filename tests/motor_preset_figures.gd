@@ -22,6 +22,9 @@ const FIXTURE := "res://tests/fixtures/motor_preset_figures.json"
 ## ESC path and avionics in the balance; 5" 108.4 -> 145.3). flight_time_min moved on the classes whose body drag is now
 ## their own projected area rather than the 5"'s scaled by arm (toothpick -33%, cinewhoop_3 -11%, seven_lr +16%,
 ## heavy_lift_x4 +13%; reference 5" unmoved) and on the motor rows within +-6%. auw_g, hover_throttle, thrust_to_weight unmoved.
+## RE-PINNED at F10 (2026-12-10): flight_time_min only, all 32 rows (13 classes, 19 motors); the forward-flight current reads the loaded motor's duty and props fly
+## airspeed-unloaded torque, so ceiling (full-throttle) segments draw more and the rest less. Biggest: motor/mapper_motor_2008 10.057 -> 8.210 (-18.4 %), tiny_whoop
+## 2.330 -> 2.225, toothpick 3.105 -> 2.982, motor_1103_8000kv 5.812 -> 5.672, mapper 32.060 -> 31.606; the rest within +-1.4 %. Every other field bit-identical.
 const FIELDS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"]
 
 

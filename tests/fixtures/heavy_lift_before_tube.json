@@ -3,7 +3,7 @@
 		"class_id": "custom_old_heavy",
 		"figures": {
 			"auw_g": 15745.487447929518,
-			"flight_min": 28.320967367400627,
+			"flight_min": 36.1622051919864,
 			"ixx": 0.9125144481658936,
 			"iyy": 1.760056734085083,
 			"izz": 0.8819625377655029,
@@ -70,6 +70,29 @@
 			},
 			"updated_at": "2026-12-08T20:12:11Z",
 			"versions": []
+		},
+		"fresh_figures": {
+			"auw_g": 15717.013886605,
+			"flight_min": 36.2438740678005,
+			"ixx": 0.906892836093903,
+			"iyy": 1.74886465072632,
+			"izz": 0.876340925693512,
+			"mode_hz": 2.7872740425882316,
+			"warnings": [
+				"climb_margin",
+				"current_limit",
+				"custom_frame",
+				"frame_resonance_range",
+				"harness_voltage_drop",
+				"implausible_arm",
+				"manoeuvre_headroom",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"motor_out_cannot_hold",
+				"prop_unloading",
+				"serial_peripherals"
+			]
 		}
 	},
 	"heavy_lift_x4": {
@@ -103,7 +126,7 @@
 		},
 		"figures": {
 			"auw_g": 20327.895610758605,
-			"flight_min": 22.947841741687228,
+			"flight_min": 25.8985157211519,
 			"ixx": 1.174804925918579,
 			"iyy": 2.280161142349243,
 			"izz": 1.1442162990570068,
@@ -200,7 +223,7 @@
 		},
 		"figures": {
 			"auw_g": 28639.63962379372,
-			"flight_min": 16.88125906673897,
+			"flight_min": 17.5437928633185,
 			"ixx": 2.1063787937164307,
 			"iyy": 4.128316879272461,
 			"izz": 2.075732469558716,
