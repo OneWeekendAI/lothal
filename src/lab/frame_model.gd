@@ -805,6 +805,24 @@ func _add_tube_joints(motor_name: String, model: Dictionary, along: Basis, root_
 		add_child(node)
 
 
+## How far the standoff ring is turned (radians) so its posts stand between the arms and not through them: the turn, of none, a
+## half, a quarter and three quarters of their spacing, that leaves the nearest post furthest from an arm.
+func _standoff_turn(count: int) -> float:
+	var step := TAU / float(count)
+	var best := 0.0
+	var best_gap := -1.0
+	for part in [0.0, 0.5, 0.25, 0.75]:
+		var gap := INF
+		for motor_name in _names():
+			var tip := MotorLayout.motor_position(motor_name, 1.0, geometry)
+			var off := fposmod(atan2(tip.z, tip.x) - part * step, step)
+			gap = minf(gap, minf(off, step - off))
+		if gap > best_gap + 1.0e-4:
+			best_gap = gap
+			best = part * step
+	return best
+
+
 ## The hub's standoffs: `count` cylinders on a ring inside the plates, as tall as the gap between the plates.
 func _add_hub_standoffs(model: Dictionary, gap_m: float, material: Material) -> void:
 	var hub: Variant = model.get("hub", null)
@@ -817,8 +835,9 @@ func _add_hub_standoffs(model: Dictionary, gap_m: float, material: Material) -> 
 		return
 	var ring := 0.75 * float(plates.get("radius_mm", 60.0)) * 1.0e-3
 	var mesh := ArrayMesh.new()
+	var turn := _standoff_turn(count)
 	for i in count:
-		var ang := TAU * float(i) / float(count)
+		var ang := TAU * float(i) / float(count) + turn
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = float(so["od_mm"]) * 0.5e-3
 		cyl.bottom_radius = cyl.top_radius
