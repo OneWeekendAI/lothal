@@ -427,7 +427,7 @@ static func _single_no_pair(catalog: PartsCatalog) -> TestResult:
 
 
 static func _slot_no_pair(catalog: PartsCatalog) -> TestResult:
-	var items: Array = Suggestions.suggest(_pair_drone(), catalog, {"slot": "propeller", "limit": 0})["items"]
+	var items: Array = Suggestions.suggest(_pair_drone(), catalog, {"slot": "propeller", "warning": "current_limit", "limit": 0})["items"]
 	return TestResult.new("pair: asking about one slot never suggests changing another", not items.is_empty()
 		and items.all(func(i): return i["slot"] == "propeller" and i["edits"].size() == 1), "")
 
