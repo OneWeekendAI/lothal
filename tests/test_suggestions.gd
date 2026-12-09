@@ -64,7 +64,7 @@ static func run(tree: SceneTree) -> Array:
 	# One function per case: each returns its own result, so the failure count is the case count.
 	for case in [_pair_only, _pair_last, _pair_words, _pair_numbers, _pair_no_single, _single_no_pair, _slot_no_pair, _pair_undo, _pair_redo,
 			_pair_one_change, _pair_really_clears, _pair_adds_nothing_worse, _pair_worse_refused, _pair_half_bad_refused,
-			_pair_budget_warning, _pair_budget_wide, _pair_mcp, _moved_not_cleared, _wire_offered, _wire_clears, _wire_undo, _wire_mcp]:
+			_pair_budget_warning, _pair_budget_wide, _pair_budget_hard, _pair_mcp, _moved_not_cleared, _wire_offered, _wire_clears, _wire_undo, _wire_mcp]:
 		var got: Variant = case.call(catalog)
 		r.append(got if got is TestResult else TestResult.new("%s ran to its end" % case, false, "aborted"))
 	# A script error inside the UI section aborts it and returns null (the runner would then just see fewer
@@ -511,6 +511,18 @@ static func _pair_budget_wide(catalog: PartsCatalog) -> TestResult:
 	var ms := Time.get_ticks_msec() - t0
 	return TestResult.new("pair: unfocused the search holds the %d ms and 16 checks" % UNFOCUSED_MS,
 		got["items"].any(func(i): return i["kind"] == "pair") and ms <= UNFOCUSED_MS and int(got["stats"]["checked"]) <= 16, "%d ms, %s" % [ms, got["stats"]])
+
+
+## A drone with many class-fitting pairs to try and three warnings to try them for: uncapped, it fully checks far more.
+static func _pair_budget_hard(catalog: PartsCatalog) -> TestResult:
+	var s := DesignSession.default_for_class("cinelifter")
+	s.selection["propeller"] = "prop_10x5x2"
+	s.selection["battery"] = "mapper_battery_6s3p_15000_liion"
+	var t0 := Time.get_ticks_msec()
+	var got := Suggestions.suggest(s, catalog, {})
+	var ms := Time.get_ticks_msec() - t0
+	return TestResult.new("pair: a drone with many pairs to try still holds the %d ms and 16 checks" % UNFOCUSED_MS,
+		ms <= UNFOCUSED_MS and int(got["stats"]["checked"]) <= 16, "%d ms, %s" % [ms, got["stats"]])
 
 
 ## A project file through MCP: `parts` are fitted, then the item of `kind` that suggest lists is applied. {ok, project, item}.
