@@ -27,8 +27,7 @@ extends RefCounted
 ## drone hovers, else air-reachable thrust:weight gained. An edit that adds serious warnings, makes a hovering drone
 ## unable to hover, or gains nothing is not offered.
 ##
-## PAIRS. When NO single edit that may be offered clears a warning (the one opened, or on an unfocused ask each one in
-## turn), the best COMBINATION OF TWO that does is offered, after the singles. Only for PAIR_TARGETS, the warnings with
+## PAIRS. When NO single edit that may be offered clears a warning (the one opened, or on an unfocused ask the first such), the best COMBINATION OF TWO that does is offered, after the singles. Only for PAIR_TARGETS, the warnings with
 ## a cheap exact test, so "no single clears it" is checked on EVERY swap of every default category and every extra
 ## pack. A pair is a real Build of both edits, must clear the target outright, must come out ahead on the warning score
 ## and may add nothing more severe than what it clears. Pruned: PAIR_PER_GROUP best singles per group (half nearest to
@@ -61,8 +60,10 @@ const PAIR_HALF := 2
 ## Full warning checks spent on singles that clear a target, and on pairs. With a warning open the focused groups get
 ## fewer, so the total stays within FULL_MAX.
 const SINGLE_CHECKS := 3
-const PAIR_CHECKS := 3
+const PAIR_CHECKS := 2
 const FULL_PER_GROUP_WARNING := 4
+## For a warning of PAIR_TARGETS: the singles that clear it are found by the cheap test instead.
+const FULL_PER_GROUP_TARGET := 2
 const WIRE_WARNING := "harness_ampacity"
 const PAIR_JOIN := "+"
 
@@ -106,7 +107,7 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 	var per_group := FULL_PER_GROUP_FOCUSED if groups.size() <= 2 and (focus["slots"] as Array).size() <= 1 else FULL_PER_GROUP_WIDE
 	var opened := String(opts.get("warning", ""))
 	if opened != "":
-		per_group = mini(per_group, FULL_PER_GROUP_WARNING)
+		per_group = mini(per_group, FULL_PER_GROUP_TARGET if opened in PAIR_TARGETS else FULL_PER_GROUP_WARNING)
 	var chosen: Array = []
 	var group_keys: Array = groups.keys()
 	group_keys.sort()
@@ -149,7 +150,7 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 			if items.any(func(it): return _clears(it, target)):
 				continue
 			if opened != "" and all == groups:
-				all = _all_groups(session, catalog, groups, base_quick)
+				all = _all_groups(session, catalog, groups, base_quick, target)
 			# Every single that clears it, best first; those the warning check lets through are offered instead of a pair.
 			var singles := _clearing_singles(all, target, seen)
 			var single_found := false
@@ -162,6 +163,8 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 				if not item.is_empty() and _offered(item) and _clears(item, target):
 					items.append(item)
 					single_found = true
+					if opened == "":
+						break   # unfocused, knowing there is one is enough
 			# One not checked that could still be offered: assume it would be, never a pair where a single does.
 			for cand in singles.slice(SINGLE_CHECKS):
 				if not single_found and _cheap_score(b0_has, cand["build"]) >= 0:
@@ -179,7 +182,7 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 				# The warning it is offered for is the one its line names.
 				pair["clears"].sort_custom(func(a, c): return String(a["id"]) == target and String(c["id"]) != target)
 				_word(pair)
-				break
+			break   # one pair search per ask, found or not: it is the costly part
 	out["stats"]["checked"] = checked
 	items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
 		if opened != "" and _clears(a, opened) != _clears(c, opened):
@@ -352,27 +355,30 @@ static func _replaced(session: DesignSession, edit: Dictionary) -> String:
 	return String(session.selection.get(edit["slot"], "")) if String(edit["kind"]) == "swap" else ""
 
 
-## Builds the candidate and notes its gain and tier. False when it does not build or would ground a drone that hovers.
-static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base_quick: Dictionary) -> bool:
+## Builds the candidate and notes its gain and tier. False when it does not build or would ground a drone that hovers,
+## or (with `target`) is a misfit that does not clear that warning: no use as a single, and never half of a pair.
+static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base_quick: Dictionary, target := "") -> bool:
 	var b := _trial(session, [cand]).build(catalog)
 	if b == null:
 		return false
 	cand["built"] = true
+	cand["tier"] = 0 if ClassFit.verdict(session.drone_class, String(cand["category"]), String(cand["part_id"]), catalog)["fits"] else 1
+	if target != "" and int(cand["tier"]) > 0 and _margin(b, target) < 0.0:
+		return false
 	var quick := _quick(b)
 	if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
 		return false
 	cand["build"] = b
 	cand["gain"] = _relative_gain(base_quick, quick)
-	cand["tier"] = 0 if ClassFit.verdict(session.drone_class, String(cand["category"]), String(cand["part_id"]), catalog)["fits"] else 1
 	return true
 
 
 ## `groups` plus the default categories (and one more pack) it did not scan.
-static func _all_groups(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, base_quick: Dictionary) -> Dictionary:
+static func _all_groups(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, base_quick: Dictionary, target: String) -> Dictionary:
 	var out := groups.duplicate()
 	for cand in _candidates(session, catalog, {"slots": DEFAULT_CATEGORIES.filter(func(c): return session.selection.has(c)), "add": true}):
 		var key := String(cand["group"])
-		if not groups.has(key) and _stage_a(session, catalog, cand, base_quick):
+		if not groups.has(key) and _stage_a(session, catalog, cand, base_quick, target):
 			if not out.has(key):
 				out[key] = []
 			(out[key] as Array).append(cand)
@@ -469,11 +475,11 @@ static func _pairs(session: DesignSession, catalog: PartsCatalog, groups: Dictio
 					var b := _trial(session, [one, two]).build(catalog)
 					if b == null or _margin(b, target) < 0.0:
 						continue
-					var quick := _quick(b)
-					if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
-						continue
 					var score := _cheap_score(b0_has, b)
 					if score <= 0:
+						continue
+					var quick := _quick(b)
+					if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
 						continue
 					found.append({"edits": [one, two], "id": String(one["id"]) + PAIR_JOIN + String(two["id"]),
 						"tier": maxi(int(one["tier"]), int(two["tier"])), "rank": 1000.0 * score + _relative_gain(base_quick, quick)})
