@@ -256,10 +256,14 @@ static func _the_list_row_weighs_the_wiring(catalog: PartsCatalog) -> Array:
 			row = entry
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var shown := float(DesignSession.from_project(heavy).readouts(catalog)["auw_g"])
-	var parts_only := heavy.to_build(catalog).all_up_weight_g()
+	# The parts with no authored wiring: Project.to_build now flies the project's harness, so clear it.
+	var bare := Project.from_dict(heavy.to_dict())
+	bare.harness = {}
+	var parts_only := bare.to_build(catalog).all_up_weight_g()
+	var flown := heavy.to_build(catalog).all_up_weight_g()
 	return [TestResult.new(
 		"projects list: a drone with its own wiring weighs in the list what it weighs when opened",
-		not row.is_empty() and absf(float(row["auw_g"]) - shown) < 1e-6 and shown - parts_only > 1.0,
+		not row.is_empty() and absf(float(row["auw_g"]) - shown) < 1e-6 and absf(flown - shown) < 1e-6 and shown - parts_only > 1.0,
 		"row %s g, opened %.1f g, parts alone %.1f g" % [row.get("auw_g", "(missing)"), shown, parts_only])]
 
 

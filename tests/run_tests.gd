@@ -19,7 +19,7 @@ const SUITES := ["any part core", "any part view", "any part mcp", "prop page fi
 	"polygon props", "control effectiveness", "frame materials", "hardware mass",
 	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "arm seat", "heavy tube default", "overlap 3d", "tube facts", "tube ui", "tube arms tab", "tube ui full", "tube hub pins", "design labels", "arm profile", "frame edits", "fitted frame", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "field page",
 	"propeller document", "blade geometry", "blade aero", "blade room", "bemt", "bemt converge", "calibration", "bemt forward", "propulsion panel", "motor spin up", "esc dynamics", "soft mount", "bemt ratios", "prop guard", "guard mesh", "planform edits", "authored blade", "stl writer", "propulsion export", "guard row", "mount row", "camera view",
-	"wire gauge", "power parts", "harness", "harness checks", "power room",
+	"wire gauge", "power parts", "harness", "harness checks", "class leads", "power room",
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
@@ -268,6 +268,7 @@ func _run_suite(suite_name: String) -> Array:
 		"control components": return TestControlComponents.run()
 		"harness": return TestHarness.run()
 		"harness checks": return TestHarnessChecks.run()
+		"class leads": return TestClassLeads.run()
 		"power room": return TestPowerRoom.run()
 		# Printed-room PR0 (plans/2026-09-14-printed-room-plan.md).
 		# PR1: the arm guard — geometry, refusal, clearance, opt-in mass, drawn = exported.

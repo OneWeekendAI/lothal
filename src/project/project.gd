@@ -380,7 +380,7 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	var build := Build.from_ids(catalog,
 		String(parts["frame"]), String(parts.get("motor", "")), String(parts.get("propeller", "")),
 		String(parts.get("battery", "")), String(parts.get("esc", "")), String(parts.get("flight_controller", "")),
-		components, to_air(), guard_id, {}, mount_id, extra_ids)
+		components, to_air(), guard_id, harness.duplicate(true), mount_id, extra_ids)
 	# The configuration decisions travel with the aircraft (C2). Set rather than passed to
 	# `from_ids`, because nothing in this block is a part and none of it moves a mass.
 	if build != null:

@@ -168,7 +168,9 @@ func build(catalog: PartsCatalog) -> Build:
 			b.set_frame_edit(edit)
 	if b != null:
 		var reweigh := false
-		if not harness_overrides.is_empty():
+		# The project's own harness already flew in through `Project.to_build`; the session's table wins
+		# whenever it differs (an edit, or a reset to {}), and only then is a re-weigh needed.
+		if harness_overrides != _project.harness:
 			b.harness = Harness.from_overrides(harness_overrides)
 			reweigh = true
 		if not tweaks.is_default():

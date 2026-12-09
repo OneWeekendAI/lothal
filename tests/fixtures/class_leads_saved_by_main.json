@@ -1,0 +1,207 @@
+{
+	"cinelifter": {
+		"created_at": "2026-12-09T05:50:31Z",
+		"decisions": {
+			"air": {},
+			"airframe": {},
+			"assembly": {},
+			"config": {},
+			"harness": {},
+			"parts": {
+				"antenna": "antenna_rhcp_ufl",
+				"battery": "battery_6s_5600",
+				"buzzer": "",
+				"camera": "cam_dji_o4_pro",
+				"esc": "esc_x8_2x80a",
+				"flight_controller": "fc_f405_30x30",
+				"frame": "frame_8in_cinelifter",
+				"gps": "",
+				"guard": "",
+				"motor": "motor_2808_1300kv",
+				"mount": "",
+				"propeller": "prop_8x45x3",
+				"receiver": "rx_elrs_2400",
+				"vtx": "vtx_dji_o4_pro"
+			},
+			"payload": {},
+			"printing": {},
+			"tune": {}
+		},
+		"drone_class": "cinelifter",
+		"lothal_version": "0.6.2",
+		"name": "saved cinelifter",
+		"notes": "",
+		"prints": [],
+		"project_id": "01m9cnmygcmk05s123hdm9pncz",
+		"schema": {
+			"major": 1,
+			"minor": 5
+		},
+		"updated_at": "2026-12-09T05:50:31Z",
+		"versions": []
+	},
+	"cinewhoop_3": {
+		"created_at": "2026-12-09T05:50:31Z",
+		"decisions": {
+			"air": {},
+			"airframe": {},
+			"assembly": {},
+			"config": {},
+			"harness": {},
+			"parts": {
+				"antenna": "antenna_dipole_ufl_nano",
+				"battery": "battery_4s_650",
+				"buzzer": "",
+				"camera": "cam_nano_analog",
+				"esc": "esc_4in1_20a_20x20",
+				"flight_controller": "fc_f405_20x20",
+				"frame": "frame_3in_cinewhoop",
+				"gps": "",
+				"guard": "guard_duct_3in_tpu",
+				"motor": "motor_1404_3800kv",
+				"mount": "",
+				"propeller": "prop_3x3x3",
+				"receiver": "rx_elrs_2400_nano",
+				"vtx": "vtx_analog_400mw"
+			},
+			"payload": {},
+			"printing": {},
+			"tune": {}
+		},
+		"drone_class": "cinewhoop_3",
+		"lothal_version": "0.6.2",
+		"name": "saved cinewhoop_3",
+		"notes": "",
+		"prints": [],
+		"project_id": "01m9cnmyg6s38yg70kyy7kjbkc",
+		"schema": {
+			"major": 1,
+			"minor": 5
+		},
+		"updated_at": "2026-12-09T05:50:31Z",
+		"versions": []
+	},
+	"four_inch": {
+		"created_at": "2026-12-09T05:50:31Z",
+		"decisions": {
+			"air": {},
+			"airframe": {},
+			"assembly": {},
+			"config": {},
+			"harness": {},
+			"parts": {
+				"antenna": "antenna_dipole_ufl_nano",
+				"battery": "battery_4s_1300",
+				"buzzer": "",
+				"camera": "cam_nano_analog",
+				"esc": "esc_4in1_20a_20x20",
+				"flight_controller": "fc_f405_20x20",
+				"frame": "frame_4in_freestyle",
+				"gps": "",
+				"guard": "",
+				"motor": "motor_1507_3600kv",
+				"mount": "",
+				"propeller": "prop_4x25x3",
+				"receiver": "rx_elrs_2400_nano",
+				"vtx": "vtx_analog_400mw"
+			},
+			"payload": {},
+			"printing": {},
+			"tune": {}
+		},
+		"drone_class": "four_inch",
+		"lothal_version": "0.6.2",
+		"name": "saved four_inch",
+		"notes": "",
+		"prints": [],
+		"project_id": "01m9cnmyg9t8et0eyc5vt287vt",
+		"schema": {
+			"major": 1,
+			"minor": 5
+		},
+		"updated_at": "2026-12-09T05:50:31Z",
+		"versions": []
+	},
+	"sub250_35": {
+		"created_at": "2026-12-09T05:50:31Z",
+		"decisions": {
+			"air": {},
+			"airframe": {},
+			"assembly": {},
+			"config": {},
+			"harness": {},
+			"parts": {
+				"antenna": "antenna_dipole_ufl_nano",
+				"battery": "battery_4s_650",
+				"buzzer": "",
+				"camera": "cam_nano_analog",
+				"esc": "esc_4in1_20a_20x20",
+				"flight_controller": "fc_f405_20x20",
+				"frame": "frame_35in_freestyle",
+				"gps": "",
+				"guard": "",
+				"motor": "motor_1404_4600kv",
+				"mount": "",
+				"propeller": "prop_35x28x3",
+				"receiver": "rx_elrs_2400_nano",
+				"vtx": "vtx_analog_400mw"
+			},
+			"payload": {},
+			"printing": {},
+			"tune": {}
+		},
+		"drone_class": "sub250_35",
+		"lothal_version": "0.6.2",
+		"name": "saved sub250_35",
+		"notes": "",
+		"prints": [],
+		"project_id": "01m9cnmyg3nxf1yymnmv075hme",
+		"schema": {
+			"major": 1,
+			"minor": 5
+		},
+		"updated_at": "2026-12-09T05:50:31Z",
+		"versions": []
+	},
+	"tiny_whoop": {
+		"created_at": "2026-12-09T05:50:31Z",
+		"decisions": {
+			"air": {},
+			"airframe": {},
+			"assembly": {},
+			"config": {},
+			"harness": {},
+			"parts": {
+				"antenna": "antenna_dipole_ufl_nano",
+				"battery": "battery_1s_300",
+				"buzzer": "",
+				"camera": "cam_nano_analog",
+				"esc": "esc_aio_5a_whoop",
+				"flight_controller": "fc_f411_25x25_whoop",
+				"frame": "frame_65mm_whoop_lite",
+				"gps": "",
+				"guard": "",
+				"motor": "motor_0802_19000kv",
+				"mount": "",
+				"propeller": "prop_16x12x4",
+				"receiver": "rx_elrs_2400_nano",
+				"vtx": "vtx_analog_25mw_whoop"
+			},
+			"payload": {},
+			"printing": {},
+			"tune": {}
+		},
+		"drone_class": "tiny_whoop",
+		"lothal_version": "0.6.2",
+		"name": "saved tiny_whoop",
+		"notes": "",
+		"prints": [],
+		"project_id": "01m9cnmyfz5j3geapya5hdtqcg",
+		"schema": {
+			"major": 1,
+			"minor": 5
+		},
+		"updated_at": "2026-12-09T05:50:31Z",
+		"versions": []
+	}
+}

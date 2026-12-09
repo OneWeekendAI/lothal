@@ -36,6 +36,9 @@ const CLASSES: Array[Dictionary] = [
 		"props": "31–40 mm", "wheelbase": "65–75 mm", "battery": "1S", "auw": "20–35 g",
 		"wheelbase_mm": 65.0,
 		"cells": Vector2i(1,1), "prop_in": Vector2(1.22,1.57),
+		# MAIN LEAD (2026-12-09): 22 AWG, ESTIMATED. 1S whoop packs and their BT2.0 / PH2.0 pigtails are
+		# 22 AWG on the class's common whoops; the 26 AWG band default is a motor-lead size, not a pack lead.
+		"main_lead_awg": 22,
 		"seed": {
 			"frame": "frame_65mm_whoop_lite", "motor": "motor_0802_19000kv",
 			"propeller": "prop_16x12x4", "battery": "battery_1s_300",
@@ -62,6 +65,9 @@ const CLASSES: Array[Dictionary] = [
 		"props": "3.5\"", "wheelbase": "150–160 mm", "battery": "4S", "auw": "≤ 249 g",
 		"wheelbase_mm": 155.0,
 		"cells": Vector2i(4,4), "prop_in": Vector2(3.5,3.5),
+		# MAIN LEAD (2026-12-09): 18 AWG, ESTIMATED. A 4S 650 sub-250 pack is XT30, and an XT30 pigtail is
+		# 18 AWG by convention. It STILL warns on the full-throttle burst (the model says 16 AWG); kept honest.
+		"main_lead_awg": 18,
 		"seed": {
 			"frame": "frame_35in_freestyle", "motor": "motor_1404_4600kv",
 			"propeller": "prop_35x28x3", "battery": "battery_4s_650",
@@ -79,6 +85,9 @@ const CLASSES: Array[Dictionary] = [
 		# class-typical 3" cinewhoop (70 mm arm, 20x20 stack for the 4S 4-in-1); the 1404 3800KV
 		# and 3x3x3 are the catalog's own 3" pair; 4S 650 is the pack the catalog sources to a 3"
 		# build (Tattu R-Line 4S 650 mAh, 61 x 31 x 25 mm); the duct is the catalog's 3" TPU shroud.
+		# MAIN LEAD (2026-12-09): 18 AWG, ESTIMATED — the XT30 pigtail convention, as on the Sub-250. Still
+		# warns on the burst (16 AWG clears it); kept honest rather than picked to silence the warning.
+		"main_lead_awg": 18,
 		"seed": {
 			"frame": "frame_3in_cinewhoop", "motor": "motor_1404_3800kv",
 			"propeller": "prop_3x3x3", "battery": "battery_4s_650",
@@ -96,6 +105,9 @@ const CLASSES: Array[Dictionary] = [
 		# New class-typical 4" frame and 4x2.5x3 prop (sources on the parts). 1507 3600KV is the
 		# catalog's 4S freestyle motor; 4S 1300 is its 4S pack (155 g); 20 A 4-in-1 and F405 20x20
 		# match the frame's 20x20 stack.
+		# MAIN LEAD (2026-12-09): 14 AWG, ESTIMATED. The 4S 1300 pack is XT60, and an XT60 pigtail is
+		# 14 AWG by convention (the same lead as the 5" reference class).
+		"main_lead_awg": 14,
 		"seed": {
 			"frame": "frame_4in_freestyle", "motor": "motor_1507_3600kv",
 			"propeller": "prop_4x25x3", "battery": "battery_4s_1300",
@@ -154,6 +166,10 @@ const CLASSES: Array[Dictionary] = [
 		# on 6S) for the 3110 1250KV, the 8x4.5x3 for the HQ 8043, and two 80 A 4-in-1 boards
 		# (esc_x8_2x80a, 8 channels) for the E80 stack. The pack IS the Fullsend (battery_6s_5600).
 		# The frame says motors_per_arm 2, so Build weighs and drives eight motors.
+		# MAIN LEAD (2026-12-09): 10 AWG, ESTIMATED. The pack is XT90, and an XT90 pigtail is 10 AWG by
+		# convention. Still warns: the model's 532 A full-throttle punch (eight motors at the ESC ceiling) asks
+		# for 6 AWG, which no cinelifter ships; the gap is the current estimate, not the wire.
+		"main_lead_awg": 10,
 		"seed": {
 			"frame": "frame_8in_cinelifter", "motor": "motor_2808_1300kv",
 			"propeller": "prop_8x45x3", "battery": "battery_6s_5600",
@@ -409,10 +425,26 @@ static func apply_to(project: Project, id: String) -> bool:
 		project.airframe = {}
 	for category in parts:
 		project.parts[category] = parts[category]
+	var previous_class := project.drone_class
 	project.drone_class = id
 	fit_esc(project)
+	seed_main_lead(project, previous_class)
 	fit_harness(project)
 	return true
+
+
+## Writes the class's real-world main lead (`main_lead_awg` on the class entry) as an authored harness
+## value, so it is saved with the project: a project saved before a class had one keeps the gauge it was
+## saved with. A gauge the previous class seeded is dropped when the new class names none, so a whoop
+## does not inherit a cinelifter's 10 AWG.
+static func seed_main_lead(project: Project, previous_class: String) -> void:
+	var awg := int(by_id(project.drone_class).get("main_lead_awg", 0))
+	if awg != 0:
+		project.harness[Harness.MAIN_LEAD_AWG] = awg
+		return
+	var old := int(by_id(previous_class).get("main_lead_awg", 0))
+	if old != 0 and int(project.harness.get(Harness.MAIN_LEAD_AWG, 0)) == old:
+		project.harness.erase(Harness.MAIN_LEAD_AWG)
 
 
 ## Keeps the class's ESC covering every motor of its frame (a custom class can have any arm count; the

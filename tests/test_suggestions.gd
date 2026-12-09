@@ -579,7 +579,7 @@ static func _wire_item(s: DesignSession, catalog: PartsCatalog) -> Dictionary:
 
 
 static func _wire_offered(catalog: PartsCatalog) -> TestResult:
-	var s := DesignSession.default_for_class("four_inch")
+	var s := DesignSession.default_for_class("cinewhoop_3")
 	var gauge := 0
 	for w in s.build(catalog).warnings():
 		if String(w.id) == "harness_ampacity":
@@ -590,14 +590,14 @@ static func _wire_offered(catalog: PartsCatalog) -> TestResult:
 
 
 static func _wire_clears(catalog: PartsCatalog) -> TestResult:
-	var s := DesignSession.default_for_class("four_inch")
+	var s := DesignSession.default_for_class("cinewhoop_3")
 	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
 	return TestResult.new("wire: applied, the overload is really gone and the figures are the preview's",
 		done["ok"] and done["matches_preview"] and not _has_warning(s, catalog, "harness_ampacity"), str(done.get("reason", "")))
 
 
 static func _wire_undo(catalog: PartsCatalog) -> TestResult:
-	var s := DesignSession.default_for_class("four_inch")
+	var s := DesignSession.default_for_class("cinewhoop_3")
 	var original := JSON.stringify(s.harness_overrides)
 	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
 	return TestResult.new("wire: one undo puts the old gauge back", done["ok"] and JSON.stringify(s.harness_overrides) != original and s.undo()
@@ -605,7 +605,7 @@ static func _wire_undo(catalog: PartsCatalog) -> TestResult:
 
 
 static func _wire_mcp(_catalog: PartsCatalog) -> TestResult:
-	var got := _through_mcp("four_inch", {}, "harness_ampacity", "wire")
+	var got := _through_mcp("cinewhoop_3", {}, "harness_ampacity", "wire")
 	return TestResult.new("wire: MCP suggest lists it and apply_suggestion writes the gauge", got["ok"]
 		and int(got["project"].harness.get("main_lead_awg", 0)) == 16, str(got["item"].get("id", "none")))
 
