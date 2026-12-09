@@ -97,7 +97,7 @@ CFGS = {
     # the X8's 0.020, ie. 216 mm below the pod): no lower motors to protect, so the gear is what holds the pod off the ground.
     # Adjacent motor centres are 849 mm apart, 762 mm props clear each other by 87 mm.
     "heavy_lift_x4": dict(wb=1.200, prop_d=0.762, blades=2, motor=(0.110, 0.058), frame="tube", kb=3.6,
-                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True, gear_drop=0.060,
+                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True, hub_mount=0.025, gear_drop=0.060,
                           batt=dict(seed="battery_12s_32000_heavy", cells="12S", mah="32000", col=(0.10, 0.30, 0.65)),
                           zmin=-0.60, batt_dy=-0.090),
     # Heavy Lift X8: a REAL 1200 mm coaxial X8 (frame heavy_lift_frame_x8_1200, arm 600 mm), 30" G30x10.5 props,
@@ -105,7 +105,7 @@ CFGS = {
     # plates, body plates and pack are drawn at this size, NOT a scaled cinelifter, so the 762 mm props clear each other
     # (adjacent motor centres are 849 mm apart).
     "heavy_lift_x8": dict(wb=1.200, prop_d=0.762, blades=2, motor=(0.126, 0.058), frame="tube", kb=3.6, layout="x8",
-                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True,
+                          arm_k=1.0, arm_t=0.012, tube_r=0.022, cam=4.0, cine=7.0, gear=True, hub_mount=0.025,
                           batt=dict(seed="battery_12s_32000_heavy", cells="12S", mah="32000", col=(0.10, 0.30, 0.65)),
                           zmin=-0.45, batt_dy=-0.090),
     # X-Class is a QUAD racing class (and its seed is a quad), so the model is x4, not the cinelifter's x8.
@@ -1308,6 +1308,8 @@ def check_interpenetration(root):
             (ka, ia), (kb, ib) = _base(a.name), _base(b.name)
             if {ka, kb} in ({"antennas", "battery"}, {"antennas", "wires"}):
                 continue          # antennas are zip-tied to the pack lead / harness (intended contact)
+            if {ka, kb} == {"battery", "gear"} and CFG.get("hub_mount"):
+                continue          # hub_mount: the legs' roots are under the app's own hub, and the pack stands on its top plate
             if ka == kb and ia is None:
                 continue                                   # two pieces of the same part
             if frozenset((ka, kb)) in _INTENDED and not (ia and ib and ka == kb) \
@@ -1529,13 +1531,14 @@ def build_payload(root):
     pt = 0.003 * KB
     pz = Z_BOT - 0.022 * KB                                   # plate top
     hwp = 0.0245 * KB
+    py = min(0.054, CFG.get("hub_mount", 0.054)) * KB         # posts under the hub plate (hub_mount: a small heavy-lift hub)
     me = carve(rrect(-hwp, -0.070 * KB, hwp, 0.070 * KB, 0.006 * KB), pz - pt, pz,
-               [circle(sx * 0.017 * KB, sy * 0.054 * KB, 0.0016 * KB, 12) for sx in (-1, 1) for sy in (-1, 1)], bevel=0.0004)
+               [circle(sx * 0.017 * KB, sy * py, 0.0016 * KB, 12) for sx in (-1, 1) for sy in (-1, 1)], bevel=0.0004)
     b.mesh(C, me)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            b.cyl(MAT["standoff"], 0.0030 * KB, pz, Z_BOT, T(sx * 0.017 * KB, sy * 0.054 * KB, 0), seg=10)
-            b.sphere(MAT["pad_rubber"], 0.0045 * KB, T(sx * 0.017 * KB, sy * 0.054 * KB, pz - pt - 0.001), seg=12)
+            b.cyl(MAT["standoff"], 0.0030 * KB, pz, Z_BOT, T(sx * 0.017 * KB, sy * py, 0), seg=10)
+            b.sphere(MAT["pad_rubber"], 0.0045 * KB, T(sx * 0.017 * KB, sy * py, pz - pt - 0.001), seg=12)
     b.to_object("payload", root)
     cz = pz - pt - 0.0015 - 0.0095 * kc
     # cinema camera: body, matte box ring
@@ -1561,7 +1564,10 @@ def build_gear(root, cam_bottom):
     for sx in (-1, 1):
         b.cyl(MAT["standoff"], rs, -ys * 1.6, ys * 1.6, T(sx * xs, 0, zs) @ R(rx=-pi / 2), seg=20)
         for sy in (-1, 1):
-            b.tube(MAT["standoff"], [(sx * 0.0230 * KB, sy * ys, Z_BOT), (sx * xs, sy * ys, zs + rs)], rs * 0.8, seg=14)
+            # The legs' roots are bolted under the hub; a heavy lifter's hub is smaller than this body, so its roots come
+            # inboard (hub_mount) and the legs splay out to the skids, clear of the lower propellers (Tarot/Foxtech X8 gear).
+            yr = CFG.get("hub_mount", ys / KB) * KB
+            b.tube(MAT["standoff"], [(sx * 0.0230 * KB, sy * yr, Z_BOT), (sx * xs, sy * ys, zs + rs)], rs * 0.8, seg=14)
             b.sphere(MAT["steel"], rs * 1.4, T(sx * xs, sy * ys, zs + rs), seg=14)
     b.to_object("gear", root)
     return zs - rs
