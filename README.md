@@ -7,7 +7,7 @@ Build an FPV drone from real parts. Fly it. Feel the difference.
 [![Roadmap](https://img.shields.io/badge/Roadmap-Kriya-7c3aed.svg)](https://kriya.meetdev.in/p/683ae810575172a0f270cd0b970d091e)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink.svg)](https://github.com/sponsors/datasciritwik)
 
-![Lothal v0.6.2: the projects list, a build opened in the Design Space, the motor thrust stand and the frame Shape editor, then Fly it and a run through the first gate](preview.gif)
+![Lothal v0.6.3: the projects list, a build opened in the Design Space, the motor thrust stand and the frame Shape editor, then Fly it and a run through the first gate](preview.gif)
 
 [![Watch the Lothal demo on YouTube](https://img.youtube.com/vi/Ck5stAytwQQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=Ck5stAytwQQ)
 
