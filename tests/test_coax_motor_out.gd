@@ -319,9 +319,19 @@ static func _figures(b: Build) -> Array:
 	return [core.rigid_body.position_m.x, core.rigid_body.position_m.y, core.rigid_body.position_m.z, core.observables.rpm[0], core.observables.current_total_a]
 
 
+## Held to 1 part in 100 000, not bit for bit: this is one instant of a hard roll, and Linux on x86 rounds a few float
+## operations differently from macOS on Apple silicon (the X8 differed in the 7th digit in the v0.6.3 release run). Any real
+## change to the physics moves these figures by far more: the rpm alone swings 1160 to 4960 through the roll.
+const PIN_REL_TOL := 1.0e-5
+
+
 static func _healthy_case(name: String, b: Build, want: String) -> TestResult:
-	var got := var_to_str(_figures(b))
-	return _t("sound %s flies exactly as before" % name, got == want, got)
+	var got := _figures(b)
+	var pinned: Array = str_to_var(want)
+	var same := got.size() == pinned.size()
+	for i in mini(got.size(), pinned.size()):
+		same = same and absf(float(got[i]) - float(pinned[i])) <= PIN_REL_TOL * maxf(absf(float(pinned[i])), 1.0)
+	return _t("sound %s flies as before (to 1 part in 100 000)" % name, same, var_to_str(got))
 
 
 ## On the plate frame: the pin is one instant of a hard roll, where the rpm swings 1160 to 4960, so it can only be held against
