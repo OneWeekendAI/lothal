@@ -53,10 +53,11 @@ static func _drag_defaults_are_labelled() -> Array:
 	var mavic := SimRealityHarness.build_for(SimRealityHarness.find_reference("mavic_3m"))
 	var f: Vector3 = fpv.drag_cda_m2
 	var m: Vector3 = mavic.drag_cda_m2
-	return [TestResult.new("drag default per class (ESTIMATED): an open FPV frame keeps the legacy frontal Cd*A, a shelled body has the stated fraction of the same scaling, and the side and top areas differ from the frontal (not one scalar)",
+	return [TestResult.new("drag default per class (ESTIMATED): the reference FPV frame keeps its calibrated frontal Cd*A, a shelled body has the stated fraction of its own projected area, and the side and top areas differ from the frontal (not one scalar)",
 		fpv.drag_class() == "open frame" and mavic.drag_class() == "streamlined"
 		and absf(f.z - Build.REFERENCE_DRAG_AREA_M2 * pow(fpv.arm_m / Build.REFERENCE_ARM_M, 2.0)) < 1e-6
-		and absf(m.z - Build.REFERENCE_DRAG_AREA_M2 * pow(mavic.arm_m / Build.REFERENCE_ARM_M, 2.0) * Build.DRAG_STREAMLINED_FRONT) < 1e-6
+		# F10: a shelled body is its own projected front area x the body Cd x the stated streamlined fraction (plus any ducts).
+		and absf(m.z - (mavic.drag_projected_areas_m2().z * Build.DRAG_BODY_CD * Build.DRAG_STREAMLINED_FRONT + mavic.duct_cda_m2().z)) < 1e-6
 		and absf(f.x - f.z) > 0.02 * f.z and absf(f.y - f.z) > 0.1 * f.z and absf(m.y - m.z) > 0.1 * m.z,
 		"FPV Cd*A side/top/front %.4f/%.4f/%.4f (%s), Mavic %.4f/%.4f/%.4f (%s)" % [f.x, f.y, f.z, fpv.drag_class(), m.x, m.y, m.z, mavic.drag_class()])]
 
@@ -79,8 +80,14 @@ static func _head_on_vs_side_on() -> Array:
 	var head := power_w(b, 12.0, false)
 	var side := power_w(b, 12.0, true)
 	var diff: float = absf(side - head) / head
-	results.append(TestResult.new("directional drag: the same build at 12 m/s needs different power head-on and side-on (more than 3 percent apart)",
-		diff > 0.03, "head-on %.1f W, side-on %.1f W (%.1f%% apart; side Cd*A %.4f vs front %.4f m2)" % [head, side, diff * 100.0, b.drag_cda_m2.x, b.drag_cda_m2.z]))
+	# F10: the areas are now the body's own projections, and on the Mavic the side is 1.6x the front, not the old ratio; at
+	# 12 m/s parasite power is a small share of the total, so a fixed percentage gap said nothing physical. The gap must be
+	# the parasite power the extra side area costs, 0.5 rho V^3 dCd*A at the shaft, over a powertrain efficiency between
+	# 1/3 and 1 (electrical >= shaft; no multirotor powertrain is below a third at cruise).
+	var shaft_gap := 0.5 * b.air.kgm3() * pow(12.0, 3.0) * (b.drag_cda_m2.x - b.drag_cda_m2.z)
+	var gap_ratio := (side - head) / shaft_gap
+	results.append(TestResult.new("directional drag: the same build at 12 m/s needs more power side-on, by the extra side area's parasite power over an efficiency of 1/3..1",
+		shaft_gap > 0.0 and gap_ratio >= 1.0 and gap_ratio <= 3.0, "head-on %.1f W, side-on %.1f W (%.1f%% apart; shaft parasite gap %.2f W, ratio %.2f; side Cd*A %.4f vs front %.4f m2)" % [head, side, diff * 100.0, shaft_gap, gap_ratio, b.drag_cda_m2.x, b.drag_cda_m2.z]))
 	# Fail-proof inside the test: one scalar for every axis (what the code did before) gives no difference.
 	var iso := SimRealityHarness.build_for(SimRealityHarness.find_reference("mavic_3m"))
 	var a: float = iso.drag_cda_m2.z
@@ -358,7 +365,7 @@ static func _top_speed_top_area() -> Array:
 	var results: Array = []
 	var b := _thrust_limited()
 	var capped := ReferenceBuild.build()
-	var cap_speed := sqrt(b.weight_n() * tan(Build.TOP_SPEED_LEAN_RAD) / b.drag_coefficient) * 3.6
+	var cap_speed := sqrt(b.weight_n() * tan(Build.DRAG_CAL_LEAN_RAD) / b.drag_coefficient) * 3.6
 	var base := b.top_speed_kmh()
 	var dbl := _thrust_limited()
 	dbl.drag_field_m2 = Vector3(0.0, dbl.drag_cda_m2.y * 2.0, 0.0)
@@ -371,19 +378,19 @@ static func _top_speed_top_area() -> Array:
 	var c2 := ReferenceBuild.build()
 	c2.drag_field_m2 = Vector3(0.0, c2.drag_cda_m2.y * 2.0, 0.0)
 	c2._recompute()
-	# B1 (2026-11-17): the cap is TOP_SPEED_LEAN_DEG = 62 (rotor H-force + flapping carry part of the drag; the body Cd*A was
+	# B1 (2026-11-17): the cap is DRAG_CAL_LEAN_DEG = 62 (rotor H-force + flapping carry part of the drag; the body Cd*A was
 	# recalibrated so the total reproduces 108.2 km/h). At 62 degrees the top area no longer cancels (it does only at 45), so the
 	# closed form sqrt(W / front Cd*A) and the "doubling the top area changes nothing" claim are both gone, by physics. What stays:
 	# the reference is LEAN-capped (at its top speed the trim lean is the cap and the rotors still have thrust in hand), and the
 	# top-area term is now in a lean-capped figure too.
-	var v_top := capped.top_speed_kmh() / 3.6
+	var v_top := capped.drag_cal_speed_kmh() / 3.6
 	var trim_top: Dictionary = capped.trim_lean(v_top, capped.weight_n())
 	var lean_top_deg := rad_to_deg(float(trim_top["lean_rad"]))
-	results.append(TestResult.new("top speed: the reference FPV build is lean-capped (at its top speed the trim lean sits at the %.0f degree cap within 0.5 degree)" % Build.TOP_SPEED_LEAN_DEG,
-		absf(lean_top_deg - Build.TOP_SPEED_LEAN_DEG) < 0.5,
-		"top speed %.3f km/h, trim lean %.2f deg" % [capped.top_speed_kmh(), lean_top_deg]))
-	var drop := 1.0 - c2.top_speed_kmh() / capped.top_speed_kmh()
-	results.append(TestResult.new("top speed: at the 62 degree cap the top-area term no longer cancels: doubling it lowers the lean-capped figure by 1 to 10 percent",
+	results.append(TestResult.new("drag anchor: the reference FPV build is lean-capped (at its anchor speed the trim lean sits at the %.0f degree cap within 0.5 degree)" % Build.DRAG_CAL_LEAN_DEG,
+		absf(lean_top_deg - Build.DRAG_CAL_LEAN_DEG) < 0.5,
+		"top speed %.3f km/h, trim lean %.2f deg" % [capped.drag_cal_speed_kmh(), lean_top_deg]))
+	var drop := 1.0 - c2.drag_cal_speed_kmh() / capped.drag_cal_speed_kmh()
+	results.append(TestResult.new("drag anchor: at the 62 degree cap the top-area term no longer cancels: doubling it lowers the lean-capped figure by 1 to 10 percent",
 		drop > 0.01 and drop < 0.10,
-		"lean-capped %.3f km/h, top area x2 %.3f km/h (%.1f percent)" % [capped.top_speed_kmh(), c2.top_speed_kmh(), drop * 100.0]))
+		"lean-capped %.3f km/h, top area x2 %.3f km/h (%.1f percent)" % [capped.drag_cal_speed_kmh(), c2.drag_cal_speed_kmh(), drop * 100.0]))
 	return results

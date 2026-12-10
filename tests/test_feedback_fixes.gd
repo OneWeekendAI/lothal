@@ -255,9 +255,13 @@ static func _heavy_harness() -> Array:
 		# Worked independently: the wire must carry the draw and the next thinner gauge must not; the can must exceed the full pack.
 		var b := DesignSession.from_project(project).build(cat)
 		var amps := float(HarnessChecks.draw(b)["sustained_a"])
+		var peak := float(HarnessChecks.draw(b)["peak_a"])
 		var awg := int(project.harness.get(Harness.MAIN_LEAD_AWG, 0))
-		r.append(TestResult.new("%s: main lead %d AWG carries %.1f A and the next thinner gauge does not" % [id, awg, amps],
-			awg > 0 and WireGauge.ampacity_a(awg) >= amps and WireGauge.ampacity_a(awg + 2) < amps, str(project.harness)))
+		# F10: the main lead is held to its burst rating at the peak draw too (HarnessChecks._ampacity), so "carries" is both
+		# limits and the next thinner gauge fails at least one of them.
+		var carries := func(g: int) -> bool: return WireGauge.ampacity_a(g) >= amps and WireGauge.burst_a(g) >= peak
+		r.append(TestResult.new("%s: main lead %d AWG carries %.1f A (peak %.1f A) and the next thinner gauge does not" % [id, awg, amps, peak],
+			awg > 0 and carries.call(awg) and not carries.call(awg + 2), str(project.harness)))
 		var cap := cat.get_part(String(project.harness.get(Harness.CAPACITOR, "")))
 		var full_v := float(b.battery["specs"]["cells"]) * 4.2
 		r.append(TestResult.new("%s: capacitor %s is rated above the %.1f V full pack" % [id, cap.get("part_id", "none"), full_v],

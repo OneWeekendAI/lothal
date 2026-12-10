@@ -286,7 +286,7 @@ static func _the_domain_covers_the_flight_envelope() -> TestResult:
 
 	var top_mps := build.top_speed_kmh() / 3.6
 	var top_mu: float = ratios.mu_for(build.max_rpm_at_nominal(),
-		top_mps * cos(Build.TOP_SPEED_LEAN_RAD))
+		top_mps * cos(float(build.top_speed_point()["lean_rad"])))
 	if top_mu > worst:
 		worst = top_mu
 		worst_at = "top speed, %.0f km/h" % build.top_speed_kmh()

@@ -199,7 +199,9 @@ func _set_level_constants(thrust_div: float, motor_div: float) -> void:
 	pt.motor_model.set_dc_count(2.0 / motor_div)
 	pt.observables.motors_per_thruster = int(2.0 / motor_div)
 	_k_t = float(_lumped["_k_t"]) / thrust_div
-	h_coeffs = (_lumped["h"] as Vector2) / motor_div
+	# F10: every rotor of a coaxial pair carries its own full in-plane drag (blade profile drag does not care which
+	# level it turns on), so a split rotor keeps the whole coefficient and a lumped pair is charged twice (`_h_pair`).
+	h_coeffs = _lumped["h"] as Vector2
 
 
 ## The lower rotors' published thrust, with the pair's interference (Build.COAXIAL_LOWER_ROTOR_THRUST, an estimate)
@@ -323,6 +325,14 @@ func prime_motors(throttle: float) -> void:
 	_publish(Vector3.ZERO)
 
 ## motor_throttle_cmds = {"M1": 0..1, "M2": 0..1, "M3": 0..1, "M4": 0..1}
+## F10: what a thruster's published thrust is divided by to give ONE rotor's, for the H-force: 1 + the lower rotor's
+## share for a lumped coaxial pair (Build.thrust_rotor_equivalents' own split), 1 otherwise.
+func _h_pair_thrust_div() -> float:
+	if geometry != null and geometry.levels_per_position == 2 and split_arms == 0:
+		return 1.0 + Build.COAXIAL_LOWER_ROTOR_THRUST
+	return 1.0
+
+
 ## B1: the rotors' mean flap tilt a1 (RotorHForce.flap_per_mps x v_edge / T) at body air velocity `v_body`, from the
 ## current rpm and published thrust. Zero with the H-force off or flapping ablated.
 func _mean_flap_tilt(v_body: Vector3) -> float:
@@ -351,6 +361,7 @@ func _mean_flap_tilt(v_body: Vector3) -> float:
 	var area := PI * prop_radius_m * prop_radius_m
 	var k2 := 2.0 * air_density_kgm3 * area
 	var rpm := omega * 60.0 / TAU
+	thrust /= _h_pair_thrust_div()
 	if thrust <= 0.0:
 		# Straight after prime_motors nothing has published a thrust yet: the thrust this rpm makes in the tilted
 		# tip-path plane (the powertrain's own law) stands in, settled with a1 in three passes as Build does.
@@ -358,7 +369,7 @@ func _mean_flap_tilt(v_body: Vector3) -> float:
 	for _p in passes:
 		if passes > 1:
 			var flow := RotorHForce.tpp_flow(v_body.y, v_e, a1)
-			thrust = PropellerModel.thrust_n(_k_t, rpm) * _ratios.thrust_ratio(rpm, flow.x, flow.y)
+			thrust = PropellerModel.thrust_n(_k_t, rpm) * _ratios.thrust_ratio(rpm, flow.x, flow.y) / _h_pair_thrust_div()
 		if thrust <= 0.0:
 			return 0.0
 		# RotorHForce.inflow_mps and flap_per_mps written out (the same expressions, in the same order): this runs every
@@ -542,6 +553,8 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 		# helpers stay the one definition for every other caller (and tests/test_rotor_h_force.gd checks them).
 		var area := PI * prop_radius_m * prop_radius_m
 		var k2 := 2.0 * air_density_kgm3 * area
+		var pair_div := _h_pair_thrust_div()
+		var pair_n := 2.0 if pair_div > 1.0 else 1.0
 		for i in _motor_count():
 			var omega: float = rpms[i] * TAU / 60.0
 			if omega <= 1.0:
@@ -551,7 +564,8 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 			var v_plane := Vector3(v_hub.x, 0.0, v_hub.z)
 			if v_plane.length_squared() <= 0.0:
 				continue
-			var t_i: float = thrusts_n[i] * (1.0 - prop_damage[i]) * ge_gain
+			# F10: a lumped coaxial pair is two rotors: each one's H-force from one rotor's thrust, charged twice.
+			var t_i: float = thrusts_n[i] * (1.0 - prop_damage[i]) * ge_gain / pair_div
 			var v_e := v_plane.length()
 			var inflow := v_hub.y
 			if t_i > 0.0 and area > 0.0:
@@ -567,7 +581,7 @@ func step(motor_throttle_cmds: Dictionary, dt: float) -> void:
 				var tilt_per_mu := maxf(2.0 * flap_response * (4.0 / 3.0 * theta_75 - inflow / tip), 0.0) / maxf(1.0 - 0.5 * mu * mu, 0.5)
 				flap_i = t_i * tilt_per_mu / tip
 			var per := (omega * h_coeffs.x + inflow * h_coeffs.y) * (1.0 - prop_damage[i]) + flap_i
-			var h_i := -per * v_plane
+			var h_i := -per * pair_n * v_plane
 			h_force_body += h_i
 			total_torque += hub.cross(h_i)
 		total_force += rigid_body.orientation * h_force_body

@@ -13,7 +13,7 @@ extends RefCounted
 ##  * Cruise speed and height: the numbers named in the SR4 brief (5 inch 12 m/s at 20 m reserve 25 %,
 ##    seven_lr 12 m/s at 30 m reserve 20 %, cinelifter 8 m/s at 30 m reserve 25 %, mavic_3m mapper 60 m, 8 m/s,
 ##    overlap 75/65, reserve 25 %).
-##  * Any other class: speed = 40 % of the build's own top speed (clamped 3..15 m/s), height 20 m, reserve 30 %
+##  * Any other class: speed = 40 % of the build's own speed at a 62 degree lean (clamped 3..15 m/s), height 20 m, reserve 30 %
 ##    (conservative: higher than every named class).
 ##  * Survey height and field: the camera's minimum shot interval caps the survey speed (spacing along the
 ##    track / min interval), so the FPV classes survey SLOWLY. The survey SPEED default is min(cruise speed,
@@ -88,11 +88,11 @@ static func defaults_for(class_id: String, mission_id: String, build: Build = nu
 	else:
 		var top_mps := 12.0
 		if build != null:
-			top_mps = build.top_speed_kmh() / 3.6
+			top_mps = build.drag_cal_speed_kmh() / 3.6
 		var v := clampf(0.4 * top_mps, 3.0, 15.0)
 		row = {"height_m": 20.0, "speed_mps": snappedf(v, 0.5), "reserve_pct": 30.0, "survey_height_m": 20.0,
 			"survey_field_m": Vector2(80, 60)}
-		src = "derived: 40%% of the build's top speed (%.1f m/s), clamped 3..15, conservative reserve" % top_mps
+		src = "derived: 40%% of the build's speed at a 62 degree lean (%.1f m/s), clamped 3..15, conservative reserve" % top_mps
 	var fields := {
 		"height_m": _f(row["height_m"], "%s (estimated)" % src),
 		"speed_mps": _f(row["speed_mps"], "%s (estimated)" % src),

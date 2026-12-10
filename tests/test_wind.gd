@@ -33,6 +33,12 @@ const DT := 0.001   # 1 kHz, matching physics.md §6
 ## than "close". A golden value taken from the implementation it is guarding is a test that cannot
 ## fail — this project has paid for that mistake three times — so these are frozen from the OLD
 ## code, which never heard of `Wind`.
+## RE-FROZEN at F10 (2026-12-09): the motors now fly the prop's airspeed-unloaded torque (step_dynamic_loaded) and the
+## pack sag is a damped Newton step. In this 18 m/s open-loop tumble the unloaded props spin up instead of only having
+## their current scaled down afterwards, so the end-point current is ~2x (the rpm, not just the current, follows the
+## load). OLD -> NEW: pos y -27.75300 -> -27.79319, z -4.89382 -> -4.84415; vel y -17.97195 -> -17.86165; angvel x
+## 7.969369 -> 8.301945; orient w 0.19216 -> 0.24736; g 0.29986 -> 0.31586; current 2.16325 -> 4.27172 A; airspeed
+## 17.98429 -> 17.87435 m/s.
 ## RE-FROZEN at the DC-law motor re-baseline (per-motor spin-up tau changed, hover throttle 29.9% -> 25.0%,
 ## pack current = ESC duty x winding current): the same open-loop 5 s trajectory, re-captured at %.17f from the
 ## live code. The pre-F7 claim now reads "identical to the code as of the motor re-baseline".
@@ -47,14 +53,14 @@ const DT := 0.001   # 1 kHz, matching physics.md §6
 ## angvel picks up y/z (the H acts at each hub with v + omega x r, and the rotors' spin senses differ). With
 ## rotor_h_force_enabled = false the tumble returns to a pure roll (x, y, z angvel 2.685, 0, 0), the residual difference from
 ## the old literals being the recalibrated body Cd*A and the TPP power path.
-const GOLDEN_POS := Vector3(0.13471812009811401, -27.75299835205078125, -4.89381885528564453)
-const GOLDEN_VEL := Vector3(0.09535618871450424, -17.97195434570312500, -0.65904575586318970)
-const GOLDEN_ANGVEL := Vector3(7.96936941146850586, 0.13895927369594574, -0.63562572002410889)
-const GOLDEN_ORIENT := Quaternion(0.98120480775833130, 0.00291153672151268, -0.01736800931394100,
-	0.19216442108154297)
-const GOLDEN_GFORCE := 0.29985775884381372
-const GOLDEN_CURRENT := 2.16324886832334551
-const GOLDEN_AIRSPEED := 17.98428726196289062
+const GOLDEN_POS := Vector3(0.16031514108181000, -27.79319381713867188, -4.84415006637573242)
+const GOLDEN_VEL := Vector3(0.11642217636108398, -17.86164855957031250, -0.66347205638885498)
+const GOLDEN_ANGVEL := Vector3(8.30194473266601562, 0.17848727107048035, -0.81773418188095093)
+const GOLDEN_ORIENT := Quaternion(0.96871638298034668, -0.00178604887332767, -0.01994250714778900,
+	0.24736145138740540)
+const GOLDEN_GFORCE := 0.31586283937506721
+const GOLDEN_CURRENT := 4.27172435606704060
+const GOLDEN_AIRSPEED := 17.87434577941894531
 ## RE-FROZEN at R1.5 (2026-11-16): vortex ring state and windmill braking are modelled. The open-loop 5 s tumble passes
 ## through near-vertical descent at 0.25 to 1.5 hover inflows, where the rotors now carry the mean thrust deficit and the
 ## seeded fluctuation (rust/src/bemt_ratios.rs, R1.5 block; powertrain.rs vrs_fluctuation). CAUSE CONFIRMED, not assumed:
@@ -355,6 +361,10 @@ static func _holding_station_in_wind() -> Array:
 ## `Build.flight_current_at_a()` uses), then bisect throttle — through a REAL `core.step()` each
 ## trial, so the wind actually has to reach both the powertrain and the drag term for this to
 ## converge on the right answer — until the resulting thrust matches the target.
+## F10: steps (at DT) the trim holds a throttle before reading it: the motors' spin-up to the unloaded rpm.
+const SETTLE_STEPS := 600
+
+
 static func _trimmed_current_holding_station(build: Build, wind_speed: float,
 		throttle_ceiling: float) -> float:
 	var weight_n := build.weight_n()
@@ -377,10 +387,15 @@ static func _trimmed_current_holding_station(build: Build, wind_speed: float,
 		var mid := (low + high) * 0.5
 		var core := ReferenceBuild.build_drone_core({"off": true})
 		core.wind = Wind.new(conditions, Wind.DEFAULT_GUST_TAU_S, Wind.DEFAULT_SEED, Wind.Model.FIRST_ORDER)
-		core.rigid_body.orientation = Quaternion(Vector3(1, 0, 0), lean_rad)
-		core.rigid_body.velocity_mps = Vector3.ZERO
 		core.prime_motors(mid)
-		core.step(cmds_at.call(mid), DT)
+		# F10: the motors now fly the prop's airspeed-unloaded torque, so they spin up from the primed (still-air)
+		# operating point over a few motor time constants. One step read the current mid-transient (3.08 A at
+		# 15 m/s against a settled 4.23 A, BELOW calm hover); hold the attitude and settle before reading.
+		for _s in SETTLE_STEPS:
+			core.rigid_body.orientation = Quaternion(Vector3(1, 0, 0), lean_rad)
+			core.rigid_body.velocity_mps = Vector3.ZERO
+			core.rigid_body.angular_velocity_rad_s = Vector3.ZERO
+			core.step(cmds_at.call(mid), DT)
 		var thrust: PackedFloat32Array = core.powertrain.observables.thrust_n
 		var total_thrust := thrust[0] + thrust[1] + thrust[2] + thrust[3]
 		current = core.observables.current_total_a

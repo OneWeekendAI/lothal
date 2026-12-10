@@ -145,13 +145,21 @@ impl MotorModel {
     /// simplification; FPV ESCs have no path for it beyond the bus capacitor).
     #[func]
     pub fn step_dynamic(&self, rpm0: f64, throttle_cmd: f64, v_supply: f64, dt: f64) -> PackedFloat64Array {
+        self.step_dynamic_loaded(rpm0, throttle_cmd, v_supply, dt, 1.0)
+    }
+
+    /// F10: `step_dynamic` with the prop's torque scaled by `load` (the BEMT power ratio at this airspeed: torque at
+    /// fixed rpm against the static torque). A prop unloaded by the freestream lets the motor spin up, as a real one
+    /// does on a speed run; `load` = 1 is `step_dynamic` exactly.
+    #[func]
+    pub fn step_dynamic_loaded(&self, rpm0: f64, throttle_cmd: f64, v_supply: f64, dt: f64, load: f64) -> PackedFloat64Array {
         let kt = kt_impl(self.kv).max(1e-12);
         let r = self.series_r_ohm().max(1e-6);
         let rad = std::f64::consts::TAU / 60.0;
         let t = throttle_cmd.clamp(0.0, self.max_throttle);
         let v_app = t * v_supply.max(0.0);
         let j = self.dyn_j_kg_m2.max(1e-12);
-        let k_q = self.dc_k_q.max(0.0);
+        let k_q = self.dc_k_q.max(0.0) * load.max(0.0);
         // B2/P4: a plain cap. A real ESC current limit binds whenever the winding asks for more,
         // steady state included; the old floor at 1.05 x the steady current made it unable to bind.
         let i_cap = if self.esc_i_limit_a > 0.0 {

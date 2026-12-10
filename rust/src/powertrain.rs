@@ -188,7 +188,8 @@ impl Powertrain {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
             let i_w = if dynamics {
-                self.motor_winding_a[i] * ratio
+                // F10: the dynamic winding current is already the loaded one (step_dynamic_loaded).
+                self.motor_winding_a[i]
             } else {
                 self.motor_model.bind().dc_current_at_rpm(rpm) / count * ratio
             };
@@ -228,7 +229,8 @@ impl Powertrain {
         for i in 0..self.motor_count {
             let rpm = self.motor_rpm[i];
             let ratio = self.forward_ratios.bind().power_ratio(rpm, v_axial, v_edge);
-            self.motor_winding_a[i] = self.motor_model.bind().dc_current_at_rpm(rpm) / count;
+            // F10: placed rpm, so the steady winding current at this airspeed's load (as step_dynamic_loaded holds it).
+            self.motor_winding_a[i] = self.motor_model.bind().dc_current_at_rpm(rpm) / count * ratio;
             self.motor_pack_a[i] = self.current_at_rpm_on(rpm, self.current_supply_v) * ratio;
         }
     }
@@ -585,17 +587,30 @@ impl Powertrain {
         let mut thrusts = vec![0.0f64; n];
 
         let dynamics = self.motor_model.bind().dynamics_on();
+        // F10: d(pack current)/d(supply volts), summed over the motors, for the implicit sag below.
+        let mut di_dv = 0.0;
         for i in 0..n {
             let cmd = if self.cutoff_latched { 0.0 } else { motor_throttle_cmds.get(i).unwrap_or(0.0) };
             let mut pack_a = 0.0;
             let rpm = if dynamics {
                 // R1.4: voltage- and current-limited electromechanical response; its pack current
                 // (spin-up transient included) is what drains and sags the battery below.
-                let out = self.motor_model.bind().step_dynamic(
-                    self.motor_rpm[i], cmd, self.last_voltage_v, dt);
+                // F10: the prop's torque at this airspeed loads the motor (the power ratio at the rpm it starts the
+                // step at), so an unloaded prop spins up. The winding and pack currents then already carry the
+                // unloading; until F10 the rpm ran on the static load and only the pack current was scaled after.
+                let load = self.forward_ratios.bind().power_ratio(self.motor_rpm[i], v_axial, v_edge);
+                let out = self.motor_model.bind().step_dynamic_loaded(
+                    self.motor_rpm[i], cmd, self.last_voltage_v, dt, load);
                 self.motor_winding_a[i] = out[1];
-                pack_a = out[2] * self.forward_ratios.bind().power_ratio(out[0], v_axial, v_edge);
+                pack_a = out[2];
                 self.motor_pack_a[i] = pack_a;
+                {
+                    let m = self.motor_model.bind();
+                    let t = cmd.clamp(0.0, m.max_throttle);
+                    if m.esc_i_limit_a <= 0.0 || out[1].abs() < m.esc_i_limit_a {
+                        di_dv += m.dc_count * (1.0 + m.esc_sw_frac) * t * t / m.series_r_ohm().max(1e-6);
+                    }
+                }
                 out[0]
             } else {
                 self.motor_model.bind().step(self.motor_rpm[i], cmd, self.last_voltage_v, dt)
@@ -646,7 +661,19 @@ impl Powertrain {
         self.current_supply_v = self.last_voltage_v;
         // The live voltage the NEXT step's RPM ceiling is taken against. This one line is the
         // difference between a bench and a spreadsheet.
-        self.last_voltage_v = self.battery.bind().voltage_live(total_current_a);
+        // F10: one Newton step on V = rest - r I(V), not the plain lag V' = rest - r I(V). The plain lag is stable only
+        // while r x dI/dV < 1; a stiff motor on a high-resistance pack (the X-class: 0.2 ohm, four 0.047 ohm windings)
+        // has it near 3, and the pack voltage rang to below zero at full throttle. The fixed point, and so every steady
+        // state, is the same; only the approach to it is damped.
+        let target_v = self.battery.bind().voltage_live(total_current_a);
+        let r_live = self.battery.bind().internal_r_ohm * self.battery.bind().r_temp_factor();
+        let gain = r_live * di_dv;
+        // With no voltage-dependent draw (the steady-state law, a cut motor) it is the plain update, bit for bit.
+        self.last_voltage_v = if gain > 0.0 && gain.is_finite() && target_v.is_finite() && self.last_voltage_v.is_finite() {
+            self.last_voltage_v + (target_v - self.last_voltage_v) / (1.0 + gain)
+        } else {
+            target_v
+        };
 
         self.publish();
     }
