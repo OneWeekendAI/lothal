@@ -20,8 +20,8 @@ the difference.
 
 ## What it does
 
-- **Design Space:** a 3D stage where the drone is the interface. Start from one of eleven
-  classes (Tiny Whoop to X-Class), click a part to select it, and swap it in place from the
+- **Design Space:** a 3D stage where the drone is the interface. Start from one of thirteen
+  classes (Tiny Whoop to Heavy Lift X8), click a part to select it, and swap it in place from the
   parts shelf. Every readout (weight, thrust : weight, hover, flight time, top speed) recomputes
   as you change something, and the frame is drawn from real dimensions, so it doubles as a fit
   check: put 7" props on a 3" frame and you see them collide. Each part has a sheet with its
