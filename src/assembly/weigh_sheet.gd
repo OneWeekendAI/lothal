@@ -132,21 +132,16 @@ static func model_lines(b: Build) -> Array:
 static func derived_lines(b: Build) -> Array:
 	var out: Array = []
 	var hw := hardware()
-	var max_prop := float(b.frame.get("specs", {}).get("max_prop_inches", 5.0))
-	var band: Dictionary = {}
+	# A screw spec applies only to a motor whose own listing states it, matched by name. No listing gives a screw mass
+	# (head type and material unstated), so the line is always 0 g "not sourced"; count and thread are metadata.
+	var motor_name := str(b.motor.get("name", ""))
+	var ml := _line("hw_motor_screws", "hardware", "Motor screws (not sourced)", 0.0, "not sourced",
+		"no listing for this motor states its screws")
 	for row in hw["motor_screws"]:
-		if max_prop <= float(row["max_prop_inches"]):
-			band = row
+		if motor_name.contains(str(row["motor_name_contains"])):
+			ml["basis"] = "%d x %s per motor (%s, accessed %s); %s" % [int(row["per_motor"]), row["screw"], row["source"],
+				row["accessed"], row["reason"]]
 			break
-	var ml: Dictionary
-	if bool(band.get("sourced", false)):
-		var screw: Dictionary = hw["screws"][band["screw"]]
-		var n_screws := int(band["per_motor"]) * b.motor_count()
-		ml = _line("hw_motor_screws", "hardware", "Motor screws", float(screw["mass_g"]) * n_screws, "catalog",
-			"%d x %s %s, %.3f g each (%s); count: %s" % [n_screws, band["screw"], screw["standard"], float(screw["mass_g"]),
-				screw["source"], band["source"]])
-	else:
-		ml = _line("hw_motor_screws", "hardware", "Motor screws (not sourced)", 0.0, "not sourced", String(band.get("reason", "")))
 	ml["position"] = Vector3.ZERO
 	out.append(ml)
 	for id in hw["not_sourced"]:

@@ -3,7 +3,7 @@ extends RefCounted
 ## The scale (WeighSheet): one sheet listing every gram, reconciled to the physics mass, correctable by the builder.
 ## Each check can fail: the reconciliation compares the sheet to Build.all_up_weight_g() (a separate path through
 ## mass_parts), the measured/adjustment checks compare physics mass before and after, and the wire check is a
-## hand calculation from the published screw masses in data/parts/hardware.json (not a call to the code under test).
+## check that every unsourced hardware line weighs exactly 0 g.
 
 const THE_END := "the weigh sheet checks ran to their last line"
 const CLASS_ID := "five_inch"
@@ -52,18 +52,20 @@ static func run() -> Array:
 	out.append(TestResult.new("the sundries lump is its own labelled estimate line",
 		_line(WeighSheet.lines(b), "sundries").get("source", "") == "estimate", str(_line(WeighSheet.lines(b), "sundries"))))
 
-	# 2. Motor screws from the published figures (by hand, not by the code): 5" = 4 motors x 4 x M3x8 at 0.80 g
-	# (ISO 4762 table) = 12.8 g; 3.5" = 4 x 4 x M2x5 at 0.195 g = 3.12 g; whoop and heavy lift are unsourced, 0 g.
+	# 2. Motor screws: no listing states head type, material or screw weight, so every build's line is 0 g not sourced.
+	# The reference build's XING2 2207 carries its listing's count and thread as metadata; other motors carry none.
 	var ms := _line(WeighSheet.lines(b), "hw_motor_screws")
-	out.append(TestResult.new("5 inch motor screws = 16 x 0.80 g = 12.8 g, catalog-sourced",
-		absf(float(ms.get("mass_g", -1.0)) - 12.8) < 1e-9 and ms.get("source", "") == "catalog" and str(ms["basis"]).contains("iflight.com"), str(ms)))
-	var sizes := {"sub250_35": 3.12, "tiny_whoop": 0.0, "heavy_lift_x4": 0.0}
-	for cid in sizes:
+	out.append(TestResult.new("reference motor screws: 0 g, not sourced",
+		float(ms.get("mass_g", -1.0)) == 0.0 and ms.get("source", "") == "not sourced", str(ms)))
+	var is_xing := str(b.motor.get("name", "")).contains("XING2 2207")
+	out.append(TestResult.new("motor-screw metadata only for a motor whose listing states it",
+		str(ms.get("basis", "")).contains("iflight.com") == is_xing and str(ms.get("basis", "")).contains("M3x8") == is_xing, str(ms)))
+	for cid in ["sub250_35", "tiny_whoop", "heavy_lift_x4", CLASS_ID]:
 		var cb := DesignSession.default_for_class(cid).build(catalog)
 		var cl := _line(WeighSheet.lines(cb), "hw_motor_screws")
-		var want_src := "catalog" if sizes[cid] > 0.0 else "not sourced"
-		out.append(TestResult.new("%s motor screws = %.2f g (%s)" % [cid, sizes[cid], want_src],
-			absf(float(cl.get("mass_g", -1.0)) - sizes[cid]) < 1e-9 and cl.get("source", "") == want_src, str(cl)))
+		var cx := str(cb.motor.get("name", "")).contains("XING2 2207")
+		out.append(TestResult.new("%s motor screws: 0 g not sourced, metadata only if its motor's listing states it" % cid,
+			float(cl.get("mass_g", -1.0)) == 0.0 and cl.get("source", "") == "not sourced" and str(cl.get("basis", "")).contains("M3x8") == cx, str(cl)))
 	for id in ["hw_stack", "signal_wire"]:
 		var nl := _line(WeighSheet.lines(b), id)
 		out.append(TestResult.new("%s is a visible 0 g not-sourced line" % id,
@@ -73,8 +75,8 @@ static func run() -> Array:
 	var derived := 0.0
 	for d in WeighSheet.derived_lines(b):
 		derived += float(d["mass_g"])
-	out.append(TestResult.new("reference build: derived lines add exactly the 12.8 g of motor screws",
-		absf(derived - 12.8) < 1e-9, "%.3f g" % derived))
+	out.append(TestResult.new("reference build: derived lines add 0 g (nothing sourced)",
+		derived == 0.0, "%.3f g" % derived))
 	# The pre-scale reference weight (captured before this change, test_straps_harness GOLD_AUW) plus the derived
 	# lines is the new weight: the whole delta is itemised, nothing else moved.
 	out.append(TestResult.new("reference build: old 507.4807 g + derived lines = new weight",
