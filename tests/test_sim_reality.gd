@@ -10,6 +10,10 @@ extends RefCounted
 ## `gate` false (default): a published-time band check is context, so only its flight-validity test is
 ## asserted here (the out-of-band row is printed as a [WARN] by the runner). `gate` true: the band
 ## tests are asserted too.
+## trust-9 T4 (2026-12-16): run with the gate ON (`--gate`), it FAILS, so the default stays false and no band was loosened.
+## Misses, sim vs published (optimistic) hover/cruise time: mavic_3m hover 43.3 vs 37.0 min (+17.1%); mavic_3m cruise 54.9 vs
+## 43.0 min (+27.7%); nazgul_evoque_f5_v2_5in hover 14.5 vs 11.5 min (+25.9%). chimera7_pro_v2_7in hover 22.6 vs 25.0 (-9.4%) holds.
+## Flight-validity tests all pass (0 invalid flights). Findings for the sim, not edits to the band.
 static var gate := false
 
 

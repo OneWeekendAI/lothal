@@ -37,7 +37,7 @@ const HOVER_SIM_MAX_S := OpsProject.HOVER_SIM_MAX_S
 ## The original 15+1 tools: each is the op of the same name.
 const ALIAS_TOOLS := ["list_projects", "open_project", "create_project", "rename_project", "delete_project",
 	"list_parts", "get_part", "swap_part", "add_part", "remove_part", "create_part", "set_payload", "suggest",
-	"apply_suggestion", "get_results", "run_check"]
+	"apply_suggestion", "get_results", "run_check", "predict_snapshot"]
 
 ## Where `.lothal` files live (ProjectLibrary.root while this core handles a call).
 var root: String
