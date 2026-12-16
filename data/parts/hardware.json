@@ -1,0 +1,19 @@
+{
+  "_schema": "Small hardware the weigh sheet adds. Every number is a published figure with its URL and access date. Anything without one is listed under not_sourced and weighs 0 g on the sheet. Not a parts category: PartsCatalog does not read this file; WeighSheet does.",
+  "screws": {
+    "M2x5": {"mass_g": 0.195, "standard": "DIN EN ISO 4762 socket head cap screw, steel", "source": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762 (approximate mass table, 0.195 kg per 1000 pcs at rho 7.85 kg/dm3)", "accessed": "2026-12-16"},
+    "M3x8": {"mass_g": 0.80, "standard": "DIN EN ISO 4762 socket head cap screw, steel", "source": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762 (approximate mass table, 0.8 kg per 1000 pcs at rho 7.85 kg/dm3)", "accessed": "2026-12-16"}
+  },
+  "_screws_note": "The motor listings below give thread and length but not head type or material; the ISO 4762 steel socket head is assumed (ISO 7380 button head M3x8 is 0.50 g per fasten.it/en/Norms/Norm/DIN EN ISO 7380-1, titanium is lighter still). A builder with titanium or button heads should correct the line with a scale.",
+  "motor_screws": [
+    {"max_prop_inches": 2.5, "sourced": false, "reason": "whoop/toothpick motors (0802, 1103): no motor listing with included screw size and a mass table for that size was found"},
+    {"max_prop_inches": 4.5, "sourced": true, "screw": "M2x5", "per_motor": 4, "source": "https://shop.iflight.com/xing2-1404-toothpick-ultralight-build-unibell-pro1482 (packing list: 4 x M2x7 and 4 x M2x5 screws; four are used per motor, the 5 mm set is taken)", "accessed": "2026-12-16"},
+    {"max_prop_inches": 10.0, "sourced": true, "screw": "M3x8", "per_motor": 4, "source": "https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464 (package: 4x M3*8 screws; 16x16 M3 mount, the pattern 2306-2808 motors share)", "accessed": "2026-12-16"},
+    {"max_prop_inches": 1000.0, "sourced": false, "reason": "heavy-lift motors (Hobbywing X8 G2, T-Motor U12 II): included screw size and count not found"}
+  ],
+  "not_sourced": {
+    "hw_stack": {"name": "Stack standoffs and screws", "reason": "no published per-piece mass found for M2/M3 aluminium or nylon hex standoffs (RS, DigiKey, Fastener Superstore listings leave weight blank or give carton weight only), and no stack listing gives screw count and length"},
+    "signal_wire": {"name": "Signal wires (camera, VTX, receiver, GPS, buzzer)", "reason": "no published g/m table for 26-30 AWG silicone wire was found, and the run lengths a builder solders have no published source"}
+  },
+  "_double_count": "Motor catalog masses: iFlight XING2 2207/1404 list 'Weight (included wire)', so motor leads are inside the motor mass; screws are listed as separate package items. Frame kits (GEPRC MK5 'Weight 165.1 g', iFlight Evoque): the listing includes a screw pack but does not say whether the weight includes it (unknown). Representative catalog parts carry no listing, so unknown."
+}

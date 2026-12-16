@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## It does not keep a second mass model. `lines()` itemises the SAME masses `Build.mass_parts()` places (motors, props,
 ## frame, packs, boards, optional components, harness, payload, guards, mounts, printed parts), plus the lines this slice
-## added to both (signal wires, frame hardware), and `Build.mass_parts()` adds the builder's corrections on top. So
+## added to both (motor screws from data/parts/hardware.json, and 0 g "not sourced" lines), and `Build.mass_parts()` adds the builder's corrections on top. So
 ## `total_g(build)` equals `build.all_up_weight_g()` and a test holds the two to each other.
 ##
 ## Source tags: catalog (a published figure), derived (physics from a geometry or count), estimate (a labelled guess),
@@ -16,7 +16,7 @@ extends RefCounted
 ## is refused (a mass below zero is not a mass). Edits persist in `Harness.WEIGH_SHEET` (see there).
 
 const GROUPS := ["frame", "propulsion", "electronics", "power", "wiring", "hardware", "payload", "sundries"]
-const SOURCES := ["catalog", "derived", "estimate", "measured"]
+const SOURCES := ["catalog", "derived", "estimate", "measured", "not sourced"]
 ## A measured line this far from the model figure draws a warning (never a refusal).
 const WARN_FRACTION := 0.25
 
@@ -24,34 +24,17 @@ const WARN_FRACTION := 0.25
 # Constants for the lines the mass model did not count before. One place, with units.
 # ---------------------------------------------------------------------------
 
-## Signal wiring per optional component: [conductors, AWG, run length mm]. Class-typical for a 5" build (a camera
-## harness is 4 conductors of 26 AWG about 80 mm; a GPS lead is 4 of 28 AWG about 100 mm; a buzzer is 2). The copper and
-## jacket mass is WireGauge.mass_g (annealed copper 8.96 g/cm3 plus a silicone jacket, anchored to a published 18 AWG
-## figure), so there is no second wire density here. The LENGTHS are estimates and say so in each line's basis.
-## A component's own published mass may already include a short pigtail; the run here is the wire the BUILDER solders.
-const SIGNAL_RUNS := {
-	"camera": [4, 26, 80.0],
-	"vtx": [4, 26, 70.0],
-	"receiver": [4, 26, 80.0],
-	"gps": [4, 28, 100.0],
-	"buzzer": [2, 26, 60.0],
-}
+## Every small-hardware number lives in data/parts/hardware.json with its URL and access date. Nothing is guessed here:
+## an item without a published source is a visible "not sourced" line at 0 g, so it never moves the total.
+const HARDWARE_PATH := "res://data/parts/hardware.json"
+static var _hardware := {}
 
-## Frame hardware (HardwareMass formulas; per-item mass from geometry and density, counts class-typical).
-const STEEL_DENSITY_KG_M3 := 7850.0
-const ALUMINIUM_DENSITY_KG_M3 := 2700.0
-## Motor mounting screws per motor, and the fastener size by the frame's largest prop. [thread d, shank len, head d, head h] mm,
-## ISO 7380 button heads (the low head hobby builds use). HardwareMass models the head as a plain cylinder, a slight over-estimate.
-const MOTOR_SCREWS_PER_MOTOR := 4
-const SCREW_M3_MOTOR := [3.0, 5.0, 5.7, 1.65]
-const SCREW_M2_MOTOR := [2.0, 4.0, 3.8, 1.3]
-## Stack: four standoffs (hex, across flats, bore, length mm) and a screw at each end of each.
-const STACK_STANDOFFS := 4
-const STACK_STANDOFF_M3 := [5.0, 3.0, 20.0]
-const STACK_STANDOFF_M2 := [4.0, 2.0, 8.0]
-const STACK_SCREW_M3 := [3.0, 6.0, 5.7, 1.65]
-const STACK_SCREW_M2 := [2.0, 5.0, 3.8, 1.3]
-const SMALL_FRAME_MAX_PROP_IN := 2.5
+
+static func hardware() -> Dictionary:
+	if _hardware.is_empty():
+		var f := FileAccess.open(HARDWARE_PATH, FileAccess.READ)
+		_hardware = JSON.parse_string(f.get_as_text())
+	return _hardware
 
 
 # ---------------------------------------------------------------------------
@@ -148,35 +131,29 @@ static func model_lines(b: Build) -> Array:
 ## places it at. Kept apart so mass_parts and the sheet read ONE list.
 static func derived_lines(b: Build) -> Array:
 	var out: Array = []
-	var mounts := b.mount_points()
-	for category in ["camera", "vtx", "receiver", "gps", "buzzer"]:
-		if not b.components.has(category):
-			continue
-		var run: Array = SIGNAL_RUNS[category]
-		var mass := int(run[0]) * WireGauge.mass_g(int(run[1]), float(run[2]) / 1000.0)
-		var l := _line("wire_%s" % category, "wiring", "%s signal wire" % category.capitalize(), mass, "derived",
-			"%d AWG x %.0f mm x %d conductors, copper+silicone (length is an estimate)" % [int(run[1]), float(run[2]), int(run[0])])
-		l["position"] = b.component_centre_m(category, mounts)
-		out.append(l)
-	var small: bool = float(b.frame.get("specs", {}).get("max_prop_inches", 5.0)) <= SMALL_FRAME_MAX_PROP_IN
-	var ms: Array = SCREW_M2_MOTOR if small else SCREW_M3_MOTOR
-	var motor_screw := HardwareMass.screw_mass_g(ms[0], ms[1], ms[2], ms[3], STEEL_DENSITY_KG_M3)
-	var n_screws := MOTOR_SCREWS_PER_MOTOR * b.motor_count()
-	var ml := _line("hw_motor_screws", "hardware", "Motor screws", motor_screw * n_screws, "derived",
-		"%d x M%d x %.0f mm steel screws, %.2f g each (count is class-typical)" % [n_screws, int(ms[0]), float(ms[1]), motor_screw])
+	var hw := hardware()
+	var max_prop := float(b.frame.get("specs", {}).get("max_prop_inches", 5.0))
+	var band: Dictionary = {}
+	for row in hw["motor_screws"]:
+		if max_prop <= float(row["max_prop_inches"]):
+			band = row
+			break
+	var ml: Dictionary
+	if bool(band.get("sourced", false)):
+		var screw: Dictionary = hw["screws"][band["screw"]]
+		var n_screws := int(band["per_motor"]) * b.motor_count()
+		ml = _line("hw_motor_screws", "hardware", "Motor screws", float(screw["mass_g"]) * n_screws, "catalog",
+			"%d x %s %s, %.3f g each (%s); count: %s" % [n_screws, band["screw"], screw["standard"], float(screw["mass_g"]),
+				screw["source"], band["source"]])
+	else:
+		ml = _line("hw_motor_screws", "hardware", "Motor screws (not sourced)", 0.0, "not sourced", String(band.get("reason", "")))
 	ml["position"] = Vector3.ZERO
 	out.append(ml)
-	var so: Array = STACK_STANDOFF_M2 if small else STACK_STANDOFF_M3
-	var ss: Array = STACK_SCREW_M2 if small else STACK_SCREW_M3
-	var standoff := HardwareMass.standoff_hex_mass_g(so[0], so[1], so[2], ALUMINIUM_DENSITY_KG_M3)
-	var stack_screw := HardwareMass.screw_mass_g(ss[0], ss[1], ss[2], ss[3], STEEL_DENSITY_KG_M3)
-	var stack_total := STACK_STANDOFFS * (standoff + 2.0 * stack_screw)
-	var sl := _line("hw_stack", "hardware", "Stack standoffs and screws", stack_total, "derived",
-		"%d x aluminium hex standoff %.0f mm (%.2f g) + %d x M%d screws (%.2f g)" % [
-			STACK_STANDOFFS, float(so[2]), standoff, STACK_STANDOFFS * 2, int(ss[0]), stack_screw])
-	var stack_seat := MountLayout.by_id(mounts, "stack")
-	sl["position"] = stack_seat.position if stack_seat != null else Vector3.ZERO
-	out.append(sl)
+	for id in hw["not_sourced"]:
+		var ns: Dictionary = hw["not_sourced"][id]
+		var nl := _line(id, "hardware" if id.begins_with("hw_") else "wiring", "%s (not sourced)" % ns["name"], 0.0, "not sourced", ns["reason"])
+		nl["position"] = Vector3.ZERO
+		out.append(nl)
 	return out
 
 

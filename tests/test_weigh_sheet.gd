@@ -3,7 +3,7 @@ extends RefCounted
 ## The scale (WeighSheet): one sheet listing every gram, reconciled to the physics mass, correctable by the builder.
 ## Each check can fail: the reconciliation compares the sheet to Build.all_up_weight_g() (a separate path through
 ## mass_parts), the measured/adjustment checks compare physics mass before and after, and the wire check is a
-## hand calculation from the published 26 AWG area and jacket (not a call to the code under test).
+## hand calculation from the published screw masses in data/parts/hardware.json (not a call to the code under test).
 
 const THE_END := "the weigh sheet checks ran to their last line"
 const CLASS_ID := "five_inch"
@@ -41,8 +41,8 @@ static func run() -> Array:
 		absf(WeighSheet.total_g(sb) - sb.all_up_weight_g()) < 1e-6, "%s vs %s" % [WeighSheet.total_g(sb), sb.all_up_weight_g()]))
 	var gps_ok: bool = s.swap(catalog, "gps", "gps_masted_compact")["ok"]
 	var gb := s.build(catalog)
-	out.append(TestResult.new("sheet total equals all-up weight with a GPS fitted, and the GPS wire is a line",
-		gps_ok and absf(WeighSheet.total_g(gb) - gb.all_up_weight_g()) < 1e-6 and not _line(WeighSheet.lines(gb), "wire_gps").is_empty(),
+	out.append(TestResult.new("sheet total equals all-up weight with a GPS fitted, ",
+		gps_ok and absf(WeighSheet.total_g(gb) - gb.all_up_weight_g()) < 1e-6,
 		"%s vs %s" % [WeighSheet.total_g(gb), gb.all_up_weight_g()]))
 	var untouched := true
 	for l in WeighSheet.lines(b):
@@ -52,22 +52,29 @@ static func run() -> Array:
 	out.append(TestResult.new("the sundries lump is its own labelled estimate line",
 		_line(WeighSheet.lines(b), "sundries").get("source", "") == "estimate", str(_line(WeighSheet.lines(b), "sundries"))))
 
-	# 2. The wire line against a hand calculation: 26 AWG camera lead, 4 conductors x 80 mm.
-	# copper 0.1288 mm2 x 80 mm x 8.96 g/cm3 = 0.09233 g; jacket (OD 1.7 mm minus a 0.4676 mm bundle) 2.0981 mm2 x 80 mm
-	# x 1.25 g/cm3 = 0.20981 g; 0.30214 g per conductor.
-	var cam := _line(WeighSheet.lines(b), "wire_camera")
-	out.append(TestResult.new("camera wire = 4 x 26 AWG x 80 mm by hand (1.2086 g)",
-		not cam.is_empty() and absf(float(cam["mass_g"]) - 4.0 * 0.30214) < 0.002 and cam["source"] == "derived", str(cam)))
-	var copper_only := 0.1288e-6 * 0.080 * 8960.0 * 1000.0
-	out.append(TestResult.new("copper alone is 0.0923 g per conductor, under the line's mass",
-		absf(copper_only - 0.09233) < 1e-4 and float(cam.get("mass_g", 0.0)) > 4.0 * copper_only, str(copper_only)))
+	# 2. Motor screws from the published figures (by hand, not by the code): 5" = 4 motors x 4 x M3x8 at 0.80 g
+	# (ISO 4762 table) = 12.8 g; 3.5" = 4 x 4 x M2x5 at 0.195 g = 3.12 g; whoop and heavy lift are unsourced, 0 g.
+	var ms := _line(WeighSheet.lines(b), "hw_motor_screws")
+	out.append(TestResult.new("5 inch motor screws = 16 x 0.80 g = 12.8 g, catalog-sourced",
+		absf(float(ms.get("mass_g", -1.0)) - 12.8) < 1e-9 and ms.get("source", "") == "catalog" and str(ms["basis"]).contains("iflight.com"), str(ms)))
+	var sizes := {"sub250_35": 3.12, "tiny_whoop": 0.0, "heavy_lift_x4": 0.0}
+	for cid in sizes:
+		var cb := DesignSession.default_for_class(cid).build(catalog)
+		var cl := _line(WeighSheet.lines(cb), "hw_motor_screws")
+		var want_src := "catalog" if sizes[cid] > 0.0 else "not sourced"
+		out.append(TestResult.new("%s motor screws = %.2f g (%s)" % [cid, sizes[cid], want_src],
+			absf(float(cl.get("mass_g", -1.0)) - sizes[cid]) < 1e-9 and cl.get("source", "") == want_src, str(cl)))
+	for id in ["hw_stack", "signal_wire"]:
+		var nl := _line(WeighSheet.lines(b), id)
+		out.append(TestResult.new("%s is a visible 0 g not-sourced line" % id,
+			not nl.is_empty() and float(nl["mass_g"]) == 0.0 and nl["source"] == "not sourced", str(nl)))
 
 	# 3. The gap fill's delta on the reference build is exactly the derived lines, and positive.
 	var derived := 0.0
 	for d in WeighSheet.derived_lines(b):
 		derived += float(d["mass_g"])
-	out.append(TestResult.new("reference build: derived wires and hardware add a positive mass",
-		derived > 1.0 and derived < 40.0, "%.3f g" % derived))
+	out.append(TestResult.new("reference build: derived lines add exactly the 12.8 g of motor screws",
+		absf(derived - 12.8) < 1e-9, "%.3f g" % derived))
 	# The pre-scale reference weight (captured before this change, test_straps_harness GOLD_AUW) plus the derived
 	# lines is the new weight: the whole delta is itemised, nothing else moved.
 	out.append(TestResult.new("reference build: old 507.4807 g + derived lines = new weight",
