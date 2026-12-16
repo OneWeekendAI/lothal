@@ -16,9 +16,13 @@ func _init(p_ds: DesignSpace) -> void:
 	ds = p_ds
 	name = "HarnessTab"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(column)
 	room = PowerWorkbench.new()
-	room.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(room)
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(room)
+	column.add_child(WeighSheetPanel.new(ds))
 	room.document_changed.connect(_on_document_changed)
 	room.pack_offset_edited.connect(_on_offset)
 	room.new_part_requested.connect(func(category: String) -> void: ds.open_custom_part_form(category))

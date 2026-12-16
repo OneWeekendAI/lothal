@@ -31,7 +31,7 @@ static func snapshot(b: Build, build_name: String) -> Dictionary:
 		preds[key] = {"value": float(values[key]), "unit": UNITS[key]}
 	return {"build": build_name, "app_version": LothalVersion.CURRENT,
 		"date": Time.get_date_string_from_system(), "can_hover": b.can_hover(),
-		"motor_count": b.motor_count(), "predictions": preds}
+		"motor_count": b.motor_count(), "predictions": preds, "weigh_sheet": WeighSheet.report(b)}
 
 
 ## Write <out_dir>/<build>.json. {ok, path, reason}.
