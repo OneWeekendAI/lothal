@@ -202,6 +202,7 @@ func rebuild(build: Build, p_class_id: String, catalog: PartsCatalog, tweaks: As
 	DroneLook.payload_replaces_pod(part_nodes, not build.payload_part.is_empty())
 	_plain_label_if_swapped(now)
 	DroneLook.draw_extras(look, _drawn_selection, now, catalog)
+	HardwareLook.draw(look, build)
 
 	# The CG is the origin of the body the physics flies.
 	com_m = build.mass_properties.com_m if build.mass_properties != null else Vector3.ZERO

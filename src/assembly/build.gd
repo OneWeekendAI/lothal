@@ -1744,6 +1744,19 @@ func mass_parts() -> Array:
 	# PR11: the printed battery pad, only when fitted, beneath the pack's own seat.
 	parts.append_array(BatteryPad.part_masses(self, printing))
 
+	# THE WEIGH SHEET'S ADDITIONS (WeighSheet): signal wires and frame hardware, which the model did not count before,
+	# each at its own seat; then the builder's own scale as ONE correction at the origin (measured minus model per
+	# line, plus free adjustments). Zero edits -> no correction part. A single point mass cannot know where a
+	# corrected gram really sits, which is the honest limit of "my pack weighs 6 g more than the catalogue".
+	for d in WeighSheet.derived_lines(self):
+		var d_kg := float(d["mass_g"]) / 1000.0
+		if d_kg > 0.0:
+			parts.append(PartMass.new(d_kg, d["position"], Vector3.ZERO, str(d["name"])))
+	var correction_kg := WeighSheet.correction_g(self) / 1000.0
+	if correction_kg != 0.0:
+		parts.append(PartMass.new(correction_kg, Vector3.ZERO,
+			InertiaPrimitives.box(correction_kg, ELECTRONICS_SIZE_M), "Weigh-sheet correction"))
+
 	return parts
 
 

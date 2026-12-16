@@ -35,6 +35,17 @@ static func register() -> void:
 		"description": "Replace the authored harness (the sparse override table the Harness tab edits).",
 		"args": {"overrides": _a("object", "the whole harness override table", true)},
 		"apply": OpsDesign._set_harness, "parity": {"fixture": "quad", "args": {"overrides": {}}}})
+	Ops.register({"name": "get_weigh_sheet", "area": "design", "kind": "read", "target": "project",
+		"description": "The weigh sheet: every gram of the build as lines {id, group, name, mass_g, source (catalog|derived|estimate|measured), basis}, the total (= all-up weight), the model total without your scale readings, and warnings (a measured value over 25% off the model).",
+		"args": {}, "apply": OpsDesign._get_weigh_sheet, "parity": {"fixture": "quad", "args": {}}})
+	Ops.register({"name": "set_weigh", "area": "design", "kind": "project", "target": "project", "syncs": true,
+		"description": "Correct the weigh sheet with your scale. Give line_id + grams to set a measured value for a line; line_id alone with clear=true removes it; adjust_grams (+/-) with adjust_note appends a free adjustment line; remove_adjustment=<index> deletes one. Never clamped; a measured value far from the model only warns.",
+		"args": {"line_id": _a("string", "a line id from get_weigh_sheet"), "grams": {"type": "number", "required": false, "description": "measured grams (zero or more)"},
+			"clear": {"type": "boolean", "required": false, "description": "remove the measured value for line_id"},
+			"adjust_grams": {"type": "number", "required": false, "description": "grams to add (negative to subtract) as a new adjustment line"},
+			"adjust_note": _a("string", "what the adjustment is"),
+			"remove_adjustment": {"type": "number", "required": false, "description": "index of an adjustment line to remove"}},
+		"apply": OpsDesign._set_weigh, "parity": {"fixture": "quad", "args": {"adjust_grams": 2.0, "adjust_note": "tape"}}})
 	Ops.register({"name": "set_printing", "area": "design", "kind": "project", "target": "project", "syncs": true,
 		"description": "Replace the printing decisions (clearance, generated mounts, arm guard, battery pad, kept findings).",
 		"args": {"printing": _a("object", "the whole sparse printing block", true)},
@@ -121,6 +132,49 @@ static func _set_tweak(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	else:
 		return _fail("unknown tweak \"%s\". Keys: %s" % [key, ", ".join(PackedStringArray(AssemblyTweaks.KEYS + AssemblyTweaks.CHOICE_KEYS))])
 	return {"changed": s.set_tweaks(tweaks)}
+
+
+static func _get_weigh_sheet(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+	var b := OpsExport._build(ctx)
+	if b == null:
+		return _fail("this design does not build")
+	return WeighSheet.report(b)
+
+
+static func _set_weigh(ctx: OpCtx, args: Dictionary) -> Dictionary:
+	var s := _session(ctx)
+	if s == null:
+		return _fail("no project is open")
+	var overrides := s.harness_overrides.duplicate(true)
+	var h := Harness.from_overrides(overrides)
+	var edits := h.weigh_edits()
+	var line_id := String(args.get("line_id", ""))
+	if line_id != "":
+		if bool(args.get("clear", false)):
+			WeighSheet.clear_measured(edits, line_id)
+		elif args.has("grams"):
+			var r := WeighSheet.set_measured(edits, line_id, float(args["grams"]))
+			if not bool(r["ok"]):
+				return _fail(String(r["error"]))
+		else:
+			return _fail("give grams (or clear=true) with line_id")
+	if args.has("adjust_grams"):
+		var r2 := WeighSheet.set_adjustment(edits, float(args["adjust_grams"]), String(args.get("adjust_note", "")))
+		if not bool(r2["ok"]):
+			return _fail(String(r2["error"]))
+	if args.has("remove_adjustment"):
+		var idx := int(args["remove_adjustment"])
+		if idx < 0 or idx >= (edits["adjustments"] as Array).size():
+			return _fail("no adjustment %d" % idx)
+		(edits["adjustments"] as Array).remove_at(idx)
+	h.set_weigh_edits(edits)
+	var changed := s.set_harness_overrides(h.overrides())
+	var out := {"changed": changed}
+	var b := OpsExport._build(ctx)
+	if b != null:
+		out["total_g"] = WeighSheet.total_g(b)
+		out["warnings"] = WeighSheet.warnings(b)
+	return out
 
 
 static func _set_harness(ctx: OpCtx, args: Dictionary) -> Dictionary:

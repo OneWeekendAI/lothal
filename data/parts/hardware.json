@@ -1,0 +1,26 @@
+{
+  "_schema": "Small hardware the weigh sheet adds. Every number is a published figure with its URL and access date. Anything without one is listed under not_sourced and weighs 0 g on the sheet. Not a parts category: PartsCatalog does not read this file; WeighSheet does.",
+  "motor_screws": [
+    {
+      "motor_name_contains": "XING2 2207",
+      "sourced": false,
+      "screw": "M3x8",
+      "per_motor": 4,
+      "source": "https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464 (packing list: 4x M3*8 screws; head type, material and screw weight not stated)",
+      "accessed": "2026-12-16",
+      "reason": "listing gives count and thread but not head type, material or weight"
+    }
+  ],
+  "not_sourced": {
+    "hw_stack": {
+      "name": "Stack standoffs and screws",
+      "reason": "no stack listing gives standoff count, length or screw set, so per-piece figures cannot be turned into a line. Per-piece masses found for reference only: HQProp M3 hex 30 mm 1.25 g (myfpvstore.com/870b), SpeedyFPV M3x25 aluminium 0.9 g and M3x35 1.45 g (speedyfpv.com search listings), ZBROY 23 mm 1.8 g (getfpv.com); from search snippets, accessed 2026-12-16, not opened"
+    },
+    "signal_wire": {
+      "name": "Signal wires (camera, VTX, receiver, GPS, buzzer)",
+      "reason": "no single-conductor silicone wire g/m table for 26-30 AWG was opened (search found only partial multi-core datasheets, e.g. Helukabel, Letronic UL 3132), and the run lengths a builder solders have no published source"
+    }
+  },
+  "_double_count": "Motor catalog masses: iFlight XING2 2207/1404 list 'Weight (included wire)', so motor leads are inside the motor mass; screws are listed as separate package items. Frame kits (GEPRC MK5 'Weight 165.1 g', iFlight Evoque): the listing includes a screw pack but does not say whether the weight includes it (unknown). Representative catalog parts carry no listing, so unknown.",
+  "_motor_screws_note": "A screw spec applies only to a motor whose own listing states it (matched by name). No listing found states head type or material, and no listing of that motor's spare screws gives a weight, so every motor-screw line is 0 g 'not sourced'; count and thread are shown as sourced metadata. The previous ISO 4762 steel socket-head mass assumed a head type the listings never state, and the screw sizes were extended to motors whose listings say nothing; both removed 2026-12-16. Checked and rejected: getfpv.com/m3x8-button-head-titanium-screws-10pcs.html (3.1 g per 10, but a third-party titanium screw, not what the motor ships with)."
+}
