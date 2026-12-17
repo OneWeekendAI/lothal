@@ -15,6 +15,7 @@
         "height_mm": 3.0
       },
       "catalog": {
+        "exposed_pads": true,
         "protocol": "ExpressLRS",
         "band": "2.4 GHz",
         "antenna_type": "ceramic"
@@ -35,6 +36,7 @@
         "height_mm": 4.0
       },
       "catalog": {
+        "exposed_pads": true,
         "protocol": "ExpressLRS",
         "band": "2.4 GHz",
         "antenna_type": "T-antenna"
@@ -55,6 +57,7 @@
         "height_mm": 5.0
       },
       "catalog": {
+        "exposed_pads": true,
         "protocol": "ExpressLRS",
         "band": "900 MHz",
         "antenna_type": "dipole"
@@ -75,6 +78,7 @@
         "height_mm": 6.0
       },
       "catalog": {
+        "exposed_pads": true,
         "protocol": "Crossfire",
         "band": "900 MHz",
         "antenna_type": "dual dipole"

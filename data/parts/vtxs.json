@@ -15,6 +15,7 @@
         "height_mm": 4.0
       },
       "catalog": {
+        "exposed_pads": true,
         "signal": "analog",
         "power_class": "25 mW",
         "band": "5.8 GHz"
@@ -35,6 +36,7 @@
         "height_mm": 6.0
       },
       "catalog": {
+        "exposed_pads": true,
         "signal": "analog",
         "power_class": "400 mW",
         "band": "5.8 GHz"
@@ -55,6 +57,7 @@
         "height_mm": 8.0
       },
       "catalog": {
+        "exposed_pads": true,
         "signal": "analog",
         "power_class": "1.6 W",
         "band": "5.8 GHz"

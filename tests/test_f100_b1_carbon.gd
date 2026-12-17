@@ -24,24 +24,49 @@ static func _ids(b: Build) -> Array:
 	return out
 
 
+static func _hits(b: Build) -> Array:
+	var hit: Array = []
+	for w in b.warnings():
+		if w.id == &"carbon_contact":
+			hit.append(w)
+	return hit
+
+
 static func run() -> Array:
 	var r: Array = []
 	var catalog := PartsCatalog.load_default()
 	var carbon := "frame_5in_cinewhoop"
-	var plain := _build(catalog, carbon, {})
-	r.append(TestResult.new("f100 b1: a carbon frame with parts that do not say they have bare pads stays silent (no noise on stock builds)",
-		not _ids(plain).has(&"carbon_contact") and CarbonContact.frame_is_carbon(plain.frame), str(plain.frame.get("catalog", {}).get("material", ""))))
-	var exposed := _build(catalog, carbon, {"exposed_pads": true})
-	var hit: Array = []
-	for w in exposed.warnings():
-		if w.id == &"carbon_contact":
-			hit.append(w)
-	r.append(TestResult.new("f100 b1: bare pads on a carbon frame warn in plain English, naming the part and why",
-		hit.size() == 1 and hit[0].severity == BuildWarning.Severity.CHARACTERISTIC and hit[0].message.contains("25 mW analog") \
-		and hit[0].message.contains("conducts electricity") and hit[0].message.contains("insulation"), hit[0].message if hit.size() == 1 else "none"))
-	r.append(TestResult.new("f100 b1: an insulated mount silences it",
-		not _ids(_build(catalog, carbon, {"exposed_pads": true, "insulated_mount": true})).has(&"carbon_contact"), ""))
-	var nylon := _build(catalog, "frame_65mm_whoop", {"exposed_pads": true})
+	var stock := _build(catalog, carbon, {})
+	var hit := _hits(stock)
+	r.append(TestResult.new("f100 b1: a STOCK build on a carbon frame with no insulator warns, naming the ESC, FC and VTX and why",
+		CarbonContact.frame_is_carbon(stock.frame) and hit.size() == 1 and hit[0].severity == BuildWarning.Severity.CHARACTERISTIC \
+		and hit[0].message.contains(str(stock.esc.get("name"))) and hit[0].message.contains(str(stock.fc.get("name"))) \
+		and hit[0].message.contains("25 mW analog") and hit[0].message.contains("conducts electricity"), hit[0].message if hit.size() == 1 else "none"))
+	var bare_flags := true
+	for part in [stock.esc, stock.fc, stock.components["vtx"]]:
+		bare_flags = bare_flags and bool((part.get("catalog", {}) as Dictionary).get("exposed_pads", false))
+	r.append(TestResult.new("f100 b1: the flag is in the catalogue data on the ESC, FC and VTX (not injected by the test)", bare_flags, ""))
+	var insulated := _build(catalog, carbon, {})
+	insulated.board_insulator = "standoffs"
+	r.append(TestResult.new("f100 b1: declaring a build insulator (standoffs) clears the warning",
+		_hits(insulated).is_empty(), ""))
+	# Only a flag-less part set stays silent: strip the flag from every board and it must not warn.
+	var bare_free := _build(catalog, carbon, {"exposed_pads": false})
+	# Copies, so the catalogue's own shared dictionaries are never touched.
+	bare_free.esc = bare_free.esc.duplicate(true)
+	bare_free.fc = bare_free.fc.duplicate(true)
+	(bare_free.esc["catalog"] as Dictionary)["exposed_pads"] = false
+	(bare_free.fc["catalog"] as Dictionary)["exposed_pads"] = false
+	for category in bare_free.components.keys():
+		var copy: Dictionary = (bare_free.components[category] as Dictionary).duplicate(true)
+		(copy["catalog"] as Dictionary)["exposed_pads"] = false
+		bare_free.components[category] = copy
+	r.append(TestResult.new("f100 b1: boards that do not carry the flag do not warn (the flag drives it)",
+		_hits(bare_free).is_empty(), ""))
+	var part_ins := _build(catalog, carbon, {"insulated_mount": true})
+	var names_ok: bool = _hits(part_ins).size() == 1 and not _hits(part_ins)[0].message.contains("25 mW analog")
+	r.append(TestResult.new("f100 b1: a part's own insulated_mount drops just that part from the warning", names_ok, ""))
+	var nylon := _build(catalog, "frame_65mm_whoop", {})
 	r.append(TestResult.new("f100 b1: a non-carbon (moulded nylon) frame does not warn",
-		not CarbonContact.frame_is_carbon(nylon.frame) and not _ids(nylon).has(&"carbon_contact"), str(nylon.frame.get("catalog", {}).get("material", ""))))
+		not CarbonContact.frame_is_carbon(nylon.frame) and _hits(nylon).is_empty(), str(nylon.frame.get("catalog", {}).get("material", ""))))
 	return r

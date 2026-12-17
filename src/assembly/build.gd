@@ -557,6 +557,8 @@ var extra_components: Dictionary = {}
 ## field the closure the BEMT solve reads through `forward_ratios()` would have nothing to close
 ## against — a duct fitted on paper and forgotten in flight.
 var guard: Dictionary = {}
+## FRAME-100 B1: how the boards are kept off a carbon plate ("standoffs", "grommets" or "tape"; "" = nothing declared). Clears CarbonContact.
+var board_insulator: String = ""
 ## Any-part: the DRAWN-ONLY categories (ProjectSchema.VISUAL_CATEGORIES) the design states, category -> part id
 ## ("" = taken off). Sparse: absent = as the class model draws it. They weigh nothing of their own (their mass is in
 ## the frame's) unless the id is a builder's custom part; this carries them to the 3D views only.

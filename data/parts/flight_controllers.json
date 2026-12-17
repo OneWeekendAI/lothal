@@ -17,6 +17,7 @@
         "gyro_bias_rad_s": 0.002
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "F411",
         "imu": "MPU-6000",
         "loop_rate_hz": 4000,
@@ -43,6 +44,7 @@
         "gyro_bias_rad_s": 0.0015
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "F405",
         "imu": "ICM-20602",
         "loop_rate_hz": 8000,
@@ -69,6 +71,7 @@
         "gyro_bias_rad_s": 0.0017
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "F405",
         "imu": "MPU-6000",
         "loop_rate_hz": 8000,
@@ -95,6 +98,7 @@
         "gyro_bias_rad_s": 0.0015
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "F722",
         "imu": "ICM-20602",
         "loop_rate_hz": 8000,
@@ -121,6 +125,7 @@
         "gyro_bias_rad_s": 0.0012
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "H743",
         "imu": "ICM-42688-P",
         "loop_rate_hz": 8000,
@@ -147,6 +152,7 @@
         "gyro_bias_rad_s": 0.0026
       },
       "catalog": {
+        "exposed_pads": true,
         "processor": "F405",
         "imu": "BMI270",
         "loop_rate_hz": 8000,
