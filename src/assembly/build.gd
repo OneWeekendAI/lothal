@@ -4088,6 +4088,12 @@ func _vibration_character() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	var model := VibrationModel.for_build(self)
 	var full_rpm := rpm_at_throttle(1.0)
+	# FRAME-100 A2: a frame whose arm inputs are not published has NO computed mode. Say so, never show a stand-in.
+	if full_rpm > 0.0 and not model.mode_computed and model.mode_reason != "":
+		out.append(BuildWarning.characteristic(&"frame_mode_not_computed",
+			"%s: the arms' first bending mode is not computed, because %s. No arm ringing is added to the gyro for this frame until it is." % [
+				frame["name"], model.mode_reason],
+			{"reason": model.mode_reason}))
 	if full_rpm <= 0.0 or model.resonance_hz <= 0.0:
 		return out
 	# OUTSIDE THE MODEL: the cantilever scaling law is anchored on a 110 mm plate arm and checked to the 400 mm edge
@@ -4128,6 +4134,14 @@ func _vibration_character() -> Array[BuildWarning]:
 			"blade_crossing_throttle": blade_throttle,
 			"hover_throttle": hover,
 			"blades": blades}))
+
+	# FRAME-100 A3: the mode against the whole band the motors drive (hover to full throttle, once per turn and blade
+	# passage) and against the gyro and D-term low-passes this build runs.
+	var gyro_cutoff := float((fc.get("specs", {}) as Dictionary).get("gyro_cutoff_hz", Gyro.DEFAULT_CUTOFF_HZ))
+	out.append_array(FrameMode.overlap_warnings(model.resonance_hz, rpm_at_throttle(hover) / 60.0, full_rpm / 60.0, blades, [
+		{"name": "gyro low-pass", "cutoff_hz": gyro_cutoff},
+		{"name": "D-term low-pass 1", "cutoff_hz": BetaflightPid.DTERM_LPF1_HZ},
+		{"name": "D-term low-pass 2", "cutoff_hz": BetaflightPid.DTERM_LPF2_HZ}]))
 
 	# A separate id rather than a clause on the one above, because it is a separate fact and a
 	# panel or a test must be able to ask about it alone. It is the fact a builder can act on:

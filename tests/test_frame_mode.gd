@@ -1,0 +1,107 @@
+class_name TestFrameMode
+extends RefCounted
+## frame-100 batch A: the frame's first arm mode is COMPUTED from the arm's published section and
+## checked against the motor band and the filters.
+##
+## Every claim has a result that fails when its fix is removed (proved by hand, see the commit):
+##   - the hand-derived Rayleigh figure fails if FrameMode is pointed at any other formula or the
+##     root fixity, material or section is changed;
+##   - "180 Hz is not used" fails if for_build goes back to the scaling law (a frame with no
+##     published width would then read a number instead of "not computed");
+##   - the overlap checks have a firing and a quiet fixture each.
+
+const REF_FRAME := "frame_5in_freestyle"
+const NO_WIDTH_FRAME := "frame_5in_race"
+
+
+static func _build(frame_id: String) -> Build:
+	return Build.from_ids(PartsCatalog.load_default(), frame_id, ReferenceBuild.MOTOR_ID,
+		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID,
+		ReferenceBuild.FC_ID)
+
+
+static func run() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var frame: Dictionary = catalog.get_part(REF_FRAME)
+	var motor: Dictionary = catalog.get_part(ReferenceBuild.MOTOR_ID)
+	var prop: Dictionary = catalog.get_part(ReferenceBuild.PROPELLER_ID)
+
+	# --- hand-derived, from the published figures, not from ArmBeam ---------------------------
+	# Section 12 x 5 mm, arm 110 mm, carbon 3K twill E = 70 GPa, rho = 1525 (materials.json);
+	# I = b t^3 / 12; k = 3 E I / L^3, times the declared bolted-root 0.85; Rayleigh effective mass
+	# m_tip + (33/140) m_arm; f = sqrt(k / m) / 2 pi.
+	var specs: Dictionary = frame["specs"]
+	var b: float = float(specs["arm_width_mm"]) / 1000.0
+	var t: float = float(specs["arm_thickness_mm"]) / 1000.0
+	var l: float = float(specs["arm_mm"]) / 1000.0
+	var inertia := b * pow(t, 3.0) / 12.0
+	var k := 3.0 * 70.0e9 * inertia / pow(l, 3.0) * 0.85
+	var m_arm := l * b * t * 1525.0
+	var m_tip := (float(motor["mass_g"]) + float(prop["mass_g"])) / 1000.0
+	var by_hand := sqrt(k / (m_tip + 33.0 / 140.0 * m_arm)) / TAU
+
+	var mode := FrameMode.for_frame(frame, l, m_tip)
+	out.append(TestResult.new("frame mode: reference 5\" arm computes", bool(mode["computed"]), str(mode)))
+	out.append(TestResult.new("frame mode: matches the hand-derived Rayleigh frequency (%.2f Hz)" % by_hand,
+		absf(float(mode["hz"]) - by_hand) < 1.0e-6 * by_hand, "got %.4f" % float(mode["hz"])))
+	out.append(TestResult.new("frame mode: arm stiffness is the hand-derived 3EI/L^3 x 0.85",
+		absf(float(mode["k_tip_n_per_m"]) - k) < 1.0e-6 * k, "got %.2f want %.2f" % [float(mode["k_tip_n_per_m"]), k]))
+
+	# --- 180 Hz is gone from the sim path -------------------------------------------------------
+	var ref := _build(REF_FRAME)
+	var vib := VibrationModel.for_build(ref)
+	out.append(TestResult.new("frame mode: for_build carries the computed mode, not 180",
+		vib.mode_computed and absf(vib.resonance_hz - by_hand) < 1.0e-3 * by_hand
+			and absf(vib.resonance_hz - VibrationModel.REFERENCE_RESONANCE_HZ) > 1.0,
+		"%.2f Hz (hand %.2f, anchor %.0f)" % [vib.resonance_hz, by_hand, VibrationModel.REFERENCE_RESONANCE_HZ]))
+	var bare := _build(NO_WIDTH_FRAME)
+	var bare_vib := VibrationModel.for_build(bare)
+	out.append(TestResult.new("frame mode: a frame with no published arm width is 'not computed', never 180",
+		not bare_vib.mode_computed and bare_vib.resonance_hz == 0.0 and bare_vib.mode_reason == FrameMode.WHY_NO_WIDTH,
+		"computed=%s hz=%.2f reason=%s" % [bare_vib.mode_computed, bare_vib.resonance_hz, bare_vib.mode_reason]))
+	var ids: Array = []
+	for w in bare.warnings():
+		ids.append(w.id)
+	out.append(TestResult.new("frame mode: the not-computed frame says so in its warnings",
+		ids.has(&"frame_mode_not_computed"), str(ids)))
+	var moulded := VibrationModel.for_build(_build("frame_65mm_whoop"))
+	out.append(TestResult.new("frame mode: a moulded frame says why", not moulded.mode_computed
+		and moulded.mode_reason == FrameMode.WHY_MOULDED, moulded.mode_reason))
+
+	# --- overlap warnings: a firing and a quiet fixture each --------------------------------------
+	var filters := [{"name": "gyro low-pass", "cutoff_hz": 150.0}]
+	var in_band := FrameMode.overlap_warnings(100.0, 80.0, 300.0, 3.0, filters)
+	var in_band_ids: Array = []
+	for w in in_band:
+		in_band_ids.append(w.id)
+	out.append(TestResult.new("frame mode: a mode inside hover..max rotation warns",
+		in_band_ids.has(&"frame_mode_in_motor_band"), str(in_band_ids)))
+	out.append(TestResult.new("frame mode: a mode under the gyro cutoff warns it passes the filter",
+		in_band_ids.has(&"frame_mode_below_filter"), str(in_band_ids)))
+	var blade_pass := FrameMode.overlap_warnings(400.0, 80.0, 300.0, 3.0, filters)
+	var blade_ids: Array = []
+	for w in blade_pass:
+		blade_ids.append(w.id)
+	out.append(TestResult.new("frame mode: a mode inside the blade-passage band warns",
+		blade_ids.has(&"frame_mode_in_motor_band"), str(blade_ids)))
+	out.append(TestResult.new("frame mode: above the filter cutoff the filter warning stays quiet",
+		not blade_ids.has(&"frame_mode_below_filter"), str(blade_ids)))
+	out.append(TestResult.new("frame mode: a mode clear of every band and filter is silent",
+		FrameMode.overlap_warnings(1500.0, 80.0, 300.0, 3.0, filters).is_empty(), ""))
+	out.append(TestResult.new("frame mode: a PT1 passes 1/sqrt(2) at its cutoff",
+		absf(FrameMode.pt1_gain(150.0, 150.0) - 1.0 / sqrt(2.0)) < 1.0e-12, ""))
+
+	# --- through the build: the reference 5" against its own motor band ---------------------------
+	var hover_hz := ref.rpm_at_throttle(ref.hover_throttle()) / 60.0
+	var max_hz := ref.rpm_at_throttle(1.0) / 60.0
+	var blades: float = ref.prop_geometry().blades
+	var expect_band: bool = (vib.resonance_hz >= hover_hz and vib.resonance_hz <= max_hz) \
+		or (vib.resonance_hz >= hover_hz * blades and vib.resonance_hz <= max_hz * blades)
+	var ref_ids: Array = []
+	for w in ref.warnings():
+		ref_ids.append(w.id)
+	out.append(TestResult.new("frame mode: the reference build's band warning matches its own rpm band (%.0f Hz vs %.0f-%.0f rotation, x%.0f blade)" % [
+			vib.resonance_hz, hover_hz, max_hz, blades],
+		ref_ids.has(&"frame_mode_in_motor_band") == expect_band, str(ref_ids)))
+	return out

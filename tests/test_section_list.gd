@@ -217,9 +217,12 @@ static func _airframe_page_numbers(build: Build) -> Array:
 		"pack_side_mm": -12.4}
 	var arms := SectionRows.page_numbers(&"arms", build, context)
 	var mode := VibrationModel.for_build(build).resonance_hz
-	out.append(TestResult.new("page numbers: Arms shows the guessed first mode and the arm stock",
+	var numbers := VibrationModel.for_build(build).mode_numbers
+	out.append(TestResult.new("page numbers: Arms shows the computed first mode, the arm stock and the arm's stiffness and breaking load",
 		arms == [["1st mode, motors on", "~%d Hz" % roundi(mode)],
-			["Arm stock", "%.1f mm" % FrameHardware.arm_thickness_mm(document)]], str(arms)))
+			["Arm stock", "%.1f mm" % FrameHardware.arm_thickness_mm(document)],
+			["Arm stiffness at motor", "%.0f N/m" % float(numbers["k_tip_n_per_m"])],
+			["Arm breaks at motor under", "%.0f N" % float(numbers["break_load_n"])]], str(arms)))
 	var hardware := SectionRows.page_numbers(&"hardware", build, context)
 	out.append(TestResult.new("page numbers: Screws & standoffs shows ~mass and the screw count",
 		hardware == [["Hardware", "~%d g" % roundi(FrameHardware.mass_g(document,

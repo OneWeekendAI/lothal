@@ -448,6 +448,8 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 			var model := VibrationModel.for_build(build)
 			if not model.in_model_range:
 				return "1st mode: outside model range"
+			if not model.mode_computed and model.mode_reason != "":
+				return "1st mode: not computed"
 			return "~%d Hz 1st mode" % roundi(model.resonance_hz) if model.resonance_hz > 0.0 else ""
 		&"motors":
 			# What THIS PACK drives each motor to (sag and the weakest link's ceiling included) —
@@ -560,8 +562,16 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 			var mode_text := "~%d Hz" % roundi(mode) if mode > 0.0 else "—"
 			if not vib.in_model_range:
 				mode_text = "outside model range"
-			return [["1st mode, motors on", mode_text],
+			elif not vib.mode_computed and vib.mode_reason != "":
+				mode_text = FrameMode.not_computed_text(vib.mode_reason)
+			var arm_rows := [["1st mode, motors on", mode_text],
 				["Arm stock", "%.1f mm" % stock if stock > 0.0 else "—"]]
+			# FRAME-100 A1: the numbers behind the mode and the ranking, from the arm's published section.
+			if vib.mode_computed and not vib.mode_numbers.is_empty():
+				arm_rows.append(["Arm stiffness at motor", "%.0f N/m" % float(vib.mode_numbers["k_tip_n_per_m"])])
+				if float(vib.mode_numbers["break_load_n"]) > 0.0:
+					arm_rows.append(["Arm breaks at motor under", "%.0f N" % float(vib.mode_numbers["break_load_n"])])
+			return arm_rows
 		&"hardware":
 			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \
 				if document != null else 0.0

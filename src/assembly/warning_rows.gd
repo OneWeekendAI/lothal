@@ -68,6 +68,9 @@ const TABLE := {
 	&"frame_resonance_range": [ARMS, "frame mode outside model range"],
 	&"frame_resonance": [ARMS, "{resonance}"],
 	&"hover_on_resonance": [ARMS, "{hover_resonance}"],
+	&"frame_mode_not_computed": [ARMS, "arm mode not computed"],
+	&"frame_mode_in_motor_band": [ARMS, "{mode_band}"],
+	&"frame_mode_below_filter": [ARMS, "{mode_filter}"],
 	&"electronics_lump": [LAYOUT, "electronics mass is a lump"],
 	&"screw_bottoms_out": [HARDWARE, "a screw bottoms out"],
 	&"thread_engagement": [HARDWARE, "too little thread engaged"],
@@ -278,6 +281,10 @@ static func _format(template: String, v: Dictionary) -> String:
 			return "roll and pitch differ %.2f : 1" % float(v.get("ratio", 1.0))
 		"{resonance}":
 			return "~%d Hz mode inside throttle range" % roundi(float(v.get("resonance_hz", 0.0)))
+		"{mode_band}":
+			return "~%d Hz mode inside the motor band" % roundi(float(v.get("resonance_hz", 0.0)))
+		"{mode_filter}":
+			return "~%d Hz mode passes the filters" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{hover_resonance}":
 			return "hover excites ~%d Hz mode" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{ampacity}":

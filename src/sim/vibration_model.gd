@@ -111,6 +111,7 @@ const ARM_LENGTH_EXPONENT := 1.5
 ## USEFUL and not a reason to believe it is RIGHT, and the two are being kept apart deliberately.
 ##
 ## Everything downstream is a ratio to this. Move it and every frame moves together.
+## FRAME-100 A2: no longer used by `for_build`; kept for the raw-number scaling-law bench (`resonance_hz_for`) and `new()`.
 const REFERENCE_RESONANCE_HZ := 180.0
 const REFERENCE_ARM_M := 0.110
 ## 2207 (32 g) plus a 5x4.3x3 (4.5 g), which is what REFERENCE_RESONANCE_HZ is quoted for.
@@ -250,6 +251,12 @@ var resonance_hz := REFERENCE_RESONANCE_HZ
 ## extrapolation, not a model. `resonance_hz` is still carried (the sim's modal gain reads a number), but nothing that SHOWS a
 ## frequency may show it while this is false: it says "outside model range" instead.
 var in_model_range := true
+## FRAME-100 A2: whether `resonance_hz` was computed from the arm's section, and when not, why (builder's words). A model made
+## by `for_build` is never "computed" by the 180 Hz anchor; `new()` without a build still carries it (benches sweeping raw numbers).
+var mode_computed := false
+var mode_reason := ""
+## FrameMode.for_frame's whole answer for a plate arm (stiffness, breaking load, tier), {} for a tube arm.
+var mode_numbers: Dictionary = {}
 ## Set only when the mode came from a tube arm's beam (TubeBeam): its tier (weakest input) and whether the bolted-root guess was used.
 var tube_tier := ""
 var tube_guessed_fixity := false
@@ -296,17 +303,28 @@ static func for_build(build: Build) -> VibrationModel:
 	# P8: the pad's own mass lands at the arm tip and lowers the mode. Zero when no mount is
 	# fitted, so the reference build's resonance is bit-identical to pre-P8.
 	var mount_mass := SoftMount.mount_mass_kg(model.soft_mount_m, model.soft_mount_spec)
-	model.resonance_hz = resonance_hz_for(build.arm_m, model.tip_load_kg + mount_mass)
-	model.in_model_range = build.arm_m * 1000.0 <= FramePlausibility.ARM_MAX_MM
-	# A TUBE arm replaces the plate scaling law with a real beam result (tube-arm T2): its mode comes from the section, the
-	# joints and the lumped masses, so it is in model range at any length and carries a tier. A plate frame never enters.
+	# FRAME-100 A2: the mode is COMPUTED from the arm's section (FrameMode / ArmBeam) and never taken from the 180 Hz anchor.
+	# A frame without the published inputs gets resonance_hz 0 (the modal gain is then exactly 1: no ringing is added) and
+	# `mode_reason` saying why; nothing here falls back to REFERENCE_RESONANCE_HZ.
+	model.resonance_hz = 0.0
+	model.mode_computed = false
+	model.in_model_range = true
 	if TubeBeam.applies(build.frame):
+		# A TUBE arm: its mode comes from the section, the joints and the lumped masses (tube-arm T2), with a tier.
+		model.mode_reason = FrameMode.WHY_TUBE
 		var tube := TubeBeam.analyse(build.frame["arm_model"], FrameMaterials.load_default(), tube_tip_mass_kg(build) + mount_mass * float(build.motors_per_arm()))
 		if float(tube["resonance_hz"]) > 0.0:
 			model.resonance_hz = float(tube["resonance_hz"])
-			model.in_model_range = true
+			model.mode_computed = true
+			model.mode_reason = ""
 			model.tube_tier = String(tube["tier"])
 			model.tube_guessed_fixity = bool(tube["root_fixity_guess"])
+	else:
+		var mode := FrameMode.for_frame(build.frame, build.arm_m, model.tip_load_kg + mount_mass)
+		model.mode_computed = bool(mode["computed"])
+		model.mode_reason = str(mode["reason"])
+		model.resonance_hz = float(mode["hz"])
+		model.mode_numbers = mode
 	model.imbalance_kg = float(build.assembly_value("prop_imbalance_g")) / 1000.0
 	var pm := float(build.propeller.get("mass_g", 0.0)) / 1000.0
 	if pm > 0.0:

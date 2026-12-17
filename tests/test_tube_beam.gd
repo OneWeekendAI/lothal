@@ -187,12 +187,13 @@ static func _build(r: Array) -> void:
 	# That resonance IS the tube result: the build's tip load through TubeBeam.
 	var direct := TubeBeam.analyse(b.frame["arm_model"], FrameMaterials.load_default(), vib.tip_load_kg)
 	r.append(TestResult.new("the build's frame mode is TubeBeam's number", _near(vib.resonance_hz, float(direct["resonance_hz"])), "%s vs %s" % [vib.resonance_hz, direct["resonance_hz"]]))
-	# Plate path untouched: the reference build's frame mode is the plate scaling law, no tube tier.
+	# Plate path: frame-100 A2 replaced the scaling law with FrameMode (the arm section), and a plate build has no tube tier.
 	var ref := Build.from_ids(PartsCatalog.load_default(), String(DroneClass.parts_for("five_inch")["frame"]), String(DroneClass.parts_for("five_inch")["motor"]),
 		String(DroneClass.parts_for("five_inch")["propeller"]), String(DroneClass.parts_for("five_inch")["battery"]))
 	var rv := VibrationModel.for_build(ref)
-	r.append(TestResult.new("plate golden: a plate build keeps the scaling-law resonance and has no tube tier",
-		rv.tube_tier == "" and _near(rv.resonance_hz, VibrationModel.resonance_hz_for(ref.arm_m, rv.tip_load_kg + SoftMount.mount_mass_kg(float(ref.assembly_value("soft_mount_m")), rv.soft_mount_spec)), 1.0e-12), str(rv.resonance_hz)))
+	var plate_mode := FrameMode.for_frame(ref.frame, ref.arm_m, rv.tip_load_kg + SoftMount.mount_mass_kg(float(ref.assembly_value("soft_mount_m")), rv.soft_mount_spec))
+	r.append(TestResult.new("plate golden: a plate build takes FrameMode's resonance (not the scaling law) and has no tube tier",
+		rv.tube_tier == "" and rv.mode_computed == bool(plate_mode["computed"]) and _near(rv.resonance_hz, float(plate_mode["hz"]), 1.0e-12), str(rv.resonance_hz)))
 	# Joint mass in the inertia, at its station: the same joint mass at the root (no lever) against at 500 mm. Total mass equal.
 	# 4 joints x 50 g at r = 0.5 m: delta I_yy (vertical axis) = 4 x 0.05 x 0.5^2 = 0.05 kg m2.
 	var at_root := _tube_build(620.0, [ArmJoint.make(0.0, "clamp", 50.0)])

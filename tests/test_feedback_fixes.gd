@@ -318,8 +318,9 @@ static func _fc_budget() -> Array:
 
 
 # ---------------------------------------------------------------------------
-# #8 the frame's first bending mode is shown only inside the model's range (arm up to FramePlausibility.ARM_MAX_MM, 400 mm).
-# Mutation: set in_model_range to always true and the heavy classes show "~3 Hz" again.
+# #8 the frame's first bending mode is shown only when computed. FRAME-100 A2 replaced the 400 mm scaling-law range with "not computed:
+# <reason>" (a plate frame whose arm width is unpublished) — still no Hz figure for the heavy plate frames, now saying why.
+# Mutation: let for_build fall back to resonance_hz_for and the heavy classes show "~3 Hz" again.
 # ---------------------------------------------------------------------------
 
 static func _ids_of(b: Build) -> Array:
@@ -339,28 +340,29 @@ static func _frame_mode_range() -> Array:
 		project.parts["frame"] = String(DroneClass.by_id(id)["plate_frame"])
 		var b := project.to_build(catalog)
 		var ids := _ids_of(b)
-		r.append(TestResult.new("%s (600 mm arm): says outside model range, shows no first-mode frequency" % id,
-			ids.has("frame_resonance_range") and not ids.has("frame_resonance") and not ids.has("hover_on_resonance"), str(ids)))
+		r.append(TestResult.new("%s (600 mm arm): says the mode is not computed, shows no first-mode frequency" % id,
+			ids.has("frame_mode_not_computed") and not ids.has("frame_resonance") and not ids.has("hover_on_resonance"), str(ids)))
 		var text := ""
 		for w in b.warnings():
-			if w.id == &"frame_resonance_range":
+			if w.id == &"frame_mode_not_computed":
 				text = String(w.message)
-		r.append(TestResult.new("%s: the message carries no Hz figure and says so" % id, text != "" and not (" Hz" in text) and "outside model range" in text, text))
+		r.append(TestResult.new("%s: the message carries no Hz figure and says why" % id, text != "" and not (" Hz" in text) and "not computed" in text and "not published" in text, text))
 		var page := str(SectionRows.page_numbers(&"arms", b))
-		r.append(TestResult.new("%s: the Arms page row reads outside model range, not a number" % id,
-			"outside model range" in page and not ("Hz" in page), page))
+		r.append(TestResult.new("%s: the Arms page row reads not computed, not a number" % id,
+			"not computed" in page and not ("Hz" in page), page))
 	# The 5 inch is unchanged.
 	var small := DroneClass.starting_project("five_inch", "s").to_build(catalog)
 	var small_ids := _ids_of(small)
 	r.append(TestResult.new("5 inch still shows its first mode (~Hz) and no range warning", small_ids.has("frame_resonance") and not small_ids.has("frame_resonance_range")
 		and "~" in str(SectionRows.page_numbers(&"arms", small)) and "Hz" in str(SectionRows.page_numbers(&"arms", small)), str(small_ids)))
-	# The edge: 400 mm is in range, 401 mm is not.
+	# FRAME-100: there is no 400 mm edge for a computed arm (that edge belonged to the scaling law); the mode follows the section.
 	var edge := DroneClass.starting_project("five_inch", "e").to_build(catalog)
 	edge.arm_m = 0.400
-	var at_edge := VibrationModel.for_build(edge).in_model_range
+	var at_edge := VibrationModel.for_build(edge)
 	edge.arm_m = 0.401
-	var past_edge := VibrationModel.for_build(edge).in_model_range
-	r.append(TestResult.new("the model's edge is the 400 mm plausibility limit (400 in, 401 out)", at_edge and not past_edge, "%s %s" % [at_edge, past_edge]))
+	var past_edge := VibrationModel.for_build(edge)
+	r.append(TestResult.new("a computed plate arm has a mode at 400 and 401 mm alike, longer arm lower (no scaling-law edge)",
+		at_edge.mode_computed and past_edge.mode_computed and past_edge.resonance_hz < at_edge.resonance_hz, "%s %s" % [at_edge.resonance_hz, past_edge.resonance_hz]))
 	# A recorded log's header must not mark a spectrum with an out-of-range prediction.
 	var analysis := FlightAnalysis.new()
 	analysis._take_spectrum({}, {"vibration_model": {"resonance_hz": 2.8, "in_model_range": false}})
