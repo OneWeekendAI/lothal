@@ -119,6 +119,8 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 	out.append_array(_custom_provenance(build))
 	if PartsCatalog.is_custom(str(build.frame.get("part_id", ""))):
 		out.append_array(_bounds(build))
+	# FRAME-100 D2: the declared max prop is checked against the motor positions for EVERY frame, catalogue ones included.
+	out.append_array(_declared_clearance(build))
 	out.append_array(_short_tube(build))
 	out.append_array(_electronics_lump(build))
 	return out
@@ -196,19 +198,41 @@ static func _bounds(build: Build) -> Array[BuildWarning]:
 					mass_g, arm_mm, per_sq, MASS_PER_ARM_SQ_MIN, MASS_PER_ARM_SQ_MAX],
 				{"mass_g": mass_g, "arm_mm": arm_mm, "grams_per_1000mm2": per_sq}))
 
-		# The diagonal of a square, and nothing else. Adjacent motors on a symmetric X sit
-		# arm * sqrt(2) apart, so two props wider than that spacing occupy the same air.
-		var spacing_in := arm_mm * sqrt(2.0) / INCH_MM
-		# A frame that draws its own layout (hex, octo, tri...) has its own neighbour spacing, not the square's diagonal.
-		if FrameClearance.applies(build.frame) and FrameClearance.spacing_inches(build.frame) > 0.0:
-			spacing_in = FrameClearance.spacing_inches(build.frame)
-		var claimed_in := float(specs.get("max_prop_inches", 0.0))
-		if claimed_in > spacing_in:
-			out.append(BuildWarning.characteristic(&"prop_overlap",
-				"Adjacent motors on %.0f mm arms are %.1f\" apart, so %.1f\" props would overlap each other. Lothal models each rotor on its own air and will not show you that — it is geometry, not a prediction." % [
-					arm_mm, spacing_in, claimed_in],
-				{"arm_mm": arm_mm, "spacing_inches": spacing_in, "max_prop_inches": claimed_in}))
+	return out
 
+
+## FRAME-100 D2. A frame DECLARES the biggest prop it clears (`specs.max_prop_inches`). Here that figure is checked against geometry
+## the same way for a catalogue frame as for one the builder entered: adjacent motors sit `FrameClearance.spacing_inches` apart (for a
+## plain X, arm * sqrt 2; for a frame that draws its own layout, from its own motor positions), and two props wider than that
+## occupy the same air. Declared above that spacing is a mismatch: the declaration cannot be true of every neighbour. The gap between
+## the FITTED prop's tips is quoted too: spacing minus its diameter (negative = the tips overlap). A declaration at or under the
+## spacing, which is the case for every catalogue frame today, says nothing here: the frame body, not the neighbour, may be what
+## sets a smaller declared figure, and nothing in the catalogue says which. Not computed for a catalogue frame whose arm length is
+## missing. A frame of a layout the catalogue does not record (a deadcat's arms are not square) is taken as a square X, exactly as
+## `FrameClearance` does for every catalogue frame; that is an assumption, not a measurement.
+static func _declared_clearance(build: Build) -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	var specs: Dictionary = build.frame.get("specs", {})
+	var arm_mm := float(specs.get("arm_mm", 0.0))
+	var claimed_in := float(specs.get("max_prop_inches", 0.0))
+	if arm_mm <= 0.0 or claimed_in <= 0.0:
+		return out
+	# For a plain X this is arm * sqrt(2), the diagonal of a square: adjacent motors sit that far apart.
+	var spacing_in := FrameClearance.spacing_inches(build.frame)
+	if spacing_in <= 0.0:
+		spacing_in = arm_mm * sqrt(2.0) / INCH_MM
+	if claimed_in <= spacing_in:
+		return out
+	var fitted_in := float((build.propeller.get("specs", {}) as Dictionary).get("diameter_inches", 0.0))
+	var gap_mm := (spacing_in - fitted_in) * INCH_MM
+	var gap_text := ""
+	if fitted_in > 0.0:
+		gap_text = " With the %.1f\" prop fitted the tips are %.0f mm %s." % [fitted_in, absf(gap_mm), "apart" if gap_mm >= 0.0 else "into each other"]
+	out.append(BuildWarning.characteristic(&"prop_overlap",
+		"Adjacent motors on %.0f mm arms are %.1f\" apart, so %.1f\" props would overlap each other. Lothal models each rotor on its own air and will not show you that — it is geometry, not a prediction.%s" % [
+			arm_mm, spacing_in, claimed_in, gap_text],
+		{"arm_mm": arm_mm, "spacing_inches": spacing_in, "max_prop_inches": claimed_in, "prop_inches": fitted_in,
+			"tip_gap_mm": gap_mm if fitted_in > 0.0 else NAN}))
 	return out
 
 
