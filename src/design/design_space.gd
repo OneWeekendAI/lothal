@@ -327,7 +327,20 @@ func refresh_identity() -> void:
 	var info := identity()
 	file_bar.show_identity(String(info["chip"]))
 	file_bar.identity_button.tooltip_text = String(info.get("text", ""))
-	DsIdentity.fill(identity_sheet, info)
+	DsIdentity.fill(identity_sheet, info, toggle_goal)
+
+
+## One goal chip toggled: the goal set changes as one undo step (MissionGoals order); the sheet and chip redraw from the session.
+func toggle_goal(goal_id: String, on: bool) -> bool:
+	var next := session.goals()
+	if on and not next.has(goal_id):
+		next.append(goal_id)
+	elif not on:
+		next.erase(goal_id)
+	if not session.set_goals(next):
+		return false
+	refresh_identity()
+	return true
 
 
 ## The chip: opens the sheet (closing the Parts list and any other left drawer), or closes it.

@@ -87,7 +87,9 @@ static func sheet() -> DsDrawer:
 	return d
 
 
-static func fill(d: DsDrawer, info: Dictionary) -> void:
+## `on_goal` (optional, `func(goal_id: String, on: bool)`): when valid, a calm row of toggle chips (one per MissionGoals choice)
+## follows the weight, so the goals can be picked where the chip already names them. Empty = read-only sheet (the sim's).
+static func fill(d: DsDrawer, info: Dictionary, on_goal := Callable()) -> void:
 	for c in d.content.get_children():
 		d.content.remove_child(c)
 		c.queue_free()
@@ -103,3 +105,16 @@ static func fill(d: DsDrawer, info: Dictionary) -> void:
 	d.content.add_child(DsUi.rule())
 	d.content.add_child(DsUi.label("All-up weight  %.0f g" % float(info["auw_g"])))
 	d.content.add_child(DsUi.label(String(info["origin"]), DsUi.INK_FAINT))
+	if on_goal.is_valid():
+		d.content.add_child(DsUi.rule())
+		d.content.add_child(DsUi.label("What it is for (orders the warnings, steers the suggestions)", DsUi.INK_FAINT))
+		var row := HFlowContainer.new()
+		row.name = "GoalChips"
+		var chosen: Array = info.get("goals", [])
+		for goal in MissionGoals.ORDER:
+			var chip := DsUi.button(MissionGoals.label(goal), true)
+			chip.name = "Goal_" + String(goal)
+			chip.set_pressed_no_signal(chosen.has(goal))
+			chip.toggled.connect(func(on: bool) -> void: on_goal.call(goal, on))
+			row.add_child(chip)
+		d.content.add_child(row)

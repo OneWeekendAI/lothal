@@ -23,7 +23,7 @@ const SUITES := ["trust tools", "any part core", "top speed", "any part view", "
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
-	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 d2 clearance", "f100 d3 tolerances"]
+	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances"]
 
 const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
 var _watch := ScriptErrorWatch.new()
@@ -520,6 +520,7 @@ func _run_suite(suite_name: String) -> Array:
 		"mcp coverage": return TestMcpCoverage.run()
 		"mcp reads": return TestMcpReads.run()
 		"mcp gaps": return TestMcpGaps.run()
+		"f100 goal picker": return TestF100GoalPicker.run()
 		"suggestions": return await TestSuggestions.run(self)
 		"project trash": return TestProjectTrash.run()
 		"class picker": return TestClassPicker.run()
