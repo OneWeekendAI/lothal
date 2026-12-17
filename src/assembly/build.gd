@@ -3799,6 +3799,16 @@ func _absent_warnings() -> Array[BuildWarning]:
 	return out
 
 
+## What this build is for (MissionGoals ids, normalised), set by Project.to_build. Empty = no goals. It orders warnings
+## (`ranked_warnings`) and steers Suggestions; it changes no physics and no warning's wording or severity.
+var goals: Array = []
+
+
+## `warnings()` ordered for this build's goals: severity first, then the goals' warnings first within a severity.
+func ranked_warnings() -> Array[BuildWarning]:
+	return MissionGoals.rank(warnings(), goals)
+
+
 ## `serious_only` drops the CHARACTERISTIC rows and skips `_prop_unloading` (which only ever emits one, and pays for
 ## the calibration-cruise and top-speed solves to do it): the same impossible/limiting rows as the full call, for a
 ## caller that reads no other kind (Suggestions ranks thousands of trial builds on exactly these).

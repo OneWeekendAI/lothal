@@ -199,7 +199,7 @@ static func of_build(b: Build) -> Array:
 	var out: Array = []
 	if b == null:
 		return out
-	for w in BuildWarning.by_severity(b.warnings()):
+	for w in b.ranked_warnings():
 		# An absent required part is already pinned by `of_missing` (the session's flight state): one statement.
 		if String(w.id).begins_with("absent_"):
 			continue

@@ -81,6 +81,9 @@ var airframe: Dictionary = {}
 ## project written before this block existed: nothing is added to the aircraft the day it appears. `to_build`
 ## hangs it under the belly (Build.set_payload_part).
 var payload: Dictionary = {}
+## What the build is for (MissionGoals): `{goals: [ids]}`, sparse. EMPTY means no goals, which is every project written before
+## this block existed. Goals only order warnings and steer suggestions; they build nothing and move no mass.
+var mission: Dictionary = {}
 ## Sparse. The authored harness (`Harness.overrides()`): connector, capacitor, lead gauges and lengths.
 ## Absent means the frame's own harness, which is every file saved before this block existed.
 var harness: Dictionary = {}
@@ -164,6 +167,10 @@ static func from_dict(document: Dictionary, ladder: Array = ProjectSchema.MIGRAT
 	project.config = project._read_block(decisions as Dictionary, "config")
 	project.airframe = project._read_block(decisions as Dictionary, "airframe")
 	project.payload = project._read_block(decisions as Dictionary, "payload")
+	project.mission = project._read_block(decisions as Dictionary, "mission")
+	var stray := MissionGoals.unknown(project.mission.get("goals", []))
+	if not stray.is_empty():
+		project.load_warnings.append("unknown mission goals were ignored: %s" % ", ".join(PackedStringArray(stray)))
 	project.harness = project._read_block(decisions as Dictionary, "harness")
 
 	project.versions = _array_or(doc, "versions")
@@ -239,6 +246,8 @@ func to_dict() -> Dictionary:
 	decisions["config"] = config.duplicate(true)
 	decisions["airframe"] = airframe.duplicate(true)
 	decisions["payload"] = payload.duplicate(true)
+	if not mission.is_empty():
+		decisions["mission"] = mission.duplicate(true)
 	decisions["harness"] = harness.duplicate(true)
 
 	var out: Dictionary = (_unknown.get("", {}) as Dictionary).duplicate(true)
@@ -309,6 +318,7 @@ func restore_version(version_id: String) -> bool:
 		config = _read_block(decisions as Dictionary, "config")
 		airframe = _read_block(decisions as Dictionary, "airframe")
 		payload = _read_block(decisions as Dictionary, "payload")
+		mission = _read_block(decisions as Dictionary, "mission")
 		harness = _read_block(decisions as Dictionary, "harness")
 		touch()
 		return true
@@ -386,6 +396,7 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	if build != null:
 		build.class_id = drone_class
 		build.set_config(config.duplicate(true))
+		build.goals = MissionGoals.normalise(mission.get("goals", []))
 		for category in ProjectSchema.VISUAL_CATEGORIES:
 			if parts.has(category):
 				build.visual[category] = String(parts[category])

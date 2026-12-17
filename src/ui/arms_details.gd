@@ -321,7 +321,7 @@ func _crash_row(key: String) -> String:
 	var result := CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg)
 	if key == "breaks_first":
 		var first := str(result["breaks_first"])
-		return first if first == "not computed" else with_tier(first, "plus not computed: arm bolts, standoffs")
+		return first if first == "not computed" else with_tier(first, "plus not computed: motor mount, arm bolts, standoffs")
 	if not bool(result["known"]):
 		return CrashImpact.phrase(result)
 	return with_tier(CrashImpact.phrase(result), _beam_tier("characteristic"))

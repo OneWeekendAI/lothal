@@ -27,6 +27,12 @@ extends RefCounted
 ## drone hovers, else air-reachable thrust:weight gained. An edit that adds serious warnings, makes a hovering drone
 ## unable to hover, or gains nothing is not offered.
 ##
+## GOALS (FRAME-100 D1, MissionGoals). The design's goals (`session.goals()`, or `opts.goals`) change three things and add no limit:
+## (1) after class tier, an edit that clears more of the warnings the goals name (counted, not weighted) ranks first;
+## (2) after the warning score, the goals' own measure (lighter / hover time / thrust:weight, relative change) ranks before the
+## default capability gain; (3) an edit that gains on a goal's measure past that measure's usual minimum is offered although the
+## default rule would not have offered it. It still may not add serious warnings. No goals: everything as before.
+##
 ## PAIRS. When NO single edit that may be offered clears a warning (the one opened, or on an unfocused ask the first such), the best COMBINATION OF TWO that does is offered, after the singles. Only for PAIR_TARGETS, the warnings with
 ## a cheap exact test, so "no single clears it" is checked on EVERY swap of every default category and every extra
 ## pack. A pair is a real Build of both edits, must clear the target outright, must come out ahead on the warning score
@@ -80,6 +86,8 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 		out["note"] = "This drone does not build yet; fit its missing parts first."
 		return out
 	var base := _measure(b0)
+	var goals := MissionGoals.normalise(opts.get("goals", session.goals()))
+	out["goals"] = goals
 	out["context"] = _context(session, b0)
 	out["base"] = base
 	var limit := int(opts.get("limit", LIMIT))
@@ -94,7 +102,7 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 	var skip_for := String(opts.get("warning", "")) if base_ids.values().any(func(w): return w["id"] == opts.get("warning", "") and w["id"] in PAIR_TARGETS) else ""
 	for cand in _candidates(session, catalog, focus):
 		total += 1
-		if not _stage_a(session, catalog, cand, base_quick, skip_for):
+		if not _stage_a(session, catalog, cand, base_quick, skip_for, goals):
 			built += 1 if cand.has("built") else 0
 			continue
 		built += 1
@@ -137,10 +145,10 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 		if not wire.is_empty():
 			chosen.push_front(wire)
 	for cand in chosen:
-		var item := _full_item(session, catalog, [cand], base, base_ids)
+		var item := _full_item(session, catalog, [cand], base, base_ids, goals)
 		checked += 1
 		seen[String(cand["id"])] = true
-		if not item.is_empty() and _offered(item):
+		if not item.is_empty() and _offered(item, goals):
 			items.append(item)
 	var pair := {}
 	var b0_has := PAIR_TARGETS.filter(func(t): return _margin(b0, t) < 0.0)
@@ -151,17 +159,17 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 			if items.any(func(it): return _clears(it, target)):
 				continue
 			if opened != "" and all == groups:
-				all = _all_groups(session, catalog, groups, base_quick, target)
+				all = _all_groups(session, catalog, groups, base_quick, target, goals)
 			# Every single that clears it, best first; those the warning check lets through are offered instead of a pair.
 			var singles := _clearing_singles(all, target, seen)
 			var single_found := false
 			for cand in singles.slice(0, SINGLE_CHECKS):
 				if checked >= FULL_MAX:
 					break
-				var item := _full_item(session, catalog, [cand], base, base_ids)
+				var item := _full_item(session, catalog, [cand], base, base_ids, goals)
 				checked += 1
 				seen[String(cand["id"])] = true
-				if not item.is_empty() and _offered(item) and _clears(item, target):
+				if not item.is_empty() and _offered(item, goals) and _clears(item, target):
 					items.append(item)
 					single_found = true
 					if opened == "":
@@ -175,9 +183,9 @@ static func suggest(session: DesignSession, catalog: PartsCatalog, opts: Diction
 			for edits in _pairs(session, catalog, all, target, b0_has, base_quick).slice(0, PAIR_CHECKS):
 				if checked >= FULL_MAX:
 					break
-				var item := _full_item(session, catalog, edits, base, base_ids)
+				var item := _full_item(session, catalog, edits, base, base_ids, goals)
 				checked += 1
-				if not item.is_empty() and _pair_offered(item, target) and (pair.is_empty() or _better(item, pair)):
+				if not item.is_empty() and _pair_offered(item, target, goals) and (pair.is_empty() or _better(item, pair)):
 					pair = item
 			if not pair.is_empty():
 				# The warning it is offered for is the one its line names.
@@ -217,7 +225,7 @@ static func item_for(session: DesignSession, catalog: PartsCatalog, id: String) 
 		edits.append(edit)
 	if edits.size() > 2 or (edits.size() == 2 and edits.any(func(e): return e["kind"] == "wire")):
 		return {}
-	return _full_item(session, catalog, edits, _measure(b0), _serious(b0))
+	return _full_item(session, catalog, edits, _measure(b0), _serious(b0), session.goals())
 
 
 ## One edit's id as a candidate, {} when malformed or not for this drone.
@@ -358,7 +366,7 @@ static func _replaced(session: DesignSession, edit: Dictionary) -> String:
 
 ## Builds the candidate and notes its gain and tier. False when it does not build or would ground a drone that hovers,
 ## or (with `target`) is a misfit that does not clear that warning: no use as a single, and never half of a pair.
-static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base_quick: Dictionary, target := "") -> bool:
+static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictionary, base_quick: Dictionary, target := "", goals: Array = []) -> bool:
 	var b := _trial(session, [cand]).build(catalog)
 	if b == null:
 		return false
@@ -370,16 +378,16 @@ static func _stage_a(session: DesignSession, catalog: PartsCatalog, cand: Dictio
 	if bool(base_quick["can_hover"]) and not bool(quick["can_hover"]):
 		return false
 	cand["build"] = b
-	cand["gain"] = _relative_gain(base_quick, quick)
+	cand["gain"] = _relative_gain(base_quick, quick) + _goal_stage_a(goals, base_quick, quick)
 	return true
 
 
 ## `groups` plus the default categories (and one more pack) it did not scan.
-static func _all_groups(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, base_quick: Dictionary, target: String) -> Dictionary:
+static func _all_groups(session: DesignSession, catalog: PartsCatalog, groups: Dictionary, base_quick: Dictionary, target: String, goals: Array = []) -> Dictionary:
 	var out := groups.duplicate()
 	for cand in _candidates(session, catalog, {"slots": DEFAULT_CATEGORIES.filter(func(c): return session.selection.has(c)), "add": true}):
 		var key := String(cand["group"])
-		if not groups.has(key) and _stage_a(session, catalog, cand, base_quick, target):
+		if not groups.has(key) and _stage_a(session, catalog, cand, base_quick, target, goals):
 			if not out.has(key):
 				out[key] = []
 			(out[key] as Array).append(cand)
@@ -412,8 +420,8 @@ static func _clears(item: Dictionary, id: String) -> bool:
 	return (item["clears"] as Array).any(of_id) and not (item["adds"] as Array).any(of_id)
 
 
-static func _pair_offered(item: Dictionary, target: String) -> bool:
-	if not _clears(item, target) or int(item["score"]["warnings"]) <= 0 or not _offered(item):
+static func _pair_offered(item: Dictionary, target: String, goals: Array = []) -> bool:
+	if not _clears(item, target) or int(item["score"]["warnings"]) <= 0 or not _offered(item, goals):
 		return false
 	if bool(item["before"]["can_hover"]) and not bool(item["after"]["can_hover"]):
 		return false
@@ -551,7 +559,16 @@ static func _weight(severity: int) -> int:
 ## Stage A figures: what is cheap (1-3 ms each) and moves with flight time. Hover time itself can cost 300 ms on a
 ## drone the prop tables extrapolate for, so only Stage B (the best few) pays for it.
 static func _quick(b: Build) -> Dictionary:
-	return {"rttw": b.reachable_thrust_to_weight(), "can_hover": b.can_hover(), "hover_a": b.hover_current_a(b.hover_throttle())}
+	return {"rttw": b.reachable_thrust_to_weight(), "can_hover": b.can_hover(), "hover_a": b.hover_current_a(b.hover_throttle()),
+		"auw_g": b.all_up_weight_g()}
+
+
+## Stage A's extra term for a goal that cares about mass: the relative fall in all-up weight (the other goals' measures,
+## thrust:weight and hover current, are already in `_relative_gain`).
+static func _goal_stage_a(goals: Array, base: Dictionary, now: Dictionary) -> float:
+	if not MissionGoals.measures(goals).has(MissionGoals.MEASURE_LIGHTER) or float(base["auw_g"]) <= 0.0:
+		return 0.0
+	return (float(base["auw_g"]) - float(now["auw_g"])) / float(base["auw_g"])
 
 
 ## Stage A ordering: relative gain in air-reachable thrust:weight plus relative fall in hover current (the energy
@@ -564,7 +581,7 @@ static func _relative_gain(base: Dictionary, now: Dictionary) -> float:
 
 
 ## `edits`: one candidate, or the two of a pair.
-static func _full_item(session: DesignSession, catalog: PartsCatalog, edits: Array, base: Dictionary, base_ids: Dictionary) -> Dictionary:
+static func _full_item(session: DesignSession, catalog: PartsCatalog, edits: Array, base: Dictionary, base_ids: Dictionary, goals: Array = []) -> Dictionary:
 	var cand: Dictionary = edits[0]
 	var trial := _trial(session, edits)
 	var b := trial.build(catalog)
@@ -575,12 +592,15 @@ static func _full_item(session: DesignSession, catalog: PartsCatalog, edits: Arr
 	var clears: Array = []
 	var adds: Array = []
 	var score_w := 0
+	var goal_w := 0
 	for k in base_ids:
 		if not ids.has(k):
+			goal_w += int(MissionGoals.relevant(String(base_ids[k]["id"]), goals))
 			clears.append({"id": base_ids[k]["id"], "short": base_ids[k]["short"], "severity": base_ids[k]["severity"]})
 			score_w += _weight(int(base_ids[k]["severity"]))
 	for k in ids:
 		if not base_ids.has(k):
+			goal_w -= int(MissionGoals.relevant(String(ids[k]["id"]), goals))
 			adds.append({"id": ids[k]["id"], "short": ids[k]["short"], "severity": ids[k]["severity"]})
 			score_w -= _weight(int(ids[k]["severity"]))
 	var hovers := bool(base["can_hover"])
@@ -602,7 +622,8 @@ static func _full_item(session: DesignSession, catalog: PartsCatalog, edits: Arr
 	var item := {"id": id, "rank": 0, "kind": "pair" if edits.size() > 1 else cand["kind"], "edits": plain,
 		"slot": cand["slot"], "category": cand["category"], "part_id": cand["part_id"], "replaced": plain[0]["replaced"],
 		"tier": tier, "class_note": class_note,
-		"score": {"warnings": score_w, "capability": capability},
+		"score": {"warnings": score_w, "capability": capability, "goal_warnings": goal_w,
+			"goal_gain": MissionGoals.gain_score(goals, base, after), "goal_offer": MissionGoals.worth_offering(goals, base, after)},
 		"before": base, "after": after, "delta": _delta(base, after),
 		"clears": clears, "adds": adds,
 		"after_selection": trial.selection.duplicate(true), "after_harness": trial.harness_overrides.duplicate(true), "mass_g": mass}
@@ -625,11 +646,14 @@ static func _delta(base: Dictionary, after: Dictionary) -> Dictionary:
 		"hover_throttle": float(after["hover_throttle"]) - float(base["hover_throttle"])}
 
 
-static func _offered(item: Dictionary) -> bool:
+static func _offered(item: Dictionary, goals: Array = []) -> bool:
 	var s: Dictionary = item["score"]
 	if int(s["warnings"]) < 0:
 		return false
 	if int(s["warnings"]) > 0:
+		return true
+	# A gain on what the design is for is worth offering at its own measure's minimum; it still may not add a serious warning (above).
+	if not goals.is_empty() and bool(s.get("goal_offer", false)):
 		return true
 	var hovers := bool(item["before"]["can_hover"])
 	return float(s["capability"]) > (MIN_HOVER_GAIN_MIN if hovers else MIN_TWR_GAIN)
@@ -638,10 +662,18 @@ static func _offered(item: Dictionary) -> bool:
 static func _better(a: Dictionary, c: Dictionary) -> bool:
 	if int(a["tier"]) != int(c["tier"]):
 		return int(a["tier"]) < int(c["tier"])
+	var ag := int(a["score"].get("goal_warnings", 0))
+	var cg := int(c["score"].get("goal_warnings", 0))
+	if ag != cg:
+		return ag > cg
 	var aw := int(a["score"]["warnings"])
 	var cw := int(c["score"]["warnings"])
 	if aw != cw:
 		return aw > cw
+	var agg := float(a["score"].get("goal_gain", 0.0))
+	var cgg := float(c["score"].get("goal_gain", 0.0))
+	if not is_equal_approx(agg, cgg):
+		return agg > cgg
 	var ac := float(a["score"]["capability"])
 	var cc := float(c["score"]["capability"])
 	if not is_equal_approx(ac, cc):

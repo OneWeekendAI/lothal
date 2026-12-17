@@ -461,9 +461,10 @@ func adopt_frame_document(frame_dict: Dictionary, push_undo := true) -> bool:
 
 ## Puts a saved selection and frame document ({} = leave the document as drawn) into this session
 ## and clears the history. DesignFile has already checked both; this does not.
-func restore_state(p_selection: Dictionary, frame_dict: Dictionary, p_harness := {}, p_tweaks := {}, p_config := {}, p_printing := {}, p_records := [], p_payload := {}) -> void:
+func restore_state(p_selection: Dictionary, frame_dict: Dictionary, p_harness := {}, p_tweaks := {}, p_config := {}, p_printing := {}, p_records := [], p_payload := {}, p_goals := []) -> void:
 	selection = p_selection.duplicate(true)
 	_project.payload = (p_payload as Dictionary).duplicate(true)
+	_project.mission = _mission_of(p_goals)
 	_project.config = (p_config as Dictionary).duplicate(true)
 	_project.printing = (p_printing as Dictionary).duplicate(true)
 	_project.print_records = (p_records as Array).duplicate(true)
@@ -510,6 +511,29 @@ func set_payload(p_payload: Dictionary, push_undo := true) -> bool:
 	_project.payload = p_payload.duplicate(true)
 	_changed()
 	return true
+
+
+## What this design is for (MissionGoals ids, in the table's order), `[]` for none. Goals order the warnings and steer the suggestions
+## (MissionGoals); they change no physics.
+func goals() -> Array:
+	return MissionGoals.normalise(_project.mission.get("goals", []))
+
+
+## Sets the goals as one undo step (unknown ids dropped). False when nothing changes.
+func set_goals(p_goals: Array, push_undo := true) -> bool:
+	var next := _mission_of(p_goals)
+	if next == _project.mission:
+		return false
+	if push_undo:
+		_push_undo()
+	_project.mission = next
+	_changed()
+	return true
+
+
+static func _mission_of(p_goals: Variant) -> Dictionary:
+	var clean := MissionGoals.normalise(p_goals)
+	return {} if clean.is_empty() else {"goals": clean}
 
 
 ## The printing decisions of this design (clearance, mounts, the kept findings: `Project.printing`, sparse)
@@ -569,7 +593,7 @@ func set_tweaks(p_tweaks: AssemblyTweaks, push_undo := true) -> bool:
 
 
 func _snapshot() -> Dictionary:
-	return {"payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
+	return {"mission": _project.mission.duplicate(true), "payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
 		"selection": selection.duplicate(true),
 		"document": _frame_doc.to_dictionary() if _frame_doc != null else {}, "baseline": _frame_baseline.duplicate(true)}
 
@@ -580,6 +604,7 @@ func _restore(entry: Dictionary) -> void:
 	_project.config = (entry.get("config", {}) as Dictionary).duplicate(true)
 	_project.printing = (entry.get("printing", {}) as Dictionary).duplicate(true)
 	_project.payload = (entry.get("payload", {}) as Dictionary).duplicate(true)
+	_project.mission = (entry.get("mission", {}) as Dictionary).duplicate(true)
 	tweaks = AssemblyTweaks.from_dict(entry.get("tweaks", {}))
 	var doc: Dictionary = entry["document"]
 	_frame_doc = AirframeDocument.from_dictionary(doc) if not doc.is_empty() else null

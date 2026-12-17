@@ -41,9 +41,15 @@ static func describe(session: DesignSession, catalog: PartsCatalog, build_name: 
 	var text := "%s  |  %s (%s)  |  %s  |  %.0f g  |  from %s" % [
 		shown_name, class_name_, session.drone_class, " / ".join(PackedStringArray(KEY_PARTS.map(
 			func(c: String) -> String: return String(parts[c]["id"])))), auw, source]
-	return {"ok": true, "reason": "", "name": shown_name, "class_id": session.drone_class, "class_name": class_name_,
+	var goals := session.goals()
+	var goals_text := MissionGoals.text(goals)
+	var chip := "%s  ·  %s  ·  %.0f g" % [shown_name, class_name_, auw]
+	if goals_text != "":
+		chip += "  ·  Goal: %s" % goals_text
+		text += "  |  goals: %s" % goals_text
+	return {"ok": true, "reason": "", "goals": goals, "goals_text": goals_text, "name": shown_name, "class_id": session.drone_class, "class_name": class_name_,
 		"parts": parts, "auw_g": auw, "source": source, "edited": edited, "origin": origin,
-		"chip": "%s  ·  %s  ·  %.0f g" % [shown_name, class_name_, auw], "lines": lines, "text": text}
+		"chip": chip, "lines": lines, "text": text}
 
 
 ## Whether the design differs from its class's own starting build: any part, or a frame edit.
