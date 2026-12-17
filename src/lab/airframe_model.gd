@@ -62,6 +62,8 @@ var stack_pattern := Build.STACK_MOUNT_PATTERN
 ## carries none of the four and the empty frame IS the picture. Parented onto the frame like the
 ## pack and the stack, so a frame rebuild — which frees the pads — takes them with it.
 var component_meshes: Dictionary = {}
+## The fitted camera's catalogue entry ({} when none), kept so the obstruction warning can read a PUBLISHED lens (FRAME-100 B3).
+var camera_part: Dictionary = {}
 ## Arm length of the build currently drawn, kept so clearance can be reported against the
 ## geometry actually on screen rather than against whatever Build was asked about last.
 var arm_m := 0.0
@@ -199,6 +201,7 @@ func rebuild(build: Build, tweaks: AssemblyTweaks = null, document: AirframeDocu
 	# A category absent from build.components draws nothing, and that is all. Not fitted is a real
 	# build rather than an incomplete one.
 	component_meshes.clear()
+	camera_part = build.components.get("camera", {})
 	for category in Build.OPTIONAL_COMPONENTS:
 		if not build.components.has(category):
 			continue
@@ -733,7 +736,20 @@ func camera_view_warnings() -> Array[BuildWarning]:
 	if worse.size() > 1:
 		message += " %d other fitted part%s the same." % [
 			worse.size() - 1, " does" if worse.size() == 2 else "s do"]
-	message += " No lens angle is published for any camera in the catalog, so this is geometry rather than a verdict."
+	# FRAME-100 B3: a PUBLISHED lens (estimated == false: today only the Sentera 6X, Freefly docs, 47 deg horizontal) is used;
+	# an estimated one is never quoted as a field of view. A radial angle <= hfov/2 is inside the horizontal field for certain;
+	# the vertical field is not published, so nothing is said about it.
+	var view_width := CameraLensNote.published_view_width_deg(camera_part)
+	var published := view_width > 0.0
+	var inside_published := false
+	if published:
+		var half_h := view_width * 0.5
+		inside_published = float(closest["deg"]) <= half_h
+		message += " This camera's published horizontal field of view is %.0f° (±%.1f° of centre); %s The vertical field is not published." % [
+			view_width, half_h,
+			"that part is inside it horizontally." if inside_published else "that part is farther off centre than that, so it may be outside the picture."]
+	else:
+		message += " No lens angle is published for this camera, so this is geometry rather than a verdict."
 
 	# LIMITING, not characteristic: the builder's ruling was "amber if relevant", and this check only
 	# speaks when a fitted part is further into the picture than the airframe itself — relevant by
@@ -744,6 +760,8 @@ func camera_view_warnings() -> Array[BuildWarning]:
 		"closest_deg": closest["deg"],
 		"frame_deg": frame_deg,
 		"worse_count": worse.size(),
+		"lens_published": published,
+		"inside_published_hfov": inside_published,
 		"off_axis_deg": report,
 	}))
 	return out

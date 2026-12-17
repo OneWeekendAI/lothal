@@ -12,6 +12,10 @@
     }
   ],
   "not_sourced": {
+    "hw_fc_grommets": {
+      "name": "FC / stack soft-mount grommets",
+      "reason": "no listing opened gives their mass, Shore A durometer or dimensions. Opened 2026-12-18: FPVElite 'Soft Mount FC Rubber Grommet Damper Kit (6 Pcs.)' at pyrodrone.com/products/soft-mount-fc-grommet-kit-6-pcs (3 mm inner diameter; its Inside/Outside Diameter and Height fields are blank) and NewBeeDrone 'M3 Grommet for Flight Controller Vibration Dampeners (5 Pack)' at racedayquads.com/products/newbeedrone-m3-grommet-for-flight-controller-vibration-dampeners-5-pack (silicone, M3; no mass or hardness). So no grommet part is added to the catalogue; motor soft-mount pads already are parts (data/parts/mounts.json)."
+    },
     "hw_stack": {
       "name": "Stack standoffs and screws",
       "reason": "no stack listing gives standoff count, length or screw set, so per-piece figures cannot be turned into a line. Per-piece masses found for reference only: HQProp M3 hex 30 mm 1.25 g (myfpvstore.com/870b), SpeedyFPV M3x25 aluminium 0.9 g and M3x35 1.45 g (speedyfpv.com search listings), ZBROY 23 mm 1.8 g (getfpv.com); from search snippets, accessed 2026-12-16, not opened"
