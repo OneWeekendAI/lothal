@@ -3919,6 +3919,7 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# wrong. Its own file because the bounds each need a paragraph of justification and this
 	# function is already long — see FramePlausibility for every number in it.
 	out.append_array(FramePlausibility.warnings_for(self))
+	out.append_array(CarbonContact.warnings_for(self))
 
 	# And the same for the motor, which needs its own file for a reason the frame's does not: a
 	# frame's surprising numbers are visible on screen, and a motor's are not. A thrust figure

@@ -111,6 +111,7 @@ const TABLE := {
 	&"pad_too_soft": {"tag": "Pad too soft", "num": "%d Hz", "of": "f_n_hz", "readout": ""},
 	&"mount_attachment": {"tag": "Nothing to mount to", "readout": ""},
 	&"component_in_prop_disc": {"tag": "Part in prop disc", "readout": ""},
+	&"carbon_contact": {"tag": "Bare pads on carbon", "readout": ""},
 	&"pack_in_prop_disc": {"tag": "Pack in prop disc", "readout": ""},
 	&"component_larger_than_plate": {"tag": "Part over plate", "readout": ""},
 	&"pack_wider_than_plate": {"tag": "Pack wider than plate", "readout": ""},

@@ -95,6 +95,7 @@ const TABLE := {
 	&"mount_overhang": [LAYOUT, "a part overhangs its mount"],
 	&"mount_pattern_unknown": [LAYOUT, "mount pattern unknown"],
 	&"component_in_prop_disc": [LAYOUT, "a part is in a prop disc"],
+	&"carbon_contact": [LAYOUT, "bare electronics on carbon"],
 	&"pack_in_prop_disc": [LAYOUT, "pack is in a prop disc"],
 	&"component_larger_than_plate": [LAYOUT, "a part is larger than the plate"],
 	&"components_overlap": [LAYOUT, "two parts overlap"],
