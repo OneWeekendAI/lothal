@@ -34,9 +34,9 @@ extends RefCounted
 ##
 ## Compared by the TIP load at which each part reaches its limit, only for parts whose strength is a sourced material figure:
 ##   - arm root: ArmStrength.capacity (bending, sigma_u b t^2 / 6(L - s) at the weakest station);
-##   - motor mount: the plate bearing at the motor screws, F = sigma_u * d * t * n (the screws' own diameter d and count n from the
-##     frame document, the plate's thickness t), comparing bearing stress with the material's quoted TENSILE strength because no
-##     bearing strength is sourced (ArmBeam.strength_report does the same). The screws are taken to share the load equally.
+##   - motor mount (plate at the motor screws): NOT COMPUTED. Bearing at the screws needs a BEARING strength for the plate, and none is
+##     sourced (materials.json holds tensile figures only). Using the tensile strength in its place gave a number (36 000 N for the
+##     reference) that read as a result and was not one, so it was removed and no figure for the mount is shown;
 ##   - plate around the arm-to-body bolts: NOT COMPUTED, the catalogue and the generated documents carry no arm-to-body bolt holes;
 ##   - standoffs: NOT COMPUTED, the aluminium's strength is sourced (materials.json) but how an arm impact loads them depends on
 ##     the clamp geometry, which is not modelled.
@@ -53,6 +53,8 @@ const STANDARD_GRAVITY := 9.80665
 
 const TIER := "characteristic (strength is a characteristic figure; the load case is an assumed bracket)"
 
+const MOTOR_MOUNT := "motor mount (plate at the motor screws)"
+const NOT_COMPUTED_MOUNT := "not computed: no bearing strength is sourced for the plate (only tensile figures are), so no load is quoted"
 const NOT_COMPUTED_ARM_BOLTS := "not computed: the frame data holds no arm-to-body bolt holes"
 const NOT_COMPUTED_STANDOFFS := "not computed: how an arm impact loads the standoffs depends on the clamp geometry, which is not modelled"
 
@@ -134,51 +136,19 @@ static func for_build(build: Build) -> Dictionary:
 
 ## Parts in order of the tip load that brings them to their limit, weakest first, then the parts that are not computed.
 ## `{part, computed, tip_load_n, note}`.
-static func failure_order(document: AirframeDocument, beam: ArmBeam, capacity: Dictionary, materials: FrameMaterials) -> Array:
+static func failure_order(_document: AirframeDocument, beam: ArmBeam, capacity: Dictionary, _materials: FrameMaterials) -> Array:
 	var computed: Array = []
 	if beam != null and bool(capacity.get("known", false)):
 		computed.append({"part": "arm root", "computed": true, "tip_load_n": float(capacity["break_load_n"]),
 			"note": "bending at the weakest section, material strength from materials.json"})
-		var mount := _motor_mount_load(document, beam, materials)
-		if mount > 0.0:
-			computed.append({"part": "motor mount (plate at the motor screws)", "computed": true, "tip_load_n": mount,
-				"note": "bearing at the screws against the plate's tensile strength (no bearing strength is sourced)"})
 	computed.sort_custom(func(a, b): return float(a["tip_load_n"]) < float(b["tip_load_n"]))
 	var out: Array = computed.duplicate()
 	if beam == null or not bool(capacity.get("known", false)):
 		out.append({"part": "arm root", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
-		out.append({"part": "motor mount (plate at the motor screws)", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
-	elif _motor_mount_load(document, beam, materials) <= 0.0:
-		out.append({"part": "motor mount (plate at the motor screws)", "computed": false, "tip_load_n": 0.0,
-			"note": "not computed: the frame document has no motor screws at the arm tip"})
+	out.append({"part": MOTOR_MOUNT, "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_MOUNT})
 	out.append({"part": "plate around the arm bolts", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_ARM_BOLTS})
 	out.append({"part": "standoffs", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_STANDOFFS})
 	return out
-
-
-## Tip load, N, at which the arm plate's bearing at the motor screws reaches the plate's strength: sigma * d * t * n. 0 when the
-## document has no screws at the arm tip.
-static func _motor_mount_load(document: AirframeDocument, beam: ArmBeam, materials: FrameMaterials) -> float:
-	var strength_pa := materials.strength_mpa(beam.material_id) * 1.0e6
-	if strength_pa <= 0.0:
-		return 0.0
-	for plate in document.plates:
-		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM or not plate.has("tip_point"):
-			continue
-		var tip := AirframeDocument.point_of(plate["tip_point"])
-		var count := 0
-		var diameter_mm := 0.0
-		for item in document.hardware:
-			if str(item.get("kind", "")) != "screw" or not item.has("position_mm"):
-				continue
-			var at := AirframeDocument.point_of(item["position_mm"])
-			if at.distance_to(tip) < 1.0:
-				count += 1
-				diameter_mm = float(item.get("thread_d_mm", 0.0))
-		if count == 0 or diameter_mm <= 0.0:
-			return 0.0
-		return strength_pa * diameter_mm / 1000.0 * AirframeDocument.plate_thickness_mm(plate) / 1000.0 * float(count)
-	return 0.0
 
 
 ## "arm root" / "motor mount (...)": the first COMPUTED part, or "not computed".

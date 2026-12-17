@@ -3,7 +3,7 @@ extends RefCounted
 ## FRAME-100 C1/C2: crash speed that breaks an arm, the failure order, and replaceable arms. Fails without the fix when:
 ##   - the energy law is wrong (the hand case below: F = 272.7 N, k = 19 722 N/m, 0.5 kg -> 2.75 m/s, 0.385 m);
 ##   - the mass is ignored (a doubled mass must lower the break speed by sqrt 2);
-##   - the failure order ignores the motor-mount figure (a weakened mount must be named first);
+##   - the motor mount is given a figure again (a tensile strength used as a bearing strength: 36 000 N for the reference);
 ##   - unibody is not read from the layout (equal arm and plate thickness must say "not replaceable").
 
 static func _near(a: float, b: float, rel: float) -> bool:
@@ -59,22 +59,23 @@ static func run() -> Array:
 		names.append(str(e["part"]))
 	var arm_bolts_not_computed := false
 	var standoffs_not_computed := false
+	var mount_not_computed := false
+	var any_mount_figure := false
 	for e in order:
 		if e["part"] == "plate around the arm bolts" and not bool(e["computed"]) and str(e["note"]).begins_with("not computed"):
 			arm_bolts_not_computed = true
 		if e["part"] == "standoffs" and not bool(e["computed"]) and str(e["note"]).begins_with("not computed"):
 			standoffs_not_computed = true
-	r.append(TestResult.new("f100 c1: the reference breaks at the arm root first; the motor mount is 36 000 N (600 MPa x 3 mm x 5 mm x 4 screws); arm bolts and standoffs are listed not computed",
-		res["breaks_first"] == "arm root" and order.size() == 4 and _near(float(order[1]["tip_load_n"]), 36000.0, 1.0e-6) \
+		if str(e["part"]).begins_with("motor mount"):
+			mount_not_computed = not bool(e["computed"]) and str(e["note"]).begins_with("not computed") and float(e["tip_load_n"]) == 0.0
+			any_mount_figure = bool(e["computed"]) or float(e["tip_load_n"]) != 0.0
+	r.append(TestResult.new("f100 c1: the reference breaks at the arm root first; the motor mount, arm bolts and standoffs are listed not computed (no bearing strength is sourced, so no mount figure such as 36 000 N appears)",
+		res["breaks_first"] == "arm root" and order.size() == 4 and mount_not_computed and not any_mount_figure \
 		and arm_bolts_not_computed and standoffs_not_computed, str(names)))
-	var doc := AirframeDocument.from_catalog_frame(catalog.get_part("frame_5in_freestyle"))
-	for item in doc.hardware:
-		if str(item.get("kind", "")) == "screw" and float(item.get("z_mm", -1.0)) == 5.0:
-			item["thread_d_mm"] = 0.01
-	var weak_mount := CrashImpact.for_document(doc, materials, 0.5, 0.04)
-	r.append(TestResult.new("f100 c1: a mount weaker than the arm root is named first (the order uses the mount figure)",
-		str(weak_mount["breaks_first"]).begins_with("motor mount"), str(weak_mount["breaks_first"])))
-
+	# The fixed-up number must not leak into the page text either (it was the tensile strength standing in for a bearing strength).
+	var shown_text := JSON.stringify(order)
+	r.append(TestResult.new("f100 c1: no '36000' or '36 000' appears anywhere in the failure order",
+		not shown_text.contains("36000") and not shown_text.contains("36 000"), shown_text))
 	# --- C2 replaceable arms.
 	var sep := CrashImpact.replaceability(AirframeDocument.from_catalog_frame(catalog.get_part("frame_5in_freestyle")))
 	r.append(TestResult.new("f100 c2: a frame with 5 mm arms over 2.5 mm plates has separate, replaceable arms",
