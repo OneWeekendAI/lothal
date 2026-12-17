@@ -169,7 +169,8 @@ const BLADE_PASS_EQUIVALENT_KG := 0.00003
 ## Physically it stands for the airframe's compliance and the modal shape that maps a tip force
 ## onto rotation at the stack — which is exactly the quantity no data exists for, so rather than
 ## pretend to derive it, it is set by choosing an OUTCOME: a decently balanced reference build
-## should read about half a degree per second at hover, which is roughly what a clean 5" quad's
+## should read about half a degree per second at hover (THIS FILE'S OWN STATED TARGET; tests/test_b5_damage_shake.gd's
+## clean-shake floor of 0.5 deg/s is that target and nothing more), which is roughly what a clean 5" quad's
 ## blackbox trace shows.
 ##
 ## That is circular and it is stated as circular. What it is NOT is arbitrary in its consequences:
@@ -245,16 +246,17 @@ var soft_mount_spec: Dictionary = {}
 ## own share is added inside `mount_hz()` from `SoftMount.compute` so there is one place the
 ## m_supported term is assembled.
 var tip_load_kg := REFERENCE_TIP_MASS_KG
-var resonance_hz := REFERENCE_RESONANCE_HZ
+## 0 = not computed (modal gain exactly 1). Only `for_build` sets it, from the arm's section; a model with no build has no mode.
+var resonance_hz := 0.0
 ## False when the arm is longer than FramePlausibility.ARM_MAX_MM (400 mm): the scaling law above is anchored on a 110 mm plate
 ## arm and has been checked no further than that edge, so a heavy tube arm (600 mm, 1 kg tip) would give a "2.8 Hz" that is an
 ## extrapolation, not a model. `resonance_hz` is still carried (the sim's modal gain reads a number), but nothing that SHOWS a
 ## frequency may show it while this is false: it says "outside model range" instead.
 var in_model_range := true
 ## FRAME-100 A2: whether `resonance_hz` was computed from the arm's section, and when not, why (builder's words). A model made
-## by `for_build` is never "computed" by the 180 Hz anchor; `new()` without a build still carries it (benches sweeping raw numbers).
+## by `for_build` is never "computed" by the 180 Hz anchor; `new()` without a build is "not computed" (resonance_hz 0).
 var mode_computed := false
-var mode_reason := ""
+var mode_reason := "no build, so no frame mode is computed"
 ## FrameMode.for_frame's whole answer for a plate arm (stiffness, breaking load, tier), {} for a tube arm.
 var mode_numbers: Dictionary = {}
 ## Set only when the mode came from a tube arm's beam (TubeBeam): its tier (weakest input) and whether the bolted-root guess was used.

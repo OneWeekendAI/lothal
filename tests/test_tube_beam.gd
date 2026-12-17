@@ -28,8 +28,8 @@ static func _arm_kg() -> float:
 	return 1500.0 * PI / 4.0 * (900.0 - 729.0) * 1.0e-6 * L
 
 
-static func _hz(flex: float, m_eff: float, guess: bool) -> float:
-	var k := 1.0 / flex * (0.85 if guess else 1.0)
+static func _hz(flex: float, m_eff: float, _guess: bool) -> float:
+	var k := 1.0 / flex * 1.0  # FRAME-100 batch A: the assumed root fixity is the ideal clamp, 1.0 (the unsourced 0.85 was removed); `guess` still marks the tier
 	return sqrt(k / m_eff) / TAU
 
 
@@ -50,9 +50,9 @@ static func _bending(r: Array) -> void:
 	var mats := FrameMaterials.load_default()
 	var flex0 := L * L * L / (3.0 * E_PA * _i())
 	var m_base := TIP_KG + 33.0 / 140.0 * _arm_kg()
-	# 1. No joints declared: compliance is unknown, so today's 0.85 root-fixity guess applies and the tier is CHARACTERISTIC.
+	# 1. No joints declared: compliance is unknown, so the assumed ideal-clamp root (fixity 1.0) applies and the tier is CHARACTERISTIC.
 	var a := TubeBeam.analyse(_model(), mats, TIP_KG)
-	r.append(TestResult.new("tube beam: no joint compliance falls back to the 0.85 root-fixity guess, tier characteristic",
+	r.append(TestResult.new("tube beam: no joint compliance falls back to the assumed ideal-clamp root, tier characteristic",
 		a["tier"] == "characteristic" and bool(a["root_fixity_guess"]) and _near(float(a["resonance_hz"]), _hz(flex0, m_base, true), 1.0e-6),
 		"%s Hz vs %s tier %s" % [a["resonance_hz"], _hz(flex0, m_base, true), a["tier"]]))
 	# 2. A root joint with compliance 0 and nothing else is KNOWN and exactly stiff: no guess, f = hand value, tier yours.

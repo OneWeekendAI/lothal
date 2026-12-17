@@ -11,7 +11,8 @@
 
 use godot::prelude::*;
 
-const ROOT_FIXITY_BOLTED: f64 = 0.85;
+// 1.0 = the textbook ideal clamp (root neither moves nor rotates). The earlier 0.85 had no source and was removed (FRAME-100 batch A).
+const ROOT_FIXITY_BOLTED: f64 = 1.0;
 const ROOT_FIXITY_UNIBODY: f64 = 1.0;
 const CHARACTERISTIC_SHEAR_FRACTION: f64 = 0.065;
 const RAYLEIGH_MASS_FRACTION: f64 = 33.0 / 140.0;

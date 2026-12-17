@@ -29,14 +29,14 @@ static func run() -> Array:
 
 	# --- hand-derived, from the published figures, not from ArmBeam ---------------------------
 	# Section 12 x 5 mm, arm 110 mm, carbon 3K twill E = 70 GPa, rho = 1525 (materials.json);
-	# I = b t^3 / 12; k = 3 E I / L^3, times the declared bolted-root 0.85; Rayleigh effective mass
+	# I = b t^3 / 12; k = 3 E I / L^3, times the root fixity (1.0, the ideal clamp, since FRAME-100 batch A removed the unsourced 0.85); Rayleigh effective mass
 	# m_tip + (33/140) m_arm; f = sqrt(k / m) / 2 pi.
 	var specs: Dictionary = frame["specs"]
 	var b: float = float(specs["arm_width_mm"]) / 1000.0
 	var t: float = float(specs["arm_thickness_mm"]) / 1000.0
 	var l: float = float(specs["arm_mm"]) / 1000.0
 	var inertia := b * pow(t, 3.0) / 12.0
-	var k := 3.0 * 70.0e9 * inertia / pow(l, 3.0) * 0.85
+	var k := 3.0 * 70.0e9 * inertia / pow(l, 3.0) * 1.0
 	var m_arm := l * b * t * 1525.0
 	var m_tip := (float(motor["mass_g"]) + float(prop["mass_g"])) / 1000.0
 	var by_hand := sqrt(k / (m_tip + 33.0 / 140.0 * m_arm)) / TAU
@@ -45,7 +45,7 @@ static func run() -> Array:
 	out.append(TestResult.new("frame mode: reference 5\" arm computes", bool(mode["computed"]), str(mode)))
 	out.append(TestResult.new("frame mode: matches the hand-derived Rayleigh frequency (%.2f Hz)" % by_hand,
 		absf(float(mode["hz"]) - by_hand) < 1.0e-6 * by_hand, "got %.4f" % float(mode["hz"])))
-	out.append(TestResult.new("frame mode: arm stiffness is the hand-derived 3EI/L^3 x 0.85",
+	out.append(TestResult.new("frame mode: arm stiffness is the hand-derived 3EI/L^3 x root fixity",
 		absf(float(mode["k_tip_n_per_m"]) - k) < 1.0e-6 * k, "got %.2f want %.2f" % [float(mode["k_tip_n_per_m"]), k]))
 
 	# --- 180 Hz is gone from the sim path -------------------------------------------------------

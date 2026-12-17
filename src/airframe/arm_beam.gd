@@ -54,24 +54,17 @@ extends RefCounted
 # The one free constant
 # ---------------------------------------------------------------------------
 
-## ROOT FIXITY — THE ONE DECLARED FREE CONSTANT IN THIS FILE, AND IT IS A GUESS (§5.4).
+## ROOT FIXITY — AN ASSUMPTION, NOT A MEASUREMENT (§5.4).
 ##
 ## Everything above assumes the textbook cantilever: the arm's root does not move and does not
-## rotate. A unibody plate — arms cut from the same sheet as the centre section — is close enough to
-## that to call it 1.0 by definition, and 1.0 is not a fitted number, it is the statement that the
-## textbook case IS the unibody case.
-##
-## A bolted arm is not. Two bolts through a carbon plate with finite preload let the root rotate a
-## little under load, and a root that rotates is a softer spring than one that does not. 0.85 is a
-## GUESS. What can be said for it: LTHL-49 priced root fixity at +/-10% on the resonance, and since
-## f goes as sqrt(k), a 15% softening is about 8% on the frequency — the same order, from the other
-## end. What cannot be said for it: nothing has been measured. No test rig, no log, no datasheet.
-##
-## It is deliberately ONE constant and not thirteen. Modelling the joint properly — bolt count,
-## spacing, preload, plate-on-plate contact stiffness — would be a dozen numbers of which we could
-## source zero, and §5.4 says in as many words to resist exactly that. One honest guess beats
-## thirteen tuned ones, and this one is applied in exactly one place: k_tip_n_per_m().
-const ROOT_FIXITY_BOLTED := 0.85
+## rotate (the ideal clamp, the standard boundary condition of Euler-Bernoulli cantilever theory).
+## A unibody plate is that case by definition. A bolted arm is, in reality, a little softer, because
+## the bolts let the root rotate. FRAME-100 batch A: the earlier 0.85 for that softening had no
+## source (no datasheet, test rig or log gives an effective fixity for a bolted carbon plate) and
+## was removed. The factor is now 1.0 for bolted arms too, and the UI says the root is assumed
+## ideally clamped. The real bolted arm is softer, so the computed mode is an UPPER bound.
+## Kept as a named constant so a sourced value can drop in at one place.
+const ROOT_FIXITY_BOLTED := 1.0
 ## ROOT_FIXITY_UNIBODY now lives in rust/src/frame_law.rs.
 
 ## In-plane shear modulus for a carbon plate, as a fraction of its quoted Young's modulus.

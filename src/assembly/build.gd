@@ -4125,7 +4125,7 @@ func _vibration_character() -> Array[BuildWarning]:
 	var tube_note := ""
 	if model.tube_tier != "":
 		tube_note = " Computed from the tube section%s; tier %s." % [
-			" with today's bolted-root fixity guess where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
+			" assuming an ideally clamped root where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
 	out.append(BuildWarning.characteristic(&"frame_resonance",
 		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s" % [
 			frame["name"], model.resonance_hz, where, tube_note],

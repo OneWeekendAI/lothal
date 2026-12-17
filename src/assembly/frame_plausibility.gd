@@ -16,6 +16,8 @@ extends RefCounted
 ## moved to fit the data it is measuring is not a bound. Each cites something real.
 ##
 ## ARM_MIN_MM / ARM_MAX_MM — 25 mm and 400 mm.
+##   NOT SOURCED (FRAME-100 batch A): both edges are Lothal's own, drawn from this catalogue (32 mm to 215 mm), not from a
+##   published limit. The claim below that a single 400 mm arm 'is not stiff enough' has no source; the warning text no longer says it.
 ##   The bottom is set by the smallest thing anyone sells. A 65 mm whoop — the smallest class in
 ##   production, and the smallest frame in this catalog — is 32 mm centre-to-motor. At 25 mm the
 ##   arm is shorter than a 1103 motor is wide, so the "arms" are no longer arms; the motors are
@@ -178,7 +180,7 @@ static func _bounds(build: Build) -> Array[BuildWarning]:
 	if arm_mm < ARM_MIN_MM or (arm_mm > ARM_MAX_MM and not has_tube_result):
 		var where := "shorter than the %.0f mm arms of the smallest whoop anyone sells" % ARM_MIN_MM \
 			if arm_mm < ARM_MIN_MM \
-			else "longer than the %.0f mm at which a single carbon arm stops holding a motor still, which is why aircraft that size are built as X8s and hexes" % ARM_MAX_MM
+			else "longer than the %.0f mm edge of what this catalogue covers (an edge Lothal chose, not a published limit)" % ARM_MAX_MM
 		out.append(BuildWarning.characteristic(&"implausible_arm",
 			"%.0f mm centre-to-motor is %s. Lothal flies it as the %d-motor aircraft this frame describes, with the arm length you gave — check the number is centre-to-MOTOR and not motor-to-motor." % [
 				arm_mm, where, build.motor_count()],

@@ -77,7 +77,7 @@ static func _mass(id: String) -> Array:
 static func _mode(id: String, motors: float) -> Array:
 	var b := _session(id).build(PartsCatalog.load_default())
 	var i_m4 := PI / 64.0 * (pow(0.030, 4) - pow(0.027, 4))
-	var k := 0.85 * 3.0 * 117.2e9 * i_m4 / pow(0.6, 3)
+	var k := 1.0 * 3.0 * 117.2e9 * i_m4 / pow(0.6, 3)
 	var tip := motors * (float(b.motor["mass_g"]) + float(b.propeller["mass_g"])) / 1000.0
 	var arm := PI / 4.0 * (0.030 * 0.030 - 0.027 * 0.027) * 0.6 * 1520.0
 	var u := 0.175 / 0.6

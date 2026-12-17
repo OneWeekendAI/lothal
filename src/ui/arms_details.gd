@@ -231,8 +231,8 @@ func row_text(key: String) -> String:
 				return no_beam_reason()
 			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. It scales
 			# every resonance on this tab, so it is shown rather than buried: a reader who disagrees
-			# with 0.85 can scale the mode row themselves.
-			return with_tier("%.2f" % beam.root_fixity(), "a declared guess, §5.4")
+			# with it can scale the mode row themselves. 1.0 is the textbook ideal clamp; a real bolted root is softer, so the mode is an upper bound.
+			return with_tier("%.2f" % beam.root_fixity(), "assumption: root treated as an ideal clamp, real bolted roots are softer")
 
 		"stress_root":
 			var beam := arm_beam()

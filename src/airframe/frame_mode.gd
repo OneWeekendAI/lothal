@@ -20,8 +20,8 @@ extends RefCounted
 ##
 ## The arm is taken as UNIFORM at its published root width. The taper (tip width) is not published,
 ## so it is not invented; a uniform arm is at least as stiff as the tapered one, so the figure is an
-## UPPER bound on the real mode for that width. The bolted-root factor (ArmBeam.ROOT_FIXITY_BOLTED,
-## a declared guess, §5.4) is applied, as in every other ArmBeam figure. Tier: engineering-grade
+## UPPER bound on the real mode for that width. The root is assumed an ideal clamp (ArmBeam.ROOT_FIXITY_BOLTED = 1.0, the
+## textbook boundary condition, an assumption shown in the UI), as in every other ArmBeam figure. Tier: engineering-grade
 ## shape, characteristic scale.
 
 ## The reasons a mode is not computed, as the builder reads them.
@@ -75,7 +75,7 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	var capacity := ArmStrength.capacity(beam, materials)
 	out["computed"] = true
 	out["hz"] = hz
-	out["tier"] = "engineering-grade shape, characteristic scale (root fixity guessed; taper not published, arm taken uniform)"
+	out["tier"] = "engineering-grade shape, characteristic scale (root assumed an ideal clamp; taper not published, arm taken uniform)"
 	out["k_tip_n_per_m"] = beam.k_tip_n_per_m()
 	out["break_load_n"] = float(capacity["break_load_n"]) if bool(capacity["known"]) else 0.0
 	out["arm_mass_kg"] = beam.arm_mass_kg()
