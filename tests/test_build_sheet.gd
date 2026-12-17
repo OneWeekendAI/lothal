@@ -60,6 +60,14 @@ static func _mixed_hardware(catalog: PartsCatalog) -> AirframeDocument:
 	return document
 
 
+## Arithmetic-only rates (NOT prices): the shipped data/cut_rates.json holds none because none is sourced (FRAME-100 D3).
+const RATES_FIXTURE := "res://tests/fixtures/cut_rates_arithmetic_only.json"
+
+
+static func _rates() -> Dictionary:
+	return CutCost.load_rates(RATES_FIXTURE)
+
+
 static func _rect(width: float, height: float, thickness: float = 2.0) -> AirframeDocument:
 	var document := FrameEdits.new_frame("rect")
 	FrameEdits.add_rectangle(document, Vector2.ZERO, width, height, thickness, 0.0,
@@ -159,17 +167,17 @@ static func _cut_length() -> Array:
 	var out: Array = []
 	var document := _rect(40.0, 40.0)
 	var before := CutCost.cut_length_m(document)
-	var cost_before := CutCost.estimate(document)
+	var cost_before := CutCost.estimate(document, _rates())
 	# A 4 × 6 mm rectangular hole: 20 mm of cut, whatever the code's perimeter function says.
 	document.plates[0]["holes"] = [AirframeDocument.flatten(PolygonProps.reversed(PackedVector2Array([
 		Vector2(-2, -3), Vector2(2, -3), Vector2(2, 3), Vector2(-2, 3)])))]
 	var after := CutCost.cut_length_m(document)
-	var cost_after := CutCost.estimate(document)
+	var cost_after := CutCost.estimate(document, _rates())
 	out.append(TestResult.new("G6: a 40 × 40 plate is 160 mm of cut", absf(before - 0.160) < 1e-9,
 		"%.6f m" % before))
 	out.append(TestResult.new("G6: adding a 4 × 6 mm hole adds its 20 mm perimeter to the cut length",
 		absf((after - before) - 0.020) < 1e-9, "delta %.6f m" % (after - before)))
-	var rates := CutCost.load_rates()
+	var rates := _rates()
 	var per_m: Dictionary = rates["cut_price_per_m"]
 	out.append(TestResult.new("G6: and the estimate's high end rises by exactly that cut at the high rate",
 		absf((float(cost_after["high"]) - float(cost_before["high"])) - 0.020 * float(per_m["high"])) < 1e-9,
@@ -183,24 +191,24 @@ static func _cut_length() -> Array:
 
 static func _cost() -> Array:
 	var out: Array = []
-	var thin := CutCost.estimate(_rect(40.0, 40.0, 2.0))
-	var mid := CutCost.estimate(_rect(40.0, 40.0, 2.5))
-	var thick := CutCost.estimate(_rect(40.0, 40.0, 3.0))
+	var thin := CutCost.estimate(_rect(40.0, 40.0, 2.0), _rates())
+	var mid := CutCost.estimate(_rect(40.0, 40.0, 2.5), _rates())
+	var thick := CutCost.estimate(_rect(40.0, 40.0, 3.0), _rates())
 	out.append(TestResult.new("G6: the same plate costs more at 2.5 mm than at 2 mm, both ends",
 		float(mid["low"]) > float(thin["low"]) and float(mid["high"]) > float(thin["high"]),
 		"%.3f–%.3f vs %.3f–%.3f" % [thin["low"], thin["high"], mid["low"], mid["high"]]))
 	out.append(TestResult.new("G6: and more at 3 mm than at 2.5 mm, both ends",
 		float(thick["low"]) > float(mid["low"]) and float(thick["high"]) > float(mid["high"]),
 		"%.3f–%.3f vs %.3f–%.3f" % [mid["low"], mid["high"], thick["low"], thick["high"]]))
-	var rates := CutCost.load_rates()
+	var rates := _rates()
 	out.append(TestResult.new("G6: beyond the table, thicker still costs more (8 mm > 6 mm)",
 		float(CutCost.sheet_rate_per_cm2(rates, 8.0)["low"])
 			> float(CutCost.sheet_rate_per_cm2(rates, 6.0)["low"]), ""))
 
 	var long_plate := _rect(10.0, 50.0)
 	var square_plate := _rect(30.0, 30.0)
-	var long_cost := CutCost.estimate(long_plate)
-	var square_cost := CutCost.estimate(square_plate)
+	var long_cost := CutCost.estimate(long_plate, _rates())
+	var square_cost := CutCost.estimate(square_plate, _rates())
 	out.append(TestResult.new("G6: precondition — 10 × 50 and 30 × 30 have the same 120 mm of cut",
 		absf(CutCost.cut_length_m(long_plate) - CutCost.cut_length_m(square_plate)) < 1e-9
 			and absf(CutCost.cut_length_m(long_plate) - 0.120) < 1e-9, ""))
@@ -211,7 +219,7 @@ static func _cost() -> Array:
 			square_cost["high"]]))
 
 	var catalog := PartsCatalog.load_default()
-	var preset := CutCost.estimate(AirframeDocument.from_catalog_frame(catalog.get_part(FRAME_ID)))
+	var preset := CutCost.estimate(AirframeDocument.from_catalog_frame(catalog.get_part(FRAME_ID)), _rates())
 	var text := CutCost.labelled_text(preset)
 	out.append(TestResult.new("G6: the estimate is a range, never one number (low < high, both shown)",
 		float(preset["low"]) < float(preset["high"])
@@ -348,8 +356,9 @@ static func _workbench(catalog: PartsCatalog) -> Array:
 		"menu id %d, %d chars at %s" % [id, text.length(), path]))
 	var estimate := CutCost.estimate(workbench.editor.document)
 	var line := workbench.numbers.cost_text()
-	out.append(TestResult.new("G6: the numbers strip shows the same labelled range",
-		line.contains(CutCost.range_text(estimate)) and line.contains("placeholder rates"), line))
+	# FRAME-100 D3: with no sourced rate the strip says so instead of showing a range.
+	out.append(TestResult.new("G6/D3: with no sourced rates the numbers strip says 'not sourced' and shows no price",
+		bool(estimate.get("not_sourced", false)) and line.contains("not sourced") and CutCost.range_text(estimate) == "" and not line.contains("$"), line))
 	workbench.free()
 	return out
 

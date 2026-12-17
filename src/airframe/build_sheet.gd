@@ -369,7 +369,9 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> Strin
 
 	var cost: Dictionary = sheet["cost"]
 	o.append("<h2 id=\"cost\">Cutting cost estimate</h2>")
-	if not bool(cost["ok"]):
+	if bool(cost.get("not_sourced", false)):
+		o.append('<p class="muted">Not sourced: no public price for carbon-plate cutting or sheet has been read, so no figure is given. Put your shop\'s quote in data/cut_rates.json to price this frame.</p>')
+	elif not bool(cost["ok"]):
 		o.append('<p class="muted">Nothing to price.</p>')
 	else:
 		o.append("<p><strong>%s</strong> <span class=\"tier\">%s</span></p>" % [

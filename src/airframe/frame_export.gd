@@ -350,6 +350,7 @@ static func _sheet_header_lines(document: AirframeDocument, notes: Array,
 	lines.append("%s - %d parts - millimetres, 1:1 - cut with a %.4f mm (%s) end mill" % [
 		document.name, notes.size(), bit, _bit_label(bit)])
 	lines.append("Layer NOTES is text, not a cut.")
+	lines.append_array(MakingTolerances.sheet_lines(document))
 	if any_countersunk:
 		lines.append("Holes on *%s layers: cut through, then countersink 90 deg for flat-head screws."
 			% DXF_COUNTERSINK_SUFFIX)

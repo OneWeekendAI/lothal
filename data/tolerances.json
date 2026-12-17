@@ -1,0 +1,19 @@
+{
+  "_schema": "Manufacturing tolerances read by MakingTolerances (FRAME-100 D3). A figure is present only when it was read from a cited public page; otherwise the entry says 'not sourced' and carries no number. Nothing here is a Lothal choice.",
+  "print_fdm_service": {
+    "accuracy_percent": 0.5,
+    "accuracy_floor_mm": 0.5,
+    "source": "Protolabs, Fused Deposition Modeling design specifications, row 'Prototyping FDM: dimensional accuracy +/-0.5% with a lower limit of +/-0.020 in (0.5 mm)'",
+    "source_url": "https://www.protolabs.com/services/3d-printing/fused-deposition-modeling/",
+    "read_on": "2026-12-18",
+    "scope": "a print SERVICE's quoted accuracy for prototyping FDM; not a statement about a desktop printer, nozzle or tuning, none of which the app records except the per-drone fit clearance",
+    "second_source_url": "https://www.hubs.com/3d-printing/fdm/",
+    "qualitative": "Vertical-axis holes print undersized by an amount that depends on printer, slicer, hole size and material, with no figure given (hubs.com knowledge base, how to design parts for FDM, read 2026-12-18); print critical holes undersized and drill them."
+  },
+  "cnc_carbon": {
+    "kerf_mm": null,
+    "hole_tolerance_mm": null,
+    "status": "not sourced",
+    "tried": "2026-12-18: DragonPlate, Rock West Composites, Easy Composites and SendCutSend cutting/tolerance pages did not open (404, 403 or no such page); no supplier specification was read."
+  }
+}

@@ -96,7 +96,7 @@ func _init() -> void:
 	cost.mouse_filter = Control.MOUSE_FILTER_PASS
 	cost.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cost.tooltip_text = "From the nested sheet area per thickness plus every cut's length, at the " + \
-		"rates in data/cut_rates.json — placeholder figures; replace them with your shop's quote."
+		"rates in data/cut_rates.json — none is sourced, so it says so; put your shop's quote there to price a frame."
 	_values["cost"] = cost
 	add_child(cost)
 
@@ -152,7 +152,7 @@ func show_document(document: AirframeDocument) -> void:
 
 	var estimate := CutCost.estimate(document)
 	_set_stat("cost", ("Cutting ~%s" % CutCost.labelled_text(estimate)) if bool(estimate["ok"])
-		else "")
+		else ("Cutting cost: not sourced" if bool(estimate.get("not_sourced", false)) else ""))
 
 	_stale = true
 	if _tabs.visible:
