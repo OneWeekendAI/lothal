@@ -343,8 +343,8 @@ static func _page() -> Array:
 	# MUTATION: tie the footnote to the shared footer (hidden on the Lab dock) and the second half
 	# fails; drop the sentence and the first half does.
 	out.append(TestResult.new(
-		"arm strength: the page footnote says impact is not modelled, gives no fall height, and stays on the dock",
-		note.contains("Impact energy is not modelled") and note.contains("no fall height")
-			and note.contains("does not say an arm survives a crash") and note_on_dock == note,
+		"arm strength: the page footnote says the crash speed is a bracket that does not say a crash is survived, and stays on the dock (FRAME-100 C1 replaced 'impact is not modelled')",
+		note.contains("bracket") and note.contains("not that a crash is survived")
+			and note.contains("not computed") and note_on_dock == note,
 		"'%s' / dock '%s'" % [note, note_on_dock]))
 	return out

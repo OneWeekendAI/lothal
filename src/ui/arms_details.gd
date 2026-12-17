@@ -61,13 +61,18 @@ const SPEC_ROWS := [
 	{"key": "break_load", "label": "Breaking load at motor"},
 	{"key": "strength_like", "label": "Strength vs catalog"},
 	{"key": "strength_rank", "label": "Rank among catalog"},
+	# ---- CRASH (FRAME-100 C1/C2, CrashImpact) ----
+	{"key": "crash_speed", "label": "Breaks at (crash speed)"},
+	{"key": "breaks_first", "label": "Breaks first"},
+	{"key": "arm_replaceable", "label": "Arm replaceable"},
 ]
 
 ## What the strength rows may and may not claim, said under them on every page — the Lab dock hides
 ## the shared footer (`set_footer_visible`), and this sentence must not go with it.
-const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. Impact energy " \
-	+ "is not modelled, so this gives no fall height and does not say an arm survives a crash. " \
-	+ "Catalog arms are Lothal's generated presets of the plate frames (widths assumed where " \
+const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. The crash speed is a bracket from " \
+	+ "energy conservation (the whole aircraft on one arm, to the motor and prop alone), with a carbon strength that is " \
+	+ "itself characteristic: it says roughly when an arm breaks, not that a crash is survived. Arm-to-body bolts and " \
+	+ "standoffs are not computed. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where " \
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
@@ -77,6 +82,9 @@ var _tube_values := {}
 var _tube_rows: Array = []
 ## The fitted frame's specs, for its arm count: a generated document draws four arms whatever the class has.
 var _frame_specs: Dictionary = {}
+## The fitted build's masses for the crash rows (whole aircraft, motor + prop), kg; zero until render_tube is given a build.
+var _mass_whole_kg := 0.0
+var _mass_tip_kg := 0.0
 
 
 func _init() -> void:
@@ -296,14 +304,38 @@ func row_text(key: String) -> String:
 			return with_tier("stronger than %d of %d frames" % [int(rating["stronger_than"]),
 				int(rating["total"])], str(rating["strength_tier"]))
 
+		"crash_speed", "breaks_first", "arm_replaceable":
+			return _crash_row(key)
+
 	return super(key)
+
+
+## The crash rows (CrashImpact). They need the fitted build's mass, so they say so until render_tube has been given one.
+func _crash_row(key: String) -> String:
+	if _document == null:
+		return "—"
+	if key == "arm_replaceable":
+		return CrashImpact.replaceable_text(CrashImpact.replaceability(_document))
+	if _mass_whole_kg <= 0.0:
+		return "needs a fitted build"
+	var result := CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg)
+	if key == "breaks_first":
+		var first := str(result["breaks_first"])
+		return first if first == "not computed" else with_tier(first, "plus not computed: arm bolts, standoffs")
+	if not bool(result["known"]):
+		return CrashImpact.phrase(result)
+	return with_tier(CrashImpact.phrase(result), _beam_tier("characteristic"))
 
 
 ## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
 ## not have); a plate frame shows its plate rows as before. `build` gives the tip mass and load; null says "not computed".
 func render_tube(frame: Dictionary, build: Build) -> void:
 	_frame_specs = frame.get("specs", {})
+	_mass_whole_kg = build.mass_properties.total_mass_kg if build != null and build.mass_properties != null else 0.0
+	_mass_tip_kg = VibrationModel.tip_mass_kg_for(build) if build != null else 0.0
 	_detail_values["arms_mass"].text = row_text("arms_mass")
+	for crash_key in ["crash_speed", "breaks_first", "arm_replaceable"]:
+		_detail_values[crash_key].text = row_text(crash_key)
 	_tube_rows = PartFacts.tube_panel_rows(frame, build)
 	var shown := not _tube_rows.is_empty()
 	_tube_grid.visible = shown

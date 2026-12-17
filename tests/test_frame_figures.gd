@@ -29,6 +29,9 @@ static func run() -> Array:
 				fresh.render_straps(doc, StrapsPads.figures(build, doc))
 			else:
 				fresh.render(doc)
+				if k == "arms":
+					# The crash rows read the fitted build's mass (FRAME-100 C1): the fresh panel is fed the same build the live tab is.
+					(fresh as ArmsDetails).render_tube(catalog.get_part(String(ds.session.selection.get("frame", ""))), ds.session.build(catalog))
 			var diffs: Array = []
 			var blank := 0
 			for row in _rows(k):
