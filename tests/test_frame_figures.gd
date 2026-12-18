@@ -69,7 +69,7 @@ static func run() -> Array:
 	drawn_panel.render(doc)
 	var section_row := (arms_tab.panels["arms"] as ArmsDetails).row_text("section")
 	out.append(TestResult.new("one frame: the drawn arm's section at the root reads the same as the Arms tab's (catalogue 12 x 5 mm)",
-		drawn_panel.row_text("section") == section_row and section_row.begins_with("%.1f mm" % float(frame_part["specs"]["arm_width_mm"])),
+		drawn_panel.row_text("section") == section_row and section_row.begins_with("%.1f ×" % float(frame_part["specs"]["arm_width_mm"])) and section_row.contains("mm"),
 		"drawn '%s' tab '%s'" % [drawn_panel.row_text("section"), section_row]))
 	drawn_panel.free()
 	# Live: thicken a plate through the design; the mass from geometry moves.

@@ -77,7 +77,7 @@ func _build_footer(root: VBoxContainer) -> void:
 	root.add_child(rule)
 	_footer_rule = rule
 
-	_warnings = WarningList.new(280)
+	_warnings = _make_warning_list()
 	root.add_child(_warnings)
 
 	_footer_note = Label.new()
@@ -85,6 +85,11 @@ func _build_footer(root: VBoxContainer) -> void:
 	_footer_note.custom_minimum_size = Vector2(280, 0)
 	DsUi.quiet(_footer_note, LothalTheme.FONT_SIZE_BODY)
 	root.add_child(_footer_note)
+
+
+## The warning block. A subclass presented with the Notice template overrides this.
+func _make_warning_list() -> WarningList:
+	return WarningList.new(280)
 
 
 ## Paints the tab for one frame. A null document is a real state — no frame open yet — and every row

@@ -157,13 +157,14 @@ static func _test_arms_section_and_mass(catalog: PartsCatalog) -> TestResult:
 	var section := panel.row_text("section")
 	var one := panel.row_text("arm_mass")
 	var all_arms := panel.row_text("arms_mass")
+	var all_arms_label := str(panel.fact("arms_mass")["label"])
 	panel.free()
 	var arm_t := float(frame["specs"]["arm_thickness_mm"])
 	var arm_w := float(frame["specs"]["arm_width_mm"])
 	# The published width, MEASURED back off the outline the generator drew from it. That round trip
 	# is the thing worth asserting: it is the only evidence that what physics reads is what the
 	# picture shows.
-	var shows_both := section.contains("%.1f mm" % arm_t) and section.contains("%.1f mm" % arm_w)
+	var shows_both := section.contains("%.1f" % arm_t) and section.contains("%.1f" % arm_w) and section.contains("mm")
 	# Four arms weigh four times one arm. Asserted because the row is a multiplication that could
 	# drift from the row above it.
 	# Both rows are printed to the nearest gram, so four of one can differ from the total by up to
@@ -172,7 +173,7 @@ static func _test_arms_section_and_mass(catalog: PartsCatalog) -> TestResult:
 	var four_times := absf(_leading_number(all_arms) - _leading_number(one) * 4.0) <= 2.0
 	return TestResult.new(
 		"Arms prints the arm's own measured section, and four arms weigh four times one",
-		shows_both and four_times and all_arms.contains("4 arms"),
+		shows_both and four_times and all_arms_label.contains("4 arms"),
 		"section %s, one %s, all %s" % [section, one, all_arms])
 
 
@@ -189,9 +190,11 @@ static func _test_assumed_width_is_labelled(catalog: PartsCatalog) -> TestResult
 	var checked := ["section", "k_tip", "mode_bare", "stress_root", "torsion"]
 	var missing: Array[String] = []
 	for key in checked:
-		var text := panel.row_text(key)
-		if not text.contains("assumed"):
-			missing.append("%s=%s" % [key, text])
+		# The five-word tag vocabulary: a width nobody published makes every figure derived from it an estimate, with the
+		# caveat as its footnote.
+		var f := panel.fact(key)
+		if f["tag"] != SourceTag.ESTIMATE or not str(f["note"]).contains("assumed"):
+			missing.append("%s=%s" % [key, panel.row_text(key)])
 	var mode := panel.row_text("mode_bare")
 	panel.free()
 	return TestResult.new(
@@ -211,11 +214,15 @@ static func _test_a_drawn_arm_needs_no_caveat() -> TestResult:
 	var section := panel.row_text("section")
 	var k_tip := panel.row_text("k_tip")
 	var mode := panel.row_text("mode_bare")
+	var panel_tags_clean := true
+	for key in ["section", "k_tip", "mode_bare"]:
+		var f := panel.fact(key)
+		if f["tag"] == SourceTag.ESTIMATE or str(f["note"]).contains("assumed"):
+			panel_tags_clean = false
 	panel.free()
 	return TestResult.new(
 		"a width the builder drew carries no assumed-width caveat",
-		not section.contains("assumed") and not k_tip.contains("assumed")
-			and not mode.contains("assumed") and _leading_number(mode) > 0.0,
+		panel_tags_clean and _leading_number(mode) > 0.0,
 		"section %s / k_tip %s / mode %s" % [section, k_tip, mode])
 
 
@@ -335,6 +342,12 @@ static func _test_no_row_needs_a_motor_or_a_thrust(catalog: PartsCatalog) -> Tes
 			if may_dash.has(key):
 				continue
 			var text := (panel as AirframePanel).row_text(key)
+			# The crash rows are unknown (a dash with its reason) until a fitted build supplies the mass; that reason is
+			# asserted by name, so a crash row going quiet for any other reason still fails.
+			if panel is ArmsDetails and key in ["crash_speed", "breaks_first", "arm_replaceable"] and text.begins_with("—"):
+				if not str((panel as ArmsDetails).fact(key)["note"]).to_lower().contains("fitted build"):
+					dashed.append("%s=%s" % [key, text])
+				continue
 			if text.begins_with("—") or text.contains("inf") or text.contains("nan"):
 				dashed.append("%s=%s" % [key, text])
 	for panel in panels:

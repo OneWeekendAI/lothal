@@ -318,8 +318,11 @@ static func _page() -> Array:
 	var panel := ArmsDetails.new()
 	panel.render(AirframeDocument.from_catalog_frame(
 		PartsCatalog.load_default().get_part("frame_5in_freestyle")))
-	var like := panel.row_text("strength_like")
-	var rank := panel.row_text("strength_rank")
+	var like_fact := panel.fact("strength_like")
+	var rank_fact := panel.fact("strength_rank")
+	var breaks_fact := panel.fact("break_load")
+	var like := str(like_fact["value"])
+	var rank := str(rank_fact["value"])
 	var breaks := panel.row_text("break_load")
 	var note := panel.strength_note_text()
 	panel.set_footer_visible(false)
@@ -333,11 +336,12 @@ static func _page() -> Array:
 	out.append(TestResult.new(
 		"arm strength: the Arms page names the nearest frame and the rank, with the strength's tier",
 		like == "about as strong as the 5\" Freestyle"
-			and rank == "stronger than %d of %d frames  (characteristic)" % [index, refs.size()],
+			and rank == "stronger than %d of %d frames" % [index, refs.size()] and rank_fact["tag"] == SourceTag.DERIVED,
 		"%s / %s" % [like, rank]))
 	out.append(TestResult.new(
 		"arm strength: the break load is quoted in newtons only (never a force as kg), with the strength's tier",
-		breaks == "%.0f N, at root  (characteristic)" % float(refs[index]["break_load_n"]) and not breaks.contains("kg"),
+		breaks_fact["value"] == "%.0f" % float(refs[index]["break_load_n"]) and breaks_fact["unit"] == "N"
+			and breaks_fact["tag"] == SourceTag.DERIVED and not breaks.contains("kg"),
 		breaks))
 	# MUTATION: tie the footnote to the shared footer (hidden on the Lab dock) and the second half
 	# fails; drop the sentence and the first half does.

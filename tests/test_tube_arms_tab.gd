@@ -43,9 +43,9 @@ static func _plate_arms(n: int) -> TestResult:
 	var panel := ArmsDetails.new()
 	panel.render(AirframeDocument.from_catalog_frame(frame))
 	panel.render_tube(frame, null)
-	var text: String = (panel._detail_values["arms_mass"] as Label).text
+	var text: String = str(panel.fact("arms_mass")["label"])
 	panel.free()
-	return TestResult.new("arms tab: a %d-arm plate class's arm mass counts %d arms" % [n, n], text.contains("(%d arms)" % n), text)
+	return TestResult.new("arms tab: a %d-arm plate class's arm mass counts %d arms" % [n, n], text.contains("all %d arms" % n), text)
 
 
 static func plate_4_arms() -> TestResult:

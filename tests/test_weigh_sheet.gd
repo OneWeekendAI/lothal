@@ -170,9 +170,17 @@ static func run_ui(tree: SceneTree) -> Array:
 		absf(ds.session.build(catalog).all_up_weight_g() - base) < 1e-9 and ds.session.harness_overrides.is_empty(), str(ds.session.harness_overrides)))
 	var panel := WeighSheetPanel.new(ds)
 	ds.add_child(panel)
+	var ledger := panel.ledger()
+	out.append(TestResult.new("the ledger: a catalogue line is read-only text with Use my number, an unsourced line is a dash with Weigh it (never 0.0)",
+		str(ledger["frame"]["value"]) != "—" and ledger["frame"]["action"] == EditableFactRow.OVERRIDE_TEXT
+		and ledger["hw_motor_screws"]["value"] == "—" and ledger["hw_motor_screws"]["action"] == EditableFactRow.WEIGH_TEXT
+		and ledger["hw_motor_screws"]["tag"] == "not sourced", str(ledger.get("hw_motor_screws", {}))))
+	out.append(TestResult.new("the ledger: the total reads the physics mass", panel.total_text() == "%.1f g" % WeighSheet.total_g(ds.session.build(catalog)), panel.total_text()))
 	panel.set_measured("pack", 200.0)
 	out.append(TestResult.new("the panel's edit reaches the session",
 		float(ds.session.harness_overrides[Harness.WEIGH_SHEET]["measured"]["pack"]) == 200.0, str(ds.session.harness_overrides)))
+	out.append(TestResult.new("the ledger: an edited line is tagged measured and offers Reset",
+		panel.ledger()["pack"]["tag"] == "measured" and panel.ledger()["pack"]["can_reset"], str(panel.ledger()["pack"])))
 	panel.clear_measured("pack")
 	out.append(TestResult.new("the panel's model button clears it", ds.session.harness_overrides.is_empty(), str(ds.session.harness_overrides)))
 	ds.free()

@@ -77,7 +77,8 @@ const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. 
 
 var _strength_note: Label
 ## The tube-arm block (tube-arm spec section 8): shown, with the plate rows hidden, when the fitted frame has a tube arm model.
-var _tube_grid: GridContainer
+var _tube_grid: VBoxContainer
+var _tube_table: FactTable
 var _tube_values := {}
 var _tube_rows: Array = []
 ## The fitted frame's specs, for its arm count: a generated document draws four arms whatever the class has.
@@ -86,23 +87,111 @@ var _frame_specs: Dictionary = {}
 var _mass_whole_kg := 0.0
 var _mass_tip_kg := 0.0
 
+## The presentation (templates T2-T5): a FigureStrip of three headline figures, then the facts in three FactTables, with every
+## long caveat as a numbered footnote in a DocSection under them. The old label grid (`_specs_grid`, `_detail_values`) is kept
+## hidden and filled, because it is the panel's text seam (`rendered_text`) and every reader of it is a test.
+var _plate_box: VBoxContainer
+var _strip: FigureStrip
+var _tables := {}   # group id -> FactTable
+var _notes: Array = []
+var _notes_box: VBoxContainer
+var _about: DocSection
+
+const GROUPS := [
+	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
+	{"id": "stiffness", "title": "Stiffness and first mode",
+		"keys": ["k_tip", "bending_stiffness", "mode_bare", "root_fixity", "stress_root", "torsion"]},
+	{"id": "strength", "title": "Strength and crash",
+		"keys": ["break_load", "strength_like", "strength_rank", "crash_speed", "breaks_first", "arm_replaceable"]},
+]
+## Facts whose value is a sentence: a left-aligned line of their own, never a right-aligned cell.
+const WIDE_KEYS := ["strength_like", "strength_rank", "crash_speed", "breaks_first", "arm_replaceable"]
+const HEADLINE := [
+	{"key": "arm_length", "label": "Arm length"},
+	{"key": "mode_bare", "label": "First mode, bare"},
+	{"key": "break_load", "label": "Breaking load"},
+]
+const WIDTH_NOTE := "The arm width is assumed: no vendor publishes one, so every figure computed from it is an estimate."
+
 
 func _init() -> void:
 	super(SPEC_ROWS)
 
 
+## As wide as the tables and prose want. The hidden label grid is a text seam only, so its (long) values must not size the panel.
+func content_width() -> float:
+	return _content.get_combined_minimum_size().x + LothalTheme.SPACE_2 * 2
+
+
+func _make_warning_list() -> WarningList:
+	return NoticeList.new(280)
+
+
 func _build_footer(root: VBoxContainer) -> void:
-	_tube_grid = GridContainer.new()
-	_tube_grid.columns = 2
+	_specs_grid.visible = false
+	_title.visible = false
+	var old_rule := root.get_child(1)
+	if old_rule is HSeparator:
+		old_rule.visible = false
+	_plate_box = VBoxContainer.new()
+	root.add_child(_plate_box)
+	_strip = FigureStrip.new()
+	_plate_box.add_child(_strip)
+	for g in GROUPS:
+		_plate_box.add_child(SectionHeading.new(str(g["title"])))
+		var table := FactTable.new(_notes)
+		_tables[g["id"]] = table
+		_plate_box.add_child(table)
+	_tube_grid = VBoxContainer.new()
 	_tube_grid.visible = false
+	_tube_table = FactTable.new([])
+	_tube_grid.add_child(_tube_table)
 	root.add_child(_tube_grid)
-	_strength_note = Label.new()
-	_strength_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_strength_note.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(_strength_note, LothalTheme.FONT_SIZE_BODY)
-	_strength_note.text = STRENGTH_NOTE
-	root.add_child(_strength_note)
+	_notes_box = VBoxContainer.new()
+	root.add_child(_notes_box)
 	super(root)
+	# The footer prose is one DocSection under everything: the strength note, then the frame's one-line summary.
+	_about = DocSection.new("About these figures")
+	_strength_note = _about.add_paragraph(STRENGTH_NOTE)
+	_footer_note.get_parent().remove_child(_footer_note)
+	_footer_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_footer_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_footer_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_footer_note.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
+	_footer_note.add_theme_color_override("font_color", LothalTheme.TEXT_FAINT)
+	_about.add_child(_footer_note)
+	root.add_child(_about)
+
+
+func render_rows(title_text: String) -> void:
+	super(title_text)
+	_rebuild_facts()
+
+
+## Repaints the strip, the three tables and the footnotes from `fact()`.
+func _rebuild_facts() -> void:
+	if _strip == null:
+		return
+	_notes.clear()
+	var figures: Array = []
+	for h in HEADLINE:
+		var f := fact(str(h["key"]))
+		figures.append({"label": h["label"], "value": f["value"], "unit": f["unit"], "tag": f["tag"], "unknown": f["value"] == "—"})
+	_strip.set_figures(figures)
+	for g in GROUPS:
+		var table: FactTable = _tables[g["id"]]
+		table.clear()
+		for key in g["keys"]:
+			var f := fact(str(key))
+			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), key in WIDE_KEYS)
+	for c in _notes_box.get_children():
+		_notes_box.remove_child(c)
+		c.queue_free()
+	if not _notes.is_empty():
+		var doc := DocSection.new("Notes")
+		for line in FactTable.footnote_paragraphs(_notes):
+			doc.add_paragraph(line)
+		_notes_box.add_child(doc)
 
 
 ## The footnote under the strength rows, as shown. A test seam beside `rendered_text()`.
@@ -129,201 +218,193 @@ func _width_is_assumed() -> bool:
 	return bool((plates[0] as Dictionary).get(AirframeDocument.PLATE_WIDTH_ASSUMED, false))
 
 
-## A row's tier, with the assumed-width caveat folded in when it applies.
-func _beam_tier(base: String) -> String:
-	return base if not _width_is_assumed() else "%s; arm width assumed" % base
+## A tier word from the physics (any old spelling) as one of the five tags. An unstated tier is an estimate, not a claim.
+static func _tag_of(raw: String) -> String:
+	var w := SourceTag.normalize(raw)
+	return w if w != "" else SourceTag.ESTIMATE
 
 
+## The tag of a figure computed from the arm's width: an estimate while that width is a guess, else the physics' own tier.
+func _beam_tag(base: String) -> String:
+	return SourceTag.ESTIMATE if _width_is_assumed() else _tag_of(base)
+
+
+## The caveat that travels with a figure computed from the arm's width, when that width is assumed.
+func _width_note() -> String:
+	return WIDTH_NOTE if _width_is_assumed() else ""
+
+
+## A footnote sentence with the assumed-width caveat after it, when that applies.
+func _with_width(note: String) -> String:
+	return note if not _width_is_assumed() else "%s %s" % [note, WIDTH_NOTE]
+
+
+func _f(value: String, unit := "", tag := "derived", note := "") -> Dictionary:
+	return {"value": value, "unit": unit, "tag": tag, "note": note}
+
+
+## A figure nobody can give: "—", not sourced, and the reason as the footnote.
+func _unknown(reason := "") -> Dictionary:
+	return _f("—", "", SourceTag.NOT_SOURCED, reason)
+
+
+func _no_beam_fact() -> Dictionary:
+	return _unknown("No plate arm on this frame." if arm_plates().is_empty() else "The arm's centreline leaves its plate.")
+
+
+## One row as structured parts: label, value, unit, tag (one of the five words) and an optional footnote sentence.
+## The label is the row's own unless the row needs a count in it.
+func fact(key: String) -> Dictionary:
+	var out := _fact_parts(key)
+	var label := str(key)
+	for row in SPEC_ROWS:
+		if row["key"] == key:
+			label = str(row["label"])
+	if key == "arms_mass" and out["value"] != "—":
+		label = "Mass, all %d arms" % arm_count()
+	out["label"] = label
+	return out
+
+
+## The row as one line of text, composed from `fact`: value and unit, then the tag, and the reason when the value is unknown.
 func row_text(key: String) -> String:
+	if not _is_fact_key(key):
+		return super(key)
+	var f := fact(key)
+	var text := str(f["value"])
+	if str(f["unit"]) != "":
+		text += " " + str(f["unit"])
+	if str(f["tag"]) != "":
+		text += " · " + str(f["tag"])
+	if str(f["value"]) == "—" and str(f["note"]) != "":
+		text += " (" + str(f["note"]).trim_suffix(".").to_lower() + ")"
+	return text
+
+
+func _is_fact_key(key: String) -> bool:
+	for row in SPEC_ROWS:
+		if row["key"] == key:
+			return true
+	return false
+
+
+func _fact_parts(key: String) -> Dictionary:
+	if key == "crash_speed" or key == "breaks_first" or key == "arm_replaceable":
+		return _crash_fact(key)
+	var beam := arm_beam()
+	if key == "material":
+		if _document == null:
+			return _unknown()
+		var record := materials().get_material(_document.material_id)
+		if record.is_empty():
+			return _unknown()
+		var label := str(record.get("name", _document.material_id))
+		if materials().is_anisotropic(_document.material_id):
+			# The modulus this whole tab multiplies by depends on which way the arm was cut out of the sheet, and §8 puts that
+			# in the characteristic tier. A builder reading a resonance is entitled to know the number moves with the layup.
+			return _f(label, "", SourceTag.ESTIMATE, "The stiffness assumes a 0/90 layup and moves with the way the arm was cut from the sheet.")
+		return _f(label, "", SourceTag.SOURCED)
+	if beam == null:
+		return _no_beam_fact()
 	match key:
 		"arm_length":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			return "%.0f mm" % (beam.length_m * 1000.0)
-
+			return _f("%.0f" % (beam.length_m * 1000.0), "mm")
 		"section":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# Width MEASURED off the outline at the root, where the bending moment is largest —
-			# and labelled when that outline is a preset's guess rather than a drawing.
-			var section := "%.1f mm × %.1f mm" % [
-				beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0]
-			if _width_is_assumed():
-				return with_tier(section, "width assumed — no vendor publishes one")
-			return section
-
+			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
+			# outline is a preset's guess rather than a drawing.
+			return _f("%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0], "mm",
+				SourceTag.ESTIMATE if _width_is_assumed() else SourceTag.DERIVED, _width_note())
 		"taper":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
 			var root := beam.width_at(0.0) * 1000.0
 			var tip := beam.width_at(beam.length_m) * 1000.0
 			if root <= 0.0:
-				return "—"
+				return _unknown()
 			var ratio := tip / root
-			# A taper is the cheapest stiffness-per-gram decision on the whole frame, and it is
-			# invisible in every catalog. Named as a shape rather than left as two numbers.
-			var reading := "parallel"
+			# A taper is the cheapest stiffness-per-gram decision on the whole frame, and it is invisible in every catalog.
+			var reading := "Parallel."
 			if ratio < 0.95:
-				reading = "narrows toward the motor"
+				reading = "Narrows toward the motor."
 			elif ratio > 1.05:
-				reading = "widens toward the motor"
-			return "%.1f → %.1f mm  (%s)" % [root, tip, reading]
-
-		"material":
-			if _document == null:
-				return "—"
-			var record := materials().get_material(_document.material_id)
-			if record.is_empty():
-				return "—"
-			var label := str(record.get("name", _document.material_id))
-			if materials().is_anisotropic(_document.material_id):
-				# The modulus this whole tab multiplies by depends on which way the arm was cut out
-				# of the sheet, and §8 puts that in the characteristic tier. A builder reading a
-				# resonance is entitled to know the number moves with the layup.
-				return "%s  (0/90 assumed)" % label
-			return label
-
+				reading = "Widens toward the motor."
+			return _f("%.1f → %.1f" % [root, tip], "mm", SourceTag.DERIVED, reading)
 		"arm_mass":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			return grams(beam.arm_mass_kg())
-
+			return _f("%.0f" % (beam.arm_mass_kg() * 1000.0), "g")
 		"arms_mass":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# Counted off the document rather than assumed to be four. A tricopter and a hex are
-			# both drawable here, and "all four" would be a caption that lies about the picture.
-			var count := arm_count()
-			return "%s  (%d arms)" % [grams(beam.arm_mass_kg() * float(count)), count]
-
+			# Counted off the document rather than assumed to be four: a tricopter and a hex are both drawable here.
+			return _f("%.0f" % (beam.arm_mass_kg() * float(arm_count()) * 1000.0), "g")
 		"k_tip":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
 			# Divide a thrust by this to get droop. That division is left to whoever has a thrust.
-			if _width_is_assumed():
-				return with_tier("%.0f N/m" % beam.k_tip_n_per_m(), _beam_tier("engineering-grade"))
-			return "%.0f N/m" % beam.k_tip_n_per_m()
-
+			return _f("%.0f" % beam.k_tip_n_per_m(), "N/m", _beam_tag("engineering-grade"), _width_note())
 		"bending_stiffness":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
 			var ei := beam.youngs_modulus_pa() * beam.second_moment_at(0.0)
 			if ei <= 0.0:
-				return "—"
-			# THE LESSON OF §4.2 LIVES IN THIS ROW. I = b·t³/12, so the thickness beside it is
-			# cubed and the width is not: a 20% thicker arm is 1.73× stiffer, a 20% wider one is
-			# 1.2×. Edit the outline and watch which number moves.
-			return "%.2f N·m²" % ei
-
+				return _unknown()
+			# THE LESSON OF §4.2 LIVES IN THIS ROW. I = b·t³/12, so the thickness beside it is cubed and the width is not.
+			return _f("%.2f" % ei, "N·m²", _beam_tag("engineering-grade"), _width_note())
 		"mode_bare":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# BARE, and the label says so. Hanging a motor and a prop off the tip drops this by
-			# roughly a factor of four on a 5" arm (§4.3), and that loaded figure is the one a gyro
-			# lives with — it is computed in the room that knows what is fitted, not here.
-			if _width_is_assumed():
-				return with_tier("%.0f Hz" % beam.resonance_hz(), _beam_tier("engineering-grade"))
-			return "%.0f Hz" % beam.resonance_hz()
-
+			# BARE, and the label says so: a motor and prop on the tip drop this by roughly a factor of four on a 5" arm (§4.3).
+			return _f("%.0f" % beam.resonance_hz(), "Hz", _beam_tag("engineering-grade"), _width_note())
 		"root_fixity":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. It scales
-			# every resonance on this tab, so it is shown rather than buried: a reader who disagrees
-			# with it can scale the mode row themselves. 1.0 is the textbook ideal clamp; a real bolted root is softer, so the mode is an upper bound.
-			return with_tier("%.2f" % beam.root_fixity(), "assumption: root treated as an ideal clamp, real bolted roots are softer")
-
+			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. 1.0 is the textbook ideal clamp;
+			# a real bolted root is softer, so the mode is an upper bound.
+			return _f("%.2f" % beam.root_fixity(), "", SourceTag.ESTIMATE,
+				"The root is treated as an ideal clamp. Real bolted roots are softer, so the first mode is an upper bound.")
 		"stress_root":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# PER NEWTON. Bending stress is linear in the applied force, exactly, so one newton is
-			# not a reference load standing in for a real one — it is the constant of
-			# proportionality, and a reader with a thrust figure multiplies.
+			# PER NEWTON. Bending stress is linear in the applied force, exactly, so one newton is the constant of proportionality.
 			var report := beam.strength_report(1.0)
 			var stress := float(report["bending_stress_pa"]) / 1.0e6
 			if not bool(report["strength_known"]):
 				# A material with no published strength yields "not answerable", never "fine".
-				return with_tier("%.1f MPa/N" % stress, "no strength figure for this material")
+				return _f("%.1f" % stress, "MPa/N", _beam_tag("estimate"), _with_width("No strength figure for this material, so there is no allowable stress."))
 			var allowable := stress / maxf(float(report["bending_fraction"]), 1.0e-12)
-			return with_tier(
-				"%.1f MPa/N  (allowable %.0f MPa)" % [stress, allowable],
-				_beam_tier(str(report["tier"])))
-
+			return _f("%.1f" % stress, "MPa/N", _beam_tag(str(report["tier"])), _with_width("Allowable stress for this material: %.0f MPa." % allowable))
 		"torsion":
-			var beam := arm_beam()
-			if beam == null:
-				return no_beam_reason()
-			# Also exactly linear in the applied torque, so per-N·m is the whole answer rather than
-			# a sample of it. §4.4 claims ranking only, and the tier says so.
+			# Also exactly linear in the applied torque; §4.4 claims ranking only, and the tag says so.
 			var twist: Dictionary = beam.torsion_deg(1.0)
-			return with_tier("%.2f°/N·m" % float(twist["twist_deg"]), _beam_tier(str(twist["tier"])))
-
+			return _f("%.2f" % float(twist["twist_deg"]), "°/N·m", _beam_tag(str(twist["tier"])), _width_note())
 		"break_load":
-			if arm_beam() == null:
-				return no_beam_reason()
 			var rating := strength_rating()
 			if not bool(rating["known"]):
-				return with_tier("—", "no strength figure for this material")
-			# The steady load AT THE MOTOR that brings the arm's weakest section to the material's
-			# strength (the allowable on the stress row) — in newtons only: a force is never shown as kg
-			# (mass is grams, force is newtons). A static load, not an impact; the tier is the STRENGTH figure's, from materials.json.
-			var newtons := float(rating["break_load_n"])
-			var where := "at root" if float(rating["weakest_s_m"]) <= 0.0 \
+				return _unknown("No strength figure for this material.")
+			# The steady load AT THE MOTOR that brings the arm's weakest section to the material's strength, in newtons only:
+			# a force is never shown as kg. A static load, not an impact.
+			var where := "the root" if float(rating["weakest_s_m"]) <= 0.0 \
 				else "%.0f mm out" % (float(rating["weakest_s_m"]) * 1000.0)
-			return with_tier("%.0f N, %s" % [newtons, where],
-				_beam_tier(str(rating["strength_tier"])))
-
+			return _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
+				_with_width("A steady load at the motor; the weakest section is at %s." % where))
 		"strength_like":
-			if arm_beam() == null:
-				return no_beam_reason()
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
-				return "—"
+				return _unknown()
 			# The comparison a builder can use: against frames they know, computed the same way.
-			return str(rating["phrase"])
-
+			return _f(str(rating["phrase"]), "", SourceTag.DERIVED)
 		"strength_rank":
-			if arm_beam() == null:
-				return no_beam_reason()
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
-				return "—"
-			# §8: a ranking may carry no error bar, and the strength figure under it is
-			# characteristic for carbon — so the tier on this row is the strength's own.
-			return with_tier("stronger than %d of %d frames" % [int(rating["stronger_than"]),
-				int(rating["total"])], str(rating["strength_tier"]))
-
-		"crash_speed", "breaks_first", "arm_replaceable":
-			return _crash_row(key)
-
-	return super(key)
+				return _unknown()
+			# §8: a ranking may carry no error bar, and the strength figure under it is characteristic for carbon.
+			return _f("stronger than %d of %d frames" % [int(rating["stronger_than"]), int(rating["total"])], "",
+				_beam_tag(str(rating["strength_tier"])))
+	return _unknown()
 
 
 ## The crash rows (CrashImpact). They need the fitted build's mass, so they say so until render_tube has been given one.
-func _crash_row(key: String) -> String:
+func _crash_fact(key: String) -> Dictionary:
 	if _document == null:
-		return "—"
+		return _unknown()
 	if key == "arm_replaceable":
-		return CrashImpact.replaceable_text(CrashImpact.replaceability(_document))
+		return _f(CrashImpact.replaceable_text(CrashImpact.replaceability(_document)), "", SourceTag.DERIVED)
 	if _mass_whole_kg <= 0.0:
-		return "needs a fitted build"
+		return _unknown("Needs a fitted build.")
 	var result := CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg)
 	if key == "breaks_first":
 		var first := str(result["breaks_first"])
-		return first if first == "not computed" else with_tier(first, "plus not computed: motor mount, arm bolts, standoffs")
+		if first == "not computed":
+			return _unknown("Not computed.")
+		return _f(first, "", _beam_tag("characteristic"), "Not computed: motor mount, arm bolts and standoffs.")
 	if not bool(result["known"]):
-		return CrashImpact.phrase(result)
-	return with_tier(CrashImpact.phrase(result), _beam_tier("characteristic"))
+		return _unknown(CrashImpact.phrase(result))
+	return _f(CrashImpact.phrase(result), "", _beam_tag("characteristic"), _width_note())
 
 
 ## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
@@ -338,20 +419,18 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 	_tube_rows = PartFacts.tube_panel_rows(frame, build)
 	var shown := not _tube_rows.is_empty()
 	_tube_grid.visible = shown
-	_specs_grid.visible = not shown
+	_plate_box.visible = not shown
 	# The plate strength ranking footnote is about plate arms; a tube arm's strength is the row above.
 	_strength_note.visible = not shown
 	if shown and _document != null:
 		_apply_tube_footer()
-	for child in _tube_grid.get_children():
-		child.queue_free()
+	_tube_table.clear()
 	_tube_values.clear()
-	if not shown:
-		return
-	for row in _tube_rows:
-		var value := _add_row(_tube_grid, String(row[0]))
-		value.text = String(row[1])
-		_tube_values[String(row[0])] = value
+	if shown:
+		for row in _tube_rows:
+			# The tube rows carry their own tier wording inside the sentence, so they are lines of their own, untagged.
+			_tube_values[String(row[0])] = _tube_table.add_fact(String(row[0]), String(row[1]), "", "", "", true)
+	_rebuild_facts()
 
 
 ## How many arms: the fitted frame's own count when it states one, else the document's.

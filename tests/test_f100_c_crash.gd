@@ -100,7 +100,7 @@ static func run() -> Array:
 	var note := panel.strength_note_text()
 	panel.free()
 	r.append(TestResult.new("f100 c1/c2 ui: with a fitted build the Arms page shows the crash speed, what breaks first and whether the arm is replaceable",
-		before == "needs a fitted build" and speed.contains("m/s") and speed.contains("drop") and first.begins_with("arm root") \
+		before.begins_with("—") and before.contains("needs a fitted build") and speed.contains("m/s") and speed.contains("drop") and first.begins_with("arm root") \
 		and repl.begins_with("yes"), "%s | %s | %s" % [speed, first, repl]))
 	r.append(TestResult.new("f100 c1 ui: the page footnote calls the crash speed a bracket and lists what is not computed",
 		note.contains("bracket") and note.contains("not computed"), note))
