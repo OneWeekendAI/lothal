@@ -13,7 +13,10 @@ signal default_restored(key: String)
 ## "New strap" was pressed: the Design Space opens its strap creator.
 signal new_part_requested(category: String)
 
+const LABEL_W := 120
+
 var new_strap_button: Button
+var _form_rows: Dictionary = {}   # harness key -> FormRow
 
 var _strap_picker: OptionButton
 var _count_spin: SpinBox
@@ -29,20 +32,16 @@ func _init() -> void:
 	name = "HarnessStraps"
 	add_theme_constant_override("separation", LothalTheme.SPACE_1)
 
-	var title := Label.new()
-	title.text = "Straps and sundries"
-	DsUi.title(title)
-	add_child(title)
+	add_child(SectionHeading.new("Straps and sundries", "", false))
 
 	_strap_picker = OptionButton.new()
 	_strap_picker.name = "StrapPicker"
 	_strap_picker.custom_minimum_size = Vector2(150, 0)
 	_strap_picker.item_selected.connect(_on_strap_selected)
-	add_child(_row("Strap", _strap_picker, Harness.STRAP))
-	new_strap_button = Button.new()
+	_add_row("Strap", _strap_picker, Harness.STRAP)
+	new_strap_button = DsUi.button("New strap")
 	new_strap_button.name = "NewStrap"
-	new_strap_button.text = "New strap"
-	new_strap_button.flat = true
+	new_strap_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	new_strap_button.tooltip_text = "Enter a strap the catalogue does not stock (any width, length and mass)."
 	new_strap_button.pressed.connect(func() -> void: new_part_requested.emit("strap"))
 	add_child(new_strap_button)
@@ -54,54 +53,40 @@ func _init() -> void:
 	_count_spin.step = 1.0
 	_count_spin.custom_minimum_size = Vector2(96, 0)
 	_count_spin.value_changed.connect(_on_count_changed)
-	add_child(_row("Count", _count_spin, Harness.STRAP_COUNT))
-
-	_strap_note = _note()
+	var count_row := _add_row("Count", _count_spin, Harness.STRAP_COUNT)
+	_strap_note = count_row.help_label
 
 	_sundries_spin = SpinBox.new()
 	_sundries_spin.name = "SundriesMass"
 	_sundries_spin.min_value = 0.0
 	SoftRange.soften(_sundries_spin, Harness.SUNDRIES_MAX_G, "These sundries")
 	_sundries_spin.step = 0.1
-	_sundries_spin.suffix = "g est."
+	_sundries_spin.suffix = "g"
 	_sundries_spin.custom_minimum_size = Vector2(110, 0)
 	_sundries_spin.value_changed.connect(_on_sundries_changed)
-	add_child(_row("Solder, shrink, tape", _sundries_spin, Harness.SUNDRIES_G))
-
-	_sundries_note = _note()
+	var sundries_row := _add_row("Solder, shrink, tape", _sundries_spin, Harness.SUNDRIES_G)
+	_sundries_note = sundries_row.help_label
 
 	_facts = Label.new()
-	DsUi.quiet(_facts, LothalTheme.FONT_SIZE_BODY)
+	DsUi.quiet(_facts, LothalTheme.FONT_SIZE_SMALL)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH, 0)
 	add_child(_facts)
 
 
-func _row(caption_text: String, control: Control, key: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
-	var caption := Label.new()
-	caption.text = caption_text
-	caption.custom_minimum_size = Vector2(56, 0)
-	row.add_child(caption)
-	row.add_child(control)
-	var button := Button.new()
-	button.text = "Default"
-	button.flat = true
-	button.name = "Default_" + key
-	button.tooltip_text = "Forget what was chosen here and follow the parts again."
-	button.pressed.connect(func() -> void: default_restored.emit(key))
-	row.add_child(button)
+## One T7 row: label | input | `estimate` tag while the value follows the parts (only the sundries are a guess) or "yours"
+## and Reset once chosen | help line. The Reset link keeps the old Default button's name, which is what the tests and the
+## room address it by.
+func _add_row(caption_text: String, control: Control, key: String) -> FormRow:
+	var row := FormRow.new(caption_text, control, " ", HarnessStraps.LABEL_W)
+	row.reset_button.name = "Default_" + key
+	row.reset_button.tooltip_text = "Forget what was chosen here and follow the parts again."
+	row.reset_button.pressed.connect(func() -> void: default_restored.emit(key))
+	row.help_label.visible = true
+	row.help_label.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH - LABEL_W, 0)
+	_form_rows[key] = row
+	add_child(row)
 	return row
-
-
-func _note() -> Label:
-	var label := Label.new()
-	DsUi.quiet(label)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH, 0)
-	add_child(label)
-	return label
 
 
 ## Renders the harness as it stands. Never emits.
@@ -134,6 +119,11 @@ func show_build(build: Build) -> void:
 	_sundries_note.text = ("authored estimate" if harness.has_override(Harness.SUNDRIES_G)
 		else "estimate, from the parts (%.1f g)" % Harness.SUNDRIES_DEFAULT_G) \
 		+ " — nobody publishes this; weigh yours"
+
+	for key in _form_rows:
+		var overridden := harness.has_override(key)
+		# Only the sundries default is a guess ("nobody publishes this"); a strap and a count that follow the parts are not.
+		(_form_rows[key] as FormRow).set_state(not overridden, overridden, key == Harness.SUNDRIES_G)
 
 	var row := harness.strap_row(build)
 	var specs: Dictionary = row.get("specs", {})

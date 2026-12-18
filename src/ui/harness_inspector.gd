@@ -116,8 +116,7 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 
-	_title = Label.new()
-	DsUi.title(_title)
+	_title = Tpl.text("", LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
 	add_child(_title)
 
 	_subtitle = Label.new()
@@ -322,9 +321,7 @@ func _build_length_row() -> HBoxContainer:
 
 
 func _default_button(action: Callable) -> Button:
-	var button := Button.new()
-	button.text = "Default"
-	button.flat = true
+	var button := Tpl.link_button("Reset")
 	button.tooltip_text = ("Forget what was typed here and follow the parts again — the value "
 		+ "under the box is what that would be.")
 	button.pressed.connect(action)
@@ -355,7 +352,7 @@ func show_nothing() -> void:
 	_conn_row.visible = false
 	_conn_note.visible = false
 	conn_typed_row.visible = false
-	_title.text = "Harness"
+	_title.text = "Wires"
 	_subtitle.text = ""
 	_prompt.text = ("Click a wire in the schematic to change its gauge or its length. Every "
 		+ "segment is drawn at the gauge and the length this aircraft actually carries.")
