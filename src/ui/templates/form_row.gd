@@ -62,7 +62,8 @@ func _sub(text: String, ink: Color) -> Label:
 ## `still_default` shows the estimate tag, but only when `default_is_estimate`: a setting at its default is not an estimate
 ## unless the default stands for an estimated real-world value (stack standoffs, camera uptilt). `changed` shows "yours" and Reset.
 func set_state(still_default: bool, changed: bool, default_is_estimate := true) -> void:
-	tag.visible = still_default and not changed and default_is_estimate
+	var untagged := SourceTag.field(label_label.text, SourceTag.ESTIMATE) == SourceTag.UNTAGGED
+	tag.visible = still_default and not changed and default_is_estimate and not untagged
 	yours_label.visible = changed
 	reset_button.visible = changed
 

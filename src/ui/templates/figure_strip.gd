@@ -39,6 +39,9 @@ func _cell(f: Dictionary) -> Control:
 	var pending := bool(f.get("pending", false))
 	var value := "—" if (unknown or pending) else str(f.get("value", "—"))
 	var tag := SourceTag.NOT_SOURCED if unknown else str(f.get("tag", ""))
+	# The one provenance lookup: a fact of the design wears no tag, here as on every other page.
+	if SourceTag.field(str(f.get("label", "")), tag) == SourceTag.UNTAGGED:
+		tag = ""
 	var caption := PENDING_CAPTION if pending else ""
 	var unit := "" if value == "—" else Tpl.unit(str(f.get("unit", "")))
 	_cells.append({"label": str(f.get("label", "")), "value": value, "unit": unit, "tag": tag, "caption": caption})

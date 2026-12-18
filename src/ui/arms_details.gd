@@ -355,7 +355,7 @@ func _fact_parts(key: String) -> Dictionary:
 		return _no_beam_fact()
 	match key:
 		"arm_length":
-			return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.truth(SourceTag.DERIVED, {}, [record_tag()]))
+			return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record()))
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
 			# outline is a preset's guess rather than a drawing.

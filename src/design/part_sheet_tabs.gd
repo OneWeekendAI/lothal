@@ -193,7 +193,7 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 	for plate in doc.plates:
 		if bool((plate as Dictionary).get(AirframeDocument.PLATE_WIDTH_ASSUMED, false)):
 			guessed = true
-	var arm_tag := SourceTag.truth(SourceTag.DERIVED, {}, [SourceTag.truth(SourceTag.SOURCED, part)])
+	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, part)
 	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
 	if beam != null:
 		figures.append({"label": "Arm length", "value": "%.0f" % (beam.length_m * 1000.0), "unit": "mm", "tag": arm_tag})

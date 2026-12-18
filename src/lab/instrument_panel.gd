@@ -38,6 +38,8 @@ var _values: Dictionary = {}      # row key -> Label
 var _units: Dictionary = {}       # row key -> the unit Label (table mode)
 var _texts: Dictionary = {}       # row key -> the whole text last set (table mode)
 var _table_mode := false
+var _table: FactTable
+var _notes: Dictionary = {}   # row key -> the inline "after a run" label, while the reading is empty
 var _note_top: Label
 var _note_bottom: Label
 
@@ -89,10 +91,13 @@ func _init(headlines: Array, rows: Array, tabled := false) -> void:
 	if _table_mode:
 		var table := FactTable.new([], TABLE_LABEL_W, TABLE_VALUE_W, TABLE_UNIT_W, TABLE_TAG_W)
 		root.add_child(table)
+		_table = table
 		for row in rows:
 			var value_label := table.add_fact(String(row["label"]), "—", "", String(row.get("tag", "")))
 			_values[row["key"]] = value_label
 			_units[row["key"]] = table.last_unit_label
+			if table.last_note_label != null:
+				_notes[row["key"]] = table.last_note_label
 		root.add_child(_spacer())
 		_note_top = _note(root)
 		_note_bottom = _note(root)
@@ -160,8 +165,24 @@ func set_value(key: String, text: String) -> void:
 		var cells := RowFacts.split(text, "")
 		_values[key].text = String(cells["value"])
 		(_units[key] as Label).text = String(cells["unit"])
+		if _notes.has(key):
+			(_notes[key] as Label).visible = String(cells["value"]) == "—"
 		return
 	_values[key].text = text
+
+## Sets the source tag of a tabled row once the build is known (SourceTag.UNTAGGED or "" clears it).
+func set_tag(key: String, word: String) -> void:
+	if _table_mode:
+		_table.set_tag(_values[key], word)
+
+
+## The tag a tabled row currently shows ("" for none), for tests.
+func tag_of(key: String) -> String:
+	if not _table_mode:
+		return ""
+	var at: int = (_values[key] as Label).get_parent().get_index()
+	return String((_table.facts()[at] as Dictionary)["tag"])
+
 
 func set_value_colour(key: String, colour: Color) -> void:
 	# Exception: Dynamic grid readout color change

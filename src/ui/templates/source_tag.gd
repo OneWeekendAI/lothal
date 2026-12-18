@@ -63,6 +63,44 @@ static func truth(declared: String, record := {}, inputs := []) -> String:
 	return tag
 
 
+## Not a sixth word: what `field` returns for a figure that carries NO tag at all. A fact of the design itself (a count, a
+## choice the builder made) is not a claim about the real world, and a live reading is not "not sourced": it is empty until it runs.
+const UNTAGGED := "untagged"
+
+## Facts of the design, by lowercase label: counts and choices. They are true by construction, so they wear no tag.
+const DESIGN_FACTS := ["motors", "layout", "controllable", "plates", "plates modelled", "pack mount"]
+## Live readings, by lowercase label: no tag, and "—" (with "after a run") until the bench has run.
+const LIVE_READINGS := ["rate now", "peak torque"]
+## Figures that rest on the fitted frame's RECORD, by lowercase label, mapped to one family. Every page that shows one of these
+## has to give the same tag, so the family is judged once, against the record, whatever the page calls it.
+const RECORD_FIELDS := {
+	"arm length": "arm_length", "arm (centre to motor)": "arm_length", "arm (centre→motor)": "arm_length",
+	"arm thickness": "arm_thickness",
+}
+## What a live reading shows while it is empty.
+const AFTER_A_RUN := "after a run"
+
+
+## THE ONE PROVENANCE LOOKUP FOR A NAMED FIELD. Every page that shows a field by name asks here, so the same value cannot wear
+## two tags on two pages. `declared` is what the page would have said; `record` is the fitted part's record (for a figure that
+## rests on it); `inputs` are the tags of whatever the figure is computed from (a derived figure is its weakest input).
+##   - design facts and live readings: UNTAGGED;
+##   - a record-bound figure (arm length, arm thickness): judged against the record, so a class-typical record is an ESTIMATE
+##     on every page; with no record to judge it takes `declared`;
+##   - anything else: `truth(declared, record, inputs)`.
+static func field(label: String, declared := "", record := {}, inputs := []) -> String:
+	var key := label.strip_edges().to_lower()
+	if key in DESIGN_FACTS or key in LIVE_READINGS:
+		return UNTAGGED
+	if RECORD_FIELDS.has(key):
+		if record.is_empty():
+			return truth(declared if declared != "" else ESTIMATE, {}, inputs)
+		return truth(SOURCED, record, inputs)
+	if declared == "" and inputs.is_empty():
+		return ""
+	return truth(declared if declared != "" else DERIVED, record, inputs)
+
+
 ## True when a part record's mass/figure is backed by a real source rather than a class guess.
 static func record_has_source(record: Dictionary) -> bool:
 	var text := (str(record.get("source", "")) + " " + str(record.get("mass_note", ""))).to_lower()

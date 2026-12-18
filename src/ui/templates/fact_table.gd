@@ -27,6 +27,8 @@ var _unit_w := UNIT_W
 var _tag_w := TAG_W
 ## The unit cell of the row `add_fact` made last (null for a wide or absent row), so a live readout can rewrite it.
 var last_unit_label: Label
+## The inline note label of the row `add_fact` made last (null when it had none), so a live readout can drop "after a run".
+var last_note_label: Label
 
 
 func _init(p_notes: Array = [], p_label_w := LABEL_W, p_value_w := VALUE_W, p_unit_w := UNIT_W, p_tag_w := TAG_W) -> void:
@@ -51,9 +53,14 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	if tag == SourceTag.ABSENT:
 		return _add_absent(label, value, note)
 	last_unit_label = null
-	var shown_tag := SourceTag.normalize(tag) if tag != "" else ""
-	if value == "—" and shown_tag == "":
+	last_note_label = null
+	# The one provenance lookup: a fact of the design, or a live reading, wears no tag on any page.
+	var untagged := tag == SourceTag.UNTAGGED or SourceTag.field(label, tag) == SourceTag.UNTAGGED
+	var shown_tag := SourceTag.normalize(tag) if tag != "" and not untagged else ""
+	if value == "—" and shown_tag == "" and not untagged:
 		shown_tag = SourceTag.NOT_SOURCED
+	if untagged and value == "—" and note == "" and label.strip_edges().to_lower() in SourceTag.LIVE_READINGS:
+		note = SourceTag.AFTER_A_RUN
 	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
 	var marker := ""
 	var inline_note := ""
@@ -115,9 +122,33 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		tag_cell.add_child(SourceTag.new(shown_tag))
 	row.add_child(tag_cell)
 	if inline_note != "":
-		row.add_child(Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
+		last_note_label = Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+		row.add_child(last_note_label)
 	add_child(row)
 	return value_label
+
+
+## Changes the tag of the row whose value cell is `value_label` (a bench figure whose provenance is known only once the build
+## is). "" or UNTAGGED clears it. A wide row keeps its tag in the head line, a plain row in the fourth cell.
+func set_tag(value_label: Label, tag: String) -> void:
+	var word := "" if tag == SourceTag.UNTAGGED else SourceTag.normalize(tag)
+	var row := value_label.get_parent()
+	var holder: Control = null
+	if row is HBoxContainer and row.get_child_count() >= 4 and row.get_child(3) is Control:
+		holder = row.get_child(3) as Control
+	elif row is VBoxContainer and row.get_child_count() > 0:
+		holder = row.get_child(0) as Control
+	if holder == null:
+		return
+	for c in holder.get_children():
+		if c is SourceTag:
+			holder.remove_child(c)
+			c.queue_free()
+	if word != "":
+		holder.add_child(SourceTag.new(word))
+	var at := row.get_index()
+	if at >= 0 and at < _facts.size():
+		(_facts[at] as Dictionary)["tag"] = word
 
 
 ## A thing that is absent by choice, not unknown: no source dot, the wording ("not fitted", "not applicable") in faint text.

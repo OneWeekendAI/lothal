@@ -253,7 +253,8 @@ static func _camera_mount_row(build: Build) -> Dictionary:
 		facts = [
 			_fact("Camera size", "%.1f × %.1f × %.1f" % [float(dims["camera_length_mm"]), float(dims["camera_width_mm"]), float(dims["camera_height_mm"])], "mm", SourceTag.SOURCED),
 			_fact("Plate gap", "%.1f" % float(dims["plate_spacing_mm"]), "mm", _guess_tag(bool(dims["plate_spacing_guessed"]))),
-			_fact("Cheek thickness, each side", "%.1f" % float(dims["cheek_thickness_mm"]), "mm", SourceTag.DERIVED),
+			_fact("Cheek thickness, each side", "%.1f" % float(dims["cheek_thickness_mm"]), "mm",
+				SourceTag.field("Cheek thickness, each side", SourceTag.DERIVED, {}, [_guess_tag(bool(dims["plate_spacing_guessed"]))])),
 			_fact("M2 screw", "box centre", "", SourceTag.ESTIMATE),
 			_fact("Printed at", "%.0f" % tilt, "°", SourceTag.DERIVED)]
 		summary = "The angle is the Camera tilt, shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two."
@@ -408,7 +409,7 @@ static func _arm_guard_row(build: Build) -> Dictionary:
 		summary = note
 	else:
 		facts = [
-			_fact("Arm thickness", "%.1f" % float(dims["arm_thickness_mm"]), "mm", SourceTag.SOURCED),
+			_fact("Arm thickness", "%.1f" % float(dims["arm_thickness_mm"]), "mm", SourceTag.field("Arm thickness", SourceTag.SOURCED, build.frame)),
 			_fact("Arm width", "%.1f" % float(dims["tip_width_mm"]), "mm", _guess_tag(bool(dims["tip_width_guessed"]))),
 			_fact("Wall", "%.1f" % float(dims["wall_mm"]), "mm", SourceTag.ESTIMATE),
 			_fact("Length", "%.0f" % float(dims["length_mm"]), "mm", SourceTag.ESTIMATE),

@@ -29,9 +29,9 @@ const ROWS := [
 	{"key": "yaw_inertia", "label": "Yaw inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
 	{"key": "torque", "label": "Peak torque"},
 	{"key": "rate", "label": "Rate now"},
-	{"key": "arm", "label": "Arm (centre to motor)", "tag": SourceTag.SOURCED},
+	{"key": "arm", "label": "Arm (centre to motor)"},
 	{"key": "weight", "label": "All-up mass", "tag": SourceTag.ESTIMATE},
-	{"key": "clearance", "label": "Prop clearance", "tag": SourceTag.DERIVED},
+	{"key": "clearance", "label": "Prop clearance"},
 	{"key": "com", "label": "Centre of mass offset", "tag": SourceTag.ESTIMATE},
 ]
 
@@ -71,6 +71,10 @@ func render_build(bench: FrameBench, comparison: Dictionary) -> void:
 	set_value("pitch_inertia", inertia_text(reading["inertia_pitch_kg_m2"]))
 	set_value("yaw_inertia", inertia_text(reading["inertia_yaw_kg_m2"]))
 	set_value("arm", "%.0f mm" % reading["arm_mm"])
+	# Provenance comes from the one lookup, judged against the fitted frame's record (the same call the Sheet and Print make).
+	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, bench.build.frame)
+	set_tag("arm", arm_tag)
+	set_tag("clearance", SourceTag.field("Prop clearance", SourceTag.DERIVED, {}, [arm_tag]))
 	set_value("weight", "%.0f g" % reading["all_up_weight_g"])
 
 	var gap_mm: float = reading["prop_gap_mm"]
@@ -158,4 +162,5 @@ func render_live(reading: Dictionary) -> void:
 
 	var torque: float = reading["peak_torque_n_m"]
 	set_value("torque", "—" if torque <= 0.0 else Tpl.unit("%.3f N*m" % torque))
-	set_value("rate", Tpl.unit("%.0f deg/s" % reading["rate_deg_s"]))
+	# Empty until the bench has run: "—" (with "after a run"), never a made-up zero.
+	set_value("rate", "—" if float(reading["elapsed_s"]) <= 0.0 else Tpl.unit("%.0f deg/s" % reading["rate_deg_s"]))

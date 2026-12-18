@@ -108,9 +108,13 @@ static func model_lines(b: Build) -> Array:
 	var awg_motor := int(h.value(Harness.MOTOR_LEAD_AWG, b))
 	out.append(_line("connector", "power", "Connector", h.connector_mass_g(b) if has_pack else 0.0, part_source(h.connector_row(b)),
 		"aircraft-side half of the pair"))
-	out.append(_line("main_lead", "wiring", "Main lead", h.main_lead_mass_g(b) if has_pack else 0.0, "derived",
+	# Wire mass rests on a class-typical gauge and length and an ASSUMED silicone jacket: an estimate, by the weakest-input rule.
+	var wire_tag := SourceTag.ESTIMATE
+	out.append(_line("main_lead", "wiring", "Main lead", h.main_lead_mass_g(b) if has_pack else 0.0,
+		SourceTag.field("Main lead", SourceTag.DERIVED, {}, [wire_tag]),
 		"%d AWG x %.0f mm x %d conductors, copper+silicone" % [awg_main, float(h.value(Harness.MAIN_LEAD_LENGTH_MM, b)), Harness.MAIN_LEAD_CONDUCTORS]))
-	out.append(_line("motor_leads", "wiring", "Motor leads", h.motor_lead_mass_g(b) * n_motors, "derived",
+	out.append(_line("motor_leads", "wiring", "Motor leads", h.motor_lead_mass_g(b) * n_motors,
+		SourceTag.field("Motor leads", SourceTag.DERIVED, {}, [wire_tag]),
 		"%d AWG, %d x %d conductors, wire the motor did not bring" % [awg_motor, n_motors, Harness.MOTOR_LEAD_CONDUCTORS]))
 	out.append(_line("capacitor", "power", "Capacitor", h.capacitor_mass_g(b), part_source(h.capacitor_row(b)), "published mass"))
 	var straps := h.strap_mass_g(b)
