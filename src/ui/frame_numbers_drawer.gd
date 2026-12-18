@@ -176,9 +176,7 @@ func show_document(document: AirframeDocument) -> void:
 	var warnings := FrameWarnings.of(document, props)
 	_set_stat("warnings", "all clear" if warnings.is_empty()
 		else "%d to look at" % warnings.size())
-	var checks := _values["warnings"] as Label
-	checks.add_theme_color_override("font_color",
-		LothalTheme.TEXT_MAIN if warnings.is_empty() else LothalTheme.WARNING)
+	(_values["warnings"] as Label).text = "all clear" if warnings.is_empty() else "▲ %d to look at" % warnings.size()
 
 	var estimate := CutCost.estimate(document)
 	_set_stat("cost", ("Cutting ~%s" % CutCost.labelled_text(estimate)) if bool(estimate["ok"])
@@ -308,9 +306,13 @@ func _stat(key: String, label_text: String) -> Control:
 	caption.text = label_text
 	DsUi.quiet(caption)
 	caption.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
+	caption.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	column.add_child(caption)
+	# T3 compact: the figure at SUBTITLE in the main ink. A warned figure is never recoloured; the Checks count is a link to the list.
 	var value := Label.new()
 	value.text = "—"
+	value.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SUBTITLE)
+	value.add_theme_color_override("font_color", LothalTheme.TEXT_MAIN)
 	column.add_child(value)
 	_values[key] = value
 	return column

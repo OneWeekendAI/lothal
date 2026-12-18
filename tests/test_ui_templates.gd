@@ -125,6 +125,29 @@ static func run() -> Array:
 	out.append(TestResult.new("editable row: a read-only line (an adjustment) cannot be edited", readonly_row.spin == null and not readonly_row.action.visible, ""))
 	_free_all([catalog_row, unknown_row, measured_row, readonly_row])
 
+	# Absent by choice is not "not sourced": its own neutral state, no source dot, and a block of it collapses to one line.
+	var absent_split := RowFacts.split("— not fitted (tick Fitted on the Printed battery pad)")
+	var unknown_split := RowFacts.split("—")
+	out.append(TestResult.new("absent: a row that says it is not fitted is the neutral state, a bare dash stays not sourced",
+		absent_split["tag"] == SourceTag.ABSENT and absent_split["value"] == "not fitted" and unknown_split["tag"] == SourceTag.NOT_SOURCED,
+		"%s / %s" % [absent_split, unknown_split]))
+	var absent_table := FactTable.new()
+	absent_table.add_fact("Battery pad", "not fitted", "", SourceTag.ABSENT)
+	absent_table.add_fact("Roll : pitch", "0.72 : 1", "", SourceTag.DERIVED, "Even.")
+	absent_table.add_fact("Stack", "1.5 mm", "", SourceTag.DERIVED, "A longer caveat that is a whole sentence of its own.")
+	var shown := absent_table.facts()
+	out.append(TestResult.new("absent: no tag on the absent row; a short note is inline, a long one is a footnote",
+		shown[0]["tag"] == SourceTag.ABSENT and bool(shown[1]["inline"]) and not bool(shown[2]["inline"]) and absent_table.notes.size() == 1,
+		str(shown)))
+	var page := FactsPage.new()
+	page.show_facts([{"title": "Battery pad", "keys": ["a", "b"]}, {"title": "Strap", "keys": ["c"]}], func(k: String) -> Dictionary:
+		if k == "c":
+			return {"label": "Strap", "value": "20", "unit": "mm", "tag": "estimate", "note": "", "tooltip": ""}
+		return {"label": k, "value": "not fitted", "unit": "", "tag": SourceTag.ABSENT, "note": "", "tooltip": ""})
+	out.append(TestResult.new("absent: a block of all-absent rows is one line, not a table of dashes",
+		page.collapsed_lines == ["Battery pad: not fitted"] and page.shown_facts().size() == 1, str(page.collapsed_lines)))
+	_free_all([absent_table, page])
+
 	# Tokens only: no colour literal and no numeric font size in any template, counted so a renamed file cannot pass.
 	var read := 0
 	var offenders: Array[String] = []

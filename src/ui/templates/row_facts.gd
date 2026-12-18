@@ -11,6 +11,11 @@ const TIER_WORDS := {"exact": "derived", "characteristic": "estimate", "guess": 
 	"engineering-grade": "derived", "estimate": "estimate"}
 
 
+## Words after a dash that say the thing is absent by choice (not unknown): the wording shown in the value cell.
+const ABSENT_MARKERS := {"not fitted": "not fitted", "no bolted joint": "not applicable", "no vendor figure": "not applicable",
+	"not a plate frame": "not applicable", "no plate for": "not applicable", "no layout modelled": "not applicable"}
+
+
 ## The cells for one row text. `default_tag` is the tag when the text names none (a figure computed from geometry is derived).
 static func split(text: String, default_tag := SourceTag.DERIVED) -> Dictionary:
 	var tag := ""
@@ -39,6 +44,13 @@ static func split(text: String, default_tag := SourceTag.DERIVED) -> Dictionary:
 	if head.begins_with("—"):
 		var tail := head.trim_prefix("—").strip_edges().trim_prefix("—").strip_edges()
 		value = "—"
+		var haystack := (tail + " " + " ".join(notes)).to_lower()
+		for marker in ABSENT_MARKERS:
+			if haystack.contains(marker):
+				var kept := ""
+				if marker == "not fitted":
+					kept = " ".join(notes)
+				return {"value": String(ABSENT_MARKERS[marker]), "unit": "", "tag": SourceTag.ABSENT, "note": kept, "tooltip": tooltip}
 		if tail != "":
 			notes.push_front(_sentence(tail))
 		tag = SourceTag.NOT_SOURCED

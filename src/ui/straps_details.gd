@@ -37,11 +37,32 @@ func _init() -> void:
 
 
 ## Paints the sheet for one frame carrying one pack: `figures` is `StrapsPads.figures(build, document)`.
+## Strap geometry and slots are a preset's guess unless somebody drew them; the pad rows name their own tier.
+func default_tag(_key: String) -> String:
+	return SourceTag.ESTIMATE
+
+
+## True when the pad is simply not fitted: every pad row is then absent by choice, not unknown.
+func _pad_not_fitted() -> bool:
+	return not bool(_figures.get("pad_fitted", true))
+
+
 func groups() -> Array:
 	return [
-		{"title": "Pad and isolation", "keys": ["pad", "area", "stiffness", "resonance", "onset", "frame_mode", "damping", "lift"]},
+		{"title": "Battery pad", "keys": ["pad", "area", "stiffness", "resonance", "onset", "frame_mode", "damping", "lift"]},
 		{"title": "Strap and slots", "keys": ["strap", "slots", "checks"]},
 	]
+
+
+## Every pad row, when no pad is fitted, is absent by choice ("not fitted"), where its text seam keeps the old dash.
+func fact(key: String) -> Dictionary:
+	var out := super(key)
+	if _pad_not_fitted() and key in ["area", "stiffness", "resonance", "onset", "frame_mode", "damping", "lift"]:
+		out["value"] = "not fitted"
+		out["unit"] = ""
+		out["tag"] = SourceTag.ABSENT
+		out["note"] = RowFacts.split(row_text("pad"))["note"]
+	return out
 
 
 func render_straps(document: AirframeDocument, figures: Dictionary) -> void:

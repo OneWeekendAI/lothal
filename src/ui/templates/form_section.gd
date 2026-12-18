@@ -10,14 +10,14 @@ var _rows_box: VBoxContainer
 var _action_row: HBoxContainer
 
 
-func _init(title := "", lead := "", space_above := true) -> void:
+func _init(title := "", lead := "", space_above := true, width: int = Tpl.TABLE_MAX_W) -> void:
 	add_theme_constant_override("separation", 0)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	heading = SectionHeading.new(title, lead, space_above)
 	add_child(heading)
 	_rows_box = VBoxContainer.new()
 	_rows_box.add_theme_constant_override("separation", LothalTheme.SPACE_3)
-	_rows_box.custom_minimum_size = Vector2(Tpl.TABLE_MAX_W, 0)
+	_rows_box.custom_minimum_size = Vector2(width, 0)
 	add_child(_rows_box)
 	_action_row = HBoxContainer.new()
 	_action_row.alignment = BoxContainer.ALIGNMENT_END

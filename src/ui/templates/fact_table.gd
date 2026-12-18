@@ -15,6 +15,8 @@ const TAG_W := 96
 ## A value longer than this does not fit the fixed value column, so the fact takes the wide (two-line) form instead of pushing
 ## its tag out of the tag column.
 const VALUE_FITS_CHARS := 11
+## A note this short is not a footnote: it is set inline after the row's tag ("Even.", "2 CW, 2 CCW.").
+const INLINE_NOTE_MAX := 16
 
 ## The footnote book, shared by every table on a page so the numbers run on. Plain strings, de-duplicated.
 var notes: Array
@@ -36,19 +38,25 @@ func clear() -> void:
 
 ## Adds one fact. `tag` is any word SourceTag.normalize knows. Returns the value Label (a test and render seam).
 func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false) -> Label:
+	if tag == SourceTag.ABSENT:
+		return _add_absent(label, value, note)
 	var shown_tag := SourceTag.normalize(tag) if tag != "" else ""
 	if value == "—" and shown_tag == "":
 		shown_tag = SourceTag.NOT_SOURCED
 	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
 	var marker := ""
-	if note != "":
+	var inline_note := ""
+	if note != "" and note.length() <= INLINE_NOTE_MAX:
+		inline_note = note
+	elif note != "":
 		var at := notes.find(note)
 		if at < 0:
 			notes.append(note)
 			at = notes.size() - 1
 		marker = " " + Tpl.superscript(at + 1)
 	var shown_unit := "" if value == "—" else Tpl.unit(unit)
-	_facts.append({"label": label, "value": value, "unit": shown_unit, "tag": shown_tag, "note": note, "wide": wide})
+	_facts.append({"label": label, "value": value, "unit": shown_unit, "tag": shown_tag, "note": note, "wide": wide,
+		"inline": inline_note != ""})
 	var label_text := label + marker
 	var value_label := Tpl.text(value, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	if wide:
@@ -63,6 +71,8 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		head.add_child(name_label)
 		if shown_tag != "":
 			head.add_child(SourceTag.new(shown_tag))
+		if inline_note != "":
+			head.add_child(Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
 		box.add_child(head)
 		if shown_unit != "":
 			value_label.text = "%s %s" % [value, shown_unit]
@@ -92,8 +102,25 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		tag_cell.custom_minimum_size = Vector2(TAG_W, 0)
 		tag_cell.add_child(SourceTag.new(shown_tag))
 	row.add_child(tag_cell)
+	if inline_note != "":
+		row.add_child(Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
 	add_child(row)
 	return value_label
+
+
+## A thing that is absent by choice, not unknown: no source dot, the wording ("not fitted", "not applicable") in faint text.
+func _add_absent(label: String, wording: String, note: String) -> Label:
+	_facts.append({"label": label, "value": wording, "unit": "", "tag": SourceTag.ABSENT, "note": note, "wide": false, "inline": false})
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var name_cell := Tpl.text(label)
+	name_cell.custom_minimum_size = Vector2(LABEL_W, 0)
+	name_cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(name_cell)
+	var word := Tpl.text(wording, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_FAINT)
+	row.add_child(word)
+	add_child(row)
+	return word
 
 
 ## The facts as added (label, value, unit, tag, note, wide), for tests and the rendered_text seam.

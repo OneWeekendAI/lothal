@@ -264,7 +264,16 @@ static func _tag_of(raw: String) -> String:
 
 ## The tag of a figure computed from the arm's width: an estimate while that width is a guess, else the physics' own tier.
 func _beam_tag(base: String) -> String:
-	return SourceTag.ESTIMATE if _width_is_assumed() else _tag_of(base)
+	return SourceTag.truth(base, {}, [geometry_tag()])
+
+
+## The tag of a stiffness figure. It multiplies the modulus, and a carbon sheet's modulus depends on the layup and the way the arm
+## was cut (the Cut-from row says so), so it is an estimate for any anisotropic stock; `fixity` marks the figures that also
+## rest on the assumed root clamp (tip stiffness, the first mode), which are estimates whatever the stock.
+func _stiffness_tag(fixity: bool) -> String:
+	if fixity or (_document != null and materials().is_anisotropic(_document.material_id)):
+		return SourceTag.ESTIMATE
+	return _beam_tag("engineering-grade")
 
 
 ## The caveat that travels with a figure computed from the arm's width, when that width is assumed.
@@ -346,12 +355,12 @@ func _fact_parts(key: String) -> Dictionary:
 		return _no_beam_fact()
 	match key:
 		"arm_length":
-			return _f("%.0f" % (beam.length_m * 1000.0), "mm")
+			return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.truth(SourceTag.DERIVED, {}, [record_tag()]))
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
 			# outline is a preset's guess rather than a drawing.
 			return _f("%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0], "mm",
-				SourceTag.ESTIMATE if _width_is_assumed() else SourceTag.DERIVED, _width_note())
+				geometry_tag(), _width_note())
 		"taper":
 			var root := beam.width_at(0.0) * 1000.0
 			var tip := beam.width_at(beam.length_m) * 1000.0
@@ -364,24 +373,24 @@ func _fact_parts(key: String) -> Dictionary:
 				reading = "Narrows toward the motor."
 			elif ratio > 1.05:
 				reading = "Widens toward the motor."
-			return _f("%.1f → %.1f" % [root, tip], "mm", SourceTag.DERIVED, reading)
+			return _f("%.1f → %.1f" % [root, tip], "mm", geometry_tag(), reading)
 		"arm_mass":
-			return _f("%.0f" % (beam.arm_mass_kg() * 1000.0), "g")
+			return _f("%.0f" % (beam.arm_mass_kg() * 1000.0), "g", geometry_tag())
 		"arms_mass":
 			# Counted off the document rather than assumed to be four: a tricopter and a hex are both drawable here.
-			return _f("%.0f" % (beam.arm_mass_kg() * float(arm_count()) * 1000.0), "g")
+			return _f("%.0f" % (beam.arm_mass_kg() * float(arm_count()) * 1000.0), "g", geometry_tag())
 		"k_tip":
 			# Divide a thrust by this to get droop. That division is left to whoever has a thrust.
-			return _f("%.0f" % beam.k_tip_n_per_m(), "N/m", _beam_tag("engineering-grade"), _width_note())
+			return _f("%.0f" % beam.k_tip_n_per_m(), "N/m", _stiffness_tag(true), _width_note())
 		"bending_stiffness":
 			var ei := beam.youngs_modulus_pa() * beam.second_moment_at(0.0)
 			if ei <= 0.0:
 				return _unknown()
 			# THE LESSON OF §4.2 LIVES IN THIS ROW. I = b·t³/12, so the thickness beside it is cubed and the width is not.
-			return _f("%.2f" % ei, "N·m²", _beam_tag("engineering-grade"), _width_note())
+			return _f("%.2f" % ei, "N·m²", _stiffness_tag(false), _width_note())
 		"mode_bare":
 			# BARE, and the label says so: a motor and prop on the tip drop this by roughly a factor of four on a 5" arm (§4.3).
-			return _f("%.0f" % beam.resonance_hz(), "Hz", _beam_tag("engineering-grade"), _width_note())
+			return _f("%.0f" % beam.resonance_hz(), "Hz", _stiffness_tag(true), _width_note())
 		"root_fixity":
 			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. 1.0 is the textbook ideal clamp;
 			# a real bolted root is softer, so the mode is an upper bound.
@@ -415,7 +424,7 @@ func _fact_parts(key: String) -> Dictionary:
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
 				return _unknown()
 			# The comparison a builder can use: against frames they know, computed the same way.
-			return _f(str(rating["phrase"]), "", SourceTag.DERIVED)
+			return _f(str(rating["phrase"]), "", _beam_tag(str(rating["strength_tier"])))
 		"strength_rank":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:

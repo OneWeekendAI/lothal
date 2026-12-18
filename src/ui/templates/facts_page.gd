@@ -7,11 +7,17 @@ extends VBoxContainer
 var notes: Array = []
 var _tables: Array = []
 var _notes_box := VBoxContainer.new()
+## Groups whose every row is absent by choice, shown as one line each ("Battery pad: not fitted"), for tests.
+var collapsed_lines: Array[String] = []
 
 
-func _init() -> void:
+## `notes_host` is where the Notes DocSection goes: another container (the right column of a two-column page), or this page's own end.
+func _init(notes_host: Container = null) -> void:
 	name = "FactsPage"
-	add_child(_notes_box)
+	if notes_host != null:
+		notes_host.add_child(_notes_box)
+	else:
+		add_child(_notes_box)
 
 
 ## Rebuilds every table. `groups` is [{title, keys}], `fact_for` maps a key to its fact dictionary. `wide_keys` are facts whose value is a sentence.
@@ -22,8 +28,33 @@ func show_facts(groups: Array, fact_for: Callable, wide_keys: Array = []) -> voi
 			c.queue_free()
 	_tables.clear()
 	notes.clear()
+	collapsed_lines.clear()
 	var at := 0
 	for g in groups:
+		var facts: Array = []
+		for key in g["keys"]:
+			facts.append(fact_for.call(key))
+		if _all_absent(facts):
+			# One line, not a table of dashes: nothing here is unknown, it is not there.
+			var line := str(g["title"]) + ": " + str(facts[0]["value"])
+			var hint := str(facts[0].get("note", ""))
+			collapsed_lines.append(line)
+			var box := VBoxContainer.new()
+			box.add_theme_constant_override("separation", 0)
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_6 if at > 0 else 0)
+			box.add_child(gap)
+			var text := Tpl.text(line, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+			box.add_child(text)
+			if hint != "":
+				var h := Tpl.text(hint, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+				h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				h.custom_minimum_size = Vector2(Tpl.TABLE_MAX_W, 0)
+				box.add_child(h)
+			add_child(box)
+			move_child(box, at)
+			at += 1
+			continue
 		var heading := SectionHeading.new(str(g["title"]), "", at > 0)
 		add_child(heading)
 		move_child(heading, at)
@@ -33,8 +64,9 @@ func show_facts(groups: Array, fact_for: Callable, wide_keys: Array = []) -> voi
 		move_child(table, at)
 		at += 1
 		_tables.append(table)
-		for key in g["keys"]:
-			var f: Dictionary = fact_for.call(key)
+		for i in g["keys"].size():
+			var key = g["keys"][i]
+			var f: Dictionary = facts[i]
 			var value_label := table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), key in wide_keys)
 			if str(f.get("tooltip", "")) != "":
 				value_label.tooltip_text = str(f["tooltip"])
@@ -47,6 +79,13 @@ func show_facts(groups: Array, fact_for: Callable, wide_keys: Array = []) -> voi
 		for line in FactTable.footnote_paragraphs(notes):
 			doc.add_paragraph(line)
 		_notes_box.add_child(doc)
+
+
+static func _all_absent(facts: Array) -> bool:
+	for f in facts:
+		if str(f["tag"]) != SourceTag.ABSENT:
+			return false
+	return not facts.is_empty()
 
 
 ## Every fact shown, group by group, for tests: [{label, value, unit, tag, note, wide}].

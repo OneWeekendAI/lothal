@@ -8,6 +8,9 @@ const SOURCED := "sourced"
 const DERIVED := "derived"
 const ESTIMATE := "estimate"
 const NOT_SOURCED := "not sourced"
+## Not a sixth tag: the marker for a row that is absent by choice ("not fitted", "not applicable"). It has no source dot, because
+## nothing is claimed about it; the wording is the row's own value. FactTable draws it, FactsPage collapses a block of it.
+const ABSENT := "absent"
 const VOCAB := [MEASURED, SOURCED, DERIVED, ESTIMATE, NOT_SOURCED]
 
 const LEGACY := {

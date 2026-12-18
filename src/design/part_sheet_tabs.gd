@@ -122,7 +122,14 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var part: Dictionary = ds._catalog.get_part(part_id)
 	var tag := SourceTag.truth(SourceTag.SOURCED, part)
 	var table := FactTable.new()
-	if part.has("mass_g"):
+	if category == "frame" and not part.is_empty():
+		box.add_child(_frame_strip(part, tag))
+	if not part.is_empty():
+		var cat: Dictionary = part.get("catalog", {})
+		table.add_fact("Part", RowFacts.display_name(String(part.get("name", part_id))), "", "", "", true)
+		if category == "frame" and String(cat.get("material", "")) != "":
+			table.add_fact("Material", String(cat["material"]), "", "", "", true)
+	if part.has("mass_g") and category != "frame":
 		if category == "mount":
 			# A grommet set weighs milligrams, so a one-decimal mass would read 0.0 g.
 			table.add_fact("Mass per motor", "%.4f" % float(part.get("mass_g", 0.0)), "g", tag)
@@ -141,6 +148,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	if source != "":
 		var doc := DocSection.new("Where this comes from")
 		var links: Array = []
+		var sentences: Array[String] = []
 		for sentence in source.split(". "):
 			var text := sentence.strip_edges()
 			if text == "":
@@ -154,8 +162,34 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			var clean := RowFacts.lower_caps(" ".join(words).strip_edges())
 			clean = clean.substr(0, 1).to_upper() + clean.substr(1)
 			if clean != "":
-				doc.add_paragraph(clean if clean.ends_with(".") else clean + ".")
+				sentences.append(clean if clean.ends_with(".") else clean + ".")
+		if not sentences.is_empty():
+			doc.add_paragraph(" ".join(sentences))
 		doc.add_sources(links)
-		doc.set_collapsible(true)
 		box.add_child(doc)
 	return box
+
+
+## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
+## preset, so the arm figures are as good as that preset's inputs (an assumed arm width makes the section an estimate).
+static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
+	var doc := AirframeDocument.from_catalog_frame(part)
+	var beam := ArmStrength.beam_of(doc, AirframePanel.materials())
+	var guessed := false
+	for plate in doc.plates:
+		if bool((plate as Dictionary).get(AirframeDocument.PLATE_WIDTH_ASSUMED, false)):
+			guessed = true
+	var arm_tag := SourceTag.truth(SourceTag.DERIVED, {}, [SourceTag.truth(SourceTag.SOURCED, part)])
+	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
+	if beam != null:
+		figures.append({"label": "Arm length", "value": "%.0f" % (beam.length_m * 1000.0), "unit": "mm", "tag": arm_tag})
+		figures.append({"label": "Arm section", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
+			"unit": "mm", "tag": SourceTag.truth(SourceTag.DERIVED, {}, [arm_tag, SourceTag.ESTIMATE if guessed else SourceTag.DERIVED])})
+	else:
+		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", 0.0)),
+			"unit": "mm", "tag": arm_tag})
+	figures.append({"label": "Plates", "value": str(doc.plates.size()), "unit": "", "tag": SourceTag.DERIVED})
+	var strip := FigureStrip.new()
+	strip.name = "FrameStrip"
+	strip.set_figures(figures)
+	return strip

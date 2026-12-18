@@ -42,6 +42,11 @@ func _init() -> void:
 	super(SPEC_ROWS)
 
 
+## Motor positions come from the record's arm length, so a figure here is only as good as that record.
+func default_tag(_key: String) -> String:
+	return SourceTag.truth(SourceTag.DERIVED, {}, [record_tag()])
+
+
 func groups() -> Array:
 	return [
 		{"title": "Motors", "keys": ["motors", "geometry", "controllable"]},

@@ -43,6 +43,11 @@ func _init() -> void:
 static var _catalog: PartsCatalog
 
 
+## A count of plates is read straight off the drawing; every other figure is only as good as the geometry behind it.
+func default_tag(key: String) -> String:
+	return SourceTag.DERIVED if key == "plates" else geometry_tag()
+
+
 func groups() -> Array:
 	return [
 		{"title": "Plates and mass", "keys": ["stock", "plates", "computed_mass", "published_mass", "mass_gap", "heaviest"]},
@@ -53,12 +58,13 @@ func groups() -> Array:
 ## The vendor's figure is as sourced as the part record it came from: a representative frame's mass is an estimate.
 func fact(key: String) -> Dictionary:
 	var out := super(key)
-	if key == "published_mass" and out["value"] != "—":
+	if key == "mass_gap" and out["value"] == "—" and _document != null and _document.published_mass_g <= 0.0:
+		# Nothing to compare against: absent by choice (a frame of your own has no vendor), not unknown.
+		return {"label": out["label"], "value": "not applicable", "unit": "", "tag": SourceTag.ABSENT, "note": "", "tooltip": ""}
+	if key == "published_mass" and out["tag"] != SourceTag.ABSENT and out["value"] != "—":
 		if _catalog == null:
 			_catalog = PartsCatalog.load_default()
 		out["tag"] = SourceTag.truth(SourceTag.SOURCED, _catalog.get_part(_document.id) if _document != null else {})
-	elif key == "published_mass" and out["value"] == "—":
-		out["note"] = "No vendor figure: this frame is yours."
 	return out
 
 

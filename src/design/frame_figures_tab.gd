@@ -72,7 +72,9 @@ func document() -> AirframeDocument:
 
 func refresh() -> void:
 	var doc := document()
+	var drawn := not ds.session.frame_edit(ds._catalog).is_empty()
 	for k in panels:
+		(panels[k] as AirframePanel).user_drawn = drawn
 		if k == "straps":
 			var build := ds.session.build(ds._catalog)
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})
@@ -98,11 +100,11 @@ func _fit_widths() -> void:
 		panel._scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var share := (size.x - 12.0 * panels.size()) / maxf(1.0, float(panels.size()))
 		panel.custom_minimum_size.x = clampf(panel.content_width(), MIN_W, maxf(MIN_W, minf(MAX_W, share)))
-		if panel is ArmsDetails:
-			# A wide sheet flows the Arms page into two columns instead of leaving its right half empty.
-			var arms := panel as ArmsDetails
-			arms.apply_width(share)
-			if arms.is_two_column():
+		if panel is AirframePanel:
+			# A wide sheet flows the page into two columns (facts left; notes right) instead of leaving its right half empty.
+			var page := panel as AirframePanel
+			page.apply_width(share)
+			if page.is_two_column():
 				panel.custom_minimum_size.x = minf(share, WIDE_MAX_W)
 
 

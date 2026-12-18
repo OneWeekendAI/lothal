@@ -82,12 +82,8 @@ func refresh_saved() -> void:
 		_saved_box.add_child(button)
 
 
-func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text.to_upper()
-	DsUi.quiet(label)
-	label.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
-	return label
+func _heading(text: String) -> Control:
+	return SectionHeading.new(text, "", false)
 
 
 func _chip(entry: Dictionary) -> Control:

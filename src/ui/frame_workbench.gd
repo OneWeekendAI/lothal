@@ -405,7 +405,7 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 	if document == null:
 		return
 	_source_frame = frame
-	_open(document, "The fitted %s. Your edits fly." % document.name)
+	_open(document, "The fitted %s." % RowFacts.display_name(document.name))
 
 
 ## One frame edit through the command layer (the same ops MCP runs) on the OPEN document, in place; the room keeps its
@@ -440,7 +440,7 @@ func _on_layout_chosen(layout_id: String) -> void:
 
 func _on_saved_frame_chosen(path: String) -> void:
 	var document := FrameLibrary.load_frame(path)
-	_open(document, "Opened %s." % document.name)
+	_open(document, "Opened %s." % RowFacts.display_name(document.name))
 
 
 ## Opens a document into every part of the room at once. One function, because a room where the
@@ -499,11 +499,11 @@ func _on_save() -> void:
 		return
 	if bool(_run_op("frame_save")["ok"]):
 		shelf.refresh_saved()
-		_set_status("Saved %s." % editor.document.name)
+		_set_status("Saved %s." % RowFacts.display_name(editor.document.name))
 	else:
 		# Said out loud. A save that failed silently would let somebody close the app believing an
 		# evening's drawing was on disk.
-		_set_status("COULD NOT SAVE %s — check disk permissions." % editor.document.name)
+		_set_status("Could not save %s: check disk permissions." % RowFacts.display_name(editor.document.name))
 
 
 func _on_duplicate() -> void:

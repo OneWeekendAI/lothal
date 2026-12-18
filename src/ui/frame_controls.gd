@@ -43,9 +43,11 @@ signal edit_began
 ## Fixed rather than sized to the content: this column is a control surface and its boxes must not
 ## move sideways as the numbers in them get longer. 300 px fits a label, a slider and a four-digit
 ## field with a unit.
-const COLUMN_WIDTH := 300.0
+const COLUMN_WIDTH := 340.0
 
 const SECTION_GAP := 10
+## The label column of a FormRow in this narrow column.
+const FORM_LABEL_W := 72
 
 var document: AirframeDocument
 ## Which plate is selected, or −1. Motors are selected separately because a motor is not a plate —
@@ -91,7 +93,10 @@ func _build() -> void:
 ## the material by density, the name by nothing at all, and the name is here because a frame you
 ## are going to export needs to be called something before the file lands in a folder.
 func _build_frame_section() -> void:
-	var box := _section("frame", "Frame")
+	# T7: a FormSection of FormRows (label left, one control), under a T2 heading.
+	var form := FormSection.new("Frame", "", false, int(COLUMN_WIDTH) - 8)
+	_sections["frame"] = form
+	_content.add_child(form)
 
 	var name_field := LineEdit.new()
 	name_field.placeholder_text = "Frame name"
@@ -101,7 +106,8 @@ func _build_frame_section() -> void:
 		document.name = text
 		document_changed.emit(document))
 	_fields["name"] = name_field
-	box.add_child(_labelled("Name", name_field))
+	name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form.add_row(FormRow.new("Name", name_field, "", FORM_LABEL_W))
 
 	var stock := OptionButton.new()
 	for id in materials.frame_stock_ids():
@@ -114,7 +120,8 @@ func _build_frame_section() -> void:
 		document.material_id = str(stock.get_item_metadata(index))
 		document_changed.emit(document))
 	_fields["material"] = stock
-	box.add_child(_labelled("Material", stock))
+	stock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form.add_row(FormRow.new("Material", stock, "", FORM_LABEL_W))
 
 
 ## The layout controls: the parameters `FrameLayouts` generated the frame from, still live.
@@ -295,7 +302,7 @@ func refresh() -> void:
 		return
 	_syncing = true
 
-	(_fields["name"] as LineEdit).text = document.name
+	(_fields["name"] as LineEdit).text = RowFacts.display_name(document.name)
 	var stock := _fields["material"] as OptionButton
 	for index in stock.item_count:
 		if str(stock.get_item_metadata(index)) == document.material_id:
@@ -430,11 +437,7 @@ func section_visible(key: String) -> bool:
 func _section(key: String, title: String) -> VBoxContainer:
 	var panel := VBoxContainer.new()
 	panel.add_theme_constant_override("separation", 4)
-	var heading := Label.new()
-	heading.text = title.to_upper()
-	DsUi.quiet(heading)
-	heading.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
-	panel.add_child(heading)
+	panel.add_child(SectionHeading.new(title, "", false))
 	_sections[key] = panel
 	_content.add_child(panel)
 	return panel

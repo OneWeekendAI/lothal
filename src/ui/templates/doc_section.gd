@@ -12,6 +12,9 @@ var _expanded := false
 var _summary: Label
 var _more: Button
 var _body: VBoxContainer
+## How many of `paragraphs` are the Sources list: it never counts toward "more than three paragraphs", or one paragraph of prose
+## and two links would hide behind a "More" for nothing.
+var _sources := 0
 
 
 func _init(heading := "", lead := "", p_width: int = Tpl.TEXT_MAX_W, space_above := true) -> void:
@@ -41,6 +44,7 @@ func add_paragraph(text: String, ink: Color = LothalTheme.TEXT_MUTED, font_px: i
 func add_sources(items: Array) -> void:
 	if items.is_empty():
 		return
+	_sources += items.size() + 1
 	add_paragraph("Sources", LothalTheme.TEXT_MUTED)
 	for s in items:
 		add_paragraph(str(s), LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
@@ -52,7 +56,7 @@ func set_collapsible(on: bool) -> void:
 
 
 func is_collapsed() -> bool:
-	return _collapsible and not _expanded and paragraphs.size() > 3
+	return _collapsible and not _expanded and paragraphs.size() - _sources > 3
 
 
 func _refresh() -> void:

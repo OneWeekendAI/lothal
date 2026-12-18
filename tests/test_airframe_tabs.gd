@@ -217,7 +217,11 @@ static func _test_a_drawn_arm_needs_no_caveat() -> TestResult:
 	var panel_tags_clean := true
 	for key in ["section", "k_tip", "mode_bare"]:
 		var f := panel.fact(key)
-		if f["tag"] == SourceTag.ESTIMATE or str(f["note"]).contains("assumed"):
+		# The width is the builder's, so the section is no estimate. The tip stiffness and the first mode rest on the assumed
+		# root clamp (an upper bound whatever the width), so those two ARE estimates; what they must not carry is the
+		# assumed-WIDTH caveat.
+		var tag_ok: bool = (f["tag"] == SourceTag.ESTIMATE) == (key != "section")
+		if not tag_ok or str(f["note"]).contains("assumed"):
 			panel_tags_clean = false
 	panel.free()
 	return TestResult.new(

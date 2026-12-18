@@ -48,6 +48,11 @@ func _total_hardware_mass_g() -> float:
 	return FrameHardware.mass_g(_document, materials())
 
 
+## The generator invents the standoffs, screws and stack (no vendor publishes them), so everything read off them is an estimate.
+func default_tag(_key: String) -> String:
+	return SourceTag.ESTIMATE
+
+
 func groups() -> Array:
 	return [
 		{"title": "Standoffs and screws", "keys": ["standoffs", "screws", "hardware_mass", "hardware_share"]},
