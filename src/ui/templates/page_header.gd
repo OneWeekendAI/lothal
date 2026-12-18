@@ -13,9 +13,7 @@ var _status_dot: Label
 
 func _init(p_title: String = "", with_back := true, tabs: Control = null) -> void:
 	add_theme_constant_override("separation", LothalTheme.SPACE_4)
-	back_button = Button.new()
-	back_button.text = "‹ Back"
-	back_button.flat = true
+	back_button = DsUi.button("‹  Back")
 	back_button.visible = with_back
 	back_button.pressed.connect(func() -> void: back_pressed.emit())
 	add_child(back_button)
@@ -23,15 +21,14 @@ func _init(p_title: String = "", with_back := true, tabs: Control = null) -> voi
 	add_child(title_label)
 	if tabs != null:
 		add_child(tabs)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(spacer)
 	_status_dot = Tpl.text("●", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	_status_dot.visible = false
 	add_child(_status_dot)
 	status_label = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# Takes the rest of the bar, right-aligned, so a long status ellipsises instead of pushing the tabs.
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(status_label)
 
 

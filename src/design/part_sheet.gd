@@ -17,6 +17,7 @@ var category := ""
 var ds: DesignSpace
 var window: PanelContainer
 var tab_bar: HBoxContainer
+var header: PageHeader
 var title_label: Label
 var status_label: Label
 var body: Control
@@ -51,26 +52,18 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	window.add_child(root)
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", LothalTheme.SPACE_3)
-	root.add_child(bar)
-	var back := DsUi.button("‹  Back")
-	back.name = "Back"
-	back.pressed.connect(close)
-	bar.add_child(back)
-	title_label = DsUi.label(_title(), DsUi.INK, LothalTheme.FONT_SIZE_TITLE)
-	title_label.name = "Title"
-	bar.add_child(title_label)
+	# T1: Back, one title, the tab strip, a right-aligned one-line status.
 	tab_bar = HBoxContainer.new()
 	tab_bar.name = "Tabs"
 	tab_bar.add_theme_constant_override("separation", 4)
-	bar.add_child(tab_bar)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(fill)
-	status_label = DsUi.label("", DsUi.INK_MUTED)
+	header = PageHeader.new(_title(), true, tab_bar)
+	header.back_pressed.connect(close)
+	root.add_child(header)
+	header.back_button.name = "Back"
+	title_label = header.title_label
+	title_label.name = "Title"
+	status_label = header.status_label
 	status_label.name = "Status"
-	bar.add_child(status_label)
 	body = Control.new()
 	body.name = "Body"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -123,7 +116,7 @@ func tab(tab_id: String) -> Control:
 
 
 func set_status(text: String) -> void:
-	status_label.text = text
+	header.set_status(text)
 
 
 func close() -> void:
