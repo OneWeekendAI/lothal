@@ -48,9 +48,11 @@ func _sub(text: String, ink: Color) -> Label:
 	var l := Tpl.text(text, LothalTheme.FONT_SIZE_SMALL, ink)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W - _label_w, 0)
-	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	# The help line takes whatever the row's column offers, so it is not wrapped at a few words in a wide column.
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.visible = text != ""
 	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left", _label_w + LothalTheme.SPACE_3)
 	margin.add_child(l)
 	add_child(margin)

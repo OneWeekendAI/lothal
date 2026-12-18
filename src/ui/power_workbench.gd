@@ -104,6 +104,7 @@ var straps: HarnessStraps
 var _undo_button: Button
 var _redo_button: Button
 var _status: Label
+var _column: VBoxContainer
 var _offset_slider: HSlider
 var _offset_value: Label
 var _offset_shown: Label
@@ -130,6 +131,10 @@ func _init() -> void:
 	column.offset_bottom = -GUTTER
 	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(column)
+	# The room is as tall as its content (the right column's prose can outgrow any fixed height, and the status line under it
+	# was clipped at the room's bottom edge): the column's minimum is the room's minimum.
+	_column = column
+	column.minimum_size_changed.connect(update_minimum_size)
 
 	column.add_child(_build_toolbar())
 
@@ -161,6 +166,22 @@ func _init() -> void:
 	_status = Label.new()
 	DsUi.quiet(_status)
 	column.add_child(_status)
+
+
+func _get_minimum_size() -> Vector2:
+	if _column == null:
+		return Vector2.ZERO
+	return Vector2(0, _column.get_combined_minimum_size().y + 2.0 * GUTTER)
+
+
+## "Harness 25.5 g - no warnings on the current path" / "... - 1 warning on the current path" / "... - 3 warnings ...".
+static func status_text(mass_g: float, warning_count: int) -> String:
+	var tail := "no warnings on the current path"
+	if warning_count == 1:
+		tail = "1 warning on the current path"
+	elif warning_count > 1:
+		tail = "%d warnings on the current path" % warning_count
+	return "Harness %.1f g — %s" % [mass_g, tail]
 
 
 func _build_toolbar() -> Control:
@@ -265,9 +286,7 @@ func _refresh() -> void:
 	_render_selection()
 	straps.show_build(build)
 	_refresh_toolbar()
-	_status.text = "Harness %.1f g — %s" % [build.harness.total_mass_g(build),
-		"no warnings on the current path" if warnings.is_empty()
-			else "%d thing(s) to say about the current path" % warnings.size()]
+	_status.text = status_text(build.harness.total_mass_g(build), warnings.size())
 	document_changed.emit(build.harness)
 
 

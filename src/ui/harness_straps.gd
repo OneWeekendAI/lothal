@@ -83,7 +83,7 @@ func _add_row(caption_text: String, control: Control, key: String) -> FormRow:
 	row.reset_button.tooltip_text = "Forget what was chosen here and follow the parts again."
 	row.reset_button.pressed.connect(func() -> void: default_restored.emit(key))
 	row.help_label.visible = key != Harness.STRAP   # the strap row has no note of its own (the count row carries it)
-	row.help_label.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH - LABEL_W, 0)
+	row.help_label.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH - LABEL_W, 0)   # a floor only: the line expands to the column
 	_form_rows[key] = row
 	add_child(row)
 	return row
@@ -127,12 +127,12 @@ func show_build(build: Build) -> void:
 
 	var row := harness.strap_row(build)
 	var specs: Dictionary = row.get("specs", {})
-	_facts.text = "Straps %.1f g%s. Sundries %.1f g, est.%s" % [
+	_facts.text = Tpl.user_text("Straps %.1f g%s. Sundries %.1f g, est.%s" % [
 		harness.strap_mass_g(build),
 		"" if row.is_empty() else " (%d x %.1f g, %.0f x %.0f mm)" % [harness.strap_count(build),
 			float(row.get("mass_g", 0.0)), float(specs.get("width_mm", 0.0)), float(specs.get("length_mm", 0.0))],
 		harness.sundries_mass_g(build),
-		"" if row.is_empty() else "\nSource: %s" % String(row.get("source", ""))]
+		"" if row.is_empty() else "\nSource: %s" % String(row.get("source", ""))])
 
 
 func _on_strap_selected(index: int) -> void:

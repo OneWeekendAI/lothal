@@ -40,7 +40,7 @@ func _init(p_id: String, label: String, grams: float, tag_word: String, basis :=
 	add_child(_row)
 	var name_cell := Tpl.text(label)
 	name_cell.custom_minimum_size = Vector2(FactTable.LABEL_W, 0)
-	name_cell.tooltip_text = basis
+	name_cell.tooltip_text = Tpl.user_text(basis)
 	name_cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_row.add_child(name_cell)
 	var unknown := _tag_word == SourceTag.NOT_SOURCED or grams < 0.0
@@ -55,7 +55,7 @@ func _init(p_id: String, label: String, grams: float, tag_word: String, basis :=
 	var tag_cell := HBoxContainer.new()
 	tag_cell.custom_minimum_size = Vector2(FactTable.TAG_W, 0)
 	tag = SourceTag.new(SourceTag.NOT_SOURCED if unknown else _tag_word)
-	tag.tooltip_text = basis
+	tag.tooltip_text = Tpl.user_text(basis)
 	tag_cell.add_child(tag)
 	_row.add_child(tag_cell)
 	action = Tpl.link_button("")

@@ -165,6 +165,41 @@ static func run() -> Array:
 				offenders.append("%s: %s" % [f, line.strip_edges()])
 	out.append(TestResult.new("templates: %d files scanned, no colour literal or numeric font size" % read, read >= 10 and offenders.is_empty(), "\n".join(offenders)))
 
+	# The display filter: nothing a person reads on the frame and harness pages is a field name, a file or a schema reference.
+	out.append(TestResult.new("display filter: a schema reference, a field name and a file-scoped phrase are reworded; a clean sentence is untouched",
+		Tpl.user_text("This is the default (see _schema).") == "This is the default."
+		and Tpl.user_text("arm_width_mm is the one width figure").begins_with("Arm width is")
+		and not Tpl.user_text("for any frame surveyed for this file, including the three named products below").contains("file")
+		and Tpl.user_text("Plate gap 24.0 mm.") == "Plate gap 24.0 mm."
+		and Tpl.leaks_internals("see _schema") and Tpl.leaks_internals("build_drone.py") and Tpl.leaks_internals("res://x")
+		and not Tpl.leaks_internals("Arm 5.0 mm thick, 1.7×d."), ""))
+	out.append(TestResult.new("harness status line: no warnings / 1 warning / n warnings, never 'thing(s)'",
+		PowerWorkbench.status_text(25.5, 0) == "Harness 25.5 g — no warnings on the current path"
+		and PowerWorkbench.status_text(25.5, 1) == "Harness 25.5 g — 1 warning on the current path"
+		and PowerWorkbench.status_text(25.5, 3).ends_with("3 warnings on the current path"), ""))
+	var page_ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), parts)
+	var pages := [["frame", "sheet"], ["frame", "numbers"], ["frame", "arms"], ["frame", "hardware"], ["frame", "layout"],
+		["frame", "fit"], ["frame", "print"], ["esc", "harness"]]
+	var pages_read := 0
+	var leaks: Array[String] = []
+	for pg in pages:
+		var tab := PartSheetTabs.build(String(pg[0]), String(pg[1]), page_ds, null)
+		if tab == null:
+			leaks.append("%s/%s did not build" % pg)
+			continue
+		var texts := _rendered_texts(tab)
+		if texts.size() < 5:
+			leaks.append("%s/%s rendered only %d strings" % [pg[0], pg[1], texts.size()])
+			continue
+		pages_read += 1
+		for t in texts:
+			if Tpl.leaks_internals(t):
+				leaks.append("%s/%s: %s" % [pg[0], pg[1], t.substr(0, 60) + " ... " + t.substr(maxi(0, t.length() - 160))])
+		tab.free()
+	out.append(TestResult.new("no internal identifier, file name or res:// path in the rendered text of %d frame and harness pages" % pages_read,
+		pages_read == pages.size() and leaks.is_empty(), "\n".join(leaks)))
+	page_ds.free()
+
 	out.append(TestResult.new(THE_END, true, ""))
 	return out
 
@@ -173,3 +208,22 @@ static func _has_numeric_font_size(code: String) -> bool:
 	var rx := RegEx.new()
 	rx.compile("\"font_size\"\\s*,\\s*\\d")
 	return rx.search(code) != null
+
+
+## Every string a person can read under `node`: labels, buttons, tooltips and picker items.
+static func _rendered_texts(node: Node) -> Array[String]:
+	var found: Array[String] = []
+	if node is CanvasItem and not (node as CanvasItem).visible:
+		return found   # what is hidden is not read
+	if node is Label and (node as Label).text != "":
+		found.append((node as Label).text)
+	if node is Button and (node as Button).text != "":
+		found.append((node as Button).text)
+	if node is OptionButton:
+		for i in (node as OptionButton).item_count:
+			found.append((node as OptionButton).get_item_text(i))
+	if node is Control and (node as Control).tooltip_text != "":
+		found.append((node as Control).tooltip_text)
+	for c in node.get_children():
+		found.append_array(_rendered_texts(c))
+	return found
