@@ -198,6 +198,31 @@ static func get_theme() -> Theme:
 
 ## A flat surface: a fill, one hairline, no shadow (Design Space look). Everything that is supposed to
 ## hover over the viewport is built from this so that "floating" is one decision and not fifteen.
+## The check box glyph: a bordered square, filled with the accent and carrying a tick when checked.
+static func checkbox_icon(checked: bool, disabled: bool) -> ImageTexture:
+	const N := 16
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var edge := TEXT_FAINT if disabled else TEXT_MUTED
+	var fill := ACCENT_DIM if checked else PANEL_SUNKEN
+	if checked and not disabled:
+		fill = ACCENT
+		edge = ACCENT
+	for y in N:
+		for x in N:
+			var on_edge := x < 2 or y < 2 or x >= N - 2 or y >= N - 2
+			var corner := (x < 2 or x >= N - 2) and (y < 2 or y >= N - 2)
+			img.set_pixel(x, y, Color(0, 0, 0, 0) if corner else (edge if on_edge else fill))
+	if checked:
+		# A tick: short stroke down-right, then a long one up-right.
+		for i in 3:
+			img.set_pixel(4 + i, 8 + i, Color(0.06, 0.07, 0.09))
+			img.set_pixel(4 + i, 9 + i, Color(0.06, 0.07, 0.09))
+		for i in 6:
+			img.set_pixel(7 + i, 11 - i, Color(0.06, 0.07, 0.09))
+			img.set_pixel(7 + i, 12 - i, Color(0.06, 0.07, 0.09))
+	return ImageTexture.create_from_image(img)
+
+
 static func plate(fill: Color = PANEL_BG, radius: int = RADIUS_PANEL) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
@@ -283,6 +308,13 @@ static func _build_theme() -> Theme:
 		theme.set_color("font_pressed_color", cls, Color(0.93, 0.93, 0.93))
 		theme.set_color("font_focus_color", cls, TEXT_MAIN)
 		theme.set_color("font_disabled_color", cls, TEXT_FAINT)
+
+	# A check box must look like one: the engine's default glyph is dark on this theme's dark button and vanished.
+	theme.set_icon("unchecked", "CheckBox", checkbox_icon(false, false))
+	theme.set_icon("checked", "CheckBox", checkbox_icon(true, false))
+	theme.set_icon("unchecked_disabled", "CheckBox", checkbox_icon(false, true))
+	theme.set_icon("checked_disabled", "CheckBox", checkbox_icon(true, true))
+	theme.set_constant("h_separation", "CheckBox", SPACE_2)
 
 	# --- OptionButton / popup menus ---
 	#

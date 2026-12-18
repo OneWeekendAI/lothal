@@ -193,6 +193,8 @@ static func run() -> Array:
 			continue
 		pages_read += 1
 		for t in texts:
+			if String(pg[1]) == "print" and (t.contains("(guess") or t.contains("(published)")):
+				leaks.append("print: source word left in prose: " + t.substr(0, 80))
 			if Tpl.leaks_internals(t):
 				leaks.append("%s/%s: %s" % [pg[0], pg[1], t.substr(0, 60) + " ... " + t.substr(maxi(0, t.length() - 160))])
 		tab.free()

@@ -151,10 +151,24 @@ func render(build: Build, printing: Dictionary) -> void:
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.custom_minimum_size = Vector2(280, 0)
 		line.add_child(name_label)
-		var note_label := Tpl.text(String(row["note"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
-		note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note_label.custom_minimum_size = Vector2(280, 0)
-		line.add_child(note_label)
+		var row_facts: Array = row.get("facts", [])
+		if row_facts.is_empty():
+			var note_label := Tpl.text(String(row["note"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+			note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note_label.custom_minimum_size = Vector2(280, 0)
+			line.add_child(note_label)
+		else:
+			# The figures are a table with a source tag each (a guess is an estimate), never "(guess)" inside a sentence.
+			var table := FactTable.new()
+			for f in row_facts:
+				table.add_fact(String(f["label"]), String(f["value"]), String(f["unit"]), String(f["tag"]))
+			line.add_child(table)
+			if String(row.get("summary", "")) != "":
+				var summary := Tpl.text(String(row["summary"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+				summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				summary.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+				summary.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				line.add_child(summary)
 		var id := String(row["id"])
 		if bool(row.get("fittable", false)) and id == PrintedParts.ARM_GUARD:
 			var fit := CheckBox.new()
@@ -192,7 +206,9 @@ func render(build: Build, printing: Dictionary) -> void:
 			gap_typed.tooltip_text = CameraMount.PLATE_SPACING_HINT
 			gap_typed.value_changed.connect(func(mm: float) -> void:
 				camera_mount_edited.emit(CameraMount.PLATE_SPACING, mm))
-			line.add_child(FormRow.new("Plate spacing", _input_with_unit(gap_typed, "mm"), CameraMount.PLATE_SPACING_HINT, ROW_LABEL_W))
+			var gap_row := FormRow.new("Plate spacing", _input_with_unit(gap_typed, "mm"), CameraMount.PLATE_SPACING_HINT, ROW_LABEL_W)
+			_tag_setting(gap_row, bool(row.get("plate_spacing_guessed", true)))
+			line.add_child(gap_row)
 			_gap_typed[id] = gap_typed
 		if bool(row.get("fittable", false)) and id == PrintedParts.ANTENNA_MOUNT:
 			var tube_fit := CheckBox.new()
@@ -215,7 +231,9 @@ func render(build: Build, printing: Dictionary) -> void:
 				field.tooltip_text = String(setting[4])
 				field.value_changed.connect(func(mm: float) -> void: antenna_mount_edited.emit(key, mm))
 				var label := "Standoff spacing" if key == AntennaMount.STANDOFF_SPACING else "Standoff diameter"
-				line.add_child(FormRow.new(label, _input_with_unit(field, "mm"), String(setting[4]), ROW_LABEL_W))
+				var setting_row := FormRow.new(label, _input_with_unit(field, "mm"), String(setting[4]), ROW_LABEL_W)
+				_tag_setting(setting_row, bool(row.get("standoff_spacing_guessed" if key == AntennaMount.STANDOFF_SPACING else "standoff_diameter_guessed", true)))
+				line.add_child(setting_row)
 		var button := DsUi.button("Export STL…")
 		button.disabled = not bool(row["exportable"])
 		button.pressed.connect(func() -> void: export_requested.emit(id))
@@ -358,6 +376,12 @@ func row_note(part_id: String) -> String:
 		if String(row["id"]) == part_id:
 			return String(row["note"])
 	return ""
+
+
+## A setting still at its guessed default carries the estimate tag; one the builder has set says "yours".
+static func _tag_setting(row: FormRow, guessed: bool) -> void:
+	row.tag.visible = guessed
+	row.yours_label.visible = not guessed
 
 
 ## A stepper with its unit beside it, as one input for a FormRow.

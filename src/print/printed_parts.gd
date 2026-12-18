@@ -217,6 +217,22 @@ static func for_build(build: Build) -> Array:
 	return rows
 
 
+## One figure of a printed part's note as its own fact: label, value, unit and a source tag (`estimate` for a guess, `sourced`
+## for a published figure, `derived` for what the geometry gives). The panel shows these as a table and the row's `summary` as
+## the sentences left over; `note` stays the whole text.
+static func _fact(label: String, value: String, unit: String, tag: String) -> Dictionary:
+	return {"label": label, "value": value, "unit": unit, "tag": tag}
+
+
+## The infill wording without its "(guess)" marker: the guess is the row's tag now.
+static func _infill() -> String:
+	return PrintSettings.infill_label().replace(" " + PrintSettings.GUESS_MARKER, "")
+
+
+static func _guess_tag(guessed: bool) -> String:
+	return SourceTag.ESTIMATE if guessed else SourceTag.DERIVED
+
+
 ## The camera mount's row (PR2). Listed whenever a camera is fitted, refused or not, because the gap
 ## that decides whether it fits is edited on this row — a refused mount with no row would hide the
 ## one field that fixes it. Carries `plate_spacing_mm` so the panel can show the gap slider.
@@ -227,9 +243,20 @@ static func _camera_mount_row(build: Build) -> Dictionary:
 	var gap_text := "Plate gap %.1f mm%s" % [float(dims["plate_spacing_mm"]),
 		" (guess)" if bool(dims["plate_spacing_guessed"]) else ""]
 	var note := ""
+	var facts: Array = []
+	var summary := ""
 	if not bool(dims["ok"]):
 		note = "%s. %s." % [String(dims["reason"]), gap_text]
+		summary = "%s." % String(dims["reason"])
+		facts.append(_fact("Plate gap", "%.1f" % float(dims["plate_spacing_mm"]), "mm", _guess_tag(bool(dims["plate_spacing_guessed"]))))
 	else:
+		facts = [
+			_fact("Camera size", "%.1f × %.1f × %.1f" % [float(dims["camera_length_mm"]), float(dims["camera_width_mm"]), float(dims["camera_height_mm"])], "mm", SourceTag.SOURCED),
+			_fact("Plate gap", "%.1f" % float(dims["plate_spacing_mm"]), "mm", _guess_tag(bool(dims["plate_spacing_guessed"]))),
+			_fact("Cheek thickness, each side", "%.1f" % float(dims["cheek_thickness_mm"]), "mm", SourceTag.DERIVED),
+			_fact("M2 screw", "box centre", "", SourceTag.ESTIMATE),
+			_fact("Printed at", "%.0f" % tilt, "°", SourceTag.DERIVED)]
+		summary = "The angle is the Camera tilt, shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two."
 		note = "Camera %.1f × %.1f × %.1f mm (published). %s → %.1f mm cheek each side. M2 screw at the box centre (guess). Printed at %.0f°, the Camera tilt shared by every drone. No weight of its own: the camera's mass is the camera as mounted. One cheek, print two." % [
 			float(dims["camera_length_mm"]), float(dims["camera_width_mm"]), float(dims["camera_height_mm"]),
 			gap_text, float(dims["cheek_thickness_mm"]), tilt]
@@ -241,6 +268,9 @@ static func _camera_mount_row(build: Build) -> Dictionary:
 		"fittable": bool(dims["ok"]),
 		"fitted": CameraMount.is_fitted(build.printing) and bool(dims["ok"]),
 		"plate_spacing_mm": float(dims["plate_spacing_mm"]),
+		"plate_spacing_guessed": bool(dims["plate_spacing_guessed"]),
+		"facts": facts,
+		"summary": summary,
 	}
 
 
@@ -252,9 +282,22 @@ static func _antenna_mount_row(build: Build) -> Dictionary:
 		float(dims["standoff_spacing_mm"]), " (guess)" if bool(dims["standoff_spacing_guessed"]) else "",
 		float(dims["standoff_diameter_mm"]), " (guess)" if bool(dims["standoff_diameter_guessed"]) else ""]
 	var note := ""
+	var facts: Array = []
+	var summary := ""
+	var spacing_fact := _fact("Rear standoff spacing", "%.1f" % float(dims["standoff_spacing_mm"]), "mm", _guess_tag(bool(dims["standoff_spacing_guessed"])))
+	var across_fact := _fact("Standoff diameter", "%.1f" % float(dims["standoff_diameter_mm"]), "mm", _guess_tag(bool(dims["standoff_diameter_guessed"])))
 	if not bool(dims["ok"]):
 		note = "%s. %s." % [String(dims["reason"]), guesses]
+		summary = "%s." % String(dims["reason"])
+		facts = [spacing_fact, across_fact]
 	else:
+		facts = [
+			_fact("Antenna bore", "%.1f" % (2.0 * float(dims["tube_bore_radius_mm"])), "mm", SourceTag.ESTIMATE if bool(dims["bore_from_width"]) else SourceTag.SOURCED),
+			spacing_fact, across_fact,
+			_fact("Tube lean, aft", "%.0f" % float(dims["lean_deg"]), "°", SourceTag.DERIVED)]
+		summary = "The tube leans at the angle the antenna is drawn at. No weight of its own: the antenna's share holds it."
+		if bool(dims["bore_from_width"]):
+			summary = "This antenna publishes no mount diameter, so the bore is taken from its width and may be wider than the barrel it holds. " + summary
 		var source := "%.1f mm mount diameter (published)" % float(dims["antenna_width_mm"])
 		if bool(dims["bore_from_width"]):
 			source = "%.1f mm, from published width — this antenna publishes no mount_diameter_mm, so the bore may be wider than the barrel it holds" % float(dims["antenna_width_mm"])
@@ -269,6 +312,10 @@ static func _antenna_mount_row(build: Build) -> Dictionary:
 		"fitted": AntennaMount.is_fitted(build.printing) and bool(dims["ok"]),
 		"standoff_spacing_mm": float(dims["standoff_spacing_mm"]),
 		"standoff_diameter_mm": float(dims["standoff_diameter_mm"]),
+		"standoff_spacing_guessed": bool(dims["standoff_spacing_guessed"]),
+		"standoff_diameter_guessed": bool(dims["standoff_diameter_guessed"]),
+		"facts": facts,
+		"summary": summary,
 	}
 
 
@@ -278,9 +325,21 @@ static func _gps_mast_row(build: Build) -> Dictionary:
 	var dims := GpsMast.dimensions(build, build.printing)
 	var fitted := GpsMast.is_fitted(build.printing)
 	var note := ""
+	var facts: Array = []
+	var summary := ""
 	if not bool(dims["ok"]):
 		note = String(dims["reason"])
+		summary = note
 	else:
+		facts = [
+			_fact("GPS size", "%.1f × %.1f" % [float(dims["gps_length_mm"]), float(dims["gps_width_mm"])], "mm", SourceTag.SOURCED),
+			_fact("Mast height", "%.1f" % float(dims["mast_height_mm"]), "mm", SourceTag.DERIVED),
+			_fact("Lead bore", "%.1f" % float(dims["bore_mm"]), "mm", _guess_tag(bool(dims["bore_guessed"]))),
+			_fact("Wall", "%.1f" % float(dims["post_wall_mm"]), "mm", _guess_tag(bool(dims["wall_guessed"]))),
+			_fact("Pad thickness", "%.1f" % float(dims["pad_thickness_mm"]), "mm", _guess_tag(bool(dims["pad_guessed"]))),
+			_fact("Flange", "%.1f" % float(dims["flange_mm"]), "mm", _guess_tag(bool(dims["flange_guessed"]))),
+			_fact("Mass, %s" % _infill(), "%.2f" % (GpsMast.mass_kg(dims) * 1000.0), "g", SourceTag.ESTIMATE)]
+		summary = "The mast height is the GPS mast setting, shared by every drone." + ("" if fitted else " Not counted in the weight until fitted.")
 		note = "GPS %.1f × %.1f mm (published) on a %.1f mm mast (the GPS mast setting, shared by every drone). Lead bore %.1f mm%s, wall %.1f mm%s, pad %.1f mm%s, flange %.1f mm%s. %.2f g at %s%s." % [
 			float(dims["gps_length_mm"]), float(dims["gps_width_mm"]), float(dims["mast_height_mm"]),
 			float(dims["bore_mm"]), " (guess)" if bool(dims["bore_guessed"]) else "",
@@ -292,6 +351,8 @@ static func _gps_mast_row(build: Build) -> Dictionary:
 		"id": GPS_MAST,
 		"label": "GPS mast — printed stalk",
 		"note": note,
+		"facts": facts,
+		"summary": summary,
 		"exportable": bool(dims["ok"]),
 		"fittable": bool(dims["ok"]),
 		"fitted": fitted and bool(dims["ok"]),
@@ -303,9 +364,19 @@ static func _battery_pad_row(build: Build) -> Dictionary:
 	var dims := BatteryPad.dimensions(build.battery, build.printing)
 	var fitted := BatteryPad.is_fitted(build.printing)
 	var note := ""
+	var facts: Array = []
+	var summary := ""
 	if not bool(dims["ok"]):
 		note = String(dims["reason"])
+		summary = note
 	else:
+		facts = [
+			_fact("Pack size", "%.1f × %.1f" % [float(dims["battery_length_mm"]), float(dims["battery_width_mm"])], "mm", SourceTag.SOURCED),
+			_fact("Margin", "%.1f" % float(dims["margin_mm"]), "mm", _guess_tag(bool(dims["margin_guessed"]))),
+			_fact("Thickness", "%.1f" % float(dims["thickness_mm"]), "mm", _guess_tag(bool(dims["thickness_guessed"]))),
+			_fact("Strap slots, two", "%.1f" % float(dims["slot_width_mm"]), "mm", _guess_tag(bool(dims["slot_guessed"]))),
+			_fact("Mass, %s" % _infill(), "%.2f" % (BatteryPad.mass_kg(dims) * 1000.0), "g", SourceTag.ESTIMATE)]
+		summary = "" if fitted else "Not counted in the weight until fitted."
 		note = "Pack %.1f × %.1f mm (published) plus a %.1f mm margin%s. %.1f mm thick%s, two %.1f mm strap slots%s. %.2f g at %s%s." % [
 			float(dims["battery_length_mm"]), float(dims["battery_width_mm"]),
 			float(dims["margin_mm"]), " (guess)" if bool(dims["margin_guessed"]) else "",
@@ -316,6 +387,8 @@ static func _battery_pad_row(build: Build) -> Dictionary:
 		"id": BATTERY_PAD,
 		"label": "Battery pad — TPU grip pad",
 		"note": note,
+		"facts": facts,
+		"summary": summary,
 		"exportable": bool(dims["ok"]),
 		"fittable": bool(dims["ok"]),
 		"fitted": fitted and bool(dims["ok"]),
@@ -328,9 +401,19 @@ static func _arm_guard_row(build: Build) -> Dictionary:
 	var dims := ArmGuard.dimensions(build.frame, build.printing)
 	var fitted := ArmGuard.is_fitted(build.printing)
 	var note := ""
+	var facts: Array = []
+	var summary := ""
 	if not bool(dims["ok"]):
 		note = String(dims["reason"])
+		summary = note
 	else:
+		facts = [
+			_fact("Arm thickness", "%.1f" % float(dims["arm_thickness_mm"]), "mm", SourceTag.SOURCED),
+			_fact("Arm width", "%.1f" % float(dims["tip_width_mm"]), "mm", _guess_tag(bool(dims["tip_width_guessed"]))),
+			_fact("Wall", "%.1f" % float(dims["wall_mm"]), "mm", SourceTag.ESTIMATE),
+			_fact("Length", "%.0f" % float(dims["length_mm"]), "mm", SourceTag.ESTIMATE),
+			_fact("Mass each, %s" % _infill(), "%.2f" % (ArmGuard.mass_kg(dims) * 1000.0), "g", SourceTag.ESTIMATE)]
+		summary = "Print four." + ("" if fitted else " Not counted in the weight until fitted.")
 		note = "Arm %.1f mm thick (published), %.1f mm wide%s. Wall %.1f mm, length %.0f mm (guesses). %.2f g each at %s, print four%s." % [
 			float(dims["arm_thickness_mm"]), float(dims["tip_width_mm"]),
 			" (guess)" if bool(dims["tip_width_guessed"]) else "",
@@ -340,6 +423,8 @@ static func _arm_guard_row(build: Build) -> Dictionary:
 		"id": ARM_GUARD,
 		"label": "Arm guards — TPU sleeve",
 		"note": note,
+		"facts": facts,
+		"summary": summary,
 		"exportable": bool(dims["ok"]),
 		"fittable": bool(dims["ok"]),
 		"fitted": fitted and bool(dims["ok"]),
