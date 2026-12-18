@@ -21,10 +21,20 @@ const INLINE_NOTE_MAX := 16
 ## The footnote book, shared by every table on a page so the numbers run on. Plain strings, de-duplicated.
 var notes: Array
 var _facts: Array = []
+var _label_w := LABEL_W
+var _value_w := VALUE_W
+var _unit_w := UNIT_W
+var _tag_w := TAG_W
+## The unit cell of the row `add_fact` made last (null for a wide or absent row), so a live readout can rewrite it.
+var last_unit_label: Label
 
 
-func _init(p_notes: Array = []) -> void:
+func _init(p_notes: Array = [], p_label_w := LABEL_W, p_value_w := VALUE_W, p_unit_w := UNIT_W, p_tag_w := TAG_W) -> void:
 	notes = p_notes
+	_label_w = p_label_w
+	_value_w = p_value_w
+	_unit_w = p_unit_w
+	_tag_w = p_tag_w
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -40,6 +50,7 @@ func clear() -> void:
 func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false) -> Label:
 	if tag == SourceTag.ABSENT:
 		return _add_absent(label, value, note)
+	last_unit_label = null
 	var shown_tag := SourceTag.normalize(tag) if tag != "" else ""
 	if value == "—" and shown_tag == "":
 		shown_tag = SourceTag.NOT_SOURCED
@@ -66,7 +77,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		head.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 		var name_label := Tpl.text(label_text)
 		# Label then tag sit where a normal row's label and tag columns sit (three gaps in, as a normal row), so tags line up.
-		name_label.custom_minimum_size = Vector2(LABEL_W + VALUE_W + UNIT_W + 2 * LothalTheme.SPACE_2, 0)
+		name_label.custom_minimum_size = Vector2(_label_w + _value_w + _unit_w + 2 * LothalTheme.SPACE_2, 0)
 		name_label.clip_text = true
 		head.add_child(name_label)
 		if shown_tag != "":
@@ -77,7 +88,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		if shown_unit != "":
 			value_label.text = "%s %s" % [value, shown_unit]
 		value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		value_label.custom_minimum_size = Vector2(LABEL_W + VALUE_W + UNIT_W + TAG_W, 0)
+		value_label.custom_minimum_size = Vector2(_label_w + _value_w + _unit_w + _tag_w, 0)
 		value_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		box.add_child(value_label)
 		add_child(box)
@@ -85,21 +96,22 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	var name_cell := Tpl.text(label_text)
-	name_cell.custom_minimum_size = Vector2(LABEL_W, 0)
+	name_cell.custom_minimum_size = Vector2(_label_w, 0)
 	name_cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(name_cell)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	value_label.custom_minimum_size = Vector2(VALUE_W, 0)
+	value_label.custom_minimum_size = Vector2(_value_w, 0)
 	row.add_child(value_label)
 	var unit_cell := Tpl.text(shown_unit)
-	unit_cell.custom_minimum_size = Vector2(UNIT_W, 0)
+	last_unit_label = unit_cell
+	unit_cell.custom_minimum_size = Vector2(_unit_w, 0)
 	row.add_child(unit_cell)
 	var tag_cell := Control.new()
-	tag_cell.custom_minimum_size = Vector2(TAG_W, 0)
+	tag_cell.custom_minimum_size = Vector2(_tag_w, 0)
 	tag_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if shown_tag != "":
 		tag_cell = HBoxContainer.new()
-		tag_cell.custom_minimum_size = Vector2(TAG_W, 0)
+		tag_cell.custom_minimum_size = Vector2(_tag_w, 0)
 		tag_cell.add_child(SourceTag.new(shown_tag))
 	row.add_child(tag_cell)
 	if inline_note != "":
@@ -114,7 +126,7 @@ func _add_absent(label: String, wording: String, note: String) -> Label:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	var name_cell := Tpl.text(label)
-	name_cell.custom_minimum_size = Vector2(LABEL_W, 0)
+	name_cell.custom_minimum_size = Vector2(_label_w, 0)
 	name_cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(name_cell)
 	var word := Tpl.text(wording, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_FAINT)

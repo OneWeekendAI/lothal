@@ -27,15 +27,26 @@ const MUTED_COLOUR := LothalTheme.TEXT_MUTED
 
 const PANEL_WIDTH := 336
 const CAPTION_WIDTH := 280
+## The table mode's columns: label | value | unit | source tag.
+const TABLE_LABEL_W := 170
+const TABLE_VALUE_W := 64
+const TABLE_UNIT_W := 46
+const TABLE_TAG_W := 84
 
 var _headlines: Dictionary = {}   # key -> Label holding the big value
 var _values: Dictionary = {}      # row key -> Label
+var _units: Dictionary = {}       # row key -> the unit Label (table mode)
+var _texts: Dictionary = {}       # row key -> the whole text last set (table mode)
+var _table_mode := false
 var _note_top: Label
 var _note_bottom: Label
 
 ## `headlines` is an Array of {"key", "label", "caption", "colour"} — one or two, never six.
 ## `rows` is an Array of {"key", "label"} for the supporting grid.
-func _init(headlines: Array, rows: Array) -> void:
+## `tabled` shows the rows as a FactTable (label | value | unit | source tag; a row's optional "tag" is its SourceTag word)
+## instead of the plain grid: the frame bench's figures carry tags and a value/unit split.
+func _init(headlines: Array, rows: Array, tabled := false) -> void:
+	_table_mode = tabled
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var scroll := ScrollContainer.new()
@@ -74,6 +85,18 @@ func _init(headlines: Array, rows: Array) -> void:
 			box.add_child(gap)
 
 	root.add_child(_spacer())
+
+	if _table_mode:
+		var table := FactTable.new([], TABLE_LABEL_W, TABLE_VALUE_W, TABLE_UNIT_W, TABLE_TAG_W)
+		root.add_child(table)
+		for row in rows:
+			var value_label := table.add_fact(String(row["label"]), "—", "", String(row.get("tag", "")))
+			_values[row["key"]] = value_label
+			_units[row["key"]] = table.last_unit_label
+		root.add_child(_spacer())
+		_note_top = _note(root)
+		_note_bottom = _note(root)
+		return
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -132,6 +155,12 @@ func set_headline_colour(key: String, colour: Color) -> void:
 	_headlines[key].add_theme_color_override("font_color", colour)
 
 func set_value(key: String, text: String) -> void:
+	if _table_mode:
+		_texts[key] = text
+		var cells := RowFacts.split(text, "")
+		_values[key].text = String(cells["value"])
+		(_units[key] as Label).text = String(cells["unit"])
+		return
 	_values[key].text = text
 
 func set_value_colour(key: String, colour: Color) -> void:
@@ -150,7 +179,7 @@ func readout_text() -> Dictionary:
 	for key in _headlines:
 		out[key] = _headlines[key].text
 	for key in _values:
-		out[key] = _values[key].text
+		out[key] = _texts.get(key, _values[key].text)
 	out["note_top"] = _note_top.text
 	out["note_bottom"] = _note_bottom.text
 	return out

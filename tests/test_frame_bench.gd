@@ -362,9 +362,9 @@ static func screen_tests() -> Array:
 		"%s / %s / %s" % [before_text["alpha"], before_text["time_to_rate"], before_text["torque"]]))
 	_run_to_completion(screen)
 	var after_text := screen.instruments.readout_text()
-	results.append(TestResult.new("after a throw they carry numbers in the one unit spelling (rad/s², N·m, g·cm²)",
+	results.append(TestResult.new("after a throw they carry numbers in the one unit spelling (rad/s², N·m, g·m²)",
 		String(after_text["alpha"]).ends_with("rad/s²") and String(after_text["torque"]).ends_with("N·m")
-		and String(after_text["roll_inertia"]).ends_with("g·cm²"),
+		and String(after_text["roll_inertia"]).ends_with("g·m²"),
 		"%s / %s / %s" % [after_text["alpha"], after_text["torque"], after_text["roll_inertia"]]))
 	var reading := screen.readings()
 	var mine := screen.trace.lower_series()

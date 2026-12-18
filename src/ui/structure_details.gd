@@ -28,9 +28,9 @@ const SPEC_ROWS := [
 	{"key": "mass_gap", "label": "Difference"},
 	# ---- WHERE THE MASS IS (§3.3, §3.4) ----
 	{"key": "cg", "label": "Centre of gravity"},
-	{"key": "roll_inertia", "label": "Roll inertia"},
-	{"key": "pitch_inertia", "label": "Pitch inertia"},
-	{"key": "yaw_inertia", "label": "Yaw inertia"},
+	{"key": "roll_inertia", "label": "Roll inertia, frame only"},
+	{"key": "pitch_inertia", "label": "Pitch inertia, frame only"},
+	{"key": "yaw_inertia", "label": "Yaw inertia, frame only"},
 	{"key": "agility", "label": "Roll : pitch"},
 	{"key": "heaviest", "label": "Largest contributor"},
 ]

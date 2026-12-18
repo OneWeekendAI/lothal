@@ -5,7 +5,7 @@ extends RefCounted
 ## and a tooltip for a second unit. The row text stays the panels' test seam; this is only how it is presented.
 
 ## Units the value cell hands to the unit column (anything else stays in the value).
-const UNITS := ["mm²", "mm", "g·m²", "kg·m²", "g", "Hz", "MN/m", "N/m", "N·m", "N", "MPa", "kg", "%", "°", "ms", "s", "A", "V"]
+const UNITS := ["mm²", "mm", "g·m²", "kg·m²", "°/s", "rad/s²", "g", "Hz", "MN/m", "N/m", "N·m", "N", "MPa", "kg", "%", "°", "ms", "s", "A", "V"]
 ## Words a parenthetical may carry that are really a source tag.
 const TIER_WORDS := {"exact": "derived", "characteristic": "estimate", "guess": "estimate", "assumed": "estimate",
 	"engineering-grade": "derived", "estimate": "estimate"}

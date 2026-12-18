@@ -9,15 +9,9 @@ extends InstrumentPanel
 ## rate. So the two headline blocks are the felt quantities, and the three inertias are rows under
 ## them, present because they are the cause and readable because they are next to the effect.
 ##
-## Quoted in g*cm^2 rather than kg*m^2, which is the same decision. Carrying the reference pack and
-## powertrain, the catalog's frames span roughly 0.00023 to 0.0107 kg*m^2 from the 65 mm whoop to
-## the 10" long-range — a column of numbers that all begin "0.00" cannot be compared at a glance.
-## The same span in g*cm^2 is 2257 to 106714, which can. The unit is stated in the caption so
-## nobody has to guess.
-##
-## The span is illustrative of the UNIT choice and is not an oracle; it moved when the mounted parts
-## gained real positions and their m*d^2 terms entered the tensor, which is why it is quoted here on
-## a stated basis rather than as a bare pair of numbers.
+## Quoted in g*m^2, the unit the frame's Numbers tab uses, so the same quantity is not two numbers a thousand-fold apart. The
+## rows say WHICH aircraft they describe: these are the whole aircraft (frame, motors, props, pack and electronics), Numbers' are
+## the frame alone, which is why the two differ.
 ##
 ## THE COMPARISON IS THE TEACHING, and it is in the top note rather than in a second column: the
 ## current build against the 5" reference, with the arm ratio, the leverage ratio and the
@@ -30,15 +24,15 @@ extends InstrumentPanel
 ## strapped, so the row is a measurement and the note explains what the measurement costs.
 
 const ROWS := [
-	{"key": "roll_inertia", "label": "Roll inertia"},
-	{"key": "pitch_inertia", "label": "Pitch inertia"},
-	{"key": "yaw_inertia", "label": "Yaw inertia"},
+	{"key": "roll_inertia", "label": "Roll inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
+	{"key": "pitch_inertia", "label": "Pitch inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
+	{"key": "yaw_inertia", "label": "Yaw inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
 	{"key": "torque", "label": "Peak torque"},
 	{"key": "rate", "label": "Rate now"},
-	{"key": "arm", "label": "Arm (centre to motor)"},
-	{"key": "weight", "label": "All-up mass"},
-	{"key": "clearance", "label": "Prop clearance"},
-	{"key": "com", "label": "Centre of mass"},
+	{"key": "arm", "label": "Arm (centre to motor)", "tag": SourceTag.SOURCED},
+	{"key": "weight", "label": "All-up mass", "tag": SourceTag.ESTIMATE},
+	{"key": "clearance", "label": "Prop clearance", "tag": SourceTag.DERIVED},
+	{"key": "com", "label": "Centre of mass offset", "tag": SourceTag.ESTIMATE},
 ]
 
 const HEADLINES := [
@@ -56,13 +50,13 @@ const HEADLINES := [
 
 
 func _init() -> void:
-	super(HEADLINES, ROWS)
+	super(HEADLINES, ROWS, true)
 
 
 ## Inertia in the unit the whole catalog is legible in. One expression, used by every row and by
 ## the note, so two places on the same panel cannot quote the same quantity differently.
 static func inertia_text(kg_m2: float) -> String:
-	return Tpl.unit("%.0f g*cm^2" % (kg_m2 * 1.0e7))
+	return Tpl.unit("%.2f g*m^2" % (kg_m2 * 1000.0))
 
 
 ## The static half: what this airframe IS, and how it compares. Called on a build change rather than
@@ -84,7 +78,7 @@ func render_build(bench: FrameBench, comparison: Dictionary) -> void:
 
 	# Zero for every build in the catalog, and the note underneath says why rather than letting a
 	# reader conclude the aircraft happens to be perfectly balanced.
-	set_value("com", "%.1f mm off centre" % reading["com_offset_mm"])
+	set_value("com", "%.1f mm" % reading["com_offset_mm"])
 
 	set_notes(_comparison_text(reading, comparison), com_note(bench.com_offset_m()))
 
