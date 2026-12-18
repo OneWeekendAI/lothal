@@ -12,6 +12,7 @@ var label_label: Label
 var input: Control
 var tag: SourceTag
 var reset_button: Button
+var yours_label: Label
 var help_label: Label
 var validation_label: Label
 var _label_w := LABEL_W
@@ -32,6 +33,9 @@ func _init(p_label := "", p_input: Control = null, help := "", label_w := LABEL_
 	tag = SourceTag.new(SourceTag.ESTIMATE)
 	tag.visible = false
 	line.add_child(tag)
+	yours_label = Tpl.text("yours", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	yours_label.visible = false
+	line.add_child(yours_label)
 	reset_button = Tpl.link_button("Reset")
 	reset_button.visible = false
 	reset_button.pressed.connect(func() -> void: reset_pressed.emit())
@@ -53,9 +57,11 @@ func _sub(text: String, ink: Color) -> Label:
 	return l
 
 
-## `still_default` shows the estimate tag; `changed` shows Reset. A row is one or the other.
-func set_state(still_default: bool, changed: bool) -> void:
-	tag.visible = still_default and not changed
+## `still_default` shows the estimate tag, but only when `default_is_estimate`: a setting at its default is not an estimate
+## unless the default stands for an estimated real-world value (stack standoffs, camera uptilt). `changed` shows "yours" and Reset.
+func set_state(still_default: bool, changed: bool, default_is_estimate := true) -> void:
+	tag.visible = still_default and not changed and default_is_estimate
+	yours_label.visible = changed
 	reset_button.visible = changed
 
 

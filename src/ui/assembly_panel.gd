@@ -200,7 +200,7 @@ func render(build: Build, airframe: AirframeModel = null) -> void:
 		var form_row: FormRow = _rows[key]
 		form_row.input.tooltip_text = note
 		form_row.set_validation(note)
-		form_row.set_state(not tweaks.has_override(key), tweaks.has_override(key))
+		form_row.set_state(not tweaks.has_override(key), tweaks.has_override(key), bool(row.get("estimated", false)))
 		_values[key].text = "%.1f %s%s" % [current, String(row.get("unit", "mm")), "  (as built)" if not tweaks.has_override(key) else ""]
 	_updating = false
 
@@ -243,6 +243,12 @@ func fit_row_text(key: String) -> String:
 func tweak_tag(key: String) -> String:
 	var row: FormRow = _rows.get(key)
 	return row.tag.word if row != null and row.tag.visible else ""
+
+
+## True when the row shows "yours" (the builder has changed it).
+func tweak_yours(key: String) -> bool:
+	var row: FormRow = _rows.get(key)
+	return row != null and row.yours_label.visible
 
 
 func tweak_row_text(key: String) -> String:

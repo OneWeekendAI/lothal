@@ -35,8 +35,19 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("and the Build the design makes", absf(s.tweaks.value_mm(AssemblyTweaks.BATTERY_OFFSET, b) - landed) < 0.01
 		and absf(float(b.assembly.get("battery_offset_m", 0.0)) * 1000.0 - landed) < 0.01, "%.1f" % landed))
 	out.append(TestResult.new("session undo takes it back", s.undo() and not s.tweaks.has_override(AssemblyTweaks.BATTERY_OFFSET), ""))
-	out.append(TestResult.new("and the panel shows it as built again", asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET) == "estimate",
-		asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET)))
+	out.append(TestResult.new("and the panel shows it as built again, with no estimate tag (0 is a setting, not a guess)",
+		asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET) == "", asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET)))
+	out.append(TestResult.new("a default that stands for a real-world guess (stack standoffs, camera uptilt) keeps its estimate tag",
+		asm.tweak_tag(AssemblyTweaks.PLATE_GAP) == "estimate" and asm.tweak_tag(AssemblyTweaks.CAMERA_TILT) == "estimate",
+		"%s / %s" % [asm.tweak_tag(AssemblyTweaks.PLATE_GAP), asm.tweak_tag(AssemblyTweaks.CAMERA_TILT)]))
+	out.append(TestResult.new("no tag and no 'yours' on an untouched setting",
+		not asm.tweak_yours(AssemblyTweaks.BATTERY_OFFSET), ""))
+	asm.set_tweak_mm(AssemblyTweaks.PLATE_GAP, 20.0)
+	ds.session.changed.emit()
+	out.append(TestResult.new("a changed guess-default row drops the estimate tag and shows 'yours'",
+		asm.tweak_tag(AssemblyTweaks.PLATE_GAP) == "" and asm.tweak_yours(AssemblyTweaks.PLATE_GAP),
+		"%s / %s" % [asm.tweak_tag(AssemblyTweaks.PLATE_GAP), asm.tweak_yours(AssemblyTweaks.PLATE_GAP)]))
+	s.undo()
 	# Uptilt
 	ds.open_part_sheet("camera", "uptilt")
 	var up := ds.part_sheet.tab("uptilt") as FitTab

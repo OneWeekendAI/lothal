@@ -169,13 +169,13 @@ const CHOICE_KEYS := [BATTERY_MOUNT]
 const ROWS := [
 	{"key": PROP_SPACER, "label": "Prop spacer", "hint": "Washers on the shaft, under the prop."},
 	{"key": SOFT_MOUNT, "label": "Motor soft mount", "hint": "Pad between the motor and the arm."},
-	{"key": PLATE_GAP, "label": "Stack standoffs", "hint": "Height between the centre plates."},
+	{"key": PLATE_GAP, "label": "Stack standoffs", "estimated": true, "hint": "Height between the centre plates."},
 	{"key": BATTERY_OFFSET, "label": "Pack fore/aft", "hint": "Slide the pack along the strap. Forward is positive."},
 	{"key": PROP_IMBALANCE, "label": "Prop imbalance", "unit": "g", "hint": "Residual offset mass per prop, in grams. Wind it up and watch the D term."},
 	{"key": MAST_HEIGHT, "label": "GPS mast", "hint": "How far the GPS stands above the top plate. Opens at what the module publishes; the stalk you fitted is the answer."},
 	# `unit` because this is the first row whose number is not a length, and a slider reading
 	# "25.0 mm" for an angle is a label that lies. Absent means millimetres, which every other row is.
-	{"key": CAMERA_TILT, "label": "Camera uptilt", "unit": "°", "hint": "How far the camera is tipped up from level. Opens at 25°, a guess at what most builds fly; your camera mount is the answer."},
+	{"key": CAMERA_TILT, "label": "Camera uptilt", "unit": "°", "estimated": true, "hint": "How far the camera is tipped up from level. Opens at 25°, a guess at what most builds fly; your camera mount is the answer."},
 ]
 
 ## The choice rows, drawn as dropdowns rather than sliders. Same idea as ROWS and same reason: the
