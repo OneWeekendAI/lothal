@@ -21,6 +21,8 @@ var panels := {}
 var renders := 0
 const MIN_W := 380.0
 const MAX_W := 820.0
+## The widest a two-column Arms page is drawn.
+const WIDE_MAX_W := 1240.0
 
 
 func _init(p_ds: DesignSpace, p_kind: String) -> void:
@@ -93,6 +95,12 @@ func _fit_widths() -> void:
 		panel._scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var share := (size.x - 12.0 * panels.size()) / maxf(1.0, float(panels.size()))
 		panel.custom_minimum_size.x = clampf(panel.content_width(), MIN_W, maxf(MIN_W, minf(MAX_W, share)))
+		if panel is ArmsDetails:
+			# A wide sheet flows the Arms page into two columns instead of leaving its right half empty.
+			var arms := panel as ArmsDetails
+			arms.apply_width(share)
+			if arms.is_two_column():
+				panel.custom_minimum_size.x = minf(share, WIDE_MAX_W)
 
 
 func _exit_tree() -> void:

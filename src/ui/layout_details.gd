@@ -42,6 +42,17 @@ func _init() -> void:
 	super(SPEC_ROWS)
 
 
+func groups() -> Array:
+	return [
+		{"title": "Motors", "keys": ["motors", "geometry", "controllable"]},
+		{"title": "Control authority", "keys": ["roll_authority", "pitch_authority", "yaw_authority", "balance", "condition", "mixer_check"]},
+	]
+
+
+func wide_keys() -> Array:
+	return ["motors", "geometry", "controllable", "yaw_authority", "balance", "mixer_check"]
+
+
 ## The motors of the generated preset, in ControlEffectiveness' form.
 ##
 ## A document motor's `position_mm` is [u, v] in PLAN — and AirframeDocument fixes u → world X and

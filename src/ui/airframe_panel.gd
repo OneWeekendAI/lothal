@@ -50,6 +50,41 @@ var _footer_rule: HSeparator
 ## replaces this footer's whole-frame warning list and its prose note. The designer's drawer keeps
 ## both.
 var _footer_shown := true
+## The templated body (FactTables under SectionHeadings) when the subclass declares `groups()`; null for a panel that draws its own.
+var _page: FactsPage
+
+
+## The fact groups ({title, keys}) of a panel that presents with the templates; [] keeps the old row grid.
+func groups() -> Array:
+	return []
+
+
+## Keys whose value is a sentence, set on a line of its own rather than in the right-aligned value column.
+func wide_keys() -> Array:
+	return []
+
+
+## One row as cells (label, value, unit, tag, note, tooltip). The default reads the row's own text, so the text seam and the
+## presentation cannot disagree; a panel that knows better (a sourced catalogue figure) overrides it.
+func fact(key: String) -> Dictionary:
+	var out := RowFacts.split(row_text(key))
+	out["label"] = key
+	for row in spec_rows:
+		if row["key"] == key:
+			out["label"] = str(row["label"])
+	return out
+
+
+## Repaints the templated body, when there is one.
+func render_rows(title_text: String) -> void:
+	super(title_text)
+	if _page != null:
+		_page.show_facts(groups(), fact, wide_keys())
+
+
+## The facts as presented, for tests: [{label, value, unit, tag, note, wide}].
+func shown_facts() -> Array:
+	return _page.shown_facts() if _page != null else []
 
 
 func _init(p_spec_rows: Array) -> void:
@@ -73,6 +108,14 @@ static func materials() -> FrameMaterials:
 ## to bite, a layout that cannot be mixed. `FrameWarnings` derives them from the document, so they
 ## survive the removal of the build that used to supply them.
 func _build_footer(root: VBoxContainer) -> void:
+	if not groups().is_empty():
+		_specs_grid.visible = false
+		_title.visible = false
+		var old_rule := root.get_child(1)
+		if old_rule is HSeparator:
+			old_rule.visible = false
+		_page = FactsPage.new()
+		root.add_child(_page)
 	var rule := HSeparator.new()
 	root.add_child(rule)
 	_footer_rule = rule
@@ -112,11 +155,12 @@ func render(document: AirframeDocument) -> void:
 	var record := materials().get_material(document.material_id)
 	var material_name := str(record.get("name", document.material_id)) if not record.is_empty() \
 		else document.material_id
+	# A name and a script path are not for a person: ids read as words, and an author that is a file path is left out.
 	_footer_note.text = "%s · %d plates · %s%s" % [
-		document.name if document.name != "" else "Untitled frame",
+		RowFacts.display_name(document.name) if document.name != "" else "Untitled frame",
 		document.plates.size(),
 		material_name,
-		"" if document.author == "" else " · %s" % document.author]
+		"" if document.author == "" or RowFacts.looks_like_path(document.author) else " · %s" % document.author]
 
 
 ## Shows or hides the footer: the warning list, the rule above it and the note under it.

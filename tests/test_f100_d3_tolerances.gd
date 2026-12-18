@@ -54,12 +54,21 @@ static func run() -> Array:
 	var drawer := FrameNumbersDrawer.new()
 	drawer.show_document(document)
 	drawer._on_toggled(true)
-	var made := PackedStringArray()
-	for label in drawer.making.get_children():
-		made.append((label as Label).text)
+	# The Making tab shows the hole sizes as a fact table and the tolerances as facts; the cut sheet's own lines are still what
+	# `making_lines()` returns, so the screen and the sheet cannot say different things.
+	var made := drawer.making_lines()
+	var facts := drawer.making_facts()
+	var has_motor_hole := false
+	var tolerance_tags := {}
+	for f in facts:
+		if str(f["label"]).begins_with("M3 clearance") and str(f["value"]) == "3.2" and str(f["unit"]) == "mm":
+			has_motor_hole = true
+		if str(f["label"]).ends_with("tolerance") or str(f["label"]) == "CNC cut width":
+			tolerance_tags[str(f["label"])] = str(f["tag"])
 	r.append(TestResult.new("f100 d3: the Shape tab's Details drawer has a Making tab listing the cut sheet's tolerance lines",
 		drawer.making.get_parent() == drawer._tabs and not made.is_empty() and made == MakingTolerances.sheet_lines(document, drawer.printing)
-		and made[0].begins_with("Motor holes (diameters, per plate): M3 clearance 3.2 mm"), str(made)))
+		and made[0].begins_with("Motor holes (diameters, per plate): M3 clearance 3.2 mm") and has_motor_hole
+		and tolerance_tags.get("CNC cut width") == "not sourced" and tolerance_tags.get("CNC hole tolerance") == "not sourced", str(facts)))
 	drawer.free()
 
 	# --- Cut cost.

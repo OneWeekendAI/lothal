@@ -48,6 +48,17 @@ func _total_hardware_mass_g() -> float:
 	return FrameHardware.mass_g(_document, materials())
 
 
+func groups() -> Array:
+	return [
+		{"title": "Standoffs and screws", "keys": ["standoffs", "screws", "hardware_mass", "hardware_share"]},
+		{"title": "Stack and joint", "keys": ["stack_height", "cg_height", "engagement", "checks"]},
+	]
+
+
+func wide_keys() -> Array:
+	return ["standoffs", "screws", "hardware_share", "engagement", "checks"]
+
+
 func row_text(key: String) -> String:
 	var standoffs := _items_of_kind("standoff_round")
 	var screws := _items_of_kind("screw")

@@ -96,6 +96,15 @@ var _tables := {}   # group id -> FactTable
 var _notes: Array = []
 var _notes_box: VBoxContainer
 var _about: DocSection
+## Two columns when the panel is wide (facts left; notes, warnings and the about text right), one when narrow. A BoxContainer, so
+## the switch is its `vertical` flag and nothing is re-parented.
+var _cols: BoxContainer
+var _left: VBoxContainer
+var _right: VBoxContainer
+var _wide := false
+
+## The panel width from which the right half of the page is used instead of left empty.
+const TWO_COLUMN_AT := 1300.0
 
 const GROUPS := [
 	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
@@ -133,8 +142,19 @@ func _build_footer(root: VBoxContainer) -> void:
 	var old_rule := root.get_child(1)
 	if old_rule is HSeparator:
 		old_rule.visible = false
+	_cols = BoxContainer.new()
+	_cols.vertical = true
+	_cols.add_theme_constant_override("separation", LothalTheme.SPACE_6)
+	root.add_child(_cols)
+	_left = VBoxContainer.new()
+	_left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_cols.add_child(_left)
+	_right = VBoxContainer.new()
+	_right.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_cols.add_child(_right)
 	_plate_box = VBoxContainer.new()
-	root.add_child(_plate_box)
+	_left.add_child(_plate_box)
 	_strip = FigureStrip.new()
 	_plate_box.add_child(_strip)
 	for g in GROUPS:
@@ -146,10 +166,10 @@ func _build_footer(root: VBoxContainer) -> void:
 	_tube_grid.visible = false
 	_tube_table = FactTable.new([])
 	_tube_grid.add_child(_tube_table)
-	root.add_child(_tube_grid)
+	_left.add_child(_tube_grid)
 	_notes_box = VBoxContainer.new()
-	root.add_child(_notes_box)
-	super(root)
+	_right.add_child(_notes_box)
+	super(_right)
 	# The footer prose is one DocSection under everything: the strength note, then the frame's one-line summary.
 	_about = DocSection.new("About these figures")
 	_strength_note = _about.add_paragraph(STRENGTH_NOTE)
@@ -160,7 +180,25 @@ func _build_footer(root: VBoxContainer) -> void:
 	_footer_note.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	_footer_note.add_theme_color_override("font_color", LothalTheme.TEXT_FAINT)
 	_about.add_child(_footer_note)
-	root.add_child(_about)
+	_right.add_child(_about)
+
+
+## True when a panel this wide has room for two columns.
+static func two_columns_for(width: float) -> bool:
+	return width >= TWO_COLUMN_AT
+
+
+## Lays the page out for a panel of this width: two columns from `TWO_COLUMN_AT`, one below it. Called by the host on every
+## fit (a Control's `resized` does not fire outside the tree, so the decision is a plain predicate a suite can ask).
+func apply_width(width: float) -> void:
+	_wide = two_columns_for(width)
+	if _cols != null:
+		_cols.vertical = not _wide
+		_right.custom_minimum_size.x = Tpl.TEXT_MAX_W + 40.0 if _wide else 0.0
+
+
+func is_two_column() -> bool:
+	return _wide
 
 
 func render_rows(title_text: String) -> void:
@@ -220,8 +258,7 @@ func _width_is_assumed() -> bool:
 
 ## A tier word from the physics (any old spelling) as one of the five tags. An unstated tier is an estimate, not a claim.
 static func _tag_of(raw: String) -> String:
-	var w := SourceTag.normalize(raw)
-	return w if w != "" else SourceTag.ESTIMATE
+	return SourceTag.truth(raw)
 
 
 ## The tag of a figure computed from the arm's width: an estimate while that width is a guess, else the physics' own tier.
@@ -303,7 +340,7 @@ func _fact_parts(key: String) -> Dictionary:
 			# The modulus this whole tab multiplies by depends on which way the arm was cut out of the sheet, and §8 puts that
 			# in the characteristic tier. A builder reading a resonance is entitled to know the number moves with the layup.
 			return _f(label, "", SourceTag.ESTIMATE, "The stiffness assumes a 0/90 layup and moves with the way the arm was cut from the sheet.")
-		return _f(label, "", SourceTag.SOURCED)
+		return _f(label, "", SourceTag.truth(SourceTag.SOURCED, record))
 	if beam == null:
 		return _no_beam_fact()
 	match key:

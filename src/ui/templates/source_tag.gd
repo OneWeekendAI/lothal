@@ -25,6 +25,71 @@ func _init(p_word: String = NOT_SOURCED) -> void:
 	set_word(p_word)
 
 
+## Words in a part record's `source` or `mass_note` that say the figure is a class guess, not a listed product's.
+const ESTIMATE_MARKERS := ["representative", "class-typical", "class typical", "rough", "estimated", "approximate",
+	"placeholder", "assumed", "fitted to", "not a specific product", "no figure published", "none invented", "starting point"]
+## Markers that condemn the whole record wherever they appear; the rest only count in a sentence about mass or weight.
+const CLASS_WIDE := ["representative", "class-typical", "class typical", "not a specific product", "estimated", "approximate",
+	"no figure published", "placeholder"]
+## Words that name a real source (a page, listing or datasheet) for a figure.
+const SOURCE_MARKERS := ["http", "www.", ".com", "datasheet", "data sheet", "listing", "product page", "manual", "spec page",
+	"published", "manufacturer"]
+## Strength order, weakest first: a value is only as trustworthy as its weakest input.
+const STRENGTH := [NOT_SOURCED, ESTIMATE, DERIVED, SOURCED, MEASURED]
+
+
+## THE ONE PLACE a tag is decided (spec section 2, T4: a tag reflects the value's actual provenance, never its category).
+## `declared` is the word the caller would have shown (any old spelling). Then:
+##   - `characteristic` (a ranking-only carbon strength) is an ESTIMATE, not derived;
+##   - a SOURCED figure keeps that word only if its `record` carries a real source for it: a record that calls itself
+##     representative / class-typical / ROUGH / estimated, or has no URL, listing or datasheet, is an ESTIMATE;
+##   - a DERIVED figure inherits the weakest tag of its `inputs` (an input list may hold any spelling).
+## An empty record means "no record to check" and leaves a sourced word alone. Unknown words are estimates, never claims.
+static func truth(declared: String, record := {}, inputs := []) -> String:
+	var w := declared.strip_edges().to_lower()
+	var tag := ESTIMATE if w == "characteristic" else normalize(declared)
+	if tag == "":
+		return ESTIMATE
+	if tag == SOURCED and not record.is_empty() and not record_has_source(record):
+		tag = ESTIMATE
+	if tag == DERIVED or tag == SOURCED:
+		for raw in inputs:
+			var t := truth(str(raw))
+			if STRENGTH.find(t) < STRENGTH.find(tag):
+				tag = t
+	return tag
+
+
+## True when a part record's mass/figure is backed by a real source rather than a class guess.
+static func record_has_source(record: Dictionary) -> bool:
+	var text := (str(record.get("source", "")) + " " + str(record.get("mass_note", ""))).to_lower()
+	if text.strip_edges() == "":
+		return false
+	# A guess named in the MASS sentence (or anywhere class-wide) wins over a URL elsewhere in the record.
+	for sentence in text.split(". "):
+		var s: String = sentence
+		var about_mass := s.contains("mass") or s.contains("weight")
+		for m in ESTIMATE_MARKERS:
+			if _has_word(s, m) and (about_mass or m in CLASS_WIDE):
+				return false
+	for m in SOURCE_MARKERS:
+		if text.contains(m):
+			return true
+	return false
+
+
+static func _has_word(text: String, needle: String) -> bool:
+	var at := text.find(needle)
+	while at >= 0:
+		var before_ok := at == 0 or not text[at - 1].is_valid_identifier()
+		var end := at + needle.length()
+		var after_ok := end >= text.length() or not text[end].is_valid_identifier()
+		if before_ok and after_ok:
+			return true
+		at = text.find(needle, at + 1)
+	return false
+
+
 ## The tag word for any old or new spelling, or "" when it is none of them (a caller bug a test can see).
 static func normalize(raw: String) -> String:
 	var w := raw.strip_edges().to_lower()

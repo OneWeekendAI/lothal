@@ -24,6 +24,41 @@ static func run() -> Array:
 	out.append(TestResult.new("source tags: catalog is sourced, guess is estimate, engineering-grade is derived",
 		SourceTag.normalize("catalog") == "sourced" and SourceTag.normalize("guess") == "estimate" and SourceTag.normalize("engineering-grade") == "derived", ""))
 
+	# Tag truth: a tag reflects the value's real provenance, never its category (SourceTag.truth).
+	var parts := PartsCatalog.load_default()
+	var strap: Dictionary = parts.get_part("strap_20x250_kevlar")
+	var listed: Dictionary = parts.get_part("motor_xing2_2207_1750kv")
+	out.append(TestResult.new("tag truth: a class-typical strap whose mass is ROUGH is an estimate, not sourced",
+		not strap.is_empty() and SourceTag.truth("sourced", strap) == "estimate", str(strap.get("source", ""))))
+	out.append(TestResult.new("tag truth: a part whose record carries a datasheet URL stays sourced",
+		not listed.is_empty() and SourceTag.truth("sourced", listed) == "sourced", str(listed.get("source", ""))))
+	out.append(TestResult.new("tag truth: a sourced word with no source text at all is an estimate",
+		SourceTag.truth("catalog", {"mass_g": 3.0}) == "estimate", ""))
+	out.append(TestResult.new("tag truth: breaking load (characteristic carbon strength) is an estimate, not derived",
+		SourceTag.truth("characteristic") == "estimate" and SourceTag.truth("engineering-grade") == "derived", ""))
+	out.append(TestResult.new("tag truth: a derived value takes the weakest tag of its inputs",
+		SourceTag.truth("derived", {}, ["sourced", "estimate"]) == "estimate"
+		and SourceTag.truth("derived", {}, ["sourced", "measured"]) == "derived"
+		and SourceTag.truth("derived", {}, ["not sourced"]) == "not sourced", ""))
+	var ref_build := DesignSession.default_for_class("five_inch").build(parts)
+	var ref_tags := {}
+	for l in WeighSheet.lines(ref_build):
+		ref_tags[str(l["id"])] = SourceTag.normalize(str(l["source"]))
+	out.append(TestResult.new("tag truth: the reference build's mass sheet tags straps and representative parts estimate",
+		ref_tags.get("straps") == "estimate" and ref_tags.get("frame") == "estimate" and ref_tags.get("hw_motor_screws") == "not sourced"
+		and ref_tags.get("sundries") == "estimate", str(ref_tags)))
+
+	# FactTable: a value too long for the value column takes the two-line form, so its tag stays in the tag column.
+	var long_table := FactTable.new()
+	long_table.add_fact("Cut from", "Carbon plate, 3K twill 0/90", "", "estimate")
+	long_table.add_fact("Arm", "110", "mm", "derived")
+	var long_facts := long_table.facts()
+	out.append(TestResult.new("fact table: a long value is wide (its own line), a short one is a normal row",
+		long_facts[0]["wide"] and not long_facts[1]["wide"], str(long_facts)))
+	out.append(TestResult.new("arms page: two columns from 1300 px, one below",
+		ArmsDetails.two_columns_for(1300.0) and ArmsDetails.two_columns_for(1500.0) and not ArmsDetails.two_columns_for(1279.0), ""))
+	_free_all([long_table])
+
 	# FactTable: unknown is "—" plus the not-sourced tag, never a number; a caveat is a numbered footnote, not a cell.
 	var book: Array = []
 	var table := FactTable.new(book)

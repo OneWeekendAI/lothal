@@ -35,8 +35,8 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("and the Build the design makes", absf(s.tweaks.value_mm(AssemblyTweaks.BATTERY_OFFSET, b) - landed) < 0.01
 		and absf(float(b.assembly.get("battery_offset_m", 0.0)) * 1000.0 - landed) < 0.01, "%.1f" % landed))
 	out.append(TestResult.new("session undo takes it back", s.undo() and not s.tweaks.has_override(AssemblyTweaks.BATTERY_OFFSET), ""))
-	out.append(TestResult.new("and the panel shows it as built again", asm.tweak_row_text(AssemblyTweaks.BATTERY_OFFSET).contains("as built"),
-		asm.tweak_row_text(AssemblyTweaks.BATTERY_OFFSET)))
+	out.append(TestResult.new("and the panel shows it as built again", asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET) == "estimate",
+		asm.tweak_tag(AssemblyTweaks.BATTERY_OFFSET)))
 	# Uptilt
 	ds.open_part_sheet("camera", "uptilt")
 	var up := ds.part_sheet.tab("uptilt") as FitTab

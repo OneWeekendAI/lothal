@@ -336,12 +336,12 @@ static func _page() -> Array:
 	out.append(TestResult.new(
 		"arm strength: the Arms page names the nearest frame and the rank, with the strength's tier",
 		like == "about as strong as the 5\" Freestyle"
-			and rank == "stronger than %d of %d frames" % [index, refs.size()] and rank_fact["tag"] == SourceTag.DERIVED,
+			and rank == "stronger than %d of %d frames" % [index, refs.size()] and rank_fact["tag"] == SourceTag.ESTIMATE,
 		"%s / %s" % [like, rank]))
 	out.append(TestResult.new(
 		"arm strength: the break load is quoted in newtons only (never a force as kg), with the strength's tier",
 		breaks_fact["value"] == "%.0f" % float(refs[index]["break_load_n"]) and breaks_fact["unit"] == "N"
-			and breaks_fact["tag"] == SourceTag.DERIVED and not breaks.contains("kg"),
+			and breaks_fact["tag"] == SourceTag.ESTIMATE and not breaks.contains("kg"),
 		breaks))
 	# MUTATION: tie the footnote to the shared footer (hidden on the Lab dock) and the second half
 	# fails; drop the sentence and the first half does.

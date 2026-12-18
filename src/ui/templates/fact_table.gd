@@ -12,6 +12,9 @@ const LABEL_W := 236
 const VALUE_W := 96
 const UNIT_W := 52
 const TAG_W := 96
+## A value longer than this does not fit the fixed value column, so the fact takes the wide (two-line) form instead of pushing
+## its tag out of the tag column.
+const VALUE_FITS_CHARS := 11
 
 ## The footnote book, shared by every table on a page so the numbers run on. Plain strings, de-duplicated.
 var notes: Array
@@ -36,6 +39,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	var shown_tag := SourceTag.normalize(tag) if tag != "" else ""
 	if value == "—" and shown_tag == "":
 		shown_tag = SourceTag.NOT_SOURCED
+	wide = wide or (value.length() > VALUE_FITS_CHARS and value != "—")
 	var marker := ""
 	if note != "":
 		var at := notes.find(note)
@@ -51,13 +55,17 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 0)
 		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 		var name_label := Tpl.text(label_text)
-		# Label then tag sit where a normal row's label and tag columns sit, so the tags line up down the table.
-		name_label.custom_minimum_size = Vector2(LABEL_W + VALUE_W + UNIT_W + 16, 0)
+		# Label then tag sit where a normal row's label and tag columns sit (three gaps in, as a normal row), so tags line up.
+		name_label.custom_minimum_size = Vector2(LABEL_W + VALUE_W + UNIT_W + 2 * LothalTheme.SPACE_2, 0)
+		name_label.clip_text = true
 		head.add_child(name_label)
 		if shown_tag != "":
 			head.add_child(SourceTag.new(shown_tag))
 		box.add_child(head)
+		if shown_unit != "":
+			value_label.text = "%s %s" % [value, shown_unit]
 		value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		value_label.custom_minimum_size = Vector2(LABEL_W + VALUE_W + UNIT_W + TAG_W, 0)
 		value_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

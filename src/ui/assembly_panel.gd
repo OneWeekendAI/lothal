@@ -41,8 +41,11 @@ var _mount_ids: Dictionary = {}
 var _sliders: Dictionary = {}   # key -> HSlider
 var _typed: Dictionary = {}     # key -> DsStepper: the typed entry beside each slider; it may go past the slider's (usual) range
 var _values: Dictionary = {}    # key -> Label
-var _fit_values: Dictionary = {}   # FIT_ROWS key -> Label
-var _fit_warnings: WarningList
+var _fit_text: Dictionary = {}   # FIT_ROWS key -> the row's text ("12 mm over"), the seam behind the fact table
+var _form: FormSection
+var _rows: Dictionary = {}       # key -> FormRow
+var _fit_table_box: VBoxContainer
+var _fit_warnings: NoticeList
 ## False on the Lab dock's Layout & fit page, whose own "Why?" list shows the row's warnings; the
 ## block here mixes in the camera's and the mounts', which are other rows'.
 var _warnings_shown := true
@@ -70,67 +73,28 @@ func _init(p_tweaks: AssemblyTweaks) -> void:
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_padded(scroll).add_child(root)
 
-	var title := Label.new()
-	title.text = "FIT"
-	DsUi.title(title)
-	root.add_child(title)
-
-	var note := Label.new()
-	note.text = "Mounts, shims and standoffs. Changes the fit, not the flight numbers."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(note, LothalTheme.FONT_SIZE_BODY)
-	root.add_child(note)
-
-	root.add_child(HSeparator.new())
-
+	# T7: one FormSection of rows (label | one input with its unit | tag or Reset | help), then the measured fit as a fact table.
+	_form = FormSection.new("Mounting and shims", "Changes the fit, not the flight numbers.", false)
+	root.add_child(_form)
 	for row in AssemblyTweaks.CHOICE_ROWS:
-		_add_mount_row(root, row)
-
+		_add_mount_row(row)
 	for row in AssemblyTweaks.ROWS:
-		_add_row(root, row)
+		_add_row(row)
 
-	root.add_child(HSeparator.new())
-
-	# What the pack actually does on this frame. It sits with the sliders rather than in the Pack
-	# panel deliberately: the Pack panel describes the part, and this describes the FIT — the same
-	# distinction that put shims here instead of in the catalog. It is read-only, because where the
-	# pack sits is not one of the three tweaks (that is its own decision, not a fourth slider).
-	var fit_title := Label.new()
-	fit_title.text = "PACK ON THE PLATE"
-	DsUi.title(fit_title)
-	root.add_child(fit_title)
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_child(grid)
-	for row in FIT_ROWS:
-		var label := Label.new()
-		label.text = row["label"]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(label)
-		var value := Label.new()
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(value)
-		_fit_values[row["key"]] = value
-
-	# The same severity treatment as the part panels' warnings, because it is the same kind of
-	# statement said about a different question: warn, never block.
-	_fit_warnings = WarningList.new(280)
+	root.add_child(SectionHeading.new("Pack on the plate",
+		"Positive means over the plate edge or into the prop disc; negative means clear."))
+	_fit_table_box = VBoxContainer.new()
+	root.add_child(_fit_table_box)
+	_fit_warnings = NoticeList.new(280)
 	root.add_child(_fit_warnings)
 
-	root.add_child(HSeparator.new())
-
-	var reset_button := Button.new()
-	reset_button.text = "Reset to as-built"
+	var reset_button := DsUi.button("Reset all to as built")
+	reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reset_button.pressed.connect(reset)
 	root.add_child(reset_button)
+	_rebuild_fit_table()
 
 
-## Same inset as PartDetails, for the same reason: right-aligned values flush against the window
-## edge read as clipped text even when nothing is cut off.
 static func _padded(parent: Control) -> MarginContainer:
 	var margin := MarginContainer.new()
 	# Exception: Programmatic margin container insets using spacing scale
@@ -144,76 +108,62 @@ static func _padded(parent: Control) -> MarginContainer:
 ## places and not a dimension. Its ENTRIES are filled in by render() from the frame that is fitted,
 ## never here — a panel holding its own list of mounts would be exactly the second opinion about
 ## what the hardware allows that deriving the limits exists to prevent.
-func _add_mount_row(parent: VBoxContainer, row: Dictionary) -> void:
+func _add_mount_row(row: Dictionary) -> void:
 	var key: String = row["key"]
-
-	var header := HBoxContainer.new()
-	var label := Label.new()
-	label.text = row["label"]
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(label)
-	parent.add_child(header)
-
 	var button := OptionButton.new()
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(240, 0)
 	button.item_selected.connect(func(index: int) -> void: _on_mount_selected(key, index))
-	parent.add_child(button)
+	_form.add_row(FormRow.new(str(row["label"]), button, str(row["hint"])))
 	_mount_buttons[key] = button
 	_mount_ids[key] = ([] as Array[String])
 
-	var hint := Label.new()
-	hint.text = row["hint"]
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(hint, LothalTheme.FONT_SIZE_BODY)
-	parent.add_child(hint)
 
-
-func _add_row(parent: VBoxContainer, row: Dictionary) -> void:
+## One number: a single stepper with its unit beside it. The slider is not drawn (it drew no track and no range, and a second
+## control for one value is what T7 forbids); it stays as the range model `set_tweak_mm` clamps against.
+func _add_row(row: Dictionary) -> void:
 	var key: String = row["key"]
-
-	var header := HBoxContainer.new()
-	var label := Label.new()
-	label.text = row["label"]
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(label)
-
-	var value := Label.new()
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	header.add_child(value)
-	_values[key] = value
-	parent.add_child(header)
-
 	var slider := HSlider.new()
 	slider.step = STEP_MM
-	slider.value_changed.connect(func(v: float) -> void: _on_slider_moved(key, v))
-	parent.add_child(slider)
 	_sliders[key] = slider
 	var typed := DsStepper.new(-1.0e9 if AssemblyTweaks.is_open_below(key) else 0.0, 1.0, STEP_MM)
 	typed.name = "Typed_" + key
 	typed.allow_greater = true
 	typed.value_changed.connect(func(v: float) -> void: set_tweak_mm(key, v))
-	parent.add_child(typed)
 	_typed[key] = typed
+	var input := HBoxContainer.new()
+	input.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	input.add_child(typed)
+	var unit := Tpl.text(String(row.get("unit", "mm")))
+	unit.custom_minimum_size = Vector2(20, 0)
+	input.add_child(unit)
+	var form_row := _form.add_row(FormRow.new(str(row["label"]), input, str(row["hint"])))
+	form_row.reset_pressed.connect(func() -> void: clear_tweak(key))
+	_rows[key] = form_row
+	_values[key] = Label.new()   # the row's text seam (`tweak_row_text`), never shown
 
-	var hint := Label.new()
-	hint.text = row["hint"]
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(hint, LothalTheme.FONT_SIZE_BODY)
-	parent.add_child(hint)
+
+## The measured fit, one fact each: signed millimetres (positive = over or into the disc), derived from the assembled geometry.
+func _rebuild_fit_table() -> void:
+	for c in _fit_table_box.get_children():
+		_fit_table_box.remove_child(c)
+		c.queue_free()
+	var table := FactTable.new()
+	for row in FIT_ROWS:
+		var text := str(_fit_text.get(row["key"], "—"))
+		if text == "—":
+			table.add_fact(str(row["label"]), "—")
+			continue
+		var mm := text.split(" ")[0]
+		table.add_fact(str(row["label"]), ("−" + mm) if text.ends_with("clear") else ("+" + mm), "mm", SourceTag.DERIVED)
+	_fit_table_box.add_child(table)
 
 
-## Re-reads the limits for `build` and shows the values in force. Called on every selection change
-## as well as after a tweak, because a part change moves the limits — and a slider still sitting at
-## a range the current motor does not have is exactly the disagreement between panel and geometry
-## this screen is built to make impossible.
-## `airframe` is the assembled aircraft the fit rows are measured off. It is passed in rather than
-## reached for, and it is the AIRFRAME rather than the Build, because these three numbers are
-## properties of the assembled geometry and not of the parts list — the same reason
-## AirframeModel.adjacent_prop_gap_m() lives on the airframe and Build.warnings() does not. Null
-## leaves the rows blank, which is what a panel rendered before anything has been assembled should
-## show.
+## Takes one tweak back to what the build gives (the row's Reset link).
+func clear_tweak(key: String) -> void:
+	tweaks.clear(key)
+	tweaks_changed.emit()
+
+
 func render(build: Build, airframe: AirframeModel = null) -> void:
 	_render_fit(airframe)
 
@@ -244,17 +194,13 @@ func render(build: Build, airframe: AirframeModel = null) -> void:
 		typed.min_value = -1.0e9 if AssemblyTweaks.is_open_below(key) else float(limits["min"])
 		typed.max_value = float(limits["max"])
 		typed.value = current
-		# The tag follows the figure in force: amber past the usual range, with the reason on hover.
 		var note := tweaks.usual_note(key, build)
 		_values[key].tooltip_text = note
-		if note != "":
-			_values[key].add_theme_color_override("font_color", SoftRange.AMBER)
-		else:
-			_values[key].remove_theme_color_override("font_color")
-		var suffix := ""
-		if not tweaks.has_override(key):
-			suffix = "  (as built)"
-		_values[key].text = "%.1f %s%s" % [current, String(row.get("unit", "mm")), suffix]
+		var form_row: FormRow = _rows[key]
+		form_row.input.tooltip_text = note
+		form_row.set_validation(note)
+		form_row.set_state(not tweaks.has_override(key), tweaks.has_override(key))
+		_values[key].text = "%.1f %s%s" % [current, String(row.get("unit", "mm")), "  (as built)" if not tweaks.has_override(key) else ""]
 	_updating = false
 
 
@@ -263,42 +209,41 @@ func render(build: Build, airframe: AirframeModel = null) -> void:
 ## measurement, and which of the two you are looking at is the whole point.
 func _render_fit(airframe: AirframeModel) -> void:
 	if airframe == null or airframe.battery_mesh == null:
-		for key in _fit_values:
-			_fit_values[key].text = "—"
+		for row in FIT_ROWS:
+			_fit_text[row["key"]] = "—"
+		_rebuild_fit_table()
 		_fit_warnings.visible = false
 		return
 
 	var overhang := airframe.battery_overhang_m()
 	for key in ["fore_aft", "lateral"]:
-		_fit_values[key].text = _signed_mm(overhang[key], "over", "clear")
-	_fit_values["prop_clearance"].text = _signed_mm(
-		-airframe.battery_prop_clearance_m(), "into disc", "clear")
+		_fit_text[key] = _signed_mm(overhang[key], "over", "clear")
+	_fit_text["prop_clearance"] = _signed_mm(-airframe.battery_prop_clearance_m(), "into disc", "clear")
+	_rebuild_fit_table()
 
-	# Both lists: what the MOUNT SYSTEM says about how each component attaches, and what the
-	# assembled geometry says about where it ended up. They are separate checks for the same reason
-	# Build.warnings() is separate from both — one is what the parts declare, the other is what they
-	# do when placed — and one amber block is where a builder looks for either.
 	var warnings := airframe.mount_warnings()
 	warnings.append_array(airframe.battery_fit_warnings())
 	warnings.append_array(airframe.component_fit_warnings())
-	# And what the fitted camera is looking past. Same block, because a builder looking for "what is
-	# wrong with how this went together" is looking for this too — see AirframeModel.camera_view_warnings.
 	warnings.append_array(airframe.camera_view_warnings())
 	_fit_warnings.show_warnings(warnings)
 	if not _warnings_shown:
 		_fit_warnings.visible = false
 
 
-## What one fit row currently reads, and what the warning currently says. Named accessors rather
-## than tests reaching into _fit_values, so the panel's internals stay its own.
 func fit_row_text(key: String) -> String:
-	return (_fit_values[key] as Label).text if _fit_values.has(key) else ""
+	return String(_fit_text.get(key, ""))
 
 
 ## What one tweak row currently reads, in the panel's own words and formatting. Named accessor for
 ## `fit_row_text`'s reason — the panel's internals stay its own — and public because PW6's pack view
 ## shows this same value in the Power room, and the check that the two cannot diverge has to be able
 ## to ask both what they SAY rather than what they hold.
+## The tag shown beside a row: "estimate" while it is still the build's own default, "" once the builder has set it.
+func tweak_tag(key: String) -> String:
+	var row: FormRow = _rows.get(key)
+	return row.tag.word if row != null and row.tag.visible else ""
+
+
 func tweak_row_text(key: String) -> String:
 	return (_values[key] as Label).text if _values.has(key) else ""
 

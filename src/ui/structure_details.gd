@@ -40,6 +40,32 @@ func _init() -> void:
 	super(SPEC_ROWS)
 
 
+static var _catalog: PartsCatalog
+
+
+func groups() -> Array:
+	return [
+		{"title": "Plates and mass", "keys": ["stock", "plates", "computed_mass", "published_mass", "mass_gap", "heaviest"]},
+		{"title": "Balance and inertia", "keys": ["cg", "roll_inertia", "pitch_inertia", "yaw_inertia", "agility"]},
+	]
+
+
+func wide_keys() -> Array:
+	return ["stock", "plates", "mass_gap", "cg", "agility", "heaviest"]
+
+
+## The vendor's figure is as sourced as the part record it came from: a representative frame's mass is an estimate.
+func fact(key: String) -> Dictionary:
+	var out := super(key)
+	if key == "published_mass" and out["value"] != "—":
+		if _catalog == null:
+			_catalog = PartsCatalog.load_default()
+		out["tag"] = SourceTag.truth(SourceTag.SOURCED, _catalog.get_part(_document.id) if _document != null else {})
+	elif key == "published_mass" and out["value"] == "—":
+		out["note"] = "No vendor figure: this frame is yours."
+	return out
+
+
 func row_text(key: String) -> String:
 	match key:
 		"stock":

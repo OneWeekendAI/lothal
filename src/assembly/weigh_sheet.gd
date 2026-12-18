@@ -8,7 +8,7 @@ extends RefCounted
 ## added to both (motor screws from data/parts/hardware.json, and 0 g "not sourced" lines), and `Build.mass_parts()` adds the builder's corrections on top. So
 ## `total_g(build)` equals `build.all_up_weight_g()` and a test holds the two to each other.
 ##
-## Source tags: catalog (a published figure), derived (physics from a geometry or count), estimate (a labelled guess),
+## Source tags: catalog (a figure whose part record carries a real source; SourceTag.truth decides, not the category), derived (physics from a geometry or count), estimate (a labelled guess),
 ## measured (the builder's own scale; replaces the model figure for that line).
 ##
 ## Builder liberty: a measured value replaces a line, an adjustment adds +/- grams with a note. Neither is clamped; a
@@ -41,6 +41,12 @@ static func hardware() -> Dictionary:
 # The lines
 # ---------------------------------------------------------------------------
 
+## The tag a catalogue part's mass really has: "catalog" only when its record carries a real source for it, "estimate" when
+## the record calls itself representative / class-typical / ROUGH / estimated or names no source (SourceTag.truth).
+static func part_source(record: Dictionary) -> String:
+	return "catalog" if SourceTag.truth("catalog", record) == SourceTag.SOURCED else "estimate"
+
+
 static func _line(id: String, group: String, name: String, mass_g: float, source: String, basis: String) -> Dictionary:
 	return {"id": id, "group": group, "name": name, "mass_g": mass_g, "model_g": mass_g, "source": source, "basis": basis}
 
@@ -49,12 +55,12 @@ static func _line(id: String, group: String, name: String, mass_g: float, source
 static func model_lines(b: Build) -> Array:
 	var out: Array = []
 	var n_motors := b.motor_count()
-	out.append(_line("frame", "frame", str(b.frame.get("name", "Frame")), float(b.frame["mass_g"]), "catalog",
+	out.append(_line("frame", "frame", str(b.frame.get("name", "Frame")), float(b.frame["mass_g"]), part_source(b.frame),
 		"published frame mass (any arm joints included)"))
 	if not (b.absent.has("motor") and b.absent.has("propeller")):
-		out.append(_line("motors", "propulsion", "Motors", float(b.motor["mass_g"]) * n_motors, "catalog",
+		out.append(_line("motors", "propulsion", "Motors", float(b.motor["mass_g"]) * n_motors, part_source(b.motor),
 			"%d x %.1f g" % [n_motors, float(b.motor["mass_g"])]))
-		out.append(_line("props", "propulsion", "Propellers", float(b.propeller["mass_g"]) * n_motors, "catalog",
+		out.append(_line("props", "propulsion", "Propellers", float(b.propeller["mass_g"]) * n_motors, part_source(b.propeller),
 			"%d x %.1f g" % [n_motors, float(b.propeller["mass_g"])]))
 	if not b.guard.is_empty():
 		var g_total := 0.0
@@ -63,11 +69,11 @@ static func model_lines(b: Build) -> Array:
 			if pm != null:
 				g_total += pm.mass_kg * 1000.0
 		if g_total > 0.0:
-			out.append(_line("guards", "propulsion", "Prop guards", g_total, "catalog", "guard part, one per motor position"))
+			out.append(_line("guards", "propulsion", "Prop guards", g_total, part_source(b.guard), "guard part, one per motor position"))
 	if not b.mount.is_empty():
 		var mount_kg := SoftMount.mount_mass_kg(float(b.assembly_value("soft_mount_m")), SoftMount.spec_from_part(b.mount))
 		if mount_kg > 0.0:
-			out.append(_line("soft_mounts", "propulsion", "Soft mounts", mount_kg * 1000.0 * b.geometry.count, "derived",
+			out.append(_line("soft_mounts", "propulsion", "Soft mounts", mount_kg * 1000.0 * b.geometry.count, SourceTag.truth("derived", {}, [part_source(b.mount)]),
 				"grommet set from its thickness, one per motor position"))
 	var printed_g := 0.0
 	for pm in ArmGuard.part_masses(b, b.printing) + GpsMast.part_masses(b, b.printing) + BatteryPad.part_masses(b, b.printing):
@@ -77,40 +83,40 @@ static func model_lines(b: Build) -> Array:
 
 	var primary := b._primary_pack()
 	out.append(_line("pack", "power", str(primary.get("name", "Battery")), 0.0 if b.absent.has("battery") else float(primary["mass_g"]),
-		"catalog", "published pack mass (lead and plug included by the maker)"))
+		part_source(primary), "published pack mass (lead and plug included by the maker)"))
 	for k in b.battery_extras.size():
 		var extra: Dictionary = b.battery_extras[k]
-		out.append(_line("pack_%d" % (k + 2), "power", str(extra.get("name", "Battery %d" % (k + 2))), float(extra["mass_g"]), "catalog",
+		out.append(_line("pack_%d" % (k + 2), "power", str(extra.get("name", "Battery %d" % (k + 2))), float(extra["mass_g"]), part_source(extra),
 			"second/extra pack"))
 	if not b.absent.has("flight_controller"):
-		out.append(_line("fc", "electronics", str(b.fc.get("name", "Flight controller")), b.fc_mass_g(), "catalog", "published board mass"))
+		out.append(_line("fc", "electronics", str(b.fc.get("name", "Flight controller")), b.fc_mass_g(), part_source(b.fc), "published board mass"))
 	if not b.absent.has("esc"):
-		out.append(_line("esc", "electronics", str(b.esc.get("name", "ESC")), b.esc_mass_g(), "catalog", "published board mass"))
+		out.append(_line("esc", "electronics", str(b.esc.get("name", "ESC")), b.esc_mass_g(), part_source(b.esc), "published board mass"))
 	for category in Build.OPTIONAL_COMPONENTS:
 		if b.components.has(category):
 			var c: Dictionary = b.components[category]
-			out.append(_line(category, "electronics", str(c.get("name", category)), float(c.get("mass_g", 0.0)), "catalog", "published mass"))
+			out.append(_line(category, "electronics", str(c.get("name", category)), float(c.get("mass_g", 0.0)), part_source(c), "published mass"))
 		var extras: Array = b.extra_components.get(category, [])
 		for j in extras.size():
 			var e: Dictionary = extras[j]
 			out.append(_line("%s_%d" % [category, j + 2], "electronics", "%s %d" % [str(e.get("name", category)), j + 2],
-				float(e.get("mass_g", 0.0)), "catalog", "published mass"))
+				float(e.get("mass_g", 0.0)), part_source(e), "published mass"))
 
 	var h := b.harness
 	var has_pack := not b.absent.has("battery")
 	var awg_main := int(h.value(Harness.MAIN_LEAD_AWG, b))
 	var awg_motor := int(h.value(Harness.MOTOR_LEAD_AWG, b))
-	out.append(_line("connector", "power", "Connector", h.connector_mass_g(b) if has_pack else 0.0, "catalog",
+	out.append(_line("connector", "power", "Connector", h.connector_mass_g(b) if has_pack else 0.0, part_source(h.connector_row(b)),
 		"aircraft-side half of the pair"))
 	out.append(_line("main_lead", "wiring", "Main lead", h.main_lead_mass_g(b) if has_pack else 0.0, "derived",
 		"%d AWG x %.0f mm x %d conductors, copper+silicone" % [awg_main, float(h.value(Harness.MAIN_LEAD_LENGTH_MM, b)), Harness.MAIN_LEAD_CONDUCTORS]))
 	out.append(_line("motor_leads", "wiring", "Motor leads", h.motor_lead_mass_g(b) * n_motors, "derived",
 		"%d AWG, %d x %d conductors, wire the motor did not bring" % [awg_motor, n_motors, Harness.MOTOR_LEAD_CONDUCTORS]))
-	out.append(_line("capacitor", "power", "Capacitor", h.capacitor_mass_g(b), "catalog", "published mass"))
+	out.append(_line("capacitor", "power", "Capacitor", h.capacitor_mass_g(b), part_source(h.capacitor_row(b)), "published mass"))
 	var straps := h.strap_mass_g(b)
 	if h.straps_authored() and not has_pack:
 		straps = 0.0
-	out.append(_line("straps", "hardware", "Battery straps", straps, "catalog", "%d x strap" % h.strap_count(b)))
+	out.append(_line("straps", "hardware", "Battery straps", straps, part_source(h.strap_row(b)), "%d x strap" % h.strap_count(b)))
 	out.append(_line("sundries", "sundries", "Solder, shrink, tape, ties", h.sundries_mass_g(b), "estimate",
 		"labelled estimate; nobody weighs it"))
 
@@ -122,7 +128,7 @@ static func model_lines(b: Build) -> Array:
 	if b.payload_mass_g > 0.0:
 		out.append(_line("payload", "payload", "Payload", b.payload_mass_g, "estimate", "class/survey payload lump"))
 	if b.payload_part_mass_g() > 0.0:
-		out.append(_line("payload_part", "payload", "Payload (%s)" % String(b.payload_part["name"]), b.payload_part_mass_g(), "catalog",
+		out.append(_line("payload_part", "payload", "Payload (%s)" % String(b.payload_part["name"]), b.payload_part_mass_g(), part_source(b.payload_part),
 			"fitted payload part"))
 	return out
 

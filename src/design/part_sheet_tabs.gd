@@ -108,33 +108,51 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 	return null
 
 
-## The fitted part's facts, as the inspector shows them.
+## The fitted part's facts (T4 + T5): the name and mass as a fact table with a source tag that reflects the part record's real
+## provenance, then the sourcing prose as a document with its links collapsed into a Sources list. The mount sheet's rows are
+## facts too. Nothing here is a colon-string or a paragraph wider than the measure.
 static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var box := VBoxContainer.new()
 	box.name = "FactsTab"
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	var part_id := String(ds.session.selection.get(category, ""))
 	var part: Dictionary = ds._catalog.get_part(part_id)
-	var rows: Array = [["Part", String(part.get("name", part_id))],
-		["Mass", "%.1f g" % float(part.get("mass_g", 0.0))] if part.has("mass_g") else ["", ""]]
+	var tag := SourceTag.truth(SourceTag.SOURCED, part)
+	var table := FactTable.new()
+	table.add_fact("Part", RowFacts.display_name(String(part.get("name", part_id))), "", "", "", true)
+	if part.has("mass_g"):
+		if category == "mount":
+			# A grommet set weighs milligrams, so a one-decimal mass would read 0.0 g.
+			table.add_fact("Mass per motor", "%.4f" % float(part.get("mass_g", 0.0)), "g", tag)
+		else:
+			table.add_fact("Mass", "%.1f" % float(part.get("mass_g", 0.0)), "g", tag)
 	if category == "mount":
-		# A grommet set weighs milligrams, so the one-decimal mass above would read 0.0 g. The rows are the
-		# Lab's own mount sheet (MotorDetails.mount_row_text): hardness, area and count are what the vibration
-		# model reads, the frequency is its answer on THIS build, and damping is the labelled band (no vendor
-		# publishes one, so the catalog carries none and nothing is fed to the model).
+		# The Lab's own mount sheet (MotorDetails.mount_row_text): hardness, area and count are what the vibration model reads, the
+		# frequency is its answer on THIS build, and damping is the labelled band (no vendor publishes one).
 		var b := ds.session.build(ds._catalog)
-		rows[1] = ["Mass", "%.4f g per motor (set of %d)" % [float(part.get("mass_g", 0.0)),
-			int((part.get("specs", {}) as Dictionary).get("grommets_per_motor", 0))]] if part.has("mass_g") else ["", ""]
+		table.add_fact("Grommets per motor", str(int((part.get("specs", {}) as Dictionary).get("grommets_per_motor", 0))), "", tag)
 		for r in MotorDetails.MOUNT_ROWS:
-			rows.append([String(r["label"]), MotorDetails.mount_row_text(String(r["key"]), part, b)])
+			var f := RowFacts.split(MotorDetails.mount_row_text(String(r["key"]), part, b))
+			table.add_fact(String(r["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), str(f["value"]).length() > 11)
+	box.add_child(table)
 	var source := String(part.get("source", ""))
 	if source != "":
-		rows.append(["Source", source])
-		rows.append(["Trust", PartFacts.part_confidence(part)])
-	for r in rows:
-		if String(r[0]) == "":
-			continue
-		var l := DsUi.label("%s: %s" % [r[0], r[1]], DsUi.INK if String(r[0]) in ["Part", "Mass"] else DsUi.INK_MUTED)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(l)
+		var doc := DocSection.new("Where this comes from")
+		var links: Array = []
+		for sentence in source.split(". "):
+			var text := sentence.strip_edges()
+			if text == "":
+				continue
+			var words: Array = []
+			for w in text.split(" "):
+				if w.begins_with("http"):
+					links.append(w.trim_suffix(")").trim_suffix(",").trim_suffix(";"))
+				else:
+					words.append(w)
+			var clean := RowFacts.lower_caps(" ".join(words).strip_edges())
+			if clean != "":
+				doc.add_paragraph(clean if clean.ends_with(".") else clean + ".")
+		doc.add_sources(links)
+		doc.set_collapsible(true)
+		box.add_child(doc)
 	return box

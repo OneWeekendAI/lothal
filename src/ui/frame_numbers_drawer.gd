@@ -32,6 +32,9 @@ var layout := LayoutDetails.new()
 ## computed tabs so they have something to disagree with. It moved here from the Layout & fit page,
 ## where it was parked with nothing to do with layout.
 var catalogue := GridContainer.new()
+## The visible Catalogue tab: a FactTable (or the one-line reason it is empty) over the hidden label grid above, which stays the
+## text seam `catalogue_text` reads.
+var catalogue_page := VBoxContainer.new()
 var _catalogue_values: Dictionary = {}
 
 ## Height of the scrolling Details window, px.
@@ -54,6 +57,8 @@ var _document: AirframeDocument
 var _flies: Label
 ## The Making tab: the tolerance lines the cut sheet carries (`MakingTolerances.sheet_lines`), one label each.
 var making := VBoxContainer.new()
+var _making_facts: Array = []
+var _catalogue_box: VBoxContainer
 ## The design's printing block (fit clearance), for the printed-hole line; empty means the app's defaults.
 var printing: Dictionary = {}
 
@@ -126,7 +131,9 @@ func _init() -> void:
 	arms.name = "Arms"
 	fasteners.name = "Fasteners"
 	layout.name = "Layout"
-	catalogue.name = "Catalogue"
+	catalogue_page.name = "Catalogue"
+	catalogue.visible = false
+	catalogue_page.add_child(catalogue)
 	catalogue.columns = 2
 	catalogue.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
 	for row in FrameDetails.SPEC_ROWS:
@@ -138,7 +145,7 @@ func _init() -> void:
 		value.text = "—"
 		catalogue.add_child(value)
 		_catalogue_values[str(row["key"])] = value
-	_tabs.add_child(catalogue)
+	_tabs.add_child(catalogue_page)
 	_details_scroll.add_child(_tabs)
 	add_child(_details_scroll)
 
@@ -193,6 +200,25 @@ func show_catalogue(frame: Dictionary) -> void:
 	for key in _catalogue_values:
 		(_catalogue_values[key] as Label).text = FrameDetails.published(frame, str(key)) \
 			if not frame.is_empty() else "—"
+	if _catalogue_box != null:
+		catalogue_page.remove_child(_catalogue_box)
+		_catalogue_box.queue_free()
+	_catalogue_box = VBoxContainer.new()
+	catalogue_page.add_child(_catalogue_box)
+	if frame.is_empty():
+		var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
+		doc.add_paragraph("Nothing here yet: this frame is not from the catalogue, so there is no vendor sheet to show. The computed figures are on the Structure tab.")
+		_catalogue_box.add_child(doc)
+		return
+	var table := FactTable.new()
+	var tag := SourceTag.truth(SourceTag.SOURCED, frame)
+	for row in FrameDetails.SPEC_ROWS:
+		var key := str(row["key"])
+		var f := RowFacts.split(FrameDetails.published(frame, key), "")
+		var is_figure := key in ["mass_g", "arm_mm", "max_prop_inches"]
+		table.add_fact(str(row["label"]), str(f["value"]).trim_suffix("\""), str(f["unit"]) if f["unit"] != "" else ("in" if key == "max_prop_inches" else ""),
+			tag if is_figure and f["value"] != "—" else str(f["tag"] if f["value"] == "—" else ""))
+	_catalogue_box.add_child(table)
 
 
 func catalogue_text(key: String) -> String:
@@ -223,14 +249,46 @@ func _render_making() -> void:
 	for child in making.get_children():
 		making.remove_child(child)
 		child.queue_free()
-	for line in making_lines():
-		var label := Label.new()
-		label.text = line
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.custom_minimum_size = Vector2(320, 0)
-		DsUi.quiet(label, LothalTheme.FONT_SIZE_BODY)
-		making.add_child(label)
+	_making_facts.clear()
+	if _document == null:
+		return
+	# T4: the hole sizes are a table, not a sentence. Each drawn hole size is a fact (diameter, with how many sit on a plate in the
+	# label); the cut and print tolerances follow as facts of their own, "not sourced" until a figure is. Prose is one DocSection.
+	var groups := MakingTolerances.drawn_hole_groups(_document)
+	var notes: Array = []
+	var any := false
+	for kind in ["motor", "stack"]:
+		if (groups[kind] as Array).is_empty():
+			continue
+		any = true
+		making.add_child(SectionHeading.new("%s holes, per plate" % kind.capitalize(), "", kind != "motor" or making.get_child_count() > 0))
+		var table := FactTable.new(notes)
+		for g in groups[kind]:
+			table.add_fact("%s ×%d" % [str(g["role"]).substr(0, 1).to_upper() + str(g["role"]).substr(1), int(g["count"])], "%.1f" % float(g["d"]), "mm", SourceTag.DERIVED)
+		_making_facts.append_array(table.facts())
+		making.add_child(table)
+	making.add_child(SectionHeading.new("Tolerances", "Cut or printed, what each hole must allow for.", any))
+	var tol := FactTable.new(notes)
+	var kerf := MakingTolerances.cnc_kerf_mm()
+	var hole_tol := MakingTolerances.cnc_hole_tolerance_mm()
+	tol.add_fact("CNC cut width", "—" if is_nan(kerf) else "%.2f" % kerf, "mm", SourceTag.SOURCED if not is_nan(kerf) else "")
+	tol.add_fact("CNC hole tolerance", "—" if is_nan(hole_tol) else "±%.2f" % hole_tol, "mm", SourceTag.SOURCED if not is_nan(hole_tol) else "")
+	var holes := MakingTolerances.drawn_hole_diameters(_document)
+	var largest: Array = (holes["motor"] as Array) + (holes["stack"] as Array)
+	var print_band := MakingTolerances.print_band_mm(float(largest.max()) if not largest.is_empty() else 3.0)
+	tol.add_fact("Printed hole tolerance", "—" if is_nan(print_band) else "±%.2f" % print_band, "mm",
+		SourceTag.SOURCED if not is_nan(print_band) else "")
+	_making_facts.append_array(tol.facts())
+	making.add_child(tol)
+	var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
+	var print_text := str(MakingTolerances.print_hole(float(largest.max()) if not largest.is_empty() else 3.0, printing)["text"]).replace("+/-", "±")
+	doc.add_paragraph(print_text.substr(0, 1).to_upper() + print_text.substr(1) + ".")
+	making.add_child(doc)
+
+
+## The Making tab's facts as shown, for tests: [{label, value, unit, tag, ...}].
+func making_facts() -> Array:
+	return _making_facts.duplicate()
 
 
 ## The lines the Making tab shows (empty with no drawing).
