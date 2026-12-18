@@ -88,15 +88,17 @@ static func drawn_hole_diameters(document: AirframeDocument) -> Dictionary:
 
 ## What a drawn hole of this diameter is for, in words, from its size and the kind of plate (arm = motor holes,
 ## else stack). Sizes only: a hole's purpose is not stored in the drawing, so an unrecognised size is "hole".
-static func hole_role(d_mm: float, kind: String) -> String:
+static func hole_role(d_mm: float, _kind: String) -> String:
 	if absf(d_mm - 3.2) < 0.15:
 		return "M3 clearance"
 	if absf(d_mm - 2.2) < 0.15:
 		return "M2 clearance"
 	if d_mm < 3.0:
 		return "small hole"
+	# No purpose is guessed from size (a 9 mm hole is not known to be a shaft relief): plain words only.
+	# M3/M2 above are ISO 273 fine-series clearance diameters, a standard, not a guess.
 	if d_mm <= 12.0:
-		return "shaft relief" if kind == "motor" else "large hole"
+		return "hole"
 	return "cut-out"
 
 
