@@ -200,6 +200,24 @@ static func run() -> Array:
 		tab.free()
 	out.append(TestResult.new("no internal identifier, file name or res:// path in the rendered text of %d frame and harness pages" % pages_read,
 		pages_read == pages.size() and leaks.is_empty(), "\n".join(leaks)))
+	# Two columns from 1140 px on Print (parts side by side), Fit (a live view of the pack on the frame) and Sheet (facts | sources).
+	var print_tab := PartSheetTabs.build("frame", "print", page_ds, null) as PrintTab
+	print_tab.panel.apply_width(1140.0)
+	var wide_cols := print_tab.panel.part_columns()
+	print_tab.panel.apply_width(1139.0)
+	out.append(TestResult.new("print page: two columns of printed parts from 1140 px, one below",
+		wide_cols == 2 and print_tab.panel.part_columns() == 1 and print_tab.panel.rows().size() >= 2, "%d / %d" % [wide_cols, print_tab.panel.part_columns()]))
+	print_tab.free()
+	var fit_tab := PartSheetTabs.build("frame", "fit", page_ds, null) as FitTab
+	var fit_view := fit_tab.find_child("FitView", true, false)
+	var live_views := fit_tab.find_children("*", "PackView", true, false)
+	out.append(TestResult.new("fit page: a live view of the pack on the frame sits beside the form (hidden until the page is wide)",
+		fit_view != null and live_views.size() == 1 and not fit_tab.view_shown(), "%s / %d" % [fit_view, live_views.size()]))
+	fit_tab.free()
+	var sheet_tab := PartSheetTabs.build("frame", "sheet", page_ds, null)
+	out.append(TestResult.new("sheet page: facts and sources are two blocks of one flow, so they sit side by side when the page is wide",
+		sheet_tab is HFlowContainer and sheet_tab.find_child("FactsLeft", true, false) != null and sheet_tab.find_child("FactsRight", true, false) != null, ""))
+	sheet_tab.free()
 	page_ds.free()
 
 	out.append(TestResult.new(THE_END, true, ""))

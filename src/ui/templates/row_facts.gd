@@ -94,13 +94,32 @@ static func looks_like_path(s: String) -> bool:
 	return s.contains("/") or s.ends_with(".py") or s.ends_with(".gd") or s.contains("\\")
 
 
-## Emphasis is a bold word, never CAPS: a run of five or more capitals becomes lower case (short acronyms such as CNC stay).
+## Acronyms and brand codes that are capitals on purpose.
+const KEEP_CAPS := ["CNC", "TPU", "FPV", "ESC", "GPS", "VTX", "UAV", "LED", "USB", "PCB", "CAD", "STL", "CW", "CCW", "TBS", "PLA", "PETG", "ABS"]
+
+
+## Emphasis is a bold word, never CAPS: a lone capitalised word of five or more letters, or a run of two or more capitalised words
+## ("NO VENDOR PUBLISHES ARM WIDTH"), becomes lower case. Short acronyms (CNC), and a name written beside a model number
+## ("GEPRC GEP-MK5", "UAVMODEL 2026"), stay as they are.
 static func lower_caps(text: String) -> String:
+	var words := text.split(" ")
+	var is_caps: Array[bool] = []
+	var has_digit: Array[bool] = []
+	for w in words:
+		var letters := w.replace("-", "").replace(",", "").replace(".", "").replace(";", "").replace(":", "").replace("(", "").replace(")", "")
+		var digit := false
+		for c in letters:
+			if c >= "0" and c <= "9":
+				digit = true
+		has_digit.append(digit)
+		is_caps.append(letters.length() >= 2 and letters == letters.to_upper() and letters != letters.to_lower() and not (letters in KEEP_CAPS))
 	var out: Array[String] = []
-	for w in text.split(" "):
-		var letters := w.replace("-", "").replace(",", "").replace(".", "").replace(";", "").replace(":", "")
-		if letters.length() >= 5 and letters == letters.to_upper() and letters != letters.to_lower():
-			out.append(w.to_lower())
+	for i in words.size():
+		var keep := has_digit[i] or (i > 0 and has_digit[i - 1]) or (i + 1 < words.size() and has_digit[i + 1])
+		var run := is_caps[i] and ((i > 0 and is_caps[i - 1]) or (i + 1 < words.size() and is_caps[i + 1]))
+		var letters_n := words[i].replace("-", "").length()
+		if is_caps[i] and not keep and (run or letters_n >= 5):
+			out.append(words[i].to_lower())
 		else:
-			out.append(w)
+			out.append(words[i])
 	return " ".join(out)

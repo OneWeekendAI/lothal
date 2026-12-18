@@ -37,7 +37,7 @@ var _typed: DsStepper                ## typed clearance, may go past the slider'
 var _gap_typed: Dictionary = {}      ## part id -> DsStepper for the camera-mount plate spacing
 var _value: Label
 var _hint: Label
-var _parts: VBoxContainer
+var _parts: GridContainer
 var _buttons: Dictionary = {}
 var _fit_toggles: Dictionary = {}
 var _before: VBoxContainer
@@ -59,6 +59,18 @@ var _clearance_row: FormRow
 var _lines: Dictionary = {}
 ## part id → [message Label, button row] in `_before`.
 var _before_entries: Dictionary = {}
+
+
+## Lays the page out for a host this wide: the printed parts side by side from the two-column width, one column below it. The
+## host calls it on every resize (a Control's `resized` does not fire outside the tree, so the decision is a plain predicate).
+func apply_width(width: float) -> void:
+	var wide := ArmsDetails.two_columns_for(width)
+	_parts.columns = 2 if wide else 1
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_SHRINK_BEGIN
+
+
+func part_columns() -> int:
+	return _parts.columns
 
 
 ## How tall the panel's rows are, unscrolled.
@@ -112,7 +124,10 @@ func _init() -> void:
 	root.add_child(parts_heading)
 	_parts_title = parts_heading
 
-	_parts = VBoxContainer.new()
+	_parts = GridContainer.new()
+	_parts.columns = 1
+	_parts.add_theme_constant_override("h_separation", LothalTheme.SPACE_6)
+	_parts.add_theme_constant_override("v_separation", LothalTheme.SPACE_4)
 	root.add_child(_parts)
 
 	_before = VBoxContainer.new()

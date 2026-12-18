@@ -47,6 +47,11 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet, p_category: String) -> void:
 	refresh()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and panel != null:
+		panel.apply_width(size.x)
+
+
 func _edit(mutate: Callable) -> void:
 	var p := ds.session.printing()
 	mutate.call(p)

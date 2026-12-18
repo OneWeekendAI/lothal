@@ -18,6 +18,8 @@ var ds: DesignSpace
 var kind := ""
 var panel: Control
 var tweaks: AssemblyTweaks
+var _view_box: VBoxContainer
+var _pack_view: PackView
 
 
 func _init(p_ds: DesignSpace, p_kind: String) -> void:
@@ -29,7 +31,28 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 	panel = _make_panel()
 	if panel == null:
 		return
-	add_child(ConfigTab.host(panel))
+	if kind == "fit":
+		# The fit beside its own live picture: the pack on the frame in plan and elevation, redrawn on every change, from the
+		# width where the page has room for two columns.
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.add_theme_constant_override("separation", LothalTheme.SPACE_6)
+		add_child(row)
+		var host := ConfigTab.host(panel)
+		host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(host)
+		_view_box = VBoxContainer.new()
+		_view_box.name = "FitView"
+		_view_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_view_box.visible = false
+		_view_box.add_child(SectionHeading.new("Pack on the frame", "Redrawn as you change the mount, shims and offset.", false))
+		_pack_view = PackView.new()
+		_pack_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_pack_view.custom_minimum_size = Vector2(0, 360)
+		_view_box.add_child(_pack_view)
+		row.add_child(_view_box)
+	else:
+		add_child(ConfigTab.host(panel))
 	ds.session.changed.connect(_on_session_changed)
 	tree_exiting.connect(func():
 		if ds.session.changed.is_connected(_on_session_changed):
@@ -54,6 +77,16 @@ func _make_panel() -> Control:
 		"link":
 			return LinkDetails.new()
 	return null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _view_box != null:
+		_view_box.visible = ArmsDetails.two_columns_for(size.x)
+
+
+## True while the live view of the fit is showing beside the form.
+func view_shown() -> bool:
+	return _view_box != null and _view_box.visible
 
 
 ## The panel changed the working copy: the design takes it (one undo step).
@@ -82,6 +115,8 @@ func refresh() -> void:
 	match kind:
 		"fit":
 			(panel as AssemblyPanel).render(build, null)
+			if _pack_view != null:
+				_pack_view.show_pack(build, ds.session.frame_document())
 		"uptilt":
 			(panel as CameraPanel).render(build, tweaks, null)
 		"payload":

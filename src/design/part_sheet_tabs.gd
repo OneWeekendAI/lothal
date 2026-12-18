@@ -112,9 +112,16 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 ## provenance, then the sourcing prose as a document with its links collapsed into a Sources list. The mount sheet's rows are
 ## facts too. Nothing here is a colon-string or a paragraph wider than the measure.
 static func _facts_tab(category: String, ds: DesignSpace) -> Control:
+	# Two columns where the sheet is wide enough (the facts left, where they come from right), one stacked column where it is not:
+	# a flow container wraps the second block under the first by itself, so no width is tested here.
+	var flow := HFlowContainer.new()
+	flow.name = "FactsTab"
+	flow.add_theme_constant_override("h_separation", LothalTheme.SPACE_8)
+	flow.add_theme_constant_override("v_separation", LothalTheme.SPACE_4)
 	var box := VBoxContainer.new()
-	box.name = "FactsTab"
+	box.name = "FactsLeft"
 	box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	flow.add_child(box)
 	var top_gap := Control.new()
 	top_gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
 	box.add_child(top_gap)
@@ -155,8 +162,9 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 				continue
 			var words: Array = []
 			for w in text.split(" "):
-				if w.begins_with("http"):
-					links.append(w.trim_suffix(")").trim_suffix(",").trim_suffix(";"))
+				var bare := String(w).trim_prefix("(")
+				if bare.begins_with("http") or (bare.contains("/") and (bare.contains(".com") or bare.contains(".org") or bare.contains(".net"))):
+					links.append(bare.trim_suffix(",").trim_suffix(";").trim_suffix(")").trim_suffix(","))
 				else:
 					words.append(w)
 			var clean := RowFacts.lower_caps(" ".join(words).strip_edges())
@@ -166,8 +174,14 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 		if not sentences.is_empty():
 			doc.add_paragraph(" ".join(sentences))
 		doc.add_sources(links)
-		box.add_child(doc)
-	return box
+		var right := VBoxContainer.new()
+		right.name = "FactsRight"
+		var right_gap := Control.new()
+		right_gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
+		right.add_child(right_gap)
+		right.add_child(doc)
+		flow.add_child(right)
+	return flow
 
 
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
