@@ -30,7 +30,7 @@ const HEADLINES := [
 	{
 		"key": "efficiency",
 		"label": "EFFICIENCY",
-		"caption": "grams of thrust per watt — what decides flight time",
+		"caption": "newtons of thrust per watt (≈ grams-force per watt in brackets) — what decides flight time",
 		"colour": InstrumentPanel.EFFICIENCY_COLOUR,
 	},
 ]
@@ -84,7 +84,7 @@ func render_live(observables: Observables) -> void:
 	set_value_colour("voltage", SAG_COLOUR if sagging else VALUE_COLOUR)
 
 	if readout["efficiency_g_per_w"] > 0.0:
-		set_headline("efficiency", "%.2f g/W" % readout["efficiency_g_per_w"])
+		set_headline("efficiency", "%.4f N/W (≈ %.2f g/W)" % [float(readout["efficiency_g_per_w"]) * ForceText.GRAVITY_MPS2 / 1000.0, readout["efficiency_g_per_w"]])
 	else:
 		set_headline("efficiency", "—")
 

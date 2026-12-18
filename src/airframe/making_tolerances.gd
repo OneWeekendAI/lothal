@@ -86,19 +86,61 @@ static func drawn_hole_diameters(document: AirframeDocument) -> Dictionary:
 	return out
 
 
+## What a drawn hole of this diameter is for, in words, from its size and the kind of plate (arm = motor holes,
+## else stack). Sizes only: a hole's purpose is not stored in the drawing, so an unrecognised size is "hole".
+static func hole_role(d_mm: float, kind: String) -> String:
+	if absf(d_mm - 3.2) < 0.15:
+		return "M3 clearance"
+	if absf(d_mm - 2.2) < 0.15:
+		return "M2 clearance"
+	if d_mm < 3.0:
+		return "small hole"
+	if d_mm <= 12.0:
+		return "shaft relief" if kind == "motor" else "large hole"
+	return "cut-out"
+
+
+## Holes grouped by size, each with how many one plate carries (the most on any plate of that kind, so four motors
+## do not read as sixteen). `{motor: [{d, count, role}], stack: [...]}`, smallest first.
+static func drawn_hole_groups(document: AirframeDocument) -> Dictionary:
+	var out := {"motor": [], "stack": []}
+	if document == null:
+		return out
+	var best := {"motor": {}, "stack": {}}
+	for plate in document.plates:
+		var kind := "motor" if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM else "stack"
+		var here := {}
+		for hole in AirframeDocument.plate_holes(plate):
+			var box := Rect2(hole[0], Vector2.ZERO)
+			for p in hole:
+				box = box.expand(p)
+			var d := snappedf(maxf(box.size.x, box.size.y), 0.1)
+			if d > 0.0:
+				here[d] = int(here.get(d, 0)) + 1
+		for d in here:
+			best[kind][d] = maxi(int(best[kind].get(d, 0)), int(here[d]))
+	for kind in out:
+		var sizes: Array = (best[kind] as Dictionary).keys()
+		sizes.sort()
+		for d in sizes:
+			(out[kind] as Array).append({"d": float(d), "count": int(best[kind][d]), "role": hole_role(float(d), kind)})
+	return out
+
+
 ## The lines the cut sheet carries about tolerance: one per kind of hole, then the printed-part line. Empty with no document.
 static func sheet_lines(document: AirframeDocument, printing: Dictionary = {}) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if document == null:
 		return lines
 	var holes := drawn_hole_diameters(document)
+	var groups := drawn_hole_groups(document)
 	for kind in ["motor", "stack"]:
-		if (holes[kind] as Array).is_empty():
+		if (groups[kind] as Array).is_empty():
 			continue
 		var sizes: PackedStringArray = []
-		for d in holes[kind]:
-			sizes.append("%.1f mm" % float(d))
-		# One kind per line, each size with its unit: "Motor holes: 3.2 mm, 9.0 mm", not a bare run of numbers.
-		lines.append("%s holes: %s. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text()])
+		for g in groups[kind]:
+			# Diameter, what it is for, and how many on one plate: "M3 clearance 3.2 mm x4". All are diameters.
+			sizes.append("%s %.1f mm x%d" % [g["role"], float(g["d"]), int(g["count"])])
+		lines.append("%s holes (diameters, per plate): %s. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text()])
 	lines.append("If printed instead of cut: %s." % print_hole(float((holes["motor"] + holes["stack"]).max()) if not (holes["motor"] + holes["stack"]).is_empty() else 3.0, printing)["text"])
 	return lines

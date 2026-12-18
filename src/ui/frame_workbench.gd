@@ -161,6 +161,8 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	_canvas_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas_host.clip_contents = true
+	# Whatever opens under it (the Details drawer), the drawing keeps a usable height.
+	_canvas_host.custom_minimum_size = Vector2(0, 320)
 	middle.add_child(_canvas_host)
 
 	editor = FramePlanEditor.new()

@@ -34,12 +34,18 @@ var layout := LayoutDetails.new()
 var catalogue := GridContainer.new()
 var _catalogue_values: Dictionary = {}
 
+## Height of the scrolling Details window, px.
+const DETAILS_HEIGHT := 180
+
 var materials := FrameMaterials.load_default()
 
 var _summary: HBoxContainer
 var _values: Dictionary = {}
 var _toggle: Button
 var _tabs: TabContainer
+## The tabs scroll inside a short window, so opening Details never takes the canvas's height: it is the room's
+## working surface, and the tab pages (hole lists, beam tables) are the part that can be long.
+var _details_scroll: ScrollContainer
 ## Rendering four tab-fulls of rows costs real time, and during a drag it is time spent on text
 ## nobody is reading. The tabs are therefore rendered only while they are open, and marked stale
 ## while they are not.
@@ -105,8 +111,12 @@ func _init() -> void:
 	add_child(cost)
 
 	_tabs = TabContainer.new()
-	_tabs.visible = false
-	_tabs.custom_minimum_size = Vector2(0, 260)
+	_details_scroll = ScrollContainer.new()
+	_details_scroll.visible = false
+	_details_scroll.custom_minimum_size = Vector2(0, DETAILS_HEIGHT)
+	_details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_details_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for panel in [structure, arms, fasteners, layout]:
 		_tabs.add_child(panel)
 	making.name = "Making"
@@ -129,7 +139,8 @@ func _init() -> void:
 		catalogue.add_child(value)
 		_catalogue_values[str(row["key"])] = value
 	_tabs.add_child(catalogue)
-	add_child(_tabs)
+	_details_scroll.add_child(_tabs)
+	add_child(_details_scroll)
 
 
 ## Points the drawer at a frame. Cheap by design: the summary is one properties computation, and
@@ -162,7 +173,7 @@ func show_document(document: AirframeDocument) -> void:
 		else ("Cutting cost: not sourced" if bool(estimate.get("not_sourced", false)) else ""))
 
 	_stale = true
-	if _tabs.visible:
+	if _details_scroll.visible:
 		_render_tabs()
 
 
@@ -189,7 +200,7 @@ func catalogue_text(key: String) -> String:
 
 
 func _on_toggled(open: bool) -> void:
-	_tabs.visible = open
+	_details_scroll.visible = open
 	_toggle.text = "Details ▴" if open else "Details ▾"
 	if open:
 		_render_tabs()

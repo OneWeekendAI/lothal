@@ -46,8 +46,8 @@ static func run() -> Array:
 		(holes["motor"] as Array).has(3.2) and not (holes["stack"] as Array).is_empty(), str(holes)))
 	var svg := FrameExport.to_svg(document, FrameExport.LAYOUT_NEST)
 	var dxf := FrameExport.to_dxf(document)
-	var ok_svg := svg.contains("Motor holes: 3.2 mm") and svg.contains("Stack holes: ") and svg.contains("hole tolerance: not sourced")
-	var ok_dxf := dxf.contains("Motor holes: 3.2 mm") and dxf.contains("Stack holes: ") and dxf.contains("hole tolerance: not sourced")
+	var ok_svg := svg.contains("Motor holes (diameters, per plate): M3 clearance 3.2 mm") and svg.contains("Stack holes (diameters") and svg.contains("hole tolerance: not sourced")
+	var ok_dxf := dxf.contains("Motor holes (diameters, per plate): M3 clearance 3.2 mm") and dxf.contains("Stack holes (diameters") and dxf.contains("hole tolerance: not sourced")
 	r.append(TestResult.new("f100 d3: the SVG and DXF cut sheets carry the motor-hole and stack-hole tolerance lines", ok_svg and ok_dxf, "svg %s dxf %s" % [ok_svg, ok_dxf]))
 
 	# --- Reachable live: the Shape tab's Details drawer carries a Making tab with the same lines the cut sheet prints.
@@ -59,7 +59,7 @@ static func run() -> Array:
 		made.append((label as Label).text)
 	r.append(TestResult.new("f100 d3: the Shape tab's Details drawer has a Making tab listing the cut sheet's tolerance lines",
 		drawer.making.get_parent() == drawer._tabs and not made.is_empty() and made == MakingTolerances.sheet_lines(document, drawer.printing)
-		and made[0].begins_with("Motor holes: 3.2 mm"), str(made)))
+		and made[0].begins_with("Motor holes (diameters, per plate): M3 clearance 3.2 mm"), str(made)))
 	drawer.free()
 
 	# --- Cut cost.

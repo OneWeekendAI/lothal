@@ -152,9 +152,9 @@ static func _provenance(motor: Dictionary) -> BuildWarning:
 	var source := str(motor.get("source", "")).strip_edges()
 	var test: Dictionary = motor.get("thrust_test", {})
 	return BuildWarning.characteristic(&"custom_motor",
-		"The %s is a motor you entered yourself (%s). Its %.0f g thrust figure is a manufacturer's claim measured on one prop at one voltage, not something Lothal has checked — every thrust, TWR and hover number on this build is exactly as good as that claim is." % [
+		"The %s is a motor you entered yourself (%s). Its %s thrust figure is a manufacturer's claim measured on one prop at one voltage, not something Lothal has checked — every thrust, TWR and hover number on this build is exactly as good as that claim is." % [
 			motor.get("name", motor.get("part_id", "?")), source,
-			float(motor.get("specs", {}).get("max_thrust_g", 0.0))],
+			ForceText.with_gf(float(motor.get("specs", {}).get("max_thrust_g", 0.0)))],
 		{"part_id": str(motor.get("part_id", "")), "source": source,
 			"test_prop_id": str(test.get("prop_id", "")), "test_voltage_v": float(test.get("voltage_v", 0.0))})
 
@@ -279,14 +279,14 @@ static func _thrust_coefficient(catalog: PartsCatalog, motor: Dictionary) -> Arr
 	# thrust figure" would send that builder to the one field that was right. Pointing at the
 	# wrong field is worse than pointing at three, because it gets acted on.
 	out.append(BuildWarning.characteristic(&"implausible_thrust_coefficient",
-		"%.0f g at %.0fKV on %.1f V implies a thrust coefficient %.1fx %s than any of the %d motors in the catalog measured on %s. k_t is a property of the PROPELLER — there is no motor term in it — so every motor tested on one prop should fit roughly the same value, and the catalog's own figures already disagree by %.1fx. Being outside that by this much usually means a digit rather than a remarkable motor, and it is fitted from all three of those numbers together: check %.0f g, %.0fKV and %.1f V against the heading of the table you read them from. The thrust figure is a reference only and does not set the flight model: the model makes this motor on this prop produce %.0f g." % [
-			float(motor["specs"]["max_thrust_g"]), float(motor["specs"]["kv"]),
+		"%s at %.0fKV on %.1f V implies a thrust coefficient %.1fx %s than any of the %d motors in the catalog measured on %s. k_t is a property of the PROPELLER — there is no motor term in it — so every motor tested on one prop should fit roughly the same value, and the catalog's own figures already disagree by %.1fx. Being outside that by this much usually means a digit rather than a remarkable motor, and it is fitted from all three of those numbers together: check %s, %.0fKV and %.1f V against the heading of the table you read them from. The thrust figure is a reference only and does not set the flight model: the model makes this motor on this prop produce %s." % [
+			ForceText.with_gf(float(motor["specs"]["max_thrust_g"])), float(motor["specs"]["kv"]),
 			float(motor["thrust_test"]["voltage_v"]),
 			(k_t / edge) if high else (edge / k_t), "higher" if high else "lower",
 			int(band["count"]), test_prop.get("name", test_prop["part_id"]),
 			float(band["observed_high"]) / float(band["observed_low"]),
-			float(motor["specs"]["max_thrust_g"]), float(motor["specs"]["kv"]),
-			float(motor["thrust_test"]["voltage_v"]), model_g],
+			ForceText.with_gf(float(motor["specs"]["max_thrust_g"])), float(motor["specs"]["kv"]),
+			float(motor["thrust_test"]["voltage_v"]), ForceText.with_gf(model_g)],
 		{"k_t": k_t, "datasheet_thrust_g": float(motor["specs"]["max_thrust_g"]), "model_thrust_g": model_g, "band_low": float(band["low"]), "band_high": float(band["high"]),
 			"observed_low": float(band["observed_low"]), "observed_high": float(band["observed_high"]),
 			"test_prop_id": str(test_prop["part_id"])}))

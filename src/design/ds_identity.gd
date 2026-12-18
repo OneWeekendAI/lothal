@@ -107,7 +107,7 @@ static func fill(d: DsDrawer, info: Dictionary, on_goal := Callable()) -> void:
 	d.content.add_child(DsUi.label(String(info["origin"]), DsUi.INK_FAINT))
 	if on_goal.is_valid():
 		d.content.add_child(DsUi.rule())
-		d.content.add_child(DsUi.label("What it is for (orders the warnings, steers the suggestions)", DsUi.INK_FAINT))
+		d.content.add_child(DsUi.label("What it is for: orders the warnings, steers the suggestions", DsUi.INK_FAINT))
 		var row := HFlowContainer.new()
 		row.name = "GoalChips"
 		var chosen: Array = info.get("goals", [])
