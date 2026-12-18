@@ -41,6 +41,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.set_anchors_preset(Control.PRESET_FULL_RECT)
 	workbench.numbers.printing = ds.session.printing()
 	add_child(workbench)
+	workbench.numbers.arms_document = _arms_document
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S
@@ -58,6 +59,15 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 		_status("A copy to draw and export. It does not replace this class's fitted frame.")
 	_opening = false
 	workbench.document_changed.connect(_on_changed)
+
+
+## The arm the drawer describes: the catalogue frame's while the canvas still holds the fitted frame as it was loaded (that is
+## the arm that flies, `FrameFiguresTab.document`), and the canvas's own from the first edit on.
+func _arms_document(canvas: AirframeDocument) -> AirframeDocument:
+	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+	if not seam_live or canvas == null or frame.is_empty() or canvas.id != str(frame.get("part_id", "")):
+		return canvas
+	return AirframeDocument.from_catalog_frame(frame) if ds.session.frame_edit_of(frame, canvas).is_empty() else canvas
 
 
 func _status(text: String) -> void:

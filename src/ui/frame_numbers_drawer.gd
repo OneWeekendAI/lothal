@@ -53,6 +53,9 @@ var _details_scroll: ScrollContainer
 ## nobody is reading. The tabs are therefore rendered only while they are open, and marked stale
 ## while they are not.
 var _stale := true
+## Which document the Arms tab describes, given the one on the canvas. The design supplies it, so an UNEDITED fitted frame
+## shows the arm the aircraft flies here as it does on the Arms page; unset, the tab reads the canvas.
+var arms_document := Callable()
 var _document: AirframeDocument
 var _flies: Label
 ## The Making tab: the tolerance lines the cut sheet carries (`MakingTolerances.sheet_lines`), one label each.
@@ -239,7 +242,7 @@ func _render_tabs() -> void:
 	if not _stale or _document == null:
 		return
 	structure.render(_document)
-	arms.render(_document)
+	arms.render(arms_document.call(_document) if arms_document.is_valid() else _document)
 	fasteners.render(_document)
 	layout.render(_document)
 	_render_making()

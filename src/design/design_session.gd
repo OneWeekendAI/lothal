@@ -204,6 +204,11 @@ func frame_edit(catalog: PartsCatalog) -> Dictionary:
 	return FittedFrame.edit_of(catalog.get_part(_frame_doc.id), _frame_doc, _frame_baseline)
 
 
+## What `document` would change about the fitted `frame`, measured from the drawing this design opened on.
+func frame_edit_of(frame: Dictionary, document: AirframeDocument) -> Dictionary:
+	return FittedFrame.edit_of(frame, document, _frame_baseline)
+
+
 ## True when the fitted frame is not the class's own and no document draws it: the 3D view then still
 ## shows the class model, and the design says so (a callout) instead of drawing a frame it does not have.
 func frame_has_no_drawing() -> bool:

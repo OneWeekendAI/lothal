@@ -71,7 +71,29 @@ static func run() -> Array:
 	out.append(TestResult.new("one frame: the drawn arm's section at the root reads the same as the Arms tab's (catalogue 12 x 5 mm)",
 		drawn_panel.row_text("section") == section_row and section_row.begins_with("%.1f ×" % float(frame_part["specs"]["arm_width_mm"])) and section_row.contains("mm"),
 		"drawn '%s' tab '%s'" % [drawn_panel.row_text("section"), section_row]))
+	# Two lengths, two names: centre to motor reads the same off either drawing, the beam's free length is its own row.
+	out.append(TestResult.new("the drawing's arm reads centre to motor, and its free length is a separate row",
+		drawn_panel.row_text("arm_length").begins_with("%.0f mm" % drawn_arm_mm) and drawn_panel.row_text("free_length").begins_with("86 mm"),
+		"'%s' / '%s'" % [drawn_panel.row_text("arm_length"), drawn_panel.row_text("free_length")]))
 	drawn_panel.free()
+	# The Shape tab's Details drawer and the Arms page are two views of one frame: every row equal while unedited, and
+	# the drawer follows the canvas once it is edited.
+	var page_rows := {}
+	for row in ArmsDetails.SPEC_ROWS:
+		page_rows[row["key"]] = (arms_tab.panels["arms"] as ArmsDetails).row_text(str(row["key"]))
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var drawer := shape.workbench.numbers
+	drawer._stale = true
+	drawer._render_tabs()
+	var differ: Array = []
+	for key in page_rows:
+		if key not in ["crash_speed", "breaks_first", "arm_replaceable"] and drawer.arms.row_text(key) != page_rows[key]:
+			differ.append("%s: '%s' vs '%s'" % [key, drawer.arms.row_text(key), page_rows[key]])
+	out.append(TestResult.new("unedited: the Shape drawer's arm reads the same as the Arms page", differ.is_empty(), str(differ)))
+	var canvas := AirframeDocument.from_dictionary(doc.to_dictionary())
+	canvas.plates[0]["thickness_mm"] = AirframeDocument.plate_thickness_mm(canvas.plates[0]) + 1.0
+	out.append(TestResult.new("edited: the Shape drawer's arm is the canvas's own", shape._arms_document(canvas) == canvas, ""))
 	# Live: thicken a plate through the design; the mass from geometry moves.
 	ds.open_part_sheet("frame", "numbers")
 	var numbers := ds.part_sheet.tab("numbers") as FrameFiguresTab

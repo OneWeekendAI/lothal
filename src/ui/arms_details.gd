@@ -44,6 +44,7 @@ extends AirframePanel
 
 const SPEC_ROWS := [
 	{"key": "arm_length", "label": "Arm (centre→motor)"},
+	{"key": "free_length", "label": "Free length used for bending"},
 	{"key": "section", "label": "Section at root (b × t)"},
 	{"key": "taper", "label": "Taper (root → tip)"},
 	{"key": "material", "label": "Cut from"},
@@ -108,7 +109,7 @@ var _wide := false
 const TWO_COLUMN_AT := 1140.0
 
 const GROUPS := [
-	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
+	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "free_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
 	{"id": "stiffness", "title": "Stiffness and first mode",
 		"keys": ["k_tip", "bending_stiffness", "mode_bare", "root_fixity", "stress_root", "torsion"]},
 	{"id": "strength", "title": "Strength and crash",
@@ -355,7 +356,12 @@ func _fact_parts(key: String) -> Dictionary:
 		return _no_beam_fact()
 	match key:
 		"arm_length":
-			return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record()))
+			# Centre to motor, off the drawn motors: the same figure the catalogue, the Sheet and the Bench quote. The BEAM is
+			# shorter when the drawing says where the centre plate clamps it, and that length is the next row, not this one.
+			var arm_mm := float(FittedFrame.drawn(_document)["arm_mm"])
+			return _f("%.0f" % arm_mm, "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record())) if arm_mm > 0.0 else _unknown("No motor is drawn.")
+		"free_length":
+			return _f("%.0f" % (beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), "From where the arm is held to the motor. The bending figures use this length.")
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
 			# outline is a preset's guess rather than a drawing.
