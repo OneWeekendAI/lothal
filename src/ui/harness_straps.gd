@@ -78,11 +78,11 @@ func _init() -> void:
 ## and Reset once chosen | help line. The Reset link keeps the old Default button's name, which is what the tests and the
 ## room address it by.
 func _add_row(caption_text: String, control: Control, key: String) -> FormRow:
-	var row := FormRow.new(caption_text, control, " ", HarnessStraps.LABEL_W)
+	var row := FormRow.new(caption_text, control, "", HarnessStraps.LABEL_W)
 	row.reset_button.name = "Default_" + key
 	row.reset_button.tooltip_text = "Forget what was chosen here and follow the parts again."
 	row.reset_button.pressed.connect(func() -> void: default_restored.emit(key))
-	row.help_label.visible = true
+	row.help_label.visible = key != Harness.STRAP   # the strap row has no note of its own (the count row carries it)
 	row.help_label.custom_minimum_size = Vector2(HarnessInspector.WRAP_WIDTH - LABEL_W, 0)
 	_form_rows[key] = row
 	add_child(row)

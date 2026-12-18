@@ -101,9 +101,9 @@ func _init(headlines: Array, rows: Array) -> void:
 	_note_bottom = _note(root)
 
 
-## T5: notes are muted prose at BODY, never in a warning colour.
+## T5: notes are muted prose (SMALL here, the panel is narrow), never in a warning colour.
 func _note(root: VBoxContainer) -> Label:
-	var label := Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+	var label := Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(CAPTION_WIDTH, 0)
 	root.add_child(label)
@@ -112,7 +112,7 @@ func _note(root: VBoxContainer) -> Label:
 
 static func _spacer() -> Control:
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
+	gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_3)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return gap
 
