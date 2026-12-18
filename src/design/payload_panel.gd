@@ -35,7 +35,7 @@ func _init(p_ds: DesignSpace) -> void:
 	lift_label.visible = false
 	add_child(lift_label)
 
-	add_child(DsUi.section("Payload"))
+	add_child(SectionHeading.new("Payload", "", false))
 	kind_option = OptionButton.new()
 	kind_option.name = "PayloadKind"
 	kind_option.clip_text = true
