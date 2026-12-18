@@ -36,7 +36,6 @@ static func split(text: String, default_tag := SourceTag.DERIVED) -> Dictionary:
 		tag = SourceTag.ESTIMATE
 	var value := head
 	var unit := ""
-	var rest := ""
 	if head.begins_with("—"):
 		var tail := head.trim_prefix("—").strip_edges().trim_prefix("—").strip_edges()
 		value = "—"
@@ -47,12 +46,10 @@ static func split(text: String, default_tag := SourceTag.DERIVED) -> Dictionary:
 		var rx := RegEx.new()
 		rx.compile("^([~+\\-−]?\\d[\\d.,]*(?:\\s*[×→:]\\s*[~+\\-−]?\\d[\\d.,]*)*)\\s+(\\S+)\\s*(.*)$")
 		var m := rx.search(head)
-		if m != null and String(m.get_string(2)) in UNITS:
+		# A number then a unit then nothing else splits into value and unit; any trailing words mean the whole text is the value.
+		if m != null and String(m.get_string(2)) in UNITS and String(m.get_string(3)).strip_edges() == "":
 			value = m.get_string(1)
 			unit = m.get_string(2)
-			rest = m.get_string(3).strip_edges().trim_prefix(":").strip_edges()
-			if rest != "":
-				notes.append(_sentence(rest))
 	return {"value": value, "unit": unit, "tag": tag if tag != "" else default_tag,
 		"note": " ".join(notes), "tooltip": tooltip}
 

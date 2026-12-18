@@ -39,13 +39,9 @@ func _init() -> void:
 ## Paints the sheet for one frame carrying one pack: `figures` is `StrapsPads.figures(build, document)`.
 func groups() -> Array:
 	return [
-		{"title": "Battery pad", "keys": ["pad", "area", "stiffness", "resonance", "onset", "frame_mode", "damping", "lift"]},
+		{"title": "Pad and isolation", "keys": ["pad", "area", "stiffness", "resonance", "onset", "frame_mode", "damping", "lift"]},
 		{"title": "Strap and slots", "keys": ["strap", "slots", "checks"]},
 	]
-
-
-func wide_keys() -> Array:
-	return ["pad", "frame_mode", "strap", "slots", "checks"]
 
 
 func render_straps(document: AirframeDocument, figures: Dictionary) -> void:

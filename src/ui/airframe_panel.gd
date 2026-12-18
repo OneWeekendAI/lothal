@@ -132,7 +132,8 @@ func _build_footer(root: VBoxContainer) -> void:
 
 ## The warning block. A subclass presented with the Notice template overrides this.
 func _make_warning_list() -> WarningList:
-	return WarningList.new(280)
+	# A templated panel shows its warnings as Notices (T6), like the Arms tab.
+	return NoticeList.new(280) if not groups().is_empty() else WarningList.new(280)
 
 
 ## Paints the tab for one frame. A null document is a real state — no frame open yet — and every row

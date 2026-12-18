@@ -50,10 +50,6 @@ func groups() -> Array:
 	]
 
 
-func wide_keys() -> Array:
-	return ["stock", "plates", "mass_gap", "cg", "agility", "heaviest"]
-
-
 ## The vendor's figure is as sourced as the part record it came from: a representative frame's mass is an estimate.
 func fact(key: String) -> Dictionary:
 	var out := super(key)

@@ -115,11 +115,13 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var box := VBoxContainer.new()
 	box.name = "FactsTab"
 	box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var top_gap := Control.new()
+	top_gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
+	box.add_child(top_gap)
 	var part_id := String(ds.session.selection.get(category, ""))
 	var part: Dictionary = ds._catalog.get_part(part_id)
 	var tag := SourceTag.truth(SourceTag.SOURCED, part)
 	var table := FactTable.new()
-	table.add_fact("Part", RowFacts.display_name(String(part.get("name", part_id))), "", "", "", true)
 	if part.has("mass_g"):
 		if category == "mount":
 			# A grommet set weighs milligrams, so a one-decimal mass would read 0.0 g.
@@ -150,6 +152,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 				else:
 					words.append(w)
 			var clean := RowFacts.lower_caps(" ".join(words).strip_edges())
+			clean = clean.substr(0, 1).to_upper() + clean.substr(1)
 			if clean != "":
 				doc.add_paragraph(clean if clean.ends_with(".") else clean + ".")
 		doc.add_sources(links)

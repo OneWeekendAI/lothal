@@ -67,6 +67,7 @@ func _init(p_tweaks: AssemblyTweaks) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.get_v_scroll_bar().custom_minimum_size = Vector2(8, 0)   # the theme draws none, and a clipped row gave no hint
 	add_child(scroll)
 
 	var root := VBoxContainer.new()
@@ -134,7 +135,7 @@ func _add_row(row: Dictionary) -> void:
 	input.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	input.add_child(typed)
 	var unit := Tpl.text(String(row.get("unit", "mm")))
-	unit.custom_minimum_size = Vector2(20, 0)
+	unit.custom_minimum_size = Vector2(32, 0)
 	input.add_child(unit)
 	var form_row := _form.add_row(FormRow.new(str(row["label"]), input, str(row["hint"])))
 	form_row.reset_pressed.connect(func() -> void: clear_tweak(key))

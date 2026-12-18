@@ -24,7 +24,7 @@ func show_facts(groups: Array, fact_for: Callable, wide_keys: Array = []) -> voi
 	notes.clear()
 	var at := 0
 	for g in groups:
-		var heading := SectionHeading.new(str(g["title"]))
+		var heading := SectionHeading.new(str(g["title"]), "", at > 0)
 		add_child(heading)
 		move_child(heading, at)
 		at += 1

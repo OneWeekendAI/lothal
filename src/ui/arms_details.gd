@@ -104,7 +104,8 @@ var _right: VBoxContainer
 var _wide := false
 
 ## The panel width from which the right half of the page is used instead of left empty.
-const TWO_COLUMN_AT := 1300.0
+## In logical pixels: the window scales its canvas, so the 1600x900 screen's sheet is 1180 wide here and 1280x800's is narrower.
+const TWO_COLUMN_AT := 1140.0
 
 const GROUPS := [
 	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
@@ -194,7 +195,7 @@ func apply_width(width: float) -> void:
 	_wide = two_columns_for(width)
 	if _cols != null:
 		_cols.vertical = not _wide
-		_right.custom_minimum_size.x = Tpl.TEXT_MAX_W + 40.0 if _wide else 0.0
+		_right.custom_minimum_size.x = float(Tpl.TEXT_MAX_W) if _wide else 0.0
 
 
 func is_two_column() -> bool:

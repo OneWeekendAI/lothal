@@ -39,7 +39,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	var shown_tag := SourceTag.normalize(tag) if tag != "" else ""
 	if value == "—" and shown_tag == "":
 		shown_tag = SourceTag.NOT_SOURCED
-	wide = wide or (value.length() > VALUE_FITS_CHARS and value != "—")
+	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
 	var marker := ""
 	if note != "":
 		var at := notes.find(note)

@@ -124,6 +124,10 @@ func _init() -> void:
 	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for panel in [structure, arms, fasteners, layout]:
 		_tabs.add_child(panel)
+		# Each tab is as tall as its own facts and the Details window scrolls them. Left to its own scroll the panel reported
+		# no height, and the tab drew as an empty rounded pill under the tab names.
+		panel.fit_to_content()
+		panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	making.name = "Making"
 	making.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	_tabs.add_child(making)
@@ -146,6 +150,7 @@ func _init() -> void:
 		catalogue.add_child(value)
 		_catalogue_values[str(row["key"])] = value
 	_tabs.add_child(catalogue_page)
+	show_catalogue({})
 	_details_scroll.add_child(_tabs)
 	add_child(_details_scroll)
 

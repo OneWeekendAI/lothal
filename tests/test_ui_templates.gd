@@ -55,8 +55,8 @@ static func run() -> Array:
 	var long_facts := long_table.facts()
 	out.append(TestResult.new("fact table: a long value is wide (its own line), a short one is a normal row",
 		long_facts[0]["wide"] and not long_facts[1]["wide"], str(long_facts)))
-	out.append(TestResult.new("arms page: two columns from 1300 px, one below",
-		ArmsDetails.two_columns_for(1300.0) and ArmsDetails.two_columns_for(1500.0) and not ArmsDetails.two_columns_for(1279.0), ""))
+	out.append(TestResult.new("arms page: two columns from 1140 logical px, one below",
+		ArmsDetails.two_columns_for(1140.0) and ArmsDetails.two_columns_for(1500.0) and not ArmsDetails.two_columns_for(1139.0), ""))
 	_free_all([long_table])
 
 	# FactTable: unknown is "—" plus the not-sourced tag, never a number; a caveat is a numbered footnote, not a cell.

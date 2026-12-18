@@ -40,6 +40,9 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 			"layout": panel = LayoutDetails.new()
 		panel.custom_minimum_size = Vector2(380, 0)
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		# One footer and one warning list per page: the second panel of a tab (Hardware has two) leaves them to the first.
+		if not panels.is_empty() and panel is AirframePanel:
+			(panel as AirframePanel).set_footer_visible(false)
 		panels[k] = panel
 		add_child(panel)
 		# A panel taller than the sheet scrolls, and the theme draws no bar, so the last rows were simply cut off with

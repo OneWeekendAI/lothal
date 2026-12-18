@@ -453,6 +453,7 @@ func _open(document: AirframeDocument, status: String) -> void:
 	_selected_plate = -1
 	controls.show_document(document)
 	numbers.show_document(document)
+	numbers.show_catalogue(_source_frame)   # the vendor sheet beside the computed tabs; {} says why there is none
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
 	_set_status(status)

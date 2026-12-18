@@ -55,10 +55,6 @@ func groups() -> Array:
 	]
 
 
-func wide_keys() -> Array:
-	return ["standoffs", "screws", "hardware_share", "engagement", "checks"]
-
-
 func row_text(key: String) -> String:
 	var standoffs := _items_of_kind("standoff_round")
 	var screws := _items_of_kind("screw")
