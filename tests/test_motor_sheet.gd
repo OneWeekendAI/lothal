@@ -41,8 +41,8 @@ static func run() -> Array:
 	out.append(_t("sheet: expected figures are PER MOTOR (a quarter of the quad's total), with the total on its own line",
 		is_equal_approx(float(e.max_thrust_g), float(sweep.max_thrust_g) / 4.0)
 		and is_equal_approx(float(e.current_a), float(sweep.max_current_a) / 4.0)
-		and text.contains("Full throttle: %s g thrust, %.0f A" % [MotorBench._thousands(float(e.max_thrust_g)), float(e.current_a)])
-		and text.contains("All 4 motors together: %s g" % MotorBench._thousands(float(sweep.max_thrust_g))),
+		and text.contains("Full throttle: %s thrust, %.0f A" % [ForceText.with_gf(float(e.max_thrust_g)), float(e.current_a)])
+		and text.contains("All 4 motors together: %s" % ForceText.with_gf(float(sweep.max_thrust_g))),
 		"%.0f g per motor, %.0f total" % [e.max_thrust_g, sweep.max_thrust_g]))
 	out.append(_t("sheet: says which prop and pack the figures are for",
 		text.contains("On: ") and text.contains(String(sheet.setup.prop)) and text.contains(String(sheet.setup.pack))

@@ -1029,8 +1029,8 @@ func _refresh_bench() -> void:
 			var legend := [{"name": design.display_name(), "color": line_colour(false)},
 				{"name": compare_name(), "color": COMPARE_INK}] if two else []
 			# Charts are PER MOTOR, like the result line above them (the run holds the whole aircraft).
-			var c_thrust := {"title": "Thrust per motor", "x": x, "y": _per_motor(r, "thrust_g"), "y_min": 0.0,
-				"y_max": _ceil_nice(maxf(float(r.motor_thrust_g), float(o.get("motor_thrust_g", 0.0)))), "unit": " g",
+			var c_thrust := {"title": "Thrust per motor", "x": x, "y": _thrust_n(r), "y_min": 0.0,
+				"y_max": _ceil_nice(ForceText.to_n(maxf(float(r.motor_thrust_g), float(o.get("motor_thrust_g", 0.0))))), "unit": " N",
 				"color": line_colour(false), "x_max": 100.0, "x_end_text": "100 %"}
 			var c_amps := {"title": "Current per motor", "x": x, "y": _per_motor(r, "current_a"), "y_min": 0.0,
 				"y_max": _ceil_nice(maxf(float(r.motor_current_a), float(o.get("motor_current_a", 0.0)))), "unit": " A",
@@ -1040,7 +1040,7 @@ func _refresh_bench() -> void:
 				"y_max": _ceil_nice(maxf(_max_of(r.gpw), _max_of(o.get("gpw", PackedFloat64Array())))), "unit": " g/W",
 				"color": line_colour(false), "x_max": 100.0, "x_end_text": "100 %"}
 			if two:
-				c_thrust["y2"] = _per_motor(o, "thrust_g")
+				c_thrust["y2"] = _thrust_n(o)
 				c_amps["y2"] = _per_motor(o, "current_a")
 				c_gpw["y2"] = (o.gpw as PackedFloat64Array).slice(int(o.gpw_from))
 				for cc in [c_thrust, c_amps, c_gpw]:
@@ -1073,6 +1073,14 @@ func _refresh_warnings() -> void:
 	bench_warning_label.visible = not all.is_empty()
 	warn_details_button.visible = extra > 0
 	warn_details_button.text = "Hide details" if warn_details_open else "Details (%d more)" % extra
+
+
+## One motor's thrust series in NEWTONS (the sweep holds grams-force; a force is shown as one).
+static func _thrust_n(r: Dictionary) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for v: float in _per_motor(r, "thrust_g"):
+		out.append(ForceText.to_n(v))
+	return out
 
 
 ## One motor's share of a whole-aircraft series of a sweep.

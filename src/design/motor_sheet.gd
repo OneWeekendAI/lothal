@@ -116,7 +116,7 @@ static func to_text(design: MotorDesign, cfg: MotorConfigs, parts: Dictionary = 
 	lines.append("")
 	lines.append("EXPECTED FIGURES PER MOTOR (%s)" % String(d["label"]))
 	lines.append("  On: %s, %s, %d motors" % [String(s["prop"]), String(s["pack"]), int(s["motors"])])
-	lines.append("  Full throttle: %s g thrust, %.0f A" % [MotorBench._thousands(float(e["max_thrust_g"])), float(e["current_a"])])
+	lines.append("  Full throttle: %s thrust, %.0f A" % [ForceText.with_gf(float(e["max_thrust_g"])), float(e["current_a"])])
 	lines.append("  Efficiency: %.1f g/W %s" % [float(e["hover_gpw"]), "at hover" if bool(e["can_hover"]) else "at its best throttle (cannot hover)"])
 	if bool(e["can_hover"]):
 		lines.append("  Hover throttle: %.0f %%" % (float(e["hover_throttle"]) * 100.0))
@@ -127,8 +127,8 @@ static func to_text(design: MotorDesign, cfg: MotorConfigs, parts: Dictionary = 
 	else:
 		lines.append("  Full throttle for %s: winding %.0f °C, bell %.0f °C" % [MotorBench._duration(MotorBench.PUNCH_S),
 			float(e["punch_winding_c"]), float(e["punch_bell_c"])])
-	lines.append("  All %d motors together: %s g, %.0f A" % [int(s["motors"]),
-		MotorBench._thousands(float(e["total_thrust_g"])), float(e["total_current_a"])])
+	lines.append("  All %d motors together: %s, %.0f A" % [int(s["motors"]),
+		ForceText.with_gf(float(e["total_thrust_g"])), float(e["total_current_a"])])
 	var warns: Array = d["warnings"]
 	if not warns.is_empty():
 		lines.append("")

@@ -73,7 +73,7 @@ func render_build(build: Build, catalog: PartsCatalog) -> void:
 func render_live(observables: Observables) -> void:
 	var readout := readings(observables)
 
-	set_value("thrust", "%.0f g" % readout["thrust_g"])
+	set_value("thrust", ForceText.newtons(float(readout["thrust_g"])))
 	set_value("rpm", "%.0f" % readout["rpm"])
 	set_value("current", "%.1f A" % readout["current_a"])
 	set_value("voltage", "%.2f V" % readout["voltage_v"])

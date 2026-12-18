@@ -7,6 +7,13 @@ extends Control
 ##
 ## The battery offset slider is the assembly tweak `battery_offset_mm`, written to the session's tweaks.
 
+## The room's own height inside the scrolling tab, px, and the Mass sheet's: enough for the room's schematic and
+## its right-hand column whole at the 1280x720 window.
+const ROOM_MIN_H := 650.0
+const SHEET_MIN_H := 360.0
+const SCHEMATIC_MIN_W := 330.0
+const PACK_MIN_W := 300.0
+
 var ds: DesignSpace
 var room: PowerWorkbench
 var _tweaks: AssemblyTweaks
@@ -16,20 +23,34 @@ func _init(p_ds: DesignSpace) -> void:
 	ds = p_ds
 	name = "HarnessTab"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The whole tab scrolls: the room at its own full size, the Mass sheet beneath it. Squeezing both into the
+	# sheet's height clipped the schematic and the right-hand column (the room draws on its own rect and does not
+	# report a size), so neither is squeezed any more; the page scrolls instead.
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.name = "HarnessScroll"
+	add_child(scroll)
 	var column := VBoxContainer.new()
-	column.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	room = PowerWorkbench.new()
-	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	room.size_flags_stretch_ratio = 3.0
-	# The room draws on its own rect and does not report a size: unclipped, its schematic and pages ran down
-	# over the Mass sheet beneath it (rows drawn on top of rows, the total hidden under the wiring).
+	room.custom_minimum_size = Vector2(0, ROOM_MIN_H)
 	room.clip_contents = true
 	column.add_child(room)
+	# The sheet is about 1180 px wide at the 1280 window, and the room's three columns asked for 420 + 360 + 405 (the strap
+	# block's own minimum) plus gutters, which ran the right column past the edge ("Defa", cut prose). The two drawings
+	# yield: each still has room to draw, and the text column keeps the width it needs.
+	room.schematic.custom_minimum_size.x = SCHEMATIC_MIN_W
+	room.pack_view.custom_minimum_size.x = PACK_MIN_W
 	var sheet := WeighSheetPanel.new(ds)
-	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sheet.size_flags_stretch_ratio = 2.0
-	sheet.clip_contents = true
+	sheet.custom_minimum_size = Vector2(0, SHEET_MIN_H)
+	# The tab already scrolls, so the sheet's own list does not: it takes the height of its rows, and no row is
+	# ever half-drawn at the bottom of a second, nested scroll.
+	for child in sheet.get_children():
+		if child is ScrollContainer:
+			(child as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			(child as ScrollContainer).size_flags_vertical = Control.SIZE_FILL
 	column.add_child(sheet)
 	room.document_changed.connect(_on_document_changed)
 	room.pack_offset_edited.connect(_on_offset)

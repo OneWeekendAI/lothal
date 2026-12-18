@@ -296,7 +296,7 @@ func _read(motor: Dictionary, key: String) -> String:
 			return "%.0f × %.0f mm" % [
 				float(specs.get("stator_diameter_mm", 0.0)), float(specs.get("stator_height_mm", 0.0))]
 		"max_thrust_g":
-			return "%.0f g" % float(specs.get("max_thrust_g", 0.0))
+			return ForceText.with_gf(float(specs.get("max_thrust_g", 0.0)))
 		"max_amps":
 			return "%.0f A" % float(specs.get("max_amps", 0.0))
 		"poles":

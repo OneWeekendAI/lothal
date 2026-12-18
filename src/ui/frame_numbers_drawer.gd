@@ -46,6 +46,10 @@ var _tabs: TabContainer
 var _stale := true
 var _document: AirframeDocument
 var _flies: Label
+## The Making tab: the tolerance lines the cut sheet carries (`MakingTolerances.sheet_lines`), one label each.
+var making := VBoxContainer.new()
+## The design's printing block (fit clearance), for the printed-hole line; empty means the app's defaults.
+var printing: Dictionary = {}
 
 
 func _init() -> void:
@@ -74,7 +78,7 @@ func _init() -> void:
 	_toggle = Button.new()
 	_toggle.text = "Details ▾"
 	_toggle.toggle_mode = true
-	_toggle.tooltip_text = "Structure, arms, fasteners and layout in full"
+	_toggle.tooltip_text = "Structure, arms, fasteners, layout and making tolerances in full"
 	_toggle.toggled.connect(_on_toggled)
 	_toggle.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	_summary.add_child(_toggle)
@@ -105,6 +109,9 @@ func _init() -> void:
 	_tabs.custom_minimum_size = Vector2(0, 260)
 	for panel in [structure, arms, fasteners, layout]:
 		_tabs.add_child(panel)
+	making.name = "Making"
+	making.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	_tabs.add_child(making)
 	structure.name = "Structure"
 	arms.name = "Arms"
 	fasteners.name = "Fasteners"
@@ -195,7 +202,29 @@ func _render_tabs() -> void:
 	arms.render(_document)
 	fasteners.render(_document)
 	layout.render(_document)
+	_render_making()
 	_stale = false
+
+
+## The tolerance lines for the open drawing: what a hole of each drawn size must allow for, cut or printed. These are the
+## same lines the exported cut sheet prints, so the screen and the sheet cannot say different things.
+func _render_making() -> void:
+	for child in making.get_children():
+		making.remove_child(child)
+		child.queue_free()
+	for line in making_lines():
+		var label := Label.new()
+		label.text = line
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.custom_minimum_size = Vector2(320, 0)
+		DsUi.quiet(label, LothalTheme.FONT_SIZE_BODY)
+		making.add_child(label)
+
+
+## The lines the Making tab shows (empty with no drawing).
+func making_lines() -> PackedStringArray:
+	return MakingTolerances.sheet_lines(_document, printing)
 
 
 func _stat(key: String, label_text: String) -> Control:

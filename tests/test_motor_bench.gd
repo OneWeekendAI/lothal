@@ -349,8 +349,8 @@ static func _screen(cfg: MotorConfigs) -> Array:
 	d.set_bench("sweep")
 	var ch_t: PackedFloat64Array = d.charts.charts[0].y
 	out.append(_t("sweep chart is per motor too: its last point is the result line's per-motor thrust, not the total",
-		is_equal_approx(ch_t[ch_t.size() - 1], float(d.bench_result().motor_thrust_g))
-		and ch_t[ch_t.size() - 1] < float(d.bench_result().max_thrust_g) * 0.3, str(ch_t[ch_t.size() - 1])))
+		is_equal_approx(ch_t[ch_t.size() - 1], ForceText.to_n(float(d.bench_result().motor_thrust_g)))
+		and ch_t[ch_t.size() - 1] < ForceText.to_n(float(d.bench_result().max_thrust_g)) * 0.3, str(ch_t[ch_t.size() - 1])))
 	out.append(_t("the result line is per motor with the x4 total in its own small label",
 		d.bench_result_label.text.begins_with("Per motor") and d.bench_total_label.text.begins_with("x4 = ")
 		and d.bench_total_label.get_theme_font_size("font_size") < d.bench_result_label.get_theme_font_size("font_size"),

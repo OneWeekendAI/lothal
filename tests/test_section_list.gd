@@ -264,8 +264,8 @@ static func _airframe_has_no_drone_row() -> TestResult:
 static func _motors_row(rows: Array) -> TestResult:
 	var row := _row(rows, &"motors")
 	return TestResult.new("section rows: Motors reads '2207 · 1960 KV' and this pack's thrust each",
-		row.get("choice") == "2207 · 1960 KV" and str(row.get("number")).ends_with(" g max each on this pack")
-			and int(str(row.get("number")).split(" ")[0]) > 100, _show(row))
+		row.get("choice") == "2207 · 1960 KV" and str(row.get("number")).ends_with(" N max each on this pack")
+			and float(str(row.get("number")).split(" ")[0]) > ForceText.to_n(100.0), _show(row))
 
 
 static func _propellers_row(build: Build, rows: Array) -> TestResult:

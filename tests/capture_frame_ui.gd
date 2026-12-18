@@ -43,7 +43,7 @@ func _init() -> void:
 	await _shot(dir + "/1_goals.png")
 	if ds.identity_sheet.visible:
 		ds.identity_sheet.hide()
-	# 2. arms tab
+	# 2. arms tab: the top, then scrolled to the end so every row and the footer line are seen
 	ds.open_part_sheet("frame", "arms")
 	await _shot(dir + "/2_arms.png")
 	var arms := ds.part_sheet.tab("arms")
@@ -51,11 +51,13 @@ func _init() -> void:
 		for k in arms.panels:
 			if arms.panels[k].has_method("rendered_text"):
 				print(arms.panels[k].rendered_text())
+			var sc: ScrollContainer = arms.panels[k]._scroll
+			sc.scroll_vertical = 100000
+	await _shot(dir + "/2b_arms_end.png")
 	ds.part_sheet.close()
 	for i in 4:
 		await process_frame
 	# 3. warnings: the Arms row's page (ItemPageView over SectionRows, the Lab/Field dock's own pair) for THIS design's build.
-	# The Design Space draws no pin for a characteristic warning, so the page view is the only surface that lists them.
 	var b := ds.session.build(ds._catalog)
 	var rows := SectionRows.rows(SectionRows.section_of(&"arms"), b, b.warnings(), {"frame_document": ds.session.frame_document()})
 	var layer := CanvasLayer.new()
@@ -75,17 +77,56 @@ func _init() -> void:
 			page.show_item(r, SectionRows.page_numbers(&"arms", b, {"frame_document": ds.session.frame_document()}))
 	await _shot(dir + "/3_warnings.png")
 	layer.queue_free()
-	# 4. the shape tab (frame strip: cutting cost, mass)
+	# 4. the shape tab, then its Details drawer open on the Making tab (tolerances)
 	ds.open_part_sheet("frame", "shape")
+	await _shot(dir + "/4_shape.png")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var drawer := shape.workbench.numbers
+	drawer._toggle.button_pressed = true
+	for i in 4:
+		await process_frame
+	drawer._tabs.current_tab = drawer._tabs.get_tab_idx_from_control(drawer.making)
 	await _shot(dir + "/4_making.png")
+	print("MAKING: ", drawer.making_lines())
+	print("SHAPE: drawn=", FittedFrame.drawn(shape.workbench.editor.document), " flown arm_mm=", b.arm_m * 1000.0, " doc name=", shape.workbench.editor.document.name)
 	ds.part_sheet.close()
-	# 5. mass sheet: the ESC sheet's Harness tab
+	# 5. harness room whole, then the Mass sheet beneath it
 	ds.open_part_sheet("esc", "harness")
-	await _shot(dir + "/5_mass_sheet.png")
-	var sheet := ds.part_sheet.tab("harness").find_children("*", "ScrollContainer", true, false)
-	for sc in sheet:
-		if (sc as Control).get_parent() is WeighSheetPanel:
-			(sc as ScrollContainer).scroll_vertical = 100000
-	await _shot(dir + "/5b_mass_sheet_end.png")
+	await _shot(dir + "/5_harness.png")
+	var hs := ds.part_sheet.tab("harness").get_node("HarnessScroll") as ScrollContainer
+	var sheet_top := (ds.part_sheet.tab("harness").find_child("WeighSheetPanel", true, false) as Control).position.y
+	hs.scroll_vertical = int(sheet_top * 1.25) - 560
+	await _shot(dir + "/5a_room_end_sheet_start.png")
+	hs.scroll_vertical = 100000
+	await _shot(dir + "/5b_mass_sheet.png")
 	ds.part_sheet.close()
+	# 6. the motor's bench (thrust in newtons) and its sheet
+	ds.open_part_sheet("motor", "bench")
+	for i in 20:
+		await process_frame
+	var bench = ds.part_sheet.tab("bench").screen
+	bench._slider.value = 0.8
+	for i in 150:
+		await process_frame
+	await _shot(dir + "/6_motor_bench_thrust_N.png")
+	ds.part_sheet.close()
+	# 7. the Motors row's page: thrust curve against throttle, axis in newtons
+	var layer2 := CanvasLayer.new()
+	layer2.layer = 100
+	root.add_child(layer2)
+	var bg2 := ColorRect.new()
+	bg2.color = Color(0.07, 0.07, 0.08)
+	bg2.size = Vector2(size)
+	layer2.add_child(bg2)
+	var page2 := ItemPageView.new()
+	page2.position = Vector2(40, 30)
+	page2.size = Vector2(size.x - 80, 800)
+	layer2.add_child(page2)
+	page2.set_head_visible(true)
+	var b2 := ds.session.build(ds._catalog)
+	for r in SectionRows.rows(SectionRows.section_of(&"motors"), b2, b2.warnings(), {"frame_document": ds.session.frame_document()}):
+		if r["id"] == &"motors":
+			page2.show_item(r, SectionRows.page_numbers(&"motors", b2, {"frame_document": ds.session.frame_document()}))
+	await _shot(dir + "/7_motors_page.png")
+	layer2.queue_free()
 	quit()

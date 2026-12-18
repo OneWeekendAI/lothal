@@ -40,6 +40,9 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		panels[k] = panel
 		add_child(panel)
+		# A panel taller than the sheet scrolls, and the theme draws no bar, so the last rows were simply cut off with
+		# nothing to say there was more: give THIS scroll a thin visible bar.
+		panel.show_scroll_bar()
 	ds.session.changed.connect(refresh)
 	refresh()
 

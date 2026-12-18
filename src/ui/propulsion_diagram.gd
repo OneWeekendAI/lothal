@@ -95,7 +95,7 @@ func catalogue_label() -> String:
 	var where := ""
 	if str(catalogue.get("prop", "")) != "":
 		where = " · %s at %s V test" % [catalogue["prop"], _trim(float(catalogue["volts"]))]
-	return "catalogue %d g%s" % [roundi(float(catalogue["grams"])), where]
+	return "catalogue %s%s" % [ForceText.newtons(float(catalogue["grams"])), where]
 
 
 func _draw() -> void:
@@ -124,6 +124,11 @@ func _thrust_top_g() -> float:
 	return maxf(peak.y, float(catalogue.get("grams", 0.0))) * 1.12
 
 
+## The gridline step in grams-force (the plot's own unit) chosen as a round number of NEWTONS, the unit it is labelled in.
+func _step_g(top_g: float) -> float:
+	return _round_step(ForceText.to_n(top_g) / 5.0) * 1000.0 / ForceText.GRAVITY_MPS2
+
+
 func _thrust_y(grams: float) -> float:
 	var plot := _thrust_plot()
 	return plot.end.y - grams / _thrust_top_g() * plot.size.y
@@ -135,7 +140,7 @@ func gridline_ys() -> Array:
 	var top_g := _thrust_top_g()
 	if top_g <= 0.0:
 		return out
-	var step := _round_step(top_g / 5.0)
+	var step := _step_g(top_g)
 	var g := 0.0
 	while g <= top_g:
 		out.append(_thrust_y(g))
@@ -185,12 +190,12 @@ func _draw_thrust() -> void:
 		var x: float = to_px.call(i * 0.25, 0.0).x
 		draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), grid, 1.0)
 		_text(Vector2(x - 12.0, plot.end.y + 16.0), "%d%%" % (i * 25), LothalTheme.TEXT_MUTED)
-	var step := _round_step(top_g / 5.0)
+	var step := _step_g(top_g)
 	var g := 0.0
 	while g <= top_g:
 		var y: float = to_px.call(0.0, g).y
 		draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), grid, 1.0)
-		_text(Vector2(4.0, y + 4.0), "%d g" % roundi(g), LothalTheme.TEXT_MUTED)
+		_text(Vector2(4.0, y + 4.0), "%d N" % roundi(ForceText.to_n(g)), LothalTheme.TEXT_MUTED)
 		g += step
 	_text(Vector2(plot.position.x, plot.end.y + 34.0),
 		"Throttle · thrust per motor on this pack (sag included)", LothalTheme.TEXT_MUTED)
@@ -211,7 +216,7 @@ func _draw_thrust() -> void:
 	var hy: float = to_px.call(0.0, hover_g).y
 	draw_dashed_line(Vector2(plot.position.x, hy), Vector2(plot.end.x, hy), LothalTheme.SUCCESS,
 		1.0, 4.0)
-	_text(Vector2(plot.end.x - 110.0, hy - 6.0), "hover %d g" % roundi(hover_g), LothalTheme.SUCCESS)
+	_text(Vector2(plot.end.x - 110.0, hy - 6.0), "hover %s" % ForceText.newtons(hover_g), LothalTheme.SUCCESS)
 
 	# The throttle ceiling and what binds it; beyond it is unreachable, shaded.
 	var cap := float(ceiling.get("fraction", 1.0))

@@ -170,10 +170,10 @@ static func _sweep(b: Build) -> Dictionary:
 		"max_thrust_g": thrust[last], "max_current_a": amps[last], "hover_gpw": hover_gpw,
 		"hover_throttle": hover_t, "can_hover": b.can_hover(),
 		"peak_winding_a": wind[last], "peak_temp_c": NAN, "end_rpm": rpm[last],
-		"result": "Per motor, full throttle: %s g  ·  %.0f A  ·  %.1f g/W %s" % [
-			_thousands(thrust[last] / float(n)), amps[last] / float(n), hover_gpw,
+		"result": "Per motor, full throttle: %s  ·  %.0f A  ·  %.1f g/W %s" % [
+			ForceText.with_gf(thrust[last] / float(n)), amps[last] / float(n), hover_gpw,
 			"at hover" if b.can_hover() else "at its best throttle (cannot hover)"],
-		"total_text": "x%d = %s g  ·  %.0f A in total" % [n, _thousands(thrust[last]), amps[last]],
+		"total_text": "x%d = %s  ·  %.0f A in total" % [n, ForceText.with_gf(thrust[last]), amps[last]],
 	}
 
 

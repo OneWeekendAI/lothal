@@ -205,7 +205,7 @@ func headline_cells() -> Array:
 	var capped: float = verdict["capped_to_r_frac"]
 	return [
 		["g/W", "%.1f" % verdict["grams_per_watt"], curve_ink],
-		["thrust", "%.0f g" % (verdict["thrust_n"] / BladeAero.NEWTON_PER_GRAM_F),
+		["thrust", ForceText.from_newtons(float(verdict["thrust_n"]), false),
 			LothalTheme.TEXT_MAIN],
 		["FM", "%.2f" % verdict["figure_of_merit"], LothalTheme.TEXT_MAIN],
 		# Muted until the cap reaches the tip, and that threshold is the finding: inboard capping is

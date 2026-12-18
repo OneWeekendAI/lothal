@@ -74,7 +74,7 @@ CFGS = {
                       batt=dict(seed="battery_4s_1300", cells="4S", mah="1300", col=(0.15, 0.55, 0.30)),
                       zmin=0.0),
     "five_inch": dict(wb=0.220, prop_d=0.127, blades=3, motor=(0.028, 0.0200), frame="open", kb=1.0,
-                      arm_k=1.0, arm_t=0.0050, cam=1.0, frame_part="frame_5in_freestyle",
+                      arm_k=1.0, arm_t=0.0050, arm_root_w=0.012, cam=1.0, frame_part="frame_5in_freestyle",
                       batt=dict(seed="battery_4s_1500", cells="4S", mah="1500", col=(0.92, 0.38, 0.08)),
                       zmin=0.0),
     "six_inch": dict(wb=0.250, prop_d=0.1524, blades=3, motor=(0.0305, 0.0230), frame="open", kb=1.08,
@@ -917,6 +917,12 @@ def arm_outline():
     u0 = 0.024 * KB
     sl = (ARM_R - u0) / 0.086
     wi, wm1, wm2 = 0.011 * ka, 0.0085 * ka, 0.0095 * ka
+    if CFG.get("arm_root_w"):
+        # SOURCED root width (frames.json arm_width_mm, UAVMODEL 12 mm): the drawn arm tapers straight from it to the
+        # tip half-width rr, so the drawing, the Arms tab and the physics describe one arm.
+        wi = CFG["arm_root_w"] / 2
+        wm1 = wi + (rr - wi) * 0.036 / 0.086
+        wm2 = wi + (rr - wi) * 0.070 / 0.086
     pts = [(u0, -wi), (u0 + 0.036 * sl, -wm1), (u0 + 0.070 * sl, -wm2), (ARM_R, -rr)]
     pts += [(ARM_R + rr * cos(a), rr * sin(a)) for a in np.linspace(-pi / 2, pi / 2, 14)[1:-1]]
     pts += [(ARM_R, rr), (u0 + 0.070 * sl, wm2), (u0 + 0.036 * sl, wm1), (u0, wi)]
@@ -1101,7 +1107,7 @@ def _proxy_names(owner, cuts, skip, fixed):
 
 def frame_doc_start():
     global FRAME_DOC
-    FRAME_DOC = {"schema": 1, "id": CFG.get("frame_part", ""), "name": CLASS_ID + " open frame (as drawn in Blender)",
+    FRAME_DOC = {"schema": 1, "id": CFG.get("frame_part", ""), "name": CLASS_ID + " open frame",
                  "author": "tools/blender/build_drone.py", "revision": CLASS_ID + ".glb",
                  "material_id": "carbon_3k_twill_0_90", "published_mass_g": 0.0,
                  "cutting_bit_mm": 1.5875, "plates": [], "pads": [], "motors": [], "hardware": [],
@@ -1123,16 +1129,22 @@ def build_frame_open(root):
     frame_doc_start()
     ka = CFG["arm_k"]
     outline, u0, sl = arm_outline()
+    # Lateral size of the arm's cut-outs follows the arm's root width: a sourced 12 mm root (arm_root_w) is narrower than the
+    # 22 mm the pockets and the hole pair were drawn for, and a cut wider than the arm is not an arm. 1.0 when no width is set.
+    kw = (CFG["arm_root_w"] / 2) / (0.011 * ka) if CFG.get("arm_root_w") else 1.0
     for key, (sx, sy, _) in MOTORS.items():
         ang = atan2(sy, sx)
         cuts = motor_mount_cuts(ARM_R)
         n_motor = len(cuts)                       # bore + 4 bolt holes: occupied by the motor, no proxy
         if ka >= 0.75:
-            cuts.pocket(stadium(u0 + 0.020 * sl, 0, 0.022 * ka, 0.0075 * ka, 0))
-            cuts.pocket(stadium(u0 + 0.050 * sl, 0, 0.020 * ka, 0.0065 * ka, 0))
+            cuts.pocket(stadium(u0 + 0.020 * sl, 0, 0.022 * ka, 0.0075 * ka * kw, 0))
+            cuts.pocket(stadium(u0 + 0.050 * sl, 0, 0.020 * ka, 0.0065 * ka * kw, 0))
             for hx in (0.008, 0.016):
-                for hy in (-0.0055 * ka, 0.0055 * ka):
-                    cuts.hole(circle(u0 + hx * KB, hy, 0.0016 * ka, 14))
+                # narrow (sourced 12 mm root) arm: the pair sits closer in and is a smaller bore, clear of the pocket beside it
+                # and of the arm's edge; otherwise the 22 mm arm's own 5.5 mm offset and 1.6 mm radius
+                hy_off, h_r = (0.0042, 0.0012) if kw < 1.0 else (0.0055 * ka, 0.0016 * ka)
+                for hy in (-hy_off, hy_off):
+                    cuts.hole(circle(u0 + hx * KB, hy, h_r, 14))
         if CFG.get("duct_above"):
             # the arm ends AT the duct's outer wall (the duct carries the motor); cut away the rest
             n_motor = 0

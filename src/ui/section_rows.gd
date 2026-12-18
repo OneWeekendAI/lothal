@@ -455,7 +455,7 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 			# What THIS PACK drives each motor to (sag and the weakest link's ceiling included) —
 			# not the catalogue's test-stand "max thrust", which the sheet beside it quotes. Said
 			# in the row so the two numbers do not read as a contradiction.
-			return "%d g max each on this pack" % roundi(PropulsionFigures.peak_each_g(build))
+			return "%s max each on this pack" % ForceText.newtons(PropulsionFigures.peak_each_g(build))
 		&"propellers":
 			if not build.can_hover():
 				return ""
@@ -591,7 +591,7 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 				["Pack, each side", side]]
 		&"motors":
 			var ceiling := PropulsionFigures.throttle_ceiling(build)
-			return [["Max each, this pack", "%d g" % roundi(PropulsionFigures.peak_each_g(build))],
+			return [["Max each, this pack", ForceText.with_gf(PropulsionFigures.peak_each_g(build))],
 				["Throttle ceiling", "%d%% · %s" % [roundi(float(ceiling["fraction"]) * 100.0),
 					str(ceiling["limiter"])]]]
 		&"propellers":

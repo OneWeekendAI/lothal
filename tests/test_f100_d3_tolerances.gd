@@ -50,6 +50,18 @@ static func run() -> Array:
 	var ok_dxf := dxf.contains("Motor holes: 3.2 mm") and dxf.contains("Stack holes: ") and dxf.contains("hole tolerance: not sourced")
 	r.append(TestResult.new("f100 d3: the SVG and DXF cut sheets carry the motor-hole and stack-hole tolerance lines", ok_svg and ok_dxf, "svg %s dxf %s" % [ok_svg, ok_dxf]))
 
+	# --- Reachable live: the Shape tab's Details drawer carries a Making tab with the same lines the cut sheet prints.
+	var drawer := FrameNumbersDrawer.new()
+	drawer.show_document(document)
+	drawer._on_toggled(true)
+	var made := PackedStringArray()
+	for label in drawer.making.get_children():
+		made.append((label as Label).text)
+	r.append(TestResult.new("f100 d3: the Shape tab's Details drawer has a Making tab listing the cut sheet's tolerance lines",
+		drawer.making.get_parent() == drawer._tabs and not made.is_empty() and made == MakingTolerances.sheet_lines(document, drawer.printing)
+		and made[0].begins_with("Motor holes: 3.2 mm"), str(made)))
+	drawer.free()
+
 	# --- Cut cost.
 	var shipped := CutCost.load_rates()
 	var est := CutCost.estimate(document)

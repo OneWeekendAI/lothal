@@ -112,6 +112,12 @@ func use_design_space_look(boxed := true) -> void:
 		(pair[1] as Label).add_theme_color_override("font_color", DsUi.INK)
 
 
+## Gives the vertical scroll a thin visible bar (the theme's own is zero wide), so rows below the fold announce themselves.
+func show_scroll_bar(width_px := 8.0) -> void:
+	if _scroll != null:
+		_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(width_px, 0.0)
+
+
 ## What goes below the spec grid. The base panel has nothing there — a subclass that adds no footer
 ## is a legitimate panel, not an unfinished one.
 func _build_footer(_root: VBoxContainer) -> void:

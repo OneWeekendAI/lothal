@@ -31,7 +31,7 @@ static func of(b: Build) -> Dictionary:
 	var text := ""
 	if not b.can_hover():
 		state = CANNOT
-		text = "Can't lift: needs %.0f g thrust, max %.0f g (T/W %.2f)" % [needs_g, max_g, twr]
+		text = "Can't lift: needs %s thrust, max %s (T/W %.2f)" % [ForceText.newtons(needs_g), ForceText.newtons(max_g), twr]
 	elif twr < MARGINAL_BELOW:
 		state = MARGINAL
 		text = "Marginal lift: T/W %.2f, little left to climb on" % twr

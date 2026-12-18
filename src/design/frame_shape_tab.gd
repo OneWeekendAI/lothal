@@ -39,6 +39,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	name = "FrameShapeTab"
 	workbench = FrameWorkbench.new(ds._catalog)
 	workbench.set_anchors_preset(Control.PRESET_FULL_RECT)
+	workbench.numbers.printing = ds.session.printing()
 	add_child(workbench)
 	_timer = Timer.new()
 	_timer.one_shot = true

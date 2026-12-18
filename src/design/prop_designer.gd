@@ -1082,7 +1082,7 @@ func _rederive() -> void:
 		_set_fig("thrust", "–", String(f["refusal"]))
 		_set_fig("power", "–", "")
 	else:
-		_set_fig("thrust", "%.0f g" % float(f["thrust_g"]), model)
+		_set_fig("thrust", ForceText.newtons(float(f["thrust_g"]), 2), model)
 		_set_fig("power", "%.0f W" % float(f["power_w"]), model)
 	_set_fig("mass", "%.2f g" % float(f["mass_g"]), "solid section, with hub")
 	_set_fig("cg", "%.1f mm" % float(f["cg_mm"]), "from the shaft")

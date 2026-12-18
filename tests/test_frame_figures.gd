@@ -56,6 +56,22 @@ static func run() -> Array:
 	out.append(TestResult.new("an unedited design's Arms tab shows the arm the aircraft flies",
 		arm_row.begins_with("%.0f mm" % (flown.arm_m * 1000.0)) and not arm_row.begins_with("86"),
 		"%s vs build %.1f mm" % [arm_row, flown.arm_m * 1000.0]))
+	# ONE FRAME OF TRUTH: the frame the Shape tab DRAWS (the shipped drawing the design opens on), the frame the
+	# aircraft FLIES (the build) and the frame the Arms tab DESCRIBES are one arm, for an unedited build. Length is
+	# centre to motor; the root width and the section are the catalogue's sourced 12 x 5 mm (UAVMODEL), which the drawing
+	# was regenerated to carry (it used to be 22 mm wide at the root).
+	var frame_part: Dictionary = catalog.get_part(String(ds.session.selection.get("frame", "")))
+	var drawn_arm_mm := float(FittedFrame.drawn(doc)["arm_mm"])
+	out.append(TestResult.new("one frame: the drawn arm, the flown arm and the Arms tab's arm are the same length",
+		absf(drawn_arm_mm - flown.arm_m * 1000.0) < 0.01 and absf(drawn_arm_mm - float(frame_part["specs"]["arm_mm"])) < 0.01
+		and arm_row.begins_with("%.0f mm" % drawn_arm_mm), "drawn %.3f flown %.3f row %s" % [drawn_arm_mm, flown.arm_m * 1000.0, arm_row]))
+	var drawn_panel := ArmsDetails.new()
+	drawn_panel.render(doc)
+	var section_row := (arms_tab.panels["arms"] as ArmsDetails).row_text("section")
+	out.append(TestResult.new("one frame: the drawn arm's section at the root reads the same as the Arms tab's (catalogue 12 x 5 mm)",
+		drawn_panel.row_text("section") == section_row and section_row.begins_with("%.1f mm" % float(frame_part["specs"]["arm_width_mm"])),
+		"drawn '%s' tab '%s'" % [drawn_panel.row_text("section"), section_row]))
+	drawn_panel.free()
 	# Live: thicken a plate through the design; the mass from geometry moves.
 	ds.open_part_sheet("frame", "numbers")
 	var numbers := ds.part_sheet.tab("numbers") as FrameFiguresTab
