@@ -31,8 +31,8 @@ static func run() -> Array:
 	var r := DesignSession.readouts_of(b)
 	r["can_hover"] = b.can_hover()
 	var lines := text.split("\n")
-	var auw_line := "- Weight: %s" % ("%.1f g" % b.all_up_weight_g())
-	out.append(TestResult.new("the Weight line is the readout's text",
+	var auw_line := "- Mass: %s" % ("%.1f g" % b.all_up_weight_g())
+	out.append(TestResult.new("the Mass line is the readout's text",
 		lines.has(auw_line) and auw_line.ends_with(DesignSpace.format_readout("auw_g", r)), auw_line))
 	var expected := {"Thrust : weight": "%.2f : 1" % b.thrust_to_weight(),
 		"Hover": "%.1f %%" % (b.hover_throttle() * 100.0),

@@ -564,11 +564,11 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 				mode_text = "outside model range"
 			elif not vib.mode_computed and vib.mode_reason != "":
 				mode_text = FrameMode.not_computed_text(vib.mode_reason)
-			var arm_rows := [["1st mode, motors on", mode_text],
+			var arm_rows := [["1st mode, motor and prop on", mode_text],
 				["Arm stock", "%.1f mm" % stock if stock > 0.0 else "—"]]
 			# FRAME-100 A1: the numbers behind the mode and the ranking, from the arm's published section.
 			if vib.mode_computed and not vib.mode_numbers.is_empty():
-				arm_rows.append(["Arm stiffness at motor", "%.0f N/m" % float(vib.mode_numbers["k_tip_n_per_m"])])
+				arm_rows.append(["Stiffness, uniform arm (mode basis)", "%.0f N/m" % float(vib.mode_numbers["k_tip_n_per_m"])])
 				if float(vib.mode_numbers["break_load_n"]) > 0.0:
 					arm_rows.append(["Arm breaks at motor under", "%.0f N" % float(vib.mode_numbers["break_load_n"])])
 			return arm_rows

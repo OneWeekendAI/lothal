@@ -28,7 +28,9 @@ static func run() -> Array:
 				var build := ds.session.build(catalog)
 				fresh.render_straps(doc, StrapsPads.figures(build, doc))
 			else:
-				fresh.render(doc)
+				# The doc the live tab reads: the design's own, except that the Arms tab of an UNEDITED design reads the
+				# catalogue frame the aircraft flies (see FrameFiguresTab.document).
+				fresh.render(tab.document() if k == "arms" else doc)
 				if k == "arms":
 					# The crash rows read the fitted build's mass (FRAME-100 C1): the fresh panel is fed the same build the live tab is.
 					(fresh as ArmsDetails).render_tube(catalog.get_part(String(ds.session.selection.get("frame", ""))), ds.session.build(catalog))
@@ -44,6 +46,16 @@ static func run() -> Array:
 				diffs.is_empty(), str(diffs)))
 			out.append(TestResult.new("%s tab: the %s figures are not all blank" % [tab_id, k],
 				blank < _rows(k).size(), "%d of %d blank" % [blank, _rows(k).size()]))
+	# ONE ANSWER FOR ONE FRAME: the unedited design's Arms tab describes the arm the build flies, so its arm length is the
+	# build's (110 mm for the catalogue 5 inch), not the shipped drawing's (86 mm), and its loaded-mode header agrees with
+	# the bare-arm row's frame.
+	ds.open_part_sheet("frame", "arms")
+	var arms_tab := ds.part_sheet.tab("arms") as FrameFiguresTab
+	var flown := ds.session.build(catalog)
+	var arm_row := (arms_tab.panels["arms"] as ArmsDetails).row_text("arm_length")
+	out.append(TestResult.new("an unedited design's Arms tab shows the arm the aircraft flies",
+		arm_row.begins_with("%.0f mm" % (flown.arm_m * 1000.0)) and not arm_row.begins_with("86"),
+		"%s vs build %.1f mm" % [arm_row, flown.arm_m * 1000.0]))
 	# Live: thicken a plate through the design; the mass from geometry moves.
 	ds.open_part_sheet("frame", "numbers")
 	var numbers := ds.part_sheet.tab("numbers") as FrameFiguresTab

@@ -4134,15 +4134,24 @@ func _vibration_character() -> Array[BuildWarning]:
 			blade_throttle * 100.0]
 	if blade_throttle > 1.0:
 		where = "Neither harmonic reaches it inside the throttle range — this airframe rings above anything its own props can drive"
+	# The band the props spend flight in, and where the mode sits against it: the throttle scale runs from IDLE (0%), so a
+	# crossing below hover happens only on the way up, and the once-per-turn line then never meets the mode in flight.
+	var hover_rot_hz := rpm_at_throttle(hover) / 60.0
+	var max_rot_hz := full_rpm / 60.0
+	var band := " Rotation runs %.0f to %.0f Hz from hover to full throttle." % [hover_rot_hz, max_rot_hz]
+	if imbalance_throttle <= 1.0 and imbalance_throttle < hover:
+		band = " That is below hover (%.0f%% throttle): rotation runs %.0f to %.0f Hz from hover to full throttle, so it passes the mode only on the way up." % [
+			hover * 100.0, hover_rot_hz, max_rot_hz]
 
 	var tube_note := ""
 	if model.tube_tier != "":
 		tube_note = " Computed from the tube section%s; tier %s." % [
 			" assuming an ideally clamped root where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
 	out.append(BuildWarning.characteristic(&"frame_resonance",
-		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s" % [
-			frame["name"], model.resonance_hz, where, tube_note],
+		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s%s" % [
+			frame["name"], model.resonance_hz, where, band, tube_note],
 		{"resonance_hz": model.resonance_hz, "tube_tier": model.tube_tier,
+			"hover_hz": hover_rot_hz, "max_hz": max_rot_hz,
 			"imbalance_crossing_throttle": imbalance_throttle,
 			"blade_crossing_throttle": blade_throttle,
 			"hover_throttle": hover,

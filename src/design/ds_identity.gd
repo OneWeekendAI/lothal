@@ -103,7 +103,7 @@ static func fill(d: DsDrawer, info: Dictionary, on_goal := Callable()) -> void:
 	for line in info["lines"]:
 		d.content.add_child(DsUi.label(String(line)))
 	d.content.add_child(DsUi.rule())
-	d.content.add_child(DsUi.label("All-up weight  %.0f g" % float(info["auw_g"])))
+	d.content.add_child(DsUi.label("All-up mass  %.0f g" % float(info["auw_g"])))
 	d.content.add_child(DsUi.label(String(info["origin"]), DsUi.INK_FAINT))
 	if on_goal.is_valid():
 		d.content.add_child(DsUi.rule())

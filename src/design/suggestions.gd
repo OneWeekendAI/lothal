@@ -719,7 +719,7 @@ static func _preview(item: Dictionary, catalog: PartsCatalog, b0: Build) -> Dict
 	var a: Dictionary = item["after"]
 	var rows: Array = [
 		_row("hover", "Hover", "%.1f min" % float(b["flight_time_min"]), "%.1f min" % float(a["flight_time_min"])),
-		_row("auw_g", "Weight", _mass(float(b["auw_g"])), _mass(float(a["auw_g"]))),
+		_row("auw_g", "Mass", _mass(float(b["auw_g"])), _mass(float(a["auw_g"]))),
 		_row("thrust_to_weight", "Thrust:weight", "%.2f" % float(b["thrust_to_weight"]), "%.2f" % float(a["thrust_to_weight"])),
 		_row("hover_throttle", "Hover throttle", "%.0f%%" % (float(b["hover_throttle"]) * 100.0), "%.0f%%" % (float(a["hover_throttle"]) * 100.0))]
 	return {"edits": edits, "figures": rows, "clears": _gone(item), "adds": item["adds"]}

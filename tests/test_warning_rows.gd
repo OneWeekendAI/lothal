@@ -31,6 +31,7 @@ static func run() -> Array:
 	results.append(_severity_is_carried())
 	results.append(_an_unknown_id_has_no_item())
 	results.append(_a_long_short_is_clipped())
+	results.append_array(_resonance_row_and_folded_motor_out())
 	var catalog := PartsCatalog.load_default()
 	for fixture in [CINELIFTER, CANNOT_FLY, FIELD_VEHICLE]:
 		results.append_array(_every_real_warning_has_a_short_row(catalog, fixture))
@@ -175,4 +176,30 @@ static func _every_real_warning_has_a_short_row(catalog: PartsCatalog, ids: Arra
 				ids[0], w.id, WarningRows.SHORT_MAX],
 			w.item != &"" and w.short != "" and w.short.length() <= WarningRows.SHORT_MAX,
 			"item=%s short='%s' (%d)" % [w.item, w.short, w.short.length()]))
+	return out
+
+
+## The frame-mode row says where the mode sits against THROTTLE FROM IDLE (the 5 inch's 113 Hz is crossed at 24%, below its
+## 33% hover, so "inside throttle range" was true and misleading beside a 152-393 Hz hover-to-max band), and a standard quad's
+## four identical "a motor out: cannot hold" lines fold into one that names the motors.
+static func _resonance_row_and_folded_motor_out() -> Array:
+	var out: Array = []
+	var build := ReferenceBuild.build()
+	var res: BuildWarning = null
+	var held: Array = []
+	for w in build.warnings():
+		if w.id == &"frame_resonance":
+			res = w
+		elif w.id == &"motor_out_cannot_hold":
+			held.append(w)
+	out.append(TestResult.new("frame resonance: the row says the mode is below the hover rotation rate, and the band is in the sentence",
+		res != null and res.short == "~%d Hz mode, below %d Hz at hover" % [roundi(res.values["resonance_hz"]), roundi(res.values["hover_hz"])]
+		and float(res.values["imbalance_crossing_throttle"]) < float(res.values["hover_throttle"])
+		and res.long().contains("rotation runs %.0f to %.0f Hz from hover to full throttle" % [res.values["hover_hz"], res.values["max_hz"]]),
+		"" if res == null else "%s | %s" % [res.short, res.long()]))
+	var folded := ItemPageView.merged(held)
+	out.append(TestResult.new("motor out: four identical rows fold into one that names the motors",
+		held.size() == 4 and folded.size() == 1 and (folded[0] as BuildWarning).short.contains(str(held[3].values["name"]))
+		and (folded[0] as BuildWarning).long().contains(str(held[0].values["name"])),
+		"%d -> %d" % [held.size(), folded.size()]))
 	return out

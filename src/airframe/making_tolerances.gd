@@ -97,7 +97,8 @@ static func sheet_lines(document: AirframeDocument, printing: Dictionary = {}) -
 			continue
 		var sizes: PackedStringArray = []
 		for d in holes[kind]:
-			sizes.append("%.1f" % float(d))
-		lines.append("%s holes drawn at %s mm. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text()])
+			sizes.append("%.1f mm" % float(d))
+		# One kind per line, each size with its unit: "Motor holes: 3.2 mm, 9.0 mm", not a bare run of numbers.
+		lines.append("%s holes: %s. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text()])
 	lines.append("If printed instead of cut: %s." % print_hole(float((holes["motor"] + holes["stack"]).max()) if not (holes["motor"] + holes["stack"]).is_empty() else 3.0, printing)["text"])
 	return lines

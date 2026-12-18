@@ -1508,7 +1508,7 @@ func _build_panel() -> void:
 
 	# Five stacked units in a two-column grid: the ring with its number inside, the icon beneath,
 	# a short label below that, and the amber mark of any warning that moves it.
-	var rows := [["auw_g", "Weight"], ["thrust_to_weight", "Thrust : weight"],
+	var rows := [["auw_g", "Mass"], ["thrust_to_weight", "Thrust : weight"],
 		["hover_throttle", "Hover"], ["flight_time_min", "Flight (est.)"],
 		["top_speed_kmh", "Top speed (est.)"]]
 	var grid := GridContainer.new()

@@ -46,8 +46,8 @@ static func run() -> Array:
 		(holes["motor"] as Array).has(3.2) and not (holes["stack"] as Array).is_empty(), str(holes)))
 	var svg := FrameExport.to_svg(document, FrameExport.LAYOUT_NEST)
 	var dxf := FrameExport.to_dxf(document)
-	var ok_svg := svg.contains("Motor holes drawn at 3.2 mm") and svg.contains("Stack holes drawn at") and svg.contains("hole tolerance: not sourced")
-	var ok_dxf := dxf.contains("Motor holes drawn at 3.2 mm") and dxf.contains("Stack holes drawn at") and dxf.contains("hole tolerance: not sourced")
+	var ok_svg := svg.contains("Motor holes: 3.2 mm") and svg.contains("Stack holes: ") and svg.contains("hole tolerance: not sourced")
+	var ok_dxf := dxf.contains("Motor holes: 3.2 mm") and dxf.contains("Stack holes: ") and dxf.contains("hole tolerance: not sourced")
 	r.append(TestResult.new("f100 d3: the SVG and DXF cut sheets carry the motor-hole and stack-hole tolerance lines", ok_svg and ok_dxf, "svg %s dxf %s" % [ok_svg, ok_dxf]))
 
 	# --- Cut cost.

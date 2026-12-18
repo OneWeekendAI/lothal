@@ -106,9 +106,9 @@ func _init() -> void:
 	_build_menu()
 	identity_button = DsUi.button("")
 	identity_button.name = "IdentityChip"
-	identity_button.tooltip_text = "What is being designed: class, parts, weight, where it came from"
+	identity_button.tooltip_text = "What is being designed: class, parts, mass, where it came from"
 	identity_button.visible = false
-	identity_button.clip_text = true
+	identity_button.clip_text = false  # grows to its words: a clipped chip read "· G" for "Goal: Light"
 	identity_button.custom_minimum_size = Vector2(200, 0)
 	identity_button.pressed.connect(func(): identity_pressed.emit())
 	_row.add_child(identity_button)

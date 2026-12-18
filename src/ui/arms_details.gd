@@ -50,9 +50,9 @@ const SPEC_ROWS := [
 	{"key": "arm_mass", "label": "Mass, one arm"},
 	{"key": "arms_mass", "label": "Mass, all arms"},
 	# ---- STIFFNESS AND THE MODE (§4.2, §4.3) ----
-	{"key": "k_tip", "label": "Tip stiffness"},
+	{"key": "k_tip", "label": "Tip stiffness, as drawn (tapered)"},
 	{"key": "bending_stiffness", "label": "Bending stiffness EI (root)"},
-	{"key": "mode_bare", "label": "1st mode, bare arm"},
+	{"key": "mode_bare", "label": "1st mode, bare arm (no motor)"},
 	{"key": "root_fixity", "label": "Root fixity assumed"},
 	# ---- STRENGTH AND SLOP (§4.4, §4.5) ----
 	{"key": "stress_root", "label": "Root stress per newton"},
@@ -275,13 +275,12 @@ func row_text(key: String) -> String:
 			if not bool(rating["known"]):
 				return with_tier("—", "no strength figure for this material")
 			# The steady load AT THE MOTOR that brings the arm's weakest section to the material's
-			# strength (the allowable on the stress row) — in newtons, and as the weight that would
-			# do it, because a builder can picture a weight and cannot picture a newton. A static
-			# load, not an impact; the tier is the STRENGTH figure's, from materials.json.
+			# strength (the allowable on the stress row) — in newtons only: a force is never shown as kg
+			# (mass is grams, force is newtons). A static load, not an impact; the tier is the STRENGTH figure's, from materials.json.
 			var newtons := float(rating["break_load_n"])
 			var where := "at root" if float(rating["weakest_s_m"]) <= 0.0 \
 				else "%.0f mm out" % (float(rating["weakest_s_m"]) * 1000.0)
-			return with_tier("%.0f N ≈ %.0f kg, %s" % [newtons, newtons / 9.80665, where],
+			return with_tier("%.0f N, %s" % [newtons, where],
 				_beam_tier(str(rating["strength_tier"])))
 
 		"strength_like":

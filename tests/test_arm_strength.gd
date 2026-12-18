@@ -336,9 +336,8 @@ static func _page() -> Array:
 			and rank == "stronger than %d of %d frames  (characteristic)" % [index, refs.size()],
 		"%s / %s" % [like, rank]))
 	out.append(TestResult.new(
-		"arm strength: the break load is quoted in newtons and as a weight, with the strength's tier",
-		breaks == "%.0f N ≈ %.0f kg, at root  (characteristic)" % [
-			float(refs[index]["break_load_n"]), float(refs[index]["break_load_n"]) / 9.80665],
+		"arm strength: the break load is quoted in newtons only (never a force as kg), with the strength's tier",
+		breaks == "%.0f N, at root  (characteristic)" % float(refs[index]["break_load_n"]) and not breaks.contains("kg"),
 		breaks))
 	# MUTATION: tie the footnote to the shared footer (hidden on the Lab dock) and the second half
 	# fails; drop the sentence and the first half does.

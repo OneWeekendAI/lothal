@@ -45,9 +45,18 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 
 
 ## The frame document these figures read: the design's own, else the fitted catalogue frame's.
+##
+## THE ARMS TAB IS THE EXCEPTION, and for a reason that cost two answers for one frame (747 Hz bare / 3.5 m/s here,
+## 407 Hz / 2.4 m/s on the catalogue page, for "the same 5 inch"). The shipped Blender drawing is a DIFFERENT drawing of
+## the frame from the catalogue's (an 86 mm arm 22 mm wide against the catalogue's 110 mm arm 12 mm wide at the root), and
+## an unedited design flies the CATALOGUE frame (`FittedFrame`: flown = weighed + edit, and no edit means weighed). The
+## warnings and the header numbers are computed from that flown frame, so while nothing has been drawn the arm figures
+## are read off it too, and the loaded mode, the bare mode and the crash speed describe one arm. Once the design is
+## edited the figures are the drawing's, and the panel's heading says so by naming the drawing.
 func document() -> AirframeDocument:
 	var doc := ds.session.frame_document()
-	if doc != null and ds.session.frame_editable():
+	if doc != null and ds.session.frame_editable() \
+			and not (kind == "arms" and ds.session.frame_edit(ds._catalog).is_empty()):
 		return doc
 	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
 	return AirframeDocument.from_catalog_frame(frame) if not frame.is_empty() else null

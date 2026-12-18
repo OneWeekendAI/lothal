@@ -36,7 +36,7 @@ const ROWS := [
 	{"key": "torque", "label": "Peak torque"},
 	{"key": "rate", "label": "Rate now"},
 	{"key": "arm", "label": "Arm (centre to motor)"},
-	{"key": "weight", "label": "All-up weight"},
+	{"key": "weight", "label": "All-up mass"},
 	{"key": "clearance", "label": "Prop clearance"},
 	{"key": "com", "label": "Centre of mass"},
 ]

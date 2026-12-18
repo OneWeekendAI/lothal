@@ -75,9 +75,36 @@ func show_item(row: Dictionary, numbers: Array) -> void:
 		(entry["box"] as Control).queue_free()
 		_warnings.remove_child(entry["box"])
 	_entries.clear()
-	for w in row.get("warnings", []):
+	for w in merged(row.get("warnings", [])):
 		_add_warning(w as BuildWarning)
 	_clear.visible = _entries.is_empty()
+
+
+## The list with the "motor out: cannot hold" lines folded into ONE that names the motors: a standard quad says it of
+## each of its four, and four identical rows with four identical "Why?" buttons say nothing the first does not. The
+## model still emits one per motor (the pin and the arm-count checks read them); only the page folds them.
+static func merged(warnings: Array) -> Array:
+	var out: Array = []
+	var names: Array[String] = []
+	var first: BuildWarning = null
+	var at := -1
+	for w in warnings:
+		var entry := w as BuildWarning
+		if entry != null and entry.id == &"motor_out_cannot_hold":
+			names.append(str(entry.values.get("name", "?")))
+			if first == null:
+				first = entry
+				at = out.size()
+				out.append(entry)
+		else:
+			out.append(w)
+	if names.size() > 1:
+		var joined := ", ".join(names.slice(0, names.size() - 1)) + " or " + names[names.size() - 1]
+		var one := BuildWarning.new(first.severity, first.id,
+			"With any one motor out (%s), the aircraft cannot hold level flight." % joined, first.values)
+		one.short = "any one motor out (%s): cannot hold" % ", ".join(names)
+		out[at] = one
+	return out
 
 
 func _number_tile(caption_text: String, value_text: String) -> Control:

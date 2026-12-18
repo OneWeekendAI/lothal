@@ -19,7 +19,7 @@ func _init(p_ds: DesignSpace) -> void:
 	ds = p_ds
 	name = "WeighSheetPanel"
 	var head := Label.new()
-	head.text = "Weigh sheet"
+	head.text = "Mass sheet"
 	add_child(head)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 160)
@@ -71,7 +71,8 @@ func refresh() -> void:
 		return
 	for l in WeighSheet.lines(build):
 		var name_label := Label.new()
-		name_label.text = str(l["name"])
+		# The source tag beside the grams already says "not sourced"; the name must not say it a second time.
+		name_label.text = str(l["name"]).trim_suffix(" (not sourced)")
 		name_label.tooltip_text = str(l["basis"])
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_grid.add_child(name_label)

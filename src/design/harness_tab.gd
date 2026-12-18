@@ -21,8 +21,16 @@ func _init(p_ds: DesignSpace) -> void:
 	add_child(column)
 	room = PowerWorkbench.new()
 	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room.size_flags_stretch_ratio = 3.0
+	# The room draws on its own rect and does not report a size: unclipped, its schematic and pages ran down
+	# over the Mass sheet beneath it (rows drawn on top of rows, the total hidden under the wiring).
+	room.clip_contents = true
 	column.add_child(room)
-	column.add_child(WeighSheetPanel.new(ds))
+	var sheet := WeighSheetPanel.new(ds)
+	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sheet.size_flags_stretch_ratio = 2.0
+	sheet.clip_contents = true
+	column.add_child(sheet)
 	room.document_changed.connect(_on_document_changed)
 	room.pack_offset_edited.connect(_on_offset)
 	room.new_part_requested.connect(func(category: String) -> void: ds.open_custom_part_form(category))

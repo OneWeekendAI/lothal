@@ -281,7 +281,16 @@ static func _format(template: String, v: Dictionary) -> String:
 		"{directional}":
 			return "roll and pitch differ %.2f : 1" % float(v.get("ratio", 1.0))
 		"{resonance}":
-			return "~%d Hz mode inside throttle range" % roundi(float(v.get("resonance_hz", 0.0)))
+			# Throttle runs from idle, not from hover: a crossing under hover is passed only on the way up, so say so,
+			# and when it is inside the flying band, show the band.
+			var cross := float(v.get("imbalance_crossing_throttle", 2.0))
+			var mode := roundi(float(v.get("resonance_hz", 0.0)))
+			if cross <= 1.0 and cross < float(v.get("hover_throttle", 0.0)):
+				return "~%d Hz mode, below %d Hz at hover" % [mode, roundi(float(v.get("hover_hz", 0.0)))]
+			if cross <= 1.0 and float(v.get("max_hz", 0.0)) > 0.0:
+				return "~%d Hz mode in %d–%d Hz rotation" % [mode, roundi(float(v.get("hover_hz", 0.0))), roundi(float(v.get("max_hz", 0.0)))]
+			return "~%d Hz mode: blade passage only" % mode if float(v.get("blade_crossing_throttle", 2.0)) <= 1.0 \
+				else "~%d Hz mode above the props' reach" % mode
 		"{mode_band}":
 			return "~%d Hz mode inside the motor band" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{mode_filter}":
