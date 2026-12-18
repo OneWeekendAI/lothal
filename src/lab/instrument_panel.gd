@@ -52,30 +52,33 @@ func _init(headlines: Array, rows: Array) -> void:
 		var box := VBoxContainer.new()
 		root.add_child(box)
 
-		var name_label := Label.new()
-		name_label.text = headline["label"]
-		DsUi.quiet(name_label, LothalTheme.FONT_SIZE_BODY)
+		# T3: label (SMALL, muted, sentence case) over the value; the value is never recoloured by its own meaning.
+		var name_label := Tpl.text(_sentence(String(headline["label"])), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 		box.add_child(name_label)
 
 		var value := Label.new()
 		value.text = "—"
-		DsUi.readout(value, LothalTheme.FONT_SIZE_HERO if headlines.size() == 1 else 26)
+		DsUi.readout(value, LothalTheme.FONT_SIZE_HERO if headlines.size() == 1 else LothalTheme.FONT_SIZE_TITLE)
 		# Exception: Dynamic headline color initialization
 		value.add_theme_color_override("font_color", headline.get("colour", VALUE_COLOUR))
 		box.add_child(value)
 		_headlines[headline["key"]] = value
 
-		var caption := Label.new()
-		caption.text = headline.get("caption", "")
+		var caption := Tpl.text(String(headline.get("caption", "")), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		caption.custom_minimum_size = Vector2(CAPTION_WIDTH, 0)
-		DsUi.quiet(caption, LothalTheme.FONT_SIZE_BODY)
 		box.add_child(caption)
+		if headlines.size() > 1:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_2)
+			box.add_child(gap)
 
-	root.add_child(HSeparator.new())
+	root.add_child(_spacer())
 
 	var grid := GridContainer.new()
 	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
+	grid.add_theme_constant_override("v_separation", LothalTheme.SPACE_2)
 	root.add_child(grid)
 
 	for row in rows:
@@ -92,20 +95,33 @@ func _init(headlines: Array, rows: Array) -> void:
 		grid.add_child(value)
 		_values[row["key"]] = value
 
-	root.add_child(HSeparator.new())
+	root.add_child(_spacer())
 
-	_note_top = _note(root, LIMIT_COLOUR)
-	_note_bottom = _note(root, MUTED_COLOUR)
+	_note_top = _note(root)
+	_note_bottom = _note(root)
 
 
-func _note(root: VBoxContainer, colour: Color) -> Label:
-	var label := Label.new()
+## T5: notes are muted prose at BODY, never in a warning colour.
+func _note(root: VBoxContainer) -> Label:
+	var label := Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(CAPTION_WIDTH, 0)
-	# Exception: Note role color override
-	label.add_theme_color_override("font_color", colour)
 	root.add_child(label)
 	return label
+
+
+static func _spacer() -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return gap
+
+
+## "PEAK ANGULAR ACCELERATION" -> "Peak angular acceleration"; short all-caps units (RPM, ESC) stay as they are.
+static func _sentence(text: String) -> String:
+	if text.length() <= 4 or text != text.to_upper():
+		return text
+	return text.substr(0, 1) + text.substr(1).to_lower()
 
 
 func set_headline(key: String, text: String) -> void:

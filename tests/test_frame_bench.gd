@@ -355,7 +355,17 @@ static func screen_tests() -> Array:
 	# nothing. So a 7" is run and the two series are required to separate — by a margin far larger
 	# than any sampling artefact could produce.
 	var screen := _screen(LONG_FRAME)
+	# T3 pending state: before a throw the headline figures are "—", never a real-looking 0, and no unit is spelt with ASCII exponents.
+	var before_text := screen.instruments.readout_text()
+	results.append(TestResult.new("before a throw the peak figures read '—', not 0",
+		before_text["alpha"] == "—" and before_text["time_to_rate"] == "—" and before_text["torque"] == "—",
+		"%s / %s / %s" % [before_text["alpha"], before_text["time_to_rate"], before_text["torque"]]))
 	_run_to_completion(screen)
+	var after_text := screen.instruments.readout_text()
+	results.append(TestResult.new("after a throw they carry numbers in the one unit spelling (rad/s², N·m, g·cm²)",
+		String(after_text["alpha"]).ends_with("rad/s²") and String(after_text["torque"]).ends_with("N·m")
+		and String(after_text["roll_inertia"]).ends_with("g·cm²"),
+		"%s / %s / %s" % [after_text["alpha"], after_text["torque"], after_text["roll_inertia"]]))
 	var reading := screen.readings()
 	var mine := screen.trace.lower_series()
 	var theirs := screen.trace.upper_series()

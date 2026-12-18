@@ -323,8 +323,10 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, MARKER_COLOUR)
 
 	if _xs.size() < 2:
-		draw_string(font, plot.position + Vector2(10.0, 22.0),
-			empty_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, AXIS_TEXT)
+		# Centred in the plot, where it cannot sit on the reference line's label or the top y label.
+		var hint_w := font.get_string_size(empty_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, Vector2(plot.position.x + maxf((plot.size.x - hint_w) * 0.5, 10.0), plot.position.y + plot.size.y * 0.62),
+			empty_hint, HORIZONTAL_ALIGNMENT_LEFT, plot.size.x - 20.0, 13, AXIS_TEXT)
 		return
 
 	# The band first, so both lines draw over it. One quad per sample pair rather than a single
