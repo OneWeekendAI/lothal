@@ -224,6 +224,16 @@ static func measure_net_flat(
 ## Half-open crossing rule so a line through a hole's vertex counts it once or not at all, and overlapping holes are merged.
 static func _hole_cut_width(holes: Array, centre: Vector2, along: Vector2, across: Vector2, lo: float, hi: float,
 		reach: Array = [], at_s: float = 0.0) -> float:
+	var total := 0.0
+	for sp in _hole_cut_spans(holes, centre, along, across, lo, hi, reach, at_s):
+		total += float(sp[1]) - float(sp[0])
+	return total
+
+
+## The stretches of the cutting line through `centre` that the holes take away, clipped to the outline's span [lo, hi] and merged
+## where holes overlap: `[[from, to], ...]` sorted by offset across the arm. `_hole_cut_width` is their total length.
+static func _hole_cut_spans(holes: Array, centre: Vector2, along: Vector2, across: Vector2, lo: float, hi: float,
+		reach: Array = [], at_s: float = 0.0) -> Array:
 	var spans: Array = []
 	for h in holes.size():
 		# A hole wholly on one side of the cut line (by more than rounding) has no crossing: skipped, the answer unchanged.
@@ -246,15 +256,67 @@ static func _hole_cut_width(holes: Array, centre: Vector2, along: Vector2, acros
 		for k in range(0, offsets.size() - 1, 2):
 			spans.append([float(offsets[k]), float(offsets[k + 1])])
 	spans.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	var total := 0.0
+	var out: Array = []
 	var edge := -INF
 	for sp in spans:
 		var from := maxf(maxf(float(sp[0]), lo), edge)
 		var to := minf(float(sp[1]), hi)
 		if to > from:
-			total += to - from
+			out.append([from, to])
 		edge = maxf(edge, float(sp[1]))
-	return total
+	return out
+
+
+## SIDEWAYS bending of the arm's NET section (what is left after slots, pockets and holes), at each of `stations_mm` (offsets from
+## the grip along the arm): the plate bends about an axis through the thickness, so its second moment is t * integral of y^2 dy over
+## the material that remains, taken about that material's own centroid. Returns `{i_m4, c_m}` (second moment and the distance from the
+## centroid to the farthest fibre, one per station), or empty arrays when a station cannot be measured. Vertical bending (thickness
+## cubed) is `ArmBeam`'s; this is the other axis, so a hole that barely touches the vertical figure can take most of this one.
+static func side_section_flat(
+	flat_outline: PackedFloat64Array, holes: Array,
+	root_x: float, root_y: float, tip_x: float, tip_y: float,
+	thickness_mm: float, stations_mm: PackedFloat64Array
+) -> Dictionary:
+	var out := {"i_m4": PackedFloat64Array(), "c_m": PackedFloat64Array()}
+	var length := Vector2(tip_x - root_x, tip_y - root_y).length()
+	if length <= 0.0:
+		return out
+	var origin := Vector2(root_x, root_y)
+	var along := Vector2(tip_x - root_x, tip_y - root_y) / length
+	var across := Vector2(-along.y, along.x)
+	var tolerance := tolerance_for(length)
+	var nudge := tolerance * 10.0
+	for s in stations_mm:
+		var probe := clampf(s, nudge, length - nudge)
+		var centre := origin + along * probe
+		var span := _span_at(flat_outline, centre.x, centre.y, along.x, along.y, across.x, across.y, tolerance)
+		if span.is_empty():
+			return {"i_m4": PackedFloat64Array(), "c_m": PackedFloat64Array()}
+		var cuts := _hole_cut_spans(holes, centre, along, across, float(span[0]), float(span[1]))
+		var pieces: Array = []
+		var from := float(span[0])
+		for cut in cuts:
+			if float(cut[0]) > from:
+				pieces.append([from, float(cut[0])])
+			from = maxf(from, float(cut[1]))
+		if float(span[1]) > from:
+			pieces.append([from, float(span[1])])
+		var area := 0.0
+		var first := 0.0
+		var second := 0.0
+		for pc in pieces:
+			var y1 := float(pc[0])
+			var y2 := float(pc[1])
+			area += y2 - y1
+			first += (y2 * y2 - y1 * y1) / 2.0
+			second += (y2 * y2 * y2 - y1 * y1 * y1) / 3.0
+		if area <= 0.0:
+			return {"i_m4": PackedFloat64Array(), "c_m": PackedFloat64Array()}
+		var mean := first / area
+		var reach_far := maxf(absf(float(pieces[0][0]) - mean), absf(float(pieces[pieces.size() - 1][1]) - mean))
+		out["i_m4"].append(thickness_mm * (second - area * mean * mean) * 1.0e-12)
+		out["c_m"].append(reach_far * 1.0e-3)
+	return out
 
 
 ## The same measurement for a caller holding points rather than flat doubles — a test fixture, or
