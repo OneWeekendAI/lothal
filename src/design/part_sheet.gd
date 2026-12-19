@@ -95,6 +95,13 @@ func tab_ids() -> Array:
 func show_tab(tab_id: String) -> bool:
 	if not tab_buttons.has(tab_id):
 		return false
+	# The Sheet reads the design (mass, arm, facts) when it is built, and nothing redraws it as the design changes: it is built
+	# again each time it is shown, so it never shows a figure the other tabs have moved on from.
+	if tab_id == "sheet" and _built.has(tab_id):
+		var stale: Control = _built[tab_id]
+		_built.erase(tab_id)
+		body.remove_child(stale)
+		stale.queue_free()
 	if not _built.has(tab_id):
 		var c := PartSheetTabs.build(category, tab_id, ds, self)
 		if c == null:

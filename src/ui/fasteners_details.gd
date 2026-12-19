@@ -36,6 +36,8 @@ const SPEC_ROWS := [
 
 ## The arm tube of the catalogue frame being shown, "30.0 × 1.5 mm" (outer diameter × wall), or "" for a plate arm.
 var tube_arm := ""
+## The mass the aircraft flies for this frame (the build's own), 0 when unknown: the share is quoted against it.
+var flown_mass_g := 0.0
 
 
 func _init() -> void:
@@ -98,6 +100,8 @@ func row_text(key: String) -> String:
 				return "—"
 			# The point of the row: this is usually more than a camera, and it is the part of a
 			# frame's mass nobody can see on a spec sheet.
+			if flown_mass_g > 0.0:
+				return "%.0f%% of the %.0f g frame" % [total / flown_mass_g * 100.0, flown_mass_g]
 			return "%.0f%% of the computed %.0f g" % [
 				total / _props.total_mass_g() * 100.0, _props.total_mass_g()]
 

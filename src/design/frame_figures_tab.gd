@@ -79,8 +79,16 @@ func _tube_arm_text() -> String:
 func refresh() -> void:
 	var doc := document()
 	var drawn := not ds.session.frame_edit(ds._catalog).is_empty()
+	var drawn_frame := not ds.session.frame_edit(ds._catalog).is_empty()
+	var flown_build := ds.session.build(ds._catalog)
+	var flown_g := float(flown_build.frame.get("mass_g", 0.0)) if flown_build != null else 0.0
 	for k in panels:
 		(panels[k] as AirframePanel).user_drawn = drawn
+		if panels[k] is StructureDetails:
+			(panels[k] as StructureDetails).flown_mass_g = flown_g
+			(panels[k] as StructureDetails).tube_arm_note = "" if drawn_frame else FittedFrame.tube_arm_text(ds._catalog.get_part(String(ds.session.selection.get("frame", ""))))
+		elif panels[k] is FastenersDetails:
+			(panels[k] as FastenersDetails).flown_mass_g = flown_g
 		if k == "straps":
 			var build := ds.session.build(ds._catalog)
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})

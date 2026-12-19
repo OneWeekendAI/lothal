@@ -1288,6 +1288,8 @@ func _load_model() -> void:
 		_capture_look(root)
 	_stage.add_child(model)
 	rebuild_picks()
+	# A design opened with a payload (a reopened project) draws it now; it used to appear only after the next edit.
+	refresh_payload_model()
 
 
 ## The fitted frame's id when ClassModel draws it (a custom layout, tube arms), "" when the class GLB does.
@@ -2283,7 +2285,13 @@ func click_card(category: String, part_id: String) -> Dictionary:
 		_clicked_battery = part_id
 		refresh_charge_chip()
 	if swap_slot == "" or not (PartSwap.SLOTS[swap_slot] as Array).has(category):
-		return {}
+		# Nothing (or another slot) is selected: the tile opens ITS slot, then does what a tile does there.
+		var slot := PartSwap.slot_of_category(category)
+		if slot == "" or drag_kind != "":
+			return {}
+		select(PartSwap.anchor_of_slot(slot))
+		if swap_slot != slot:
+			open_slot(slot)
 	return choose(category, part_id)
 
 

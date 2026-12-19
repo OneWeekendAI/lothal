@@ -474,7 +474,9 @@ func _add_row(cat: String, part: Dictionary, v: Dictionary, y: float = 0.0) -> v
 		b.gui_input.connect(func(e: InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 				card_menu_requested.emit(cat, id))
-	elif cat != "frame" and swap_cats.has(cat):
+	elif cat != "frame" and (swap_cats.has(cat) or PartSwap.slot_of_category(cat) != ""):
+		# Also with nothing selected: the tile then selects its own slot first (DesignSpace.click_card), as the frame tiles
+		# always worked without a selection. Wired only while a part was selected, the battery and motor tiles did nothing.
 		b.pressed.connect(func(): card_clicked.emit(cat, id))
 	if swap_cats.has(cat):
 		b.mouse_entered.connect(func(): card_hovered.emit(cat, id))

@@ -199,6 +199,26 @@ static func apply(frame: Dictionary, edit: Dictionary) -> Dictionary:
 	return out
 
 
+## What a tube-arm frame's arms are, from the frame's own arm model: "round tube 30 mm OD x 1.5 mm wall, 600 mm, 122 g each
+## and an 86 g joint on each". "" for a frame with no tube arm. The plan editor draws and weighs a frame as flat plates, so
+## for a tube frame its plate figures (arms 3377 g on the X8) are not the arms'; this is the arm's own figure.
+static func tube_arm_text(frame: Dictionary) -> String:
+	var model: Dictionary = frame.get("arm_model", {})
+	if not (ArmSection.is_set(model) and ArmSection.problems(model).is_empty()):
+		return ""
+	var first: Dictionary = ArmSection.segments_of(model)[0]["section"]
+	if String(first.get("kind", "")) == ArmSection.KIND_PLATE:
+		return ""
+	var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+	var text := "%s, %.0f mm" % [ArmSection.section_text(first), ArmSection.length_mm(model)]
+	if bool(mat["ok"]):
+		text += ", %.0f g each" % (ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0)
+	var joint_g := ArmJoint.mass_per_arm_kg(model) * 1000.0
+	if joint_g > 0.0:
+		text += " and %.0f g of joint on each" % joint_g
+	return text
+
+
 static func is_edited(frame: Dictionary) -> bool:
 	return frame.has("drawn_edit")
 

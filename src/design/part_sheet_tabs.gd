@@ -145,7 +145,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var tag := SourceTag.truth(SourceTag.SOURCED, part)
 	var table := FactTable.new()
 	if category == "frame" and not part.is_empty():
-		box.add_child(_frame_strip(part, tag))
+		box.add_child(_frame_strip(part, tag, ds))
 	if not part.is_empty():
 		var cat: Dictionary = part.get("catalog", {})
 		table.add_fact("Part", RowFacts.display_name(String(part.get("name", part_id))), "", "", "", true)
@@ -347,7 +347,7 @@ static func tube_figure(model: Dictionary) -> Dictionary:
 
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
 ## preset, so the arm figures are as good as that preset's inputs (an assumed arm width makes the section an estimate).
-static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
+static func _frame_strip(part: Dictionary, mass_tag: String, ds: DesignSpace = null) -> Control:
 	var doc := FittedFrame.arm_document(part)
 	var beam := ArmStrength.beam_of(doc, AirframePanel.materials())
 	var guessed := false
@@ -355,7 +355,17 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 		if bool((plate as Dictionary).get(AirframeDocument.PLATE_WIDTH_ASSUMED, false)):
 			guessed = true
 	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, part)
-	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
+	# The mass is the one that FLIES (the drone view's and the part card's): the catalogue figure with the design's edits on
+	# it. When an edit moved it, the catalogue's own figure is shown beside it under its own name.
+	var catalogue_g := float(part.get("mass_g", 0.0))
+	var flown_g := catalogue_g
+	if ds != null:
+		var flown_build := ds.session.build(ds._catalog)
+		if flown_build != null and String(flown_build.frame.get("part_id", "")) == String(part.get("part_id", "")):
+			flown_g = float(flown_build.frame.get("mass_g", catalogue_g))
+	var figures: Array = [{"label": "Mass", "value": "%.0f" % flown_g, "unit": "g", "tag": mass_tag}]
+	if absf(flown_g - catalogue_g) >= 0.5:
+		figures.append({"label": "Catalogue mass", "value": "%.0f" % catalogue_g, "unit": "g", "tag": mass_tag})
 	var model: Dictionary = part.get("arm_model", {})
 	var tube := tube_figure(model)
 	if not tube.is_empty():

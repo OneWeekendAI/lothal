@@ -520,6 +520,11 @@ func set_payload(p_payload: Dictionary, push_undo := true) -> bool:
 
 ## What this design is for (MissionGoals ids, in the table's order), `[]` for none. Goals order the warnings and steer the suggestions
 ## (MissionGoals); they change no physics.
+## The project's mission block as the session holds it (goals), a copy; `OpCtx.sync_back` writes it into the saved project.
+func mission_block() -> Dictionary:
+	return _project.mission.duplicate(true)
+
+
 func goals() -> Array:
 	return MissionGoals.normalise(_project.mission.get("goals", []))
 

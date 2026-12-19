@@ -44,6 +44,7 @@ var materials := FrameMaterials.load_default()
 
 var _summary: HBoxContainer
 var _values: Dictionary = {}
+var _captions: Dictionary = {}
 var _toggle: Button
 var _tabs: TabContainer
 ## The tabs scroll inside a short window, so opening Details never takes the canvas's height: it is the room's
@@ -56,6 +57,9 @@ var _stale := true
 ## Which document the Arms tab describes, given the one on the canvas. The design supplies it, so an UNEDITED fitted frame
 ## shows the arm the aircraft flies here as it does on the Arms page; unset, the tab reads the canvas.
 var arms_document := Callable()
+## canvas document -> the frame dictionary as the aircraft flies it (`FittedFrame.apply`), `{}` when the canvas is not the
+## fitted frame. Set by the Design Space's Shape tab; without it the drawer has only the drawing and says "Drawn mass".
+var flown_frame := Callable()
 var _document: AirframeDocument
 var _flies: Label
 ## The Making tab: the tolerance lines the cut sheet carries (`MakingTolerances.sheet_lines`), one label each.
@@ -74,10 +78,9 @@ func _init() -> void:
 	add_child(_summary)
 
 	for spec in [
-		# DRAWN mass, with what FLIES on the line under the row (`_flies`): the document is plates
-		# times density (108 g for the 5"), the aircraft flies the vendor's weighed figure (110 g)
-		# moved by your edits — two numbers that may honestly differ, so both are named on screen.
-		{"key": "mass", "label": "Drawn mass"},
+		# The mass that FLIES (the vendor's weighed figure moved by your edits: the number the drone view and the
+		# part card read), with the plates-times-density figure named on the line under the row (`_flies`).
+		{"key": "mass", "label": "Frame mass"},
 		{"key": "cg", "label": "CG offset"},
 		{"key": "roll", "label": "Roll inertia"},
 		{"key": "yaw", "label": "Yaw inertia"},
@@ -167,7 +170,15 @@ func show_document(document: AirframeDocument) -> void:
 	var props := AirframeProperties.compute(document, materials)
 	var cg_offset := Vector2(props.cg_m.x, props.cg_m.z).length() * 1000.0
 
-	_set_stat("mass", "%.0f g" % props.total_mass_g())
+	var flown: Dictionary = flown_frame.call(document) if flown_frame.is_valid() else {}
+	if flown.is_empty():
+		_set_stat("mass", "%.0f g" % props.total_mass_g())
+		_set_stat("flies", "")
+		_set_stat_label("mass", "Drawn mass")
+	else:
+		_set_stat("mass", "%.0f g" % float(flown["mass_g"]))
+		_set_stat_label("mass", "Frame mass")
+		show_flown(flown, props.total_mass_g())
 	# Millimetres off the axis rather than a coordinate triple: the question a builder is asking is
 	# "is it centred", and a number that is 0.0 when the answer is yes answers it at a glance.
 	_set_stat("cg", "centred" if cg_offset < 0.5 else "%.1f mm off" % cg_offset)
@@ -197,8 +208,15 @@ func cost_text() -> String:
 
 ## What the aircraft flies for this frame (`FittedFrame.flown_text`): the weighed mass, or the
 ## estimate with the designer's edit on it. A frame DICTIONARY, never a Build — the Build-free rule.
-func show_flown(frame: Dictionary) -> void:
-	_set_stat("flies", "Flies as %s" % FittedFrame.flown_text(frame))
+func show_flown(frame: Dictionary, drawn_g: float = -1.0) -> void:
+	var line := "Flies as %s" % FittedFrame.flown_text(frame)
+	var tube := FittedFrame.tube_arm_text(frame)
+	if tube != "":
+		# The plan below draws and weighs every arm as a flat plate; this frame's arms are tubes, so its plate figures are not theirs.
+		line += ". Its arms are %s; this plan draws them as flat plates, so its plate figures do not apply to them" % tube
+	elif drawn_g >= 0.0:
+		line += "; the plates as drawn weigh %.0f g" % drawn_g
+	_set_stat("flies", line)
 
 
 ## The fitted frame's published rows, for the Catalogue tab. `{}` dashes them.
@@ -316,6 +334,7 @@ func _stat(key: String, label_text: String) -> Control:
 	caption.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
 	caption.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	column.add_child(caption)
+	_captions[key] = caption
 	# T3 compact: the figure at SUBTITLE in the main ink. A warned figure is never recoloured; the Checks count is a link to the list.
 	var value := Label.new()
 	value.text = "—"
@@ -324,6 +343,11 @@ func _stat(key: String, label_text: String) -> Control:
 	column.add_child(value)
 	_values[key] = value
 	return column
+
+
+func _set_stat_label(key: String, text: String) -> void:
+	if _captions.has(key):
+		(_captions[key] as Label).text = text
 
 
 func _set_stat(key: String, text: String) -> void:

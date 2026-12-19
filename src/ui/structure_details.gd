@@ -23,7 +23,8 @@ extends AirframePanel
 const SPEC_ROWS := [
 	{"key": "stock", "label": "Plate · arm stock"},
 	{"key": "plates", "label": "Plates modelled"},
-	{"key": "computed_mass", "label": "Mass from geometry"},
+	{"key": "flown_mass", "label": "Frame mass (flies)"},
+	{"key": "computed_mass", "label": "Drawn plates, from geometry"},
 	{"key": "published_mass", "label": "Published by the vendor"},
 	{"key": "mass_gap", "label": "Difference"},
 	# ---- WHERE THE MASS IS (§3.3, §3.4) ----
@@ -38,6 +39,11 @@ const SPEC_ROWS := [
 
 ## The arm tube of the catalogue frame being shown, "30.0 × 1.5 mm" (outer diameter × wall), or "" for a plate arm.
 var tube_arm := ""
+## The mass the aircraft flies for this frame (the build's own), 0 when unknown. Set by the Design Space's tab.
+var flown_mass_g := 0.0
+## The fitted frame's own arm description when its arms are tubes (`FittedFrame.tube_arm_text`), "" for plate arms: the plate mass
+## the plan weighs is then not the arms' and the row says so.
+var tube_arm_note := ""
 
 
 func _init() -> void:
@@ -54,7 +60,7 @@ func default_tag(key: String) -> String:
 
 func groups() -> Array:
 	return [
-		{"title": "Plates and mass", "keys": ["stock", "plates", "computed_mass", "published_mass", "mass_gap", "heaviest"]},
+		{"title": "Plates and mass", "keys": ["stock", "plates", "flown_mass", "computed_mass", "published_mass", "mass_gap", "heaviest"]},
 		{"title": "Balance and inertia", "keys": ["cg", "roll_inertia", "pitch_inertia", "yaw_inertia", "agility"]},
 	]
 
@@ -122,7 +128,13 @@ func row_text(key: String) -> String:
 				parts.append("%d %s" % [int(roles[role]), role])
 			return ", ".join(parts)
 
+		"flown_mass":
+			return "%.0f g" % flown_mass_g if flown_mass_g > 0.0 else "—"
+
 		"computed_mass":
+			if tube_arm_note != "":
+				# The plates here are the plan editor's flat-plate stand-ins for tube arms; their weight is not the arms'.
+				return "— (not applicable: arms are %s)" % tube_arm_note
 			if _props == null or _props.total_mass_g() <= 0.0:
 				return "—"
 			return "%.0f g" % _props.total_mass_g()
@@ -136,6 +148,8 @@ func row_text(key: String) -> String:
 			return "%.0f g" % published
 
 		"mass_gap":
+			if tube_arm_note != "":
+				return "—"
 			var published := _document.published_mass_g if _document != null else 0.0
 			if _props == null or _props.total_mass_g() <= 0.0 or published <= 0.0:
 				return "—"

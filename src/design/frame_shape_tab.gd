@@ -44,6 +44,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.numbers.printing = ds.session.printing()
 	add_child(workbench)
 	workbench.numbers.arms_document = _arms_document
+	workbench.numbers.flown_frame = _flown_frame
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S
@@ -71,6 +72,19 @@ func _arms_document(canvas: AirframeDocument) -> AirframeDocument:
 	if not seam_live or canvas == null or frame.is_empty() or canvas.id != str(frame.get("part_id", "")):
 		return canvas
 	return FittedFrame.arm_document(frame) if ds.session.frame_edit_of(frame, canvas).is_empty() else canvas
+
+
+## The fitted frame as it flies with the canvas's edits on it (the number the drone view and the part card read). `{}` while
+## the canvas is not the fitted frame (a layout, New or Open: that frame does not fly).
+func _flown_frame(canvas: AirframeDocument) -> Dictionary:
+	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+	if not seam_live or canvas == null or frame.is_empty() or canvas.id != str(frame.get("part_id", "")):
+		# A frame the sim cannot take edits on (the X8's eight motors) is drawn as a COPY of the fitted one; it flies as
+		# catalogued whatever the copy shows. That is the fitted frame's own figure to quote, but only where the plan's plate
+		# figures do not stand for it (tube arms): everywhere else the drawer keeps reading the drawing.
+		var is_copy := canvas != null and canvas.name.begins_with(str(frame.get("name", "")))
+		return frame if (is_copy and not seam_live and FittedFrame.tube_arm_text(frame) != "") else {}
+	return FittedFrame.apply(frame, ds.session.frame_edit_of(frame, canvas))
 
 
 func _status(text: String) -> void:
