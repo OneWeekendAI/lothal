@@ -272,6 +272,13 @@ static func _one_geometry() -> Array:
 	out.append(TestResult.new("one geometry: the Arms tab shows the same free length and breaking load as the beam",
 		panel.row_text("free_length").begins_with("75 mm") and panel.row_text("break_load").begins_with("%.0f N" % float(cap["break_load_n"])),
 		"%s | %s" % [panel.row_text("free_length"), panel.row_text("break_load")]))
+	# The tab measures the beam once per render (every row asks for it; a slotted drawn arm is ~100 stations, 160 ms a tick before),
+	# and measures again when it is handed another document.
+	var first := panel.arm_beam()
+	var same := panel.arm_beam() == first
+	panel.render(AirframeDocument.from_dictionary(doc.to_dictionary()))
+	out.append(TestResult.new("one geometry: the Arms tab measures its beam once per render, and again for a new document",
+		first != null and same and panel.arm_beam() != first, "same within a render %s" % same))
 	panel.free()
 	return out
 

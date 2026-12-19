@@ -57,6 +57,8 @@ var _pg_right: VBoxContainer
 var _pg_wide := false
 ## True when the document shown is the design's own drawing, whose geometry the user chose, not a catalogue preset's guess.
 var user_drawn := false
+var _beam_memo: ArmBeam = null
+var _beam_memo_valid := false
 static var _catalog_shared: PartsCatalog
 
 
@@ -224,6 +226,7 @@ func _make_warning_list() -> WarningList:
 ## falls through to its own missing-data path rather than the panel inventing a frame to show.
 func render(document: AirframeDocument) -> void:
 	_document = document
+	_beam_memo_valid = false
 	_props = null
 	if document != null:
 		_props = AirframeProperties.compute(document, materials())
@@ -296,7 +299,12 @@ func arm_plates() -> Array:
 func arm_beam() -> ArmBeam:
 	# ONE definition of "the first arm, as a beam": ArmStrength.beam_of, which the strength rating's
 	# reference table also measures every catalog frame through (airframe gaps G4).
-	return ArmStrength.beam_of(_document, materials())
+	# Measured once per render: a drawn arm with slots is a hundred stations and every row of the tab asks for it, which made each
+	# slider tick cost 160 ms before this.
+	if not _beam_memo_valid:
+		_beam_memo = ArmStrength.beam_of(_document, materials())
+		_beam_memo_valid = true
+	return _beam_memo
 
 
 ## Why a frame has no analysable arm, in the builder's terms.
