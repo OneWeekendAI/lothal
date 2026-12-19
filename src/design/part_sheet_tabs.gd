@@ -300,6 +300,20 @@ static func _lay_out(w: ScrollContainer) -> void:
 	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
 
 
+## The tube a frame's arm record names at the root: {label, value} ("Arm tube, outer diameter × wall", "30.0 × 1.5"), or {} when
+## the record holds no tube (a plate arm, or no arm record at all).
+static func tube_figure(model: Dictionary) -> Dictionary:
+	if not ArmSection.is_set(model) or not ArmSection.problems(model).is_empty():
+		return {}
+	var sec: Dictionary = ArmSection.segments_of(model)[0]["section"]
+	match String(sec.get("kind", "")):
+		ArmSection.KIND_ROUND:
+			return {"label": "Arm tube, outer diameter × wall", "value": "%.1f × %.1f" % [float(sec["od_mm"]), float(sec["wall_mm"])]}
+		ArmSection.KIND_RECT:
+			return {"label": "Arm tube, width × height × wall", "value": "%.1f × %.1f × %.1f" % [float(sec["width_mm"]), float(sec["height_mm"]), float(sec["wall_mm"])]}
+	return {}
+
+
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
 ## preset, so the arm figures are as good as that preset's inputs (an assumed arm width makes the section an estimate).
 static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
@@ -311,7 +325,14 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 			guessed = true
 	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, part)
 	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
-	if beam != null:
+	var model: Dictionary = part.get("arm_model", {})
+	var tube := tube_figure(model)
+	if not tube.is_empty():
+		# A tube-arm frame's arms are tubes: show the tube from the frame's record, not the flat bar its generated plates make.
+		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", ArmSection.length_mm(model))), "unit": "mm", "tag": arm_tag})
+		var tier_tag := SourceTag.ESTIMATE if ArmSection.owner_tier(model) == "estimated" else SourceTag.SOURCED
+		figures.append({"label": tube["label"], "value": tube["value"], "unit": "mm", "tag": SourceTag.truth(tier_tag)})
+	elif beam != null:
 		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", beam.length_m * 1000.0)), "unit": "mm", "tag": arm_tag})
 		figures.append({"label": "Arm section at the hold", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
 			"unit": "mm", "tag": SourceTag.truth(SourceTag.DERIVED, {}, [arm_tag, SourceTag.ESTIMATE if guessed else SourceTag.DERIVED])})

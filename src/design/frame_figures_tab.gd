@@ -69,6 +69,13 @@ func document() -> AirframeDocument:
 	return FittedFrame.arm_document(frame) if kind == "arms" else AirframeDocument.from_catalog_frame(frame)
 
 
+## "30.0 × 1.5 mm" when the selected catalogue frame's arms are round tubes, else "".
+func _tube_arm_text() -> String:
+	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+	var t := PartSheetTabs.tube_figure(frame.get("arm_model", {}))
+	return "" if t.is_empty() else "%s mm" % t["value"]
+
+
 func refresh() -> void:
 	var doc := document()
 	var drawn := not ds.session.frame_edit(ds._catalog).is_empty()
@@ -78,6 +85,11 @@ func refresh() -> void:
 			var build := ds.session.build(ds._catalog)
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})
 		else:
+			var tube := "" if drawn else _tube_arm_text()
+			if panels[k] is StructureDetails:
+				(panels[k] as StructureDetails).tube_arm = tube
+			elif panels[k] is FastenersDetails:
+				(panels[k] as FastenersDetails).tube_arm = tube
 			panels[k].render(doc)
 			if k == "arms":
 				var fitted: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))

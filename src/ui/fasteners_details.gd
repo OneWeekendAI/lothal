@@ -34,6 +34,10 @@ const SPEC_ROWS := [
 ]
 
 
+## The arm tube of the catalogue frame being shown, "30.0 × 1.5 mm" (outer diameter × wall), or "" for a plate arm.
+var tube_arm := ""
+
+
 func _init() -> void:
 	super(SPEC_ROWS)
 
@@ -123,6 +127,8 @@ func row_text(key: String) -> String:
 			return "%.1f mm" % top_z
 
 		"engagement":
+			if tube_arm != "":
+				return "— (tube arm, %s: the motor joint is not modelled)" % tube_arm
 			var arm_t := _arm_thickness_mm()
 			if screws.is_empty() or arm_t <= 0.0:
 				return "— (no bolted joint modelled)"
@@ -139,6 +145,8 @@ func row_text(key: String) -> String:
 				engagement, arm_t, engagement / thread_d if thread_d > 0.0 else 0.0, state]
 
 		"checks":
+			if tube_arm != "":
+				return "— (tube arm: the motor joint is not modelled)"
 			if screws.is_empty():
 				return "— (no bolted joint modelled)"
 			# The three checks of §5.3, run over the joint the preset generates. Reported as a

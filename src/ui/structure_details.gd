@@ -36,6 +36,10 @@ const SPEC_ROWS := [
 ]
 
 
+## The arm tube of the catalogue frame being shown, "30.0 × 1.5 mm" (outer diameter × wall), or "" for a plate arm.
+var tube_arm := ""
+
+
 func _init() -> void:
 	super(SPEC_ROWS)
 
@@ -71,6 +75,10 @@ func fact(key: String) -> Dictionary:
 func row_text(key: String) -> String:
 	match key:
 		"stock":
+			if tube_arm != "" and _document != null and not _document.plates.is_empty():
+				# A tube-arm frame's arms are tubes: the plates' stock is real, the "arm stock" of its generated plates is not.
+				var plate_stock := _thicknesses(false)
+				return "%s plate · %s tube arm" % [_thickness_list(plate_stock) if not plate_stock.is_empty() else "—", tube_arm]
 			# The two thicknesses are shown SEPARATELY and never averaged into one number. A real
 			# arm is thicker stock than the centre plates, and collapsing them was exactly the
 			# assumption that put the computed resonance a factor of 6.7 off (§9a).
