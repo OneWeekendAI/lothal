@@ -255,6 +255,15 @@ static func _test_duplicate_is_a_different_drone() -> Array:
 	source.add_version("before the swap")
 
 	var copy := ProjectLibrary.duplicate_of(source)
+	var full := Project.create("Full")
+	full.harness = {"probe": 1.0}
+	full.payload = {"probe": 2.0}
+	full.config = {"probe": 3.0}
+	full.mission = {"probe": 4.0}
+	var full_copy := ProjectLibrary.duplicate_of(full)
+	results.append(TestResult.new("a duplicate carries every decision (harness, payload, config, goals)",
+		full_copy != null and full_copy.to_dict()["decisions"] == full.to_dict()["decisions"]
+			and full_copy.project_id != full.project_id, ""))
 	results.append(TestResult.new(
 		"a duplicate carries the decisions and takes a new identity",
 		copy.project_id != source.project_id
