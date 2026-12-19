@@ -588,5 +588,5 @@ static func times_words(times: float, strength_known: bool) -> String:
 	if is_inf(times):
 		return "no push, so nothing to hold"
 	if times >= 1.0:
-		return "holds %.1f times over: it would take %.1f times this push to break it" % [times, times]
+		return "holds %.1f times over (the arm breaks at a push %.1f times bigger)" % [times, times]
 	return "breaks: this push is %.1f times what the arm can take" % (1.0 / times)
