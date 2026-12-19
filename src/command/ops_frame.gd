@@ -66,7 +66,7 @@ static func register() -> void:
 		"args": {"plate": _a("integer", "arm plate index", true), "scale": _a("number", "width multiple of the drawn arm", true)},
 		"apply": OpsFrame._arm_width, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "scale": 1.1}}})
 	Ops.register({"name": "adopt_frame_document", "area": "frame", "kind": "project", "target": "project", "syncs": true,
-		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan room does this as you draw). Refused if the frame is not the fitted one.",
+		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan editor does this as you draw). Refused if the frame is not the fitted one.",
 		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)")},
 		"apply": OpsFrame._adopt, "parity": {"fixture": "five", "args": {"frame": "$FRAME_DOC_MOVED"}}})
 
@@ -172,10 +172,10 @@ static func register() -> void:
 	_edit_def("frame_rotate_plate", "Rotate a drawn plate about its centre by degrees (relative).",
 		{"plate": _a("integer", "plate index", true), "degrees": _a("number", "degrees, relative", true)},
 		OpsFrame._plate_rotate, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "degrees": 15.0})
-	_edit_def("frame_move_plate", "Move a whole drawn plate by a plan offset, mm (the plan room's plate drag; holes, hardware and arm points go with it).",
+	_edit_def("frame_move_plate", "Move a whole drawn plate by a plan offset, mm (the Shape tab's plate drag; holes, hardware and arm points go with it).",
 		{"plate": _a("integer", "plate index", true), "dx_mm": _a("number", "plan x offset, mm", true), "dy_mm": _a("number", "plan y offset, mm", true)},
 		OpsFrame._plate_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "dx_mm": 3.0, "dy_mm": -2.0})
-	_edit_def("frame_move_vertex", "Move one outline vertex of a drawn plate to a plan position, mm (the plan room's vertex drag). Set symmetric true to move the same vertex of every other arm, rotated about the origin.",
+	_edit_def("frame_move_vertex", "Move one outline vertex of a drawn plate to a plan position, mm (the Shape tab's vertex drag). Set symmetric true to move the same vertex of every other arm, rotated about the origin.",
 		{"plate": _a("integer", "plate index", true), "vertex": _a("integer", "vertex index (get_library_frame outline)", true),
 			"x_mm": _a("number", "plan x, mm", true), "y_mm": _a("number", "plan y, mm", true), "symmetric": _a("boolean", "also move the matching vertex on the other arms (arm plates only)")},
 		OpsFrame._vertex_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "vertex": 1, "x_mm": 22.0, "y_mm": -3.0})

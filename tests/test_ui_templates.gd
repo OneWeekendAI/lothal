@@ -238,6 +238,7 @@ static func run() -> Array:
 	sheet_tab.free()
 	page_ds.free()
 
+	out.append_array(_names_of_tabs_and_rooms())
 	out.append(TestResult.new(THE_END, true, ""))
 	return out
 
@@ -264,4 +265,63 @@ static func _rendered_texts(node: Node) -> Array[String]:
 		found.append((node as Control).tooltip_text)
 	for c in node.get_children():
 		found.append_array(_rendered_texts(c))
+	return found
+
+
+## A person is only ever told to go to a tab or room that exists. The Part sheets' tabs, the prop designer's tabs and the Field
+## room are the real ones; "Motors tab" is Betaflight Configurator's, and only when the sentence says so. The scan reads every
+## string literal under src/ (a comment may name an old room freely) and counts the files it read.
+static func _names_of_tabs_and_rooms() -> Array:
+	var out: Array = []
+	var tabs := {}
+	for cat in PartSheetTabs.TABS:
+		for t in PartSheetTabs.TABS[cat]:
+			tabs[String(t["label"])] = true
+	for label in PropDesigner.TAB_LABELS:
+		tabs[String(label)] = true
+	var rooms := {"Field": true}
+	var rx := RegEx.new()
+	rx.compile("\\b(?:[Tt]he |[Oo]n |[Ii]n |[Oo]pen )?((?:[A-Z][A-Za-z]+)(?: it)?) (tab|room)\\b")
+	var lit := RegEx.new()
+	lit.compile("\"(?:[^\"\\\\]|\\\\.)*\"")
+	var wrong: Array[String] = []
+	var files := _gd_files("res://src")
+	var read := 0
+	for path in files:
+		var text := FileAccess.get_file_as_string(path)
+		if text == "":
+			continue
+		read += 1
+		var n := 0
+		for line in text.split("\n"):
+			n += 1
+			if line.strip_edges().begins_with("#"):
+				continue
+			for m in lit.search_all(line):
+				var s := m.get_string()
+				for h in rx.search_all(s):
+					var name := h.get_string(1)
+					var kind := h.get_string(2)
+					var ok := tabs.has(name) if kind == "tab" else rooms.has(name)
+					if name == "Motors" and s.contains("Configurator"):
+						ok = true
+					if name == "One":  # "One room's figures": the agent API's own word for a reader, not a screen
+						ok = true
+					if not ok:
+						wrong.append("%s:%d: \"%s %s\"" % [path.trim_prefix("res://"), n, name, kind])
+	out.append(TestResult.new("no string under src/ sends a person to a tab or room that does not exist (%d files read)" % read,
+		wrong.is_empty() and read == files.size() and read > 200, "\n".join(wrong.slice(0, 30))))
+	return out
+
+
+static func _gd_files(dir_path: String) -> Array[String]:
+	var found: Array[String] = []
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return found
+	for sub in dir.get_directories():
+		found.append_array(_gd_files(dir_path + "/" + sub))
+	for f in dir.get_files():
+		if f.ends_with(".gd"):
+			found.append(dir_path + "/" + f)
 	return found

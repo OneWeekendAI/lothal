@@ -93,7 +93,7 @@ static func _provenance(prop: Dictionary) -> BuildWarning:
 static func _unreadable_blade(prop: Dictionary) -> BuildWarning:
 	var specs: Dictionary = prop.get("specs", {})
 	return BuildWarning.characteristic(&"unreadable_blade",
-		"The %s carries an authored blade that could not be read, so every thrust and hover figure on this build comes from a planform GENERATED from its %.1f\" diameter, %.1f\" pitch and %d blades — not from the shape that was drawn. Open it in the Propulsion room and publish it again to replace the assumption with the real planform." % [
+		"The %s carries an authored blade that could not be read, so every thrust and hover figure on this build comes from a planform GENERATED from its %.1f\" diameter, %.1f\" pitch and %d blades — not from the shape that was drawn. Open it on the propeller sheet's Blade tab and publish it again to replace the assumption with the real planform." % [
 			prop.get("name", prop.get("part_id", "?")),
 			float(specs.get("diameter_inches", 0.0)), float(specs.get("pitch_inches", 0.0)),
 			int(specs.get("blades", 0))],

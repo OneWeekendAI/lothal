@@ -236,7 +236,7 @@ func show_catalogue(frame: Dictionary) -> void:
 	catalogue_page.add_child(_catalogue_box)
 	if frame.is_empty():
 		var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
-		doc.add_paragraph("Nothing here yet: this frame is not from the catalogue, so there is no vendor sheet to show. The computed figures are on the Structure tab.")
+		doc.add_paragraph("Nothing here yet: this frame is not from the catalogue, so there is no vendor sheet to show. The computed figures are on the Numbers tab.")
 		_catalogue_box.add_child(doc)
 		return
 	var table := FactTable.new()

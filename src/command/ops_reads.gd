@@ -68,7 +68,7 @@ static func register() -> void:
 		"description": "Every warning of the design (the build's plus the print divergence), grouped by the room that owns it.",
 		"args": {}, "apply": OpsReads._warnings_op, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "get_print_divergence", "area": "reads", "kind": "read", "target": "project",
-		"description": "What differs between each printed part's record and what the build now generates (differs / gone / missing_file), as the Printed tab's findings.",
+		"description": "What differs between each printed part's record and what the build now generates (differs / gone / missing_file), as the Print tab's findings.",
 		"args": {}, "apply": OpsReads._divergence_op, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "get_flight_log", "area": "reads", "kind": "read", "target": "none",
 		"description": "A recorded flight in the Studio: its row, the file's header, and the analysis the report pane shows (gap, D cost, harmonics, admissibility).",
