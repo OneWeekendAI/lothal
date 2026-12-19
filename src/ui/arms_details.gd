@@ -556,7 +556,7 @@ func _fact_parts(key: String) -> Dictionary:
 			return _f("%.0f" % (beam.arm_mass_kg() * 1000.0), "g", geometry_tag())
 		"arms_mass":
 			# Counted off the document rather than assumed to be four: a tricopter and a hex are both drawable here.
-			return _f("%.0f" % (beam.arm_mass_kg() * float(arm_count()) * 1000.0), "g", geometry_tag())
+			return _f("%.0f" % (_all_arms_mass_kg(beam) * 1000.0), "g", geometry_tag())
 		"k_tip":
 			# Divide a thrust by this to get droop. That division is left to whoever has a thrust.
 			return _f("%.0f" % beam.k_tip_n_per_m(), "N/m", _stiffness_tag(true), _width_note())
@@ -667,6 +667,20 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 			# The tube rows carry their own tier wording inside the sentence, so they are lines of their own, untagged.
 			_tube_values[String(row[0])] = _tube_table.add_fact(String(row[0]), String(row[1]), "", "", "", true)
 	_rebuild_facts()
+
+
+## Every arm's own mass, summed: an arm narrowed at its root is lighter than the others, and "the weakest arm times four"
+## counted all four as the thin one (32 g where 38 is right). Arms of one shape are measured once and share a beam, so this
+## adds each measured arm's beam. An arm that could not be measured (and any the fitted frame's count states beyond the
+## drawing) is taken at the mean of the measured ones, because there is nothing better to say of it.
+func _all_arms_mass_kg(fallback: ArmBeam) -> float:
+	var measured: Array = arm_set()["arms"]
+	if measured.is_empty():
+		return fallback.arm_mass_kg() * float(arm_count())
+	var total := 0.0
+	for arm in measured:
+		total += (arm["beam"] as ArmBeam).arm_mass_kg()
+	return total + total / float(measured.size()) * float(maxi(arm_count() - measured.size(), 0))
 
 
 ## How many arms: the fitted frame's own count when it states one, else the document's.

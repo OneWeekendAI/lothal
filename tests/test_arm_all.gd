@@ -26,6 +26,7 @@ static func run() -> Array:
 	sections["shared"] = _shared()
 	sections["page"] = _page()
 	sections["n3"] = _n3()
+	sections["mass"] = _all_arms_mass()
 	sections["n6"] = _n6()
 	var out: Array = []
 	for name in sections:
@@ -42,7 +43,7 @@ static func _materials() -> FrameMaterials:
 
 ## A slot across the arm of `index` at the given side (+1 or -1 shifts it across the arm's axis by that many mm); -1 index: none.
 ## A drawn quad X, four 10 x 4 mm arms; `neck_arm` narrows that arm's middle instead of cutting it.
-static func _doc(slot_arm: int, side: float = 0.0, neck_arm: int = -1) -> AirframeDocument:
+static func _doc(slot_arm: int, side: float = 0.0, neck_arm: int = -1, widths: Array = []) -> AirframeDocument:
 	var document := AirframeDocument.new()
 	document.id = "test_arm_all"
 	document.name = "Drawn"
@@ -54,7 +55,7 @@ static func _doc(slot_arm: int, side: float = 0.0, neck_arm: int = -1) -> Airfra
 		var angle := deg_to_rad(45.0 + 90.0 * float(index))
 		var along := Vector2(cos(angle), sin(angle))
 		var across := Vector2(-along.y, along.x)
-		var half := WIDTH * 0.5
+		var half := (float(widths[index]) if not widths.is_empty() else WIDTH) * 0.5
 		var outline := PackedVector2Array([-across * half, along * ARM_MM - across * half,
 			along * ARM_MM + across * half, across * half])
 		if index == neck_arm:
@@ -244,3 +245,29 @@ static func _n6() -> Array:
 		slot_note.contains("a slot or hole leaves 6.0 of 10.0 mm") and not neck_note.contains("slot or hole"),
 		"slot: '%s' neck: '%s'" % [slot_note, neck_note]))
 	return out
+
+
+## Screen test P5: "Mass, all 4 arms" took the weakest arm and multiplied it by the count, so one arm narrowed at the root
+## made all four count as thin (32 g shown, about 38 right). Each arm's own mass is summed. The expected total is built from
+## two docs whose four arms are all alike (every arm 10 mm wide, every arm 3 mm wide), so it does not use the sum under test.
+static func _all_arms_mass() -> Array:
+	var wide := ArmsDetails.new()
+	wide.render(_doc(-1))
+	var m_wide := wide.arm_beam().arm_mass_kg()
+	wide.free()
+	var thin := ArmsDetails.new()
+	thin.render(_doc(-1, 0.0, -1, [3.0, 3.0, 3.0, 3.0]))
+	var m_thin := thin.arm_beam().arm_mass_kg()
+	thin.free()
+	var mixed := ArmsDetails.new()
+	mixed.render(_doc(-1, 0.0, -1, [WIDTH, 3.0, WIDTH, WIDTH]))
+	var shown := str(mixed.fact("arms_mass")["value"])
+	var one := str(mixed.fact("arm_mass")["value"])
+	var exact := mixed._all_arms_mass_kg(mixed.arm_beam()) * 1000.0
+	mixed.free()
+	var want := (3.0 * m_wide + m_thin) * 1000.0
+	return [
+		TestResult.new("arm all: Mass, all arms sums each arm's own mass (one narrow arm, three wide)",
+			absf(exact - want) < 1.0e-6 * want and shown == "%.0f" % want and exact > 4.0 * m_thin * 1000.0 + 1.0,
+			"shown %s g, exact %.4f, expected %.4f, if all four were the thin one %.4f; 'one arm' row %s" % [shown, exact, want, 4.0 * m_thin * 1000.0, one]),
+	]
