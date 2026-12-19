@@ -23,6 +23,27 @@ func _init(p_material_id: String = "", materials: FrameMaterials = null) -> void
 	_build(materials)
 
 
+## What a figure from a different product wears beside its tag; the footnote names the product.
+const OTHER_PRODUCT := "other product"
+
+
+## The footnote of one row: for one record, its tier words, conditions and standard; for several, each product with its own
+## value, and the sentence that the app reads the lowest.
+static func _footnote(rec: Dictionary) -> String:
+	var recs: Array = rec["records"]
+	if recs.size() == 1:
+		var r: Dictionary = recs[0]
+		var words: String = str(TIER_WORDS[str(r["tier"])])
+		if str(r["tier"]) != "published":
+			words = "Measured on a different product, not this one: %s." % str(r["product"])
+		return ("%s %s Standard: %s. %s" % [words, str(r["conditions"]), str(r["standard"]), str(r.get("note", ""))]).strip_edges()
+	var lines: Array[String] = ["%d different products give %s; the app uses the lowest, %s." % [recs.size(), value_text(rec), _num(float(rec["value"]))]]
+	for r in recs:
+		var one: Dictionary = r
+		lines.append("%s: %s %s, %s. %s" % [str(one["product"]), value_text(one), str(UNIT_WORDS.get(str(one["unit"]), str(one["unit"]))), str(one["standard"]), str(one["conditions"])])
+	return " ".join(lines)
+
+
 ## "848 to 1080" for a printed range, "66" for a single value.
 static func value_text(rec: Dictionary) -> String:
 	var lo := float(rec["value"])
@@ -70,13 +91,20 @@ func _build(materials: FrameMaterials) -> void:
 			continue
 		for d in dirs:
 			var rec := materials.strength(material_id, prop, str(d))
-			var note := "%s %s Standard: %s. %s" % [TIER_WORDS[str(rec["tier"])], str(rec["conditions"]), str(rec["standard"]), str(rec.get("note", ""))]
+			var recs: Array = rec["records"]
+			# A figure is "sourced" only where every record for it was measured on this very product. A published value for a
+			# similar product is an estimate, said in words beside the tag, with the product named in the footnote.
+			var other := false
+			for r in recs:
+				if str((r as Dictionary)["tier"]) != "published":
+					other = true
 			var unit := str(rec["unit"])
 			table.add_fact(str(p["label"]) + str(DIRECTION_WORDS.get(str(d), "")), value_text(rec), str(UNIT_WORDS.get(unit, unit)),
-				SourceTag.SOURCED, Tpl.user_text(note.strip_edges()))
-			if not urls.has(str(rec["source_url"])):
-				urls.append(str(rec["source_url"]))
-				sources.append(Tpl.user_text(str(rec["source"])))
+				SourceTag.ESTIMATE if other else SourceTag.SOURCED, Tpl.user_text(_footnote(rec)), false, OTHER_PRODUCT if other else "")
+			for r in recs:
+				if not urls.has(str((r as Dictionary)["source_url"])):
+					urls.append(str((r as Dictionary)["source_url"]))
+					sources.append(Tpl.user_text(str((r as Dictionary)["source"])))
 	table.add_fact("Layers splitting", "not predicted", "", SourceTag.ABSENT)
 	var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
 	doc.name = "MaterialNotes"

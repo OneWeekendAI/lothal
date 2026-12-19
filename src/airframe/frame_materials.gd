@@ -199,22 +199,39 @@ const DIRECTIONS := ["any", "0/90", "45"]
 const RECORD_TIERS := ["published", "handbook"]
 
 
-## The record for `property` at `direction`, as {value, value_high, unit, tier, source, source_url, standard,
-## conditions, note, reason}. `value` is NAN and `reason` is "not sourced" when the material has no such record.
-## Directions never fall back: asking for 45 degrees gets only a 45 degree record, never the 0/90 or "any" one.
+## The answer for `property` at `direction`, as {value, value_high, unit, tier, source, source_url, standard, conditions, note,
+## product, reason, count, records}. Where several datasheets (several records) cover the property, none is averaged and none is
+## picked for looking best: `value` is the LOWEST of them (and the record fields describe that lowest one), `value_high` the
+## highest, `count` how many records, `records` every one. A record may itself print a range (value_high). `value` is NAN and
+## `reason` is "not sourced" when the material has no such record. Directions never fall back: asking for 45 degrees gets only
+## a 45 degree record, never the 0/90 or "any" one.
 func strength(material_id: String, property: String, direction := "any") -> Dictionary:
+	var matches: Array = []
 	for rec in get_material(material_id).get("strengths", []):
 		if str(rec.get("property", "")) == property and str(rec.get("direction", "any")) == direction:
-			var out: Dictionary = (rec as Dictionary).duplicate()
-			out["value"] = float(rec["value"])
-			out["value_high"] = float(rec.get("value_high", rec["value"]))
-			out["reason"] = ""
-			return out
-	return {"value": NAN, "value_high": NAN, "unit": "", "tier": "", "source": "", "source_url": "",
-		"standard": "", "conditions": "", "note": "", "reason": NOT_SOURCED_REASON, "property": property, "direction": direction}
+			var one: Dictionary = (rec as Dictionary).duplicate()
+			one["value"] = float(rec["value"])
+			one["value_high"] = float(rec.get("value_high", rec["value"]))
+			matches.append(one)
+	if matches.is_empty():
+		return {"value": NAN, "value_high": NAN, "unit": "", "tier": "", "source": "", "source_url": "", "product": "",
+			"standard": "", "conditions": "", "note": "", "reason": NOT_SOURCED_REASON, "property": property, "direction": direction,
+			"count": 0, "records": []}
+	var lowest: Dictionary = matches[0]
+	var high := -INF
+	for one in matches:
+		if float(one["value"]) < float(lowest["value"]):
+			lowest = one
+		high = maxf(high, float(one["value_high"]))
+	var out: Dictionary = lowest.duplicate()
+	out["value_high"] = high
+	out["reason"] = ""
+	out["count"] = matches.size()
+	out["records"] = matches
+	return out
 
 
-## Just the number (the low end where the source printed a range), NAN when not sourced.
+## Just the number: the LOWEST value across every record for the property (and the low end of a printed range), NAN when not sourced.
 func strength_value(material_id: String, property: String, direction := "any") -> float:
 	return float(strength(material_id, property, direction)["value"])
 
@@ -247,7 +264,7 @@ func directions_of(material_id: String, property: String) -> Array:
 
 ## Why a record is refused at load: URL, standard, conditions, tier and source are all required.
 static func record_problem(rec: Dictionary) -> String:
-	for key in ["property", "value", "unit", "source", "standard", "conditions"]:
+	for key in ["property", "value", "unit", "source", "product", "standard", "conditions"]:
 		if not rec.has(key) or str(rec[key]).strip_edges().is_empty():
 			return "no %s" % key
 	if not str(rec.get("source_url", "")).begins_with("https://"):

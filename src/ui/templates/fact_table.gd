@@ -49,7 +49,9 @@ func clear() -> void:
 
 
 ## Adds one fact. `tag` is any word SourceTag.normalize knows. Returns the value Label (a test and render seam).
-func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false) -> Label:
+## `inline_override` is a short word set beside the tag even when the row also carries a footnote (a figure measured on a
+## different product wears "other product" beside its tag, and the footnote names the product).
+func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false, inline_override := "") -> Label:
 	if tag == SourceTag.ABSENT:
 		return _add_absent(label, value, note)
 	last_unit_label = null
@@ -64,7 +66,9 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
 	var marker := ""
 	var inline_note := ""
-	if note != "" and note.length() <= INLINE_NOTE_MAX:
+	if inline_override != "":
+		inline_note = inline_override
+	if note != "" and inline_override == "" and note.length() <= INLINE_NOTE_MAX:
 		inline_note = note
 	elif note != "":
 		var at := notes.find(note)

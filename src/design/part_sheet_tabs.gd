@@ -188,8 +188,10 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 
 ## The Material row's door: a link under the table that opens the material card (every strength, where it came from, and what
 ## is not sourced) in place and closes it again. The card is built on first open.
-const MATERIAL_CARD_W := 560
+const MATERIAL_CARD_W := 620
 const MATERIAL_CARD_H := 300
+## Clear space kept under the card window, inside the page panel.
+const MATERIAL_CARD_BOTTOM := 56
 
 static func _material_card_row(part: Dictionary) -> Control:
 	var holder := VBoxContainer.new()
@@ -212,6 +214,8 @@ static func _material_card_row(part: Dictionary) -> Control:
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			window.add_child(card)
 			holder.add_child(window)
+			# The card takes the rest of the page's height, from where it starts to the bottom of the panel, and scrolls inside that.
+			_fit_card_height.call_deferred(window)
 			state["window"] = window
 			link.text = "Material card ▾"
 		else:
@@ -220,6 +224,44 @@ static func _material_card_row(part: Dictionary) -> Control:
 			state["window"] = null
 			link.text = "Material card ▸")
 	return holder
+
+
+## The height the card window asks for: all the room from where it starts to the bottom of the page, never less than the floor.
+static func card_height(viewport_h: float, top_y: float) -> float:
+	return maxf(MATERIAL_CARD_H, viewport_h - top_y - MATERIAL_CARD_BOTTOM)
+
+
+## Where the window should end so no row is cut in half at the top of the scroll: the lowest row edge that fits in `room`, or
+## the whole content when it all fits (no empty space under a short card). `bottoms` are row bottom edges from the window's top.
+static func snap_height(bottoms: Array, room: float, content: float) -> float:
+	if content <= room:
+		return content
+	var best := 0.0
+	for b in bottoms:
+		if float(b) <= room and float(b) > best:
+			best = float(b)
+	return best if best > 0.0 else room
+
+
+static func _fit_card_height(window) -> void:
+	if not is_instance_valid(window) or not (window as Node).is_inside_tree():
+		return
+	var w := window as ScrollContainer
+	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, card_height(w.get_viewport_rect().size.y, w.global_position.y))
+	# The card's rows are laid out a frame later; then end the window on a row edge.
+	await w.get_tree().process_frame
+	await w.get_tree().process_frame
+	if not is_instance_valid(w) or not w.is_inside_tree() or w.get_child_count() == 0:
+		return
+	var card := w.get_child(0) as Control
+	var room := card_height(w.get_viewport_rect().size.y, w.global_position.y)
+	var bottoms: Array = []
+	for holder in [card.find_child("MaterialTable", true, false), card.find_child("MaterialNotes", true, false)]:
+		if holder != null:
+			for row in holder.get_children():
+				if row is Control and (row as Control).visible:
+					bottoms.append((row as Control).global_position.y + (row as Control).size.y - w.global_position.y)
+	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
 
 
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
@@ -235,7 +277,7 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
 	if beam != null:
 		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", beam.length_m * 1000.0)), "unit": "mm", "tag": arm_tag})
-		figures.append({"label": "Arm section", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
+		figures.append({"label": "Arm section at the hold", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
 			"unit": "mm", "tag": SourceTag.truth(SourceTag.DERIVED, {}, [arm_tag, SourceTag.ESTIMATE if guessed else SourceTag.DERIVED])})
 	else:
 		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", 0.0)),

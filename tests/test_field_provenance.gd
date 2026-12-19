@@ -83,7 +83,7 @@ static func run() -> Array:
 		arm.size() >= 3 and arm.all(func(t): return t == SourceTag.ESTIMATE), str(seen.get("arm_length"))))
 	out.append(TestResult.new("field provenance: arm thickness is an estimate on Print, like the Sheet's arm section",
 		str((seen["arm_thickness"] as Dictionary)["print"]) == SourceTag.ESTIMATE
-		and str((seen["arm section"] as Dictionary)["sheet"]) == SourceTag.ESTIMATE, str(seen.get("arm_thickness"))))
+		and str((seen["arm section at the hold"] as Dictionary)["sheet"]) == SourceTag.ESTIMATE, str(seen.get("arm_thickness"))))
 	out.append(TestResult.new("field provenance: cheek thickness follows its guessed plate gap (estimate, not derived)",
 		str((seen["cheek thickness, each side"] as Dictionary)["print"]) == SourceTag.ESTIMATE, str(seen.get("cheek thickness, each side"))))
 	out.append(TestResult.new("field provenance: prop clearance follows the estimated arm length",
