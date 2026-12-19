@@ -22,6 +22,7 @@ static func run() -> Array:
 	var whoop := catalog.get_part("frame_65mm_whoop")
 
 	results.append_array(_the_solid_is_the_tube(freestyle))
+	results.append(_tube_arms_get_no_guard())
 	results.append(_reversed_is_refused(freestyle))
 	results.append(_clearance_widens_the_bore(freestyle))
 	results.append_array(_a_frame_without_thickness_is_refused(freestyle, whoop))
@@ -194,3 +195,15 @@ static func _y_span(triangles: Array) -> float:
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
 	return hi - lo
+
+
+## A tube-arm frame carries an "arm_thickness_mm" that is only the stock it was weighed from, so the sleeve used to be cut for a
+## 12.0 x 10.0 mm flat arm that does not exist. It is refused, by name, and the row says so.
+static func _tube_arms_get_no_guard() -> TestResult:
+	var b := TestTubeBeam._tube_build(620.0, [])
+	var d := ArmGuard.dimensions(b.frame, b.printing)
+	var said := String(d["reason"])
+	var panel_row := PrintedParts._arm_guard_row(b)
+	return TestResult.new("arm guard: a tube-arm frame is refused plainly, with no flat-arm bore and no triangles",
+		not bool(d["ok"]) and said.contains("no arm guard is made for tube arms") and ArmGuard.triangles_mm(d).is_empty()
+		and String(panel_row["note"]).contains("no arm guard is made for tube arms"), said)

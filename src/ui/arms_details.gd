@@ -138,6 +138,8 @@ const HEADLINE := [
 const GRIP_NOTE := "Centre plate size not published: where the arm is held is a guess, so every figure resting on it is an estimate."
 ## Said under the free length only while a centre plate that does not touch the arm is holding it part-way (`ArmClamp`).
 const PARTIAL_HOLD_NOTE := "A centre plate that does not touch the arm holds it in proportion: fully at contact, not at all one arm thickness away. That is our assumption, not a measurement."
+## The assumption a tube arm carries in place of a width: its size and stiffness stand in for a tube nobody named.
+const TUBE_NOTE := "The tube's outer diameter, wall and stiffness figures are assumed: no source names this tube, so every figure computed from them is an estimate."
 const WIDTH_NOTE := "The arm width is assumed: no vendor publishes one, so every figure computed from it is an estimate."
 
 
@@ -407,7 +409,7 @@ func _stiffness_tag(fixity: bool) -> String:
 func _width_note() -> String:
 	var notes: Array = []
 	if _width_is_assumed():
-		notes.append(WIDTH_NOTE)
+		notes.append(TUBE_NOTE if tube_shown() else WIDTH_NOTE)
 	if _grip_assumed():
 		notes.append(GRIP_NOTE)
 	return " ".join(notes)

@@ -90,6 +90,12 @@ static func set_value(printing: Dictionary, key: String, value: Variant) -> void
 static func dimensions(frame: Dictionary, printing: Dictionary) -> Dictionary:
 	var specs: Dictionary = frame.get("specs", {})
 	var frame_id := String(frame.get("part_id", "frame"))
+	# The sleeve's bore is a rectangle sized for a flat arm (thickness x width). A tube arm has a diameter, not those two
+	# figures (its "arm_thickness_mm" is the stock the preset was weighed from), so no guard is made for it: refused, by name.
+	var arm_model: Variant = frame.get("arm_model", {})
+	if arm_model is Dictionary and ArmSection.is_set(arm_model):
+		return {"ok": false,
+			"reason": "%s has tube arms: no arm guard is made for tube arms, because the sleeve is sized for a flat arm" % frame_id}
 	var thickness := float(specs.get("arm_thickness_mm", 0.0)) if specs.get("arm_thickness_mm") != null else 0.0
 	if thickness <= 0.0:
 		return {"ok": false,

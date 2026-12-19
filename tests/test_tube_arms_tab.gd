@@ -75,6 +75,10 @@ static func run() -> Array:
 	r.append(TestResult.new("arms tab: hub row is the typed mass, yours", _value(panel, "Hub").contains("300 g") and _value(panel, "Hub").contains("yours"), _value(panel, "Hub")))
 	r.append(TestResult.new("arms tab: first mode carries Hz and its tier", _value(panel, "1st mode").contains("Hz") and _value(panel, "1st mode").contains("characteristic"), _value(panel, "1st mode")))
 	r.append(TestResult.new("arms tab: strength carries a safety factor and its tier", _value(panel, "Strength").contains("safety factor") and _value(panel, "Strength").contains("yours"), _value(panel, "Strength")))
+	# Footnotes: a tube has no arm width to assume. They say what is assumed about the tube instead.
+	var notes := "\n".join(TestFrameText.texts_of(panel))
+	r.append(TestResult.new("arms tab: a tube frame's footnotes do not say 'arm width is assumed'; they say what is assumed about the tube",
+		not notes.contains("arm width is assumed") and notes.contains("The tube's outer diameter, wall and stiffness figures are assumed"), notes.substr(0, 400)))
 	var zeros := false
 	for token in [" 0 g", " 0 Hz", "0.0 x", "0 x 0", " 0.0 mm"]:
 		zeros = zeros or panel.tube_rendered_text().contains(token)
