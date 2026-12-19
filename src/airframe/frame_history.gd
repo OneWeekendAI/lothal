@@ -33,6 +33,9 @@ extends RefCounted
 const MAX_DEPTH := 64
 
 var _snapshots: Array = []
+## Snapshots of states that were undone, newest last. A new edit empties it: once the builder has
+## done something else, the undone future is no longer a place they can return to.
+var _redo: Array = []
 
 
 ## Remembers the document as it is NOW, before the edit that is about to happen.
@@ -44,6 +47,7 @@ func record(document: AirframeDocument) -> void:
 	if document == null:
 		return
 	_snapshots.append(document.to_dictionary())
+	_redo.clear()
 	if _snapshots.size() > MAX_DEPTH:
 		_snapshots.remove_at(0)
 
@@ -60,7 +64,21 @@ func can_undo() -> bool:
 func undo(current: AirframeDocument) -> AirframeDocument:
 	if _snapshots.is_empty():
 		return current
+	_redo.append(current.to_dictionary())
 	return AirframeDocument.from_dictionary(_snapshots.pop_back())
+
+
+func can_redo() -> bool:
+	return not _redo.is_empty()
+
+
+## The document as it was before the most recent undo. Like `undo`, a new object, and `current` comes
+## back unchanged when there is nothing to redo.
+func redo(current: AirframeDocument) -> AirframeDocument:
+	if _redo.is_empty():
+		return current
+	_snapshots.append(current.to_dictionary())
+	return AirframeDocument.from_dictionary(_redo.pop_back())
 
 
 ## Forgets everything. For opening a different frame: the previous frame's history is not this
@@ -68,6 +86,7 @@ func undo(current: AirframeDocument) -> AirframeDocument:
 ## one.
 func clear() -> void:
 	_snapshots.clear()
+	_redo.clear()
 
 
 func depth() -> int:

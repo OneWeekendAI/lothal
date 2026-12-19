@@ -270,7 +270,8 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("Delete", _on_delete))
 	row.add_child(VSeparator.new())
 
-	row.add_child(_button("Undo", func() -> void: editor.undo()))
+	row.add_child(_button("Undo", func() -> void: editor.undo(), "Step back one edit  (Ctrl/Cmd-Z)"))
+	row.add_child(_button("Redo", func() -> void: editor.redo(), "Step forward again  (Ctrl/Cmd-Shift-Z)"))
 	row.add_child(VSeparator.new())
 
 	row.add_child(_button("−", func() -> void: _zoom(1.0 / FramePlanEditor.ZOOM_STEP), "Zoom out"))

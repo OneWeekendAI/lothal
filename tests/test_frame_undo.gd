@@ -1,0 +1,232 @@
+class_name TestFrameUndo
+extends RefCounted
+## Undo and Redo in the frame room, driven through the room's real Undo and Redo BUTTONS on the
+## fitted 5" frame (the Shape tab's seam), never through `editor.undo()`.
+##
+## Every case asserts the whole document (to_dictionary, key-sorted JSON: identity, name, material,
+## plates, holes) after Undo equals the whole document before the edit, that a second Undo at the
+## frame as opened does nothing, and that Redo brings the edit back.
+##
+## MUTATIONS (each makes the named cases fail):
+##   - FramePlanEditor.undo(): return without assigning `document`: every "undo equals before" case fails.
+##   - FrameHistory.undo(): pop the FRONT (`pop_front`) instead of the back: the multi-step case fails.
+##   - FramePlanEditor._handle_motion: record the snapshot after `run_live` instead of before:
+##     "dragged corner" fails.
+##   - FrameControls._begin_edit: drop the `_slider_recorded` guard: "one slider drag is one step" fails.
+##   - FramePlanEditor._handle_button: set `_snapshot_pending` false (record on press) -> "a bare
+##     click is not an undo step" fails.
+
+
+static func run() -> Array:
+	var out: Array = []
+	out.append_array(_case("slider edit", func(wb: FrameWorkbench) -> void:
+		_select_arm(wb)
+		_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + 3.0)))
+	out.append_array(_case("typed value", func(wb: FrameWorkbench) -> void:
+		_select_arm(wb)
+		_type(wb, "arm_length", wb.controls.field_value("arm_length") + 7.0)))
+	out.append_array(_case("dragged corner", func(wb: FrameWorkbench) -> void:
+		_drag_first_corner(wb)))
+	out.append_array(_case("added plate", func(wb: FrameWorkbench) -> void:
+		_press_button(wb, "+ Plate")))
+	out.append_array(_case("deleted plate", func(wb: FrameWorkbench) -> void:
+		_select_arm(wb)
+		_press_button(wb, "Delete")))
+	out.append_array(_case("hole", func(wb: FrameWorkbench) -> void:
+		_select_arm(wb)
+		_press_button(wb, "+ Motor mount")))
+	out.append(_test_a_slider_drag_is_one_step())
+	out.append(_test_a_bare_click_is_not_a_step())
+	out.append(_test_two_edits_undo_one_at_a_time())
+	out.append(_test_a_new_edit_ends_redo())
+	out.append(_test_the_shortcut_keys())
+	return out
+
+
+## One edit, then: Undo returns the document before it; Undo again does nothing; Redo returns the
+## edited document; Undo once more is back at the base.
+static func _case(label: String, edit: Callable) -> Array:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	var before := _doc(wb)
+	var name_before: String = wb.editor.document.name
+	var id_before: String = wb.editor.document.id
+	edit.call(wb)
+	var edited := _doc(wb)
+	var changed := edited != before
+	_press_button(wb, "Undo")
+	var undone := _doc(wb)
+	var is_before := undone == before and wb.editor.document.name == name_before \
+		and wb.editor.document.id == id_before
+	_press_button(wb, "Undo")
+	var at_base := _doc(wb) == before
+	_press_button(wb, "Redo")
+	var redone := _doc(wb) == edited
+	_press_button(wb, "Undo")
+	var back := _doc(wb) == before
+	ctx["ds"].free()
+	return [
+		TestResult.new("%s: the edit changed the document" % label, changed, ""),
+		TestResult.new("%s: Undo restores exactly the document before the edit" % label, is_before, ""),
+		TestResult.new("%s: a second Undo at the frame as opened does nothing" % label, at_base, ""),
+		TestResult.new("%s: Redo restores the edit, and Undo again is back at the base" % label,
+			redone and back, ""),
+	]
+
+
+static func _test_a_slider_drag_is_one_step() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	_select_arm(wb)
+	var before := _doc(wb)
+	var slider := wb.controls._fields["arm_tip_slider"] as HSlider
+	slider.drag_started.emit()
+	var start := wb.controls.field_value("arm_tip")
+	for step in 5:
+		_type(wb, "arm_tip", start + 1.0 + float(step))
+	slider.drag_ended.emit(true)
+	var edited := _doc(wb)
+	_press_button(wb, "Undo")
+	var ok := _doc(wb) == before and edited != before and not wb.editor.history.can_undo()
+	ctx["ds"].free()
+	return TestResult.new("one slider drag is one Undo step, back to where it was grabbed", ok,
+		"")
+
+
+## A click that selects a plate and moves nothing must not leave a history entry: the first Undo
+## after it would "do nothing" and the builder would press it again, past the edit they meant.
+static func _test_a_bare_click_is_not_a_step() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	var plate := AirframeDocument.plate_outline(wb.editor.document.plates[0])
+	var at := wb.editor.transform.to_pixels(plate[0])
+	_mouse(wb.editor, true, at)
+	_mouse(wb.editor, false, at)
+	var ok := not wb.editor.history.can_undo()
+	ctx["ds"].free()
+	return TestResult.new("a bare click on a corner is not an undo step", ok, "")
+
+
+static func _test_two_edits_undo_one_at_a_time() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	var base := _doc(wb)
+	_press_button(wb, "+ Plate")
+	var one := _doc(wb)
+	_press_button(wb, "+ Plate")
+	_press_button(wb, "Undo")
+	var a := _doc(wb) == one
+	_press_button(wb, "Undo")
+	var b := _doc(wb) == base
+	_press_button(wb, "Undo")
+	var c := _doc(wb) == base
+	ctx["ds"].free()
+	return TestResult.new("two edits undo one at a time and stop at the base", a and b and c, "")
+
+
+static func _test_a_new_edit_ends_redo() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	_press_button(wb, "+ Plate")
+	_press_button(wb, "Undo")
+	var base := _doc(wb)
+	_press_button(wb, "+ Arm")
+	var arm := _doc(wb)
+	_press_button(wb, "Redo")
+	var ok := _doc(wb) == arm and arm != base
+	ctx["ds"].free()
+	return TestResult.new("an edit after an Undo discards the redo", ok, "")
+
+
+## Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes, both through the canvas's key handler.
+static func _test_the_shortcut_keys() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	var before := _doc(wb)
+	_press_button(wb, "+ Plate")
+	var edited := _doc(wb)
+	_key(wb.editor, false)
+	var undone := _doc(wb) == before
+	_key(wb.editor, true)
+	var redone := _doc(wb) == edited
+	ctx["ds"].free()
+	return TestResult.new("Ctrl-Z undoes and Ctrl-Shift-Z redoes", undone and redone, "")
+
+
+# ---------------------------------------------------------------------------
+
+static func _open() -> Dictionary:
+	var catalog := PartsCatalog.load_default()
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var wb := shape.workbench
+	wb.editor.size = Vector2(800.0, 600.0)
+	wb.editor.fit_to_document()
+	wb.editor.snap_mm = 0.0
+	return {"ds": ds, "wb": wb}
+
+
+static func _doc(wb: FrameWorkbench) -> String:
+	return JSON.stringify(wb.editor.document.to_dictionary(), "", true)
+
+
+static func _select_arm(wb: FrameWorkbench) -> void:
+	for index in wb.editor.document.plates.size():
+		if not FrameEdits.arm_geometry(wb.editor.document, index).is_empty():
+			wb.editor.selection_changed.emit(index)
+			return
+
+
+## A detached Range does not notify, so the engine's half is stood in for (as in test_airframe_room).
+static func _type(wb: FrameWorkbench, key: String, value: float) -> void:
+	wb.controls.set_field(key, value)
+	var box := wb.controls.field_box(key)
+	if box != null and not box.is_inside_tree():
+		box.value_changed.emit(box.value)
+
+
+static func _press_button(node: Node, text: String) -> void:
+	var button := _find_button(node, text)
+	assert(button != null, "no button " + text)
+	button.pressed.emit()
+
+
+static func _find_button(node: Node, text: String) -> Button:
+	if node is Button and (node as Button).text == text:
+		return node as Button
+	for child in node.get_children():
+		var found := _find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+
+static func _mouse(editor: FramePlanEditor, pressed: bool, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	editor._gui_input(event)
+
+
+static func _drag_first_corner(wb: FrameWorkbench) -> void:
+	var editor := wb.editor
+	var start := AirframeDocument.plate_outline(editor.document.plates[0])[0]
+	var at := editor.transform.to_pixels(start)
+	_mouse(editor, true, at)
+	for step in 4:
+		var move := InputEventMouseMotion.new()
+		move.position = at + Vector2(6.0 * float(step + 1), 3.0)
+		editor._gui_input(move)
+	_mouse(editor, false, at + Vector2(24.0, 3.0))
+
+
+static func _key(editor: FramePlanEditor, shift: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_Z
+	event.ctrl_pressed = true
+	event.shift_pressed = shift
+	event.pressed = true
+	editor._gui_input(event)

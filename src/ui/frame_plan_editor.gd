@@ -70,6 +70,7 @@ var symmetric_arms := true
 
 var _drag := Drag.NONE
 var _drag_vertex := -1
+var _snapshot_pending := false
 var _last_mouse_px := Vector2.ZERO
 var _fitted := false
 ## Whether the builder has moved the view themselves. Until they have, a resize re-frames the
@@ -192,6 +193,7 @@ func _handle_button(event: InputEventMouseButton) -> void:
 		return
 
 	if not event.pressed:
+		_snapshot_pending = false
 		_drag = Drag.NONE
 		_drag_vertex = -1
 		return
@@ -202,7 +204,7 @@ func _handle_button(event: InputEventMouseButton) -> void:
 		# THE SNAPSHOT IS TAKEN ON PRESS, ONCE — not per motion event. A drag is one edit as far as
 		# a builder is concerned, and recording every intermediate position would make undo step
 		# back through the path the mouse took rather than to where the vertex started.
-		history.record(document)
+		_snapshot_pending = true
 		selected_plate = hit[0]
 		_drag_vertex = hit[1]
 		_drag = Drag.VERTEX
@@ -212,7 +214,7 @@ func _handle_button(event: InputEventMouseButton) -> void:
 
 	var plate := _plate_at(event.position)
 	if plate >= 0:
-		history.record(document)
+		_snapshot_pending = true
 		selected_plate = plate
 		_drag = Drag.PLATE
 		selection_changed.emit(selected_plate)
@@ -226,6 +228,13 @@ func _handle_button(event: InputEventMouseButton) -> void:
 func _handle_motion(event: InputEventMouseMotion) -> void:
 	var delta := event.position - _last_mouse_px
 	_last_mouse_px = event.position
+
+	# THE SNAPSHOT IS TAKEN AT THE FIRST MOVE OF A DRAG, not at the press: a plain click selects and
+	# changes nothing, and a history entry for it made the first Undo after a click appear to do
+	# nothing at all.
+	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE):
+		_snapshot_pending = false
+		history.record(document)
 
 	match _drag:
 		Drag.PAN:
@@ -252,12 +261,27 @@ func _handle_key(event: InputEventKey) -> void:
 	match event.keycode:
 		KEY_Z:
 			if event.ctrl_pressed or event.meta_pressed:
-				undo()
+				if event.shift_pressed:
+					redo()
+				else:
+					undo()
+				_consume()
+		KEY_Y:
+			if event.ctrl_pressed or event.meta_pressed:
+				redo()
+				_consume()
 		KEY_F:
 			fit_to_document()
 		KEY_S:
 			symmetric_arms = not symmetric_arms
 			queue_redraw()
+
+
+## Marks a shortcut handled so the Design Space's own Ctrl-Z (the whole design's history) does not
+## ALSO run. A no-op out of the tree, where there is no viewport to tell.
+func _consume() -> void:
+	if is_inside_tree():
+		accept_event()
 
 
 ## Steps back one edit. Public because the toolbar drives it too, and both paths must be the same
@@ -267,6 +291,16 @@ func undo() -> void:
 	if not history.can_undo():
 		return
 	document = history.undo(document)
+	selected_plate = mini(selected_plate, document.plates.size() - 1)
+	queue_redraw()
+	document_changed.emit(document)
+
+
+## Steps forward again after an Undo. The same single path as `undo`, for the same reason.
+func redo() -> void:
+	if not history.can_redo():
+		return
+	document = history.redo(document)
 	selected_plate = mini(selected_plate, document.plates.size() - 1)
 	queue_redraw()
 	document_changed.emit(document)
