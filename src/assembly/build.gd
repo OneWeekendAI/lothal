@@ -1445,11 +1445,26 @@ func mass_parts() -> Array:
 						geometry.position_at(ji, float(joint["station_mm"]) * 1.0e-3), Vector3.ZERO,
 						"Arm joint %s %s" % [geometry.names[ji], String(joint["kind"])]))
 					frame_mass_kg = maxf(frame_mass_kg - joint_kg, 0.0)
+	# PLATES AND ARMS DRAWN ON TOP OF THE FITTED FRAME (FittedFrame.added_parts): their mass is in the frame's total, but
+	# they hang where they were drawn, with their own tensor, so they are carved out of the lump exactly as a joint is.
+	var added_frame_parts: Array = []
+	var drawn_edit: Variant = frame.get("drawn_edit", {})
+	if drawn_edit is Dictionary:
+		for item in (drawn_edit as Dictionary).get("added_parts", []):
+			var added_kg := minf(float(item["mass_g"]) / 1000.0, frame_mass_kg)
+			if added_kg <= 0.0:
+				continue
+			var at: Array = item["position_m"]
+			var diag: Array = item["inertia_diag"]
+			added_frame_parts.append(PartMass.new(added_kg, Vector3(float(at[0]), float(at[1]), float(at[2])),
+				Vector3(float(diag[0]), float(diag[1]), float(diag[2])), str(item.get("label", "Added to the frame"))))
+			frame_mass_kg -= added_kg
 	var plate := arm_m * FRAME_PLATE_TO_ARM_RATIO
 	var frame_size := Vector3(plate, FRAME_BODY_HEIGHT_M, plate)
 	parts.append(PartMass.new(frame_mass_kg, Vector3.ZERO,
 		InertiaPrimitives.box(frame_mass_kg, frame_size), "Frame"))
 	parts.append_array(tube_joint_parts)
+	parts.append_array(added_frame_parts)
 
 	# The pack, where the builder actually strapped it. This is the entry the whole slice is for:
 	# it is the one mass the user can move, so it is the one that proves the offset reached the

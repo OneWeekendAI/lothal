@@ -197,6 +197,7 @@ var _made_proxies := {}
 ## plates are edited, the cut-edge material (surface 1), and the instanced hardware holder.
 var _gen_meshes := {}
 var _plate_edited := {}
+var _added_nodes: Array = []   ## the MeshInstance3Ds of plates drawn on top of the GLB's frame
 var edge_material: Material
 ## Section 6: the carbon twill on every generated plate face (FrameLook.face_material).
 var face_material: Material
@@ -2097,6 +2098,8 @@ func _stash_frame(root: Node) -> void:
 	_frame_orig = AirframeDocument.from_dictionary(doc.to_dictionary())
 	for plate in doc.plates:
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null:
 			continue
@@ -2121,6 +2124,8 @@ func _generate_frame(root: Node, doc: AirframeDocument) -> void:
 		edge_material = FrameLook.edge_material()
 	for plate in doc.plates:
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null or not _glb_meshes.has(mesh_name):
 			continue
@@ -2159,7 +2164,10 @@ func plate_regenerated(index: int) -> bool:
 	var doc := session.frame_document()
 	if doc == null or _doc_root == null:
 		return false
-	var node := _doc_root.find_child(FrameTools.plate_mesh(doc.plates[index]), true, false) as MeshInstance3D
+	var mesh_name := FrameTools.plate_mesh(doc.plates[index])
+	if mesh_name == "":
+		return false
+	var node := _doc_root.find_child(mesh_name, true, false) as MeshInstance3D
 	return node != null and bool(_plate_edited.get(String(node.name), false))
 
 
@@ -2188,14 +2196,42 @@ func regenerate_frame() -> void:
 	var doc := session.frame_document()
 	if doc == null or _frame_orig == null or _doc_root == null:
 		return
+	_draw_added_plates(doc)
 	for i in doc.plates.size():
 		var plate: Dictionary = doc.plates[i]
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := _doc_root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null or not _glb_meshes.has(mesh_name):
 			continue
 		var edited := i >= _frame_orig.plates.size() or not _same_plate(plate, _frame_orig.plates[i])
 		_draw_plate(node, plate, edited)
+
+
+## A plate or arm the builder ADDED has no mesh in the GLB (its `mesh` is ""), so it is drawn here from the document, the
+## same way an edited plate is (FrameGen: split, clip, extrude, same material), as its own node named `frame_extra_<n>`
+## under the model's root. Redrawn whole each time: there are few, and an undo must take them away.
+func _draw_added_plates(doc: AirframeDocument) -> void:
+	for old in _added_nodes:
+		if is_instance_valid(old):
+			if (old as Node).get_parent() != null:
+				(old as Node).get_parent().remove_child(old)
+			(old as Node).free()
+	_added_nodes.clear()
+	if face_material == null:
+		face_material = FrameLook.face_material()
+	if edge_material == null:
+		edge_material = FrameLook.edge_material()
+	for i in doc.plates.size():
+		var plate: Dictionary = doc.plates[i]
+		if FrameTools.plate_mesh(plate) != "":
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "frame_extra_%d" % i
+		_doc_root.add_child(mi)
+		mi.mesh = _plate_gen_mesh(mi, plate)
+		_added_nodes.append(mi)
 
 
 func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:

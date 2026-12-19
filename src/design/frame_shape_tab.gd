@@ -56,7 +56,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	if ds.session.frame_editable():
 		seam_live = true
 		workbench.open_fitted(frame, AirframeDocument.from_dictionary(doc.to_dictionary()))
-		_status("Your edits fly: this is the fitted frame.")
+		_status(fly_status(doc))
 	else:
 		workbench.start_from(frame)
 		_status("A copy to draw and export. It does not replace this class's fitted frame.")
@@ -87,6 +87,16 @@ func _flown_frame(canvas: AirframeDocument) -> Dictionary:
 	return FittedFrame.apply(frame, ds.session.frame_edit_of(frame, canvas))
 
 
+## What the header may say about the fitted frame's edits: they fly, and, when the drawing has a different number of motors
+## than the four the sim flies, which part of them does not.
+static func fly_status(document: AirframeDocument) -> String:
+	var note := FittedFrame.motor_note(document.motors.size() if document != null else QUAD)
+	return "Your edits fly: this is the fitted frame." if note == "" else "Your edits fly, except one thing. " + note
+
+
+const QUAD := FittedFrame.QUAD_MOTORS
+
+
 func _status(text: String) -> void:
 	if sheet != null:
 		sheet.set_status(text)
@@ -106,11 +116,12 @@ func _on_changed(document: AirframeDocument) -> void:
 		# exactly that frame, so there is nothing to hand over, and the next edit flies again.
 		seam_live = true
 		_dirty = false
-		_status("Your edits fly: this is the fitted frame.")
+		_status(fly_status(document))
 		return
 	if not seam_live:
 		return
 	_dirty = true
+	_status(fly_status(document))
 	_timer.start()
 
 

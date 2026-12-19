@@ -54,14 +54,16 @@ const MIN_FLOWN_MASS_G := 1.0
 ## the mean motor distance from the centre — the same quantity `specs.arm_mm` is.
 static func drawn(document: AirframeDocument) -> Dictionary:
 	if document == null:
-		return {"mass_g": 0.0, "arm_mm": 0.0, "motors": 0}
+		return {"mass_g": 0.0, "arm_mm": 0.0, "motors": 0, "plates": 0}
 	var props := AirframeProperties.compute(document, AirframePanel.materials())
+	# The arm is read off the first four motors (the ones the sim flies): a motor added beyond them is drawn, not flown,
+	# so it must not move the arm the other four fly at.
 	var arm := 0.0
-	for motor in document.motors:
-		arm += AirframeDocument.point_of((motor as Dictionary).get("position_mm", [0.0, 0.0])).length()
-	var count := document.motors.size()
-	return {"mass_g": props.total_mass_g(), "arm_mm": arm / count if count > 0 else 0.0,
-		"motors": count}
+	var counted := mini(document.motors.size(), QUAD_MOTORS)
+	for i in counted:
+		arm += AirframeDocument.point_of((document.motors[i] as Dictionary).get("position_mm", [0.0, 0.0])).length()
+	return {"mass_g": props.total_mass_g(), "arm_mm": arm / counted if counted > 0 else 0.0,
+		"motors": document.motors.size(), "plates": document.plates.size()}
 
 
 ## The document the ARM figures of a catalogue frame are read from, everywhere: the Arms tab, the Shape drawer, the sim's frame
@@ -128,10 +130,11 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	if frame.is_empty() or document == null or p_baseline.is_empty():
 		return {}
 	var now := drawn(document)
-	if int(now["motors"]) != QUAD_MOTORS:
-		return {}
 	if is_replacement(frame, document):
-		return _replacement_edit(frame, document, now)
+		# A drawing of another frame flies only as a whole four-motor aircraft.
+		return _replacement_edit(frame, document, now) if int(now["motors"]) == QUAD_MOTORS else {}
+	if int(now["motors"]) == 0:
+		return {}
 	var delta_g := float(now["mass_g"]) - float(p_baseline["mass_g"])
 	var delta_arm := float(now["arm_mm"]) - float(p_baseline["arm_mm"])
 	if absf(delta_g) < MASS_EPSILON_G and absf(delta_arm) < ARM_EPSILON_MM:
@@ -148,14 +151,57 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	if drawn_t > 0.0 and absf(drawn_t - base_t) > 1.0e-9:
 		edit_specs["plate_thickness_mm"] = drawn_t
 	edit_specs.merge(arm_edit_specs(document))
-	return {
+	var out := {
 		"part_id": str(frame.get("part_id", "")),
 		"mass_g": maxf(mass, MIN_FLOWN_MASS_G),
 		"arm_mm": float(specs.get("arm_mm", now["arm_mm"])) + delta_arm,
 		"published_mass_g": published,
 		"drawn_delta_g": delta_g,
 		"specs": edit_specs,
+		# Motors drawn beyond (or short of) the four the sim flies: the mass of their arms flies, the motors do not.
+		"motors_drawn": int(now["motors"]),
 	}
+	var added := added_parts(document, int(p_baseline.get("plates", document.plates.size())))
+	if not added.is_empty():
+		out["added_parts"] = added
+	return out
+
+
+## The plates drawn on top of the frame as fitted (every plate past the ones the drawing opened with), as the mass parts
+## they are: `{label, mass_g, position_m [x, y, z], inertia_diag [x, y, z]}` about their own centre of mass, from the plate
+## geometry itself (`AirframeProperties`). Build weighs each where it sits, so an added arm or plate moves the centre of
+## mass and the inertia, not only the total.
+static func added_parts(document: AirframeDocument, base_plates: int) -> Array:
+	if document == null or document.plates.size() <= base_plates:
+		return []
+	var only := AirframeDocument.from_dictionary(document.to_dictionary())
+	only.plates = document.plates.slice(base_plates)
+	only.hardware = []
+	only.pads = []
+	only.straps = []
+	only.motors = []
+	var props := AirframeProperties.compute(only, AirframePanel.materials())
+	if props.total_mass_kg <= 0.0:
+		return []
+	return [{
+		"label": "Added to the frame",
+		"mass_g": props.total_mass_g(),
+		"position_m": [props.cg_m.x, props.cg_m.y, props.cg_m.z],
+		"inertia_diag": [props.i_xx, props.i_yy, props.i_zz],
+	}]
+
+
+## What a drawing with a different number of motors than the four the sim flies means for the aircraft, in words: "" when it
+## has four. The weight of everything drawn flies; a motor beyond the four is drawn only.
+static func motor_note(motors: int) -> String:
+	if motors == QUAD_MOTORS or motors <= 0:
+		return ""
+	if motors > QUAD_MOTORS:
+		var extra := motors - QUAD_MOTORS
+		var which := "motor %d" % motors if extra == 1 else "motors %d to %d" % [QUAD_MOTORS + 1, motors]
+		return "The sim flies four motors, so %s %s drawn but not flown. The weight of everything you added does fly." \
+			% [which, "is" if extra == 1 else "are"]
+	return "The sim flies four motors and this drawing has %d, so the aircraft still flies four motors on the arm length shown." % motors
 
 
 ## The stock the drawing's centre plates (bottom and top) are cut from, mm: the thinnest, because the
@@ -253,8 +299,8 @@ static func unflown_warning(document: AirframeDocument) -> BuildWarning:
 	if document == null or document.motors.size() == QUAD_MOTORS or document.motors.is_empty():
 		return null
 	var w := BuildWarning.limiting(&"drawn_frame_not_flown",
-		"The frame in the designer has %d motors, and the sim flies four-motor frames only, so the aircraft is still flying the fitted frame as published. Save the drawing to keep it; fit a quad to fly your changes."
-			% document.motors.size(), {"motors": document.motors.size()})
+		"The frame in the designer has %d motors. %s" % [document.motors.size(), motor_note(document.motors.size())],
+		{"motors": document.motors.size()})
 	return w
 
 
