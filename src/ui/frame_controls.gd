@@ -40,6 +40,20 @@ signal document_changed(document: AirframeDocument)
 ## history can know whether a `value_changed` is the start of a gesture or the middle of one.
 signal edit_began
 
+## True between a slider's grab and release. A drag fires `value_changed` for every step; without
+## this each step recorded its own history entry and one Undo moved the number by a single step.
+var _slider_dragging := false
+var _slider_recorded := false
+
+
+## Announces an edit is about to happen, once per slider drag and once per anything else.
+func _begin_edit() -> void:
+	if _slider_dragging:
+		if _slider_recorded:
+			return
+		_slider_recorded = true
+	edit_began.emit()
+
 ## Fixed rather than sized to the content: this column is a control surface and its boxes must not
 ## move sideways as the numbers in them get longer. 300 px fits a label, a slider and a four-digit
 ## field with a unit.
@@ -116,7 +130,7 @@ func _build_frame_section() -> void:
 	stock.item_selected.connect(func(index: int) -> void:
 		if _syncing or document == null:
 			return
-		edit_began.emit()
+		_begin_edit()
 		document.material_id = str(stock.get_item_metadata(index))
 		document_changed.emit(document))
 	_fields["material"] = stock
@@ -174,7 +188,7 @@ func _build_layout_section() -> void:
 	alternate.pressed.connect(func() -> void:
 		if document == null:
 			return
-		edit_began.emit()
+		_begin_edit()
 		OpsFrame.run_live("frame_alternate_spins", document)
 		document_changed.emit(document))
 	box.add_child(alternate)
@@ -223,7 +237,7 @@ func _build_plate_section() -> void:
 	role.item_selected.connect(func(index: int) -> void:
 		if _syncing or selected_plate < 0:
 			return
-		edit_began.emit()
+		_begin_edit()
 		OpsFrame.run_live("frame_set_plate_role", document, {"plate": selected_plate, "role": role.get_item_text(index)})
 		document_changed.emit(document))
 	_fields["role"] = role
@@ -233,7 +247,7 @@ func _build_plate_section() -> void:
 		func(value: float) -> void:
 			if selected_plate < 0:
 				return
-			edit_began.emit()
+			_begin_edit()
 			OpsFrame.run_live("frame_set_plate_stock", document, {"plate": selected_plate, "thickness_mm": value})
 			document_changed.emit(document)))
 
@@ -241,7 +255,7 @@ func _build_plate_section() -> void:
 		func(value: float) -> void:
 			if selected_plate < 0:
 				return
-			edit_began.emit()
+			_begin_edit()
 			OpsFrame.run_live("frame_set_plate_height", document, {"plate": selected_plate, "z_mm": value})
 			document_changed.emit(document)))
 
@@ -252,7 +266,7 @@ func _build_plate_section() -> void:
 		func(value: float) -> void:
 			if selected_plate < 0:
 				return
-			edit_began.emit()
+			_begin_edit()
 			OpsFrame.run_live("frame_scale_plate", document, {"plate": selected_plate, "factor": value / 100.0})
 			_set_value("scale", 100.0)
 			document_changed.emit(document), "%"))
@@ -261,7 +275,7 @@ func _build_plate_section() -> void:
 		func(value: float) -> void:
 			if selected_plate < 0:
 				return
-			edit_began.emit()
+			_begin_edit()
 			OpsFrame.run_live("frame_rotate_plate", document, {"plate": selected_plate, "degrees": value})
 			_set_value("rotate", 0.0)
 			document_changed.emit(document), "°"))
@@ -275,7 +289,7 @@ func _build_motor_section() -> void:
 	spin.toggled.connect(func(on: bool) -> void:
 		if _syncing or selected_motor < 0:
 			return
-		edit_began.emit()
+		_begin_edit()
 		OpsFrame.run_live("frame_set_motor_spin", document, {"motor": selected_motor, "clockwise": on})
 		document_changed.emit(document))
 	_fields["spin"] = spin
@@ -285,7 +299,7 @@ func _build_motor_section() -> void:
 		func(value: float) -> void:
 			if selected_motor < 0:
 				return
-			edit_began.emit()
+			_begin_edit()
 			OpsFrame.run_live("frame_set_motor_tilt", document, {"motor": selected_motor, "tilt_deg": value})
 			document_changed.emit(document), "°"))
 
@@ -376,7 +390,7 @@ func refresh() -> void:
 func _regenerate(layout_id: String) -> void:
 	if _syncing or document == null or layout_id.is_empty():
 		return
-	edit_began.emit()
+	_begin_edit()
 	var entry := FrameLayouts.template(layout_id)
 	if entry.is_empty():
 		return
@@ -405,7 +419,7 @@ func _arm_note(plate_index: int) -> String:
 func _apply_arm() -> void:
 	if _syncing or selected_plate < 0:
 		return
-	edit_began.emit()
+	_begin_edit()
 	OpsFrame.run_live("frame_set_arm_geometry", document, {"plate": selected_plate,
 		"angle_deg": _value("arm_angle"), "length_mm": _value("arm_length"), "root_mm": _value("arm_root"), "tip_mm": _value("arm_tip")})
 	document_changed.emit(document)
@@ -510,6 +524,10 @@ func _slider_row(
 
 	# One value, two views: the slider writes into the box and the box drives the change. A slider
 	# that emitted its own edit would double every drag — and the two would round differently.
+	slider.drag_started.connect(func() -> void:
+		_slider_dragging = true
+		_slider_recorded = false)
+	slider.drag_ended.connect(func(_changed: bool) -> void: _slider_dragging = false)
 	slider.value_changed.connect(func(value: float) -> void:
 		if _syncing:
 			return
