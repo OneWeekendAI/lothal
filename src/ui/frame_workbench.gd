@@ -515,7 +515,7 @@ func _on_save() -> void:
 		return
 	if bool(_run_op("frame_save")["ok"]):
 		shelf.refresh_saved()
-		_set_status("Saved %s." % RowFacts.display_name(editor.document.name))
+		_set_status("Saved %s on this computer. To open it again: Shape, Open, then Your frames. It is not in the 3D view's Parts list." % RowFacts.display_name(editor.document.name))
 	else:
 		# Said out loud. A save that failed silently would let somebody close the app believing an
 		# evening's drawing was on disk.

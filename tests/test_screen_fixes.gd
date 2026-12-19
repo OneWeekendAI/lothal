@@ -12,6 +12,7 @@ static func run() -> Array:
 	out.append_array(_typing(catalog))
 	out.append_array(_wheel(catalog))
 	out.append_array(_weakest(catalog))
+	out.append_array(_save_says_where(catalog))
 	return out
 
 
@@ -149,5 +150,22 @@ static func _weakest(catalog: PartsCatalog) -> Array:
 	var tied := ArmStrength.arm_set(doc, mats)
 	out.append(TestResult.new("equal breaking loads name no arm (an untouched front left was named)", str(tied["weakest_label"]) == "", str(tied["weakest_label"])))
 	out.append(TestResult.new("the first mode names the arm that changed", str(tied["modal_label"]) == "front right", str(tied["modal_label"])))
+	ds.free()
+	return out
+
+
+## Saving a frame says where it went and how to open it. The save goes to the scratch user:// the runner provides.
+static func _save_says_where(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var wb := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
+	wb.controls.get("_fields")["name"].text = "screen fix test frame"
+	wb.editor.document.name = "screen fix test frame"
+	wb._on_save()
+	var said: String = (wb.get("_status") as Label).text
+	out.append(TestResult.new("the save line says where the frame went and how to open it: " + said,
+		said.contains("Saved") and said.contains("Open") and said.contains("Your frames"), said))
 	ds.free()
 	return out
