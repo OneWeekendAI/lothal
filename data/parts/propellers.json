@@ -591,7 +591,7 @@
         "intended_use": "heavy lift",
         "material": "carbon fibre"
       },
-      "source": "T-Motor G40*13.1 (1016 x 332.7 mm), 2-blade integrated, CF+epoxy, glossy (https://store.tmotor.com/goods-493-G40%2A131+Prop-2PCSPAIR.html, raw table). PUBLISHED: 'Weight(Single Blade)|237g', 'Thrust Limitation|60kg', 'Optimum RPM|1000~2800 RPM/min'. AMBIGUOUS as on the other G props: carried as the mass of one 2-blade prop (474 g if the figure is per blade). DERIVED check that one prop is meant: Hobbywing's MFP 30x11 is 2 x 51.6 g = 103 g and T-Motor's G30x10.5 is 97 g under the same label, and 97 g x (40/30)^3 = 230 g against 237 g. No C_T, torque or blade geometry is published (open); the blade is generated from diameter, pitch and blades, so its torque carries the same large-prop polar excess as the other 30-36 inch props (see the heavy-lift data notes, section 7)."
+      "source": "T-Motor G40*13.1 (1016 x 332.7 mm), 2-blade integrated, CF+epoxy, glossy (https://store.tmotor.com/goods-493-G40%2A131+Prop-2PCSPAIR.html, raw table). PUBLISHED: 'Weight(Single Blade)|237g', 'Thrust Limitation|60kg', 'Optimum RPM|1000~2800 RPM/min'. AMBIGUOUS as on the other G props: carried as the mass of one 2-blade prop (474 g if the figure is per blade). DERIVED check that one prop is meant: Hobbywing's MFP 30x11 is 2 x 51.6 g = 103 g and T-Motor's G30x10.5 is 97 g under the same label, and 97 g x (40/30)^3 = 230 g against 237 g. No C_T, torque or blade geometry is published (open); the blade is generated from diameter, pitch and blades, so its torque carries the same large-prop polar excess as the other 30-36 inch props (see the heavy-lift data notes)."
     }
   ]
 }
