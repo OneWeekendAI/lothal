@@ -129,7 +129,7 @@ func row_text(key: String) -> String:
 			return ", ".join(parts)
 
 		"flown_mass":
-			return "%.0f g" % flown_mass_g if flown_mass_g > 0.0 else "—"
+			return "%.0f g" % flown_mass_g if flown_mass_g > 0.0 else "not fitted to a drone"
 
 		"computed_mass":
 			if tube_arm_note != "":
