@@ -76,6 +76,8 @@ static func run() -> Array:
 	sections["ui"] = _ui()
 	sections["around the block"] = _around()
 	sections["unchanged"] = _unchanged()
+	sections["planted: physics"] = _planted_physics()
+	sections["planted: screen"] = _planted_screen()
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -134,16 +136,26 @@ static func _cases() -> Array:
 	var one := _go(PushCases.ONE_ARM, {"drop_cm": 30.0})
 	out.append(_r("one arm first: the same drop through ONE arm's stiffness, a bigger force than the four-arm landing",
 		_close(float(_row(one)["force_n"]), f_one, 1.0e-9) and float(_row(one)["force_n"]) > float(_row(land)["force_n"]), str(_row(one)["force_n"])))
-	# f. Twist: sideways push bends about the stiff axis, torque gives shear 3 T / (b t^2); no shear modulus for carbon is sourced.
+	# f. Motor torque and side push: the torque is a moment about the motor's upright shaft, so it BENDS the arm sideways. By hand for
+	# the uniform arm with 5 N sideways and 0.05 N.m: M at the grip = 5 x 0.1 + 0.05 = 0.55 N.m, sigma = M c / I_side = 7.6389 MPa,
+	# tip = F L^3 / 3 E I + M0 L^2 / 2 E I = 5 / 90720 + 0.05 x 0.01 / (2 x 70e9 x 4.32e-10).
 	var tw := _go(PushCases.TWIST, {"side_n": 5.0})
 	var twr: Dictionary = _row(tw)["result"]
-	var twist: Dictionary = _row(tw)["twist"]
-	out.append(_r("twist: a 5 N sideways push gives M c / I_side at the grip and 0.05 N.m of torque gives shear 3 T / (b t^2)",
-		_close(float(twr["stress_mpa"]), _sigma_side(5.0) * 1.0e-6) and _close(float(twr["tip_m"]), 5.0 / 90720.0, 1.0e-6) and _close(float(twist["shear_mpa"]), 3.0 * 0.05 / (B * T * T) * 1.0e-6),
-		"%s %s" % [twr, twist]))
-	out.append(_r("twist: carbon has no sourced shear strength, so 'holds' says not sourced; the angle uses the Arms tab's own stand-in shear stiffness (ArmBeam.torsion_deg), tagged estimate, never 'not sourced'",
-		str(twist["holds"]) == "not sourced" and str(twist["twist"]) != "not sourced" and str(twist["twist_tag"]) == SourceTag.ESTIMATE
-		and str(twist["twist"]) == "%.2f°" % float(_arm()["beam"].torsion_deg(0.05)["twist_deg"]), str(twist)))
+	var sigma_tw := (5.0 * L + 0.05) * (B / 2.0) / I_SIDE
+	var tip_tw := 5.0 / 90720.0 + 0.05 * L * L / (2.0 * E * I_SIDE)
+	out.append(_r("torque case: a 5 N sideways push and 0.05 N.m of motor torque bend the arm with M = 0.55 N.m at the grip (7.639 MPa), and the tip moves F/k plus M0 L^2 / 2EI",
+		_close(float(twr["moment_nm"]), 0.55) and _close(float(twr["stress_mpa"]), sigma_tw * 1.0e-6) and _close(float(twr["tip_m"]), tip_tw, 1.0e-6)
+		and _close(float(twr["times"]), S / sigma_tw, 1.0e-9) and _close(sigma_tw * 1.0e-6, 7.6389, 1.0e-4), str(twr)))
+	var tw_neg := _row(_go(PushCases.TWIST, {"side_n": 5.0}, PushCases.context_of(0.6, 4, 40.0, -0.05)))["result"] as Dictionary
+	out.append(_r("torque case: the worse sign is taken, so a torque of -0.05 N.m bends the arm as much as +0.05", _close(float(tw_neg["stress_mpa"]), float(twr["stress_mpa"])), str(tw_neg["stress_mpa"])))
+	var tw_default := _row(_go(PushCases.TWIST))
+	out.append(_r("torque case: with no push typed the sideways push is one arm's share of the weight (m g / 4)", _close(float(tw_default["force_n"]), 0.6 * G / 4.0), str(tw_default["force_n"])))
+	var up_only := PushCases.apply(_arm(), 5.0, PushCases.UP, 0.05)
+	out.append(_r("torque case: a motor's torque never bends the arm up or down, so an upward push ignores it", _close(float(up_only["moment_nm"]), 5.0 * L) and _close(float(up_only["stress_mpa"]), _sigma_up(5.0) * 1.0e-6), str(up_only)))
+	var note: String = str(tw["case"]["twist_note"])
+	out.append(_r("torque case: says twist strength is not checked, because the build has no motor height and no shear strength is sourced for carbon",
+		note.contains("Twist strength is not checked") and note.contains("height of the motor above the arm") and note.contains("no shear strength is sourced"), note))
+	out.append(_r("torque case: is called 'Motor torque and side push', not a twist", str(tw["case"]["label"]) == "Motor torque and side push", str(tw["case"]["label"])))
 	# g. Own push.
 	var own_up := _row(_go(PushCases.OWN, {"own_n": 54.0, "own_dir": PushCases.UP}))["result"] as Dictionary
 	var own_side := _row(_go(PushCases.OWN, {"own_n": 216.0, "own_dir": PushCases.SIDE}))["result"] as Dictionary
@@ -219,7 +231,7 @@ static func _coaxial() -> Array:
 	out.append(_r("coaxial: the full-throttle case pushes each arm with that figure", _close(float(full["force_n"]), peak / 4.0), str(full["force_n"])))
 	var qctx := PushCases.context_of_build(quad)
 	out.append(_r("a quad's per-arm force is its peak thrust over 4 and its context says one motor per arm", quad.motors_per_arm() == 1 and _close(float(qctx["peak_per_arm_n"]), float(quad.peak_thrust()["thrust_n"]) / 4.0), str(qctx["peak_per_arm_n"])))
-	out.append(_r("the motor torque on a coaxial arm is the pair's two reactions added, larger than one motor's", float(ctx["torque_nm"]) > 0.0 and float(qctx["torque_nm"]) > 0.0, "%s %s" % [ctx["torque_nm"], qctx["torque_nm"]]))
+	out.append(_r("the motor torque on a coaxial arm is the pair's two reactions with their signs, which cancel (they turn opposite ways); a quad's single motor does not", float(ctx["torque_each_nm"]) > 0.0 and absf(float(ctx["torque_nm"])) < 1.0e-9 * float(ctx["torque_each_nm"]) and float(qctx["torque_nm"]) > 0.0, "%s %s %s" % [ctx["torque_each_nm"], ctx["torque_nm"], qctx["torque_nm"]]))
 	return out
 
 
@@ -294,8 +306,11 @@ static func _tube() -> Array:
 	var flat_turned := ArmSection.section_at(PushCases.side_model(flat), 0.0)
 	out.append(_r("tube: a 20 x 3 mm plate section turned sideways has 3 x 20^3 / 12 = 2000 mm^4, not the 45 mm^4 it bends with up",
 		_close(ArmSection.second_moment_m4(flat_turned), 2000.0e-12, 1.0e-9) and _close(ArmSection.second_moment_m4(ArmSection.section_at(flat, 0.0)), 45.0e-12, 1.0e-9), str(flat_turned)))
-	var tw := PushCases.twist_of(arm, 1.0)
-	out.append(_r("tube: 1 N.m on a 30 x 1.5 mm round tube gives T r / J shear, with J = 2 I", _close(float(tw["shear_mpa"]), 1.0 * 0.015 / (2.0 * i) * 1.0e-6, 1.0e-9), str(tw)))
+	# Motor torque on the tube: 100 N and 0.5 N.m sideways, by hand: M = 100 x 0.62 + 0.5 = 62.5 N.m, sigma = M c / I, tip = F L^3 / 3EI + M0 L^2 / 2EI.
+	var tq := PushCases.apply(arm, f, PushCases.SIDE, 0.5)
+	out.append(_r("tube: 100 N sideways with 0.5 N.m of motor torque gives M = 62.5 N.m at the root, M c / I of stress, and F L^3 / 3EI + M0 L^2 / 2EI of movement",
+		_close(float(tq["moment_nm"]), 62.5) and _close(float(tq["stress_mpa"]), 62.5 * 0.015 / i * 1.0e-6, 1.0e-6)
+		and _close(float(tq["tip_m"]), f * pow(arm_len, 3.0) / (3.0 * 100.0e9 * i) + 0.5 * arm_len * arm_len / (2.0 * 100.0e9 * i), 1.0e-6), str(tq)))
 	var panel_rows := PartFacts.tube_panel_rows(b.frame, b)
 	var strength := ""
 	for r in panel_rows:
@@ -431,16 +446,13 @@ static func _around() -> Array:
 		view.chips_drawn() == 1 and view.row_tag("Bending moment") == SourceTag.ESTIMATE and view.row_tag("Push on this arm") == SourceTag.ESTIMATE, str(view.chips_drawn())))
 	view.select_case(PushCases.FULL)
 	out.append(_r("duplicates: full throttle rows differ in tag (the force is derived), so each row keeps its own chip", view.chips_drawn() >= 4, str(view.chips_drawn())))
-	# 3. One answer on the twist.
+	# 3. The torque case: nothing is called a twist stress or angle, and the headline area says what is not checked.
 	view.select_case(PushCases.TWIST)
-	var tw: Dictionary = view.answer()["arms"][0]["twist"]
-	var per_nm := float(panel.fact("torsion")["value"])
-	var angle := float(str(tw["twist"]).trim_suffix("°"))
-	var torque := float(tw["torque_nm"])
-	out.append(_r("twist: the angle is the Arms tab's 'Twist per N·m' times the torque (one shear stiffness), not 'cannot be computed'",
-		str(tw["twist"]) != "not sourced" and absf(angle - per_nm * torque) <= 0.006 + 0.005 * torque, "%s vs %s x %s" % [tw["twist"], per_nm, torque]))
-	out.append(_r("twist: the Twist case and the Arms row wear the same tag", view.row_tag("Twist angle") == str(panel.fact("torsion")["tag"]) and view.row_tag("Twist angle") == SourceTag.ESTIMATE, "%s vs %s" % [view.row_tag("Twist angle"), panel.fact("torsion")["tag"]]))
-	out.append(_r("twist: the shear strength is still not sourced, and says so", view.row_tag("Twist holds") == SourceTag.NOT_SOURCED, view.row_tag("Twist holds")))
+	var tq_text := view.rendered_text()
+	out.append(_r("torque case: no twist stress, angle or 'holds' row is drawn (nothing twists the arm along its length here)", not tq_text.contains("Twist stress") and not tq_text.contains("Twist angle") and not tq_text.contains("Twist holds"), tq_text))
+	out.append(_r("torque case: the headline area says twist strength is not checked and why", tq_text.contains("Twist strength is not checked") and tq_text.contains("no shear strength is sourced"), tq_text))
+	view.select_case(PushCases.FULL)
+	out.append(_r("torque case: no other case carries the twist sentence", not view.rendered_text().contains("Twist strength"), view.rendered_text()))
 	# 6. The thrust sentence.
 	view.select_case(PushCases.FULL)
 	var how := view.how_text()
@@ -480,4 +492,233 @@ static func _unchanged() -> Array:
 	var notes := "\n".join(TestFrameText.texts_of(wide))
 	out.append(_r("the width-assumed sentence is said once on the page of a frame whose arm width nobody published", notes.count(ArmsDetails.WIDTH_NOTE) == 1, str(notes.count(ArmsDetails.WIDTH_NOTE))))
 	wide.free()
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Item 3c: the twelve planted errors the first suite missed, and the new rules. Every number is worked by hand from the constants at the top.
+# ---------------------------------------------------------------------------
+
+## A uniform plate arm of another thickness (the second kind of arm), with its sideways section written in by hand.
+static func _arm_t(count: int, thickness: float, arm_name: String) -> Dictionary:
+	var beam := ArmBeam.uniform(L, B, thickness, T3K, FrameMaterials.load_default())
+	var i_side := thickness * B * B * B / 12.0
+	var side := {"i_m4": PackedFloat64Array([i_side, i_side]), "c_m": PackedFloat64Array([B / 2.0, B / 2.0])}
+	return {"name": arm_name, "count": count, "kind": "plate", "beam": beam, "side": side, "k_up": beam.k_tip_n_per_m(),
+		"k_side": PushCases._side_stiffness(beam, side), "weakest": false}
+
+
+static func _view_for(arms: Array, ctx: Dictionary = {}) -> PushCasesView:
+	PushCases.forget()
+	var v := PushCasesView.new()
+	var c := ctx if not ctx.is_empty() else _ctx()
+	v.show_for(func() -> Dictionary: return c, func() -> Array: return arms)
+	return v
+
+
+static func _tube_frame(section: Dictionary, length_mm: float, joints: Array = []) -> Dictionary:
+	var m := ArmSection.uniform(length_mm, section, "")
+	m["material_custom"] = ArmSection.custom_material("test tube", 1500.0, 100.0, 800.0)
+	if not joints.is_empty():
+		m["joints"] = joints
+	return {"arm_model": m}
+
+
+static func _planted_physics() -> Array:
+	var out: Array = []
+	var mg := 0.6 * G
+	var mats := FrameMaterials.load_default()
+	# Where the highest stress is: a 12 mm strip that narrows to 3 mm at 60 mm. sigma = 6 F (L - s) / (b t^2): 8.3, 5.0, then 13.3 at 60 mm.
+	var stepped := ArmBeam.make(L, PackedFloat64Array([0.0, 0.04, 0.06, 0.1]), PackedFloat64Array([B, B, 0.003, 0.003]), T, T3K, mats)
+	var i_step := PackedFloat64Array()
+	var c_step := PackedFloat64Array()
+	for b_m in [B, B, 0.003, 0.003]:
+		i_step.append(T * b_m * b_m * b_m / 12.0)
+		c_step.append(b_m / 2.0)
+	var arm_step := {"name": "stepped", "count": 1, "kind": "plate", "beam": stepped, "side": {"i_m4": i_step, "c_m": c_step}, "k_up": stepped.k_tip_n_per_m(), "k_side": 1.0, "weakest": true}
+	var at := PushCases.apply(arm_step, 10.0, PushCases.UP)
+	out.append(_r("where: the highest stress of a narrowing arm is 60 mm beyond the grip (not the grip), 6 x 10 x 0.04 / (0.003 x 0.003^2) = 88.89 MPa",
+		_close(float(at["where_mm"]), 60.0) and str(at["where"]).begins_with("60 mm beyond the grip") and _close(float(at["stress_mpa"]), 88.889, 1.0e-4), str(at)))
+	# A landing shared by stiffness: two arms of 5670 and 1680 N/m, two of each.
+	var thick := _arm_t(2, T, "thick arm")
+	var thin := _arm_t(2, 0.002, "thin arm")
+	out.append(_r("shared landing: the thin arm's stiffness is 3 E I / L^3 = 3 x 70e9 x 8e-12 / 0.001 = 1680 N/m", _close(float(thin["k_up"]), 1680.0, 1.0e-9) and _close(float(thick["k_up"]), 5670.0, 1.0e-9), str(thin["k_up"])))
+	var k_all := 2.0 * 5670.0 + 2.0 * 1680.0
+	var f_all := mg + sqrt(mg * mg + 2.0 * k_all * mg * 0.3)
+	var land := PushCases.evaluate(PushCases.LANDING, _ctx(), [thick, thin], PushCases.default_inputs().merged({"drop_cm": 30.0}, true))
+	out.append(_r("shared landing: a drop of 30 cm puts the total m g + sqrt((m g)^2 + 2 K m g h) on four arms in proportion to their stiffness, 5670 : 1680",
+		_close(float(land["arms"][0]["force_n"]), f_all * 5670.0 / k_all, 1.0e-9) and _close(float(land["arms"][1]["force_n"]), f_all * 1680.0 / k_all, 1.0e-9)
+		and float(land["arms"][0]["force_n"]) > 3.0 * float(land["arms"][1]["force_n"]), "%s %s" % [land["arms"][0]["force_n"], land["arms"][1]["force_n"]]))
+	# Arms the frame has beyond the measured ones count at the mean.
+	out.append(_r("unmeasured arms: two measured arms of a four-arm frame stand for the other two, so K = 4 x 5670 = 22680 N/m",
+		_close(PushCases.total_stiffness([_arm(2)], 4), 22680.0, 1.0e-9) and _close(PushCases.total_stiffness([_arm(4)], 4), 22680.0, 1.0e-9), str(PushCases.total_stiffness([_arm(2)], 4))))
+	var part := PushCases.evaluate(PushCases.LANDING, _ctx(), [_arm(2)], PushCases.default_inputs().merged({"drop_cm": 30.0}, true))
+	var f_part := mg + sqrt(mg * mg + 2.0 * 22680.0 * mg * 0.3)
+	out.append(_r("unmeasured arms: and the landing force on a measured arm is its share of that total, a quarter", _close(float(part["arms"][0]["force_n"]), f_part / 4.0, 1.0e-9), str(part["arms"][0]["force_n"])))
+	# The pull warning is given as soon as the pull is over what the motors can do, not a margin later.
+	var limit := 40.0 / mg
+	var just_over := PushCases.pull_out(_ctx(), [_arm()], limit * 1.02)
+	var just_under := PushCases.pull_out(_ctx(), [_arm()], limit * 0.99)
+	out.append(_r("pull warning: 2% over the most the motors can pull (%.2f g) is warned, 1%% under is not" % limit, not (just_over["warnings"] as Array).is_empty() and (just_under["warnings"] as Array).is_empty(), str(just_over["warnings"])))
+	# The build's torque on one arm: one motor's torque, not one per arm; and a coaxial pair cancels.
+	var catalog := PartsCatalog.load_default()
+	var five := DesignSession.default_for_class("five_inch").build(catalog)
+	var fctx := PushCases.context_of_build(five)
+	var each_hand := float(five.peak_thrust()["thrust_n"]) / 4.0 * five.k_q / five.k_t
+	out.append(_r("build torque: a 5\" motor's torque at full throttle is (peak thrust / 4) x k_q / k_t = %.4f N.m on its own arm, about 0.099, not times the arms" % each_hand,
+		_close(float(fctx["torque_nm"]), each_hand, 1.0e-9) and absf(float(fctx["torque_nm"]) - 0.0993) < 0.0005, str(fctx["torque_nm"])))
+	var coax := DesignSession.default_for_class("cinelifter").build(catalog)
+	var cctx := PushCases.context_of_build(coax)
+	var each_coax := float(coax.peak_thrust()["thrust_n"]) * coax.k_q / (coax.k_t * coax.thrust_rotor_equivalents())
+	out.append(_r("coaxial torque: the pair turn opposite ways at one speed, so each motor's %.3f N.m cancels to nothing on the arm (the flight model's added 0.857 is its yaw model, not the arm's load)" % each_coax,
+		_close(float(cctx["torque_each_nm"]), each_coax, 1.0e-9) and absf(float(cctx["torque_nm"])) < 1.0e-9 * each_coax, "%s %s" % [cctx["torque_each_nm"], cctx["torque_nm"]]))
+	var coax_case := PushCases.evaluate(PushCases.TWIST, cctx, [_arm()], PushCases.default_inputs().merged({"side_n": 5.0}, true))
+	out.append(_r("coaxial torque: so the torque case on a pair is the sideways push alone (M = F L)", _close(float(coax_case["arms"][0]["result"]["moment_nm"]), 5.0 * L, 1.0e-9), str(coax_case["arms"][0]["result"]["moment_nm"])))
+	# A rectangular tube bends about the other axis sideways: 30 x 20 x 2 mm, 300 mm, E = 100 GPa.
+	var rect := _tube_frame(ArmSection.rect_section(30.0, 20.0, 2.0), 300.0)
+	var rarm: Dictionary = PushCases.tube_arm(rect, mats, 0.0, 4)[0]
+	var i_up := (30.0 * 8000.0 - 26.0 * 4096.0) / 12.0 * 1.0e-12
+	var i_sd := (20.0 * 27000.0 - 16.0 * 17576.0) / 12.0 * 1.0e-12
+	out.append(_r("rectangular tube: it is stiffer sideways, 3 E I / L^3 = 123 615 N/m up and 239 614 N/m sideways",
+		_close(float(rarm["k_up"]), 3.0 * 100.0e9 * i_up / 0.027, 1.0e-6) and _close(float(rarm["k_side"]), 3.0 * 100.0e9 * i_sd / 0.027, 1.0e-6) and float(rarm["k_side"]) > 1.9 * float(rarm["k_up"]), "%s %s" % [rarm["k_up"], rarm["k_side"]]))
+	var rside := PushCases.apply(rarm, 100.0, PushCases.SIDE)
+	out.append(_r("rectangular tube: 100 N sideways moves the end F / k_side = 0.417 mm and stresses the root M c / I with c = 15 mm",
+		_close(float(rside["tip_m"]), 100.0 / (3.0 * 100.0e9 * i_sd / 0.027), 1.0e-6) and _close(float(rside["stress_mpa"]), 30.0 * 0.015 / i_sd * 1.0e-6, 1.0e-6), str(rside)))
+	# A joint's rated moment: a fold hinge at 300 mm of a 620 mm round tube, rated 2 N.m: 20 N puts 20 x 0.32 = 6.4 N.m on it.
+	var rated := _tube_frame(ArmSection.round_section(30.0, 1.5), 620.0, [ArmJoint.make(300.0, "fold_hinge", 5.0, null, 2.0)])
+	var rated_arm: Dictionary = PushCases.tube_arm(rated, mats, 0.0, 4)[0]
+	var rr := PushCases.apply(rated_arm, 20.0, PushCases.UP)
+	out.append(_r("joint rating: a hinge rated 2 N.m under 6.4 N.m holds 0.3125 times over, and it, not the tube (59 times), is what breaks first",
+		_close(float(rr["times"]), 2.0 / 6.4, 1.0e-6) and str(rr["breaks_first"]).begins_with("the joint"), str(rr)))
+	# A joint with no rating is not checked, and the answer must not name the tube root as what breaks first without saying so.
+	var unrated := _tube_frame(ArmSection.round_section(30.0, 1.5), 620.0, [ArmJoint.make(300.0, "fold_hinge", 5.0)])
+	var ur := PushCases.apply(PushCases.tube_arm(unrated, mats, 0.0, 4)[0], 20.0, PushCases.UP)
+	out.append(_r("what breaks first: a hinge with no rating is said to be not checked because its rating is unknown",
+		str(ur["breaks_first"]).contains("not checked because its rating is unknown") and str(ur["breaks_first"]).contains("fold_hinge at 300 mm") and (ur["unchecked_joints"] as Array).size() == 1, str(ur["breaks_first"])))
+	var plain := PushCases.apply(PushCases.tube_arm(_tube_frame(ArmSection.round_section(30.0, 1.5), 620.0), mats, 0.0, 4)[0], 20.0, PushCases.UP)
+	out.append(_r("what breaks first: a tube with no joints at all still says the tube at the root, with nothing unchecked", str(plain["breaks_first"]) == "the tube at the root" and (plain["unchecked_joints"] as Array).is_empty(), str(plain["breaks_first"])))
+	# The beam formula is only for small bends: 56 N moves the hand arm's end 9.88 mm (under a tenth of 100 mm), 58 N moves it 10.23 mm.
+	out.append(_r("large bend: 56 N (9.88 mm of 100 mm) is inside the formula, 58 N (10.23 mm) is outside it",
+		not bool(PushCases.apply(_arm(), 56.0, PushCases.UP)["large_move"]) and bool(PushCases.apply(_arm(), 58.0, PushCases.UP)["large_move"]), "%s %s" % [56.0 / 5670.0, 58.0 / 5670.0]))
+	# Weakest tag.
+	out.append(_r("tags: the weakest of derived and estimate is estimate; a characteristic tier is an estimate and an engineering one is derived",
+		PushCases.weakest_tag([SourceTag.DERIVED, SourceTag.ESTIMATE]) == SourceTag.ESTIMATE and PushCases.weakest_tag([SourceTag.DERIVED, SourceTag.DERIVED]) == SourceTag.DERIVED
+		and PushCases.tier_tag("characteristic") == SourceTag.ESTIMATE and PushCases.tier_tag("engineering") == SourceTag.DERIVED, ""))
+	# The cap.
+	var own_spec: Dictionary = PushCases.inputs_of(PushCases.OWN)[0]
+	var side_spec: Dictionary = PushCases.inputs_of(PushCases.TWIST)[0]
+	out.append(_r("force cap: the own-push and side-push boxes take at least 100 000 N, far over ten times the strongest arm's 2881 N breaking load",
+		float(own_spec["max"]) >= 1.0e5 and float(side_spec["max"]) >= 1.0e5, "%s %s" % [own_spec["max"], side_spec["max"]]))
+	var big := PushCases.apply(_arm(), 1000.0, PushCases.UP)
+	out.append(_r("force cap: 1000 N on the hand arm is worked out whole, M = 100 N.m, 5556 MPa, not cut to a lower force",
+		_close(float(big["moment_nm"]), 100.0) and _close(float(big["stress_mpa"]), 1000.0 * L * (T / 2.0) / I_UP * 1.0e-6, 1.0e-9), str(big)))
+	var own_big := PushCases.evaluate(PushCases.OWN, _ctx(), [_arm()], PushCases.default_inputs().merged({"own_n": 5000.0}, true))
+	out.append(_r("force cap: an own push of 5000 N reaches the arm as 5000 N", _close(float(own_big["arms"][0]["force_n"]), 5000.0), str(own_big["arms"][0]["force_n"])))
+	return out
+
+
+static func _planted_screen() -> Array:
+	var out: Array = []
+	var mg := 0.6 * G
+	var thick := _arm_t(2, T, "thick arm")
+	var thin := _arm_t(2, 0.002, "thin arm")
+	# Rounding of small numbers keeps two decimals, mid numbers one, large none.
+	out.append(_r("rounding: 0.123 reads 0.12, 5.678 reads 5.68, 12.34 reads 12.3, 123.4 reads 123",
+		PushCasesView._n(0.123) == "0.12" and PushCasesView._n(5.678) == "5.68" and PushCasesView._n(12.34) == "12.3" and PushCasesView._n(123.4) == "123", "%s %s %s %s" % [PushCasesView._n(0.123), PushCasesView._n(5.678), PushCasesView._n(12.34), PushCasesView._n(123.4)]))
+	# The motor end's movement as printed: 10 N / 5670 N/m = 1.76 mm.
+	var v := _view_for([_arm()])
+	v.select_case(PushCases.OWN)
+	v.set_input("own_n", 10.0)
+	var text := v.rendered_text()
+	out.append(_r("movement on screen: 10 N on the hand arm moves the end 1.76 mm, printed as 1.76", text.contains("Motor end moves: 1.76 mm"), text))
+	# A warning must reach the screen.
+	v.select_case(PushCases.PULL)
+	v.set_input("pull_g", 30.0)
+	text = v.rendered_text()
+	out.append(_r("pull warning on screen: asking 30 g of a build that can pull 6.8 g is said in words", text.contains("cannot pull 30.0 g"), text))
+	# The at-limit digits: a stout 12 x 8 mm arm breaks at S b t^2 / 6 L = 768 N up, and at that push it moves 7.1 mm (inside the formula).
+	var sv := _view_for([_arm_t(1, 0.008, "stout")])
+	sv.select_case(PushCases.OWN)
+	sv.set_input("own_n", 768.0)
+	var cell: Dictionary = sv._strip.cells()[0]
+	sv.set_input("own_n", 770.0)
+	var cell2: Dictionary = sv._strip.cells()[0]
+	out.append(_r("at the limit: 768 N (exactly the breaking load) reads 'right at its limit', and so does 770 N",
+		str(cell["value"]) == "right at its limit" and str(cell2["value"]) == "right at its limit", "%s %s" % [cell, cell2]))
+	sv.set_input("own_n", 800.0)
+	var over := sv._strip.cells()[0] as Dictionary
+	sv.set_input("own_n", 730.0)
+	var under := sv._strip.cells()[0] as Dictionary
+	out.append(_r("at the limit: 800 N says breaks, 1.04 times too hard; 730 N says holds 1.05 times over; never '1.0 times too hard'",
+		str(over["value"]) == "breaks" and str(over["unit"]) == "(1.04 times too hard)" and str(under["value"]) == "1.05" and str(under["unit"]) == "times over", "%s %s" % [over, under]))
+	sv.free()
+	# Large bend on screen.
+	v.set_input("own_n", 58.0)
+	text = v.rendered_text()
+	out.append(_r("large bend on screen: 58 N says the figure is outside what the formula can tell, in the headline, the row and a notice",
+		str(v._strip.cells()[0]["label"]).contains("outside the beam formula's range") and text.contains("outside what the formula can tell (it says 10 mm)") and text.contains("only valid for small bends"), text))
+	# The headline's tag: the weakest of the case (derived) and the carbon's characteristic strength.
+	v.select_case(PushCases.HOVER)
+	out.append(_r("headline tag: hovering rests on a derived force and a characteristic breaking load, so the headline says estimate; the moment, which uses neither, stays derived",
+		str(v._strip.cells()[0]["tag"]) == SourceTag.ESTIMATE and v.row_tag("Bending moment") == SourceTag.DERIVED and v.row_tag("Highest stress") == SourceTag.DERIVED, "%s %s" % [v._strip.cells()[0]["tag"], v.row_tag("Bending moment")]))
+	out.append(_r("movement tag: the tip movement leans on the carbon's modulus tier, so it is no stronger than that", v.row_tag("Motor end moves") == PushCases.tier_tag(str((FrameMaterials.load_default().get_material(T3K).get("catalog", {}) as Dictionary).get("modulus_tier", ""))), v.row_tag("Motor end moves")))
+	# How it is worked out: the true statement about bending strength.
+	var how := v.how_text()
+	out.append(_r("how: does not say no bending strength is sourced; says the table holds bending strengths for carbon twill from other products and that the lower pulling strength is used",
+		not how.contains("no bending strength is sourced") and how.contains("bending strengths for carbon twill") and how.contains("lower of the two") and how.contains("1000000 N"), how))
+	# Arms that differ: each arm's own push; the headline names the weakest.
+	var two := _view_for([thick, thin])
+	two.select_case(PushCases.FULL)
+	var head: Dictionary = two._strip.cells()[0]
+	out.append(_r("headline arm: with a 3 mm and a 2 mm arm the headline is the thin arm, 48 N / 10 N = 4.8 times over, and says so",
+		str(head["label"]) == "Holds this push (thin arm)" and str(head["value"]) == "4.8" and str(head["unit"]) == "times over", str(head)))
+	two.select_case(PushCases.LANDING)
+	two.set_input("drop_cm", 30.0)
+	var k_all := 2.0 * 5670.0 + 2.0 * 1680.0
+	var f_all := mg + sqrt(mg * mg + 2.0 * k_all * mg * 0.3)
+	var says := two.rendered_text()
+	out.append(_r("each arm's own push: the sentence gives the thick arm %.1f N and the thin arm %.1f N, not one figure for every arm" % [f_all * 5670.0 / k_all, f_all * 1680.0 / k_all],
+		says.contains("thick arm %.1f N" % (f_all * 5670.0 / k_all)) and says.contains("thin arm %.1f N" % (f_all * 1680.0 / k_all)) and not says.contains("of every arm"), says))
+	two.free()
+	# Typing counts without Enter.
+	v.select_case(PushCases.LANDING)
+	v.set_input("drop_cm", 50.0)
+	var spin: SpinBox = v.spins["drop_cm"]
+	var le := spin.get_line_edit()
+	le.text = "90"
+	le.text_changed.emit("90")
+	var before := float(v.answer()["arms"][0]["force_n"])
+	v.settle_typing()
+	var f90 := mg + sqrt(mg * mg + 2.0 * 22680.0 * mg * 0.9)
+	out.append(_r("typing: 90 typed and not entered is not counted until typing pauses, then the field shows 90 and the push is the 90 cm force (%.1f N)" % (f90 / 4.0),
+		_close(before, (mg + sqrt(mg * mg + 2.0 * 22680.0 * mg * 0.5)) / 4.0, 1.0e-9) and _close(spin.value, 90.0) and _close(float(v.answer()["arms"][0]["force_n"]), f90 / 4.0, 1.0e-9), "%s %s" % [before, v.answer()["arms"][0]["force_n"]]))
+	le.text = "70"
+	le.text_changed.emit("70")
+	le.focus_exited.emit()
+	var f70 := mg + sqrt(mg * mg + 2.0 * 22680.0 * mg * 0.7)
+	out.append(_r("typing: losing focus counts it too", _close(spin.value, 70.0) and _close(float(v.answer()["arms"][0]["force_n"]), f70 / 4.0, 1.0e-9), str(v.answer()["arms"][0]["force_n"])))
+	out.append(_r("typing: a pause timer is wired (one shot, a second or less)", v._typing != null and v._typing.one_shot and v._typing.wait_time <= 1.0 and v._typing.timeout.is_connected(v.settle_typing), ""))
+	v.select_case(PushCases.OWN)
+	var own_spin: SpinBox = v.spins["own_n"]
+	own_spin.get_line_edit().text = "5000000"
+	own_spin.get_line_edit().text_changed.emit("5000000")
+	v.settle_typing()
+	text = v.rendered_text()
+	out.append(_r("typing: a number over the box's limit is cut to it and says so, and the field and the answer agree",
+		_close(own_spin.value, PushCases.FORCE_CAP_N) and text.contains("1000000 N was used, not what was typed") and _close(float(v.answer()["arms"][0]["force_n"]), PushCases.FORCE_CAP_N), text))
+	v.free()
+	# The torque case is a bend, on screen: 5" build, and a pair.
+	var panel := _panel_for("five_inch")
+	var fv := panel.push_view()
+	fv.select_case(PushCases.TWIST)
+	var ft := fv.rendered_text()
+	out.append(_r("torque case on screen: says 'Motor torque and side push', the net torque bends the arm sideways, and there is no twist figure", ft.contains("Motor torque and side push") and ft.contains("bends the arm sideways as well") and not ft.contains("Twist stress"), ft))
+	panel.free()
+	var whoop := _panel_for("tiny_whoop")
+	var wv := whoop.push_view()
+	wv.select_case(PushCases.TWIST)
+	var wt := wv.rendered_text()
+	out.append(_r("whoop: the torque case says the arm figures are not computed and why, and shows no 0.00 stress", wt.contains("Arm figures: not computed") and wt.contains("moulded") and not wt.contains("Twist stress"), wt))
+	whoop.free()
+	PushCases.forget()
 	return out

@@ -17,11 +17,17 @@ var spins := {}            # input key -> SpinBox
 var direction_picker: OptionButton
 var all_arms_check: CheckBox
 var fold_button: Button
+## A typed number counts when typing pauses this long, when the field loses focus, and on Enter. (Godot only counts it on the last two.)
+const TYPING_PAUSE_S := 0.5
 
 var _inputs_box: VBoxContainer
 var _strip: FigureStrip
 var _says: Label
 var _worst: Label
+var _twist: Label
+var _typing: Timer
+var _pending := {}         # input key -> true while its field holds typing not yet counted
+var _limit_notes := {}     # input key -> what was said when a typed number was beyond the box's range
 var _results: VBoxContainer
 var _notices: VBoxContainer
 var _how: DocSection
@@ -61,8 +67,19 @@ func _init() -> void:
 	_worst.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_worst.visible = false
 	add_child(_worst)
+	_twist = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+	_twist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_twist.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_twist.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_twist.visible = false
+	add_child(_twist)
 	_notices = VBoxContainer.new()
 	add_child(_notices)
+	_typing = Timer.new()
+	_typing.one_shot = true
+	_typing.wait_time = TYPING_PAUSE_S
+	_typing.timeout.connect(settle_typing)
+	add_child(_typing)
 	_results = VBoxContainer.new()
 	_results.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	add_child(_results)
@@ -147,6 +164,8 @@ func rendered_text() -> String:
 	var lines: Array[String] = [str(PushCases.LABELS[case_id()]), _says.text]
 	if _worst.visible:
 		lines.append(_worst.text)
+	if _twist.visible:
+		lines.append(_twist.text)
 	for c in _strip.cells():
 		lines.append("%s %s %s" % [c["label"], c["value"], c["unit"]])
 	_collect(_results, lines)
@@ -223,6 +242,8 @@ func _build_inputs() -> void:
 		_inputs_box.remove_child(c)
 		c.queue_free()
 	spins.clear()
+	_pending.clear()
+	_limit_notes.clear()
 	direction_picker = null
 	all_arms_check = null
 	var state := PushCases.remembered()
@@ -236,6 +257,8 @@ func _build_inputs() -> void:
 		spin.set_value_no_signal(float(state[spec["key"]]))
 		var key := str(spec["key"])
 		spin.value_changed.connect(func(v: float) -> void: _on_spin(key, v))
+		spin.get_line_edit().text_changed.connect(func(_t: String) -> void: _typed(key))
+		spin.get_line_edit().focus_exited.connect(settle_typing)
 		spins[key] = spin
 		_inputs_box.add_child(FormRow.new(str(spec["label"]), spin, "", 260))
 	if str(state["case"]) == PushCases.OWN:
@@ -254,6 +277,40 @@ func _build_inputs() -> void:
 
 func _on_spin(key: String, value: float) -> void:
 	PushCases.remember(key, value)
+	_limit_notes.erase(key)
+	flush()
+	_draw()
+
+
+## Something was typed in a field and not yet counted: count it after a short pause (or at once on losing focus, or on Enter).
+func _typed(key: String) -> void:
+	_pending[key] = true
+	if _typing != null and _typing.is_inside_tree():
+		_typing.start()
+
+
+## Counts every number typed and not yet counted, so the field and the answer cannot disagree: the text is read as the box itself reads
+## it (clamped to its range, rounded to its step) and the box then shows what was used. A number beyond the range is said, never
+## silently cut. Also what the pause timer, losing focus and tests call.
+func settle_typing() -> void:
+	if _pending.is_empty():
+		return
+	var keys := _pending.keys()
+	_pending.clear()
+	for key in keys:
+		if not spins.has(key):
+			continue
+		var spin: SpinBox = spins[key]
+		var text := spin.get_line_edit().text.strip_edges()
+		var typed := text.to_float()
+		if text != "" and (typed > spin.max_value or typed < spin.min_value):
+			var used := spin.max_value if typed > spin.max_value else spin.min_value
+			_limit_notes[key] = "The most this box takes is %.0f %s and the least %s: %.0f %s was used, not what was typed." % [
+				spin.max_value, spin.suffix, _n(spin.min_value), used, spin.suffix]
+		else:
+			_limit_notes.erase(key)
+		spin.apply()
+		PushCases.remember(key, spin.value)
 	flush()
 	_draw()
 
@@ -287,23 +344,34 @@ func _draw() -> void:
 		var res: Dictionary = shown["result"]
 		var focal := "—"
 		var unit := ""
+		var named := _is_named(_answer["arms"])
 		if bool(res.get("known", false)) and bool(res.get("strength_known", false)):
-			var times := float(res["times"])
-			if is_inf(times):
-				focal = "no push"
-			elif times < 1.0:
-				# Under 1 the arm does not hold: say so, never "0.7 times over". A worst-case push only COULD break it.
-				focal = "could break" if bool(rec["upper_limit"]) else "breaks"
-				unit = "(%.1f times too hard)" % (1.0 / times)
-			else:
-				focal = "%.1f" % times if times < 100.0 else "%.0f" % times
-				unit = "times over"
-		figures.append({"label": "Holds this push" if focal != "—" else "Holds this push (not computed)", "value": focal, "unit": unit,
-			"tag": str(rec["tag"]), "unknown": focal == "—"})
-		_says.text = _statement(rec, shown)
+			var fig := PushCases.times_figure(float(res["times"]), bool(rec["upper_limit"]))
+			focal = str(fig["value"])
+			unit = str(fig["unit"])
+		# The headline is only as sound as the weakest thing it uses: the case, and the arm's breaking load.
+		var head_tag := PushCases.weakest_tag([str(rec["tag"]), PushCases.tier_tag(str(res.get("tier", "")))])
+		var label := "Holds this push" if focal != "—" else "Holds this push (not computed)"
+		if named and focal != "—":
+			label += " (%s)" % str((shown["arm"] as Dictionary).get("name", "arm"))
+		if focal != "—" and bool(res.get("large_move", false)):
+			# The beam formula cannot tell a bend this big: the figure stays, with the warning beside it.
+			label += " - outside the beam formula's range"
+		figures.append({"label": label, "value": focal, "unit": unit, "tag": head_tag, "unknown": focal == "—"})
+		_says.text = _statement(rec, _answer["arms"])
 		_draw_arms(rec)
 		for w in rec["warnings"]:
 			notes.append(w)
+		for row in _answer["arms"]:
+			var r: Dictionary = row["result"]
+			if bool(r.get("large_move", false)):
+				notes.append("%s moves more than a tenth of its free length at the motor end (%.0f of %.0f mm). The beam formula is only valid for small bends, so its movement, stress and times-over are outside what it can tell." % [
+					_cap(str((row["arm"] as Dictionary).get("name", "the arm"))), float(r["tip_m"]) * 1000.0, float(r["free_length_m"]) * 1000.0])
+				break
+	_twist.text = str(rec.get("twist_note", "")) if bool(rec["known"]) else ""
+	_twist.visible = _twist.text != ""
+	for k in _limit_notes:
+		notes.append(str(_limit_notes[k]))
 	_strip.set_figures(figures)
 	for w in notes:
 		_notices.add_child(Notice.new(Notice.Severity.WARNING, str(w)))
@@ -311,9 +379,29 @@ func _draw() -> void:
 	changed.emit()
 
 
-func _statement(rec: Dictionary, shown: Dictionary) -> String:
+static func _is_named(rows: Array) -> bool:
+	return rows.size() > 1 or (str((rows[0]["arm"] as Dictionary).get("name", "")) != "" and int((rows[0]["arm"] as Dictionary).get("count", 1)) > 1)
+
+
+## The sentence under the headline. Arms that are pushed differently each get their own figure; the headline names the arm it is about.
+func _statement(rec: Dictionary, rows: Array) -> String:
 	var dir: String = {PushCases.UP: "up", PushCases.DOWN: "down", PushCases.SIDE: "sideways"}.get(str(rec["direction"]), "")
-	var lead := "%s: %s N pushing %s %s." % [rec["label"], _n(float(shown["force_n"])), dir, rec["where"]]
+	var same := true
+	for r in rows:
+		same = same and absf(float(r["force_n"]) - float(rows[0]["force_n"])) <= 1.0e-9 * maxf(1.0, absf(float(rows[0]["force_n"])))
+	var lead := ""
+	if same:
+		lead = "%s: %s N pushing %s %s." % [rec["label"], _n(float(rows[0]["force_n"])), dir, rec["where"]]
+	else:
+		var parts: Array[String] = []
+		for r in rows:
+			parts.append("%s %s N" % [str((r["arm"] as Dictionary).get("name", "arm")), _n(float(r["force_n"]))])
+		lead = "%s: pushing %s at the motor end of each arm, with %s." % [rec["label"], dir, ", ".join(parts)]
+	if str(rec["id"]) == PushCases.TWIST:
+		lead += " The motor's torque (%.3f N·m net on each arm) bends the arm sideways as well." % float(rec["torque_nm"])
+	var worst_i := int(_answer["worst"])
+	if worst_i >= 0 and _is_named(rows):
+		lead += " The answer above is for the %s." % str((rows[worst_i]["arm"] as Dictionary).get("name", "arm"))
 	return lead
 
 
@@ -340,24 +428,23 @@ func _draw_arms(rec: Dictionary) -> void:
 		if not bool(res.get("known", false)):
 			facts.append(["Arm figures", "not computed: " + str(res.get("reason", "")).trim_prefix("not computed: "), "", SourceTag.NOT_SOURCED, "", true])
 		else:
-			# Computed from the geometry and a characteristic strength: an estimate when the case or the strength is, else derived.
-			var tier_word := str(res["tier"])
-			var arm_tag := SourceTag.ESTIMATE if (tag == SourceTag.ESTIMATE or tier_word.contains("character") or tier_word.contains("estimat")) else SourceTag.DERIVED
-			facts.append(["Bending moment", _n(float(res["moment_nm"])), "N·m", arm_tag, "", false])
-			facts.append(["Highest stress", _n(float(res["stress_mpa"])), "MPa", arm_tag, "", false])
+			# Each figure wears the weakest tag of what it uses. Moment and stress: the push (and the motor's torque) and the drawn
+			# geometry. Movement: those and the arm's stiffness. Times over: the stress and the breaking load.
+			var stress_tag := PushCases.weakest_tag([tag, SourceTag.DERIVED])
+			var move_tag := PushCases.weakest_tag([tag, PushCases.tier_tag(str(res.get("stiffness_tier", "")))])
+			var break_tag := PushCases.weakest_tag([tag, PushCases.tier_tag(str(res["tier"]))])
+			facts.append(["Bending moment", _n(float(res["moment_nm"])), "N·m", stress_tag, "", false])
+			facts.append(["Highest stress", _n(float(res["stress_mpa"])), "MPa", stress_tag, "", false])
 			facts.append(["Where", str(res["where"]), "", "", "", true])
 			var move_mm := float(res["tip_m"]) * 1000.0
-			facts.append(["Motor end moves", "%.2f" % move_mm if move_mm >= 0.005 else "under 0.01", "mm", arm_tag, "", false])
+			var move_text := "%.2f" % move_mm if move_mm >= 0.005 else "under 0.01"
+			if bool(res["large_move"]):
+				move_text = "outside what the formula can tell (it says %.0f mm)" % move_mm
+			facts.append(["Motor end moves", move_text, "" if bool(res["large_move"]) else "mm", move_tag, "", false])
 			# One arm shown: the headline above already answers it. Several: each arm's own answer, under its own name.
 			if rows.size() > 1:
-				facts.append(["This arm, sideways push (bending only)" if str(rec["id"]) == PushCases.TWIST else "This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", arm_tag, "", true])
+				facts.append(["This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", break_tag, "", true])
 			facts.append(["What breaks first", str(res["breaks_first"]), "", "", "", true])
-		var tw: Dictionary = row["twist"]
-		if not tw.is_empty():
-			facts.append(["Motor torque on the arm", "%.3f" % float(tw["torque_nm"]), "N·m", SourceTag.DERIVED, "", false])
-			facts.append(["Twist stress", _n(float(tw["shear_mpa"])), "MPa", SourceTag.DERIVED, "", false])
-			facts.append(["Twist angle", str(tw["twist"]), "", str(tw["twist_tag"]), "", true])
-			facts.append(["Twist holds", str(tw["holds"]), "", SourceTag.NOT_SOURCED if str(tw["holds"]) == "not sourced" else SourceTag.DERIVED, "", true])
 		# When every tagged row wears the same tag, say it once above the rows instead of on each.
 		var seen := {}
 		var tagged := 0
@@ -385,5 +472,7 @@ func _fill_how(rec: Dictionary) -> void:
 		_how.add_paragraph("%s: %s %s (%s)" % [i["label"], _n(float(i["value"])), i["unit"], i["source"]], LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
 	for a in rec["assumptions"]:
 		_how.add_paragraph(str(a), LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
-	_how.add_paragraph("Strength is the material's tensile figure from the materials table, a characteristic number: no bending strength is sourced for carbon plate. No stress concentration at slot ends.",
+	_how.add_paragraph("Strength is the material's pulling (tensile) figure from the materials table, a characteristic number, and it is the lower of the two on file. The table also holds bending strengths for carbon twill, but they were measured on other products (an estimate for this frame) and are higher, so they are not used here. No stress concentration at slot ends.",
+		LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
+	_how.add_paragraph("A typed force or sideways push is accepted up to %.0f N, far above any arm's breaking load; a larger number is cut to that and says so." % PushCases.FORCE_CAP_N,
 		LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
