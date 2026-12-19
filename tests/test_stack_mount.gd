@@ -43,6 +43,7 @@ static func run() -> Array:
 	sections["refusal"] = _a_mount_that_will_not_fit_is_refused_whole()
 	sections["edge"] = _the_edge_check_runs_on_stack_holes()
 	sections["workbench"] = _the_workbench_adds_one_undo_step_per_mount()
+	sections["overlap"] = _a_stack_over_the_standoffs_is_refused_and_the_frame_still_draws()
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -220,6 +221,51 @@ static func _the_edge_check_runs_on_stack_holes() -> Array:
 # ---------------------------------------------------------------------------
 # The workbench
 # ---------------------------------------------------------------------------
+
+## Screen test P1b: the 5-inch's centre plate already carries the 30.5 stack as standoff holes, and "+ Stack mount" on it
+## hung the app. Through the real button on the real Shape tab: refused, nothing cut, no undo step, a reason on the status
+## line, and every plate of the frame still draws (the redraw is what hung).
+static func _a_stack_over_the_standoffs_is_refused_and_the_frame_still_draws() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var wb := shape.workbench
+	var plates := wb.editor.document.plates
+	var centre_index := -1
+	for i in plates.size():
+		if str((plates[i] as Dictionary).get("role", "")) == AirframeDocument.ROLE_BOTTOM:
+			centre_index = i
+	wb.editor.selection_changed.emit(centre_index)
+	var holes_before := AirframeDocument.plate_holes(plates[centre_index]).size()
+	var depth := wb.editor.history.depth()
+	var button := _find_button(wb, "+ Stack mount")
+	var started := Time.get_ticks_msec()
+	if button != null:
+		button.pressed.emit()
+	shape.flush()
+	var ms := Time.get_ticks_msec() - started
+	out.append(TestResult.new("+ Stack mount on the 5-inch centre plate (standoffs already there) cuts nothing and finishes",
+		button != null and AirframeDocument.plate_holes(plates[centre_index]).size() == holes_before
+			and wb.editor.history.depth() == depth and ms < 5000,
+		"%d -> %d holes, depth %d -> %d, %d ms" % [holes_before, AirframeDocument.plate_holes(plates[centre_index]).size(),
+			depth, wb.editor.history.depth(), ms]))
+	out.append(TestResult.new("the refusal says why",
+		wb._status.text.contains("already has holes"), wb._status.text))
+	var all_closed := true
+	for plate in plates:
+		all_closed = all_closed and bool(FrameGen.plate_arrays(plate, true)["ok"])
+	out.append(TestResult.new("every plate of the frame still draws closed", all_closed, ""))
+	# The other pattern is a real cut on that plate and must still work.
+	wb.stack_picker.select(AirframeDocument.STACK_MOUNT_PATTERNS.find("20x20"))
+	button.pressed.emit()
+	out.append(TestResult.new("20x20 on the same plate still cuts", AirframeDocument.plate_holes(plates[centre_index]).size() == holes_before + 4,
+		str(AirframeDocument.plate_holes(plates[centre_index]).size())))
+	ds.free()
+	return out
+
 
 static func _the_workbench_adds_one_undo_step_per_mount() -> Array:
 	var out: Array = []

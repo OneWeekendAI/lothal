@@ -37,6 +37,11 @@ const CHAMFER_MAX_MM := 0.3
 const COUNTERSINK_HEAD_PER_HOLE := 1.9
 const COUNTERSINK_MAX_DEPTH := 0.6
 const MAX_SPLIT_ROUNDS := 24
+## The most boundary points the splitting may grow a plate's loops to. Two loops that cross (overlapping holes) never
+## become Delaunay edges, so every round splits the same edges again and the count keeps growing: the 24 rounds ran
+## for minutes (rounds past 1500 points cost seconds each). A sound plate settles near 250 points, the catalog 5-inch
+## being the worst measured; past this the plate is returned as it stands with `ok` false.
+const MAX_LOOP_POINTS := 1200
 ## The frame's triangle budget (plates + hardware), checked by tests/test_frame_gen.gd. The catalog
 ## 5" frame uses about 16.5k; the head room is for drilled holes and pockets.
 const TRIANGLE_BUDGET := 25000
@@ -91,6 +96,8 @@ static func plate_arrays(plate: Dictionary, turn: bool, opts: Dictionary = {}) -
 			missing[key] = true
 		if missing.is_empty():
 			ok = true
+			break
+		if _point_count(loops) > MAX_LOOP_POINTS:
 			break
 		_split(loops, missing)
 	var faces := {"verts": [], "normals": [], "uvs": []}
@@ -207,6 +214,13 @@ static func _inset(lp: Dictionary, top: bool) -> PackedVector2Array:
 
 
 ## Splits every listed edge ("loop:index") at its midpoint, on the true ring and its directions.
+static func _point_count(loops: Array) -> int:
+	var n := 0
+	for lp in loops:
+		n += (lp["pts"] as PackedVector2Array).size()
+	return n
+
+
 static func _split(loops: Array, missing: Dictionary) -> void:
 	for li in loops.size():
 		var lp: Dictionary = loops[li]

@@ -27,6 +27,7 @@ static func run() -> Array:
 	results.append_array(_test_hole_proof(doc))
 	results.append_array(_test_countersink(doc))
 	results.append_array(_test_edited(catalog))
+	results.append_array(_test_overlapping_holes_terminate(doc))
 	ds.free()
 	return results
 
@@ -282,3 +283,25 @@ static func _test_edited(catalog: PartsCatalog) -> Array:
 	out.append_array(_plate_checks(ds, plate, " (drilled)"))
 	ds.free()
 	return out
+
+
+## Two holes cut on top of each other (the screen test's "+ Stack mount" on the 5-inch centre plate, which already
+## has those four holes as standoffs) never become Delaunay edges, so the splitting loop grew the rings for minutes.
+## It must come back fast, bounded, and say it did not close (ok false) rather than claim a sound plate.
+static func _test_overlapping_holes_terminate(doc: AirframeDocument) -> Array:
+	var plate: Dictionary = (doc.plates[0] as Dictionary).duplicate(true)
+	var holes: Array = plate.get("holes", [])
+	var first := AirframeDocument.plate_holes(plate)[0] as PackedVector2Array
+	var nudged := PackedVector2Array()
+	for p in first:
+		nudged.append(p + Vector2(0.4, 0.2))
+	holes.append(AirframeDocument.flatten(nudged))
+	plate["holes"] = holes
+	var started := Time.get_ticks_msec()
+	var arr := FrameGen.plate_arrays(plate, true)
+	var ms := Time.get_ticks_msec() - started
+	var points := 0
+	for surf in arr["surfaces"]:
+		points += (surf["verts"] as PackedVector3Array).size()
+	return [TestResult.new("a plate with overlapping holes is built in bounded time and reported as not closed",
+		ms < 8000 and not bool(arr["ok"]) and points > 0, "%d ms, ok %s, %d verts" % [ms, arr["ok"], points])]

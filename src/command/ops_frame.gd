@@ -508,6 +508,8 @@ static func _add_stack_mount(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		var centre := PolygonProps.centroid(AirframeDocument.plate_outline(plate))
 		if not FrameEdits.stack_mount_fits(doc, index, centre, pattern):
 			return _fail("A %s stack pattern does not fit inside that plate." % pattern)
+		if FrameEdits.stack_mount_collides(doc, index, centre, pattern):
+			return _fail("That plate already has holes where a %s stack goes. Nothing was cut." % pattern)
 		FrameEdits.add_stack_mount(doc, index, centre, pattern)
 		_hand_edited(doc)
 		return {"pattern": pattern})

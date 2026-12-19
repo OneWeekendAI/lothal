@@ -841,6 +841,9 @@ func add_stack_mount(pattern: String) -> bool:
 	if not FrameEdits.stack_mount_fits(editor.document, _selected_plate, centre, pattern):
 		_set_status("A %s stack pattern does not fit inside that plate." % label)
 		return false
+	if FrameEdits.stack_mount_collides(editor.document, _selected_plate, centre, pattern):
+		_set_status("That plate already has holes where a %s stack goes (the standoffs). Nothing was cut." % label)
+		return false
 	editor.history.record(editor.document)
 	_run_op("frame_add_stack_mount", {"plate": _selected_plate, "pattern": pattern})
 	_on_document_edited(editor.document)
