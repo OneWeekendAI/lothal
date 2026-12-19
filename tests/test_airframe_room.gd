@@ -196,10 +196,14 @@ static func _test_the_arm_fields_say_what_they_measure() -> TestResult:
 			texts.append((node as Label).text)
 		stack.append_array(node.get_children())
 	var joined := " | ".join(texts)
+	# The angle is degrees (it read "-45.0 mm" in the live shot), the lengths and widths millimetres.
+	var angle_box := controls.field_box("arm_angle")
+	var angle_unit := angle_box.suffix if angle_box != null else "?"
+	var length_unit := controls.field_box("arm_length").suffix
 	controls.free()
 	return TestResult.new(
 		"the selected-arm fields name what they measure and the note gives the centre-to-motor and free lengths",
-		joined.contains("Length, root point to motor") and joined.contains("Width at root point") and joined.contains("Width at motor end")
+		angle_unit == "°" and length_unit == "mm" and joined.contains("Length, root point to motor") and joined.contains("Width at root point") and joined.contains("Width at motor end")
 			and joined.contains("Centre to motor: 110 mm") and joined.contains("Free to bend: 75 mm") and not joined.contains("Width, root"),
 		joined.substr(0, 400))
 

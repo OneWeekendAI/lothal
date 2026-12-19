@@ -198,7 +198,8 @@ func _build_arm_section() -> void:
 		{"key": "arm_tip", "label": "Width at motor end", "min": 0.5, "max": 80.0, "step": 0.5},
 	]:
 		box.add_child(_slider_row(str(spec["key"]), str(spec["label"]), float(spec["min"]),
-			float(spec["max"]), float(spec["step"]), func(_number: float) -> void: _apply_arm()))
+			float(spec["max"]), float(spec["step"]), func(_number: float) -> void: _apply_arm(),
+			"°" if str(spec["key"]) == "arm_angle" else "mm"))
 	# What the three fields above are measured from, and how it relates to the figures the Arms tab quotes.
 	var note := Label.new()
 	DsUi.quiet(note)
