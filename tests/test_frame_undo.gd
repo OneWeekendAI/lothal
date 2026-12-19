@@ -41,6 +41,7 @@ static func run() -> Array:
 	out.append(_test_a_new_edit_ends_redo())
 	out.append(_test_the_shortcut_keys())
 	out.append(_test_an_edited_frame_has_one_mass_on_label_and_card())
+	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	return out
 
 
@@ -260,3 +261,47 @@ static func _test_an_edited_frame_has_one_mass_on_label_and_card() -> TestResult
 	return TestResult.new("an edited frame shows one mass on the drone label and on the part card",
 		found and absf(shown - card) <= 0.5 and absf(card - catalogue) > 1.0,
 		"label '%s', card %.1f g, catalogue %.1f g" % [label, card, catalogue])
+
+
+## Screen test P2: a click on a layout picture ("Quad I") replaced the frame on the canvas, and Undo and Redo did nothing.
+## Through the real chip and the real Undo/Redo buttons: one Undo restores the old frame exactly (byte for byte as saved), the
+## fitted frame flies again afterwards, Redo goes back to the layout, and the chip's tooltip says what the click does.
+static func _test_a_layout_picture_is_one_undo_step() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	_select_arm(wb)
+	_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + 4.0)
+	shape.flush()
+	var before := _doc(wb)
+	var depth := wb.editor.history.depth()
+	var chip := _find_chip(wb.shelf)
+	chip.pressed.emit()
+	var after := _doc(wb)
+	out.append(TestResult.new("a layout picture replaces the canvas frame, and the chip says it does", after != before
+		and chip.tooltip_text.contains("Undo") and not shape.seam_live, chip.tooltip_text))
+	out.append(TestResult.new("the click is exactly one undo step", wb.editor.history.depth() == depth + 1, "%d -> %d" % [depth, wb.editor.history.depth()]))
+	_press_button(wb, "Undo")
+	out.append(TestResult.new("Undo brings the previous frame back exactly", _doc(wb) == before, ""))
+	out.append(TestResult.new("and the fitted frame flies again from the canvas", shape.seam_live, ""))
+	_press_button(wb, "Redo")
+	# The revision tag flips to "drawn" when a canvas edit lands on a layout-made frame; the shape is what Redo restores.
+	var redone: Dictionary = JSON.parse_string(_doc(wb))
+	var wanted: Dictionary = JSON.parse_string(after)
+	redone.erase("revision")
+	wanted.erase("revision")
+	out.append(TestResult.new("Redo goes back to the layout", JSON.stringify(redone, "", true) == JSON.stringify(wanted, "", true), ""))
+	ds.free()
+	return out
+
+
+static func _find_chip(node: Node) -> Button:
+	if node is Button and (node as Button).tooltip_text.contains("motors"):
+		return node as Button
+	for c in node.get_children():
+		var f := _find_chip(c)
+		if f != null:
+			return f
+	return null

@@ -28,6 +28,8 @@ var workbench: FrameWorkbench
 var seam_live := false
 var adopted := 0
 var _opening := false
+## Whether the sheet opened on the frame that flies, so an Undo back to it can put the seam live again.
+var _fitted_at_open := false
 var _dirty := false
 var _undo_pushed := false
 var _timer: Timer
@@ -58,6 +60,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 		workbench.start_from(frame)
 		_status("A copy to draw and export. It does not replace this class's fitted frame.")
 	_opening = false
+	_fitted_at_open = seam_live
 	workbench.document_changed.connect(_on_changed)
 
 
@@ -84,6 +87,13 @@ func _on_changed(document: AirframeDocument) -> void:
 		seam_live = false
 		_dirty = false
 		_status("A different frame from the fitted one: export or save it; it does not fly.")
+	if not seam_live and _fitted_at_open and fitted != null and document.id == fitted.id and ds.session.frame_editable():
+		# Undo took the canvas back to the fitted frame (after a layout, New or Open replaced it): the design already holds
+		# exactly that frame, so there is nothing to hand over, and the next edit flies again.
+		seam_live = true
+		_dirty = false
+		_status("Your edits fly: this is the fitted frame.")
+		return
 	if not seam_live:
 		return
 	_dirty = true

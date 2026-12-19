@@ -89,7 +89,7 @@ func _heading(text: String) -> Control:
 func _chip(entry: Dictionary) -> Control:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
-	button.tooltip_text = "%d arms, %d motors" % [
+	button.tooltip_text = "%d arms, %d motors. Starts a new drawing from this layout; the frame on your drone is not changed, and Undo brings the previous drawing back." % [
 		(entry["arms"] as Array).size(),
 		(entry["arms"] as Array).size() * int(entry.get("motors_per_arm", 1))]
 	var layout_id := str(entry["id"])
