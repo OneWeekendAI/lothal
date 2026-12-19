@@ -29,10 +29,84 @@ const NO_SUITE_SENTINEL := "__none__"
 const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
 var _watch := ScriptErrorWatch.new()
 
+## The suites read and write `user://` (custom_parts.json, courses, designs ...), which is the builder's real folder.
+## `user://` is fixed when the engine starts, so isolating means starting the engine again with a scratch HOME. The
+## first run re-launches itself that way, relays the child's output as it grows and exits with its code.
+## LOTHAL_TEST_ISOLATED marks the child (and any wrapper script that already made its own scratch HOME).
+const ISOLATED_ENV := "LOTHAL_TEST_ISOLATED"
+const HOME_PREFIX := "lothal-test-home-"
+
+
+static func _shell_quote(a: String) -> String:
+	return "'" + a.replace("'", "'\\''") + "'"
+
+
+## True when this process was only the parent: the child ran the suites and quit() has been called.
+func _relaunch_isolated() -> bool:
+	if OS.get_environment(ISOLATED_ENV) != "":
+		return false
+	var home := "/tmp/%s%d" % [HOME_PREFIX, OS.get_process_id()]
+	DirAccess.make_dir_recursive_absolute(home + "/xdg")
+	var args: Array[String] = []
+	for a in OS.get_cmdline_args():
+		args.append(a)
+	args.append("--")
+	for a in OS.get_cmdline_user_args():
+		args.append(a)
+	var quoted: Array[String] = []
+	for a in args:
+		quoted.append(_shell_quote(a))
+	var log_path := home + "/run.log"
+	var code_path := home + "/code"
+	var cmd := "/usr/bin/env HOME=%s XDG_DATA_HOME=%s %s=1 %s %s > %s 2>&1; echo $? > %s" % [
+		_shell_quote(home), _shell_quote(home + "/xdg"), ISOLATED_ENV, _shell_quote(OS.get_executable_path()),
+		" ".join(quoted), _shell_quote(log_path), _shell_quote(code_path)]
+	var pid := OS.create_process("/bin/sh", ["-c", cmd])
+	if pid <= 0:
+		print("[FAIL] could not start the isolated child run")
+		quit(1)
+		return true
+	var offset := 0
+	var done := false
+	while true:
+		var running := OS.is_process_running(pid)
+		var f := FileAccess.open(log_path, FileAccess.READ)
+		if f != null:
+			var size := f.get_length()
+			if size > offset:
+				f.seek(offset)
+				printraw(f.get_buffer(size - offset).get_string_from_utf8())
+				offset = size
+		if not running:
+			if done:
+				break
+			done = true  # one more pass to drain what was written just before it exited
+			continue
+		OS.delay_msec(200)
+	var code := int(FileAccess.get_file_as_string(code_path).strip_edges())
+	# Scratch folder only (its name carries this prefix and this pid); the builder's real folder is never named here.
+	if home.begins_with("/tmp/" + HOME_PREFIX):
+		OS.execute("/bin/rm", ["-rf", home])
+	print("[runner] ran in an isolated HOME; exit %d" % code)
+	quit(code)
+	return true
+
+
 func _init() -> void:
+	if _relaunch_isolated():
+		return
 	OS.add_logger(_watch)
 	var total := 0
 	var fail_count := 0
+	# The child of _relaunch_isolated must really be on a scratch `user://`: if not, everything below would read the
+	# builder's own custom_parts.json again, and say nothing.
+	if OS.get_environment(ISOLATED_ENV) == "1":
+		var user_dir := ProjectSettings.globalize_path("user://")
+		var isolated := user_dir.contains(HOME_PREFIX) and not FileAccess.file_exists("user://custom_parts.json")
+		total += 1
+		print("[%s] runner: tests run on a scratch user:// (%s)" % ["PASS" if isolated else "FAIL", user_dir])
+		if not isolated:
+			fail_count += 1
 
 	# `-- only=a|b|c` runs just those suites from SUITES (the tail runs below still follow): for bisecting
 	# which earlier suite leaves state behind that stalls a later one.
