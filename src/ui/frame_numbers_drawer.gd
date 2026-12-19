@@ -203,6 +203,11 @@ func show_flown(frame: Dictionary) -> void:
 
 ## The fitted frame's published rows, for the Catalogue tab. `{}` dashes them.
 func show_catalogue(frame: Dictionary) -> void:
+	# The Arms tab shows the catalogue's arm length beside the drawing's when they differ.
+	if arms.set_catalogue_frame(frame):
+		_stale = true
+		if _details_scroll != null and _details_scroll.visible:
+			_render_tabs()
 	for key in _catalogue_values:
 		(_catalogue_values[key] as Label).text = FrameDetails.published(frame, str(key)) \
 			if not frame.is_empty() else "—"
