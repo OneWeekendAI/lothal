@@ -119,6 +119,11 @@ var axis := FrameBench.AXIS_ROLL
 var running := false
 
 var _build: Build
+## The design's own build (frame edits, harness, payload, class parts, motor count), when the screen is hosted by a
+## Design Space tab: the bench then weighs and steps THAT aircraft rather than one rebuilt from five part ids, whose
+## all-up weight disagreed with the drone view (a 49 g whoop read 67 g, an X8 said "four" motors). Dropped when the
+## selection is changed from here.
+var _given_build: Build = null
 var _viewport: SubViewport
 var _camera: Camera3D
 var _title: Label
@@ -136,8 +141,9 @@ var _drawn := 0
 
 func _init(p_catalog: PartsCatalog, p_frame_id: String = "", p_motor_id: String = "",
 		p_propeller_id: String = "", p_battery_id: String = "", p_esc_id: String = "",
-		p_pack_charge: PackCharge = null, p_tweaks: AssemblyTweaks = null) -> void:
+		p_pack_charge: PackCharge = null, p_tweaks: AssemblyTweaks = null, p_build: Build = null) -> void:
 	catalog = p_catalog
+	_given_build = p_build
 	pack_charge = p_pack_charge
 	tweaks = p_tweaks
 	frame_id = p_frame_id if p_frame_id != "" else ReferenceBuild.FRAME_ID
@@ -322,11 +328,14 @@ func _build_controls(stage: VBoxContainer) -> void:
 ## trace. A new frame is a new run: two step responses drawn over each other are not two runs, they
 ## are one illegible chart — and the second line on this chart already means something else.
 func _rebuild() -> void:
-	_build = Build.from_ids(catalog, frame_id, motor_id, propeller_id, battery_id, esc_id)
-	# The assembly reaches the build before the drawing, exactly as it does in Lab: the mass model
-	# reads it, and everything this screen reports is read off the resulting mass properties.
-	if tweaks != null:
-		_build.set_assembly(tweaks.resolved_m(_build))
+	if _given_build != null:
+		_build = _given_build
+	else:
+		_build = Build.from_ids(catalog, frame_id, motor_id, propeller_id, battery_id, esc_id)
+		# The assembly reaches the build before the drawing, exactly as it does in Lab: the mass model
+		# reads it, and everything this screen reports is read off the resulting mass properties.
+		if tweaks != null:
+			_build.set_assembly(tweaks.resolved_m(_build))
 	airframe.rebuild(_build, tweaks)
 	airframe.transform = Transform3D.IDENTITY
 
@@ -346,15 +355,23 @@ func _rebuild() -> void:
 	_drawn = 0
 	trace.clear()
 	trace.configure(0.0, AXIS_TOP_DEG_S, FrameBench.TARGET_RATE_DEG_S)
+	# Against the 5" reference from the start for any other frame: "This is the reference build" is only true of it.
+	if frame_id != ReferenceBuild.FRAME_ID and yardstick != null:
+		_comparison = yardstick.readings()
 	_refresh_labels()
 	instruments.render_build(bench, _comparison)
 	instruments.render_live(bench.readings())
 	_publish_to_screen()
 
 
+static func _count_word(n: int) -> String:
+	var words := ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+	return words[n] if n >= 0 and n < words.size() else str(n)
+
+
 func _refresh_labels() -> void:
-	_title.text = "%s carrying four %s on %s — %.0f mm arms, %.0f g all up" % [
-		_build.frame["name"], _build.motor["name"], _build.propeller["name"],
+	_title.text = "%s carrying %s %s on %s — %.0f mm arms, %.0f g all up" % [
+		_build.frame["name"], _count_word(_build.motor_count()), _build.motor["name"], _build.propeller["name"],
 		_build.arm_m * 1000.0, _build.all_up_weight_g()]
 	if _run_button != null:
 		_run_button.text = "Running…" if running else "Throw the %s stick" % FrameBench.AXIS_NAMES[axis]
@@ -383,6 +400,7 @@ func set_selection(p_frame_id: String, p_motor_id: String, p_propeller_id: Strin
 	propeller_id = p_propeller_id
 	battery_id = p_battery_id
 	esc_id = p_esc_id
+	_given_build = null
 	_rebuild()
 
 
