@@ -51,7 +51,7 @@ const REFERENCE_DRAG_RATIO := 1.0
 
 
 ## Everything worth saying about this frame, most severe first.
-static func of(document: AirframeDocument, props: AirframeProperties) -> Array[BuildWarning]:
+static func of(document: AirframeDocument, props: AirframeProperties, arms: Dictionary = {}) -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if document == null:
 		return out
@@ -67,7 +67,7 @@ static func of(document: AirframeDocument, props: AirframeProperties) -> Array[B
 	out.append_array(ReadyToCut.warnings(document))
 	# G4: an arm that breaks under a lower tip load than every catalog frame of its size class.
 	# CHARACTERISTIC — a ranking against the presets, never a crash prediction.
-	var weak := ArmStrength.warning(document, ArmStrength.shared_materials())
+	var weak := ArmStrength.warning(document, ArmStrength.shared_materials(), [], arms)
 	if weak != null:
 		out.append(weak)
 

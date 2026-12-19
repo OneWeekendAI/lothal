@@ -78,6 +78,8 @@ const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. 
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
+## Answers that several rows of one refresh share, dropped when the tab is rendered again (`render`).
+var _facts_memo: Dictionary = {}
 ## The tube-arm block (tube-arm spec section 8): shown, with the plate rows hidden, when the fitted frame has a tube arm model.
 var _tube_grid: VBoxContainer
 var _tube_table: FactTable
@@ -208,6 +210,7 @@ func is_two_column() -> bool:
 
 
 func render_rows(title_text: String) -> void:
+	_facts_memo.clear()
 	super(title_text)
 	_rebuild_facts()
 
@@ -245,10 +248,41 @@ func strength_note_text() -> String:
 
 ## The arm's strength rating against the shipped catalog (ArmStrength.rate), or {} with no arm.
 func strength_rating() -> Dictionary:
-	var beam := arm_beam()
-	if beam == null:
-		return {}
-	return ArmStrength.rate(beam, materials(), ArmStrength.default_references(materials()), float(FittedFrame.drawn(_document)["arm_mm"]))
+	# Asked for by four rows of one refresh: rated once (the memo is dropped by `render`).
+	if not _facts_memo.has("rating"):
+		var beam := arm_beam()
+		_facts_memo["rating"] = {} if beam == null else ArmStrength.rate(beam, materials(),
+			ArmStrength.default_references(materials()), _drawn_arm_mm())
+	return _facts_memo["rating"]
+
+
+## Centre to motor off the drawn motors, measured once per refresh.
+func _drawn_arm_mm() -> float:
+	if not _facts_memo.has("arm_mm"):
+		_facts_memo["arm_mm"] = float(FittedFrame.drawn(_document)["arm_mm"])
+	return float(_facts_memo["arm_mm"])
+
+
+## The arm a figure comes from, in plain words, when the arms are not all alike; "" when they are (nothing extra is shown).
+func _arm_name(modal: bool) -> String:
+	var arms := arm_set()
+	if not bool(arms.get("differs", false)):
+		return ""
+	return str(arms["modal_name"] if modal else arms["weakest_name"])
+
+
+## The sentence that says some arm could not be measured and that the figures cover the others only; "" when every arm was.
+func _unmeasured_note() -> String:
+	var names: Array = arm_set().get("unmeasured", [])
+	if names.is_empty():
+		return ""
+	return "The %s arm could not be measured (its centreline leaves its plate, or it lies wholly inside the plate that holds it), so these figures cover the other arms only." % " and ".join(names)
+
+
+## `unit` with the arm's name beside it when the arms differ.
+func _unit_of_arm(unit: String, modal: bool) -> String:
+	var name_text := _arm_name(modal)
+	return unit if name_text == "" else "%s (%s arm)" % [unit, name_text]
 
 
 ## True when this frame's arm width is a generated assumption rather than something authored or
@@ -398,7 +432,7 @@ func _fact_parts(key: String) -> Dictionary:
 		"arm_length":
 			# Centre to motor, off the drawn motors: the same figure the catalogue, the Sheet and the Bench quote. The BEAM is
 			# shorter when the drawing says where the centre plate clamps it, and that length is the next row, not this one.
-			var arm_mm := float(FittedFrame.drawn(_document)["arm_mm"])
+			var arm_mm := _drawn_arm_mm()
 			return _f("%.0f" % arm_mm, "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record())) if arm_mm > 0.0 else _unknown("No motor is drawn.")
 		"free_length":
 			# Found from the geometry (ArmClamp), the same way for a preset, a shipped drawing and a frame somebody drew. Where the
@@ -443,7 +477,8 @@ func _fact_parts(key: String) -> Dictionary:
 			return _f("%.2f" % ei, "N·m²", _stiffness_tag(false), _width_note())
 		"mode_bare":
 			# BARE, and the label says so: a motor and prop on the tip drop this by roughly a factor of four on a 5" arm (§4.3).
-			return _f("%.0f" % beam.resonance_hz(), "Hz", _stiffness_tag(true), _width_note())
+			var modal_beam: ArmBeam = arm_set()["modal_beam"]
+			return _f("%.0f" % modal_beam.resonance_hz(), _unit_of_arm("Hz", true), _stiffness_tag(true), (_width_note() + " " + _unmeasured_note()).strip_edges())
 		"root_fixity":
 			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. 1.0 is the textbook ideal clamp;
 			# a real bolted root is softer, so the mode is an upper bound.
@@ -473,8 +508,8 @@ func _fact_parts(key: String) -> Dictionary:
 			var what := "A steady load at the motor; the weakest section is at %s" % where
 			if bool(rating["weakest_in_cut"]):
 				what += ", where a slot or hole leaves %.1f of %.1f mm of arm" % [float(rating["weakest_net_mm"]), float(rating["weakest_gross_mm"])]
-			return _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
-				_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what))
+			return _f("%.0f" % float(rating["break_load_n"]), _unit_of_arm("N", false), _beam_tag(str(rating["strength_tier"])),
+				(_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what) + " " + _unmeasured_note()).strip_edges())
 		"strength_like":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
@@ -499,7 +534,11 @@ func _crash_fact(key: String) -> Dictionary:
 		return _f(CrashImpact.replaceable_text(CrashImpact.replaceability(_document)), "", SourceTag.DERIVED)
 	if _mass_whole_kg <= 0.0:
 		return _unknown("Needs a fitted build.")
-	var result := CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg)
+	# One answer per refresh and mass: the crash speed and the breaks-first rows both read it.
+	var memo_key := "crash %f %f" % [_mass_whole_kg, _mass_tip_kg]
+	if not _facts_memo.has(memo_key):
+		_facts_memo[memo_key] = CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg, arm_beam())
+	var result: Dictionary = _facts_memo[memo_key]
 	if key == "breaks_first":
 		var first := str(result["breaks_first"])
 		if first == "not computed":
@@ -507,7 +546,9 @@ func _crash_fact(key: String) -> Dictionary:
 		return _f(first, "", _beam_tag("characteristic"), "Not computed: motor mount, arm bolts and standoffs.")
 	if not bool(result["known"]):
 		return _unknown(CrashImpact.phrase(result))
-	return _f(CrashImpact.phrase(result), "", _beam_tag("characteristic"), _width_note())
+	var arm_name := _arm_name(false)
+	var said := CrashImpact.phrase(result)
+	return _f(said if arm_name == "" else "%s (%s arm)" % [said, arm_name], "", _beam_tag("characteristic"), _width_note())
 
 
 ## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does

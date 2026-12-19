@@ -43,6 +43,7 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 		"k_tip_n_per_m": 0.0, "break_load_n": 0.0, "arm_mass_kg": 0.0,
 		"second_moment_m4": 0.0, "youngs_modulus_pa": 0.0, "strength_mpa": 0.0,
 		"root_fixity_is_a_guess": true, "free_length_m": 0.0, "clamp_assumed": false,
+		"weakest_arm": "", "modal_arm": "",
 	}
 	var specs: Dictionary = frame.get("specs", {})
 	if str(specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) == AirframeDocument.CONSTRUCTION_MOULDED:
@@ -71,6 +72,7 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	elif FittedFrame.has_drawing(frame):
 		profile = FittedFrame.arm_profile(frame)
 	var beam: ArmBeam = null
+	var modal_beam: ArmBeam = null
 	var clamp_assumed := false
 	var from_drawing := false
 	if not profile.is_empty():
@@ -81,6 +83,16 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 			out["reason"] = WHY_BAD_BEAM
 			return out
 		out["free_length_m"] = beam.length_m
+		# A drawing whose arms are not all alike carries each other shape too: the first mode is the lowest of them all, the
+		# breaking load and stiffness are the weakest arm's (the profile's own).
+		modal_beam = beam
+		out["modal_arm"] = str(profile.get("name", ""))
+		out["weakest_arm"] = str(profile.get("name", ""))
+		for other in profile.get("others", []):
+			var other_beam := ArmStrength.beam_from_profile(other, materials, tip_mass_kg)
+			if other_beam != null and other_beam.resonance_hz() < modal_beam.resonance_hz() * (1.0 - 1.0e-9):
+				modal_beam = other_beam
+				out["modal_arm"] = str(other.get("name", ""))
 	else:
 		var hold_from_centre_mm := 0.0
 		if specs.has("arm_clamp_mm"):
@@ -100,11 +112,12 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 			str((frame.get("catalog", {}) as Dictionary).get("material", "")))
 		beam = ArmBeam.uniform(free_m, float(specs["arm_width_mm"]) / 1000.0,
 			float(specs["arm_thickness_mm"]) / 1000.0, material_id, materials, tip_mass_kg)
+		modal_beam = beam
 	out["clamp_assumed"] = clamp_assumed
 	if not beam.is_valid():
 		out["reason"] = WHY_BAD_BEAM
 		return out
-	var hz := beam.resonance_hz()
+	var hz := modal_beam.resonance_hz()
 	if hz <= 0.0:
 		out["reason"] = WHY_BAD_BEAM
 		return out

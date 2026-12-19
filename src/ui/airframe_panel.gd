@@ -57,7 +57,7 @@ var _pg_right: VBoxContainer
 var _pg_wide := false
 ## True when the document shown is the design's own drawing, whose geometry the user chose, not a catalogue preset's guess.
 var user_drawn := false
-var _beam_memo: ArmBeam = null
+var _arms_memo: Dictionary = {}
 var _beam_memo_valid := false
 static var _catalog_shared: PartsCatalog
 
@@ -238,7 +238,7 @@ func render(document: AirframeDocument) -> void:
 		_footer_note.text = "No frame open."
 		return
 
-	_warnings.show_warnings(FrameWarnings.of(document, _props))
+	_warnings.show_warnings(FrameWarnings.of(document, _props, arm_set()))
 	_apply_footer()
 	var record := materials().get_material(document.material_id)
 	var material_name := str(record.get("name", document.material_id)) if not record.is_empty() \
@@ -301,10 +301,15 @@ func arm_beam() -> ArmBeam:
 	# reference table also measures every catalog frame through (airframe gaps G4).
 	# Measured once per render: a drawn arm with slots is a hundred stations and every row of the tab asks for it, which made each
 	# slider tick cost 160 ms before this.
+	return arm_set()["weakest_beam"]
+
+
+## Every arm measured once per render (`ArmStrength.arm_set`): the weakest arm's beam, the lowest-mode arm's, and their names.
+func arm_set() -> Dictionary:
 	if not _beam_memo_valid:
-		_beam_memo = ArmStrength.beam_of(_document, materials())
+		_arms_memo = ArmStrength.arm_set(_document, materials())
 		_beam_memo_valid = true
-	return _beam_memo
+	return _arms_memo
 
 
 ## Why a frame has no analysable arm, in the builder's terms.
