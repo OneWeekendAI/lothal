@@ -18,7 +18,7 @@ signal changed
 
 const SCALE_KEY := "map_scale"
 const HEADINGS := ["", "Place", "From grip", "Left", "Stress", "Times over"]
-const COL_W := [24, 124, 72, 62, 84, 104]
+const COL_W := [26, 130, 76, 66, 90, 118]
 
 var places_button: Button
 var limit_button: Button
@@ -38,11 +38,12 @@ var _legend_hi: Label
 var _legend_unchecked: Label
 var _readout: Label
 var _why: Label
-var _grid: GridContainer
-var _row_buttons: Array = []   # per row: Array of Buttons
+var _grid: VBoxContainer
+var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
+## Shapes are kept between pages of one frame: they depend on the drawing and the stations, never on the push.
+static var _shape_cache := {}
 var _map := {}
 var _shapes := {}
-var _shapes_key := 0
 var _arms: Array = []
 var _picked := 0
 var _hover := {}
@@ -94,10 +95,8 @@ func _init() -> void:
 	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 36)
 	_readout.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_readout)
-	_grid = GridContainer.new()
-	_grid.columns = HEADINGS.size()
-	_grid.add_theme_constant_override("h_separation", LothalTheme.SPACE_1)
-	_grid.add_theme_constant_override("v_separation", 0)
+	_grid = VBoxContainer.new()
+	_grid.add_theme_constant_override("separation", 0)
 	add_child(_grid)
 	_why = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -142,14 +141,11 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		for a in _map["arms"]:
 			stations.append(a["profile"]["s_mm"] if bool(a["profile"]["known"]) else PackedFloat64Array())
 		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms)])
-		if key != _shapes_key or _shapes.is_empty():
-			var known_arms: Array = []
-			var known_stations: Array = []
-			for i in arms.size():
-				known_arms.append(arms[i])
-				known_stations.append(stations[i] if i < stations.size() else PackedFloat64Array())
-			_shapes = StrengthMapShapes.build(document, known_arms, known_stations, specs)
-			_shapes_key = key
+		if not _shape_cache.has(key):
+			if _shape_cache.size() > 8:
+				_shape_cache.clear()
+			_shape_cache[key] = StrengthMapShapes.build(document, arms, stations, specs)
+		_shapes = _shape_cache[key]
 		if (_shapes["slices"] as Array).is_empty():
 			why = "this frame's drawing has no arm outline to colour"
 	var has_map := why == ""
@@ -238,7 +234,7 @@ func select(n: int) -> void:
 	changed.emit()
 
 
-func _on_row_over(n: int, on: bool) -> void:
+func _on_row_over(on: bool, n: int) -> void:
 	canvas.set_hovered(n if on else 0)
 
 
@@ -297,50 +293,28 @@ func legend_text() -> String:
 
 func _fill_rows() -> void:
 	var points: Array = _map["points"]
-	_ensure_rows(points.size())
-	for i in _row_buttons.size():
-		for b in _row_buttons[i]:
-			(b as Button).visible = i < points.size()
-	for i in points.size():
-		var pt: Dictionary = points[i]
-		var arm: Dictionary = _map["arms"][int(pt["arm"])]["profile"]
-		var cells := _cells_of(pt, arm)
-		for c in cells.size():
-			(_row_buttons[i][c] as Button).text = cells[c]
+	if _grid.get_child_count() == 0:
+		var head := _Row.new(true)
+		head.cells = HEADINGS
+		_grid.add_child(head)
+	while _rows.size() < points.size():
+		var row := _Row.new(false)
+		var n := _rows.size() + 1
+		row.picked.connect(select.bind(n))
+		row.hovered.connect(_on_row_over.bind(n))
+		_grid.add_child(row)
+		_rows.append(row)
+	for i in _rows.size():
+		(_rows[i] as _Row).visible = i < points.size()
+		if i < points.size():
+			var pt: Dictionary = points[i]
+			(_rows[i] as _Row).set_cells(_cells_of(pt, _map["arms"][int(pt["arm"])]["profile"]))
 	_style_rows()
 
 
-func _ensure_rows(count: int) -> void:
-	if _grid.get_child_count() == 0:
-		for h in HEADINGS.size():
-			var l := Tpl.text(HEADINGS[h], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
-			l.custom_minimum_size.x = COL_W[h]
-			l.clip_text = true
-			_grid.add_child(l)
-	while _row_buttons.size() < count:
-		var i := _row_buttons.size()
-		var row: Array = []
-		for c in HEADINGS.size():
-			var b := Tpl.link_button("")
-			b.custom_minimum_size.x = COL_W[c]
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.clip_text = true
-			b.pressed.connect(select.bind(i + 1))
-			b.mouse_entered.connect(_on_row_over.bind(i + 1, true))
-			b.mouse_exited.connect(_on_row_over.bind(i + 1, false))
-			b.focus_entered.connect(_on_row_over.bind(i + 1, true))
-			b.focus_exited.connect(_on_row_over.bind(i + 1, false))
-			_grid.add_child(b)
-			row.append(b)
-		_row_buttons.append(row)
-
-
 func _style_rows() -> void:
-	for i in _row_buttons.size():
-		var on := i + 1 == _picked
-		for b in _row_buttons[i]:
-			(b as Button).add_theme_color_override("font_color", LothalTheme.ACCENT if on else LothalTheme.TEXT_MAIN)
-			(b as Button).add_theme_color_override("font_hover_color", LothalTheme.ACCENT)
+	for i in _rows.size():
+		(_rows[i] as _Row).set_on(i + 1 == _picked)
 
 
 ## The cells of a listed place's row: its number, what it is, how far from the grip, the width left, the stress, the times over.
@@ -365,11 +339,13 @@ static func _times_cell(times: float, strength_known: bool) -> String:
 func rows() -> Array:
 	var out: Array = []
 	for i in (_map.get("points", []) as Array).size():
-		var cells: Array = []
-		for b in _row_buttons[i]:
-			cells.append((b as Button).text)
-		out.append(cells)
+		out.append((_rows[i] as _Row).cells.duplicate())
 	return out
+
+
+## The list's row controls (a test seam: a click on one is `picked`).
+func row_nodes() -> Array:
+	return _rows
 
 
 func _fill_readout() -> void:
@@ -393,7 +369,7 @@ func readout_text() -> String:
 func _read_place(pt: Dictionary) -> String:
 	var prof: Dictionary = _map["arms"][int(pt["arm"])]["profile"]
 	var arm_name := _arm_name(int(pt["arm"]))
-	return "%s%s: %s mm from the grip, %s left, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _left_text(pt, prof).replace(" tube", " across"), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]))]
+	return "%s%s: %s mm from the grip, %s, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _width_phrase(float(pt["width_mm"]), prof), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]))]
 
 
 ## The same for any spot on an arm (a station of its profile, nearest to `s_mm`).
@@ -406,8 +382,12 @@ func _read_spot(spot: Dictionary) -> String:
 			at = i
 	var n := int(spot.get("n", 0))
 	var lead := "%d  " % n if n > 0 else ""
-	var width := "%s mm %s" % [_n(float((prof["width_mm"] as PackedFloat64Array)[at])), "across" if str(prof["kind"]) == "tube" else "left"]
+	var width := _width_phrase(float((prof["width_mm"] as PackedFloat64Array)[at]), prof)
 	return "%s%s%s mm from the grip, %s, %s MPa, %s" % [lead, _arm_name(int(spot["arm"])), _from(st[at]), width, _n(float((prof["stress_mpa"] as PackedFloat64Array)[at])), _holds_text(float((prof["times"] as PackedFloat64Array)[at]), bool(prof["strength_known"]))]
+
+
+static func _width_phrase(w_mm: float, prof: Dictionary) -> String:
+	return "%s mm %s" % [_n(w_mm), "across" if str(prof["kind"]) == "tube" else "left"]
 
 
 func _arm_name(arm: int) -> String:
@@ -481,3 +461,73 @@ class _Swatch extends Control:
 				draw_rect(r, StrengthMapCanvas.OVER)
 				draw_rect(r, StrengthMapCanvas.OVER_OUTLINE, false, 1.5)
 		draw_rect(r, LothalTheme.BORDER_STRONG, false, 1.0)
+
+
+## One line of the list, drawn in one control (a row of buttons per place cost more than the rest of the block): the cells in their
+## columns, accent ink and a faint fill when it is the chosen place. A click, Enter or Space chooses it; the pointer or focus on it
+## lights its pin.
+class _Row extends Control:
+	signal picked
+	signal hovered(on: bool)
+	var header := false
+	var cells: Array = []
+	var on := false
+	var _over := false
+
+	func _init(p_header: bool) -> void:
+		header = p_header
+		custom_minimum_size = Vector2(StrengthMapBlock._sum(StrengthMapBlock.COL_W), 22 if not p_header else 16)
+		focus_mode = Control.FOCUS_NONE if header else Control.FOCUS_ALL
+		mouse_filter = Control.MOUSE_FILTER_IGNORE if header else Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_ARROW if header else Control.CURSOR_POINTING_HAND
+		clip_contents = true
+
+	func set_cells(p_cells: Array) -> void:
+		cells = p_cells
+		queue_redraw()
+
+	func set_on(p_on: bool) -> void:
+		if p_on != on:
+			on = p_on
+			queue_redraw()
+
+	func _notification(what: int) -> void:
+		if header:
+			return
+		if what == NOTIFICATION_MOUSE_ENTER or what == NOTIFICATION_FOCUS_ENTER:
+			_over = true
+			hovered.emit(true)
+			queue_redraw()
+		elif what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_FOCUS_EXIT:
+			_over = false
+			hovered.emit(false)
+			queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			picked.emit()
+		elif event.is_action_pressed("ui_accept"):
+			picked.emit()
+
+	func _draw() -> void:
+		if on:
+			draw_rect(Rect2(Vector2.ZERO, size), LothalTheme.ACCENT_FILL)
+		elif _over:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.05))
+		if has_focus():
+			draw_rect(Rect2(Vector2.ZERO, size), LothalTheme.BORDER_FOCUS, false, 1.0)
+		var font := get_theme_default_font()
+		var fs := LothalTheme.FONT_SIZE_SMALL if header else LothalTheme.FONT_SIZE_BODY
+		var ink := LothalTheme.TEXT_FAINT if header else (LothalTheme.ACCENT if on else LothalTheme.TEXT_MAIN)
+		var x := 4.0
+		for i in cells.size():
+			var w := float(StrengthMapBlock.COL_W[i])
+			draw_string(font, Vector2(x, size.y * 0.5 + fs * 0.36), str(cells[i]), HORIZONTAL_ALIGNMENT_LEFT, w - 4.0, fs, ink)
+			x += w
+
+
+static func _sum(list: Array) -> float:
+	var t := 0.0
+	for v in list:
+		t += float(v)
+	return t

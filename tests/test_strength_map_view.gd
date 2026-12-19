@@ -212,7 +212,7 @@ static func _pins() -> Array:
 	out.append(_r("every pin is inside the drawing's box", inside, str(pins)))
 	for n in range(1, pts.size() + 1):
 		block.select(1)
-		(block._row_buttons[n - 1][2] as Button).pressed.emit()
+		block.row_nodes()[n - 1].picked.emit()
 		out.append(_r("clicking row %d marks its pin on the drawing and reads its place" % n, block.picked() == n and canvas.picked == n and block.readout_text().begins_with("%d " % n), block.readout_text()))
 	block.select(1)
 	canvas.pin_clicked.emit(2 if pts.size() > 1 else 1)
@@ -288,7 +288,8 @@ static func _sizes() -> Array:
 	var block := panel2.push_view().map_block
 	var row_w := 0.0
 	for w in StrengthMapBlock.COL_W:
-		row_w += float(w) + float(LothalTheme.SPACE_1)
+		row_w += float(w)
+	out.append(_r("a list row is exactly as wide as its columns, so none can run past the edge", absf(block.row_nodes()[0].get_combined_minimum_size().x - row_w) < 0.01, "%s" % block.row_nodes()[0].get_combined_minimum_size()))
 	out.append(_r("the list's columns add up to less than the text column", row_w <= float(Tpl.TEXT_MAX_W), "%.0f" % row_w))
 	for dims in [Vector2(520, 290), Vector2(340, 290), Vector2(240, 290)]:
 		block.canvas.size = dims
