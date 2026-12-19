@@ -34,6 +34,13 @@ static func part_confidence(part: Dictionary) -> String:
 	return confidence(String(part.get("source", "")))
 
 
+## The text a person reads for a part's source: the record's plain `source_display` when it has one, else its `source` with the
+## maintainer references filtered out. The original `source` is never altered (the confidence reading is taken from it).
+static func shown_source(part: Dictionary) -> String:
+	var shown := String(part.get("source_display", "")).strip_edges()
+	return shown if shown != "" else Tpl.user_text(String(part.get("source", "")))
+
+
 static func _short(source: String) -> String:
 	var s := source.strip_edges()
 	var cut := s.find(";")
@@ -251,8 +258,7 @@ static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
 
 
 static func _frame_rows(out: Array, frame: Dictionary) -> void:
-	var src := String(frame.get("source", ""))
 	out.append(["Frame", String(frame.get("name", ""))])
 	out.append(["Frame mass", "%.1f g (whole frame)" % float(frame.get("mass_g", 0.0))])
-	out.append(["Source", _short(src)])
+	out.append(["Source", _short(shown_source(frame))])
 	out.append(["Confidence", provenance_label(frame_provenance(frame))])

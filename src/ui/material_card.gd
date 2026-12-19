@@ -153,7 +153,7 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 		# The page is named in words (a long file-name URL would read as an internal id); the figure's tag is the tube row's own tier.
 		sources.append(Tpl.user_text(str(m.get("source", ""))))
 	if specs.has("strength_mpa"):
-		var pull_note := "The one figure the arm maths uses today. It is a pulling figure, and is not used as a stand-in for any row below."
+		var pull_note := "The one figure the arm maths uses today. It is a pulling figure, and is not used as a stand-in for any other figure below."
 		var pull_tag := SourceTag.truth(str((m.get("catalog", {}) as Dictionary).get("strength_tier", "estimate")), {})
 		if not has_page:
 			# An old figure with no page recorded is an estimate, whatever its tier word says, and the card says why.

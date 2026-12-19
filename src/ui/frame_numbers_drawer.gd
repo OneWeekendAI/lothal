@@ -114,7 +114,7 @@ func _init() -> void:
 	cost.mouse_filter = Control.MOUSE_FILTER_PASS
 	cost.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cost.tooltip_text = "From the nested sheet area per thickness plus every cut's length, at the " + \
-		"rates in data/cut_rates.json — none is sourced, so it says so; put your shop's quote there to price a frame."
+		"rates in the cut rates file — none is sourced, so it says so; put your shop's quote there to price a frame."
 	_values["cost"] = cost
 	add_child(cost)
 

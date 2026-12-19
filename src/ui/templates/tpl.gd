@@ -57,6 +57,7 @@ static func link_button(label: String) -> Button:
 ## Phrases that only make sense inside the data file they were written in ("for this file", "below"), and what a reader sees instead.
 const PHRASES := [
 	[" for this file", ""],
+	[" for this row", " for this figure"],
 	["the three named products below", "the products named above"],
 	["named products below", "named products above"],
 ]

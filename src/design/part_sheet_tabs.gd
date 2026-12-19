@@ -108,6 +108,16 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 	return null
 
 
+## A web address written without its scheme: "geprc.com/product/x/", "iflight-rc.eu/en/products/y".
+static var _bare_address := _compile("^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}/")
+
+
+static func _compile(pattern: String) -> RegEx:
+	var rx := RegEx.new()
+	rx.compile(pattern)
+	return rx
+
+
 ## The fitted part's facts (T4 + T5): the name and mass as a fact table with a source tag that reflects the part record's real
 ## provenance, then the sourcing prose as a document with its links collapsed into a Sources list. The mount sheet's rows are
 ## facts too. Nothing here is a colon-string or a paragraph wider than the measure.
@@ -153,7 +163,8 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	box.add_child(table)
 	if category == "frame" and not part.is_empty():
 		box.add_child(_material_card_row(part))
-	var source := String(part.get("source", ""))
+	# The plain source text when the record has one; else the original filtered of maintainer notes (PartFacts.shown_source).
+	var source := PartFacts.shown_source(part)
 	if source != "":
 		var doc := DocSection.new("Where this comes from")
 		var links: Array = []
@@ -165,7 +176,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			var words: Array = []
 			for w in text.split(" "):
 				var bare := String(w).trim_prefix("(")
-				if bare.begins_with("http") or (bare.contains("/") and (bare.contains(".com") or bare.contains(".org") or bare.contains(".net"))):
+				if bare.begins_with("http") or _bare_address.search(bare) != null:
 					links.append(bare.trim_suffix(",").trim_suffix(";").trim_suffix(")").trim_suffix(","))
 				else:
 					words.append(w)
