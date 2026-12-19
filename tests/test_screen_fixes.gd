@@ -11,6 +11,7 @@ static func run() -> Array:
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
 	out.append_array(_wheel(catalog))
+	out.append_array(_weakest(catalog))
 	return out
 
 
@@ -128,5 +129,25 @@ static func _wheel(catalog: PartsCatalog) -> Array:
 	wheel.position = bare
 	ds._gui_input(wheel)
 	out.append(TestResult.new("the same turn over the bare picture still zooms it", ds.rig.goal_distance < before, ""))
+	ds.free()
+	return out
+
+
+## A hole through the front right arm changes its first mode but not its breaking load, which stays equal on all four arms:
+## no arm may be named the weakest. The first mode still names the arm that moved.
+static func _weakest(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	var doc := AirframeDocument.from_dictionary(ds.session.frame_document().to_dictionary())
+	var mats := ArmStrength.shared_materials()
+	var untouched := ArmStrength.arm_set(doc, mats)
+	out.append(TestResult.new("untouched arms: nothing is named weakest or lowest mode",
+		str(untouched["weakest_label"]) == "" and str(untouched["modal_label"]) == "", ""))
+	var fr := ds.session.plate_of_mesh("frame_arm_FR")
+	var at := AirframeDocument.point_of(doc.plates[fr]["tip_point"]).normalized() * 60.0
+	FrameEdits.add_hole(doc, fr, at, 5.0)
+	var tied := ArmStrength.arm_set(doc, mats)
+	out.append(TestResult.new("equal breaking loads name no arm (an untouched front left was named)", str(tied["weakest_label"]) == "", str(tied["weakest_label"])))
+	out.append(TestResult.new("the first mode names the arm that changed", str(tied["modal_label"]) == "front right", str(tied["modal_label"])))
 	ds.free()
 	return out

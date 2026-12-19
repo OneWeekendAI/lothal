@@ -177,7 +177,25 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 	out["modal_beam"] = arms[modal]["beam"]
 	out["weakest_name"] = arms[weakest]["name"]
 	out["modal_name"] = arms[modal]["name"]
+	# What a page may SAY about which arm: every arm that ties for the lowest (within the same band), and nothing when they all do,
+	# so an arm nobody touched is never named as weakest while the figure is the same on all four.
+	out["weakest_label"] = _tied_names(arms, "break_n")
+	out["modal_label"] = _tied_names(arms, "hz")
 	return out
+
+
+## The names of the arms whose `key` is within the alike band of the lowest, joined; "" when that is every arm.
+static func _tied_names(arms: Array, key: String) -> String:
+	var lowest := INF
+	for a in arms:
+		lowest = minf(lowest, float(a[key]))
+	var names: Array = []
+	for a in arms:
+		if float(a[key]) <= lowest * (1.0 + ALIKE_FRACTION):
+			names.append(str(a["name"]))
+	if names.size() == arms.size():
+		return ""
+	return " and ".join(PackedStringArray(names)) if names.size() <= 2 else ", ".join(PackedStringArray(names))
 
 
 ## An arm that cannot be measured, in words: its direction when it has a centreline, else its number.

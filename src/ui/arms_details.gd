@@ -346,7 +346,7 @@ func _arm_name(modal: bool) -> String:
 	var arms := arm_set()
 	if not bool(arms.get("differs", false)):
 		return ""
-	return str(arms["modal_name"] if modal else arms["weakest_name"])
+	return str(arms["modal_label"] if modal else arms["weakest_label"])
 
 
 ## The sentence that says some arm could not be measured and that the figures cover the others only; "" when every arm was.
