@@ -40,6 +40,7 @@ static func run() -> Array:
 	out.append(_test_two_edits_undo_one_at_a_time())
 	out.append(_test_a_new_edit_ends_redo())
 	out.append(_test_the_shortcut_keys())
+	out.append(_test_an_edited_frame_has_one_mass_on_label_and_card())
 	return out
 
 
@@ -230,3 +231,32 @@ static func _key(editor: FramePlanEditor, shift: bool) -> void:
 	event.shift_pressed = shift
 	event.pressed = true
 	editor._gui_input(event)
+
+
+## Screen test P3: after an arm was lengthened the drone's label read 113 g and the part card 110 g, the catalogue frame's. One
+## number: the card now reads the mass of the build that flies, the label's own source.
+static func _test_an_edited_frame_has_one_mass_on_label_and_card() -> TestResult:
+	var catalog := PartsCatalog.load_default()
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	_select_arm(wb)
+	_type(wb, "arm_length", wb.controls.field_value("arm_length") + 25.0)
+	(ds.part_sheet.tab("shape") as FrameShapeTab).flush()
+	var build := ds.session.build(catalog)
+	var label := ""
+	for entry in Callouts.TABLE:
+		if String(entry["id"]) == "frame":
+			label = Callouts.number_text(entry, build)
+	var card := 0.0
+	var found := false
+	for row in PartFacts.rows("frame/arm/BL", ds.session, catalog):
+		if String(row[0]) == "Frame mass":
+			card = float(String(row[1]).get_slice(" g", 0))
+			found = true
+	var catalogue := float(catalog.get_part(String(ds.session.selection.get("frame", ""))).get("mass_g", 0.0))
+	ds.free()
+	var shown := float(label.get_slice(" g", 0))
+	return TestResult.new("an edited frame shows one mass on the drone label and on the part card",
+		found and absf(shown - card) <= 0.5 and absf(card - catalogue) > 1.0,
+		"label '%s', card %.1f g, catalogue %.1f g" % [label, card, catalogue])

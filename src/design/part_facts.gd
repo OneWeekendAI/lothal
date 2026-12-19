@@ -69,6 +69,12 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 		return out
 	var frame := catalog.get_part(String(session.selection.get("frame", "")))
 	var specs: Dictionary = frame.get("specs", {})
+	# The mass that flies: the edited frame's when the drawing has been changed (the label on the drone reads the same
+	# build), the catalogue's otherwise. The catalogue record alone read 110 g under a 113 g label after an arm was lengthened.
+	var flying_build := session.build(catalog)
+	if flying_build != null and not flying_build.frame.is_empty():
+		frame = frame.duplicate()
+		frame["mass_g"] = flying_build.frame_mass_g()
 	match p[1]:
 		"plate", "body":
 			out.append(["Thickness", "%.1f mm" % float(specs.get("plate_thickness_mm", 0.0))])
