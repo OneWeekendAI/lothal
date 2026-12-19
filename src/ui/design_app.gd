@@ -628,6 +628,9 @@ func keep_build(suffix: String) -> Dictionary:
 	var own := " (%s)" % _class_name(project.drone_class)
 	if suffix == own:
 		base = base.trim_suffix(own)
+	# A kept copy that is kept again must not stack its label ("... (before opening a saved design) (before opening ...)").
+	while base.ends_with(suffix):
+		base = base.trim_suffix(suffix)
 	keep.name = base + suffix
 	keep.touch()
 	ProjectLibrary.ensure_dir()

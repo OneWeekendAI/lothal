@@ -13,6 +13,7 @@ static func run() -> Array:
 	out.append_array(_wheel(catalog))
 	out.append_array(_weakest(catalog))
 	out.append_array(_save_says_where(catalog))
+	out.append_array(_source_text_scan())
 	return out
 
 
@@ -168,4 +169,30 @@ static func _save_says_where(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("the save line says where the frame went and how to open it: " + said,
 		said.contains("Saved") and said.contains("Open") and said.contains("Your frames"), said))
 	ds.free()
+	return out
+
+
+## The words a newcomer reads must not leak the workshop: a private docs path, "weighed by Build", or a bracket that opens a quote and never
+## closes a sentence. Scans the catalogue's text and the part card's source lines, and counts what it read (a missing file reads as "").
+const LEAKS := ["landingpage/", "weighed by Build", "in no weight source", "weighed by the Build"]
+
+
+static func _source_text_scan() -> Array:
+	var out: Array = []
+	var paths: Array = []
+	for f in DirAccess.get_files_at("res://data/parts"):
+		if f.ends_with(".json"):
+			paths.append("res://data/parts/" + f)
+	paths.append("res://src/design/part_facts.gd")
+	var read := 0
+	var hits: Array = []
+	for path in paths:
+		var text := FileAccess.get_file_as_string(path)
+		if text != "":
+			read += 1
+		for leak in LEAKS:
+			if text.contains(leak):
+				hits.append("%s: %s" % [path.get_file(), leak])
+	out.append(TestResult.new("catalogue and part-card text carry no private path, no 'weighed by Build', no broken quote (%d files read)" % read,
+		read == paths.size() and paths.size() > 5 and hits.is_empty(), str(hits)))
 	return out

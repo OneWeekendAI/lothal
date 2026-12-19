@@ -61,7 +61,7 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 			var b := session.build(catalog)
 			if b != null:
 				out.append(["Mass", "%.1f g" % b.harness_mass_g()])
-			out.append(["Source", "harness weighed by Build (wire gauge x length)"])
+			out.append(["Source", "harness weight from wire gauge and length"])
 			out.append(["Confidence", "computed"])
 			return out
 		for cat in SLOT_CATEGORIES.get(p[1], []):

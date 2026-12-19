@@ -176,7 +176,7 @@
         "protocol": "DShot600"
       },
       "source_display": "Estimated, class-typical: eight single 80 A 12S ESCs of 250 g each = 2.0 kg ('estimate 250 g each'), carried as one 8-channel part like the 2x80A X8 entry. In the real aircraft they sit on the arms; here the 2.0 kg is at the stack pattern, so inertia is slightly under-stated. The 80 A continuous / 100 A burst per channel follow a '~80 A 12S' sizing against the motor's 83 A flat out; no product was sourced.",
-      "source": "ESTIMATED, class-typical: eight single 80 A 12S ESCs of 250 g each = 2.0 kg (research landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 5, 'estimate 250 g each'), carried as one 8-channel part like esc_x8_2x80a. In the real aircraft they sit on the arms; here the 2.0 kg is at the stack pattern, so inertia is slightly under-stated. The 80 A continuous / 100 A burst per channel follow the research's '~80 A 12S' sizing against the motor's 83 A flat-out; no product was sourced."
+      "source": "ESTIMATED, class-typical: eight single 80 A 12S ESCs of 250 g each = 2.0 kg (research the heavy-lift research notes (2026-12-01) section 5, 'estimate 250 g each'), carried as one 8-channel part like esc_x8_2x80a. In the real aircraft they sit on the arms; here the 2.0 kg is at the stack pattern, so inertia is slightly under-stated. The 80 A continuous / 100 A burst per channel follow the research's '~80 A 12S' sizing against the motor's 83 A flat-out; no product was sourced."
     },
     {
       "part_id": "esc_x8g2_integrated_4ch",
