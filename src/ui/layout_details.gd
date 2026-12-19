@@ -38,6 +38,10 @@ const SPEC_ROWS := [
 ]
 
 
+## Motors standing on each arm tip: 2 on a coaxial frame (one above, one below), else 1. The document draws one point per tip.
+var motors_per_arm := 1
+
+
 func _init() -> void:
 	super(SPEC_ROWS)
 
@@ -86,6 +90,11 @@ func row_text(key: String) -> String:
 			for m in motors:
 				if float(m["spin"]) > 0.0:
 					cw += 1
+			if motors_per_arm > 1:
+				# Each tip carries a counter-rotating pair, so the count is the tips times the pair, half turning each way.
+				var total := motors.size() * motors_per_arm
+				var half := total >> 1
+				return "%d  (%d CW, %d CCW)" % [total, total - half, half]
 			return "%d  (%d CW, %d CCW)" % [motors.size(), cw, motors.size() - cw]
 
 		"geometry":
@@ -167,6 +176,6 @@ func row_text(key: String) -> String:
 			if not bool(verdict["ok"]):
 				return "n/a — layout is not controllable"
 			return "matches the ±1 table  (rank %d, %d motors)" % [
-				int(verdict["rank"]), motors.size()]
+				int(verdict["rank"]), motors.size() * motors_per_arm]
 
 	return super(key)

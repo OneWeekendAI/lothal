@@ -452,6 +452,33 @@ static func stack_mount_fits(
 	return true
 
 
+## Whether any hole a stack pattern would cut overlaps a hole the plate already has. The 5-inch's centre plate already
+## carries the 30.5 stack as its standoff holes, so cutting the same four again put one circle on another: a plate whose
+## cut edges cross is not a shape the mesh builder can close, and it spun for minutes. Refused before anything is written.
+static func stack_mount_collides(
+	document: AirframeDocument,
+	plate_index: int,
+	centre: Vector2,
+	pattern: String
+) -> bool:
+	if not _has_plate(document, plate_index):
+		return false
+	var existing := AirframeDocument.plate_holes(document.plates[plate_index])
+	for fresh in AirframeDocument.stack_mount_holes(centre, pattern):
+		var box := _bounds(fresh)
+		for old in existing:
+			if box.intersects(_bounds(old)) and not Geometry2D.intersect_polygons(fresh, old).is_empty():
+				return true
+	return false
+
+
+static func _bounds(poly: PackedVector2Array) -> Rect2:
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		box = box.expand(p)
+	return box
+
+
 ## A flight-stack mount by name — "20x20" (M2), "25.5x25.5" (M2, or "25.5x25.5 M3"), "30.5x30.5"
 ## (M3) — cut into one plate as four holes centred on `centre` (airframe gaps G2, §10 q5).
 ##
@@ -470,7 +497,8 @@ static func add_stack_mount(
 	centre: Vector2,
 	pattern: String
 ) -> bool:
-	if not stack_mount_fits(document, plate_index, centre, pattern):
+	if not stack_mount_fits(document, plate_index, centre, pattern) \
+			or stack_mount_collides(document, plate_index, centre, pattern):
 		return false
 	var plate: Dictionary = document.plates[plate_index]
 	var holes: Array = plate.get("holes", [])

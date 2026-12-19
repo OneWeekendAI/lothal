@@ -427,29 +427,40 @@ func _new_document(args: Dictionary) -> AirframeDocument:
 
 
 func _on_new() -> void:
-	_open(_new_document({}),
-		"New frame. Pick a layout on the left, or add a plate.")
+	_replace_frame(_new_document({}),
+		"New frame. Pick a layout on the left, or add a plate. Undo brings the previous one back.")
 
 
 func _on_layout_chosen(layout_id: String) -> void:
 	var entry := FrameLayouts.template(layout_id)
-	_open(_new_document({"layout": layout_id}),
-		"%s — %d arms, %d motors. Size it on the right." % [
+	_replace_frame(_new_document({"layout": layout_id}),
+		"%s — %d arms, %d motors. A new drawing: your frame on the drone is not changed. Undo brings the previous one back." % [
 			str(entry.get("name", layout_id)), (entry.get("arms", []) as Array).size(),
 			(entry.get("arms", []) as Array).size() * int(entry.get("motors_per_arm", 1))])
 
 
 func _on_saved_frame_chosen(path: String) -> void:
 	var document := FrameLibrary.load_frame(path)
-	_open(document, "Opened %s." % RowFacts.display_name(document.name))
+	_replace_frame(document, "Opened %s. Undo brings the previous frame back." % RowFacts.display_name(document.name))
+
+
+## Puts another frame on the canvas as ONE Undo step: the frame being left is recorded first (whole, as a snapshot), so
+## Undo restores it exactly. A layout picture, New and an opened file all land here; they used to clear the history and the
+## old frame was only reachable by leaving the sheet and coming back.
+func _replace_frame(document: AirframeDocument, status: String) -> void:
+	if document == null:
+		return
+	if editor.document != null:
+		editor.history.record(editor.document)
+	_open(document, status, true)
 
 
 ## Opens a document into every part of the room at once. One function, because a room where the
 ## canvas, the controls and the numbers are pointed at a new frame by three separate call sites is
 ## a room where one of them eventually is not.
-func _open(document: AirframeDocument, status: String) -> void:
+func _open(document: AirframeDocument, status: String, keep_history := false) -> void:
 	_opening = true
-	editor.open(document)
+	editor.open(document, keep_history)
 	_opening = false
 	_selected_plate = -1
 	controls.show_document(document)
@@ -840,6 +851,9 @@ func add_stack_mount(pattern: String) -> bool:
 	var centre := PolygonProps.centroid(AirframeDocument.plate_outline(plate))
 	if not FrameEdits.stack_mount_fits(editor.document, _selected_plate, centre, pattern):
 		_set_status("A %s stack pattern does not fit inside that plate." % label)
+		return false
+	if FrameEdits.stack_mount_collides(editor.document, _selected_plate, centre, pattern):
+		_set_status("That plate already has holes where a %s stack goes (the standoffs). Nothing was cut." % label)
 		return false
 	editor.history.record(editor.document)
 	_run_op("frame_add_stack_mount", {"plate": _selected_plate, "pattern": pattern})

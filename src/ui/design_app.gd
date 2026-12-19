@@ -557,6 +557,8 @@ func back_to_class_picker() -> ClassPicker:
 
 ## Writes the chosen class into the open project, fits its parts on the rails and saves.
 func choose_class(class_id: String) -> bool:
+	if container != null:
+		keep_build_before_class_change()
 	if container == null or not Ops.run("set_drone_class", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {"drone_class": class_id})["ok"]:
 		return false
 	apply_project(container.project)
@@ -566,6 +568,28 @@ func choose_class(class_id: String) -> bool:
 	_close_class_picker()
 	show_design_space()
 	return true
+
+
+## A class change rewrites the open project's parts, harness, tune and the rest (and the autosave then writes them over the
+## file), so a build the builder has changed is first written out as a project of its own, named for the class it was, and
+## shown in the Projects list: the way back. An untouched seed (nothing changed since the class put it there) is not worth a
+## file and is not kept; a project with no class yet has nothing of the builder's. Returns the path kept, "" when none was.
+func keep_build_before_class_change() -> String:
+	var project := container.project
+	if project.drone_class == "":
+		return ""
+	var seeded := DroneClass.starting_project(project.drone_class, project.name)
+	if (project.to_dict()["decisions"] as Dictionary) == (seeded.to_dict()["decisions"] as Dictionary):
+		return ""
+	var keep := Project.from_dict(project.to_dict())
+	if keep == null:
+		return ""
+	keep.project_id = ProjectSchema.new_id()
+	keep.name = "%s (%s)" % [project.name, String(DroneClass.by_id(project.drone_class).get("name", project.drone_class))]
+	keep.touch()
+	ProjectLibrary.ensure_dir()
+	var path := ProjectLibrary.path_for(keep)
+	return path if ProjectContainer.make(keep).write(path) else ""
 
 
 ## The Design Space over everything, on the open project's drone (its own CanvasLayer, like the picker).
@@ -589,7 +613,9 @@ func show_design_space() -> DesignSpace:
 			design_space.design_source = "saved project"
 			design_space.refresh_identity()
 			break
-	design_space.dismissed.connect(_close_design_space)
+	# Esc at the top of the Design Space (nothing selected, no dialog) is deliberately NOT wired to close it: closing
+	# left an empty grey window with nothing to click back to. The drone view is the top; Projects is its own button.
+	# (`dismissed` is still emitted, and has no listener here.)
 	design_space.back_requested.connect(back_to_class_picker)
 	design_space.projects_requested.connect(func() -> void: _on_project_action("projects"))
 	design_space.fly_requested.connect(_on_fly_requested)

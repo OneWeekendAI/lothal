@@ -95,9 +95,13 @@ func _init() -> void:
 ## Opens a frame. Clears the history, because the previous frame's undo stack is not this one's —
 ## an undo that reached across an open would silently replace the frame you just opened with the one
 ## you just left.
-func open(p_document: AirframeDocument) -> void:
+##
+## `keep_history` is for a replacement the builder must be able to take back (a layout picture, New, an opened file): the
+## caller has recorded the frame being left, so one Undo restores it exactly.
+func open(p_document: AirframeDocument, keep_history := false) -> void:
 	document = p_document
-	history.clear()
+	if not keep_history:
+		history.clear()
 	selected_plate = -1
 	hovered_plate = -1
 	hovered_vertex = -1

@@ -10,7 +10,7 @@ extends RefCounted
 
 
 static func run() -> Array:
-	var out: Array = []
+	var out: Array = coaxial_frames()
 	var catalog := PartsCatalog.load_default()
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
 	ds.size = Vector2(1280, 720)
@@ -112,6 +112,54 @@ static func run() -> Array:
 	out.append(TestResult.new("an edit moves the figures on the open tab", structure.row_text("computed_mass") != before,
 		"%s -> %s" % [before, structure.row_text("computed_mass")]))
 	ds.free()
+	return out
+
+
+## Screen test P7: the coaxial frames. An X8 has eight motors and the Layout tab said four; the published mass of an estimated
+## frame was labelled "published by the vendor"; a tube-arm frame's Arms tab footnoted plate things (a 0/90 layup cut from
+## the sheet, slots, an assumed arm width). Each is asserted on every coaxial frame in the catalogue, one result per frame.
+static func coaxial_frames() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	for id in ["frame_8in_cinelifter", "heavy_lift_frame_x8_1200", "heavy_lift_frame_x8_1200_tube"]:
+		var frame := catalog.get_part(id)
+		var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+		ds.size = Vector2(1280, 720)
+		ds.session.set_part("frame", id)
+		var want := 2 * int(MotorLayout.geometry_from_specs(frame["specs"]).count)
+		var half := want >> 1
+		ds.open_part_sheet("frame", "layout")
+		var layout := (ds.part_sheet.tab("layout") as FrameFiguresTab).panels["layout"] as LayoutDetails
+		var motors := layout.row_text("motors")
+		out.append(TestResult.new("%s: the Layout tab counts all %d motors, half turning each way" % [id, want],
+			motors.begins_with("%d  (%d CW, %d CCW)" % [want, half, half]), motors))
+		ds.open_part_sheet("frame", "numbers")
+		var structure := (ds.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+		var published := structure.fact("published_mass")
+		var card_says := PartFacts.part_confidence(frame)
+		out.append(TestResult.new("%s: the vendor-mass row is not called published when the part card says %s" % [id, card_says],
+			card_says == "published" or (str(published["label"]) != "Published by the vendor" and published["tag"] == SourceTag.ESTIMATE),
+			"%s / %s" % [published["label"], published["tag"]]))
+		if frame["specs"].has("arm_model") or frame.has("arm_model"):
+			ds.open_part_sheet("frame", "arms")
+			var arms := (ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails
+			var notes := _all_text(arms)
+			out.append(TestResult.new("%s: a tube frame's Arms tab carries no plate footnotes" % id,
+				arms.tube_shown() and not notes.contains("0/90") and not notes.contains("cut from the sheet") and not notes.contains("slot"),
+				notes.substr(0, 200)))
+		ds.free()
+	return out
+
+
+static func _all_text(root: Node) -> String:
+	var out := ""
+	if root is Label:
+		out += (root as Label).text + "\n"
+	elif root is RichTextLabel:
+		out += (root as RichTextLabel).get_parsed_text() + "\n"
+	for c in root.get_children():
+		if not (c is CanvasItem) or (c as CanvasItem).visible:
+			out += _all_text(c)
 	return out
 
 
