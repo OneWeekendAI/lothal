@@ -46,6 +46,9 @@ static func _tube() -> Array:
 	out.append(TestResult.new("tube frame Sheet: the arm is the tube, 30.0 x 1.5 mm outer diameter x wall, estimate-tagged, no flat 'arm section'",
 		strip_text.contains("Arm tube, outer diameter × wall") and strip_text.contains("30.0 × 1.5") and strip_text.contains("estimate")
 		and not strip_text.contains("Arm section") and not strip_text.contains("72.9"), strip_text))
+	var all_text := "|".join(texts_of(tab))
+	out.append(TestResult.new("tube frame Sheet: web addresses are listed under Sources, in a column that scrolls",
+		all_text.contains("Sources") and all_text.contains("freeflysystems.com/alta-x/specs") and tab.find_child("FactsRightScroll", true, false) != null, all_text.substr(all_text.length() - 120)))
 	tab.free()
 	var num := PartSheetTabs.build("frame", "numbers", ds, null)
 	var num_text := "|".join(texts_of(num))

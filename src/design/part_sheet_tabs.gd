@@ -108,6 +108,10 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 	return null
 
 
+## The window the Sheet's "Where this comes from" column scrolls in.
+const FACTS_RIGHT_W := 520
+const FACTS_RIGHT_H := 560
+
 ## A web address written without its scheme: "geprc.com/product/x/", "iflight-rc.eu/en/products/y".
 static var _bare_address := _compile("^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}/")
 
@@ -193,7 +197,15 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 		right_gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
 		right.add_child(right_gap)
 		right.add_child(doc)
-		flow.add_child(right)
+		# A long source text must not push its Sources list off the page: the column scrolls inside its own window.
+		var right_scroll := ScrollContainer.new()
+		right_scroll.name = "FactsRightScroll"
+		right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		right_scroll.custom_minimum_size = Vector2(FACTS_RIGHT_W, FACTS_RIGHT_H)
+		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		right_scroll.add_child(right)
+		right_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(8.0, 0.0)
+		flow.add_child(right_scroll)
 	return flow
 
 
