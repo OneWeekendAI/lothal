@@ -232,8 +232,15 @@ func _draw() -> void:
 		var unit := ""
 		if bool(res.get("known", false)) and bool(res.get("strength_known", false)):
 			var times := float(res["times"])
-			focal = "no push" if is_inf(times) else "%.1f" % times if times < 100.0 else "%.0f" % times
-			unit = "" if is_inf(times) else "times over"
+			if is_inf(times):
+				focal = "no push"
+			elif times < 1.0:
+				# Under 1 the arm does not hold: say so, never "0.7 times over".
+				focal = "breaks"
+				unit = "(%.1f times too hard)" % (1.0 / times)
+			else:
+				focal = "%.1f" % times if times < 100.0 else "%.0f" % times
+				unit = "times over"
 		figures.append({"label": "Holds this push" if focal != "—" else "Holds this push (not computed)", "value": focal, "unit": unit,
 			"tag": str(rec["tag"]), "unknown": focal == "—"})
 		_says.text = _statement(rec, shown)
@@ -249,10 +256,7 @@ func _draw() -> void:
 
 func _statement(rec: Dictionary, shown: Dictionary) -> String:
 	var dir: String = {PushCases.UP: "up", PushCases.DOWN: "down", PushCases.SIDE: "sideways"}.get(str(rec["direction"]), "")
-	var res: Dictionary = shown["result"]
 	var lead := "%s: %s N pushing %s %s." % [rec["label"], _n(float(shown["force_n"])), dir, rec["where"]]
-	if not bool(res.get("known", false)):
-		return "%s %s" % [lead, str(res.get("reason", ""))]
 	return lead
 
 
@@ -276,10 +280,11 @@ func _draw_arms(rec: Dictionary) -> void:
 		var tag := str(rec["tag"])
 		table.add_fact("Push on this arm", _n(float(row["force_n"])), "N", tag)
 		if not bool(res.get("known", false)):
-			table.add_fact("Arm figures", "not computed", "", SourceTag.NOT_SOURCED, "", true)
-			table.add_fact("Why", str(res.get("reason", "")).trim_prefix("not computed: "), "", "", "", true)
+			table.add_fact("Arm figures", "not computed: " + str(res.get("reason", "")).trim_prefix("not computed: "), "", SourceTag.NOT_SOURCED, "", true)
 		else:
-			var arm_tag := SourceTag.ESTIMATE if tag == SourceTag.ESTIMATE else SourceTag.truth(str(res["tier"]))
+			# Computed from the geometry and a characteristic strength: an estimate when the case or the strength is, else derived.
+			var tier_word := str(res["tier"])
+			var arm_tag := SourceTag.ESTIMATE if (tag == SourceTag.ESTIMATE or tier_word.contains("character") or tier_word.contains("estimat")) else SourceTag.DERIVED
 			table.add_fact("Bending moment", _n(float(res["moment_nm"])), "N·m", arm_tag)
 			table.add_fact("Highest stress", _n(float(res["stress_mpa"])), "MPa", arm_tag)
 			table.add_fact("Where", str(res["where"]), "", "", "", true)

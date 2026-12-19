@@ -51,7 +51,7 @@ static var chosen := {}
 
 
 static func default_inputs() -> Dictionary:
-	return {"case": FULL, "drop_cm": 50.0, "travel_mm": 0.0, "pull_g": 0.0, "side_n": -1.0, "own_n": 10.0, "own_dir": UP, "own_all": false}
+	return {"case": FULL, "drop_cm": 50.0, "travel_mm": 0.0, "pull_g": 0.0, "side_n": 0.0, "own_n": 10.0, "own_dir": UP, "own_all": false}
 
 
 static func remembered() -> Dictionary:
@@ -79,7 +79,7 @@ static func inputs_of(id: String) -> Array:
 		PULL:
 			return [{"key": "pull_g", "label": "Pull (0 = as hard as the motors can)", "unit": "g", "min": 0.0, "max": 60.0, "step": 0.5}]
 		TWIST:
-			return [{"key": "side_n", "label": "Sideways push at the motor (-1 = one arm's share of the weight)", "unit": "N", "min": -1.0, "max": 500.0, "step": 0.5}]
+			return [{"key": "side_n", "label": "Sideways push at the motor (0 = one arm's share of the weight)", "unit": "N", "min": 0.0, "max": 500.0, "step": 0.5}]
 		OWN:
 			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": 2000.0, "step": 1.0}]
 	return []
@@ -274,16 +274,16 @@ static func one_arm_first(ctx: Dictionary, arms: Array, drop_cm: float, travel_m
 
 
 ## f. Twist: the motor's torque reaction at full throttle turns the arm about its own length, and a sideways push at the motor end
-## bends it the other way. `side_n` < 0 means one arm's share of the aircraft's weight.
-static func twist(ctx: Dictionary, arms: Array, side_n: float = -1.0) -> Dictionary:
+## bends it the other way. `side_n` of 0 means one arm's share of the aircraft's weight.
+static func twist(ctx: Dictionary, arms: Array, side_n: float = 0.0) -> Dictionary:
 	var rec := _record(TWIST, SIDE, "at the motor end of every arm",
 		"The motor's torque at full throttle twists the arm along its length. A sideways push at the motor bends it flat-wise, about its stiff direction.",
 		SourceTag.ESTIMATE)
 	if not bool(ctx["known"]):
 		return _fail(rec, str(ctx["reason"]))
-	var push := side_n if side_n >= 0.0 else float(ctx["weight_n"]) / float(ctx["arms"])
+	var push := side_n if side_n > 0.0 else float(ctx["weight_n"]) / float(ctx["arms"])
 	rec["torque_nm"] = float(ctx["torque_nm"])
-	rec["inputs"] = [_input("Sideways push", push, "N", "your input" if side_n >= 0.0 else "one arm's share of the weight"),
+	rec["inputs"] = [_input("Sideways push", push, "N", "your input" if side_n > 0.0 else "one arm's share of the weight"),
 		_input("Motor torque at full throttle", float(ctx["torque_nm"]), "N·m", "from the build")]
 	rec["assumptions"] = ["The torque and the push are taken together on the arm that carries the most.",
 		"The twist angle needs the material's shear modulus and the twist strength its shear strength; where materials.json has none, that part is not computed."]
@@ -307,7 +307,7 @@ static func case_of(id: String, ctx: Dictionary, arms: Array, inputs: Dictionary
 		PULL: return pull_out(ctx, arms, float(inputs.get("pull_g", 0.0)))
 		LANDING: return flat_landing(ctx, arms, float(inputs.get("drop_cm", 0.0)), float(inputs.get("travel_mm", 0.0)))
 		ONE_ARM: return one_arm_first(ctx, arms, float(inputs.get("drop_cm", 0.0)), float(inputs.get("travel_mm", 0.0)))
-		TWIST: return twist(ctx, arms, float(inputs.get("side_n", -1.0)))
+		TWIST: return twist(ctx, arms, float(inputs.get("side_n", 0.0)))
 		OWN: return own_push(arms, float(inputs.get("own_n", 0.0)), str(inputs.get("own_dir", UP)), bool(inputs.get("own_all", false)))
 	return _fail(_record(id, UP, "", "", SourceTag.NOT_SOURCED), "not computed: unknown case")
 
