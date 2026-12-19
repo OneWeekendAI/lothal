@@ -144,9 +144,14 @@ static func options(session: DesignSession, catalog: PartsCatalog, category: Str
 			m[key] = judge(session, catalog, category, id, false)
 		var v: Dictionary = m[key]
 		var part := catalog.get_part(id) if id != "" else {}
+		var shown_name := String(part.get("name", "Not fitted")) if id != "" else "Not fitted"
+		var numbers := deciding_numbers(part, category)
+		if category == "motor" and PartCaption.name_states_kv(shown_name):
+			# The name already says the KV; a second, measured one beside it reads as two products.
+			numbers = numbers.filter(func(n): return not String(n).ends_with(" KV"))
 		out.append({"category": category, "id": id,
-			"name": String(part.get("name", "Not fitted")) if id != "" else "Not fitted",
-			"numbers": deciding_numbers(part, category), "fitted": id == fitted,
+			"name": shown_name,
+			"numbers": numbers, "fitted": id == fitted,
 			"ok": v["ok"], "reason": v["reason"], "warnings": v["warnings"]})
 	return out
 
