@@ -254,6 +254,12 @@ static func _a_stack_over_the_standoffs_is_refused_and_the_frame_still_draws() -
 			depth, wb.editor.history.depth(), ms]))
 	out.append(TestResult.new("the refusal says why",
 		wb._status.text.contains("already has holes"), wb._status.text))
+	# The refusal reads whole: the status line used to be the last item of the flowing toolbar, clipped to the few pixels the
+	# tools left it ("A 30.5x30.5 stack pattern does not fi"). It is now its own wrapped line under the tools.
+	out.append(TestResult.new("the status line wraps on its own row, so a refusal is never cut off",
+		not wb._status.clip_text and wb._status.autowrap_mode != TextServer.AUTOWRAP_OFF and wb._status.get_parent() is VBoxContainer
+		and not (wb._status.get_parent() is HFlowContainer),
+		"clip %s, wrap %d, parent %s" % [wb._status.clip_text, wb._status.autowrap_mode, wb._status.get_parent().get_class()]))
 	var all_closed := true
 	for plate in plates:
 		all_closed = all_closed and bool(FrameGen.plate_arrays(plate, true)["ok"])
