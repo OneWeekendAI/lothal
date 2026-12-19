@@ -75,6 +75,7 @@ static func run() -> Array:
 	sections["moulded"] = _moulded()
 	sections["ui"] = _ui()
 	sections["around the block"] = _around()
+	sections["input rows fit"] = _input_rows_fit()
 	sections["unchanged"] = _unchanged()
 	sections["planted: physics"] = _planted_physics()
 	sections["planted: screen"] = _planted_screen()
@@ -96,6 +97,18 @@ static func _hand_arm() -> Array:
 			_close(float(PushCases.apply(arm, 108.0, PushCases.UP)["times"]), 1.0, 1.0e-9) and _close(float(PushCases.apply(arm, 432.0, PushCases.SIDE)["times"]), 1.0, 1.0e-9),
 			"%s %s" % [PushCases.apply(arm, 108.0, PushCases.UP)["times"], PushCases.apply(arm, 432.0, PushCases.SIDE)["times"]]),
 	]
+
+
+## A long input label once pushed the Arms tab past its right edge: every case's input rows stay inside the block's column.
+static func _input_rows_fit() -> Array:
+	var out: Array = []
+	for id in PushCases.IDS:
+		for spec in PushCases.inputs_of(id):
+			var row := FormRow.new(str(spec["label"]), SpinBox.new(), "", 260)
+			var w := row.get_combined_minimum_size().x
+			out.append(_r("%s: the '%s' row fits the column" % [id, spec["key"]], w > 0.0 and w <= 420.0, "%.0f px" % w))
+			row.free()
+	return out
 
 
 static func _cases() -> Array:

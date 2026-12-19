@@ -97,7 +97,7 @@ static func inputs_of(id: String) -> Array:
 		PULL:
 			return [{"key": "pull_g", "label": "Pull (0 = as hard as the motors can)", "unit": "g", "min": 0.0, "max": 60.0, "step": 0.5}]
 		TWIST:
-			return [{"key": "side_n", "label": "Sideways push at the motor (0 = one arm's share of the weight; motor torque is added)", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01}]
+			return [{"key": "side_n", "label": "Sideways push (0 = its weight share)", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01}]
 		OWN:
 			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01}]
 	return []
