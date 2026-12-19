@@ -758,10 +758,18 @@ func _on_add_arm() -> void:
 	editor.history.record(editor.document)
 	# Added on the 45 degree diagonal, which is where the first arm of an X goes, and then mirrored.
 	# Starting anywhere else would make the common case two steps.
-	var index := int(_run_op("frame_add_arm")["plate"])
+	var done := _run_op("frame_add_arm")
+	var index := int(done["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
-	_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
+	var angle := roundi(float(done.get("angle_deg", 45.0)))
+	if bool(done.get("overlaps", false)):
+		# Warned, not blocked: a second arm on the same bearing is a thing somebody might want to move next.
+		_set_status("Added an arm, but it lies right on top of one that is already at %d°. Drag it aside, or undo." % angle)
+	elif angle != 45:
+		_set_status("Added an arm with a motor at its tip, at %d° where there was room." % angle)
+	else:
+		_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
 
 
 ## An M3 standoff and its two screws, on the selected plate.
@@ -809,9 +817,13 @@ func _on_add_motor_mount() -> void:
 		return
 	_on_document_edited(editor.document)
 	var balance := FrameEdits.spin_balance(editor.document)
-	_set_status("Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
+	var text := "Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
 		"Spins balance." if is_zero_approx(balance) else
-		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)])
+		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)]
+	if bool(done.get("stacked", false)):
+		# Warned, not blocked: the motor is added, and the builder is told it is not where it looks.
+		text = "Added a motor, but there was already one in exactly this spot, so the two sit on top of each other. Drag one away, or undo."
+	_set_status(text)
 
 
 ## The stack pattern the picker beside "+ Stack mount" has chosen, by name.
