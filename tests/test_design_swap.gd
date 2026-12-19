@@ -352,8 +352,12 @@ static func _test_picker_beside_part(ds: DesignSpace, catalog: PartsCatalog) -> 
 		ds.swap_slot == "" and ds.shelf.swap_cats.is_empty() and ds.shelf.rows.all(func(r): return not r["fitted"]), ""))
 	ds.select("part/motor/FL")
 	ds.clear_selection()
-	results.append(TestResult.new("clearing the selection stops it too, and a click on a card then swaps nothing",
-		ds.swap_slot == "" and ds.click_card("motor", String(ds.session.selection["motor"])).is_empty(), ""))
+	results.append(TestResult.new("clearing the selection stops it too", ds.swap_slot == "" and ds.shelf.swap_cats.is_empty(), ds.swap_slot))
+	# CHANGED (screen test 2): a card used to be dead with nothing selected. It now opens its own slot; the fitted part stays.
+	var fitted_motor := String(ds.session.selection["motor"])
+	ds.click_card("motor", fitted_motor)
+	results.append(TestResult.new("a click on the fitted card with nothing selected opens its slot and keeps the part",
+		ds.swap_slot == "motor" and String(ds.session.selection["motor"]) == fitted_motor, "slot %s, motor %s" % [ds.swap_slot, ds.session.selection["motor"]]))
 	return results
 
 
