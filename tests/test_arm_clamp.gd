@@ -20,6 +20,7 @@ static func run() -> Array:
 	sections["same answer"] = _same_answer()
 	sections["wider plate"] = _wider_plate()
 	sections["sourcing"] = _sourcing()
+	sections["one geometry"] = _one_geometry()
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -115,7 +116,10 @@ static func _same_answer() -> Array:
 	var drawing := AirframeDocument.load_from(path)
 	var baseline := FittedFrame.drawn(drawing)
 	var touched := AirframeDocument.from_dictionary(drawing.to_dictionary())
-	touched.plates[0]["thickness_mm"] = AirframeDocument.plate_thickness_mm(touched.plates[0]) + 0.5
+	# The TOP plate (it does not hold the arm), so the edit changes the drawn mass and nothing about the arm.
+	for plate in touched.plates:
+		if str(plate["role"]) == AirframeDocument.ROLE_TOP:
+			plate["thickness_mm"] = AirframeDocument.plate_thickness_mm(plate) + 0.5
 	var edit := FittedFrame.edit_of(frame, touched, baseline)
 	var flown := FittedFrame.apply(frame, edit)
 	var tip_kg := 0.045
@@ -198,4 +202,73 @@ static func _sourcing() -> Array:
 		"drawn %s / undrawn %s %s" % [drawn_fact, undrawn_fact["value"], undrawn_fact["note"]]))
 	drawn_panel.free()
 	undrawn_panel.free()
+	return out
+
+
+## ONE GEOMETRY: for a frame that ships a drawing, the document, the Arms tab's figures, the sim's frame mode, the crash speed and the
+## ranking are all that drawing's beam; an edit that leaves the arm alone (a thicker top plate, an arm vertex nudged by a
+## thousandth of a millimetre) changes none of them. Fails if FrameMode goes back to a uniform arm, if `edit_of` stops carrying the
+## beam, if the crash speed reads the generated arm, or if the ranking reads the generated arm.
+static func _one_geometry() -> Array:
+	var out: Array = []
+	var materials := FrameMaterials.load_default()
+	var frame := _frame()
+	var doc := FittedFrame.arm_document(frame)
+	var beam := ArmStrength.beam_of(doc, materials)
+	var cap := ArmStrength.capacity(beam, materials)
+	# The 5" the tester derived by hand: 74.64 mm free, 212.6 N at 4.4 mm past the grip (slot plus bolt holes), slots alone 331 N.
+	out.append(TestResult.new("one geometry: the shipped 5\" is 74.64 mm free, breaks at 212.5 N a few mm past the grip, at a slot and bolt holes",
+		_close(beam.length_m * 1000.0, 74.6447, 1.0e-4) and absf(float(cap["break_load_n"]) - 212.54) < 0.1
+			and absf(float(cap["weakest_s_m"]) * 1000.0 - 4.38) < 0.05 and bool(cap["weakest_in_cut"]),
+		"%.4f mm, %.2f N at %.2f mm, in cut %s" % [beam.length_m * 1000.0, float(cap["break_load_n"]), float(cap["weakest_s_m"]) * 1000.0, cap["weakest_in_cut"]]))
+	var tip_kg := 0.045
+	var loaded := ArmStrength.beam_from_profile(ArmStrength.profile_of(doc, materials), materials, tip_kg)
+	var sim := FrameMode.for_frame(frame, float(frame["specs"]["arm_mm"]) / 1000.0, tip_kg)
+	out.append(TestResult.new("one geometry: the sim's frame mode for the unedited 5\" is the drawing's beam (same length, mode, stiffness, breaking load)",
+		bool(sim["computed"]) and _close(float(sim["free_length_m"]), beam.length_m, 1.0e-9) and _close(float(sim["hz"]), loaded.resonance_hz(), 1.0e-9)
+			and _close(float(sim["k_tip_n_per_m"]), beam.k_tip_n_per_m(), 1.0e-9) and _close(float(sim["break_load_n"]), float(cap["break_load_n"]), 1.0e-9),
+		"sim %.2f Hz %.2f N, beam %.2f Hz" % [float(sim["hz"]), float(sim["break_load_n"]), loaded.resonance_hz()]))
+	# The ranking's entry for this frame is the same capacity.
+	var ranked := 0.0
+	for ref in ArmStrength.references(PartsCatalog.load_default(), materials):
+		if str(ref["part_id"]) == str(frame["part_id"]):
+			ranked = float(ref["break_load_n"])
+	out.append(TestResult.new("one geometry: the strength ranking holds the 5\" at the drawing's breaking load", _close(ranked, float(cap["break_load_n"]), 1.0e-9),
+		"%.3f vs %.3f N" % [ranked, float(cap["break_load_n"])]))
+	# An edit that leaves the arm alone but for a thousandth of a millimetre on one vertex.
+	var drawing := AirframeDocument.load_from(DesignSession.frame_document_path(str(frame["part_id"])))
+	var baseline := FittedFrame.drawn(drawing)
+	var touched := AirframeDocument.from_dictionary(drawing.to_dictionary())
+	for plate in touched.plates:
+		if str(plate["role"]) == AirframeDocument.ROLE_TOP:
+			plate["thickness_mm"] = AirframeDocument.plate_thickness_mm(plate) + 0.5
+		if str(plate["role"]) == AirframeDocument.ROLE_ARM and plate == touched.plates[0]:
+			var flat: PackedFloat64Array = plate["outline"]
+			flat[0] += 0.001
+			plate["outline"] = flat
+	var edit := FittedFrame.edit_of(frame, touched, baseline)
+	var flown := FittedFrame.apply(frame, edit)
+	var edited_sim := FrameMode.for_frame(flown, float(flown["specs"]["arm_mm"]) / 1000.0, tip_kg)
+	out.append(TestResult.new("one geometry: after a negligible edit the sim's length, mode, stiffness and breaking load are the unedited ones (within 0.1%)",
+		not edit.is_empty() and bool(edited_sim["computed"]) and _close(float(edited_sim["free_length_m"]), float(sim["free_length_m"]), 1.0e-3)
+			and _close(float(edited_sim["hz"]), float(sim["hz"]), 1.0e-3) and _close(float(edited_sim["k_tip_n_per_m"]), float(sim["k_tip_n_per_m"]), 1.0e-3)
+			and _close(float(edited_sim["break_load_n"]), float(sim["break_load_n"]), 1.0e-3),
+		"%.3f/%.3f Hz %.3f/%.3f N" % [float(sim["hz"]), float(edited_sim["hz"]), float(sim["break_load_n"]), float(edited_sim["break_load_n"])]))
+	# Crash speed: the edited build reads the edit's beam, the unedited the drawing's: one breaking load.
+	var plain := ReferenceBuild.build()
+	var edited_build := ReferenceBuild.build()
+	edited_build.set_frame_edit(edit)
+	var crash_plain := CrashImpact.for_build(plain)
+	var crash_edited := CrashImpact.for_build(edited_build)
+	out.append(TestResult.new("one geometry: the crash speed's breaking load is the same for the unedited and the negligibly edited 5\"",
+		bool(crash_plain["known"]) and bool(crash_edited["known"]) and _close(float(crash_plain["f_break_n"]), float(crash_edited["f_break_n"]), 1.0e-3)
+			and _close(float(crash_plain["f_break_n"]), float(cap["break_load_n"]), 1.0e-9),
+		"%.3f / %.3f N" % [float(crash_plain["f_break_n"]), float(crash_edited["f_break_n"])]))
+	# The Arms tab: its free length, section and break load rows read the same beam.
+	var panel := ArmsDetails.new()
+	panel.render(doc)
+	out.append(TestResult.new("one geometry: the Arms tab shows the same free length and breaking load as the beam",
+		panel.row_text("free_length").begins_with("75 mm") and panel.row_text("break_load").begins_with("%.0f N" % float(cap["break_load_n"])),
+		"%s | %s" % [panel.row_text("free_length"), panel.row_text("break_load")]))
+	panel.free()
 	return out

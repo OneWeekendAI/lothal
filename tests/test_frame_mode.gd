@@ -44,7 +44,12 @@ static func run() -> Array:
 	var m_tip := (float(motor["mass_g"]) + float(prop["mass_g"])) / 1000.0
 	var by_hand := sqrt(k / (m_tip + 33.0 / 140.0 * m_arm)) / TAU
 
-	var mode := FrameMode.for_frame(frame, arm_m, m_tip)
+	# The closed form is the UNIFORM arm of a frame that ships no drawing (a twin with another id); the frame that does ship one flies
+	# its drawing's own section, checked against the drawing's beam below.
+	var twin: Dictionary = frame.duplicate(true)
+	twin["part_id"] = "frame_5in_freestyle_undrawn"
+	(twin["specs"] as Dictionary)["arm_clamp_mm"] = 25.0 * sqrt(2.0)
+	var mode := FrameMode.for_frame(twin, arm_m, m_tip)
 	out.append(TestResult.new("frame mode: reference 5\" arm computes", bool(mode["computed"]), str(mode)))
 	out.append(TestResult.new("frame mode: matches the hand-derived Rayleigh frequency (%.2f Hz)" % by_hand,
 		absf(float(mode["hz"]) - by_hand) < 1.0e-6 * by_hand, "got %.4f" % float(mode["hz"])))
@@ -54,10 +59,15 @@ static func run() -> Array:
 	# --- 180 Hz is gone from the sim path -------------------------------------------------------
 	var ref := _build(REF_FRAME)
 	var vib := VibrationModel.for_build(ref)
-	out.append(TestResult.new("frame mode: for_build carries the computed mode, not 180",
-		vib.mode_computed and absf(vib.resonance_hz - by_hand) < 1.0e-3 * by_hand
-			and absf(vib.resonance_hz - VibrationModel.REFERENCE_RESONANCE_HZ) > 1.0,
-		"%.2f Hz (hand %.2f, anchor %.0f)" % [vib.resonance_hz, by_hand, VibrationModel.REFERENCE_RESONANCE_HZ]))
+	# The sim's mode is the drawing's own beam (slots and holes taken out), the same one the Arms tab reads, loaded with the
+	# build's tip mass: not a uniform stand-in.
+	var drawn_beam := ArmStrength.beam_from_profile(
+		ArmStrength.profile_of(FittedFrame.arm_document(ref.frame), ArmStrength.shared_materials()),
+		ArmStrength.shared_materials(), vib.tip_load_kg + SoftMount.mount_mass_kg(vib.soft_mount_m, vib.soft_mount_spec))
+	out.append(TestResult.new("frame mode: for_build carries the drawing's computed mode, not 180 and not a uniform arm",
+		vib.mode_computed and drawn_beam != null and absf(vib.resonance_hz - drawn_beam.resonance_hz()) < 1.0e-9 * drawn_beam.resonance_hz()
+			and absf(vib.resonance_hz - VibrationModel.REFERENCE_RESONANCE_HZ) > 1.0 and absf(vib.resonance_hz - by_hand) > 0.5,
+		"%.2f Hz (drawing %.2f, uniform %.2f, anchor %.0f)" % [vib.resonance_hz, drawn_beam.resonance_hz() if drawn_beam != null else 0.0, by_hand, VibrationModel.REFERENCE_RESONANCE_HZ]))
 	var bare := _build(NO_WIDTH_FRAME)
 	var bare_vib := VibrationModel.for_build(bare)
 	out.append(TestResult.new("frame mode: a frame with no published arm width is 'not computed', never 180",

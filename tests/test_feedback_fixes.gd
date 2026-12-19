@@ -357,6 +357,10 @@ static func _frame_mode_range() -> Array:
 		and "~" in str(SectionRows.page_numbers(&"arms", small)) and "Hz" in str(SectionRows.page_numbers(&"arms", small)), str(small_ids)))
 	# FRAME-100: there is no 400 mm edge for a computed arm (that edge belonged to the scaling law); the mode follows the section.
 	var edge := DroneClass.starting_project("five_inch", "e").to_build(catalog)
+	# A frame that ships a drawing flies the drawing's own arm (its length is the drawing's, not a number a test can set), so the
+	# length sweep is on a twin with no drawing, whose arm IS its published section at the length asked.
+	edge.frame = edge.frame.duplicate(true)
+	edge.frame["part_id"] = "frame_5in_freestyle_undrawn"
 	edge.arm_m = 0.400
 	var at_edge := VibrationModel.for_build(edge)
 	edge.arm_m = 0.401

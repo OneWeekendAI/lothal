@@ -42,10 +42,12 @@ static func run() -> Array:
 	var res := CrashImpact.for_build(ref)
 	# The arm breaks where the centre plate's edge holds it (ArmClamp): the shipped 5" drawing's plate is 50 mm wide, so the
 	# diagonal leaves it 25*sqrt(2) mm out and the free beam is 110 minus that. sigma b t^2 / (6 L) at the width the arm has
-	# THERE (the old figure, 272.73 N, was the 12 mm root width over the full 110 mm).
+	# THERE: the width the drawing's slots and bolt holes leave at its weakest section, at that section's moment arm (the old
+	# figures were 272.73 N for the 12 mm root width over the full 110 mm, then the drawing's solid 14 mm width at the grip).
 	var fitted_beam := ArmStrength.beam_of(FittedFrame.arm_document(ref.frame), ArmStrength.shared_materials())
+	var weakest_s := float(ArmStrength.capacity(fitted_beam, ArmStrength.shared_materials())["weakest_s_m"])
 	var free_m := 0.110 - 0.025 * sqrt(2.0)
-	var by_hand_break := 600.0e6 * fitted_beam.width_at(0.0) * 0.005 * 0.005 / (6.0 * free_m)
+	var by_hand_break := 600.0e6 * fitted_beam.width_at(weakest_s) * 0.005 * 0.005 / (6.0 * (free_m - weakest_s))
 	var recomputed := float(res["f_break_n"]) / sqrt(float(res["k_tip_n_per_m"]) * ref.mass_properties.total_mass_kg)
 	r.append(TestResult.new("f100 c1: the reference 5-inch is computed, from its own mass, stiffness and breaking load",
 		bool(res["known"]) and _near(float(res["v_break_whole_ms"]), recomputed, 1.0e-9) \

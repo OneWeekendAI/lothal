@@ -60,29 +60,47 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	if tip_mass_kg <= 0.0:
 		out["reason"] = WHY_NO_TIP_MASS
 		return out
-	# THE BEAM IS THE FREE PART: from where the centre plate holds the arm to the motor (`ArmClamp`), not from the craft's centre.
-	# An edit carries the grip of the drawing it came from; an unedited frame's is its fitted drawing's.
-	var hold_from_centre_mm := 0.0
-	var clamp_assumed := false
-	if specs.has("arm_clamp_mm"):
-		hold_from_centre_mm = float(specs["arm_clamp_mm"])
-		clamp_assumed = bool(specs.get("arm_clamp_assumed", false))
-	else:
-		var fitted := FittedFrame.arm_hold(frame)
-		if bool(fitted["ok"]):
-			hold_from_centre_mm = float(fitted["from_centre_mm"])
-			clamp_assumed = bool(fitted["assumed"])
-	var free_m := free_length_m(arm_m, hold_from_centre_mm)
-	if free_m <= 0.0:
-		out["reason"] = ArmClamp.WHY_INSIDE_PLATE
-		return out
-	out["free_length_m"] = free_m
-	out["clamp_assumed"] = clamp_assumed
+	# THE BEAM IS THE FREE PART of the frame's own drawing: from where the centre plate holds the arm to the motor, with the width
+	# the drawing's slots and holes leave (`ArmClamp`, `ArmProfile.measure_net_flat`). An edit carries the beam of the drawing it
+	# came from; an unedited frame that ships a drawing reads that drawing; one that does not has only its published section,
+	# taken uniform from the generated plate's grip, and says so.
 	var materials := ArmStrength.shared_materials()
-	var material_id := AirframeDocument.material_id_for_catalog(
-		str((frame.get("catalog", {}) as Dictionary).get("material", "")))
-	var beam := ArmBeam.uniform(free_m, float(specs["arm_width_mm"]) / 1000.0,
-		float(specs["arm_thickness_mm"]) / 1000.0, material_id, materials, tip_mass_kg)
+	var profile: Dictionary = {}
+	if specs.has("arm_profile"):
+		profile = specs["arm_profile"]
+	elif FittedFrame.has_drawing(frame):
+		profile = FittedFrame.arm_profile(frame)
+	var beam: ArmBeam = null
+	var clamp_assumed := false
+	var from_drawing := false
+	if not profile.is_empty():
+		beam = ArmStrength.beam_from_profile(profile, materials, tip_mass_kg)
+		clamp_assumed = bool(profile.get("assumed", false))
+		from_drawing = true
+		if beam == null:
+			out["reason"] = WHY_BAD_BEAM
+			return out
+		out["free_length_m"] = beam.length_m
+	else:
+		var hold_from_centre_mm := 0.0
+		if specs.has("arm_clamp_mm"):
+			hold_from_centre_mm = float(specs["arm_clamp_mm"])
+			clamp_assumed = bool(specs.get("arm_clamp_assumed", false))
+		else:
+			var fitted := FittedFrame.arm_hold(frame)
+			if bool(fitted["ok"]):
+				hold_from_centre_mm = float(fitted["from_centre_mm"])
+				clamp_assumed = bool(fitted["assumed"])
+		var free_m := free_length_m(arm_m, hold_from_centre_mm)
+		if free_m <= 0.0:
+			out["reason"] = ArmClamp.WHY_INSIDE_PLATE
+			return out
+		out["free_length_m"] = free_m
+		var material_id := AirframeDocument.material_id_for_catalog(
+			str((frame.get("catalog", {}) as Dictionary).get("material", "")))
+		beam = ArmBeam.uniform(free_m, float(specs["arm_width_mm"]) / 1000.0,
+			float(specs["arm_thickness_mm"]) / 1000.0, material_id, materials, tip_mass_kg)
+	out["clamp_assumed"] = clamp_assumed
 	if not beam.is_valid():
 		out["reason"] = WHY_BAD_BEAM
 		return out
@@ -94,6 +112,8 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	out["computed"] = true
 	out["hz"] = hz
 	out["tier"] = "engineering-grade shape, characteristic scale (root assumed an ideal clamp; taper not published, arm taken uniform)"
+	if from_drawing:
+		out["tier"] = "engineering-grade shape, characteristic scale (root assumed an ideal clamp; section from the frame's drawing, slots and holes taken out)"
 	if clamp_assumed:
 		out["tier"] = "estimate: %s; %s" % [ArmClamp.NOT_PUBLISHED, out["tier"]]
 	out["k_tip_n_per_m"] = beam.k_tip_n_per_m()

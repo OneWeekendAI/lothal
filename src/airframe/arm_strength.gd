@@ -108,6 +108,34 @@ static func beam_of(document: AirframeDocument, materials: FrameMaterials) -> Ar
 	return null
 
 
+## The first arm's free beam as plain data, so a frame that flies can carry it without carrying the document: `{s_m, b_m,
+## gross_b_m, length_m, thickness_m, material_id, assumed}` (stations and NET widths in metres, as plain Arrays so a saved
+## edit round-trips), or {} when the arm cannot be measured. `assumed` is `ArmClamp`'s: the centre plate size is a guess.
+static func profile_of(document: AirframeDocument, materials: FrameMaterials) -> Dictionary:
+	var beam := beam_of(document, materials)
+	if beam == null:
+		return {}
+	var s_m: Array = []
+	var b_m: Array = []
+	var gross: Array = []
+	for i in beam.profile_s_m.size():
+		s_m.append(beam.profile_s_m[i])
+		b_m.append(beam.profile_b_m[i])
+		gross.append(beam.profile_gross_b_m[i] if i < beam.profile_gross_b_m.size() else beam.profile_b_m[i])
+	return {"s_m": s_m, "b_m": b_m, "gross_b_m": gross, "length_m": beam.length_m, "thickness_m": beam.thickness_m,
+		"material_id": beam.material_id, "assumed": bool(ArmClamp.hold_of(document)["assumed"])}
+
+
+## The beam `profile_of` described, with a motor and prop on its tip. Null when the profile is empty or invalid.
+static func beam_from_profile(profile: Dictionary, materials: FrameMaterials, tip_mass_kg: float = 0.0) -> ArmBeam:
+	if profile.is_empty():
+		return null
+	var beam := ArmBeam.make(float(profile["length_m"]), PackedFloat64Array(profile["s_m"]),
+		PackedFloat64Array(profile["b_m"]), float(profile["thickness_m"]), str(profile["material_id"]), materials, tip_mass_kg)
+	beam.profile_gross_b_m = PackedFloat64Array(profile.get("gross_b_m", []))
+	return beam if beam.is_valid() else null
+
+
 ## The capacity of one arm. `known` false when the beam is missing or its material quotes no
 ## strength — "not answerable", never a zero that would rank as the weakest arm on the list.
 static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:

@@ -64,43 +64,48 @@ static func drawn(document: AirframeDocument) -> Dictionary:
 		"motors": count}
 
 
-## The document the ARM figures of a catalogue frame are read from: the frame as generated, with its centre plates taken from
-## the shipped drawing of that frame when one ships (`DesignSession.frame_document_path`). Where an arm is held depends on the
-## plate that holds it (`ArmClamp`), and a drawing we made is a source for that plate's size where the generator's fraction of
-## arm length is not. Only the centre plates are borrowed: the arms stay the catalogue's own (published width, thickness), and
-## nothing here is ever weighed, so the weighed figure the frame flies at is untouched. Without a shipped drawing this is
-## `from_catalog_frame` and its plates say they are assumed (`AirframeDocument.PLATE_SIZE_ASSUMED`).
+## The document the ARM figures of a catalogue frame are read from, everywhere: the Arms tab, the Shape drawer, the sim's frame
+## mode, the crash speed, the warnings and the ranking. When the frame ships a drawing (`DesignSession.frame_document_path`)
+## that drawing IS the answer, whole: plates, arms, slots and holes, so an unedited frame and the same frame after a negligible
+## edit measure one geometry. Without one it is `from_catalog_frame` (generated arms and plates), and the plates say they are
+## assumed (`AirframeDocument.PLATE_SIZE_ASSUMED`) so every figure that rests on them says so. Nothing here is ever weighed:
+## the weighed figure the frame flies at is untouched.
 static func arm_document(frame: Dictionary) -> AirframeDocument:
-	var doc := AirframeDocument.from_catalog_frame(frame)
 	var path := DesignSession.frame_document_path(str(frame.get("part_id", "")))
-	if path == "" or doc.plates.is_empty():
-		return doc
-	var shipped := _shipped_centre_plates(path)
-	if shipped.is_empty():
-		return doc
-	var kept: Array = []
-	for plate in doc.plates:
-		var role := str((plate as Dictionary).get("role", ""))
-		if role != AirframeDocument.ROLE_BOTTOM and role != AirframeDocument.ROLE_TOP:
-			kept.append(plate)
-	for plate in shipped:
-		kept.append((plate as Dictionary).duplicate(true))
-	doc.plates = kept
-	return doc
+	if path != "":
+		if not _drawing_cache.has(path):
+			_drawing_cache[path] = AirframeDocument.load_from(path).to_dictionary()
+		var shipped := AirframeDocument.from_dictionary(_drawing_cache[path])
+		if not shipped.plates.is_empty():
+			return shipped
+	return AirframeDocument.from_catalog_frame(frame)
 
 
-static var _centre_plate_cache: Dictionary = {}
+## Whether the frame ships a drawing of its own (so its arm figures are the drawing's, not a generated estimate).
+static func has_drawing(frame: Dictionary) -> bool:
+	return DesignSession.frame_document_path(str(frame.get("part_id", ""))) != ""
 
 
-static func _shipped_centre_plates(path: String) -> Array:
-	if not _centre_plate_cache.has(path):
-		var out: Array = []
-		for plate in AirframeDocument.load_from(path).plates:
-			var role := str((plate as Dictionary).get("role", ""))
-			if role == AirframeDocument.ROLE_BOTTOM or role == AirframeDocument.ROLE_TOP:
-				out.append(plate)
-		_centre_plate_cache[path] = out
-	return _centre_plate_cache[path]
+static var _drawing_cache: Dictionary = {}
+static var _profile_cache: Dictionary = {}
+
+
+## The free beam of the frame as fitted (`ArmStrength.profile_of` of `arm_document`), computed once per frame.
+static func arm_profile(frame: Dictionary) -> Dictionary:
+	var key := str(frame.get("part_id", ""))
+	if not _profile_cache.has(key):
+		_profile_cache[key] = ArmStrength.profile_of(arm_document(frame), ArmStrength.shared_materials())
+	return _profile_cache[key]
+
+
+## What an edited drawing tells the flown frame about its arm: where it is held, whether that is a guess, and the free beam
+## itself (net widths), so the sim's mode and the crash speed use the drawing and not a stand-in.
+static func arm_edit_specs(document: AirframeDocument) -> Dictionary:
+	var hold := ArmClamp.hold_of(document)
+	if not bool(hold["ok"]):
+		return {}
+	return {"arm_clamp_mm": float(hold["from_centre_mm"]), "arm_clamp_assumed": bool(hold["assumed"]),
+		"arm_profile": ArmStrength.profile_of(document, ArmStrength.shared_materials())}
 
 
 ## Where the frame's arm is held, mm from the centre, for a catalogue frame as fitted: `{ok, from_centre_mm, assumed, why}`.
@@ -142,10 +147,7 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	var base_t := centre_plate_thickness_mm(AirframeDocument.from_catalog_frame(frame))
 	if drawn_t > 0.0 and absf(drawn_t - base_t) > 1.0e-9:
 		edit_specs["plate_thickness_mm"] = drawn_t
-	var hold := ArmClamp.hold_of(document)
-	if bool(hold["ok"]):
-		edit_specs["arm_clamp_mm"] = float(hold["from_centre_mm"])
-		edit_specs["arm_clamp_assumed"] = bool(hold["assumed"])
+	edit_specs.merge(arm_edit_specs(document))
 	return {
 		"part_id": str(frame.get("part_id", "")),
 		"mass_g": maxf(mass, MIN_FLOWN_MASS_G),
@@ -276,9 +278,7 @@ static func _replacement_edit(frame: Dictionary, document: AirframeDocument,
 			# 0 when the drawing has no centre plate: stated as "nothing", so the fitted catalogue
 			# frame's thickness is not inherited by a frame it does not describe.
 			"plate_thickness_mm": centre_plate_thickness_mm(document),
-			# Where this drawing holds its arm (absent when it holds none: the frame then flies its own centre-to-motor arm).
-			"arm_clamp_mm": float(ArmClamp.hold_of(document)["from_centre_mm"]),
-		},
+		}.merged(arm_edit_specs(document)),
 		# And its own browsing block. Left as the fitted frame's, a 3" PA12 drawing was described as
 		# "5\"" and "carbon fibre 3K" by the Frame and Arms rows and drawn in carbon. The material is
 		# the drawing's; the size class is a published label nobody published for a drawing, so it is

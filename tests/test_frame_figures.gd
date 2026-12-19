@@ -73,9 +73,11 @@ static func run() -> Array:
 	# own. What they still share is the stock and that the arm is no narrower there than the catalogue's published root width.
 	var tab_width := float(section_row.get_slice(" ×", 0))
 	var drawn_width := float(drawn_panel.row_text("section").get_slice(" ×", 0))
-	out.append(TestResult.new("one frame: the drawn arm's section at the grip is the same stock and no narrower than the catalogue's published root width",
-		drawn_panel.row_text("section").contains("× 5.0 mm") and section_row.contains("× 5.0 mm")
-			and drawn_width >= float(frame_part["specs"]["arm_width_mm"]) - 1.0e-9 and tab_width >= float(frame_part["specs"]["arm_width_mm"]) - 1.0e-9,
+	# Both read the shipped drawing now, so the section is the SAME row; it is the material the first slot leaves at the grip
+	# (net width), narrower than the published 12 mm root width the outline alone gives (14.0 mm gross at the grip).
+	out.append(TestResult.new("one frame: the Arms tab and the drawer read one arm: the same section at the grip (net of the slot), the same stock",
+		drawn_panel.row_text("section") == section_row and section_row.contains("× 5.0 mm")
+			and absf(tab_width - drawn_width) < 1.0e-9 and tab_width > 0.0 and tab_width < 14.0,
 		"drawn '%s' tab '%s'" % [drawn_panel.row_text("section"), section_row]))
 	# Two lengths, two names: centre to motor reads the same off either drawing, the beam's free length is its own row.
 	out.append(TestResult.new("the drawing's arm reads centre to motor, and its free length is a separate row (the plate's edge on the diagonal is 35 mm out, so 110 - 35 = 75)",

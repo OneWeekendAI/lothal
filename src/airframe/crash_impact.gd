@@ -98,8 +98,9 @@ static func phrase(result: Dictionary) -> String:
 
 ## Whole-answer for a drawn arm document and the aircraft that hangs on it.
 ## `{...bracket, order: Array, breaks_first: String, replaceable: Dictionary}`.
-static func for_document(document: AirframeDocument, materials: FrameMaterials, mass_whole_kg: float, mass_tip_kg: float) -> Dictionary:
-	var beam := ArmStrength.beam_of(document, materials)
+static func for_document(document: AirframeDocument, materials: FrameMaterials, mass_whole_kg: float, mass_tip_kg: float,
+		beam_override: ArmBeam = null) -> Dictionary:
+	var beam := beam_override if beam_override != null else ArmStrength.beam_of(document, materials)
 	var capacity := ArmStrength.capacity(beam, materials)
 	var out: Dictionary
 	if beam == null or not beam.is_valid():
@@ -121,7 +122,10 @@ static func for_build(build: Build) -> Dictionary:
 	var document := FittedFrame.arm_document(build.frame)
 	var whole := build.mass_properties.total_mass_kg if build.mass_properties != null else 0.0
 	var tip := VibrationModel.tip_mass_kg_for(build)
-	var result := for_document(document, ArmStrength.shared_materials(), whole, tip)
+	# An edited frame carries the beam of the drawing it was edited into; the document only supplies the parts that break after the arm.
+	var carried: Dictionary = (build.frame.get("specs", {}) as Dictionary).get("arm_profile", {})
+	var result := for_document(document, ArmStrength.shared_materials(), whole, tip,
+		ArmStrength.beam_from_profile(carried, ArmStrength.shared_materials()))
 	for plate in document.plates:
 		if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM and bool(plate.get(AirframeDocument.PLATE_WIDTH_ASSUMED, false)):
 			result["known"] = false
