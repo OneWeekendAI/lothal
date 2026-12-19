@@ -7,6 +7,7 @@ static func run() -> Array:
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_x8_arms(catalog))
+	out.append_array(_lengths(catalog))
 	return out
 
 
@@ -25,4 +26,27 @@ static func _x8_arms(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("X8 Numbers: the largest contributor is not four flat plates (%s)" % text,
 		not text.contains("3377") and not text.contains("85%") and not text.contains("4 arms"), text))
 	ds.free()
+	return out
+
+
+## 4" and 7": the arm is quoted once per page and the pieces add up. Layout said 87 for an 87.5 mm arm where Arms said 88, and the
+## part held by the centre plate was never a number.
+static func _lengths(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["four_inch", "seven_lr", "five_inch"]:
+		var ds := DesignSpace.new(DesignSession.default_for_class(cls), catalog)
+		ds.size = Vector2(1280, 720)
+		ds.open_part_sheet("frame", "arms")
+		var arms := (ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails
+		ds.open_part_sheet("frame", "layout")
+		var layout := (ds.part_sheet.tab("layout") as FrameFiguresTab).panels["layout"] as LayoutDetails
+		var arm := int(arms.row_text("arm_length").get_slice(" ", 0))
+		var held := int(arms.row_text("held_length").get_slice(" ", 0))
+		var free := int(arms.row_text("free_length").get_slice(" ", 0))
+		var radius := layout.row_text("geometry")
+		out.append(TestResult.new("%s: Layout's radius says the Arms tab's arm length (%d): %s" % [cls, arm, radius],
+			radius.contains("(%d mm radius)" % arm), radius))
+		out.append(TestResult.new("%s: held %d + free %d adds up to the arm %d (within a millimetre of rounding)" % [cls, held, free, arm],
+			held > 0 and absi(held + free - arm) <= 1, ""))
+		ds.free()
 	return out

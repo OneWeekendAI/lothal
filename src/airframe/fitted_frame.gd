@@ -245,6 +245,13 @@ static func apply(frame: Dictionary, edit: Dictionary) -> Dictionary:
 	return out
 
 
+## A length in millimetres as whole millimetres, rounded half up after cutting the float noise (87.5 is 88 whether it arrived as
+## 87.49999 or 87.50001), so every page that quotes the same arm says the same number.
+static func round_mm(mm: float) -> String:
+	return "%d" % int(floorf(mm + 0.5 + 1.0e-4))
+
+
+
 ## What a tube-arm frame's arms are, from the frame's own arm model: "round tube 30 mm OD x 1.5 mm wall, 600 mm, 122 g each
 ## and an 86 g joint on each". "" for a frame with no tube arm. The plan editor draws and weighs a frame as flat plates, so
 ## for a tube frame its plate figures (arms 3377 g on the X8) are not the arms'; this is the arm's own figure.

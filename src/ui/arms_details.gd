@@ -44,6 +44,7 @@ extends AirframePanel
 
 const SPEC_ROWS := [
 	{"key": "arm_length", "label": "Arm (centre→motor)"},
+	{"key": "held_length", "label": "Held by the centre plate"},
 	{"key": "free_length", "label": "Free length used for bending"},
 	{"key": "section", "label": "Section where held (b × t)"},
 	{"key": "taper", "label": "Taper (grip → tip)"},
@@ -120,7 +121,7 @@ var _wide := false
 const TWO_COLUMN_AT := 1140.0
 
 const GROUPS := [
-	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "catalogue_arm", "free_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
+	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "catalogue_arm", "held_length", "free_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
 	{"id": "stiffness", "title": "Stiffness and first mode",
 		"keys": ["k_tip", "bending_stiffness", "mode_bare", "root_fixity", "stress_root", "torsion"]},
 	{"id": "strength", "title": "Strength and crash",
@@ -518,7 +519,7 @@ func _fact_parts(key: String) -> Dictionary:
 				var lengths := _motor_distances_mm()
 				return _f("%.0f to %.0f" % [float(lengths.min()), float(lengths.max())], "mm", arm_tag,
 					"The arms are not all the same length; this is the shortest and the longest drawn, not an average.")
-			return _f("%.0f" % arm_mm, "mm", arm_tag)
+			return _f(FittedFrame.round_mm(arm_mm), "mm", arm_tag)
 		"catalogue_arm":
 			if not catalogue_arm_shown():
 				return _unknown("The catalogue's arm length matches the drawing.")
@@ -527,6 +528,13 @@ func _fact_parts(key: String) -> Dictionary:
 			if user_drawn:
 				sentence = "The catalogue figure is not the drawing's. The flight uses it moved by what you changed in the drawing."
 			return _f("%.0f" % catalogue, "mm", SourceTag.field("Catalogue arm length", SourceTag.SOURCED, _frame_record), sentence)
+		"held_length":
+			# The part of the arm inside the centre plate's grip, so that held + free is the arm length the page headlines.
+			var held := ArmClamp.hold_of(_document)
+			if not bool(held["ok"]):
+				return _unknown()
+			return _f(FittedFrame.round_mm(float(held["from_centre_mm"])), "mm", SourceTag.ESTIMATE if bool(held["assumed"]) and not user_drawn else geometry_tag(),
+				"Arm length is this plus the free length below.")
 		"free_length":
 			# Found from the geometry (ArmClamp), the same way for a preset, a shipped drawing and a frame somebody drew. Where the
 			# centre plate that holds the arm is a generator's fraction of arm length, the number is an estimate and says why.
@@ -536,8 +544,8 @@ func _fact_parts(key: String) -> Dictionary:
 			if partial_hold_acting():
 				note += " " + PARTIAL_HOLD_NOTE
 			if assumed:
-				return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.ESTIMATE, "%s Centre plate size not published." % note)
-			return _f("%.0f" % (beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), note)
+				return _f(FittedFrame.round_mm(beam.length_m * 1000.0), "mm", SourceTag.ESTIMATE, "%s Centre plate size not published." % note)
+			return _f(FittedFrame.round_mm(beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), note)
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
 			# outline is a preset's guess rather than a drawing.

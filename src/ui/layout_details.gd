@@ -111,10 +111,10 @@ func row_text(key: String) -> String:
 					symmetric = false
 			var spread: float = radii.max() - radii.min()
 			if spread > 0.002:
-				return "asymmetric  (radii differ by %.0f mm)" % (spread * 1000.0)
+				return "asymmetric  (radii differ by %s mm)" % FittedFrame.round_mm(spread * 1000.0)
 			if symmetric:
-				return "symmetric X  (%.0f mm radius)" % (radii[0] * 1000.0)
-			return "square, arms not at 45°  (%.0f mm radius)" % (radii[0] * 1000.0)
+				return "symmetric X  (%s mm radius)" % FittedFrame.round_mm(radii[0] * 1000.0)
+			return "square, arms not at 45°  (%s mm radius)" % FittedFrame.round_mm(radii[0] * 1000.0)
 
 		"controllable":
 			var verdict := ControlEffectiveness.controllable(b)
