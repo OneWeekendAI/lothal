@@ -96,7 +96,7 @@ var _frame_specs: Dictionary = {}
 ## "Push the arms" (PushCases): how the frame is pushed and what each distinct arm goes through. Below every other row, for plate,
 ## tube and moulded frames alike.
 var _push: PushCasesView
-var _push_ctx: Dictionary = {}
+var _push_build: Build = null
 var _push_tip_kg := 0.0
 ## The fitted frame's catalogue record (its published arm length and its source), kept for the "Catalogue arm length" row.
 var _frame_record: Dictionary = {}
@@ -678,7 +678,7 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 	_frame_record = frame
 	_mass_whole_kg = build.mass_properties.total_mass_kg if build != null and build.mass_properties != null else 0.0
 	_mass_tip_kg = VibrationModel.tip_mass_kg_for(build) if build != null else 0.0
-	_push_ctx = PushCases.context_of_build(build)
+	_push_build = build
 	_push_tip_kg = VibrationModel.tube_tip_mass_kg(build) if build != null else 0.0
 	_detail_values["arms_mass"].text = row_text("arms_mass")
 	for crash_key in ["crash_speed", "breaks_first", "arm_replaceable"]:
@@ -725,14 +725,22 @@ func arm_count() -> int:
 ## Hands the push block the build's numbers and the arms of this frame: the tube arm, the measured plate arms, or none for a
 ## moulded frame (it still gets the forces, and says the arm figures are not computed).
 func _update_push() -> void:
-	if _push == null:
-		return
-	var arms: Array = []
+	if _push != null:
+		_push.show_for(_push_context, _push_arms)
+
+
+## The build's numbers for the block, worked out when it is drawn (the peak thrust is a sweep of throttles: not a refresh's cost).
+func _push_context() -> Dictionary:
+	return PushCases.context_of_build(_push_build)
+
+
+## The arm models for the block, measured when it is drawn.
+func _push_arms() -> Array:
 	if TubeBeam.applies(_frame_record):
-		arms = PushCases.tube_arm(_frame_record, materials(), _push_tip_kg, arm_count())
-	elif _document != null and str(_frame_specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) != AirframeDocument.CONSTRUCTION_MOULDED:
-		arms = PushCases.plate_arms(_document, materials(), arm_set())
-	_push.show_for(_push_ctx, arms)
+		return PushCases.tube_arm(_frame_record, materials(), _push_tip_kg, arm_count())
+	if _document != null and str(_frame_specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) != AirframeDocument.CONSTRUCTION_MOULDED:
+		return PushCases.plate_arms(_document, materials(), arm_set())
+	return []
 
 
 func push_view() -> PushCasesView:

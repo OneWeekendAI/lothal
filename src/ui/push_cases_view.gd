@@ -22,7 +22,13 @@ var _results: VBoxContainer
 var _notices: VBoxContainer
 var _how: DocSection
 var _ctx := {}
+var _ctx_fn := Callable()
+var _arms_fn := Callable()
 var _arms: Array = []
+## True when what is shown is out of date. The block is drawn only while it can be seen, once per frame however many times the
+## page is rendered (a tab you are not on costs nothing), and at once when something reads it (`answer`, `rendered_text`).
+var _dirty := false
+var _queued := false
 var _answer := {}
 var _built := false
 
@@ -59,16 +65,38 @@ func _init() -> void:
 	add_child(_how)
 	_build_inputs()
 	_built = true
+	visibility_changed.connect(func() -> void: if is_visible_in_tree(): _queue())
 
 
 ## Gives the block the build's numbers and the arms to push on, and draws the answer. A moulded frame passes no arms.
-func show_for(ctx: Dictionary, arms: Array) -> void:
-	_ctx = ctx if not ctx.is_empty() else PushCases.context_of_build(null)
-	_arms = arms
+## `ctx_fn` and `arms_fn` return the build's numbers and the arm models when asked (the peak-thrust sweep and measuring the arms are
+## the costly parts, and only a visible block needs them).
+func show_for(ctx_fn: Callable, arms_fn: Callable) -> void:
+	_ctx_fn = ctx_fn
+	_arms_fn = arms_fn
+	_dirty = true
+	_queue()
+
+
+func _queue() -> void:
+	if _dirty and not _queued and is_inside_tree() and is_visible_in_tree():
+		_queued = true
+		flush.call_deferred()
+
+
+## Draws now if what is shown is out of date.
+func flush() -> void:
+	_queued = false
+	if not _dirty or not _built:
+		return
+	_dirty = false
+	_ctx = _ctx_fn.call() if _ctx_fn.is_valid() else PushCases.context_of_build(null)
+	_arms = _arms_fn.call() if _arms_fn.is_valid() else []
 	_draw()
 
 
 func case_id() -> String:
+	flush()
 	return str(PushCases.remembered()["case"])
 
 
@@ -90,10 +118,12 @@ func set_input(key: String, value: Variant) -> void:
 	elif spins.has(key):
 		(spins[key] as SpinBox).set_value_no_signal(float(value))
 	PushCases.remember(key, value)
+	flush()
 	_draw()
 
 
 func answer() -> Dictionary:
+	flush()
 	return _answer
 
 
@@ -103,6 +133,7 @@ func is_folded_open() -> bool:
 
 ## Everything the block shows, one line each, for tests and for the text seam of the Arms tab.
 func rendered_text() -> String:
+	flush()
 	var lines: Array[String] = [str(PushCases.LABELS[case_id()]), _says.text]
 	for c in _strip.cells():
 		lines.append("%s %s %s" % [c["label"], c["value"], c["unit"]])
@@ -125,6 +156,7 @@ static func _collect(node: Node, lines: Array[String]) -> void:
 func _on_case_picked(index: int) -> void:
 	PushCases.remember("case", PushCases.IDS[index])
 	_build_inputs()
+	flush()
 	_draw()
 
 
@@ -169,6 +201,7 @@ func _build_inputs() -> void:
 
 func _on_spin(key: String, value: float) -> void:
 	PushCases.remember(key, value)
+	flush()
 	_draw()
 
 

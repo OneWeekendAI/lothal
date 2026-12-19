@@ -218,7 +218,7 @@ static func total_stiffness(arms: Array, arm_total: int) -> float:
 	var k := 0.0
 	var n := 0
 	for a in arms:
-		if float(a["k_up"]) > 0.0:
+		if float(a.get("k_up", 0.0)) > 0.0:
 			k += float(a["k_up"]) * float(a["count"])
 			n += int(a["count"])
 	if n == 0:
@@ -240,7 +240,7 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 	var total := impact_force_n(float(ctx["mass_kg"]), k_total, drop_cm * 0.01, travel_mm * 0.001)
 	var forces: Array = []
 	for a in arms:
-		forces.append(total * float(a["k_up"]) / k_total)
+		forces.append(total * float(a.get("k_up", 0.0)) / k_total)
 	rec["forces"] = forces
 	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
 		_input("Aircraft mass", float(ctx["mass_kg"]), "kg", "from the build"), _input("All arms' stiffness", k_total, "N/m", "from each arm's bending"),
@@ -259,11 +259,11 @@ static func one_arm_first(ctx: Dictionary, arms: Array, drop_cm: float, travel_m
 		return _fail(rec, str(ctx["reason"]))
 	var forces: Array = []
 	for a in arms:
-		forces.append(impact_force_n(float(ctx["mass_kg"]), float(a["k_up"]), drop_cm * 0.01, travel_mm * 0.001))
+		forces.append(impact_force_n(float(ctx["mass_kg"]), float(a.get("k_up", 0.0)), drop_cm * 0.01, travel_mm * 0.001))
 	rec["forces"] = forces
 	var stiff := false
 	for a in arms:
-		stiff = stiff or float(a["k_up"]) > 0.0
+		stiff = stiff or float(a.get("k_up", 0.0)) > 0.0
 	if not stiff:
 		return _fail(rec, "not computed: the arm's stiffness could not be worked out (no arm beam on this frame)")
 	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
@@ -392,7 +392,7 @@ static func _side_stiffness(beam: ArmBeam, side: Dictionary) -> float:
 	var length := beam.length_m
 	var total := 0.0
 	for i in range(s.size() - 1):
-		var n := 40
+		var n := 16
 		var h := (s[i + 1] - s[i]) / float(n)
 		if h <= 0.0:
 			continue
