@@ -162,6 +162,18 @@ static func measure_net_flat(
 	var tolerance := tolerance_for(length)
 	var nudge := tolerance * 10.0
 	var origin := Vector2(root_x, root_y)
+	# How far along the arm each hole reaches (as its vertices' offsets from the root along the arm), so a cut line far from a hole
+	# skips it without walking its edges.
+	var reach: Array = []
+	for hole in holes:
+		var flat: PackedFloat64Array = hole
+		var lowest := INF
+		var highest := -INF
+		for i in range(int(flat.size() / 2.0)):
+			var d := (Vector2(flat[i * 2], flat[i * 2 + 1]) - origin).dot(along)
+			lowest = minf(lowest, d)
+			highest = maxf(highest, d)
+		reach.append([lowest, highest])
 
 	# Every station: the even ones, every vertex, and either side of every hole vertex.
 	var at: Array = []
@@ -198,7 +210,7 @@ static func measure_net_flat(
 		if span.is_empty():
 			return _failed(["the centreline leaves the outline at s = %.2f mm" % s], length)
 		var gross: float = span[1] - span[0]
-		var cut := _hole_cut_width(holes, centre, along, across, span[0], span[1])
+		var cut := _hole_cut_width(holes, centre, along, across, span[0], span[1], reach, probe)
 		var net := gross - cut
 		if net <= 0.0:
 			return _failed(["the holes cut the arm through at s = %.2f mm" % s], length)
@@ -210,10 +222,14 @@ static func measure_net_flat(
 
 ## Width of the holes along the cutting line through `centre`, clipped to the outline's span [lo, hi] (offsets across the arm).
 ## Half-open crossing rule so a line through a hole's vertex counts it once or not at all, and overlapping holes are merged.
-static func _hole_cut_width(holes: Array, centre: Vector2, along: Vector2, across: Vector2, lo: float, hi: float) -> float:
+static func _hole_cut_width(holes: Array, centre: Vector2, along: Vector2, across: Vector2, lo: float, hi: float,
+		reach: Array = [], at_s: float = 0.0) -> float:
 	var spans: Array = []
-	for hole in holes:
-		var flat: PackedFloat64Array = hole
+	for h in holes.size():
+		# A hole wholly on one side of the cut line (by more than rounding) has no crossing: skipped, the answer unchanged.
+		if not reach.is_empty() and (float(reach[h][0]) - at_s > 1.0e-6 or float(reach[h][1]) - at_s < -1.0e-6):
+			continue
+		var flat: PackedFloat64Array = holes[h]
 		var count := int(flat.size() / 2.0)
 		var offsets: Array = []
 		for i in count:

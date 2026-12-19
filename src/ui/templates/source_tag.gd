@@ -75,7 +75,7 @@ const LIVE_READINGS := ["rate now", "peak torque"]
 ## has to give the same tag, so the family is judged once, against the record, whatever the page calls it.
 const RECORD_FIELDS := {
 	"arm length": "arm_length", "arm (centre to motor)": "arm_length", "arm (centre→motor)": "arm_length",
-	"arm thickness": "arm_thickness",
+	"arm thickness": "arm_thickness", "catalogue arm length": "arm_length",
 }
 ## What a live reading shows while it is empty.
 const AFTER_A_RUN := "after a run"

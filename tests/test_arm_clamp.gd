@@ -23,6 +23,7 @@ static func run() -> Array:
 	sections["one geometry"] = _one_geometry()
 	sections["no cliff"] = _no_cliff()
 	sections["tolerances"] = _tolerances()
+	sections["partial hold note"] = _partial_hold_note()
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -418,4 +419,26 @@ static func _tolerances() -> Array:
 			frames_seen += 1
 	out.append(TestResult.new("arm clamp: the strength ranking flags a frame whose centre plate size is not published, and not the drawn 5\"",
 		frames_seen == 2 and undrawn_ref and not drawn_ref, "drawn %s undrawn %s" % [drawn_ref, undrawn_ref]))
+	return out
+
+
+## The part-way hold is our assumption, and the Arms tab says so, in one note, only while it is acting: not for a plate that touches
+## the arm (full hold), nor one a whole arm thickness or more away (no hold). Fails if the note is always shown, never shown, or
+## if `hold` stops reporting `partial`.
+static func _partial_hold_note() -> Array:
+	var out: Array = []
+	var tip := Vector2(1.0, 1.0).normalized() * 110.0
+	var cases := [["touching", 0.0, false], ["half an arm thickness off", 7.5, true], ["a full arm thickness off", 10.0, false], ["far off", 20.0, false]]
+	# Arm 5 mm thick at z 0; the plate is 2 mm thick, so its bottom at z sits (z - 5) above the arm's top: gap = z - 5 for z > 5.
+	for c in cases:
+		var doc := _doc(20.0, 0.0, float(c[1]) - 0.0 if float(c[1]) <= 0.0 else float(c[1]) - 0.0, Vector2.ZERO, tip)
+		var hold := ArmClamp.hold_of(doc)
+		var page := ArmsDetails.new()
+		page.render(doc)
+		var shown := str(page.fact("free_length")["note"]).contains("our assumption")
+		var count := str(page.fact("free_length")["note"]).count("our assumption")
+		page.free()
+		out.append(TestResult.new("arm clamp: plate %s: partial hold %s, and the Arms tab note is %s" % [c[0], "acting" if bool(c[2]) else "not acting", "shown once" if bool(c[2]) else "absent"],
+			bool(hold["partial"]) == bool(c[2]) and shown == bool(c[2]) and count == (1 if bool(c[2]) else 0),
+			"partial %s note %s x%d (weight at gap %s)" % [hold["partial"], shown, count, c[1]]))
 	return out

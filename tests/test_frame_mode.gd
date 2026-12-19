@@ -117,4 +117,47 @@ static func run() -> Array:
 	out.append(TestResult.new("frame mode: the reference build's band warning matches its own rpm band (%.0f Hz vs %.0f-%.0f rotation, x%.0f blade)" % [
 			vib.resonance_hz, hover_hz, max_hz, blades],
 		ref_ids.has(&"frame_mode_in_motor_band") == expect_band, str(ref_ids)))
+	out.append_array(_drawn_frames())
+	return out
+
+
+const DRAWN_CLASS_FRAMES := ["frame_25in_whoop", "frame_35in_freestyle", "frame_4in_freestyle", "frame_5in_freestyle", "frame_6in_long_range", "frame_7in_long_range"]
+
+
+## One answer for a drawn frame. The six frames that ship a drawing used to be a number on the Arms tab and "not computed:
+## arm width is not published" in the sim for five of them, because the sim asked the catalogue for a width the drawing makes moot.
+## Both now measure the same drawn arm. Fails if the width / thickness refusals come back in front of the drawing.
+static func _drawn_frames() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var materials := ArmStrength.shared_materials()
+	for id in DRAWN_CLASS_FRAMES:
+		var frame: Dictionary = catalog.get_part(id)
+		var tip_kg := 0.045
+		var mode := FrameMode.for_frame(frame, float(frame["specs"]["arm_mm"]) / 1000.0, tip_kg)
+		var beam := ArmStrength.beam_from_profile(FittedFrame.arm_profile(frame), materials, tip_kg)
+		var same: bool = bool(mode["computed"]) and beam != null \
+			and absf(float(mode["hz"]) - beam.resonance_hz()) <= 1.0e-9 * beam.resonance_hz() \
+			and absf(float(mode["k_tip_n_per_m"]) - beam.k_tip_n_per_m()) <= 1.0e-9 * beam.k_tip_n_per_m()
+		out.append(TestResult.new("frame mode: %s's sim mode is the drawn arm the Arms tab measures, not 'not computed'" % id,
+			same, "computed=%s hz=%.2f reason=%s" % [mode["computed"], float(mode["hz"]), mode["reason"]]))
+		var panel := ArmsDetails.new()
+		panel.render(FittedFrame.arm_document(frame))
+		var tab_k := str(panel.fact("k_tip")["value"])
+		panel.free()
+		out.append(TestResult.new("frame mode: %s's sim stiffness reads the same figure as the Arms tab (%s N/m)" % [id, tab_k],
+			tab_k == "%.0f" % float(mode["k_tip_n_per_m"]) or (beam != null and tab_k == "%.0f" % (beam.k_tip_n_per_m() * 1.0)),
+			"tab %s sim %.1f" % [tab_k, float(mode["k_tip_n_per_m"])]))
+		var vib := VibrationModel.for_build(_build(id))
+		out.append(TestResult.new("frame mode: %s flies with a computed mode and says nothing of 'not computed'" % id,
+			vib.mode_computed and vib.resonance_hz > 0.0 and vib.mode_reason == "", "hz=%.1f reason=%s" % [vib.resonance_hz, vib.mode_reason]))
+	var ids: Array = []
+	for w in _build("frame_4in_freestyle").warnings():
+		ids.append(w.id)
+	out.append(TestResult.new("frame mode: the 4 inch no longer warns that its mode is not computed",
+		not ids.has(&"frame_mode_not_computed"), str(ids)))
+	# The refusal stays for a frame with NO drawing and no published width.
+	var undrawn := FrameMode.for_frame(catalog.get_part(NO_WIDTH_FRAME), 0.11, 0.045)
+	out.append(TestResult.new("frame mode: a frame with no drawing and no published width is still not computed",
+		not bool(undrawn["computed"]) and str(undrawn["reason"]) == FrameMode.WHY_NO_WIDTH, str(undrawn["reason"])))
 	return out

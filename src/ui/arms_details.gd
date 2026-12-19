@@ -68,6 +68,12 @@ const SPEC_ROWS := [
 	{"key": "arm_replaceable", "label": "Arm replaceable"},
 ]
 
+## Rows that exist only when they have something to say (not part of the always-present sheet): the catalogue's own arm length,
+## when it differs from the drawing's.
+const CONDITIONAL_ROWS := [
+	{"key": "catalogue_arm", "label": "Catalogue arm length"},
+]
+
 ## What the strength rows may and may not claim, said under them on every page — the Lab dock hides
 ## the shared footer (`set_footer_visible`), and this sentence must not go with it.
 const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. The crash speed is a bracket from " \
@@ -78,6 +84,8 @@ const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. 
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
+## Answers that several rows of one refresh share, dropped when the tab is rendered again (`render`).
+var _facts_memo: Dictionary = {}
 ## The tube-arm block (tube-arm spec section 8): shown, with the plate rows hidden, when the fitted frame has a tube arm model.
 var _tube_grid: VBoxContainer
 var _tube_table: FactTable
@@ -85,6 +93,8 @@ var _tube_values := {}
 var _tube_rows: Array = []
 ## The fitted frame's specs, for its arm count: a generated document draws four arms whatever the class has.
 var _frame_specs: Dictionary = {}
+## The fitted frame's catalogue record (its published arm length and its source), kept for the "Catalogue arm length" row.
+var _frame_record: Dictionary = {}
 ## The fitted build's masses for the crash rows (whole aircraft, motor + prop), kg; zero until render_tube is given a build.
 var _mass_whole_kg := 0.0
 var _mass_tip_kg := 0.0
@@ -110,7 +120,7 @@ var _wide := false
 const TWO_COLUMN_AT := 1140.0
 
 const GROUPS := [
-	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "free_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
+	{"id": "geometry", "title": "Arm geometry", "keys": ["arm_length", "catalogue_arm", "free_length", "section", "taper", "material", "arm_mass", "arms_mass"]},
 	{"id": "stiffness", "title": "Stiffness and first mode",
 		"keys": ["k_tip", "bending_stiffness", "mode_bare", "root_fixity", "stress_root", "torsion"]},
 	{"id": "strength", "title": "Strength and crash",
@@ -126,6 +136,8 @@ const HEADLINE := [
 ## Said under every figure that rests on where the arm is held, when the centre plate that holds it is a generator's fraction of arm
 ## length and not a drawing (`ArmClamp.NOT_PUBLISHED`).
 const GRIP_NOTE := "Centre plate size not published: where the arm is held is a guess, so every figure resting on it is an estimate."
+## Said under the free length only while a centre plate that does not touch the arm is holding it part-way (`ArmClamp`).
+const PARTIAL_HOLD_NOTE := "A centre plate that does not touch the arm holds it in proportion: fully at contact, not at all one arm thickness away. That is our assumption, not a measurement."
 const WIDTH_NOTE := "The arm width is assumed: no vendor publishes one, so every figure computed from it is an estimate."
 
 
@@ -208,6 +220,7 @@ func is_two_column() -> bool:
 
 
 func render_rows(title_text: String) -> void:
+	_facts_memo.clear()
 	super(title_text)
 	_rebuild_facts()
 
@@ -226,6 +239,8 @@ func _rebuild_facts() -> void:
 		var table: FactTable = _tables[g["id"]]
 		table.clear()
 		for key in g["keys"]:
+			if key == "catalogue_arm" and not catalogue_arm_shown():
+				continue
 			var f := fact(str(key))
 			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), key in WIDE_KEYS)
 	for c in _notes_box.get_children():
@@ -245,10 +260,102 @@ func strength_note_text() -> String:
 
 ## The arm's strength rating against the shipped catalog (ArmStrength.rate), or {} with no arm.
 func strength_rating() -> Dictionary:
-	var beam := arm_beam()
-	if beam == null:
-		return {}
-	return ArmStrength.rate(beam, materials(), ArmStrength.default_references(materials()), float(FittedFrame.drawn(_document)["arm_mm"]))
+	# Asked for by four rows of one refresh: rated once (the memo is dropped by `render`).
+	if not _facts_memo.has("rating"):
+		var beam := arm_beam()
+		_facts_memo["rating"] = {} if beam == null else ArmStrength.rate(beam, materials(),
+			ArmStrength.default_references(materials()), _drawn_arm_mm())
+	return _facts_memo["rating"]
+
+
+## Centre to motor off the drawn motors, measured once per refresh.
+func _drawn_arm_mm() -> float:
+	if not _facts_memo.has("arm_mm"):
+		_facts_memo["arm_mm"] = float(FittedFrame.drawn(_document)["arm_mm"])
+	return float(_facts_memo["arm_mm"])
+
+
+## Gives the page the catalogue frame it describes (for the "Catalogue arm length" row) when it is not rendered through
+## `render_tube`. True when that changed what is shown, so the caller knows to render again.
+func set_catalogue_frame(frame: Dictionary) -> bool:
+	var changed := frame != _frame_record
+	_frame_record = frame
+	return changed
+
+
+## Every arm's centre-to-motor distance off the drawn motors, mm (empty when no motor is drawn).
+func _motor_distances_mm() -> Array:
+	var out: Array = []
+	if _document != null:
+		for motor in _document.motors:
+			out.append(AirframeDocument.point_of((motor as Dictionary).get("position_mm", [0.0, 0.0])).length())
+	return out
+
+
+## Whether two lengths read differently once shown to the whole millimetre.
+static func _differs_shown(a: float, b: float) -> bool:
+	return absf(a - b) >= 0.5
+
+
+## The catalogue's published arm length, mm: what the aircraft flies on when the frame is unedited. 0 when this page is not
+## showing a catalogue frame (a frame the builder edited in the Lab arrives already carrying its flown length, not the catalogue's).
+func _catalogue_arm_mm() -> float:
+	if _frame_record.is_empty() or _frame_record.has("drawn_edit"):
+		return 0.0
+	if _document == null or str(_frame_record.get("part_id", "")) != _document.id:
+		return 0.0
+	return float((_frame_record.get("specs", {}) as Dictionary).get("arm_mm", 0.0))
+
+
+## True when the catalogue's arm length differs from some drawn arm by more than rounding: then it is shown as its own row.
+func catalogue_arm_shown() -> bool:
+	var catalogue := _catalogue_arm_mm()
+	if catalogue <= 0.0:
+		return false
+	for d in _motor_distances_mm():
+		if _differs_shown(float(d), catalogue):
+			return true
+	return false
+
+
+## True when the drawn arms are not all the same length (to the shown millimetre), so no single figure stands for them.
+func _arms_differ_in_length() -> bool:
+	var d := _motor_distances_mm()
+	if d.size() < 2:
+		return false
+	return _differs_shown(float(d.min()), float(d.max()))
+
+
+## True when a centre plate holds some arm only part-way (`ArmClamp`): that fraction is this program's assumption.
+func partial_hold_acting() -> bool:
+	if _document == null:
+		return false
+	for plate in arm_plates():
+		if bool(ArmClamp.hold(_document, plate)["partial"]):
+			return true
+	return false
+
+
+## The arm a figure comes from, in plain words, when the arms are not all alike; "" when they are (nothing extra is shown).
+func _arm_name(modal: bool) -> String:
+	var arms := arm_set()
+	if not bool(arms.get("differs", false)):
+		return ""
+	return str(arms["modal_name"] if modal else arms["weakest_name"])
+
+
+## The sentence that says some arm could not be measured and that the figures cover the others only; "" when every arm was.
+func _unmeasured_note() -> String:
+	var names: Array = arm_set().get("unmeasured", [])
+	if names.is_empty():
+		return ""
+	return "The %s arm could not be measured (its centreline leaves its plate, or it lies wholly inside the plate that holds it), so these figures cover the other arms only." % " and ".join(names)
+
+
+## `unit` with the arm's name beside it when the arms differ.
+func _unit_of_arm(unit: String, modal: bool) -> String:
+	var name_text := _arm_name(modal)
+	return unit if name_text == "" else "%s (%s arm)" % [unit, name_text]
 
 
 ## True when this frame's arm width is a generated assumption rather than something authored or
@@ -345,7 +452,7 @@ func _no_beam_fact() -> Dictionary:
 func fact(key: String) -> Dictionary:
 	var out := _fact_parts(key)
 	var label := str(key)
-	for row in SPEC_ROWS:
+	for row in SPEC_ROWS + CONDITIONAL_ROWS:
 		if row["key"] == key:
 			label = str(row["label"])
 	if key == "arms_mass" and out["value"] != "—":
@@ -370,7 +477,7 @@ func row_text(key: String) -> String:
 
 
 func _is_fact_key(key: String) -> bool:
-	for row in SPEC_ROWS:
+	for row in SPEC_ROWS + CONDITIONAL_ROWS:
 		if row["key"] == key:
 			return true
 	return false
@@ -398,14 +505,32 @@ func _fact_parts(key: String) -> Dictionary:
 		"arm_length":
 			# Centre to motor, off the drawn motors: the same figure the catalogue, the Sheet and the Bench quote. The BEAM is
 			# shorter when the drawing says where the centre plate clamps it, and that length is the next row, not this one.
-			var arm_mm := float(FittedFrame.drawn(_document)["arm_mm"])
-			return _f("%.0f" % arm_mm, "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record())) if arm_mm > 0.0 else _unknown("No motor is drawn.")
+			var arm_mm := _drawn_arm_mm()
+			if arm_mm <= 0.0:
+				return _unknown("No motor is drawn.")
+			var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, _record())
+			if _arms_differ_in_length():
+				# Not averaged away: the shortest and the longest drawn arm, and a sentence saying they differ.
+				var lengths := _motor_distances_mm()
+				return _f("%.0f to %.0f" % [float(lengths.min()), float(lengths.max())], "mm", arm_tag,
+					"The arms are not all the same length; this is the shortest and the longest drawn, not an average.")
+			return _f("%.0f" % arm_mm, "mm", arm_tag)
+		"catalogue_arm":
+			if not catalogue_arm_shown():
+				return _unknown("The catalogue's arm length matches the drawing.")
+			var catalogue := _catalogue_arm_mm()
+			var sentence := "The catalogue figure is not the drawing's. The flight uses the catalogue figure, so inertia and control authority follow it."
+			if user_drawn:
+				sentence = "The catalogue figure is not the drawing's. The flight uses it moved by what you changed in the drawing."
+			return _f("%.0f" % catalogue, "mm", SourceTag.field("Catalogue arm length", SourceTag.SOURCED, _frame_record), sentence)
 		"free_length":
 			# Found from the geometry (ArmClamp), the same way for a preset, a shipped drawing and a frame somebody drew. Where the
 			# centre plate that holds the arm is a generator's fraction of arm length, the number is an estimate and says why.
 			var hold := ArmClamp.hold_of(_document)
 			var assumed := bool(hold["assumed"]) and not user_drawn
 			var note := "From where the centre plate holds the arm to the motor. The bending figures use this length."
+			if partial_hold_acting():
+				note += " " + PARTIAL_HOLD_NOTE
 			if assumed:
 				return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.ESTIMATE, "%s Centre plate size not published." % note)
 			return _f("%.0f" % (beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), note)
@@ -443,7 +568,8 @@ func _fact_parts(key: String) -> Dictionary:
 			return _f("%.2f" % ei, "N·m²", _stiffness_tag(false), _width_note())
 		"mode_bare":
 			# BARE, and the label says so: a motor and prop on the tip drop this by roughly a factor of four on a 5" arm (§4.3).
-			return _f("%.0f" % beam.resonance_hz(), "Hz", _stiffness_tag(true), _width_note())
+			var modal_beam: ArmBeam = arm_set()["modal_beam"]
+			return _f("%.0f" % modal_beam.resonance_hz(), _unit_of_arm("Hz", true), _stiffness_tag(true), (_width_note() + " " + _unmeasured_note()).strip_edges())
 		"root_fixity":
 			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. 1.0 is the textbook ideal clamp;
 			# a real bolted root is softer, so the mode is an upper bound.
@@ -473,8 +599,8 @@ func _fact_parts(key: String) -> Dictionary:
 			var what := "A steady load at the motor; the weakest section is at %s" % where
 			if bool(rating["weakest_in_cut"]):
 				what += ", where a slot or hole leaves %.1f of %.1f mm of arm" % [float(rating["weakest_net_mm"]), float(rating["weakest_gross_mm"])]
-			return _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
-				_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what))
+			return _f("%.0f" % float(rating["break_load_n"]), _unit_of_arm("N", false), _beam_tag(str(rating["strength_tier"])),
+				(_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what) + " " + _unmeasured_note()).strip_edges())
 		"strength_like":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
@@ -499,7 +625,11 @@ func _crash_fact(key: String) -> Dictionary:
 		return _f(CrashImpact.replaceable_text(CrashImpact.replaceability(_document)), "", SourceTag.DERIVED)
 	if _mass_whole_kg <= 0.0:
 		return _unknown("Needs a fitted build.")
-	var result := CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg)
+	# One answer per refresh and mass: the crash speed and the breaks-first rows both read it.
+	var memo_key := "crash %f %f" % [_mass_whole_kg, _mass_tip_kg]
+	if not _facts_memo.has(memo_key):
+		_facts_memo[memo_key] = CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg, arm_beam())
+	var result: Dictionary = _facts_memo[memo_key]
 	if key == "breaks_first":
 		var first := str(result["breaks_first"])
 		if first == "not computed":
@@ -507,13 +637,16 @@ func _crash_fact(key: String) -> Dictionary:
 		return _f(first, "", _beam_tag("characteristic"), "Not computed: motor mount, arm bolts and standoffs.")
 	if not bool(result["known"]):
 		return _unknown(CrashImpact.phrase(result))
-	return _f(CrashImpact.phrase(result), "", _beam_tag("characteristic"), _width_note())
+	var arm_name := _arm_name(false)
+	var said := CrashImpact.phrase(result)
+	return _f(said if arm_name == "" else "%s (%s arm)" % [said, arm_name], "", _beam_tag("characteristic"), _width_note())
 
 
 ## Shows the tube-arm block for a frame with a tube arm model (and hides the plate rows, which describe a plate the frame does
 ## not have); a plate frame shows its plate rows as before. `build` gives the tip mass and load; null says "not computed".
 func render_tube(frame: Dictionary, build: Build) -> void:
 	_frame_specs = frame.get("specs", {})
+	_frame_record = frame
 	_mass_whole_kg = build.mass_properties.total_mass_kg if build != null and build.mass_properties != null else 0.0
 	_mass_tip_kg = VibrationModel.tip_mass_kg_for(build) if build != null else 0.0
 	_detail_values["arms_mass"].text = row_text("arms_mass")

@@ -63,6 +63,7 @@ static func run() -> Array:
 	results.append(_test_layout_is_controllable(catalog))
 	results.append(_test_no_row_needs_a_motor_or_a_thrust(catalog))
 	results.append(_test_every_row_renders_for_every_frame(catalog))
+	results.append_array(_catalogue_arm_rows(catalog))
 	return results
 
 
@@ -512,3 +513,63 @@ static func flagged_quad_x() -> AirframeDocument:
 			-across * 8.0, tip - across * 6.0, tip + across * 6.0, across * 8.0]))
 		break
 	return document
+
+
+static func _arms_page(frame: Dictionary, document: AirframeDocument, drawn_by_builder := false) -> ArmsDetails:
+	var panel := ArmsDetails.new()
+	panel.user_drawn = drawn_by_builder
+	panel.set_catalogue_frame(frame)
+	panel.render(document)
+	return panel
+
+
+## Arm length on the Arms tab is the DRAWING's centre-to-motor distance; when the catalogue's figure differs by more than
+## rounding it is its own row with its source tag and one plain sentence that the flight uses it. Fails if the row is dropped,
+## shown for a frame whose figures agree, shown unconditionally, or if differing arms are averaged into one figure.
+static func _catalogue_arm_rows(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var four: Dictionary = catalog.get_part("frame_4in_freestyle")
+	var page := _arms_page(four, FittedFrame.arm_document(four))
+	var drawn_row := page.fact("arm_length")
+	var cat_row := page.fact("catalogue_arm")
+	out.append(TestResult.new("arms tab: the 4 inch's Arm length is the drawing's 87.5 mm and the catalogue's 96 is its own row",
+		page.catalogue_arm_shown() and str(drawn_row["value"]) in ["87", "88"] and str(cat_row["value"]) == "96"
+			and str(cat_row["label"]) == "Catalogue arm length", "%s / %s" % [drawn_row["value"], cat_row["value"]]))
+	out.append(TestResult.new("arms tab: the catalogue row carries a source tag (class-typical record = estimate) and says the flight uses it",
+		str(cat_row["tag"]) == SourceTag.ESTIMATE and str(cat_row["note"]).contains("The flight uses the catalogue figure"),
+		"%s / %s" % [cat_row["tag"], cat_row["note"]]))
+	out.append(TestResult.new("arms tab: the row is in the page's Arm geometry table, right under Arm length",
+		(ArmsDetails.GROUPS[0]["keys"] as Array).find("catalogue_arm") == (ArmsDetails.GROUPS[0]["keys"] as Array).find("arm_length") + 1, ""))
+	# The claim in the sentence: an unedited frame flies the catalogue arm.
+	var built := Build.from_ids(catalog, "frame_4in_freestyle", ReferenceBuild.MOTOR_ID, ReferenceBuild.PROPELLER_ID,
+		ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID, ReferenceBuild.FC_ID)
+	out.append(TestResult.new("arms tab: the aircraft really flies the catalogue arm length (96 mm), as the row says",
+		absf(built.arm_m * 1000.0 - 96.0) < 1.0e-9, "%.4f mm" % (built.arm_m * 1000.0)))
+	var edited := _arms_page(four, FittedFrame.arm_document(four), true)
+	out.append(TestResult.new("arms tab: a frame the builder edited says the flight uses the catalogue figure moved by the edit",
+		str(edited.fact("catalogue_arm")["note"]).contains("moved by what you changed"), str(edited.fact("catalogue_arm")["note"])))
+	edited.free()
+	var flown := four.duplicate(true)
+	flown["drawn_edit"] = {"part_id": "frame_4in_freestyle"}
+	var lab := _arms_page(flown, FittedFrame.arm_document(four))
+	out.append(TestResult.new("arms tab: a Lab frame that already carries its flown arm does not call it the catalogue's",
+		not lab.catalogue_arm_shown(), ""))
+	lab.free()
+	var five: Dictionary = catalog.get_part("frame_5in_freestyle")
+	var agree := _arms_page(five, FittedFrame.arm_document(five))
+	out.append(TestResult.new("arms tab: the 5 inch's drawing and catalogue agree (110 mm): no catalogue row",
+		not agree.catalogue_arm_shown() and str(agree.fact("arm_length")["value"]) == "110", str(agree.fact("arm_length")["value"])))
+	agree.free()
+	# Arms of different length are said, not averaged.
+	var doc := FittedFrame.arm_document(five)
+	var motor: Dictionary = doc.motors[0]
+	var at := AirframeDocument.point_of(motor["position_mm"])
+	motor["position_mm"] = [at.x * 1.1, at.y * 1.1]
+	var uneven := _arms_page(five, doc)
+	var row := uneven.fact("arm_length")
+	out.append(TestResult.new("arms tab: arms of different length show their range and say they are not averaged",
+		str(row["value"]).contains(" to ") and str(row["note"]).contains("not all the same length") and uneven.catalogue_arm_shown(),
+		"%s / %s" % [row["value"], row["note"]]))
+	uneven.free()
+	page.free()
+	return out

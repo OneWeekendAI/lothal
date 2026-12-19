@@ -47,7 +47,7 @@ const WHY_INSIDE_PLATE := "the whole arm lies inside the plate that holds it, so
 static func hold(document: AirframeDocument, plate: Dictionary) -> Dictionary:
 	var out := {"ok": false, "why": "this frame has no plate arm", "root": Vector2.ZERO, "tip": Vector2.ZERO,
 		"clamp": Vector2.ZERO, "arm_mm": 0.0, "held_mm": 0.0, "free_mm": 0.0, "from_centre_mm": 0.0,
-		"held": false, "assumed": false}
+		"held": false, "assumed": false, "partial": false}
 	if document == null or not plate.has("root_point") or not plate.has("tip_point"):
 		return out
 	var root := AirframeDocument.point_of(plate["root_point"])
@@ -79,6 +79,7 @@ static func hold(document: AirframeDocument, plate: Dictionary) -> Dictionary:
 	out["arm_mm"] = length
 	out["held"] = any
 	out["held_mm"] = held_mm
+	out["partial"] = _partial_acts(reaches)
 	out["clamp"] = root + along * held_mm
 	out["from_centre_mm"] = (root + along * held_mm).length()
 	out["assumed"] = assumed
@@ -134,6 +135,23 @@ static func _held_length(reaches: Array) -> float:
 		total += (reach - from) * weight
 		from = reach
 	return total
+
+
+## True when some stretch of the arm is held at a weight strictly between 0 and 1: the part-way rule is acting, not only the
+## all-or-nothing ends of it. Same walk as `_held_length`.
+static func _partial_acts(reaches: Array) -> bool:
+	var sorted := reaches.duplicate()
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var from := 0.0
+	for i in sorted.size():
+		var reach := float(sorted[i][0])
+		var weight := 0.0
+		for j in range(i, sorted.size()):
+			weight = maxf(weight, float(sorted[j][1]))
+		if reach > from and weight > 1.0e-9 and weight < 1.0 - 1.0e-9:
+			return true
+		from = reach
+	return false
 
 
 ## Distance along the ray `root + along * s` (s in 0..length) at which it leaves the polygon it starts inside; 0 when it does
