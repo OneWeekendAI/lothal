@@ -70,8 +70,8 @@ static func register() -> void:
 		"description": "Write the motor's mount stack (base, bell, adapter, shaft, nut) as an STL, on the aircraft's own assembly tweaks.",
 		"args": path_arg, "apply": OpsExport._mount_stl, "parity": {"fixture": "quad", "args": {"path": "$OUT/mount.stl"}}})
 	Ops.register({"name": "export_printed_stl", "area": "export", "kind": "export", "target": "project",
-		"description": "Write one printed part's STL to `path` WITHOUT noting a print record (the Printed room's per-part button). part_id prop_guard needs `guard_id`, the guard fitted.",
-		"args": {"part_id": _a("string", "a printed part id (get_decisions / Printed tab: camera_mount, battery_pad, arm_guard, frame, prop_guard ...)", true),
+		"description": "Write one printed part's STL to `path` WITHOUT noting a print record (the Print tab's per-part button). part_id prop_guard needs `guard_id`, the guard fitted.",
+		"args": {"part_id": _a("string", "a printed part id (get_decisions / Print tab: camera_mount, battery_pad, arm_guard, frame, prop_guard ...)", true),
 			"guard_id": _a("string", "the guard part id, for part_id prop_guard"), "path": path_arg["path"]},
 		"apply": OpsExport._printed_stl, "parity": {"fixture": "quad", "args": {"part_id": "$PRINTED_PART", "path": "$OUT/printed.stl"}}})
 	Ops.register({"name": "export_printed_parts", "area": "export", "kind": "project", "target": "project", "syncs": true,

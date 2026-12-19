@@ -32,8 +32,8 @@ const CUSTOM_LABEL := "Per-motor map"
 
 ## §4.3's refusal, in the room where the order is read.
 const REFUSAL := ("Lothal cannot tell you your ESC's motor order — that is how the wires landed on "
-	+ "the pads, and it is found with a battery, not predicted. Check each one in the Motors tab "
-	+ "of your Configurator and correct it there.")
+	+ "the pads, and it is found with a battery, not predicted. Check each one in your Configurator's Motors tab "
+	+ "and correct it there.")
 
 signal motor_spin_edited(value: String)
 

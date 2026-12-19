@@ -14,6 +14,7 @@ static func run() -> Array:
 	out.append_array(_display_field())
 	out.append_array(_plain_sentences())
 	out.append_array(_scan_every_frame())
+	out.append_array(_every_other_category())
 	return out
 
 
@@ -95,6 +96,18 @@ const FORBIDDEN := {
 	"section number": "\\bsection \\d",
 	"row used for data": "\\brows?\\b",
 	"absent by construction": "by construction",
+	"build constant": "\\bBuild\\.[a-z_]+",
+	"held-out": "held[- ]out",
+	"oracle": "\\boracle\\b",
+	"garbled": "garbled",
+	"this file": "\\b(?:this|the) file\\b",
+	"unmoved": "unmoved",
+	"see schema": "\\bsee _?schema",
+	"promotion ticket": "\\bSR\\d\\b",
+	"phase code": "\\bP\\d+[a-z]?\\b",
+	"build machine": "build machine",
+	"this session": "this session",
+	"code quotes": "`",
 }
 const FRAME_TABS := ["sheet", "shape", "numbers", "arms", "hardware", "layout", "fit", "print", "bench"]
 
@@ -211,4 +224,60 @@ static func _scan_every_frame() -> Array:
 		ds.free()
 	out.append(TestResult.new("no maintainer note on any tab or material card of %d frames (%d strings read)" % [frames.size(), read],
 		leaks.is_empty() and frames.size() >= 24 and read > 2000, "\n".join(leaks.slice(0, 40))))
+	return out
+
+
+## Every part that is not a frame, in every category the catalogue loads: the text a person reads for its source is clean, every
+## number in it also stands in the record's own provenance or fields (not counting the display text itself), and the original
+## `source` is kept. A part id spelled with spaces ("esc 4in1 80a 30x30") is a leak too: the display filter turns an id into that.
+static func _every_other_category() -> Array:
+	var out: Array = []
+	var parts := PartsCatalog.load_default()
+	var per_cat := {}
+	var failing: Array[String] = []
+	var invented: Array[String] = []
+	var lost_source: Array[String] = []
+	var spaced: Array[String] = []
+	var ids: Array[String] = []
+	for cat in PartsCatalog.CATEGORY_FILES:
+		for r in parts.list_category(cat):
+			ids.append(String(r["part_id"]))
+	var total := 0
+	for cat in PartsCatalog.CATEGORY_FILES:
+		if cat == "frame":
+			continue
+		var bad := 0
+		for r in parts.list_category(cat):
+			total += 1
+			var id := String(r["part_id"])
+			var shown := PartFacts.shown_source(r)
+			# Sensor chip names (MPU-6000, ICM-42688-P) look like ticket codes and are what a flight-controller page should say.
+			var chips := RegEx.new()
+			chips.compile("\\b(?:MPU|ICM|DS)-\\d+(?:-P)?")
+			var leak := leak_in(chips.sub(shown, "chip", true))
+			var research := RegEx.new()
+			research.compile("(?i)\\bresearch\\b")
+			if leak == "" and research.search(shown) != null:
+				leak = "research notes"
+			for other in ids:
+				if other.length() > 8 and other.contains("_") and shown.contains(other.replace("_", " ")):
+					spaced.append("%s: %s" % [id, other])
+					leak = leak if leak != "" else "part id as words: " + other
+					break
+			if leak != "":
+				bad += 1
+				failing.append("%s/%s: %s" % [cat, id, leak])
+			var plain: Dictionary = r.duplicate()
+			plain.erase("source_display")
+			var pool := _numbers(String(r.get("source", "")) + JSON.stringify(plain))
+			for n in _numbers(String(r.get("source_display", ""))):
+				if not pool.has(n):
+					invented.append("%s: %s" % [id, n])
+			if String(r.get("source", "")) == "":
+				lost_source.append(id)
+		per_cat[cat] = bad
+	out.append(TestResult.new("no non-frame part shows a maintainer note as its source text (%d parts read; failing by category: %s)" % [total, str(per_cat)],
+		failing.is_empty() and total >= 160, "\n".join(failing.slice(0, 40))))
+	out.append(TestResult.new("every number in a part's source_display also stands in that record's own provenance or fields", invented.is_empty(), "\n".join(invented.slice(0, 40))))
+	out.append(TestResult.new("every part keeps its original provenance text", lost_source.is_empty(), ", ".join(lost_source)))
 	return out

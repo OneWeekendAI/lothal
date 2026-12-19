@@ -20,6 +20,10 @@ const NEW_PLATE_MM := 40.0
 const NEW_ARM_LENGTH_MM := 110.0
 const NEW_ARM_ROOT_MM := 16.0
 const NEW_ARM_TIP_MM := 12.0
+## The bearings a new arm is offered, in order, and how close to an existing arm counts as lying on top of it.
+const COMPASS_SLOTS := [45.0, 135.0, 225.0, 315.0, 0.0, 90.0, 180.0, 270.0]
+const ARM_OVERLAP_DEG := 10.0
+const MOTOR_OVERLAP_MM := 1.0
 
 
 static func _a(type: String, description: String, required := false) -> Dictionary:
@@ -66,7 +70,7 @@ static func register() -> void:
 		"args": {"plate": _a("integer", "arm plate index", true), "scale": _a("number", "width multiple of the drawn arm", true)},
 		"apply": OpsFrame._arm_width, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "scale": 1.1}}})
 	Ops.register({"name": "adopt_frame_document", "area": "frame", "kind": "project", "target": "project", "syncs": true,
-		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan room does this as you draw). Refused if the frame is not the fitted one.",
+		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan editor does this as you draw). Refused if the frame is not the fitted one.",
 		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)")},
 		"apply": OpsFrame._adopt, "parity": {"fixture": "five", "args": {"frame": "$FRAME_DOC_MOVED"}}})
 
@@ -130,10 +134,10 @@ static func register() -> void:
 		"args": {"path": _a("string", "an .svg or .dxf file", true), "frame": _frame_arg()},
 		"apply": OpsFrame._import, "parity": {"fixture": "frames", "frame_ui": "live", "args": {"path": "$FRAME_SVG", "frame": "parity_frame"}}})
 	_edit_def("frame_add_plate", "Add a 40 mm square plate (bottom role) to a drawn frame.", {}, OpsFrame._add_plate, {"frame": "parity_frame"})
-	_edit_def("frame_add_arm", "Add an arm on the 45 degree diagonal, with a motor at its tip.", {}, OpsFrame._add_arm, {"frame": "parity_frame"})
+	_edit_def("frame_add_arm", "Add an arm with a motor at its tip: on the 45 degree diagonal, or on the next free diagonal when the arms drawn so far sit on compass bearings. Returns angle_deg and whether the arm overlaps one already there.", {}, OpsFrame._add_arm, {"frame": "parity_frame"})
 	_edit_def("frame_add_hardware", "Add an M3 standoff and its two screws, on a plate (its centroid and height) or at the origin.",
 		{"plate": _a("integer", "plate index (default: none, at the origin)")}, OpsFrame._add_hardware, {"frame": "parity_frame", "plate": 0})
-	_edit_def("frame_add_motor_mount", "Cut a motor's bolt pattern into a plate (at an arm's tip, else the plate's centre) and add the motor.",
+	_edit_def("frame_add_motor_mount", "Cut a motor's bolt pattern into a plate (at an arm's tip, else the plate's centre) and add the motor. Returns stacked: true when a motor was already within 1 mm.",
 		{"plate": _a("integer", "plate index", true)}, OpsFrame._add_motor_mount, {"frame": "parity_frame", "plate": "$FRAME_ARM"})
 	_edit_def("frame_add_stack_mount", "Cut a flight-controller stack pattern (e.g. 30.5x30.5, 20x20, 25.5x25.5) centred in a flat plate. Refused if it does not fit.",
 		{"plate": _a("integer", "plate index", true), "pattern": _a("string", "a stack pattern name (list_frames)", true)},
@@ -172,10 +176,10 @@ static func register() -> void:
 	_edit_def("frame_rotate_plate", "Rotate a drawn plate about its centre by degrees (relative).",
 		{"plate": _a("integer", "plate index", true), "degrees": _a("number", "degrees, relative", true)},
 		OpsFrame._plate_rotate, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "degrees": 15.0})
-	_edit_def("frame_move_plate", "Move a whole drawn plate by a plan offset, mm (the plan room's plate drag; holes, hardware and arm points go with it).",
+	_edit_def("frame_move_plate", "Move a whole drawn plate by a plan offset, mm (the Shape tab's plate drag; holes, hardware and arm points go with it).",
 		{"plate": _a("integer", "plate index", true), "dx_mm": _a("number", "plan x offset, mm", true), "dy_mm": _a("number", "plan y offset, mm", true)},
 		OpsFrame._plate_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "dx_mm": 3.0, "dy_mm": -2.0})
-	_edit_def("frame_move_vertex", "Move one outline vertex of a drawn plate to a plan position, mm (the plan room's vertex drag). Set symmetric true to move the same vertex of every other arm, rotated about the origin.",
+	_edit_def("frame_move_vertex", "Move one outline vertex of a drawn plate to a plan position, mm (the Shape tab's vertex drag). Set symmetric true to move the same vertex of every other arm, rotated about the origin.",
 		{"plate": _a("integer", "plate index", true), "vertex": _a("integer", "vertex index (get_library_frame outline)", true),
 			"x_mm": _a("number", "plan x, mm", true), "y_mm": _a("number", "plan y, mm", true), "symmetric": _a("boolean", "also move the matching vertex on the other arms (arm plates only)")},
 		OpsFrame._vertex_move, {"frame": "parity_frame", "plate": "$FRAME_BOTTOM", "vertex": 1, "x_mm": 22.0, "y_mm": -3.0})
@@ -449,10 +453,53 @@ static func _add_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		return {"plate": index})
 
 
+## The bearings, degrees, of the arms already drawn (tip minus root), each in 0..360.
+static func arm_bearings(doc: AirframeDocument) -> Array[float]:
+	var found: Array[float] = []
+	for plate in doc.plates:
+		var tip := AirframeDocument.point_of((plate as Dictionary).get("tip_point", [INF, INF]))
+		if not is_finite(tip.x):
+			continue
+		var root := AirframeDocument.point_of((plate as Dictionary).get("root_point", [0.0, 0.0]))
+		found.append(fposmod(rad_to_deg((tip - root).angle()), 360.0))
+	return found
+
+
+static func _bearing_gap(a: float, b: float) -> float:
+	var d := fposmod(a - b, 360.0)
+	return minf(d, 360.0 - d)
+
+
+## Where a new arm goes. The first arm of an X goes on the 45 degree diagonal; a second one put there too lay exactly on top of
+## the first, so when every arm already drawn sits on one of the eight compass bearings the new one takes the first of the four
+## diagonals (45, 135, 225, 315) that has no arm within OVERLAP_DEG, then the four axes. A frame with an arm anywhere else is not
+## guessed at: 45 degrees, and `overlaps` says whether that lands on an arm. Returns {angle_deg, overlaps}.
+static func new_arm_bearing(doc: AirframeDocument) -> Dictionary:
+	var existing := arm_bearings(doc)
+	var on_grid := true
+	for b in existing:
+		var near := false
+		for slot in COMPASS_SLOTS:
+			near = near or _bearing_gap(b, float(slot)) < 1.0
+		on_grid = on_grid and near
+	if on_grid:
+		for slot in COMPASS_SLOTS:
+			var free := true
+			for b in existing:
+				free = free and _bearing_gap(b, float(slot)) >= ARM_OVERLAP_DEG
+			if free:
+				return {"angle_deg": float(slot), "overlaps": false}
+	var overlaps := false
+	for b in existing:
+		overlaps = overlaps or _bearing_gap(b, 45.0) < ARM_OVERLAP_DEG
+	return {"angle_deg": 45.0, "overlaps": overlaps}
+
+
 static func _add_arm(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	return _on_doc(ctx, args, func(doc: AirframeDocument) -> Dictionary:
-		var index := FrameEdits.add_arm(doc, 45.0, NEW_ARM_LENGTH_MM, NEW_ARM_ROOT_MM, NEW_ARM_TIP_MM, FrameEdits.DEFAULT_ARM_THICKNESS_MM)
-		return {"plate": index})
+		var spot := new_arm_bearing(doc)
+		var index := FrameEdits.add_arm(doc, float(spot["angle_deg"]), NEW_ARM_LENGTH_MM, NEW_ARM_ROOT_MM, NEW_ARM_TIP_MM, FrameEdits.DEFAULT_ARM_THICKNESS_MM)
+		return {"plate": index, "angle_deg": spot["angle_deg"], "overlaps": spot["overlaps"]})
 
 
 static func _add_hardware(ctx: OpCtx, args: Dictionary) -> Dictionary:
@@ -487,11 +534,17 @@ static func _add_motor_mount(ctx: OpCtx, args: Dictionary) -> Dictionary:
 			centre = tip
 			angle = rad_to_deg((tip - root).angle())
 		var pitch := float(FrameLayouts.DEFAULTS["motor_pitch_mm"])
+		# A motor already within MOTOR_OVERLAP_MM of this centre: every arm comes with its motor at the tip, so "+ Motor mount" on an
+		# arm put a second one exactly on the first. Reported, not refused.
+		var stacked := false
+		for m in doc.motors:
+			var at := AirframeDocument.point_of((m as Dictionary).get("position_mm", [INF, INF]))
+			stacked = stacked or (is_finite(at.x) and at.distance_to(centre) < MOTOR_OVERLAP_MM)
 		var motor := FrameEdits.add_motor_mount(doc, index, centre, pitch, angle)
 		if motor < 0:
 			return _fail("A %.0f mm bolt pattern does not fit inside that plate." % pitch)
 		_hand_edited(doc)
-		return {"motor": motor, "spin_balance": FrameEdits.spin_balance(doc)})
+		return {"motor": motor, "spin_balance": FrameEdits.spin_balance(doc), "stacked": stacked})
 
 
 static func _add_stack_mount(ctx: OpCtx, args: Dictionary) -> Dictionary:

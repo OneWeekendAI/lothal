@@ -107,6 +107,7 @@
         "intended_use": "freestyle",
         "material": "polycarbonate"
       },
+      "source_display": "Representative 5-inch tri-blade spec sheet; the prop of the reference build.",
       "source": "representative 5\" tri-blade spec sheet; the reference build's prop"
     },
     {
@@ -125,6 +126,7 @@
         "intended_use": "freestyle",
         "material": "polycarbonate"
       },
+      "source_display": "HQProp v1s 5x4.5x3 published dimensions; included because it is one of the props the model's checking thrust measurements were taken with.",
       "source": "HQProp v1s 5x4.5x3 published dimensions; carried because it is one of the props the held-out validation points in motors.json were measured on"
     },
     {
@@ -143,6 +145,7 @@
         "intended_use": "racing",
         "material": "polycarbonate"
       },
+      "source_display": "DAL Cyclone T5046C published dimensions; included because it is one of the props the model's checking thrust measurements were taken with.",
       "source": "DAL Cyclone T5046C published dimensions; carried because it is one of the props the held-out validation points in motors.json were measured on"
     },
     {
@@ -197,6 +200,7 @@
         "intended_use": "freestyle",
         "material": "polycarbonate"
       },
+      "source_display": "iFlight Nazgul F5 tri-blade prop, from the product page on shop.iflight.com: diameter 5.1 inch, pitch 3.5, 3 blades, 3.9 g each, polycarbonate, 5 mm centre hole. A named product rather than a class-typical entry, because it is the prop the reference aircraft used for checking actually fly, and the prop iFlight's own XING2 2207 datasheet quotes a thrust figure on: one prop, one source, for both.",
       "source": "iFlight 'Nazgul F5 Tri-blade Prop' product page (shop.iflight.com, product 964): diameter 5.1 inch, pitch 3.5, 3 blades, 3.9 g each, polycarbonate, 5 mm centre hole. A NAMED PRODUCT rather than a class-typical entry, because it is the prop the held-out builds in data/validation/builds.json actually fly AND the prop iFlight's own XING2 2207 datasheet quotes a thrust row on — one prop, one source, both sides."
     },
     {
@@ -215,6 +219,7 @@
         "intended_use": "freestyle",
         "material": "polycarbonate"
       },
+      "source_display": "GEPRC HQ Ethix S5 5X4X3 propeller, from the specifications on its geprc.com product page: size 5 inch, pitch 4 inch, 3 blades, polycarbonate, 3.7 g, 5 mm shaft. Included because GEPRC's own SPEEDX2 2107.5 motor data table quotes its headline thrust figure on this prop: one vendor, one bench, for both sides of the fit. It is not here because any reference aircraft flies it.",
       "source": "GEPRC 'HQ Ethix S5 5X4X3 Propeller' product page (geprc.com/product/hq-ethix-s5-5x4x3-propeller/), Specifications block: 'Propeller Size: 5″', 'Pitch: 4″', 'Blades: 3', 'Material: Polycarbonate', 'Weight: 3.7g', 'Shaft: 5mm'. Here because it is the prop GEPRC's OWN SPEEDX2 2107.5 motor data table quotes the headline thrust row on — one vendor, one bench, both sides of the k_t fit — not because any validation aircraft flies it."
     },
     {
@@ -377,6 +382,7 @@
         "intended_use": "harness",
         "material": "polycarbonate"
       },
+      "source_display": "DJI propeller model 9453F Enterprise Edition (published). The 9.4 inch diameter and 5.3 inch pitch are read from the model number, two blades are assumed, and the mass is an estimate. Taken from the DJI reference aircraft list.",
       "source": "DJI 'Propeller Model Number 9453F Enterprise Edition' (published). 9.4 in diameter and 5.3 in pitch are read from the model number, two blades assumed; mass ESTIMATED. Promoted from the SR0 reference ref_dji_9453f."
     },
     {
@@ -395,6 +401,7 @@
         "intended_use": "heavy lift",
         "material": "carbon fibre"
       },
+      "source_display": "T-Motor G30x10.5 carbon prop, the prop of the U12 II KV120 bench figures (T-Motor U12 II datasheet, a table image that was poorly legible). Diameter and pitch come from the published name. The 200 g mass is an estimate ('estimate 200 g each' in no weight source was found), and 2 blades is the usual form of the G series.",
       "source": "T-Motor G30x10.5 carbon prop, the prop of the U12 II KV120 bench rows in landingpage/docs/lothal/heavy-lift-research.md (2026-12-01) section 2 (T-Motor U12 II datasheet, table image, garbled read). Diameter and pitch are the published name. Mass 200 g is ESTIMATED (research section 5: 'estimate 200 g each', no weight source found); blade count 2 is the usual form of the G-series."
     },
     {
@@ -413,6 +420,7 @@
         "intended_use": "heavy lift",
         "material": "carbon-filled nylon"
       },
+      "source_display": "Hobbywing MFP 30x11 (rigid, 2 blades, carbon-fibre-reinforced nylon), from the Hobbywing spec sheet (PDF). Published: single blade 51.6 g, 188 g in total with the propeller adapter, maximum 4050 rpm, maximum thrust 15 kg. The folding MFP 30x11S weighs 193 g (54.5 g per blade). Diameter 30 in and pitch 11 in come from the name. Hobbywing publishes no thrust coefficient, so it is derived from the X8 G2 load table (25 C, sea level). At 12S (46 V), full throttle: 15006 g, 4132 rpm, 57.7 A, 2658.5 W, 5.35 N m, giving a thrust coefficient of 0.0751 and a power coefficient of 0.0225 (torque over thrust 0.0364 m, figure of merit 0.73). At 14S (54 V): 17464 g, 4326 rpm, 64.7 A, 3489.8 W, 6.18 N m, giving 0.0798. The 0.088 sometimes quoted pairs the 14S thrust with the 12S rpm and is not a single operating point. The sheet is self-consistent and agrees with T-Motor's torque tables, but the generated blade's torque does not match it (torque over thrust 0.0522 m, 44 percent high), a known gap. The blade shape is derived, not measured: the generator's planform (shape assumed; Hobbywing publishes none) with every chord scaled by 1.506 so the model's static thrust coefficient is 0.0751, the 12S value. The scale is fitted to the published point, never the other way round. Mass 188 g is published.",
       "source": "Hobbywing MFP 30x11 (rigid, 2-blade carbon-fibre-reinforced nylon). PUBLISHED (Hobbywing spec sheet https://www.hobbywing.com/en/uploads/file/20260104/2395920f6e71c331dfc6cc638a905b6c.pdf): single blade 51.6 g, total weight including propeller adapter 188 g, max rpm 4050, max thrust 15 kg. The folding MFP 30x11S weighs 193 g (54.5 g per blade). Diameter 30 in and pitch 11 in are the published name; 2 blades. THRUST COEFFICIENT: Hobbywing publishes no C_T, so it is DERIVED from the X8 G2 load table (https://www.hobbywing.com/uploads/file/20251224/b217aab2fcb0d46a50093e142e80afff.pdf, 25 C, sea level): 12S (46 V), 100% throttle: 15006 g, 4132 rpm, 57.7 A, 2658.5 W, 5.35 N m; 14S (54 V), 100%: 17464 g, 4326 rpm, 64.7 A, 3489.8 W, 6.18 N m. C_T = T / (rho n^2 D^4), D = 0.762 m (D^4 = 0.3371), rho 1.225: 12S n = 68.87 rev/s, T = 147.2 N -> C_T = 147.2 / (1.225 x 4743 x 0.3371) = 0.0751; 14S n = 72.1 rev/s, T = 171.3 N -> C_T = 0.0798. Torque gives C_P = 2 pi Q / (rho n^2 D^5) = 33.6 / (1.225 x 4743 x 0.2569) = 0.0225 at 12S (Q 5.35 N m; corrected 2026-12-04, the earlier 0.0583 was an arithmetic slip), i.e. Q/T = 5.35 / 147.2 = 0.0364 m and a figure of merit of 0.73. The sheet is self-consistent and agrees with T-Motor's torque tables (heavy-lift-data.md, section 7); the generated blade's torque does NOT match it (model Q/T 0.0522 m, +44 percent), a known gap. The 0.088 sometimes quoted pairs the 14S thrust (17.5 kg) with the 12S rpm (4130) and is not a single operating point. The blade block is DERIVED, not measured: the generator's planform (shape assumed, no Hobbywing planform published) with every chord multiplied by 1.506 so the model's static C_T is 0.0751, the 12S row's value (re-derived 2026-12-04 once the BEMT solve converged on 30 inch props; the earlier factor 1.1746 was fitted against a solve that had not converged, and gave 0.0654 once it did). The scale is a fit to the PUBLISHED row, never the reverse: the sheet's 15.0 kg / 4132 rpm is untouched. mass_g 188 is PUBLISHED.",
       "blade": {
         "author": "Lothal, derived from Hobbywing data",

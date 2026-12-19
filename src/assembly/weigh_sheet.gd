@@ -79,7 +79,7 @@ static func model_lines(b: Build) -> Array:
 	for pm in ArmGuard.part_masses(b, b.printing) + GpsMast.part_masses(b, b.printing) + BatteryPad.part_masses(b, b.printing):
 		printed_g += (pm as PartMass).mass_kg * 1000.0
 	if printed_g > 0.0:
-		out.append(_line("printed", "frame", "Printed parts", printed_g, "derived", "fitted in the Printed room, from their geometry"))
+		out.append(_line("printed", "frame", "Printed parts", printed_g, "derived", "fitted on the Print tab, from their geometry"))
 
 	var primary := b._primary_pack()
 	out.append(_line("pack", "power", str(primary.get("name", "Battery")), 0.0 if b.absent.has("battery") else float(primary["mass_g"]),

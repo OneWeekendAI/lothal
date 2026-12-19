@@ -312,15 +312,19 @@ func _build_toolbar() -> Control:
 
 	_status = Label.new()
 	DsUi.quiet(_status)
-	# The only thing here whose length is unbounded — it carries sentences about what just happened.
-	# Clipped rather than allowed to push the toolbar wider than the room.
-	_status.clip_text = true
+	# The only thing here whose length is unbounded — it carries sentences about what just happened. It sits on its OWN line
+	# under the tools and wraps: as the last item of the flowing row it was left a few pixels of width and clipped to a
+	# fragment ("A 30.5x30.5 stack pattern does not fi"), so a refusal could not be read.
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_status)
 
 	_compact(_open_button)
 	_compact(_export_button)
-	return row
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	column.add_child(row)
+	column.add_child(_status)
+	return column
 
 
 static func _button(text: String, action: Callable, tooltip: String = "") -> Button:
@@ -754,10 +758,18 @@ func _on_add_arm() -> void:
 	editor.history.record(editor.document)
 	# Added on the 45 degree diagonal, which is where the first arm of an X goes, and then mirrored.
 	# Starting anywhere else would make the common case two steps.
-	var index := int(_run_op("frame_add_arm")["plate"])
+	var done := _run_op("frame_add_arm")
+	var index := int(done["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
-	_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
+	var angle := roundi(float(done.get("angle_deg", 45.0)))
+	if bool(done.get("overlaps", false)):
+		# Warned, not blocked: a second arm on the same bearing is a thing somebody might want to move next.
+		_set_status("Added an arm, but it lies right on top of one that is already at %d°. Drag it aside, or undo." % angle)
+	elif angle != 45:
+		_set_status("Added an arm with a motor at its tip, at %d° where there was room." % angle)
+	else:
+		_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
 
 
 ## An M3 standoff and its two screws, on the selected plate.
@@ -780,7 +792,7 @@ func _on_add_hardware() -> void:
 		return
 	_on_document_edited(editor.document)
 	_set_status("Added an M3 standoff, %.0f mm, and its two screws. " % length +
-		"Length and thread are on the Fasteners tab.")
+		"Length and thread are on the Hardware tab.")
 
 
 ## A motor and the four holes it bolts through, cut into the selected plate.
@@ -805,9 +817,13 @@ func _on_add_motor_mount() -> void:
 		return
 	_on_document_edited(editor.document)
 	var balance := FrameEdits.spin_balance(editor.document)
-	_set_status("Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
+	var text := "Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
 		"Spins balance." if is_zero_approx(balance) else
-		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)])
+		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)]
+	if bool(done.get("stacked", false)):
+		# Warned, not blocked: the motor is added, and the builder is told it is not where it looks.
+		text = "Added a motor, but there was already one in exactly this spot, so the two sit on top of each other. Drag one away, or undo."
+	_set_status(text)
 
 
 ## The stack pattern the picker beside "+ Stack mount" has chosen, by name.

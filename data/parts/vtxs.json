@@ -20,6 +20,7 @@
         "power_class": "25 mW",
         "band": "5.8 GHz"
       },
+      "source_display": "Representative standalone 25 mW 5.8 GHz board of the class fitted to 1S micros that do not have one on the all-in-one board; class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative standalone 25 mW 5.8 GHz board of the class fitted to 1S micros that do not have one on the AIO; class-typical, not a specific product. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -41,6 +42,7 @@
         "power_class": "400 mW",
         "band": "5.8 GHz"
       },
+      "source_display": "Representative switchable 25-400 mW 5.8 GHz board on a 20x20 footprint, the 5-inch freestyle class's default and the reference build's. Its mass matches the VTX allowance in the reference build's weight. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative switchable 25-400 mW 5.8 GHz board on a 20x20 footprint — the 5\" freestyle class's default, and the reference build's. Its mass is exactly Build.VTX_BUDGET_MASS_G so the reference build is unmoved. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -62,6 +64,7 @@
         "power_class": "1.6 W",
         "band": "5.8 GHz"
       },
+      "source_display": "Representative long-range analog board with a heatsink, on a full-size footprint; class-typical, not a specific product. The heatsink is most of the difference in mass from the 400 mW entry. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative long-range analog board with a heatsink, on a full-size footprint; class-typical, not a specific product. The heatsink is most of the difference in mass from the 400 mW entry. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -82,6 +85,7 @@
         "power_class": "1.2 W EIRP",
         "band": "5.8 GHz"
       },
+      "source_display": "DJI O4 Air Unit Series specifications page (dji.com/o4-air-unit/specs), O4 Air Unit Pro column: 'Air Unit (camera module excluded): Approx. 15.6 g'. That is this board with its cables and no camera; the camera module is the O4 Pro camera entry at 16.4 g, the difference between the page's two weight lines, and the pair sums to DJI's published 32 g rather than to anything derived. Dimensions are the published transmission module length x width x height. The antennas are not in this figure: DJI lists them on their own line at 2.1 g each, and the dual-antenna pair is the O4 Pro antenna entry; fitting this module without one is an aircraft with a transmitter and no antenna, not a saving. Mounting is set to tray rather than bolt even though DJI publishes 20x20 and 25.5x25.5 patterns for it, because the catalogue's mounting field is not the stack's and no frame in the catalogue publishes a VTX bolt spacing to compare it against. Unlike the class-typical entries, this is a named product.",
       "source": "DJI 'O4 Air Unit Series' specifications page (dji.com/o4-air-unit/specs), O4 Air Unit Pro column: 'Air Unit (camera module excluded): Approx. 15.6 g'. That is this board with its cables and no camera; the camera module is cam_dji_o4_pro at the 16.4 g the same page's two weight lines differ by, and the pair sums to DJI's published 32 g rather than to anything derived. Dimensions are the published transmission module L x W x H. THE ANTENNAS ARE NOT IN THIS FIGURE — DJI lists them on their own line at 2.1 g each, and the dual-antenna pair is antenna_dji_o4_pro; fitting this module without one is an aircraft with a transmitter and no antenna, not a saving. 'mounting' stays TRAY rather than BOLT even though DJI publishes a 20x20 and 25.5x25.5 pattern for it, because this file's mounting field is not the stack's and no frame in the catalog publishes a VTX bolt spacing to compare it against. First entry in this file sourced from a named product rather than a class."
     },
     {
@@ -102,6 +106,7 @@
         "power_class": "700 mW",
         "band": "5.8 GHz"
       },
+      "source_display": "Representative transmitter half of an HD digital FPV system: the board and its heatsink, with the camera half counted once, in the camera entry. Class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative transmitter half of an HD digital FPV system — the board and its heatsink, with the camera half counted once in cameras.json rather than twice here. Class-typical, not a specific product. NOT re-sourced from one test regime — see _schema."
     }
   ]

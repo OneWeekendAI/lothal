@@ -20,6 +20,7 @@
         "band": "2.4 GHz",
         "antenna_type": "ceramic"
       },
+      "source_display": "Representative nano 2.4 GHz receiver with a ceramic antenna, the class fitted to whoops and toothpicks; class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative nano 2.4 GHz receiver with a ceramic antenna, the class fitted to whoops and toothpicks; class-typical, not a specific product. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -41,6 +42,7 @@
         "band": "2.4 GHz",
         "antenna_type": "T-antenna"
       },
+      "source_display": "Representative 2.4 GHz receiver with a T-antenna on a pigtail, the 5-inch freestyle class's default and the reference build's. Its mass matches the receiver allowance in the reference build's weight. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative 2.4 GHz receiver with a T-antenna on a pigtail — the 5\" freestyle class's default, and the reference build's. Its mass is exactly Build.RECEIVER_BUDGET_MASS_G so the reference build is unmoved. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -62,6 +64,7 @@
         "band": "900 MHz",
         "antenna_type": "dipole"
       },
+      "source_display": "Representative sub-GHz receiver of the class flown on long-range builds: a longer board and a longer antenna than the 2.4 GHz entry, which is where the extra gram is. Class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative sub-GHz receiver of the class flown on long-range builds — a longer board and a longer antenna than the 2.4 GHz entry, which is where the extra gram is. Class-typical, not a specific product. NOT re-sourced from one test regime — see _schema."
     },
     {
@@ -83,6 +86,7 @@
         "band": "900 MHz",
         "antenna_type": "dual dipole"
       },
+      "source_display": "Representative sub-GHz diversity receiver carrying two antennas, the class flown where link reliability rather than mass is the binding constraint; class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative sub-GHz diversity receiver carrying two antennas, the class flown where link reliability rather than mass is the binding constraint; class-typical, not a specific product. NOT re-sourced from one test regime — see _schema."
     }
   ]

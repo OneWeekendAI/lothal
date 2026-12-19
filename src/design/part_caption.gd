@@ -38,10 +38,21 @@ static func key_spec(part: Dictionary, category: String) -> String:
 ## case do not count, so "4S 1300 mAh" is said by "4S 1300mAh 95C".
 static func for_card(part: Dictionary, category: String, part_name: String) -> String:
 	var spec := key_spec(part, category)
+	# A motor named for its KV says it once: a second, different KV under it (the F60 Pro II is "1750KV" by its name and was
+	# bench-measured at 1840) reads as two products. The caption is then the mass.
+	if category == "motor" and name_states_kv(part_name):
+		spec = ""
 	if spec != "" and not _said_by(part_name, spec):
 		return spec
 	var m := mass_text(part)
 	return m if m != "" and not _said_by(part_name, m) else ""
+
+
+## True when a motor's name already carries a KV figure ("2207 1750KV", "U12 II KV120").
+static func name_states_kv(part_name: String) -> bool:
+	var rx := RegEx.new()
+	rx.compile("(?i)(?:\\d\\s*kv|kv\\s*\\d)")
+	return rx.search(part_name) != null
 
 
 static func mass_text(part: Dictionary) -> String:

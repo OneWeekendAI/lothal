@@ -55,7 +55,7 @@ static func register() -> void:
 		"args": {"record": _a("object", "a print record (part, file, printed_at, generator, geometry_sha256, ...)", true)},
 		"apply": OpsDesign._add_print_record, "parity": {"fixture": "quad", "args": {"record": {"part": "camera_mount", "printed_at": "2026-01-01T00:00:00Z", "quantity": 1}}}})
 	Ops.register({"name": "export_printed_part", "area": "design", "kind": "project", "target": "project", "syncs": true,
-		"description": "Write one printed part's STL (checked closed) into a folder and note the print record in the design (the Printed tab's Export).",
+		"description": "Write one printed part's STL (checked closed) into a folder and note the print record in the design (the Print tab's Export).",
 		"args": {"part_id": _a("string", "a printed part id (e.g. camera_mount, battery_pad, arm_guard, frame)", true), "dir": _a("string", "folder to write the STL into (default: the app's exports folder)")},
 		"apply": OpsDesign._export_printed_part, "parity": {"fixture": "quad", "args": {"part_id": "$PRINTED_PART", "dir": "$OUT"}}})
 	Ops.register({"name": "keep_print_divergence", "area": "design", "kind": "project", "target": "project", "syncs": true,

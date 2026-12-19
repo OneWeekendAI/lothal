@@ -37,6 +37,7 @@
       "catalog": {
         "loudness_db": 85.0
       },
+      "source_display": "Class-typical cased active buzzer on the flight controller's 5 V rail, not a specific product. Mass is rough and class-typical. The 85 dB is a published figure for this class (this size of cased element), shown but used by no check; it is not a measurement made for Lothal.",
       "source": "class-typical cased active buzzer on the FC's 5 V rail, not a specific product. Mass is ROUGH and class-typical. The 85 dB is a PUBLISHED-CLASS figure for this size of cased element — carried, shown, and read by no check, per _schema; it is not a measurement made for Lothal."
     },
     {
@@ -56,6 +57,7 @@
       "catalog": {
         "loudness_db": 100.0
       },
+      "source_display": "Class-typical self-powered finder with its own lithium cell and a signal lead to the flight controller, not a specific product. Mass includes the cell and is rough. The 100 dB is a published class figure, shown and not modelled. This is the entry the buzzer-power warning must not fire on; the catalogue needs one, or that check has never been shown to stay quiet.",
       "source": "class-typical self-powered finder with its own lithium cell and a signal lead to the FC, not a specific product. Mass includes the cell and is ROUGH. The 100 dB is a published-class figure, carried and not modelled. This is the row design §6.2's warning must NOT fire on, and the file needs one or that check has never been shown to stay quiet."
     },
     {
@@ -75,6 +77,7 @@
       "catalog": {
         "loudness_db": null
       },
+      "source_display": "Class-typical high-output self-powered finder, the heaviest buzzer here; the extra gram is a larger element and a larger cell. Mass is rough and class-typical, not a specific product. Loudness is left blank deliberately: this class advertises loudness in prose rather than a figure, and blank is better than an invention.",
       "source": "class-typical high-output self-powered finder, the heaviest in this file; the extra gram is a larger element and a larger cell. Mass is ROUGH and class-typical, not a specific product. loudness_db is null deliberately: this class advertises loudness in prose rather than a figure, and _schema's rule is null over an invention."
     }
   ]
