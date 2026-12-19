@@ -447,6 +447,18 @@ func _open_project_from_design(path: String) -> void:
 	open_project(path)
 
 
+## The Design Space is about to replace its build with a saved design: the open build is kept as its own project first
+## (the same copy a class change keeps). {ok, reason}; a failed copy stops the open.
+func _keep_before_open() -> Dictionary:
+	if container == null:
+		return {"ok": true, "reason": ""}
+	_sync_design_space()
+	var kept := keep_build(" (before opening a saved design)")
+	if kept["ok"] and String(kept["path"]) != "":
+		_say("Your build was kept as its own project: %s." % ProjectContainer.open(String(kept["path"])).project.name)
+	return kept
+
+
 ## Rename is ProjectChip's own; everything else lands here.
 func _on_project_action(action_id: String) -> void:
 	match action_id:
@@ -556,11 +568,26 @@ func back_to_class_picker() -> ClassPicker:
 
 
 ## Writes the chosen class into the open project, fits its parts on the rails and saves.
+##
+## A build the builder changed is first kept as a project of its own (`keep_build`). If that copy cannot be written the
+## class is NOT changed: nothing is lost silently, and the status line says why.
 func choose_class(class_id: String) -> bool:
 	if container != null:
-		keep_build_before_class_change()
-	if container == null or not Ops.run("set_drone_class", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {"drone_class": class_id})["ok"]:
+		_sync_design_space()
+		var kept := keep_build(" (%s)" % _class_name(container.project.drone_class))
+		if not kept["ok"]:
+			_say(String(kept["reason"]), true)
+			return false
+	if container == null:
 		return false
+	var old_name := container.project.name
+	var old_suffix := " (%s)" % _class_name(container.project.drone_class)
+	if not Ops.run("set_drone_class", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {"drone_class": class_id})["ok"]:
+		return false
+	# The kept copy carries the old class in its name; the new build does not (a copy re-opened and changed again
+	# would otherwise carry "(5")" into an X8).
+	if old_suffix != " ()" and container.project.name == old_name and old_name.ends_with(old_suffix):
+		container.project.name = old_name.trim_suffix(old_suffix)
 	apply_project(container.project)
 	container.write(container.path)
 	_refresh_status()
@@ -570,26 +597,44 @@ func choose_class(class_id: String) -> bool:
 	return true
 
 
+static func _class_name(class_id: String) -> String:
+	return String(DroneClass.by_id(class_id).get("name", class_id))
+
+
 ## A class change rewrites the open project's parts, harness, tune and the rest (and the autosave then writes them over the
 ## file), so a build the builder has changed is first written out as a project of its own, named for the class it was, and
 ## shown in the Projects list: the way back. An untouched seed (nothing changed since the class put it there) is not worth a
 ## file and is not kept; a project with no class yet has nothing of the builder's. Returns the path kept, "" when none was.
 func keep_build_before_class_change() -> String:
+	var kept := keep_build(" (%s)" % _class_name(container.project.drone_class))
+	return String(kept.get("path", ""))
+
+
+## Writes the open build out as a project of its own before something replaces it (a class change, opening a saved design).
+## `suffix` is added to its name. {ok, path, reason}: `ok` is false ONLY when a copy was needed and could not be written;
+## nothing to keep (untouched seed, no class yet) is ok with an empty path.
+func keep_build(suffix: String) -> Dictionary:
 	var project := container.project
 	if project.drone_class == "":
-		return ""
+		return {"ok": true, "path": "", "reason": ""}
 	var seeded := DroneClass.starting_project(project.drone_class, project.name)
 	if (project.to_dict()["decisions"] as Dictionary) == (seeded.to_dict()["decisions"] as Dictionary):
-		return ""
+		return {"ok": true, "path": "", "reason": ""}
 	var keep := Project.from_dict(project.to_dict())
 	if keep == null:
-		return ""
+		return {"ok": false, "path": "", "reason": "Could not keep your current build as a copy, so nothing was changed."}
 	keep.project_id = ProjectSchema.new_id()
-	keep.name = "%s (%s)" % [project.name, String(DroneClass.by_id(project.drone_class).get("name", project.drone_class))]
+	var base := project.name
+	var own := " (%s)" % _class_name(project.drone_class)
+	if suffix == own:
+		base = base.trim_suffix(own)
+	keep.name = base + suffix
 	keep.touch()
 	ProjectLibrary.ensure_dir()
 	var path := ProjectLibrary.path_for(keep)
-	return path if ProjectContainer.make(keep).write(path) else ""
+	if not ProjectContainer.make(keep).write(path):
+		return {"ok": false, "path": "", "reason": "Could not write a copy of your current build, so nothing was changed. Check the builds folder is writable."}
+	return {"ok": true, "path": path, "reason": ""}
 
 
 ## The Design Space over everything, on the open project's drone (its own CanvasLayer, like the picker).
@@ -623,6 +668,7 @@ func show_design_space() -> DesignSpace:
 	design_space.mission_requested.connect(open_mission_picker)
 	design_space.current_project = func() -> String: return container.path if container != null else ""
 	design_space.project_open_requested.connect(_open_project_from_design)
+	design_space.keep_before_open = _keep_before_open
 	design_space.project_deleted.connect(func(gone: String) -> void:
 		settings.forget_project(gone)
 		settings.save())
@@ -770,6 +816,8 @@ func adopt(project: Project) -> Array:
 ## adopting it and leaving the rails on the previous aircraft — would put the chip's name and the
 ## model on screen out of step, which is the state a builder cannot detect and cannot recover from.
 func open_project(path: String) -> Array:
+	if container != null and container.path != "" and container.path != path:
+		_on_autosave_tick()   # the build being left is on disk as it stands, not as of the last tick
 	var opened := ProjectContainer.open(path)
 	if opened == null:
 		push_warning("%s would not open" % path)

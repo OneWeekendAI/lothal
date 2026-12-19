@@ -391,7 +391,7 @@ func start_from(frame: Dictionary) -> void:
 		return
 	var preset := AirframeDocument.from_catalog_frame(frame)
 	_open(FrameLibrary.duplicate_of(preset, "%s (copy)" % preset.name),
-		"Started from %s — a copy, so the vendor's mass no longer applies." % preset.name)
+		"Started from %s — a copy, so the catalogue's mass figure is not carried over." % preset.name)
 
 
 ## Opens on THE FITTED FRAME'S OWN DOCUMENT — the object Lab holds, not a copy — so an edit here
@@ -503,7 +503,7 @@ func _on_open_chosen(id: int) -> void:
 		# app's own catalog and vanished on update.
 		var preset := AirframeDocument.from_catalog_frame(metadata as Dictionary)
 		_open(FrameLibrary.duplicate_of(preset, "%s (copy)" % preset.name),
-			"Started from %s. It is a copy — the vendor's mass no longer applies." % preset.name)
+			"Started from %s. It is a copy — the catalogue's mass figure is not carried over." % preset.name)
 
 
 func _on_save() -> void:

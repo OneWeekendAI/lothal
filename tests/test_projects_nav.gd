@@ -72,6 +72,7 @@ static func run() -> Array:
 	_rm(path)
 	shell.free()
 	results.append_array(run_class_change())
+	results.append_array(run_open_and_names())
 	return results
 
 
@@ -99,8 +100,9 @@ static func run_class_change() -> Array:
 	out.append(TestResult.new("changing class on an untouched drone writes no extra project", _build_files().size() == untouched_files.size(),
 		"%d files before, %d after" % [untouched_files.size(), _build_files().size()]))
 	# The builder changes it: a different battery, a long main lead.
-	shell.container.project.parts["battery"] = String(DroneClass.parts_for("six_inch")["battery"])
-	shell.container.project.harness = {"main_lead_awg": 10, "capacitor_id": "cap_1000uf_63v"}
+	# Through the Design Space's session (the build being edited); the class change copies it back before keeping.
+	shell.design_space.session.selection["battery"] = String(DroneClass.parts_for("six_inch")["battery"])
+	shell.design_space.session.harness_overrides = {"main_lead_awg": 10, "capacitor_id": "cap_1000uf_63v"}
 	shell.container.project.name = "My long build"
 	var before := _build_files()
 	shell.back_to_class_picker()
@@ -136,3 +138,80 @@ static func _build_files() -> Array:
 
 static func _new_files(before: Array) -> Array:
 	return _build_files().filter(func(f): return not before.has(f))
+
+
+## Screen test 2, item 1: "Open" of a saved design replaces the open build, so the build is kept as its own project first
+## (the same copy a class change keeps), through the real Open button. And a copy that cannot be written stops the open.
+## Item 7: the new class's build carries no class suffix; the kept copy does.
+static func run_open_and_names() -> Array:
+	var out: Array = []
+	var saved_dir := DesignFile.dir
+	DesignFile.dir = "user://test_nav_designs_%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DesignFile.dir))
+	var shell := DesignApp.new()
+	shell.new_project()
+	shell.class_picker.show_class("five_inch")
+	shell.class_picker.choose()
+	var path := shell.container.path
+	var ds := shell.design_space
+	# Save a design, then change the open build and open the saved one through the dialog's button.
+	ds.save_design("copy one")
+	ds.session.selection["battery"] = String(DroneClass.parts_for("six_inch")["battery"])
+	ds.session.changed.emit()
+	shell.container.project.name = "My open build"
+	var battery_before := String(ds.session.selection["battery"])
+	var before := _build_files()
+	ds.open_open_dialog()
+	var btn: Button = null
+	for b in ds.file_bar.recent_buttons:
+		if b is Button and String(b.get_meta("file", "")) == "copy one.lothaldesign":
+			btn = b
+	if btn != null:
+		btn.pressed.emit()
+	var added := _new_files(before)
+	var kept: Project = ProjectContainer.open(added[0]).project if added.size() == 1 else null
+	out.append(TestResult.new("Open on a saved design keeps the open build as a project of its own",
+		btn != null and kept != null and String(kept.parts["battery"]) == battery_before and kept.name.begins_with("My open build")
+			and kept.project_id != shell.container.project.project_id,
+		"%d new files" % added.size()))
+	out.append(TestResult.new("and the design is then open", String(ds.session.selection["battery"]) != battery_before, ""))
+	for f in added:
+		_rm(f)
+
+	# A copy that cannot be written stops the open.
+	ds.session.selection["battery"] = battery_before
+	ds.session.changed.emit()
+	var real_root := ProjectLibrary.root
+	ProjectLibrary.root = "/nonexistent_lothal_dir/builds"
+	ds.open_open_dialog()
+	btn = null
+	for b in ds.file_bar.recent_buttons:
+		if b is Button and String(b.get_meta("file", "")) == "copy one.lothaldesign":
+			btn = b
+	if btn != null:
+		btn.pressed.emit()
+	ProjectLibrary.root = real_root
+	out.append(TestResult.new("a copy that cannot be written stops the open and says so",
+		btn != null and String(ds.session.selection["battery"]) == battery_before and ds.file_bar.dialog_open(),
+		str(ds.session.selection["battery"])))
+
+	# Names: a kept copy re-opened and changed to another class does not carry the old class into the new build.
+	shell.container.project.name = "Untitled build 1 (5\")"
+	var before2 := _build_files()
+	shell.back_to_class_picker()
+	shell.class_picker.show_class("heavy_lift_x8")
+	shell.class_picker.choose()
+	var added2 := _new_files(before2)
+	out.append(TestResult.new("after a class change the new build has no old-class suffix",
+		shell.container.project.name == "Untitled build 1", shell.container.project.name))
+	var kept2: Project = ProjectContainer.open(added2[0]).project if added2.size() == 1 else null
+	out.append(TestResult.new("and the kept copy is named once for the class it was",
+		kept2 != null and kept2.name == "Untitled build 1 (5\")", kept2.name if kept2 != null else "no copy"))
+	for f in added2:
+		_rm(f)
+	_rm(path)
+	shell.free()
+	for f in DirAccess.get_files_at(DesignFile.dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(DesignFile.dir + "/" + f))
+	DesignFile.dir = saved_dir
+	return out

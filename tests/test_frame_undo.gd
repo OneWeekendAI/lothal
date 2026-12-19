@@ -41,6 +41,7 @@ static func run() -> Array:
 	out.append(_test_a_new_edit_ends_redo())
 	out.append(_test_the_shortcut_keys())
 	out.append(_test_an_edited_frame_has_one_mass_on_label_and_card())
+	out.append_array(_test_one_frame_mass_on_every_tab())
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	return out
 
@@ -302,6 +303,66 @@ static func _find_chip(node: Node) -> Button:
 		return node as Button
 	for c in node.get_children():
 		var f := _find_chip(c)
+		if f != null:
+			return f
+	return null
+
+
+## Screen test 2, item 2: after an edit the frame read 107.1 g on the card, 105 g in Shape and 110 g on the Sheet. Walks every
+## place a frame mass is shown (drone label, part card, Sheet strip, Shape drawer, Numbers tab, Hardware share) and
+## compares each with the mass of the build that flies; the catalogue's figure may appear only under its own name.
+static func _test_one_frame_mass_on_every_tab() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	# The Sheet is looked at BEFORE the edit (it stayed on the old figure afterwards), then back to the canvas.
+	ds.part_sheet.show_tab("sheet")
+	ds.part_sheet.show_tab("shape")
+	_select_arm(wb)
+	_type(wb, "arm_length", wb.controls.field_value("arm_length") + 25.0)
+	(ds.part_sheet.tab("shape") as FrameShapeTab).flush()
+	var flown := float(ds.session.build(catalog).frame["mass_g"])
+	var catalogue := float(catalog.get_part(String(ds.session.selection["frame"])).get("mass_g", 0.0))
+	out.append(TestResult.new("the edit moved the flown mass off the catalogue's (the check can fail)",
+		absf(flown - catalogue) > 1.0, "%.1f vs %.1f" % [flown, catalogue]))
+	var seen := {}
+	seen["Shape drawer"] = float(String(wb.numbers._values["mass"].text).get_slice(" g", 0))
+	for tab_id in ["sheet", "numbers", "hardware"]:
+		ds.part_sheet.show_tab(tab_id)
+	var strip: FigureStrip = _find_strip(ds.part_sheet.tab("sheet"))
+	if strip != null:
+		for c in strip.cells():
+			if String(c["label"]) == "Mass":
+				seen["Sheet"] = float(c["value"])
+			if String(c["label"]) == "Catalogue mass":
+				seen["Sheet catalogue (labelled)"] = float(c["value"])
+	var structure := (ds.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	seen["Numbers"] = float(structure.row_text("flown_mass").get_slice(" g", 0))
+	var hardware := (ds.part_sheet.tab("hardware") as FrameFiguresTab).panels["fasteners"] as FastenersDetails
+	var share := hardware.row_text("hardware_share")
+	seen["Hardware"] = float(share.get_slice(" g frame", 0).get_slice("of the ", 1))
+	for row in PartFacts.rows("frame/arm/BL", ds.session, catalog):
+		if String(row[0]) == "Frame mass":
+			seen["Part card"] = float(String(row[1]).get_slice(" g", 0))
+	for entry in Callouts.TABLE:
+		if String(entry["id"]) == "frame":
+			seen["Drone label"] = float(Callouts.number_text(entry, ds.session.build(catalog)).get_slice(" g", 0))
+	for place in ["Shape drawer", "Sheet", "Numbers", "Hardware", "Part card", "Drone label"]:
+		out.append(TestResult.new("%s reads the mass that flies (%.1f g)" % [place, flown],
+			seen.has(place) and absf(float(seen[place]) - flown) <= 0.5, str(seen.get(place, "not found"))))
+	out.append(TestResult.new("the catalogue figure appears on the Sheet only under its own name",
+		seen.has("Sheet catalogue (labelled)") and absf(float(seen["Sheet catalogue (labelled)"]) - catalogue) <= 0.5, str(seen)))
+	ds.free()
+	return out
+
+
+static func _find_strip(node: Node) -> FigureStrip:
+	if node is FigureStrip:
+		return node
+	for c in node.get_children():
+		var f := _find_strip(c)
 		if f != null:
 			return f
 	return null

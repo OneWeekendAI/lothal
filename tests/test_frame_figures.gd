@@ -11,6 +11,7 @@ extends RefCounted
 
 static func run() -> Array:
 	var out: Array = coaxial_frames()
+	out.append_array(_tube_arm_frame_says_so())
 	var catalog := PartsCatalog.load_default()
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
 	ds.size = Vector2(1280, 720)
@@ -24,6 +25,11 @@ static func run() -> Array:
 		for k in tab.panels:
 			var live: SpecPanel = tab.panels[k]
 			var fresh: SpecPanel = _fresh(k)
+			# The design's tab quotes the build's own frame mass (the Setup page has no build to read it from).
+			if live is StructureDetails:
+				(fresh as StructureDetails).flown_mass_g = (live as StructureDetails).flown_mass_g
+			elif live is FastenersDetails:
+				(fresh as FastenersDetails).flown_mass_g = (live as FastenersDetails).flown_mass_g
 			if k == "straps":
 				var build := ds.session.build(catalog)
 				fresh.render_straps(doc, StrapsPads.figures(build, doc))
@@ -179,3 +185,32 @@ static func _rows(kind: String) -> Array:
 		"fasteners": return FastenersDetails.SPEC_ROWS
 		"straps": return StrapsDetails.SPEC_ROWS
 	return LayoutDetails.SPEC_ROWS
+
+
+## Screen test 2, item 4: the X8's tube arms were drawn and weighed as flat plates (3377 g of arms on Shape and Numbers, against
+## about 830 g on the Sheet). The plan cannot draw a tube, so both pages say so plainly and give the tube's own figures; the mass
+## shown is the one that flies. Through the real tabs.
+static func _tube_arm_frame_says_so() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	ds.size = Vector2(1280, 720)
+	var frame: Dictionary = catalog.get_part(String(ds.session.selection["frame"]))
+	var flown := float(ds.session.build(catalog).frame["mass_g"])
+	ds.open_part_sheet("frame", "shape")
+	var drawer := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.numbers
+	var line := String(drawer._values["flies"].text)
+	var mass := String(drawer._values["mass"].text)
+	out.append(TestResult.new("X8 Shape: the frame mass is the one that flies, not the flat plates' (%.0f g)" % flown,
+		mass == "%.0f g" % flown, mass))
+	out.append(TestResult.new("X8 Shape: says the arms are tubes, with their own figures, and are drawn as flat plates here",
+		line.contains("30.0 OD x 1.5 wall") and line.contains("g each") and line.contains("flat plates"), line))
+	ds.open_part_sheet("frame", "numbers")
+	var structure := (ds.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	var row := structure.row_text("computed_mass")
+	out.append(TestResult.new("X8 Numbers: the plate mass is not offered as the frame's, and the tube's figures are",
+		row.begins_with("—") and row.contains("tube") and row.contains("g each") and structure.row_text("flown_mass") == "%.0f g" % flown, row))
+	out.append(TestResult.new("the tube arm text is the arm model's (122 g each for the carbon tube), not the plates' ~840 g",
+		FittedFrame.tube_arm_text(frame).contains("122 g each"), FittedFrame.tube_arm_text(frame)))
+	ds.free()
+	return out

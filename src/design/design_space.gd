@@ -1288,6 +1288,8 @@ func _load_model() -> void:
 		_capture_look(root)
 	_stage.add_child(model)
 	rebuild_picks()
+	# A design opened with a payload (a reopened project) draws it now; it used to appear only after the next edit.
+	refresh_payload_model()
 
 
 ## The fitted frame's id when ClassModel draws it (a custom layout, tube arms), "" when the class GLB does.
@@ -1709,6 +1711,10 @@ func open_open_dialog() -> void:
 	file_bar.open_open(recent_designs(), ProjectRows.list(null), _current_project_path())
 
 
+## Set by the shell: keeps the open build as its own project before a saved design replaces it. Returns {ok, reason}.
+var keep_before_open: Callable
+
+
 ## The path of the drone open in the shell ("" when the shell has none to name); the shell sets `current_project`.
 var current_project: Callable
 
@@ -1749,6 +1755,15 @@ func open_design(file_name: String) -> Dictionary:
 		file_bar.show_reason(String(r["reason"]))
 		file_bar.show_status("")
 		return r
+	# The shell keeps the build being replaced as its own project first; a copy that cannot be written stops the open.
+	if keep_before_open.is_valid():
+		var kept: Dictionary = keep_before_open.call()
+		if not bool(kept.get("ok", true)):
+			if not file_bar.dialog_open():
+				open_open_dialog()
+			file_bar.show_reason(String(kept.get("reason", "Could not keep your current build.")))
+			file_bar.show_status("")
+			return {"ok": false, "reason": String(kept.get("reason", ""))}
 	session.changed.disconnect(_sync)
 	session = r["session"]
 	session.changed.connect(_sync)
@@ -2270,7 +2285,13 @@ func click_card(category: String, part_id: String) -> Dictionary:
 		_clicked_battery = part_id
 		refresh_charge_chip()
 	if swap_slot == "" or not (PartSwap.SLOTS[swap_slot] as Array).has(category):
-		return {}
+		# Nothing (or another slot) is selected: the tile opens ITS slot, then does what a tile does there.
+		var slot := PartSwap.slot_of_category(category)
+		if slot == "" or drag_kind != "":
+			return {}
+		select(PartSwap.anchor_of_slot(slot))
+		if swap_slot != slot:
+			open_slot(slot)
 	return choose(category, part_id)
 
 

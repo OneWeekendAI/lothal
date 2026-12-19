@@ -54,7 +54,7 @@ func _raise() -> void:
 				String(sel["esc"]), _charge, String(sel["frame"]))
 		"frame":
 			screen = FrameBenchScreen.new(catalog, String(sel["frame"]), String(sel["motor"]), String(sel["propeller"]),
-				String(sel["battery"]), String(sel["esc"]), _charge, AssemblyTweaks.new())
+				String(sel["battery"]), String(sel["esc"]), _charge, ds.session.tweaks, ds.session.build(catalog))
 	if screen == null:
 		return
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)

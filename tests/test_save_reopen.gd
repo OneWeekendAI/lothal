@@ -97,6 +97,10 @@ static func run(tree: SceneTree) -> Array:
 	var pay_shift := pay_aft.mass_properties.com_m.z - pay_centred.mass_properties.com_m.z
 	out.append(TestResult.new("sliding it 20 mm aft moves the CG by +m*d/M (%.4f mm)" % (0.200 * 0.020 / pay_aft.mass_properties.total_mass_kg * 1000.0),
 		absf(pay_shift - 0.200 * 0.020 / pay_aft.mass_properties.total_mass_kg) < 5e-8, str(pay_shift)))
+	# a goal (the Mission picker's), which rode the session only and was dropped by every save
+	var goal_set := s1.set_goals([MissionGoals.LONG_FLIGHT])
+	var want_goals := s1.goals()
+	out.append(TestResult.new("a goal was set", goal_set and not want_goals.is_empty(), str(want_goals)))
 	var want_payload := JSON.stringify(s1.payload())
 	var path: String = shell.container.path
 	var want_class := s1.drone_class
@@ -130,6 +134,9 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("the reopened GPS sits at the 30 mm mast the builder set, centre of mass bit-identical",
 		b2 != null and var_to_str(b2.mass_properties.com_m) == want_com and absf(b2.component_centre_m("gps").y - want_gps_y) < 1e-9
 		and absf(b2.rise_m_for(b2.components["gps"]) - 0.030) < 1e-9, want_com))
+	out.append(TestResult.new("the goal survives close and reopen", s2.goals() == want_goals and not want_goals.is_empty(), str(s2.goals())))
+	out.append(TestResult.new("the payload is DRAWN on the reopened drone, before any click",
+		ds != null and ds._payload_node != null and is_instance_valid(ds._payload_node) and ds._payload_node.is_inside_tree(), ""))
 	out.append(TestResult.new("the payload and its 20 mm aft seat are identical after reopen",
 		JSON.stringify(s2.payload()) == want_payload and s2.payload().get("fore_mm", null) == -20.0, JSON.stringify(s2.payload())))
 	out.append(TestResult.new("the reopened payload still hangs 20 mm aft of the thrust centroid",
