@@ -192,6 +192,8 @@ const MATERIAL_CARD_W := 620
 const MATERIAL_CARD_H := 300
 ## Clear space kept under the card window, inside the page panel.
 const MATERIAL_CARD_BOTTOM := 56
+## Clear space kept under the card window when the room is measured to the clipping body, not the viewport.
+const MATERIAL_CARD_PAD := 8
 
 static func _material_card_row(part: Dictionary) -> Control:
 	var holder := VBoxContainer.new()
@@ -210,7 +212,7 @@ static func _material_card_row(part: Dictionary) -> Control:
 			window.name = "MaterialWindow"
 			window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			window.custom_minimum_size = Vector2(MATERIAL_CARD_W, MATERIAL_CARD_H)
-			var card := MaterialCard.new(material_id)
+			var card := MaterialCard.new(material_id, null, part)
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			window.add_child(card)
 			holder.add_child(window)
@@ -226,9 +228,10 @@ static func _material_card_row(part: Dictionary) -> Control:
 	return holder
 
 
-## The height the card window asks for: all the room from where it starts to the bottom of the page, never less than the floor.
-static func card_height(viewport_h: float, top_y: float) -> float:
-	return maxf(MATERIAL_CARD_H, viewport_h - top_y - MATERIAL_CARD_BOTTOM)
+## The height the card window asks for: all the room from where it starts to `limit_y`, less `reserve`, never less than the floor.
+## `limit_y` is the bottom of the area that clips the card (the sheet's body), or the viewport's bottom where nothing clips it.
+static func card_height(limit_y: float, top_y: float, reserve := MATERIAL_CARD_BOTTOM) -> float:
+	return maxf(MATERIAL_CARD_H, limit_y - top_y - reserve)
 
 
 ## Where the window should end so no row is cut in half at the top of the scroll: the lowest row edge that fits in `room`, or
@@ -243,24 +246,57 @@ static func snap_height(bottoms: Array, room: float, content: float) -> float:
 	return best if best > 0.0 else room
 
 
+## The bottom edge (global y) of whatever clips the card: the nearest ancestor that clips its contents (the sheet's body), else the
+## viewport's bottom.
+static func _limit_y(w: Control) -> float:
+	var n := w.get_parent()
+	while n != null:
+		if n is Control and (n as Control).clip_contents:
+			return (n as Control).global_position.y + (n as Control).size.y
+		n = n.get_parent()
+	return w.get_viewport_rect().size.y
+
+
+## Fits the window to the room under it, and keeps fitting: a resize of the window (the clipping body's `resized`) lays the card out
+## again, so the window never ends past the page and never leaves a gap after the page grows.
 static func _fit_card_height(window) -> void:
 	if not is_instance_valid(window) or not (window as Node).is_inside_tree():
 		return
 	var w := window as ScrollContainer
-	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, card_height(w.get_viewport_rect().size.y, w.global_position.y))
+	if not w.has_meta("fit_hooked"):
+		w.set_meta("fit_hooked", true)
+		var n := w.get_parent()
+		while n != null:
+			if n is Control and (n as Control).clip_contents:
+				(n as Control).resized.connect(func() -> void: _refit.call_deferred(w))
+				break
+			n = n.get_parent()
+	await _lay_out(w)
+
+
+static func _refit(w) -> void:
+	if is_instance_valid(w):
+		_lay_out(w)
+
+
+static func _lay_out(w: ScrollContainer) -> void:
+	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD))
 	# The card's rows are laid out a frame later; then end the window on a row edge.
 	await w.get_tree().process_frame
 	await w.get_tree().process_frame
 	if not is_instance_valid(w) or not w.is_inside_tree() or w.get_child_count() == 0:
 		return
 	var card := w.get_child(0) as Control
-	var room := card_height(w.get_viewport_rect().size.y, w.global_position.y)
+	var room := card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD)
 	var bottoms: Array = []
-	for holder in [card.find_child("MaterialTable", true, false), card.find_child("MaterialNotes", true, false)]:
-		if holder != null:
-			for row in holder.get_children():
-				if row is Control and (row as Control).visible:
-					bottoms.append((row as Control).global_position.y + (row as Control).size.y - w.global_position.y)
+	for holder in card.find_children("MaterialTable", "", true, false) + card.find_children("MaterialNotes", "", true, false):
+		for row in holder.get_children():
+			if row is Control and (row as Control).visible:
+				bottoms.append((row as Control).global_position.y + (row as Control).size.y - w.global_position.y)
+	# Headings stand between tables: a row edge is also the bottom of each heading.
+	for c in card.get_children():
+		if c is SectionHeading:
+			bottoms.append((c as Control).global_position.y + (c as Control).size.y - w.global_position.y)
 	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
 
 

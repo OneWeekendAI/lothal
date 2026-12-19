@@ -21,6 +21,18 @@ static func run() -> Array:
 	out.append(_fastener_table())
 	out.append(_sheet_labels_the_hold())
 	out.append(_card_uses_the_page_height())
+	out.append(_stored_figures_match_the_documents())
+	out.append(_fastener_figures_match_the_documents())
+	out.append(_prepreg_bearing_by_joint())
+	out.append(_nasa_bearing_by_joint())
+	out.append(_bearing_loader_rules())
+	out.append(_veneer_direction_not_stated())
+	out.append(_tube_frame_card_has_two_headings())
+	out.append(_moulded_whoop_card())
+	out.append(_hybrid_card_names_the_nylon())
+	out.append(_old_figures_say_no_page())
+	out.append(_range_row_is_in_the_value_column())
+	out.append(_unknown_only_filter_fails())
 	return out
 
 
@@ -89,15 +101,17 @@ static func _no_fallback(table: FrameMaterials) -> TestResult:
 
 
 static func _known_values(table: FrameMaterials) -> TestResult:
+	# With no joint given the lowest tested condition answers: the paper's w/D 3, e/D 3 figures.
 	var b := table.strength("carbon_aero_prepreg_qi_reference", "bearing_strength_offset")
 	var u := table.strength("carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate")
 	var ti := table.strength("titanium_ti6al4v", "compression_strength")
-	var ok := is_equal_approx(float(b["value"]), 789.0) and is_equal_approx(float(u["value"]), 949.0) and str(b["tier"]) == "published" \
+	var ok := is_equal_approx(float(b["value"]), 548.0) and is_equal_approx(float(u["value"]), 664.0) and str(b["tier"]) == "published" \
 		and str(b["standard"]).begins_with("ASTM D5961") and str(b["source_url"]).contains("PMC10975377") \
-		and is_equal_approx(float(ti["value_high"]), 1080.0) and is_equal_approx(table.bending_strength_mpa("carbon_3k_twill_0_90", "0/90"), 840.5) \
+		and is_equal_approx(float(ti["value"]), 848.0) and is_equal_approx(float(ti["value_high"]), 1080.0) \
+		and is_equal_approx(table.bending_strength_mpa("carbon_3k_twill_0_90", "0/90"), 840.5) \
 		and is_equal_approx(table.strength_value("pa12_sls", "vicat_c"), 175.0)
 	var detail := "%s %s %s %s" % [b["value"], u["value"], ti["value_high"], table.bending_strength_mpa("carbon_3k_twill_0_90", "0/90")]
-	return TestResult.new("known values read back with tier, standard and URL (bearing 789 / 949, Ti range, twill bending, PA12 Vicat)", ok, detail)
+	return TestResult.new("known values read back with tier, standard and URL (bearing lowest 548 / 664, Ti range, twill bending, PA12 Vicat)", ok, detail)
 
 
 static func _reference_not_stock(table: FrameMaterials) -> TestResult:
@@ -149,17 +163,19 @@ static func _sheet_opens_card() -> TestResult:
 
 
 static func _ranges_keep_every_record(table: FrameMaterials) -> TestResult:
-	var b := table.strength("carbon_3k_twill_0_90", "bending_strength", "0/90")
+	var b := table.strength("carbon_3k_twill_0_90", "bending_strength", "not stated")
 	var sh := table.strength("aluminium_7075", "shear_strength")
 	var tpu := table.strength("tpu_95a", "bending_strength")
-	var ok := int(b["count"]) == 2 and is_equal_approx(float(b["value"]), 840.5) and is_equal_approx(float(b["value_high"]), 882.0) \
+	# The two twill bending figures are two directions now (one stated 0/90, one not stated), so each is its own single record.
+	var ok := int(b["count"]) == 1 and is_equal_approx(float(b["value"]), 882.0) \
 		and is_equal_approx(table.bending_strength_mpa("carbon_3k_twill_0_90", "0/90"), 840.5) \
 		and int(sh["count"]) == 2 and is_equal_approx(float(sh["value"]), 317.2) and is_equal_approx(float(sh["value_high"]), 331.0) \
 		and is_equal_approx(table.shear_strength_mpa("aluminium_7075"), 317.2) \
 		and is_equal_approx(float(tpu["value"]), 3.8) and is_equal_approx(float(tpu["value_high"]), 4.3) and int(tpu["count"]) == 1 \
-		and is_equal_approx(table.compression_strength_mpa("carbon_3k_twill_0_90", "0/90"), 615.0) \
+		and is_equal_approx(table.compression_strength_mpa("carbon_3k_twill_0_90", "not stated"), 615.0) \
+		and is_nan(table.compression_strength_mpa("carbon_3k_twill_0_90", "0/90")) \
 		and is_equal_approx(table.interlaminar_shear_strength_mpa("carbon_3k_twill_0_90"), 69.8) \
-		and is_equal_approx(table.strength_value("aluminium_7075", "bearing_strength_ultimate"), 992.8) \
+		and is_equal_approx(table.strength_value("aluminium_7075", "bearing_strength_ultimate"), 786.0) \
 		and is_equal_approx(table.strength_value("tpu_95a", "hdt_0p45_c"), 50.3) and is_equal_approx(table.strength_value("tpu_95a", "vicat_c"), 115.7)
 	return TestResult.new("two datasheets for one property are two records: the range, the product count and the lowest as the getter", ok, "%s %s %s" % [b, sh, tpu])
 
@@ -167,7 +183,7 @@ static func _ranges_keep_every_record(table: FrameMaterials) -> TestResult:
 static func _lowest_wins_in_any_order() -> TestResult:
 	var raw = JSON.parse_string(FileAccess.get_file_as_string(FrameMaterials.MATERIALS_PATH))
 	for m in raw["materials"]:
-		if str(m["material_id"]) == "carbon_3k_twill_0_90":
+		if str(m["material_id"]) == "aluminium_7075":
 			(m["strengths"] as Array).reverse()
 	var path := "user://material_strengths_order_probe.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -175,8 +191,9 @@ static func _lowest_wins_in_any_order() -> TestResult:
 	f.close()
 	var t := FrameMaterials.load_default(path)
 	DirAccess.remove_absolute(path)
-	var ok := t.is_valid() and is_equal_approx(t.bending_strength_mpa("carbon_3k_twill_0_90", "0/90"), 840.5) \
-		and is_equal_approx(float(t.strength("carbon_3k_twill_0_90", "bending_strength", "0/90")["value_high"]), 882.0)
+	var ok := t.is_valid() and is_equal_approx(t.shear_strength_mpa("aluminium_7075"), 317.2) \
+		and is_equal_approx(float(t.strength("aluminium_7075", "shear_strength")["value_high"]), 331.0) \
+		and is_equal_approx(t.bearing_strength_mpa("aluminium_7075", true, 1.5), 786.0)
 	return TestResult.new("the lowest record is chosen whatever order the file lists them in (not the first, not the best looking)", ok, str(t.load_errors))
 
 
@@ -193,14 +210,18 @@ static func _card_ranges_and_tags(table: FrameMaterials) -> TestResult:
 	var tw_text := twill.shown_text()
 	var bend := _fact(twill, "Bending strength")
 	var comp := _fact(twill, "Compression strength")
-	var bearing := _fact(prepreg, "Bolt-hole bearing, 2%")
+	var bearing := _fact(prepreg, "Bolt-hole bearing, 2% offset, w/D 6, e/D 3")
 	# Case 1: a figure measured on a DIFFERENT product is an estimate, says so beside the tag, and the footnote names the product.
 	var other_ok := str(bend["tag"]) == SourceTag.ESTIMATE and bool(bend["inline"]) and tw_text.contains("other product") \
 		and tw_text.contains("Rock West") and tw_text.contains("Customised Composites") and str(comp["tag"]) == SourceTag.ESTIMATE
 	# Case 2: a figure published for this very product stays "sourced".
 	var own_ok := str(bearing["tag"]) == SourceTag.SOURCED and not bool(bearing["inline"]) and not prepreg.shown_text().contains("other product")
 	# Ranges: both ends printed, and the count of products.
-	var range_ok := tw_text.contains("840.5 to 882") and tw_text.contains("2 different products") and tw_text.contains("uses the lowest")
+	# A range of several products still shows both ends and the count (7075 shear: two datasheets).
+	var al := MaterialCard.new("aluminium_7075", table)
+	var al_text := al.shown_text()
+	var range_ok := al_text.contains("317.2 to 331") and al_text.contains("2 different products") and al_text.contains("uses the lowest")
+	al.free()
 	var tpu := MaterialCard.new("tpu_95a", table)
 	var tpu_ok := tpu.shown_text().contains("3.8 to 4.3")
 	var detail := "%s | %s" % [str(bend), str(bearing)]
@@ -262,3 +283,285 @@ static func _card_uses_the_page_height() -> TestResult:
 	var snap_ok := is_equal_approx(PartSheetTabs.snap_height([100.0, 200.0, 300.0], 250.0, 900.0), 200.0) \
 		and is_equal_approx(PartSheetTabs.snap_height([100.0, 200.0, 300.0], 500.0, 320.0), 320.0)
 	return TestResult.new("the card window height follows the page height (room under its start), with a floor, and ends on a row edge", ok and snap_ok, "%s %s %s" % [at_800, at_900, low])
+
+
+## ---------------------------------------------------------------------------------------------------------------------------------
+## Figures pinned from the documents themselves (typed here from the opened pages, not read back from the JSON under test).
+const U_ROCKWEST := "https://www.rockwestcomposites.com/plate-ht025-base.html"
+const U_VENEER := "https://customisedcomposites.squarespace.com/s/Technical-data-sheet-Veneer.pdf"
+const U_FORMLABS := "https://formlabs-media.formlabs.com/datasheets/2001447-TDS-ENUS-0.pdf"
+const U_ULTIMAKER := "https://um-support-files.ultimaker.com/materials/2.85mm/tds/TPU-95A/TDS-TPU95A-V2.01-250915.pdf"
+const U_AZOM_6061 := "https://www.azom.com/article.aspx?ArticleID=6636"
+const U_NASA := "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf"
+const U_QUICKPARTS := "https://quickparts.com/wp-content/uploads/2024/05/Aluminum-7075.pdf"
+const U_AZOM_TI := "https://www.azom.com/properties.aspx?ArticleID=1547"
+const U_PMC := "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/"
+## [material, property, direction, value, value_high, tier, url, e/D (-1 = none), w/D (-1 = none)]. NASA ksi x 6.894757; the paper's
+## Tables 2 and 3 (offset / ultimate, MPa): w/D 3 e/D 3 548/664; w/D 4 e/D 3 730/859; w/D 6 e/D 3 789/949; w/D 6 e/D 1.5 668/721; w/D 6 e/D 2 774/901.
+const PINNED := [
+	["carbon_3k_twill_0_90", "bending_strength", "0/90", 840.5, 840.5, "handbook", U_ROCKWEST, -1.0, -1.0],
+	["carbon_3k_twill_0_90", "glass_transition_c", "any", 205.6, 205.6, "handbook", U_ROCKWEST, -1.0, -1.0],
+	["carbon_3k_twill_0_90", "bending_strength", "not stated", 882.0, 882.0, "handbook", U_VENEER, -1.0, -1.0],
+	["carbon_3k_twill_0_90", "compression_strength", "not stated", 615.0, 615.0, "handbook", U_VENEER, -1.0, -1.0],
+	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "any", 69.8, 69.8, "handbook", U_VENEER, -1.0, -1.0],
+	["pa12_sls", "bending_strength", "any", 66.0, 66.0, "handbook", U_FORMLABS, -1.0, -1.0],
+	["pa12_sls", "hdt_1p8_c", "any", 87.0, 87.0, "handbook", U_FORMLABS, -1.0, -1.0],
+	["pa12_sls", "hdt_0p45_c", "any", 171.0, 171.0, "handbook", U_FORMLABS, -1.0, -1.0],
+	["pa12_sls", "vicat_c", "any", 175.0, 175.0, "handbook", U_FORMLABS, -1.0, -1.0],
+	["tpu_95a", "bending_strength", "any", 3.8, 4.3, "handbook", U_ULTIMAKER, -1.0, -1.0],
+	["tpu_95a", "hdt_0p45_c", "any", 50.3, 50.3, "handbook", U_ULTIMAKER, -1.0, -1.0],
+	["tpu_95a", "vicat_c", "any", 115.7, 115.7, "handbook", U_ULTIMAKER, -1.0, -1.0],
+	["aluminium_6061", "shear_strength", "any", 207.0, 207.0, "handbook", U_AZOM_6061, -1.0, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 786.0, 786.0, "handbook", U_NASA, 1.5, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 799.8, 799.8, "handbook", U_NASA, 1.5, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 992.8, 992.8, "handbook", U_NASA, 2.0, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 1006.6, 1006.6, "handbook", U_NASA, 2.0, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 806.7, 806.7, "handbook", U_NASA, 1.5, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 820.5, 820.5, "handbook", U_NASA, 1.5, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 1020.4, 1020.4, "handbook", U_NASA, 2.0, -1.0],
+	["aluminium_7075", "bearing_strength_ultimate", "any", 1034.2, 1034.2, "handbook", U_NASA, 2.0, -1.0],
+	["aluminium_7075", "shear_strength", "any", 317.2, 317.2, "handbook", U_NASA, -1.0, -1.0],
+	["aluminium_7075", "shear_strength", "any", 331.0, 331.0, "handbook", U_QUICKPARTS, -1.0, -1.0],
+	["aluminium_7075", "shear_modulus", "any", 26.9, 26.9, "handbook", U_QUICKPARTS, -1.0, -1.0],
+	["titanium_ti6al4v", "compression_strength", "any", 848.0, 1080.0, "handbook", U_AZOM_TI, -1.0, -1.0],
+	["titanium_ti6al4v", "bending_strength", "any", 786.0, 1080.0, "handbook", U_AZOM_TI, -1.0, -1.0],
+	["titanium_ti6al4v", "shear_modulus", "any", 40.0, 45.0, "handbook", U_AZOM_TI, -1.0, -1.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_offset", "any", 548.0, 548.0, "published", U_PMC, 3.0, 3.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_offset", "any", 730.0, 730.0, "published", U_PMC, 3.0, 4.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_offset", "any", 789.0, 789.0, "published", U_PMC, 3.0, 6.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_offset", "any", 668.0, 668.0, "published", U_PMC, 1.5, 6.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_offset", "any", 774.0, 774.0, "published", U_PMC, 2.0, 6.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate", "any", 664.0, 664.0, "published", U_PMC, 3.0, 3.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate", "any", 859.0, 859.0, "published", U_PMC, 3.0, 4.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate", "any", 949.0, 949.0, "published", U_PMC, 3.0, 6.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate", "any", 721.0, 721.0, "published", U_PMC, 1.5, 6.0],
+	["carbon_aero_prepreg_qi_reference", "bearing_strength_ultimate", "any", 901.0, 901.0, "published", U_PMC, 2.0, 6.0],
+]
+
+
+static func _stored_figures_match_the_documents() -> TestResult:
+	var recs := _raw_records()
+	var problems: Array[String] = []
+	if recs.size() != PINNED.size():
+		problems.append("%d stored records, %d pinned" % [recs.size(), PINNED.size()])
+	var matched := 0
+	for pair in recs:
+		var r: Dictionary = pair[1]
+		var found := false
+		for pin in PINNED:
+			if str(pin[0]) != str(pair[0]) or str(pin[1]) != str(r["property"]) or str(pin[2]) != str(r.get("direction", "any")) \
+					or not is_equal_approx(float(pin[3]), float(r["value"])):
+				continue
+			var e_ok := is_equal_approx(float(pin[7]), float(r.get("e_over_d", -1.0)))
+			var w_ok := is_equal_approx(float(pin[8]), float(r.get("w_over_d", -1.0)))
+			if e_ok and w_ok:
+				found = true
+				if not is_equal_approx(float(pin[4]), float(r.get("value_high", r["value"]))):
+					problems.append("%s/%s value_high %s" % [pair[0], r["property"], r.get("value_high")])
+				if str(pin[5]) != str(r["tier"]):
+					problems.append("%s/%s tier %s, documents say %s" % [pair[0], r["property"], r["tier"], pin[5]])
+				if str(pin[6]) != str(r["source_url"]):
+					problems.append("%s/%s url %s, expected %s" % [pair[0], r["property"], r["source_url"], pin[6]])
+				matched += 1
+				break
+		if not found:
+			problems.append("%s/%s %s is not a pinned figure" % [pair[0], r["property"], r["value"]])
+	return TestResult.new("every stored strength record equals the figure typed from its document (value, range, tier, URL, e/D, w/D) and none is extra",
+		problems.is_empty() and matched == PINNED.size(), "\n".join(problems))
+
+
+static func _fastener_figures_match_the_documents() -> TestResult:
+	# Engineering ToolBox's table (ISO 898-1), N: [thread, class, minimum breaking, proof].
+	var want := [["M3", "8.8", 4020.0, 2920.0], ["M3", "10.9", 5230.0, 4180.0], ["M3", "12.9", 6140.0, 4880.0],
+		["M4", "8.8", 7020.0, 5100.0], ["M4", "10.9", 9130.0, 7290.0], ["M4", "12.9", 10700.0, 8520.0]]
+	var f := FastenerLoads.load_default()
+	var bad: Array[String] = []
+	for w in want:
+		if not is_equal_approx(f.min_breaking_n(str(w[0]), str(w[1])), float(w[2])):
+			bad.append("%s %s breaking %s" % [w[0], w[1], f.min_breaking_n(str(w[0]), str(w[1]))])
+		if not is_equal_approx(f.proof_n(str(w[0]), str(w[1])), float(w[3])):
+			bad.append("%s %s proof %s" % [w[0], w[1], f.proof_n(str(w[0]), str(w[1]))])
+	return TestResult.new("all twelve screw figures (breaking and proof, M3/M4 by class) equal the printed table", bad.is_empty() and f.is_valid(), "\n".join(bad))
+
+
+static func _close(a: float, b: float) -> bool:
+	return is_equal_approx(a, b)
+
+
+static func _prepreg_bearing_by_joint() -> TestResult:
+	var t := FrameMaterials.load_default()
+	var id := "carbon_aero_prepreg_qi_reference"
+	var checks := {
+		"offset w6 e3": _close(t.bearing_strength_mpa(id, false, 3.0, 6.0), 789.0),
+		"offset w4 e3": _close(t.bearing_strength_mpa(id, false, 3.0, 4.0), 730.0),
+		"offset w5 e3 reads the w/D 4 test": _close(t.bearing_strength_mpa(id, false, 3.0, 5.0), 730.0),
+		"offset w3 e3": _close(t.bearing_strength_mpa(id, false, 3.0, 3.0), 548.0),
+		"offset w6 e2": _close(t.bearing_strength_mpa(id, false, 2.0, 6.0), 774.0),
+		"offset w6 e1.5": _close(t.bearing_strength_mpa(id, false, 1.5, 6.0), 668.0),
+		"offset w7 e2.5 reads e/D 2, no interpolation": _close(t.bearing_strength_mpa(id, false, 2.5, 7.0), 774.0),
+		"ultimate w6 e3": _close(t.bearing_strength_mpa(id, true, 3.0, 6.0), 949.0),
+		"ultimate w6 e2": _close(t.bearing_strength_mpa(id, true, 2.0, 6.0), 901.0),
+		"ultimate w6 e1.5": _close(t.bearing_strength_mpa(id, true, 1.5, 6.0), 721.0),
+		"ultimate w3 e3": _close(t.bearing_strength_mpa(id, true, 3.0, 3.0), 664.0),
+		"ultimate big joint": _close(t.bearing_strength_mpa(id, true, 8.0, 12.0), 949.0),
+		"no geometry offset is the lowest": _close(t.bearing_strength_mpa(id), 548.0),
+		"no geometry ultimate is the lowest": _close(t.bearing_strength_mpa(id, true), 664.0),
+	}
+	var below := t.bearing(id, false, 1.0, 6.0)
+	var narrow := t.bearing(id, false, 3.0, 2.0)
+	checks["e/D 1.0 is below the range: NAN with the reason"] = is_nan(float(below["value"])) and str(below["reason"]).contains("joint below the tested range")
+	checks["w/D 2 is below the range"] = is_nan(float(narrow["value"])) and str(narrow["reason"]).contains("below the tested range")
+	checks["e/D 1.5 w/D 4 is below every combination tested (no 1.5 test that narrow)"] = is_nan(t.bearing_strength_mpa(id, false, 1.5, 4.0))
+	checks["the answer names its conditions"] = _close(float(t.bearing(id, false, 2.0, 6.0)["e_over_d"]), 2.0) and _close(float(t.bearing(id, false, 2.0, 6.0)["w_over_d"]), 6.0)
+	checks["offset and ultimate stay apart"] = not _close(t.bearing_strength_mpa(id, false, 3.0, 6.0), t.bearing_strength_mpa(id, true, 3.0, 6.0))
+	checks["every tested condition is listed"] = int(t.bearing(id)["count"]) == 5
+	return _all("prepreg bearing: the figure of the nearest lower tested e/D and w/D, NAN below the range, lowest with no geometry, ultimate apart from 2% offset", checks)
+
+
+static func _nasa_bearing_by_joint() -> TestResult:
+	var t := FrameMaterials.load_default()
+	var id := "aluminium_7075"
+	var checks := {
+		"e/D 1.5 reads 114 ksi, the lowest of the tested e/D 1.5 figures": _close(t.bearing_strength_mpa(id, true, 1.5), 786.0),
+		"e/D 2.0 reads 144 ksi": _close(t.bearing_strength_mpa(id, true, 2.0), 992.8),
+		"e/D 1.8 reads the 1.5 test": _close(t.bearing_strength_mpa(id, true, 1.8), 786.0),
+		"e/D 2.9 reads the 2.0 test": _close(t.bearing_strength_mpa(id, true, 2.9), 992.8),
+		"e/D 1.2 is below the tested range": is_nan(t.bearing_strength_mpa(id, true, 1.2)),
+		"no geometry is the lowest": _close(t.bearing_strength_mpa(id, true), 786.0),
+		"no 2% offset figure is printed there": is_nan(t.bearing_strength_mpa(id, false, 2.0)),
+		"a width does not matter where none is stated": _close(t.bearing_strength_mpa(id, true, 2.0, 1.0), 992.8),
+	}
+	return _all("7075 bearing: 786 MPa at e/D 1.5 and 993 at e/D 2.0 (the table's A basis), not one merged figure", checks)
+
+
+static func _all(name: String, checks: Dictionary) -> TestResult:
+	var failed: Array[String] = []
+	for k in checks:
+		if not bool(checks[k]):
+			failed.append(str(k))
+	return TestResult.new(name, failed.is_empty(), "failed: " + ", ".join(failed))
+
+
+static func _bearing_loader_rules() -> TestResult:
+	var base := {"property": "bearing_strength_offset", "value": 500.0, "unit": "MPa", "source": "s", "product": "p", "standard": "x",
+		"conditions": "c", "source_url": "https://example.org/a", "tier": "published", "e_over_d": 2.0}
+	var no_e := base.duplicate()
+	no_e.erase("e_over_d")
+	var bad_e := base.duplicate()
+	bad_e["e_over_d"] = 0.0
+	var backwards := base.duplicate()
+	backwards["value_high"] = 400.0
+	var checks := {
+		"a complete bearing record loads": FrameMaterials.record_problem(base) == "",
+		"a bearing record without e/D is refused": FrameMaterials.record_problem(no_e) != "",
+		"a zero e/D is refused": FrameMaterials.record_problem(bad_e) != "",
+		"a range whose top is below its bottom is refused": FrameMaterials.record_problem(backwards) != "",
+	}
+	return _all("bearing records must carry the e/D they were tested at; a backwards range is refused", checks)
+
+
+static func _veneer_direction_not_stated() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var card := MaterialCard.new("carbon_3k_twill_0_90", table)
+	var comp := _fact(card, "Compression strength")
+	var bend_stated := _fact(card, "Bending strength (along the weave)")
+	var bend_unknown := _fact(card, "Bending strength (fibre direction not stated)")
+	var checks := {
+		"direction stored as not stated, not 0/90": table.directions_of("carbon_3k_twill_0_90", "compression_strength") == ["not stated"],
+		"compression row says the direction is not stated": str(comp.get("label", "")).contains("not stated") and not str(comp.get("label", "")).contains("along the weave"),
+		"compression value is the datasheet's 615": str(comp.get("value", "")) == "615",
+		"bending 882 sits on the not-stated row": str(bend_unknown.get("value", "")) == "882",
+		"bending 840.5 stays on the stated 0/90 row": str(bend_stated.get("value", "")) == "840.5",
+		"the not-stated figure is never offered for 0/90": not _close(table.compression_strength_mpa("carbon_3k_twill_0_90", "0/90"), 615.0),
+	}
+	card.free()
+	return _all("the veneer datasheet's bending 882 and compression 615 say the fibre direction is not stated, never along the weave", checks)
+
+
+static func _frame_part(id: String) -> Dictionary:
+	return PartsCatalog.load_default().get_part(id)
+
+
+static func _tube_frame_card_has_two_headings() -> TestResult:
+	var part := _frame_part("heavy_lift_frame_x8_1200_tube")
+	var card := MaterialCard.new("carbon_3k_twill_0_90", null, part)
+	var text := card.shown_text()
+	var checks := {
+		"a record was found": not part.is_empty(),
+		"two tables": card.tables.size() == 2,
+		"arm tube heading with the tube's name": text.contains("Arm tube: Carbon tube, roll-wrapped unidirectional"),
+		"plates heading with the plate's name": text.contains("Plates: Carbon plate, 3K twill 0/90"),
+		"the tube's 1896 pulling strength is shown": text.contains("1896"),
+		"the plate's 600 pulling strength is shown": text.contains("600"),
+		"tube heading comes before plate heading": text.find("Arm tube:") >= 0 and text.find("Arm tube:") < text.find("Plates:"),
+	}
+	card.free()
+	return _all("tube-arm frame card: arm tube and plate, each under its own heading with its own figures", checks)
+
+
+static func _moulded_whoop_card() -> TestResult:
+	var part := _frame_part("frame_65mm_whoop")
+	var card := MaterialCard.new("pa12_sls", null, part)
+	var text := card.shown_text()
+	var checks := {
+		"a record was found": not part.is_empty(),
+		"the frame's own words are the heading": text.contains("Injection-moulded nylon (PA12)"),
+		"it says the material is not sourced": text.contains("Material not sourced"),
+		"it is never called SLS nylon": not text.contains("SLS"),
+		"no printed-nylon strength is shown for it": not text.contains("Formlabs") and not text.contains("66"),
+	}
+	card.free()
+	return _all("moulded whoop card shows its record's words and \"material not sourced\", never SLS nylon figures", checks)
+
+
+static func _hybrid_card_names_the_nylon() -> TestResult:
+	var part := _frame_part("frame_25in_whoop")
+	var card := MaterialCard.new("carbon_3k_twill_0_90", null, part)
+	var text := card.shown_text()
+	var ok := not part.is_empty() and text.contains("also names nylon") and text.contains("nylon part is not sourced")
+	card.free()
+	return TestResult.new("a nylon + carbon hybrid's card says it covers the carbon only and the nylon is not sourced", ok, text.substr(0, 200))
+
+
+static func _old_figures_say_no_page() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var missing: Array[String] = []
+	var checked := 0
+	for id in table.ids():
+		var m := table.get_material(id)
+		if not (m["specs"] as Dictionary).has("strength_mpa"):
+			continue
+		var has_page := str(m.get("source_url", "")).begins_with("https://")
+		var card := MaterialCard.new(id, table)
+		var pull := _fact(card, "Pulling strength")
+		var text := card.shown_text().to_lower()
+		checked += 1
+		if not has_page:
+			if str(pull.get("tag", "")) != SourceTag.ESTIMATE or not text.contains("no source page recorded"):
+				missing.append(id)
+		elif text.contains("no source page recorded for this figure. the one figure"):
+			missing.append(id + " (has a page but says none)")
+		card.free()
+	# The named ones, whatever else is in the file.
+	var named_ok := true
+	for id in ["carbon_quasi_isotropic", "steel_fastener", "titanium_ti6al4v"]:
+		named_ok = named_ok and not table.get_material(id).has("source_url")
+	return TestResult.new("every older strength with no page URL (quasi-isotropic 500, steel 800, Ti 950, ...) shows estimate and \"no source page recorded\"; tube rows with a URL do not",
+		missing.is_empty() and checked >= 10 and named_ok, "%d checked; %s" % [checked, ", ".join(missing)])
+
+
+static func _range_row_is_in_the_value_column() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var card := MaterialCard.new("aluminium_7075", table)
+	var range_fact := _fact(card, "In-plane shear strength")
+	var ok := str(range_fact.get("value", "")) == "317.2 to 331" and not bool(range_fact.get("wide", true))
+	card.free()
+	return TestResult.new("a printed range (317.2 to 331) is an ordinary right-aligned row, not a left-aligned wide one", ok, str(range_fact))
+
+
+static func _unknown_only_filter_fails() -> TestResult:
+	var out: Array = []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/run_tests.gd", "--", "only=no_such_suite_name", "notail"], out, true)
+	var text := " / ".join(PackedStringArray(out.map(func(x): return str(x).replace("\n", " / "))))
+	var ok := code != 0 and text.contains("no_such_suite_name") and not text.contains("TESTS PASSED")
+	return TestResult.new("run_tests.gd with an only= filter that matches no suite exits non-zero and names the filter", ok, "exit %d, output ends: %s" % [code, text.substr(max(0, text.length() - 160)).replace("[FAIL]", "(child) fail:")])

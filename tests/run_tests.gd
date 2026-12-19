@@ -25,6 +25,7 @@ const SUITES := ["trust tools", "material strengths", "any part core", "top spee
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "arm clamp", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
 	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances"]
 
+const NO_SUITE_SENTINEL := "__none__"
 const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
 var _watch := ScriptErrorWatch.new()
 
@@ -43,6 +44,21 @@ func _init() -> void:
 			only = a.substr(5).split("|")
 		elif a == "notail":
 			no_tail = true
+	# A filter that names no suite must FAIL, never print "ALL 0 TESTS PASSED": a typo (`material_strengths` for
+	# `material strengths`) ran nothing and looked green. `__none__` is the one sentinel run_tests_parallel.sh sends to
+	# a worker that owns only the tail; it is accepted only when the tail runs.
+	var unknown: Array[String] = []
+	for wanted in only:
+		if wanted == NO_SUITE_SENTINEL and not no_tail:
+			continue
+		if not (wanted in SUITES):
+			unknown.append(wanted)
+	if not only.is_empty() and (not unknown.is_empty() or (only.size() == 1 and only[0] == NO_SUITE_SENTINEL and no_tail)):
+		var shown := "|".join(only)
+		print("[FAIL] only=%s matches no suite named %s (suite names have spaces, e.g. \"material strengths\")" % [shown, ", ".join(unknown) if not unknown.is_empty() else shown])
+		print("[runner] 1 filter problem; exiting 1")
+		quit(1)
+		return
 	for suite_name in SUITES:
 		if not only.is_empty() and not (suite_name in only):
 			continue

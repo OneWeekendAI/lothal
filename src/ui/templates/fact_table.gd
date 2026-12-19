@@ -20,6 +20,9 @@ const INLINE_NOTE_MAX := 16
 
 ## The footnote book, shared by every table on a page so the numbers run on. Plain strings, de-duplicated.
 var notes: Array
+## A value longer than this takes the wide form; a table that expects a longer plain value (a range, "840.5 to 882") sets a
+## wider value column and raises this to match, so its range rows line up with the rest.
+var value_fits_chars := VALUE_FITS_CHARS
 var _facts: Array = []
 var _label_w := LABEL_W
 var _value_w := VALUE_W
@@ -63,7 +66,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		shown_tag = SourceTag.NOT_SOURCED
 	if untagged and value == "—" and note == "" and label.strip_edges().to_lower() in SourceTag.LIVE_READINGS:
 		note = SourceTag.AFTER_A_RUN
-	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
+	wide = (wide or value.length() > value_fits_chars) and value != "—"
 	var marker := ""
 	var inline_note := ""
 	if inline_override != "":
