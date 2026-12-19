@@ -29,6 +29,8 @@ static func geometry() -> Dictionary:
 
 ## {thread, d_m, length_m, per_motor} for this build's motor, or {} when its listing gives no screws or the thread is unsourced.
 static func motor_screw(b: Build) -> Dictionary:
+	if b == null:
+		return {}
 	var name := str(b.motor.get("name", ""))
 	for row in WeighSheet.hardware()["motor_screws"]:
 		if not name.contains(str(row["motor_name_contains"])):
@@ -49,8 +51,12 @@ static func wire_od_m(awg: int) -> float:
 
 
 ## Draws the hardware for `b` onto the model `look` describes. Returns the nodes made.
+## A design with no build (no frame fitted, or a part id the catalog no longer knows: `Project.to_build` returns null)
+## has no hardware to draw: nothing is made.
 static func draw(look: Dictionary, b: Build) -> Array:
 	var made: Array = []
+	if b == null:
+		return made
 	var nodes: Dictionary = look["nodes"]
 	var motors: Array = []
 	for nm in nodes:

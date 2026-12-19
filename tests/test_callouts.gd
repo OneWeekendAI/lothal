@@ -352,8 +352,10 @@ static func _hidden_without_build(ds: DesignSpace) -> TestResult:
 	ds.update_callouts()
 	# The numbered callouts go; the missing frame's warning pin (Section 8 warnings) stays.
 	var left := _callouts_only(ds.callouts.shown).size()
-	return TestResult.new("with no build there are no callouts", before >= MIN_SHOWN and no_build and left == 0,
-		"before %d, build null %s, after %d" % [before, no_build, left])
+	# A null build (no frame, or a part id the catalog lost) draws no hardware instead of dereferencing it.
+	var hardware := HardwareLook.draw(ds._look, null)
+	return TestResult.new("with no build there are no callouts", before >= MIN_SHOWN and no_build and left == 0 and hardware.is_empty(),
+		"before %d, build null %s, after %d, hardware nodes %d" % [before, no_build, left, hardware.size()])
 
 
 ## The numbered callouts among what is shown (warning pins are their own kind, capped separately).
