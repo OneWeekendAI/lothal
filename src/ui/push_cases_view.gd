@@ -9,6 +9,9 @@ extends VBoxContainer
 
 signal changed
 
+## Said in "How this is worked out" for every case that rests on the motors' thrust.
+const THRUST_NOTE := "The thrust here is what this battery can really deliver at full throttle, with the pack sagging under load. That is why it can be lower than the bench thrust-to-weight shown elsewhere, which is the motor and prop on a stand with a full supply."
+
 var picker: OptionButton
 var spins := {}            # input key -> SpinBox
 var direction_picker: OptionButton
@@ -18,6 +21,7 @@ var fold_button: Button
 var _inputs_box: VBoxContainer
 var _strip: FigureStrip
 var _says: Label
+var _worst: Label
 var _results: VBoxContainer
 var _notices: VBoxContainer
 var _how: DocSection
@@ -51,6 +55,12 @@ func _init() -> void:
 	_says.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
 	_says.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_says)
+	_worst = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	_worst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_worst.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_worst.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_worst.visible = false
+	add_child(_worst)
 	_notices = VBoxContainer.new()
 	add_child(_notices)
 	_results = VBoxContainer.new()
@@ -135,11 +145,54 @@ func is_folded_open() -> bool:
 func rendered_text() -> String:
 	flush()
 	var lines: Array[String] = [str(PushCases.LABELS[case_id()]), _says.text]
+	if _worst.visible:
+		lines.append(_worst.text)
 	for c in _strip.cells():
 		lines.append("%s %s %s" % [c["label"], c["value"], c["unit"]])
 	_collect(_results, lines)
 	_collect(_notices, lines)
 	return "\n".join(lines)
+
+
+## The tag the arm tables show for the row with this label (the first such row), "" when none; a row inside a group wears the group's.
+func row_tag(label: String) -> String:
+	flush()
+	for t in _fact_tables(_results):
+		for f in (t as FactTable).facts():
+			if str(f.get("label", "")) == label:
+				return str(f.get("tag", ""))
+	return ""
+
+
+## How many tag chips the arm tables draw (a group's one chip counts once).
+func chips_drawn() -> int:
+	flush()
+	return _count_chips(_results)
+
+
+## The text under "How this is worked out", folded or not.
+func how_text() -> String:
+	flush()
+	var lines: Array[String] = []
+	_collect(_how, lines)
+	return "\n".join(lines)
+
+
+func _fact_tables(node: Node) -> Array:
+	var out: Array = []
+	for c in node.get_children():
+		if c is FactTable:
+			out.append(c)
+		else:
+			out.append_array(_fact_tables(c))
+	return out
+
+
+static func _count_chips(node: Node) -> int:
+	var n := 0
+	for c in node.get_children():
+		n += 1 if c is SourceTag else _count_chips(c)
+	return n
 
 
 static func _collect(node: Node, lines: Array[String]) -> void:
@@ -212,6 +265,8 @@ static func _n(v: float) -> String:
 func _draw() -> void:
 	if not _built:
 		return
+	if _ctx.is_empty():
+		_ctx = PushCases.context_of_build(null)
 	var state := PushCases.remembered()
 	_answer = PushCases.evaluate(str(state["case"]), _ctx, _arms, state)
 	var rec: Dictionary = _answer["case"]
@@ -221,6 +276,8 @@ func _draw() -> void:
 			c.queue_free()
 	var notes: Array = []
 	var figures: Array = []
+	_worst.text = str(rec.get("worst_case", ""))
+	_worst.visible = _worst.text != "" and bool(rec["known"])
 	if not bool(rec["known"]):
 		_says.text = str(rec["reason"])
 		figures.append({"label": "Holds this push", "value": "—", "unit": "", "tag": SourceTag.NOT_SOURCED, "unknown": true})
@@ -235,8 +292,8 @@ func _draw() -> void:
 			if is_inf(times):
 				focal = "no push"
 			elif times < 1.0:
-				# Under 1 the arm does not hold: say so, never "0.7 times over".
-				focal = "breaks"
+				# Under 1 the arm does not hold: say so, never "0.7 times over". A worst-case push only COULD break it.
+				focal = "could break" if bool(rec["upper_limit"]) else "breaks"
 				unit = "(%.1f times too hard)" % (1.0 / times)
 			else:
 				focal = "%.1f" % times if times < 100.0 else "%.0f" % times
@@ -278,26 +335,40 @@ func _draw_arms(rec: Dictionary) -> void:
 				title += " (%d arms like it)" % int(arm["count"])
 			_results.add_child(Tpl.text(title, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
 		var tag := str(rec["tag"])
-		table.add_fact("Push on this arm", _n(float(row["force_n"])), "N", tag)
+		var facts: Array = []
+		facts.append(["Push on this arm", _n(float(row["force_n"])), "N", tag, "", false])
 		if not bool(res.get("known", false)):
-			table.add_fact("Arm figures", "not computed: " + str(res.get("reason", "")).trim_prefix("not computed: "), "", SourceTag.NOT_SOURCED, "", true)
+			facts.append(["Arm figures", "not computed: " + str(res.get("reason", "")).trim_prefix("not computed: "), "", SourceTag.NOT_SOURCED, "", true])
 		else:
 			# Computed from the geometry and a characteristic strength: an estimate when the case or the strength is, else derived.
 			var tier_word := str(res["tier"])
 			var arm_tag := SourceTag.ESTIMATE if (tag == SourceTag.ESTIMATE or tier_word.contains("character") or tier_word.contains("estimat")) else SourceTag.DERIVED
-			table.add_fact("Bending moment", _n(float(res["moment_nm"])), "N·m", arm_tag)
-			table.add_fact("Highest stress", _n(float(res["stress_mpa"])), "MPa", arm_tag)
-			table.add_fact("Where", str(res["where"]), "", "", "", true)
+			facts.append(["Bending moment", _n(float(res["moment_nm"])), "N·m", arm_tag, "", false])
+			facts.append(["Highest stress", _n(float(res["stress_mpa"])), "MPa", arm_tag, "", false])
+			facts.append(["Where", str(res["where"]), "", "", "", true])
 			var move_mm := float(res["tip_m"]) * 1000.0
-			table.add_fact("Motor end moves", "%.2f" % move_mm if move_mm >= 0.005 else "under 0.01", "mm", arm_tag)
-			table.add_fact("Holds the sideways push (bending only)" if str(rec["id"]) == PushCases.TWIST else "Holds this push", PushCases.times_words(float(res["times"]), bool(res["strength_known"])), "", arm_tag, "", true)
-			table.add_fact("What breaks first", str(res["breaks_first"]), "", "", "", true)
+			facts.append(["Motor end moves", "%.2f" % move_mm if move_mm >= 0.005 else "under 0.01", "mm", arm_tag, "", false])
+			# One arm shown: the headline above already answers it. Several: each arm's own answer, under its own name.
+			if rows.size() > 1:
+				facts.append(["This arm, sideways push (bending only)" if str(rec["id"]) == PushCases.TWIST else "This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", arm_tag, "", true])
+			facts.append(["What breaks first", str(res["breaks_first"]), "", "", "", true])
 		var tw: Dictionary = row["twist"]
 		if not tw.is_empty():
-			table.add_fact("Motor torque on the arm", "%.3f" % float(tw["torque_nm"]), "N·m", SourceTag.DERIVED)
-			table.add_fact("Twist stress", _n(float(tw["shear_mpa"])), "MPa", SourceTag.DERIVED)
-			table.add_fact("Twist angle", str(tw["twist"]), "", SourceTag.NOT_SOURCED if str(tw["twist"]) == "not sourced" else SourceTag.DERIVED, "", true)
-			table.add_fact("Twist holds", str(tw["holds"]), "", SourceTag.NOT_SOURCED if str(tw["holds"]) == "not sourced" else SourceTag.DERIVED, "", true)
+			facts.append(["Motor torque on the arm", "%.3f" % float(tw["torque_nm"]), "N·m", SourceTag.DERIVED, "", false])
+			facts.append(["Twist stress", _n(float(tw["shear_mpa"])), "MPa", SourceTag.DERIVED, "", false])
+			facts.append(["Twist angle", str(tw["twist"]), "", str(tw["twist_tag"]), "", true])
+			facts.append(["Twist holds", str(tw["holds"]), "", SourceTag.NOT_SOURCED if str(tw["holds"]) == "not sourced" else SourceTag.DERIVED, "", true])
+		# When every tagged row wears the same tag, say it once above the rows instead of on each.
+		var seen := {}
+		var tagged := 0
+		for f in facts:
+			if str(f[3]) != "":
+				seen[str(f[3])] = true
+				tagged += 1
+		if seen.size() == 1 and tagged >= 3:
+			table.set_group_tag(str(seen.keys()[0]))
+		for f in facts:
+			table.add_fact(str(f[0]), str(f[1]), str(f[2]), str(f[3]), str(f[4]), bool(f[5]))
 		_results.add_child(table)
 
 
@@ -308,6 +379,8 @@ func _fill_how(rec: Dictionary) -> void:
 	_how.visible = fold_button.text.ends_with("▾")
 	add_child(_how)
 	_how.add_paragraph(str(rec["formula"]), LothalTheme.TEXT_MUTED)
+	if str(rec["id"]) in [PushCases.FULL, PushCases.PULL, PushCases.TWIST]:
+		_how.add_paragraph(THRUST_NOTE, LothalTheme.TEXT_MUTED)
 	for i in rec["inputs"]:
 		_how.add_paragraph("%s: %s %s (%s)" % [i["label"], _n(float(i["value"])), i["unit"], i["source"]], LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
 	for a in rec["assumptions"]:

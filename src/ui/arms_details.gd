@@ -194,6 +194,7 @@ func _build_footer(root: VBoxContainer) -> void:
 	_left.add_child(_tube_grid)
 	_push = PushCasesView.new()
 	_left.add_child(_push)
+	_left.move_child(_push, 0)
 	_notes_box = VBoxContainer.new()
 	_right.add_child(_notes_box)
 	super(_right)
@@ -222,6 +223,24 @@ func apply_width(width: float) -> void:
 	if _cols != null:
 		_cols.vertical = not _wide
 		_right.custom_minimum_size.x = float(Tpl.TEXT_MAX_W) if _wide else 0.0
+		_place_push()
+
+
+## "Push the arms" sits at the top of the right column when the page has two (that half is otherwise empty), with the notes below
+## it; on a narrow page it is the first thing in the single column, before the arm geometry.
+func _place_push() -> void:
+	if _push == null or _left == null or _right == null:
+		return
+	var home: Node = _right if _wide else _left
+	if _push.get_parent() != home:
+		_push.get_parent().remove_child(_push)
+		home.add_child(_push)
+	home.move_child(_push, 0)
+
+
+## Which column "Push the arms" is in: "right" on a wide page, "left" (stacked at the top) on a narrow one.
+func push_column() -> String:
+	return "right" if _push != null and _push.get_parent() == _right else "left"
 
 
 func is_two_column() -> bool:

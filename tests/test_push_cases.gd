@@ -74,6 +74,7 @@ static func run() -> Array:
 	sections["tube"] = _tube()
 	sections["moulded"] = _moulded()
 	sections["ui"] = _ui()
+	sections["around the block"] = _around()
 	sections["unchanged"] = _unchanged()
 	var out: Array = []
 	for name in sections:
@@ -140,8 +141,9 @@ static func _cases() -> Array:
 	out.append(_r("twist: a 5 N sideways push gives M c / I_side at the grip and 0.05 N.m of torque gives shear 3 T / (b t^2)",
 		_close(float(twr["stress_mpa"]), _sigma_side(5.0) * 1.0e-6) and _close(float(twr["tip_m"]), 5.0 / 90720.0, 1.0e-6) and _close(float(twist["shear_mpa"]), 3.0 * 0.05 / (B * T * T) * 1.0e-6),
 		"%s %s" % [twr, twist]))
-	out.append(_r("twist: carbon has no sourced shear modulus or shear strength in materials.json, so the twist angle and its margin say 'not sourced' (nothing invented)",
-		str(twist["twist"]) == "not sourced" and str(twist["holds"]) == "not sourced", str(twist)))
+	out.append(_r("twist: carbon has no sourced shear strength, so 'holds' says not sourced; the angle uses the Arms tab's own stand-in shear stiffness (ArmBeam.torsion_deg), tagged estimate, never 'not sourced'",
+		str(twist["holds"]) == "not sourced" and str(twist["twist"]) != "not sourced" and str(twist["twist_tag"]) == SourceTag.ESTIMATE
+		and str(twist["twist"]) == "%.2f°" % float(_arm()["beam"].torsion_deg(0.05)["twist_deg"]), str(twist)))
 	# g. Own push.
 	var own_up := _row(_go(PushCases.OWN, {"own_n": 54.0, "own_dir": PushCases.UP}))["result"] as Dictionary
 	var own_side := _row(_go(PushCases.OWN, {"own_n": 216.0, "own_dir": PushCases.SIDE}))["result"] as Dictionary
@@ -385,6 +387,72 @@ static func _ui() -> Array:
 	var whoop_text := whoop.push_view().rendered_text()
 	out.append(_r("ui: a moulded frame's page shows the force and says the arm figures are not computed", whoop_text.contains("Push on this arm") and whoop_text.contains("not computed"), whoop_text.substr(0, 300)))
 	whoop.free()
+	PushCases.forget()
+	return out
+
+
+## Item 3b: where the block sits, how a worst case is worded, one answer for twist, no repeated lines, the opening case.
+static func _around() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var panel := _panel_for("five_inch")
+	var view := panel.push_view()
+	# 5. Opens on full throttle; the 50 cm is only the starting value of the drop input.
+	var opening := view.rendered_text()
+	out.append(_r("open: a fresh block opens on full throttle and shows no drop height", view.case_id() == PushCases.FULL and opening.contains("Full throttle") and not opening.contains("Drop height") and not opening.contains("50 cm") and view.spins.is_empty(), opening.substr(0, 160)))
+	view.select_case(PushCases.LANDING)
+	out.append(_r("open: choosing flat landing shows the drop input starting at 50 cm", view.spins.has("drop_cm") and _close((view.spins["drop_cm"] as SpinBox).value, 50.0), str(view.spins.keys())))
+	# 2. Worst-case wording on both landing cases, figures kept.
+	var spin: SpinBox = view.spins["drop_cm"]
+	spin.value = 150.0
+	spin.value_changed.emit(150.0)
+	var landing_text := view.rendered_text()
+	var push_n := PushCasesView._n(float(view.answer()["arms"][0]["force_n"]))
+	out.append(_r("worst case: a 150 cm flat landing says 'could break' and why, and keeps its figures (the push in newtons, how many times too hard)",
+		landing_text.contains("could break") and landing_text.contains("Worst case: hard ground, and the arms take all of it") and landing_text.contains(push_n + " N") and landing_text.contains("times too hard"), landing_text))
+	out.append(_r("worst case: the headline never says a bare 'breaks' for a landing", not landing_text.contains("breaks\n") and not landing_text.contains("breaks (") and not landing_text.contains("breaks:"), landing_text))
+	view.select_case(PushCases.ONE_ARM)
+	view.set_input("drop_cm", 150.0)
+	var one_text := view.rendered_text()
+	out.append(_r("worst case: one arm hits first says the same", one_text.contains("could break") and one_text.contains("Worst case: hard ground, and the arms take all of it"), one_text))
+	view.select_case(PushCases.OWN)
+	view.set_input("own_n", 2000.0)
+	var own_text := view.rendered_text()
+	out.append(_r("worst case: a real force that breaks the arm (your own 2000 N) still says 'breaks', not 'could break'", own_text.contains("breaks") and not own_text.contains("could break"), own_text))
+	view.select_case(PushCases.FULL)
+	out.append(_r("worst case: full throttle carries no worst-case line (its force is the real one)", not view.rendered_text().contains("Worst case"), view.rendered_text()))
+	# 4. One headline answer; one tag for a group sharing it.
+	out.append(_r("duplicates: 'Holds this push' appears once on full throttle (headline only, one arm shown)", view.rendered_text().count("Holds this push") == 1, view.rendered_text()))
+	view.select_case(PushCases.LANDING)
+	view.set_input("drop_cm", 150.0)
+	var landing_again := view.rendered_text()
+	out.append(_r("duplicates: on a landing 'Holds this push' and the verdict each appear once", landing_again.count("Holds this push") == 1 and landing_again.count("could break") == 1, landing_again))
+	out.append(_r("duplicates: the landing arm rows all wear 'estimate', so the chip is drawn once, not on every row (and every row still records it)",
+		view.chips_drawn() == 1 and view.row_tag("Bending moment") == SourceTag.ESTIMATE and view.row_tag("Push on this arm") == SourceTag.ESTIMATE, str(view.chips_drawn())))
+	view.select_case(PushCases.FULL)
+	out.append(_r("duplicates: full throttle rows differ in tag (the force is derived), so each row keeps its own chip", view.chips_drawn() >= 4, str(view.chips_drawn())))
+	# 3. One answer on the twist.
+	view.select_case(PushCases.TWIST)
+	var tw: Dictionary = view.answer()["arms"][0]["twist"]
+	var per_nm := float(panel.fact("torsion")["value"])
+	var angle := float(str(tw["twist"]).trim_suffix("°"))
+	var torque := float(tw["torque_nm"])
+	out.append(_r("twist: the angle is the Arms tab's 'Twist per N·m' times the torque (one shear stiffness), not 'cannot be computed'",
+		str(tw["twist"]) != "not sourced" and absf(angle - per_nm * torque) <= 0.006 + 0.005 * torque, "%s vs %s x %s" % [tw["twist"], per_nm, torque]))
+	out.append(_r("twist: the Twist case and the Arms row wear the same tag", view.row_tag("Twist angle") == str(panel.fact("torsion")["tag"]) and view.row_tag("Twist angle") == SourceTag.ESTIMATE, "%s vs %s" % [view.row_tag("Twist angle"), panel.fact("torsion")["tag"]]))
+	out.append(_r("twist: the shear strength is still not sourced, and says so", view.row_tag("Twist holds") == SourceTag.NOT_SOURCED, view.row_tag("Twist holds")))
+	# 6. The thrust sentence.
+	view.select_case(PushCases.FULL)
+	var how := view.how_text()
+	out.append(_r("how: says the thrust is what this battery can really deliver, so it can be lower than the bench thrust-to-weight", how.contains("what this battery can really deliver") and how.contains("lower than the bench thrust-to-weight"), how))
+	# 1. Placement, through the host's own call.
+	panel.apply_width(1300.0)
+	out.append(_r("place: a wide page puts the block at the top of the right column, ahead of the notes", panel.push_column() == "right" and view.get_index() == 0 and view.get_parent() == panel._right, panel.push_column()))
+	panel.apply_width(1000.0)
+	out.append(_r("place: a narrow page stacks it first, before the arm geometry", panel.push_column() == "left" and view.get_index() == 0 and view.get_parent() == panel._left and panel._plate_box.get_index() > view.get_index(), panel.push_column()))
+	panel.apply_width(1280.0)
+	out.append(_r("place: and back to the right column when the page widens again", panel.push_column() == "right", panel.push_column()))
+	panel.free()
 	PushCases.forget()
 	return out
 

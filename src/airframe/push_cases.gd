@@ -44,6 +44,9 @@ const DOWN := "down"
 const SIDE := "side"
 const DIRECTIONS := [UP, DOWN, SIDE]
 
+## Said beside the answer of both landing cases: the force is the most it could be, not a prediction.
+const WORST_CASE_NOTE := "Worst case: hard ground, and the arms take all of it. The body, battery and motors would soak up some in a real landing, so the real push is smaller."
+
 const NOT_BUILD := "not computed: needs a complete build (its weight and thrust)"
 
 ## What the Arms tab remembers between visits: the case chosen and every input typed. Static, so it outlives the page.
@@ -132,7 +135,7 @@ static func context_of(mass_kg: float, arms: int, peak_total_n: float, torque_nm
 
 static func _record(id: String, direction: String, where: String, formula: String, tag: String) -> Dictionary:
 	return {"id": id, "label": LABELS.get(id, id), "known": true, "reason": "", "forces": [], "direction": direction, "where": where,
-		"formula": formula, "inputs": [], "assumptions": [], "tag": tag, "warnings": [], "torque_nm": 0.0}
+		"formula": formula, "inputs": [], "assumptions": [], "tag": tag, "warnings": [], "torque_nm": 0.0, "upper_limit": false, "worst_case": ""}
 
 
 static func _input(label: String, value: float, unit: String, source: String) -> Dictionary:
@@ -232,6 +235,8 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 	var rec := _record(LANDING, UP, "at the motor end of every arm",
 		"The aircraft's fall energy (weight x drop height) is taken up by the arms bending like springs, as stiff as each arm is. The harder the arms, the harder the hit.",
 		SourceTag.ESTIMATE)
+	rec["upper_limit"] = true
+	rec["worst_case"] = WORST_CASE_NOTE
 	if not bool(ctx["known"]):
 		return _fail(rec, str(ctx["reason"]))
 	var k_total := total_stiffness(arms, int(ctx["arms"]))
@@ -255,6 +260,8 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 static func one_arm_first(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm: float = 0.0) -> Dictionary:
 	var rec := _record(ONE_ARM, UP, "at the motor end of the arm that hits",
 		"The same drop, but only one arm touches first, so all of the fall energy goes into bending that one arm.", SourceTag.ESTIMATE)
+	rec["upper_limit"] = true
+	rec["worst_case"] = WORST_CASE_NOTE
 	if not bool(ctx["known"]):
 		return _fail(rec, str(ctx["reason"]))
 	var forces: Array = []
@@ -286,7 +293,7 @@ static func twist(ctx: Dictionary, arms: Array, side_n: float = 0.0) -> Dictiona
 	rec["inputs"] = [_input("Sideways push", push, "N", "your input" if side_n > 0.0 else "one arm's share of the weight"),
 		_input("Motor torque at full throttle", float(ctx["torque_nm"]), "N·m", "from the build")]
 	rec["assumptions"] = ["The torque and the push are taken together on the arm that carries the most.",
-		"The twist angle needs the material's shear modulus and the twist strength its shear strength; where materials.json has none, that part is not computed."]
+		"The twist angle uses the same stand-in shear stiffness as the 'Twist per N·m' row (a fraction of the material's stiffness, not a measured value), so it is an estimate. How many times over the twist holds needs a sourced shear strength; where materials.json has none, that part is not computed."]
 	return _same(rec, arms, push)
 
 
@@ -511,7 +518,7 @@ static func _apply_tube(arm: Dictionary, out: Dictionary) -> Dictionary:
 ## or "not sourced" when materials.json holds no shear modulus / shear strength for the material). The shear stress is closed-form
 ## geometry: a thin plate 3 T / (b t^2); a round tube T r / J with J = 2 I; a rectangular tube T / (2 A_m t) (Bredt).
 static func twist_of(arm: Dictionary, torque_nm: float) -> Dictionary:
-	var out := {"known": false, "torque_nm": torque_nm, "shear_mpa": 0.0, "twist": "not sourced", "holds": "not sourced"}
+	var out := {"known": false, "torque_nm": torque_nm, "shear_mpa": 0.0, "twist": "not sourced", "holds": "not sourced", "twist_tag": SourceTag.NOT_SOURCED}
 	if arm.is_empty() or str(arm.get("kind", "")) == "":
 		return out
 	var tau := 0.0
@@ -527,6 +534,11 @@ static func twist_of(arm: Dictionary, torque_nm: float) -> Dictionary:
 		mat_id = beam.material_id
 		mats = beam.materials
 		length_m = beam.length_m
+		# The angle is the Arms tab's own "Twist per N·m" times the torque: the same shear stiffness, a stand-in fraction of the
+		# material's Young's modulus (`ArmBeam.torsion_deg`, tier "characteristic"), so the same estimate tag. One answer.
+		var spun: Dictionary = beam.torsion_deg(torque_nm)
+		out["twist"] = "%.2f°" % float(spun["twist_deg"])
+		out["twist_tag"] = SourceTag.truth(str(spun["tier"]))
 	else:
 		var model: Dictionary = arm["model"]
 		var sec := ArmSection.section_at(model, 0.0)
@@ -582,11 +594,13 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionar
 
 
 ## Plain words for "holds N times over", for a reader who has never met a safety factor.
-static func times_words(times: float, strength_known: bool) -> String:
+static func times_words(times: float, strength_known: bool, upper_limit: bool = false) -> String:
 	if not strength_known:
 		return "not computed: no strength figure for this material"
 	if is_inf(times):
 		return "no push, so nothing to hold"
 	if times >= 1.0:
 		return "holds %.1f times over (the arm breaks at a push %.1f times bigger)" % [times, times]
+	if upper_limit:
+		return "could break: this worst-case push is %.1f times what the arm can take" % (1.0 / times)
 	return "breaks: this push is %.1f times what the arm can take" % (1.0 / times)
