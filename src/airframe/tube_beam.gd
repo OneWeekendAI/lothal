@@ -71,6 +71,27 @@ static func compliance_integral(model: Dictionary) -> float:
 	return total
 
 
+## integral_0^L (L - s) / I(s) ds in 1/m^2: the tip's movement per N.m of a moment that is constant along the arm, times E. Same
+## stations as `compliance_integral` with the lever to the first power (a moment, not a force at the tip).
+static func moment_compliance_integral(model: Dictionary) -> float:
+	var length_m := ArmSection.length_mm(model) * 1.0e-3
+	var total := 0.0
+	var start_m := 0.0
+	for seg in ArmSection.segments_of(model):
+		var len_m := float(seg["length_mm"]) * 1.0e-3
+		var n := STATIONS_PER_SEGMENT
+		var h := len_m / float(n)
+		var acc := 0.0
+		for i in range(n + 1):
+			var u := float(i) / float(n)
+			var s := start_m + u * len_m
+			var f := (length_m - s) / ArmSection.second_moment_m4(_segment_section(seg, u))
+			acc += (1.0 if (i == 0 or i == n) else (4.0 if i % 2 == 1 else 2.0)) * f
+		total += acc * h / 3.0
+		start_m += len_m
+	return total
+
+
 ## Sum of c_j (L - x_j)^2 over joints that have a compliance, m per N. Joints without one add nothing here (their flexibility
 ## is unknown, which `analyse` reports and answers with the fixity guess).
 static func joint_flexibility_m_per_n(model: Dictionary) -> float:
@@ -131,11 +152,23 @@ static func _c_m(sec: Dictionary) -> float:
 	return 0.0
 
 
+## Pa. The bending stress at `x_m` along the tube from its root under a tip load `force_n` (and a constant moment): M c / I with
+## M = F (L - x) + M0 and the section found at x. `strength` takes its rows from this, and so does the strength map, which
+## samples it between the rows too: one formula.
+static func stress_pa_at(model: Dictionary, x_m: float, force_n: float, extra_moment_nm: float = 0.0) -> float:
+	var length_m := ArmSection.length_mm(model) * 1.0e-3
+	var moment := force_n * (length_m - x_m) + extra_moment_nm
+	var sec := ArmSection.section_at(model, x_m)
+	return moment * _c_m(sec) / ArmSection.second_moment_m4(sec)
+
+
 ## Strength at the root and at each joint under a tip load `force_n`: sigma = M c / I with M = F (L - x). Each row has the
 ## stress, the safety factor against the material's strength (0 = no strength known: not answerable) with the material's
 ## tier, and for a joint with a rated moment the factor rated / M; without one, "not checked" (never "fine").
 ## Tensile strength stands in for flexural: no source gives a tube's flexural strength (tube-materials-sources.md).
-static func strength(model: Dictionary, materials: FrameMaterials, force_n: float) -> Array:
+## `extra_moment_nm` is a moment that is the same all along the arm (a motor's torque bending it sideways): it adds to F (L - x) at
+## every station. Default 0: every caller before it is unchanged.
+static func strength(model: Dictionary, materials: FrameMaterials, force_n: float, extra_moment_nm: float = 0.0) -> Array:
 	var mat := ArmSection.resolve_material(model, materials)
 	var length_m := ArmSection.length_mm(model) * 1.0e-3
 	var strength_pa := float(mat["strength_mpa"]) * 1.0e6
@@ -146,9 +179,8 @@ static func strength(model: Dictionary, materials: FrameMaterials, force_n: floa
 			stations.append({"where": "%s at %.0f mm" % [String(j["kind"]), float(j["station_mm"])], "station_mm": float(j["station_mm"]), "joint": j})
 	for st in stations:
 		var x_m := float(st["station_mm"]) * 1.0e-3
-		var moment := force_n * (length_m - x_m)
-		var sec := ArmSection.section_at(model, x_m)
-		var sigma := moment * _c_m(sec) / ArmSection.second_moment_m4(sec)
+		var moment := force_n * (length_m - x_m) + extra_moment_nm
+		var sigma := stress_pa_at(model, x_m, force_n, extra_moment_nm)
 		var joint: Dictionary = st["joint"]
 		var row := {"where": st["where"], "station_mm": st["station_mm"], "moment_nm": moment, "stress_mpa": sigma * 1.0e-6,
 			"safety_factor": strength_pa / sigma if strength_pa > 0.0 and sigma > 0.0 else 0.0,

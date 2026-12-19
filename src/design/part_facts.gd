@@ -214,9 +214,11 @@ static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
 	if only == "" and build != null and build.absent.is_empty() and bool(ArmSection.resolve_material(model, mats)["ok"]):
 		var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
 		out.append(["Mode", "%.0f Hz first bending mode, %s%s" % [float(a["resonance_hz"]), a["tier"], " (assumes an ideally clamped root)" if bool(a["root_fixity_guess"]) else ""]])
-		var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+		# The load is stated in the row: this drone's own peak thrust shared by its arms, every motor on the arm counted.
+		var per_arm_n := float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1))
+		var srows := TubeBeam.strength(model, mats, per_arm_n)
 		if not srows.is_empty() and bool(srows[0]["strength_known"]):
-			out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+			out.append(["Strength", "at this drone's full throttle, %.0f N per arm: safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [per_arm_n, float(srows[0]["safety_factor"]), srows[0]["tier"]]])
 	return out
 
 
@@ -255,11 +257,12 @@ static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
 		return out
 	var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
 	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (assumes an ideally clamped root)" if bool(a["root_fixity_guess"]) else ""]])
-	var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+	var per_arm_n := float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1))
+	var srows := TubeBeam.strength(model, mats, per_arm_n)
 	if srows.is_empty() or not bool(srows[0]["strength_known"]):
 		out.append(["Strength", "not checked (this material has no strength figure) (%s)" % String(mat["provenance"])])
 	else:
-		out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+		out.append(["Strength", "at this drone's full throttle, %.0f N per arm: safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [per_arm_n, float(srows[0]["safety_factor"]), srows[0]["tier"]]])
 	return out
 
 

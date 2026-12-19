@@ -32,6 +32,8 @@ var _tag_w := TAG_W
 var last_unit_label: Label
 ## The inline note label of the row `add_fact` made last (null when it had none), so a live readout can drop "after a run".
 var last_note_label: Label
+## The one tag every row of this table wears, said once in a line above the rows (`set_group_tag`); "" when rows carry their own.
+var group_tag := ""
 
 
 func _init(p_notes: Array = [], p_label_w := LABEL_W, p_value_w := VALUE_W, p_unit_w := UNIT_W, p_tag_w := TAG_W) -> void:
@@ -49,6 +51,22 @@ func clear() -> void:
 		remove_child(c)
 		c.queue_free()
 	_facts.clear()
+	group_tag = ""
+
+
+## When every row of a group has the same tag, say it once: a line "Every figure below is [tag]" at the top, and the rows that
+## wear that tag draw none of their own (they still record it in `facts()`, so the text seam and the tests see every tag).
+## Call on an empty table, before its first `add_fact`. A row with a different tag still draws its own.
+func set_group_tag(tag: String) -> void:
+	var word := SourceTag.normalize(tag)
+	if word == "" or not _facts.is_empty():
+		return
+	group_tag = word
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	row.add_child(Tpl.text("Every figure below is", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
+	row.add_child(SourceTag.new(word))
+	add_child(row)
 
 
 ## Adds one fact. `tag` is any word SourceTag.normalize knows. Returns the value Label (a test and render seam).
@@ -67,6 +85,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	if untagged and value == "—" and note == "" and label.strip_edges().to_lower() in SourceTag.LIVE_READINGS:
 		note = SourceTag.AFTER_A_RUN
 	wide = (wide or value.length() > value_fits_chars) and value != "—"
+	var drawn_tag := "" if shown_tag == group_tag and group_tag != "" else shown_tag
 	var marker := ""
 	var inline_note := ""
 	if inline_override != "":
@@ -94,8 +113,8 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		name_label.custom_minimum_size = Vector2(_label_w + _value_w + _unit_w + 2 * LothalTheme.SPACE_2, 0)
 		name_label.clip_text = true
 		head.add_child(name_label)
-		if shown_tag != "":
-			head.add_child(SourceTag.new(shown_tag))
+		if drawn_tag != "":
+			head.add_child(SourceTag.new(drawn_tag))
 		if inline_note != "":
 			head.add_child(Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
 		box.add_child(head)
@@ -123,10 +142,10 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	var tag_cell := Control.new()
 	tag_cell.custom_minimum_size = Vector2(_tag_w, 0)
 	tag_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if shown_tag != "":
+	if drawn_tag != "":
 		tag_cell = HBoxContainer.new()
 		tag_cell.custom_minimum_size = Vector2(_tag_w, 0)
-		tag_cell.add_child(SourceTag.new(shown_tag))
+		tag_cell.add_child(SourceTag.new(drawn_tag))
 	row.add_child(tag_cell)
 	if inline_note != "":
 		last_note_label = Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)

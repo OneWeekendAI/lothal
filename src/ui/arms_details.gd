@@ -94,6 +94,11 @@ var _tube_values := {}
 var _tube_rows: Array = []
 ## The fitted frame's specs, for its arm count: a generated document draws four arms whatever the class has.
 var _frame_specs: Dictionary = {}
+## "Push the arms" (PushCases): how the frame is pushed and what each distinct arm goes through. Below every other row, for plate,
+## tube and moulded frames alike.
+var _push: PushCasesView
+var _push_build: Build = null
+var _push_tip_kg := 0.0
 ## The fitted frame's catalogue record (its published arm length and its source), kept for the "Catalogue arm length" row.
 var _frame_record: Dictionary = {}
 ## The fitted build's masses for the crash rows (whole aircraft, motor + prop), kg; zero until render_tube is given a build.
@@ -188,6 +193,9 @@ func _build_footer(root: VBoxContainer) -> void:
 	_tube_table = FactTable.new([])
 	_tube_grid.add_child(_tube_table)
 	_left.add_child(_tube_grid)
+	_push = PushCasesView.new()
+	_left.add_child(_push)
+	_left.move_child(_push, 0)
 	_notes_box = VBoxContainer.new()
 	_right.add_child(_notes_box)
 	super(_right)
@@ -216,6 +224,24 @@ func apply_width(width: float) -> void:
 	if _cols != null:
 		_cols.vertical = not _wide
 		_right.custom_minimum_size.x = float(Tpl.TEXT_MAX_W) if _wide else 0.0
+		_place_push()
+
+
+## "Push the arms" sits at the top of the right column when the page has two (that half is otherwise empty), with the notes below
+## it; on a narrow page it is the first thing in the single column, before the arm geometry.
+func _place_push() -> void:
+	if _push == null or _left == null or _right == null:
+		return
+	var home: Node = _right if _wide else _left
+	if _push.get_parent() != home:
+		_push.get_parent().remove_child(_push)
+		home.add_child(_push)
+	home.move_child(_push, 0)
+
+
+## Which column "Push the arms" is in: "right" on a wide page, "left" (stacked at the top) on a narrow one.
+func push_column() -> String:
+	return "right" if _push != null and _push.get_parent() == _right else "left"
 
 
 func is_two_column() -> bool:
@@ -226,6 +252,7 @@ func render_rows(title_text: String) -> void:
 	_facts_memo.clear()
 	super(title_text)
 	_rebuild_facts()
+	_update_push()
 
 
 ## Repaints the strip, the three tables and the footnotes from `fact()`.
@@ -238,6 +265,9 @@ func _rebuild_facts() -> void:
 		var f := fact(str(h["key"]))
 		figures.append({"label": h["label"], "value": f["value"], "unit": f["unit"], "tag": f["tag"], "unknown": f["value"] == "—"})
 	_strip.set_figures(figures)
+	# What is assumed about the arm's width, tube or grip is said ONCE, above the notes, not again inside every note that rests on it.
+	var shared := _width_note()
+	var used_shared := false
 	for g in GROUPS:
 		var table: FactTable = _tables[g["id"]]
 		table.clear()
@@ -245,14 +275,26 @@ func _rebuild_facts() -> void:
 			if key == "catalogue_arm" and not catalogue_arm_shown():
 				continue
 			var f := fact(str(key))
-			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), key in WIDE_KEYS)
+			var note := str(f["note"])
+			if shared != "" and note.contains(shared):
+				note = note.replace(" " + shared, "").replace(shared, "").strip_edges()
+				used_shared = true
+			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), note, key in WIDE_KEYS)
 	for c in _notes_box.get_children():
 		_notes_box.remove_child(c)
 		c.queue_free()
 	# A tube frame hides the plate rows, and their footnotes (arm width assumed, 0/90 layup cut from the sheet, slots) say
 	# nothing true of a tube: no row on the page carries their markers, so none are shown.
-	if not _notes.is_empty() and not tube_shown():
+	if tube_shown():
+		# A tube arm: the plate notes say nothing true of it. What IS assumed about the tube is said once, here.
+		if _width_is_assumed():
+			var tube_doc := DocSection.new("Notes")
+			tube_doc.add_paragraph(TUBE_NOTE)
+			_notes_box.add_child(tube_doc)
+	elif not _notes.is_empty() or used_shared:
 		var doc := DocSection.new("Notes")
+		if used_shared:
+			doc.add_paragraph("Assumed throughout: " + shared)
 		for line in FactTable.footnote_paragraphs(_notes):
 			doc.add_paragraph(line)
 		_notes_box.add_child(doc)
@@ -499,7 +541,9 @@ func _fact_parts(key: String) -> Dictionary:
 		if record.is_empty():
 			return _unknown()
 		var label := str(record.get("name", _document.material_id))
-		if materials().is_anisotropic(_document.material_id):
+		# A tube arm is not cut from this sheet (roll-wrapped unidirectional tube: its fibres run along the arm), so the 0/90 layup note is
+		# about a plate and is never said for a tube.
+		if materials().is_anisotropic(_document.material_id) and not tube_shown():
 			# The modulus this whole tab multiplies by depends on which way the arm was cut out of the sheet, and §8 puts that
 			# in the characteristic tier. A builder reading a resonance is entitled to know the number moves with the layup.
 			return _f(label, "", SourceTag.ESTIMATE, "The stiffness assumes a 0/90 layup and moves with the way the arm was cut from the sheet.")
@@ -661,6 +705,8 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 	_frame_record = frame
 	_mass_whole_kg = build.mass_properties.total_mass_kg if build != null and build.mass_properties != null else 0.0
 	_mass_tip_kg = VibrationModel.tip_mass_kg_for(build) if build != null else 0.0
+	_push_build = build
+	_push_tip_kg = VibrationModel.tube_tip_mass_kg(build) if build != null else 0.0
 	_detail_values["arms_mass"].text = row_text("arms_mass")
 	for crash_key in ["crash_speed", "breaks_first", "arm_replaceable"]:
 		_detail_values[crash_key].text = row_text(crash_key)
@@ -679,6 +725,7 @@ func render_tube(frame: Dictionary, build: Build) -> void:
 			# The tube rows carry their own tier wording inside the sentence, so they are lines of their own, untagged.
 			_tube_values[String(row[0])] = _tube_table.add_fact(String(row[0]), String(row[1]), "", "", "", true)
 	_rebuild_facts()
+	_update_push()
 
 
 ## Every arm's own mass, summed: an arm narrowed at its root is lighter than the others, and "the weakest arm times four"
@@ -700,6 +747,36 @@ func arm_count() -> int:
 	if _frame_specs.has("arm_count") or _frame_specs.has("arm_angles_deg"):
 		return MotorLayout.geometry_from_specs(_frame_specs).count
 	return arm_plates().size()
+
+
+## Hands the push block the build's numbers and the arms of this frame: the tube arm, the measured plate arms, or none for a
+## moulded frame (it still gets the forces, and says the arm figures are not computed).
+func _update_push() -> void:
+	if _push != null:
+		_push.show_for(_push_context, _push_arms, _push_geometry)
+
+
+## The build's numbers for the block, worked out when it is drawn (the peak thrust is a sweep of throttles: not a refresh's cost).
+func _push_context() -> Dictionary:
+	return PushCases.context_of_build(_push_build)
+
+
+## The arm models for the block, measured when it is drawn.
+func _push_arms() -> Array:
+	if TubeBeam.applies(_frame_record):
+		return PushCases.tube_arm(_frame_record, materials(), _push_tip_kg, arm_count())
+	if _document != null and str(_frame_specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) != AirframeDocument.CONSTRUCTION_MOULDED:
+		return PushCases.plate_arms(_document, materials(), arm_set())
+	return []
+
+
+## The frame's drawing and catalogue specs, for the strength map's picture.
+func _push_geometry() -> Dictionary:
+	return {"document": _document, "specs": _frame_specs}
+
+
+func push_view() -> PushCasesView:
+	return _push
 
 
 ## The footer summary line and the warnings listed, as shown. Test seams.

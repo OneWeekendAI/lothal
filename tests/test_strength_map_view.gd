@@ -1,0 +1,334 @@
+class_name TestStrengthMapView
+extends RefCounted
+## The strength map's screen (frame work item 4): colours, scales, legend, pins, list, hover, sizes. Part of the "strength map" suite.
+## Checks that the real screen passes are static functions, so the planted section can hand each one something wrong.
+
+const BG := Color(0.145, 0.160, 0.195)
+
+
+static func _r(name: String, ok: bool, detail: String = "") -> TestResult:
+	return TestResult.new("strength map: " + name, ok, detail)
+
+
+static func sections() -> Dictionary:
+	var s := {}
+	s["colours"] = _colours()
+	s["scales"] = _scales()
+	s["controls"] = _controls()
+	s["pins and list"] = _pins()
+	s["no map"] = _no_map()
+	s["sizes"] = _sizes()
+	s["planted: screen"] = _planted()
+	return s
+
+
+# ---- checks -------------------------------------------------------------------------------------------------------------
+
+static func lum_rises(stops: Array) -> bool:
+	for i in range(1, stops.size()):
+		if StrengthMapCanvas.luminance(stops[i]) <= StrengthMapCanvas.luminance(stops[i - 1]):
+			return false
+	return true
+
+
+static func contrast_ok(c: Color, bg: Color, minimum: float = 3.0) -> bool:
+	return StrengthMapCanvas.contrast(c, bg) >= minimum
+
+
+## Machado et al. 2009, severity 1.0, applied in linear light.
+static func simulate(c: Color, m: Array) -> Color:
+	var lin := func(x: float) -> float: return x / 12.92 if x <= 0.04045 else pow((x + 0.055) / 1.055, 2.4)
+	var v := [lin.call(c.r), lin.call(c.g), lin.call(c.b)]
+	var o := []
+	for row in m:
+		o.append(clampf(float(row[0]) * v[0] + float(row[1]) * v[1] + float(row[2]) * v[2], 0.0, 1.0))
+	return Color(o[0], o[1], o[2])
+
+
+const PROTAN := [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]]
+const DEUTAN := [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]]
+
+
+static func apart(a: Color, b: Color) -> float:
+	return sqrt(pow(a.r - b.r, 2.0) + pow(a.g - b.g, 2.0) + pow(a.b - b.b, 2.0))
+
+
+static func legend_ok(text: String, mode: String, peak_text: String) -> bool:
+	if mode == StrengthMap.COMPARE_LIMIT:
+		return text.contains("Compared with the limit") and text.contains("0%") and text.contains("100%") and text.contains("over the limit") and text.contains("not checked yet")
+	return text.contains("worst place") and text.contains(peak_text) and text.contains("not checked yet") and not text.contains("over the limit")
+
+
+static func pins_apart(positions: Array, radius: float) -> bool:
+	for i in positions.size():
+		for j in range(i + 1, positions.size()):
+			if (positions[i] as Vector2).distance_to(positions[j]) < radius * 2.0 - 0.01:
+				return false
+	return true
+
+
+static func unchecked_plain(colour_of: Callable) -> bool:
+	var c: Color = colour_of.call(NAN)
+	for i in 21:
+		if c.is_equal_approx(StrengthMapCanvas.ramp(float(i) / 20.0)):
+			return false
+	return not c.is_equal_approx(StrengthMapCanvas.OVER)
+
+
+static func fits(width: float, limit: float) -> bool:
+	return width > 0.0 and width <= limit
+
+
+static func _panel(class_id: String) -> ArmsDetails:
+	PushCases.forget()
+	var b := DesignSession.default_for_class(class_id).build(PartsCatalog.load_default())
+	var panel := ArmsDetails.new()
+	panel.render(AirframeDocument.from_catalog_frame(b.frame))
+	panel.render_tube(b.frame, b)
+	panel.push_view().flush()
+	return panel
+
+
+# ---- sections -----------------------------------------------------------------------------------------------------------
+
+static func _colours() -> Array:
+	var out: Array = []
+	var stops: Array = StrengthMapCanvas.STOPS
+	out.append(_r("the ramp gets lighter at every step (it reads in greyscale and for colour-blind eyes)", lum_rises(stops)))
+	var samples: Array = []
+	for i in 33:
+		samples.append(StrengthMapCanvas.ramp(float(i) / 32.0))
+	out.append(_r("and stays lighter at every one of 33 samples between the stops", lum_rises(samples)))
+	for i in stops.size():
+		out.append(_r("ramp stop %d is at least 3:1 against the panel and the drawing's ground" % i, contrast_ok(stops[i], BG) and contrast_ok(stops[i], LothalTheme.SURFACE_BASE), "%.2f" % StrengthMapCanvas.contrast(stops[i], BG)))
+	out.append(_r("the over-the-limit colour is at least 3:1 against the panel", contrast_ok(StrengthMapCanvas.OVER, BG), ""))
+	for sim in [["protanopia", PROTAN], ["deuteranopia", DEUTAN]]:
+		var ok := true
+		var worst := 9.0
+		for i in 4:
+			var a := simulate(stops[i], sim[1])
+			var b := simulate(stops[i + 1] if i < 3 else StrengthMapCanvas.OVER, sim[1])
+			worst = minf(worst, apart(a, b))
+			ok = ok and apart(a, b) > 0.12
+		out.append(_r("seen with %s, neighbouring ramp stops and the over-limit colour stay apart (smallest gap %.2f)" % [sim[0], worst], ok))
+	out.append(_r("a place that is not checked is never given a ramp or over-limit colour", unchecked_plain(func(v: float) -> Color: return StrengthMapCanvas.new().colour_of(v))))
+	out.append(_r("the hatch ink of 'not checked yet' is readable against the ground", contrast_ok(StrengthMapCanvas.UNCHECKED_HATCH, LothalTheme.SURFACE_BASE, 3.0), ""))
+	return out
+
+
+static func _scales() -> Array:
+	var out: Array = []
+	var panel := _panel("five_inch")
+	var view := panel.push_view()
+	view.select_case(PushCases.FULL)
+	var block := view.map_block
+	var map: Dictionary = block.map()
+	var peak: float = float(map["frame_peak_mpa"])
+	out.append(_r("the map is shown for the 5 inch and starts on 'compare places'", block.shown() and block.effective_scale() == StrengthMap.COMPARE_PLACES and block.places_button.button_pressed, block.rendered_text()))
+	out.append(_r("places: the legend says so and gives its end value, the frame's worst place (%.1f MPa)" % peak, legend_ok(block.legend_text(), StrengthMap.COMPARE_PLACES, "%.1f" % peak), block.legend_text()))
+	var prof: Dictionary = map["arms"][0]["profile"]
+	var last := (prof["stress_mpa"] as PackedFloat64Array).size() - 1
+	var spread_places := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_PLACES, peak) - StrengthMap.value_at(prof, last, StrengthMap.COMPARE_PLACES, peak)
+	var top_limit := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_LIMIT, peak)
+	out.append(_r("full throttle: on 'places' the pattern spans most of the ramp (%.2f), on the limit scale the whole arm is under %.0f%% (a blank map)" % [spread_places, top_limit * 100.0 + 1.0], spread_places > 0.5 and top_limit < 0.1, "%s %s" % [spread_places, top_limit]))
+	block.limit_button.pressed.emit()
+	out.append(_r("pressing 'with the limit' switches the drawing and the legend (0% to 100%, over the limit, not checked)", block.effective_scale() == StrengthMap.COMPARE_LIMIT and block.canvas.scale_mode == StrengthMap.COMPARE_LIMIT and legend_ok(block.legend_text(), StrengthMap.COMPARE_LIMIT, ""), block.legend_text()))
+	out.append(_r("the scale chosen is remembered with the push (one state): a new page opens on it", str(PushCases.remembered().get("map_scale", "")) == StrengthMap.COMPARE_LIMIT, ""))
+	view.select_case(PushCases.ONE_ARM)
+	var over_map: Dictionary = view.map_block.map()
+	var over_prof: Dictionary = over_map["arms"][0]["profile"]
+	var any_over := false
+	var plain := true
+	for i in (over_prof["stress_mpa"] as PackedFloat64Array).size():
+		var v := StrengthMap.value_at(over_prof, i, StrengthMap.COMPARE_LIMIT, 1.0)
+		if v > 1.0:
+			any_over = true
+			plain = plain and view.map_block.canvas.colour_of(v).is_equal_approx(StrengthMapCanvas.OVER)
+	out.append(_r("the one-arm landing is over the limit somewhere on the 5 inch, and that place is drawn in the over-limit colour (and outlined)", any_over and plain))
+	out.append(_r("an over-limit place is a different colour from the top of the ramp", not StrengthMapCanvas.OVER.is_equal_approx(StrengthMapCanvas.ramp(1.0))))
+	view.map_block.places_button.pressed.emit()
+	var in_places := true
+	for i in (over_prof["stress_mpa"] as PackedFloat64Array).size():
+		in_places = in_places and not view.map_block.canvas.colour_of(StrengthMap.value_at(over_prof, i, StrengthMap.COMPARE_PLACES, float(over_map["frame_peak_mpa"]))).is_equal_approx(StrengthMapCanvas.OVER)
+	out.append(_r("on 'places' nothing is ever drawn as over the limit", in_places))
+	panel.free()
+	PushCases.forget()
+	return out
+
+
+static func _controls() -> Array:
+	var out: Array = []
+	var panel := _panel("five_inch")
+	var view := panel.push_view()
+	var block := view.map_block
+	out.append(_r("the real controls exist: two scale buttons, a canvas, one row per listed place", block.places_button != null and block.limit_button != null and block.canvas != null and block.rows().size() >= 1))
+	var first := float(block.map()["points"][0]["stress_mpa"])
+	view.select_case(PushCases.LANDING)
+	var landed := float(block.map()["points"][0]["stress_mpa"])
+	out.append(_r("the map follows the case chosen in 'Push the arms': a flat landing is a harder push than full throttle", landed > first * 5.0, "%s -> %s" % [first, landed]))
+	var ans: Dictionary = view.answer()
+	var res: Dictionary = ans["arms"][int(ans["worst"])]["result"]
+	out.append(_r("one state: the map's first place is the answer's own highest stress (%.1f MPa) and place" % float(res["stress_mpa"]), absf(float(block.map()["points"][0]["stress_mpa"]) - float(res["stress_mpa"])) < 1.0e-9 * float(res["stress_mpa"]), ""))
+	view.set_input("drop_cm", 20.0)
+	out.append(_r("typing a drop height moves the map with it", float(block.map()["points"][0]["stress_mpa"]) < landed, str(block.map()["points"][0]["stress_mpa"])))
+	var before := block.map()
+	view.flush()
+	view._draw()
+	out.append(_r("it is worked out once per change: drawing again with nothing changed keeps the stored map", is_same(before, block.map())))
+	var bare_doc := TestArmAll._doc(-1)
+	var bare_arms := PushCases.plate_arms(bare_doc, ArmStrength.shared_materials())
+	for a in bare_arms:
+		a["beam"].material_id = "no_such_material"
+	var bare := PushCasesView.new()
+	PushCases.forget()
+	PushCases.remember(StrengthMapBlock.SCALE_KEY, StrengthMap.COMPARE_LIMIT)
+	bare.show_for(func() -> Dictionary: return PushCases.context_of(0.6, 4, 40.0, 0.05), func() -> Array: return bare_arms, func() -> Dictionary: return {"document": bare_doc, "specs": {}})
+	bare.flush()
+	out.append(_r("a material with no strength figure: 'with the limit' is off and the drawing falls back to 'places'", bare.map_block.limit_button.disabled and bare.map_block.effective_scale() == StrengthMap.COMPARE_PLACES, str(bare.map_block.why_text())))
+	bare.free()
+	panel.free()
+	PushCases.forget()
+	return out
+
+
+static func _pins() -> Array:
+	var out: Array = []
+	var panel := _panel("five_inch")
+	var view := panel.push_view()
+	view.select_case(PushCases.LANDING)
+	var block := view.map_block
+	var canvas := block.canvas
+	canvas.size = Vector2(520, 290)
+	canvas.set_data(block.map(), block.shapes(), canvas.scale_mode)
+	var pts: Array = block.map()["points"]
+	var pins: Array = []
+	for pt in pts:
+		pins.append(canvas.pin_px(int(pt["n"])))
+	out.append(_r("every listed place has a pin and the first is the place that breaks first", pins.size() == pts.size() and int(pts[0]["n"]) == 1 and float(pts[0]["share_limit"]) >= float(pts[pts.size() - 1]["share_limit"]), str(pins.size())))
+	out.append(_r("no two pins sit on each other", pins_apart(pins, StrengthMapCanvas.PIN_RADIUS), str(pins)))
+	var inside := true
+	for p in pins:
+		inside = inside and (p as Vector2).x >= StrengthMapCanvas.PIN_RADIUS and (p as Vector2).y >= StrengthMapCanvas.PIN_RADIUS and (p as Vector2).x <= 520.0 - StrengthMapCanvas.PIN_RADIUS and (p as Vector2).y <= 290.0 - StrengthMapCanvas.PIN_RADIUS
+	out.append(_r("every pin is inside the drawing's box", inside, str(pins)))
+	for n in range(1, pts.size() + 1):
+		block.select(1)
+		block.row_nodes()[n - 1].picked.emit()
+		out.append(_r("clicking row %d marks its pin on the drawing and reads its place" % n, block.picked() == n and canvas.picked == n and block.readout_text().begins_with("%d " % n), block.readout_text()))
+	block.select(1)
+	canvas.pin_clicked.emit(2 if pts.size() > 1 else 1)
+	out.append(_r("clicking a pin picks its row", block.picked() == (2 if pts.size() > 1 else 1)))
+	var pin2 := canvas.pin_px(2 if pts.size() > 1 else 1)
+	out.append(_r("a pin is found at its own pixel and not far from it", canvas.pin_at(pin2) == (2 if pts.size() > 1 else 1) and canvas.pin_at(pin2 + Vector2(40, 40)) == 0))
+	var crowded: Dictionary = block.map().duplicate(true)
+	for extra in 2:
+		var twin: Dictionary = (crowded["points"][0] as Dictionary).duplicate()
+		twin["n"] = (crowded["points"] as Array).size() + 1
+		(crowded["points"] as Array).append(twin)
+	canvas.set_data(crowded, block.shapes(), canvas.scale_mode)
+	var stacked: Array = []
+	for pt in crowded["points"]:
+		stacked.append(canvas.pin_px(int(pt["n"])))
+	out.append(_r("three pins asked for the very same spot are moved apart, each still tied to it by a line", pins_apart(stacked, StrengthMapCanvas.PIN_RADIUS), str(stacked)))
+	canvas.set_data(block.map(), block.shapes(), canvas.scale_mode)
+	# Hover and click a spot on an arm; and on a plate that is not checked.
+	var inst: Dictionary = block.shapes()["insts"][0]
+	var mid := canvas.to_px(StrengthMapShapes.point_on(inst, 40.0))
+	var spot := canvas.spot_at(mid)
+	out.append(_r("a spot on an arm's free length is found, 40 mm from the grip, and read with its stress and times over", int(spot.get("arm", -1)) == 0 and absf(float(spot.get("s_mm", 0.0)) - 40.0) < 1.0, str(spot)))
+	canvas.spot_hovered.emit(spot)
+	var said := block.readout_text()
+	out.append(_r("hovering reads position, width left, stress and times over", said.contains("from the grip") and said.contains("left") and said.contains("MPa") and said.contains("times over"), said))
+	canvas.spot_hovered.emit({})
+	out.append(_r("leaving the drawing goes back to the chosen place", block.readout_text().begins_with("%d " % block.picked()), block.readout_text()))
+	var plate_px := canvas.to_px(Vector2(0, 0))
+	out.append(_r("the centre plate (not checked yet) gives no spot and no reading", canvas.spot_at(plate_px).is_empty(), str(canvas.spot_at(plate_px))))
+	var held_px := canvas.to_px((inst["origin"] as Vector2) - (inst["dir"] as Vector2) * 8.0)
+	out.append(_r("the held part of an arm (behind the grip) gives no spot either", canvas.spot_at(held_px).is_empty(), str(canvas.spot_at(held_px))))
+	panel.free()
+	PushCases.forget()
+	return out
+
+
+static func _no_map() -> Array:
+	var out: Array = []
+	var whoop := _panel("tiny_whoop")
+	var wb := whoop.push_view().map_block
+	out.append(_r("a moulded frame shows no map and says why", not wb.shown() and wb.why_text().begins_with("No strength map") and wb.why_text().contains("moulded"), wb.why_text()))
+	whoop.free()
+	var view := PushCasesView.new()
+	PushCases.forget()
+	view.show_for(func() -> Dictionary: return PushCases.context_of(0.6, 4, 40.0, 0.05), func() -> Array: return [TestStrengthMap.arm_of([0.012, 0.012, 0.012, 0.012, 0.012])], func() -> Dictionary: return {"document": null, "specs": {}})
+	view.flush()
+	out.append(_r("a frame with no drawing shows no map and says so", not view.map_block.shown() and view.map_block.why_text().contains("no drawing"), view.map_block.why_text()))
+	view.free()
+	var tube_b := TestTubeBeam._tube_build(620.0, [])
+	var tp := ArmsDetails.new()
+	tp.render(AirframeDocument.from_catalog_frame(tube_b.frame))
+	tp.render_tube(tube_b.frame, tube_b)
+	tp.push_view().flush()
+	var tb := tp.push_view().map_block
+	out.append(_r("a tube frame is mapped: its arms are drawn as bars, four of them, each cut in slices", tb.shown() and bool(tb.shapes()["tube"]) and (tb.shapes()["insts"] as Array).size() == 4 and (tb.shapes()["slices"] as Array).size() > 4, tb.rendered_text()))
+	out.append(_r("a tube frame's list names the tube's root first", tb.rows().size() >= 1 and str(tb.rows()[0][0]) == "1", str(tb.rows())))
+	tp.free()
+	PushCases.forget()
+	return out
+
+
+static func _sizes() -> Array:
+	var out: Array = []
+	for class_id in ["five_inch", "tiny_whoop"]:
+		var panel := _panel(class_id)
+		var view := panel.push_view()
+		for id in PushCases.IDS:
+			view.select_case(id)
+			var w := view.map_block.get_combined_minimum_size().x
+			out.append(_r("%s, %s: the map block is at most the page's text column wide (%.0f px of %d)" % [class_id, id, w, Tpl.TEXT_MAX_W], fits(w, float(Tpl.TEXT_MAX_W) + 1.0), "%.0f" % w))
+		panel.free()
+	var panel2 := _panel("five_inch")
+	var block := panel2.push_view().map_block
+	var row_w := 0.0
+	for w in StrengthMapBlock.COL_W:
+		row_w += float(w)
+	out.append(_r("a list row is exactly as wide as its columns, so none can run past the edge", absf(block.row_nodes()[0].get_combined_minimum_size().x - row_w) < 0.01, "%s" % block.row_nodes()[0].get_combined_minimum_size()))
+	out.append(_r("the list's columns add up to less than the text column", row_w <= float(Tpl.TEXT_MAX_W), "%.0f" % row_w))
+	for dims in [Vector2(520, 290), Vector2(340, 290), Vector2(240, 290)]:
+		block.canvas.size = dims
+		block.canvas.set_data(block.map(), block.shapes(), block.canvas.scale_mode)
+		var pins: Array = []
+		for pt in block.map()["points"]:
+			pins.append(block.canvas.pin_px(int(pt["n"])))
+		var inside := true
+		for p in pins:
+			inside = inside and (p as Vector2).x >= 0.0 and (p as Vector2).y >= 0.0 and (p as Vector2).x <= dims.x and (p as Vector2).y <= dims.y
+		out.append(_r("a drawing box %dx%d keeps every pin inside it" % [int(dims.x), int(dims.y)], inside, str(pins)))
+		out.append(_r("and keeps the pins off each other (the drawing is small there, so they are moved apart)", pins_apart(pins, StrengthMapCanvas.PIN_RADIUS), str(pins)))
+	panel2.free()
+	PushCases.forget()
+	return out
+
+
+static func _planted() -> Array:
+	var out: Array = []
+	var stops: Array = StrengthMapCanvas.STOPS.duplicate()
+	out.append(_r("planted 0: the real screen passes the checks used below", lum_rises(stops) and contrast_ok(stops[0], BG) and unchecked_plain(func(_v: float) -> Color: return StrengthMapCanvas.UNCHECKED_FILL)))
+	var swapped := stops.duplicate()
+	var t: Color = swapped[1]
+	swapped[1] = swapped[2]
+	swapped[2] = t
+	out.append(_r("planted 1: a ramp with two stops swapped is caught", not lum_rises(swapped)))
+	out.append(_r("planted 2: a dark first stop (below 3:1 on the panel) is caught", not contrast_ok(Color("20365a"), BG)))
+	var wide := TestStrengthMap.arm_of([0.012, 0.012, 0.012, 0.012, 0.012])
+	out.append(_r("planted 3: a legend with no scale name is caught", not legend_ok("0 | 10.2 MPa | not checked yet", StrengthMap.COMPARE_PLACES, "10.2") and wide.size() > 0))
+	out.append(_r("planted 4: a limit legend missing 'over the limit' is caught", not legend_ok("Compared with the limit | 0% | 100% | not checked yet", StrengthMap.COMPARE_LIMIT, "")))
+	out.append(_r("planted 5: two pins on one spot are caught", not pins_apart([Vector2(100, 100), Vector2(104, 100)], StrengthMapCanvas.PIN_RADIUS)))
+	out.append(_r("planted 6: 'not checked' painted with a ramp colour is caught", not unchecked_plain(func(_v: float) -> Color: return StrengthMapCanvas.ramp(0.5))))
+	out.append(_r("planted 7: 'not checked' painted as over the limit is caught", not unchecked_plain(func(_v: float) -> Color: return StrengthMapCanvas.OVER)))
+	var long_label := Tpl.text("Where a slot or hole is cut, and the stress is the highest the arm has anywhere along its length under this push", LothalTheme.FONT_SIZE_BODY)
+	out.append(_r("planted 8: a long unwrapped label is wider than the column and is caught", not fits(long_label.get_combined_minimum_size().x, float(Tpl.TEXT_MAX_W)) or long_label.get_combined_minimum_size().x == 0.0))
+	long_label.free()
+	var olive := Color(0.55, 0.55, 0.1)
+	var brown := Color(0.75, 0.35, 0.1)
+	var real_gap := apart(simulate(StrengthMapCanvas.STOPS[0], DEUTAN), simulate(StrengthMapCanvas.STOPS[3], DEUTAN))
+	out.append(_r("planted 9: a red-green pair that deuteranopes cannot tell apart is caught: its gap %.2f is under the 0.12 the real ramp's neighbours keep, and the ramp's own ends are %.2f apart" % [apart(simulate(olive, DEUTAN), simulate(brown, DEUTAN)), real_gap],
+		apart(simulate(olive, DEUTAN), simulate(brown, DEUTAN)) < 0.12 and real_gap > 0.12))
+	return out

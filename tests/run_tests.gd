@@ -22,7 +22,7 @@ const SUITES := ["trust tools", "material strengths", "any part core", "top spee
 	"wire gauge", "power parts", "harness", "harness checks", "class leads", "power room",
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
-	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "arm clamp", "arm all", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
+	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "arm clamp", "arm all", "push cases", "strength map", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
 	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances"]
 
 const NO_SUITE_SENTINEL := "__none__"
@@ -386,6 +386,8 @@ func _run_suite(suite_name: String) -> Array:
 		"arm strength": return TestArmStrength.run()
 		"arm clamp": return TestArmClamp.run()
 		"arm all": return TestArmAll.run()
+		"push cases": return TestPushCases.run()
+		"strength map": return TestStrengthMap.run()
 		# PR13: StlWriter checks each body; touching plates are legal, a mis-wound face inside one is not.
 		"stl bodies": return TestStlBodies.run()
 		# PR15: one infill convention — every weighted printed part reads PrintSettings, and its row says so.

@@ -94,6 +94,20 @@ static func run() -> Array:
 	out.append(TestResult.new("fact table: the same caveat reuses its footnote number", book.size() == 1, str(book)))
 	_free_all([table])
 
+	# FactTable: when every row of a group wears one tag, say it once above the rows; a row with another tag still draws its own.
+	var grouped := FactTable.new()
+	grouped.set_group_tag("estimate")
+	grouped.add_fact("A", "1", "N", "estimate")
+	grouped.add_fact("B", "2", "N", "estimate")
+	grouped.add_fact("C", "3", "N", "derived")
+	var chips := 0
+	for c in grouped.find_children("*", "HBoxContainer", true, false):
+		for g in c.get_children():
+			chips += 1 if g is SourceTag else 0
+	out.append(TestResult.new("fact table: a group tag is drawn once, rows with it draw none, a different row keeps its own, and every tag is still recorded",
+		chips == 2 and grouped.facts()[0]["tag"] == "estimate" and grouped.facts()[1]["tag"] == "estimate" and grouped.facts()[2]["tag"] == "derived", str(chips)))
+	_free_all([grouped])
+
 	# FigureStrip: not-yet-measured and unknown never show a number.
 	var strip := FigureStrip.new()
 	strip.set_figures([
