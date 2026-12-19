@@ -19,6 +19,7 @@
         "intended_use": "freestyle",
         "material": "ABS"
       },
+      "source_display": "Class-typical moulded ABS ring for a 5-inch freestyle build (arm 110 mm, the 5-inch freestyle frame). Inner wall at outer minus wall = 69 mm against a 63.5 mm 5-inch tip radius: a 5.5 mm gap, more than two tip chords, so the guard clearance check classes it geometrically as a bumper and agrees with the declared kind. That makes it a real example of the unchanged-thrust case rather than a shroud wearing a bumper label. The ring also fits: at a 110 mm arm the motors are 155.6 mm apart and two 144 mm rings clear each other. A per-motor bumper needs the longer arm; on the 96 mm cinewhoop arm the same ring can only be a duct, which is the entry below.",
       "source": "class-typical moulded ABS ring for a 5\" freestyle build (arm 110 mm, frame_5in_freestyle). Inner wall at outer − wall = 69 mm against a 63.5 mm 5\" tip radius: a 5.5 mm gap, more than two tip chords, so PropGuard.clearance_check classifies it geometrically as a bumper and agrees with the declared kind — which is what makes this entry a real representative of the unchanged-thrust branch rather than a shroud wearing a bumper label. The ring also fits: at a 110 mm arm the motors are 155.6 mm apart and two 144 mm rings clear each other. A per-motor bumper needs the longer arm; on the 96 mm cinewhoop arm the same ring can only ever be a duct, which is the entry below."
     },
     {
@@ -40,6 +41,7 @@
         "intended_use": "cinewhoop",
         "material": "ABS"
       },
+      "source_display": "The reference cinewhoop shroud: inner wall at outer minus wall = 65 mm against a 63.5 mm 5-inch tip radius = 1.5 mm gap, a fifth of a tip chord.",
       "source": "the reference cinewhoop shroud from P9's showcase test: inner wall at outer − wall = 65 mm against a 63.5 mm 5\" tip radius = 1.5 mm gap, a fifth of a tip chord (propulsion.md §9 P9 row)."
     },
     {
@@ -61,6 +63,7 @@
         "intended_use": "cinewhoop",
         "material": "TPU"
       },
+      "source_display": "Class-typical TPU 3-inch ducted whoop shroud (tip radius 38.1 mm, inner wall at 39 mm = 0.9 mm gap). The second duct case, at a smaller diameter and a tighter gap-to-chord ratio, so the tip-loss suppression is stronger than for the reference cinewhoop shroud.",
       "source": "class-typical TPU 3\" ducted whoop shroud (tip radius 38.1 mm, inner wall at 39 mm = 0.9 mm gap). The second duct case, at a smaller diameter and a tighter gap-to-chord ratio, so P10b's BEMT-closure suite has a case where the tip-loss suppression is stronger than the reference cinewhoop's."
     }
   ]

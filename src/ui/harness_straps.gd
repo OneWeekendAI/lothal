@@ -132,7 +132,7 @@ func show_build(build: Build) -> void:
 		"" if row.is_empty() else " (%d x %.1f g, %.0f x %.0f mm)" % [harness.strap_count(build),
 			float(row.get("mass_g", 0.0)), float(specs.get("width_mm", 0.0)), float(specs.get("length_mm", 0.0))],
 		harness.sundries_mass_g(build),
-		"" if row.is_empty() else "\nSource: %s" % String(row.get("source", ""))])
+		"" if row.is_empty() else "\nSource: %s" % PartFacts.shown_source(row)])
 
 
 func _on_strap_selected(index: int) -> void:

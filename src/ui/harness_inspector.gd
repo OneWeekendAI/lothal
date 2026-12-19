@@ -427,7 +427,7 @@ func show_capacitor(build: Build) -> void:
 		float(specs.get("capacitance_uf", 0.0)), float(specs.get("voltage_v", 0.0)),
 		float(specs.get("esr_ohm", 0.0)) * 1000.0, float(row.get("mass_g", 0.0)),
 		float(specs.get("diameter_mm", 0.0)), float(specs.get("height_mm", 0.0)),
-		String(row.get("source", ""))]
+		PartFacts.shown_source(row)]
 
 
 ## The plug the pack connects through. A part, not a segment: no gauge, no length, but choosable --
@@ -497,7 +497,7 @@ func show_connector(build: Build) -> void:
 		float(specs.get("contact_resistance_ohm", 0.0)) * 1000.0,
 		float(reading["sustained_a"]), float(reading["peak_a"]),
 		String((row.get("catalog", {}) as Dictionary).get("family", "")),
-		HarnessChecks.pack_connector_family(build), String(row.get("source", ""))]
+		HarnessChecks.pack_connector_family(build), PartFacts.shown_source(row)]
 
 
 ## A wire segment: what it is, what it carries, and the two boxes.

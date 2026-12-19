@@ -71,6 +71,7 @@
         "shipped_on_packs": true,
         "typical_use": "3-6S 5-inch and up"
       },
+      "source_display": "AMASS XT60, published 60 A continuous; the pair mass ~6 g is the commonly listed figure for the bare gold-plated pair. Burst 80 A is a rough figure, as with the XT30. Contact resistance is a rough, class-typical guess: sub-milliohm, and smaller than the harness resistance it sits in series with, which is why it is folded into the harness rather than modelled on its own.",
       "source": "AMASS XT60, published 60 A continuous; the pair mass ~6 g is the commonly listed figure for the bare gold-plated pair. Burst 80 A is ROUGH, as with XT30. Contact resistance is a ROUGH class-typical guess — sub-milliohm, and smaller than the harness resistance it sits in series with, which is why §3.5 folds it in rather than modelling it."
     },
     {
@@ -107,6 +108,7 @@
         "shipped_on_packs": true,
         "typical_use": "6S cinelifter and high-capacity packs"
       },
+      "source_display": "AMASS XT90, published 90 A continuous; pair mass ~20 g is the commonly listed figure. Burst 120 A is rough. 'Shipped on packs' is true: the 6S 5600mAh 95C cinelifter pack (iFlight Fullsend) terminates in XT90. Contact resistance is a rough class-typical guess.",
       "source": "AMASS XT90, published 90 A continuous; pair mass ~20 g is the commonly listed figure. Burst 120 A is ROUGH. shipped_on_packs is true: the 6S 5600mAh 95C cinelifter pack (battery_6s_5600, iFlight Fullsend) terminates in XT90. Contact resistance is a ROUGH class-typical guess."
     },
     {
@@ -197,6 +199,7 @@
         "shipped_on_packs": true,
         "typical_use": "two 12-14S packs in parallel, each with its own plug"
       },
+      "source_display": "Derived from the AS150 connector entry (AMASS AS150, 70 A continuous per the retailer listing carried there): the heavy 12S 32000 mAh pack is two Tattu Plus 16 Ah packs in parallel and each pack has its own AS150 plug, so the aircraft's current splits across two plugs. 140 A = 2 x 70 A, burst 300 A = 2 x 150 A, contact resistance 0.0001/2 ohm and pair mass 2 x 40 g. This assumes the two plugs share the current equally (an estimate: an unequal pack pair loads one plug more); a single-plug rating is the plain AS150 entry. The halved contact resistance, pair mass and the equal sharing are rough class-typical values.",
       "source": "DERIVED from connector_as150 (AMASS AS150, 70 A continuous per the retailer listing carried there): the heavy pack battery_12s_32000_heavy is TWO Tattu Plus 16 Ah packs in parallel and each pack has its own AS150 plug, so the aircraft's current splits across two plugs. 140 A = 2 x 70 A, burst 300 A = 2 x 150 A, contact resistance 0.0001/2 ohm and pair mass 2 x 40 g. ASSUMES the two plugs share the current equally (ESTIMATED: an unequal pack pair loads one plug more); a single-plug rating is the plain AS150 row. The halved contact resistance, pair mass and the equal sharing are ROUGH class-typical values."
     }
   ]

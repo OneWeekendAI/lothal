@@ -83,6 +83,7 @@
         "compass": true,
         "protocol": "UBX"
       },
+      "source_display": "Class-typical masted module: a 20-odd mm board on a short folding stalk, fitted to get the magnetometer away from the ESC's current path. Mass includes the mast and its base. The 45 mm mast height is a rough default, not a specification: folding stalks are cut to length by the builder, and the editable field beside it is the real answer.",
       "source": "class-typical masted module: a 20-odd mm board on a short folding stalk, fitted to get the magnetometer away from the ESC's current path. Mass includes the mast and its base. THE 45 mm MAST HEIGHT IS A ROUGH DEFAULT, not a specification — folding stalks are cut to length by the builder, and design §2.3 says the editable field beside it is the real answer."
     },
     {
@@ -104,6 +105,7 @@
         "compass": true,
         "protocol": "NMEA"
       },
+      "source_display": "Class-typical long-range module on a tall stalk, the heaviest GPS in the catalogue and deliberately so: 14 g at 70 mm above the top plate is the case the mast-height field exists to make visible. Mass and mast height are both rough class-typical figures, not a specific product.",
       "source": "class-typical long-range module on a tall stalk, the heaviest thing in this file and deliberately so: 14 g at 70 mm above the top plate is the case design §2.3 exists to make visible. Mass and mast height are both ROUGH class-typical figures, not a specific product."
     },
     {
