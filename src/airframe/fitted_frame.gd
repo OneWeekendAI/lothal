@@ -265,6 +265,26 @@ static func tube_arm_text(frame: Dictionary) -> String:
 	return text
 
 
+## What a tube-arm frame's arms weigh, from the frame's own arm model and nowhere else: `{count, each_g, joint_g, total_g}` with
+## `each_g` the tube and `joint_g` the hinge or clamp on each arm, `total_g` all of them; `{}` for a plate frame. The plan editor
+## draws and weighs a tube frame's arms as flat plates (on the X8 four plates of 3377 g against these 832 g), so every place that
+## would quote the arms' mass or call them the largest part of a tube frame asks HERE.
+static func tube_arm_figures(frame: Dictionary) -> Dictionary:
+	if tube_arm_text(frame) == "":
+		return {}
+	var model: Dictionary = frame["arm_model"]
+	var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+	if not bool(mat["ok"]):
+		return {}
+	var count := MotorLayout.geometry_from_specs(frame.get("specs", {})).count
+	var each_g := ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0
+	var joint_g := ArmJoint.mass_per_arm_kg(model) * 1000.0
+	var hub: Dictionary = ArmHub.mass(model, FrameMaterials.load_default())
+	return {"count": count, "each_g": each_g, "joint_g": joint_g, # Summed from the figures as printed ("122 g each", "86 g on each") so a reader can check the total by hand.
+		"total_g": float(count) * (roundf(each_g) + roundf(joint_g)),
+		"hub_g": float(hub.get("mass_g", 0.0))}
+
+
 static func is_edited(frame: Dictionary) -> bool:
 	return frame.has("drawn_edit")
 

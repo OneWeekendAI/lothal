@@ -86,7 +86,9 @@ func refresh() -> void:
 		(panels[k] as AirframePanel).user_drawn = drawn
 		if panels[k] is StructureDetails:
 			(panels[k] as StructureDetails).flown_mass_g = flown_g
-			(panels[k] as StructureDetails).tube_arm_note = "" if drawn_frame else FittedFrame.tube_arm_text(ds._catalog.get_part(String(ds.session.selection.get("frame", ""))))
+			var fitted_frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+			(panels[k] as StructureDetails).tube_arm_note = "" if drawn_frame else FittedFrame.tube_arm_text(fitted_frame)
+			(panels[k] as StructureDetails).tube_arms = {} if drawn_frame else FittedFrame.tube_arm_figures(fitted_frame)
 		elif panels[k] is FastenersDetails:
 			(panels[k] as FastenersDetails).flown_mass_g = flown_g
 		if k == "straps":

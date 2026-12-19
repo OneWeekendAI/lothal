@@ -44,6 +44,8 @@ var flown_mass_g := 0.0
 ## The fitted frame's own arm description when its arms are tubes (`FittedFrame.tube_arm_text`), "" for plate arms: the plate mass
 ## the plan weighs is then not the arms' and the row says so.
 var tube_arm_note := ""
+## `FittedFrame.tube_arm_figures` of that frame: the arms' own mass, which the "largest contributor" row quotes in place of the plan's flat plates.
+var tube_arms: Dictionary = {}
 
 
 func _init() -> void:
@@ -203,6 +205,8 @@ func row_text(key: String) -> String:
 		"heaviest":
 			if _props == null or _props.contributions.is_empty():
 				return "—"
+			if not tube_arms.is_empty():
+				return _tube_heaviest()
 			var best: Dictionary = {}
 			var best_mass := -1.0
 			for item in _props.contributions:
@@ -217,6 +221,17 @@ func row_text(key: String) -> String:
 				best_mass / _props.total_mass_kg * 100.0]
 
 	return super(key)
+
+
+## A tube frame's largest part, from its arm record (`FittedFrame.tube_arm_figures`), never the flat arm plates the plan draws
+## for it: the arms (tubes and joints) against the hub, as a share of the frame's flown mass.
+func _tube_heaviest() -> String:
+	var arms_g := float(tube_arms["total_g"])
+	var hub_g := float(tube_arms.get("hub_g", 0.0))
+	var whole := flown_mass_g if flown_mass_g > 0.0 else maxf(arms_g + hub_g, 1.0)
+	var is_hub := hub_g > arms_g
+	return "%s  (%.0f g, %.0f%%)" % ["hub" if is_hub else "%d tube arms" % int(tube_arms["count"]),
+		hub_g if is_hub else arms_g, (hub_g if is_hub else arms_g) / whole * 100.0]
 
 
 ## "4arm" is the mass model's own name for four arm plates: said as a person would, "4 arms", "bottom plate".

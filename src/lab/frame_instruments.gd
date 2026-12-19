@@ -39,7 +39,7 @@ const HEADLINES := [
 	{
 		"key": "alpha",
 		"label": "PEAK ANGULAR ACCELERATION",
-		"caption": "The four real motors' torque over this airframe's inertia.",
+		"caption": "The real motors' torque over this airframe's inertia.",
 	},
 	{
 		"key": "time_to_rate",
