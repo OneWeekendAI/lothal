@@ -106,7 +106,10 @@ static func _slice(out: Dictionary, inst_i: int, outline: PackedVector2Array, st
 		var rect := PackedVector2Array([origin + dir * lo - nrm, origin + dir * hi_over - nrm, origin + dir * hi_over + nrm, origin + dir * lo + nrm])
 		for piece in Geometry2D.intersect_polygons(outline, rect):
 			if (piece as PackedVector2Array).size() >= 3:
-				(out["slices"] as Array).append({"inst": inst_i, "station": k, "poly": piece})
+				var along := PackedFloat64Array()
+				for q in piece:
+					along.append(((q as Vector2) - origin).dot(dir))
+				(out["slices"] as Array).append({"inst": inst_i, "station": k, "poly": piece, "s": along})
 
 
 ## Parallel 45 degree lines `step` mm apart, cut to the polygon: the "not checked yet" hatch. `[a0, b0, a1, b1, ...]`.

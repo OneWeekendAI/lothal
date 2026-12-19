@@ -34,6 +34,8 @@ const MERGE_FRACTION := 0.08
 const MAX_PLACES := 3
 ## Samples along a tube arm between its rows (a tube's stress is measured at the root and joints; the map also looks between).
 const TUBE_SAMPLES := 32
+## Most places listed over all the distinct arms of a frame.
+const MAX_TOTAL := 8
 
 const KIND_GRIP := "the grip"
 const KIND_CUT := "a slot or hole"
@@ -301,6 +303,8 @@ static func of_answer(answer: Dictionary) -> Dictionary:
 		if float(a[key]) != float(b[key]):
 			return float(a[key]) > float(b[key])
 		return int(a["arm"]) < int(b["arm"]) or (int(a["arm"]) == int(b["arm"]) and int(a["index"]) < int(b["index"])))
+	if points.size() > MAX_TOTAL:
+		points.resize(MAX_TOTAL)
 	for i in points.size():
 		points[i]["n"] = i + 1
 	out["points"] = points

@@ -34,7 +34,11 @@ var _how: DocSection
 var _ctx := {}
 var _ctx_fn := Callable()
 var _arms_fn := Callable()
+var _geometry_fn := Callable()
 var _arms: Array = []
+## "Where it would break": the strength map, drawn from the same answer (one state, not two). Computed once per change.
+var map_block: StrengthMapBlock
+var _map_sig := 0
 ## True when what is shown is out of date. The block is drawn only while it can be seen, once per frame however many times the
 ## page is rendered (a tab you are not on costs nothing), and at once when something reads it (`answer`, `rendered_text`).
 var _dirty := false
@@ -73,6 +77,8 @@ func _init() -> void:
 	_twist.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_twist.visible = false
 	add_child(_twist)
+	map_block = StrengthMapBlock.new()
+	add_child(map_block)
 	_notices = VBoxContainer.new()
 	add_child(_notices)
 	_typing = Timer.new()
@@ -98,9 +104,11 @@ func _init() -> void:
 ## Gives the block the build's numbers and the arms to push on, and draws the answer. A moulded frame passes no arms.
 ## `ctx_fn` and `arms_fn` return the build's numbers and the arm models when asked (the peak-thrust sweep and measuring the arms are
 ## the costly parts, and only a visible block needs them).
-func show_for(ctx_fn: Callable, arms_fn: Callable) -> void:
+func show_for(ctx_fn: Callable, arms_fn: Callable, geometry_fn: Callable = Callable()) -> void:
 	_ctx_fn = ctx_fn
 	_arms_fn = arms_fn
+	_geometry_fn = geometry_fn
+	_map_sig = 0
 	_dirty = true
 	_queue()
 
@@ -327,6 +335,7 @@ func _draw() -> void:
 	var state := PushCases.remembered()
 	_answer = PushCases.evaluate(str(state["case"]), _ctx, _arms, state)
 	var rec: Dictionary = _answer["case"]
+	_draw_map(state)
 	for box in [_results, _notices]:
 		for c in (box as Node).get_children():
 			(box as Node).remove_child(c)
@@ -377,6 +386,16 @@ func _draw() -> void:
 		_notices.add_child(Notice.new(Notice.Severity.WARNING, str(w)))
 	_fill_how(rec)
 	changed.emit()
+
+
+## The strength map, once per change: skipped when nothing it reads has moved since it was last drawn (this runs twice per edit).
+func _draw_map(state: Dictionary) -> void:
+	var sig := hash([state, _ctx, _arms])
+	if sig == _map_sig:
+		return
+	_map_sig = sig
+	var geo: Dictionary = _geometry_fn.call() if _geometry_fn.is_valid() else {}
+	map_block.set_answer(_answer, geo.get("document", null), geo.get("specs", {}), _arms)
 
 
 static func _is_named(rows: Array) -> bool:

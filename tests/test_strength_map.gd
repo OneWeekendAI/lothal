@@ -203,6 +203,11 @@ static func _cuts() -> Array:
 	var side_grip := _hand_side(10.0, 0.0, 0.0, B)
 	out.append(_r("sideways the same slot is judged on its own second moment: (F (L - s) c / I) = %.2f MPa there against %.2f at the grip" % [side_cut, side_grip],
 		_close(float(side["stress_mpa"][2]), side_cut, 1.0e-9) and _close(float(side["stress_mpa"][0]), side_grip, 1.0e-9), "%s %s" % [side["stress_mpa"][2], side["stress_mpa"][0]]))
+	var three := arm_of([B, B, 0.005, 0.004], [B, B, B, B])
+	var tp := StrengthMap.profile(three, 10.0, PushCases.UP)
+	var three_pts := StrengthMap.weak_points(tp)
+	out.append(_r("three real places on one arm (the slot at 50 mm, the grip, the slot at 75 mm) come out highest first, 66.7, 55.6 and 41.7 MPa",
+		three_pts.size() == 3 and list_is_sound(tp, three_pts) and _close(float(three_pts[0]["stress_mpa"]), _hand_up(10.0, 0.05, 0.005), 1.0e-9) and _close(float(three_pts[1]["stress_mpa"]), 55.5556, 1.0e-5) and _close(float(three_pts[2]["stress_mpa"]), _hand_up(10.0, 0.075, 0.004), 1.0e-9), str(three_pts)))
 	var no_cut := arm_of([B, B, B, B, B])
 	out.append(_r("an arm with nothing cut never calls a place a slot", not (StrengthMap.weak_points(StrengthMap.profile(no_cut, 10.0, PushCases.UP)) as Array).any(func(w: Dictionary) -> bool: return str(w["kind"]) == StrengthMap.KIND_CUT), ""))
 	return out

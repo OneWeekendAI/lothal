@@ -745,7 +745,7 @@ func arm_count() -> int:
 ## moulded frame (it still gets the forces, and says the arm figures are not computed).
 func _update_push() -> void:
 	if _push != null:
-		_push.show_for(_push_context, _push_arms)
+		_push.show_for(_push_context, _push_arms, _push_geometry)
 
 
 ## The build's numbers for the block, worked out when it is drawn (the peak thrust is a sweep of throttles: not a refresh's cost).
@@ -760,6 +760,11 @@ func _push_arms() -> Array:
 	if _document != null and str(_frame_specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) != AirframeDocument.CONSTRUCTION_MOULDED:
 		return PushCases.plate_arms(_document, materials(), arm_set())
 	return []
+
+
+## The frame's drawing and catalogue specs, for the strength map's picture.
+func _push_geometry() -> Dictionary:
+	return {"document": _document, "specs": _frame_specs}
 
 
 func push_view() -> PushCasesView:

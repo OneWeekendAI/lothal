@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool, not a test: photographs the Arms tab's "Push the arms" block in the REAL app window (header, tabs, the lot).
 ##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_push_app.gd -- <png> <five_inch|tiny_whoop|tube> <case id> [WxH] [scroll]
-## `scroll` (any value) scrolls the page to its end after the first look. Needs a real window, never --headless.
+## `scroll` scrolls the page after the first look: a number is pixels from the top (saved as <png>_end.png), anything else the end. Needs a real window, never --headless.
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -43,10 +43,13 @@ func _init() -> void:
 	for i in 20:
 		await process_frame
 	var arms := ds.part_sheet.tab("arms")
+	var scale_mode: String = args[5] if args.size() > 5 else ""
 	for k in arms.panels:
 		if arms.panels[k] is ArmsDetails:
 			var view: PushCasesView = (arms.panels[k] as ArmsDetails).push_view()
 			view.select_case(case_id)
+			if scale_mode != "":
+				view.map_block.set_scale_mode(scale_mode)
 			print("column=", (arms.panels[k] as ArmsDetails).push_column(), " two=", (arms.panels[k] as ArmsDetails).is_two_column())
 	for i in 30:
 		await process_frame
@@ -54,7 +57,7 @@ func _init() -> void:
 	print("saved ", out)
 	if args.size() > 4:
 		for k in arms.panels:
-			(arms.panels[k]._scroll as ScrollContainer).scroll_vertical = 100000
+			(arms.panels[k]._scroll as ScrollContainer).scroll_vertical = int(args[4]) if String(args[4]).is_valid_int() else 100000
 		for i in 10:
 			await process_frame
 		root.get_texture().get_image().save_png(out.get_basename() + "_end.png")

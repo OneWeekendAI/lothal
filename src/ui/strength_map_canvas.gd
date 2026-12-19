@@ -1,0 +1,365 @@
+class_name StrengthMapCanvas
+extends Control
+## The strength map drawn (frame work item 4): the frame from above, every plate in its real outline with its slots and holes, each
+## arm coloured along its length by how hard it works, the places that would break first marked with numbered pins.
+##
+## It draws from results stored once per change (`set_data`): the map (`StrengthMap.of_answer`) and the shapes
+## (`StrengthMapShapes.build`). Nothing is worked out in `_draw` beyond turning stored numbers into colours.
+##
+## Never colour alone. A plate or part of an arm that is not checked is a flat grey with a hatch (the legend says "not checked yet")
+## and is never given a colour of the ramp; a place over the limit gets a pale outline as well as its own colour; the place that
+## breaks first has a numbered pin, and the pins are the rows of the list beside it.
+##
+## The ramp runs from blue through teal and green to yellow and gets lighter at every step, so it reads in greyscale and for the
+## common colour-blindnesses; every stop is at least 3:1 against the panel it sits on (the tests measure both).
+
+signal spot_hovered(spot: Dictionary)
+signal spot_clicked(spot: Dictionary)
+signal pin_clicked(n: int)
+
+const STOPS := [Color("3f7fd6"), Color("3bb3c4"), Color("a5d36a"), Color("ffe14d")]
+## Over the limit: a colour no stop has, and always outlined.
+const OVER := Color("ff4fa8")
+const OVER_OUTLINE := Color(1.0, 1.0, 1.0, 0.95)
+const UNCHECKED_FILL := Color(0.30, 0.32, 0.37)
+const UNCHECKED_HATCH := Color(0.62, 0.65, 0.71, 0.75)
+const PLATE_EDGE := Color(0.80, 0.83, 0.90, 0.85)
+const PIN_RADIUS := 9.0
+const MARGIN := 14.0
+const PIN_HIT := 13.0
+
+var map := {}
+var shapes := {}
+var scale_mode := StrengthMap.COMPARE_PLACES
+## The listed place the page has chosen (a row or a pin), 0 for none; and the one the pointer is over.
+var picked := 0
+var hovered := 0
+## Per distinct arm, the value of each station on the chosen scale (cached by `set_data`).
+var _values: Array = []
+var _k := 1.0
+var _origin := Vector2.ZERO
+var _last_spot := {}
+## Where each listed place's pin stands (pixels) and the point on the arm it stands for. A pin that would sit on another is moved
+## sideways, with a line back to its place.
+var _pins := {}
+var _anchors := {}
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(240, 290)
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_NONE
+
+
+## The colour of a value on the ramp (0 to 1). Values past 1 are `OVER`'s business, not the ramp's.
+static func ramp(v: float) -> Color:
+	var t := clampf(v, 0.0, 1.0) * float(STOPS.size() - 1)
+	var i := mini(int(t), STOPS.size() - 2)
+	return (STOPS[i] as Color).lerp(STOPS[i + 1], t - float(i))
+
+
+## Relative luminance (WCAG) of a colour.
+static func luminance(c: Color) -> float:
+	var lin := func(x: float) -> float: return x / 12.92 if x <= 0.03928 else pow((x + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
+static func contrast(a: Color, b: Color) -> float:
+	var la := luminance(a)
+	var lb := luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+func set_data(p_map: Dictionary, p_shapes: Dictionary, p_scale: String) -> void:
+	map = p_map
+	shapes = p_shapes
+	scale_mode = p_scale
+	_refresh_values()
+	_fit()
+	queue_redraw()
+
+
+func use_scale(p_scale: String) -> void:
+	scale_mode = p_scale
+	_refresh_values()
+	queue_redraw()
+
+
+func set_picked(n: int) -> void:
+	if n != picked:
+		picked = n
+		queue_redraw()
+
+
+func set_hovered(n: int) -> void:
+	if n != hovered:
+		hovered = n
+		queue_redraw()
+
+
+func _refresh_values() -> void:
+	_values.clear()
+	if not bool(map.get("known", false)):
+		return
+	for a in map["arms"]:
+		var prof: Dictionary = a["profile"]
+		var vals := PackedFloat64Array()
+		if bool(prof["known"]):
+			for i in (prof["stress_mpa"] as PackedFloat64Array).size():
+				vals.append(StrengthMap.value_at(prof, i, scale_mode, float(map["frame_peak_mpa"])))
+		_values.append(vals)
+
+
+func _fit() -> void:
+	_pins.clear()
+	_anchors.clear()
+	if shapes.is_empty():
+		return
+	var b: Rect2 = shapes["bounds"]
+	var avail := size - Vector2(MARGIN, MARGIN) * 2.0
+	if b.size.x <= 0.0 or b.size.y <= 0.0 or avail.x <= 0.0 or avail.y <= 0.0:
+		_k = 1.0
+		return
+	_k = minf(avail.x / b.size.x, avail.y / b.size.y)
+	_origin = size * 0.5 - (b.position + b.size * 0.5) * _k
+	_layout_pins()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_fit()
+		queue_redraw()
+	elif what == NOTIFICATION_MOUSE_EXIT and not _last_spot.is_empty():
+		_last_spot = {}
+		spot_hovered.emit({})
+
+
+func to_px(p: Vector2) -> Vector2:
+	return _origin + p * _k
+
+
+func to_mm(p: Vector2) -> Vector2:
+	return (p - _origin) / _k
+
+
+## The value of an arm's profile at `s_mm` from its grip, interpolated between stations (held at the last place past it).
+func value_at_s(arm: int, s_mm: float) -> float:
+	if arm >= _values.size():
+		return 0.0
+	var vals: PackedFloat64Array = _values[arm]
+	var st: PackedFloat64Array = map["arms"][arm]["profile"]["s_mm"]
+	if vals.is_empty():
+		return 0.0
+	if s_mm <= st[0]:
+		return vals[0]
+	for i in range(st.size() - 1):
+		if s_mm <= st[i + 1]:
+			var span := st[i + 1] - st[i]
+			return lerpf(vals[i], vals[i + 1], (s_mm - st[i]) / span) if span > 0.0 else vals[i + 1]
+	return vals[vals.size() - 1]
+
+
+## The colour a value gets on the current scale: the ramp, or `OVER` past the limit.
+func colour_of(v: float) -> Color:
+	if is_nan(v):
+		return UNCHECKED_FILL
+	if scale_mode == StrengthMap.COMPARE_LIMIT and v > 1.0:
+		return OVER
+	return ramp(v)
+
+
+## Where the pin of listed place `n` stands, in pixels, or (-1e9, -1e9).
+func pin_px(n: int) -> Vector2:
+	return _pins.get(n, Vector2(-1.0e9, -1.0e9))
+
+
+func _pin_mm(n: int) -> Vector2:
+	for pt in map.get("points", []):
+		if int(pt["n"]) == n:
+			for inst in shapes.get("insts", []):
+				if int(inst["arm"]) == int(pt["arm"]):
+					return StrengthMapShapes.point_on(inst, float(pt["s_mm"]))
+	return Vector2(-1.0e9, -1.0e9)
+
+
+## Pins in number order, each on its place or, when that is taken, moved sideways to the nearest free spot.
+func _layout_pins() -> void:
+	_pins.clear()
+	_anchors.clear()
+	if not bool(map.get("known", false)) or shapes.is_empty():
+		return
+	var gap := PIN_RADIUS * 2.0 + 4.0
+	for pt in map["points"]:
+		var n := int(pt["n"])
+		var mm := _pin_mm(n)
+		if mm.x < -1.0e8:
+			continue
+		var anchor := to_px(mm)
+		var inst := _inst_of(int(pt["arm"]))
+		var across := Vector2(-(inst["dir"] as Vector2).y, (inst["dir"] as Vector2).x) if not inst.is_empty() else Vector2.UP
+		var placed := anchor
+		var tries := [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]
+		for t in tries:
+			var cand: Vector2 = anchor + across * gap * float(t)
+			var free := true
+			for other in _pins.values():
+				free = free and (other as Vector2).distance_to(cand) >= gap - 0.5
+			if free:
+				placed = cand
+				break
+		_pins[n] = placed
+		_anchors[n] = anchor
+
+
+## The listed place whose pin is under a pixel, 0 for none.
+func pin_at(px: Vector2) -> int:
+	for pt in map.get("points", []):
+		var p := pin_px(int(pt["n"]))
+		if p.x > -1.0e8 and p.distance_to(px) <= PIN_HIT:
+			return int(pt["n"])
+	return 0
+
+
+## The place of an arm under a pixel: `{arm, station, s_mm, inst}` or `{}` (a plate that is not checked, or the background).
+func spot_at(px: Vector2) -> Dictionary:
+	if not bool(map.get("known", false)):
+		return {}
+	var mm := to_mm(px)
+	for sl in shapes.get("slices", []):
+		if Geometry2D.is_point_in_polygon(mm, sl["poly"]):
+			var inst: Dictionary = shapes["insts"][int(sl["inst"])]
+			var s := (mm - (inst["origin"] as Vector2)).dot(inst["dir"])
+			var prof: Dictionary = map["arms"][int(inst["arm"])]["profile"]
+			return {"arm": int(inst["arm"]), "station": int(sl["station"]), "s_mm": clampf(s, 0.0, float(prof["free_mm"])), "inst": int(sl["inst"])}
+	return {}
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var px: Vector2 = (event as InputEventMouseMotion).position
+		var pin := pin_at(px)
+		var spot := spot_at(px) if pin == 0 else {}
+		if pin != 0:
+			var pt := _point(pin)
+			spot = {"arm": int(pt["arm"]), "station": int(pt["index"]), "s_mm": float(pt["s_mm"]), "inst": -1, "n": pin}
+		if spot != _last_spot:
+			_last_spot = spot
+			spot_hovered.emit(spot)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not spot.is_empty() else Control.CURSOR_ARROW
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var px2: Vector2 = (event as InputEventMouseButton).position
+		var pin2 := pin_at(px2)
+		if pin2 != 0:
+			pin_clicked.emit(pin2)
+		else:
+			spot_clicked.emit(spot_at(px2))
+
+
+func _point(n: int) -> Dictionary:
+	for pt in map.get("points", []):
+		if int(pt["n"]) == n:
+			return pt
+	return {}
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), LothalTheme.SURFACE_BASE)
+	if shapes.is_empty():
+		return
+	# Everything first as "not checked yet": plates in flat grey with their hatch.
+	for pl in shapes["plates"]:
+		var px := _px_poly(pl["outline"])
+		draw_colored_polygon(px, UNCHECKED_FILL)
+	var hatch: PackedVector2Array = shapes["hatch"]
+	var seg := PackedVector2Array()
+	for p in hatch:
+		seg.append(to_px(p))
+	if seg.size() >= 2:
+		draw_multiline(seg, UNCHECKED_HATCH, 1.0)
+	# Then the checked free length of each arm, in colour.
+	if bool(map.get("known", false)):
+		for sl in shapes["slices"]:
+			_draw_slice(sl)
+	for pl in shapes["plates"]:
+		for hole in pl["holes"]:
+			var hp := _px_poly(hole)
+			if hp.size() >= 3:
+				draw_colored_polygon(hp, LothalTheme.SURFACE_BASE)
+				draw_polyline(_closed(hp), PLATE_EDGE, 1.0)
+		draw_polyline(_closed(_px_poly(pl["outline"])), PLATE_EDGE, 1.0)
+	if bool(map.get("known", false)):
+		_draw_marks()
+
+
+func _draw_slice(sl: Dictionary) -> void:
+	var inst: Dictionary = shapes["insts"][int(sl["inst"])]
+	var arm := int(inst["arm"])
+	var poly: PackedVector2Array = sl["poly"]
+	var s_list: PackedFloat64Array = sl["s"]
+	var cols := PackedColorArray()
+	var over := false
+	for i in poly.size():
+		var v := value_at_s(arm, s_list[i])
+		over = over or (scale_mode == StrengthMap.COMPARE_LIMIT and v > 1.0)
+		cols.append(colour_of(v))
+	var px := _px_poly(poly)
+	draw_polygon(px, cols)
+	if over:
+		draw_polyline(_closed(px), OVER_OUTLINE, 1.5)
+
+
+func _draw_marks() -> void:
+	var font := ThemeDB.fallback_font
+	var order: Array = []
+	for pt in map["points"]:
+		order.append(int(pt["n"]))
+	order.reverse()
+	for n in order:
+		var p := pin_px(n)
+		if p.x < -1.0e8:
+			continue
+		var from: Vector2 = _anchors[n]
+		if from.distance_to(p) > 1.0:
+			draw_line(from, p, Color(1, 1, 1, 0.9), 1.5)
+			draw_circle(from, 2.5, Color.WHITE)
+		var on: bool = n == picked or n == hovered
+		if on:
+			var pt := _point(n)
+			var inst := _inst_of(int(pt["arm"]))
+			if not inst.is_empty():
+				var across := Vector2(-(inst["dir"] as Vector2).y, (inst["dir"] as Vector2).x)
+				var half := _arm_half_px(inst)
+				draw_line(p - across * half, p + across * half, Color.WHITE, 2.0)
+		var r := PIN_RADIUS + (3.0 if on else 0.0) + (1.0 if n == 1 else 0.0)
+		draw_circle(p, r + 2.0, Color(1, 1, 1, 0.95))
+		draw_circle(p, r, Color(0.06, 0.07, 0.10))
+		var label := str(n)
+		var fs := 12 if n < 10 else 10
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(font, p + Vector2(-w * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+func _inst_of(arm: int) -> Dictionary:
+	for inst in shapes.get("insts", []):
+		if int(inst["arm"]) == arm:
+			return inst
+	return {}
+
+
+func _arm_half_px(_inst: Dictionary) -> float:
+	return 14.0
+
+
+func _px_poly(poly: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in poly:
+		out.append(to_px(p))
+	return out
+
+
+static func _closed(poly: PackedVector2Array) -> PackedVector2Array:
+	var out := poly.duplicate()
+	if poly.size() > 0:
+		out.append(poly[0])
+	return out
