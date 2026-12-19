@@ -1709,6 +1709,10 @@ func open_open_dialog() -> void:
 	file_bar.open_open(recent_designs(), ProjectRows.list(null), _current_project_path())
 
 
+## Set by the shell: keeps the open build as its own project before a saved design replaces it. Returns {ok, reason}.
+var keep_before_open: Callable
+
+
 ## The path of the drone open in the shell ("" when the shell has none to name); the shell sets `current_project`.
 var current_project: Callable
 
@@ -1749,6 +1753,15 @@ func open_design(file_name: String) -> Dictionary:
 		file_bar.show_reason(String(r["reason"]))
 		file_bar.show_status("")
 		return r
+	# The shell keeps the build being replaced as its own project first; a copy that cannot be written stops the open.
+	if keep_before_open.is_valid():
+		var kept: Dictionary = keep_before_open.call()
+		if not bool(kept.get("ok", true)):
+			if not file_bar.dialog_open():
+				open_open_dialog()
+			file_bar.show_reason(String(kept.get("reason", "Could not keep your current build.")))
+			file_bar.show_status("")
+			return {"ok": false, "reason": String(kept.get("reason", ""))}
 	session.changed.disconnect(_sync)
 	session = r["session"]
 	session.changed.connect(_sync)
