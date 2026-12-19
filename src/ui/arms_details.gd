@@ -246,7 +246,9 @@ func _rebuild_facts() -> void:
 	for c in _notes_box.get_children():
 		_notes_box.remove_child(c)
 		c.queue_free()
-	if not _notes.is_empty():
+	# A tube frame hides the plate rows, and their footnotes (arm width assumed, 0/90 layup cut from the sheet, slots) say
+	# nothing true of a tube: no row on the page carries their markers, so none are shown.
+	if not _notes.is_empty() and not tube_shown():
 		var doc := DocSection.new("Notes")
 		for line in FactTable.footnote_paragraphs(_notes):
 			doc.add_paragraph(line)

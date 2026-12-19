@@ -86,6 +86,11 @@ func refresh() -> void:
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})
 		else:
 			var tube := "" if drawn else _tube_arm_text()
+			if panels[k] is LayoutDetails:
+				# A coaxial frame has a motor above and below each arm tip: the document draws the tips, the frame says how many
+				# motors stand on each. A drawn frame is its own count of motors.
+				var specs: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", ""))).get("specs", {})
+				(panels[k] as LayoutDetails).motors_per_arm = 1 if drawn else maxi(int(specs.get("motors_per_arm", 1)), 1)
 			if panels[k] is StructureDetails:
 				(panels[k] as StructureDetails).tube_arm = tube
 			elif panels[k] is FastenersDetails:

@@ -68,7 +68,13 @@ func fact(key: String) -> Dictionary:
 	if key == "published_mass" and out["tag"] != SourceTag.ABSENT and out["value"] != "—":
 		if _catalog == null:
 			_catalog = PartsCatalog.load_default()
-		out["tag"] = SourceTag.truth(SourceTag.SOURCED, _catalog.get_part(_document.id) if _document != null else {})
+		var record: Dictionary = _catalog.get_part(_document.id) if _document != null else {}
+		out["tag"] = SourceTag.truth(SourceTag.SOURCED, record)
+		# "Published by the vendor" is only true of a figure a vendor published. A record whose own source says estimate or
+		# class-typical (the 9700 g X8) is called that here, as its part card calls it, and wears the estimate tag.
+		if not record.is_empty() and PartFacts.part_confidence(record) != "published":
+			out["label"] = "Catalogue figure (not a vendor's)"
+			out["tag"] = SourceTag.ESTIMATE
 	return out
 
 
@@ -193,10 +199,24 @@ func row_text(key: String) -> String:
 			if best.is_empty() or _props.total_mass_kg <= 0.0:
 				return "—"
 			return "%s  (%.0f g, %.0f%%)" % [
-				str(best.get("label", "?")), best_mass * 1000.0,
+				_contributor_name(str(best.get("label", "?"))), best_mass * 1000.0,
 				best_mass / _props.total_mass_kg * 100.0]
 
 	return super(key)
+
+
+## "4arm" is the mass model's own name for four arm plates: said as a person would, "4 arms", "bottom plate".
+static func _contributor_name(label: String) -> String:
+	var digits := 0
+	while digits < label.length() and label[digits] >= "0" and label[digits] <= "9":
+		digits += 1
+	if digits == 0 or digits == label.length():
+		return label
+	var count := int(label.substr(0, digits))
+	var role := label.substr(digits)
+	if role == "bottom" or role == "top":
+		role += " plate"
+	return "%d %s%s" % [count, role, "s" if count > 1 else ""]
 
 
 ## Every distinct plate thickness in the document, arms or not, in ascending order. Distinct rather
