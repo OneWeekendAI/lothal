@@ -49,12 +49,17 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	if str(specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) == AirframeDocument.CONSTRUCTION_MOULDED:
 		out["reason"] = WHY_MOULDED
 		return out
-	if not specs.has("arm_thickness_mm"):
-		out["reason"] = WHY_NO_THICKNESS
-		return out
-	if not specs.has("arm_width_mm"):
-		out["reason"] = WHY_NO_WIDTH
-		return out
+	# A frame that ships a drawing (or carries an edited one) is measured off that drawing, whose arm has its own thickness and
+	# width at every section; the published `arm_thickness_mm` / `arm_width_mm` are the generated plate's inputs and only that
+	# path needs them. So the sim and the Arms tab, which read the same drawn arm, give one answer instead of a number and a refusal.
+	var drawn_arm: bool = specs.has("arm_profile") or FittedFrame.has_drawing(frame)
+	if not drawn_arm:
+		if not specs.has("arm_thickness_mm"):
+			out["reason"] = WHY_NO_THICKNESS
+			return out
+		if not specs.has("arm_width_mm"):
+			out["reason"] = WHY_NO_WIDTH
+			return out
 	if arm_m <= 0.0:
 		out["reason"] = WHY_NO_ARM
 		return out
