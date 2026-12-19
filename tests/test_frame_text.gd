@@ -49,6 +49,21 @@ static func _tube() -> Array:
 	var all_text := "|".join(texts_of(tab))
 	out.append(TestResult.new("tube frame Sheet: web addresses are listed under Sources, in a column that scrolls",
 		all_text.contains("Sources") and all_text.contains("freeflysystems.com/alta-x/specs") and tab.find_child("FactsRightScroll", true, false) != null, all_text.substr(all_text.length() - 120)))
+	# The long source text opens on request: three sentences first, Show all for the rest, and the scrollbar has its own strip.
+	var show_all := false
+	for b in tab.find_children("*", "Button", true, false):
+		if (b as Button).text == "Show all":
+			show_all = true
+	var doc_node := tab.find_child("FactsRightMargin", true, false)
+	var doc_labels: Array = doc_node.find_children("*", "Label", true, false) if doc_node != null else []
+	var lead_text := ""
+	for l in doc_labels:
+		if (l as Label).text.length() > 60:
+			lead_text = (l as Label).text
+			break
+	out.append(TestResult.new("tube frame Sheet: 'Where this comes from' shows a short lead with Show all, the Sources list visible, scrollbar clear of the text",
+		show_all and doc_node != null and lead_text.length() > 0 and lead_text.length() < 700 and "|".join(texts_of(tab)).contains("Sources")
+		and (doc_node as MarginContainer).get_theme_constant("margin_right") >= PartSheetTabs.FACTS_SCROLLBAR_W, "lead %d chars, show_all %s" % [lead_text.length(), show_all]))
 	tab.free()
 	var num := PartSheetTabs.build("frame", "numbers", ds, null)
 	var num_text := "|".join(texts_of(num))

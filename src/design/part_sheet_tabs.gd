@@ -109,7 +109,8 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 
 
 ## The window the Sheet's "Where this comes from" column scrolls in.
-const FACTS_RIGHT_W := 520
+const FACTS_SCROLLBAR_W := 8
+const FACTS_RIGHT_W := 520 + FACTS_SCROLLBAR_W + 12 + FACTS_SCROLLBAR_W
 const FACTS_RIGHT_H := 560
 
 ## A web address written without its scheme: "geprc.com/product/x/", "iflight-rc.eu/en/products/y".
@@ -189,22 +190,29 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			if clean != "":
 				sentences.append(clean if clean.ends_with(".") else clean + ".")
 		if not sentences.is_empty():
-			doc.add_paragraph(" ".join(sentences))
+			# The first three sentences say what the part is and which numbers are estimates; the rest opens on request.
+			doc.add_prose(" ".join(sentences), 3)
 		doc.add_sources(links)
 		var right := VBoxContainer.new()
 		right.name = "FactsRight"
 		var right_gap := Control.new()
 		right_gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_4)
 		right.add_child(right_gap)
-		right.add_child(doc)
-		# A long source text must not push its Sources list off the page: the column scrolls inside its own window.
+		# The scrollbar (opened text only) sits in its own strip to the right of the text, never over it.
+		var text_margin := MarginContainer.new()
+		text_margin.name = "FactsRightMargin"
+		text_margin.add_theme_constant_override("margin_right", FACTS_SCROLLBAR_W + LothalTheme.SPACE_3)
+		text_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_margin.add_child(doc)
+		right.add_child(text_margin)
+		# An opened text must not push its Sources list off the page: the column scrolls inside its own window.
 		var right_scroll := ScrollContainer.new()
 		right_scroll.name = "FactsRightScroll"
 		right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		right_scroll.custom_minimum_size = Vector2(FACTS_RIGHT_W, FACTS_RIGHT_H)
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right_scroll.add_child(right)
-		right_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(8.0, 0.0)
+		right_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(float(FACTS_SCROLLBAR_W), 0.0)
 		flow.add_child(right_scroll)
 	return flow
 

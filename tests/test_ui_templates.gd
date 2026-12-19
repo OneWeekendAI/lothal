@@ -15,6 +15,24 @@ static func _free_all(nodes: Array) -> void:
 static func run() -> Array:
 	var out: Array = []
 
+	# DocSection.add_prose: a long text is its first three sentences, the rest behind Show all / Show less; Sources stay up.
+	var prose := DocSection.new("Where")
+	prose.add_prose("One is here. Two is here. Three is here. Four is hidden. Five is hidden. A 6.0 kg mass stays in one piece.", 3)
+	prose.add_sources(["example.com/spec"])
+	var toggle := prose.find_children("*", "Button", true, false)[0] as Button
+	var closed_ok := not prose.prose_open() and toggle.text == "Show all" and prose.paragraphs[0].text.ends_with("Three is here.") \
+		and not prose.paragraphs[0].text.contains("Four") and prose.paragraphs[1].visible and prose.paragraphs[1].text == "Sources"
+	toggle.pressed.emit()
+	var open_ok := prose.prose_open() and toggle.text == "Show less"
+	toggle.pressed.emit()
+	out.append(TestResult.new("doc section prose: three sentences, Show all opens the rest, Show less closes it, Sources always visible",
+		closed_ok and open_ok and not prose.prose_open() and toggle.text == "Show all", "closed %s open %s" % [closed_ok, open_ok]))
+	var short := DocSection.new("Where")
+	short.add_prose("Only one. And two.", 3)
+	out.append(TestResult.new("doc section prose: a short text has no Show all button", short.find_children("*", "Button", true, false).is_empty(), ""))
+	prose.free()
+	short.free()
+
 	# SourceTag: every old word lands in exactly the five; an unknown word is refused (not silently shown).
 	var legacy_ok := true
 	for k in SourceTag.LEGACY:
