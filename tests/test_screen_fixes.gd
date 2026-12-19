@@ -9,6 +9,7 @@ static func run() -> Array:
 	out.append_array(_x8_arms(catalog))
 	out.append_array(_lengths(catalog))
 	out.append_array(_arm_size(catalog))
+	out.append_array(_typing(catalog))
 	return out
 
 
@@ -66,4 +67,25 @@ static func _arm_size(catalog: PartsCatalog) -> Array:
 		var card := str(PartFacts.arm_rows(frame))
 		out.append(TestResult.new("%s: the part card calls the catalogue's arm size the catalogue's" % cls,
 			card.contains("catalogue"), card))
+	return out
+
+
+## Typing in the frame's Name field one letter at a time (insert at the caret, then text_changed, as a key does) keeps
+## the letters in order: each keystroke's refresh used to rewrite the field and send the caret back to the start ("abc" -> "cba").
+static func _typing(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var wb := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
+	var field := wb.controls.get("_fields")["name"] as LineEdit
+	field.text = ""
+	field.caret_column = 0
+	for letter in ["a", "b", "c", " ", "f"]:
+		field.insert_text_at_caret(letter)
+		# A key press does both; outside the tree the engine does not announce the insert, so the announcement is made here.
+		field.text_changed.emit(field.text)
+	out.append(TestResult.new("the frame Name field keeps typed letters in order (%s)" % field.text,
+		field.text == "abc f" and wb.editor.document.name == "abc f", "%s same %s ctrl %s" % [wb.editor.document.name, wb.controls.document == wb.editor.document, wb.controls.document.name]))
+	ds.free()
 	return out
