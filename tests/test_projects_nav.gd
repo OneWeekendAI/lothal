@@ -43,6 +43,24 @@ static func run() -> Array:
 	results.append(TestResult.new("the drone was saved first", FileAccess.file_exists(path), path))
 	_rm(path)
 	shell.free()
+
+	# Esc at the top of the drone view must never leave an empty window (screen test P1).
+	shell = DesignApp.new()
+	shell.new_project()
+	shell.class_picker.show_class("five_inch")
+	shell.class_picker.choose()
+	path = shell.container.path
+	ds = shell.design_space
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ds._unhandled_key_input(esc)
+	results.append(TestResult.new("Esc at the top of the drone view leaves the drone view up (no blank window)",
+		shell.design_space == ds and ds.visible and not shell.projects_screen.visible, ""))
+	ds._unhandled_key_input(esc)
+	results.append(TestResult.new("a second Esc still leaves it up", shell.design_space == ds and ds.visible, ""))
+	_rm(path)
+	shell.free()
 	return results
 
 

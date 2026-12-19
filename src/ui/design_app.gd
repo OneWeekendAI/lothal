@@ -589,7 +589,9 @@ func show_design_space() -> DesignSpace:
 			design_space.design_source = "saved project"
 			design_space.refresh_identity()
 			break
-	design_space.dismissed.connect(_close_design_space)
+	# Esc at the top of the Design Space (nothing selected, no dialog) is deliberately NOT wired to close it: closing
+	# left an empty grey window with nothing to click back to. The drone view is the top; Projects is its own button.
+	# (`dismissed` is still emitted, and has no listener here.)
 	design_space.back_requested.connect(back_to_class_picker)
 	design_space.projects_requested.connect(func() -> void: _on_project_action("projects"))
 	design_space.fly_requested.connect(_on_fly_requested)
