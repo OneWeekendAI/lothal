@@ -20,6 +20,9 @@ const INLINE_NOTE_MAX := 16
 
 ## The footnote book, shared by every table on a page so the numbers run on. Plain strings, de-duplicated.
 var notes: Array
+## A value longer than this takes the wide form; a table that expects a longer plain value (a range, "840.5 to 882") sets a
+## wider value column and raises this to match, so its range rows line up with the rest.
+var value_fits_chars := VALUE_FITS_CHARS
 var _facts: Array = []
 var _label_w := LABEL_W
 var _value_w := VALUE_W
@@ -49,7 +52,9 @@ func clear() -> void:
 
 
 ## Adds one fact. `tag` is any word SourceTag.normalize knows. Returns the value Label (a test and render seam).
-func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false) -> Label:
+## `inline_override` is a short word set beside the tag even when the row also carries a footnote (a figure measured on a
+## different product wears "other product" beside its tag, and the footnote names the product).
+func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false, inline_override := "") -> Label:
 	if tag == SourceTag.ABSENT:
 		return _add_absent(label, value, note)
 	last_unit_label = null
@@ -61,10 +66,12 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		shown_tag = SourceTag.NOT_SOURCED
 	if untagged and value == "—" and note == "" and label.strip_edges().to_lower() in SourceTag.LIVE_READINGS:
 		note = SourceTag.AFTER_A_RUN
-	wide = (wide or value.length() > VALUE_FITS_CHARS) and value != "—"
+	wide = (wide or value.length() > value_fits_chars) and value != "—"
 	var marker := ""
 	var inline_note := ""
-	if note != "" and note.length() <= INLINE_NOTE_MAX:
+	if inline_override != "":
+		inline_note = inline_override
+	if note != "" and inline_override == "" and note.length() <= INLINE_NOTE_MAX:
 		inline_note = note
 	elif note != "":
 		var at := notes.find(note)

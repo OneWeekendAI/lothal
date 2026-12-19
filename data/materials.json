@@ -1,5 +1,5 @@
 {
-  "_schema": "The material constants every airframe number multiplies by (airframe.md §6.1). Same two-tier shape as data/parts/*.json and for the same reason: `specs` is physics-bearing — density_kg_m3, youngs_modulus_gpa and strength_mpa are read by the mass, stiffness, resonance and stress maths, and nothing goes in `specs` that the physics does not read. `catalog` is browsing metadata: factual, checkable properties needed to navigate the list (the form the material comes in, where on an aircraft it is used, the honesty tier its modulus is quoted at). Colour, price and vendor links are banned by name from both blocks, exactly as in the parts files; `source` names a datasheet or a published measurement, never a shop. Units are spelled into the field names because a silent unit is how a frame ends up a thousand times too stiff. `youngs_modulus_45_gpa` exists only for materials that HAVE a weave direction: a 3K twill plate is stiff along 0/90 and roughly 30% less stiff at 45°, so an arm cut diagonally across the sheet is a different arm from one cut along it. Where that field is present the modulus is direction-dependent and `modulus_tier` says `characteristic` — airframe.md §8 puts E(θ) anisotropy in the characteristic tier, meaning it may rank two layups and may never put an error bar on the difference. Where it is absent the material is isotropic (or, for a quasi-isotropic layup, engineered to be) and the single modulus is engineering-grade. Strength figures are quoted for the loading the airframe maths actually applies — tensile for plate and fasteners — and are omitted rather than guessed where a material has no meaningful structural strength (TPU 95A is a spring and a bumper, never a load path). `strength_tier` is the honesty tier of `strength_mpa`, separate from the modulus's, and present only where a strength is: `characteristic` for the carbon plates, whose figures are a generic '~600 MPa'-class number for a layup family (tensile, not flexural, with no 45° value and no source for the quasi-isotropic figure at all) and so may RANK arms cut from the same sheet and never size one; `engineering` for the alloys and PA12, whose figures are datasheet values for a named grade. Read by ArmStrength (airframe gaps G4), which prints it beside every strength rating. Fastener mass is NEVER tabulated here or anywhere: it is derived from geometry times the density in this file (§5.1, HardwareMass). TUBE ROWS (catalog.form \"tube\", tube-arm spec section 2): a tube row is refused unless it carries `source_url` (an https page the value was read from, kept OUT of `source`, which stays prose) and `catalog.tier` of `published` (a vendor datasheet for that product) or `estimated` (a handbook value for the alloy or layup). No source, no row: unsourced tube data is never invented, averaged or borrowed from a sheet row. A builder's own material is not a row; it is a custom material stored with the arm and labelled yours.",
+  "_schema": "The material constants every airframe number multiplies by (airframe.md §6.1). Same two-tier shape as data/parts/*.json and for the same reason: `specs` is physics-bearing — density_kg_m3, youngs_modulus_gpa and strength_mpa are read by the mass, stiffness, resonance and stress maths, and nothing goes in `specs` that the physics does not read. `catalog` is browsing metadata: factual, checkable properties needed to navigate the list (the form the material comes in, where on an aircraft it is used, the honesty tier its modulus is quoted at). Colour, price and vendor links are banned by name from both blocks, exactly as in the parts files; `source` names a datasheet or a published measurement, never a shop. Units are spelled into the field names because a silent unit is how a frame ends up a thousand times too stiff. `youngs_modulus_45_gpa` exists only for materials that HAVE a weave direction: a 3K twill plate is stiff along 0/90 and roughly 30% less stiff at 45°, so an arm cut diagonally across the sheet is a different arm from one cut along it. Where that field is present the modulus is direction-dependent and `modulus_tier` says `characteristic` — airframe.md §8 puts E(θ) anisotropy in the characteristic tier, meaning it may rank two layups and may never put an error bar on the difference. Where it is absent the material is isotropic (or, for a quasi-isotropic layup, engineered to be) and the single modulus is engineering-grade. Strength figures are quoted for the loading the airframe maths actually applies — tensile for plate and fasteners — and are omitted rather than guessed where a material has no meaningful structural strength (TPU 95A is a spring and a bumper, never a load path). `strength_tier` is the honesty tier of `strength_mpa`, separate from the modulus's, and present only where a strength is: `characteristic` for the carbon plates, whose figures are a generic '~600 MPa'-class number for a layup family (tensile, not flexural, with no 45° value and no source for the quasi-isotropic figure at all) and so may RANK arms cut from the same sheet and never size one; `engineering` for the alloys and PA12, whose figures are datasheet values for a named grade. Read by ArmStrength (airframe gaps G4), which prints it beside every strength rating. Fastener mass is NEVER tabulated here or anywhere: it is derived from geometry times the density in this file (§5.1, HardwareMass). TUBE ROWS (catalog.form \"tube\", tube-arm spec section 2): a tube row is refused unless it carries `source_url` (an https page the value was read from, kept OUT of `source`, which stays prose) and `catalog.tier` of `published` (a vendor datasheet for that product) or `estimated` (a handbook value for the alloy or layup). No source, no row: unsourced tube data is never invented, averaged or borrowed from a sheet row. A builder's own material is not a row; it is a custom material stored with the arm and labelled yours. STRENGTHS BLOCK (item 2 of the frame series): a material may carry `strengths`, a list of one record per sourced property and direction, and a property with no record is NOT SOURCED, never zero and never borrowed from `strength_mpa`. Several records may cover one property and direction, one per datasheet, never averaged: the app reads the LOWEST and the card shows the range and how many products. Each record has property, direction (any, 0/90 or 45), value and unit (value_high where the source prints a range), product (a short name of what was measured), source_url, source (what was opened, and what it is NOT), tier (published = measured on this product; handbook = published for this class of material), standard (or 'not stated on the page') and conditions. Rows whose catalog.form is 'reference' are other materials kept for their numbers only, such as aerospace prepreg, and are never offered as frame stock. BEARING RECORDS (bolt-hole bearing, offset and ultimate kept apart) carry the `e_over_d` (required) and `w_over_d` (optional, left out where the source does not state it) they were tested at, one record per printed condition and never one headline figure; the getter returns the figure of the nearest lower tested condition, or NAN with a reason when the joint is below the tested range, and never interpolates or extrapolates. A direction of 'not stated' means the datasheet does not say how the coupons were cut; it never stands in for 0/90.",
   "materials": [
     {
       "material_id": "carbon_3k_twill_0_90",
@@ -16,7 +16,71 @@
         "modulus_tier": "characteristic",
         "strength_tier": "characteristic"
       },
-      "source": "DragonPlate, 'Just How Strong Is Carbon Fiber?' — ~70 GPa tensile modulus, ~600 MPa tensile strength, ~1.5 g/cm3 for a balanced 0/90 standard-modulus layup. 45-degree value is the ~30% knockdown described in airframe.md §6.1, characteristic and unmeasured."
+      "source": "DragonPlate, 'Just How Strong Is Carbon Fiber?' — ~70 GPa tensile modulus, ~600 MPa tensile strength, ~1.5 g/cm3 for a balanced 0/90 standard-modulus layup. 45-degree value is the ~30% knockdown described in airframe.md §6.1, characteristic and unmeasured.",
+      "strengths": [
+        {
+          "property": "bending_strength",
+          "direction": "0/90",
+          "value": 840.5,
+          "unit": "MPa",
+          "source_url": "https://www.rockwestcomposites.com/plate-ht025-base.html",
+          "source": "Rock West Composites product page PLATE-HT025-11, a 0.25 in high-temperature carbon plate (3K plain weave outer skin, 0/90 inside), opened 2026-12-19. A different product from a hobby drone sheet.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "Room temperature, 0.25 in thick, 0/90 orientation; page prints 121.9 ksi. At 350 F the same page prints 49.8 ksi. Standard, fibre fraction and typical-versus-minimum are not stated.",
+          "product": "Rock West Composites PLATE-HT025-11, 0.25 in carbon plate"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 205.6,
+          "unit": "degC",
+          "source_url": "https://www.rockwestcomposites.com/plate-ht025-base.html",
+          "source": "Rock West Composites product page PLATE-HT025-11, a 0.25 in high-temperature carbon plate (3K plain weave outer skin, 0/90 inside), opened 2026-12-19. A different product from a hobby drone sheet.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "Page prints 402 F for the resin of that plate; its spec table also prints a max operating temperature of 350F+. Standard and method not stated.",
+          "product": "Rock West Composites PLATE-HT025-11, 0.25 in carbon plate"
+        },
+        {
+          "property": "bending_strength",
+          "direction": "not stated",
+          "value": 882.0,
+          "unit": "MPa",
+          "source_url": "https://customisedcomposites.squarespace.com/s/Technical-data-sheet-Veneer.pdf",
+          "source": "Customised Composites Ltd technical data sheet 'Carbon Fibre High Gloss Veneer', opened 2026-12-19. One 0.22 mm layer of 200 gsm 3K 2x2 twill T300 prepreg, 42 % resin (the page prints it as both RW and resin volume); a thin cosmetic veneer, a different product from a drone frame plate.",
+          "tier": "handbook",
+          "standard": "BS EN ISO 14125 : 1998",
+          "conditions": "Tests on 200T-3K-T300-42%RW, one layer 0.22 mm thick, at 23 +-2 degC and 50 +-5 % RH, by UKAS-approved labs. Fibre direction of the test coupons is not stated.",
+          "note": "Called flexural strength on the datasheet; flexural modulus 60.1 GPa, strain to failure 1.5 %. A single thin layer, not a thick plate.",
+          "product": "Customised Composites high gloss carbon veneer, one 0.22 mm layer"
+        },
+        {
+          "property": "compression_strength",
+          "direction": "not stated",
+          "value": 615.0,
+          "unit": "MPa",
+          "source_url": "https://customisedcomposites.squarespace.com/s/Technical-data-sheet-Veneer.pdf",
+          "source": "Customised Composites Ltd technical data sheet 'Carbon Fibre High Gloss Veneer', opened 2026-12-19. One 0.22 mm layer of 200 gsm 3K 2x2 twill T300 prepreg, 42 % resin (the page prints it as both RW and resin volume); a thin cosmetic veneer, a different product from a drone frame plate.",
+          "tier": "handbook",
+          "standard": "BS EN ISO 14126 : 1999",
+          "conditions": "Tests on 200T-3K-T300-42%RW, one layer 0.22 mm thick, at 23 +-2 degC and 50 +-5 % RH, by UKAS-approved labs. Fibre direction of the test coupons is not stated.",
+          "product": "Customised Composites high gloss carbon veneer, one 0.22 mm layer"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "any",
+          "value": 69.8,
+          "unit": "MPa",
+          "source_url": "https://customisedcomposites.squarespace.com/s/Technical-data-sheet-Veneer.pdf",
+          "source": "Customised Composites Ltd technical data sheet 'Carbon Fibre High Gloss Veneer', opened 2026-12-19. One 0.22 mm layer of 200 gsm 3K 2x2 twill T300 prepreg, 42 % resin (the page prints it as both RW and resin volume); a thin cosmetic veneer, a different product from a drone frame plate.",
+          "tier": "handbook",
+          "standard": "BS EN 2563 : 1997",
+          "conditions": "Tests on 200T-3K-T300-42%RW, one layer 0.22 mm thick, at 23 +-2 degC and 50 +-5 % RH, by UKAS-approved labs. Fibre direction of the test coupons is not stated.",
+          "note": "One layer thick; the datasheet's standard column prints EN 2563 for this row.",
+          "product": "Customised Composites high gloss carbon veneer, one 0.22 mm layer"
+        }
+      ]
     },
     {
       "material_id": "carbon_quasi_isotropic",
@@ -48,7 +112,58 @@
         "modulus_tier": "engineering",
         "strength_tier": "engineering"
       },
-      "source": "Xometry Pro nylon PA12 (SLS/MJF) datasheet — 0.93 g/cm3, tensile modulus 1600-1850 MPa, flexural ~1700 MPa, tensile strength 46-51 MPa; corroborated by the Craftcloud SLS PA12 material guide."
+      "source": "Xometry Pro nylon PA12 (SLS/MJF) datasheet — 0.93 g/cm3, tensile modulus 1600-1850 MPa, flexural ~1700 MPa, tensile strength 46-51 MPa; corroborated by the Craftcloud SLS PA12 material guide.",
+      "strengths": [
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 66.0,
+          "unit": "MPa",
+          "source_url": "https://formlabs-media.formlabs.com/datasheets/2001447-TDS-ENUS-0.pdf",
+          "source": "Formlabs Nylon 12 Powder datasheet (laser-sintered PA12, printed on a Fuse printer), opened 2026-12-19. A different product from the PA12 the density above was read for.",
+          "tier": "handbook",
+          "standard": "ASTM D790-15",
+          "conditions": "Printed on a Fuse 1, parts conditioned at 50 % relative humidity and 23 degC for 7 days; print orientation not stated beside this row.",
+          "note": "Called flexural strength on the datasheet.",
+          "product": "Formlabs Nylon 12 Powder (Fuse printer)"
+        },
+        {
+          "property": "hdt_1p8_c",
+          "direction": "any",
+          "value": 87.0,
+          "unit": "degC",
+          "source_url": "https://formlabs-media.formlabs.com/datasheets/2001447-TDS-ENUS-0.pdf",
+          "source": "Formlabs Nylon 12 Powder datasheet (laser-sintered PA12, printed on a Fuse printer), opened 2026-12-19. A different product from the PA12 the density above was read for.",
+          "tier": "handbook",
+          "standard": "ASTM D648",
+          "conditions": "Heat deflection at 1.8 MPa, conditioned as above.",
+          "product": "Formlabs Nylon 12 Powder (Fuse printer)"
+        },
+        {
+          "property": "hdt_0p45_c",
+          "direction": "any",
+          "value": 171.0,
+          "unit": "degC",
+          "source_url": "https://formlabs-media.formlabs.com/datasheets/2001447-TDS-ENUS-0.pdf",
+          "source": "Formlabs Nylon 12 Powder datasheet (laser-sintered PA12, printed on a Fuse printer), opened 2026-12-19. A different product from the PA12 the density above was read for.",
+          "tier": "handbook",
+          "standard": "ASTM D648",
+          "conditions": "Heat deflection at 0.45 MPa, conditioned as above.",
+          "product": "Formlabs Nylon 12 Powder (Fuse printer)"
+        },
+        {
+          "property": "vicat_c",
+          "direction": "any",
+          "value": 175.0,
+          "unit": "degC",
+          "source_url": "https://formlabs-media.formlabs.com/datasheets/2001447-TDS-ENUS-0.pdf",
+          "source": "Formlabs Nylon 12 Powder datasheet (laser-sintered PA12, printed on a Fuse printer), opened 2026-12-19. A different product from the PA12 the density above was read for.",
+          "tier": "handbook",
+          "standard": "ASTM D1525",
+          "conditions": "Vicat softening temperature, conditioned as above.",
+          "product": "Formlabs Nylon 12 Powder (Fuse printer)"
+        }
+      ]
     },
     {
       "material_id": "tpu_95a",
@@ -62,7 +177,47 @@
         "used_for": "bumpers, soft mounts, battery pads — a spring, never a load path",
         "modulus_tier": "characteristic"
       },
-      "source": "UAVMODEL, 'Advanced 3D Printing Materials for FPV Drone Frames' — TPU 95A as the FPV standard for pads, mounts and bumpers. Modulus is the 0.01-0.05 GPa span of airframe.md §6.1 quoted at its midpoint; §6.2 says pad modulus is one of the four declared free constants, so this ranks mounts and never sizes one."
+      "source": "UAVMODEL, 'Advanced 3D Printing Materials for FPV Drone Frames' — TPU 95A as the FPV standard for pads, mounts and bumpers. Modulus is the 0.01-0.05 GPa span of airframe.md §6.1 quoted at its midpoint; §6.2 says pad modulus is one of the four declared free constants, so this ranks mounts and never sizes one.",
+      "strengths": [
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 3.8,
+          "value_high": 4.3,
+          "unit": "MPa",
+          "source_url": "https://um-support-files.ultimaker.com/materials/2.85mm/tds/TPU-95A/TDS-TPU95A-V2.01-250915.pdf",
+          "source": "UltiMaker TPU 95A technical data sheet V2.01 (September 2025), opened 2026-12-19. Filament printed on UltiMaker printers; a different product from whatever TPU a user prints with.",
+          "tier": "handbook",
+          "standard": "ISO 178 (5 mm/min)",
+          "conditions": "Printed at 100 % infill. Flat 4.1 +-0.0, on its side 3.8 +-0.1, upright 4.3 +-0.1 MPa, each read at 9.4 to 9.8 % strain because the specimen does not break (flexural strain at break: no break above 10 %).",
+          "note": "Called flexural strength on the datasheet; it is the stress at about 10 % strain, not a break value.",
+          "product": "UltiMaker TPU 95A filament, printed"
+        },
+        {
+          "property": "hdt_0p45_c",
+          "direction": "any",
+          "value": 50.3,
+          "unit": "degC",
+          "source_url": "https://um-support-files.ultimaker.com/materials/2.85mm/tds/TPU-95A/TDS-TPU95A-V2.01-250915.pdf",
+          "source": "UltiMaker TPU 95A technical data sheet V2.01 (September 2025), opened 2026-12-19. Filament printed on UltiMaker printers; a different product from whatever TPU a user prints with.",
+          "tier": "handbook",
+          "standard": "ISO 75-2 / B",
+          "conditions": "Heat deflection at 0.455 MPa (the sheet's figure for the 0.45 MPa load), +-1.1 degC, printed sample.",
+          "product": "UltiMaker TPU 95A filament, printed"
+        },
+        {
+          "property": "vicat_c",
+          "direction": "any",
+          "value": 115.7,
+          "unit": "degC",
+          "source_url": "https://um-support-files.ultimaker.com/materials/2.85mm/tds/TPU-95A/TDS-TPU95A-V2.01-250915.pdf",
+          "source": "UltiMaker TPU 95A technical data sheet V2.01 (September 2025), opened 2026-12-19. Filament printed on UltiMaker printers; a different product from whatever TPU a user prints with.",
+          "tier": "handbook",
+          "standard": "ISO 306 / A120",
+          "conditions": "Vicat softening, +-0.9 degC, printed sample.",
+          "product": "UltiMaker TPU 95A filament, printed"
+        }
+      ]
     },
     {
       "material_id": "aluminium_6061",
@@ -78,7 +233,21 @@
         "modulus_tier": "engineering",
         "strength_tier": "engineering"
       },
-      "source": "airframe.md §6.1 material table; 2700 kg/m3 is the density the §5.1 standoff derivation is checked against (M3 5 mm x 12 mm standoff, 0.407 g computed vs 0.4 g listed by Amplified Parts and REV Robotics)."
+      "source": "airframe.md §6.1 material table; 2700 kg/m3 is the density the §5.1 standoff derivation is checked against (M3 5 mm x 12 mm standoff, 0.407 g computed vs 0.4 g listed by Amplified Parts and REV Robotics).",
+      "strengths": [
+        {
+          "property": "shear_strength",
+          "direction": "any",
+          "value": 207.0,
+          "unit": "MPa",
+          "source_url": "https://www.azom.com/article.aspx?ArticleID=6636",
+          "source": "AZoM, 'Aluminium / Aluminum 6061 Alloy (UNS A96061)' property table (supplied by a metals stockist), opened 2026-12-19. A page for the alloy; it names no mill, product or test.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "Page prints 207 MPa (30000 psi) for the alloy. It does not name the temper or the product form; its tensile and yield rows read 310 and 276 MPa.",
+          "product": "AZoM 6061 alloy table"
+        }
+      ]
     },
     {
       "material_id": "aluminium_7075",
@@ -94,7 +263,157 @@
         "modulus_tier": "engineering",
         "strength_tier": "engineering"
       },
-      "source": "airframe.md §6.1 material table — the 'alloy is 2810' figure §5.1 uses for alloy screws."
+      "source": "airframe.md §6.1 material table — the 'alloy is 2810' figure §5.1 uses for alloy screws.",
+      "strengths": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 786.0,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, A basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis A, T6 sheet 0.015 to 0.039 in thick, edge distance over hole diameter e/D = 1.5; the table prints 114 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "A basis, sheet 0.015 to 0.039 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 799.8,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, A basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis A, T6 sheet 0.040 to 0.249 in thick, edge distance over hole diameter e/D = 1.5; the table prints 116 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "A basis, sheet 0.040 to 0.249 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 992.8,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, A basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis A, T6 sheet 0.015 to 0.039 in thick, edge distance over hole diameter e/D = 2.0; the table prints 144 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "A basis, sheet 0.015 to 0.039 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 1006.6,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, A basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis A, T6 sheet 0.040 to 0.249 in thick, edge distance over hole diameter e/D = 2.0; the table prints 146 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "A basis, sheet 0.040 to 0.249 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 806.7,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, B basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis B, T6 sheet 0.015 to 0.039 in thick, edge distance over hole diameter e/D = 1.5; the table prints 117 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "B basis, sheet 0.015 to 0.039 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 820.5,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, B basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis B, T6 sheet 0.040 to 0.249 in thick, edge distance over hole diameter e/D = 1.5; the table prints 119 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "B basis, sheet 0.040 to 0.249 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 1020.4,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, B basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis B, T6 sheet 0.015 to 0.039 in thick, edge distance over hole diameter e/D = 2.0; the table prints 148 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "B basis, sheet 0.015 to 0.039 in"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 1034.2,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19, page image reread. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, B basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate bearing, F_bru, basis B, T6 sheet 0.040 to 0.249 in thick, edge distance over hole diameter e/D = 2.0; the table prints 150 ksi, converted at 6.894757 MPa per ksi. Width over diameter is not stated. The table's own footnote says to see another reference for bearing reduction factors.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet",
+          "variant": "B basis, sheet 0.040 to 0.249 in"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "any",
+          "value": 317.2,
+          "unit": "MPa",
+          "source_url": "https://ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf",
+          "source": "NASA Materials Data Handbook, Aluminum Alloy 7075 (2nd edition, Muraca and Whittick, April 1972), Table 7.4112 (printed page 53, PDF page 62), opened 2026-12-19. Design values for the alloy in sheet; not a drone part.",
+          "tier": "handbook",
+          "standard": "Handbook design value, A-basis (QQ-A-250/12), as printed in Table 7.4112",
+          "conditions": "Ultimate shear, T6 sheet 0.015 to 0.249 in thick, 46 ksi converted at 6.894757 MPa per ksi.",
+          "product": "NASA Aluminum Alloy 7075 handbook, T6 sheet"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "any",
+          "value": 331.0,
+          "unit": "MPa",
+          "source_url": "https://quickparts.com/wp-content/uploads/2024/05/Aluminum-7075.pdf",
+          "source": "ASM Material Data Sheet 'Aluminum 7075-T6; 7075-T651' (MatWeb copy, printed 2023-05-12, hosted by a parts supplier), opened 2026-12-19. A typical-value sheet for the alloy; its own text marks the Aluminum Association values NOT FOR DESIGN.",
+          "tier": "handbook",
+          "standard": "not stated on the page (values marked AA; Typical)",
+          "conditions": "7075-T6 / T651, shear strength 331 MPa (48000 psi) typical. Form and thickness not stated.",
+          "product": "ASM / MatWeb 7075-T6 typical sheet"
+        },
+        {
+          "property": "shear_modulus",
+          "direction": "any",
+          "value": 26.9,
+          "unit": "GPa",
+          "source_url": "https://quickparts.com/wp-content/uploads/2024/05/Aluminum-7075.pdf",
+          "source": "ASM Material Data Sheet 'Aluminum 7075-T6; 7075-T651' (MatWeb copy, printed 2023-05-12, hosted by a parts supplier), opened 2026-12-19. A typical-value sheet for the alloy; its own text marks the Aluminum Association values NOT FOR DESIGN.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "7075-T6 / T651, 26.9 GPa (3900 ksi). Form not stated.",
+          "product": "ASM / MatWeb 7075-T6 typical sheet"
+        }
+      ]
     },
     {
       "material_id": "steel_fastener",
@@ -126,7 +445,49 @@
         "modulus_tier": "engineering",
         "strength_tier": "engineering"
       },
-      "source": "airframe.md §6.1 material table — Ti-6Al-4V, the grade FPV titanium hardware is sold in."
+      "source": "airframe.md §6.1 material table — Ti-6Al-4V, the grade FPV titanium hardware is sold in.",
+      "strengths": [
+        {
+          "property": "compression_strength",
+          "direction": "any",
+          "value": 848.0,
+          "unit": "MPa",
+          "source_url": "https://www.azom.com/properties.aspx?ArticleID=1547",
+          "source": "AZoM property table 'Titanium Alloys - Ti6Al4V Grade 5', opened 2026-12-19. A page for the alloy grade; it names no mill, product or test.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "The page gives a range, 848 to 1080 MPa, with no condition or heat treatment stated.",
+          "value_high": 1080.0,
+          "product": "AZoM Ti6Al4V grade 5 table"
+        },
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 786.0,
+          "unit": "MPa",
+          "source_url": "https://www.azom.com/properties.aspx?ArticleID=1547",
+          "source": "AZoM property table 'Titanium Alloys - Ti6Al4V Grade 5', opened 2026-12-19. A page for the alloy grade; it names no mill, product or test.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "The page's row is called Modulus of Rupture and gives a range, 786 to 1080 MPa, with no condition stated.",
+          "value_high": 1080.0,
+          "note": "Modulus of rupture, the page's name for flexural strength.",
+          "product": "AZoM Ti6Al4V grade 5 table"
+        },
+        {
+          "property": "shear_modulus",
+          "direction": "any",
+          "value": 40.0,
+          "unit": "GPa",
+          "source_url": "https://www.azom.com/properties.aspx?ArticleID=1547",
+          "source": "AZoM property table 'Titanium Alloys - Ti6Al4V Grade 5', opened 2026-12-19. A page for the alloy grade; it names no mill, product or test.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "The page gives a range, 40 to 45 GPa, with no condition stated.",
+          "value_high": 45.0,
+          "product": "AZoM Ti6Al4V grade 5 table"
+        }
+      ]
     },
     {
       "material_id": "polycarbonate",
@@ -247,6 +608,163 @@
       },
       "source": "Wikipedia '7075 aluminium alloy', read 2026-12-05: density 2.81 g/cm3, Young's modulus 71.7 GPa (no temper stated), T6 ultimate tensile strength 510-540 MPa, yield at least 430-480 MPa. The LOWER end of the stated ultimate range is used, not an average. A handbook value for the alloy and temper, not for one tube product.",
       "source_url": "https://en.wikipedia.org/wiki/7075_aluminium_alloy"
+    },
+    {
+      "material_id": "carbon_aero_prepreg_qi_reference",
+      "name": "Aerospace carbon/epoxy prepreg, quasi-isotropic (reference, not drone sheet)",
+      "specs": {
+        "density_kg_m3": 1550.0,
+        "youngs_modulus_gpa": 50.0
+      },
+      "catalog": {
+        "form": "reference",
+        "used_for": "nothing on an aircraft; a published bolt-hole bearing measurement kept so the app can say what an aerospace laminate does and how far hobby sheet is from it",
+        "modulus_tier": "characteristic"
+      },
+      "source": "Density and modulus copied from the quasi-isotropic hobby row above only because every row needs them; this reference row is read for its bearing strengths and for nothing else. CYCOM 5320-1 T650-35 6K prepreg, a 177 degC cure aerospace epoxy: a DIFFERENT MATERIAL from the carbon plate sold for drone frames.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+      "strengths": [
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 548.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 3.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 2, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "2 percent offset bearing strength at w/D 3.0, e/D 3.0 (Table 2); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-45 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 730.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 4.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 2, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "2 percent offset bearing strength at w/D 4.0, e/D 3.0 (Table 2); laminate [+45/0/-45/90]2S, 2.20 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-29 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 789.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Tables 2 and 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "2 percent offset bearing strength at w/D 6.0, e/D 3.0 (Table 2 and Table 3); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-46 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 668.0,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "2 percent offset bearing strength at w/D 6.0, e/D 1.5 (Table 3); laminate [+45/0/-45/90]2S, 2.21 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-25 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 774.0,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "2 percent offset bearing strength at w/D 6.0, e/D 2.0 (Table 3); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-13 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 664.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 3.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 2, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "Ultimate bearing strength at w/D 3.0, e/D 3.0 (Table 2); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-7 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 859.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 4.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 2, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "Ultimate bearing strength at w/D 4.0, e/D 3.0 (Table 2); laminate [+45/0/-45/90]2S, 2.20 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-31 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 949.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Tables 2 and 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "Ultimate bearing strength at w/D 6.0, e/D 3.0 (Table 2 and Table 3); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-54 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 721.0,
+          "unit": "MPa",
+          "e_over_d": 1.5,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "Ultimate bearing strength at w/D 6.0, e/D 1.5 (Table 3); laminate [+45/0/-45/90]2S, 2.21 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-27 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "value": 901.0,
+          "unit": "MPa",
+          "e_over_d": 2.0,
+          "w_over_d": 6.0,
+          "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/",
+          "source": "Polymers (Basel) 2024, 16(6):847, 'Study on Bearing Strength and Failure Modes of Single Bolted Joint Carbon Fiber Reinforced Plastic', Table 3, opened 2026-12-19, reread against the paper's own tables. AEROSPACE PREPREG, not drone sheet.",
+          "tier": "published",
+          "standard": "ASTM D5961-17, procedure B (single shear, no support fixture)",
+          "conditions": "Ultimate bearing strength at w/D 6.0, e/D 2.0 (Table 3); laminate [+45/0/-45/90]2S, 2.19 mm thick, 6.36 mm hole, bolt torque 3.4 N m. Mean of the specimens tested, scatter +-47 MPa. Test temperature is not stated on the page. The same paper's other widths and edge distances give other values, so the figure depends strongly on the joint's geometry.",
+          "product": "aerospace prepreg laminate in the Polymers 2024 bolted-joint study"
+        }
+      ]
     }
   ]
 }

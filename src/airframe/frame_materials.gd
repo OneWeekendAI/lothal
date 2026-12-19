@@ -89,6 +89,14 @@ func _load(path: String) -> void:
 			if not (str(catalog.get("tier", "")) in TUBE_TIERS):
 				load_errors.append("%s: tube row %s needs catalog.tier of published or estimated" % [path, entry["material_id"]])
 				continue
+		var bad_strength := false
+		for rec in entry.get("strengths", []):
+			var problem := record_problem(rec) if rec is Dictionary else "not an object"
+			if problem != "":
+				load_errors.append("%s: %s strengths: %s" % [path, entry["material_id"], problem])
+				bad_strength = true
+		if bad_strength:
+			continue
 		by_id[str(entry["material_id"])] = entry
 		ordered.append(entry)
 
@@ -114,12 +122,12 @@ func ids() -> Array:
 		out.append(str(entry["material_id"]))
 	return out
 
-## The ids a PLATE frame may be made of: every row that is not a tube. A tube row has a tube's modulus and must
+## The ids a PLATE frame may be made of: every row that is not a tube or a reference row (a published measurement of another material). A tube row has a tube's modulus and must
 ## never be offered as the stock of a flat plate.
 func frame_stock_ids() -> Array:
 	var out: Array = []
 	for entry in ordered:
-		if str((entry.get("catalog", {}) as Dictionary).get("form", "")) != "tube":
+		if not (str((entry.get("catalog", {}) as Dictionary).get("form", "")) in ["tube", "reference"]):
 			out.append(str(entry["material_id"]))
 	return out
 
@@ -164,3 +172,189 @@ func modulus_at_angle_gpa(material_id: String, angle_deg: float) -> float:
 	# 1 at 0° and 90°, 0 at 45°. deg_to_rad(4 * angle) has period 90° in angle.
 	var blend := (cos(deg_to_rad(4.0 * angle_deg)) + 1.0) * 0.5
 	return soft + (stiff - soft) * blend
+
+
+## ---------------------------------------------------------------------------------------------
+## Sourced strengths (frame item 2). Every record in a material's `strengths` list carries its URL,
+## standard, conditions and tier. A property with no record answers NAN and a reason, never 0.0 and
+## NEVER the pull strength above: a tensile figure used as a bending or bearing figure is exactly
+## the wrong number made to look right.
+
+const NOT_SOURCED_REASON := "not sourced"
+## property -> {label, unit hint}. The order is the order the material card lists them.
+const STRENGTH_PROPERTIES := [
+	{"property": "bending_strength", "label": "Bending strength"},
+	{"property": "compression_strength", "label": "Compression strength"},
+	{"property": "shear_strength", "label": "In-plane shear strength"},
+	{"property": "interlaminar_shear_strength", "label": "Layer-to-layer shear strength"},
+	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
+	{"property": "bearing_strength_ultimate", "label": "Bolt-hole bearing, ultimate"},
+	{"property": "shear_modulus", "label": "Shear modulus"},
+	{"property": "glass_transition_c", "label": "Glass transition"},
+	{"property": "hdt_1p8_c", "label": "Softens under 1.8 MPa load"},
+	{"property": "hdt_0p45_c", "label": "Softens under 0.45 MPa load"},
+	{"property": "vicat_c", "label": "Vicat softening"},
+]
+## "not stated" is a direction in its own right: a datasheet that does not say how its coupons were cut is not a "0/90" figure, and
+## never falls back to or from one.
+const DIRECTIONS := ["any", "0/90", "45", "not stated"]
+## Bolt-hole bearing depends on how far the hole is from the plate edge (e/D) and how wide the plate is (w/D), so a bearing record
+## carries the condition it was tested at and there is no single headline number. Read them with `bearing()`.
+const BEARING_PROPERTIES := ["bearing_strength_offset", "bearing_strength_ultimate"]
+const BEARING_BELOW_RANGE := "joint below the tested range"
+const RECORD_TIERS := ["published", "handbook"]
+
+
+## The answer for `property` at `direction`, as {value, value_high, unit, tier, source, source_url, standard, conditions, note,
+## product, reason, count, records}. Where several datasheets (several records) cover the property, none is averaged and none is
+## picked for looking best: `value` is the LOWEST of them (and the record fields describe that lowest one), `value_high` the
+## highest, `count` how many records, `records` every one. A record may itself print a range (value_high). `value` is NAN and
+## `reason` is "not sourced" when the material has no such record. Directions never fall back: asking for 45 degrees gets only
+## a 45 degree record, never the 0/90 or "any" one.
+func strength(material_id: String, property: String, direction := "any") -> Dictionary:
+	if property in BEARING_PROPERTIES:
+		# Never one headline figure: with no joint given, the lowest tested condition (see `bearing`).
+		return bearing(material_id, property == "bearing_strength_ultimate")
+	var matches: Array = []
+	for rec in get_material(material_id).get("strengths", []):
+		if str(rec.get("property", "")) == property and str(rec.get("direction", "any")) == direction:
+			var one: Dictionary = (rec as Dictionary).duplicate()
+			one["value"] = float(rec["value"])
+			one["value_high"] = float(rec.get("value_high", rec["value"]))
+			matches.append(one)
+	if matches.is_empty():
+		return _no_answer(property, direction, NOT_SOURCED_REASON, [])
+	var lowest: Dictionary = matches[0]
+	var high := -INF
+	for one in matches:
+		if float(one["value"]) < float(lowest["value"]):
+			lowest = one
+		high = maxf(high, float(one["value_high"]))
+	var out: Dictionary = lowest.duplicate()
+	out["value_high"] = high
+	out["reason"] = ""
+	out["count"] = matches.size()
+	out["records"] = matches
+	return out
+
+
+static func _no_answer(property: String, direction: String, reason: String, records: Array) -> Dictionary:
+	return {"value": NAN, "value_high": NAN, "unit": "", "tier": "", "source": "", "source_url": "", "product": "",
+		"standard": "", "conditions": "", "note": "", "reason": reason, "property": property, "direction": direction,
+		"count": records.size(), "records": records}
+
+
+## Bolt-hole bearing for a joint `e_over_d` (edge distance over hole diameter) and `w_over_d` (plate width over hole diameter).
+## Every figure a source printed is kept with the e/D and w/D it was tested at. The answer is the figure of the NEAREST LOWER tested
+## condition: a record counts only if it was tested at no larger e/D and no larger w/D than the joint (a record that states no
+## w/D puts no limit on it), and of those the closest one wins (ties: the lower figure). Nothing is interpolated or extrapolated.
+## A joint below every tested condition answers NAN with reason "joint below the tested range". With neither e/D nor w/D given the
+## answer is the lowest figure on file. A geometry given on one axis only limits that axis. `records` is every tested condition,
+## `count` how many, and `e_over_d` / `w_over_d` on the answer are the conditions the figure was tested at. Offset and ultimate are
+## different properties: `ultimate` picks which.
+func bearing(material_id: String, ultimate := false, e_over_d := NAN, w_over_d := NAN) -> Dictionary:
+	var property := "bearing_strength_ultimate" if ultimate else "bearing_strength_offset"
+	var all: Array = []
+	for rec in get_material(material_id).get("strengths", []):
+		if str(rec.get("property", "")) == property:
+			var one: Dictionary = (rec as Dictionary).duplicate()
+			one["value"] = float(rec["value"])
+			one["value_high"] = float(rec["value"])
+			all.append(one)
+	if all.is_empty():
+		return _no_answer(property, "any", NOT_SOURCED_REASON, [])
+	var best: Dictionary = {}
+	var best_distance := INF
+	var tested_e := INF
+	var tested_w := INF
+	var geometry_given := not is_nan(e_over_d) or not is_nan(w_over_d)
+	for one in all:
+		var e_t := float(one["e_over_d"])
+		var w_t := float(one.get("w_over_d", NAN))
+		tested_e = minf(tested_e, e_t)
+		if not is_nan(w_t):
+			tested_w = minf(tested_w, w_t)
+		if not is_nan(e_over_d) and e_t > e_over_d + 1e-9:
+			continue
+		if not is_nan(w_over_d) and not is_nan(w_t) and w_t > w_over_d + 1e-9:
+			continue
+		var distance := 0.0
+		if geometry_given:
+			if not is_nan(e_over_d):
+				distance += (e_over_d - e_t) / e_over_d
+			if not is_nan(w_over_d) and not is_nan(w_t):
+				distance += (w_over_d - w_t) / w_over_d
+		if best.is_empty() or distance < best_distance - 1e-12 \
+				or (absf(distance - best_distance) <= 1e-12 and float(one["value"]) < float(best["value"])):
+			best = one
+			best_distance = distance
+	if best.is_empty():
+		var floor_words := "e/D %s" % _ratio_text(tested_e)
+		if tested_w < INF:
+			floor_words += " and w/D %s" % _ratio_text(tested_w)
+		var below := _no_answer(property, "any", "%s: tested from %s up" % [BEARING_BELOW_RANGE, floor_words], all)
+		return below
+	var out: Dictionary = best.duplicate()
+	out["reason"] = ""
+	out["count"] = all.size()
+	out["records"] = all
+	return out
+
+
+static func _ratio_text(v: float) -> String:
+	return "%d" % int(v) if absf(v - round(v)) < 0.05 else "%.1f" % v
+
+
+## Just the number: the LOWEST value across every record for the property (and the low end of a printed range), NAN when not sourced.
+func strength_value(material_id: String, property: String, direction := "any") -> float:
+	return float(strength(material_id, property, direction)["value"])
+
+
+func bending_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "bending_strength", direction)
+
+func compression_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "compression_strength", direction)
+
+func shear_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "shear_strength", direction)
+
+func interlaminar_shear_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "interlaminar_shear_strength", direction)
+
+## MPa for a joint of this geometry (see `bearing`), NAN with no record or when the joint is below the tested range.
+func bearing_strength_mpa(material_id: String, ultimate := false, e_over_d := NAN, w_over_d := NAN) -> float:
+	return float(bearing(material_id, ultimate, e_over_d, w_over_d)["value"])
+
+func shear_modulus_gpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "shear_modulus", direction)
+
+## The directions a material has any record for, for a card that shows one line per direction.
+func directions_of(material_id: String, property: String) -> Array:
+	var out: Array = []
+	for rec in get_material(material_id).get("strengths", []):
+		if str(rec.get("property", "")) == property and not out.has(str(rec.get("direction", "any"))):
+			out.append(str(rec.get("direction", "any")))
+	return out
+
+## Why a record is refused at load: URL, standard, conditions, tier and source are all required.
+static func record_problem(rec: Dictionary) -> String:
+	for key in ["property", "value", "unit", "source", "product", "standard", "conditions"]:
+		if not rec.has(key) or str(rec[key]).strip_edges().is_empty():
+			return "no %s" % key
+	if not str(rec.get("source_url", "")).begins_with("https://"):
+		return "no https source_url"
+	if not (str(rec.get("tier", "")) in RECORD_TIERS):
+		return "tier must be published or handbook"
+	if not (str(rec.get("direction", "any")) in DIRECTIONS):
+		return "unknown direction"
+	if not (typeof(rec["value"]) in [TYPE_FLOAT, TYPE_INT]) or float(rec["value"]) <= 0.0:
+		return "value must be a positive number"
+	if rec.has("value_high") and (not (typeof(rec["value_high"]) in [TYPE_FLOAT, TYPE_INT]) or float(rec["value_high"]) < float(rec["value"])):
+		return "value_high must be a number not below value"
+	for key in ["e_over_d", "w_over_d"]:
+		if rec.has(key) and (not (typeof(rec[key]) in [TYPE_FLOAT, TYPE_INT]) or float(rec[key]) <= 0.0):
+			return "%s must be a positive number" % key
+	if str(rec["property"]) in BEARING_PROPERTIES and not rec.has("e_over_d"):
+		return "a bearing figure needs the e_over_d it was tested at"
+	return ""

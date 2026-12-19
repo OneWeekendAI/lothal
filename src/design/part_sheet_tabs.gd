@@ -151,6 +151,8 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			var f := RowFacts.split(MotorDetails.mount_row_text(String(r["key"]), part, b))
 			table.add_fact(String(r["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), str(f["value"]).length() > 11)
 	box.add_child(table)
+	if category == "frame" and not part.is_empty():
+		box.add_child(_material_card_row(part))
 	var source := String(part.get("source", ""))
 	if source != "":
 		var doc := DocSection.new("Where this comes from")
@@ -184,6 +186,120 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	return flow
 
 
+## The Material row's door: a link under the table that opens the material card (every strength, where it came from, and what
+## is not sourced) in place and closes it again. The card is built on first open.
+const MATERIAL_CARD_W := 620
+const MATERIAL_CARD_H := 300
+## Clear space kept under the card window, inside the page panel.
+const MATERIAL_CARD_BOTTOM := 56
+## Clear space kept under the card window when the room is measured to the clipping body, not the viewport.
+const MATERIAL_CARD_PAD := 8
+
+static func _material_card_row(part: Dictionary) -> Control:
+	var holder := VBoxContainer.new()
+	holder.name = "MaterialRow"
+	holder.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var link := Tpl.link_button("Material card ▸")
+	link.name = "MaterialCardLink"
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	holder.add_child(link)
+	var material_id := FittedFrame.arm_document(part).material_id
+	# The Sheet tab does not scroll and the card is longer than the room under the table, so the card scrolls inside its own window.
+	var state := {"window": null}
+	link.pressed.connect(func() -> void:
+		if state["window"] == null:
+			var window := ScrollContainer.new()
+			window.name = "MaterialWindow"
+			window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			window.custom_minimum_size = Vector2(MATERIAL_CARD_W, MATERIAL_CARD_H)
+			var card := MaterialCard.new(material_id, null, part)
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			window.add_child(card)
+			holder.add_child(window)
+			# The card takes the rest of the page's height, from where it starts to the bottom of the panel, and scrolls inside that.
+			_fit_card_height.call_deferred(window)
+			state["window"] = window
+			link.text = "Material card ▾"
+		else:
+			(state["window"] as Node).queue_free()
+			holder.remove_child(state["window"])
+			state["window"] = null
+			link.text = "Material card ▸")
+	return holder
+
+
+## The height the card window asks for: all the room from where it starts to `limit_y`, less `reserve`, never less than the floor.
+## `limit_y` is the bottom of the area that clips the card (the sheet's body), or the viewport's bottom where nothing clips it.
+static func card_height(limit_y: float, top_y: float, reserve := MATERIAL_CARD_BOTTOM) -> float:
+	return maxf(MATERIAL_CARD_H, limit_y - top_y - reserve)
+
+
+## Where the window should end so no row is cut in half at the top of the scroll: the lowest row edge that fits in `room`, or
+## the whole content when it all fits (no empty space under a short card). `bottoms` are row bottom edges from the window's top.
+static func snap_height(bottoms: Array, room: float, content: float) -> float:
+	if content <= room:
+		return content
+	var best := 0.0
+	for b in bottoms:
+		if float(b) <= room and float(b) > best:
+			best = float(b)
+	return best if best > 0.0 else room
+
+
+## The bottom edge (global y) of whatever clips the card: the nearest ancestor that clips its contents (the sheet's body), else the
+## viewport's bottom.
+static func _limit_y(w: Control) -> float:
+	var n := w.get_parent()
+	while n != null:
+		if n is Control and (n as Control).clip_contents:
+			return (n as Control).global_position.y + (n as Control).size.y
+		n = n.get_parent()
+	return w.get_viewport_rect().size.y
+
+
+## Fits the window to the room under it, and keeps fitting: a resize of the window (the clipping body's `resized`) lays the card out
+## again, so the window never ends past the page and never leaves a gap after the page grows.
+static func _fit_card_height(window) -> void:
+	if not is_instance_valid(window) or not (window as Node).is_inside_tree():
+		return
+	var w := window as ScrollContainer
+	if not w.has_meta("fit_hooked"):
+		w.set_meta("fit_hooked", true)
+		var n := w.get_parent()
+		while n != null:
+			if n is Control and (n as Control).clip_contents:
+				(n as Control).resized.connect(func() -> void: _refit.call_deferred(w))
+				break
+			n = n.get_parent()
+	await _lay_out(w)
+
+
+static func _refit(w) -> void:
+	if is_instance_valid(w):
+		_lay_out(w)
+
+
+static func _lay_out(w: ScrollContainer) -> void:
+	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD))
+	# The card's rows are laid out a frame later; then end the window on a row edge.
+	await w.get_tree().process_frame
+	await w.get_tree().process_frame
+	if not is_instance_valid(w) or not w.is_inside_tree() or w.get_child_count() == 0:
+		return
+	var card := w.get_child(0) as Control
+	var room := card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD)
+	var bottoms: Array = []
+	for holder in card.find_children("MaterialTable", "", true, false) + card.find_children("MaterialNotes", "", true, false):
+		for row in holder.get_children():
+			if row is Control and (row as Control).visible:
+				bottoms.append((row as Control).global_position.y + (row as Control).size.y - w.global_position.y)
+	# Headings stand between tables: a row edge is also the bottom of each heading.
+	for c in card.get_children():
+		if c is SectionHeading:
+			bottoms.append((c as Control).global_position.y + (c as Control).size.y - w.global_position.y)
+	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
+
+
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
 ## preset, so the arm figures are as good as that preset's inputs (an assumed arm width makes the section an estimate).
 static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
@@ -197,7 +313,7 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
 	if beam != null:
 		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", beam.length_m * 1000.0)), "unit": "mm", "tag": arm_tag})
-		figures.append({"label": "Arm section", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
+		figures.append({"label": "Arm section at the hold", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
 			"unit": "mm", "tag": SourceTag.truth(SourceTag.DERIVED, {}, [arm_tag, SourceTag.ESTIMATE if guessed else SourceTag.DERIVED])})
 	else:
 		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", 0.0)),
