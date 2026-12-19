@@ -123,6 +123,9 @@ const HEADLINE := [
 	{"key": "mode_bare", "label": "First mode, bare"},
 	{"key": "break_load", "label": "Breaking load"},
 ]
+## Said under every figure that rests on where the arm is held, when the centre plate that holds it is a generator's fraction of arm
+## length and not a drawing (`ArmClamp.NOT_PUBLISHED`).
+const GRIP_NOTE := "Centre plate size not published: where the arm is held is a guess, so every figure resting on it is an estimate."
 const WIDTH_NOTE := "The arm width is assumed: no vendor publishes one, so every figure computed from it is an estimate."
 
 
@@ -266,26 +269,62 @@ static func _tag_of(raw: String) -> String:
 
 ## The tag of a figure computed from the arm's width: an estimate while that width is a guess, else the physics' own tier.
 func _beam_tag(base: String) -> String:
-	return SourceTag.truth(base, {}, [geometry_tag()])
+	return SourceTag.truth(base, {}, [geometry_tag(), SourceTag.ESTIMATE if _grip_assumed() else SourceTag.DERIVED])
+
+
+## True when where this arm is held rests on a centre plate nobody published or drew (`ArmClamp`), and the design is not the
+## builder's own drawing.
+func _grip_assumed() -> bool:
+	return _document != null and not user_drawn and bool(ArmClamp.hold_of(_document)["assumed"])
+
+
+## How many of the catalogue frames this arm is ranked against rest on an unpublished centre plate size.
+func _assumed_references() -> int:
+	var n := 0
+	for ref in ArmStrength.default_references(materials()):
+		if bool(ref["clamp_assumed"]):
+			n += 1
+	return n
 
 
 ## The tag of a stiffness figure. It multiplies the modulus, and a carbon sheet's modulus depends on the layup and the way the arm
 ## was cut (the Cut-from row says so), so it is an estimate for any anisotropic stock; `fixity` marks the figures that also
 ## rest on the assumed root clamp (tip stiffness, the first mode), which are estimates whatever the stock.
 func _stiffness_tag(fixity: bool) -> String:
-	if fixity or (_document != null and materials().is_anisotropic(_document.material_id)):
+	if fixity or _grip_assumed() or (_document != null and materials().is_anisotropic(_document.material_id)):
 		return SourceTag.ESTIMATE
 	return _beam_tag("engineering-grade")
 
 
 ## The caveat that travels with a figure computed from the arm's width, when that width is assumed.
 func _width_note() -> String:
-	return WIDTH_NOTE if _width_is_assumed() else ""
+	var notes: Array = []
+	if _width_is_assumed():
+		notes.append(WIDTH_NOTE)
+	if _grip_assumed():
+		notes.append(GRIP_NOTE)
+	return " ".join(notes)
 
 
 ## A footnote sentence with the assumed-width caveat after it, when that applies.
 func _with_width(note: String) -> String:
-	return note if not _width_is_assumed() else "%s %s" % [note, WIDTH_NOTE]
+	var extra := _width_note()
+	return note if extra == "" else "%s %s" % [note, extra]
+
+
+## The ranking is against the catalogue's own frames, and most of those are held by a centre plate nobody published: an estimate
+## for as long as any of them is, whatever this arm is.
+func _ranking_tag(base: String) -> String:
+	return SourceTag.ESTIMATE if _assumed_references() > 0 else _beam_tag(base)
+
+
+func _ranking_note() -> String:
+	var n := _assumed_references()
+	var note := _width_note()
+	if n > 0:
+		note = ("%d of the %d frames ranked against rest on a centre plate size not published (an estimate). %s" % [
+			n, ArmStrength.default_references(materials()).size(), note]).strip_edges()
+	return note
 
 
 func _f(value: String, unit := "", tag := "derived", note := "") -> Dictionary:
@@ -441,14 +480,14 @@ func _fact_parts(key: String) -> Dictionary:
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
 				return _unknown()
 			# The comparison a builder can use: against frames they know, computed the same way.
-			return _f(str(rating["phrase"]), "", _beam_tag(str(rating["strength_tier"])))
+			return _f(str(rating["phrase"]), "", _ranking_tag(str(rating["strength_tier"])), _ranking_note())
 		"strength_rank":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
 				return _unknown()
 			# §8: a ranking may carry no error bar, and the strength figure under it is characteristic for carbon.
 			return _f("stronger than %d of %d frames" % [int(rating["stronger_than"]), int(rating["total"])], "",
-				_beam_tag(str(rating["strength_tier"])))
+				_ranking_tag(str(rating["strength_tier"])), _ranking_note())
 	return _unknown()
 
 

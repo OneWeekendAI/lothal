@@ -469,7 +469,7 @@ func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
 	draw_line(at - across * 6.0, at + across * 6.0, colour, 2.0)
 	draw_circle(at, 2.5, colour)
 	if show_label:
-		var text := "held here · %d mm free" % roundi(float(hold["free_mm"]))
+		var text := grip_label(hold)
 		var font := LothalTheme.draw_font()
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LothalTheme.FONT_SIZE_SMALL).x
 		var anchor := at + across * 10.0
@@ -478,6 +478,14 @@ func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
 		draw_rect(Rect2(anchor + Vector2(-4.0, -float(LothalTheme.FONT_SIZE_SMALL) - 1.0), Vector2(width + 8.0, float(LothalTheme.FONT_SIZE_SMALL) + 6.0)),
 			Color(LothalTheme.SURFACE_BASE, 0.88))
 		draw_string(font, anchor, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
+
+
+## The words on the grip mark. A plate nobody published or drew makes the grip, and so the free length, an estimate, and the label says why.
+static func grip_label(hold: Dictionary) -> String:
+	var text := "held here · %d mm free" % roundi(float(hold["free_mm"]))
+	if bool(hold["assumed"]):
+		text += " · estimate: %s" % ArmClamp.NOT_PUBLISHED
+	return text
 
 
 func _draw_motors() -> void:

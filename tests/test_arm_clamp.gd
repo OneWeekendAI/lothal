@@ -340,6 +340,34 @@ static func _no_cliff() -> Array:
 		_close(ba.length_m, bb.length_m, 1.0e-3) and _close(ba.resonance_hz(), bb.resonance_hz(), 1.0e-3)
 			and _close(float(ArmStrength.capacity(ba, materials)["break_load_n"]), float(ArmStrength.capacity(bb, materials)["break_load_n"]), 1.0e-3),
 		"%.4f/%.4f mm" % [ba.length_m * 1000.0, bb.length_m * 1000.0]))
+	# ITEM 4: where the centre plate size is not published, the Arms tab rows that rest on the grip, the ranking rows and the Shape
+	# canvas's grip label all say so and carry estimate. Fails if any one of the three stops saying it.
+	var race := PartsCatalog.load_default().get_part("frame_5in_race")
+	var undrawn := ArmsDetails.new()
+	undrawn.render(FittedFrame.arm_document(race))
+	var drawn := ArmsDetails.new()
+	drawn.render(FittedFrame.arm_document(_frame()))
+	var said := true
+	var tagged := true
+	for key in ["break_load", "mode_bare", "k_tip", "strength_like", "strength_rank"]:
+		var fact: Dictionary = undrawn.fact(key)
+		if not str(fact["note"]).contains("Centre plate size not published") and not str(fact["note"]).contains("centre plate size not published"):
+			said = false
+		if str(fact["tag"]) != SourceTag.ESTIMATE:
+			tagged = false
+	out.append(TestResult.new("arm clamp: an undrawn frame's grip-dependent rows and its ranking rows say 'centre plate size not published' and are estimates",
+		said and tagged, "break %s | rank %s" % [undrawn.fact("break_load"), undrawn.fact("strength_rank")]))
+	# Even the drawn 5" is ranked against frames that rest on unpublished plates: the ranking says so.
+	out.append(TestResult.new("arm clamp: the drawn 5\"'s own ranking is an estimate and names how many of the frames it is ranked against are unpublished",
+		str(drawn.fact("strength_rank")["tag"]) == SourceTag.ESTIMATE and str(drawn.fact("strength_rank")["note"]).contains("centre plate size not published"),
+		str(drawn.fact("strength_rank"))))
+	undrawn.free()
+	drawn.free()
+	var assumed_label := FramePlanEditor.grip_label(ArmClamp.hold_of(FittedFrame.arm_document(race)))
+	var drawn_label := FramePlanEditor.grip_label(ArmClamp.hold_of(FittedFrame.arm_document(_frame())))
+	out.append(TestResult.new("arm clamp: the grip label on the Shape canvas says estimate and 'centre plate size not published' only when it is",
+		assumed_label.contains("estimate") and assumed_label.contains(ArmClamp.NOT_PUBLISHED) and not drawn_label.contains("estimate") and drawn_label.begins_with("held here"),
+		"'%s' / '%s'" % [assumed_label, drawn_label]))
 	return out
 
 
