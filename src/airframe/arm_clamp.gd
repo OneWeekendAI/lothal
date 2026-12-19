@@ -9,16 +9,23 @@ extends RefCounted
 ##
 ## ## The rule
 ##
-## Walk the arm's declared centreline from its root point to its tip. The arm is held across the span where that line is
-## inside a plate that holds it, so the free length starts where it LEAVES the holding plate and runs to the motor:
+## Walk the arm's declared centreline from its root point to its tip. A plate that holds the arm grips it across the span where
+## that line is inside the plate; the free length starts where the grip ends and runs to the motor:
 ##
-##     free length = (distance root -> tip) - (distance root -> where the line leaves the holding plate)
+##     free length = (distance root -> tip) - (how far along the arm it is held)
 ##
-## A holding plate is any flat plate that is not an arm (bottom, top, mid) and touches the arm's thickness band: a top plate
-## standing 20 mm above the arm on standoffs does not hold it, the bottom plate it lies on does. When more than one holds
-## the arm, the NEAREST edge wins (the longer free length, so the lower break load and mode: the conservative answer).
+## HOW WELL A PLATE HOLDS is a number from 0 to 1 that depends on the gap between the plate's face and the arm's face (zero when
+## they touch or overlap): 1 at no gap, falling in a straight line to 0 when the gap is as big as the arm is thick, and 0 beyond. A
+## plate 20 mm up on standoffs does not hold a 5 mm arm; one a thousandth of a millimetre off holds it almost exactly as well as
+## one touching. The arm is held out to the best-placed plate's reach, and a plate that holds only part-way counts for that
+## fraction of its reach, so the grip moves in proportion to the geometry and never jumps. The arm's thickness is the scale
+## because it is the one length of the arm itself that decides how far a bolted plate can be before the arm's own bend is the
+## thing between them: characteristic, not measured. Plates that are arms, upright sides and plates that never reach the root do not hold.
 ## When the root point is not inside any holding plate (a tube arm clamped in a joint, an arm drawn from where it starts) the
 ## arm is held AT its root point. The centreline is read as drawn, so an arm that is not on a radius is handled the same way.
+##
+## (The first version held the arm only when the two faces were in contact to a millionth of a millimetre. Thinning a plate by
+## a thousandth of a millimetre then released the arm, 11 mm of grip at once; the sweep in the tests is what keeps that out.)
 ##
 ## The tube path already says this: `ArmSection.root_m` is `arm_m - tube length`, the arm's free part is the tube. This file
 ## is the same statement for a plate arm, where the grip is found from the geometry instead of declared as a length.
@@ -50,19 +57,23 @@ static func hold(document: AirframeDocument, plate: Dictionary) -> Dictionary:
 		out["why"] = "the arm's centreline has no length"
 		return out
 	var along := (tip - root) / length
-	var held_mm := 0.0
+	# Each plate that touches the arm in plan: how well it holds (0..1) and how far along the arm it reaches.
+	var reaches: Array = []
 	var assumed := false
-	var any := false
+	var best := 0.0
 	for other in document.plates:
-		if not _holds(plate, other):
+		var weight := holding_weight(plate, other)
+		if weight <= 0.0:
 			continue
 		var exit_mm := _exit_from_root(other.get("outline", PackedFloat64Array()), root, along, length)
 		if exit_mm <= 0.0:
 			continue
-		if not any or exit_mm < held_mm:
-			held_mm = exit_mm
+		reaches.append([exit_mm, weight])
+		if exit_mm * weight > best:
+			best = exit_mm * weight
 			assumed = bool((other as Dictionary).get(AirframeDocument.PLATE_SIZE_ASSUMED, false))
-		any = true
+	var any := not reaches.is_empty()
+	var held_mm := _held_length(reaches)
 	out["root"] = root
 	out["tip"] = tip
 	out["arm_mm"] = length
@@ -89,17 +100,40 @@ static func hold_of(document: AirframeDocument) -> Dictionary:
 	return hold(null, {})
 
 
-## A flat, non-arm plate whose thickness band touches the arm's: the layer the arm is clamped against.
-static func _holds(arm: Dictionary, other: Dictionary) -> bool:
+## How well `other` holds `arm`, 0 to 1: 0 for an arm, an upright side or a plate that is a whole arm-thickness or more from the arm's
+## layer; 1 when the two layers touch or overlap; in a straight line between. Continuous in the gap, so no edit to a thickness or a
+## height can release an arm in one step.
+static func holding_weight(arm: Dictionary, other: Dictionary) -> float:
 	var role := str(other.get("role", ""))
-	if role == AirframeDocument.ROLE_ARM or role == AirframeDocument.ROLE_SIDE or AirframeDocument.is_upright(other):
-		return false
+	# (An upright plate IS the side role: `is_upright` is the same test, so it is not repeated.)
+	if role == AirframeDocument.ROLE_ARM or role == AirframeDocument.ROLE_SIDE:
+		return 0.0
 	var a0 := AirframeDocument.plate_z_mm(arm)
 	var a1 := a0 + AirframeDocument.plate_thickness_mm(arm)
 	var b0 := AirframeDocument.plate_z_mm(other)
 	var b1 := b0 + AirframeDocument.plate_thickness_mm(other)
-	const EPS := 1.0e-6
-	return a0 <= b1 + EPS and b0 <= a1 + EPS
+	var gap := maxf(0.0, maxf(a0 - b1, b0 - a1))
+	var scale := AirframeDocument.plate_thickness_mm(arm)
+	if scale <= 0.0:
+		return 1.0 if gap <= 0.0 else 0.0
+	return clampf(1.0 - gap / scale, 0.0, 1.0)
+
+
+## How far along the arm it is held, from each holding plate's `[reach, weight]`: the area under "the best weight of any plate that
+## still reaches this far", so a plate holding half as well counts half its reach, and the answer moves smoothly with every input.
+static func _held_length(reaches: Array) -> float:
+	var sorted := reaches.duplicate()
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var total := 0.0
+	var from := 0.0
+	for i in sorted.size():
+		var reach := float(sorted[i][0])
+		var weight := 0.0
+		for j in range(i, sorted.size()):
+			weight = maxf(weight, float(sorted[j][1]))
+		total += (reach - from) * weight
+		from = reach
+	return total
 
 
 ## Distance along the ray `root + along * s` (s in 0..length) at which it leaves the polygon it starts inside; 0 when it does

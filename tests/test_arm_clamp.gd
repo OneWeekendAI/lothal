@@ -21,6 +21,8 @@ static func run() -> Array:
 	sections["wider plate"] = _wider_plate()
 	sections["sourcing"] = _sourcing()
 	sections["one geometry"] = _one_geometry()
+	sections["no cliff"] = _no_cliff()
+	sections["tolerances"] = _tolerances()
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -271,4 +273,114 @@ static func _one_geometry() -> Array:
 		panel.row_text("free_length").begins_with("75 mm") and panel.row_text("break_load").begins_with("%.0f N" % float(cap["break_load_n"])),
 		"%s | %s" % [panel.row_text("free_length"), panel.row_text("break_load")]))
 	panel.free()
+	return out
+
+
+## NO CLIFF IN THE HOLD. The rule, in words: a plate holds the arm fully when its face touches or overlaps the arm's, not at all once
+## it stands off by a whole arm thickness, in proportion between, and the arm is held out to the best-placed plate's reach (a
+## part-holding plate counting for that fraction of it). So a tiny change of a thickness or a height can only make a tiny change
+## of the grip. Fails with the old rule (touching to a millionth of a millimetre): thinning the 5" bottom plate by 0.001 mm
+## released 11 mm of grip.
+static func _no_cliff() -> Array:
+	var out: Array = []
+	var frame := _frame()
+	var drawing := AirframeDocument.load_from(DesignSession.frame_document_path(str(frame["part_id"])))
+	var worst_t := 0.0
+	var monotone := true
+	var previous := -1.0
+	var held_at_contact := 0.0
+	# Plate thickness 2.0 down to 0.5 mm at 0.001 mm steps (the bottom plate sits z -2..0 under the arm at 0; thinning leaves a gap).
+	var thickness := 2.0
+	var step := 0.001
+	while thickness >= 0.5:
+		var doc := AirframeDocument.from_dictionary(drawing.to_dictionary())
+		for plate in doc.plates:
+			if str(plate["role"]) == AirframeDocument.ROLE_BOTTOM:
+				plate["thickness_mm"] = thickness
+		var held := float(ArmClamp.hold_of(doc)["held_mm"])
+		if previous >= 0.0:
+			worst_t = maxf(worst_t, absf(held - previous) / step)
+			monotone = monotone and held <= previous + 1.0e-9
+		else:
+			held_at_contact = held
+		previous = held
+		thickness -= step
+	# The grip changes by (11.36 mm held) / (5 mm arm thickness) = 2.27 mm of grip per mm of gap at most.
+	out.append(TestResult.new("no cliff: thinning the holding plate 2.0 -> 0.5 mm in 0.001 steps moves the grip at most 2.3 mm per mm (11.36 mm of grip over a 5 mm arm), never a step, and never back up",
+		worst_t < 2.3 and monotone and held_at_contact > 11.0, "worst slope %.3f mm/mm, monotone %s, grip at contact %.3f" % [worst_t, monotone, held_at_contact]))
+	# Plate height from 9 mm below to 12 mm above its drawn place at 0.01 mm steps: the 2 mm plate holds from touching (z -2..5) out to a gap of 5 either side (z -7, z 10).
+	var worst_z_step := 0.0
+	var last := -1.0
+	var zero_far := true
+	var z := -9.0
+	while z <= 12.0:
+		var doc := AirframeDocument.from_dictionary(drawing.to_dictionary())
+		for plate in doc.plates:
+			if str(plate["role"]) == AirframeDocument.ROLE_BOTTOM:
+				plate["z_mm"] = z
+		var held := float(ArmClamp.hold_of(doc)["held_mm"])
+		if last >= 0.0:
+			worst_z_step = maxf(worst_z_step, absf(held - last) / 0.01)
+		if (z < -7.01 or z > 10.01) and held > 1.0e-9:
+			zero_far = false
+		last = held
+		z += 0.01
+	out.append(TestResult.new("no cliff: sliding the plate through 21 mm of height moves the grip at most 2.3 mm per mm, and a plate a whole arm thickness off holds nothing",
+		worst_z_step < 2.3 and zero_far, "worst slope %.3f mm/mm, nothing held far off %s" % [worst_z_step, zero_far]))
+	# The same on the numbers a builder reads: breaking load and mode move by well under 1% for a 0.001 mm thinning.
+	var a_doc := AirframeDocument.from_dictionary(drawing.to_dictionary())
+	var b_doc := AirframeDocument.from_dictionary(drawing.to_dictionary())
+	for plate in b_doc.plates:
+		if str(plate["role"]) == AirframeDocument.ROLE_BOTTOM:
+			plate["thickness_mm"] = AirframeDocument.plate_thickness_mm(plate) - 0.001
+	var materials := FrameMaterials.load_default()
+	var ba := ArmStrength.beam_of(a_doc, materials)
+	var bb := ArmStrength.beam_of(b_doc, materials)
+	out.append(TestResult.new("no cliff: a plate 0.001 mm thinner changes the free length, mode and breaking load by under 0.1%",
+		_close(ba.length_m, bb.length_m, 1.0e-3) and _close(ba.resonance_hz(), bb.resonance_hz(), 1.0e-3)
+			and _close(float(ArmStrength.capacity(ba, materials)["break_load_n"]), float(ArmStrength.capacity(bb, materials)["break_load_n"]), 1.0e-3),
+		"%.4f/%.4f mm" % [ba.length_m * 1000.0, bb.length_m * 1000.0]))
+	return out
+
+
+## The cases the mutation run showed no test could tell apart: which plate wins when two hold, a plate that reaches the arm only at
+## an edge, a side plate in the arm's layer, and the strength ranking carrying "centre plate size not published".
+static func _tolerances() -> Array:
+	var out: Array = []
+	var tip := Vector2(1.0, 1.0).normalized() * ARM_MM
+	# TWO PLATES hold the arm (a 10 mm half-side and a 20 mm half-side, both on its layer): it is held out to the BEST-PLACED one's
+	# reach, 20*sqrt2, not the nearer edge's 10*sqrt2. Fails if the nearest edge wins again (the old rule) or the smaller reach is taken.
+	var two := _doc(20.0, 0.0, 0.0, Vector2.ZERO, tip)
+	two.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(10, 10), Vector2(-10, 10)]), [], 2.0, 0.0, AirframeDocument.ROLE_TOP))
+	var hold_two := ArmClamp.hold_of(two)
+	out.append(TestResult.new("arm clamp: with two holding plates the arm is held out to the better-placed one's reach (20*sqrt2), not the nearer edge",
+		_close(float(hold_two["held_mm"]), 20.0 * sqrt(2.0), 1.0e-6), "held %.4f want %.4f" % [float(hold_two["held_mm"]), 20.0 * sqrt(2.0)]))
+	# The smaller plate lifting away costs nothing until it is the best: moving the 10 mm plate 2.5 mm off leaves the grip at 20*sqrt2.
+	two.plates[two.plates.size() - 1]["z_mm"] = 7.5
+	out.append(TestResult.new("arm clamp: a second plate part-way off does not shorten the grip the first gives",
+		_close(float(ArmClamp.hold_of(two)["held_mm"]), 20.0 * sqrt(2.0), 1.0e-6), "held %.4f" % float(ArmClamp.hold_of(two)["held_mm"])))
+	# A ROOT ON THE EDGE. The plate is x in [-20, 20]. An arm rooted at (20, 0): running out (to +x) is not held at all; running in
+	# (to -x) is held across the whole plate, 40 mm. Fails if a crossing at the root itself (s = 0) counts as the exit.
+	var out_doc := _doc(20.0, 0.0, 0.0, Vector2(20.0, 0.0), Vector2(120.0, 0.0))
+	var in_doc := _doc(20.0, 0.0, 0.0, Vector2(20.0, 0.0), Vector2(-80.0, 0.0))
+	out.append(TestResult.new("arm clamp: a root exactly on the plate's edge is held across the plate when the arm runs in, and not at all when it runs out",
+		not bool(ArmClamp.hold_of(out_doc)["held"]) and _close(float(ArmClamp.hold_of(in_doc)["held_mm"]), 40.0, 1.0e-6),
+		"out held %s, in %.4f mm" % [ArmClamp.hold_of(out_doc)["held"], float(ArmClamp.hold_of(in_doc)["held_mm"])]))
+	# An upright side plate standing in the arm's layer holds nothing.
+	var side_doc := _doc(20.0, 0.0, 20.0, Vector2.ZERO, tip)
+	side_doc.plates.append(AirframeDocument.make_side_plate(PackedVector2Array([Vector2(-30, 0), Vector2(30, 0), Vector2(30, 10), Vector2(-30, 10)]), [], 2.0, 0.0, 0.0))
+	out.append(TestResult.new("arm clamp: an upright side plate does not hold the arm", not bool(ArmClamp.hold_of(side_doc)["held"]), "held %s" % ArmClamp.hold_of(side_doc)["held"]))
+	# The ranking says which of its figures rest on an unpublished plate.
+	var drawn_ref := false
+	var undrawn_ref := false
+	var frames_seen := 0
+	for ref in ArmStrength.references(PartsCatalog.load_default(), FrameMaterials.load_default()):
+		if str(ref["part_id"]) == "frame_5in_freestyle":
+			drawn_ref = bool(ref["clamp_assumed"])
+			frames_seen += 1
+		if str(ref["part_id"]) == "frame_5in_race":
+			undrawn_ref = bool(ref["clamp_assumed"])
+			frames_seen += 1
+	out.append(TestResult.new("arm clamp: the strength ranking flags a frame whose centre plate size is not published, and not the drawn 5\"",
+		frames_seen == 2 and undrawn_ref and not drawn_ref, "drawn %s undrawn %s" % [drawn_ref, undrawn_ref]))
 	return out
