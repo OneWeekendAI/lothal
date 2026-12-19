@@ -31,6 +31,9 @@ static func run() -> Array:
 	results.append(_test_the_shelf_offers_every_layout_and_names_the_one_you_click())
 	results.append(_test_showing_a_frame_is_not_an_edit())
 	results.append(_test_an_arm_slider_re_cuts_the_arm())
+	results.append(_test_a_width_slider_on_a_drawn_arm_leaves_the_motor_where_it_is())
+	results.append(_test_a_length_slider_on_a_drawn_arm_keeps_its_root())
+	results.append(_test_the_arm_fields_say_what_they_measure())
 	results.append(_test_the_layout_controls_hide_once_a_frame_is_drawn())
 	results.append(_test_a_layout_slider_regenerates_the_frame())
 	results.append(_test_the_numbers_strip_follows_the_frame())
@@ -122,6 +125,83 @@ static func _test_an_arm_slider_re_cuts_the_arm() -> TestResult:
 			and (document.plates[arm_index]["holes"] as Array).size() == holes,
 		"%.0f mm → %.0f mm, %.1f g → %.1f g, motor followed: %s, %d holes kept" % [
 			tip.length(), after_tip.length(), before, after, moved_motor, holes])
+
+
+## THE 17 MM WALK. A drawn arm starts under the centre plate, not at the origin (the shipped 5" arm runs from 24 mm out to the motor at
+## 110 mm). `arm_geometry` reports its length from ITS OWN root point, so the Length box read 86; `set_arm_geometry` then rebuilt the arm
+## from the ORIGIN at that length, and touching any arm field, the width slider included, pulled the motor 17 mm in (to 86 mm) and took
+## the holes with it. Driven through the same box the builder types into, on the real shipped drawing. Fails if the arm is rebuilt from
+## the origin again.
+static func _test_a_width_slider_on_a_drawn_arm_leaves_the_motor_where_it_is() -> TestResult:
+	var controls := FrameControls.new()
+	var document := AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json")
+	var arm_index := _first_arm(document)
+	var motors_before: Array = []
+	for motor in document.motors:
+		motors_before.append(AirframeDocument.point_of(motor["position_mm"]))
+	var root_before := AirframeDocument.point_of(document.plates[arm_index]["root_point"])
+	var tip_before := AirframeDocument.point_of(document.plates[arm_index]["tip_point"])
+	var hole_before := AirframeDocument.points_of((document.plates[arm_index]["holes"] as Array)[1])[0]
+	controls.show_document(document, arm_index)
+	_type_into(controls, "arm_root", 13.0)
+	var worst := 0.0
+	for i in document.motors.size():
+		worst = maxf(worst, AirframeDocument.point_of(document.motors[i]["position_mm"]).distance_to(motors_before[i]))
+	var root_after := AirframeDocument.point_of(document.plates[arm_index]["root_point"])
+	var tip_after := AirframeDocument.point_of(document.plates[arm_index]["tip_point"])
+	var hole_after := AirframeDocument.points_of((document.plates[arm_index]["holes"] as Array)[1])[0]
+	var geometry := FrameEdits.arm_geometry(document, arm_index)
+	controls.free()
+	return TestResult.new(
+		"typing a new root width on a drawn arm leaves its root, tip, motor and holes where they were",
+		worst < 0.01 and root_after.distance_to(root_before) < 0.01 and tip_after.distance_to(tip_before) < 0.01
+			and hole_after.distance_to(hole_before) < 0.01 and absf(float(geometry["root_width_mm"]) - 13.0) < 0.05
+			and absf(float(geometry["length_mm"]) - 86.0) < 0.01,
+		"motor moved %.3f mm, root moved %.3f, tip moved %.3f, a hole moved %.3f; width now %.2f, length %.2f" % [
+			worst, root_after.distance_to(root_before), tip_after.distance_to(tip_before),
+			hole_after.distance_to(hole_before), float(geometry["root_width_mm"]), float(geometry["length_mm"])])
+
+
+## Length typed into the box is measured from the arm's own root point, as `arm_geometry` reports it: 90 on the 86 mm arm puts the
+## motor 4 mm further out along the same line, the root stays, and the holes between them keep their place.
+static func _test_a_length_slider_on_a_drawn_arm_keeps_its_root() -> TestResult:
+	var controls := FrameControls.new()
+	var document := AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json")
+	var arm_index := _first_arm(document)
+	var root_before := AirframeDocument.point_of(document.plates[arm_index]["root_point"])
+	var tip_before := AirframeDocument.point_of(document.plates[arm_index]["tip_point"])
+	controls.show_document(document, arm_index)
+	_type_into(controls, "arm_length", 90.0)
+	var root_after := AirframeDocument.point_of(document.plates[arm_index]["root_point"])
+	var tip_after := AirframeDocument.point_of(document.plates[arm_index]["tip_point"])
+	var expected_tip := root_before + (tip_before - root_before).normalized() * 90.0
+	controls.free()
+	return TestResult.new(
+		"typing a new length on a drawn arm keeps the root and moves the tip along the same line",
+		root_after.distance_to(root_before) < 0.01 and tip_after.distance_to(expected_tip) < 0.01,
+		"root moved %.3f, tip %.3f from the expected" % [root_after.distance_to(root_before), tip_after.distance_to(expected_tip)])
+
+
+## The arm fields say where they are measured from, and the sentence under them gives the other two lengths the Arms tab quotes (110 mm
+## centre to motor, 75 mm free) for the same arm: so "86" is not mistaken for either.
+static func _test_the_arm_fields_say_what_they_measure() -> TestResult:
+	var controls := FrameControls.new()
+	var document := AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json")
+	controls.show_document(document, _first_arm(document))
+	var texts: Array = []
+	var stack: Array = [controls]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is Label:
+			texts.append((node as Label).text)
+		stack.append_array(node.get_children())
+	var joined := " | ".join(texts)
+	controls.free()
+	return TestResult.new(
+		"the selected-arm fields name what they measure and the note gives the centre-to-motor and free lengths",
+		joined.contains("Length, root point to motor") and joined.contains("Width at root point") and joined.contains("Width at motor end")
+			and joined.contains("Centre to motor: 110 mm") and joined.contains("Free to bend: 75 mm") and not joined.contains("Width, root"),
+		joined.substr(0, 400))
 
 
 ## "Arm length" means something for four identical arms radiating from an origin and nothing at all

@@ -824,26 +824,31 @@ static func set_arm_geometry(
 		return false
 	var plate: Dictionary = document.plates[plate_index]
 	var old_tip := AirframeDocument.point_of(plate.get("tip_point", [0.0, 0.0]))
+	# The arm is rebuilt from where ITS centreline starts (`arm_geometry` reports length and width from there), which for a drawn
+	# arm is under the centre plate and not the craft's centre. Rebuilding from the origin walked a 110 mm arm in to 86 mm the first
+	# time any field was touched.
+	var root := AirframeDocument.point_of(plate.get("root_point", [0.0, 0.0]))
 	var angle := deg_to_rad(angle_deg)
 	var along := Vector2(cos(angle), sin(angle))
-	var tip := along * length_mm
+	var tip := root + along * length_mm
 
 	# A round end on the motor, tip-width across, as the generator cuts it (`FrameLayouts`): a square
 	# end at the motor centre leaves the motor's outer holes off the plate.
-	plate["outline"] = AirframeDocument.flatten(FrameLayouts.arm_outline_with_pad(
-		root_width_mm, tip, absf(tip_width_mm) * 0.5))
-	plate["root_point"] = [0.0, 0.0]
+	var local := FrameLayouts.arm_outline_with_pad(root_width_mm, tip - root, absf(tip_width_mm) * 0.5)
+	plate["outline"] = _translated(AirframeDocument.flatten(local), root)
+	plate["root_point"] = [root.x, root.y]
 	plate["tip_point"] = [tip.x, tip.y]
 
-	# The rigid motion the tip underwent: turn about the origin by the change of angle, then take
-	# up the change of length along the new direction.
+	# The rigid motion the tip underwent: turn about the root by the change of angle, then take up the change of length along the
+	# new direction.
 	var turn := 0.0
-	if old_tip.length() > 0.001:
-		turn = angle - old_tip.angle()
+	if old_tip.distance_to(root) > 0.001:
+		turn = angle - (old_tip - root).angle()
+	var carried_tip := root + (old_tip - root).rotated(turn)
 	var holes: Array = []
 	for hole in plate.get("holes", []):
-		var moved := _rotated_flat(hole, cos(turn), sin(turn))
-		holes.append(_translated(moved, tip - old_tip.rotated(turn)))
+		var moved := _translated(_rotated_flat(_translated(hole, -root), cos(turn), sin(turn)), root)
+		holes.append(_translated(moved, tip - carried_tip))
 	plate["holes"] = holes
 
 	for motor in document.motors:
@@ -1058,7 +1063,8 @@ static func _extent_across(points: PackedVector2Array, through: Vector2, across:
 		var b := points[(index + 1) % points.size()]
 		var da := (a - through).dot(axis)
 		var db := (b - through).dot(axis)
-		if absf(da) < 1.0e-9:
+		# On the line to within what a float32 vertex can hold (a root point away from the origin is stored with ~1e-6 mm of noise).
+		if absf(da) < 1.0e-4:
 			var on := (a - through).dot(across)
 			low = minf(low, on)
 			high = maxf(high, on)

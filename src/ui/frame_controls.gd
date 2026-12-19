@@ -193,12 +193,18 @@ func _build_arm_section() -> void:
 	var box := _section("arm", "Selected arm")
 	for spec in [
 		{"key": "arm_angle", "label": "Angle", "min": -180.0, "max": 360.0, "step": 0.5},
-		{"key": "arm_length", "label": "Length", "min": 1.0, "max": 500.0, "step": 0.5},
-		{"key": "arm_root", "label": "Width, root", "min": 0.5, "max": 80.0, "step": 0.5},
-		{"key": "arm_tip", "label": "Width, tip", "min": 0.5, "max": 80.0, "step": 0.5},
+		{"key": "arm_length", "label": "Length, root point to motor", "min": 1.0, "max": 500.0, "step": 0.5},
+		{"key": "arm_root", "label": "Width at root point", "min": 0.5, "max": 80.0, "step": 0.5},
+		{"key": "arm_tip", "label": "Width at motor end", "min": 0.5, "max": 80.0, "step": 0.5},
 	]:
 		box.add_child(_slider_row(str(spec["key"]), str(spec["label"]), float(spec["min"]),
 			float(spec["max"]), float(spec["step"]), func(_number: float) -> void: _apply_arm()))
+	# What the three fields above are measured from, and how it relates to the figures the Arms tab quotes.
+	var note := Label.new()
+	DsUi.quiet(note)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fields["arm_note"] = note
+	box.add_child(note)
 
 
 ## A plate's own properties: what it is for, how thick it is, how high it sits and how big it is.
@@ -335,6 +341,7 @@ func refresh() -> void:
 		_set_value("arm_length", float(arm["length_mm"]))
 		_set_value("arm_root", float(arm["root_width_mm"]))
 		_set_value("arm_tip", float(arm["tip_width_mm"]))
+		(_fields["arm_note"] as Label).text = _arm_note(selected_plate)
 
 	var has_plate := selected_plate >= 0 and selected_plate < document.plates.size()
 	_sections["plate"].visible = has_plate
@@ -377,6 +384,18 @@ func _regenerate(layout_id: String) -> void:
 	selected_motor = -1
 	refresh()
 	document_changed.emit(document)
+
+
+## The sentence under the arm fields: they are measured along the arm's own centreline from its root point (under the centre plate),
+## and the Arms tab's centre-to-motor and free lengths are the other two lengths of the same arm.
+func _arm_note(plate_index: int) -> String:
+	var plate: Dictionary = document.plates[plate_index]
+	var hold := ArmClamp.hold(document, plate)
+	var tip := AirframeDocument.point_of(plate.get("tip_point", [0.0, 0.0]))
+	var text := "Measured from the arm's own root point, which is under the centre plate. Centre to motor: %.0f mm." % tip.length()
+	if bool(hold["ok"]):
+		text += " Free to bend: %.0f mm." % float(hold["free_mm"])
+	return text
 
 
 ## The four arm fields, applied together. Together because they describe one quadrilateral: setting
