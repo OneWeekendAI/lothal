@@ -245,6 +245,23 @@ static func apply(frame: Dictionary, edit: Dictionary) -> Dictionary:
 	return out
 
 
+## The arm as DRAWN, for anything made to fit it (the printed arm guard): `{thickness_mm, tip_width_mm}` from the drawing's own free
+## beam (an edit's, else the shipped drawing's), or `{}` for a frame nothing draws, whose arm is only the catalogue's figure.
+## The catalogue's `arm_width_mm` is the width at the ROOT and its thickness is the generator's input; the drawing is what is cut.
+static func drawn_arm_section(frame: Dictionary) -> Dictionary:
+	var specs: Dictionary = frame.get("specs", {})
+	var profile: Dictionary = specs.get("arm_profile", {}) if specs.get("arm_profile") is Dictionary else {}
+	if profile.is_empty() and has_drawing(frame):
+		profile = arm_profile(frame)
+	if profile.is_empty():
+		return {}
+	# The NET width at the motor end, the figure the Arms tab quotes ("24.8 -> 21.5 mm"), so the page and the sleeve agree.
+	var widths: Array = profile.get("b_m", [])
+	if widths.is_empty() or float(profile.get("thickness_m", 0.0)) <= 0.0:
+		return {}
+	return {"thickness_mm": float(profile["thickness_m"]) * 1000.0, "tip_width_mm": float(widths[widths.size() - 1]) * 1000.0}
+
+
 ## A length in millimetres as whole millimetres, rounded half up after cutting the float noise (87.5 is 88 whether it arrived as
 ## 87.49999 or 87.50001), so every page that quotes the same arm says the same number.
 static func round_mm(mm: float) -> String:

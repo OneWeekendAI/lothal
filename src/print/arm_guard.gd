@@ -97,6 +97,11 @@ static func dimensions(frame: Dictionary, printing: Dictionary) -> Dictionary:
 		return {"ok": false,
 			"reason": "%s has tube arms: no arm guard is made for tube arms, because the sleeve is sized for a flat arm" % frame_id}
 	var thickness := float(specs.get("arm_thickness_mm", 0.0)) if specs.get("arm_thickness_mm") != null else 0.0
+	# THE SLEEVE FITS THE ARM THAT IS DRAWN. Where the frame has a drawing, its thickness and tip width are what the bore is cut
+	# to; the catalogue's are the generator's inputs (a 7" arm of 24.8 -> 21.5 mm was sleeved at the 10 mm fallback).
+	var drawn := FittedFrame.drawn_arm_section(frame)
+	if not drawn.is_empty():
+		thickness = float(drawn["thickness_mm"])
 	if thickness <= 0.0:
 		return {"ok": false,
 			"reason": "%s: %s publishes no arm_thickness_mm, and the bore cannot be guessed twice" % [
@@ -107,6 +112,9 @@ static func dimensions(frame: Dictionary, printing: Dictionary) -> Dictionary:
 	var tip_width := FALLBACK_TIP_WIDTH_MM
 	if not guessed:
 		tip_width = float(block[TIP_WIDTH])
+	elif not drawn.is_empty():
+		tip_width = float(drawn["tip_width_mm"])
+		guessed = false
 	elif specs.get("arm_width_mm") != null and float(specs["arm_width_mm"]) > 0.0:
 		tip_width = float(specs["arm_width_mm"])
 	var wall := float(block.get(WALL, DEFAULT_WALL_MM))

@@ -8,6 +8,7 @@ static func run() -> Array:
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_x8_arms(catalog))
 	out.append_array(_lengths(catalog))
+	out.append_array(_arm_size(catalog))
 	return out
 
 
@@ -49,4 +50,20 @@ static func _lengths(catalog: PartsCatalog) -> Array:
 		out.append(TestResult.new("%s: held %d + free %d adds up to the arm %d (within a millimetre of rounding)" % [cls, held, free, arm],
 			held > 0 and absi(held + free - arm) <= 1, ""))
 		ds.free()
+	return out
+
+
+## The printed arm guard is cut to the drawn arm, and a page that quotes the catalogue's arm size says so.
+static func _arm_size(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["four_inch", "seven_lr"]:
+		var frame := catalog.get_part(String(DroneClass.starting_project(cls, "x").parts["frame"]))
+		var drawn := FittedFrame.drawn_arm_section(frame)
+		var dims := ArmGuard.dimensions(frame, {})
+		out.append(TestResult.new("%s: the guard's bore is the drawn arm (%.1f x %.1f mm), not the catalogue's" % [cls, float(drawn.get("tip_width_mm", 0.0)), float(drawn.get("thickness_mm", 0.0))],
+			not drawn.is_empty() and is_equal_approx(float(dims["tip_width_mm"]), float(drawn["tip_width_mm"]))
+				and is_equal_approx(float(dims["arm_thickness_mm"]), float(drawn["thickness_mm"])), str(dims)))
+		var card := str(PartFacts.arm_rows(frame))
+		out.append(TestResult.new("%s: the part card calls the catalogue's arm size the catalogue's" % cls,
+			card.contains("catalogue"), card))
 	return out

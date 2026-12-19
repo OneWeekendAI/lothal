@@ -155,9 +155,9 @@ static func arm_rows(frame: Dictionary) -> Array:
 	var w := float(specs.get("arm_width_mm", 0.0))
 	var t := float(specs.get("arm_thickness_mm", 0.0))
 	if w > 0.0 and t > 0.0:
-		return [["Arm", "%.0f x %.1f mm (width x thickness)" % [w, t]]]
+		return [["Arm", "%.0f x %.1f mm (width x thickness, the catalogue's; the drawing may differ)" % [w, t]]]
 	if t > 0.0:
-		return [["Arm", "%.1f mm thick (width not set)" % t]]
+		return [["Arm", "%.1f mm thick (the catalogue's; width not set)" % t]]
 	return [["Arm section", "not set"]]
 
 

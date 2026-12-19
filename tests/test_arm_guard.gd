@@ -104,8 +104,9 @@ static func _tip_width_is_a_labelled_guess(freestyle: Dictionary, race: Dictiona
 	ArmGuard.set_value(edited_printing, ArmGuard.TIP_WIDTH, 14.0)
 	var edited := ArmGuard.dimensions(race, edited_printing)
 	return [
-		TestResult.new("untouched, tip width opens at the frame's published arm width (12 mm) and is marked a guess",
-			is_equal_approx(float(published["tip_width_mm"]), 12.0) and bool(published["tip_width_guessed"]),
+		TestResult.new("untouched, a drawn frame's tip width opens at the DRAWN arm's net width at the motor (not the catalogue's 12 mm root width) and is not a guess",
+			is_equal_approx(float(published["tip_width_mm"]), float(FittedFrame.drawn_arm_section(freestyle)["tip_width_mm"]))
+				and not is_equal_approx(float(published["tip_width_mm"]), 12.0) and not bool(published["tip_width_guessed"]),
 			"%.1f mm, guessed %s" % [published["tip_width_mm"], published["tip_width_guessed"]]),
 		TestResult.new("a frame with no published width opens at 10 mm; a set width is used and not called a guess",
 			is_equal_approx(float(fallback["tip_width_mm"]), 10.0) and bool(fallback["tip_width_guessed"])
