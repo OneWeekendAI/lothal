@@ -11,6 +11,8 @@ const TUBE_ID := "heavy_lift_frame_x8_1200_tube"
 static func run() -> Array:
 	var out: Array = []
 	out.append_array(_tube())
+	out.append_array(_display_field())
+	out.append_array(_scan_every_frame())
 	return out
 
 
@@ -61,4 +63,111 @@ static func _tube() -> Array:
 	out.append(TestResult.new("plate frame Sheet still shows the arm section at the hold", ptext.contains("Arm section at the hold") and not ptext.contains("Arm tube"), ptext))
 	ptab.free()
 	plate.free()
+	return out
+
+
+## What a person must never read on a frame page: a maintainer's note. Each pattern is a regex (case-insensitive).
+const FORBIDDEN := {
+	"section sign": "§",
+	"not fetched": "not fetched",
+	"ticket code": "\\b[A-Z]{2,6}-\\d+\\b",
+	"ticket in brackets": "\\([A-Z]\\d+(?:\\.\\d+)?,|\\([A-Z]\\d\\.\\d\\)",
+	"file name": "\\.(?:json|md|gd|py|tscn|uid|csv)\\b",
+	"section number": "\\bsection \\d",
+	"row used for data": "\\brows?\\b",
+	"absent by construction": "by construction",
+}
+const FRAME_TABS := ["sheet", "shape", "numbers", "arms", "hardware", "layout", "fit", "print", "bench"]
+
+
+## The first forbidden thing in `text`, or "".
+static func leak_in(text: String) -> String:
+	if Tpl.leaks_internals(text):
+		return "internal identifier"
+	for name in FORBIDDEN:
+		var rx := RegEx.new()
+		rx.compile("(?i)" + String(FORBIDDEN[name]) if name != "ticket code" and name != "ticket in brackets" else String(FORBIDDEN[name]))
+		var m := rx.search(text)
+		if m != null:
+			return "%s: \"%s\"" % [name, m.get_string()]
+	return ""
+
+
+static func _numbers(text: String) -> Array[String]:
+	var rx := RegEx.new()
+	rx.compile("\\d+(?:\\.\\d+)?")
+	var found: Array[String] = []
+	for m in rx.search_all(text):
+		found.append(m.get_string())
+	return found
+
+
+static func _display_field() -> Array:
+	var out: Array = []
+	var parts := PartsCatalog.load_default()
+	var frames: Array = parts.list_category("frame")
+	var missing: Array[String] = []
+	var invented: Array[String] = []
+	var leaks: Array[String] = []
+	var untouched := 0
+	for f in frames:
+		var id := String(f["part_id"])
+		var shown := String(f.get("source_display", "")).strip_edges()
+		if shown == "":
+			missing.append(id)
+			continue
+		var pool := _numbers(String(f.get("source", "")) + JSON.stringify(f))
+		for n in _numbers(shown):
+			if not pool.has(n):
+				invented.append("%s: %s" % [id, n])
+		var leak := leak_in(shown)
+		if leak != "":
+			leaks.append("%s: %s" % [id, leak])
+		if String(f.get("source", "")) != "":
+			untouched += 1
+	out.append(TestResult.new("every frame record has a source_display (%d frames)" % frames.size(), missing.is_empty() and frames.size() >= 24, str(missing)))
+	out.append(TestResult.new("every number in a source_display also stands in that record's own provenance or fields", invented.is_empty(), "\n".join(invented)))
+	out.append(TestResult.new("no source_display carries a maintainer note, and the original source is kept on every record", leaks.is_empty() and untouched == frames.size(), "\n".join(leaks)))
+	# The reader's text is the display field, falling back to the filtered original.
+	var sample: Dictionary = frames[0]
+	var fallback := sample.duplicate()
+	fallback.erase("source_display")
+	out.append(TestResult.new("the page text is source_display, and the filtered original when the field is absent",
+		PartFacts.shown_source(sample) == String(sample.get("source_display", "-")) and PartFacts.shown_source(fallback) == Tpl.user_text(String(sample["source"])) and PartFacts.shown_source(fallback) != "", ""))
+	return out
+
+
+## Every frame in the catalogue, every frame tab, and its material card: the text a person reads.
+static func _scan_every_frame() -> Array:
+	var out: Array = []
+	var parts := PartsCatalog.load_default()
+	var table := FrameMaterials.load_default()
+	var leaks: Array[String] = []
+	var read := 0
+	var frames: Array = parts.list_category("frame")
+	for f in frames:
+		var id := String(f["part_id"])
+		var ds := _session_on(id, parts)
+		for tab_id in FRAME_TABS:
+			var tab := PartSheetTabs.build("frame", tab_id, ds, null)
+			if tab == null:
+				leaks.append("%s/%s did not build" % [id, tab_id])
+				continue
+			var texts := texts_of(tab)
+			read += texts.size()
+			for t in texts:
+				var leak := leak_in(t)
+				if leak != "":
+					leaks.append("%s/%s: %s in \"%s\"" % [id, tab_id, leak, t.substr(0, 70)])
+			tab.free()
+		var card := MaterialCard.new(FittedFrame.arm_document(f).material_id, table, f)
+		for t in card.shown_text().split("\n"):
+			read += 1
+			var leak := leak_in(t)
+			if leak != "":
+				leaks.append("%s/material card: %s in \"%s\"" % [id, leak, t.substr(0, 70)])
+		card.free()
+		ds.free()
+	out.append(TestResult.new("no maintainer note on any tab or material card of %d frames (%d strings read)" % [frames.size(), read],
+		leaks.is_empty() and frames.size() >= 24 and read > 2000, "\n".join(leaks.slice(0, 40))))
 	return out
