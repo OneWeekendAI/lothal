@@ -68,12 +68,18 @@ static func run() -> Array:
 	var drawn_panel := ArmsDetails.new()
 	drawn_panel.render(doc)
 	var section_row := (arms_tab.panels["arms"] as ArmsDetails).row_text("section")
-	out.append(TestResult.new("one frame: the drawn arm's section at the root reads the same as the Arms tab's (catalogue 12 x 5 mm)",
-		drawn_panel.row_text("section") == section_row and section_row.begins_with("%.1f ×" % float(frame_part["specs"]["arm_width_mm"])) and section_row.contains("mm"),
+	# The section is read where the arm is HELD now (ArmClamp), not at its declared root, so the two arms (the catalogue's generated
+	# one the Arms tab reads, and the shipped drawing's) are measured at the same point and the width there is each outline's
+	# own. What they still share is the stock and that the arm is no narrower there than the catalogue's published root width.
+	var tab_width := float(section_row.get_slice(" ×", 0))
+	var drawn_width := float(drawn_panel.row_text("section").get_slice(" ×", 0))
+	out.append(TestResult.new("one frame: the drawn arm's section at the grip is the same stock and no narrower than the catalogue's published root width",
+		drawn_panel.row_text("section").contains("× 5.0 mm") and section_row.contains("× 5.0 mm")
+			and drawn_width >= float(frame_part["specs"]["arm_width_mm"]) - 1.0e-9 and tab_width >= float(frame_part["specs"]["arm_width_mm"]) - 1.0e-9,
 		"drawn '%s' tab '%s'" % [drawn_panel.row_text("section"), section_row]))
 	# Two lengths, two names: centre to motor reads the same off either drawing, the beam's free length is its own row.
-	out.append(TestResult.new("the drawing's arm reads centre to motor, and its free length is a separate row",
-		drawn_panel.row_text("arm_length").begins_with("%.0f mm" % drawn_arm_mm) and drawn_panel.row_text("free_length").begins_with("86 mm"),
+	out.append(TestResult.new("the drawing's arm reads centre to motor, and its free length is a separate row (the plate's edge on the diagonal is 35 mm out, so 110 - 35 = 75)",
+		drawn_panel.row_text("arm_length").begins_with("%.0f mm" % drawn_arm_mm) and drawn_panel.row_text("free_length").begins_with("75 mm"),
 		"'%s' / '%s'" % [drawn_panel.row_text("arm_length"), drawn_panel.row_text("free_length")]))
 	drawn_panel.free()
 	# The Shape tab's Details drawer and the Arms page are two views of one frame: every row equal while unedited, and

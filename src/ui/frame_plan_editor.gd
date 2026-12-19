@@ -446,12 +446,38 @@ func _draw_plate(index: int) -> void:
 		# The authored centreline (§10 q1). Dashed, because it is not an edge of anything — it is
 		# the line the width is measured perpendicular to, and drawing it solid would read as a cut.
 		draw_dashed_line(root, tip, Color(LothalTheme.WARNING, 0.8), 1.5, 6.0)
+		_draw_grip_mark(plate, selected or index == hovered_plate)
 
 	if (selected or index == hovered_plate) and not upright:
 		for vertex in screen.size():
 			var hot := index == hovered_plate and vertex == hovered_vertex
 			draw_circle(screen[vertex], VERTEX_RADIUS_PX + (2.0 if hot else 0.0),
 				LothalTheme.BORDER_FOCUS if hot else Color(fill, 0.9))
+
+
+## Where the centre plate holds this arm (`ArmClamp`): a small tick across the centreline, always there and quiet, and its label
+## only while the arm is hovered or selected. The arm bends from this point, so it is the length the Arms tab's bending
+## figures use, and a plate edge dragged past it moves it.
+func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
+	var hold := ArmClamp.hold(document, plate)
+	if not bool(hold["ok"]):
+		return
+	var at := transform.to_pixels(hold["clamp"])
+	var along: Vector2 = (transform.to_pixels(hold["tip"]) - transform.to_pixels(hold["root"])).normalized()
+	var across := Vector2(-along.y, along.x)
+	var colour := Color(LothalTheme.TEXT_MAIN, 0.85 if show_label else 0.5)
+	draw_line(at - across * 6.0, at + across * 6.0, colour, 2.0)
+	draw_circle(at, 2.5, colour)
+	if show_label:
+		var text := "held here · %d mm free" % roundi(float(hold["free_mm"]))
+		var font := LothalTheme.draw_font()
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LothalTheme.FONT_SIZE_SMALL).x
+		var anchor := at + across * 10.0
+		anchor.x = clampf(anchor.x, 6.0, maxf(6.0, size.x - width - 6.0))
+		# On a quiet backing so it reads over the plate and the dashed line behind it.
+		draw_rect(Rect2(anchor + Vector2(-4.0, -float(LothalTheme.FONT_SIZE_SMALL) - 1.0), Vector2(width + 8.0, float(LothalTheme.FONT_SIZE_SMALL) + 6.0)),
+			Color(LothalTheme.SURFACE_BASE, 0.88))
+		draw_string(font, anchor, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
 
 
 func _draw_motors() -> void:

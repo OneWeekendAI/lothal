@@ -34,14 +34,17 @@ static func run() -> Array:
 	var specs: Dictionary = frame["specs"]
 	var b: float = float(specs["arm_width_mm"]) / 1000.0
 	var t: float = float(specs["arm_thickness_mm"]) / 1000.0
-	var l: float = float(specs["arm_mm"]) / 1000.0
+	var arm_m: float = float(specs["arm_mm"]) / 1000.0
+	# The arm bends from where the centre plate holds it (ArmClamp): the shipped 5" drawing's plate is 50 mm wide (x = +-25), so
+	# the arm's diagonal leaves it at (25, 25) and the free beam is the rest of the 110 mm.
+	var l: float = arm_m - 0.025 * sqrt(2.0)
 	var inertia := b * pow(t, 3.0) / 12.0
 	var k := 3.0 * 70.0e9 * inertia / pow(l, 3.0) * 1.0
 	var m_arm := l * b * t * 1525.0
 	var m_tip := (float(motor["mass_g"]) + float(prop["mass_g"])) / 1000.0
 	var by_hand := sqrt(k / (m_tip + 33.0 / 140.0 * m_arm)) / TAU
 
-	var mode := FrameMode.for_frame(frame, l, m_tip)
+	var mode := FrameMode.for_frame(frame, arm_m, m_tip)
 	out.append(TestResult.new("frame mode: reference 5\" arm computes", bool(mode["computed"]), str(mode)))
 	out.append(TestResult.new("frame mode: matches the hand-derived Rayleigh frequency (%.2f Hz)" % by_hand,
 		absf(float(mode["hz"]) - by_hand) < 1.0e-6 * by_hand, "got %.4f" % float(mode["hz"])))

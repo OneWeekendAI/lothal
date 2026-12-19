@@ -45,8 +45,8 @@ extends AirframePanel
 const SPEC_ROWS := [
 	{"key": "arm_length", "label": "Arm (centre→motor)"},
 	{"key": "free_length", "label": "Free length used for bending"},
-	{"key": "section", "label": "Section at root (b × t)"},
-	{"key": "taper", "label": "Taper (root → tip)"},
+	{"key": "section", "label": "Section where held (b × t)"},
+	{"key": "taper", "label": "Taper (grip → tip)"},
 	{"key": "material", "label": "Cut from"},
 	{"key": "arm_mass", "label": "Mass, one arm"},
 	{"key": "arms_mass", "label": "Mass, all arms"},
@@ -244,7 +244,7 @@ func strength_rating() -> Dictionary:
 	var beam := arm_beam()
 	if beam == null:
 		return {}
-	return ArmStrength.rate(beam, materials(), ArmStrength.default_references(materials()))
+	return ArmStrength.rate(beam, materials(), ArmStrength.default_references(materials()), float(FittedFrame.drawn(_document)["arm_mm"]))
 
 
 ## True when this frame's arm width is a generated assumption rather than something authored or
@@ -361,7 +361,14 @@ func _fact_parts(key: String) -> Dictionary:
 			var arm_mm := float(FittedFrame.drawn(_document)["arm_mm"])
 			return _f("%.0f" % arm_mm, "mm", SourceTag.field("Arm length", SourceTag.DERIVED, _record())) if arm_mm > 0.0 else _unknown("No motor is drawn.")
 		"free_length":
-			return _f("%.0f" % (beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), "From where the arm is held to the motor. The bending figures use this length.")
+			# Found from the geometry (ArmClamp), the same way for a preset, a shipped drawing and a frame somebody drew. Where the
+			# centre plate that holds the arm is a generator's fraction of arm length, the number is an estimate and says why.
+			var hold := ArmClamp.hold_of(_document)
+			var assumed := bool(hold["assumed"]) and not user_drawn
+			var note := "From where the centre plate holds the arm to the motor. The bending figures use this length."
+			if assumed:
+				return _f("%.0f" % (beam.length_m * 1000.0), "mm", SourceTag.ESTIMATE, "%s Centre plate size not published." % note)
+			return _f("%.0f" % (beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), note)
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that
 			# outline is a preset's guess rather than a drawing.

@@ -164,7 +164,14 @@ static func _test_arms_section_and_mass(catalog: PartsCatalog) -> TestResult:
 	# The published width, MEASURED back off the outline the generator drew from it. That round trip
 	# is the thing worth asserting: it is the only evidence that what physics reads is what the
 	# picture shows.
-	var shows_both := section.contains("%.1f" % arm_t) and section.contains("%.1f" % arm_w) and section.contains("mm")
+	# The section row is read where the centre plate HOLDS the arm now (ArmClamp), so the published width is no longer the row's
+	# number: it is the width at the arm's own declared root, found by measuring the outline there, and the row is at least that wide.
+	var arm_plate: Dictionary = AirframeDocument.from_catalog_frame(frame).plates[0]
+	var root_profile := ArmProfile.measure_flat(arm_plate["outline"], 0.0, 0.0, (arm_plate["tip_point"] as Array)[0], (arm_plate["tip_point"] as Array)[1])
+	var root_width_mm := float((root_profile["widths_mm"] as PackedFloat64Array)[0])
+	var shown_width := float(section.get_slice(" ×", 0))
+	var shows_both := section.contains("%.1f" % arm_t) and section.contains("mm") \
+		and absf(root_width_mm - arm_w) < 1.0e-6 and shown_width >= arm_w - 1.0e-9
 	# Four arms weigh four times one arm. Asserted because the row is a multiplication that could
 	# drift from the row above it.
 	# Both rows are printed to the nearest gram, so four of one can differ from the total by up to

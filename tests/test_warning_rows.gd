@@ -192,11 +192,21 @@ static func _resonance_row_and_folded_motor_out() -> Array:
 			res = w
 		elif w.id == &"motor_out_cannot_hold":
 			held.append(w)
-	out.append(TestResult.new("frame resonance: the row says the mode is below the hover rotation rate, and the band is in the sentence",
-		res != null and res.short == "~%d Hz mode, below %d Hz at hover" % [roundi(res.values["resonance_hz"]), roundi(res.values["hover_hz"])]
-		and float(res.values["imbalance_crossing_throttle"]) < float(res.values["hover_throttle"])
-		and res.long().contains("rotation runs %.0f to %.0f Hz from hover to full throttle" % [res.values["hover_hz"], res.values["max_hz"]]),
+	# The reference 5" no longer sits below hover: its arm is held at the plate's edge (ArmClamp), the free beam is shorter and
+	# stiffer, and the mode (~205 Hz) is inside the 152-393 Hz hover-to-full rotation band. Its row must say THAT, from its own numbers.
+	out.append(TestResult.new("frame resonance: the reference build's row says its mode is inside the rotation band, and the band is in the sentence",
+		res != null and float(res.values["resonance_hz"]) >= float(res.values["hover_hz"]) and float(res.values["resonance_hz"]) <= float(res.values["max_hz"])
+		and res.short == "~%d Hz mode in %d–%d Hz rotation" % [roundi(res.values["resonance_hz"]), roundi(res.values["hover_hz"]), roundi(res.values["max_hz"])]
+		and res.long().contains("Rotation runs %.0f to %.0f Hz from hover to full throttle" % [res.values["hover_hz"], res.values["max_hz"]]),
 		"" if res == null else "%s | %s" % [res.short, res.long()]))
+	# The below-hover wording is still the row for a softer arm (the old reference 5" was 113 Hz under a 152 Hz hover rotation:
+	# crossed at 24% throttle, below its 33% hover): checked on those figures as a fixture, no longer on the reference build.
+	var soft := BuildWarning.characteristic(&"frame_resonance",
+		"5\" Freestyle arms put the first bending mode near 113 Hz. Rotation runs 152 to 393 Hz from hover to full throttle.",
+		{"resonance_hz": 113.0, "tube_tier": "", "hover_hz": 152.0, "max_hz": 393.0, "imbalance_crossing_throttle": 0.24,
+			"blade_crossing_throttle": 0.1, "hover_throttle": 0.33, "blades": 3.0})
+	out.append(TestResult.new("frame resonance: a mode below the hover rotation rate says so, with its hover figure",
+		soft.short == "~113 Hz mode, below 152 Hz at hover", soft.short))
 	var folded := ItemPageView.merged(held)
 	out.append(TestResult.new("motor out: four identical rows fold into one that names the motors",
 		held.size() == 4 and folded.size() == 1 and (folded[0] as BuildWarning).short.contains(str(held[3].values["name"]))

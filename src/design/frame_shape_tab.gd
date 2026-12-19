@@ -67,7 +67,7 @@ func _arms_document(canvas: AirframeDocument) -> AirframeDocument:
 	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
 	if not seam_live or canvas == null or frame.is_empty() or canvas.id != str(frame.get("part_id", "")):
 		return canvas
-	return AirframeDocument.from_catalog_frame(frame) if ds.session.frame_edit_of(frame, canvas).is_empty() else canvas
+	return FittedFrame.arm_document(frame) if ds.session.frame_edit_of(frame, canvas).is_empty() else canvas
 
 
 func _status(text: String) -> void:

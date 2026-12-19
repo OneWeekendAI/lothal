@@ -118,7 +118,7 @@ static func for_document(document: AirframeDocument, materials: FrameMaterials, 
 ## For a build: the document of its catalogue frame, with the arm width PUBLISHED or the whole thing "not computed" (as FrameMode does:
 ## a figure from a generated width would be a new guess). Masses from the build.
 static func for_build(build: Build) -> Dictionary:
-	var document := AirframeDocument.from_catalog_frame(build.frame)
+	var document := FittedFrame.arm_document(build.frame)
 	var whole := build.mass_properties.total_mass_kg if build.mass_properties != null else 0.0
 	var tip := VibrationModel.tip_mass_kg_for(build)
 	var result := for_document(document, ArmStrength.shared_materials(), whole, tip)

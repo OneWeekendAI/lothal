@@ -22,6 +22,10 @@ extends RefCounted
 
 const T3K := "carbon_3k_twill_0_90"
 const ARM_MM := 110.0
+## The fixture's centre plate is a 40 mm square, so an arm on the diagonal is held where the line leaves it, 20*sqrt(2) from the
+## centre: the beam is the FREE part beyond that (ArmClamp), and every hand-derived figure below uses this length.
+const HOLD_MM := 28.284271247461902
+const FREE_MM := ARM_MM - HOLD_MM
 const STRENGTH_3K_PA := 600.0e6
 
 
@@ -55,7 +59,7 @@ static func _refs() -> Array:
 
 
 ## A drawn quad X: a 40 mm centre plate and four parallel arms of `width` × `thickness`, `ARM_MM`
-## long, in `material`. Optionally necked: the arm narrows to `neck` mm across [50, 60] mm.
+## long, in `material`. Optionally necked: the arm narrows to `neck` mm across the middle of its free part.
 static func _drawn(width: float, thickness: float, material: String = T3K,
 		neck: float = 0.0) -> AirframeDocument:
 	var document := AirframeDocument.new()
@@ -76,12 +80,15 @@ static func _drawn(width: float, thickness: float, material: String = T3K,
 				along * ARM_MM + across * half, across * half])
 		else:
 			var n := neck * 0.5
+			# The neck sits across the middle station (8 of 16) of the FREE beam, wide enough to hold only that station.
+			var lo := HOLD_MM + FREE_MM * 0.46
+			var hi := HOLD_MM + FREE_MM * 0.54
 			outline = PackedVector2Array([
-				-across * half, along * 50.0 - across * half, along * 50.0 - across * n,
-				along * 60.0 - across * n, along * 60.0 - across * half,
+				-across * half, along * lo - across * half, along * lo - across * n,
+				along * hi - across * n, along * hi - across * half,
 				along * ARM_MM - across * half, along * ARM_MM + across * half,
-				along * 60.0 + across * half, along * 60.0 + across * n,
-				along * 50.0 + across * n, along * 50.0 + across * half, across * half])
+				along * hi + across * half, along * hi + across * n,
+				along * lo + across * n, along * lo + across * half, across * half])
 		document.plates.append(AirframeDocument.make_arm_plate(
 			outline, [], thickness, 0.0, Vector2.ZERO, along * ARM_MM))
 	return document
@@ -96,7 +103,7 @@ static func _rating(document: AirframeDocument) -> Dictionary:
 static func _expected_break_n(strength_pa: float, width_mm: float, thickness_mm: float) -> float:
 	var b := width_mm / 1000.0
 	var t := thickness_mm / 1000.0
-	return strength_pa * b * t * t / (6.0 * ARM_MM / 1000.0)
+	return strength_pa * b * t * t / (6.0 * FREE_MM / 1000.0)
 
 
 static func _close(a: float, b: float, rel: float = 1.0e-6) -> bool:
@@ -148,16 +155,16 @@ static func _capacity() -> Array:
 			and str(nylon["phrase"]).begins_with("weaker than all ("),
 		"carbon %s / nylon %s" % [_show(carbon), _show(nylon)]))
 
-	# The neck: same 20 mm root as the plain arm, 6 mm across [50, 60] mm. At s = 55 mm the
-	# section is 6 mm with 55 mm of arm beyond it: sigma*6*t^2/(6*55) — below the root's figure.
+	# The neck: same 20 mm root as the plain arm, 6 mm across the middle of the free part. At the middle station the
+	# section is 6 mm with half the free length beyond it: sigma*6*t^2/(6*FREE/2) — below the root's figure.
 	# MUTATION: evaluate only the root station (s = 0) and this reports the un-necked capacity.
 	var plain := _rating(_drawn(20.0, 5.0))
 	var necked := _rating(_drawn(20.0, 5.0, T3K, 6.0))
-	var neck_cap := STRENGTH_3K_PA * 0.006 * 0.005 * 0.005 / (6.0 * 0.055)
+	var neck_cap := STRENGTH_3K_PA * 0.006 * 0.005 * 0.005 / (6.0 * FREE_MM * 0.5 / 1000.0)
 	out.append(TestResult.new(
 		"arm strength: a necked arm breaks at its neck, not its root",
 		_close(float(necked["break_load_n"]), neck_cap, 1.0e-6)
-			and absf(float(necked["weakest_s_m"]) - 0.055) < 1.0e-9
+			and absf(float(necked["weakest_s_m"]) - FREE_MM * 0.5 / 1000.0) < 1.0e-9
 			and float(necked["break_load_n"]) < float(plain["break_load_n"]),
 		"plain %s / necked %s at s=%.4f, want %.2f N" % [_show(plain), _show(necked),
 			float(necked["weakest_s_m"]), neck_cap]))
@@ -204,16 +211,18 @@ static func _references() -> Array:
 
 	# A TIE, handed in both orders, must come out the same way. MUTATION: drop the part_id tie-break
 	# and the order follows the input.
-	var base: Dictionary = catalog.get_part("frame_5in_freestyle").duplicate(true)
+	# An UNDRAWN frame, so its twin (another part id) is the same generated arm and plate: a drawn frame's twin would lose
+	# the shipped drawing it is looked up by id, and stop being a twin.
+	var base: Dictionary = catalog.get_part("frame_5in_deadcat").duplicate(true)
 	var twin: Dictionary = base.duplicate(true)
-	twin["part_id"] = "frame_5in_freestyle_twin"
+	twin["part_id"] = "frame_5in_deadcat_twin"
 	twin["name"] = "Twin"
 	var forward := ArmStrength.references_of_frames([twin, base], materials)
 	var backward := ArmStrength.references_of_frames([base, twin], materials)
 	var ids_f := forward.map(func(r: Dictionary) -> String: return str(r["part_id"]))
 	var ids_b := backward.map(func(r: Dictionary) -> String: return str(r["part_id"]))
 	out.append(TestResult.new("arm strength: a tie ranks the same whichever order it arrives in",
-		ids_f == ids_b and ids_f == ["frame_5in_freestyle", "frame_5in_freestyle_twin"],
+		ids_f == ids_b and ids_f == ["frame_5in_deadcat", "frame_5in_deadcat_twin"],
 		"%s / %s" % [ids_f, ids_b]))
 
 	# PARITY: every catalog frame, rated against the table, is "about as strong as" itself and
@@ -222,7 +231,7 @@ static func _references() -> Array:
 	var broken: Array[String] = []
 	for i in range(refs.size()):
 		var ref: Dictionary = refs[i]
-		var document := AirframeDocument.from_catalog_frame(catalog.get_part(str(ref["part_id"])))
+		var document := FittedFrame.arm_document(catalog.get_part(str(ref["part_id"])))
 		var rating := ArmStrength.rate(ArmStrength.beam_of(document, materials), materials, refs)
 		# Two frames with the SAME published arm (the 7" and 8" cinelifters are both the Taurus X8
 		# V3's 8 mm tube-clamp arm) tie: each is stronger than the frames strictly below the pair.
@@ -237,10 +246,10 @@ static func _references() -> Array:
 		"arm strength: each catalog frame rates as itself, stronger than exactly the frames below it",
 		broken.is_empty(), "none" if broken.is_empty() else "; ".join(broken)))
 
-	# Between two references, the phrase names both rather than snapping to one. The 4 mm × 14 mm arm
-	# sits at 203.6 N — between the 3" Toothpick and the 3.5" Freestyle, >10% from each.
+	# Between two references, the phrase names both rather than snapping to one. The 4 mm × 16.8 mm arm
+	# sits at about 331 N — between the 3" Toothpick (282 N) and the 5" Race (378 N), >10% from each.
 	# MUTATION: always use the "about as strong as" wording and this fails.
-	var between := _rating(_drawn(14.0, 4.0))
+	var between := _rating(_drawn(16.8, 4.0))
 	out.append(TestResult.new(
 		"arm strength: an arm far from every reference says which two it falls between",
 		str(between["phrase"]).begins_with("between the "), _show(between)))
@@ -296,13 +305,13 @@ static func _note() -> Array:
 		"none" if weak == null else "%s / %s / %s" % [weak.item, weak.short, weak.message]))
 	# The typical 5": the catalog's own 5" Freestyle preset. MUTATION: compare against the class's
 	# STRONGEST instead of its weakest and this fires on a stock frame.
-	var typical := _arm_note(AirframeDocument.from_catalog_frame(
+	var typical := _arm_note(FittedFrame.arm_document(
 		PartsCatalog.load_default().get_part("frame_5in_freestyle")))
 	out.append(TestResult.new("arm strength: a typical 5\" arm raises no strength note",
 		typical == null, "fired: %s" % (typical.message if typical != null else "")))
 	# The weakest frame OF the class must not be flagged against itself (the tie band).
 	# MUTATION: compare with `<=` and the 5" Race fires against its own figure.
-	var race := _arm_note(AirframeDocument.from_catalog_frame(
+	var race := _arm_note(FittedFrame.arm_document(
 		PartsCatalog.load_default().get_part("frame_5in_race")))
 	out.append(TestResult.new("arm strength: the weakest 5\" frame is not flagged as weaker than itself",
 		race == null, "fired: %s" % (race.message if race != null else "")))
@@ -316,7 +325,7 @@ static func _note() -> Array:
 static func _page() -> Array:
 	var out: Array = []
 	var panel := ArmsDetails.new()
-	panel.render(AirframeDocument.from_catalog_frame(
+	panel.render(FittedFrame.arm_document(
 		PartsCatalog.load_default().get_part("frame_5in_freestyle")))
 	var like_fact := panel.fact("strength_like")
 	var rank_fact := panel.fact("strength_rank")

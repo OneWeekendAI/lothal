@@ -187,7 +187,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
 ## preset, so the arm figures are as good as that preset's inputs (an assumed arm width makes the section an estimate).
 static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
-	var doc := AirframeDocument.from_catalog_frame(part)
+	var doc := FittedFrame.arm_document(part)
 	var beam := ArmStrength.beam_of(doc, AirframePanel.materials())
 	var guessed := false
 	for plate in doc.plates:
@@ -196,7 +196,7 @@ static func _frame_strip(part: Dictionary, mass_tag: String) -> Control:
 	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, part)
 	var figures: Array = [{"label": "Mass", "value": "%.0f" % float(part.get("mass_g", 0.0)), "unit": "g", "tag": mass_tag}]
 	if beam != null:
-		figures.append({"label": "Arm length", "value": "%.0f" % (beam.length_m * 1000.0), "unit": "mm", "tag": arm_tag})
+		figures.append({"label": "Arm length", "value": "%.0f" % float((part.get("specs", {}) as Dictionary).get("arm_mm", beam.length_m * 1000.0)), "unit": "mm", "tag": arm_tag})
 		figures.append({"label": "Arm section", "value": "%.1f × %.1f" % [beam.width_at(0.0) * 1000.0, beam.thickness_m * 1000.0],
 			"unit": "mm", "tag": SourceTag.truth(SourceTag.DERIVED, {}, [arm_tag, SourceTag.ESTIMATE if guessed else SourceTag.DERIVED])})
 	else:

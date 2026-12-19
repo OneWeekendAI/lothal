@@ -40,10 +40,16 @@ static func run() -> Array:
 	# --- The reference 5-inch (frame_5in_freestyle, published 12 mm arm width).
 	var ref := ReferenceBuild.build()
 	var res := CrashImpact.for_build(ref)
+	# The arm breaks where the centre plate's edge holds it (ArmClamp): the shipped 5" drawing's plate is 50 mm wide, so the
+	# diagonal leaves it 25*sqrt(2) mm out and the free beam is 110 minus that. sigma b t^2 / (6 L) at the width the arm has
+	# THERE (the old figure, 272.73 N, was the 12 mm root width over the full 110 mm).
+	var fitted_beam := ArmStrength.beam_of(FittedFrame.arm_document(ref.frame), ArmStrength.shared_materials())
+	var free_m := 0.110 - 0.025 * sqrt(2.0)
+	var by_hand_break := 600.0e6 * fitted_beam.width_at(0.0) * 0.005 * 0.005 / (6.0 * free_m)
 	var recomputed := float(res["f_break_n"]) / sqrt(float(res["k_tip_n_per_m"]) * ref.mass_properties.total_mass_kg)
 	r.append(TestResult.new("f100 c1: the reference 5-inch is computed, from its own mass, stiffness and breaking load",
 		bool(res["known"]) and _near(float(res["v_break_whole_ms"]), recomputed, 1.0e-9) \
-		and _near(float(res["mass_whole_kg"]), ref.mass_properties.total_mass_kg, 1.0e-9) and _near(float(res["f_break_n"]), 272.73, 1.0e-3),
+		and _near(float(res["mass_whole_kg"]), ref.mass_properties.total_mass_kg, 1.0e-9) and _near(float(res["f_break_n"]), by_hand_break, 1.0e-6),
 		CrashImpact.phrase(res)))
 	r.append(TestResult.new("f100 c1: the bracket is ordered (whole aircraft breaks it slower than the tip mass alone)",
 		float(res["v_break_whole_ms"]) < float(res["v_break_tip_ms"]) and float(res["drop_whole_m"]) < float(res["drop_tip_m"]), ""))

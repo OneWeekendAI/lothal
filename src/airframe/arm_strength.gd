@@ -84,19 +84,24 @@ static func shared_materials() -> FrameMaterials:
 ## The first arm plate of a document as a beam, measured off its own outline, or null. The ONE
 ## definition — `AirframePanel.arm_beam` calls this, so the Arms page and the reference table cannot
 ## be measuring two different arms.
+##
+## The beam starts where the arm is HELD (`ArmClamp`: the edge of the plate that grips it), not at the arm's declared root, so
+## `length_m` is the FREE length and every figure that follows from the beam (mode, stiffness, break load, crash speed) is
+## about the part of the arm that bends. Null when the arm cannot be measured or lies wholly inside its plate.
 static func beam_of(document: AirframeDocument, materials: FrameMaterials) -> ArmBeam:
 	if document == null:
 		return null
 	for plate in document.plates:
 		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
 			continue
-		if not plate.has("root_point") or not plate.has("tip_point"):
+		var hold := ArmClamp.hold(document, plate)
+		if not bool(hold["ok"]):
 			return null
-		var root := AirframeDocument.point_of(plate["root_point"])
-		var tip := AirframeDocument.point_of(plate["tip_point"])
+		var grip: Vector2 = hold["clamp"]
+		var tip: Vector2 = hold["tip"]
 		var outline: PackedFloat64Array = plate.get("outline", PackedFloat64Array())
 		return ArmProfile.beam_flat(
-			outline, root.x, root.y, tip.x, tip.y,
+			outline, grip.x, grip.y, tip.x, tip.y,
 			AirframeDocument.plate_thickness_mm(plate),
 			document.plate_material_id(plate),
 			materials)
@@ -157,7 +162,7 @@ static func strength_tier_of(materials: FrameMaterials, material_id: String) -> 
 # ---------------------------------------------------------------------------
 
 ## Every plate frame in `catalog` with an analysable arm, weakest first: `{part_id, name,
-## size_class, arm_mm, break_load_n, root_moment_nm, width_assumed}`. The order is stable — ties
+## size_class, arm_mm, break_load_n, root_moment_nm, width_assumed, clamp_assumed}`. The order is stable — ties
 ## are broken by part_id — so a rank is a function of the data and not of dictionary iteration.
 static func references(catalog: PartsCatalog, materials: FrameMaterials) -> Array:
 	return references_of_frames(catalog.list_category("frame"), materials)
@@ -170,12 +175,13 @@ static func references_of_frames(frames: Array, materials: FrameMaterials) -> Ar
 		# A tube frame has no plate arm to rank: its generated plates are not its arms.
 		if TubeBeam.applies(frame):
 			continue
-		var document := AirframeDocument.from_catalog_frame(frame)
+		var document := FittedFrame.arm_document(frame)
 		var beam := beam_of(document, materials)
 		var cap := capacity(beam, materials)
 		if not bool(cap["known"]):
 			continue
 		var assumed := false
+		var clamp_assumed := bool(ArmClamp.hold_of(document)["assumed"])
 		for plate in document.plates:
 			if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
 				assumed = bool(plate.get(AirframeDocument.PLATE_WIDTH_ASSUMED, false))
@@ -188,6 +194,8 @@ static func references_of_frames(frames: Array, materials: FrameMaterials) -> Ar
 			"break_load_n": float(cap["break_load_n"]),
 			"root_moment_nm": float(cap["root_moment_nm"]),
 			"width_assumed": assumed,
+			# The grip rests on a centre plate nobody published or drew: the figure is an estimate (ArmClamp.NOT_PUBLISHED).
+			"clamp_assumed": clamp_assumed,
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if float(a["break_load_n"]) != float(b["break_load_n"]):
@@ -243,7 +251,7 @@ static func size_class_of(arm_mm: float, refs: Array) -> Dictionary:
 ## of references with a strictly lower capacity), `total`, `nearest` (Array of names at the nearest
 ## capacity), `nearest_ratio` (this / nearest), `phrase` (the sentence's comparison half),
 ## `size_class`, `class_clean`, `class_count`, `weaker_than_class`, `class_weakest` (name).
-static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array) -> Dictionary:
+static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array, arm_mm: float = -1.0) -> Dictionary:
 	var cap := capacity(beam, materials)
 	var out := cap.duplicate()
 	out["total"] = refs.size()
@@ -281,7 +289,9 @@ static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array) -> Dicti
 	out["nearest_ratio"] = force / nearest_load
 	out["phrase"] = _phrase(force, refs, nearest)
 
-	var size := size_class_of(beam.length_m * 1000.0, refs)
+	# The class is read off the arm's CENTRE-TO-MOTOR length, which is what the references' arm_mm is; the beam's own length is
+	# only the part beyond the grip.
+	var size := size_class_of(arm_mm if arm_mm > 0.0 else beam.length_m * 1000.0, refs)
 	var members: Array = size["members"]
 	out["size_class"] = size["size_class"]
 	out["class_clean"] = size["clean"]
@@ -343,7 +353,11 @@ static func warning(document: AirframeDocument, materials: FrameMaterials,
 	if beam == null:
 		return null
 	var used := refs if not refs.is_empty() else default_references(materials)
-	var rating := rate(beam, materials, used)
+	# Centre to motor, off the drawn motors; a drawing with none is measured to the end of its arm's centreline.
+	var arm_mm := float(FittedFrame.drawn(document)["arm_mm"])
+	if arm_mm <= 0.0:
+		arm_mm = (ArmClamp.hold_of(document)["tip"] as Vector2).length()
+	var rating := rate(beam, materials, used, arm_mm)
 	if not bool(rating["known"]) or not bool(rating["weaker_than_class"]):
 		return null
 	var class_name_text := ("%s frame" % str(rating["size_class"])) if bool(rating["class_clean"]) \

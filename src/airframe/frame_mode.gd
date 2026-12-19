@@ -42,7 +42,7 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 		"computed": false, "hz": 0.0, "reason": "", "tier": "",
 		"k_tip_n_per_m": 0.0, "break_load_n": 0.0, "arm_mass_kg": 0.0,
 		"second_moment_m4": 0.0, "youngs_modulus_pa": 0.0, "strength_mpa": 0.0,
-		"root_fixity_is_a_guess": true,
+		"root_fixity_is_a_guess": true, "free_length_m": 0.0, "clamp_assumed": false,
 	}
 	var specs: Dictionary = frame.get("specs", {})
 	if str(specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) == AirframeDocument.CONSTRUCTION_MOULDED:
@@ -60,10 +60,28 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	if tip_mass_kg <= 0.0:
 		out["reason"] = WHY_NO_TIP_MASS
 		return out
+	# THE BEAM IS THE FREE PART: from where the centre plate holds the arm to the motor (`ArmClamp`), not from the craft's centre.
+	# An edit carries the grip of the drawing it came from; an unedited frame's is its fitted drawing's.
+	var hold_from_centre_mm := 0.0
+	var clamp_assumed := false
+	if specs.has("arm_clamp_mm"):
+		hold_from_centre_mm = float(specs["arm_clamp_mm"])
+		clamp_assumed = bool(specs.get("arm_clamp_assumed", false))
+	else:
+		var fitted := FittedFrame.arm_hold(frame)
+		if bool(fitted["ok"]):
+			hold_from_centre_mm = float(fitted["from_centre_mm"])
+			clamp_assumed = bool(fitted["assumed"])
+	var free_m := free_length_m(arm_m, hold_from_centre_mm)
+	if free_m <= 0.0:
+		out["reason"] = ArmClamp.WHY_INSIDE_PLATE
+		return out
+	out["free_length_m"] = free_m
+	out["clamp_assumed"] = clamp_assumed
 	var materials := ArmStrength.shared_materials()
 	var material_id := AirframeDocument.material_id_for_catalog(
 		str((frame.get("catalog", {}) as Dictionary).get("material", "")))
-	var beam := ArmBeam.uniform(arm_m, float(specs["arm_width_mm"]) / 1000.0,
+	var beam := ArmBeam.uniform(free_m, float(specs["arm_width_mm"]) / 1000.0,
 		float(specs["arm_thickness_mm"]) / 1000.0, material_id, materials, tip_mass_kg)
 	if not beam.is_valid():
 		out["reason"] = WHY_BAD_BEAM
@@ -76,6 +94,8 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	out["computed"] = true
 	out["hz"] = hz
 	out["tier"] = "engineering-grade shape, characteristic scale (root assumed an ideal clamp; taper not published, arm taken uniform)"
+	if clamp_assumed:
+		out["tier"] = "estimate: %s; %s" % [ArmClamp.NOT_PUBLISHED, out["tier"]]
 	out["k_tip_n_per_m"] = beam.k_tip_n_per_m()
 	out["break_load_n"] = float(capacity["break_load_n"]) if bool(capacity["known"]) else 0.0
 	out["arm_mass_kg"] = beam.arm_mass_kg()
@@ -83,6 +103,11 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	out["youngs_modulus_pa"] = beam.youngs_modulus_pa()
 	out["strength_mpa"] = float(capacity["strength_mpa"])
 	return out
+
+
+## The free length, m: the arm's centre-to-motor length less the part inside the plate that holds it.
+static func free_length_m(arm_m: float, hold_from_centre_mm: float) -> float:
+	return arm_m - maxf(hold_from_centre_mm, 0.0) * 1.0e-3
 
 
 ## The line a row shows in place of a frequency when none was computed.
