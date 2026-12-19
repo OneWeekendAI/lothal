@@ -89,6 +89,14 @@ func _load(path: String) -> void:
 			if not (str(catalog.get("tier", "")) in TUBE_TIERS):
 				load_errors.append("%s: tube row %s needs catalog.tier of published or estimated" % [path, entry["material_id"]])
 				continue
+		var bad_strength := false
+		for rec in entry.get("strengths", []):
+			var problem := record_problem(rec) if rec is Dictionary else "not an object"
+			if problem != "":
+				load_errors.append("%s: %s strengths: %s" % [path, entry["material_id"], problem])
+				bad_strength = true
+		if bad_strength:
+			continue
 		by_id[str(entry["material_id"])] = entry
 		ordered.append(entry)
 
@@ -114,12 +122,12 @@ func ids() -> Array:
 		out.append(str(entry["material_id"]))
 	return out
 
-## The ids a PLATE frame may be made of: every row that is not a tube. A tube row has a tube's modulus and must
+## The ids a PLATE frame may be made of: every row that is not a tube or a reference row (a published measurement of another material). A tube row has a tube's modulus and must
 ## never be offered as the stock of a flat plate.
 func frame_stock_ids() -> Array:
 	var out: Array = []
 	for entry in ordered:
-		if str((entry.get("catalog", {}) as Dictionary).get("form", "")) != "tube":
+		if not (str((entry.get("catalog", {}) as Dictionary).get("form", "")) in ["tube", "reference"]):
 			out.append(str(entry["material_id"]))
 	return out
 
@@ -164,3 +172,90 @@ func modulus_at_angle_gpa(material_id: String, angle_deg: float) -> float:
 	# 1 at 0° and 90°, 0 at 45°. deg_to_rad(4 * angle) has period 90° in angle.
 	var blend := (cos(deg_to_rad(4.0 * angle_deg)) + 1.0) * 0.5
 	return soft + (stiff - soft) * blend
+
+
+## ---------------------------------------------------------------------------------------------
+## Sourced strengths (frame item 2). Every record in a material's `strengths` list carries its URL,
+## standard, conditions and tier. A property with no record answers NAN and a reason, never 0.0 and
+## NEVER the pull strength above: a tensile figure used as a bending or bearing figure is exactly
+## the wrong number made to look right.
+
+const NOT_SOURCED_REASON := "not sourced"
+## property -> {label, unit hint}. The order is the order the material card lists them.
+const STRENGTH_PROPERTIES := [
+	{"property": "bending_strength", "label": "Bending strength"},
+	{"property": "compression_strength", "label": "Compression strength"},
+	{"property": "shear_strength", "label": "In-plane shear strength"},
+	{"property": "interlaminar_shear_strength", "label": "Layer-to-layer shear strength"},
+	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
+	{"property": "bearing_strength_ultimate", "label": "Bolt-hole bearing, ultimate"},
+	{"property": "shear_modulus", "label": "Shear modulus"},
+	{"property": "glass_transition_c", "label": "Glass transition"},
+	{"property": "hdt_1p8_c", "label": "Softens under 1.8 MPa load"},
+	{"property": "hdt_0p45_c", "label": "Softens under 0.45 MPa load"},
+	{"property": "vicat_c", "label": "Vicat softening"},
+]
+const DIRECTIONS := ["any", "0/90", "45"]
+const RECORD_TIERS := ["published", "handbook"]
+
+
+## The record for `property` at `direction`, as {value, value_high, unit, tier, source, source_url, standard,
+## conditions, note, reason}. `value` is NAN and `reason` is "not sourced" when the material has no such record.
+## Directions never fall back: asking for 45 degrees gets only a 45 degree record, never the 0/90 or "any" one.
+func strength(material_id: String, property: String, direction := "any") -> Dictionary:
+	for rec in get_material(material_id).get("strengths", []):
+		if str(rec.get("property", "")) == property and str(rec.get("direction", "any")) == direction:
+			var out: Dictionary = (rec as Dictionary).duplicate()
+			out["value"] = float(rec["value"])
+			out["value_high"] = float(rec.get("value_high", rec["value"]))
+			out["reason"] = ""
+			return out
+	return {"value": NAN, "value_high": NAN, "unit": "", "tier": "", "source": "", "source_url": "",
+		"standard": "", "conditions": "", "note": "", "reason": NOT_SOURCED_REASON, "property": property, "direction": direction}
+
+
+## Just the number (the low end where the source printed a range), NAN when not sourced.
+func strength_value(material_id: String, property: String, direction := "any") -> float:
+	return float(strength(material_id, property, direction)["value"])
+
+
+func bending_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "bending_strength", direction)
+
+func compression_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "compression_strength", direction)
+
+func shear_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "shear_strength", direction)
+
+func interlaminar_shear_strength_mpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "interlaminar_shear_strength", direction)
+
+func bearing_strength_mpa(material_id: String, ultimate := false, direction := "any") -> float:
+	return strength_value(material_id, "bearing_strength_ultimate" if ultimate else "bearing_strength_offset", direction)
+
+func shear_modulus_gpa(material_id: String, direction := "any") -> float:
+	return strength_value(material_id, "shear_modulus", direction)
+
+## The directions a material has any record for, for a card that shows one line per direction.
+func directions_of(material_id: String, property: String) -> Array:
+	var out: Array = []
+	for rec in get_material(material_id).get("strengths", []):
+		if str(rec.get("property", "")) == property and not out.has(str(rec.get("direction", "any"))):
+			out.append(str(rec.get("direction", "any")))
+	return out
+
+## Why a record is refused at load: URL, standard, conditions, tier and source are all required.
+static func record_problem(rec: Dictionary) -> String:
+	for key in ["property", "value", "unit", "source", "standard", "conditions"]:
+		if not rec.has(key) or str(rec[key]).strip_edges().is_empty():
+			return "no %s" % key
+	if not str(rec.get("source_url", "")).begins_with("https://"):
+		return "no https source_url"
+	if not (str(rec.get("tier", "")) in RECORD_TIERS):
+		return "tier must be published or handbook"
+	if not (str(rec.get("direction", "any")) in DIRECTIONS):
+		return "unknown direction"
+	if not (typeof(rec["value"]) in [TYPE_FLOAT, TYPE_INT]) or float(rec["value"]) <= 0.0:
+		return "value must be a positive number"
+	return ""

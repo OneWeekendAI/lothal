@@ -151,6 +151,8 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			var f := RowFacts.split(MotorDetails.mount_row_text(String(r["key"]), part, b))
 			table.add_fact(String(r["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), str(f["value"]).length() > 11)
 	box.add_child(table)
+	if category == "frame" and not part.is_empty():
+		box.add_child(_material_card_row(part))
 	var source := String(part.get("source", ""))
 	if source != "":
 		var doc := DocSection.new("Where this comes from")
@@ -182,6 +184,42 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 		right.add_child(doc)
 		flow.add_child(right)
 	return flow
+
+
+## The Material row's door: a link under the table that opens the material card (every strength, where it came from, and what
+## is not sourced) in place and closes it again. The card is built on first open.
+const MATERIAL_CARD_W := 560
+const MATERIAL_CARD_H := 300
+
+static func _material_card_row(part: Dictionary) -> Control:
+	var holder := VBoxContainer.new()
+	holder.name = "MaterialRow"
+	holder.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var link := Tpl.link_button("Material card ▸")
+	link.name = "MaterialCardLink"
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	holder.add_child(link)
+	var material_id := FittedFrame.arm_document(part).material_id
+	# The Sheet tab does not scroll and the card is longer than the room under the table, so the card scrolls inside its own window.
+	var state := {"window": null}
+	link.pressed.connect(func() -> void:
+		if state["window"] == null:
+			var window := ScrollContainer.new()
+			window.name = "MaterialWindow"
+			window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			window.custom_minimum_size = Vector2(MATERIAL_CARD_W, MATERIAL_CARD_H)
+			var card := MaterialCard.new(material_id)
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			window.add_child(card)
+			holder.add_child(window)
+			state["window"] = window
+			link.text = "Material card ▾"
+		else:
+			(state["window"] as Node).queue_free()
+			holder.remove_child(state["window"])
+			state["window"] = null
+			link.text = "Material card ▸")
+	return holder
 
 
 ## The frame's key facts as a FigureStrip: mass, arm length, arm section, plates. The geometry is the catalogue frame's generated
