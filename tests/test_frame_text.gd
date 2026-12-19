@@ -12,6 +12,7 @@ static func run() -> Array:
 	var out: Array = []
 	out.append_array(_tube())
 	out.append_array(_display_field())
+	out.append_array(_plain_sentences())
 	out.append_array(_scan_every_frame())
 	return out
 
@@ -118,6 +119,28 @@ static func _numbers(text: String) -> Array[String]:
 	for m in rx.search_all(text):
 		found.append(m.get_string())
 	return found
+
+
+## Two sentences that read badly: the 4" frame gave a 96 mm arm beside a 169 mm diagonal as if they agreed (two arms of 96 mm
+## are 192 mm), and the X8 (and its tube version) said a retailer figure "the page itself was never read". The provenance
+## field is kept as it was; only what is displayed says it plainly.
+static func _plain_sentences() -> Array:
+	var out: Array = []
+	var parts := PartsCatalog.load_default()
+	var four := String(parts.get_part("frame_4in_freestyle").get("source_display", ""))
+	out.append(TestResult.new("4in frame text: says the arm and diagonal figures disagree, not that 96 mm gives 169 mm",
+		four.contains("disagree") and not four.contains("puts the motors on a diagonal of about 169 mm"), four.substr(0, 200)))
+	var kept := String(parts.get_part("frame_4in_freestyle").get("source", "")).contains("~169 mm diagonal")
+	out.append(TestResult.new("4in frame: the original provenance text is untouched", kept, ""))
+	var stale: Array[String] = []
+	for f in parts.list_category("frame"):
+		if String(f.get("source_display", "")).contains("the page itself was never read"):
+			stale.append(String(f["part_id"]))
+	out.append(TestResult.new("no frame text says a page 'itself was never read'", stale.is_empty(), ", ".join(stale)))
+	var x8 := String(parts.get_part("heavy_lift_frame_x8_1200").get("source_display", ""))
+	out.append(TestResult.new("X8 text: says the retailer page was not opened and the number is unchecked",
+		x8.contains("the retailer's page was not opened, so the number is unchecked"), x8.substr(0, 120)))
+	return out
 
 
 static func _display_field() -> Array:
