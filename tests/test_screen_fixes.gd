@@ -10,6 +10,7 @@ static func run() -> Array:
 	out.append_array(_lengths(catalog))
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
+	out.append_array(_wheel(catalog))
 	return out
 
 
@@ -87,5 +88,45 @@ static func _typing(catalog: PartsCatalog) -> Array:
 		field.text_changed.emit(field.text)
 	out.append(TestResult.new("the frame Name field keeps typed letters in order (%s)" % field.text,
 		field.text == "abc f" and wb.editor.document.name == "abc f", "%s same %s ctrl %s" % [wb.editor.document.name, wb.controls.document == wb.editor.document, wb.controls.document.name]))
+	ds.free()
+	return out
+
+
+## A wheel turn over the part sheet or the Parts list must not zoom the 3D view behind it; over the bare picture it still does.
+## Nothing is laid out outside the tree, so the Parts list's scroll area and the sheet are given the rects a window gives them.
+static func _wheel(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	var lists := ds.shelf.find_children("*", "ScrollContainer", true, false)
+	var shelf_point := Vector2(-1.0, -1.0)
+	if not lists.is_empty():
+		var list := lists[0] as ScrollContainer
+		ds.shelf.visible = true
+		list.visible = true
+		list.position = Vector2(20.0, 80.0)
+		list.size = Vector2(300.0, 500.0)
+		shelf_point = Vector2(170.0, 330.0)
+	var bare := Vector2(900.0, 360.0)
+	var before := ds.rig.goal_distance
+	if shelf_point.x >= 0.0:
+		wheel.position = shelf_point
+		ds._gui_input(wheel)
+	out.append(TestResult.new("a wheel turn over the Parts list does not zoom the 3D view",
+		shelf_point.x >= 0.0 and ds.rig.goal_distance == before, "list point %s" % shelf_point))
+	ds.open_part_sheet("frame", "sheet")
+	ds.part_sheet.size = ds.size
+	wheel.position = bare
+	ds._gui_input(wheel)
+	out.append(TestResult.new("a wheel turn over an open part sheet does not zoom the 3D view",
+		ds.rig.goal_distance == before, "%s -> %s" % [before, ds.rig.goal_distance]))
+	ds.part_sheet.close()
+	ds.shelf.visible = false
+	wheel.position = bare
+	ds._gui_input(wheel)
+	out.append(TestResult.new("the same turn over the bare picture still zooms it", ds.rig.goal_distance < before, ""))
 	ds.free()
 	return out

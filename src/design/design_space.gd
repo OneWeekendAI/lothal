@@ -843,10 +843,35 @@ func _ndc_of(pos: Vector2) -> Vector2:
 	return Vector2(pos.x / maxf(size.x, 1.0) * 2.0 - 1.0, 1.0 - pos.y / maxf(size.y, 1.0) * 2.0)
 
 
+## Whether `pos` (this control's own pixels) is over a visible control that takes the mouse: a sheet, the shelf, the HUD, a
+## dialog. The 3D picture and anything ignoring the mouse are not overlays.
+func over_overlay(pos: Vector2) -> bool:
+	return _overlay_at(self, Vector2.ZERO, pos)
+
+
+static func _overlay_at(node: Node, origin: Vector2, pos: Vector2) -> bool:
+	for child in node.get_children():
+		var c := child as Control
+		if c == null or not c.visible:
+			continue
+		var at := origin + c.position
+		if c.mouse_filter != Control.MOUSE_FILTER_IGNORE and Rect2(at, c.size).has_point(pos):
+			return true
+		if _overlay_at(c, at, pos):
+			return true
+	return false
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
+			# A wheel turn over a sheet, the Parts list or any other panel belongs to that panel: a scroll list at its end hands
+			# the event up, and it must not then zoom the picture behind it.
+			if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN
+					or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT or mb.button_index == MOUSE_BUTTON_WHEEL_RIGHT) \
+					and over_overlay(mb.position):
+				return
 			match mb.button_index:
 				MOUSE_BUTTON_WHEEL_UP:
 					rig.zoom_toward(WHEEL_ZOOM, _ndc_of(mb.position))
