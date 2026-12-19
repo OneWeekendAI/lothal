@@ -127,5 +127,6 @@ func close() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if visible and event is InputEventKey and (event as InputEventKey).pressed \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
 		close()

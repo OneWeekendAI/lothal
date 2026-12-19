@@ -59,6 +59,16 @@ static func run() -> Array:
 		shell.design_space == ds and ds.visible and not shell.projects_screen.visible, ""))
 	ds._unhandled_key_input(esc)
 	results.append(TestResult.new("a second Esc still leaves it up", shell.design_space == ds and ds.visible, ""))
+	# Over each overlay Esc goes back ONE step: the frame sheet closes to the drone view; the class picker (opened from
+	# a drone) returns to it; neither leaves an empty window.
+	ds.open_part_sheet("frame", "shape")
+	ds.part_sheet._unhandled_key_input(esc)
+	results.append(TestResult.new("Esc on the frame sheet closes the sheet and shows the drone view",
+		(ds.part_sheet == null or not ds.part_sheet.visible) and shell.design_space == ds and ds.visible, ""))
+	shell.back_to_class_picker()
+	shell.class_picker._unhandled_input(esc)
+	results.append(TestResult.new("Esc on the class picker (opened from a drone) returns to that drone",
+		shell.class_picker == null and shell.design_space == ds and ds.visible, ""))
 	_rm(path)
 	shell.free()
 	results.append_array(run_class_change())
