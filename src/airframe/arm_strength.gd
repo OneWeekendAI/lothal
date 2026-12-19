@@ -104,7 +104,7 @@ static func beam_of(document: AirframeDocument, materials: FrameMaterials) -> Ar
 			outline, grip.x, grip.y, tip.x, tip.y,
 			AirframeDocument.plate_thickness_mm(plate),
 			document.plate_material_id(plate),
-			materials)
+			materials, 0.0, plate.get("holes", []))
 	return null
 
 
@@ -114,6 +114,7 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 	var out := {
 		"known": false, "break_load_n": 0.0, "root_moment_nm": 0.0, "weakest_s_m": 0.0,
 		"length_m": 0.0, "strength_mpa": 0.0, "strength_tier": UNSTATED_TIER,
+		"weakest_in_cut": false, "weakest_net_mm": 0.0, "weakest_gross_mm": 0.0,
 	}
 	if beam == null or not beam.is_valid() or materials == null:
 		return out
@@ -127,6 +128,7 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 
 	var best := INF
 	var best_s := 0.0
+	var best_i := 0
 	for i in range(beam.profile_s_m.size()):
 		var s: float = beam.profile_s_m[i]
 		if s >= beam.length_m:
@@ -139,6 +141,7 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 		if force < best:
 			best = force
 			best_s = s
+			best_i = i
 	if not is_finite(best):
 		return out
 
@@ -146,6 +149,11 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 	out["known"] = true
 	out["break_load_n"] = best
 	out["weakest_s_m"] = best_s
+	# Net width is what the strength rests on; when it is narrower than the outline there, the arm breaks at a slot or hole.
+	out["weakest_net_mm"] = beam.profile_b_m[best_i] * 1000.0
+	if best_i < beam.profile_gross_b_m.size():
+		out["weakest_gross_mm"] = beam.profile_gross_b_m[best_i] * 1000.0
+		out["weakest_in_cut"] = beam.profile_gross_b_m[best_i] - beam.profile_b_m[best_i] > 1.0e-9
 	out["root_moment_nm"] = strength_pa * root_b * beam.thickness_m * beam.thickness_m / 6.0
 	return out
 

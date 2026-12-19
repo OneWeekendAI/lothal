@@ -111,6 +111,9 @@ var length_m := 0.0
 ## doubles all the way through.
 var profile_s_m := PackedFloat64Array()
 var profile_b_m := PackedFloat64Array()
+## The width the arm would have with no holes cut, at the same stations (empty when not measured off a drawing). `profile_b_m` is
+## the NET width: material left after slots, pockets and holes. Used only to say whether a station sits in a cut.
+var profile_gross_b_m := PackedFloat64Array()
 
 ## Metres. Constant, because a plate is one sheet at one thickness — that is not a simplification
 ## imposed on the model, it is what the object is (§0).

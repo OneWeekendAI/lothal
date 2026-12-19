@@ -130,6 +130,117 @@ static func measure_flat(
 	}
 
 
+## The measurement with the plate's HOLES taken out: the width the arm really has at each station, `b_net`.
+##
+## A slot, pocket or bolt hole cut through the plate takes its width out of the section: along the line across the arm the
+## material is the outline's span MINUS the span of every hole it crosses. Because the cut goes through the whole thickness,
+## the section is a set of thin strips side by side, and for bending about the plate's own axis their second moments simply
+## add: I = (sum of strip widths) x t^3 / 12 = b_net x t^3 / 12. So `b_net` is the one number that goes into stiffness,
+## stress, mass and the mode, and a slot on the centreline narrows the arm exactly as much as its own width, wherever it is.
+##
+## Stations: the usual even ones, plus one at EVERY vertex of every outline and hole (so the width is exact on each straight
+## piece between them) and, for a hole vertex, one a hair either side of it, because a slot's end is a step in b_net and the
+## weakest section of the arm is on the narrow side of that step. The tolerance is the same relative one the rest of this file
+## uses. No stress-concentration factor is applied at a slot end or a hole: that is not included, and the screens say so.
+##
+## Returns `{stations_mm, widths_mm, gross_mm, length_mm, errors}`; `gross_mm` is the width with no holes, the same stations.
+## An arm cut through by its holes is an error and both arrays come back empty, as `measure_flat` does.
+static func measure_net_flat(
+	flat_outline: PackedFloat64Array,
+	holes: Array,
+	root_x: float, root_y: float,
+	tip_x: float, tip_y: float,
+	stations: int = DEFAULT_STATIONS
+) -> Dictionary:
+	var base := measure_flat(flat_outline, root_x, root_y, tip_x, tip_y, stations)
+	if not base["errors"].is_empty() or holes.is_empty():
+		base["gross_mm"] = (base["widths_mm"] as PackedFloat64Array).duplicate()
+		return base
+	var length: float = base["length_mm"]
+	var along := Vector2(tip_x - root_x, tip_y - root_y) / length
+	var across := Vector2(-along.y, along.x)
+	var tolerance := tolerance_for(length)
+	var nudge := tolerance * 10.0
+	var origin := Vector2(root_x, root_y)
+
+	# Every station: the even ones, every vertex, and either side of every hole vertex.
+	var at: Array = []
+	for s in base["stations_mm"]:
+		at.append(float(s))
+	var vertex_sets: Array = [flat_outline]
+	vertex_sets.append_array(holes)
+	for k in vertex_sets.size():
+		var flat: PackedFloat64Array = vertex_sets[k]
+		for i in range(int(flat.size() / 2.0)):
+			var s_v := (Vector2(flat[i * 2], flat[i * 2 + 1]) - origin).dot(along)
+			if s_v <= nudge or s_v >= length - nudge:
+				continue
+			if k == 0:
+				at.append(s_v)
+			else:
+				at.append(s_v - nudge)
+				at.append(s_v + nudge)
+	at.sort()
+	var kept := PackedFloat64Array()
+	for s in at:
+		if kept.is_empty() or float(s) - kept[kept.size() - 1] > nudge * 0.5:
+			kept.append(float(s))
+	kept[kept.size() - 1] = length
+
+	var stations_mm := PackedFloat64Array()
+	var widths_mm := PackedFloat64Array()
+	var gross_mm := PackedFloat64Array()
+	for s in kept:
+		# The ends are read just inside the arm, so a hole whose vertex lies exactly on the grip or the tip is not skipped.
+		var probe := clampf(s, nudge, length - nudge)
+		var centre := origin + along * probe
+		var span := _span_at(flat_outline, centre.x, centre.y, along.x, along.y, across.x, across.y, tolerance)
+		if span.is_empty():
+			return _failed(["the centreline leaves the outline at s = %.2f mm" % s], length)
+		var gross: float = span[1] - span[0]
+		var cut := _hole_cut_width(holes, centre, along, across, span[0], span[1])
+		var net := gross - cut
+		if net <= 0.0:
+			return _failed(["the holes cut the arm through at s = %.2f mm" % s], length)
+		stations_mm.append(s)
+		widths_mm.append(net)
+		gross_mm.append(gross)
+	return {"stations_mm": stations_mm, "widths_mm": widths_mm, "gross_mm": gross_mm, "length_mm": length, "errors": []}
+
+
+## Width of the holes along the cutting line through `centre`, clipped to the outline's span [lo, hi] (offsets across the arm).
+## Half-open crossing rule so a line through a hole's vertex counts it once or not at all, and overlapping holes are merged.
+static func _hole_cut_width(holes: Array, centre: Vector2, along: Vector2, across: Vector2, lo: float, hi: float) -> float:
+	var spans: Array = []
+	for hole in holes:
+		var flat: PackedFloat64Array = hole
+		var count := int(flat.size() / 2.0)
+		var offsets: Array = []
+		for i in count:
+			var j := (i + 1) % count
+			var a := Vector2(flat[i * 2], flat[i * 2 + 1]) - centre
+			var b := Vector2(flat[j * 2], flat[j * 2 + 1]) - centre
+			var da := a.dot(along)
+			var db := b.dot(along)
+			if (da <= 0.0) == (db <= 0.0):
+				continue
+			var u := da / (da - db)
+			offsets.append((a + (b - a) * u).dot(across))
+		offsets.sort()
+		for k in range(0, offsets.size() - 1, 2):
+			spans.append([float(offsets[k]), float(offsets[k + 1])])
+	spans.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var total := 0.0
+	var edge := -INF
+	for sp in spans:
+		var from := maxf(maxf(float(sp[0]), lo), edge)
+		var to := minf(float(sp[1]), hi)
+		if to > from:
+			total += to - from
+		edge = maxf(edge, float(sp[1]))
+	return total
+
+
 ## The same measurement for a caller holding points rather than flat doubles — a test fixture, or
 ## an editor mid-drag. Lossy by construction (see `measure_flat`), which is why nothing that reads a
 ## document comes through this door.
@@ -169,9 +280,10 @@ static func beam_flat(
 	thickness_mm: float,
 	material_id: String,
 	materials: FrameMaterials,
-	tip_mass_kg: float = 0.0
+	tip_mass_kg: float = 0.0,
+	holes: Array = []
 ) -> ArmBeam:
-	var profile := measure_flat(flat_outline, root_x, root_y, tip_x, tip_y)
+	var profile := measure_net_flat(flat_outline, holes, root_x, root_y, tip_x, tip_y)
 	if not profile["errors"].is_empty():
 		return null
 
@@ -190,6 +302,8 @@ static func beam_flat(
 		material_id,
 		materials,
 		tip_mass_kg)
+	for value in profile.get("gross_mm", PackedFloat64Array()):
+		built.profile_gross_b_m.append(float(value) / 1000.0)
 	return built if built.is_valid() else null
 
 
@@ -239,6 +353,28 @@ static func _width_at(
 	if below == -INF or above == INF:
 		return 0.0
 	return above - below
+
+
+## The outline's span containing the centreline at one station, `[below, above]` offsets, or `[]` when there is none.
+static func _span_at(
+	flat_outline: PackedFloat64Array,
+	origin_x: float, origin_y: float,
+	along_x: float, along_y: float,
+	across_x: float, across_y: float,
+	tolerance: float
+) -> Array:
+	var offsets := _crossings(
+		flat_outline, origin_x, origin_y, along_x, along_y, across_x, across_y, tolerance)
+	var below := -INF
+	var above := INF
+	for offset in offsets:
+		if offset <= 0.0:
+			below = maxf(below, offset)
+		if offset >= 0.0:
+			above = minf(above, offset)
+	if below == -INF or above == INF or above - below <= 0.0:
+		return []
+	return [below, above]
 
 
 ## Signed offsets, along the perpendicular, of every point where the cutting line through the

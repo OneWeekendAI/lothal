@@ -73,7 +73,8 @@ const SPEC_ROWS := [
 const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. The crash speed is a bracket from " \
 	+ "energy conservation (the whole aircraft on one arm, to the motor and prop alone), with a carbon strength that is " \
 	+ "itself characteristic: it says roughly when an arm breaks, not that a crash is survived. Arm-to-body bolts and " \
-	+ "standoffs are not computed. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where " \
+	+ "standoffs are not computed. Slots, pockets and holes are taken out of the arm's width at every section; no " \
+	+ "stress-concentration factor is included at their edges. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where " \
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
 var _strength_note: Label
@@ -428,10 +429,13 @@ func _fact_parts(key: String) -> Dictionary:
 				return _unknown("No strength figure for this material.")
 			# The steady load AT THE MOTOR that brings the arm's weakest section to the material's strength, in newtons only:
 			# a force is never shown as kg. A static load, not an impact.
-			var where := "the root" if float(rating["weakest_s_m"]) <= 0.0 \
-				else "%.0f mm out" % (float(rating["weakest_s_m"]) * 1000.0)
+			var out_mm := float(rating["weakest_s_m"]) * 1000.0
+			var where := "the grip" if out_mm < 0.5 else "%.0f mm beyond the grip" % out_mm
+			var what := "A steady load at the motor; the weakest section is at %s" % where
+			if bool(rating["weakest_in_cut"]):
+				what += ", where a slot or hole leaves %.1f of %.1f mm of arm" % [float(rating["weakest_net_mm"]), float(rating["weakest_gross_mm"])]
 			return _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
-				_with_width("A steady load at the motor; the weakest section is at %s." % where))
+				_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what))
 		"strength_like":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:

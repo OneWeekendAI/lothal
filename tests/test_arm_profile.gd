@@ -38,6 +38,7 @@ static func run() -> Array:
 	results.append(_test_rotation_does_not_move_the_widths())
 	results.append(_test_the_ends_are_measured_not_dropped())
 	results.append(_test_a_notch_narrows_the_arm_where_it_bites())
+	results.append_array(_net_section_tests())
 	results.append(_test_a_centreline_outside_the_outline_is_refused())
 	results.append(_test_a_zero_length_centreline_is_refused())
 	results.append(_test_a_measured_rectangle_beam_equals_the_uniform_one())
@@ -240,3 +241,87 @@ static func _test_a_measured_rectangle_beam_equals_the_uniform_one() -> TestResu
 		"A measured rectangle produces the same beam as the uniform one",
 		relative < 1.0e-9,
 		"measured %.4f N/m, uniform %.4f N/m, relative %.10f" % [k_measured, k_uniform, relative])
+
+
+# ---------------------------------------------------------------------------
+# Slots, pockets and holes take their width out of the section (`measure_net_flat`).
+# ---------------------------------------------------------------------------
+
+## A 100 x 12 mm arm on +x with a 20 mm x 4 mm slot on the centreline from x=30 to x=50.
+static func _slotted(slot_half: float = 2.0, slot_from: float = 30.0, slot_to: float = 50.0) -> Dictionary:
+	var slot := PackedVector2Array([Vector2(slot_from, -slot_half), Vector2(slot_to, -slot_half), Vector2(slot_to, slot_half), Vector2(slot_from, slot_half)])
+	return {"outline": AirframeDocument.flatten(_rectangle(100.0, 6.0)), "holes": [AirframeDocument.flatten(slot)]}
+
+
+static func _net_section_tests() -> Array:
+	var out: Array = []
+	var m := FrameMaterials.load_default()
+	var mat := "carbon_3k_twill_0_90"
+	var arm := _slotted()
+	var profile := ArmProfile.measure_net_flat(arm["outline"], arm["holes"], 0.0, 0.0, 100.0, 0.0)
+	var widths: PackedFloat64Array = profile["widths_mm"]
+	var stations: PackedFloat64Array = profile["stations_mm"]
+	var at_slot := -1.0
+	var before := -1.0
+	for i in stations.size():
+		if absf(stations[i] - 43.75) < 1.0e-6:
+			at_slot = widths[i]
+		if stations[i] < 30.0 and stations[i] > 29.99:
+			before = widths[i]
+	var below := 99.0
+	for w in widths:
+		below = minf(below, w)
+	# MUTATION: measure_net_flat ignoring `holes` (the old measurement) reports 12 mm at x = 43.75.
+	out.append(TestResult.new("net section: a 4 mm slot on the centreline leaves 8 mm of arm where it runs, 12 mm either side",
+		absf(at_slot - 8.0) < 1.0e-6 and absf(below - 8.0) < 1.0e-6 and absf(before - 12.0) < 1.0e-6,
+		"at x=43.75 %.4f, narrowest %.4f, just before the slot %.4f" % [at_slot, below, before]))
+	# Sampled at the slot's own edges: stations a hair either side of x=30 and x=50 (the 17 even ones do not land there).
+	var near_start := false
+	var near_end := false
+	for s in stations:
+		if absf(s - 30.0) < 0.01 and absf(s - 30.0) > 1.0e-9:
+			near_start = true
+		if absf(s - 50.0) < 0.01 and absf(s - 50.0) > 1.0e-9:
+			near_end = true
+	out.append(TestResult.new("net section: a station is sampled at each slot edge, not only at the even ones", near_start and near_end,
+		"stations %d" % stations.size()))
+	# The weakest section is the slot's first edge: sigma b t^2 / (6 (L - 30)) with b = 8 mm, found by the capacity scan.
+	var beam := ArmProfile.beam_flat(arm["outline"], 0.0, 0.0, 100.0, 0.0, 5.0, mat, m, 0.0, arm["holes"])
+	var cap := ArmStrength.capacity(beam, m)
+	var expected := 600.0e6 * 0.008 * 0.005 * 0.005 / (6.0 * 0.070)
+	out.append(TestResult.new("net section: break load is the slotted section's, and it breaks at the slot's edge",
+		absf(float(cap["break_load_n"]) - expected) < expected * 1.0e-3 and bool(cap["weakest_in_cut"]) and absf(float(cap["weakest_s_m"]) - 0.030) < 1.0e-4,
+		"%.2f N against hand %.2f N, at %.4f m, in the cut %s" % [float(cap["break_load_n"]), expected, float(cap["weakest_s_m"]), bool(cap["weakest_in_cut"])]))
+	# Mass is the net plan area: 12*100 - 4*20 = 1120 mm^2.
+	var area_mm2 := beam.plan_area_m2() * 1.0e6
+	out.append(TestResult.new("net section: the arm's plan area (and so its mass) is the outline less the slot",
+		absf(area_mm2 - 1120.0) < 0.05, "%.3f mm^2 against 1120" % area_mm2))
+	# Stiffness follows the narrowed section: slower to bend than the solid arm, faster than a uniform 8 mm arm.
+	var solid := ArmBeam.uniform(0.1, 0.012, 0.005, mat, m)
+	var narrow := ArmBeam.uniform(0.1, 0.008, 0.005, mat, m)
+	var k := beam.k_tip_n_per_m()
+	out.append(TestResult.new("net section: stiffness sits between the solid arm's and a uniform arm as narrow as the slot",
+		k < solid.k_tip_n_per_m() * 0.999 and k > narrow.k_tip_n_per_m() * 1.001,
+		"k %.0f, solid %.0f, narrow %.0f" % [k, solid.k_tip_n_per_m(), narrow.k_tip_n_per_m()]))
+	# A hole OFF the centreline counts as much as a slot on it, and two holes at one station add.
+	var sq_a := AirframeDocument.flatten(PackedVector2Array([Vector2(60, 3), Vector2(64, 3), Vector2(64, 5), Vector2(60, 5)]))
+	var sq_b := AirframeDocument.flatten(PackedVector2Array([Vector2(60, -5), Vector2(64, -5), Vector2(64, -3), Vector2(60, -3)]))
+	var two := ArmProfile.measure_net_flat(AirframeDocument.flatten(_rectangle(100.0, 6.0)), [sq_a, sq_b], 0.0, 0.0, 100.0, 0.0)
+	var w62 := 0.0
+	for i in two["stations_mm"].size():
+		if absf(float(two["stations_mm"][i]) - 62.5) < 1.0e-6:
+			w62 = float(two["widths_mm"][i])
+	# MUTATION: counting only the hole the centreline touches (or only the first hole) gives 10 or 12.
+	out.append(TestResult.new("net section: holes either side of the centreline each take their width (12 - 2 - 2 = 8 mm)",
+		absf(w62 - 8.0) < 1.0e-6, "%.4f mm" % w62))
+	# A slot wider than the arm cuts it in two: refused rather than clamped.
+	var cut := _slotted(7.0)
+	var refused := ArmProfile.measure_net_flat(cut["outline"], cut["holes"], 0.0, 0.0, 100.0, 0.0)
+	out.append(TestResult.new("net section: a slot that cuts the arm through is refused", not (refused["errors"] as Array).is_empty(),
+		"errors %s" % [refused["errors"]]))
+	# A slot whose edge lies exactly on the grip (station 0) is read inside the arm, not skipped.
+	var at_grip := _slotted(2.0, 0.0, 20.0)
+	var grip := ArmProfile.measure_net_flat(at_grip["outline"], at_grip["holes"], 0.0, 0.0, 100.0, 0.0)
+	out.append(TestResult.new("net section: a slot that starts exactly at the grip narrows the very first station",
+		absf(float(grip["widths_mm"][0]) - 8.0) < 1.0e-6, "first station %.4f mm" % float(grip["widths_mm"][0])))
+	return out
