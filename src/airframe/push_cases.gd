@@ -367,6 +367,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var g := int(a["group"])
 		if by_group.has(g):
 			out[int(by_group[g])]["count"] = int(out[int(by_group[g])]["count"]) + 1
+			(out[int(by_group[g])]["plates"] as Array).append(int(a["index"]))
 			continue
 		var beam: ArmBeam = a["beam"]
 		var plate: Dictionary = document.plates[int(a["index"])]
@@ -379,7 +380,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var side := ArmProfile.side_section_flat(plate.get("outline", PackedFloat64Array()), plate.get("holes", []),
 			grip.x, grip.y, tip.x, tip.y, AirframeDocument.plate_thickness_mm(plate), stations)
 		by_group[g] = out.size()
-		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side,
+		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["index"])],
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):
@@ -527,30 +528,61 @@ static func _times(strength_known: bool, force_n: float, break_n: float) -> floa
 	return INF if force_n <= 0.0 else break_n / force_n
 
 
+## The stress at every station of a plate arm under `f` newtons at the motor end (and the motor's constant moment `extra_nm` when
+## bending sideways): `{stress_pa, per_n, checked, peak}`, all but `peak` one entry per station of the beam. `per_n` is the stress per
+## newton (it breaks a tie when there is no push). `checked` is false for the station at the motor end, where there is no arm left
+## to bend. `peak` is the index of the highest stress (-1 when none). Up/down: sigma = F (L - s) c / I from the beam's own formula;
+## sideways: sigma = (F (L - s) + M0) c / I_side.
+static func plate_profile(arm: Dictionary, f: float, side: bool, extra_nm: float = 0.0) -> Dictionary:
+	var beam: ArmBeam = arm["beam"]
+	var n := beam.profile_s_m.size()
+	var stress := PackedFloat64Array()
+	var per_n := PackedFloat64Array()
+	var checked: Array = []
+	stress.resize(n)
+	per_n.resize(n)
+	var inertia := PackedFloat64Array()
+	var far := PackedFloat64Array()
+	if side:
+		inertia = (arm["side"] as Dictionary)["i_m4"]
+		far = (arm["side"] as Dictionary)["c_m"]
+		if inertia.size() != n:
+			return {"stress_pa": stress, "per_n": per_n, "checked": [], "peak": -1}
+	var peak := -1
+	var best := 0.0
+	var best_v := 0.0
+	for i in n:
+		var s: float = beam.profile_s_m[i]
+		checked.append(s < beam.length_m)
+		if s >= beam.length_m:
+			continue
+		var v := (beam.length_m - s) * far[i] / inertia[i] if side else beam.bending_stress_pa(1.0, s)
+		var total := f * v + (extra_nm * far[i] / inertia[i] if side else 0.0)
+		stress[i] = total
+		per_n[i] = v
+		if total > best or (best <= 0.0 and v > best_v):
+			best = total
+			best_v = v
+			peak = i
+	return {"stress_pa": stress, "per_n": per_n, "checked": checked, "peak": peak}
+
+
 static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0) -> Dictionary:
 	var beam: ArmBeam = arm["beam"]
 	var f: float = out["force_n"]
 	var side := str(out["direction"]) == SIDE
 	var strength_pa := beam.materials.strength_mpa(beam.material_id) * 1.0e6 if beam.materials != null else 0.0
-	var per_n := 0.0
-	var at := 0
 	var inertia: PackedFloat64Array = (arm["side"] as Dictionary)["i_m4"]
-	var far: PackedFloat64Array = (arm["side"] as Dictionary)["c_m"]
 	if side and inertia.size() != beam.profile_s_m.size():
 		out["reason"] = "not computed: the arm's sideways section could not be measured"
 		return out
-	var stress_pa := 0.0
-	for i in beam.profile_s_m.size():
-		var s: float = beam.profile_s_m[i]
-		if s >= beam.length_m:
-			continue
-		# Sideways: sigma = (F (L - s) + M0) c / I, the push's moment plus the motor's constant one.
-		var v := (beam.length_m - s) * far[i] / inertia[i] if side else beam.bending_stress_pa(1.0, s)
-		var total := f * v + (extra_nm * far[i] / inertia[i] if side else 0.0)
-		if total > stress_pa or (stress_pa <= 0.0 and v > per_n):
-			stress_pa = total
-			per_n = v
-			at = i
+	# The ONE stress calculation: `plate_profile` gives the stress at every station and the index of the highest. The strength
+	# map (`StrengthMap`) reads the same profile, so its highest value is this case's by construction, not by a second sum.
+	var prof := plate_profile(arm, f, side, extra_nm)
+	var at := int(prof["peak"])
+	var stress_pa := float(prof["stress_pa"][at]) if at >= 0 else 0.0
+	var per_n := float(prof["per_n"][at]) if at >= 0 else 0.0
+	at = maxi(at, 0)
 	if stress_pa <= 0.0 and per_n <= 0.0:
 		out["reason"] = "not computed: no section of this arm could be measured"
 		return out

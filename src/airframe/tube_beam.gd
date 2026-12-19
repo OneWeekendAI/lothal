@@ -152,6 +152,16 @@ static func _c_m(sec: Dictionary) -> float:
 	return 0.0
 
 
+## Pa. The bending stress at `x_m` along the tube from its root under a tip load `force_n` (and a constant moment): M c / I with
+## M = F (L - x) + M0 and the section found at x. `strength` takes its rows from this, and so does the strength map, which
+## samples it between the rows too: one formula.
+static func stress_pa_at(model: Dictionary, x_m: float, force_n: float, extra_moment_nm: float = 0.0) -> float:
+	var length_m := ArmSection.length_mm(model) * 1.0e-3
+	var moment := force_n * (length_m - x_m) + extra_moment_nm
+	var sec := ArmSection.section_at(model, x_m)
+	return moment * _c_m(sec) / ArmSection.second_moment_m4(sec)
+
+
 ## Strength at the root and at each joint under a tip load `force_n`: sigma = M c / I with M = F (L - x). Each row has the
 ## stress, the safety factor against the material's strength (0 = no strength known: not answerable) with the material's
 ## tier, and for a joint with a rated moment the factor rated / M; without one, "not checked" (never "fine").
@@ -170,8 +180,7 @@ static func strength(model: Dictionary, materials: FrameMaterials, force_n: floa
 	for st in stations:
 		var x_m := float(st["station_mm"]) * 1.0e-3
 		var moment := force_n * (length_m - x_m) + extra_moment_nm
-		var sec := ArmSection.section_at(model, x_m)
-		var sigma := moment * _c_m(sec) / ArmSection.second_moment_m4(sec)
+		var sigma := stress_pa_at(model, x_m, force_n, extra_moment_nm)
 		var joint: Dictionary = st["joint"]
 		var row := {"where": st["where"], "station_mm": st["station_mm"], "moment_nm": moment, "stress_mpa": sigma * 1.0e-6,
 			"safety_factor": strength_pa / sigma if strength_pa > 0.0 and sigma > 0.0 else 0.0,
