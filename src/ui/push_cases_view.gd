@@ -88,6 +88,7 @@ func _init() -> void:
 	_body.visible = false
 	add_child(_body)
 	map_block = StrengthMapBlock.new()
+	map_block.case_view = self
 	map_block.push_point_picked.connect(func(mm: float) -> void: _pick_point(mm))
 	add_child(map_block)
 	_notices = VBoxContainer.new()

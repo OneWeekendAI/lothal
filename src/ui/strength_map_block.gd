@@ -50,6 +50,10 @@ var _why: Label
 ## (`StrengthColours3D.of_block`, {} = put the normal look back) and answers `{ok, reason}`.
 var show3d_button: Button
 var overlay_sink := Callable()
+## While the 3D view shows the colours the page is hidden on purpose; the colours then stay on (the Design Space sets this).
+var hold_3d := false
+## The push chooser's owner, so the 3D view's panel can offer the same choice (a PushCasesView).
+var case_view: Control
 var _why3d: Label
 var _push_note: Label
 var _grid: VBoxContainer
@@ -86,7 +90,7 @@ func _init() -> void:
 	show3d_button.text = "Show on the 3D frame"
 	show3d_button.toggle_mode = true
 	show3d_button.focus_mode = Control.FOCUS_ALL
-	show3d_button.tooltip_text = "Paint these colours on the frame in the 3D view. It goes back to the normal look when you leave."
+	show3d_button.tooltip_text = "Go to the 3D view with these colours on the frame. Back or Normal look there puts it all back."
 	show3d_button.toggled.connect(_on_3d)
 	_head.add_child(show3d_button)
 	_why3d = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
@@ -95,7 +99,7 @@ func _init() -> void:
 	_why3d.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_why3d.visible = false
 	add_child(_why3d)
-	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): turn_off_3d())
+	visibility_changed.connect(func() -> void: if not is_visible_in_tree() and not hold_3d: turn_off_3d())
 	tree_exiting.connect(turn_off_3d)
 	canvas = StrengthMapCanvas.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -174,15 +178,23 @@ func _send_3d() -> Dictionary:
 
 ## The 3D view's own "back to the normal look" button: the toggle follows.
 func _turned_off_in_3d() -> void:
+	hold_3d = false
 	show3d_button.set_pressed_no_signal(false)
 
 
 ## Puts the normal look back and lets the button up (leaving the tab, the room, or the button itself).
 func turn_off_3d() -> void:
+	hold_3d = false
 	if show3d_button != null and show3d_button.button_pressed:
 		show3d_button.set_pressed_no_signal(false)
 		if overlay_sink.is_valid():
 			overlay_sink.call({})
+
+
+## The legend as the 3D view's panel draws it: scale name, the two end values, and which extra swatches apply.
+func legend_parts() -> Dictionary:
+	return {"scale": _legend_scale.text, "lo": _legend_lo.text, "hi": _legend_hi.text, "over": _legend_over.visible, "over_text": _legend_over_text.text,
+		"unchecked": _legend_unchecked.text, "not_pushed": _legend_not_pushed.visible, "not_pushed_text": _legend_not_pushed.text}
 
 
 func why_3d() -> String:

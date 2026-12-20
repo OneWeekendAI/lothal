@@ -73,10 +73,11 @@ static func near_y(part_y: float, h: float, size: Vector2) -> float:
 
 ## The goal {target, distance} that fits the drone into the space left of a `w`-wide picker (and
 ## the picker's gap) beside the right column, keeping yaw and pitch.
-## `left` is where the free space starts (MARGIN, or past the open shelf); `w` 0 for no picker.
-static func room_goal(rig: CameraRig, boxes: Array, size: Vector2, w: float, left: float = MARGIN) -> Dictionary:
+## `left` is where the free space starts (MARGIN, or past the open shelf); `w` 0 for no picker; `right_column` the width kept free on
+## the right (COLUMN_W, or 0 when the readouts are not shown).
+static func room_goal(rig: CameraRig, boxes: Array, size: Vector2, w: float, left: float = MARGIN, right_column: float = COLUMN_W) -> Dictionary:
 	var region := Rect2(Vector2(left, TOP),
-		Vector2(size.x - COLUMN_W - w - GAP - MARGIN - left, size.y - TOP - MARGIN))
+		Vector2(size.x - right_column - w - GAP - MARGIN - left, size.y - TOP - MARGIN))
 	var v := settled(rig)
 	var t := tan(deg_to_rad(CameraRig.FOV_DEG) * 0.5)
 	for i in 12:

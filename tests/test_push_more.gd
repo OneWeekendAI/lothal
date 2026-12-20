@@ -241,7 +241,7 @@ static func _looks(ds: DesignSpace) -> Array:
 		if mi.mesh != null:
 			for i in mi.mesh.get_surface_count():
 				mats.append(mi.mesh.surface_get_material(i))
-		out.append([mi.name, mi.material_override, mats])
+		out.append([mi.name, mi.material_override, mats, mi.visible])
 	return out
 
 
@@ -258,7 +258,7 @@ static func _three_d() -> Array:
 	var spec := StrengthColours3D.of_block(block)
 	out.append(_r("3d: pressing 'Show on the 3D frame' paints the four arms with a shader and names the first to break",
 		ds.strength_colours_on() and ds.strength_nodes().size() == 4 and ds.strength_nodes().all(func(n): return (n as MeshInstance3D).material_override is ShaderMaterial)
-		and ds.strength_marker() != null and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains("Grey: not calculated"), ds.strength_legend_text()))
+		and ds.strength_marker() != null and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains("not checked yet"), ds.strength_legend_text()))
 	# Five known points on both: the flat map's painted corners and the 3D strip at the same distance along the arm.
 	var canvas := block.canvas
 	var checked := 0
@@ -305,27 +305,11 @@ static func _three_d() -> Array:
 	block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
 	out.append(_r("3d: a new scale repaints too", ds.strength_colours_on() and str(ds._strength_spec["scale"]) == StrengthMap.COMPARE_LIMIT, str(ds._strength_spec.get("scale"))))
 	block.set_scale_mode(StrengthMap.COMPARE_PLACES)
-	# The legend's own button.
-	var back: Button = null
-	for b in ds.find_children("*", "Button", true, false):
-		if (b as Button).text == "Back to the normal look":
-			back = b
-	if back != null:
-		back.pressed.emit()
-	out.append(_r("3d: the legend's 'Back to the normal look' puts everything back and lets the control up", back != null and not ds.strength_colours_on() and not block.is_on_3d() and _looks(ds) == before, ""))
-	# Leaving: the control goes up and the look is exactly the original, material for material.
-	block.show3d_button.button_pressed = true
-	var on_now := ds.strength_colours_on()
-	o["view"].hide()
-	block.get_parent().hide()
-	block.visibility_changed.emit()   # a tree-less test: the engine sends this when the page is hidden in a tree
-	var left := on_now and not ds.strength_colours_on() and not block.is_on_3d()
-	out.append(_r("3d: hiding the page turns it off and restores every material exactly", left and _looks(ds) == before, ""))
-	block.get_parent().show()
-	block.show3d_button.button_pressed = true
-	var worn: Array = ds.strength_nodes()
-	ds._clear_strength()
-	out.append(_r("3d: closing the view clears it (the exit-tree handler calls this) (no colour is left on a model)", not ds.strength_colours_on() and worn.all(func(n): return (n as MeshInstance3D).material_override == null), ""))
+	# The panel's own buttons.
+	var normal: Button = ds._sv.normal_button
+	normal.pressed.emit()
+	out.append(_r("3d: 'Normal look' puts everything back (every material, every part shown) and lets the control up", not ds.strength_colours_on() and not block.is_on_3d() and _looks(ds) == before and ds._sv == null, ""))
+	out.append_array(_view(ds, block, before))
 	# No 3D to paint: a frame with no arm model says why.
 	var bare := Node3D.new()
 	var whoop := _open_ds("tiny_whoop")
@@ -335,3 +319,111 @@ static func _three_d() -> Array:
 	bare.free()
 	PushCases.forget()
 	return out
+
+
+## The 3D view itself (frame item 4, second pass): where the panel is, what is hidden, how every way out leaves things.
+static func _reopen(ds: DesignSpace) -> StrengthMapBlock:
+	ds.open_part_sheet("frame", "arms")
+	for p in ds.part_sheet.tab("arms").panels.values():
+		if p is ArmsDetails:
+			(p as ArmsDetails).push_view().flush()
+			return (p as ArmsDetails).push_view().map_block
+	return null
+
+
+static func _view(ds: DesignSpace, _old: StrengthMapBlock, _before: Array) -> Array:
+	var out: Array = []
+	var block := _reopen(ds)
+	var view: PushCasesView = block.case_view
+	var sheet := ds.part_sheet
+	# A part with an override of its own beforehand must get exactly that back (the planted error: restoring "null" instead).
+	var prop: MeshInstance3D = null
+	for n in ds.model.find_children("*", "MeshInstance3D", true, false):
+		if String(n.name).begins_with("prop_") or String(n.name).begins_with("motor_"):
+			prop = n
+			break
+	var mine := StandardMaterial3D.new()
+	var frame_mi: MeshInstance3D = null
+	for n in ds.model.find_children("frame_plate_*", "MeshInstance3D", true, false):
+		frame_mi = n
+		break
+	if prop != null:
+		prop.material_override = mine
+	if frame_mi != null:
+		frame_mi.material_override = mine
+	var looks0 := _looks(ds)
+	for size in [Vector2(1024, 600), Vector2(1280, 800), Vector2(1600, 900)]:
+		ds.size = size
+		block.show3d_button.button_pressed = true
+		var panel := ds.strength_panel_rect()
+		var win := Rect2(Vector2.ZERO, size)
+		out.append(_r("view %dx%d: the panel is fully inside the window" % [size.x, size.y], ds.strength_colours_on() and win.encloses(panel) and panel.size.x > 200.0 and panel.size.y > 150.0, str(panel)))
+		out.append(_r("view %dx%d: the Arms page is out of the way" % [size.x, size.y], not ds.part_sheet.visible and block.is_on_3d(), ""))
+		var free := ds.strength_free_rect()
+		var settled := PickerPlace.settled(ds.rig)
+		var rect := PickerPlace.screen_rect(settled, ds._strength_boxes(), size)
+		out.append(_r("view %dx%d: every arm projects inside the free area and clear of the panel" % [size.x, size.y], free.encloses(rect) and not panel.intersects(rect), "%s in %s" % [rect, free]))
+		var each := true
+		for n in ds.strength_nodes():
+			var mi := n as MeshInstance3D
+			var c: Vector3 = PickRegistry._xform_to(mi, ds.model) * mi.mesh.get_aabb().get_center()
+			var px := PickerPlace.to_px(settled.project(c), size)
+			each = each and free.has_point(px)
+		out.append(_r("view %dx%d: each arm's centre is in the free area" % [size.x, size.y], each, ""))
+		out.append(_r("view %dx%d: the camera looks from above at an angle" % [size.x, size.y], ds.rig.goal_pitch > 0.7 and ds.rig.goal_pitch < 1.2, "%.2f" % ds.rig.goal_pitch))
+		if size.x == 1280:
+			break_marker(out, ds)
+		ds.end_strength_view(true)
+	# Hidden and greyed.
+	block.show3d_button.button_pressed = true
+	var hidden_ok := prop == null or not prop.visible
+	var grey_ok := frame_mi == null or (frame_mi.material_override is StandardMaterial3D and frame_mi.material_override != mine and (frame_mi.material_override as StandardMaterial3D).albedo_color == StrengthMapCanvas.UNCHECKED_FILL)
+	out.append(_r("view: props and motors are hidden and the centre plate is the not-checked grey, not its own look", hidden_ok and grey_ok, ""))
+	out.append(_r("view: the legend text names the push, both ends, 'not checked yet' and the first break",
+		ds.strength_legend_text().contains("How it is pushed") and ds.strength_legend_text().contains("not checked yet") and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains(" to "), ds.strength_legend_text()))
+	# The push can be changed from the panel.
+	var before_case := view.case_id()
+	var other := PushCases.ONE_SIDED if before_case != PushCases.ONE_SIDED else PushCases.IDS[0]
+	ds._sv.picker.select(PushCases.IDS.find(other))
+	ds._sv.picker.item_selected.emit(PushCases.IDS.find(other))
+	out.append(_r("view: choosing a push in the panel changes the map and the colours, and the panel follows", view.case_id() == other and ds.strength_colours_on() and ds._sv.picker.selected == PushCases.IDS.find(other), view.case_id()))
+	ds._sv.limit_button.pressed.emit()
+	out.append(_r("view: the scale buttons in the panel change the scale", str(ds._strength_spec["scale"]) == StrengthMap.COMPARE_LIMIT or ds._sv.limit_button.disabled, str(ds._strength_spec.get("scale"))))
+	ds._sv.places_button.pressed.emit()
+	# Back: the sheet and its scroll are as they were, colours off.
+	ds.end_strength_view(true)
+	out.append(_r("view: 'Back to the Arms tab' shows the same sheet, colours off, the control up, every look as before (an override a part had before is back)", ds.part_sheet == sheet and sheet.visible and not ds.strength_colours_on() and not block.is_on_3d() and _looks(ds) == looks0, ""))
+	out.append(_r("view: a part's own override from before is returned, not null", frame_mi == null or frame_mi.material_override == mine, ""))
+	# Leaving by other ways.
+	var ways := {}
+	ways["Esc"] = func() -> void: ds._unhandled_key_input(_esc())
+	ways["another part selected"] = func() -> void: ds.select("part/battery")
+	ways["the sim"] = func() -> void: ds.fly_requested.emit()
+	ways["leaving the Design Space"] = func() -> void: ds.hide()
+	ways["another page"] = func() -> void: ds.leave_strength_view()
+	for k in ways:
+		ds.show()
+		if ds.part_sheet == null or not is_instance_valid(ds.part_sheet) or not ds.part_sheet.visible:
+			block = _reopen(ds)
+		block.show3d_button.button_pressed = true
+		var was := ds.strength_colours_on()
+		ways[k].call()
+		var closed: bool = k == "Esc" or ds.part_sheet == null or not is_instance_valid(ds.part_sheet) or not ds.part_sheet.visible
+		out.append(_r("view: %s turns the colours off and puts every look back" % k, was and not ds.strength_colours_on() and not block.is_on_3d() and ds._sv == null and _looks(ds) == looks0 and closed, ""))
+		ds.show()
+	# Esc is one step: the page comes back, the colours go.
+	return out
+
+
+static func break_marker(out: Array, ds: DesignSpace) -> void:
+	var m := ds.strength_marker()
+	var settled := PickerPlace.settled(ds.rig)
+	var px := PickerPlace.to_px(settled.project(PickRegistry._xform_to(m, ds.model).origin), ds.size)
+	out.append(_r("view: the first-break marker is big enough and on screen in the free area", m != null and (m.mesh as SphereMesh).radius >= 0.005 and ds.strength_free_rect().has_point(px) and m.get_parent() == ds._colour_root(), str(px)))
+
+
+static func _esc() -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = KEY_ESCAPE
+	e.pressed = true
+	return e
