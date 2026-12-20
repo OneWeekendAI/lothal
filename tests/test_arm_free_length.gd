@@ -231,13 +231,19 @@ static func _map_and_marker() -> Array:
 	var marker := ds.strength_marker()
 	var want := AirframeDocument.world_m((inst["origin"] as Vector2) + (inst["dir"] as Vector2) * float(first["s_mm"]), 0.0)
 	out.append(_r("the marker stands at the hub edge (132 mm out), at the root of the arm that is best seen", marker != null and _close(Vector2(want.x, want.z).length(), 0.132, 1.0e-6)
-		and _close(Vector2(marker.position.x, marker.position.z).distance_to(Vector2(want.x, want.z)), 0.0, 1.0e-5) and int(first["tied"]) == 4, "no marker" if marker == null else "%s want %s tied %s" % [marker.position, want, first.get("tied", -1)]))
+		and Vector2(marker.position.x, marker.position.z).distance_to(Vector2(want.x, want.z)) < 1.0e-5 and int(first["tied"]) == 4, "no marker" if marker == null else "%s want %s tied %s" % [marker.position, want, first.get("tied", -1)]))
 	var d: Vector2 = inst["dir"]
 	var toward := Vector2(sin(CameraRig.HOME_YAW), cos(CameraRig.HOME_YAW))
 	var best := true
 	for a in spec["arms"]:
 		best = best and absf((a["dir"] as Vector2).dot(toward)) >= absf(d.dot(toward)) - 1.0e-9
 	out.append(_r("of the four tying arms the one marked lies most nearly across the default view", best, str(d)))
+	# Hand: the camera looks along (-sin 45, -cos 45) in plan, so an arm along (0.707, 0.707) points at it and one along (-0.707, -0.707) away
+	# (both end-on), and (0.707, -0.707) / (-0.707, 0.707) lie across the view; of those two the one on the right is chosen. Listed worst first.
+	var h := sqrt(0.5)
+	var listed := [{"dir": Vector2(h, h)}, {"dir": Vector2(-h, -h)}, {"dir": Vector2(-h, h)}, {"dir": Vector2(h, -h)}]
+	out.append(_r("choosing among tying arms: end-on arms lose to the two across the view, and the right-hand one wins, whatever the order", (StrengthColours3D.best_seen(listed, 0.0)["dir"] as Vector2).is_equal_approx(Vector2(h, -h))
+		and (StrengthColours3D.best_seen(listed.slice(0, 3), 0.0)["dir"] as Vector2).is_equal_approx(Vector2(-h, h)), ""))
 	var top_alpha := -1.0
 	var bottom_solid := false
 	for n in ds.find_children("frame_hub_*", "MeshInstance3D", true, false):
