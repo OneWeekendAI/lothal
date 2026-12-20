@@ -1380,6 +1380,7 @@ func _draw_extra_instances() -> void:
 	_clear_drawn_extras()
 	_extra_nodes = DroneLook.draw_extras(_look, _drawn_selection, session.selection, _catalog)
 	_extra_nodes.append_array(HardwareLook.draw(_look, session.build(_catalog)))
+	_extra_nodes.append_array(GuardLook.draw(_look, session.build(_catalog)))
 
 
 func _clear_drawn_extras() -> void:

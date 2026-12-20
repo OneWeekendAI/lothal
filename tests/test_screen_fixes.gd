@@ -12,6 +12,7 @@ static func run() -> Array:
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
 	out.append_array(_every_field(catalog))
+	out.append_array(_guard_drawn(catalog))
 	out.append_array(_wheel(catalog))
 	out.append_array(_weakest(catalog))
 	out.append_array(_save_says_where(catalog))
@@ -279,4 +280,51 @@ static func _every_field(_catalog: PartsCatalog) -> Array:
 				offenders.append("%s: %s" % [f, code])
 	out.append(TestResult.new("the scan read all %d files" % files.size(), read == files.size(), str(read)))
 	out.append(TestResult.new("no refresh-filled text field is assigned `.text =` directly (%d)" % offenders.size(), offenders.is_empty(), str(offenders)))
+	return out
+
+
+## A fitted prop guard is weighed AND drawn: one ring round each of the four drawn propellers, from GuardMesh (the Lab's own
+## ring), standing on the propeller's own centre. Expected radii are worked out from the catalogue's own numbers here: the
+## ring's outer wall is the part's declared outer radius (72 mm) when the 5 inch prop's tip (63.5 mm) lies inside it.
+static func _guard_drawn(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	var bare := ds._doc_root.find_children("Guard_*", "Node3D", true, false).size()
+	var base_g := ds.session.build(catalog).all_up_weight_g()
+	var swapped: bool = ds.session.swap(catalog, "guard", "guard_bumper_5in_abs")["ok"]
+	var rings := ds._doc_root.find_children("Guard_*", "Node3D", true, false)
+	var weighed := ds.session.build(catalog).all_up_weight_g() - base_g
+	out.append(TestResult.new("no guard fitted: no ring drawn (%d)" % bare, bare == 0, ""))
+	out.append(TestResult.new("the 5 inch bumper (4 x 16.74 g) is weighed (%.2f g) and four rings are drawn (%d)" % [weighed, rings.size()],
+		swapped and absf(weighed - 4.0 * 16.74) < 0.05 and rings.size() == 4, ""))
+	var ok := not rings.is_empty()
+	var radii := ""
+	for ring in rings:
+		var g := ring as GuardMesh
+		radii += "%.1f/%.1f " % [g.inner_radius_m * 1000.0, g.outer_radius_m * 1000.0]
+		# outer wall at the part's own 72 mm, wall 3 mm, ring wider than the 63.5 mm tip
+		ok = ok and absf(g.outer_radius_m - 0.072) < 0.0006 and absf(g.wall_m - 0.003) < 1.0e-9 and g.inner_radius_m > 0.0635
+	out.append(TestResult.new("each ring is the catalogue's size: outer 72 mm, wall 3 mm, clear of the 63.5 mm tip (%s)" % radii, ok, ""))
+	var at_props := rings.size() == 4
+	for corner in ["FL", "FR", "BL", "BR"]:
+		var box := ds.picks.box_of("part/prop/%s" % corner)
+		var ring := ds._doc_root.find_child("Guard_%s" % corner, true, false) as Node3D
+		if ring == null or box.size == Vector3.ZERO:
+			at_props = false
+			continue
+		var c := box.get_center()
+		# the ring's place in the aircraft's own frame (outside the tree, so the chain of transforms is walked by hand)
+		var xf := Transform3D.IDENTITY
+		var walk: Node = ring
+		while walk != ds._doc_root and walk is Node3D:
+			xf = (walk as Node3D).transform * xf
+			walk = walk.get_parent()
+		var p := xf.origin + ds._doc_root.position
+		at_props = at_props and Vector2(p.x - c.x, p.z - c.z).length() < 0.002
+	out.append(TestResult.new("each ring stands on its propeller's centre, in plan", at_props, ""))
+	ds.session.swap(catalog, "guard", "")
+	out.append(TestResult.new("taking the guard off takes the rings off",
+		ds._doc_root.find_children("Guard_*", "Node3D", true, false).is_empty(), ""))
+	ds.free()
 	return out
