@@ -16,6 +16,8 @@ var picker: OptionButton
 var spins := {}            # input key -> SpinBox
 var direction_picker: OptionButton
 var all_arms_check: CheckBox
+## The side choice of the one-sided throttle and the two-arm landing (null on the other cases).
+var side_picker: OptionButton
 var fold_button: Button
 ## A typed number counts when typing pauses this long, when the field loses focus, and on Enter. (Godot only counts it on the last two.)
 const TYPING_PAUSE_S := 0.5
@@ -25,6 +27,7 @@ var _strip: FigureStrip
 var _says: Label
 var _worst: Label
 var _twist: Label
+var _body: Label
 var _typing: Timer
 var _pending := {}         # input key -> true while its field holds typing not yet counted
 var _settling := false
@@ -78,7 +81,14 @@ func _init() -> void:
 	_twist.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_twist.visible = false
 	add_child(_twist)
+	_body = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_body.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_body.visible = false
+	add_child(_body)
 	map_block = StrengthMapBlock.new()
+	map_block.push_point_picked.connect(func(mm: float) -> void: _pick_point(mm))
 	add_child(map_block)
 	_notices = VBoxContainer.new()
 	add_child(_notices)
@@ -148,7 +158,9 @@ func select_case(id: String) -> void:
 
 ## An input typed from code or a test: the same path as the spin box (a Range does not signal when set from code).
 func set_input(key: String, value: Variant) -> void:
-	if key == "own_dir" and direction_picker != null:
+	if (key == "one_side" or key == "pair_side") and side_picker != null:
+		side_picker.select(PushCases.SIDES.find(str(value)))
+	elif key == "own_dir" and direction_picker != null:
 		direction_picker.select(PushCases.DIRECTIONS.find(str(value)))
 	elif key == "own_all" and all_arms_check != null:
 		all_arms_check.button_pressed = bool(value)
@@ -176,6 +188,8 @@ func rendered_text() -> String:
 		lines.append(_worst.text)
 	if _twist.visible:
 		lines.append(_twist.text)
+	if _body.visible:
+		lines.append(_body.text)
 	for c in _strip.cells():
 		lines.append("%s %s %s" % [c["label"], c["value"], c["unit"]])
 	_collect(_results, lines)
@@ -256,6 +270,7 @@ func _build_inputs() -> void:
 	_limit_notes.clear()
 	direction_picker = null
 	all_arms_check = null
+	side_picker = null
 	var state := PushCases.remembered()
 	picker.select(maxi(PushCases.IDS.find(str(state["case"])), 0))
 	for spec in PushCases.inputs_of(str(state["case"])):
@@ -271,6 +286,14 @@ func _build_inputs() -> void:
 		spin.get_line_edit().focus_exited.connect(settle_typing)
 		spins[key] = spin
 		_inputs_box.add_child(FormRow.new(str(spec["label"]), spin, "", 260))
+	if str(state["case"]) == PushCases.ONE_SIDED or str(state["case"]) == PushCases.TWO_ARM:
+		var key := "one_side" if str(state["case"]) == PushCases.ONE_SIDED else "pair_side"
+		side_picker = OptionButton.new()
+		for sd in PushCases.SIDES:
+			side_picker.add_item(str(sd).capitalize() + " side")
+		side_picker.select(maxi(PushCases.SIDES.find(str(state[key])), 0))
+		side_picker.item_selected.connect(func(i: int) -> void: set_input(key, PushCases.SIDES[i]))
+		_inputs_box.add_child(FormRow.new("Side at full throttle" if key == "one_side" else "Arms that hit first", side_picker, "", 260))
 	if str(state["case"]) == PushCases.OWN:
 		direction_picker = OptionButton.new()
 		for d in PushCases.DIRECTIONS:
@@ -404,6 +427,8 @@ func _draw() -> void:
 				break
 	_twist.text = str(rec.get("twist_note", "")) if bool(rec["known"]) else ""
 	_twist.visible = _twist.text != ""
+	_body.text = str(rec.get("body_note", "")) if bool(rec["known"]) else ""
+	_body.visible = _body.text != ""
 	for k in _limit_notes:
 		notes.append(str(_limit_notes[k]))
 	_strip.set_figures(figures)
@@ -411,6 +436,12 @@ func _draw() -> void:
 		_notices.add_child(Notice.new(Notice.Severity.WARNING, str(w)))
 	_fill_how(rec)
 	changed.emit()
+
+
+## A push point clicked on the map: the box and the answer take it.
+func _pick_point(from_tip_mm: float) -> void:
+	if PushCases.remembered()["case"] == PushCases.OWN:
+		set_input("own_from_tip_mm", snappedf(from_tip_mm, 1.0))
 
 
 ## The strength map, once per change: skipped when nothing it reads has moved since it was last drawn (this runs twice per edit).
@@ -438,15 +469,27 @@ func _statement(rec: Dictionary, rows: Array) -> String:
 		lead = "%s: %s N pushing %s %s." % [rec["label"], _n(float(rows[0]["force_n"])), dir, rec["where"]]
 	else:
 		var parts: Array[String] = []
+		var idle := false
 		for r in rows:
-			parts.append("%s %s N" % [str((r["arm"] as Dictionary).get("name", "arm")), _n(float(r["force_n"]))])
-		lead = "%s: pushing %s at the motor end of each arm, with %s." % [rec["label"], dir, ", ".join(parts)]
+			if bool((r["arm"] as Dictionary).get("pushed", true)):
+				parts.append("%s %s N" % [_arm_title(r["arm"]), _n(float(r["force_n"]))])
+			else:
+				idle = true
+		lead = "%s: pushing %s at the motor end of each arm that is pushed, with %s%s." % [rec["label"], dir, ", ".join(parts), "; the other arms carry no push" if idle else ""]
 	if str(rec["id"]) == PushCases.TWIST:
 		lead += " The motor's torque (%.3f N·m net on each arm) bends the arm sideways as well." % float(rec["torque_nm"])
 	var worst_i := int(_answer["worst"])
 	if worst_i >= 0 and _is_named(rows):
 		lead += " The answer above is for the %s." % str((rows[worst_i]["arm"] as Dictionary).get("name", "arm"))
 	return lead
+
+
+## An arm's name, and for a case that pushes only some arms whether this group is pushed.
+static func _arm_title(arm: Dictionary) -> String:
+	var title := str(arm.get("name", "arm"))
+	if arm.has("pushed"):
+		title += " - pushed" if bool(arm["pushed"]) else " - not pushed"
+	return title
 
 
 static func _cap(s: String) -> String:
@@ -462,7 +505,7 @@ func _draw_arms(rec: Dictionary) -> void:
 		var res: Dictionary = row["result"]
 		var table := FactTable.new([])
 		if named:
-			var title := _cap(str(arm.get("name", "")))
+			var title := _cap(_arm_title(arm))
 			if int(arm.get("count", 1)) > 1:
 				title += " (%d arms like it)" % int(arm["count"])
 			_results.add_child(Tpl.text(title, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))

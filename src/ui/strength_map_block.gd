@@ -15,6 +15,12 @@ extends VBoxContainer
 ## No exaggerated bend control: it is not cheap to do honestly, so it is left out.
 
 signal changed
+## A click on the arm's centre line in the "own push" case: the push point, mm in from the motor end.
+signal push_point_picked(from_tip_mm: float)
+
+## Said under the map while the own push is chosen, and again when a click lands off the centre line.
+const PUSH_LINE_NOTE := "Click the middle of an arm to put the push there. Only points on the arm's centre line are taken: a push off the line would also twist the arm, which is not worked out."
+const PUSH_OFF_NOTE := "That is off the arm's centre line. A push there would also twist the arm, which is not worked out: click on the middle of the arm."
 
 const SCALE_KEY := "map_scale"
 const HEADINGS := ["", "Place", "From grip", "Left", "Stress", "Times over"]
@@ -40,6 +46,7 @@ var _legend_not_pushed: Label
 var _legend_not_pushed_swatch: Control
 var _readout: Label
 var _why: Label
+var _push_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
 ## Shapes are kept between pages of one frame: they depend on the drawing and the stations, never on the push.
@@ -101,6 +108,12 @@ func _init() -> void:
 	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 36)
 	_readout.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_readout)
+	_push_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_push_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_push_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_push_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_push_note.visible = false
+	add_child(_push_note)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 0)
 	add_child(_grid)
@@ -146,11 +159,15 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		var stations: Array = []
 		for a in _map["arms"]:
 			stations.append(a["profile"]["s_mm"] if bool(a["profile"]["known"]) else PackedFloat64Array())
-		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms), StrengthMap.unchecked_stations(arms[0]) if not arms.is_empty() else []])
+		# The shapes follow the models the answer was worked on (a case that pushes only some arms has split them).
+		var drawn: Array = []
+		for a in _map["arms"]:
+			drawn.append(a["arm"])
+		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(drawn), StrengthMap.unchecked_stations(drawn[0]) if not drawn.is_empty() else []])
 		if not _shape_cache.has(key):
 			if _shape_cache.size() > 8:
 				_shape_cache.clear()
-			_shape_cache[key] = StrengthMapShapes.build(document, arms, stations, specs)
+			_shape_cache[key] = StrengthMapShapes.build(document, drawn, stations, specs)
 		_shapes = _shape_cache[key]
 		if (_shapes["slices"] as Array).is_empty():
 			why = "this frame's drawing has no arm outline to colour"
@@ -162,9 +179,12 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_why.text = "No strength map: %s." % why if not has_map else ""
 	if not has_map:
 		_map = {"known": false, "points": [], "arms": []}
+		_push_note.visible = false
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		changed.emit()
 		return
+	_push_note.visible = bool(_map.get("show_push", false))
+	_push_note.text = PUSH_LINE_NOTE
 	var mode := effective_scale()
 	limit_button.disabled = not bool(_map["limit_available"])
 	places_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_PLACES)
@@ -185,7 +205,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 static func _kinds(arms: Array) -> Array:
 	var out: Array = []
 	for a in arms:
-		out.append([str((a as Dictionary).get("kind", "")), (a as Dictionary).get("plates", [])])
+		out.append([str((a as Dictionary).get("kind", "")), (a as Dictionary).get("plates", []), (a as Dictionary).get("ids", [])])
 	return out
 
 
@@ -266,6 +286,15 @@ func _on_hover(spot: Dictionary) -> void:
 func _on_spot_clicked(spot: Dictionary) -> void:
 	if spot.is_empty():
 		return
+	if bool(_map.get("show_push", false)):
+		var prof0: Dictionary = _map["arms"][int(spot["arm"])]["profile"]
+		var gross: PackedFloat64Array = prof0["gross_mm"]
+		var st := clampi(int(spot["station"]), 0, gross.size() - 1)
+		if float(spot.get("off_mm", 0.0)) > maxf(1.0, 0.15 * float(gross[st])):
+			_push_note.text = PUSH_OFF_NOTE
+			return
+		_push_note.text = PUSH_LINE_NOTE
+		push_point_picked.emit(maxf(float(prof0["free_mm"]) - float(spot["s_mm"]), 0.0))
 	# A click on a listed place's own stretch of arm marks that place; elsewhere it reads the spot where you clicked.
 	var prof: Dictionary = _map["arms"][int(spot["arm"])]["profile"]
 	for pt in _map["points"]:
@@ -283,7 +312,7 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 # ---- what is shown ---------------------------------------------------------------------------------------------------------
 
 func _fill_legend(mode: String) -> void:
-	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0
+	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0 or not (_map.get("unpushed", []) as Array).is_empty()
 	_legend_not_pushed.visible = pushed_only
 	_legend_not_pushed_swatch.visible = pushed_only
 	var peak := float(_map["frame_peak_mpa"])

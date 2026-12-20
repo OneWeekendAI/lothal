@@ -97,6 +97,8 @@ func pushed_inst() -> int:
 
 
 func is_pushed(inst_i: int) -> bool:
+	if inst_i >= 0 and inst_i < (shapes.get("insts", []) as Array).size() and (map.get("unpushed", []) as Array).has(int(shapes["insts"][inst_i]["arm"])):
+		return false
 	var p := pushed_inst()
 	return p < 0 or p == inst_i
 
@@ -324,7 +326,9 @@ func spot_at(px: Vector2) -> Dictionary:
 			var inst: Dictionary = shapes["insts"][int(sl["inst"])]
 			var s := (mm - (inst["origin"] as Vector2)).dot(inst["dir"])
 			var prof: Dictionary = map["arms"][int(inst["arm"])]["profile"]
-			return {"arm": int(inst["arm"]), "station": int(sl["station"]), "s_mm": clampf(s, 0.0, float(prof["free_mm"])), "inst": int(sl["inst"])}
+			var across := Vector2(-(inst["dir"] as Vector2).y, (inst["dir"] as Vector2).x)
+			return {"arm": int(inst["arm"]), "station": int(sl["station"]), "s_mm": clampf(s, 0.0, float(prof["free_mm"])), "inst": int(sl["inst"]),
+				"off_mm": absf((mm - (inst["origin"] as Vector2)).dot(across))}
 	return {}
 
 
@@ -501,6 +505,13 @@ func _build_marks() -> Array:
 		var minst := _inst_of(int(marked["arm"]))
 		if not minst.is_empty():
 			out.append({"t": "ring", "at": to_px(StrengthMapShapes.point_on(minst, float(marked["s_mm"]))), "r": 6.0})
+	if bool(map.get("show_push", false)):
+		for ii in (shapes["insts"] as Array).size():
+			var pinst: Dictionary = shapes["insts"][ii]
+			var pprof: Dictionary = map["arms"][int(pinst["arm"])]["profile"]
+			if is_pushed(ii) and bool(pprof["known"]):
+				var at_s := maxf(float(pprof["free_mm"]) - float(map.get("from_tip_mm", 0.0)), 0.0)
+				out.append({"t": "push", "at": to_px(StrengthMapShapes.point_on(pinst, at_s)), "inst": ii, "s_mm": at_s})
 	for n in order:
 		var p := pin_px(n)
 		if p.x < -1.0e8:
@@ -541,6 +552,11 @@ func _paint(item: Dictionary) -> void:
 			draw_circle(item["from"], 2.5, Color.WHITE)
 		"cross":
 			draw_line(item["from"], item["to"], Color.WHITE, 2.0)
+		"push":
+			var q: Vector2 = item["at"]
+			var dia := PackedVector2Array([q + Vector2(0, -7), q + Vector2(7, 0), q + Vector2(0, 7), q + Vector2(-7, 0)])
+			draw_colored_polygon(dia, Color.WHITE)
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4), q + Vector2(4, 0), q + Vector2(0, 4), q + Vector2(-4, 0)]), PIN_FILL)
 		"ring":
 			draw_arc(item["at"], float(item["r"]), 0.0, TAU, 24, Color.WHITE, 2.0)
 		"pin":
