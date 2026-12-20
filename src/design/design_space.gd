@@ -26,6 +26,8 @@ signal mission_requested
 signal flights_opened
 ## The Open dialog's Projects section: open this drone (the shell swaps the whole project) / this drone was deleted.
 signal project_open_requested(path: String)
+## Save as gave the design a name; the shell makes it the project's name too (Projects, the Open list, the chip).
+signal project_name_given(new_name: String)
 signal project_deleted(path: String)
 
 const PANEL_FADE_S := 0.2
@@ -1723,6 +1725,8 @@ func save_design(p_name: String = "") -> Dictionary:
 		return r
 	design_name = n
 	design_source = "design file"
+	project_name = n
+	project_name_given.emit(n)
 	file_bar.show_name(n)
 	file_bar.show_status("Saved")
 	file_bar.close_dialog()

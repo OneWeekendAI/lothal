@@ -38,6 +38,8 @@ var projects_screen: ProjectsScreen
 var class_picker: ClassPicker
 var _class_picker_layer: CanvasLayer
 var _picker_new_path := ""
+## The label a build carries when it was kept before a saved design replaced it (the kept copy only).
+const KEPT_BEFORE_OPEN := " (before opening a saved design)"
 var design_space: DesignSpace
 var _design_space_layer: CanvasLayer
 var settings: AppSettings
@@ -447,13 +449,23 @@ func _open_project_from_design(path: String) -> void:
 	open_project(path)
 
 
+## "Save as" named the design: that name is the project's name everywhere (Projects, the Open list, the title), not only on
+## the Design Space's own pill. Written now, so the Projects list reads it from the file.
+func _on_design_named(new_name: String) -> void:
+	if container == null or container.project.name == new_name:
+		return
+	if Ops.run("rename_project", OpCtx.for_project(container.project), {"name": new_name})["ok"] and container.path != "":
+		_sync_design_space()
+		_save_container(true)
+
+
 ## The Design Space is about to replace its build with a saved design: the open build is kept as its own project first
 ## (the same copy a class change keeps). {ok, reason}; a failed copy stops the open.
 func _keep_before_open() -> Dictionary:
 	if container == null:
 		return {"ok": true, "reason": ""}
 	_sync_design_space()
-	var kept := keep_build(" (before opening a saved design)")
+	var kept := keep_build(KEPT_BEFORE_OPEN)
 	if kept["ok"] and String(kept["path"]) != "":
 		_say("Your build was kept as its own project: %s." % ProjectContainer.open(String(kept["path"])).project.name)
 	return kept
@@ -586,8 +598,18 @@ func choose_class(class_id: String) -> bool:
 		return false
 	# The kept copy carries the old class in its name; the new build does not (a copy re-opened and changed again
 	# would otherwise carry "(5")" into an X8).
-	if old_suffix != " ()" and container.project.name == old_name and old_name.ends_with(old_suffix):
-		container.project.name = old_name.trim_suffix(old_suffix)
+	# The same goes for "(before opening a saved design)": that label belongs on the kept copy only, so a copy that was opened
+	# and then changed to another class does not hand its label to the new drone.
+	if container.project.name == old_name:
+		var fresh_name := old_name
+		var trimmed := true
+		while trimmed:
+			trimmed = false
+			for tail in [old_suffix, KEPT_BEFORE_OPEN]:
+				if tail != " ()" and fresh_name.length() > tail.length() and fresh_name.ends_with(tail):
+					fresh_name = fresh_name.trim_suffix(tail)
+					trimmed = true
+		container.project.name = fresh_name
 	apply_project(container.project)
 	container.write(container.path)
 	_refresh_status()
@@ -672,6 +694,7 @@ func show_design_space() -> DesignSpace:
 	design_space.current_project = func() -> String: return container.path if container != null else ""
 	design_space.project_open_requested.connect(_open_project_from_design)
 	design_space.keep_before_open = _keep_before_open
+	design_space.project_name_given.connect(_on_design_named)
 	design_space.project_deleted.connect(func(gone: String) -> void:
 		settings.forget_project(gone)
 		settings.save())
