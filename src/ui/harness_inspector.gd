@@ -457,7 +457,7 @@ func show_connector(build: Build) -> void:
 	_conn_note.visible = true
 	conn_typed_row.visible = true
 	var cs: Dictionary = row.get("specs", {})
-	conn_family_edit.text = String((row.get("catalog", {}) as Dictionary).get("family", HarnessChecks.pack_connector_family(build)))
+	DsUi.set_line_text(conn_family_edit, String((row.get("catalog", {}) as Dictionary).get("family", HarnessChecks.pack_connector_family(build))))
 	conn_a_box.set_value_no_signal(float(cs.get("continuous_a", 0.0)))
 	conn_mohm_box.set_value_no_signal(float(cs.get("contact_resistance_ohm", 0.0)) * 1000.0)
 	conn_g_box.set_value_no_signal(float(row.get("mass_g", 0.0)))

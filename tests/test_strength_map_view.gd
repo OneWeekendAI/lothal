@@ -19,6 +19,7 @@ static func sections() -> Dictionary:
 	s["no map"] = _no_map()
 	s["sizes"] = _sizes()
 	s["one verdict and controls"] = _verdicts()
+	s["pins beside"] = _pins_beside()
 	s["planted: screen"] = _planted()
 	return s
 
@@ -412,4 +413,67 @@ static func _planted() -> Array:
 	var real_gap := apart(simulate(StrengthMapCanvas.STOPS[0], DEUTAN), simulate(StrengthMapCanvas.STOPS[3], DEUTAN))
 	out.append(_r("planted 9: a red-green pair that deuteranopes cannot tell apart is caught: its gap %.2f is under the 0.12 the real ramp's neighbours keep, and the ramp's own ends are %.2f apart" % [apart(simulate(olive, DEUTAN), simulate(brown, DEUTAN)), real_gap],
 		apart(simulate(olive, DEUTAN), simulate(brown, DEUTAN)) < 0.12 and real_gap > 0.12))
+	return out
+
+
+## The numbered pins stand beside the arm and tie to the exact spot by a line: not on a plate, not on a marked spot (any arm's), not on each
+## other, inside the box. Measured from the canvas's own geometry, at three box sizes, for the five-inch and for one weakened arm.
+static func pin_faults(canvas: StrengthMapCanvas, dims: Vector2) -> Array:
+	var faults: Array = []
+	var pts: Array = canvas.map["points"]
+	var r := StrengthMapCanvas.PIN_RADIUS
+	var anchors := {}
+	for pt in pts:
+		var inst := canvas._inst_of(int(pt["arm"]))
+		anchors[int(pt["n"])] = canvas.to_px(StrengthMapShapes.point_on(inst, float(pt["s_mm"])))
+	for pt in pts:
+		var n := int(pt["n"])
+		var p := canvas.pin_px(n)
+		if p.x < r or p.y < r or p.x > dims.x - r or p.y > dims.y - r:
+			faults.append("pin %d outside the box at %s" % [n, p])
+		for pl in canvas.shapes["plates"]:
+			var poly := canvas._px_poly(pl["outline"])
+			var near := Geometry2D.is_point_in_polygon(p, poly)
+			for i in poly.size():
+				near = near or Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]).distance_to(p) < r
+			if near:
+				faults.append("pin %d touches a plate at %s" % [n, p])
+				break
+		for m in anchors:
+			if (anchors[m] as Vector2).distance_to(p) < r + 2.0:
+				faults.append("pin %d covers the spot of place %d" % [n, int(m)])
+		for pt2 in pts:
+			if int(pt2["n"]) > n and canvas.pin_px(int(pt2["n"])).distance_to(p) < r * 2.0 + 1.0:
+				faults.append("pins %d and %d touch" % [n, int(pt2["n"])])
+		if not (canvas._anchors[n] as Vector2).is_equal_approx(anchors[n]):
+			faults.append("pin %d's line does not end on its spot" % n)
+	return faults
+
+
+static func _pins_beside() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var catalog := PartsCatalog.load_default()
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	var docs := {"the five-inch": AirframeDocument.from_catalog_frame(b.frame), "one weakened arm": TestF100CCrash._weak_doc(catalog, 0.25, 0)}
+	for label in docs:
+		var panel := ArmsDetails.new()
+		panel.render(docs[label])
+		panel.render_tube(b.frame, b)
+		panel.push_view().flush()
+		var view := panel.push_view()
+		for id in [PushCases.FULL, PushCases.LANDING, PushCases.ONE_ARM]:
+			view.select_case(id)
+			var canvas := view.map_block.canvas
+			for dims in [Vector2(520, 290), Vector2(340, 290), Vector2(240, 290), Vector2(420, 360)]:
+				canvas.size = dims
+				canvas.set_data(view.map_block.map(), view.map_block.shapes(), canvas.scale_mode)
+				var faults := pin_faults(canvas, dims)
+				var lines := 0
+				for pt in canvas.map["points"]:
+					lines += 1 if canvas.pin_px(int(pt["n"])).distance_to(canvas._anchors[int(pt["n"])]) > StrengthMapCanvas.PIN_RADIUS else 0
+				out.append(_r("%s, %s, box %dx%d: pins beside the arm, each on a line to its own spot, none over a spot, a plate or each other" % [label, id, int(dims.x), int(dims.y)],
+					faults.is_empty() and lines == (canvas.map["points"] as Array).size(), "; ".join(PackedStringArray(faults))))
+		panel.free()
+	PushCases.forget()
 	return out

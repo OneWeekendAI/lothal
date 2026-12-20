@@ -77,6 +77,16 @@ const KNOWN_KEYS := [
 ## mechanism. Listed as a constant rather than inlined because the save path must convert exactly
 ## the same set the load path did, and two hand-kept lists is one list too many.
 const PLATE_GEOMETRY_KEYS := ["outline", "holes"]
+## Set on a plate the builder drew onto the fitted frame (+ Plate, + Arm, a cage, an import, a duplicate): it is what tells the
+## flown frame which plates are ADDED, by what they are and not by how many plates the drawing has (deleting an original plate and
+## drawing a new one leaves the count where it was).
+const PLATE_ADDED := "added_to_fitted"
+
+
+## `plate`, marked as drawn onto the fitted frame. Returns it, so an adder can wrap its `append`.
+static func mark_added(plate: Dictionary) -> Dictionary:
+	plate[PLATE_ADDED] = true
+	return plate
 
 ## Set on an arm plate whose width came from this file's scaling rather than from a vendor figure.
 ## Read by the Arms tab to caveat every beam number derived from it. Absent means authored, which is
@@ -632,6 +642,10 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var motor_hole_d := 3.2 if motor_pitch >= 16.0 else 2.2
 	var plate_side := maxf(arm_mm * CENTRE_PLATE_PER_ARM_MM, stack_pitch + CENTRE_PLATE_MARGIN_MM)
 	var standoff_len := clampf(arm_mm * STANDOFF_PER_ARM_MM, STANDOFF_MIN_MM, STANDOFF_MAX_MM)
+	if TubeBeam.applies(frame):
+		# A tube-arm frame's arm length is a tube's (600 mm on the X8), not a plate arm's, so the length scaled from it (35 mm) is
+		# not a stack height. The Fit tab flies the one default gap (MountLayout), and the hardware lists the same figure.
+		standoff_len = MountLayout.default_plate_gap_m(frame) * 1000.0
 	# The vertical layout, and it is HardwareMass' sum rather than a second one: bottom plate, then
 	# the standoffs, then the top plate.
 	var top_z := t_plate + standoff_len

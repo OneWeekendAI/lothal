@@ -78,6 +78,7 @@ static func run() -> Array:
 	sections["around the block"] = _around()
 	sections["input rows fit"] = _input_rows_fit()
 	sections["unchanged"] = _unchanged()
+	sections["worst arm"] = _worst_arm()
 	sections["planted: physics"] = _planted_physics()
 	sections["planted: screen"] = _planted_screen()
 	var out: Array = []
@@ -772,5 +773,61 @@ static func _planted_screen() -> Array:
 	var wt := wv.rendered_text()
 	out.append(_r("whoop: the torque case says the arm figures are not computed and why, and shows no 0.00 stress", wt.contains("Arm figures: not computed") and wt.contains("moulded") and not wt.contains("Twist stress"), wt))
 	whoop.free()
+	PushCases.forget()
+	return out
+
+
+## Flat landing and one-arm-first: the answer is the arm that holds the push the fewest times over FOR THAT CASE, which is not always the
+## arm with the lowest breaking load (a softer arm takes less of a flat landing, and breaks at a higher speed). Worked out here per arm.
+static func _worst_arm() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var catalog := PartsCatalog.load_default()
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	var doc := TestF100CCrash._weak_doc(catalog, 0.25, 0)
+	var m := FrameMaterials.load_default()
+	var aset := ArmStrength.arm_set(doc, m)
+	var ctx := PushCases.context_of_build(b)
+	var mass := float(ctx["mass_kg"])
+	var drop_m := 0.8
+	var arms: Array = aset["arms"]
+	var k_total := 0.0
+	for a in arms:
+		k_total += (a["beam"] as ArmBeam).k_tip_n_per_m()
+	var total := PushCases.impact_force_n(mass, k_total, drop_m)
+	var lowest_load := 0
+	for i in arms.size():
+		if float(arms[i]["break_n"]) < float(arms[lowest_load]["break_n"]) * 0.999:
+			lowest_load = i
+	var want := {}
+	for id in [PushCases.LANDING, PushCases.ONE_ARM]:
+		var best := -1
+		var best_times := INF
+		for i in arms.size():
+			var k := (arms[i]["beam"] as ArmBeam).k_tip_n_per_m()
+			var force := total * k / k_total if id == PushCases.LANDING else PushCases.impact_force_n(mass, k, drop_m)
+			var times := float(arms[i]["break_n"]) / force
+			if times < best_times * 0.9999:
+				best_times = times
+				best = i
+		want[id] = str(arms[best]["name"])
+	for id in [PushCases.LANDING, PushCases.ONE_ARM]:
+		var panel := ArmsDetails.new()
+		panel.render(doc)
+		panel.render_tube(b.frame, b)
+		var view := panel.push_view()
+		view.select_case(id)
+		view.picker.item_selected.emit(PushCases.IDS.find(id))
+		(view.spins["drop_cm"] as SpinBox).value = 80.0
+		(view.spins["drop_cm"] as SpinBox).value_changed.emit(80.0)
+		var worst_row: Dictionary = view.answer()["arms"][int(view.answer()["worst"])]
+		var said := str((worst_row["arm"] as Dictionary).get("name", ""))
+		out.append(_r("worst arm: %s names the arm that holds the push the fewest times over (%s)" % [id, want[id]], said == str(want[id]), "said %s want %s" % [said, want[id]]))
+		panel.free()
+	out.append(_r("worst arm: the narrowed arm is the FIRST arm row, so picking the first or the lowest-load arm cannot pass by luck",
+		int(aset["weakest"]) == 0 and str(want[PushCases.ONE_ARM]) != str(arms[0]["name"]) and str(want[PushCases.LANDING]) != str(arms[0]["name"]),
+		"weakest %d, first %s, landing %s, one arm %s" % [int(aset["weakest"]), arms[0]["name"], want[PushCases.LANDING], want[PushCases.ONE_ARM]]))
+	out.append(_r("worst arm: the premise holds, for one-arm-first the answer is NOT the lowest-load arm", str(want[PushCases.ONE_ARM]) != "" and str(want[PushCases.ONE_ARM]) != str(arms[lowest_load]["name"]) or str(want[PushCases.LANDING]) != str(arms[lowest_load]["name"]),
+		"lowest load %s, landing %s, one arm %s" % [arms[lowest_load]["name"], want[PushCases.LANDING], want[PushCases.ONE_ARM]]))
 	PushCases.forget()
 	return out

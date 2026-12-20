@@ -16,6 +16,8 @@ const KINDS := ["board", "tune", "rates", "ports", "failsafe", "spin", "configsh
 var ds: DesignSpace
 var kind := ""
 var panel: Control
+## The Spin sheet's picture: the motors in plan with the way each turns (the same drawing Config's motor-direction page has).
+var diagram: ConfigDiagram
 var _tunes: PidTunes
 var _tune: RateTune
 ## The tune store's file (tests point it at a scratch path).
@@ -32,7 +34,18 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 	panel = _make_panel()
 	if panel == null:
 		return
-	add_child(ConfigTab.host(panel))
+	if kind == "spin":
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+		row.add_child(ConfigTab.host(panel))
+		diagram = ConfigDiagram.new()
+		diagram.name = "SpinPlan"
+		diagram.custom_minimum_size = Vector2(360, 300)
+		row.add_child(diagram)
+		add_child(row)
+	else:
+		add_child(ConfigTab.host(panel))
 	ds.session.changed.connect(refresh)
 	tree_exiting.connect(func():
 		if ds.session.changed.is_connected(refresh):
@@ -149,3 +162,5 @@ func refresh() -> void:
 			(panel as ConfigSheetPanel).render(build, _sheet_name())
 		_:
 			panel.call("render", build)
+			if diagram != null:
+				diagram.show_build(build, ConfigDiagram.MODE_MOTORS)

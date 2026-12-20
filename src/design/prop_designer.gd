@@ -210,7 +210,7 @@ func pad_limit_mm() -> float:
 
 func _build_top_bar() -> Control:
 	var bar := _top_bar_start("Name this prop", set_prop_name)
-	name_field.text = doc.name
+	DsUi.set_line_text(name_field, doc.name)
 	undo_button = _bar_button("Undo", "Undo", undo, "Step back one edit (Ctrl-Z)")
 	bar.add_child(undo_button)
 	redo_button = _bar_button("Redo", "Redo", redo, "Step forward again (Ctrl-Shift-Z)")
@@ -935,7 +935,7 @@ func open_prop(p_part_id: String) -> void:
 	structure.heavy_mg = float(held.get("heavy_mg", CustomPropellers.DEFAULT_HEAVY_MG))
 	_undo.clear()
 	_redo.clear()
-	name_field.text = doc.name
+	DsUi.set_line_text(name_field, doc.name)
 	chord_editor.set_document(doc)
 	twist_editor.set_document(doc)
 	pitch_offer_open = false
@@ -960,7 +960,7 @@ func open_blade_file(path: String) -> bool:
 	hub_g = default_hub_g(doc, materials)
 	_undo.clear()
 	_redo.clear()
-	name_field.text = doc.name
+	DsUi.set_line_text(name_field, doc.name)
 	chord_editor.set_document(doc)
 	twist_editor.set_document(doc)
 	pitch_offer_open = false
@@ -982,7 +982,7 @@ func open_part(prop: Dictionary) -> void:
 	part_id = ""
 	_undo.clear()
 	_redo.clear()
-	name_field.text = doc.name
+	DsUi.set_line_text(name_field, doc.name)
 	chord_editor.set_document(doc)
 	twist_editor.set_document(doc)
 	pitch_offer_open = false
@@ -1015,7 +1015,7 @@ func _write(previous_id: String, as_copy := false) -> String:
 		return ""
 	var id := String(done["part_id"])
 	doc.name = String(done["name"])
-	name_field.text = doc.name
+	DsUi.set_line_text(name_field, doc.name)
 	part_id = id
 	doc.id = id
 	_set_status("Saved", false)

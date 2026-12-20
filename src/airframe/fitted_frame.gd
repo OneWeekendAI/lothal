@@ -172,10 +172,18 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 ## geometry itself (`AirframeProperties`). Build weighs each where it sits, so an added arm or plate moves the centre of
 ## mass and the inertia, not only the total.
 static func added_parts(document: AirframeDocument, base_plates: int) -> Array:
-	if document == null or document.plates.size() <= base_plates:
+	if document == null:
+		return []
+	# Added = drawn onto the frame (marked) OR past the drawing's own plate count (a saved document from before plates were marked).
+	# The count alone is wrong once an original plate is deleted: the new plate then lands INSIDE the baseline number.
+	var added_plates: Array = []
+	for i in document.plates.size():
+		if i >= base_plates or (document.plates[i] as Dictionary).has(AirframeDocument.PLATE_ADDED):
+			added_plates.append(document.plates[i])
+	if added_plates.is_empty():
 		return []
 	var only := AirframeDocument.from_dictionary(document.to_dictionary())
-	only.plates = document.plates.slice(base_plates)
+	only.plates = added_plates
 	only.hardware = []
 	only.pads = []
 	only.straps = []

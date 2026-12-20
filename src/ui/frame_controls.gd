@@ -327,10 +327,7 @@ func refresh() -> void:
 	# next letter to the front and "abc" came out "cba".
 	var name_edit := _fields["name"] as LineEdit
 	var shown := RowFacts.display_name(document.name)
-	if name_edit.text != shown:
-		var caret := name_edit.caret_column
-		name_edit.text = shown
-		name_edit.caret_column = mini(caret, shown.length())
+	DsUi.set_line_text(name_edit, shown)
 	var stock := _fields["material"] as OptionButton
 	for index in stock.item_count:
 		if str(stock.get_item_metadata(index)) == document.material_id:

@@ -33,7 +33,7 @@ extends RefCounted
 ## ## Failure order (C1) and what is NOT computed
 ##
 ## Compared by the TIP load at which each part reaches its limit, only for parts whose strength is a sourced material figure:
-##   - arm root: ArmStrength.capacity (bending, sigma_u b t^2 / 6(L - s) at the weakest station);
+##   - the arm (at its weakest section, worded by ArmStrength.where_text): ArmStrength.capacity (bending, sigma_u b t^2 / 6(L - s) at the weakest station);
 ##   - motor mount (plate at the motor screws): NOT COMPUTED. Bearing at the screws needs a BEARING strength for the plate, and none is
 ##     sourced (materials.json holds tensile figures only). Using the tensile strength in its place gave a number (36 000 N for the
 ##     reference) that read as a result and was not one, so it was removed and no figure for the mount is shown;
@@ -98,8 +98,13 @@ static func phrase(result: Dictionary) -> String:
 
 ## Whole-answer for a drawn arm document and the aircraft that hangs on it.
 ## `{...bracket, order: Array, breaks_first: String, replaceable: Dictionary}`.
+##
+## `arms` is `ArmStrength.arm_set` of the document, when the caller has it. The BREAKING LOAD is the lowest-load arm's (the beam),
+## but the crash SPEED is the lowest over EVERY arm: a softer arm stores more energy before it reaches its load, so the arm that
+## breaks under the lowest load is not always the one that breaks at the lowest speed. `speed_arm` names that arm only when it is
+## alone in being lowest ("" when arms tie, as all four of an unedited frame do, or when several do).
 static func for_document(document: AirframeDocument, materials: FrameMaterials, mass_whole_kg: float, mass_tip_kg: float,
-		beam_override: ArmBeam = null) -> Dictionary:
+		beam_override: ArmBeam = null, arms: Dictionary = {}) -> Dictionary:
 	var beam := beam_override if beam_override != null else ArmStrength.beam_of(document, materials)
 	var capacity := ArmStrength.capacity(beam, materials)
 	var out: Dictionary
@@ -110,10 +115,48 @@ static func for_document(document: AirframeDocument, materials: FrameMaterials, 
 		out = bracket(0.0, beam.k_tip_n_per_m(), mass_whole_kg, mass_tip_kg)
 	else:
 		out = bracket(float(capacity["break_load_n"]), beam.k_tip_n_per_m(), mass_whole_kg, mass_tip_kg)
+	out["speed_arm"] = ""
+	if bool(out["known"]) and (beam_override == null or not arms.is_empty()):
+		_lowest_speed_over_arms(out, arms if not arms.is_empty() else ArmStrength.arm_set(document, materials), materials,
+			mass_whole_kg, mass_tip_kg)
 	out["order"] = failure_order(document, beam, capacity, materials)
 	out["breaks_first"] = breaks_first_text(out["order"])
 	out["replaceable"] = replaceability(document)
 	return out
+
+
+## Replaces the speeds in `out` (a known single-beam answer) by the lowest over every measured arm, and names that arm when alone.
+static func _lowest_speed_over_arms(out: Dictionary, arms: Dictionary, materials: FrameMaterials, mass_whole_kg: float, mass_tip_kg: float) -> void:
+	var rows: Array = []   # {name, one} per measured arm with a known answer
+	for a in arms.get("arms", []):
+		var beam: ArmBeam = a["beam"]
+		var one := bracket(float(ArmStrength.capacity(beam, materials).get("break_load_n", 0.0)), beam.k_tip_n_per_m(), mass_whole_kg, mass_tip_kg)
+		if bool(one["known"]):
+			rows.append({"name": str(a["name"]), "one": one})
+	if rows.is_empty():
+		return
+	# The FIRST arm unless another is lower beyond the alike band, so a frame of four alike arms keeps the figure it had.
+	var best: Dictionary = rows[0]["one"]
+	var v_tip_low := INF
+	for r in rows:
+		var one: Dictionary = r["one"]
+		v_tip_low = minf(v_tip_low, float(one["v_break_tip_ms"]))
+		if float(one["v_break_whole_ms"]) < float(best["v_break_whole_ms"]) * (1.0 - ArmStrength.ALIKE_FRACTION):
+			best = one
+	out["v_break_whole_ms"] = best["v_break_whole_ms"]
+	out["drop_whole_m"] = best["drop_whole_m"]
+	if v_tip_low < float(out["v_break_tip_ms"]) * (1.0 - ArmStrength.ALIKE_FRACTION):
+		out["v_break_tip_ms"] = v_tip_low
+	out["drop_tip_m"] = pow(float(out["v_break_tip_ms"]), 2.0) / (2.0 * STANDARD_GRAVITY)
+	# Named only when ONE arm is alone in being lowest: nothing when they all tie, and nothing when several do (a name for three of
+	# four arms would say little and hide that the figure is the same on each).
+	var lowest := float(best["v_break_whole_ms"])
+	var names: Array = []
+	for r in rows:
+		if float((r["one"] as Dictionary)["v_break_whole_ms"]) <= lowest * (1.0 + ArmStrength.ALIKE_FRACTION):
+			names.append(str(r["name"]))
+	if names.size() == 1 and rows.size() > 1:
+		out["speed_arm"] = names[0]
 
 
 ## For a build: the document of its catalogue frame, with the arm width PUBLISHED or the whole thing "not computed" (as FrameMode does:
@@ -143,19 +186,22 @@ static func for_build(build: Build) -> Dictionary:
 static func failure_order(_document: AirframeDocument, beam: ArmBeam, capacity: Dictionary, _materials: FrameMaterials) -> Array:
 	var computed: Array = []
 	if beam != null and bool(capacity.get("known", false)):
-		computed.append({"part": "arm root", "computed": true, "tip_load_n": float(capacity["break_load_n"]),
+		# Where, in the words the push block uses for the same place: the weakest section is not always the root (a slot or hole is
+		# weaker), and "arm root" next to "4 mm beyond the grip, where a slot or hole is cut" was two answers to one question.
+		var where := ArmStrength.where_text(float(capacity["weakest_s_m"]) * 1000.0, bool(capacity["weakest_in_cut"]))
+		computed.append({"part": "the arm, %s" % where, "computed": true, "tip_load_n": float(capacity["break_load_n"]),
 			"note": "bending at the weakest section, material strength from materials.json"})
 	computed.sort_custom(func(a, b): return float(a["tip_load_n"]) < float(b["tip_load_n"]))
 	var out: Array = computed.duplicate()
 	if beam == null or not bool(capacity.get("known", false)):
-		out.append({"part": "arm root", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
+		out.append({"part": "the arm", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
 	out.append({"part": MOTOR_MOUNT, "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_MOUNT})
 	out.append({"part": "plate around the arm bolts", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_ARM_BOLTS})
 	out.append({"part": "standoffs", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_STANDOFFS})
 	return out
 
 
-## "arm root" / "motor mount (...)": the first COMPUTED part, or "not computed".
+## "the arm, 4 mm beyond the grip, where a slot or hole is cut" / "motor mount (...)": the first COMPUTED part, or "not computed".
 static func breaks_first_text(order: Array) -> String:
 	for entry in order:
 		if bool(entry["computed"]):

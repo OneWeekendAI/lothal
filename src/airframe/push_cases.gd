@@ -646,10 +646,8 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	out["moment_nm"] = f * beam.length_m + extra_nm
 	out["stress_mpa"] = stress_pa * 1.0e-6
 	out["where_mm"] = beam.profile_s_m[at] * 1000.0
-	out["where"] = "at the grip" if float(out["where_mm"]) < 0.5 else "%.0f mm beyond the grip" % float(out["where_mm"])
-	if at < beam.profile_gross_b_m.size() and beam.profile_gross_b_m[at] - beam.profile_b_m[at] > 1.0e-9:
-		out["in_cut"] = true
-		out["where"] += ", where a slot or hole is cut"
+	out["in_cut"] = at < beam.profile_gross_b_m.size() and beam.profile_gross_b_m[at] - beam.profile_b_m[at] > 1.0e-9
+	out["where"] = ArmStrength.where_text(float(out["where_mm"]), bool(out["in_cut"]))
 	var k: float = arm["k_side"] if side else arm["k_up"]
 	out["tip_m"] = f / k if k > 0.0 else 0.0
 	if side and extra_nm > 0.0:

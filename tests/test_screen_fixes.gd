@@ -7,9 +7,12 @@ static func run() -> Array:
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_x8_arms(catalog))
+	out.append_array(_x8_tube_figures(catalog))
 	out.append_array(_lengths(catalog))
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
+	out.append_array(_every_field(catalog))
+	out.append_array(_guard_drawn(catalog))
 	out.append_array(_wheel(catalog))
 	out.append_array(_weakest(catalog))
 	out.append_array(_save_says_where(catalog))
@@ -31,6 +34,41 @@ static func _x8_arms(catalog: PartsCatalog) -> Array:
 		not figures.is_empty() and int(figures["count"]) == 4 and roundi(float(figures["total_g"])) == 832, str(figures)))
 	out.append(TestResult.new("X8 Numbers: the largest contributor is not four flat plates (%s)" % text,
 		not text.contains("3377") and not text.contains("85%") and not text.contains("4 arms"), text))
+	ds.free()
+	return out
+
+
+## X8 (tube arms): the stack height was 15 mm on the Fit tab and 35 mm on the Hardware tab, and the Numbers tab gave the frame's
+## inertias from flat plates standing in for the tube arms. Flight numbers stay: the Fit gap IS what flies, so the Hardware tab
+## reads the same figure, and the inertia rows say they are not computed for tube arms.
+static func _x8_tube_figures(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	ds.size = Vector2(1280, 720)
+	var build := ds.session.build(catalog)
+	var flown_gap := FrameModel.default_plate_gap_m(build.frame) * 1000.0
+	var tweak: Dictionary = AssemblyTweaks.limits(build)[AssemblyTweaks.PLATE_GAP]
+	ds.open_part_sheet("frame", "hardware")
+	var hardware := (ds.part_sheet.tab("hardware") as FrameFiguresTab)
+	var standoffs := ""
+	for k in hardware.panels:
+		if hardware.panels[k] is FastenersDetails:
+			standoffs = (hardware.panels[k] as FastenersDetails).row_text("standoffs")
+	out.append(TestResult.new("X8: the Fit tab's stack height (%.0f mm) and the Hardware tab's standoffs say one length: '%s'" % [float(tweak["default"]), standoffs],
+		is_equal_approx(float(tweak["default"]), flown_gap) and standoffs.contains("× %.0f mm" % flown_gap), standoffs))
+	ds.open_part_sheet("frame", "numbers")
+	var panel := (ds.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	for key in ["roll_inertia", "pitch_inertia", "yaw_inertia", "agility", "cg"]:
+		var text := panel.row_text(key)
+		out.append(TestResult.new("X8 Numbers: %s is not read from flat-plate arms ('%s')" % [key, text], text.contains("not computed for tube arms"), text))
+	# A plate frame keeps its figures.
+	var five := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	five.size = Vector2(1280, 720)
+	five.open_part_sheet("frame", "numbers")
+	var five_panel := (five.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	out.append(TestResult.new("5\" Numbers: the inertia rows are still figures", not five_panel.row_text("roll_inertia").contains("not computed")
+		and not five_panel.row_text("roll_inertia").begins_with("—"), five_panel.row_text("roll_inertia")))
+	five.free()
 	ds.free()
 	return out
 
@@ -195,4 +233,98 @@ static func _source_text_scan() -> Array:
 				hits.append("%s: %s" % [path.get_file(), leak])
 	out.append(TestResult.new("catalogue and part-card text carry no private path, no 'weighed by Build', no broken quote (%d files read)" % read,
 		read == paths.size() and paths.size() > 5 and hits.is_empty(), str(hits)))
+	return out
+
+
+## EVERY text field a refresh fills goes through DsUi.set_line_text (written only when it differs, caret kept). Three checks:
+## the helper itself, a second real field (the motor designer's name, typed a letter at a time with its own refresh), and a
+## scan that no refresh-filled LineEdit is assigned `.text =` directly again.
+static func _every_field(_catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var edit := LineEdit.new()
+	edit.text = "hello"
+	edit.caret_column = 2
+	DsUi.set_line_text(edit, "hello")
+	out.append(TestResult.new("the shared writer leaves the caret alone when the text is the same (%d)" % edit.caret_column, edit.caret_column == 2, ""))
+	DsUi.set_line_text(edit, "help")
+	out.append(TestResult.new("and keeps it, clamped, when the text differs (%d)" % edit.caret_column, edit.text == "help" and edit.caret_column == 2, ""))
+	DsUi.set_line_text(edit, "h")
+	out.append(TestResult.new("clamped to the new length (%d)" % edit.caret_column, edit.caret_column == 1, ""))
+	edit.free()
+
+	var designer := MotorDesigner.new(MotorConfigs.load_default(), PartsCatalog.load_default())
+	designer.name_field.text = ""
+	designer.name_field.caret_column = 0
+	for letter in ["a", "b", "c"]:
+		designer.name_field.insert_text_at_caret(letter)
+		designer.name_field.text_changed.emit(designer.name_field.text)
+	out.append(TestResult.new("the motor designer's name keeps typed letters in order (%s)" % designer.name_field.text,
+		designer.name_field.text == "abc" and designer.design.name == "abc", designer.design.name))
+	designer.free()
+
+	var files := ["src/ui/frame_controls.gd", "src/design/motor_designer.gd", "src/design/prop_designer.gd", "src/design/pack_designer.gd",
+		"src/ui/field_system.gd", "src/design/ds_stepper.gd", "src/design/payload_panel.gd", "src/ui/harness_inspector.gd", "src/ui/class_editor.gd"]
+	var fields := RegEx.create_from_string("\\b(name_field|mount_edit|fore_edit|name_edit|conn_family_edit|motor_mount_edit|stack_mount_edit|edit)\\.text = ")
+	var read := 0
+	var offenders: Array = []
+	for f in files:
+		var text := FileAccess.get_file_as_string("res://" + f)
+		if text != "":
+			read += 1
+		for line in text.split("\n"):
+			var code := line.strip_edges()
+			# a reset or a load of a saved record (`name_edit.text = ""`, `... = String(rec[...])`) is not a refresh
+			if code.begins_with("#") or code.begins_with("name_edit.text = \"\"") or code.contains("String(rec[") or code.contains("(rec["):
+				continue
+			if fields.search(line) != null:
+				offenders.append("%s: %s" % [f, code])
+	out.append(TestResult.new("the scan read all %d files" % files.size(), read == files.size(), str(read)))
+	out.append(TestResult.new("no refresh-filled text field is assigned `.text =` directly (%d)" % offenders.size(), offenders.is_empty(), str(offenders)))
+	return out
+
+
+## A fitted prop guard is weighed AND drawn: one ring round each of the four drawn propellers, from GuardMesh (the Lab's own
+## ring), standing on the propeller's own centre. Expected radii are worked out from the catalogue's own numbers here: the
+## ring's outer wall is the part's declared outer radius (72 mm) when the 5 inch prop's tip (63.5 mm) lies inside it.
+static func _guard_drawn(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	var bare := ds._doc_root.find_children("Guard_*", "Node3D", true, false).size()
+	var base_g := ds.session.build(catalog).all_up_weight_g()
+	var swapped: bool = ds.session.swap(catalog, "guard", "guard_bumper_5in_abs")["ok"]
+	var rings := ds._doc_root.find_children("Guard_*", "Node3D", true, false)
+	var weighed := ds.session.build(catalog).all_up_weight_g() - base_g
+	out.append(TestResult.new("no guard fitted: no ring drawn (%d)" % bare, bare == 0, ""))
+	out.append(TestResult.new("the 5 inch bumper (4 x 16.74 g) is weighed (%.2f g) and four rings are drawn (%d)" % [weighed, rings.size()],
+		swapped and absf(weighed - 4.0 * 16.74) < 0.05 and rings.size() == 4, ""))
+	var ok := not rings.is_empty()
+	var radii := ""
+	for ring in rings:
+		var g := ring as GuardMesh
+		radii += "%.1f/%.1f " % [g.inner_radius_m * 1000.0, g.outer_radius_m * 1000.0]
+		# outer wall at the part's own 72 mm, wall 3 mm, ring wider than the 63.5 mm tip
+		ok = ok and absf(g.outer_radius_m - 0.072) < 0.0006 and absf(g.wall_m - 0.003) < 1.0e-9 and g.inner_radius_m > 0.0635
+	out.append(TestResult.new("each ring is the catalogue's size: outer 72 mm, wall 3 mm, clear of the 63.5 mm tip (%s)" % radii, ok, ""))
+	var at_props := rings.size() == 4
+	for corner in ["FL", "FR", "BL", "BR"]:
+		var box := ds.picks.box_of("part/prop/%s" % corner)
+		var ring := ds._doc_root.find_child("Guard_%s" % corner, true, false) as Node3D
+		if ring == null or box.size == Vector3.ZERO:
+			at_props = false
+			continue
+		var c := box.get_center()
+		# the ring's place in the aircraft's own frame (outside the tree, so the chain of transforms is walked by hand)
+		var xf := Transform3D.IDENTITY
+		var walk: Node = ring
+		while walk != ds._doc_root and walk is Node3D:
+			xf = (walk as Node3D).transform * xf
+			walk = walk.get_parent()
+		var p := xf.origin + ds._doc_root.position
+		at_props = at_props and Vector2(p.x - c.x, p.z - c.z).length() < 0.002
+	out.append(TestResult.new("each ring stands on its propeller's centre, in plan", at_props, ""))
+	ds.session.swap(catalog, "guard", "")
+	out.append(TestResult.new("taking the guard off takes the rings off",
+		ds._doc_root.find_children("Guard_*", "Node3D", true, false).is_empty(), ""))
+	ds.free()
 	return out

@@ -98,7 +98,7 @@ func _init(p_ds: DesignSpace) -> void:
 		_fore_dragging = false
 		_on_edit())
 	fore_slider.value_changed.connect(func(v: float) -> void:
-		fore_edit.text = "%d" % int(roundf(v))
+		DsUi.set_line_text(fore_edit, "%d" % int(roundf(v)))
 		if not _fore_dragging:
 			_on_edit())
 	_detail.add_child(fore_slider)
@@ -156,7 +156,7 @@ func refresh() -> void:
 		fore_slider.slider.editable = lim_mm > 0.0
 		# The figure is kept exactly as saved (it may hang past the frame's span); the slider only shows it clamped.
 		fore_slider.value = float(spec["fore_mm"])
-		fore_edit.text = "%d" % int(roundf(float(spec["fore_mm"])))
+		DsUi.set_line_text(fore_edit, "%d" % int(roundf(float(spec["fore_mm"]))))
 		var past := absf(float(spec["fore_mm"])) > lim_mm + 0.5
 		fore_edit.tooltip_text = "Hangs past the frame's motor span (usual: within %.0f mm either way). Kept as typed; the box overhangs the arms." % lim_mm if past else ""
 		if past:
@@ -179,7 +179,7 @@ func _typed_fore(t: String) -> void:
 		fore_slider.value = float(t)
 		_on_edit()
 	else:
-		fore_edit.text = "%d" % int(roundf(fore_slider.value))
+		DsUi.set_line_text(fore_edit, "%d" % int(roundf(fore_slider.value)))
 
 
 func _on_kind(index: int) -> void:

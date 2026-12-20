@@ -65,7 +65,7 @@ const SPEC_ROWS := [
 	{"key": "strength_rank", "label": "Rank among catalog"},
 	# ---- CRASH (FRAME-100 C1/C2, CrashImpact) ----
 	{"key": "crash_speed", "label": "Breaks at (crash speed)"},
-	{"key": "breaks_first", "label": "Breaks first"},
+	{"key": "breaks_first", "label": "Breaks first (a crash on one arm)"},
 	{"key": "arm_replaceable", "label": "Arm replaceable"},
 ]
 
@@ -684,7 +684,7 @@ func _crash_fact(key: String) -> Dictionary:
 	# One answer per refresh and mass: the crash speed and the breaks-first rows both read it.
 	var memo_key := "crash %f %f" % [_mass_whole_kg, _mass_tip_kg]
 	if not _facts_memo.has(memo_key):
-		_facts_memo[memo_key] = CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg, arm_beam())
+		_facts_memo[memo_key] = CrashImpact.for_document(_document, materials(), _mass_whole_kg, _mass_tip_kg, arm_beam(), arm_set())
 	var result: Dictionary = _facts_memo[memo_key]
 	if key == "breaks_first":
 		var first := str(result["breaks_first"])
@@ -693,7 +693,8 @@ func _crash_fact(key: String) -> Dictionary:
 		return _f(first, "", _beam_tag("characteristic"), "Not computed: motor mount, arm bolts and standoffs.")
 	if not bool(result["known"]):
 		return _unknown(CrashImpact.phrase(result))
-	var arm_name := _arm_name(false)
+	# The arm with the lowest crash SPEED, not the lowest breaking load: they differ when one arm is softer.
+	var arm_name := str(result.get("speed_arm", ""))
 	var said := CrashImpact.phrase(result)
 	return _f(said if arm_name == "" else "%s (%s arm)" % [said, arm_name], "", _beam_tag("characteristic"), _width_note())
 

@@ -86,8 +86,8 @@ static func add_rectangle(
 		centre + Vector2(half_w, half_h),
 		centre + Vector2(-half_w, half_h),
 	])
-	document.plates.append(
-		AirframeDocument.make_plate(outline, [], absf(thickness_mm), z_mm, role))
+	document.plates.append(AirframeDocument.mark_added(
+		AirframeDocument.make_plate(outline, [], absf(thickness_mm), z_mm, role)))
 	return document.plates.size() - 1
 
 
@@ -120,8 +120,8 @@ static func add_arm(
 		tip + across * tip_half,
 		across * root_half,
 	])
-	document.plates.append(AirframeDocument.make_arm_plate(
-		outline, [], absf(thickness_mm), 0.0, Vector2.ZERO, tip))
+	document.plates.append(AirframeDocument.mark_added(AirframeDocument.make_arm_plate(
+		outline, [], absf(thickness_mm), 0.0, Vector2.ZERO, tip)))
 	document.motors.append({
 		"position_mm": [tip.x, tip.y],
 		"z_mm": absf(thickness_mm),
@@ -536,7 +536,7 @@ static func add_camera_cage(
 		var plate := AirframeDocument.make_side_plate(outline, holes, thickness_mm, side * x,
 			float(seat["base_z_mm"]))
 		plate[CameraCage.PLATE_CAGE_WIDTH] = camera_width_mm
-		document.plates.append(plate)
+		document.plates.append(AirframeDocument.mark_added(plate))
 		out.append(document.plates.size() - 1)
 	return out
 
@@ -699,7 +699,7 @@ static func replicate_radially(document: AirframeDocument, plate_index: int, cou
 	for step in range(1, count):
 		var angle := TAU * float(step) / float(count)
 		var copy: Dictionary = _rotated_plate(source, angle)
-		document.plates.append(copy)
+		document.plates.append(AirframeDocument.mark_added(copy))
 		if source_motor.is_empty():
 			continue
 		var position := AirframeDocument.point_of(source_motor["position_mm"]).rotated(angle)

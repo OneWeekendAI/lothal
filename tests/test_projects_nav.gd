@@ -156,6 +156,14 @@ static func run_open_and_names() -> Array:
 	var ds := shell.design_space
 	# Save a design, then change the open build and open the saved one through the dialog's button.
 	ds.save_design("copy one")
+	# Save as names the PROJECT, not only the pill: the file on disk, the Projects list and the Open list all say "copy one".
+	var listed := ""
+	for row in ProjectRows.list(null):
+		if String(row["path"]) == path:
+			listed = String(row["name"])
+	out.append(TestResult.new("Save as gives the project that name: file, Projects list and shell all agree",
+		ProjectContainer.open(path).project.name == "copy one" and listed == "copy one" and shell.container.project.name == "copy one",
+		"file %s list %s" % [ProjectContainer.open(path).project.name, listed]))
 	ds.session.selection["battery"] = String(DroneClass.parts_for("six_inch")["battery"])
 	ds.session.changed.emit()
 	shell.container.project.name = "My open build"
@@ -208,6 +216,23 @@ static func run_open_and_names() -> Array:
 	out.append(TestResult.new("and the kept copy is named once for the class it was",
 		kept2 != null and kept2.name == "Untitled build 1 (5\")", kept2.name if kept2 != null else "no copy"))
 	for f in added2:
+		_rm(f)
+	# A kept copy that was opened and changed to another class: the new drone does not take the "(before opening ...)" label.
+	shell.container.project.name = "Untitled build 2" + DesignApp.KEPT_BEFORE_OPEN
+	var before3 := _build_files()
+	# (an untouched seed is not kept, so give the build something of the builder's)
+	shell.design_space.session.selection["battery"] = String(DroneClass.parts_for("four_inch")["battery"])
+	shell.design_space.session.changed.emit()
+	shell.back_to_class_picker()
+	shell.class_picker.show_class("six_inch")
+	shell.class_picker.choose()
+	var added3 := _new_files(before3)
+	out.append(TestResult.new("a class change on an opened kept copy: the new drone is plain \"Untitled build 2\" (%s)" % shell.container.project.name,
+		shell.container.project.name == "Untitled build 2", shell.container.project.name))
+	var kept3: Project = ProjectContainer.open(added3[0]).project if added3.size() == 1 else null
+	out.append(TestResult.new("and the label stays on the kept copy",
+		kept3 != null and kept3.name.begins_with("Untitled build 2" + DesignApp.KEPT_BEFORE_OPEN), kept3.name if kept3 != null else "no copy"))
+	for f in added3:
 		_rm(f)
 	_rm(path)
 	shell.free()
