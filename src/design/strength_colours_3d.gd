@@ -9,6 +9,7 @@ extends RefCounted
 
 const LUT_N := 129
 const SHADER := "shader_type spatial;
+render_mode unshaded;
 uniform vec3 origin;
 uniform vec3 axis;
 uniform float free_len;
@@ -20,7 +21,6 @@ void fragment() {
 	vec4 c = unchecked;
 	if (along >= 0.0 && along <= free_len) { c = texture(lut, vec2(along / free_len, 0.5)); }
 	ALBEDO = c.rgb;
-	ROUGHNESS = 0.65;
 }
 "
 static var _shader: Shader

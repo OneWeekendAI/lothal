@@ -2451,7 +2451,23 @@ func _begin_strength_view() -> void:
 	_sv_adding = false
 	_sv.update(_strength_spec)
 	_sv_camera = {"target": rig.goal_target, "yaw": rig.goal_yaw, "pitch": rig.goal_pitch, "distance": rig.goal_distance}
+	_sv_tone = _tone_env()
+	if _sv_tone != null:
+		_sv_tone_old = [_sv_tone.tonemap_mode, _sv_tone.tonemap_exposure]
+		# The studio's film curve bends every colour; the legend's colours must reach the screen as they are drawn in the legend.
+		_sv_tone.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		_sv_tone.tonemap_exposure = 1.0
 	_frame_strength_view()
+
+
+var _sv_tone: Environment
+var _sv_tone_old: Array = []
+
+
+func _tone_env() -> Environment:
+	for w in _stage.find_children("*", "WorldEnvironment", false, false):
+		return (w as WorldEnvironment).environment
+	return null
 
 
 const SV_MARGIN := 16.0
@@ -2489,7 +2505,7 @@ func _frame_strength_view() -> void:
 	var boxes := _strength_boxes()
 	if boxes.is_empty():
 		return
-	var g := PickerPlace.room_goal(rig, boxes, size, 0.0, strength_panel_rect().end.x + PickerPlace.GAP, 0.0)
+	var g := PickerPlace.room_goal(rig, boxes, size, 0.0, strength_panel_rect().end.x + PickerPlace.GAP, 0.0, true)
 	rig.goal_target = g["target"]
 	rig.goal_distance = g["distance"]
 
@@ -2501,7 +2517,7 @@ func end_strength_view(back: bool) -> void:
 	var sheet := part_sheet
 	var scroll := _sv_scroll
 	var y := _sv_scroll_y
-	_clear_strength(not back)
+	_clear_strength()
 	if back:
 		if scroll != null and is_instance_valid(scroll):
 			scroll.scroll_vertical = y
@@ -2525,6 +2541,11 @@ func _end_strength_view(keep_camera := false) -> void:
 		return
 	_sv.get_parent().remove_child(_sv)
 	_sv.call_deferred("free")   # its own button may be what asked
+	if _sv_tone != null and not _sv_tone_old.is_empty():
+		_sv_tone.tonemap_mode = _sv_tone_old[0]
+		_sv_tone.tonemap_exposure = _sv_tone_old[1]
+	_sv_tone = null
+	_sv_tone_old = []
 	_sv = null
 	for c in _sv_hidden:
 		if is_instance_valid(c):

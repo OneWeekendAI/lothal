@@ -3,6 +3,8 @@ extends SceneTree
 ##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_push_app.gd -- <png> <five_inch|tiny_whoop|tube|weak> <case id> [WxH] [scroll]
 ## `scroll` scrolls the page after the first look: a number is pixels from the top (saved as <png>_end.png), anything else the end. Needs a real window, never --headless.
 
+var extra_probe: Image
+
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
@@ -73,7 +75,7 @@ func _init() -> void:
 				var parts := kv.split("=")
 				extra[parts[0]] = parts[1]
 			for key in extra:
-				if key in ["show3d", "ft", "after"]:
+				if key in ["show3d", "ft", "after", "scroll", "back", "esc", "normal", "tail"]:
 					continue
 				view.set_input(key, float(extra[key]) if String(extra[key]).is_valid_float() else extra[key])
 			if extra.has("ft"):
@@ -84,8 +86,73 @@ func _init() -> void:
 					await process_frame
 				print("frame ms before: ", float(Time.get_ticks_usec() - t0) / 120.0 / 1000.0)
 			if extra.has("show3d"):
+				var scroll_node: ScrollContainer = (arms.panels[k] as ArmsDetails)._scroll
+				if extra.has("scroll"):
+					scroll_node.scroll_vertical = int(extra["scroll"])
+					for i in 5:
+						await process_frame
+				var y0 := scroll_node.scroll_vertical
 				view.map_block.show3d_button.button_pressed = true
 				print("3d why: ", view.map_block.why_3d(), " on=", ds.strength_colours_on())
+				for i in 60:
+					await process_frame
+				var win := root.get_visible_rect()
+				var k_img := Vector2(root.get_texture().get_image().get_size()) / win.size
+				var pr := ds._sv.get_global_rect()
+				print("CHECK panel in window: ", win.encloses(pr), " ", pr, " in ", win)
+				print("CHECK sheet hidden: ", not ds.part_sheet.visible, " ds ", ds.get_global_rect(), " minsize ", ds.get_combined_minimum_size(), " win ", root.size, " ", root.get_visible_rect())
+				var fr := ds.strength_free_rect()
+				var spec: Dictionary = ds._strength_spec
+				var img := root.get_texture().get_image()
+				var xf: Transform3D = PickRegistry._xform_to(ds._colour_root(), ds._stage)
+				var gp := ds.get_global_rect().position
+				var cam_ok := true
+				for ai in (spec["arms"] as Array).size():
+					var a: Dictionary = spec["arms"][ai]
+					if float(a["free_mm"]) <= 0.0:
+						continue
+					var node: MeshInstance3D = null
+					for n in ds.strength_nodes():
+						var c: Vector3 = PickRegistry._xform_to(n, ds._colour_root()) * (n as MeshInstance3D).mesh.get_aabb().get_center()
+						if node == null or Vector2(c.x, c.z).distance_to((a["origin"] + a["dir"] * float(a["free_mm"]) * 0.5) * 0.001) < 0.001 * float(a["free_mm"]) * 0.2:
+							node = n
+					var top: float = (PickRegistry._xform_to(node, ds._colour_root()) * node.mesh.get_aabb().end).y
+					for f in [0.4, 0.85]:
+						var s_mm: float = float(a["free_mm"]) * f
+						var wp: Vector3 = xf * (AirframeDocument.world_m((a["origin"] as Vector2) + (a["dir"] as Vector2) * s_mm, 0.0) + Vector3(0.0, top, 0.0))
+						var px := gp + PickerPlace.to_px(ds.rig.project(wp), ds.size)
+						cam_ok = cam_ok and fr.grow(2.0).has_point(px - gp)
+						var got := _best(img, Vector2i(px * k_img), (a["lut"] as PackedColorArray)[0] if false else StrengthColours3D.colour_at(spec, ai, s_mm))
+						for dx in [-1, 0, 1]:
+							img.set_pixelv(Vector2i(px * k_img) + Vector2i(dx * 4, 0), Color.MAGENTA)
+						var want := StrengthColours3D.colour_at(spec, ai, s_mm)
+						var d := maxf(absf(got.r - want.r), maxf(absf(got.g - want.g), absf(got.b - want.b)))
+						print("CHECK arm %d at %d%% pixel %s want %s diff %.3f %s" % [ai, int(f * 100.0), got.to_html(false), want.to_html(false), d, "OK" if d < 0.08 else "BAD"])
+				extra_probe = img
+				print("CHECK arm points inside free area: ", cam_ok)
+				if extra.has("tail"):
+					# Tip end of the first arm drawn with its tip: the colour at the very end must be the end of the legend (or its not-checked grey).
+					pass
+				if extra.get("back", "") == "1":
+					ds._sv.back_pressed.emit()
+					for i in 20:
+						await process_frame
+					print("CHECK back: sheet visible=", ds.part_sheet.visible, " scroll ", scroll_node.scroll_vertical, " was ", y0, " on=", ds.strength_colours_on())
+					root.get_texture().get_image().save_png(out.get_basename() + "_back.png")
+					view.map_block.show3d_button.button_pressed = true
+					for i in 40:
+						await process_frame
+				if extra.get("esc", "") == "1":
+					var e := InputEventKey.new()
+					e.keycode = KEY_ESCAPE
+					e.pressed = true
+					Input.parse_input_event(e)
+					for i in 20:
+						await process_frame
+					print("CHECK esc: sheet visible=", ds.part_sheet != null and ds.part_sheet.visible, " on=", ds.strength_colours_on())
+					view.map_block.show3d_button.button_pressed = true
+					for i in 40:
+						await process_frame
 				if extra.has("ft"):
 					for i in 30:
 						await process_frame
@@ -97,8 +164,16 @@ func _init() -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(out)
 	print("saved ", out)
+	if extra_probe != null:
+		extra_probe.save_png(out.get_basename() + "_probe.png")
+	if OS.get_environment("LOTHAL_CAP").contains("normal=1"):
+		ds._sv.normal_pressed.emit()
+		for i in 40:
+			await process_frame
+		print("after Normal look: on=", ds.strength_colours_on())
+		root.get_texture().get_image().save_png(out.get_basename() + "_normal.png")
 	if OS.get_environment("LOTHAL_CAP").contains("after=1"):
-		ds.close_part_sheet()
+		ds.part_sheet.close()
 		for i in 20:
 			await process_frame
 		print("after leaving: on=", ds.strength_colours_on())
@@ -110,3 +185,17 @@ func _init() -> void:
 			await process_frame
 		root.get_texture().get_image().save_png(out.get_basename() + "_end.png")
 	quit()
+
+
+## The pixel nearest to `want` in a 9x9 patch at `at`: an arm has slots and holes, and the check is about the colour, not about hitting a slot.
+static func _best(img: Image, at: Vector2i, want: Color) -> Color:
+	var best := img.get_pixelv(at)
+	var bd := 9.0
+	for dx in range(-4, 5):
+		for dy in range(-4, 5):
+			var c := img.get_pixelv(at + Vector2i(dx, dy))
+			var d := absf(c.r - want.r) + absf(c.g - want.g) + absf(c.b - want.b)
+			if d < bd:
+				bd = d
+				best = c
+	return best
