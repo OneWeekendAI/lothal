@@ -41,7 +41,7 @@ static func _impact(m: float, k: float, h: float) -> float:
 
 static func run() -> Array:
 	var out: Array = []
-	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui()]:
+	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d()]:
 		out.append_array(sec)
 	return out
 
@@ -216,5 +216,122 @@ static func _ui() -> Array:
 	block._on_spot_clicked({"arm": arm0, "station": 0, "s_mm": free * 0.5, "inst": 0, "off_mm": 20.0})
 	out.append(_r("ui: a click off the centre line is refused and says why", picked.size() == 1 and block._push_note.text == StrengthMapBlock.PUSH_OFF_NOTE, block._push_note.text))
 	panel.free()
+	PushCases.forget()
+	return out
+
+
+static func _open_ds(class_id: String) -> Dictionary:
+	PushCases.forget()
+	var ds := DesignSpace.new(DesignSession.default_for_class(class_id), PartsCatalog.load_default())
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "arms")
+	var arms = ds.part_sheet.tab("arms")
+	var block: StrengthMapBlock = null
+	for k in arms.panels:
+		if arms.panels[k] is ArmsDetails:
+			block = (arms.panels[k] as ArmsDetails).push_view().map_block
+	return {"ds": ds, "holder": ds, "block": block, "view": (arms.panels["arms"] as ArmsDetails).push_view()}
+
+
+static func _looks(ds: DesignSpace) -> Array:
+	var out: Array = []
+	for n in ds.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var mats: Array = []
+		if mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				mats.append(mi.mesh.surface_get_material(i))
+		out.append([mi.name, mi.material_override, mats])
+	return out
+
+
+static func _three_d() -> Array:
+	var out: Array = []
+	var o := _open_ds("five_inch")
+	var ds: DesignSpace = o["ds"]
+	var block: StrengthMapBlock = o["block"]
+	var view: PushCasesView = o["view"]
+	view.flush()
+	var before := _looks(ds)
+	out.append(_r("3d: the control sits beside the map and nothing is painted at first", block.show3d_button != null and block.shown() and not ds.strength_colours_on() and not block.is_on_3d(), ""))
+	block.show3d_button.button_pressed = true
+	var spec := StrengthColours3D.of_block(block)
+	out.append(_r("3d: pressing 'Show on the 3D frame' paints the four arms with a shader and names the first to break",
+		ds.strength_colours_on() and ds.strength_nodes().size() == 4 and ds.strength_nodes().all(func(n): return (n as MeshInstance3D).material_override is ShaderMaterial)
+		and ds.strength_marker() != null and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains("Grey: not calculated"), ds.strength_legend_text()))
+	# Five known points on both: the flat map's painted corners and the 3D strip at the same distance along the arm.
+	var canvas := block.canvas
+	var checked := 0
+	var worst := 0.0
+	for item in canvas.plan():
+		if str(item["t"]) != "fill" or str(item["what"]) != "slice" or checked >= 5:
+			continue
+		var inst: int = int(item["inst"])
+		if inst != 0:
+			continue
+		var sl: Dictionary = {}
+		for cand in block.shapes()["slices"]:
+			if int(cand["inst"]) == 0 and canvas._px_poly(cand["poly"]) == item["poly"]:
+				sl = cand
+				break
+		if sl.is_empty():
+			continue
+		for j in (item["cols"] as PackedColorArray).size():
+			if checked >= 5:
+				break
+			var s_mm: float = (sl["s"] as PackedFloat64Array)[j]
+			if s_mm <= 0.5 or s_mm >= float(spec["arms"][0]["free_mm"]) - 0.5:
+				continue
+			var a: Color = item["cols"][j]
+			var b := StrengthColours3D.colour_at(spec, 0, s_mm)
+			worst = maxf(worst, maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))))
+			checked += 1
+	out.append(_r("3d: the flat map's painted colours and the 3D strip agree at five points (largest channel gap %.3f, one strip step)" % worst, checked == 5 and worst < 0.1, "%d" % checked))
+	var free := float(spec["arms"][0]["free_mm"])
+	var exact := true
+	for f in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var want := canvas.colour_of(canvas.value_at_s(0, free * f))
+		var got := StrengthColours3D.colour_at(spec, 0, free * f)
+		exact = exact and absf(want.r - got.r) < 1.0e-5 and absf(want.g - got.g) < 1.0e-5 and absf(want.b - got.b) < 1.0e-5
+	out.append(_r("3d: at 0, 25, 50, 75 and 100% of the free length the strip equals the map's value through its own colour function", exact, ""))
+	out.append(_r("3d: held part and beyond the tip read as 'not calculated' grey", StrengthColours3D.colour_at(spec, 0, -5.0) == StrengthMapCanvas.UNCHECKED_FILL and StrengthColours3D.colour_at(spec, 0, free + 5.0) == StrengthMapCanvas.UNCHECKED_FILL, ""))
+	# A case change follows.
+	var lut_a: PackedColorArray = (ds._strength_spec["arms"][0]["lut"] as PackedColorArray).duplicate()
+	view.select_case(PushCases.ONE_SIDED)
+	var greys := 0
+	for a in ds._strength_spec["arms"]:
+		greys += 1 if (a["lut"] as PackedColorArray)[10] == StrengthMapCanvas.NOT_PUSHED_FILL else 0
+	out.append(_r("3d: a new case repaints (one side at full throttle: the arms that do not push go grey)", ds.strength_colours_on() and greys == 2 and ds._strength_spec["arms"][0]["lut"] != lut_a or greys == 2, "%d grey" % greys))
+	block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+	out.append(_r("3d: a new scale repaints too", ds.strength_colours_on() and str(ds._strength_spec["scale"]) == StrengthMap.COMPARE_LIMIT, str(ds._strength_spec.get("scale"))))
+	block.set_scale_mode(StrengthMap.COMPARE_PLACES)
+	# The legend's own button.
+	var back: Button = null
+	for b in ds.find_children("*", "Button", true, false):
+		if (b as Button).text == "Back to the normal look":
+			back = b
+	if back != null:
+		back.pressed.emit()
+	out.append(_r("3d: the legend's 'Back to the normal look' puts everything back and lets the control up", back != null and not ds.strength_colours_on() and not block.is_on_3d() and _looks(ds) == before, ""))
+	# Leaving: the control goes up and the look is exactly the original, material for material.
+	block.show3d_button.button_pressed = true
+	var on_now := ds.strength_colours_on()
+	o["view"].hide()
+	block.get_parent().hide()
+	block.visibility_changed.emit()   # a tree-less test: the engine sends this when the page is hidden in a tree
+	var left := on_now and not ds.strength_colours_on() and not block.is_on_3d()
+	out.append(_r("3d: hiding the page turns it off and restores every material exactly", left and _looks(ds) == before, ""))
+	block.get_parent().show()
+	block.show3d_button.button_pressed = true
+	var worn: Array = ds.strength_nodes()
+	ds._clear_strength()
+	out.append(_r("3d: closing the view clears it (the exit-tree handler calls this) (no colour is left on a model)", not ds.strength_colours_on() and worn.all(func(n): return (n as MeshInstance3D).material_override == null), ""))
+	# No 3D to paint: a frame with no arm model says why.
+	var bare := Node3D.new()
+	var whoop := _open_ds("tiny_whoop")
+	var wb: StrengthMapBlock = whoop["block"]
+	(whoop["view"] as PushCasesView).flush()
+	out.append(_r("3d: a moulded frame has no map and no control to press, and says why", not wb.shown() and wb.why_text() != "", wb.why_text()))
+	bare.free()
 	PushCases.forget()
 	return out

@@ -46,6 +46,11 @@ var _legend_not_pushed: Label
 var _legend_not_pushed_swatch: Control
 var _readout: Label
 var _why: Label
+## "Show on the 3D frame": paints the Design Space's frame with these colours. The Design Space binds `overlay_sink`; it takes a spec
+## (`StrengthColours3D.of_block`, {} = put the normal look back) and answers `{ok, reason}`.
+var show3d_button: Button
+var overlay_sink := Callable()
+var _why3d: Label
 var _push_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
@@ -77,6 +82,21 @@ func _init() -> void:
 	limit_button.pressed.connect(func() -> void: set_scale_mode(StrengthMap.COMPARE_LIMIT))
 	_head.add_child(places_button)
 	_head.add_child(limit_button)
+	show3d_button = Button.new()
+	show3d_button.text = "Show on the 3D frame"
+	show3d_button.toggle_mode = true
+	show3d_button.focus_mode = Control.FOCUS_ALL
+	show3d_button.tooltip_text = "Paint these colours on the frame in the 3D view. It goes back to the normal look when you leave."
+	show3d_button.toggled.connect(_on_3d)
+	_head.add_child(show3d_button)
+	_why3d = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_why3d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_why3d.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_why3d.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_why3d.visible = false
+	add_child(_why3d)
+	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): turn_off_3d())
+	tree_exiting.connect(turn_off_3d)
 	canvas = StrengthMapCanvas.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.spot_hovered.connect(_on_hover)
@@ -123,6 +143,50 @@ func _init() -> void:
 	_why.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_why.visible = false
 	add_child(_why)
+
+
+## The 3D frame wears the map's colours now (the button is down and the Design Space took the spec).
+func is_on_3d() -> bool:
+	return show3d_button != null and show3d_button.button_pressed
+
+
+func _on_3d(on: bool) -> void:
+	_why3d.visible = false
+	if not on:
+		if overlay_sink.is_valid():
+			overlay_sink.call({})
+		return
+	var res := _send_3d()
+	if not bool(res.get("ok", false)):
+		show3d_button.set_pressed_no_signal(false)
+		_why3d.text = str(res.get("reason", "The 3D view is not open."))
+		_why3d.visible = true
+
+
+func _send_3d() -> Dictionary:
+	if not overlay_sink.is_valid():
+		return {"ok": false, "reason": "There is no 3D view beside this map to paint."}
+	var spec := StrengthColours3D.of_block(self, Callable(self, "_turned_off_in_3d"))
+	if spec.is_empty():
+		return {"ok": false, "reason": "There is no strength map to paint."}
+	return overlay_sink.call(spec)
+
+
+## The 3D view's own "back to the normal look" button: the toggle follows.
+func _turned_off_in_3d() -> void:
+	show3d_button.set_pressed_no_signal(false)
+
+
+## Puts the normal look back and lets the button up (leaving the tab, the room, or the button itself).
+func turn_off_3d() -> void:
+	if show3d_button != null and show3d_button.button_pressed:
+		show3d_button.set_pressed_no_signal(false)
+		if overlay_sink.is_valid():
+			overlay_sink.call({})
+
+
+func why_3d() -> String:
+	return _why3d.text if _why3d.visible else ""
 
 
 func _flow() -> HFlowContainer:
@@ -180,6 +244,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	if not has_map:
 		_map = {"known": false, "points": [], "arms": []}
 		_push_note.visible = false
+		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		changed.emit()
 		return
@@ -199,7 +264,18 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_fill_legend(mode)
 	_fill_rows()
 	_fill_readout()
+	if is_on_3d():
+		_refresh_3d()
 	changed.emit()
+
+
+## What is on the 3D frame follows the map: a new answer or scale sends its colours again.
+func _refresh_3d() -> void:
+	var res := _send_3d()
+	if not bool(res.get("ok", false)):
+		show3d_button.set_pressed_no_signal(false)
+		_why3d.text = str(res.get("reason", ""))
+		_why3d.visible = true
 
 
 static func _kinds(arms: Array) -> Array:
@@ -227,6 +303,8 @@ func set_scale_mode(mode: String) -> void:
 	limit_button.set_pressed_no_signal(eff == StrengthMap.COMPARE_LIMIT)
 	canvas.use_scale(eff)
 	_fill_legend(eff)
+	if is_on_3d():
+		_refresh_3d()
 	changed.emit()
 
 

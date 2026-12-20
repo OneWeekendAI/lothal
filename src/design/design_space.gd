@@ -1341,6 +1341,7 @@ func _redraw_swapped_frame() -> void:
 	model.queue_free()
 	_load_model()
 	rig = kept
+	_reapply_strength.call_deferred()
 
 
 ## Records each swappable node as drawn, with the local point it is scaled about (SwapLook).
@@ -2220,6 +2221,7 @@ func _sync_frame_baseline() -> void:
 		hardware_root.free()
 	hardware_root = null
 	_generate_frame(_doc_root, _frame_orig)
+	_reapply_strength.call_deferred()
 
 
 func regenerate_frame() -> void:
@@ -2237,6 +2239,208 @@ func regenerate_frame() -> void:
 			continue
 		var edited := i >= _frame_orig.plates.size() or not _same_plate(plate, _frame_orig.plates[i])
 		_draw_plate(node, plate, edited)
+	_reapply_strength()
+
+
+# ---------------------------------------------------------------------------
+# The strength map on the 3D frame (frame work item 4): material overrides on the arm meshes, nothing else touched
+# ---------------------------------------------------------------------------
+
+## The spec being shown (`StrengthColours3D.of_block`), {} when the frame has its normal look; the meshes wearing a colour (mesh -> the
+## override it had before), the marker at the first place to break and the small legend.
+var _strength_spec := {}
+var _strength_worn := {}
+var _strength_marker: MeshInstance3D
+var _strength_legend: PanelContainer
+
+
+## Paints the frame's arms from `spec` ({} puts the normal look back). Answers `{ok, reason}`: a frame this view cannot colour says why.
+func set_strength_colours(spec: Dictionary) -> Dictionary:
+	if spec.is_empty():
+		_clear_strength()
+		return {"ok": true, "reason": ""}
+	var root := _colour_root()
+	if root == null or _arm_nodes().is_empty():
+		_clear_strength()
+		return {"ok": false, "reason": "This frame has no 3D arms to paint (a one-piece moulded frame is drawn as one body)."}
+	_strength_spec = spec
+	return _paint_strength()
+
+
+func strength_colours_on() -> bool:
+	return not _strength_spec.is_empty()
+
+
+func strength_nodes() -> Array:
+	return _strength_worn.keys()
+
+
+func strength_marker() -> MeshInstance3D:
+	return _strength_marker
+
+
+func strength_legend_text() -> String:
+	if _strength_legend == null or not _strength_legend.visible:
+		return ""
+	var lines: Array[String] = []
+	for l in _strength_legend.find_children("*", "Label", true, false):
+		lines.append((l as Label).text)
+	return "\n".join(lines)
+
+
+func _colour_root() -> Node3D:
+	return _doc_root if _doc_root != null else model
+
+
+func _arm_nodes() -> Array:
+	var root := _colour_root()
+	var out: Array = []
+	if root == null:
+		return out
+	for pattern in ["frame_arm_*", "frame_extra_*"]:
+		for n in root.find_children(pattern, "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).mesh != null:
+				out.append(n)
+	return out
+
+
+func _paint_strength() -> Dictionary:
+	_release_strength()
+	var root := _colour_root()
+	var nodes := _arm_nodes()
+	var used := {}
+	var painted := 0
+	for a in _strength_spec["arms"]:
+		var mid: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(a["free_mm"]) * 0.5
+		var best: MeshInstance3D = null
+		var best_d := INF
+		for n in nodes:
+			var mi := n as MeshInstance3D
+			if used.has(mi):
+				continue
+			var c := PickRegistry._xform_to(mi, root) * mi.mesh.get_aabb().get_center()
+			var d := Vector2(c.x, c.z).distance_to(mid * 0.001)
+			if d < best_d:
+				best_d = d
+				best = mi
+		if best == null or best_d > maxf(float(a["free_mm"]) * 0.6, 30.0) * 0.001:
+			continue
+		used[best] = true
+		_strength_worn[best] = best.material_override
+		best.material_override = StrengthColours3D.material(a, PickRegistry._xform_to(best, root).affine_inverse())
+		painted += 1
+	if painted == 0:
+		_clear_strength()
+		return {"ok": false, "reason": "None of this frame's 3D arms line up with the map's arms."}
+	_place_strength_marker(root)
+	_show_strength_legend()
+	return {"ok": true, "reason": ""}
+
+
+func _place_strength_marker(root: Node3D) -> void:
+	var first: Dictionary = _strength_spec.get("first", {})
+	if first.is_empty():
+		return
+	var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
+	var at: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(first["s_mm"])
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	_strength_marker = MeshInstance3D.new()
+	_strength_marker.name = "strength_marker"
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.0035
+	sphere.height = 0.007
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color.WHITE
+	mat.no_depth_test = true
+	mat.render_priority = 10
+	sphere.material = mat
+	_strength_marker.mesh = sphere
+	root.add_child(_strength_marker)
+	_strength_marker.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top, 0.0)
+
+
+func _arm_index_of(inst: int) -> int:
+	for i in (_strength_spec["arms"] as Array).size():
+		if int(_strength_spec["arms"][i]["inst"]) == inst:
+			return i
+	return 0
+
+
+func _show_strength_legend() -> void:
+	if _strength_legend == null:
+		_strength_legend = PanelContainer.new()
+		_strength_legend.name = "StrengthLegend"
+		_strength_legend.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+		add_child(_strength_legend)
+	for c in _strength_legend.get_children():
+		_strength_legend.remove_child(c)
+		c.free()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	_strength_legend.add_child(box)
+	var parts := str(_strength_spec.get("legend", "")).split(" | ")
+	box.add_child(Tpl.text("Strength on the frame", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	if parts.size() > 0:
+		box.add_child(Tpl.text(parts[0], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	var strip := TextureRect.new()
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray(StrengthMapCanvas.STOPS)
+	grad.offsets = PackedFloat32Array([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0])
+	var tex := GradientTexture1D.new()
+	tex.gradient = grad
+	tex.width = 160
+	strip.texture = tex
+	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	strip.custom_minimum_size = Vector2(160, 10)
+	strip.stretch_mode = TextureRect.STRETCH_SCALE
+	box.add_child(strip)
+	box.add_child(Tpl.text("%s  to  %s" % [parts[1] if parts.size() > 1 else "", parts[2] if parts.size() > 2 else ""], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	box.add_child(Tpl.text("Grey: not calculated", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	var first: Dictionary = _strength_spec.get("first", {})
+	if not first.is_empty():
+		var l := Tpl.text(str(first["text"]) + ". The white dot marks it.", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(220, 0)
+		box.add_child(l)
+	var back := Button.new()
+	back.text = "Back to the normal look"
+	back.pressed.connect(func() -> void:
+		var off: Callable = _strength_spec.get("off", Callable())
+		_clear_strength()
+		if off.is_valid():
+			off.call())
+	box.add_child(back)
+	_strength_legend.visible = true
+
+
+## Gives every painted mesh the override it had before, and removes the marker.
+func _release_strength() -> void:
+	for n in _strength_worn:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).material_override = _strength_worn[n]
+	_strength_worn = {}
+	if _strength_marker != null and is_instance_valid(_strength_marker):
+		if _strength_marker.get_parent() != null:
+			_strength_marker.get_parent().remove_child(_strength_marker)
+		_strength_marker.free()
+	_strength_marker = null
+
+
+## The normal look: overrides back, marker and legend gone, the spec forgotten.
+func _clear_strength() -> void:
+	_release_strength()
+	_strength_spec = {}
+	if _strength_legend != null:
+		_strength_legend.visible = false
+
+
+## After the meshes were drawn again (an edit, an undo, a frame swap): the same colours on the new meshes.
+func _reapply_strength() -> void:
+	if not _strength_spec.is_empty():
+		_paint_strength()
 
 
 ## A plate or arm the builder ADDED has no mesh in the GLB (its `mesh` is ""), so it is drawn here from the document, the
@@ -2303,6 +2507,8 @@ func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		_clear_strength()
 	if what == NOTIFICATION_PREDELETE:
 		for plate_owner in _glb_proxies:
 			for proxy in _glb_proxies[plate_owner]:
