@@ -72,7 +72,9 @@ func set_group_tag(tag: String) -> void:
 ## Adds one fact. `tag` is any word SourceTag.normalize knows. Returns the value Label (a test and render seam).
 ## `inline_override` is a short word set beside the tag even when the row also carries a footnote (a figure measured on a
 ## different product wears "other product" beside its tag, and the footnote names the product).
-func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false, inline_override := "") -> Label:
+## `arm` is the name of the arm the figure is about when the arms differ ("back left arm"): it stands on a line of its own under the
+## figure, never in the unit cell, so a long name cannot push the tag out of its column.
+func add_fact(label: String, value: String, unit := "", tag := "", note := "", wide := false, inline_override := "", arm := "") -> Label:
 	if tag == SourceTag.ABSENT:
 		return _add_absent(label, value, note)
 	last_unit_label = null
@@ -100,7 +102,7 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 		marker = " " + Tpl.superscript(at + 1)
 	var shown_unit := "" if value == "—" else Tpl.unit(unit)
 	_facts.append({"label": label, "value": value, "unit": shown_unit, "tag": shown_tag, "note": note, "wide": wide,
-		"inline": inline_note != ""})
+		"inline": inline_note != "", "arm": arm})
 	var label_text := label + marker
 	var value_label := Tpl.text(value, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	if wide:
@@ -150,6 +152,17 @@ func add_fact(label: String, value: String, unit := "", tag := "", note := "", w
 	if inline_note != "":
 		last_note_label = Tpl.text(inline_note, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
 		row.add_child(last_note_label)
+	if arm != "" and value != "—":
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 0)
+		stack.add_child(row)
+		var arm_line := Tpl.text(arm, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+		arm_line.custom_minimum_size = Vector2(_label_w + _value_w + _unit_w + _tag_w, 0)
+		arm_line.clip_text = true
+		arm_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stack.add_child(arm_line)
+		add_child(stack)
+		return value_label
 	add_child(row)
 	return value_label
 

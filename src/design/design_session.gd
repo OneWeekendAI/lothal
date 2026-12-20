@@ -68,6 +68,22 @@ static func from_project(project: Project) -> DesignSession:
 	return session
 
 
+## The Arms tab's chosen push case and typed numbers (`PushCases.saved`), kept in the mission block beside the goals so they ride the
+## file. Not an undo step and not a rebuild: choosing a case changes no design.
+func push_state() -> Dictionary:
+	return (_project.mission.get("push", {}) as Dictionary).duplicate(true)
+
+
+func set_push_state(state: Dictionary) -> void:
+	if state == _project.mission.get("push", {}):
+		return
+	if state.is_empty():
+		_project.mission.erase("push")
+	else:
+		_project.mission["push"] = state.duplicate(true)
+	revision += 1
+
+
 ## A project the Design Space saved holds its edited frame document in `Project.airframe` (the shell's
 ## `_sync_design_space`). When that document is the class's own frame (same id) it is the session's
 ## editable document again, with the GLB's baseline; `_project.airframe` is cleared so `build` applies the
@@ -474,7 +490,7 @@ func adopt_frame_document(frame_dict: Dictionary, push_undo := true) -> bool:
 func restore_state(p_selection: Dictionary, frame_dict: Dictionary, p_harness := {}, p_tweaks := {}, p_config := {}, p_printing := {}, p_records := [], p_payload := {}, p_goals := []) -> void:
 	selection = p_selection.duplicate(true)
 	_project.payload = (p_payload as Dictionary).duplicate(true)
-	_project.mission = _mission_of(p_goals)
+	_project.mission = _keep_push(_mission_of(p_goals))
 	_project.config = (p_config as Dictionary).duplicate(true)
 	_project.printing = (p_printing as Dictionary).duplicate(true)
 	_project.print_records = (p_records as Array).duplicate(true)
@@ -536,7 +552,7 @@ func goals() -> Array:
 
 ## Sets the goals as one undo step (unknown ids dropped). False when nothing changes.
 func set_goals(p_goals: Array, push_undo := true) -> bool:
-	var next := _mission_of(p_goals)
+	var next := _keep_push(_mission_of(p_goals))
 	if next == _project.mission:
 		return false
 	if push_undo:
@@ -544,6 +560,12 @@ func set_goals(p_goals: Array, push_undo := true) -> bool:
 	_project.mission = next
 	_changed()
 	return true
+
+
+func _keep_push(mission: Dictionary) -> Dictionary:
+	if _project.mission.has("push"):
+		mission["push"] = (_project.mission["push"] as Dictionary).duplicate(true)
+	return mission
 
 
 static func _mission_of(p_goals: Variant) -> Dictionary:

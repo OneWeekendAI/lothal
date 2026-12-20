@@ -70,6 +70,7 @@ static func run() -> Array:
 	sections["energy"] = _energy()
 	sections["coaxial"] = _coaxial()
 	sections["plate"] = _plate()
+	sections["plate order"] = _plate_order()
 	sections["side section"] = _side_section()
 	sections["tube"] = _tube()
 	sections["moulded"] = _moulded()
@@ -272,6 +273,44 @@ static func _plate() -> Array:
 	var side := PushCases.apply(weakest, break_n, PushCases.SIDE)
 	out.append(_r("plate: sideways the arm holds many times more than up (a 10 x 4 mm arm is far stiffer flat-wise)", float(side["times"]) > 2.0, str(side["times"])))
 	out.append(_r("plate: the sideways tip movement is smaller than the vertical one for the same push", float(side["tip_m"]) < float(own["tip_m"]), "%s %s" % [side["tip_m"], own["tip_m"]]))
+	return out
+
+
+## A drawn frame whose centre plate comes BEFORE its arms (any frame after Delete arm then + Arm, or one drawn plates first): the
+## arm model must point at the arm's own plate in `document.plates`, not at the plate whose position equals the arm's ordinal.
+static func _plate_order() -> Array:
+	var out: Array = []
+	var m := FrameMaterials.load_default()
+	var doc := TestArmStrength._drawn(12.0, 5.0)
+	# Delete the second arm, then + Arm: the new arm lands at the END, after a top plate added meanwhile.
+	doc.plates.remove_at(2)
+	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-15, -15), Vector2(15, -15), Vector2(15, 15), Vector2(-15, 15)]),
+		[], 2.0, 3.0, AirframeDocument.ROLE_BOTTOM))
+	var along := Vector2(0.0, -1.0)
+	var across := Vector2(1.0, 0.0)
+	doc.plates.append(AirframeDocument.make_arm_plate(PackedVector2Array([-across * 6.0, along * 60.0 - across * 6.0, along * 60.0 + across * 6.0, across * 6.0]),
+		[], 5.0, 0.0, Vector2.ZERO, along * 60.0))
+	var arms := PushCases.plate_arms(doc, m)
+	var plates: Array = []
+	for a in arms:
+		plates.append_array(a["plates"])
+	var all_arms := true
+	for pi in plates:
+		all_arms = all_arms and str((doc.plates[int(pi)] as Dictionary).get("role", "")) == AirframeDocument.ROLE_ARM
+	plates.sort()
+	# MUTATION: reading the arm's ordinal (0..3) as the plate index lists the centre plate and an arm twice and never the last plate.
+	out.append(_r("plate order: the four arms are plates 1, 2, 3 and 5 (not their ordinals 0-3), each one an arm plate", plates == [1, 2, 3, 5] and all_arms, str(plates)))
+	var map := StrengthMap.of_answer(PushCases.evaluate(PushCases.FULL, _ctx(), arms, PushCases.default_inputs()))
+	var stations: Array = []
+	for a in map["arms"]:
+		stations.append(a["profile"]["s_mm"])
+	var drawn := StrengthMapShapes.build(doc, arms, stations)
+	out.append(_r("plate order: every arm is drawn coloured, the arm added last too (four arms, four instances)", (drawn["insts"] as Array).size() == 4, str((drawn["insts"] as Array).size())))
+	var an := PushCases.evaluate(PushCases.TWIST, _ctx(), arms, PushCases.default_inputs())
+	var all_known := true
+	for row in an["arms"]:
+		all_known = all_known and bool(row["result"].get("known", false))
+	out.append(_r("plate order: the motor-torque case is computed on every arm (none says its sideways section could not be measured)", all_known, str(an["arms"].map(func(r): return r["result"].get("reason", "ok")))))
 	return out
 
 

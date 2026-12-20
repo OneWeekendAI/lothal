@@ -175,7 +175,7 @@ static func _page() -> Array:
 	var l_mode := loud.fact("mode_bare")
 	loud.free()
 	out.append(TestResult.new("arm all: with alike arms the Arms tab shows no arm name",
-		q_break["unit"] == "N" and q_mode["unit"] == "Hz" and not q_crash.contains("arm)"),
+		q_break["unit"] == "N" and q_mode["unit"] == "Hz" and str(q_break["arm"]) == "" and str(q_mode["arm"]) == "" and not q_crash.contains("arm)"),
 		"'%s' '%s' '%s'" % [q_break["unit"], q_mode["unit"], q_crash]))
 	# An arm whose centreline leaves its plate does not vanish: the tab says which one and that the figures cover the others.
 	var broken := _doc(-1)
@@ -199,8 +199,8 @@ static func _page() -> Array:
 		not str(q_break["note"]).contains("could not be measured") and not str(q_mode["note"]).contains("could not be measured"),
 		"'%s'" % q_break["note"]))
 	out.append(TestResult.new("arm all: with a weaker arm the Arms tab names it beside the breaking load and the mode",
-		str(l_break["unit"]) == "N (front left arm)" and str(l_mode["unit"]) == "Hz (front left arm)",
-		"'%s' '%s'" % [l_break["unit"], l_mode["unit"]]))
+		str(l_break["unit"]) == "N" and str(l_mode["unit"]) == "Hz" and str(l_break["arm"]) == "front left arm" and str(l_mode["arm"]) == "front left arm",
+		"'%s' '%s' '%s' '%s'" % [l_break["unit"], l_mode["unit"], l_break["arm"], l_mode["arm"]]))
 	return out
 
 

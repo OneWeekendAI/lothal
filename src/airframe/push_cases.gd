@@ -54,6 +54,9 @@ const SIDE := "side"
 const DIRECTIONS := [UP, DOWN, SIDE]
 
 ## Said beside the answer of both landing cases: the force is the most it could be, not a prediction.
+## Said under a landing or a one-arm hit when the aircraft is drawn on landing legs: the legs have no published strength or stiffness (the
+## class model's gear is weighed inside the frame), so they are not worked into this answer, and they are what touches first.
+const GEAR_NOTE := "This aircraft has landing legs. If the legs touch first, the arms are not what takes this landing, and the figure below (the arms alone) does not describe it. The legs' own strength is not known, so it is not included."
 const WORST_CASE_NOTE := "Worst case: hard ground, and the arms take all of it. The body, battery and motors would soak up some in a real landing, so the real push is smaller."
 
 ## The largest force a typed field accepts, N. Far above any arm's breaking load (a few hundred N; the strongest tube here breaks at
@@ -81,6 +84,54 @@ static func remembered() -> Dictionary:
 
 static func remember(key: String, value: Variant) -> void:
 	chosen[key] = value
+	if store.is_valid() and SAVED_KEYS.has(key):
+		store.call(saved())
+
+
+## The choices that ride the project file (the case, its typed numbers, the scale of the map), and the hook that writes them: the open
+## project's session binds it (`bind_store`), so a reopened project comes back showing the case and numbers it was left on.
+const SAVED_KEYS := ["case", "drop_cm", "travel_mm", "pull_g", "side_n", "own_n", "own_dir", "own_all", "map_scale"]
+static var store := Callable()
+
+
+static func saved() -> Dictionary:
+	var out := {}
+	for key in SAVED_KEYS:
+		if chosen.has(key):
+			out[key] = chosen[key]
+	return out
+
+
+## Takes choices read from a file back, each one checked (an unknown case, a text where a number goes, a number past its box's range is
+## dropped, so a hand-edited or older file cannot break the block). Starts from nothing chosen.
+static func restore(data: Dictionary) -> void:
+	chosen = {}
+	for key in data:
+		var value: Variant = data[key]
+		match str(key):
+			"case":
+				if value is String and IDS.has(value):
+					chosen["case"] = value
+			"own_dir":
+				if value is String and DIRECTIONS.has(value):
+					chosen["own_dir"] = value
+			"own_all":
+				if value is bool:
+					chosen["own_all"] = value
+			"map_scale":
+				if value is String and (value == "places" or value == "limit"):
+					chosen["map_scale"] = value
+			"drop_cm", "travel_mm", "pull_g", "side_n", "own_n":
+				if (value is float or value is int) and is_finite(float(value)):
+					var limit := 500.0 if key == "drop_cm" else 100.0 if key == "travel_mm" else 60.0 if key == "pull_g" else FORCE_CAP_N
+					chosen[str(key)] = clampf(float(value), 0.0, limit)
+
+
+## Binds the writer of the open project (the Design Space's session, not any session built for a figure) and loads what it holds.
+static func bind_store(writer: Callable, data: Dictionary) -> void:
+	store = Callable()
+	restore(data)
+	store = writer
 
 
 static func forget() -> void:
@@ -124,6 +175,7 @@ static func context_of_build(build: Build) -> Dictionary:
 		return out
 	out["known"] = true
 	out["reason"] = ""
+	out["gear"] = SwapLook.class_draws(build.class_id, "gear")
 	out["mass_kg"] = build.mass_properties.total_mass_kg
 	out["weight_n"] = weight
 	out["arms"] = count
@@ -264,6 +316,8 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 		SourceTag.ESTIMATE)
 	rec["upper_limit"] = true
 	rec["worst_case"] = WORST_CASE_NOTE
+	if bool(ctx.get("gear", false)):
+		rec["warnings"] = [GEAR_NOTE]
 	if not bool(ctx["known"]):
 		return _fail(rec, str(ctx["reason"]))
 	var k_total := total_stiffness(arms, int(ctx["arms"]))
@@ -289,6 +343,8 @@ static func one_arm_first(ctx: Dictionary, arms: Array, drop_cm: float, travel_m
 		"The same drop, but only one arm touches first, so all of the fall energy goes into bending that one arm.", SourceTag.ESTIMATE)
 	rec["upper_limit"] = true
 	rec["worst_case"] = WORST_CASE_NOTE
+	if bool(ctx.get("gear", false)):
+		rec["warnings"] = [GEAR_NOTE]
 	if not bool(ctx["known"]):
 		return _fail(rec, str(ctx["reason"]))
 	var forces: Array = []
@@ -367,10 +423,10 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var g := int(a["group"])
 		if by_group.has(g):
 			out[int(by_group[g])]["count"] = int(out[int(by_group[g])]["count"]) + 1
-			(out[int(by_group[g])]["plates"] as Array).append(int(a["index"]))
+			(out[int(by_group[g])]["plates"] as Array).append(int(a["plate_index"]))
 			continue
 		var beam: ArmBeam = a["beam"]
-		var plate: Dictionary = document.plates[int(a["index"])]
+		var plate: Dictionary = document.plates[int(a["plate_index"])]
 		var hold := ArmClamp.hold(document, plate)
 		var stations := PackedFloat64Array()
 		for s in beam.profile_s_m:
@@ -380,7 +436,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var side := ArmProfile.side_section_flat(plate.get("outline", PackedFloat64Array()), plate.get("holes", []),
 			grip.x, grip.y, tip.x, tip.y, AirframeDocument.plate_thickness_mm(plate), stations)
 		by_group[g] = out.size()
-		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["index"])],
+		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["plate_index"])],
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):
@@ -699,17 +755,50 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionar
 	return {"case": rec, "arms": rows, "worst": worst}
 
 
-## How a times-over figure reads, `{value, unit}`: a number and its words. Within half a percent of 1 it is "right at its limit" (a
-## rounded "1.0" cannot say which side of the limit it is on); under 1.1 it keeps two decimals; the digits otherwise as before.
-static func times_figure(times: float, upper_limit: bool = false) -> Dictionary:
+## THE verdict of a times-over figure, in one word or phrase, for every screen that gives one (the headline, the map's list, the line under
+## the pointer, the legend): "no push", "no strength figure", "breaks", "could break" (an upper-limit case: the push is the worst the case
+## can give, not the one that happens), "right at its limit" (within half a percent of 1, where a rounded "1.0" cannot say which side
+## it is on) or "holds". Nothing else decides these words.
+const VERDICT_NO_PUSH := "no push"
+const VERDICT_NO_STRENGTH := "no strength figure"
+const VERDICT_BREAKS := "breaks"
+const VERDICT_COULD_BREAK := "could break"
+const VERDICT_LIMIT := "right at its limit"
+const VERDICT_HOLDS := "holds"
+
+
+static func verdict(times: float, strength_known: bool = true, upper_limit: bool = false) -> String:
+	if not strength_known:
+		return VERDICT_NO_STRENGTH
 	if is_inf(times):
-		return {"value": "no push", "unit": ""}
+		return VERDICT_NO_PUSH
 	if absf(times - 1.0) < 0.005:
-		return {"value": "right at its limit", "unit": ""}
+		return VERDICT_LIMIT
 	if times < 1.0:
-		var r := 1.0 / times
-		return {"value": "could break" if upper_limit else "breaks", "unit": "(%s times too hard)" % ("%.2f" % r if r < 1.1 else "%.1f" % r)}
-	return {"value": "%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times, "unit": "times over"}
+		return VERDICT_COULD_BREAK if upper_limit else VERDICT_BREAKS
+	return VERDICT_HOLDS
+
+
+## A times-over number as it is written: two decimals under 1.1, one under 100, none above.
+static func times_number(times: float) -> String:
+	return "%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times
+
+
+## How many times too hard a push is (the over-limit ratio): two decimals under 1.1, one otherwise.
+static func ratio_text(r: float) -> String:
+	return "%.2f" % r if r < 1.1 else "%.1f" % r
+
+
+## How a times-over figure reads, `{value, unit}`: a number and its words (`verdict` decides which words).
+static func times_figure(times: float, upper_limit: bool = false) -> Dictionary:
+	var word := verdict(times, true, upper_limit)
+	if word == VERDICT_NO_PUSH:
+		return {"value": "no push", "unit": ""}
+	if word == VERDICT_LIMIT:
+		return {"value": VERDICT_LIMIT, "unit": ""}
+	if times < 1.0:
+		return {"value": word, "unit": "(%s times too hard)" % ratio_text(1.0 / times)}
+	return {"value": times_number(times), "unit": "times over"}
 
 
 ## Plain words for "holds N times over", for a reader who has never met a safety factor.

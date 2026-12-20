@@ -126,6 +126,9 @@ static func run() -> Array:
 	var more := TestStrengthMapView.sections()
 	for k in more:
 		sections[k] = more[k]
+	var drawn := TestStrengthMapDraw.sections()
+	for k in drawn:
+		sections[k] = drawn[k]
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]

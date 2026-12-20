@@ -155,16 +155,17 @@ static func _capacity() -> Array:
 			and str(nylon["phrase"]).begins_with("weaker than all ("),
 		"carbon %s / nylon %s" % [_show(carbon), _show(nylon)]))
 
-	# The neck: same 20 mm root as the plain arm, 6 mm across the middle of the free part. At the middle station the
-	# section is 6 mm with half the free length beyond it: sigma*6*t^2/(6*FREE/2) — below the root's figure.
+	# The neck: same 20 mm root as the plain arm, 6 mm across the middle of the free part (from 46% to 54% of it). The weakest
+	# section is the neck's NEAR edge, 46% along, with 54% of the free length beyond it: sigma*6*t^2/(6*FREE*0.54). (Before the
+	# hole-less arm was measured at its corners this read the even station at 50%, which sits inside the neck and is 8% too strong.)
 	# MUTATION: evaluate only the root station (s = 0) and this reports the un-necked capacity.
 	var plain := _rating(_drawn(20.0, 5.0))
 	var necked := _rating(_drawn(20.0, 5.0, T3K, 6.0))
-	var neck_cap := STRENGTH_3K_PA * 0.006 * 0.005 * 0.005 / (6.0 * FREE_MM * 0.5 / 1000.0)
+	var neck_cap := STRENGTH_3K_PA * 0.006 * 0.005 * 0.005 / (6.0 * FREE_MM * 0.54 / 1000.0)
 	out.append(TestResult.new(
 		"arm strength: a necked arm breaks at its neck, not its root",
 		_close(float(necked["break_load_n"]), neck_cap, 1.0e-6)
-			and absf(float(necked["weakest_s_m"]) - FREE_MM * 0.5 / 1000.0) < 1.0e-9
+			and absf(float(necked["weakest_s_m"]) - FREE_MM * 0.46 / 1000.0) < 1.0e-6
 			and float(necked["break_load_n"]) < float(plain["break_load_n"]),
 		"plain %s / necked %s at s=%.4f, want %.2f N" % [_show(plain), _show(necked),
 			float(necked["weakest_s_m"]), neck_cap]))

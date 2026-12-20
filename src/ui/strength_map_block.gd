@@ -36,6 +36,8 @@ var _legend_scale: Label
 var _legend_lo: Label
 var _legend_hi: Label
 var _legend_unchecked: Label
+var _legend_not_pushed: Label
+var _legend_not_pushed_swatch: Control
 var _readout: Label
 var _why: Label
 var _grid: VBoxContainer
@@ -47,6 +49,8 @@ var _shapes := {}
 var _arms: Array = []
 var _picked := 0
 var _hover := {}
+## The spot last clicked on an arm that is not a listed place: its reading stays until another spot or a row is clicked.
+var _clicked := {}
 var _answer := {}
 var _group := ButtonGroup.new()
 
@@ -88,7 +92,9 @@ func _init() -> void:
 	_legend_unchecked = Tpl.text("not checked yet", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	for n in [_legend_scale, _legend_lo, _legend_ramp, _legend_hi]:
 		_legend_a.add_child(n)
-	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_over, _legend_over_text]:
+	_legend_not_pushed = Tpl.text("not pushed", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_legend_not_pushed_swatch = _Swatch.new(_Swatch.NOT_PUSHED)
+	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_not_pushed_swatch, _legend_not_pushed, _legend_over, _legend_over_text]:
 		_legend_b.add_child(n)
 	_readout = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,7 +146,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		var stations: Array = []
 		for a in _map["arms"]:
 			stations.append(a["profile"]["s_mm"] if bool(a["profile"]["known"]) else PackedFloat64Array())
-		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms)])
+		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms), StrengthMap.unchecked_stations(arms[0]) if not arms.is_empty() else []])
 		if not _shape_cache.has(key):
 			if _shape_cache.size() > 8:
 				_shape_cache.clear()
@@ -164,6 +170,8 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	places_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_PLACES)
 	limit_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_LIMIT)
 	canvas.set_data(_map, _shapes, mode)
+	_clicked = {}
+	_keep_readout_height()
 	if _picked < 1 or _picked > (_map["points"] as Array).size():
 		_picked = 1
 	canvas.set_picked(_picked)
@@ -202,6 +210,15 @@ func set_scale_mode(mode: String) -> void:
 	changed.emit()
 
 
+## The reading's box is always three lines tall, so the list under it never moves when the reading gets shorter or longer.
+func _keep_readout_height() -> void:
+	var probe := _readout.text
+	_readout.text = "x\nx\nx"
+	var h := _readout.get_combined_minimum_size().y
+	_readout.text = probe
+	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, h)
+
+
 func shown() -> bool:
 	return _head.visible
 
@@ -228,6 +245,8 @@ func select(n: int) -> void:
 		return
 	_picked = n
 	_hover = {}
+	_clicked = {}
+	canvas.set_marked({})
 	canvas.set_picked(n)
 	_style_rows()
 	_fill_readout()
@@ -254,8 +273,9 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 			select(int(pt["n"]))
 			return
 	_picked = 0
-	_hover = spot
+	_clicked = spot
 	canvas.set_picked(0)
+	canvas.set_marked(spot)
 	_style_rows()
 	_fill_readout()
 
@@ -263,6 +283,9 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 # ---- what is shown ---------------------------------------------------------------------------------------------------------
 
 func _fill_legend(mode: String) -> void:
+	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0
+	_legend_not_pushed.visible = pushed_only
+	_legend_not_pushed_swatch.visible = pushed_only
 	var peak := float(_map["frame_peak_mpa"])
 	if mode == StrengthMap.COMPARE_LIMIT:
 		var lim := 0.0
@@ -272,7 +295,7 @@ func _fill_legend(mode: String) -> void:
 				break
 		_legend_scale.text = "Compared with the limit"
 		_legend_lo.text = "0%"
-		_legend_hi.text = "100%%: it breaks (%s MPa)" % _n(lim)
+		_legend_hi.text = "100%%: it %s (%s MPa)" % ["could break" if bool(_map.get("upper_limit", false)) else "breaks", _n(lim)]
 		_legend_over.visible = true
 		_legend_over_text.visible = true
 	else:
@@ -288,6 +311,8 @@ func legend_text() -> String:
 	if _legend_over.visible:
 		parts.append(_legend_over_text.text)
 	parts.append(_legend_unchecked.text)
+	if _legend_not_pushed.visible:
+		parts.append(_legend_not_pushed.text)
 	return " | ".join(parts)
 
 
@@ -318,22 +343,38 @@ func _style_rows() -> void:
 
 
 ## The cells of a listed place's row: its number, what it is, how far from the grip, the width left, the stress, the times over.
+## When the arms differ a seventh entry names the arm, short; the row draws it under the place, not as another column.
 func _cells_of(pt: Dictionary, prof: Dictionary) -> Array:
-	return [str(int(pt["n"])), _cap(str(pt["kind"])), "%s mm" % _from(float(pt["s_mm"])), _left_text(pt, prof), "%s MPa" % _n(float(pt["stress_mpa"])), _times_cell(float(pt["times"]), bool(prof["strength_known"]))]
+	var cells := [str(int(pt["n"])), _cap(str(pt["kind"])), "%s mm" % _from(float(pt["s_mm"])), _left_text(pt, prof), "%s MPa" % _n(float(pt["stress_mpa"])), _times_cell(float(pt["times"]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
+	if (_map["arms"] as Array).size() >= 2:
+		cells.append(short_arm(str((_map["arms"][int(pt["arm"])]["arm"] as Dictionary).get("name", "arm"))))
+	return cells
+
+
+## An arm's name for a table row: "front right (arm 5)" is "front right 5", "back left" stays.
+static func short_arm(arm_name: String) -> String:
+	var at := arm_name.find(" (arm ")
+	if at < 0:
+		return arm_name
+	return "%s %s" % [arm_name.substr(0, at), arm_name.substr(at + 6).trim_suffix(")")]
 
 
 func _left_text(pt: Dictionary, prof: Dictionary) -> String:
 	return "%s mm" % _n(float(pt["width_mm"])) if str(prof["kind"]) != "tube" else "%s mm tube" % _n(float(pt["width_mm"]))
 
 
-static func _times_cell(times: float, strength_known: bool) -> String:
-	if not strength_known:
-		return "—"
-	if is_inf(times):
-		return "no push"
-	if times < 1.0:
-		return "%s (breaks)" % ("%.2f" % times)
-	return "%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times
+static func _times_cell(times: float, strength_known: bool, upper_limit: bool = false) -> String:
+	var word := PushCases.verdict(times, strength_known, upper_limit)
+	match word:
+		PushCases.VERDICT_NO_STRENGTH:
+			return "—"
+		PushCases.VERDICT_NO_PUSH:
+			return "no push"
+		PushCases.VERDICT_LIMIT:
+			return "%s (%s)" % [PushCases.times_number(times), word]
+		PushCases.VERDICT_HOLDS:
+			return PushCases.times_number(times)
+	return "%s (%s)" % ["%.2f" % times, word]
 
 
 func rows() -> Array:
@@ -354,6 +395,8 @@ func _fill_readout() -> void:
 		return
 	if not _hover.is_empty():
 		_readout.text = _read_spot(_hover)
+	elif not _clicked.is_empty():
+		_readout.text = _read_spot(_clicked)
 	elif _picked >= 1:
 		var pt: Dictionary = _map["points"][_picked - 1]
 		_readout.text = "%d  %s" % [_picked, _read_place(pt)]
@@ -369,7 +412,7 @@ func readout_text() -> String:
 func _read_place(pt: Dictionary) -> String:
 	var prof: Dictionary = _map["arms"][int(pt["arm"])]["profile"]
 	var arm_name := _arm_name(int(pt["arm"]))
-	return "%s%s: %s mm from the grip, %s, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _width_phrase(float(pt["width_mm"]), prof), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]))]
+	return "%s%s: %s mm from the grip, %s, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _width_phrase(float(pt["width_mm"]), prof), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
 
 
 ## The same for any spot on an arm (a station of its profile, nearest to `s_mm`).
@@ -383,7 +426,7 @@ func _read_spot(spot: Dictionary) -> String:
 	var n := int(spot.get("n", 0))
 	var lead := "%d  " % n if n > 0 else ""
 	var width := _width_phrase(float((prof["width_mm"] as PackedFloat64Array)[at]), prof)
-	return "%s%s%s mm from the grip, %s, %s MPa, %s" % [lead, _arm_name(int(spot["arm"])), _from(st[at]), width, _n(float((prof["stress_mpa"] as PackedFloat64Array)[at])), _holds_text(float((prof["times"] as PackedFloat64Array)[at]), bool(prof["strength_known"]))]
+	return "%s%s%s mm from the grip, %s, %s MPa, %s" % [lead, _arm_name(int(spot["arm"])), _from(st[at]), width, _n(float((prof["stress_mpa"] as PackedFloat64Array)[at])), _holds_text(float((prof["times"] as PackedFloat64Array)[at]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
 
 
 static func _width_phrase(w_mm: float, prof: Dictionary) -> String:
@@ -396,14 +439,16 @@ func _arm_name(arm: int) -> String:
 	return "%s, " % str((_map["arms"][arm]["arm"] as Dictionary).get("name", "arm"))
 
 
-static func _holds_text(times: float, strength_known: bool) -> String:
-	if not strength_known:
-		return "no strength figure"
-	if is_inf(times):
-		return "no push"
-	if times < 1.0:
-		return "breaks (%s times too hard)" % ("%.1f" % (1.0 / times))
-	return "holds %s times over" % ("%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times)
+static func _holds_text(times: float, strength_known: bool, upper_limit: bool = false) -> String:
+	var word := PushCases.verdict(times, strength_known, upper_limit)
+	match word:
+		PushCases.VERDICT_NO_STRENGTH, PushCases.VERDICT_NO_PUSH:
+			return word
+		PushCases.VERDICT_LIMIT:
+			return word
+		PushCases.VERDICT_HOLDS:
+			return "holds %s times over" % PushCases.times_number(times)
+	return "%s (%s times too hard)" % [word, PushCases.ratio_text(1.0 / times)]
 
 
 static func _from(v: float) -> String:
@@ -437,12 +482,14 @@ class _Swatch extends Control:
 	const RAMP := 0
 	const UNCHECKED := 1
 	const OVER := 2
+	const NOT_PUSHED := 3
 	var kind := RAMP
 
 	func _init(p_kind: int) -> void:
 		kind = p_kind
 		custom_minimum_size = Vector2(110, 12) if kind == RAMP else Vector2(16, 12)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		clip_contents = true   # the hatch's diagonals start left of the box: they are cut at its edge, never drawn outside it
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -457,9 +504,11 @@ class _Swatch extends Control:
 				while x < size.x:
 					draw_line(Vector2(x, size.y), Vector2(x + size.y, 0.0), StrengthMapCanvas.UNCHECKED_HATCH, 1.0)
 					x += 4.0
+			NOT_PUSHED:
+				draw_rect(r, StrengthMapCanvas.NOT_PUSHED_FILL)
 			OVER:
 				draw_rect(r, StrengthMapCanvas.OVER)
-				draw_rect(r, StrengthMapCanvas.OVER_OUTLINE, false, 1.5)
+				draw_rect(r, StrengthMapCanvas.OVER_OUTLINE, false, StrengthMapCanvas.OVER_OUTLINE_W)
 		draw_rect(r, LothalTheme.BORDER_STRONG, false, 1.0)
 
 
@@ -484,6 +533,7 @@ class _Row extends Control:
 
 	func set_cells(p_cells: Array) -> void:
 		cells = p_cells
+		custom_minimum_size.y = 36 if cells.size() > StrengthMapBlock.COL_W.size() else 22
 		queue_redraw()
 
 	func set_on(p_on: bool) -> void:
@@ -520,10 +570,15 @@ class _Row extends Control:
 		var fs := LothalTheme.FONT_SIZE_SMALL if header else LothalTheme.FONT_SIZE_BODY
 		var ink := LothalTheme.TEXT_FAINT if header else (LothalTheme.ACCENT if on else LothalTheme.TEXT_MAIN)
 		var x := 4.0
-		for i in cells.size():
+		var two_lines := cells.size() > StrengthMapBlock.COL_W.size()
+		for i in mini(cells.size(), StrengthMapBlock.COL_W.size()):
 			var w := float(StrengthMapBlock.COL_W[i])
-			draw_string(font, Vector2(x, size.y * 0.5 + fs * 0.36), str(cells[i]), HORIZONTAL_ALIGNMENT_LEFT, w - 4.0, fs, ink)
+			var y := (size.y * 0.5 - 6.0 if two_lines else size.y * 0.5) + fs * 0.36
+			draw_string(font, Vector2(x, y), str(cells[i]), HORIZONTAL_ALIGNMENT_LEFT, w - 4.0, fs, ink)
 			x += w
+		if two_lines:
+			var small := LothalTheme.FONT_SIZE_SMALL
+			draw_string(font, Vector2(4.0 + float(StrengthMapBlock.COL_W[0]), size.y - 5.0), str(cells[StrengthMapBlock.COL_W.size()]), HORIZONTAL_ALIGNMENT_LEFT, float(StrengthMapBlock.COL_W[1]) + float(StrengthMapBlock.COL_W[2]) - 4.0, small, LothalTheme.TEXT_FAINT)
 
 
 static func _sum(list: Array) -> float:
