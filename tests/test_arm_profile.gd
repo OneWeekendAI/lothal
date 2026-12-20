@@ -39,6 +39,7 @@ static func run() -> Array:
 	results.append(_test_the_ends_are_measured_not_dropped())
 	results.append(_test_a_notch_narrows_the_arm_where_it_bites())
 	results.append_array(_net_section_tests())
+	results.append_array(_hole_less_tests())
 	results.append(_test_a_centreline_outside_the_outline_is_refused())
 	results.append(_test_a_zero_length_centreline_is_refused())
 	results.append(_test_a_measured_rectangle_beam_equals_the_uniform_one())
@@ -324,4 +325,70 @@ static func _net_section_tests() -> Array:
 	var grip := ArmProfile.measure_net_flat(at_grip["outline"], at_grip["holes"], 0.0, 0.0, 100.0, 0.0)
 	out.append(TestResult.new("net section: a slot that starts exactly at the grip narrows the very first station",
 		absf(float(grip["widths_mm"][0]) - 8.0) < 1.0e-6, "first station %.4f mm" % float(grip["widths_mm"][0])))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# An arm with NO holes is measured at its own corners too (a narrow notch must not fall between the even stations).
+# ---------------------------------------------------------------------------
+
+## A 100 x 12 mm arm on +x with a square notch from x = n0 to x = n1 taken from BOTH edges, leaving `left` mm of width there.
+static func _notched(n0: float, n1: float, left: float) -> PackedVector2Array:
+	var h := 6.0
+	var k := left / 2.0
+	return PackedVector2Array([Vector2(0, -h), Vector2(n0, -h), Vector2(n0, -k), Vector2(n1, -k), Vector2(n1, -h), Vector2(100, -h),
+		Vector2(100, h), Vector2(n1, h), Vector2(n1, k), Vector2(n0, k), Vector2(n0, h), Vector2(0, h)])
+
+
+static func _hole_less_tests() -> Array:
+	var out: Array = []
+	var m := FrameMaterials.load_default()
+	var mat := "carbon_3k_twill_0_90"
+	# A 2 mm notch, 5 mm of width left, 20..22 mm from the grip: the nearest even stations are 18.75 and 25.
+	var flat := AirframeDocument.flatten(_notched(20.0, 22.0, 5.0))
+	var beam := ArmProfile.beam_flat(flat, 0.0, 0.0, 100.0, 0.0, 5.0, mat, m)
+	var cap := ArmStrength.capacity(beam, m)
+	# sigma b t^2 / (6 (L - s)) at the notch's first edge: b = 5 mm, L - s = 80 mm (the grip, at 12 mm and 100 mm, is stronger: 300 N)
+	var expected := 600.0e6 * 0.005 * 0.005 * 0.005 / (6.0 * 0.080)
+	# MUTATION: measuring a hole-less arm at the 17 even stations only reports the grip's 300 N (1.9 times too strong).
+	out.append(TestResult.new("hole-less arm: a 2 mm notch between two even stations is found (breaking load from its narrow part)",
+		absf(float(cap["break_load_n"]) - expected) < expected * 1.0e-3,
+		"%.2f N against hand %.2f N" % [float(cap["break_load_n"]), expected]))
+	var widths: PackedFloat64Array = ArmProfile.measure_net_flat(flat, [], 0.0, 0.0, 100.0, 0.0)["widths_mm"]
+	var narrowest := 99.0
+	for w in widths:
+		narrowest = minf(narrowest, w)
+	out.append(TestResult.new("hole-less arm: the narrowest measured width is the notch's 5 mm", absf(narrowest - 5.0) < 1.0e-6, "%.6f mm" % narrowest))
+	# Settling: a curved edge (a sine, 48 pieces a side) measured at 17, 33, 65 and 129 even places gives one breaking load to 0.1%,
+	# and it matches the polygon's own worst section found by brute force.
+	var pts := PackedVector2Array()
+	var top: Array = []
+	for i in 49:
+		var x := 100.0 * i / 48.0
+		top.append(Vector2(x, 6.0 - 2.5 * sin(PI * x / 100.0 * 3.0) * sin(PI * x / 100.0 * 3.0)))
+	for v in top:
+		pts.append(Vector2(v.x, -v.y))
+	for i in range(48, -1, -1):
+		pts.append(top[i])
+	var curved := AirframeDocument.flatten(pts)
+	var loads: Array = []
+	for n in [17, 33, 65, 129]:
+		var b := ArmProfile.beam_flat(curved, 0.0, 0.0, 100.0, 0.0, 5.0, mat, m, 0.0, [], n)
+		loads.append(float(ArmStrength.capacity(b, m)["break_load_n"]))
+	var worst := 0.0
+	for i in range(1, loads.size()):
+		worst = maxf(worst, absf(loads[i] - loads[i - 1]) / loads[i - 1])
+	var brute := INF
+	for i in 4001:
+		var x := 100.0 * i / 4000.0
+		if x >= 100.0:
+			continue
+		var piece := mini(int(x / (100.0 / 48.0)), 47)
+		var f := (x - (top[piece] as Vector2).x) / ((top[piece + 1] as Vector2).x - (top[piece] as Vector2).x)
+		var w := 2.0 * lerpf((top[piece] as Vector2).y, (top[piece + 1] as Vector2).y, f)
+		brute = minf(brute, 600.0e6 * w * 1.0e-3 * 2.5e-5 / (6.0 * (100.0 - x) * 1.0e-3))
+	out.append(TestResult.new("hole-less arm: on a curved edge halving the spacing (17, 33, 65, 129 places) moves the breaking load by under 0.1%",
+		worst < 1.0e-3, "loads %s, worst step %.5f%%" % [loads, worst * 100.0]))
+	out.append(TestResult.new("hole-less arm: the curved arm's breaking load matches a brute-force scan of the polygon within 0.1%",
+		absf(loads[0] - brute) < brute * 1.0e-3, "%.2f N against %.2f N" % [loads[0], brute]))
 	return out
