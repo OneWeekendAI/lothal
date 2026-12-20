@@ -33,7 +33,7 @@ extends RefCounted
 ## ## Failure order (C1) and what is NOT computed
 ##
 ## Compared by the TIP load at which each part reaches its limit, only for parts whose strength is a sourced material figure:
-##   - arm root: ArmStrength.capacity (bending, sigma_u b t^2 / 6(L - s) at the weakest station);
+##   - the arm (at its weakest section, worded by ArmStrength.where_text): ArmStrength.capacity (bending, sigma_u b t^2 / 6(L - s) at the weakest station);
 ##   - motor mount (plate at the motor screws): NOT COMPUTED. Bearing at the screws needs a BEARING strength for the plate, and none is
 ##     sourced (materials.json holds tensile figures only). Using the tensile strength in its place gave a number (36 000 N for the
 ##     reference) that read as a result and was not one, so it was removed and no figure for the mount is shown;
@@ -186,19 +186,22 @@ static func for_build(build: Build) -> Dictionary:
 static func failure_order(_document: AirframeDocument, beam: ArmBeam, capacity: Dictionary, _materials: FrameMaterials) -> Array:
 	var computed: Array = []
 	if beam != null and bool(capacity.get("known", false)):
-		computed.append({"part": "arm root", "computed": true, "tip_load_n": float(capacity["break_load_n"]),
+		# Where, in the words the push block uses for the same place: the weakest section is not always the root (a slot or hole is
+		# weaker), and "arm root" next to "4 mm beyond the grip, where a slot or hole is cut" was two answers to one question.
+		var where := ArmStrength.where_text(float(capacity["weakest_s_m"]) * 1000.0, bool(capacity["weakest_in_cut"]))
+		computed.append({"part": "the arm, %s" % where, "computed": true, "tip_load_n": float(capacity["break_load_n"]),
 			"note": "bending at the weakest section, material strength from materials.json"})
 	computed.sort_custom(func(a, b): return float(a["tip_load_n"]) < float(b["tip_load_n"]))
 	var out: Array = computed.duplicate()
 	if beam == null or not bool(capacity.get("known", false)):
-		out.append({"part": "arm root", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
+		out.append({"part": "the arm", "computed": false, "tip_load_n": 0.0, "note": "not computed: no arm or no sourced strength"})
 	out.append({"part": MOTOR_MOUNT, "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_MOUNT})
 	out.append({"part": "plate around the arm bolts", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_ARM_BOLTS})
 	out.append({"part": "standoffs", "computed": false, "tip_load_n": 0.0, "note": NOT_COMPUTED_STANDOFFS})
 	return out
 
 
-## "arm root" / "motor mount (...)": the first COMPUTED part, or "not computed".
+## "the arm, 4 mm beyond the grip, where a slot or hole is cut" / "motor mount (...)": the first COMPUTED part, or "not computed".
 static func breaks_first_text(order: Array) -> String:
 	for entry in order:
 		if bool(entry["computed"]):

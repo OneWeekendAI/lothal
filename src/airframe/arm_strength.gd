@@ -184,6 +184,13 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 	return out
 
 
+## Where along an arm a place is, in the ONE wording every page uses (the Arms tab's "Breaks first" and the push block's "Where"):
+## "at the grip" or "4 mm beyond the grip", with ", where a slot or hole is cut" when the place is in a cut.
+static func where_text(from_grip_mm: float, in_cut: bool) -> String:
+	var text := "at the grip" if from_grip_mm < 0.5 else "%.0f mm beyond the grip" % from_grip_mm
+	return text + (", where a slot or hole is cut" if in_cut else "")
+
+
 ## The names of the arms whose `key` is within the alike band of the lowest, joined; "" when that is every arm.
 static func _tied_names(arms: Array, key: String) -> String:
 	var lowest := INF

@@ -77,8 +77,8 @@ static func run() -> Array:
 		if str(e["part"]).begins_with("motor mount"):
 			mount_not_computed = not bool(e["computed"]) and str(e["note"]).begins_with("not computed") and float(e["tip_load_n"]) == 0.0
 			any_mount_figure = bool(e["computed"]) or float(e["tip_load_n"]) != 0.0
-	r.append(TestResult.new("f100 c1: the reference breaks at the arm root first; the motor mount, arm bolts and standoffs are listed not computed (no bearing strength is sourced, so no mount figure such as 36 000 N appears)",
-		res["breaks_first"] == "arm root" and order.size() == 4 and mount_not_computed and not any_mount_figure \
+	r.append(TestResult.new("f100 c1: the reference breaks at the arm first; the motor mount, arm bolts and standoffs are listed not computed (no bearing strength is sourced, so no mount figure such as 36 000 N appears)",
+		str(res["breaks_first"]).begins_with("the arm, ") and order.size() == 4 and mount_not_computed and not any_mount_figure \
 		and arm_bolts_not_computed and standoffs_not_computed, str(names)))
 	# The fixed-up number must not leak into the page text either (it was the tensile strength standing in for a bearing strength).
 	var shown_text := JSON.stringify(order)
@@ -108,9 +108,10 @@ static func run() -> Array:
 	var note := panel.strength_note_text()
 	panel.free()
 	r.append(TestResult.new("f100 c1/c2 ui: with a fitted build the Arms page shows the crash speed, what breaks first and whether the arm is replaceable",
-		before.begins_with("—") and before.contains("needs a fitted build") and speed.contains("m/s") and speed.contains("drop") and first.begins_with("arm root") \
+		before.begins_with("—") and before.contains("needs a fitted build") and speed.contains("m/s") and speed.contains("drop") and first.begins_with("the arm, ") \
 		and repl.begins_with("yes"), "%s | %s | %s" % [speed, first, repl]))
 	r.append_array(_softer_arm(catalog, ref))
+	r.append_array(_one_place(catalog, ref))
 	r.append(TestResult.new("f100 c1 ui: the page footnote calls the crash speed a bracket and lists what is not computed",
 		note.contains("bracket") and note.contains("not computed"), note))
 	return r
@@ -191,4 +192,30 @@ static func _softer_arm(catalog: PartsCatalog, ref: Build) -> Array:
 	var alike_row := alike.row_text("crash_speed")
 	alike.free()
 	r.append(TestResult.new("f100 c crash: four alike arms name no arm", not alike_row.contains("arm)"), alike_row))
+	return r
+
+
+## "Breaks first" on the left and the push block's "Where" on the right say where the arm breaks: one answer, one wording.
+static func _one_place(catalog: PartsCatalog, ref: Build) -> Array:
+	var r: Array = []
+	var frame := catalog.get_part("frame_5in_freestyle")
+	# The slotted shipped drawing (breaks in a slot) and a plain uniform arm (breaks at its grip).
+	var cases := {"a slotted arm": FittedFrame.arm_document(frame), "a plain arm": TestArmAll._doc(-1)}
+	for label in cases:
+		PushCases.forget()
+		var panel := ArmsDetails.new()
+		panel.render(cases[label])
+		panel.render_tube(frame, ref)
+		panel.push_view().flush()
+		var view := panel.push_view()
+		view.select_case(PushCases.FULL)
+		var answer: Dictionary = view.answer()
+		var where := str(answer["arms"][maxi(int(answer["worst"]), 0)]["result"]["where"])
+		var first := panel.row_text("breaks_first")
+		var right_text := view.rendered_text()
+		r.append(TestResult.new("f100 c where: %s, 'Breaks first' and the push block's 'Where' say the same place (%s)" % [label, where],
+			first.begins_with("the arm, ") and first.contains(where) and right_text.contains(where) and not first.contains("arm root"),
+			"left '%s' right '%s'" % [first, where]))
+		panel.free()
+	PushCases.forget()
 	return r
