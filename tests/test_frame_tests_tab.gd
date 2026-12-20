@@ -52,6 +52,7 @@ static func run() -> Array:
 	out.append_array(_review_arms(catalog))
 	out.append_array(_review_parts(catalog))
 	out.append_array(_review_tab(catalog))
+	out.append_array(_prop_height(catalog))
 	return out
 
 
@@ -452,17 +453,6 @@ static func _review_arms(catalog: PartsCatalog) -> Array:
 	moved.call("the stock frame", func(_d): pass, FrameTestReport.PASS)
 	moved.call("motor 4 pulled to 60 mm from the middle (arm shortened, 4 inch props)", func(d): d["motors"][3]["position_mm"] = [-30.0, 30.0], FrameTestReport.FAIL)
 	moved.call("motor 2 dragged to 20 mm from motor 1", func(d): d["motors"][1]["position_mm"] = [float(d["motors"][0]["position_mm"][0]) + 20.0, float(d["motors"][0]["position_mm"][1])], FrameTestReport.FAIL)
-	# the geometry itself, on a hand-made drawing: motors 100 mm apart, a square top plate 30 mm wide above them, 127 mm props
-	var hand := AirframeDocument.new()
-	hand.motors = [{"position_mm": [0.0, 0.0], "z_mm": 4.0}, {"position_mm": [100.0, 0.0], "z_mm": 4.0}]
-	var overlap := FrameTestReport.prop_geometry_warnings(hand, 127.0)
-	out.append(TestResult.new("props 127 mm across on motors 100 mm apart overlap by 27 mm", overlap.size() == 1 and str(overlap[0].id) == "prop_overlap" and absf(float(overlap[0].values["tip_gap_mm"]) + 27.0) < 1e-6, str(overlap.map(func(w): return w.id))))
-	out.append(TestResult.new("props 90 mm across on motors 100 mm apart clear each other", FrameTestReport.prop_geometry_warnings(hand, 90.0).is_empty(), ""))
-	hand.plates = [AirframeDocument.make_plate(PackedVector2Array([Vector2(40, -15), Vector2(70, -15), Vector2(70, 15), Vector2(40, 15)]), [], 2.0, 20.0, AirframeDocument.ROLE_TOP)]
-	var strike := FrameTestReport.prop_geometry_warnings(hand, 60.0)
-	out.append(TestResult.new("a 60 mm prop 40 mm from a plate drawn above it (radius 30) clears; a 90 mm one (radius 45) reaches 5 mm in", strike.is_empty() and FrameTestReport.prop_geometry_warnings(hand, 90.0).filter(func(w): return str(w.id) == "prop_clearance").size() == 1, ""))
-	hand.plates[0]["z_mm"] = 2.0
-	out.append(TestResult.new("a plate below the motor is under the prop, not in it", FrameTestReport.prop_geometry_warnings(hand, 90.0).filter(func(w): return str(w.id) == "prop_clearance").is_empty(), ""))
 	# the arm count and balance tell the truth
 	var three := _session(catalog)
 	var d3 := _doc(three)
@@ -607,3 +597,159 @@ static func _review_tab(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("a different drawing on the Shape tab: the banner says so and names the frame judged", tab.banner.text.contains("different drawing") and tab.banner.text.contains(str(ds._catalog.get_part(str(ds.session.selection["frame"])).get("name", "?"))) and tab.banner_go.get_parent().visible, tab.banner.text))
 	ds.free()
 	return out
+
+
+# ---------------------------------------------------------------------------
+# The height rule (PropHeight), worked by hand
+# ---------------------------------------------------------------------------
+#
+# The stock 5 inch build: motor 2207 (stator 22 mm across and 7 mm tall, bell ratio 2.6, shaft 22/9 mm), prop 5 inch (R = 63.5 mm).
+#   boss    0.14 x 22          = 3.08 mm
+#   bell    7 x 2.6            = 18.2 mm
+#   adapter 1.1 x 22 / 9       = 2.68889 mm
+#   mount   3.08 + 18.2 + 2.68889 = 23.96889 mm above the seat
+# A motor seated at z 5 puts the prop's underside at 28.96889 mm and its top one prop thickness S above that.
+# The allowance on the estimates is 25%: below the prop 0.25 x 23.96889 = 5.99222 mm, above it 0.25 x (23.96889 + S).
+
+const _MOUNT := 23.968888889
+
+
+static func _hand(plates: Array, motors: Array = [[0.0, 0.0, 5.0]]) -> AirframeDocument:
+	var doc := AirframeDocument.new()
+	doc.motors = []
+	for m in motors:
+		doc.motors.append({"position_mm": [m[0], m[1]], "z_mm": m[2]})
+	doc.plates = []
+	for pl in plates:
+		doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(pl[0], -15), Vector2(pl[1], -15), Vector2(pl[1], 15), Vector2(pl[0], 15)]), [], pl[3], pl[2], AirframeDocument.ROLE_TOP))
+	return doc
+
+
+static func _ph_build(catalog: PartsCatalog) -> Build:
+	var s := DesignSession.default_for_class("five_inch")
+	s.set_part("propeller", _prop_of_inches(catalog, 5.0))
+	return s.build(catalog)
+
+
+## Every hand-worked case as {label, ok}: the SAME list runs clean for the real code and must break for each planted error.
+static func _ph_cases(catalog: PartsCatalog) -> Array:
+	var cases: Array = []
+	var b := _ph_build(catalog)
+	var S := PropHeight.stack_mm(b.propeller)
+	var lo := 5.0 + _MOUNT
+	var hi := lo + S
+	var near := func(a: float, w: float) -> bool: return absf(a - w) < 0.01
+	# a plate 40 to 80 mm out on x (the disc, radius 63.5, reaches 23.5 mm over its edge)
+	var strike := PropHeight.check(_hand([[40.0, 80.0, 25.0, 20.0]]), b)
+	cases.append({"label": "strike: a 20 mm tall part at z 25 to 45 runs through the prop's 28.97 to %.2f" % hi, "ok": strike["result"] == "strike" and near.call(strike["best"]["gap_mm"], maxf(25.0 - hi, lo - 45.0))})
+	var touch := PropHeight.check(_hand([[40.0, 80.0, 30.0, 2.0]]), b)
+	cases.append({"label": "may touch: a 2 mm plate at z 30 overlaps the prop by 2.0 mm, less than the 5.99 the estimate could hide, so a look", "ok": touch["result"] == "look" and near.call(touch["best"]["gap_mm"], lo - 32.0) and PropHeight.warnings(_hand([[40.0, 80.0, 30.0, 2.0]]), b)[0].message.contains("may touch")})
+	var above := PropHeight.check(_hand([[40.0, 80.0, 21.5, 2.0]]), b)
+	cases.append({"label": "passes above: the top plate at z 21.5 to 23.5 leaves %.2f mm under the prop, reaching 23.5 mm over it" % (lo - 23.5), "ok": above["result"] == "look" and bool(above["best"]["above"]) and near.call(above["best"]["gap_mm"], lo - 23.5) and near.call(above["best"]["reach_mm"], 23.5)})
+	var above_text := str(PropHeight.warnings(_hand([[40.0, 80.0, 21.5, 2.0]]), b)[0].values["row_text"])
+	cases.append({"label": "passes above: the row says '%s'" % above_text, "ok": above_text.begins_with("passes 5.5 mm above the top plate, reaching 23.5 mm over it")})
+	var below := PropHeight.check(_hand([[40.0, 80.0, 45.0, 2.0]]), b)
+	cases.append({"label": "passes below: a plate at z 45 leaves %.2f mm over the prop's top" % (45.0 - hi), "ok": below["result"] == "look" and not bool(below["best"]["above"]) and near.call(below["best"]["gap_mm"], 45.0 - hi)})
+	var clear := PropHeight.check(_hand([[80.0, 120.0, 21.5, 2.0]]), b)
+	cases.append({"label": "no overlap in plan: a plate 80 mm out is 16.5 mm clear of the disc, a pass", "ok": clear["result"] == "pass" and near.call(clear["min_plan_gap_mm"], 16.5)})
+	var one := PropHeight.check(_hand([]), b)
+	cases.append({"label": "alone: a motor with nothing near it is a pass with no gap to quote", "ok": one["result"] == "pass" and not is_finite(float(one["min_plan_gap_mm"]))})
+	# two props 100 mm apart overlap by 27 mm (127 mm across)
+	var same := PropHeight.check(_hand([], [[0.0, 0.0, 5.0], [100.0, 0.0, 5.0]]), b)
+	cases.append({"label": "two props overlapping on one plane: a strike (27 mm overlap, 0 mm apart in height)", "ok": same["result"] == "strike" and str(same["best"]["kind"]) == "prop" and near.call(same["best"]["reach_mm"], 27.0) and near.call(same["best"]["gap_mm"], -S)})
+	var two := PropHeight.check(_hand([], [[0.0, 0.0, 5.0], [100.0, 0.0, 5.0 + S + 4.0]]), b)
+	cases.append({"label": "two props overlapping on two planes S + 4 mm apart: a look with a gap of 4.0 mm", "ok": two["result"] == "look" and str(two["best"]["kind"]) == "prop" and near.call(two["best"]["gap_mm"], 4.0)})
+	return cases
+
+
+static func _prop_height(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var b := _ph_build(catalog)
+	var fig := PropHeight.figures(b)
+	# the figures, by hand, and the same as the 3D view's own nodes
+	out.append(TestResult.new("height figures by hand: boss 3.08, bell 18.2, adapter 2.689, mount 23.969 mm", absf(float(fig["base"]) - 3.08) < 1e-6 and absf(float(fig["bell"]) - 18.2) < 1e-6 and absf(float(fig["adapter"]) - 2.688889) < 1e-4 and absf(float(fig["mount"]) - _MOUNT) < 1e-4, str(fig["mount"])))
+	out.append(TestResult.new("the allowance is a quarter of the estimated height: %.3f mm under the prop" % (0.25 * _MOUNT), absf(float(fig["u_lo"]) - 0.25 * _MOUNT) < 1e-4 and absf(float(fig["u_hi"]) - 0.25 * (_MOUNT + float(fig["stack"]))) < 1e-4, ""))
+	var s := DesignSession.default_for_class("five_inch")
+	var a := AirframeModel.new()
+	a.rebuild(b, s.tweaks, s.frame_document())
+	var first: String = a._names()[0]
+	var m3: MotorMesh = a.motor_meshes[first]
+	var p3: PropellerMesh = a.propeller_meshes[first]
+	out.append(TestResult.new("the mount and the prop's thickness equal the 3D view's own (%.3f mm, %.3f mm)" % [m3.prop_mount_height_m * 1000.0, p3.stack_height_m * 1000.0],
+		absf(m3.prop_mount_height_m * 1000.0 - float(fig["mount"])) < 1e-3 and absf(p3.stack_height_m * 1000.0 - float(fig["stack"])) < 1e-3, ""))
+	a.free()
+	# each hand case
+	var cases := _ph_cases(catalog)
+	for c in cases:
+		out.append(TestResult.new("height rule, %s" % c["label"], bool(c["ok"]), ""))
+	# six or more planted errors, each caught by at least one hand case
+	for plant in ["height_ignored", "sign_flipped", "diameter_for_radius", "plate_thickness_dropped", "adapter_dropped", "prop_thickness_dropped", "motor_seat_dropped"]:
+		PropHeight.plant = plant
+		var broken: Array = _ph_cases(catalog).filter(func(c): return not bool(c["ok"])).map(func(c): return str(c["label"]).substr(0, 40))
+		PropHeight.plant = ""
+		out.append(TestResult.new("planted error '%s' is caught by %d hand case(s)" % [plant, broken.size()], broken.size() >= 1, str(broken.slice(0, 2))))
+	# coaxial: the lower prop hangs under the arm; the pair share an axis and sit 12 + 2 x mount mm apart (arm 12 mm thick)
+	var xs := DesignSession.default_for_class("heavy_lift_x8")
+	xs.swap_frame(catalog, "heavy_lift_frame_x8_1200")
+	var xb := xs.build(catalog)
+	var xdoc := AirframeDocument.from_catalog_frame(xb.frame)
+	var xr := PropHeight.check(xdoc, xb)
+	var xf := PropHeight.figures(xb)
+	var arm_t := AirframeDocument.plate_thickness_mm(xdoc.plates[0])
+	var pair: Dictionary = {}
+	for it in xr["items"]:
+		if str(it["kind"]) == "prop" and int(it["motor"]) == int(it["motor_b"]):
+			pair = it
+			break
+	out.append(TestResult.new("coaxial: the upper and lower props on one motor are %.1f mm apart in height (arm %.0f + 2 x mount %.2f), a look" % [arm_t + 2.0 * float(xf["mount"]), arm_t, float(xf["mount"])],
+		not pair.is_empty() and absf(float(pair["gap_mm"]) - (arm_t + 2.0 * float(xf["mount"]))) < 0.01 and str(pair["verdict"]) == "look", str(pair.get("gap_mm", "none"))))
+	# the home screen: a strike is an impossible warning from the same function, a look is not there
+	var strike_doc := _hand([[40.0, 80.0, 25.0, 20.0]])
+	b.drawn_frame = strike_doc
+	var home := b.warnings().filter(func(w): return str(w.id) == "prop_strikes_frame")
+	var tab := PropHeight.warnings(strike_doc, b, true).filter(func(w): return str(w.id) == "prop_strikes_frame")
+	out.append(TestResult.new("home screen: a strike found by geometry is an impossible warning, equal to the Tests tab's",
+		home.size() == 1 and tab.size() == 1 and home[0].severity == BuildWarning.Severity.IMPOSSIBLE and home[0].message == tab[0].message, str(home.size())))
+	b.drawn_frame = _hand([[40.0, 80.0, 21.5, 2.0]])
+	out.append(TestResult.new("home screen: a close pass (look) is not shown there", b.warnings().filter(func(w): return str(w.id) in ["prop_strikes_frame", "prop_passes_close", "prop_overlap"]).is_empty(), ""))
+	b.drawn_frame = null
+	# the stock 5 inch: the numbers in the review
+	var stock := DesignSession.default_for_class("five_inch")
+	var sb := stock.build(catalog)
+	var sr := PropHeight.check(stock.frame_document(), sb)
+	var srow := _row(FrameTestReport.collect(stock, catalog, 2.0), "prop_clearance")
+	out.append(TestResult.new("stock 5 inch: the prop (z %.2f to %.2f) passes %.2f mm above the 2 mm top plate (z 21.5 to 23.5): a look, not a fail" % [sr["band"]["lo"], sr["band"]["hi"], sr["best"]["gap_mm"]],
+		sr["result"] == "look" and absf(float(sr["best"]["gap_mm"]) - (5.0 + _MOUNT - 23.5)) < 0.01 and srow["result"] == FrameTestReport.LOOK and str(srow["limit"]) == PropHeight.NO_TOUCH and str(srow["value"]).begins_with("passes 5.5 mm above the top plate"), str(srow["value"])))
+	out.append(TestResult.new("stock 5 inch: the row names what is not included and says the height is an estimate", str(srow["why"]).contains("Not included") and str(srow["why"]).contains("bending") and bool(srow["estimate"]), ""))
+	# every catalogue frame, with its declared size and two inches more: tab, home and the declared check never disagree
+	for f in catalog.list_category("frame"):
+		var mx := float(f["specs"].get("max_prop_inches", 5.0))
+		for inches in [mx, mx + 2.0]:
+			if inches > 11.0:
+				continue
+			var cs := DesignSession.default_for_class("five_inch")
+			cs.swap_frame(catalog, str(f["part_id"]))
+			cs.set_part("propeller", _nearest_prop(catalog, inches))
+			var cb := cs.build(catalog)
+			var row := _row(FrameTestReport.collect(cs, catalog, 2.0), "prop_clearance")
+			var declared := false
+			var home_strike := false
+			for w in cb.warnings():
+				if str(w.id) == "prop_clearance":
+					declared = true
+				if str(w.id) in ["prop_strikes_frame", "prop_overlap"] and w.severity == BuildWarning.Severity.IMPOSSIBLE:
+					home_strike = true
+			var ok: bool = (str(row["result"]) == FrameTestReport.FAIL) == home_strike and (not declared or str(row["result"]) != FrameTestReport.PASS)
+			out.append(TestResult.new("%s with a %.1f inch prop: tab %s, home strike %s, declared check %s agree" % [f["part_id"], inches, row["result"], home_strike, declared], ok, str(row["value"])))
+	return out
+
+
+static func _nearest_prop(catalog: PartsCatalog, inches: float) -> String:
+	var best := ""
+	var gap := 99.0
+	for p in catalog.list_category("propeller"):
+		var d := absf(float(p.get("specs", {}).get("diameter_inches", 0.0)) - inches)
+		if d < gap:
+			gap = d
+			best = str(p["part_id"])
+	return best

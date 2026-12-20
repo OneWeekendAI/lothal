@@ -48,6 +48,8 @@ const KIND_PART := "part"
 const KIND_PROP := "prop"
 
 static var _stack_cache := {}
+## A test seam: names one deliberately wrong calculation (see tests/test_frame_tests_tab.gd, "planted"). Always "" in the app.
+static var plant := ""
 
 
 ## The height figures of the fitted motor and prop, each with where it comes from.
@@ -59,6 +61,10 @@ static func figures(build: Build) -> Dictionary:
 	var bell := float(d["bell_height"]) * 1000.0
 	var adapter := float(d["adapter_thickness"]) * 1000.0
 	var stack := stack_mm(build.propeller)
+	if plant == "adapter_dropped":
+		adapter = 0.0
+	if plant == "prop_thickness_dropped":
+		stack = 0.0
 	var estimated := base + bell + adapter
 	var mount := pad + base + bell + adapter + spacer
 	return {"pad": pad, "base": base, "bell": bell, "adapter": adapter, "spacer": spacer, "mount": mount, "stack": stack,
@@ -99,7 +105,7 @@ static func check(doc: AirframeDocument, build: Build) -> Dictionary:
 		out["reason"] = "no prop fitted"
 		return out
 	var diameter := inches * 25.4
-	var radius := diameter * 0.5
+	var radius := diameter if plant == "diameter_for_radius" else diameter * 0.5
 	var fig := figures(build)
 	var unknown: Array = ["blade bending under thrust (tips rise in flight and drop at rest; no figure is stored)",
 		"motor tilt and prop guards", "screw heads and holes", "the camera and the other fitted parts, which the Fit tab places and checks in plan only"]
@@ -109,7 +115,7 @@ static func check(doc: AirframeDocument, build: Build) -> Dictionary:
 	for i in doc.motors.size():
 		var m: Dictionary = doc.motors[i]
 		var c := AirframeDocument.point_of(m["position_mm"])
-		var seat := float(m.get("z_mm", 0.0))
+		var seat := 0.0 if plant == "motor_seat_dropped" else float(m.get("z_mm", 0.0))
 		var lo := seat + float(fig["mount"])
 		props.append({"motor": i + 1, "level": 0, "centre": c, "lo": lo, "hi": lo + float(fig["stack"]), "seat": seat})
 		if coax:
@@ -137,6 +143,10 @@ static func check(doc: AirframeDocument, build: Build) -> Dictionary:
 			var above := float(p["lo"]) - float(o["hi"])
 			var below := float(o["lo"]) - float(p["hi"])
 			var gap := maxf(above, below)
+			if plant == "height_ignored":
+				gap = -1.0e6
+			if plant == "sign_flipped":
+				gap = -gap
 			var pass_above := above >= below
 			var u := float(fig["u_lo"]) if pass_above else float(fig["u_hi"])
 			items.append({"kind": KIND_PART, "motor": p["motor"], "level": p["level"], "part": o["name"], "reach_mm": reach,
@@ -300,7 +310,7 @@ static func _obstacles(doc: AirframeDocument, unknown: Array) -> Array:
 		if outline.size() < 3:
 			continue
 		var lo := AirframeDocument.plate_z_mm(plate)
-		var hi := lo + AirframeDocument.plate_thickness_mm(plate)
+		var hi := lo if plant == "plate_thickness_dropped" else lo + AirframeDocument.plate_thickness_mm(plate)
 		if AirframeDocument.is_upright(plate):
 			var h_lo := INF
 			var h_hi := -INF

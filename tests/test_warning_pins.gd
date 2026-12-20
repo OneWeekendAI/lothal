@@ -85,7 +85,7 @@ static func run() -> Array:
 		"Motor mount · %s", "frame_pattern"))
 	_reset(ds, home)
 	results.append_array(_refused_drop(ds, catalog, "prop_10x5x2", "propeller", "part/prop/",
-		"Props too big · %.1f\" max", "max_prop_inches"))
+		"Props too big · %.1f\" max", "max_prop_inches", true))
 	_reset(ds, home)
 	results.append(_refusal_clears_on_change(ds, catalog))
 	_reset(ds, home)
@@ -349,7 +349,7 @@ static func _drop_on(ds: DesignSpace, part: String, prefix: String) -> Dictionar
 ## A misfit dropped on its mount is ACCEPTED (policy: any part on any drone) and its fit problem shows
 ## as a blocking pin, tagged from the warning's own values, tinting the part and counted as an issue.
 static func _refused_drop(ds: DesignSpace, catalog: PartsCatalog, part: String, category: String,
-		prefix: String, tag_format: String, value_key: String) -> Array:
+		prefix: String, tag_format: String, value_key: String, geometry_strike := false) -> Array:
 	var out: Array = []
 	var v := _drop_on(ds, part, prefix)
 	var trial := DesignSession.from_selection(ds.session, category, part).build(catalog)
@@ -373,8 +373,10 @@ static func _refused_drop(ds: DesignSpace, catalog: PartsCatalog, part: String, 
 		not p.is_empty() and String(p["tag"]) == want, "'%s'" % p.get("tag", "")))
 	if p.is_empty():
 		return out
-	out.append(TestResult.new("%s: a caution (limits b2: a fit misfit is LIMITING, never blocking), not tinted, counted as an issue" % case,
-		String(p["severity"]) == WarningPins.CAUTION and not ds.tinted_parts().has(String(p["anchor"]))
+	# A 10 inch prop on the 5 inch frame also STRIKES it by geometry (the props overlap in plan and in height): that second warning is
+	# impossible, so the part is tinted. The declared-size pin itself stays a caution.
+	out.append(TestResult.new("%s: a caution (limits b2: a fit misfit is LIMITING, never blocking), %s, counted as an issue" % [case, "tinted by the geometry strike beside it" if geometry_strike else "not tinted"],
+		String(p["severity"]) == WarningPins.CAUTION and ds.tinted_parts().has(String(p["anchor"])) == geometry_strike
 		and ds.issues_label.text == WarningPins.count_text(ds.warning_pins.size()),
 		"%s, %s, '%s'" % [p["severity"], ds.tinted_parts(), ds.issues_label.text]))
 	return out
