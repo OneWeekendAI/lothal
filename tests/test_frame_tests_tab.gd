@@ -559,6 +559,13 @@ static func _review_tab(catalog: PartsCatalog) -> Array:
 	tab.open_row("crash_speed")
 	var why := tab.row_node("crash_speed").find_child("Why", true, false) as Label
 	out.append(TestResult.new("an opened estimate row says it rests on an estimate", why.text.contains("rests on an estimate"), why.text.substr(0, 60)))
+	# the opened text starts under the row title: arrow + gap + result word + gap, the same terms the row line is laid out with
+	var shown := tab.row_node("crash_speed")
+	var line_sep := (shown.find_child("Line", true, false) as HBoxContainer).get_theme_constant("separation")
+	var title_left := (shown.find_child("Arrow", true, false) as Control).custom_minimum_size.x + line_sep + (shown.find_child("Result", true, false) as Control).custom_minimum_size.x + line_sep
+	var open_left := (shown.get_node("Open") as MarginContainer).get_theme_constant("margin_left")
+	out.append(TestResult.new("the opened text starts where the row title starts (%d px), not under the result word (%d)" % [title_left, FrameTestsTab.RESULT_W + LothalTheme.SPACE_3],
+		int(title_left) == open_left and open_left > FrameTestsTab.RESULT_W + LothalTheme.SPACE_3, "%d vs %d" % [title_left, open_left]))
 	var arrow := tab.row_node("crash_speed").find_child("Arrow", true, false) as Label
 	out.append(TestResult.new("an open row shows a down arrow, a shut one a right arrow", arrow.text == "▾" and (tab.row_node("weakest_place").find_child("Arrow", true, false) as Label).text == "▸", arrow.text))
 	# a row stays open after a redraw

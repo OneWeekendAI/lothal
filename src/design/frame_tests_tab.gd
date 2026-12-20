@@ -8,6 +8,7 @@ extends VBoxContainer
 ## It computes only while it is shown. A change to the design while it is hidden only marks it stale; the list is worked out when it is next
 ## shown (`on_shown`), and again only if the design or the push choice moved since (`computes` counts the times, for the tests).
 
+const ARROW_W := 14
 const RESULT_W := 150
 const MARGIN_W := 84
 const TAG_W := 96
@@ -259,6 +260,12 @@ static func _ink(result: String) -> Color:
 	return LothalTheme.TEXT_MUTED
 
 
+## Where a row's title starts: the arrow, the result word and the gaps between them. The opened text is indented by exactly this, so it
+## begins under the title and not under the result word.
+static func title_x() -> int:
+	return ARROW_W + LothalTheme.SPACE_3 + RESULT_W + LothalTheme.SPACE_3
+
+
 func _make_row(r: Dictionary) -> Control:
 	var id := str(r["id"])
 	var box := VBoxContainer.new()
@@ -290,7 +297,7 @@ func _make_row(r: Dictionary) -> Control:
 	var result := str(r["result"])
 	var arrow := Tpl.text("▸", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	arrow.name = "Arrow"
-	arrow.custom_minimum_size = Vector2(14, 0)
+	arrow.custom_minimum_size = Vector2(ARROW_W, 0)
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arrow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	line.add_child(arrow)
@@ -344,7 +351,7 @@ func _make_row(r: Dictionary) -> Control:
 	why.custom_minimum_size = Vector2(80, 0)
 	why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var indent := MarginContainer.new()
-	indent.add_theme_constant_override("margin_left", RESULT_W + LothalTheme.SPACE_3)
+	indent.add_theme_constant_override("margin_left", title_x())
 	indent.add_theme_constant_override("margin_bottom", LothalTheme.SPACE_2)
 	indent.add_theme_constant_override("margin_right", LothalTheme.SPACE_6)
 	indent.add_child(body)
