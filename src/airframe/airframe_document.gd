@@ -77,6 +77,16 @@ const KNOWN_KEYS := [
 ## mechanism. Listed as a constant rather than inlined because the save path must convert exactly
 ## the same set the load path did, and two hand-kept lists is one list too many.
 const PLATE_GEOMETRY_KEYS := ["outline", "holes"]
+## Set on a plate the builder drew onto the fitted frame (+ Plate, + Arm, a cage, an import, a duplicate): it is what tells the
+## flown frame which plates are ADDED, by what they are and not by how many plates the drawing has (deleting an original plate and
+## drawing a new one leaves the count where it was).
+const PLATE_ADDED := "added_to_fitted"
+
+
+## `plate`, marked as drawn onto the fitted frame. Returns it, so an adder can wrap its `append`.
+static func mark_added(plate: Dictionary) -> Dictionary:
+	plate[PLATE_ADDED] = true
+	return plate
 
 ## Set on an arm plate whose width came from this file's scaling rather than from a vendor figure.
 ## Read by the Arms tab to caveat every beam number derived from it. Absent means authored, which is

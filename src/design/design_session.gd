@@ -120,6 +120,11 @@ static func frame_document_path(frame_id: String) -> String:
 	return ""
 
 
+## How many plates the drawing had when it opened: what an edit's plates are counted against.
+func frame_baseline_plates() -> int:
+	return int(_frame_baseline.get("plates", 0))
+
+
 ## The baseline a frame's edits are measured against: the drawing the Design Space opens on when one ships
 ## for that frame (`frame_document_path`), else the document generated from its catalogue entry. The
 ## two differ (a shipped drawing is not the generated one), so every reader of a SAVED edit (this session,

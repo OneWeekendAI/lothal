@@ -61,7 +61,79 @@ static func run() -> Array:
 			and ds.part_sheet.header.status_label.text == "Your edits fly: this is the fitted frame.",
 		ds.part_sheet.header.status_label.text))
 	ds.free()
+	out.append_array(_delete_then_add(catalog))
 	return out
+
+
+## Deleting an ORIGINAL plate and then drawing one leaves the plate count where it was, so a count-based "plates past the baseline"
+## lost the new plate's position: its mass flew, at the origin. Expected figures here are worked out from the plate's own outline,
+## thickness and material density, and the CoM from a weighted mean, not through Build or FittedFrame.
+static func _delete_then_add(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var wb := shape.workbench
+	var mats := FrameMaterials.load_default()
+	var base: Build = ds.session.build(catalog)
+	var m0 := base.mass_properties.total_mass_kg
+	var com0 := base.mass_properties.com_m
+	var doc := wb.editor.document
+	var victim := -1
+	for i in doc.plates.size():
+		if str((doc.plates[i] as Dictionary).get("role", "")) == AirframeDocument.ROLE_TOP:
+			victim = i
+	var vp: Dictionary = doc.plates[victim]
+	var m_del := _plate_kg(vp, mats.density(doc.plate_material_id(vp)))
+	wb._select(victim)
+	_press(wb, "Delete")
+	shape.flush()
+	_press(wb, "+ Plate")
+	var added := doc.plates.size() - 1
+	FrameEdits.move_plate(doc, added, Vector2(40.0, 30.0))
+	wb._on_document_edited(doc)
+	shape.flush()
+	var m_add := _plate_kg(doc.plates[added], mats.density(doc.plate_material_id(doc.plates[added])))
+	var now: Build = ds.session.build(catalog)
+	var m1 := m0 + m_add - m_del
+	var want_x := m_add * 0.040 / m1
+	var want_z := (m0 * com0.z + m_add * 0.030) / m1
+	out.append(TestResult.new("delete an original plate then add one: the plate count is back at the baseline (%d)" % doc.plates.size(),
+		doc.plates.size() == ds.session.frame_baseline_plates(), ""))
+	out.append(TestResult.new("delete then add: the aircraft weighs the old mass less the deleted plate plus the added one (%.5f kg, want %.5f)" % [now.mass_properties.total_mass_kg, m1],
+		absf(now.mass_properties.total_mass_kg - m1) < 2.0e-5, ""))
+	out.append(TestResult.new("delete then add: the centre of mass sits where the added plate is (x %.5f want %.5f, z %.5f want %.5f)" % [now.mass_properties.com_m.x, want_x, now.mass_properties.com_m.z, want_z],
+		absf(now.mass_properties.com_m.x - want_x) < 2.0e-5 and absf(now.mass_properties.com_m.z - want_z) < 2.0e-5, ""))
+	# Saved and reopened: the mark travels with the plate.
+	var again := AirframeDocument.from_dictionary(doc.to_dictionary())
+	var kept := FittedFrame.added_parts(again, ds.session.frame_baseline_plates())
+	out.append(TestResult.new("delete then add: after save and reopen the added plate is still the added one", kept.size() == 1 and absf(float(kept[0]["mass_g"]) / 1000.0 - m_add) < 2.0e-5, str(kept)))
+	_press(wb, "Undo")
+	_press(wb, "Undo")
+	_press(wb, "Undo")
+	shape.flush()
+	var undone: Build = ds.session.build(catalog)
+	out.append(TestResult.new("delete then add: Undo puts the frame's mass back (%.5f kg)" % undone.mass_properties.total_mass_kg, absf(undone.mass_properties.total_mass_kg - m0) < 2.0e-5, ""))
+	ds.free()
+	return out
+
+
+## kg of a plate from its outline (shoelace), holes, thickness and a density in kg/m^3.
+static func _plate_kg(plate: Dictionary, density: float) -> float:
+	var area := absf(_shoelace(AirframeDocument.plate_outline(plate)))
+	for hole in plate.get("holes", []):
+		area -= absf(_shoelace(AirframeDocument.points_of(hole)))
+	return area * 1.0e-6 * AirframeDocument.plate_thickness_mm(plate) * 1.0e-3 * density
+
+
+static func _shoelace(points: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in points.size():
+		var p := points[i]
+		var q := points[(i + 1) % points.size()]
+		a += p.x * q.y - q.x * p.y
+	return a * 0.5
 
 
 static func _press(node: Node, text: String) -> void:

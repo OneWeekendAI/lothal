@@ -618,7 +618,7 @@ static func _duplicate_plate(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		var source := int(args["plate"])
 		if not _plate_ok(doc, source):
 			return _no_plate(source)
-		doc.plates.append((doc.plates[source] as Dictionary).duplicate(true))
+		doc.plates.append(AirframeDocument.mark_added((doc.plates[source] as Dictionary).duplicate(true)))
 		var index := doc.plates.size() - 1
 		FrameEdits.move_plate(doc, index, Vector2(NEW_PLATE_MM * 0.25, NEW_PLATE_MM * 0.25))
 		return {"plate": index})
