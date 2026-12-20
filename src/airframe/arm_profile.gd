@@ -153,7 +153,7 @@ static func measure_net_flat(
 	stations: int = DEFAULT_STATIONS
 ) -> Dictionary:
 	var base := measure_flat(flat_outline, root_x, root_y, tip_x, tip_y, stations)
-	if not base["errors"].is_empty() or holes.is_empty():
+	if not base["errors"].is_empty():
 		base["gross_mm"] = (base["widths_mm"] as PackedFloat64Array).duplicate()
 		return base
 	var length: float = base["length_mm"]
@@ -187,11 +187,12 @@ static func measure_net_flat(
 			var s_v := (Vector2(flat[i * 2], flat[i * 2 + 1]) - origin).dot(along)
 			if s_v <= nudge or s_v >= length - nudge:
 				continue
+			# An outline vertex is a step in the width just as a hole's is (a notch's wall), so it gets a station a hair either
+			# side too: an arm with no holes is measured at every corner, not only at the even stations that can skip a notch.
+			at.append(s_v - nudge)
 			if k == 0:
 				at.append(s_v)
-			else:
-				at.append(s_v - nudge)
-				at.append(s_v + nudge)
+			at.append(s_v + nudge)
 	at.sort()
 	var kept := PackedFloat64Array()
 	for s in at:
@@ -359,9 +360,10 @@ static func beam_flat(
 	material_id: String,
 	materials: FrameMaterials,
 	tip_mass_kg: float = 0.0,
-	holes: Array = []
+	holes: Array = [],
+	stations: int = DEFAULT_STATIONS
 ) -> ArmBeam:
-	var profile := measure_net_flat(flat_outline, holes, root_x, root_y, tip_x, tip_y)
+	var profile := measure_net_flat(flat_outline, holes, root_x, root_y, tip_x, tip_y, stations)
 	if not profile["errors"].is_empty():
 		return null
 

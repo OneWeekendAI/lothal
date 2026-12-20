@@ -18,6 +18,7 @@ static func sections() -> Dictionary:
 	s["pins and list"] = _pins()
 	s["no map"] = _no_map()
 	s["sizes"] = _sizes()
+	s["one verdict and controls"] = _verdicts()
 	s["pins beside"] = _pins_beside()
 	s["planted: screen"] = _planted()
 	return s
@@ -304,6 +305,86 @@ static func _sizes() -> Array:
 		out.append(_r("a drawing box %dx%d keeps every pin inside it" % [int(dims.x), int(dims.y)], inside, str(pins)))
 		out.append(_r("and keeps the pins off each other (the drawing is small there, so they are moved apart)", pins_apart(pins, StrengthMapCanvas.PIN_RADIUS), str(pins)))
 	panel2.free()
+	PushCases.forget()
+	return out
+
+
+static func _verdicts() -> Array:
+	var out: Array = []
+	var panel := _panel("five_inch")
+	var view := panel.push_view()
+	var block := view.map_block
+	# One function gives the words: the headline's "could break" is the map's list and line too (a landing is an upper-limit case).
+	view.select_case(PushCases.LANDING)
+	view.set_input("drop_cm", 400.0)
+	var times := float(view.answer()["arms"][int(view.answer()["worst"])]["result"]["times"])
+	var word := str(PushCases.times_figure(times, true)["value"])
+	out.append(_r("landing: the headline says '%s' and so does the map's first row and its reading" % word, word == "could break" and str(block.rows()[0][5]).contains(word) and block.readout_text().contains(word), "%s | %s | %s" % [word, block.rows()[0][5], block.readout_text()]))
+	# A push of exactly the arm's breaking load is 'right at its limit' in both places, not 'breaks' in one.
+	view.select_case(PushCases.OWN)
+	view.set_input("own_n", 10.0)
+	var t10 := float(view.answer()["arms"][0]["result"]["times"])
+	view.set_input("own_n", 10.0 * t10 * 1.0004)
+	var tl := float(view.answer()["arms"][0]["result"]["times"])
+	out.append(_r("a push at the limit: 'right at its limit' in the headline, the list and the reading (times %.5f)" % tl, str(PushCases.times_figure(tl)["value"]) == "right at its limit" and str(block.rows()[0][5]).contains("right at its limit") and block.readout_text().contains("right at its limit"), "%s | %s" % [block.rows()[0][5], block.readout_text()]))
+	out.append(_r("the verdict words are one function's: 0.74 breaks, 0.74 could break in an upper-limit case, 0.998 right at its limit, 2 holds, no strength figure", PushCases.verdict(0.74) == "breaks" and PushCases.verdict(0.74, true, true) == "could break" and PushCases.verdict(0.998) == "right at its limit" and PushCases.verdict(2.0) == "holds" and PushCases.verdict(2.0, false) == "no strength figure" and PushCases.verdict(INF) == "no push"))
+	# One arm hits first: only that arm is pushed; the others are not coloured and are said to be not pushed.
+	view.select_case(PushCases.ONE_ARM)
+	var canvas := block.canvas
+	canvas.size = Vector2(520, 290)
+	canvas.set_data(block.map(), block.shapes(), canvas.scale_mode)
+	var pushed := canvas.pushed_inst()
+	var insts: Array = block.shapes()["insts"]
+	var others_ok := pushed >= 0 and insts.size() == 4
+	var found_pushed := false
+	var found_other := false
+	for i in insts.size():
+		var spot := canvas.spot_at(canvas.to_px(StrengthMapShapes.point_on(insts[i], 40.0)))
+		if i == pushed:
+			found_pushed = not spot.is_empty()
+		elif not spot.is_empty():
+			found_other = true
+	out.append(_r("one arm hits first: one arm of four is pushed, the pushed arm gives a reading and none of the other three does", others_ok and found_pushed and not found_other, "pushed %d, found %s %s" % [pushed, found_pushed, found_other]))
+	out.append(_r("one arm hits first: the legend says 'not pushed' and every listed place is on the pushed arm", block.legend_text().contains("not pushed") and block.map()["points"].all(func(p): return int(p["arm"]) == int(block.map()["pushed_arm"])), block.legend_text()))
+	view.select_case(PushCases.LANDING)
+	out.append(_r("a landing pushes every arm (no 'not pushed' in the legend) and says the legs are not worked in", not block.legend_text().contains("not pushed") and canvas.pushed_inst() == -1, block.legend_text()))
+	# Pull-out and the sideways push show what 0 means.
+	view.select_case(PushCases.PULL)
+	var twr := float(view._ctx["twr"])
+	out.append(_r("pull-out shows the pull used (%.2f g), not 0.0, and what is remembered is still 0 (the build's own limit)" % twr, absf(view.shown_value("pull_g") - twr) < 0.006 and float(PushCases.remembered()["pull_g"]) == 0.0, str(view.shown_value("pull_g"))))
+	view.select_case(PushCases.TWIST)
+	var share := float(view._ctx["weight_n"]) / float(view._ctx["arms"])
+	out.append(_r("the sideways push shows one arm's share of the weight (%.2f N), not 0" % share, absf(view.shown_value("side_n") - share) < 0.006, str(view.shown_value("side_n"))))
+	# A number past the box's range is said and the note stays.
+	view.select_case(PushCases.PULL)
+	var spin: SpinBox = view.spins["pull_g"]
+	spin.get_line_edit().text = "5000"
+	view._typed("pull_g")
+	view.settle_typing()
+	out.append(_r("5000 g typed into a box that takes 60: used 60, and the note says so and stays after the box is applied", view.rendered_text().contains("The most this box takes") and view.shown_value("pull_g") == 60.0, view.rendered_text().right(260)))
+	var legs := str(PushCases.flat_landing(view._ctx, view._arms, 30.0)["warnings"])
+	out.append(_r("a 5 inch quad has no landing legs, so its landing says nothing of them", not legs.contains("landing legs") and not bool(view._ctx.get("gear", true)), legs))
+	panel.free()
+	# X8 with a fold hinge that has no rating: hatched as not checked, no reading there, and the landing says its legs are not worked in.
+	var hinge := TestStrengthMap._tube_arm([ArmSection.segment(300.0, ArmSection.round_section(30.0, 1.5))])
+	hinge["model"]["joints"] = [ArmJoint.make(150.0, "hinge", 10.0)]
+	var hprof := StrengthMap.profile(hinge, 20.0, PushCases.UP)
+	var hdoc := AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame)
+	var hshapes := StrengthMapShapes.build(hdoc, [hinge], [hprof["s_mm"]], {"arm_mm": 300.0, "arm_count": 4})
+	var hmap := {"known": true, "arms": [{"arm": hinge, "profile": hprof}], "points": [], "frame_peak_mpa": hprof["peak_mpa"], "pushed_arm": -1}
+	var tc := StrengthMapCanvas.new()
+	tc.size = Vector2(520, 290)
+	tc.set_data(hmap, hshapes, StrengthMap.COMPARE_PLACES)
+	var joints: Array = hshapes["joints"]
+	var inst: Dictionary = hshapes["insts"][int(joints[0]["inst"])] if joints.size() > 0 else {}
+	out.append(_r("a tube frame's hinge with no rated moment is a hatched band on each of the four arms, and gives no reading", joints.size() == 4 and (joints[0]["hatch"] as PackedVector2Array).size() >= 2 and tc.spot_at(tc.to_px(StrengthMapShapes.point_on(inst, 150.0))).is_empty() and not tc.spot_at(tc.to_px(StrengthMapShapes.point_on(inst, 60.0))).is_empty(), str(joints.size())))
+	tc.free()
+	var x8 := DesignSession.default_for_class("heavy_lift_x8").build(PartsCatalog.load_default())
+	var x8_ctx := PushCases.context_of_build(x8)
+	var warned := str(PushCases.flat_landing(x8_ctx, [TestStrengthMap.arm_of([0.012, 0.012, 0.012, 0.012, 0.012])], 30.0)["warnings"])
+	out.append(_r("an aircraft drawn on landing legs (the X8) says the arms are not what takes a landing if the legs touch first", bool(x8_ctx.get("gear", false)) and warned.contains("arms are not what takes this landing"), warned))
+	var hit := str(PushCases.one_arm_first(x8_ctx, [TestStrengthMap.arm_of([0.012, 0.012, 0.012, 0.012, 0.012])], 30.0)["warnings"])
+	out.append(_r("and so does one arm hits first", hit.contains("landing legs"), hit))
 	PushCases.forget()
 	return out
 

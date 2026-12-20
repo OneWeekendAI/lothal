@@ -23,6 +23,8 @@ const OVER := Color("ff4fa8")
 const OVER_OUTLINE := Color(1.0, 1.0, 1.0, 0.95)
 const UNCHECKED_FILL := Color(0.30, 0.32, 0.37)
 const UNCHECKED_HATCH := Color(0.62, 0.65, 0.71, 0.75)
+## An arm the case does not push (one arm hits first: the others): flat, no hatch, a lighter grey than "not checked yet".
+const NOT_PUSHED_FILL := Color(0.42, 0.46, 0.55)
 const PLATE_EDGE := Color(0.80, 0.83, 0.90, 0.85)
 const PIN_RADIUS := 9.0
 const MARGIN := 14.0
@@ -69,6 +71,22 @@ static func contrast(a: Color, b: Color) -> float:
 	var la := luminance(a)
 	var lb := luminance(b)
 	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## The index of the arm drawing that is pushed (-1: every one is).
+func pushed_inst() -> int:
+	var pushed := int(map.get("pushed_arm", -1))
+	if pushed < 0:
+		return -1
+	for i in (shapes.get("insts", []) as Array).size():
+		if int(shapes["insts"][i]["arm"]) == pushed:
+			return i
+	return -1
+
+
+func is_pushed(inst_i: int) -> bool:
+	var p := pushed_inst()
+	return p < 0 or p == inst_i
 
 
 func set_data(p_map: Dictionary, p_shapes: Dictionary, p_scale: String) -> void:
@@ -276,8 +294,11 @@ func spot_at(px: Vector2) -> Dictionary:
 	if not bool(map.get("known", false)):
 		return {}
 	var mm := to_mm(px)
+	for jt in shapes.get("joints", []):
+		if Geometry2D.is_point_in_polygon(mm, jt["poly"]):
+			return {}
 	for sl in shapes.get("slices", []):
-		if Geometry2D.is_point_in_polygon(mm, sl["poly"]):
+		if Geometry2D.is_point_in_polygon(mm, sl["poly"]) and is_pushed(int(sl["inst"])):
 			var inst: Dictionary = shapes["insts"][int(sl["inst"])]
 			var s := (mm - (inst["origin"] as Vector2)).dot(inst["dir"])
 			var prof: Dictionary = map["arms"][int(inst["arm"])]["profile"]
@@ -331,6 +352,14 @@ func _draw() -> void:
 	if bool(map.get("known", false)):
 		for sl in shapes["slices"]:
 			_draw_slice(sl)
+		# A joint with no rated moment is not checked, whatever the tube beside it reads: grey and hatched over the colour.
+		for jt in shapes.get("joints", []):
+			draw_colored_polygon(_px_poly(jt["poly"]), UNCHECKED_FILL)
+			var js := PackedVector2Array()
+			for q in jt["hatch"]:
+				js.append(to_px(q))
+			if js.size() >= 2:
+				draw_multiline(js, UNCHECKED_HATCH, 1.0)
 	for pl in shapes["plates"]:
 		for hole in pl["holes"]:
 			var hp := _px_poly(hole)
@@ -346,6 +375,9 @@ func _draw_slice(sl: Dictionary) -> void:
 	var inst: Dictionary = shapes["insts"][int(sl["inst"])]
 	var arm := int(inst["arm"])
 	var poly: PackedVector2Array = sl["poly"]
+	if not is_pushed(int(sl["inst"])):
+		draw_colored_polygon(_px_poly(poly), NOT_PUSHED_FILL)
+		return
 	var s_list: PackedFloat64Array = sl["s"]
 	var cols := PackedColorArray()
 	var over := false

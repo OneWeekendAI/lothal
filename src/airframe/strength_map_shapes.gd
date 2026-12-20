@@ -10,11 +10,15 @@ extends RefCounted
 ##             (the grip) and the unit direction towards the motor
 ##   slices  - `{inst, station, poly}`: the part of the arm between two stations, cut from the arm's own outline (slots included)
 ##   hatch   - line segments (pairs of points) that mark every plate as "not checked yet"; the coloured slices are drawn over them
+##   joints  - a tube frame's joints with no rated moment: `{inst, poly, hatch}`, a short band across the bar that is drawn as "not checked yet"
 ##   bounds  - the Rect2 of everything
 ## A tube frame has no arm outlines in its drawing (it draws four whatever the class has), so its arms are drawn as bars of the tube's
 ## own depth, as many as the frame has, along the frame's own arm angles; its drawing's centre plates are kept.
 
 const BIG_MM := 4000.0
+## A joint with no rated moment is drawn as a band this wide (at least, in mm, and as a fraction of the arm's length) across its bar.
+const JOINT_BAND_MM := 6.0
+const JOINT_BAND_FRACTION := 0.03
 ## Slices overlap by this much so no hairline of background shows between two colours.
 const OVERLAP_MM := 0.2
 ## A tube bar is drawn at least this fraction of its length wide, so a thin tube can still be seen and picked.
@@ -22,7 +26,7 @@ const MIN_BAR_FRACTION := 0.045
 
 
 static func build(document: AirframeDocument, arms: Array, stations_of: Array, specs: Dictionary = {}) -> Dictionary:
-	var out := {"plates": [], "insts": [], "slices": [], "hatch": PackedVector2Array(), "bounds": Rect2(), "tube": false}
+	var out := {"plates": [], "insts": [], "slices": [], "hatch": PackedVector2Array(), "bounds": Rect2(), "tube": false, "joints": []}
 	if document == null:
 		return out
 	var tube := not arms.is_empty() and str((arms[0] as Dictionary).get("kind", "")) == "tube"
@@ -91,6 +95,12 @@ static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat6
 			empty = false
 		_slice(out, (out["insts"] as Array).size() - 1, bar, stations, length)
 		(out["plates"] as Array).append({"outline": bar, "holes": [], "arm": true})
+		for at in StrengthMap.unchecked_stations(arm):
+			var w := maxf(JOINT_BAND_MM, JOINT_BAND_FRACTION * length)
+			var lo := maxf(float(at) - w * 0.5, 0.0)
+			var hi := minf(float(at) + w * 0.5, length)
+			var band := PackedVector2Array([origin + dir * lo - n, origin + dir * hi - n, origin + dir * hi + n, origin + dir * lo + n])
+			(out["joints"] as Array).append({"inst": (out["insts"] as Array).size() - 1, "poly": band, "hatch": hatch_of(band, maxf(w / 3.0, 0.5))})
 	return rect
 
 
