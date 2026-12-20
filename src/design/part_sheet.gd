@@ -114,6 +114,9 @@ func show_tab(tab_id: String) -> bool:
 	for id in tab_buttons:
 		(tab_buttons[id] as Button).set_pressed_no_signal(id == tab_id)
 	current_tab = tab_id
+	# A tab that works its figures out only while it is on screen is told when it is brought to the front.
+	if _built[tab_id].has_method("on_shown"):
+		_built[tab_id].on_shown()
 	return true
 
 

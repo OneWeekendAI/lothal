@@ -355,7 +355,7 @@ static func _missing(id: String, group: String, title: String, reason: String, f
 
 ## The whole list for a design: `{rows, target, seconds}`. `catalog` is the parts the session builds from; `target` is the user's own
 ## strength margin; `extra_warnings` is a test seam for a warning planted into the pool.
-static func collect(session: DesignSession, catalog: PartsCatalog, target: float = DEFAULT_TARGET, extra_warnings: Array = []) -> Array:
+static func collect(session: DesignSession, catalog: PartsCatalog, target: float = DEFAULT_TARGET, extra_warnings: Array = [], serious_only: bool = true) -> Array:
 	target = normalise_target(target)
 	var inp := inputs_of(session, catalog)
 	var rows: Array = []
@@ -363,7 +363,7 @@ static func collect(session: DesignSession, catalog: PartsCatalog, target: float
 	var arms_doc: AirframeDocument = inp["arms_doc"]
 	var arm_set: Dictionary = ArmStrength.arm_set(arms_doc, materials) if arms_doc != null and not bool(inp["moulded"]) else {}
 	rows.append_array(_strength_rows(inp, arm_set, target))
-	var pool := _warning_pool(session, catalog, inp, arm_set)
+	var pool := _warning_pool(session, catalog, inp, arm_set, serious_only)
 	pool.append_array(extra_warnings)
 	rows.append_array(_vibration_and_checks(pool, inp))
 	rows.append_array(_hole_rows(inp, pool))
@@ -556,7 +556,7 @@ static func _n(v: float) -> String:
 # ---- the warning pool ------------------------------------------------------
 
 ## Every warning the frame raises, as the frame tabs and the Lab list raise them, one per id.
-static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: Dictionary, arm_set: Dictionary) -> Array:
+static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: Dictionary, arm_set: Dictionary, serious_only: bool = true) -> Array:
 	var out: Array = []
 	var seen := {}
 	var materials: FrameMaterials = inp["materials"]
@@ -573,7 +573,7 @@ static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: D
 			if w.id in plate_only and not bool(inp["tube"]):
 				out.append(w)
 	if build != null:
-		lists.append(build.warnings())
+		lists.append_array(build_lists(build, serious_only))
 		if shape_doc != null:
 			lists.append(StrapsPads.warnings(build, shape_doc))
 		var airframe := AirframeModel.new()
@@ -596,6 +596,17 @@ static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: D
 		seen[key] = true
 		pool.append(w)
 	return pool
+
+
+## The warnings of a build that are the frame's. `serious_only` is the quick way (the build's impossible and limiting ones, which skips
+## the throttle solves of the prop-unloading check, then the frame's own descriptive sources asked directly): the same ids as the full
+## `Build.warnings()` (a test holds that), in about a third of the time.
+static func build_lists(build: Build, serious_only: bool = true) -> Array:
+	if not serious_only:
+		return [build.warnings()]
+	return [build.warnings(true), build._vibration_character(), build._tube_strength(), FramePlausibility.warnings_for(build),
+		CarbonContact.warnings_for(build), VideoPlausibility.warnings_for(build), ArmCountPlausibility.warnings_for(build),
+		ClassPlausibility.warnings_for(build)]
 
 
 static func _pool_of(pool: Array, ids: Array) -> Array:

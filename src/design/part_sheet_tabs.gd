@@ -13,6 +13,7 @@ const SHEET := {"id": "sheet", "label": "Sheet"}
 const SHAPE := {"id": "shape", "label": "Shape"}
 const NUMBERS := {"id": "numbers", "label": "Numbers"}
 const ARMS := {"id": "arms", "label": "Arms"}
+const TESTS := {"id": "tests", "label": "Tests"}
 const HARDWARE := {"id": "hardware", "label": "Hardware"}
 const LAYOUT := {"id": "layout", "label": "Layout"}
 const BENCH := {"id": "bench", "label": "Bench"}
@@ -33,7 +34,7 @@ const BLADE := {"id": "blade", "label": "Blade"}
 
 ## Category -> tab list, in tab order. Frame is a category of the sheet though not of the shelf.
 const TABS := {
-	"frame": [SHEET, SHAPE, NUMBERS, ARMS, HARDWARE, LAYOUT, FIT, PRINT, BENCH],
+	"frame": [SHEET, SHAPE, NUMBERS, ARMS, TESTS, HARDWARE, LAYOUT, FIT, PRINT, BENCH],
 	"battery": [SHEET, PRINT],
 	"motor": [SHEET, BENCH, SPIN],
 	"propeller": [SHEET, BLADE],
@@ -105,6 +106,8 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 			return HarnessTab.new(ds)
 		"numbers", "arms", "hardware", "layout":
 			return FrameFiguresTab.new(ds, tab_id)
+		"tests":
+			return FrameTestsTab.new(ds, sheet)
 	return null
 
 
