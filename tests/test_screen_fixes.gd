@@ -90,6 +90,10 @@ static func _lengths(catalog: PartsCatalog) -> Array:
 		var radius := layout.row_text("geometry")
 		out.append(TestResult.new("%s: Layout's radius says the Arms tab's arm length (%d): %s" % [cls, arm, radius],
 			radius.contains("(%d mm radius)" % arm), radius))
+		var shown := false
+		for fact_row in (arms._tables["geometry"] as FactTable).facts():
+			shown = shown or str((fact_row as Array)[0] if fact_row is Array else (fact_row as Dictionary).get("label", "")) == "Held by the centre plate"
+		out.append(TestResult.new("%s: the held length is a row the Arms tab SHOWS, not only one it can answer" % cls, shown, ""))
 		out.append(TestResult.new("%s: held %d + free %d adds up to the arm %d (within a millimetre of rounding)" % [cls, held, free, arm],
 			held > 0 and absi(held + free - arm) <= 1, ""))
 		ds.free()
@@ -99,7 +103,7 @@ static func _lengths(catalog: PartsCatalog) -> Array:
 ## The printed arm guard is cut to the drawn arm, and a page that quotes the catalogue's arm size says so.
 static func _arm_size(catalog: PartsCatalog) -> Array:
 	var out: Array = []
-	for cls in ["four_inch", "seven_lr"]:
+	for cls in ["four_inch", "seven_lr", "five_inch"]:
 		var frame := catalog.get_part(String(DroneClass.starting_project(cls, "x").parts["frame"]))
 		var drawn := FittedFrame.drawn_arm_section(frame)
 		var dims := ArmGuard.dimensions(frame, {})
@@ -107,8 +111,13 @@ static func _arm_size(catalog: PartsCatalog) -> Array:
 			not drawn.is_empty() and is_equal_approx(float(dims["tip_width_mm"]), float(drawn["tip_width_mm"]))
 				and is_equal_approx(float(dims["arm_thickness_mm"]), float(drawn["thickness_mm"])), str(dims)))
 		var card := str(PartFacts.arm_rows(frame))
-		out.append(TestResult.new("%s: the part card calls the catalogue's arm size the catalogue's" % cls,
-			card.contains("catalogue"), card))
+		# The Arm ROW itself carries the word (other rows of the card say "catalogue" for other reasons).
+		var arm_value := ""
+		for row in PartFacts.arm_rows(frame):
+			if str(row[0]) == "Arm":
+				arm_value = str(row[1])
+		out.append(TestResult.new("%s: the part card's Arm row calls the catalogue's arm size the catalogue's ('%s')" % [cls, arm_value],
+			arm_value.contains("the catalogue's"), card))
 	return out
 
 
