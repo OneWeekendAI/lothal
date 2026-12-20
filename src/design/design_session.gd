@@ -84,6 +84,24 @@ func set_push_state(state: Dictionary) -> void:
 	revision += 1
 
 
+## The Tests tab's own target margin (`FrameTestReport`), kept in the mission block beside the push choice so it rides the file. The
+## user's number: not a design change, so no undo step and no rebuild.
+func target_margin() -> float:
+	return FrameTestReport.normalise_target((_project.mission.get("tests", {}) as Dictionary).get("target_margin", FrameTestReport.DEFAULT_TARGET))
+
+
+## Sets the target margin (made safe by `FrameTestReport.normalise_target`); the default is not stored.
+func set_target_margin(value: float) -> void:
+	var target := FrameTestReport.normalise_target(value)
+	if is_equal_approx(target, target_margin()):
+		return
+	if is_equal_approx(target, FrameTestReport.DEFAULT_TARGET):
+		_project.mission.erase("tests")
+	else:
+		_project.mission["tests"] = {"target_margin": target}
+	revision += 1
+
+
 ## A project the Design Space saved holds its edited frame document in `Project.airframe` (the shell's
 ## `_sync_design_space`). When that document is the class's own frame (same id) it is the session's
 ## editable document again, with the GLB's baseline; `_project.airframe` is cleared so `build` applies the
@@ -565,6 +583,8 @@ func set_goals(p_goals: Array, push_undo := true) -> bool:
 func _keep_push(mission: Dictionary) -> Dictionary:
 	if _project.mission.has("push"):
 		mission["push"] = (_project.mission["push"] as Dictionary).duplicate(true)
+	if _project.mission.has("tests"):
+		mission["tests"] = (_project.mission["tests"] as Dictionary).duplicate(true)
 	return mission
 
 
