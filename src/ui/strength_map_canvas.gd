@@ -183,33 +183,83 @@ func _pin_mm(n: int) -> Vector2:
 	return Vector2(-1.0e9, -1.0e9)
 
 
-## Pins in number order, each on its place or, when that is taken, moved sideways to the nearest free spot.
+## Every pin stands BESIDE the arm, never on it, with a thin line to the exact spot it marks (a dot on the spot). A pin is tried
+## on both sides of its arm at growing distances and along the arm, and takes the nearest place that is inside the drawing, clear of
+## every plate, clear of every pin already placed and clear of every marked spot (its own and the others': a pin must never cover
+## a worst place). Pins go in number order, so place 1 gets the nearest free spot.
 func _layout_pins() -> void:
 	_pins.clear()
 	_anchors.clear()
 	if not bool(map.get("known", false)) or shapes.is_empty():
 		return
 	var gap := PIN_RADIUS * 2.0 + 4.0
+	var anchors := {}
+	for pt in map["points"]:
+		var mm := _pin_mm(int(pt["n"]))
+		if mm.x > -1.0e8:
+			anchors[int(pt["n"])] = to_px(mm)
+	var outlines: Array = []
+	for pl in shapes["plates"]:
+		outlines.append(_px_poly(pl["outline"]))
 	for pt in map["points"]:
 		var n := int(pt["n"])
-		var mm := _pin_mm(n)
-		if mm.x < -1.0e8:
+		if not anchors.has(n):
 			continue
-		var anchor := to_px(mm)
+		var anchor: Vector2 = anchors[n]
 		var inst := _inst_of(int(pt["arm"]))
-		var across := Vector2(-(inst["dir"] as Vector2).y, (inst["dir"] as Vector2).x) if not inst.is_empty() else Vector2.UP
-		var placed := anchor
-		var tries := [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]
-		for t in tries:
-			var cand: Vector2 = anchor + across * gap * float(t)
-			var free := true
-			for other in _pins.values():
-				free = free and (other as Vector2).distance_to(cand) >= gap - 0.5
-			if free:
-				placed = cand
-				break
-		_pins[n] = placed
+		var dir: Vector2 = inst["dir"] if not inst.is_empty() else Vector2.RIGHT
+		var across := Vector2(-dir.y, dir.x)
+		var half := _half_width_px(pt)
+		var best := anchor
+		var best_cost := INF
+		for h in [0.0, 5.0, 10.0, 16.0, 24.0, 34.0]:
+			for side in [1.0, -1.0]:
+				for k in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
+					var cand: Vector2 = anchor + across * float(side) * (half + PIN_RADIUS + 4.0 + float(h)) + dir * gap * 0.75 * float(k)
+					var cost := anchor.distance_to(cand) + absf(float(k)) * 0.5
+					cost += 1.0e5 * float(_pin_clashes(cand, n, anchors, outlines, gap))
+					if cost < best_cost:
+						best_cost = cost
+						best = cand
+		_pins[n] = best
 		_anchors[n] = anchor
+
+
+## How many rules a pin centred on `at` breaks: outside the box, on a plate or touching its edge, on another pin, on a marked spot.
+func _pin_clashes(at: Vector2, n: int, anchors: Dictionary, outlines: Array, gap: float) -> int:
+	var bad := 0
+	var r := PIN_RADIUS + 2.0
+	if at.x < r or at.y < r or at.x > size.x - r or at.y > size.y - r:
+		bad += 1
+	for poly in outlines:
+		var p: PackedVector2Array = poly
+		if Geometry2D.is_point_in_polygon(at, p):
+			bad += 1
+			break
+		var near := false
+		for i in p.size():
+			var q: Vector2 = Geometry2D.get_closest_point_to_segment(at, p[i], p[(i + 1) % p.size()])
+			near = near or q.distance_to(at) < r
+		if near:
+			bad += 1
+			break
+	for other in _pins:
+		if int(other) != n and (_pins[other] as Vector2).distance_to(at) < gap - 0.5:
+			bad += 1
+			break
+	for other in anchors:
+		if (anchors[other] as Vector2).distance_to(at) < r + 3.0:
+			bad += 1
+			break
+	return bad
+
+
+## Half the width of the arm where place `pt` is, in pixels (the whole outline's width there, a slot's cut included).
+func _half_width_px(pt: Dictionary) -> float:
+	var prof: Dictionary = map["arms"][int(pt["arm"])]["profile"]
+	var gross: PackedFloat64Array = prof["gross_mm"]
+	var i := int(pt["index"])
+	return (gross[i] if i < gross.size() else 8.0) * 0.5 * _k
 
 
 ## The listed place whose pin is under a pixel, 0 for none.
