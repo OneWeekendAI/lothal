@@ -702,7 +702,8 @@ static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: D
 	if shape_doc != null:
 		lists.append(FrameWarnings.of(shape_doc, AirframeProperties.compute(shape_doc, materials), {}))
 		lists.append(FrameHardware.joint_warnings(shape_doc))
-	if arms_doc != null and not bool(inp["moulded"]):
+	# A tube frame throws every one of these away (below), and working them out cost 200 ms on the X8's 600 mm arms.
+	if arms_doc != null and not bool(inp["moulded"]) and not bool(inp["tube"]):
 		var plate_only := [&"arm_has_no_centreline", &"arm_centreline_leaves_plate", &"frame_has_no_arms", &"arm_weaker_than_class"]
 		for w in FrameWarnings.of(arms_doc, AirframeProperties.compute(arms_doc, materials), arm_set):
 			if w.id in plate_only and not bool(inp["tube"]):

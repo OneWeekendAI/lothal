@@ -53,6 +53,7 @@ static func run() -> Array:
 	out.append_array(_review_parts(catalog))
 	out.append_array(_review_tab(catalog))
 	out.append_array(_prop_height(catalog))
+	out.append_array(_opening_time(catalog))
 	return out
 
 
@@ -753,3 +754,58 @@ static func _nearest_prop(catalog: PartsCatalog, inches: float) -> String:
 			gap = d
 			best = str(p["part_id"])
 	return best
+
+
+# ---------------------------------------------------------------------------
+# Opening time of the heavy X8 (tube arms): the cutting-gap grid was filling a bounding box per long edge
+# ---------------------------------------------------------------------------
+
+static func _brute_gap(points: PackedVector2Array, orient: float, limit: float) -> Dictionary:
+	var n := points.size()
+	var best := {}
+	for i in n:
+		for j in range(i + 1, n):
+			if (i + 1) % n == j or (j + 1) % n == i:
+				continue
+			var found := ReadyToCut._facing_gap(points, orient, i, j, limit)
+			if not found.is_empty() and (best.is_empty() or float(found["width_mm"]) < float(best["width_mm"])):
+				best = found
+	return best
+
+
+static func _opening_time(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var xs := DesignSession.default_for_class("heavy_lift_x8")
+	var doc := AirframeDocument.from_catalog_frame(xs.build(catalog).frame)
+	var bit := ReadyToCut.bit_diameter_mm(doc)
+	var same := true
+	var at := ""
+	for k in doc.plates.size():
+		var plate: Dictionary = doc.plates[k]
+		for contour in ReadyToCut.contours(plate):
+			var fast := ReadyToCut.narrowest_gap(contour["points"], ReadyToCut.orientation(plate), bit)
+			var slow := _brute_gap(contour["points"], ReadyToCut.orientation(plate), bit)
+			if fast.is_empty() != slow.is_empty() or (not fast.is_empty() and absf(float(fast["width_mm"]) - float(slow["width_mm"])) > 1e-9):
+				same = false
+				at = "plate %d" % k
+	out.append(TestResult.new("the cutting-gap search finds the same narrowest gap as comparing every pair of walls, on every X8 plate", same, at))
+	# a thin slot 1 mm wide and 290 mm deep cut into a 400 mm square, turned 45 degrees (so every wall is a long diagonal), against a 2 mm bit
+	var raw := PackedVector2Array([Vector2(0, 0), Vector2(400, 0), Vector2(400, 400), Vector2(201, 400), Vector2(201, 110), Vector2(200, 110), Vector2(200, 400), Vector2(0, 400)])
+	var slot := PackedVector2Array()
+	for pt in raw:
+		slot.append(pt.rotated(PI / 4.0))
+	var found_width := -1.0
+	var agree := true
+	for orient in [1.0, -1.0]:
+		var fast2 := ReadyToCut.narrowest_gap(slot, orient, 2.0)
+		var slow2 := _brute_gap(slot, orient, 2.0)
+		if fast2.is_empty() != slow2.is_empty() or (not fast2.is_empty() and absf(float(fast2["width_mm"]) - float(slow2["width_mm"])) > 1e-9):
+			agree = false
+		if not slow2.is_empty():
+			found_width = float(slow2["width_mm"])
+	out.append(TestResult.new("a 1 mm slot turned 45 degrees is found at its own width by the grid and by brute force (%.3f mm)" % found_width, agree and absf(found_width - 1.0) < 1e-3, str(found_width)))
+	var t0 := Time.get_ticks_usec()
+	var rows := FrameTestReport.collect(xs, catalog, 2.0)
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	out.append(TestResult.new("the X8 tube frame's Tests list works out in under 250 ms (%.0f ms; it was 450)" % ms, ms < 250.0 and rows.size() > 20, "%.0f ms" % ms))
+	return out
