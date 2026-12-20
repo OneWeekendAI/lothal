@@ -792,11 +792,14 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 		meta_now["drawn"] = bool(inp["drawn"])
 		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
 			pass_value = PropHeight.pass_text(inp["prop_check"])
+		elif str(c["id"]) == "prop_clearance" and (bool(inp["moulded"]) or bool(inp["tube"])):
+			pass_value = "within the frame's declared prop size (no plates drawn to measure against)"
 		var made := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), problems, c["fix"], pass_value, str(c["limit"]), c, meta_now)
 		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
 			made["why"] = (str(made["why"]) + " " + Tpl.user_text(PropHeight.unknown_text(inp["prop_check"]))).strip_edges()
 			# A verdict that rests on the prop's height rests on estimates; a clear plan view does not.
-			if str(made["result"]) != PASS and str((inp["prop_check"] as Dictionary)["result"]) != "pass":
+			# (two props in one plane need no height estimate: the estimates cancel, so that strike is plain geometry)
+			if str(made["result"]) != PASS and float(((inp["prop_check"] as Dictionary).get("best", {}) as Dictionary).get("u_mm", 0.0)) > 0.0:
 				made["source"] = SourceTag.ESTIMATE
 				made["estimate"] = true
 		rows.append(made)
