@@ -90,7 +90,7 @@ const CHECKS := [
 		"why": "A screw with too little thread strips; one that is too long bottoms out and clamps nothing."},
 	{"id": "hole_edge", "group": GROUP_SHAPE, "title": "Holes keep their distance from the edge", "ids": ["hole_to_edge"],
 		"pass_value": "every hole is far enough in", "limit": "1.5 screw diameters", "fix": FIX_SHAPE, "margin": true,
-		"why": "A bolt hole closer to the edge than 1.5 times its screw tears out."},
+		"why": "A bolt hole closer to the edge than 1.5 times its screw tears out. 1.5 is the lowest of the metals' range, so the app flags there and no lower; it is a guideline, and the calculated tear-out is on the motor screw and arm bolt rows. " + JointStrength.EDGE_RULE_TEXT},
 	{"id": "cut_ready", "group": GROUP_SHAPE, "title": "Shape can be cut", "ids": ["cut_corner_tighter_than_bit", "cut_gap_narrower_than_bit"],
 		"pass_value": "corners and gaps fit the bit", "limit": "the cutting bit", "fix": FIX_SHAPE,
 		"why": "A round cutting bit cannot cut an inside corner sharper than its own radius, or a gap narrower than itself."},
@@ -204,12 +204,8 @@ const EXCLUDED_IDS := {
 const NOT_PREDICTED_ROWS := [
 	{"id": "np_twist_throttle", "title": "One-sided throttle twisting the body", "fix": FIX_NONE,
 		"reason": "No model of the body twisting under uneven motor torque yet."},
-	{"id": "np_motor_screws", "title": "Motor screws tearing out", "fix": FIX_NONE,
-		"reason": "No bearing strength is sourced for the plate, so no load is quoted."},
-	{"id": "np_arm_bolts_crush", "title": "Arm bolts crushing the hole", "fix": FIX_NONE,
-		"reason": "The frame data holds no arm-to-body bolt holes, and no bearing strength."},
-	{"id": "np_pull_through", "title": "Bolt pulling through the edge or snapping", "fix": FIX_NONE,
-		"reason": "Only the edge distance is checked; the load the bolt carries is not."},
+	{"id": "np_pull_through", "title": "Bolt head pulling through the plate", "fix": FIX_NONE,
+		"reason": "No source was found for the pull-through strength of a screw head in a plate this thin."},
 	{"id": "np_plate_cracks", "title": "Plate cracking at slots and corners", "fix": FIX_NONE,
 		"reason": "Slots and corners are taken out of the width, with no stress-concentration factor."},
 	{"id": "np_body_bend", "title": "Body bending and twisting", "fix": FIX_NONE,
@@ -487,6 +483,7 @@ static func collect(session: DesignSession, catalog: PartsCatalog, target: float
 	var arms_doc: AirframeDocument = inp["arms_doc"]
 	var arm_set: Dictionary = ArmStrength.arm_set(arms_doc, materials) if arms_doc != null and not bool(inp["moulded"]) else {}
 	rows.append_array(_strength_rows(inp, arm_set, target))
+	rows.append_array(_joint_rows(inp, arm_set, target))
 	var pool := _warning_pool(session, catalog, inp, arm_set, serious_only)
 	pool.append_array(extra_warnings)
 	rows.append_array(_vibration_and_checks(pool, inp))
@@ -545,6 +542,56 @@ static func _strength_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 	rows.append(_weakest_row(chosen, inp, target, ctx))
 	rows.append(_break_load_row(inp, arm_set, arms, ctx, state))
 	rows.append(_crash_row(inp, arm_set, target, state))
+	return rows
+
+
+## The two joint rows (item 6): the motor screws and the arm bolts, each the weakest check of the weakest joint over every push case (not your
+## own). "Not predicted" says why, and a check that could not be worked out is named in `why`, never dropped.
+static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> Array:
+	var specs := [["joint_motor_screws", "Motor screws and their holes", JointStrength.KIND_MOTOR], ["joint_arm_bolts", "Arm bolts and their holes", JointStrength.KIND_ARM]]
+	var rows: Array = []
+	var doc: AirframeDocument = inp["shape_doc"]
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
+	var ctx := PushCases.context_of_build(inp["build"])
+	var why_not := ""
+	if bool(inp["tube"]) or bool(inp["moulded"]) or doc == null:
+		why_not = TUBE_NOT_MODELLED if bool(inp["tube"]) else "This frame has no plates drawn, so its bolts are not modelled."
+	elif lack != "":
+		why_not = lack
+	elif not bool(ctx["known"]):
+		why_not = "Needs a complete build (motors, props, battery): its weight and thrust."
+	if why_not != "":
+		for s in specs:
+			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), why_not, FIX_HARDWARE))
+		return rows
+	var res := JointStrength.over_cases(doc, inp["materials"], ctx, push_arms(inp, arm_set), PushCases.remembered())
+	for s in specs:
+		var best := {}
+		var any := false
+		for j in res["joints"]:
+			if str(j["kind"]) != str(s[2]):
+				continue
+			any = true
+			if str(j["state"]) == "ok" and (best.is_empty() or float(j["times"]) < float(best["times"])):
+				best = j
+		if best.is_empty():
+			var reason := str(res["note"]) if str(s[2]) == JointStrength.KIND_ARM and not any else "No check could be worked out for these bolts."
+			if str(s[2]) == JointStrength.KIND_ARM and any:
+				reason = "No check could be worked out for these bolts."
+			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), _sentence(reason), FIX_HARDWARE))
+			continue
+		var w: Dictionary = best["worst"]
+		var upper := str(best["case"]) in [PushCases.LANDING, PushCases.ONE_ARM, PushCases.TWO_ARM]
+		var why := "%s, the weakest of %d check%s under \"%s\": %s. The screw class is assumed (%s)." % [str(w["label"]), (best["checks"] as Array).size(),
+			"" if (best["checks"] as Array).size() == 1 else "s", str(best["case_label"]).to_lower(), str(w["source"]), str(best["screw_class"])]
+		if not (best["missing"] as Array).is_empty():
+			var names: Array = []
+			for m in best["missing"]:
+				names.append("%s (%s)" % [str(m["label"]).to_lower(), str(m["reason"])])
+			why += " Not calculated: " + "; ".join(names) + "."
+		var value := "%s on the %s: %s times over" % [str(w["label"]), str(best["arm_name"]), PushCases.times_number(float(w["times"]))] if not is_inf(float(w["times"])) else "no load"
+		rows.append(_rated(_row(str(s[0]), GROUP_STRENGTH, str(s[1]), result_of_margin(float(w["times"]), target, upper), value,
+			"breaks at 1 times over", why, FIX_HARDWARE, str(w["tag"]), float(w["times"])), upper, false))
 	return rows
 
 

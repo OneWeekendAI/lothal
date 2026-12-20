@@ -1,0 +1,327 @@
+class_name TestJointStrength
+extends RefCounted
+## Frame work item 6: bolts and holes (JointStrength). One test per case, each against a number worked out by hand in the comment above it.
+## MUTATIONS (run by hand, each fails a named test below): crushing area d*t -> d; tear-out 2*e*t -> e*t; splitting using d instead of w - d;
+## shear factor 0.6 -> 1.0; torque in N.m not N.mm; V/n -> V; sum r^2 dropped; lever from the tip not the centre; coincidence tolerance
+## removed; arm bolts proposed over existing ones; e taken as the far edge; carbon strength borrowed without the estimate mark.
+
+
+static func _mats() -> FrameMaterials:
+	return ArmStrength.shared_materials()
+
+
+static func _near(a: float, b: float, rel := 0.001) -> bool:
+	return absf(a - b) <= rel * maxf(absf(b), 1.0e-9)
+
+
+## One arm along +x (0..60 mm, 20 wide, 2 thick) with one M3 hole at x = `hole_x`, in `material`.
+static func _plain(hole_x: float, material: String, t := 2.0) -> AirframeDocument:
+	var doc := AirframeDocument.new()
+	doc.material_id = material
+	var outline := PackedVector2Array([Vector2(0, -10), Vector2(60, -10), Vector2(60, 10), Vector2(0, 10)])
+	var hole := PolygonProps.tessellate_circle(Vector2(hole_x, 0), 1.6, PolygonProps.DEFAULT_CHORD_TOLERANCE_MM, true)
+	doc.plates.append(AirframeDocument.make_arm_plate(outline, [hole], t, 0.0, Vector2(0, 0), Vector2(60, 0)))
+	return doc
+
+
+static func _bolt(x: float, y := 0.0, thread := 3.0) -> Dictionary:
+	return {"centre": Vector2(x, y), "thread_d_mm": thread, "hole_d_mm": thread + 0.2, "plates": [0]}
+
+
+static func _id(checks: Array, id: String) -> Dictionary:
+	for c in checks:
+		if str(c["id"]) == id:
+			return c
+	return {}
+
+
+static func _joint(kind: String, bolts: Array, tip: Vector2) -> Dictionary:
+	var c := Vector2.ZERO
+	for b in bolts:
+		c += b["centre"]
+	return {"id": "x", "kind": kind, "plate_index": 0, "arm_name": "arm 1 of 1", "thread_d_mm": float((bolts[0] as Dictionary)["thread_d_mm"]), "bolts": bolts, "centre": c / float(bolts.size()), "axis": Vector2.RIGHT, "tip": tip, "root": Vector2.ZERO}
+
+
+static func _session_rows(frame_id := "") -> Array:
+	var cat := PartsCatalog.load_default()
+	var s := DesignSession.default_for_class("five_inch")
+	if frame_id != "":
+		s.set_part("frame", frame_id)
+	return FrameTestReport.collect(s, cat)
+
+
+static func _row(rows: Array, id: String) -> Dictionary:
+	for r in rows:
+		if str(r["id"]) == id:
+			return r
+	return {}
+
+
+static func run() -> Array:
+	var out: Array = []
+	out.append_array(_screws())
+	out.append_array(_single_bolt())
+	out.append_array(_motor_pattern())
+	out.append_array(_arm_root())
+	out.append_array(_near_edge())
+	out.append_array(_missing_strength())
+	out.append_array(_missing_bolts())
+	out.append_array(_shape_change())
+	out.append_array(_limits())
+	out.append_array(_cases_and_report())
+	return out
+
+
+# Stress areas: the formula must land on the printed values (M3 5.03, M4 8.78, ISO 724 via Bossard / Engineering ToolBox) before M2 and M2.5 are trusted.
+static func _screws() -> Array:
+	var out: Array = []
+	out.append(TestResult.new("stress area M3 5.03 and M4 8.78 mm2 as printed; M2 2.07, M2.5 3.39", _near(JointStrength.stress_area_mm2(3.0), 5.03, 0.004) and _near(JointStrength.stress_area_mm2(4.0), 8.78, 0.004) \
+		and _near(JointStrength.stress_area_mm2(2.0), 2.07, 0.01) and _near(JointStrength.stress_area_mm2(2.5), 3.39, 0.01), str(JointStrength.stress_area_mm2(2.0))))
+	# M3 8.8: breaking 4020 N printed (tension, sourced); shear 0.6 x 4020 = 2412 N (estimate).
+	var te := JointStrength.tension_limit(3.0, "8.8")
+	var sh := JointStrength.shear_limit(3.0, "8.8")
+	out.append(TestResult.new("M3 8.8 tension 4020 N sourced, shear 2412 N estimate", float(te["n"]) == 4020.0 and te["tag"] == SourceTag.SOURCED and _near(float(sh["n"]), 2412.0) and sh["tag"] == SourceTag.ESTIMATE, str(sh)))
+	# M2 has no printed load: A_s x Rm = 2.073 x 800 = 1658 N, derived.
+	var m2 := JointStrength.tension_limit(2.0, "8.8")
+	out.append(TestResult.new("M2 8.8 tension is stress area x 800 MPa, derived, not borrowed", _near(float(m2["n"]), 1658.6, 0.01) and m2["tag"] == SourceTag.DERIVED, str(m2["n"])))
+	out.append(TestResult.new("the screw class is an input: 10.9 shear 0.5 x 5230 = 2615 N; an unknown class is not calculated", _near(float(JointStrength.shear_limit(3.0, "10.9")["n"]), 2615.0) and not is_finite(float(JointStrength.shear_limit(3.0, "99.9")["n"])), ""))
+	return out
+
+
+# One M3 bolt at x = 15 in 2 mm 7075, 30 N along +x. d t = 3 x 2 = 6 mm2, crushing 30/6 = 5 MPa. e = 15 (the root side is nearer than the 45 to the tip),
+# tear-out 30 / (2 x 15 x 2) = 0.5 MPa against the lowest sourced shear 317.2 -> 634.4 times. Material either side 8.5 + 8.5 = 17 mm, splitting 30 / (17 x 2)
+# = 0.88235 MPa against 570 -> 646.0 times. Bearing: the 7075 record nearest below e/D 5, w/D 6.67 is e/D 2.0 at 992.8 (ultimate; no offset record) -> 198.56 times.
+static func _single_bolt() -> Array:
+	var out: Array = []
+	var doc := _plain(15.0, "aluminium_7075")
+	var cs := JointStrength.plate_checks(doc, _mats(), 0, _bolt(15.0), Vector2(30, 0))
+	var cr := _id(cs, "crushing")
+	var to := _id(cs, "tear_out")
+	var sp := _id(cs, "splitting")
+	out.append(TestResult.new("single bolt: crushing 5 MPa against 992.8 MPa (the ultimate figure nearest below e/D 5), 198.6 times", _near(float(cr["force"]), 5.0, 0.002) and _near(float(cr["times"]), 198.56, 0.003), str(cr)))
+	out.append(TestResult.new("single bolt: tear-out 0.5 MPa against 317.2 MPa, 634.4 times", _near(float(to["force"]), 0.5, 0.01) and _near(float(to["times"]), 634.4, 0.015), str(to)))
+	out.append(TestResult.new("single bolt: splitting 0.882 MPa against 570 MPa, 646 times", _near(float(sp["force"]), 0.88235, 0.01) and _near(float(sp["times"]), 646.0, 0.015), str(sp)))
+	out.append(TestResult.new("every check carries its source and a tag from the vocabulary", cs.all(func(c): return str(c["source"]) != "" and SourceTag.VOCAB.has(str(c["tag"]))), ""))
+	# The screw: 30 N shear against 2412 N is 80.4 times; tension 30 N against 4020 N is 134 times.
+	var sc := JointStrength.screw_checks(_bolt(15.0), 30.0, 30.0, "8.8")
+	out.append(TestResult.new("single bolt: screw shear 80.4 times, tension 134 times, pull-through not calculated", _near(float(_id(sc, "screw_shear")["times"]), 80.4) and _near(float(_id(sc, "screw_tension")["times"]), 134.0) and str(_id(sc, "pull_through")["state"]) == "not_calculated", ""))
+	return out
+
+
+# Four M3 at (+-8, +-8) from the motor, 16 mm pattern. r = 11.314, sum r^2 = 4 x 128 = 512 mm2. Torque 0.5 N.m = 500 N.mm: tangential 500 x r / 512 = 11.048 N each,
+# as the vector (-+7.8125, +-7.8125). Side force 20 N: 5 N each across the arm (+y). Worst sign: (7.8125, 12.8125), length 15.0065. Lift 40 N: 10 N each.
+static func _motor_pattern() -> Array:
+	var out: Array = []
+	var bolts := [_bolt(142, 8), _bolt(158, 8), _bolt(142, -8), _bolt(158, -8)]
+	var j := _joint(JointStrength.KIND_MOTOR, bolts, Vector2(150, 0))
+	var l := JointStrength.bolt_loads(j, 40.0, 20.0, 0.5)
+	var worst := 0.0
+	for b in l["bolts"]:
+		worst = maxf(worst, (b["shear"] as Vector2).length())
+	out.append(TestResult.new("motor pattern: 15.0065 N on every screw from 20 N sideways plus 0.5 N.m", _near(worst, 15.0065, 0.001) and l["bolts"].all(func(b): return _near((b["shear"] as Vector2).length(), 15.0065, 0.001)), str(worst)))
+	out.append(TestResult.new("motor pattern: lift 40 N is 10 N in tension on each, and the overturning is named as not included", _near(float(l["bolts"][0]["axial_n"]), 10.0) and str(l["not_included"]).contains("overturning"), str(l["not_included"])))
+	var torque_only := JointStrength.bolt_loads(j, 0.0, 0.0, 0.5)
+	out.append(TestResult.new("motor pattern: torque alone is 11.048 N on each screw", _near((torque_only["bolts"][0]["shear"] as Vector2).length(), 11.048, 0.001), str(torque_only["bolts"][0])))
+	return out
+
+
+# Two bolts on the arm at x = 10 and 30 (centre 20), the tip at 150: lever 0.13 m, 40 N lift is M = 5.2 N.m. x = +-0.01 m, sum x^2 = 2e-4 m2: couple
+# 5.2 x 0.01 / 2e-4 = 260 N, plus 40/2 = 20: 280 N in tension on each. 30 N sideways: M = 3.9 N.m turning, r = 10 mm each, sum r^2 = 200 mm2: 3900 x 10/200 = 195 N
+# (the bolts lie on the arm's line, so it acts across the arm) + 15 N direct, also across: 210 N.
+static func _arm_root() -> Array:
+	var out: Array = []
+	var j := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0), _bolt(30, 0, 2.0)], Vector2(150, 0))
+	var up := JointStrength.bolt_loads(j, 40.0, 0.0, 0.0)
+	out.append(TestResult.new("two-bolt arm root: 40 N lift gives 280 N tension on each bolt (couple 260 + direct 20)", _near(float(up["bolts"][0]["axial_n"]), 280.0, 0.002), str(up["bolts"][0])))
+	var side := JointStrength.bolt_loads(j, 0.0, 30.0, 0.0)
+	out.append(TestResult.new("two-bolt arm root: 30 N sideways gives 210 N shear on each bolt (195 turning + 15 direct, both across the arm)", _near((side["bolts"][0]["shear"] as Vector2).length(), 210.0, 0.002), str(side["bolts"][0])))
+	var one := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0)], Vector2(150, 0))
+	var l1 := JointStrength.bolt_loads(one, 40.0, 30.0, 0.0)
+	out.append(TestResult.new("one arm bolt cannot carry a moment: named, only the direct force counted", _near(float(l1["bolts"][0]["axial_n"]), 40.0) and str(l1["not_included"]).contains("bending moment") and str(l1["not_included"]).contains("turning moment"), str(l1["not_included"])))
+	var across := _joint(JointStrength.KIND_ARM, [_bolt(20, 6, 2.0), _bolt(20, -6, 2.0)], Vector2(150, 0))
+	out.append(TestResult.new("two bolts side by side across the arm carry no bending couple (named, not a rounding-noise answer)", str(JointStrength.bolt_loads(across, 40.0, 0.0, 0.0)["not_included"]).contains("bending moment") and _near(float(JointStrength.bolt_loads(across, 40.0, 0.0, 0.0)["bolts"][0]["axial_n"]), 20.0), ""))
+	return out
+
+
+# The same bolt 2 mm from the end: e = 2 (the shorter way), tear-out 30 / (2 x 2 x 2) = 3.75 MPa against 317.2 -> 84.59 times, from 634 at e = 15. e/D = 0.67 is below
+# every tested bearing condition (1.5): crushing is not calculated and says so, not an extrapolation.
+static func _near_edge() -> Array:
+	var out: Array = []
+	var doc := _plain(2.0, "aluminium_7075")
+	var cs := JointStrength.plate_checks(doc, _mats(), 0, _bolt(2.0), Vector2(30, 0))
+	out.append(TestResult.new("hole near an edge: tear-out 3.75 MPa, 84.6 times", _near(float(_id(cs, "tear_out")["force"]), 3.75, 0.01) and _near(float(_id(cs, "tear_out")["times"]), 84.59, 0.015), str(_id(cs, "tear_out"))))
+	out.append(TestResult.new("hole near an edge: crushing is not calculated below the tested range", str(_id(cs, "crushing")["state"]) == "not_calculated" and str(_id(cs, "crushing")["reason"]).contains("below the tested range"), str(_id(cs, "crushing")["reason"])))
+	out.append(TestResult.new("a hole at 1.5 d is not red by itself: the edge row is Look at this, never Fail", _hole_edge_row_result() == FrameTestReport.LOOK, _hole_edge_row_result()))
+	var rule := JointStrength.edge_rule()
+	out.append(TestResult.new("the edge rule is reported with its numbers and sources", rule["flag_ratio"] == 1.5 and rule["carbon"] == 3.0 and rule["metals"] == [1.5, 2.0] and str(rule["text"]).contains("ntrs.nasa.gov") and str(rule["text"]).contains("PMC10975377"), ""))
+	return out
+
+
+static func _hole_edge_row_result() -> String:
+	var cat := PartsCatalog.load_default()
+	var s := DesignSession.default_for_class("five_inch")
+	var rows := FrameTestReport.collect(s, cat, 2.0, [HardwareMass.hole_to_edge_warning(2.0, 3.0)])
+	return str(_row(rows, "hole_edge").get("result", ""))
+
+
+# 3K twill has no bearing, shear or own-tolerance figure: bearing borrows the aerospace prepreg's and says so (estimate); tear-out stays not calculated and visible.
+static func _missing_strength() -> Array:
+	var out: Array = []
+	var doc := _plain(15.0, "carbon_3k_twill_0_90")
+	var cs := JointStrength.plate_checks(doc, _mats(), 0, _bolt(15.0), Vector2(30, 0))
+	var cr := _id(cs, "crushing")
+	out.append(TestResult.new("carbon: crushing uses another material's figure, marked as such and as an estimate", str(cr["state"]) == "ok" and cr["tag"] == SourceTag.ESTIMATE and str(cr["source"]).begins_with("from another material"), str(cr["source"])))
+	out.append(TestResult.new("carbon: tear-out has no shear strength and stays visible as not calculated", str(_id(cs, "tear_out")["state"]) == "not_calculated" and str(_id(cs, "tear_out")["reason"]).contains("shear strength"), ""))
+	var ad := _plain(15.0, "aluminium_6061")
+	var ac := JointStrength.plate_checks(ad, _mats(), 0, _bolt(15.0), Vector2(30, 0))
+	out.append(TestResult.new("6061: no bearing strength sourced, so crushing is not calculated, never borrowed from carbon", str(_id(ac, "crushing")["state"]) == "not_calculated", str(_id(ac, "crushing"))))
+	var joint := _joint(JointStrength.KIND_MOTOR, [_bolt(15.0)], Vector2(60, 0))
+	var ans := JointStrength._joint_answer(doc, _mats(), joint, JointStrength.bolt_loads(joint, 30.0, 0.0, 0.0), "8.8", "full", 30.0)
+	out.append(TestResult.new("the joint's answer is its weakest known check, and the missing ones stay listed", ans["state"] == "ok" and not (ans["missing"] as Array).is_empty() and float(ans["worst"]["times"]) == float(ans["times"]), str(ans["missing"].size())))
+	return out
+
+
+static func _missing_bolts() -> Array:
+	var out: Array = []
+	var cat := PartsCatalog.load_default()
+	var race := AirframeDocument.from_catalog_frame(cat.get_part("frame_5in_race"))
+	var f := JointStrength.find(race)
+	out.append(TestResult.new("a stock catalogue frame (5in race) has motor screws and no arm bolts: 'not calculated: no arm bolts drawn'", not bool(f["arm_bolts_drawn"]) and bool(f["motor_screws_drawn"]) and str(f["note"]) == JointStrength.NO_ARM_BOLTS, str(f["note"])))
+	var holes_before := 0
+	for p in race.plates:
+		holes_before += AirframeDocument.plate_holes(p).size()
+	var hardware_before := race.hardware.size()
+	var plan := JointStrength.propose_arm_bolts(race)
+	var holes_after := 0
+	for p in race.plates:
+		holes_after += AirframeDocument.plate_holes(p).size()
+	out.append(TestResult.new("proposals: two per arm (8), none applied by themselves: holes and hardware unchanged", plan.size() == 8 and holes_before == holes_after and hardware_before == race.hardware.size(), str(plan.size())))
+	var inside := true
+	for p in plan:
+		var plate: Dictionary = race.plates[int(p["plate_index"])]
+		inside = inside and Geometry2D.is_point_in_polygon(p["centre_mm"], AirframeDocument.plate_outline(plate))
+	out.append(TestResult.new("proposed bolts lie inside their arm", inside, ""))
+	var cl := {}
+	for id in ["sub250_35", "six_inch", "toothpick", "four_inch", "five_inch", "seven_lr"]:
+		var d := AirframeDocument.load_from("res://assets/models/classes/%s_frame.json" % id)
+		cl[id] = bool(JointStrength.find(d)["arm_bolts_drawn"])
+	out.append(TestResult.new("no shipped class drawing has an arm bolt (an arm hole and a plate hole that coincide)", not cl.values().has(true), str(cl)))
+	var five := JointStrength.find(AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json"))
+	out.append(TestResult.new("the shipped 5in: 4 motor screw joints, and the 16 root holes with no partner are said, not called bolts", five["joints"].size() == 4 and int(five["unpaired_near_root"]) == 16 and str(five["note"]).contains("no matching hole"), str(five["note"])))
+	var none := 0
+	for p in cat.list_category("frame"):
+		if bool(JointStrength.find(AirframeDocument.from_catalog_frame(p))["arm_bolts_drawn"]):
+			none += 1
+	out.append(TestResult.new("no catalogue preset draws arm bolts", none == 0, str(none)))
+	return out
+
+
+# A frame changed in the Shape tab: removing the bottom plate's holes unfinds the arm bolts; thickening the bottom plate to 4 mm moves its crushing stress.
+static func _shape_change() -> Array:
+	var out: Array = []
+	var doc := _with_bolts(AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json"))
+	var f := JointStrength.find(doc)
+	var armj := 0
+	for j in f["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			armj += 1
+	out.append(TestResult.new("a drawing with M3 holes in the arm and the bottom plate at the same place has 4 arm-bolt joints of 2 bolts, through arm and plate", armj == 4 and bool(f["arm_bolts_drawn"]) and f["joints"].any(func(j): return j["kind"] == "arm" and (j["bolts"][0]["plates"] as Array).size() == 2), str(armj)))
+	var base := AirframeDocument.load_from("res://assets/models/classes/five_inch_frame.json")
+	var edited := AirframeDocument.from_dictionary(doc.to_dictionary())
+	for i in edited.plates.size():
+		if str(edited.plates[i]["role"]) == AirframeDocument.ROLE_BOTTOM:
+			edited.plates[i]["holes"] = base.plates[i]["holes"].duplicate()
+	out.append(TestResult.new("Shape tab: take the bottom plate's bolt holes out and the arm bolts are no longer found", not bool(JointStrength.find(edited)["arm_bolts_drawn"]), ""))
+	# Dragging one partner 1 mm (more than the 0.2 mm clearance of a 3.2 mm hole for an M3) leaves one bolt on that arm.
+	var moved := AirframeDocument.from_dictionary(doc.to_dictionary())
+	var holes: Array = moved.plates[0]["holes"]
+	var h := AirframeDocument.points_of(holes[holes.size() - 1])
+	for q in h.size():
+		h[q] += Vector2(1.0, 0.0)
+	holes[holes.size() - 1] = AirframeDocument.flatten(h)
+	var count := 0
+	for j in JointStrength.find(moved)["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM and str(j["arm_name"]) == "arm 1 of 4":
+			count = (j["bolts"] as Array).size()
+	out.append(TestResult.new("Shape tab: a hole dragged 1 mm off its partner stops being a bolt (1 of 2 left on that arm)", count == 1, str(count)))
+	return out
+
+
+## The drawing with two M3 holes added to every arm near its root and the same two in the bottom plate (side by side across the arm, inside the plate).
+static func _with_bolts(doc: AirframeDocument) -> AirframeDocument:
+	var bottom := -1
+	for i in doc.plates.size():
+		if str(doc.plates[i]["role"]) == AirframeDocument.ROLE_BOTTOM:
+			bottom = i
+	for plate in doc.plates:
+		if str(plate["role"]) != AirframeDocument.ROLE_ARM:
+			continue
+		var hold := ArmClamp.hold(doc, plate)
+		var axis: Vector2 = ((hold["tip"] as Vector2) - (hold["root"] as Vector2)).normalized()
+		var perp := Vector2(-axis.y, axis.x)
+		for sgn in [-1.0, 1.0]:
+			var c: Vector2 = (hold["root"] as Vector2) + axis * 4.0 + perp * 6.0 * sgn
+			(plate["holes"] as Array).append(AirframeDocument.flatten(PolygonProps.tessellate_circle(c, 1.6, PolygonProps.DEFAULT_CHORD_TOLERANCE_MM, true)))
+			(doc.plates[bottom]["holes"] as Array).append(AirframeDocument.flatten(PolygonProps.tessellate_circle(c, 1.6, PolygonProps.DEFAULT_CHORD_TOLERANCE_MM, true)))
+	return doc
+
+
+# Zero load: every check is "no load" (infinite times), never a failure. Double the thickness: the bearing stress halves exactly (30 N / (3 x 4) = 2.5 MPa).
+static func _limits() -> Array:
+	var out: Array = []
+	var d2 := _plain(15.0, "aluminium_7075", 2.0)
+	var d4 := _plain(15.0, "aluminium_7075", 4.0)
+	var c2 := _id(JointStrength.plate_checks(d2, _mats(), 0, _bolt(15.0), Vector2(30, 0)), "crushing")
+	var c4 := _id(JointStrength.plate_checks(d4, _mats(), 0, _bolt(15.0), Vector2(30, 0)), "crushing")
+	out.append(TestResult.new("double the thickness halves the crushing stress (5 -> 2.5 MPa)", _near(float(c4["force"]), 2.5, 0.002) and _near(float(c2["force"]) / float(c4["force"]), 2.0, 0.002), str(c4["force"])))
+	var zero := JointStrength.plate_checks(d2, _mats(), 0, _bolt(15.0), Vector2.ZERO)
+	var sc := JointStrength.screw_checks(_bolt(15.0), 0.0, 0.0, "8.8")
+	out.append(TestResult.new("zero load: every plate and screw check is infinite times over, none fails", zero.all(func(c): return is_inf(float(c["times"]))) and is_inf(float(_id(sc, "screw_shear")["times"])), ""))
+	var thick := _plain(15.0, "aluminium_7075", 0.0)
+	out.append(TestResult.new("a plate with no thickness is not calculated, not a division by zero", str(JointStrength.plate_checks(thick, _mats(), 0, _bolt(15.0), Vector2(30, 0))[0]["state"]) == "not_calculated", ""))
+	return out
+
+
+static func _cases_and_report() -> Array:
+	var out: Array = []
+	var cat := PartsCatalog.load_default()
+	var s := DesignSession.default_for_class("five_inch")
+	var inp := FrameTestReport.inputs_of(s, cat)
+	var doc: AirframeDocument = _with_bolts(AirframeDocument.from_dictionary((inp["shape_doc"] as AirframeDocument).to_dictionary()))
+	var arm_set := ArmStrength.arm_set(inp["arms_doc"], inp["materials"])
+	var arms := FrameTestReport.push_arms(inp, arm_set)
+	var ctx := PushCases.context_of_build(inp["build"])
+	var res := JointStrength.over_cases(doc, inp["materials"], ctx, arms, PushCases.remembered())
+	out.append(TestResult.new("the 5in with bolts added: 4 motor joints and 4 arm-bolt joints, each with a weakest check", res["joints"].size() == 8 and res["joints"].all(func(j): return str(j["state"]) == "ok" and not (j["worst"] as Dictionary).is_empty()), str(res["joints"].size())))
+	# Flat landing: the arm's share of the drop becomes tension on the motor screws, force / 4.
+	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())
+	var f_arm := float(land["arms"][0]["force_n"])
+	var rows := JointStrength.for_case(doc, inp["materials"], JointStrength.find(doc), land, ctx)
+	var motor0: Dictionary = {}
+	for r in rows:
+		if str(r["kind"]) == "motor":
+			motor0 = r
+			break
+	var ten := _id(motor0["checks"], "screw_tension")
+	out.append(TestResult.new("flat landing: motor screw tension is the arm's push over 4 (%.1f N), against 4020 N" % (f_arm / 4.0), _near(float(ten["force"]), f_arm / 4.0, 0.002) and _near(float(ten["limit"]), 4020.0), str(ten)))
+	var full := JointStrength.for_case(doc, inp["materials"], JointStrength.find(doc), PushCases.evaluate(PushCases.FULL, ctx, arms, PushCases.remembered()), ctx)
+	var shear_n := 0.0
+	for r in full:
+		if str(r["kind"]) == "motor":
+			shear_n = float(_id(r["checks"], "screw_shear")["force"])
+	# Full throttle: 0.0993 N.m over 4 screws at r = 9.8 mm (the 3 mm screws at 19 mm pitch/sqrt2... measured off the drawing): T x 1000 / (4 r) = 2.53 N.
+	out.append(TestResult.new("full throttle: motor torque 0.0993 N.m becomes 2.53 N of shear on each screw", _near(shear_n, 2.532, 0.01), str(shear_n)))
+	var map := JointStrength.map_data(res)
+	out.append(TestResult.new("map data: position, kind, worst check, times and case for every joint; nothing grey", map.size() == 8 and map.all(func(m): return m.has("position_mm") and m.has("worst_check") and str(m["state"]) == "ok"), ""))
+	var own := DesignSession.default_for_class("five_inch")
+	_with_bolts(own.frame_document())
+	var rws := FrameTestReport.collect(own, cat)
+	var arm_row := _row(rws, "joint_arm_bolts")
+	var mot_row := _row(rws, "joint_motor_screws")
+	out.append(TestResult.new("the report has real rows for motor screws and arm bolts, and the old 'not predicted' ones are gone", not arm_row.is_empty() and not mot_row.is_empty() and mot_row["result"] != FrameTestReport.NOT_PREDICTED and _row(rws, "np_motor_screws").is_empty() and _row(rws, "np_arm_bolts_crush").is_empty(), str(arm_row.get("result", ""))))
+	out.append(TestResult.new("the arm bolt row names what is not calculated", str(arm_row.get("why", "")).contains("Not calculated") and str(arm_row.get("why", "")).contains("assumed"), str(arm_row.get("why", ""))))
+	var stock := _session_rows()
+	out.append(TestResult.new("the stock 5in: the arm bolt row is not predicted and says no arm bolts are drawn; the motor screw row is real", str(_row(stock, "joint_arm_bolts").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(stock, "joint_arm_bolts").get("reason", "")).contains("no arm bolts drawn") and str(_row(stock, "joint_motor_screws").get("result", "")) != FrameTestReport.NOT_PREDICTED, str(_row(stock, "joint_arm_bolts").get("reason", ""))))
+	var no_bolts := _session_rows("frame_5in_race")
+	out.append(TestResult.new("a catalogue frame: the arm bolt row is not predicted and says no arm bolts are drawn", str(_row(no_bolts, "joint_arm_bolts").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(no_bolts, "joint_arm_bolts").get("reason", "")).contains("no arm bolts drawn"), str(_row(no_bolts, "joint_arm_bolts").get("reason", ""))))
+	return out
