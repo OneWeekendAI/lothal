@@ -7,6 +7,7 @@ static func run() -> Array:
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_x8_arms(catalog))
+	out.append_array(_x8_tube_figures(catalog))
 	out.append_array(_lengths(catalog))
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
@@ -31,6 +32,41 @@ static func _x8_arms(catalog: PartsCatalog) -> Array:
 		not figures.is_empty() and int(figures["count"]) == 4 and roundi(float(figures["total_g"])) == 832, str(figures)))
 	out.append(TestResult.new("X8 Numbers: the largest contributor is not four flat plates (%s)" % text,
 		not text.contains("3377") and not text.contains("85%") and not text.contains("4 arms"), text))
+	ds.free()
+	return out
+
+
+## X8 (tube arms): the stack height was 15 mm on the Fit tab and 35 mm on the Hardware tab, and the Numbers tab gave the frame's
+## inertias from flat plates standing in for the tube arms. Flight numbers stay: the Fit gap IS what flies, so the Hardware tab
+## reads the same figure, and the inertia rows say they are not computed for tube arms.
+static func _x8_tube_figures(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	ds.size = Vector2(1280, 720)
+	var build := ds.session.build(catalog)
+	var flown_gap := FrameModel.default_plate_gap_m(build.frame) * 1000.0
+	var tweak: Dictionary = AssemblyTweaks.limits(build)[AssemblyTweaks.PLATE_GAP]
+	ds.open_part_sheet("frame", "hardware")
+	var hardware := (ds.part_sheet.tab("hardware") as FrameFiguresTab)
+	var standoffs := ""
+	for k in hardware.panels:
+		if hardware.panels[k] is FastenersDetails:
+			standoffs = (hardware.panels[k] as FastenersDetails).row_text("standoffs")
+	out.append(TestResult.new("X8: the Fit tab's stack height (%.0f mm) and the Hardware tab's standoffs say one length: '%s'" % [float(tweak["default"]), standoffs],
+		is_equal_approx(float(tweak["default"]), flown_gap) and standoffs.contains("× %.0f mm" % flown_gap), standoffs))
+	ds.open_part_sheet("frame", "numbers")
+	var panel := (ds.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	for key in ["roll_inertia", "pitch_inertia", "yaw_inertia", "agility", "cg"]:
+		var text := panel.row_text(key)
+		out.append(TestResult.new("X8 Numbers: %s is not read from flat-plate arms ('%s')" % [key, text], text.contains("not computed for tube arms"), text))
+	# A plate frame keeps its figures.
+	var five := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	five.size = Vector2(1280, 720)
+	five.open_part_sheet("frame", "numbers")
+	var five_panel := (five.part_sheet.tab("numbers") as FrameFiguresTab).panels["structure"] as StructureDetails
+	out.append(TestResult.new("5\" Numbers: the inertia rows are still figures", not five_panel.row_text("roll_inertia").contains("not computed")
+		and not five_panel.row_text("roll_inertia").begins_with("—"), five_panel.row_text("roll_inertia")))
+	five.free()
 	ds.free()
 	return out
 

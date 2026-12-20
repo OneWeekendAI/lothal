@@ -164,8 +164,8 @@ func row_text(key: String) -> String:
 			return "%+.0f%%  (%s)" % [delta, note]
 
 		"cg":
-			if _props == null:
-				return "—"
+			if _props == null or tube_arm_note != "":
+				return _not_for_tube_arms() if tube_arm_note != "" else "—"
 			# Reported as an OFFSET from the geometric origin, because zero is the answer a
 			# symmetric frame should give and a reader can check that at a glance. A raw coordinate
 			# triple would make "is this frame balanced" an arithmetic exercise.
@@ -177,15 +177,23 @@ func row_text(key: String) -> String:
 				offset, cg.x * 1000.0, cg.z * 1000.0]
 
 		"roll_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.roll_inertia_kg_m2() if _props != null else 0.0)
 
 		"pitch_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.pitch_inertia_kg_m2() if _props != null else 0.0)
 
 		"yaw_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.yaw_inertia_kg_m2() if _props != null else 0.0)
 
 		"agility":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			if _props == null:
 				return "—"
 			var roll := _props.roll_inertia_kg_m2()
@@ -221,6 +229,12 @@ func row_text(key: String) -> String:
 				best_mass / _props.total_mass_kg * 100.0]
 
 	return super(key)
+
+
+## The plan draws a tube frame's arms as flat plates (on the X8, 3377 g against the tubes' 832 g), so any figure integrated over them
+## (centre of gravity, the three inertias, their ratio) would describe arms the frame does not have.
+func _not_for_tube_arms() -> String:
+	return "— (not computed for tube arms: the plan draws them as flat plates)"
 
 
 ## A tube frame's largest part, from its arm record (`FittedFrame.tube_arm_figures`), never the flat arm plates the plan draws
