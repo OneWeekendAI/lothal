@@ -31,6 +31,9 @@ const UNCHECKED_HATCH := Color(0.62, 0.65, 0.71, 0.75)
 const NOT_PUSHED_FILL := Color(0.42, 0.46, 0.55)
 const PLATE_EDGE := Color(0.80, 0.83, 0.90, 0.85)
 const PIN_RADIUS := 9.0
+const PIN_FILL := Color(0.06, 0.07, 0.10)
+## The picked or hovered pin: an opaque blue, white digit on it.
+const PIN_ON_FILL := Color("2f6fd0")
 ## Every pin is drawn at this size (ring included), picked or not, so the room each needs is the same.
 const PIN_DRAWN := PIN_RADIUS + 2.0
 const MARGIN := 14.0
@@ -544,7 +547,7 @@ func _paint(item: Dictionary) -> void:
 			var p: Vector2 = item["at"]
 			var on: bool = item["on"]
 			draw_circle(p, PIN_DRAWN, Color(1, 1, 1, 0.95))
-			draw_circle(p, PIN_RADIUS, LothalTheme.ACCENT_FILL.lightened(0.15) if on else Color(0.06, 0.07, 0.10))
+			draw_circle(p, PIN_RADIUS, PIN_ON_FILL if on else PIN_FILL)
 			var label: String = item["label"]
 			var fs := 12 if label.length() < 2 else 10
 			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
