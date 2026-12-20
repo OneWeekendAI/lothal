@@ -452,6 +452,17 @@ static func _review_arms(catalog: PartsCatalog) -> Array:
 	moved.call("the stock frame", func(_d): pass, FrameTestReport.PASS)
 	moved.call("motor 4 pulled to 60 mm from the middle (arm shortened, 4 inch props)", func(d): d["motors"][3]["position_mm"] = [-30.0, 30.0], FrameTestReport.FAIL)
 	moved.call("motor 2 dragged to 20 mm from motor 1", func(d): d["motors"][1]["position_mm"] = [float(d["motors"][0]["position_mm"][0]) + 20.0, float(d["motors"][0]["position_mm"][1])], FrameTestReport.FAIL)
+	# the geometry itself, on a hand-made drawing: motors 100 mm apart, a square top plate 30 mm wide above them, 127 mm props
+	var hand := AirframeDocument.new()
+	hand.motors = [{"position_mm": [0.0, 0.0], "z_mm": 4.0}, {"position_mm": [100.0, 0.0], "z_mm": 4.0}]
+	var overlap := FrameTestReport.prop_geometry_warnings(hand, 127.0)
+	out.append(TestResult.new("props 127 mm across on motors 100 mm apart overlap by 27 mm", overlap.size() == 1 and str(overlap[0].id) == "prop_overlap" and absf(float(overlap[0].values["tip_gap_mm"]) + 27.0) < 1e-6, str(overlap.map(func(w): return w.id))))
+	out.append(TestResult.new("props 90 mm across on motors 100 mm apart clear each other", FrameTestReport.prop_geometry_warnings(hand, 90.0).is_empty(), ""))
+	hand.plates = [AirframeDocument.make_plate(PackedVector2Array([Vector2(40, -15), Vector2(70, -15), Vector2(70, 15), Vector2(40, 15)]), [], 2.0, 20.0, AirframeDocument.ROLE_TOP)]
+	var strike := FrameTestReport.prop_geometry_warnings(hand, 60.0)
+	out.append(TestResult.new("a 60 mm prop 40 mm from a plate drawn above it (radius 30) clears; a 90 mm one (radius 45) reaches 5 mm in", strike.is_empty() and FrameTestReport.prop_geometry_warnings(hand, 90.0).filter(func(w): return str(w.id) == "prop_clearance").size() == 1, ""))
+	hand.plates[0]["z_mm"] = 2.0
+	out.append(TestResult.new("a plate below the motor is under the prop, not in it", FrameTestReport.prop_geometry_warnings(hand, 90.0).filter(func(w): return str(w.id) == "prop_clearance").is_empty(), ""))
 	# the arm count and balance tell the truth
 	var three := _session(catalog)
 	var d3 := _doc(three)
