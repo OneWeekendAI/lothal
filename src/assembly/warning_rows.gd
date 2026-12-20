@@ -161,6 +161,7 @@ const TABLE := {
 	&"class_missing": [ARMS, "class missing, geometry kept"],
 	&"esc_channels_short": [ESC, "fewer ESC channels than motors"],
 	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
+	&"arms_uneven": [ARMS, "arms are not one length"],
 	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
 	&"motor_out_survives": [ARMS, "survives a motor out"],
 	&"motor_out_yaw_degraded": [ARMS, "a motor out: yaw degraded"],

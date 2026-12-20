@@ -88,25 +88,50 @@ static func screw_summary(document: AirframeDocument) -> String:
 	return ", ".join(parts)
 
 
-## The §5.3 checks for the frame's motor joint, measured off the frame: thread engagement, bottoming
-## out, and the hole-to-edge margin (measured from the real hole to the real outline). Most severe
-## first; empty for a frame with no screws or no measurable arm.
+## The §5.3 checks for the frame's motor joint, measured off EVERY arm: thread engagement, bottoming out, and the hole-to-edge
+## margin (the real hole to the real outline). Each arm plate is checked against its own stock and its own holes, and a check that
+## more than one arm raises is said once, for the worst arm, with the arm named in its sentence and in `values.part`, and the
+## other arms that raise it counted in `values.also`. Most severe first; empty for a frame with no screws or no measurable arm.
 static func joint_warnings(document: AirframeDocument) -> Array[BuildWarning]:
 	var empty: Array[BuildWarning] = []
 	var screws := items_of_kind(document, "screw")
-	var arm_t := arm_thickness_mm(document)
-	if screws.is_empty() or arm_t <= 0.0:
+	if screws.is_empty():
 		return empty
-	var worst := worst_edge_hole(document)
-	if worst.is_empty():
-		return empty
-	# Signed: NEGATIVE for a hole whose centre is off the plate, which must warn, not vanish.
-	var edge_distance := float(worst["distance_mm"])
 	var screw: Dictionary = screws[0]
-	return HardwareMass.joint_warnings(
-		float(screw.get("shank_len_mm", 0.0)),
-		float(screw.get("thread_d_mm", 0.0)),
-		arm_t, arm_t, edge_distance)
+	var arms := arm_plates(document)
+	# id -> {warning, badness, count, part}: the worst arm's warning of that id.
+	var worst: Dictionary = {}
+	for i in arms.size():
+		var plate: Dictionary = arms[i]
+		var thickness := AirframeDocument.plate_thickness_mm(plate)
+		var hole := _worst_hole_of(plate)
+		if thickness <= 0.0 or hole.is_empty():
+			continue
+		for w in HardwareMass.joint_warnings(float(screw.get("shank_len_mm", 0.0)), float(screw.get("thread_d_mm", 0.0)),
+				thickness, thickness, float(hole["distance_mm"])):
+			var key := str(w.id)
+			# Smaller is worse: engagement and edge distance fall as it gets worse, the screw overshoot rises.
+			var badness: float = float(w.values.get("engagement_mm", 0.0)) if key == "thread_engagement" else \
+				(-float(w.values.get("overshoot_mm", 0.0)) if key == "screw_bottoms_out" else float(w.values.get("edge_distance_mm", 0.0)))
+			if not worst.has(key):
+				worst[key] = {"warning": w, "badness": badness, "count": 1, "part": arm_name(document, plate)}
+			else:
+				var entry: Dictionary = worst[key]
+				entry["count"] = int(entry["count"]) + 1
+				if badness < float(entry["badness"]):
+					entry["warning"] = w
+					entry["badness"] = badness
+					entry["part"] = arm_name(document, plate)
+	var out: Array[BuildWarning] = []
+	for key in worst:
+		var entry: Dictionary = worst[key]
+		var w: BuildWarning = entry["warning"]
+		w.values["part"] = str(entry["part"])
+		w.values["also"] = int(entry["count"]) - 1
+		if arms.size() > 1:
+			w.message += " (worst on the %s%s)" % [entry["part"], "" if int(entry["count"]) == 1 else ", and %d more arm%s the same" % [int(entry["count"]) - 1, "" if int(entry["count"]) == 2 else "s"]]
+		out.append(w)
+	return BuildWarning.by_severity(out)
 
 
 static func arm_plates(document: AirframeDocument) -> Array:
@@ -119,16 +144,34 @@ static func arm_plates(document: AirframeDocument) -> Array:
 	return out
 
 
-## The stock the arms are cut from — the plate a motor screw threads into.
+## What a plate is called in a sentence: "arm 2 of 4" for an arm, else its role ("top plate", "second side plate").
+static func arm_name(document: AirframeDocument, plate: Dictionary) -> String:
+	var role := str(plate.get("role", ""))
+	var same: Array = []
+	for p in document.plates:
+		if str(p.get("role", "")) == role:
+			same.append(p)
+	var n := 0
+	for i in same.size():
+		if is_same(same[i], plate):
+			n = i
+			break
+	if role == AirframeDocument.ROLE_ARM:
+		return "arm %d of %d" % [n + 1, same.size()]
+	return "%s plate%s" % [role, "" if same.size() < 2 else " %d" % (n + 1)]
+
+
+## The stock the arms are cut from, mm: the THICKEST arm's, because a motor screw that is long enough for a thin arm has the least
+## thread left in a thick one. Zero without an arm.
 static func arm_thickness_mm(document: AirframeDocument) -> float:
-	var plates := arm_plates(document)
-	if plates.is_empty():
-		return 0.0
-	return AirframeDocument.plate_thickness_mm(plates[0])
+	var thickest := 0.0
+	for plate in arm_plates(document):
+		thickest = maxf(thickest, AirframeDocument.plate_thickness_mm(plate))
+	return thickest
 
 
-## The thinnest bolt-hole margin on the first arm plate: hole centre to the plate's outline. The
-## worst one is the one that tears out. Zero when there is nothing to measure.
+## The thinnest bolt-hole margin on any arm plate: hole centre to the plate's outline. The worst one is the one that tears out.
+## Zero when there is nothing to measure.
 static func motor_hole_edge_distance_mm(document: AirframeDocument) -> float:
 	var hole := worst_edge_hole(document)
 	return float(hole.get("distance_mm", 0.0))
@@ -143,14 +186,8 @@ static func signed_edge_distance_mm(outline: PackedVector2Array, point: Vector2)
 	return distance if Geometry2D.is_point_in_polygon(point, outline) else -distance
 
 
-## `{centre_mm: Vector2, distance_mm}` of the first arm's hole nearest its plate edge, or `{}`.
-## `distance_mm` is signed (`signed_edge_distance_mm`).
-## The centre is what the Screws & standoffs page marks on its drawing.
-static func worst_edge_hole(document: AirframeDocument) -> Dictionary:
-	var plates := arm_plates(document)
-	if plates.is_empty():
-		return {}
-	var plate: Dictionary = plates[0]
+## `{centre_mm, distance_mm}` of one plate's hole nearest its edge (signed), or `{}`.
+static func _worst_hole_of(plate: Dictionary) -> Dictionary:
 	var outline := AirframeDocument.plate_outline(plate)
 	var holes := AirframeDocument.plate_holes(plate)
 	if outline.size() < 3 or holes.is_empty():
@@ -166,6 +203,35 @@ static func worst_edge_hole(document: AirframeDocument) -> Dictionary:
 	if worst == INF:
 		return {}
 	return {"centre_mm": at, "distance_mm": worst}
+
+
+## `{centre_mm, distance_mm, plate_index, part}` of the hole nearest its plate edge on ANY ARM, or `{}`. `distance_mm` is signed
+## (`signed_edge_distance_mm`); `part` names the arm ("arm 2 of 4"). The centre is what the Screws & standoffs page marks.
+static func worst_edge_hole(document: AirframeDocument) -> Dictionary:
+	return _worst_over(document, true)
+
+
+## The same over EVERY plate with a hole (arms, centre plates, side plates): what "every hole is inside its plate" is judged on.
+static func worst_hole_any(document: AirframeDocument) -> Dictionary:
+	return _worst_over(document, false)
+
+
+static func _worst_over(document: AirframeDocument, arms_only: bool) -> Dictionary:
+	if document == null:
+		return {}
+	var best := {}
+	for index in document.plates.size():
+		var plate: Dictionary = document.plates[index]
+		if arms_only and str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
+			continue
+		var hole := _worst_hole_of(plate)
+		if hole.is_empty():
+			continue
+		if best.is_empty() or float(hole["distance_mm"]) < float(best["distance_mm"]):
+			best = hole
+			best["plate_index"] = index
+			best["part"] = arm_name(document, plate)
+	return best
 
 
 # ---------------------------------------------------------------------------
