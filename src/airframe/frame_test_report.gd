@@ -40,6 +40,7 @@ const ICONS := {PASS: "✓", LOOK: "!", FAIL: "✕", NOT_PREDICTED: "–"}
 const DEFAULT_TARGET := 2.0
 const MIN_TARGET := 1.0
 const MAX_TARGET := 50.0
+const TARGET_NOTE := "The target is used by the strength rows only (the pushes, the weakest place and the crash speed). Every other row is judged by its own limit."
 const TARGET_LABEL := "Your target margin (your own number, not a standard)"
 
 const RULES := [
@@ -58,11 +59,15 @@ const GROUP_OTHER := "Other warnings"
 const GROUP_MISSING := "Not predicted yet"
 const GROUPS := [GROUP_STRENGTH, GROUP_VIBRATION, GROUP_SHAPE, GROUP_FIT, GROUP_OTHER, GROUP_MISSING]
 
+const TUBE_NOT_MODELLED := "A tube-armed frame: the motor joint, its screws, the slots and the plates are not modelled."
 const FIX_ARMS := {"category": "frame", "tab": "arms", "label": "Arms tab"}
 const FIX_SHAPE := {"category": "frame", "tab": "shape", "label": "Shape tab"}
 const FIX_HARDWARE := {"category": "frame", "tab": "hardware", "label": "Hardware tab"}
 const FIX_LAYOUT := {"category": "frame", "tab": "layout", "label": "Layout tab"}
 const FIX_PROP := {"category": "propeller", "tab": "sheet", "label": "Propeller sheet"}
+const FIX_FIT := {"category": "frame", "tab": "fit", "label": "Fit tab"}
+## A row whose subject is shown on no tab has no button.
+const FIX_NONE := {}
 const FIX_CAMERA := {"category": "camera", "tab": "uptilt", "label": "Camera sheet"}
 const FIX_BATTERY := {"category": "battery", "tab": "sheet", "label": "Battery sheet"}
 
@@ -77,8 +82,8 @@ const CHECKS := [
 			"implausible_frame_mass", "implausible_arm"],
 		"pass_value": "complete", "limit": "plates, arms, motors", "fix": FIX_SHAPE,
 		"why": "The checks below need a drawing with plates, arms with a centreline inside their plate, and motors."},
-	{"id": "balance", "group": GROUP_SHAPE, "title": "Centre of gravity and inertia", "ids": ["frame_cg_off_axis", "frame_is_directional"],
-		"pass_value": "centred and even", "limit": "within 0.5 mm, 1.15 : 1", "fix": FIX_SHAPE,
+	{"id": "balance", "group": GROUP_SHAPE, "title": "Centre of gravity and inertia", "ids": ["frame_cg_off_axis", "frame_is_directional", "arms_uneven"],
+		"pass_value": "centred and even", "limit": "within 0.5 mm, 1.15 : 1, arms of one length", "fix": FIX_SHAPE,
 		"why": "A frame whose weight sits off the middle, or that is much longer than wide, flies differently on each axis."},
 	{"id": "screws_long_enough", "group": GROUP_SHAPE, "title": "Screws are long enough", "ids": ["thread_engagement", "screw_bottoms_out"],
 		"pass_value": "thread holds, none bottoms out", "limit": "one screw diameter of thread", "fix": FIX_HARDWARE,
@@ -92,87 +97,146 @@ const CHECKS := [
 	{"id": "arm_vs_class", "group": GROUP_STRENGTH, "title": "Arm is not weaker than its size class", "ids": ["arm_weaker_than_class"],
 		"pass_value": "as strong as its class", "limit": "the weakest catalogue frame", "fix": FIX_ARMS,
 		"why": "A ranking against the catalogue's frames of the same size, not a prediction of a crash."},
-	{"id": "tube_strength", "group": GROUP_STRENGTH, "title": "Tube arm holds under its safety factor",
+	{"id": "tube_strength", "group": GROUP_STRENGTH, "title": "Tube arm holds with room to spare",
 		"ids": ["tube_arm_strength", "tube_arm_overstress"], "info": ["tube_arm_strength"], "pass_value": "holds", "limit": "safety factor", "fix": FIX_ARMS,
 		"why": "The tube arm's own stress check, from its section and joints."},
 	{"id": "arm_count", "group": GROUP_SHAPE, "title": "Arm count", "ids": ["arm_count_odd"],
-		"pass_value": "even arm count", "limit": "an even count", "fix": FIX_SHAPE,
+		"pass_value": "even arm count", "limit": "an even count", "fix": FIX_LAYOUT,
 		"why": "An odd arm count spins in yaw."},
 	{"id": "motor_out", "group": GROUP_SHAPE, "title": "Flying with one motor lost",
 		"ids": ["motor_out_cannot_hold", "motor_out_survives", "motor_out_yaw_degraded"], "info": ["motor_out_survives"],
-		"pass_value": "not worked out", "limit": "holds on the rest", "fix": FIX_SHAPE,
+		"pass_value": "not worked out", "limit": "holds on the rest", "fix": FIX_NONE,
 		"why": "Whether the frame can hold and yaw on the motors that remain. A quad cannot: that describes it, it is not a mistake."},
-	{"id": "vib_motor", "group": GROUP_VIBRATION, "title": "First arm bend against motor and prop speeds",
+	{"id": "vib_motor", "group": GROUP_VIBRATION, "title": "Arm shake speed against motor and prop speeds",
 		"ids": ["frame_mode_in_motor_band", "frame_resonance_range", "frame_mode_not_computed"], "reads": ["frame_resonance"], "mode": true,
 		"pass_value": "outside the speeds the motors drive", "limit": "hover to full throttle", "fix": FIX_ARMS,
 		"why": "If the first bend of the arms sits inside the speeds the motors and props drive, the arms ring and the gyro gets noisy."},
-	{"id": "vib_hover", "group": GROUP_VIBRATION, "title": "First arm bend against hover speed", "ids": ["hover_on_resonance"], "mode": true,
+	{"id": "vib_hover", "group": GROUP_VIBRATION, "title": "Arm shake speed against hover speed", "ids": ["hover_on_resonance"], "mode": true,
 		"pass_value": "clear of hover", "limit": "15% of the hover speed", "fix": FIX_ARMS,
 		"why": "Hover is where the aircraft spends its life: a harmonic parked on the arm's ring shakes the gyro the whole flight."},
-	{"id": "vib_filter", "group": GROUP_VIBRATION, "title": "First arm bend against the gyro filters", "ids": ["frame_mode_below_filter"], "mode": true,
-		"pass_value": "above the filters' cutoffs", "limit": "filter cutoff", "fix": FIX_ARMS,
+	{"id": "vib_filter", "group": GROUP_VIBRATION, "title": "Arm shake speed against the gyro filters", "ids": ["frame_mode_below_filter"], "mode": true,
+		"pass_value": "above the filters' cutoffs", "limit": "the filters' cutoff speed", "fix": FIX_ARMS,
 		"why": "A low-pass filter lets everything below its cutoff through, so it cannot remove ringing at or under it."},
 	{"id": "straps_pad", "group": GROUP_FIT, "title": "Battery straps and pad",
 		"ids": ["no_strap_slots", "strap_slot_narrow", "strap_slot_off_pack", "pad_too_soft", "pad_passes_frame_mode"],
 		"pass_value": "slots under the pack", "limit": "strap slots under the pack", "fix": FIX_HARDWARE,
 		"why": "The battery is held by straps through slots in the plate; a soft pad must not pass the frame's own ring."},
-	{"id": "prop_clearance", "group": GROUP_FIT, "title": "Clearances between props", "ids": ["prop_clearance", "prop_overlap", "tight_prop_clearance"],
-		"pass_value": "props clear the frame and each other", "limit": "no strike", "fix": FIX_PROP,
-		"why": "Props that are too big strike the frame or each other; a part close to a prop disc is a risk."},
+	{"id": "prop_clearance", "group": GROUP_FIT, "title": "Clearances between props", "ids": ["prop_strikes_frame", "prop_clearance", "prop_overlap", "prop_passes_close", "tight_prop_clearance"],
+		"pass_value": "props clear the frame and each other", "limit": PropHeight.NO_TOUCH, "fix": FIX_NONE,
+		"why": "A prop strikes a plate or standoff only where it overlaps it in plan AND in height, so both are compared (the prop's height from the motor's and prop's own sizes); props that are too big also strike each other."},
 	{"id": "camera_view", "group": GROUP_FIT, "title": "Props in the camera view",
 		"ids": ["camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage"], "pass_value": "clear view",
-		"limit": "no prop or plate in view", "fix": FIX_CAMERA,
+		"limit": "no prop or plate in view", "fix": FIX_FIT,
 		"why": "A prop, arm or plate in the picture's field of view, or a camera wider than its side plates."},
 	{"id": "antenna_prop", "group": GROUP_FIT, "title": "Antenna and parts in the prop path", "ids": ["component_in_prop_disc", "pack_in_prop_disc"],
-		"pass_value": "nothing reaches a prop disc", "limit": "no part in a prop disc", "fix": FIX_LAYOUT,
+		"pass_value": "nothing reaches a prop disc", "limit": "no part in a prop disc", "fix": FIX_FIT,
 		"why": "A part reaching into a propeller disc is struck by the prop."},
 	{"id": "carbon_contact", "group": GROUP_FIT, "title": "Board touching carbon", "ids": ["carbon_contact"],
-		"pass_value": "boards are kept off carbon", "limit": "standoffs, grommets or tape", "fix": FIX_HARDWARE,
+		"pass_value": "boards are kept off carbon", "limit": "standoffs, grommets or tape", "fix": FIX_NONE,
 		"why": "Carbon conducts: bare electronics resting on it can short."},
+	{"id": "mounts_match", "group": GROUP_FIT, "title": "Motor and board mounts match the frame", "ids": ["motor_mount", "stack_mount", "fc_stack_mount"],
+		"pass_value": "bolt patterns match", "limit": "the frame's drilled pattern", "fix": FIX_NONE,
+		"why": "The motor, the speed controller and the flight controller each bolt on in a pattern; the frame must be drilled the same."},
 	{"id": "parts_fit_plate", "group": GROUP_FIT, "title": "Parts fit their plates",
 		"ids": ["component_larger_than_plate", "components_overlap", "pack_wider_than_plate", "mount_attachment", "mount_pattern",
 			"mount_overhang", "mount_pattern_unknown", "electronics_lump"],
-		"pass_value": "every part has its place", "limit": "inside the plate, on its mount", "fix": FIX_LAYOUT,
+		"pass_value": "every part has its place", "limit": "inside the plate, on its mount", "fix": FIX_FIT,
 		"why": "A part larger than its plate, two parts overlapping, or a mount pattern that does not match."},
 ]
 
+## Where a limit comes from, said on every row: worked out by the app, from a published source, a rule of thumb, or yours.
+const BASIS_CALCULATED := "calculated"
+const BASIS_SOURCED := "sourced"
+const BASIS_THUMB := "rule of thumb"
+const BASIS_YOURS := "yours"
+
+## What each check needs and how it judges. `needs`: parts that must be fitted or the row is "not predicted: fit a ...".
+## `basis`: where its limit comes from. `fail`: warning ids that mean it cannot fly or collide (always Fail); every other warning is
+## Fail only when it is IMPOSSIBLE and the limit is not a rule of thumb. `tag`: the source tag, matching the Hardware tab.
+## `tube_np`: not modelled on a tube-armed frame (the Hardware tab says the same).
+const META := {
+	"layout_control": {"basis": BASIS_CALCULATED, "fail": ["layout_not_controllable"]},
+	"drawing_sane": {"basis": BASIS_CALCULATED},
+	"balance": {"basis": BASIS_THUMB},
+	"screws_long_enough": {"basis": BASIS_THUMB, "tag": SourceTag.ESTIMATE, "tube_np": true},
+	"hole_edge": {"basis": BASIS_THUMB, "tag": SourceTag.ESTIMATE, "tube_np": true},
+	"cut_ready": {"basis": BASIS_CALCULATED, "tube_np": true},
+	"arm_vs_class": {"basis": BASIS_SOURCED},
+	"tube_strength": {"basis": BASIS_CALCULATED, "tag": SourceTag.ESTIMATE},
+	"arm_count": {"basis": BASIS_CALCULATED},
+	"motor_out": {"basis": BASIS_CALCULATED},
+	"vib_motor": {"basis": BASIS_CALCULATED, "needs": ["motor", "propeller", "battery"]},
+	"vib_hover": {"basis": BASIS_THUMB, "needs": ["motor", "propeller", "battery"]},
+	"vib_filter": {"basis": BASIS_CALCULATED, "needs": ["motor", "propeller", "battery"]},
+	"straps_pad": {"basis": BASIS_CALCULATED, "tag": SourceTag.ESTIMATE, "needs": ["battery"], "tube_np": true},
+	"prop_clearance": {"basis": BASIS_CALCULATED, "needs": ["propeller"], "fail": ["prop_strikes_frame", "prop_overlap"]},
+	"camera_view": {"basis": BASIS_CALCULATED, "needs": ["propeller"]},
+	"antenna_prop": {"basis": BASIS_CALCULATED, "needs": ["propeller", "battery"], "fail": ["component_in_prop_disc", "pack_in_prop_disc"]},
+	"carbon_contact": {"basis": BASIS_THUMB},
+	"parts_fit_plate": {"basis": BASIS_CALCULATED},
+	"mounts_match": {"basis": BASIS_SOURCED, "needs": ["motor"], "no_fail": true},
+}
+
+## Warning ids that are not about the frame, each with the reason. Together with `EXCLUDED_ITEMS` this is the ONLY way an id the app
+## can raise goes without a row: the coverage test fails on any other id with no row.
+const EXCLUDED_ITEMS := {
+	WarningRows.COURSE: "about the course flown, not the frame", WarningRows.CONDITIONS: "about the weather, not the frame",
+	WarningRows.RECEIVER: "about the receiver's link", WarningRows.TUNE: "about the flight tune", WarningRows.FAILSAFE: "about failsafe settings",
+	WarningRows.PORTS: "about the flight controller's ports", WarningRows.VTX: "about the video transmitter",
+	WarningRows.HARNESS: "about the wiring", WarningRows.RATES: "about stick rates", WarningRows.MOTOR_DIRECTION: "about motor spin direction",
+	WarningRows.PRINTED: "about printed parts, not the drawing", WarningRows.SHEET: "about the config sheet", WarningRows.BATTERY: "about the pack's own figures",
+}
+const EXCLUDED_IDS := {
+	"cannot_hover": "needs thrust and weight, not the frame", "climb_margin": "thrust against weight", "custom_motor": "about a custom motor",
+	"implausible_kv_for_stator": "about the motor's own figures", "implausible_test_voltage": "about the motor's own figures",
+	"implausible_thrust_coefficient": "about the motor's own figures", "implausible_thrust_density": "about the motor's own figures",
+	"current_limit": "about the power system", "prop_unloading": "about the prop at speed", "manoeuvre_headroom": "about throttle headroom",
+	"prop_extrapolation": "about the prop's data", "custom_propeller": "about a custom prop", "implausible_blade_count": "about the prop's own figures",
+	"implausible_prop_mass": "about the prop's own figures", "unreadable_blade": "about the prop's blade file",
+	"custom_esc": "about a custom ESC", "esc_burst_below_continuous": "about the ESC's own figures", "esc_whole_board_rating": "about the ESC's rating",
+	"esc_channels_short": "about the ESC's channel count", "fc_mass_budget": "about the flight controller's weight",
+	"custom_flight_controller": "about a custom flight controller", "absent_motor": "a missing part: each row says which part to fit",
+	"absent_propeller": "a missing part: each row says which part to fit", "absent_battery": "a missing part: each row says which part to fit",
+	"absent_esc": "a missing part: each row says which part to fit", "absent_flight_controller": "a missing part: each row says which part to fit",
+}
+
 ## The checks the app has no figure for yet, each with the plain reason. `kept_for_good` rows are never predicted by this app.
 const NOT_PREDICTED_ROWS := [
-	{"id": "np_twist_throttle", "title": "One-sided throttle twisting the body", "fix": FIX_ARMS,
+	{"id": "np_twist_throttle", "title": "One-sided throttle twisting the body", "fix": FIX_NONE,
 		"reason": "No model of the body twisting under uneven motor torque yet."},
-	{"id": "np_motor_screws", "title": "Motor screws tearing out", "fix": FIX_HARDWARE,
+	{"id": "np_motor_screws", "title": "Motor screws tearing out", "fix": FIX_NONE,
 		"reason": "No bearing strength is sourced for the plate, so no load is quoted."},
-	{"id": "np_arm_bolts_crush", "title": "Arm bolts crushing the hole", "fix": FIX_HARDWARE,
+	{"id": "np_arm_bolts_crush", "title": "Arm bolts crushing the hole", "fix": FIX_NONE,
 		"reason": "The frame data holds no arm-to-body bolt holes, and no bearing strength."},
-	{"id": "np_pull_through", "title": "Bolt pulling through the edge or snapping", "fix": FIX_HARDWARE,
+	{"id": "np_pull_through", "title": "Bolt pulling through the edge or snapping", "fix": FIX_NONE,
 		"reason": "Only the edge distance is checked; the load the bolt carries is not."},
-	{"id": "np_plate_cracks", "title": "Plate cracking at slots and corners", "fix": FIX_SHAPE,
+	{"id": "np_plate_cracks", "title": "Plate cracking at slots and corners", "fix": FIX_NONE,
 		"reason": "Slots and corners are taken out of the width, with no stress-concentration factor."},
-	{"id": "np_body_bend", "title": "Body bending and twisting", "fix": FIX_SHAPE,
+	{"id": "np_body_bend", "title": "Body bending and twisting", "fix": FIX_NONE,
 		"reason": "Only the arms are modelled as beams; the centre body is not."},
-	{"id": "np_standoffs", "title": "Standoffs bending or stripping", "fix": FIX_HARDWARE,
+	{"id": "np_standoffs", "title": "Standoffs bending or stripping", "fix": FIX_NONE,
 		"reason": "How an impact loads the standoffs depends on the clamp geometry, which is not modelled."},
-	{"id": "np_camera_cage", "title": "Camera cage folding", "fix": FIX_CAMERA,
+	{"id": "np_camera_cage", "title": "Camera cage folding", "fix": FIX_NONE,
 		"reason": "The cage's width is checked; its strength is not."},
-	{"id": "np_battery_strap", "title": "Battery breaking its strap", "fix": FIX_HARDWARE,
+	{"id": "np_battery_strap", "title": "Battery breaking its strap", "fix": FIX_NONE,
 		"reason": "The slots are checked; the strap's strength under a crash load is not."},
-	{"id": "np_nose_hit", "title": "Nose hit", "fix": FIX_SHAPE, "reason": "Only an arm hit and a flat landing are worked out."},
-	{"id": "np_side_hit", "title": "Side hit", "fix": FIX_SHAPE, "reason": "Only a sideways push on an arm is worked out."},
-	{"id": "np_prop_hit", "title": "Prop hit", "fix": FIX_PROP, "reason": "No model of a prop striking an object."},
-	{"id": "np_body_vibration", "title": "Body and plate vibration", "fix": FIX_ARMS,
+	{"id": "np_nose_hit", "title": "Nose hit", "fix": FIX_NONE, "reason": "Only an arm hit and a flat landing are worked out."},
+	{"id": "np_side_hit", "title": "Side hit", "fix": FIX_NONE, "reason": "Only a sideways push on an arm is worked out."},
+	{"id": "np_prop_hit", "title": "Prop hit", "fix": FIX_NONE, "reason": "No model of a prop striking an object."},
+	{"id": "np_body_vibration", "title": "Body and plate vibration", "fix": FIX_NONE,
 		"reason": "Only the arms' first bend is worked out, not the plates'."},
-	{"id": "np_arm_twist_split", "title": "Arm splitting in twist", "fix": FIX_ARMS, "kept_for_good": true,
+	{"id": "np_arm_twist_split", "title": "Arm splitting in twist", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "Needs the motor's height above the arm and a sourced shear strength; this app does not predict it."},
-	{"id": "np_delamination", "title": "Carbon layers peeling apart", "fix": FIX_SHAPE, "kept_for_good": true,
+	{"id": "np_delamination", "title": "Carbon layers peeling apart", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "Needs the layup and a test of the real laminate; this app does not predict it."},
-	{"id": "np_screws_loosen", "title": "Screws loosening", "fix": FIX_HARDWARE, "kept_for_good": true,
+	{"id": "np_screws_loosen", "title": "Screws loosening", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "Depends on vibration over many flights and thread locker; this app does not predict it."},
-	{"id": "np_crack_growth", "title": "Small cracks growing", "fix": FIX_SHAPE, "kept_for_good": true,
+	{"id": "np_crack_growth", "title": "Small cracks growing", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "Needs fatigue data for the laminate; this app does not predict it."},
 ]
 
 ## The warning ids that are about the frame beyond the ones its checks list: fit warnings of the frame with its parts.
-const EXTRA_FRAME_IDS := ["prop_clearance", "prop_overlap", "camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage",
+const EXTRA_FRAME_IDS := ["prop_clearance", "prop_overlap", "prop_strikes_frame", "prop_passes_close", "camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage",
 	"carbon_contact", "tight_prop_clearance", "arm_weaker_than_class", "tube_arm_strength", "tube_arm_overstress"]
 ## The Lab-list rows whose warnings are the frame's.
 const FRAME_ITEMS := [WarningRows.FRAME, WarningRows.ARMS, WarningRows.HARDWARE, WarningRows.LAYOUT, WarningRows.STRAPS]
@@ -180,6 +244,8 @@ const FRAME_ITEMS := [WarningRows.FRAME, WarningRows.ARMS, WarningRows.HARDWARE,
 ## The checks that need the plates and arms of a drawing: a moulded frame answers them "not predicted".
 const MOULDED_NO_DRAWING := ["drawing_sane", "balance", "screws_long_enough", "hole_edge", "cut_ready", "arm_vs_class", "straps_pad"]
 
+## Arms that differ by more than this (mm), beyond how the frame was catalogued, are uneven.
+const UNEVEN_ARM_MM := 1.0
 const HOLE_INSIDE := {"id": "holes_inside", "group": GROUP_SHAPE, "title": "Holes lie inside the plate"}
 
 
@@ -197,6 +263,14 @@ static func frame_warning_ids() -> Array:
 	return out
 
 
+## Every warning id the app can raise at all.
+static func all_warning_ids() -> Array:
+	var out: Array = []
+	for id in WarningRows.TABLE:
+		out.append(str(id))
+	return out
+
+
 ## The ids some row of `CHECKS` reads.
 static func covered_ids() -> Array:
 	var out: Array = []
@@ -206,12 +280,21 @@ static func covered_ids() -> Array:
 	return out
 
 
-## The frame warning ids no check covers (empty when every one has a row). `ids` is a test seam for a planted id.
+## True when the id is on the exclusion lists (`EXCLUDED_ITEMS`, `EXCLUDED_IDS`), each with a reason.
+static func is_excluded(id: String) -> bool:
+	if EXCLUDED_IDS.has(id):
+		return true
+	var row: Variant = WarningRows.TABLE.get(StringName(id))
+	return row != null and EXCLUDED_ITEMS.has((row as Array)[0])
+
+
+## The warning ids the app can raise that no check covers and no exclusion names (empty when every one has a row). `ids` is a test
+## seam for a planted id (one that is not in the table counts as about a frame).
 static func uncovered(ids: Array = []) -> Array:
 	var covered := covered_ids()
 	var out: Array = []
-	for id in (ids if not ids.is_empty() else frame_warning_ids()):
-		if not covered.has(str(id)):
+	for id in (ids if not ids.is_empty() else all_warning_ids()):
+		if not covered.has(str(id)) and not is_excluded(str(id)):
 			out.append(str(id))
 	return out
 
@@ -247,6 +330,8 @@ static func margin_text(row: Dictionary) -> String:
 	if not bool(row.get("has_margin", false)):
 		return "–"
 	var m := float(row["margin"])
+	if str(row.get("id", "")) == "hole_edge":
+		return "%s of needed" % PushCases.times_number(m)
 	return "no push" if is_inf(m) else "%s times" % PushCases.times_number(m)
 
 
@@ -286,10 +371,44 @@ static func inputs_of(session: DesignSession, catalog: PartsCatalog) -> Dictiona
 	var shape_doc: AirframeDocument = own if own != null and session.frame_editable() else (AirframeDocument.from_catalog_frame(frame) if not frame.is_empty() else null)
 	# The Arms tab reads the catalogue frame the aircraft flies until the design is edited (FrameFiguresTab.document).
 	var arms_doc: AirframeDocument = own if own != null and session.frame_editable() and drawn else (FittedFrame.arm_document(frame) if not frame.is_empty() else null)
-	return {"frame": frame, "specs": specs, "build": session.build(catalog), "arms_doc": arms_doc, "shape_doc": shape_doc,
+	var build := session.build(catalog)
+	return {"frame": frame, "specs": specs, "build": build, "arms_doc": arms_doc, "shape_doc": shape_doc,
+		"missing": missing_parts(session, build),
 		"materials": ArmStrength.shared_materials(), "drawn": drawn,
 		"moulded": str(specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) == AirframeDocument.CONSTRUCTION_MOULDED,
 		"tube": TubeBeam.applies(frame)}
+
+
+## The parts a prediction needs that are not fitted: some of "motor", "propeller", "battery", in that order.
+static func missing_parts(session: DesignSession, build: Build) -> Array:
+	var out: Array = []
+	for cat in ["motor", "propeller", "battery"]:
+		if str(session.selection.get(cat, "")) == "" or (build != null and build.absent.has(cat)):
+			out.append(cat)
+	return out
+
+
+## "Fit a motor and a battery: this needs them." for the parts of `needs` that are missing, "" when none is.
+static func needs_text(inp: Dictionary, needs: Array) -> String:
+	var named: Array = []
+	for cat in needs:
+		if (inp["missing"] as Array).has(cat):
+			named.append("a " + str(cat))
+	if named.is_empty():
+		return ""
+	return "Fit %s: this needs %s." % [" and ".join(named), "it" if named.size() == 1 else "them"]
+
+
+## How many arms the frame has: a drawn frame's arm plates, else the catalogue's published count.
+static func arm_count_of(inp: Dictionary) -> int:
+	var specs: Dictionary = inp["specs"]
+	if bool(inp["tube"]) or inp["shape_doc"] == null:
+		if specs.has("arm_count") or specs.has("arm_angles_deg"):
+			return MotorLayout.geometry_from_specs(specs).count
+	var drawn: AirframeDocument = inp["shape_doc"]
+	if drawn != null:
+		return FrameHardware.arm_plates(drawn).size()
+	return _arm_count(inp)
 
 
 static func _arm_count(inp: Dictionary) -> int:
@@ -327,7 +446,7 @@ static func _row(id: String, group: String, title: String, result: String, value
 	value = Tpl.user_text(value)
 	return {"id": id, "group": group, "title": title, "result": result, "value": value, "limit": limit,
 		"margin": margin if has else 0.0, "has_margin": has, "source": source, "estimate": source == SourceTag.ESTIMATE or source == SourceTag.NOT_SOURCED and result != NOT_PREDICTED,
-		"why": why, "fix": fix, "reason": ""}
+		"why": why, "fix": fix, "reason": "", "basis": BASIS_CALCULATED, "more": 0, "others": []}
 
 
 ## Marks a row as one a strength margin decides (`rerate` re-decides it for another target without working anything out again).
@@ -406,21 +525,22 @@ static func _strength_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 	var arms := push_arms(inp, arm_set)
 	var state := PushCases.remembered()
 	var chosen: Dictionary = {}
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
 	for id in PushCases.IDS:
 		if id == PushCases.OWN:
 			continue
 		var title: String = str(PushCases.LABELS[id])
 		var rid := "push_" + str(id)
 		var group := GROUP_STRENGTH
-		if not bool(ctx["known"]):
-			rows.append(_missing(rid, group, title, "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS))
+		if lack != "" or not bool(ctx["known"]):
+			rows.append(_missing(rid, group, title, lack if lack != "" else "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS))
 			continue
 		var answer := PushCases.evaluate(str(id), ctx, arms, state)
 		if str(id) == str(state["case"]):
 			chosen = answer
 		rows.append(_push_row(rid, group, title, answer, inp, target, state))
 	# The weakest place of the push you chose on the Arms tab.
-	if chosen.is_empty() and bool(ctx["known"]):
+	if chosen.is_empty() and bool(ctx["known"]) and lack == "":
 		chosen = PushCases.evaluate(str(state["case"]), ctx, arms, state)
 	rows.append(_weakest_row(chosen, inp, target, ctx))
 	rows.append(_break_load_row(inp, arm_set, arms, ctx, state))
@@ -451,7 +571,7 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	var why := str(rec.get("formula", ""))
 	if str(rec["id"]) in [PushCases.LANDING, PushCases.ONE_ARM]:
 		value += ", from %s cm" % _n(float(state["drop_cm"]))
-		why = "Worst case from the drop height you typed (%s cm); it does not fail the frame by itself. %s" % [_n(float(state["drop_cm"])), why]
+		why = "Worst case from %s (%s cm); it does not fail the frame by itself. %s" % [_drop_words(), _n(float(state["drop_cm"])), why]
 	if bool(res.get("large_move", false)):
 		why += " The arm bends past what the small-bend formula can tell, so this figure is rough."
 		tag = SourceTag.ESTIMATE
@@ -462,7 +582,8 @@ static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, _ct
 	var title := "Weakest place along an arm"
 	var rid := "weakest_place"
 	if answer.is_empty():
-		return _missing(rid, GROUP_STRENGTH, title, "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS)
+		var lack := needs_text(inp, ["motor", "propeller", "battery"])
+		return _missing(rid, GROUP_STRENGTH, title, lack if lack != "" else "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS)
 	var map := StrengthMap.of_answer(answer)
 	if not bool(map["known"]) or (map["points"] as Array).is_empty():
 		var why := _sentence(str(map.get("reason", ""))) if str(map.get("reason", "")) != "" else "No arm can be measured on this frame."
@@ -476,7 +597,7 @@ static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, _ct
 	var upper := bool(map.get("upper_limit", false))
 	var res: Dictionary = answer["arms"][int(p["arm"])]["result"]
 	var tag := _case_tag(rec, res, inp)
-	var value := "%s, %s mm from the grip" % [str(p["kind"]), _n(float(p["s_mm"]))]
+	var value := "%s, %s mm from where the arm is held" % [str(p["kind"]), _n(float(p["s_mm"]))]
 	var label := str(PushCases.LABELS.get(str(rec["id"]), ""))
 	return _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(times, target, upper), value, "under: %s" % label.to_lower(),
 		"The place that works hardest under the push you chose on the Arms tab (%s). The width of material left there is %s mm." % [label.to_lower(), _n(float(p["width_mm"]))],
@@ -504,8 +625,9 @@ static func _break_load_row(inp: Dictionary, arm_set: Dictionary, arms: Array, c
 		return _row(rid, GROUP_STRENGTH, title, LOOK if weaker else PASS, "%s N" % _n(float(rating["break_load_n"])),
 			"weakest of its size class" if weaker else str(rating.get("phrase", "")),
 			"A steady load at the motor that brings the arm's weakest section to the material's strength. A static load, not an impact.", FIX_ARMS, tag)
-	if not bool(ctx["known"]):
-		return _missing(rid, GROUP_STRENGTH, title, "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS)
+	if not bool(ctx["known"]) or needs_text(inp, ["motor", "propeller", "battery"]) != "":
+		var lack := needs_text(inp, ["motor", "propeller", "battery"])
+		return _missing(rid, GROUP_STRENGTH, title, lack if lack != "" else "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS)
 	var hover := PushCases.evaluate(PushCases.HOVER, ctx, arms, state)
 	var w: int = int(hover["worst"])
 	if w < 0 or not bool(hover["arms"][w]["result"].get("known", false)):
@@ -526,6 +648,9 @@ static func _crash_row(inp: Dictionary, arm_set: Dictionary, target: float, stat
 	var doc: AirframeDocument = inp["arms_doc"]
 	if doc == null or bool(inp["moulded"]):
 		return _missing(rid, GROUP_STRENGTH, title, "This frame has no arm of its own (a one-piece moulded frame).", FIX_ARMS)
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
+	if lack != "":
+		return _missing(rid, GROUP_STRENGTH, title, lack, FIX_ARMS)
 	var whole := build.mass_properties.total_mass_kg if build != null and build.mass_properties != null else 0.0
 	if whole <= 0.0:
 		return _missing(rid, GROUP_STRENGTH, title, "Needs a complete build (motors, props, battery): its weight.", FIX_ARMS)
@@ -540,9 +665,14 @@ static func _crash_row(inp: Dictionary, arm_set: Dictionary, target: float, stat
 	var margin := INF if v_drop <= 0.0 else v / v_drop
 	var tag := SourceTag.ESTIMATE
 	return _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(margin, target, true), "%s m/s (%s cm drop)" % [_n(v), _n(float(result["drop_whole_m"]) * 100.0)],
-		"your drop: %s cm (%s m/s)" % [_n(float(state["drop_cm"])), _n(v_drop)],
-		"A bracket from energy conservation with the whole aircraft on one arm, set against the drop height you typed. It says roughly when an arm breaks, not that a crash is survived.",
+		"%s: %s cm (%s m/s)" % ["your drop" if PushCases.chosen.has("drop_cm") else "the app's starting drop", _n(float(state["drop_cm"])), _n(v_drop)],
+		"A rough range worked out from the energy of the fall, with the whole aircraft landing on one arm, set against %s. It says roughly when an arm breaks, not that a crash is survived." % _drop_words(),
 		FIX_ARMS, tag, margin), true, false)
+
+
+## "the drop height you typed" only when one was typed; otherwise the app's own starting height.
+static func _drop_words() -> String:
+	return "the drop height you typed" if PushCases.chosen.has("drop_cm") else "the app's starting drop height"
 
 
 static func _sentence(text: String) -> String:
@@ -568,11 +698,12 @@ static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: D
 	var build: Build = inp["build"]
 	var shape_doc: AirframeDocument = inp["shape_doc"]
 	var arms_doc: AirframeDocument = inp["arms_doc"]
-	var lists: Array = []
+	var lists: Array = [geometry_warnings(inp)]
 	if shape_doc != null:
 		lists.append(FrameWarnings.of(shape_doc, AirframeProperties.compute(shape_doc, materials), {}))
 		lists.append(FrameHardware.joint_warnings(shape_doc))
-	if arms_doc != null and not bool(inp["moulded"]):
+	# A tube frame throws every one of these away (below), and working them out cost 200 ms on the X8's 600 mm arms.
+	if arms_doc != null and not bool(inp["moulded"]) and not bool(inp["tube"]):
 		var plate_only := [&"arm_has_no_centreline", &"arm_centreline_leaves_plate", &"frame_has_no_arms", &"arm_weaker_than_class"]
 		for w in FrameWarnings.of(arms_doc, AirframeProperties.compute(arms_doc, materials), arm_set):
 			if w.id in plate_only and not bool(inp["tube"]):
@@ -625,6 +756,7 @@ static func _pool_of(pool: Array, ids: Array) -> Array:
 static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 	var rows: Array = []
 	for c in CHECKS:
+		var meta: Dictionary = META.get(str(c["id"]), {})
 		# A check that does not apply to this kind of frame is not listed; one that needs a drawing a moulded frame has not says so.
 		if str(c["id"]) == "tube_strength" and not bool(inp["tube"]):
 			continue
@@ -633,9 +765,18 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 		if bool(inp["moulded"]) and MOULDED_NO_DRAWING.has(str(c["id"])):
 			rows.append(_missing(str(c["id"]), str(c["group"]), str(c["title"]), "A one-piece moulded frame has no plates or arms drawn, so there is nothing to measure.", c["fix"]))
 			continue
+		if bool(inp["tube"]) and bool(meta.get("tube_np", false)):
+			rows.append(_missing(str(c["id"]), str(c["group"]), str(c["title"]), TUBE_NOT_MODELLED, c["fix"]))
+			continue
+		var lack := needs_text(inp, meta.get("needs", []))
+		if lack != "":
+			rows.append(_missing(str(c["id"]), str(c["group"]), str(c["title"]), lack, c["fix"]))
+			continue
 		var found := _pool_of(pool, c["ids"])
 		if bool(c.get("mode", false)):
-			rows.append(_vibration_row(c, found, pool, inp))
+			var vr := _vibration_row(c, found, pool, inp)
+			vr["basis"] = str(meta.get("basis", BASIS_CALCULATED))
+			rows.append(vr)
 			continue
 		# A note that only says what the frame is (a tube's safety factor, a motor-out that survives) is a value, not a problem.
 		var problems: Array = []
@@ -645,31 +786,61 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 		var pass_value := str(c["pass_value"])
 		if problems.is_empty() and not notes.is_empty():
 			pass_value = (notes[0] as BuildWarning).short if (notes[0] as BuildWarning).short != "" else pass_value
-		found = problems
-		var row := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), found, c["fix"], pass_value, str(c["limit"]), bool(c.get("margin", false)))
-		row["why"] = Tpl.user_text(str(c["why"]) if found.is_empty() else str(c["why"]) + " " + str((found[0] as BuildWarning).message))
-		rows.append(row)
+		if str(c["id"]) == "arm_count" and problems.is_empty():
+			pass_value = "%d arms, an even count" % arm_count_of(inp)
+		var meta_now := meta.duplicate()
+		meta_now["drawn"] = bool(inp["drawn"])
+		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
+			pass_value = PropHeight.pass_text(inp["prop_check"])
+		elif str(c["id"]) == "prop_clearance" and (bool(inp["moulded"]) or bool(inp["tube"])):
+			pass_value = "within the frame's declared prop size (no plates drawn to measure against)"
+		var made := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), problems, c["fix"], pass_value, str(c["limit"]), c, meta_now)
+		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
+			made["why"] = (str(made["why"]) + " " + Tpl.user_text(PropHeight.unknown_text(inp["prop_check"]))).strip_edges()
+			# A verdict that rests on the prop's height rests on estimates; a clear plan view does not.
+			# (two props in one plane need no height estimate: the estimates cancel, so that strike is plain geometry)
+			if str(made["result"]) != PASS and float(((inp["prop_check"] as Dictionary).get("best", {}) as Dictionary).get("u_mm", 0.0)) > 0.0:
+				made["source"] = SourceTag.ESTIMATE
+				made["estimate"] = true
+		rows.append(made)
 	return rows
 
 
-## The row of a check from the warnings it reads: PASS with none, else the worst one decides (cannot work = FAIL, otherwise LOOK).
-static func _from_warning(id: String, group: String, title: String, found: Array, fix: Dictionary, pass_value: String, limit: String, with_margin: bool = false) -> Dictionary:
+## The row of a check from the warnings it reads: PASS with none, else the WORST one decides and supplies the value, the reason and the
+## tag together; the others are counted and listed (`more`, `others`). Cannot work or collide = FAIL; a rule of thumb is never red.
+static func _from_warning(id: String, group: String, title: String, found: Array, fix: Dictionary, pass_value: String, limit: String, c: Dictionary = {}, meta: Dictionary = {}) -> Dictionary:
+	var basis: String = str(meta.get("basis", BASIS_CALCULATED))
+	var tag: String = str(meta.get("tag", SourceTag.DERIVED))
 	if found.is_empty():
-		return _row(id, group, title, PASS, pass_value, limit, "", fix, SourceTag.DERIVED)
-	var worst: BuildWarning = found[0]
-	for w in found:
-		if (w as BuildWarning).severity < worst.severity:
-			worst = w
-	var result := FAIL if worst.severity == BuildWarning.Severity.IMPOSSIBLE else LOOK
+		var ok := _row(id, group, title, PASS, pass_value, limit, str(c.get("why", "")), fix, tag)
+		ok["basis"] = basis
+		return ok
+	var ordered: Array = found.duplicate()
+	ordered.sort_custom(func(a, b): return (a as BuildWarning).severity < (b as BuildWarning).severity)
+	var worst: BuildWarning = ordered[0]
+	var fails: Array = meta.get("fail", [])
+	var result := LOOK
+	if fails.has(str(worst.id)) or (worst.severity == BuildWarning.Severity.IMPOSSIBLE and basis != BASIS_THUMB and not bool(meta.get("no_fail", false))):
+		result = FAIL
+	# A rule of thumb is red only where plain geometry says it cannot work (a screw too short to reach the thread at all) AND the screw
+	# is the user's own: a screw the app assumed is never the reason for a red row.
+	if str(worst.id) == "thread_engagement" and float(worst.values.get("engagement_mm", 1.0)) <= 0.0 and bool(meta.get("drawn", false)):
+		result = FAIL
 	var margin := NAN
 	var value := worst.short if worst.short != "" else worst.message
-	if with_margin and worst.values.has("edge_distance_mm") and float(worst.values.get("required_mm", 0.0)) > 0.0:
+	if worst.values.has("row_text"):
+		value = str(worst.values["row_text"])
+	if bool(c.get("margin", false)) and worst.values.has("edge_distance_mm") and float(worst.values.get("required_mm", 0.0)) > 0.0:
 		margin = float(worst.values["edge_distance_mm"]) / float(worst.values["required_mm"])
-		if margin < 1.0:
-			result = FAIL
 		value = "%s mm from the edge" % _n(float(worst.values["edge_distance_mm"]))
 		limit = "needs %s mm" % _n(float(worst.values["required_mm"]))
-	var row := _row(id, group, title, result, value, limit, worst.message, fix, SourceTag.DERIVED, margin)
+	var row := _row(id, group, title, result, value, limit, str(c.get("why", "")) + " " + worst.message, fix, tag, margin)
+	row["basis"] = basis
+	row["more"] = ordered.size() - 1
+	var others: Array = []
+	for i in range(1, ordered.size()):
+		others.append(Tpl.user_text(str((ordered[i] as BuildWarning).message)))
+	row["others"] = others
 	if str(worst.id) in ["frame_mode_not_computed", "frame_resonance_range"]:
 		row["result"] = NOT_PREDICTED
 		row["reason"] = worst.message
@@ -711,15 +882,70 @@ static func _hole_rows(inp: Dictionary, _pool: Array) -> Array:
 	var h: Dictionary = HOLE_INSIDE
 	var title := str(h["title"])
 	var why := "A hole whose centre lies outside the plate has no material behind it, so the screw it is for holds nothing."
+	if bool(inp["tube"]):
+		return [_missing(str(h["id"]), GROUP_SHAPE, title, TUBE_NOT_MODELLED, FIX_SHAPE)]
 	if doc == null:
 		return [_missing(str(h["id"]), GROUP_SHAPE, title, "This frame has no drawing to measure.", FIX_SHAPE)]
-	var worst := {}
-	for w in [FrameHardware.worst_edge_hole(doc), FrameHardware.worst_mount_hole(doc)]:
-		if not w.is_empty() and (worst.is_empty() or float(w["distance_mm"]) < float(worst["distance_mm"])):
-			worst = w
+	var worst := FrameHardware.worst_hole_any(doc)
+	var mount := FrameHardware.worst_mount_hole(doc)
+	if not mount.is_empty():
+		mount["part"] = FrameHardware.arm_name(doc, doc.plates[int(mount["plate_index"])])
+		if worst.is_empty() or float(mount["distance_mm"]) < float(worst["distance_mm"]):
+			worst = mount
 	if worst.is_empty():
 		return [_missing(str(h["id"]), GROUP_SHAPE, title, "No bolt holes are drawn, so there is nothing to measure.", FIX_SHAPE)]
 	var d := float(worst["distance_mm"])
 	if d < 0.0:
-		return [_row(str(h["id"]), GROUP_SHAPE, title, FAIL, "a hole centre is %s mm outside" % _n(-d), "inside the outline", why, FIX_SHAPE)]
-	return [_row(str(h["id"]), GROUP_SHAPE, title, PASS, "every hole centre is inside", "inside the outline", why, FIX_SHAPE)]
+		return [_row(str(h["id"]), GROUP_SHAPE, title, FAIL, "a hole centre is %s mm outside the %s" % [_n(-d), worst["part"]], "inside the outline", why, FIX_SHAPE)]
+	return [_row(str(h["id"]), GROUP_SHAPE, title, PASS, "every hole centre is inside its plate (closest: %s mm in, on the %s)" % [_n(d), worst["part"]], "inside the outline", why, FIX_SHAPE)]
+
+
+# ---- geometry the drawing gives (the motors where they really are) -----------
+
+## What the drawing's own geometry says that no catalogue figure can: an odd arm count, arms that are no longer one length, props that
+## hit each other or a plate drawn above the motors. Read from the real motor positions and the fitted prop's diameter.
+static func geometry_warnings(inp: Dictionary) -> Array:
+	var out: Array = []
+	var doc: AirframeDocument = inp["shape_doc"]
+	if doc == null or bool(inp["moulded"]) or bool(inp["tube"]):
+		return out
+	var n := arm_count_of(inp)
+	if n % 2 == 1:
+		out.append(BuildWarning.limiting(&"arm_count_odd", "The drawing has %d arms, an odd number: an odd count cannot balance its yaw torque, so it spins." % n, {"arm_count": n}))
+	var uneven := _uneven_arms(doc, inp)
+	if not uneven.is_empty():
+		out.append(BuildWarning.limiting(&"arms_uneven", "The motors sit %.0f to %.0f mm from the middle of the motors, so the arms are not one length. The sim flies an even frame; an uneven one pulls to one side." % [uneven["min"], uneven["max"]], uneven))
+	var build: Build = inp["build"]
+	if build != null and not (inp["missing"] as Array).has("propeller"):
+		var inches := float((build.propeller.get("specs", {}) as Dictionary).get("diameter_inches", 0.0))
+		if inches > 0.0:
+			inp["prop_check"] = PropHeight.check(doc, build)
+			out.append_array(PropHeight.warnings(doc, build, true))
+	return out
+
+
+## Arms of different lengths: `{min, max, spread}` mm (motor to the motors' middle), or {} when they are as even as the frame was
+## catalogued (a deadcat is uneven by design) or the drawing was not edited.
+static func _uneven_arms(doc: AirframeDocument, inp: Dictionary) -> Dictionary:
+	if not bool(inp["drawn"]) or doc.motors.size() < 2:
+		return {}
+	var now := _arm_spread(doc)
+	var base_doc: AirframeDocument = FittedFrame.arm_document(inp["frame"])
+	var was := _arm_spread(base_doc) if base_doc != null else {"spread": 0.0}
+	if float(now["spread"]) > float(was["spread"]) + UNEVEN_ARM_MM:
+		return now
+	return {}
+
+
+static func _arm_spread(doc: AirframeDocument) -> Dictionary:
+	var centre := Vector2.ZERO
+	for m in doc.motors:
+		centre += AirframeDocument.point_of(m["position_mm"])
+	centre /= maxf(1.0, float(doc.motors.size()))
+	var lo := INF
+	var hi := 0.0
+	for m in doc.motors:
+		var d := AirframeDocument.point_of(m["position_mm"]).distance_to(centre)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+	return {"min": lo if lo != INF else 0.0, "max": hi, "spread": hi - lo if lo != INF else 0.0}

@@ -104,6 +104,8 @@ const TABLE := {
 	# Propulsion
 	&"prop_clearance": [PROPELLERS, "{prop_clearance}"],
 	&"prop_overlap": [PROPELLERS, "props overlap each other"],
+	&"prop_strikes_frame": [PROPELLERS, "a prop strikes the frame"],
+	&"prop_passes_close": [PROPELLERS, "a prop passes close to a part"],
 	&"prop_unloading": [PROPELLERS, "{prop_unloading}"],
 	&"manoeuvre_headroom": [PROPELLERS, "{headroom}"],
 	&"prop_extrapolation": [PROPELLERS, "~ extrapolated past thrust table"],
@@ -161,6 +163,7 @@ const TABLE := {
 	&"class_missing": [ARMS, "class missing, geometry kept"],
 	&"esc_channels_short": [ESC, "fewer ESC channels than motors"],
 	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
+	&"arms_uneven": [ARMS, "arm lengths differ"],
 	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
 	&"motor_out_survives": [ARMS, "survives a motor out"],
 	&"motor_out_yaw_degraded": [ARMS, "a motor out: yaw degraded"],

@@ -121,6 +121,8 @@ static func warnings_for(build: Build) -> Array[BuildWarning]:
 		out.append_array(_bounds(build))
 	# FRAME-100 D2: the declared max prop is checked against the motor positions for EVERY frame, catalogue ones included.
 	out.append_array(_declared_clearance(build))
+	# A prop that strikes a part of the DRAWN frame (plan AND height, PropHeight): the same function the Frame Tests tab reads.
+	out.append_array(PropHeight.strikes_for(build))
 	out.append_array(_short_tube(build))
 	out.append_array(_electronics_lump(build))
 	return out

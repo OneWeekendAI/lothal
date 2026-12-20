@@ -8,6 +8,7 @@ extends VBoxContainer
 ## It computes only while it is shown. A change to the design while it is hidden only marks it stale; the list is worked out when it is next
 ## shown (`on_shown`), and again only if the design or the push choice moved since (`computes` counts the times, for the tests).
 
+const ARROW_W := 14
 const RESULT_W := 150
 const MARGIN_W := 84
 const TAG_W := 96
@@ -20,7 +21,12 @@ var sheet: PartSheet
 var computes := 0
 var target := FrameTestReport.DEFAULT_TARGET
 var summary_label: Label
-var target_input: SpinBox
+var target_input: LineEdit
+var target_note: Label
+var target_message: Label
+var banner: Label
+var banner_go: Button
+var _banner_box: HBoxContainer
 var rows: Array = []
 
 var _base: Array = []
@@ -40,6 +46,22 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	name = "FrameTestsTab"
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	target = ds.session.target_margin()
+	# Says so at the top when the Shape tab holds a drawing that is not the frame being judged (a layout, New or Open).
+	_banner_box = HBoxContainer.new()
+	_banner_box.name = "BannerBox"
+	_banner_box.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	banner = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.WARNING)
+	banner.name = "Banner"
+	banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	banner.custom_minimum_size = Vector2(80, 0)
+	banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_banner_box.add_child(banner)
+	banner_go = Tpl.link_button("Go to the Shape tab")
+	banner_go.name = "BannerGo"
+	banner_go.pressed.connect(func() -> void: if sheet != null: sheet.show_tab("shape"))
+	_banner_box.add_child(banner_go)
+	_banner_box.visible = false
+	add_child(_banner_box)
 	summary_label = Tpl.text("", LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
 	summary_label.name = "Summary"
 	add_child(summary_label)
@@ -49,20 +71,29 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	var label := Tpl.text(FrameTestReport.TARGET_LABEL, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	label.name = "TargetLabel"
 	line.add_child(label)
-	target_input = SpinBox.new()
+	target_input = LineEdit.new()
 	target_input.name = "Target"
-	target_input.min_value = FrameTestReport.MIN_TARGET
-	target_input.max_value = FrameTestReport.MAX_TARGET
-	target_input.step = TARGET_STEP
-	target_input.suffix = "times"
-	target_input.custom_minimum_size = Vector2(120, 0)
-	target_input.set_value_no_signal(target)
-	target_input.value_changed.connect(set_target)
+	target_input.custom_minimum_size = Vector2(70, 0)
+	target_input.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	target_input.text = _target_text(target)
+	# Like the Arms tab's fields, a typed number takes effect as it is typed.
+	target_input.text_changed.connect(type_target)
+	target_input.text_submitted.connect(type_target)
 	line.add_child(target_input)
+	line.add_child(Tpl.text("times", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED))
 	_rules_button = Tpl.link_button("How results are decided ▸")
 	_rules_button.name = "RulesButton"
 	_rules_button.pressed.connect(_toggle_rules)
 	line.add_child(_rules_button)
+	target_message = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.WARNING)
+	target_message.name = "TargetMessage"
+	target_message.visible = false
+	add_child(target_message)
+	target_note = Tpl.text(FrameTestReport.TARGET_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	target_note.name = "TargetNote"
+	target_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	target_note.custom_minimum_size = Vector2(80, 0)
+	add_child(target_note)
 	_rules = DocSection.new("", "", 760, false)
 	_rules.name = "Rules"
 	for text in FrameTestReport.RULES:
@@ -97,6 +128,7 @@ func is_showing() -> bool:
 ## The sheet calls this each time the tab is brought to the front.
 func on_shown() -> void:
 	refresh()
+	update_banner()
 
 
 func _on_design_changed() -> void:
@@ -105,9 +137,9 @@ func _on_design_changed() -> void:
 		refresh()
 
 
-## The design and the push choice the list was last worked out for.
+## The push choice the list was last worked out for. A design change is not in it: that sets `_stale` (the session's `changed`).
 func _design_key() -> String:
-	return "%d %s" % [ds.session.revision, var_to_str(PushCases.remembered())]
+	return var_to_str(PushCases.remembered())
 
 
 ## Works the list out again if it is stale (the design or the push choice moved), and only while shown.
@@ -119,12 +151,13 @@ func refresh() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	target = ds.session.target_margin()
-	target_input.set_value_no_signal(target)
+	target_input.text = _target_text(target)
 	_base = FrameTestReport.collect(ds.session, ds._catalog, target)
 	computes += 1
 	_key = key
 	_stale = false
 	_show_rows()
+	update_banner()
 	last_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -132,11 +165,34 @@ func refresh() -> void:
 var last_ms := 0.0
 
 
-## The user's own target margin, typed or set: re-decides the strength rows (nothing else is worked out again) and is saved with the project.
-func set_target(value: float) -> void:
+## The target as the field shows it: "2", "3.5".
+static func _target_text(value: float) -> String:
+	return ("%.2f" % value).rstrip("0").rstrip(".")
+
+
+## The user's own target margin as typed: "3,5" is 3.5; text that is not a number, or is outside the range, gets a short message and
+## the nearest usable target. It takes effect as it is typed.
+func type_target(text: String) -> void:
+	var t := text.strip_edges().replace(",", ".")
+	if t == "" or not t.is_valid_float():
+		target_message.text = "Type a number from %s to %s; using %s for now." % [_target_text(FrameTestReport.MIN_TARGET), _target_text(FrameTestReport.MAX_TARGET), _target_text(target)]
+		target_message.visible = true
+		return
+	var v := float(t)
+	if v < FrameTestReport.MIN_TARGET or v > FrameTestReport.MAX_TARGET or not is_finite(v):
+		target_message.text = "A target must be from %s to %s times; using %s." % [_target_text(FrameTestReport.MIN_TARGET), _target_text(FrameTestReport.MAX_TARGET), _target_text(FrameTestReport.normalise_target(v))]
+		target_message.visible = true
+	else:
+		target_message.visible = false
+	set_target(v, false)
+
+
+## Sets the target (a number): re-decides the strength rows (nothing else is worked out again) and is saved with the project.
+func set_target(value: float, rewrite_field := true) -> void:
 	target = FrameTestReport.normalise_target(value)
-	if not is_equal_approx(target_input.value, target):
-		target_input.set_value_no_signal(target)
+	if rewrite_field:
+		target_input.text = _target_text(target)
+		target_message.visible = false
 	ds.session.set_target_margin(target)
 	_key = _design_key()
 	if _base.is_empty():
@@ -144,6 +200,23 @@ func set_target(value: float) -> void:
 		refresh()
 		return
 	_show_rows()
+
+
+## Says so at the top when the Shape tab is showing a drawing other than the frame this tab judges.
+func update_banner() -> void:
+	var text := other_drawing_text()
+	banner.text = text
+	_banner_box.visible = text != ""
+
+
+func other_drawing_text() -> String:
+	if sheet == null:
+		return ""
+	var shape := sheet.tab("shape") as FrameShapeTab
+	if shape == null or shape.seam_live:
+		return ""
+	var frame: Dictionary = ds._catalog.get_part(str(ds.session.selection.get("frame", "")))
+	return "The Shape tab is showing a different drawing from the frame being flown. These results are for the frame being flown: %s." % str(frame.get("name", "the fitted frame"))
 
 
 func _show_rows() -> void:
@@ -187,6 +260,12 @@ static func _ink(result: String) -> Color:
 	return LothalTheme.TEXT_MUTED
 
 
+## Where a row's title starts: the arrow, the result word and the gaps between them. The opened text is indented by exactly this, so it
+## begins under the title and not under the result word.
+static func title_x() -> int:
+	return ARROW_W + LothalTheme.SPACE_3 + RESULT_W + LothalTheme.SPACE_3
+
+
 func _make_row(r: Dictionary) -> Control:
 	var id := str(r["id"])
 	var box := VBoxContainer.new()
@@ -216,6 +295,12 @@ func _make_row(r: Dictionary) -> Control:
 	line.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	panel.add_child(line)
 	var result := str(r["result"])
+	var arrow := Tpl.text("▸", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+	arrow.name = "Arrow"
+	arrow.custom_minimum_size = Vector2(ARROW_W, 0)
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	line.add_child(arrow)
 	var word := Tpl.text("%s  %s" % [FrameTestReport.ICONS[result], FrameTestReport.word_of(r)], LothalTheme.FONT_SIZE_BODY, _ink(result))
 	word.name = "Result"
 	word.custom_minimum_size = Vector2(RESULT_W, 0)
@@ -266,16 +351,26 @@ func _make_row(r: Dictionary) -> Control:
 	why.custom_minimum_size = Vector2(80, 0)
 	why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var indent := MarginContainer.new()
-	indent.add_theme_constant_override("margin_left", RESULT_W + LothalTheme.SPACE_3)
+	indent.add_theme_constant_override("margin_left", title_x())
 	indent.add_theme_constant_override("margin_bottom", LothalTheme.SPACE_2)
 	indent.add_theme_constant_override("margin_right", LothalTheme.SPACE_6)
 	indent.add_child(body)
 	body.add_child(why)
-	var go := Tpl.link_button("Go to the %s" % str((r["fix"] as Dictionary)["label"]).to_lower().replace("tab", "tab").replace("sheet", "sheet"))
-	go.name = "Go"
-	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	go.pressed.connect(func() -> void: go_to_fix(id))
-	body.add_child(go)
+	# The other warnings of a check that raised several, each in full, under the worst.
+	if int(r.get("more", 0)) > 0:
+		var more := Tpl.text("The other %d:\n%s" % [int(r["more"]), "\n".join((r["others"] as Array).map(func(t): return "•  " + str(t)))], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
+		more.name = "Others"
+		more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		more.custom_minimum_size = Vector2(80, 0)
+		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(more)
+	# A button only where the place it leads to shows this very subject.
+	if not (r["fix"] as Dictionary).is_empty():
+		var go := Tpl.link_button("Go to the %s" % str((r["fix"] as Dictionary)["label"]).to_lower())
+		go.name = "Go"
+		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		go.pressed.connect(func() -> void: go_to_fix(id))
+		body.add_child(go)
 	indent.name = "Open"
 	indent.visible = false
 	box.add_child(indent)
@@ -287,8 +382,10 @@ static func _detail_text(r: Dictionary) -> String:
 	if str(r["result"]) == FrameTestReport.NOT_PREDICTED:
 		return str(r["reason"])
 	var text := str(r["value"])
+	if int(r.get("more", 0)) > 0:
+		text += " (and %d more)" % int(r["more"])
 	if str(r["limit"]) != "" and str(r["limit"]) != "–":
-		text += "  ·  limit: " + str(r["limit"])
+		text += "  ·  limit: %s (%s)" % [str(r["limit"]), str(r.get("basis", FrameTestReport.BASIS_CALCULATED))]
 	return text
 
 
@@ -305,6 +402,9 @@ func _set_open(id: String, on: bool) -> void:
 	if node == null:
 		return
 	(node.get_node("Open") as Control).visible = on
+	var arrow := node.find_child("Arrow", true, false) as Label
+	if arrow != null:
+		arrow.text = "▾" if on else "▸"
 	(node.find_child("Head", true, false) as Button).set_pressed_no_signal(on)
 
 
@@ -328,6 +428,8 @@ func go_to_fix(id: String) -> bool:
 		if str(r["id"]) != id:
 			continue
 		var fix: Dictionary = r["fix"]
+		if fix.is_empty():
+			return false
 		if str(fix["category"]) == "frame" and sheet != null:
 			return sheet.show_tab(str(fix["tab"]))
 		return ds.open_part_sheet(str(fix["category"]), str(fix["tab"]))

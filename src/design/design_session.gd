@@ -205,6 +205,9 @@ func build(catalog: PartsCatalog) -> Build:
 		var edit := frame_edit(catalog)
 		if not edit.is_empty():
 			b.set_frame_edit(edit)
+		# The drawing the Frame Tests tab reads (`FrameTestReport.inputs_of`): the held one, else the one the catalogue frame generates.
+		var own := frame_document()
+		b.drawn_frame = own if own != null and frame_editable() else (AirframeDocument.from_catalog_frame(b.frame) if not b.frame.is_empty() else null)
 	if b != null:
 		var reweigh := false
 		# The project's own harness already flew in through `Project.to_build`; the session's table wins

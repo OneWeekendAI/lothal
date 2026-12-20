@@ -195,16 +195,25 @@ static func narrowest_gap(points: PackedVector2Array, orient: float, limit_mm: f
 	for i in n:
 		var a := points[i]
 		var b := points[(i + 1) % n]
-		var lo := Vector2i(floori((minf(a.x, b.x) - limit_mm) / cell),
-			floori((minf(a.y, b.y) - limit_mm) / cell))
-		var hi := Vector2i(floori((maxf(a.x, b.x) + limit_mm) / cell),
-			floori((maxf(a.y, b.y) + limit_mm) / cell))
-		for gx in range(lo.x, hi.x + 1):
-			for gy in range(lo.y, hi.y + 1):
-				var key := Vector2i(gx, gy)
-				if not grid.has(key):
-					grid[key] = []
-				(grid[key] as Array).append(i)
+		# A long diagonal edge's bounding box is mostly empty (a 600 mm arm's edge filled ~90 000 cells, and every cell's bucket was then
+		# compared pairwise: 50 ms for a 40-point arm). Cut the edge into pieces about one cell long and register each piece's own box,
+		# widened by the limit: the union still covers everything within `limit_mm` of the edge, so the same walls meet in a cell.
+		var pieces := maxi(1, ceili(a.distance_to(b) / (cell * 2.0)))
+		var seen_cells := {}
+		for k in pieces:
+			var p0 := a.lerp(b, float(k) / float(pieces))
+			var p1 := a.lerp(b, float(k + 1) / float(pieces))
+			var lo := Vector2i(floori((minf(p0.x, p1.x) - limit_mm) / cell), floori((minf(p0.y, p1.y) - limit_mm) / cell))
+			var hi := Vector2i(floori((maxf(p0.x, p1.x) + limit_mm) / cell), floori((maxf(p0.y, p1.y) + limit_mm) / cell))
+			for gx in range(lo.x, hi.x + 1):
+				for gy in range(lo.y, hi.y + 1):
+					var key := Vector2i(gx, gy)
+					if seen_cells.has(key):
+						continue
+					seen_cells[key] = true
+					if not grid.has(key):
+						grid[key] = []
+					(grid[key] as Array).append(i)
 	var best := {}
 	var seen: Dictionary = {}
 	for key in grid:

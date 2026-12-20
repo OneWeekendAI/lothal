@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool, not a test: photographs the frame sheet's Tests tab in the REAL app window (header, tabs, the lot).
-##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_frame_tests.gd -- <png> <five_inch|tiny_whoop|tube|bad> [WxH] [scroll px|end] [open row id]
+##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_frame_tests.gd -- <png> <five_inch|tiny_whoop|tube|bad|seven|heavy_lift_x8> [WxH] [scroll px|end] [open row id]
 ## `bad` is the 5 inch with one arm made thin and a pull typed, so a row fails. Needs a real window, never --headless.
 
 func _init() -> void:
@@ -13,7 +13,7 @@ func _init() -> void:
 	root.size = size
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	PushCases.forget()
-	var class_id := "five_inch" if kind in ["bad", "tube"] else kind
+	var class_id := "five_inch" if kind in ["bad", "tube", "nomotor", "wrongmotor", "moved", "several", "seven"] else kind
 	var shell := DesignApp.new()
 	root.add_child(shell)
 	for i in 4:
@@ -43,6 +43,28 @@ func _init() -> void:
 				break
 		PushCases.remember("case", PushCases.PULL)
 		PushCases.remember("pull_g", 40.0)
+	if kind == "nomotor":
+		ds.session.remove("motor")
+	if kind == "wrongmotor":
+		for m in ds._catalog.list_category("motor"):
+			if str(m.get("mount_pattern", "")) != "" and str(m.get("mount_pattern", "")) != str(ds._catalog.get_part(str(ds.session.selection["frame"]))["specs"].get("motor_mount", "")):
+				ds.session.set_part("motor", str(m["part_id"]))
+				break
+	if kind == "moved":
+		for p in ds._catalog.list_category("propeller"):
+			if absf(float(p.get("specs", {}).get("diameter_inches", 0.0)) - 4.0) < 0.01:
+				ds.session.set_part("propeller", str(p["part_id"]))
+				break
+		var d := ds.session.frame_document().to_dictionary()
+		d["motors"][1]["position_mm"] = [float(d["motors"][0]["position_mm"][0]) + 20.0, float(d["motors"][0]["position_mm"][1])]
+		print("adopt ", ds.session.adopt_frame_document(d))
+	if kind == "seven":
+		for p in ds._catalog.list_category("propeller"):
+			if absf(float(p.get("specs", {}).get("diameter_inches", 0.0)) - 7.0) < 0.01:
+				ds.session.set_part("propeller", str(p["part_id"]))
+				break
+	if kind == "several":
+		ds.session.set_part("battery", "battery_6s_4000_liion")
 	var t0 := Time.get_ticks_usec()
 	ds.open_part_sheet("frame", "tests")
 	var tab := ds.part_sheet.tab("tests") as FrameTestsTab
