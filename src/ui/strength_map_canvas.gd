@@ -7,8 +7,11 @@ extends Control
 ## (`StrengthMapShapes.build`). Nothing is worked out in `_draw` beyond turning stored numbers into colours.
 ##
 ## Never colour alone. A plate or part of an arm that is not checked is a flat grey with a hatch (the legend says "not checked yet")
-## and is never given a colour of the ramp; a place over the limit gets a pale outline as well as its own colour; the place that
-## breaks first has a numbered pin, and the pins are the rows of the list beside it.
+## and is never given a colour of the ramp; an area over the limit is one solid `OVER` fill with a thin outline round the whole area
+## (not round each slice); the place that breaks first has a numbered pin, and the pins are the rows of the list beside it.
+##
+## What is drawn is first worked out as a list of shapes (`plan()`: fills with their colour at every corner, hatch lines, outlines,
+## lead lines, pins), and `_draw` only paints that list. The list is the test seam: a suite reads it instead of pixels.
 ##
 ## The ramp runs from blue through teal and green to yellow and gets lighter at every step, so it reads in greyscale and for the
 ## common colour-blindnesses; every stop is at least 3:1 against the panel it sits on (the tests measure both).
@@ -21,12 +24,15 @@ const STOPS := [Color("3f7fd6"), Color("3bb3c4"), Color("a5d36a"), Color("ffe14d
 ## Over the limit: a colour no stop has, and always outlined.
 const OVER := Color("ff4fa8")
 const OVER_OUTLINE := Color(1.0, 1.0, 1.0, 0.95)
+const OVER_OUTLINE_W := 1.0
 const UNCHECKED_FILL := Color(0.30, 0.32, 0.37)
 const UNCHECKED_HATCH := Color(0.62, 0.65, 0.71, 0.75)
 ## An arm the case does not push (one arm hits first: the others): flat, no hatch, a lighter grey than "not checked yet".
 const NOT_PUSHED_FILL := Color(0.42, 0.46, 0.55)
 const PLATE_EDGE := Color(0.80, 0.83, 0.90, 0.85)
 const PIN_RADIUS := 9.0
+## Every pin is drawn at this size (ring included), picked or not, so the room each needs is the same.
+const PIN_DRAWN := PIN_RADIUS + 2.0
 const MARGIN := 14.0
 const PIN_HIT := 13.0
 
@@ -45,6 +51,9 @@ var _last_spot := {}
 ## sideways, with a line back to its place.
 var _pins := {}
 var _anchors := {}
+## A spot clicked on an arm (`{arm, s_mm}`) that is not one of the listed places: ringed on the drawing while its reading stays.
+var marked := {}
+var _base_plan: Array = []
 
 
 func _init() -> void:
@@ -93,6 +102,7 @@ func set_data(p_map: Dictionary, p_shapes: Dictionary, p_scale: String) -> void:
 	map = p_map
 	shapes = p_shapes
 	scale_mode = p_scale
+	marked = {}
 	_refresh_values()
 	_fit()
 	queue_redraw()
@@ -101,7 +111,15 @@ func set_data(p_map: Dictionary, p_shapes: Dictionary, p_scale: String) -> void:
 func use_scale(p_scale: String) -> void:
 	scale_mode = p_scale
 	_refresh_values()
+	_base_plan = []
 	queue_redraw()
+
+
+func set_marked(spot: Dictionary) -> void:
+	var m := {} if spot.is_empty() else {"arm": int(spot["arm"]), "s_mm": float(spot["s_mm"])}
+	if m != marked:
+		marked = m
+		queue_redraw()
 
 
 func set_picked(n: int) -> void:
@@ -132,6 +150,7 @@ func _refresh_values() -> void:
 func _fit() -> void:
 	_pins.clear()
 	_anchors.clear()
+	_base_plan = []
 	if shapes.is_empty():
 		return
 	var b: Rect2 = shapes["bounds"]
@@ -210,7 +229,7 @@ func _layout_pins() -> void:
 	_anchors.clear()
 	if not bool(map.get("known", false)) or shapes.is_empty():
 		return
-	var gap := PIN_RADIUS * 2.0 + 4.0
+	var gap := PIN_DRAWN * 2.0 + 4.0
 	var anchors := {}
 	for pt in map["points"]:
 		var mm := _pin_mm(int(pt["n"]))
@@ -230,10 +249,10 @@ func _layout_pins() -> void:
 		var half := _half_width_px(pt)
 		var best := anchor
 		var best_cost := INF
-		for h in [0.0, 5.0, 10.0, 16.0, 24.0, 34.0]:
+		for h in [0.0, 5.0, 10.0, 16.0, 24.0, 34.0, 46.0]:
 			for side in [1.0, -1.0]:
 				for k in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
-					var cand: Vector2 = anchor + across * float(side) * (half + PIN_RADIUS + 4.0 + float(h)) + dir * gap * 0.75 * float(k)
+					var cand: Vector2 = anchor + across * float(side) * (half + PIN_DRAWN + 3.0 + float(h)) + dir * gap * 0.75 * float(k)
 					var cost := anchor.distance_to(cand) + absf(float(k)) * 0.5
 					cost += 1.0e5 * float(_pin_clashes(cand, n, anchors, outlines, gap))
 					if cost < best_cost:
@@ -246,7 +265,7 @@ func _layout_pins() -> void:
 ## How many rules a pin centred on `at` breaks: outside the box, on a plate or touching its edge, on another pin, on a marked spot.
 func _pin_clashes(at: Vector2, n: int, anchors: Dictionary, outlines: Array, gap: float) -> int:
 	var bad := 0
-	var r := PIN_RADIUS + 2.0
+	var r := PIN_DRAWN
 	if at.x < r or at.y < r or at.x > size.x - r or at.y > size.y - r:
 		bad += 1
 	for poly in outlines:
@@ -336,75 +355,156 @@ func _point(n: int) -> Dictionary:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LothalTheme.SURFACE_BASE)
+	for item in plan():
+		_paint(item)
+
+
+## The drawing as a list of shapes in pixels, back to front. Each item is a Dictionary with `t`:
+##   fill     `poly`, `cols` (one colour per corner: the ramp runs across a slice), `what` (plate, slice, not_pushed, joint, over, hole)
+##   hatch    `segs` (pairs of points), `col`, `what` (plate, joint)
+##   outline  `poly` (closed), `col`, `w`, `what` (over, plate, hole)
+##   lead     `from`, `to`: the line from a pin to the spot it marks, with a dot on the spot
+##   cross    `from`, `to`: the line across the arm at the picked or hovered place
+##   ring     `at`, `r`: the ring round a clicked spot
+##   pin      `n`, `at`, `label`, `on` (picked or hovered)
+func plan() -> Array:
+	if _base_plan.is_empty():
+		_base_plan = _build_base()
+	var out := _base_plan.duplicate()
+	if bool(map.get("known", false)) and not shapes.is_empty():
+		out.append_array(_build_marks())
+	return out
+
+
+func _build_base() -> Array:
+	var out: Array = []
 	if shapes.is_empty():
-		return
+		return out
 	# Everything first as "not checked yet": plates in flat grey with their hatch.
 	for pl in shapes["plates"]:
-		var px := _px_poly(pl["outline"])
-		draw_colored_polygon(px, UNCHECKED_FILL)
-	var hatch: PackedVector2Array = shapes["hatch"]
+		out.append({"t": "fill", "what": "plate", "poly": _px_poly(pl["outline"]), "cols": PackedColorArray([UNCHECKED_FILL])})
 	var seg := PackedVector2Array()
-	for p in hatch:
+	for p in shapes["hatch"]:
 		seg.append(to_px(p))
 	if seg.size() >= 2:
-		draw_multiline(seg, UNCHECKED_HATCH, 1.0)
-	# Then the checked free length of each arm, in colour.
+		out.append({"t": "hatch", "what": "plate", "segs": seg, "col": UNCHECKED_HATCH})
 	if bool(map.get("known", false)):
+		# Then the checked free length of each arm, in colour; where it is over the limit, one solid fill over it.
 		for sl in shapes["slices"]:
-			_draw_slice(sl)
+			out.append(_slice_item(sl))
+		var regions := _over_regions()
+		for region in regions:
+			out.append({"t": "fill", "what": "over", "poly": _px_poly(region), "cols": PackedColorArray([OVER])})
+		for region in regions:
+			out.append({"t": "outline", "what": "over", "poly": _closed(_px_poly(region)), "col": OVER_OUTLINE, "w": OVER_OUTLINE_W})
 		# A joint with no rated moment is not checked, whatever the tube beside it reads: grey and hatched over the colour.
 		for jt in shapes.get("joints", []):
-			draw_colored_polygon(_px_poly(jt["poly"]), UNCHECKED_FILL)
+			out.append({"t": "fill", "what": "joint", "poly": _px_poly(jt["poly"]), "cols": PackedColorArray([UNCHECKED_FILL])})
 			var js := PackedVector2Array()
 			for q in jt["hatch"]:
 				js.append(to_px(q))
 			if js.size() >= 2:
-				draw_multiline(js, UNCHECKED_HATCH, 1.0)
+				out.append({"t": "hatch", "what": "joint", "segs": js, "col": UNCHECKED_HATCH})
 	for pl in shapes["plates"]:
 		for hole in pl["holes"]:
 			var hp := _px_poly(hole)
 			if hp.size() >= 3:
-				draw_colored_polygon(hp, LothalTheme.SURFACE_BASE)
-				draw_polyline(_closed(hp), PLATE_EDGE, 1.0)
-		draw_polyline(_closed(_px_poly(pl["outline"])), PLATE_EDGE, 1.0)
-	if bool(map.get("known", false)):
-		_draw_marks()
+				out.append({"t": "fill", "what": "hole", "poly": hp, "cols": PackedColorArray([LothalTheme.SURFACE_BASE])})
+				out.append({"t": "outline", "what": "hole", "poly": _closed(hp), "col": PLATE_EDGE, "w": 1.0})
+		out.append({"t": "outline", "what": "plate", "poly": _closed(_px_poly(pl["outline"])), "col": PLATE_EDGE, "w": 1.0})
+	return out
 
 
-func _draw_slice(sl: Dictionary) -> void:
+## One slice of an arm: its corners coloured by the value of THIS arm at each corner's distance from the grip.
+func _slice_item(sl: Dictionary) -> Dictionary:
 	var inst: Dictionary = shapes["insts"][int(sl["inst"])]
 	var arm := int(inst["arm"])
 	var poly: PackedVector2Array = sl["poly"]
 	if not is_pushed(int(sl["inst"])):
-		draw_colored_polygon(_px_poly(poly), NOT_PUSHED_FILL)
-		return
+		return {"t": "fill", "what": "not_pushed", "inst": int(sl["inst"]), "poly": _px_poly(poly), "cols": PackedColorArray([NOT_PUSHED_FILL])}
 	var s_list: PackedFloat64Array = sl["s"]
 	var cols := PackedColorArray()
-	var over := false
 	for i in poly.size():
 		var v := value_at_s(arm, s_list[i])
-		over = over or (scale_mode == StrengthMap.COMPARE_LIMIT and v > 1.0)
-		cols.append(colour_of(v))
-	var px := _px_poly(poly)
-	draw_polygon(px, cols)
-	if over:
-		draw_polyline(_closed(px), OVER_OUTLINE, 1.5)
+		cols.append(UNCHECKED_FILL if is_nan(v) else ramp(v))
+	return {"t": "fill", "what": "slice", "inst": int(sl["inst"]), "poly": _px_poly(poly), "cols": cols}
 
 
-func _draw_marks() -> void:
-	var font := ThemeDB.fallback_font
+## The parts of the arms over the limit (only on the limit scale), in mm: each slice's part past the place where its value crosses 1,
+## and the parts of one arm joined into one area, so the outline goes round the area and not round each slice.
+func _over_regions() -> Array:
+	var out: Array = []
+	if scale_mode != StrengthMap.COMPARE_LIMIT:
+		return out
+	var per_inst := {}
+	for sl in shapes["slices"]:
+		var ii := int(sl["inst"])
+		if not is_pushed(ii):
+			continue
+		for piece in _over_pieces(sl):
+			var list: Array = per_inst.get(ii, [])
+			var merged := false
+			for k in list.size():
+				var m := Geometry2D.merge_polygons(list[k], piece)
+				if m.size() == 1:
+					list[k] = m[0]
+					merged = true
+					break
+			if not merged:
+				list.append(piece)
+			per_inst[ii] = list
+	for ii in per_inst:
+		out.append_array(per_inst[ii])
+	return out
+
+
+func _over_pieces(sl: Dictionary) -> Array:
+	var inst: Dictionary = shapes["insts"][int(sl["inst"])]
+	var arm := int(inst["arm"])
+	var poly: PackedVector2Array = sl["poly"]
+	var s_list: PackedFloat64Array = sl["s"]
+	var s0 := INF
+	var s1 := -INF
+	for x in s_list:
+		s0 = minf(s0, x)
+		s1 = maxf(s1, x)
+	var v0 := value_at_s(arm, s0)
+	var v1 := value_at_s(arm, s1)
+	if is_nan(v0) or is_nan(v1) or (v0 <= 1.0 and v1 <= 1.0):
+		return []
+	if v0 > 1.0 and v1 > 1.0:
+		return [poly]
+	var cross := s0 + (1.0 - v0) / (v1 - v0) * (s1 - s0)
+	var origin: Vector2 = inst["origin"]
+	var dir: Vector2 = inst["dir"]
+	var nrm := Vector2(-dir.y, dir.x) * StrengthMapShapes.BIG_MM
+	var lo := cross if v1 > 1.0 else s0 - 1.0
+	var hi := s1 + 1.0 if v1 > 1.0 else cross
+	var rect := PackedVector2Array([origin + dir * lo - nrm, origin + dir * hi - nrm, origin + dir * hi + nrm, origin + dir * lo + nrm])
+	var out: Array = []
+	for piece in Geometry2D.intersect_polygons(poly, rect):
+		if (piece as PackedVector2Array).size() >= 3:
+			out.append(piece)
+	return out
+
+
+func _build_marks() -> Array:
+	var out: Array = []
 	var order: Array = []
 	for pt in map["points"]:
 		order.append(int(pt["n"]))
 	order.reverse()
+	if not marked.is_empty():
+		var minst := _inst_of(int(marked["arm"]))
+		if not minst.is_empty():
+			out.append({"t": "ring", "at": to_px(StrengthMapShapes.point_on(minst, float(marked["s_mm"]))), "r": 6.0})
 	for n in order:
 		var p := pin_px(n)
 		if p.x < -1.0e8:
 			continue
 		var from: Vector2 = _anchors[n]
 		if from.distance_to(p) > 1.0:
-			draw_line(from, p, Color(1, 1, 1, 0.9), 1.5)
-			draw_circle(from, 2.5, Color.WHITE)
+			out.append({"t": "lead", "n": n, "from": from, "to": p})
 		var on: bool = n == picked or n == hovered
 		if on:
 			var pt := _point(n)
@@ -412,14 +512,43 @@ func _draw_marks() -> void:
 			if not inst.is_empty():
 				var across := Vector2(-(inst["dir"] as Vector2).y, (inst["dir"] as Vector2).x)
 				var half := _arm_half_px(inst)
-				draw_line(p - across * half, p + across * half, Color.WHITE, 2.0)
-		var r := PIN_RADIUS + (3.0 if on else 0.0) + (1.0 if n == 1 else 0.0)
-		draw_circle(p, r + 2.0, Color(1, 1, 1, 0.95))
-		draw_circle(p, r, Color(0.06, 0.07, 0.10))
-		var label := str(n)
-		var fs := 12 if n < 10 else 10
-		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, p + Vector2(-w * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+				out.append({"t": "cross", "n": n, "from": from - across * half, "to": from + across * half})
+		out.append({"t": "pin", "n": n, "at": p, "label": str(n), "on": on})
+	return out
+
+
+func _paint(item: Dictionary) -> void:
+	var font := ThemeDB.fallback_font
+	match str(item["t"]):
+		"fill":
+			var cols: PackedColorArray = item["cols"]
+			var poly: PackedVector2Array = item["poly"]
+			if poly.size() < 3:
+				return
+			if cols.size() == 1:
+				draw_colored_polygon(poly, cols[0])
+			else:
+				draw_polygon(poly, cols)
+		"hatch":
+			draw_multiline(item["segs"], item["col"], 1.0)
+		"outline":
+			draw_polyline(item["poly"], item["col"], float(item["w"]))
+		"lead":
+			draw_line(item["from"], item["to"], Color(1, 1, 1, 0.9), 1.5)
+			draw_circle(item["from"], 2.5, Color.WHITE)
+		"cross":
+			draw_line(item["from"], item["to"], Color.WHITE, 2.0)
+		"ring":
+			draw_arc(item["at"], float(item["r"]), 0.0, TAU, 24, Color.WHITE, 2.0)
+		"pin":
+			var p: Vector2 = item["at"]
+			var on: bool = item["on"]
+			draw_circle(p, PIN_DRAWN, Color(1, 1, 1, 0.95))
+			draw_circle(p, PIN_RADIUS, LothalTheme.ACCENT_FILL.lightened(0.15) if on else Color(0.06, 0.07, 0.10))
+			var label: String = item["label"]
+			var fs := 12 if label.length() < 2 else 10
+			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(font, p + Vector2(-w * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 func _inst_of(arm: int) -> Dictionary:

@@ -279,7 +279,7 @@ func _rebuild_facts() -> void:
 			if shared != "" and note.contains(shared):
 				note = note.replace(" " + shared, "").replace(shared, "").strip_edges()
 				used_shared = true
-			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), note, key in WIDE_KEYS)
+			table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), note, key in WIDE_KEYS, "", str(f.get("arm", "")))
 	for c in _notes_box.get_children():
 		_notes_box.remove_child(c)
 		c.queue_free()
@@ -399,10 +399,10 @@ func _unmeasured_note() -> String:
 	return "The %s arm could not be measured (its centreline leaves its plate, or it lies wholly inside the plate that holds it), so these figures cover the other arms only." % " and ".join(names)
 
 
-## `unit` with the arm's name beside it when the arms differ.
-func _unit_of_arm(unit: String, modal: bool) -> String:
+## The arm's name as the line under a figure ("back left arm"), "" when the arms are alike. Never part of the unit.
+func _arm_line(modal: bool) -> String:
 	var name_text := _arm_name(modal)
-	return unit if name_text == "" else "%s (%s arm)" % [unit, name_text]
+	return "" if name_text == "" else "%s arm" % name_text
 
 
 ## True when this frame's arm width is a generated assumption rather than something authored or
@@ -625,7 +625,9 @@ func _fact_parts(key: String) -> Dictionary:
 		"mode_bare":
 			# BARE, and the label says so: a motor and prop on the tip drop this by roughly a factor of four on a 5" arm (§4.3).
 			var modal_beam: ArmBeam = arm_set()["modal_beam"]
-			return _f("%.0f" % modal_beam.resonance_hz(), _unit_of_arm("Hz", true), _stiffness_tag(true), (_width_note() + " " + _unmeasured_note()).strip_edges())
+			var mode_fact := _f("%.0f" % modal_beam.resonance_hz(), "Hz", _stiffness_tag(true), (_width_note() + " " + _unmeasured_note()).strip_edges())
+			mode_fact["arm"] = _arm_line(true)
+			return mode_fact
 		"root_fixity":
 			# §5.4 declares this the one free constant in ArmBeam and declares it a guess. 1.0 is the textbook ideal clamp;
 			# a real bolted root is softer, so the mode is an upper bound.
@@ -655,8 +657,10 @@ func _fact_parts(key: String) -> Dictionary:
 			var what := "A steady load at the motor; the weakest section is at %s" % where
 			if bool(rating["weakest_in_cut"]):
 				what += ", where a slot or hole leaves %.1f of %.1f mm of arm" % [float(rating["weakest_net_mm"]), float(rating["weakest_gross_mm"])]
-			return _f("%.0f" % float(rating["break_load_n"]), _unit_of_arm("N", false), _beam_tag(str(rating["strength_tier"])),
+			var break_fact := _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
 				(_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what) + " " + _unmeasured_note()).strip_edges())
+			break_fact["arm"] = _arm_line(false)
+			return break_fact
 		"strength_like":
 			var rating := strength_rating()
 			if not bool(rating["known"]) or int(rating["total"]) == 0:
