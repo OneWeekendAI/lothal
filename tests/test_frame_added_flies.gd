@@ -23,8 +23,16 @@ static func run() -> Array:
 	var plates_before := wb.editor.document.plates.size()
 
 	_press(wb, "+ Plate")
+	FrameEdits.move_plate(wb.editor.document, plates_before, Vector2(40.0, 30.0))
+	wb._on_document_edited(wb.editor.document)
 	shape.flush()
 	var after_plate: Build = ds.session.build(catalog)
+	# Where it sits, worked out from the plate's own mass: mean of the old aircraft and the plate (the frame's lump stays put).
+	var m_plate := _plate_kg(wb.editor.document.plates[plates_before], FrameMaterials.load_default().density(wb.editor.document.plate_material_id(wb.editor.document.plates[plates_before])))
+	var m_all := base.mass_properties.total_mass_kg + m_plate
+	out.append(TestResult.new("an added plate hangs where it was drawn: centre of mass x %.5f z %.5f (want %.5f, %.5f)" % [after_plate.mass_properties.com_m.x, after_plate.mass_properties.com_m.z, m_plate * 0.040 / m_all, (base.mass_properties.total_mass_kg * base_com.z + m_plate * 0.030) / m_all],
+		absf(after_plate.mass_properties.com_m.x - m_plate * 0.040 / m_all) < 2.0e-5
+			and absf(after_plate.mass_properties.com_m.z - (base.mass_properties.total_mass_kg * base_com.z + m_plate * 0.030) / m_all) < 2.0e-5, ""))
 	out.append(TestResult.new("an added plate adds its mass to the flown frame (%.1f -> %.1f g)" % [base_mass, after_plate.frame_mass_g()],
 		after_plate.frame_mass_g() > base_mass + 0.5 and FittedFrame.is_edited(after_plate.frame), ""))
 
