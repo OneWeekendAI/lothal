@@ -34,7 +34,10 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		var panel: Control
 		match k:
 			"structure": panel = StructureDetails.new()
-			"arms": panel = ArmsDetails.new()
+			"arms":
+				panel = ArmsDetails.new()
+				# The strength map's "Show on the 3D frame" paints this Design Space.
+				(panel as ArmsDetails).push_view().map_block.overlay_sink = ds.set_strength_colours
 			"fasteners": panel = FastenersDetails.new()
 			"straps": panel = StrapsDetails.new()
 			"layout": panel = LayoutDetails.new()

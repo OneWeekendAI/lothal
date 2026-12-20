@@ -239,6 +239,10 @@ func _init(p_session: DesignSession, p_catalog: PartsCatalog = null) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
+	child_entered_tree.connect(func(n: Node) -> void: if _sv != null and not _sv_adding and n != _sv and n is Control: leave_strength_view())
+	visibility_changed.connect(func() -> void: if not visible: leave_strength_view())
+	for sig in [fly_requested, field_requested, mission_requested, dismissed, back_requested, projects_requested]:
+		sig.connect(leave_strength_view)
 	_build_stage()
 	_build_panel()
 	_build_inspector()
@@ -602,7 +606,7 @@ func hover_at(ndc: Vector2, screen_pos: Vector2 = Vector2.ZERO) -> String:
 	var hit := pick(ndc)
 	hovered = String(hit.get("address", ""))
 	hover_label.text = String(hit.get("name", ""))
-	hover_label.visible = hovered != "" and not labels_hidden
+	hover_label.visible = hovered != "" and not labels_hidden and _sv == null
 	hover_label.position = screen_pos + Vector2(16, 14)
 	callout_focus = callouts.at(screen_pos) if callouts != null and callouts.visible else ""
 	_apply_marks()
@@ -611,6 +615,8 @@ func hover_at(ndc: Vector2, screen_pos: Vector2 = Vector2.ZERO) -> String:
 
 ## Selects `address` ("" clears) and shows its numbers in the inspector.
 func select(address: String) -> void:
+	if address != "" and _sv != null:
+		leave_strength_view()
 	selected = address
 	warning_open = []
 	_fill_inspector()
@@ -976,7 +982,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key == KEY_BACKSPACE:
 		back_requested.emit()
 	elif key == KEY_ESCAPE:
-		if file_bar.dialog_open():
+		if _sv != null:
+			end_strength_view(true)
+		elif file_bar.dialog_open():
 			file_bar.close_dialog()
 		elif drag_kind != "":
 			cancel_drag()
@@ -1053,7 +1061,7 @@ func _apply_label_alpha() -> void:
 	if callouts == null:
 		return
 	callouts.modulate.a = label_alpha
-	callouts.visible = label_alpha > 0.0
+	callouts.visible = label_alpha > 0.0 and _sv == null
 	if labels_button != null and not is_equal_approx(label_alpha, _drawn_label_alpha):
 		_drawn_label_alpha = label_alpha
 		redraw_requests += 1
@@ -1341,6 +1349,7 @@ func _redraw_swapped_frame() -> void:
 	model.queue_free()
 	_load_model()
 	rig = kept
+	_reapply_strength.call_deferred()
 
 
 ## Records each swappable node as drawn, with the local point it is scaled about (SwapLook).
@@ -2220,6 +2229,7 @@ func _sync_frame_baseline() -> void:
 		hardware_root.free()
 	hardware_root = null
 	_generate_frame(_doc_root, _frame_orig)
+	_reapply_strength.call_deferred()
 
 
 func regenerate_frame() -> void:
@@ -2237,6 +2247,371 @@ func regenerate_frame() -> void:
 			continue
 		var edited := i >= _frame_orig.plates.size() or not _same_plate(plate, _frame_orig.plates[i])
 		_draw_plate(node, plate, edited)
+	_reapply_strength()
+
+
+# ---------------------------------------------------------------------------
+# The strength map on the 3D frame (frame work item 4): material overrides on the arm meshes, nothing else touched
+# ---------------------------------------------------------------------------
+
+## The spec being shown (`StrengthColours3D.of_block`), {} when the frame has its normal look; the meshes wearing a colour (mesh -> the
+## override it had before), the marker at the first place to break and the small legend.
+var _strength_spec := {}
+var _strength_worn := {}
+var _strength_marker: MeshInstance3D
+var _strength_others := {}   ## mesh -> {visible, override}: what was hidden or greyed for the colours, to be given back exactly
+var _sv: StrengthView        ## the panel over the 3D view while the colours are on
+var _sv_hidden: Array = []   ## the controls the 3D view moved out of the way (the page, the readouts, the shelf ...)
+var _sv_camera := {}         ## the camera before the 3D view took it
+var _sv_scroll: ScrollContainer
+var _sv_scroll_y := 0
+var _sv_adding := false
+var _sv_grey: StandardMaterial3D
+var _sv_glass: StandardMaterial3D   ## the grey of the plates over the arms, about a quarter opaque
+const STRENGTH_GLASS_ALPHA := 0.25
+## A plate whose underside is within this of the arms' top surface (metres) rests on them, so it is over them.
+const STRENGTH_TOUCH_M := 0.0005
+
+## Paints the frame's arms from `spec` ({} puts the normal look back). Answers `{ok, reason}`: a frame this view cannot colour says why.
+func set_strength_colours(spec: Dictionary) -> Dictionary:
+	if spec.is_empty():
+		_clear_strength()
+		return {"ok": true, "reason": ""}
+	var root := _colour_root()
+	if root == null or _arm_nodes().is_empty():
+		_clear_strength()
+		return {"ok": false, "reason": "This frame has no 3D arms to paint (a one-piece moulded frame is drawn as one body)."}
+	_strength_spec = spec
+	var res := _paint_strength()
+	if bool(res["ok"]):
+		if _sv == null:
+			_begin_strength_view()
+		else:
+			_sv.update(spec)
+	return res
+
+
+func strength_colours_on() -> bool:
+	return not _strength_spec.is_empty()
+
+
+func strength_nodes() -> Array:
+	return _strength_worn.keys()
+
+
+func strength_marker() -> MeshInstance3D:
+	return _strength_marker
+
+
+func strength_legend_text() -> String:
+	if _sv == null:
+		return ""
+	return "\n".join(_sv.texts())
+
+
+func _colour_root() -> Node3D:
+	return _doc_root if _doc_root != null else model
+
+
+func _arm_nodes() -> Array:
+	var root := _colour_root()
+	var out: Array = []
+	if root == null:
+		return out
+	for pattern in ["frame_arm_*", "frame_extra_*"]:
+		for n in root.find_children(pattern, "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).mesh != null:
+				out.append(n)
+	return out
+
+
+func _paint_strength() -> Dictionary:
+	_release_strength()
+	var root := _colour_root()
+	var nodes := _arm_nodes()
+	var used := {}
+	var painted := 0
+	for a in _strength_spec["arms"]:
+		var mid: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(a["free_mm"]) * 0.5
+		var best: MeshInstance3D = null
+		var best_d := INF
+		for n in nodes:
+			var mi := n as MeshInstance3D
+			if used.has(mi):
+				continue
+			var c := PickRegistry._xform_to(mi, root) * mi.mesh.get_aabb().get_center()
+			var d := Vector2(c.x, c.z).distance_to(mid * 0.001)
+			if d < best_d:
+				best_d = d
+				best = mi
+		if best == null or best_d > maxf(float(a["free_mm"]) * 0.6, 30.0) * 0.001:
+			continue
+		used[best] = true
+		_strength_worn[best] = best.material_override
+		best.material_override = StrengthColours3D.material(a, PickRegistry._xform_to(best, root).affine_inverse())
+		painted += 1
+	if painted == 0:
+		_clear_strength()
+		return {"ok": false, "reason": "None of this frame's 3D arms line up with the map's arms."}
+	_dim_others(root)
+	_place_strength_marker(root)
+	return {"ok": true, "reason": ""}
+
+
+func _place_strength_marker(root: Node3D) -> void:
+	var first: Dictionary = _strength_spec.get("first", {})
+	if first.is_empty():
+		return
+	var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
+	var at: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(first["s_mm"])
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	# A white ball on a short stalk, standing on the place: big enough to see from the default camera and part of the model, so it turns with it.
+	var r := clampf(float(a["free_mm"]) * 0.001 * 0.07, 0.005, 0.014)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color.WHITE
+	mat.no_depth_test = true
+	mat.render_priority = 10
+	_strength_marker = MeshInstance3D.new()
+	_strength_marker.name = "strength_marker"
+	var sphere := SphereMesh.new()
+	sphere.radius = r
+	sphere.height = r * 2.0
+	sphere.material = mat
+	_strength_marker.mesh = sphere
+	var stalk := MeshInstance3D.new()
+	stalk.name = "strength_stalk"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r * 0.18
+	cyl.bottom_radius = r * 0.18
+	cyl.height = r * 3.0
+	cyl.material = mat
+	stalk.mesh = cyl
+	stalk.position = Vector3(0.0, -r * 1.5, 0.0)
+	_strength_marker.add_child(stalk)
+	root.add_child(_strength_marker)
+	_strength_marker.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + r * 3.0, 0.0)
+
+
+func _arm_index_of(inst: int) -> int:
+	for i in (_strength_spec["arms"] as Array).size():
+		if int(_strength_spec["arms"][i]["inst"]) == inst:
+			return i
+	return 0
+
+
+## Everything that is not an arm: the frame's own plates and hardware go flat grey (so "not checked" reads as grey, never as the carbon
+## look), and the parts that would hide the arms (props, motors, battery, electronics, payload) are hidden. `_release_strength` gives it back.
+func _dim_others(_root: Node3D) -> void:
+	if _sv_grey == null:
+		_sv_grey = StandardMaterial3D.new()
+		_sv_grey.albedo_color = StrengthMapCanvas.UNCHECKED_FILL
+		_sv_grey.roughness = 0.9
+	if _sv_glass == null:
+		# The same grey, a quarter opaque: the plates over the arms must not hide the roots, which is where arms break.
+		_sv_glass = StandardMaterial3D.new()
+		_sv_glass.albedo_color = Color(StrengthMapCanvas.UNCHECKED_FILL, STRENGTH_GLASS_ALPHA)
+		_sv_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sv_glass.roughness = 0.9
+		_sv_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The top of the arms, in the root the arms are measured in: a plate that starts there or higher is over them.
+	var arm_top := -INF
+	for w in _strength_worn:
+		arm_top = maxf(arm_top, (PickRegistry._xform_to(w as Node3D, _colour_root()) * (w as MeshInstance3D).mesh.get_aabb()).end.y)
+	var scope: Array = [model]
+	if _payload_node != null:
+		scope.append(_payload_node)
+	for top in scope:
+		if top == null:
+			continue
+		for mi in (top as Node).find_children("*", "MeshInstance3D", true, false):
+			var n := mi as MeshInstance3D
+			if _strength_worn.has(n) or n == _strength_marker or n.get_parent() == _strength_marker or String(n.name).begins_with(PickRegistry.PROXY_PREFIX) or not n.visible:
+				continue
+			_strength_others[n] = {"visible": n.visible, "override": n.material_override}
+			var nm := String(n.name)
+			if top == model and (nm.begins_with("frame") or nm.begins_with("Pad_")) and n.mesh != null:
+				var bottom := (PickRegistry._xform_to(n, _colour_root()) * n.mesh.get_aabb()).position.y
+				var over_arms := nm.begins_with("frame") and not nm.begins_with("frame_arm") and not nm.begins_with("frame_extra") and bottom >= arm_top - STRENGTH_TOUCH_M
+				n.material_override = _sv_glass if over_arms else _sv_grey
+			else:
+				n.visible = false
+
+
+## The page gets out of the way: the open Part sheet and the panels are hidden, the camera looks at all the arms from above at an angle, and
+## a small panel (the push, the scales, the legend, the first break, the two ways out) takes the left edge.
+func _begin_strength_view() -> void:
+	_sv_hidden = []
+	var block: StrengthMapBlock = _strength_spec.get("block")
+	_sv_scroll = null
+	if block != null:
+		block.hold_3d = true
+		var n: Node = block.get_parent()
+		while n != null:
+			if n is ScrollContainer:
+				_sv_scroll = n
+				_sv_scroll_y = (n as ScrollContainer).scroll_vertical
+				break
+			n = n.get_parent()
+	for c in get_children():
+		if c is Control and (c as Control).visible and c != _tex:
+			_sv_hidden.append(c)
+			(c as Control).visible = false
+	_sv_adding = true
+	_sv = StrengthView.new()
+	_sv.back_pressed.connect(func() -> void: end_strength_view(true))
+	_sv.normal_pressed.connect(func() -> void: end_strength_view(false))
+	_sv.position = Vector2(SV_MARGIN, SV_MARGIN)
+	add_child(_sv)
+	_sv_adding = false
+	_sv.update(_strength_spec)
+	_sv_camera = {"target": rig.goal_target, "yaw": rig.goal_yaw, "pitch": rig.goal_pitch, "distance": rig.goal_distance}
+	_sv_tone = _tone_env()
+	if _sv_tone != null:
+		_sv_tone_old = [_sv_tone.tonemap_mode, _sv_tone.tonemap_exposure]
+		# The studio's film curve bends every colour; the legend's colours must reach the screen as they are drawn in the legend.
+		_sv_tone.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		_sv_tone.tonemap_exposure = 1.0
+	_frame_strength_view()
+
+
+var _sv_tone: Environment
+var _sv_tone_old: Array = []
+
+
+func _tone_env() -> Environment:
+	for w in _stage.find_children("*", "WorldEnvironment", false, false):
+		return (w as WorldEnvironment).environment
+	return null
+
+
+const SV_MARGIN := 16.0
+const SV_PITCH := deg_to_rad(52.0)
+
+
+## The panel's rectangle in this control's pixels (from its offsets and minimum size, so it holds before the first layout).
+func strength_panel_rect() -> Rect2:
+	if _sv == null:
+		return Rect2()
+	return Rect2(_sv.position, _sv.get_combined_minimum_size().max(_sv.size))
+
+
+## The free part of the view: right of the panel, inside the margins.
+func strength_free_rect() -> Rect2:
+	var p := strength_panel_rect()
+	var left := p.end.x + PickerPlace.GAP
+	return Rect2(Vector2(left, PickerPlace.TOP), Vector2(size.x - PickerPlace.GAP - PickerPlace.MARGIN - left, size.y - PickerPlace.TOP - PickerPlace.MARGIN))
+
+
+func _strength_boxes() -> Array:
+	var out: Array = []
+	for e in picks.entries:
+		if not e["proxy"] and (_strength_worn.has(e["node"]) or (_strength_others.has(e["node"]) and (e["node"] as MeshInstance3D).material_override == _sv_grey)):
+			out.append(e["box"])
+	return out
+
+
+func _frame_strength_view() -> void:
+	if _sv == null or size.x <= 0.0:
+		return
+	rig.framing = false
+	rig.goal_yaw = CameraRig.HOME_YAW
+	rig.goal_pitch = SV_PITCH
+	var boxes := _strength_boxes()
+	if boxes.is_empty():
+		return
+	var g := PickerPlace.room_goal(rig, boxes, size, 0.0, strength_panel_rect().end.x + PickerPlace.GAP, 0.0, true)
+	rig.goal_target = g["target"]
+	rig.goal_distance = g["distance"]
+
+
+## The 3D view over: the page comes back (`back`, at the same scroll), or the colours go and the 3D view stays as it is (`not back`).
+func end_strength_view(back: bool) -> void:
+	if _sv == null:
+		return
+	var sheet := part_sheet
+	var scroll := _sv_scroll
+	var y := _sv_scroll_y
+	_clear_strength()
+	if back:
+		if scroll != null and is_instance_valid(scroll):
+			scroll.scroll_vertical = y
+			scroll.set_deferred("scroll_vertical", y)
+	elif sheet != null and is_instance_valid(sheet):
+		sheet.close()
+
+
+## Everything off and the sheet closed (another part chosen, another page, the sim): no way back to the page.
+func leave_strength_view() -> void:
+	if _sv == null:
+		return
+	var sheet := part_sheet
+	_clear_strength()
+	if sheet != null and is_instance_valid(sheet):
+		sheet.close()
+
+
+func _end_strength_view(keep_camera := false) -> void:
+	if _sv == null:
+		return
+	_sv.get_parent().remove_child(_sv)
+	_sv.call_deferred("free")   # its own button may be what asked
+	if _sv_tone != null and not _sv_tone_old.is_empty():
+		_sv_tone.tonemap_mode = _sv_tone_old[0]
+		_sv_tone.tonemap_exposure = _sv_tone_old[1]
+	_sv_tone = null
+	_sv_tone_old = []
+	_sv = null
+	for c in _sv_hidden:
+		if is_instance_valid(c):
+			(c as Control).visible = true
+	_sv_hidden = []
+	if not keep_camera and not _sv_camera.is_empty():
+		rig.goal_target = _sv_camera["target"]
+		rig.goal_yaw = _sv_camera["yaw"]
+		rig.goal_pitch = _sv_camera["pitch"]
+		rig.goal_distance = _sv_camera["distance"]
+	_sv_camera = {}
+	_sv_scroll = null
+
+
+## Gives every painted mesh the override it had before, and removes the marker.
+func _release_strength() -> void:
+	for n in _strength_worn:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).material_override = _strength_worn[n]
+	_strength_worn = {}
+	for n in _strength_others:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).visible = _strength_others[n]["visible"]
+			(n as MeshInstance3D).material_override = _strength_others[n]["override"]
+	_strength_others = {}
+	if _strength_marker != null and is_instance_valid(_strength_marker):
+		if _strength_marker.get_parent() != null:
+			_strength_marker.get_parent().remove_child(_strength_marker)
+		_strength_marker.free()
+	_strength_marker = null
+
+
+## The normal look: overrides back, marker and legend gone, the spec forgotten.
+func _clear_strength(keep_camera := false) -> void:
+	_release_strength()
+	var block: StrengthMapBlock = _strength_spec.get("block")
+	if block != null:
+		block.hold_3d = false
+	var off: Callable = _strength_spec.get("off", Callable())
+	_strength_spec = {}
+	_end_strength_view(keep_camera)
+	if off.is_valid():
+		off.call()
+
+
+## After the meshes were drawn again (an edit, an undo, a frame swap): the same colours on the new meshes.
+func _reapply_strength() -> void:
+	if not _strength_spec.is_empty():
+		_paint_strength()
 
 
 ## A plate or arm the builder ADDED has no mesh in the GLB (its `mesh` is ""), so it is drawn here from the document, the
@@ -2303,6 +2678,8 @@ func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		_clear_strength()
 	if what == NOTIFICATION_PREDELETE:
 		for plate_owner in _glb_proxies:
 			for proxy in _glb_proxies[plate_owner]:

@@ -159,6 +159,112 @@ static func root_m(model: Dictionary, arm_m: float) -> float:
 	return gap if gap > 1.0e-6 else 0.0
 
 
+# ---------------------------------------------------------------------------
+# Where the tube is HELD (the arm length rule, shared with ArmClamp's plate arms)
+# ---------------------------------------------------------------------------
+
+## Set on a model that `free_model` already cut: the millimetres of tube the hub holds (taken off its root). A second call sees it
+## and leaves the model alone, so the held part is never taken off twice.
+const FREE_CUT_KEY := "free_cut_mm"
+
+
+## The radius of the hub plates the tube bolts to, mm; 0 when the model does not say (where the arm is held is then not sourced).
+static func hub_radius_mm(model: Dictionary) -> float:
+	var hub: Variant = model.get("hub", null)
+	if not (hub is Dictionary):
+		return 0.0
+	var plates: Variant = (hub as Dictionary).get("plates", null)
+	if not (plates is Dictionary):
+		return 0.0
+	var r := float((plates as Dictionary).get("radius_mm", 0.0))
+	return r if is_finite(r) and r > 0.0 else 0.0
+
+
+## Where a tube arm is held and how long its free part is, `arm_m` being the motor's distance from the centre (metres; <= 0 means
+## the tube's own length). The tube is clamped where the hub plates let go of it: the bending starts at
+## max(hub radius, where the tube itself starts) and runs to the motor.
+## Keys: known (the hub radius is stated), hub_mm, root_mm (where the tube starts, from the centre), bend_root_mm, tube_mm (as built),
+## held_mm (of the tube: bend root minus root), free_mm (tube_mm - held_mm), inside_hub (the hub covers the whole tube).
+static func hold_of(model: Dictionary, arm_m: float = 0.0) -> Dictionary:
+	var tube_mm := length_mm(model) + float(model.get(FREE_CUT_KEY, 0.0))
+	var hub_mm := hub_radius_mm(model)
+	var root_mm := maxf(arm_m * 1000.0 - tube_mm, 0.0) if arm_m > 0.0 else 0.0
+	if root_mm < 1.0e-3:
+		root_mm = 0.0
+	var already := float(model.get(FREE_CUT_KEY, 0.0))
+	var held := already
+	if already <= 0.0 and hub_mm > 0.0:
+		held = maxf(hub_mm - root_mm, 0.0)
+	var inside := held >= tube_mm - 1.0e-6
+	if inside:
+		held = 0.0
+	return {"known": hub_mm > 0.0, "hub_mm": hub_mm, "root_mm": root_mm, "bend_root_mm": root_mm + held, "tube_mm": tube_mm,
+		"held_mm": held, "free_mm": tube_mm - held, "inside_hub": inside}
+
+
+## The part of the tube that bends: the model with the held part taken off its root, joints inside the hub gone (they do not flex),
+## the others re-measured from the new root. The model itself, untouched, when the hub radius is not stated, the hub does not reach
+## past where the tube starts, the hub covers the whole tube, or it is already a free model. Mass is NOT carried by this model: the
+## whole tube and joints are the frame's mass (the catalogue's), and the part that bends is all the bending maths needs.
+static func free_model(model: Dictionary, arm_m: float = 0.0) -> Dictionary:
+	if model.has(FREE_CUT_KEY):
+		return model
+	var hold := hold_of(model, arm_m)
+	var cut := float(hold["held_mm"])
+	if cut <= 0.0:
+		return model
+	var out := model.duplicate(true)
+	var segs: Array = []
+	var start := 0.0
+	for seg in segments_of(model):
+		var seg_mm := float((seg as Dictionary)["length_mm"])
+		var end := start + seg_mm
+		if end <= cut + 1.0e-9:
+			start = end
+			continue
+		var s: Dictionary = (seg as Dictionary).duplicate(true)
+		if start < cut:
+			var u := (cut - start) / seg_mm
+			if s.has("section_end"):
+				s["section"] = lerp_section(seg["section"], seg["section_end"], u)
+			s["length_mm"] = end - cut
+		segs.append(s)
+		start = end
+	out["segments"] = segs
+	var joints: Array = []
+	for j in ArmJoint.joints_of(model):
+		var st := float((j as Dictionary).get("station_mm", 0.0))
+		if st == 0.0 or st >= cut:
+			var moved: Dictionary = (j as Dictionary).duplicate(true)
+			moved["station_mm"] = 0.0 if st == 0.0 else st - cut
+			joints.append(moved)
+	if model.has("joints"):
+		out["joints"] = joints
+	out[FREE_CUT_KEY] = cut
+	return out
+
+
+## `free_model` of a catalogue frame record (its arm_model, with the motor distance of its specs): the one door every figure of a
+## tube arm's bending goes through. {} when the frame has no arm model.
+static func free_of_frame(frame: Dictionary) -> Dictionary:
+	var model: Variant = frame.get("arm_model", {})
+	if not (model is Dictionary) or (model as Dictionary).is_empty():
+		return {}
+	var specs: Variant = frame.get("specs", {})
+	var arm_mm := float((specs as Dictionary).get("arm_mm", 0.0)) if specs is Dictionary else 0.0
+	return free_model(model, arm_mm * 1.0e-3)
+
+
+## The hold of a frame record, as `hold_of`.
+static func hold_of_frame(frame: Dictionary) -> Dictionary:
+	var model: Variant = frame.get("arm_model", {})
+	if not (model is Dictionary):
+		return hold_of({}, 0.0)
+	var specs: Variant = frame.get("specs", {})
+	var arm_mm := float((specs as Dictionary).get("arm_mm", 0.0)) if specs is Dictionary else 0.0
+	return hold_of(model, arm_mm * 1.0e-3)
+
+
 ## Volume of the arm, m^3. Simpson per segment: the area of a linearly tapered tube is a quadratic in the
 ## station, which Simpson integrates exactly (uniform segments are trivially exact).
 static func volume_m3(model: Dictionary) -> float:

@@ -11,6 +11,7 @@ extends RefCounted
 ##   slices  - `{inst, station, poly}`: the part of the arm between two stations, cut from the arm's own outline (slots included)
 ##   hatch   - line segments (pairs of points) that mark every plate as "not checked yet"; the coloured slices are drawn over them
 ##   joints  - a tube frame's joints with no rated moment: `{inst, poly, hatch}`, a short band across the bar that is drawn as "not checked yet"
+##   held    - a tube frame's held part of each arm, where the hub plates grip it: `{inst, poly}`, drawn flat grey (never coloured)
 ##   bounds  - the Rect2 of everything
 ## A tube frame has no arm outlines in its drawing (it draws four whatever the class has), so its arms are drawn as bars of the tube's
 ## own depth, as many as the frame has, along the frame's own arm angles; its drawing's centre plates are kept.
@@ -26,7 +27,7 @@ const MIN_BAR_FRACTION := 0.045
 
 
 static func build(document: AirframeDocument, arms: Array, stations_of: Array, specs: Dictionary = {}) -> Dictionary:
-	var out := {"plates": [], "insts": [], "slices": [], "hatch": PackedVector2Array(), "bounds": Rect2(), "tube": false, "joints": []}
+	var out := {"plates": [], "insts": [], "slices": [], "hatch": PackedVector2Array(), "bounds": Rect2(), "tube": false, "joints": [], "held": []}
 	if document == null:
 		return out
 	var tube := not arms.is_empty() and str((arms[0] as Dictionary).get("kind", "")) == "tube"
@@ -46,7 +47,8 @@ static func build(document: AirframeDocument, arms: Array, stations_of: Array, s
 			rect = Rect2(p, Vector2.ZERO) if first else rect.expand(p)
 			first = false
 	if tube:
-		rect = _tube_insts(out, arms[0], stations_of[0], specs, rect, first)
+		for ai in arms.size():
+			rect = _tube_insts(out, arms[ai], stations_of[ai], specs, rect, first and ai == 0, ai)
 	else:
 		for ai in arms.size():
 			for pi in (arms[ai] as Dictionary).get("plates", []):
@@ -72,7 +74,7 @@ static func build(document: AirframeDocument, arms: Array, stations_of: Array, s
 	return out
 
 
-static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat64Array, specs: Dictionary, rect: Rect2, empty: bool) -> Rect2:
+static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat64Array, specs: Dictionary, rect: Rect2, empty: bool, arm_i: int = 0) -> Rect2:
 	var model: Dictionary = arm["model"]
 	var length := ArmSection.length_mm(model)
 	var arm_mm := float(specs.get("arm_mm", length))
@@ -83,11 +85,14 @@ static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat6
 		var sec: Dictionary = (seg as Dictionary)["section"]
 		depth = maxf(depth, float(sec.get("od_mm", sec.get("width_mm", 0.0))))
 	var half := maxf(depth, MIN_BAR_FRACTION * length) * 0.5
-	for k in geometry.count:
-		var p := geometry.position_at(k, 1.0)
+	var ids: Array = arm.get("ids", [])
+	if ids.is_empty() or ids.size() == geometry.count:
+		ids = range(geometry.count)
+	for k in ids:
+		var p := geometry.position_at(int(k), 1.0)
 		var dir := Vector2(p.x, p.z).normalized()
 		var origin := dir * root
-		(out["insts"] as Array).append({"arm": 0, "origin": origin, "dir": dir})
+		(out["insts"] as Array).append({"arm": arm_i, "origin": origin, "dir": dir})
 		var n := Vector2(-dir.y, dir.x) * half
 		var bar := PackedVector2Array([origin - n, origin + dir * length - n, origin + dir * length + n, origin + n])
 		for q in bar:
@@ -95,6 +100,14 @@ static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat6
 			empty = false
 		_slice(out, (out["insts"] as Array).size() - 1, bar, stations, length)
 		(out["plates"] as Array).append({"outline": bar, "holes": [], "arm": true})
+		var hold: Dictionary = arm.get("hold", {})
+		if float(hold.get("held_mm", 0.0)) > 0.0:
+			var from_mm := float(hold["root_mm"])
+			var to_mm := float(hold["bend_root_mm"])
+			var held_bar := PackedVector2Array([dir * from_mm - n, dir * to_mm - n, dir * to_mm + n, dir * from_mm + n])
+			(out["held"] as Array).append({"inst": (out["insts"] as Array).size() - 1, "poly": held_bar})
+			for q in held_bar:
+				rect = rect.expand(q)
 		for at in StrengthMap.unchecked_stations(arm):
 			var w := maxf(JOINT_BAND_MM, JOINT_BAND_FRACTION * length)
 			var lo := maxf(float(at) - w * 0.5, 0.0)

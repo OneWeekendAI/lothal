@@ -9,6 +9,7 @@
 			"izz": 0.8819625377655029,
 			"mode_hz": 0.0,
 			"warnings": [
+				"carbon_contact",
 				"climb_margin",
 				"current_limit",
 				"custom_frame",
@@ -79,6 +80,7 @@
 			"izz": 0.876340925693512,
 			"mode_hz": 0.0,
 			"warnings": [
+				"carbon_contact",
 				"climb_margin",
 				"current_limit",
 				"custom_frame",
@@ -132,6 +134,7 @@
 			"izz": 1.1442162990570068,
 			"mode_hz": 0.0,
 			"warnings": [
+				"carbon_contact",
 				"climb_margin",
 				"current_limit",
 				"frame_mode_not_computed",
@@ -229,6 +232,7 @@
 			"izz": 2.075732469558716,
 			"mode_hz": 0.0,
 			"warnings": [
+				"carbon_contact",
 				"climb_margin",
 				"current_limit",
 				"frame_mode_not_computed",

@@ -4052,7 +4052,8 @@ func _tube_strength() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not TubeBeam.applies(frame):
 		return out
-	var model: Dictionary = frame["arm_model"]
+	# Bent from where the hub lets go of the tube (ArmSection.free_model), the same length every figure of the arm uses.
+	var model: Dictionary = ArmSection.free_of_frame(frame)
 	var arm_force_n := float(peak_thrust()["thrust_n"]) / float(maxi(geometry.count, 1))
 	var rows := TubeBeam.strength(model, FrameMaterials.load_default(), arm_force_n)
 	var parts: Array[String] = []

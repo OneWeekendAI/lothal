@@ -73,10 +73,11 @@ static func near_y(part_y: float, h: float, size: Vector2) -> float:
 
 ## The goal {target, distance} that fits the drone into the space left of a `w`-wide picker (and
 ## the picker's gap) beside the right column, keeping yaw and pitch.
-## `left` is where the free space starts (MARGIN, or past the open shelf); `w` 0 for no picker.
-static func room_goal(rig: CameraRig, boxes: Array, size: Vector2, w: float, left: float = MARGIN) -> Dictionary:
+## `left` is where the free space starts (MARGIN, or past the open shelf); `w` 0 for no picker; `right_column` the width kept free on
+## the right (COLUMN_W, or 0 when the readouts are not shown); `shrink` lets it come closer too, so the drone fills the space.
+static func room_goal(rig: CameraRig, boxes: Array, size: Vector2, w: float, left: float = MARGIN, right_column: float = COLUMN_W, shrink: bool = false) -> Dictionary:
 	var region := Rect2(Vector2(left, TOP),
-		Vector2(size.x - COLUMN_W - w - GAP - MARGIN - left, size.y - TOP - MARGIN))
+		Vector2(size.x - right_column - w - GAP - MARGIN - left, size.y - TOP - MARGIN))
 	var v := settled(rig)
 	var t := tan(deg_to_rad(CameraRig.FOV_DEG) * 0.5)
 	for i in 12:
@@ -85,7 +86,7 @@ static func room_goal(rig: CameraRig, boxes: Array, size: Vector2, w: float, lef
 			break
 		var s := maxf(r.size.x / region.size.x, r.size.y / region.size.y)
 		# Perspective is not linear in distance; past six rounds, a few percent more each time.
-		v.goal_distance *= maxf(s, 1.0) * (1.03 if i >= 6 else 1.0)
+		v.goal_distance *= (s if shrink else maxf(s, 1.0)) * (1.03 if i >= 6 else 1.0)
 		v.snap()
 		r = screen_rect(v, boxes, size)
 		var d := region.get_center() - r.get_center()

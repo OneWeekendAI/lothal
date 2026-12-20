@@ -43,10 +43,19 @@ const LANDING := "landing"
 const ONE_ARM := "one_arm"
 const TWIST := "twist"
 const OWN := "own"
-const IDS := [HOVER, FULL, PULL, LANDING, ONE_ARM, TWIST, OWN]
+const ONE_SIDED := "one_sided"
+const TWO_ARM := "two_arm"
+const IDS := [HOVER, FULL, ONE_SIDED, PULL, LANDING, TWO_ARM, ONE_ARM, TWIST, OWN]
 const LABELS := {
-	HOVER: "Hovering", FULL: "Full throttle", PULL: "Hard turn or pull-out", LANDING: "Flat landing",
-	ONE_ARM: "One arm hits first", TWIST: "Motor torque and side push", OWN: "Your own push"}
+	HOVER: "Hovering", FULL: "Full throttle", ONE_SIDED: "One side at full throttle", PULL: "Hard turn or pull-out", LANDING: "Flat landing",
+	TWO_ARM: "Two arms hit first", ONE_ARM: "One arm hits first", TWIST: "Motor torque and side push", OWN: "Your own push"}
+
+## The sides an aircraft can be split along for the one-sided throttle and the two-arm landing (looking from above, front is forward).
+const SIDES := ["left", "right", "front", "back"]
+## An arm counts as on a side when its tip leans that way by more than this share of its distance from the middle of the frame.
+const SIDE_LEAN := 0.1
+## Cases that put a twisting load on an arm that this build cannot work out: each says so, whenever it is shown.
+const TWISTING := [ONE_SIDED, TWIST]
 
 const UP := "up"
 const DOWN := "down"
@@ -72,7 +81,8 @@ static var chosen := {}
 
 
 static func default_inputs() -> Dictionary:
-	return {"case": FULL, "drop_cm": 50.0, "travel_mm": 0.0, "pull_g": 0.0, "side_n": 0.0, "own_n": 10.0, "own_dir": UP, "own_all": false}
+	return {"case": FULL, "drop_cm": 50.0, "travel_mm": 0.0, "pull_g": 0.0, "side_n": 0.0, "own_n": 10.0, "own_dir": UP, "own_all": false,
+		"own_from_tip_mm": 0.0, "one_side": "left", "pair_side": "front"}
 
 
 static func remembered() -> Dictionary:
@@ -90,7 +100,7 @@ static func remember(key: String, value: Variant) -> void:
 
 ## The choices that ride the project file (the case, its typed numbers, the scale of the map), and the hook that writes them: the open
 ## project's session binds it (`bind_store`), so a reopened project comes back showing the case and numbers it was left on.
-const SAVED_KEYS := ["case", "drop_cm", "travel_mm", "pull_g", "side_n", "own_n", "own_dir", "own_all", "map_scale"]
+const SAVED_KEYS := ["case", "drop_cm", "travel_mm", "pull_g", "side_n", "own_n", "own_dir", "own_all", "map_scale", "own_from_tip_mm", "one_side", "pair_side"]
 static var store := Callable()
 
 
@@ -115,6 +125,12 @@ static func restore(data: Dictionary) -> void:
 			"own_dir":
 				if value is String and DIRECTIONS.has(value):
 					chosen["own_dir"] = value
+			"one_side", "pair_side":
+				if value is String and SIDES.has(value):
+					chosen[str(key)] = value
+			"own_from_tip_mm":
+				if (value is float or value is int) and is_finite(float(value)):
+					chosen["own_from_tip_mm"] = clampf(float(value), 0.0, 2000.0)
 			"own_all":
 				if value is bool:
 					chosen["own_all"] = value
@@ -141,7 +157,7 @@ static func forget() -> void:
 ## Which inputs a case asks for, as `[{key, label, unit, min, max, step}]`.
 static func inputs_of(id: String) -> Array:
 	match id:
-		LANDING, ONE_ARM:
+		LANDING, ONE_ARM, TWO_ARM:
 			var rows: Array = [{"key": "drop_cm", "label": "Drop height", "unit": "cm", "min": 0.0, "max": 500.0, "step": 1.0}]
 			rows.append({"key": "travel_mm", "label": "Landing part's travel (0 = none)", "unit": "mm", "min": 0.0, "max": 100.0, "step": 1.0})
 			return rows
@@ -150,7 +166,8 @@ static func inputs_of(id: String) -> Array:
 		TWIST:
 			return [{"key": "side_n", "label": "Sideways push (0 = its weight share)", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01}]
 		OWN:
-			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01}]
+			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01},
+				{"key": "own_from_tip_mm", "label": "Push point, in from the motor end", "unit": "mm", "min": 0.0, "max": 2000.0, "step": 1.0}]
 	return []
 
 
@@ -388,12 +405,169 @@ static func twist(ctx: Dictionary, arms: Array, side_n: float = 0.0) -> Dictiona
 
 
 ## g. Your own push: a force, a direction, on one arm (each, one at a time) or all.
-static func own_push(arms: Array, force_n: float, direction: String, all_arms: bool) -> Dictionary:
+static func own_push(arms: Array, force_n: float, direction: String, all_arms: bool, from_tip_mm: float = 0.0) -> Dictionary:
 	var rec := _record(OWN, direction, "at the motor end of every arm" if all_arms else "at the motor end of one arm",
 		"The force you typed, pushing %s at the motor end." % {UP: "up", DOWN: "down", SIDE: "sideways"}.get(direction, direction), SourceTag.DERIVED)
 	rec["inputs"] = [_input("Force", force_n, "N", "your input")]
+	rec["from_tip_mm"] = maxf(from_tip_mm, 0.0)
 	rec["assumptions"] = ["On one arm, the others carry nothing." if not all_arms else "The same force on every arm."]
+	if from_tip_mm > 0.0:
+		rec["where"] = "%.0f mm in from the motor end of the arm, on its centre line" % from_tip_mm
+		rec["inputs"].append(_input("Push point, from the motor end", from_tip_mm, "mm", "your input"))
+		rec["assumptions"].append("The push is on the arm's centre line. A point off the line would also twist the arm, which is not worked out, so only centre-line points are taken. The bending is the force times its distance to the push point, and nothing beyond it.")
+	if direction == SIDE:
+		rec["twist_note"] = twist_note(arms)
 	return _same(rec, arms, force_n)
+
+
+## Every arm of the frame one by one: `[{model, tip}]`, `tip` the motor end in plan mm (what `plate_arms` and `tube_arm` record in `tips`).
+static func instances(arms: Array) -> Array:
+	var out: Array = []
+	for mi in arms.size():
+		for tip in (arms[mi] as Dictionary).get("tips", []):
+			out.append({"model": mi, "tip": tip})
+	return out
+
+
+## Which arms stand on `side` ("left", "right", "front", "back", seen from above, front forward): `{ok, reason, in, n_in, n_all, lever_mm,
+## centre}`. `in` has one bool per `instances` entry; `lever_mm` is each arm's distance across the frame from its middle.
+static func side_members(arms: Array, side: String) -> Dictionary:
+	var out := {"ok": false, "reason": "", "in": [], "n_in": 0, "n_all": 0, "lever_mm": [], "centre": Vector2.ZERO}
+	var inst := instances(arms)
+	if inst.is_empty() or not SIDES.has(side):
+		out["reason"] = "not computed: where each arm stands on the frame is not known"
+		return out
+	var centre := Vector2.ZERO
+	for i in inst:
+		centre += i["tip"] as Vector2
+	centre /= float(inst.size())
+	for i in inst:
+		var d: Vector2 = (i["tip"] as Vector2) - centre
+		var lean := d.length() * SIDE_LEAN
+		var on := false
+		match side:
+			"left": on = d.x < -lean
+			"right": on = d.x > lean
+			"front": on = d.y < -lean
+			"back": on = d.y > lean
+		(out["in"] as Array).append(on)
+		(out["lever_mm"] as Array).append(absf(d.x) if side == "left" or side == "right" else absf(d.y))
+		out["n_in"] = int(out["n_in"]) + (1 if on else 0)
+	out["n_all"] = inst.size()
+	out["centre"] = centre
+	if int(out["n_in"]) == 0:
+		out["reason"] = "not computed: no arm of this frame stands on its %s side" % side
+		return out
+	out["ok"] = true
+	return out
+
+
+## The arm models cut in two where a side splits a model's own arms: the ones on the side (`pushed` true) and those off it (false),
+## each a copy with its own `count`, `tips` and the drawing it owns (`plates` for a plate arm, `ids` for a tube's).
+static func split_models(arms: Array, members: Array) -> Array:
+	var out: Array = []
+	var at := 0
+	for m in arms:
+		var model: Dictionary = m
+		var tips: Array = model.get("tips", [])
+		var parts := {true: [], false: []}
+		for k in tips.size():
+			(parts[bool(members[at + k])] as Array).append(k)
+		at += tips.size()
+		for pushed in [true, false]:
+			var keep: Array = parts[pushed]
+			if keep.is_empty():
+				continue
+			var sub := model.duplicate()
+			sub["pushed"] = pushed
+			sub["count"] = keep.size()
+			for key in ["tips", "plates", "ids"]:
+				if model.has(key):
+					var all: Array = model[key]
+					var picked: Array = []
+					for k in keep:
+						picked.append(all[k])
+					sub[key] = picked
+			out.append(sub)
+	return out
+
+
+## h. One side at full throttle: the motors on `side` at their real full thrust, the others off. Each arm on the side takes the build's
+## full thrust for one arm; the others take nothing. What the body between the two sides carries (across the centre plate) is the total
+## thrust as a force and that thrust times each arm's distance across the frame as a moment (`body`): its strength is not checked.
+static func one_sided(ctx: Dictionary, arms: Array, side: String = "left") -> Dictionary:
+	var rec := _record(ONE_SIDED, UP, "at the motor end of each arm on the %s side" % side,
+		"The motors on the %s side run at full throttle, the others are off. Each arm on that side carries its motors' full thrust at the motor end; the arms on the other side carry none. The body between the two sides carries the total thrust as a force and that thrust times its distance across the frame as a turning moment." % side,
+		SourceTag.DERIVED)
+	rec["models"] = arms
+	if not bool(ctx["known"]):
+		return _fail(rec, str(ctx["reason"]))
+	var mem := side_members(arms, side)
+	if not bool(mem["ok"]):
+		return _fail(rec, str(mem["reason"]))
+	var models := split_models(arms, mem["in"])
+	var forces: Array = []
+	for m in models:
+		forces.append(float(ctx["peak_per_arm_n"]) if bool(m["pushed"]) else 0.0)
+	var force_sum := 0.0
+	var moment := 0.0
+	var inst := instances(arms)
+	for i in inst.size():
+		if bool(mem["in"][i]):
+			force_sum += float(ctx["peak_per_arm_n"])
+			moment += float(ctx["peak_per_arm_n"]) * float(mem["lever_mm"][i]) * 0.001
+	rec["models"] = models
+	rec["forces"] = forces
+	rec["side"] = side
+	rec["body"] = {"force_n": force_sum, "moment_nm": moment}
+	rec["twist_note"] = twist_note(arms)
+	rec["body_note"] = "The body between the two sides carries %.1f N (the pushing arms' thrust added) and a turning moment of %.2f N·m across the centre plate. Its strength is not checked yet (a later item of this work), so no times-over figure is given for it." % [force_sum, moment]
+	rec["inputs"] = [_input("Side at full throttle", float(mem["n_in"]), "arms", "your choice: %s" % side),
+		_input("Full thrust of one arm", float(ctx["peak_per_arm_n"]), "N", "from the build"),
+		_input("Force the body carries", force_sum, "N", "thrust of the arms that push"),
+		_input("Moment the body carries", moment, "N·m", "each arm's thrust x its distance across the frame")]
+	rec["assumptions"] = ["The arms on the other side carry no push: motors off, and the arm's own weight is not taken off.",
+		"The motors' torque reactions and gyroscopic effects are not added here (see the motor torque case)."]
+	return rec
+
+
+## i. Two arms hit first: the same drop as the flat landing, shared by the arms on `side` (two on a four-arm frame) in proportion to
+## their stiffness, the others touching nothing. With k the stiffness of the arms that hit, the total push is `impact_force_n(m, k, ...)`.
+static func two_arm_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm: float = 0.0, side: String = "front") -> Dictionary:
+	var rec := _record(TWO_ARM, UP, "at the motor end of the arms on the %s side" % side,
+		"The same drop as the flat landing, but only the arms on the %s side touch first: the fall energy is taken up by those arms bending, shared by how stiff each is." % side,
+		SourceTag.ESTIMATE)
+	rec["upper_limit"] = true
+	rec["worst_case"] = WORST_CASE_NOTE
+	rec["models"] = arms
+	if bool(ctx.get("gear", false)):
+		rec["warnings"] = [GEAR_NOTE]
+	if not bool(ctx["known"]):
+		return _fail(rec, str(ctx["reason"]))
+	var mem := side_members(arms, side)
+	if not bool(mem["ok"]):
+		return _fail(rec, str(mem["reason"]))
+	var models := split_models(arms, mem["in"])
+	var k_pair := 0.0
+	for m in models:
+		if bool(m["pushed"]):
+			k_pair += float(m.get("k_up", 0.0)) * float(m["count"])
+	if k_pair <= 0.0:
+		return _fail(rec, "not computed: the arms' stiffness could not be worked out (no arm beam on this frame)")
+	var total := impact_force_n(float(ctx["mass_kg"]), k_pair, drop_cm * 0.01, travel_mm * 0.001)
+	var forces: Array = []
+	for m in models:
+		forces.append(total * float(m.get("k_up", 0.0)) / k_pair if bool(m["pushed"]) else 0.0)
+	rec["models"] = models
+	rec["forces"] = forces
+	rec["side"] = side
+	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
+		_input("Aircraft mass", float(ctx["mass_kg"]), "kg", "from the build"), _input("Arms that hit", float(mem["n_in"]), "arms", "your choice: %s" % side),
+		_input("Their stiffness together", k_pair, "N/m", "from each arm's bending"), _input("Total push on the ground", total, "N", "worked out")]
+	rec["assumptions"] = ["All the stopping is done by those arms: the others and the centre body are rigid and touch nothing. This is a rough upper estimate of the force.",
+		"A landing part with travel is taken to give at one steady force over that travel.",
+		"Dropped from exactly 0 cm the aircraft just rests: its weight."]
+	return rec
 
 
 ## Any case by id; `inputs` is `default_inputs()` with changes.
@@ -404,8 +578,10 @@ static func case_of(id: String, ctx: Dictionary, arms: Array, inputs: Dictionary
 		PULL: return pull_out(ctx, arms, float(inputs.get("pull_g", 0.0)))
 		LANDING: return flat_landing(ctx, arms, float(inputs.get("drop_cm", 0.0)), float(inputs.get("travel_mm", 0.0)))
 		ONE_ARM: return one_arm_first(ctx, arms, float(inputs.get("drop_cm", 0.0)), float(inputs.get("travel_mm", 0.0)))
+		ONE_SIDED: return one_sided(ctx, arms, str(inputs.get("one_side", "left")))
+		TWO_ARM: return two_arm_landing(ctx, arms, float(inputs.get("drop_cm", 0.0)), float(inputs.get("travel_mm", 0.0)), str(inputs.get("pair_side", "front")))
 		TWIST: return twist(ctx, arms, float(inputs.get("side_n", 0.0)))
-		OWN: return own_push(arms, float(inputs.get("own_n", 0.0)), str(inputs.get("own_dir", UP)), bool(inputs.get("own_all", false)))
+		OWN: return own_push(arms, float(inputs.get("own_n", 0.0)), str(inputs.get("own_dir", UP)), bool(inputs.get("own_all", false)), float(inputs.get("own_from_tip_mm", 0.0)))
 	return _fail(_record(id, UP, "", "", SourceTag.NOT_SOURCED), "not computed: unknown case")
 
 
@@ -424,6 +600,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		if by_group.has(g):
 			out[int(by_group[g])]["count"] = int(out[int(by_group[g])]["count"]) + 1
 			(out[int(by_group[g])]["plates"] as Array).append(int(a["plate_index"]))
+			(out[int(by_group[g])]["tips"] as Array).append(ArmClamp.hold(document, document.plates[int(a["plate_index"])])["tip"])
 			continue
 		var beam: ArmBeam = a["beam"]
 		var plate: Dictionary = document.plates[int(a["plate_index"])]
@@ -436,7 +613,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var side := ArmProfile.side_section_flat(plate.get("outline", PackedFloat64Array()), plate.get("holes", []),
 			grip.x, grip.y, tip.x, tip.y, AirframeDocument.plate_thickness_mm(plate), stations)
 		by_group[g] = out.size()
-		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["plate_index"])],
+		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["plate_index"])], "tips": [tip],
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):
@@ -448,9 +625,18 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 static func tube_arm(frame: Dictionary, materials: FrameMaterials, tip_mass_kg: float, count: int) -> Array:
 	if not TubeBeam.applies(frame):
 		return []
-	var model: Dictionary = frame["arm_model"]
+	# The tube bends from where the hub lets go of it: the model every figure below reads is that free part (ArmSection.free_model).
+	var model: Dictionary = ArmSection.free_of_frame(frame)
 	var side := side_model(model)
-	return [{"name": "tube arm", "count": maxi(count, 1), "kind": "tube", "model": model, "side_model": side, "materials": materials,
+	var tips: Array = []
+	var ids: Array = []
+	var geo := MotorLayout.geometry_from_specs(frame.get("specs", {}))
+	if geo != null and geo.count == maxi(count, 1) and (frame.has("specs") and not (frame["specs"] as Dictionary).is_empty()):
+		for k in geo.count:
+			var p := geo.position_at(k, 1.0)
+			tips.append(Vector2(p.x, p.z))
+			ids.append(k)
+	return [{"name": "tube arm", "count": maxi(count, 1), "tips": tips, "ids": ids, "kind": "tube", "model": model, "side_model": side, "hold": ArmSection.hold_of_frame(frame), "materials": materials,
 		"tip_mass_kg": tip_mass_kg, "k_up": float(TubeBeam.analyse(model, materials, tip_mass_kg)["k_tip_n_per_m"]),
 		"k_side": float(TubeBeam.analyse(side, materials, tip_mass_kg)["k_tip_n_per_m"]), "weakest": true,
 		"k_tier": TubeBeam.weakest([str(TubeBeam.analyse(model, materials, tip_mass_kg)["tier"]), str(TubeBeam.analyse(side, materials, tip_mass_kg)["tier"])])}]
@@ -557,18 +743,33 @@ static func _side_moment_flex(beam: ArmBeam, side: Dictionary) -> float:
 ## `{known, reason, force_n, direction, moment_nm, stress_mpa, where, where_mm, in_cut, tip_m, strength_mpa, strength_known, times,
 ## breaks_first, tier}` for `force_n` on `arm` in `direction`. `times` is the breaking load over the force (INF with no force);
 ## 0 and `strength_known` false when the material states no strength: "not answerable", never "fine".
-static func apply(arm: Dictionary, force_n: float, direction: String, side_moment_nm: float = 0.0) -> Dictionary:
+static func apply(arm: Dictionary, force_n: float, direction: String, side_moment_nm: float = 0.0, from_tip_mm: float = 0.0) -> Dictionary:
 	var out := {"known": false, "reason": "", "force_n": force_n, "direction": direction, "moment_nm": 0.0, "stress_mpa": 0.0,
 		"where": "", "where_mm": 0.0, "in_cut": false, "tip_m": 0.0, "strength_mpa": 0.0, "strength_known": false,
 		"times": 0.0, "breaks_first": "", "tier": SourceTag.DERIVED, "stiffness_tier": "", "side_moment_nm": 0.0,
-		"free_length_m": 0.0, "large_move": false, "unchecked_joints": []}
+		"free_length_m": 0.0, "large_move": false, "unchecked_joints": [], "from_tip_mm": 0.0, "break_n": INF}
 	# A moment constant along the arm (a motor's torque) only bends it sideways; it is ignored for an up or down push.
 	var extra := absf(side_moment_nm) if direction == SIDE else 0.0
 	out["side_moment_nm"] = extra
 	if arm.is_empty() or str(arm.get("kind", "")) == "":
 		out["reason"] = "not computed: this frame has no arm beam to push on (a one-piece moulded frame has no arm of its own)"
 		return out
-	var res := _apply_plate(arm, out, extra) if str(arm["kind"]) == "plate" else _apply_tube(arm, out, extra)
+	# A push `from_tip_mm` in from the motor end (on the centre line): the moment at a section is the force times its distance to the push
+	# point and nothing beyond it. 0 is the motor end itself and takes the original path unchanged.
+	var length_mm := _free_length_mm(arm)
+	var d := clampf(from_tip_mm, 0.0, length_mm)
+	if d > 0.0 and d >= length_mm - 1.0e-9:
+		# At the grip nothing bends: the same arm with no push, said as such.
+		var rest := apply(arm, 0.0, direction, 0.0)
+		rest["force_n"] = force_n
+		rest["from_tip_mm"] = d
+		rest["where"] = "nothing bends: the push is at the grip"
+		rest["breaks_first"] = "nothing: a push at the grip bends no part of the free arm"
+		return rest
+	var res := _apply_plate(arm, out, extra, d) if str(arm["kind"]) == "plate" else _apply_tube(arm, out, extra, d)
+	res["from_tip_mm"] = d
+	if bool(res["known"]) and force_n > 0.0 and bool(res["strength_known"]) and not is_inf(float(res["times"])):
+		res["break_n"] = float(res["times"]) * force_n
 	if bool(res["known"]):
 		# The beam formulas (F L^3 / 3 E I and the moment M c / I) assume a SMALL bend: the load stays square to the arm and the lever
 		# stays L. At a tip movement of a tenth of the free length the arm has already turned about 0.15 rad (slope = 1.5 d / L at the
@@ -576,6 +777,38 @@ static func apply(arm: Dictionary, force_n: float, direction: String, side_momen
 		# nothing, so past this the movement, the stress and the times-over are marked as outside what the formula can tell.
 		res["large_move"] = float(res["free_length_m"]) > 0.0 and float(res["tip_m"]) > SMALL_BEND_LIMIT * float(res["free_length_m"])
 	return res
+
+
+static func _free_length_mm(arm: Dictionary) -> float:
+	if str(arm.get("kind", "")) == "plate":
+		return (arm["beam"] as ArmBeam).length_m * 1000.0
+	if str(arm.get("kind", "")) == "tube":
+		return ArmSection.length_mm(arm["model"])
+	return 0.0
+
+
+## Tip movement per newton of a push `xp_m` from the grip on an arm of free length `length_m`, m/N: integral over the arm up to the push
+## of (xp - s)(L - s) / (E I(s)) ds (a unit load at the tip against the moment of the push), I interpolated between stations. At
+## xp = L it is the beam's own tip compliance integral.
+static func _point_flex(stations: PackedFloat64Array, inertia: PackedFloat64Array, length_m: float, xp_m: float, e_pa: float) -> float:
+	if inertia.size() != stations.size() or stations.size() < 2 or e_pa <= 0.0:
+		return 0.0
+	var total := 0.0
+	for i in range(stations.size() - 1):
+		var lo := stations[i]
+		var hi := minf(stations[i + 1], xp_m)
+		if hi <= lo:
+			continue
+		var n := 16
+		var h := (hi - lo) / float(n)
+		var acc := 0.0
+		for j in range(n + 1):
+			var x := lo + h * float(j)
+			var u := (x - stations[i]) / (stations[i + 1] - stations[i])
+			var f := (xp_m - x) * (length_m - x) / lerpf(inertia[i], inertia[i + 1], u)
+			acc += f * (1.0 if (j == 0 or j == n) else (4.0 if j % 2 == 1 else 2.0))
+		total += acc * h / 3.0
+	return total / e_pa
 
 
 static func _times(strength_known: bool, force_n: float, break_n: float) -> float:
@@ -589,7 +822,7 @@ static func _times(strength_known: bool, force_n: float, break_n: float) -> floa
 ## newton (it breaks a tie when there is no push). `checked` is false for the station at the motor end, where there is no arm left
 ## to bend. `peak` is the index of the highest stress (-1 when none). Up/down: sigma = F (L - s) c / I from the beam's own formula;
 ## sideways: sigma = (F (L - s) + M0) c / I_side.
-static func plate_profile(arm: Dictionary, f: float, side: bool, extra_nm: float = 0.0) -> Dictionary:
+static func plate_profile(arm: Dictionary, f: float, side: bool, extra_nm: float = 0.0, from_tip_m: float = 0.0) -> Dictionary:
 	var beam: ArmBeam = arm["beam"]
 	var n := beam.profile_s_m.size()
 	var stress := PackedFloat64Array()
@@ -613,6 +846,10 @@ static func plate_profile(arm: Dictionary, f: float, side: bool, extra_nm: float
 		if s >= beam.length_m:
 			continue
 		var v := (beam.length_m - s) * far[i] / inertia[i] if side else beam.bending_stress_pa(1.0, s)
+		if from_tip_m > 0.0:
+			# The push stands `from_tip_m` in from the motor end: the lever at s is (L - d - s), and nothing is bent beyond it.
+			var lever := beam.length_m - from_tip_m - s
+			v = 0.0 if lever <= 0.0 else v * lever / (beam.length_m - s)
 		var total := f * v + (extra_nm * far[i] / inertia[i] if side else 0.0)
 		stress[i] = total
 		per_n[i] = v
@@ -623,7 +860,7 @@ static func plate_profile(arm: Dictionary, f: float, side: bool, extra_nm: float
 	return {"stress_pa": stress, "per_n": per_n, "checked": checked, "peak": peak}
 
 
-static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0) -> Dictionary:
+static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0, from_tip_mm: float = 0.0) -> Dictionary:
 	var beam: ArmBeam = arm["beam"]
 	var f: float = out["force_n"]
 	var side := str(out["direction"]) == SIDE
@@ -634,7 +871,8 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 		return out
 	# The ONE stress calculation: `plate_profile` gives the stress at every station and the index of the highest. The strength
 	# map (`StrengthMap`) reads the same profile, so its highest value is this case's by construction, not by a second sum.
-	var prof := plate_profile(arm, f, side, extra_nm)
+	var from_tip_m := from_tip_mm * 0.001
+	var prof := plate_profile(arm, f, side, extra_nm, from_tip_m)
 	var at := int(prof["peak"])
 	var stress_pa := float(prof["stress_pa"][at]) if at >= 0 else 0.0
 	var per_n := float(prof["per_n"][at]) if at >= 0 else 0.0
@@ -643,13 +881,23 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 		out["reason"] = "not computed: no section of this arm could be measured"
 		return out
 	out["known"] = true
-	out["moment_nm"] = f * beam.length_m + extra_nm
+	out["moment_nm"] = f * (beam.length_m - from_tip_m) + extra_nm
 	out["stress_mpa"] = stress_pa * 1.0e-6
 	out["where_mm"] = beam.profile_s_m[at] * 1000.0
 	out["in_cut"] = at < beam.profile_gross_b_m.size() and beam.profile_gross_b_m[at] - beam.profile_b_m[at] > 1.0e-9
 	out["where"] = ArmStrength.where_text(float(out["where_mm"]), bool(out["in_cut"]))
 	var k: float = arm["k_side"] if side else arm["k_up"]
 	out["tip_m"] = f / k if k > 0.0 else 0.0
+	if from_tip_m > 0.0 and k > 0.0:
+		var inertia_up := PackedFloat64Array()
+		for sx in beam.profile_s_m:
+			inertia_up.append(beam.second_moment_at(sx))
+		var table: PackedFloat64Array = inertia if side else inertia_up
+		var e_pa := beam.youngs_modulus_pa()
+		var flex := _point_flex(beam.profile_s_m, table, beam.length_m, beam.length_m - from_tip_m, e_pa)
+		# The same root-fixity factor the tip stiffness carries: the ratio of the stiffness's own deflection to the bare integral.
+		var bare := _point_flex(beam.profile_s_m, table, beam.length_m, beam.length_m, e_pa)
+		out["tip_m"] = f * flex * (1.0 / k) / bare if bare > 0.0 else 0.0
 	if side and extra_nm > 0.0:
 		# The motor's moment moves the tip by M0 * integral((L - s) / (E I)) ds, added to the push's F / k_side.
 		out["tip_m"] = float(out["tip_m"]) + extra_nm * _side_moment_flex(beam, arm["side"])
@@ -663,8 +911,34 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	return out
 
 
-static func _apply_tube(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0) -> Dictionary:
-	var model: Dictionary = arm["side_model"] if str(out["direction"]) == SIDE else arm["model"]
+## The arm cut at `xp_mm` from the root: what a push there bends (nothing beyond it carries any moment). Joints past the cut are dropped.
+static func _truncated(model: Dictionary, xp_mm: float) -> Dictionary:
+	var out := model.duplicate(true)
+	var segs: Array = []
+	var start := 0.0
+	for seg in ArmSection.segments_of(model):
+		var s: Dictionary = (seg as Dictionary).duplicate(true)
+		var seg_len := float(s.get("length_mm", 0.0))
+		if start >= xp_mm - 1.0e-9:
+			break
+		if start + seg_len > xp_mm:
+			if s.has("section_end"):
+				s["section_end"] = ArmSection.lerp_section(s["section"], s["section_end"], (xp_mm - start) / seg_len)
+			s["length_mm"] = xp_mm - start
+		segs.append(s)
+		start += seg_len
+	out["segments"] = segs
+	var joints: Array = []
+	for j in ArmJoint.joints_of(model):
+		if float((j as Dictionary)["station_mm"]) < xp_mm - 1.0e-9:
+			joints.append(j)
+	out["joints"] = joints
+	return out
+
+
+static func _apply_tube(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0, from_tip_mm: float = 0.0) -> Dictionary:
+	var full: Dictionary = arm["side_model"] if str(out["direction"]) == SIDE else arm["model"]
+	var model: Dictionary = full if from_tip_mm <= 0.0 else _truncated(full, ArmSection.length_mm(full) - from_tip_mm)
 	var mats: FrameMaterials = arm["materials"]
 	var f: float = out["force_n"]
 	var rows := TubeBeam.strength(model, mats, f, extra_nm)
@@ -677,12 +951,17 @@ static func _apply_tube(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0)
 			worst = r
 	out["known"] = true
 	out["moment_nm"] = float(rows[0]["moment_nm"])
-	out["free_length_m"] = ArmSection.length_mm(model) * 1.0e-3
+	out["free_length_m"] = ArmSection.length_mm(full) * 1.0e-3
 	out["stress_mpa"] = float(worst["stress_mpa"])
 	out["where"] = "at the %s" % str(worst["where"])
 	out["where_mm"] = float(worst["station_mm"])
 	var k: float = arm["k_side"] if str(out["direction"]) == SIDE else arm["k_up"]
 	out["tip_m"] = f / k if k > 0.0 else 0.0
+	if from_tip_mm > 0.0:
+		# The cut arm bends like an arm of its own length under the push; what lies beyond the push stays straight along its slope.
+		var cut := TubeBeam.analyse(model, mats, 0.0)
+		var kc := float(cut["k_tip_n_per_m"])
+		out["tip_m"] = (f / kc if kc > 0.0 else 0.0) + f * _tube_moment_flex(model, mats) * from_tip_mm * 1.0e-3
 	if str(out["direction"]) == SIDE and extra_nm > 0.0:
 		out["tip_m"] = float(out["tip_m"]) + extra_nm * _tube_moment_flex(model, mats)
 	out["stiffness_tier"] = str(arm.get("k_tier", ""))
@@ -737,6 +1016,8 @@ static func twist_note(arms: Array) -> String:
 static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionary) -> Dictionary:
 	var models := arms if not arms.is_empty() else [{}]
 	var rec := case_of(id, ctx, models, inputs)
+	# A case that splits a model's arms (the ones that push and the ones that do not) hands back the models it worked on.
+	models = rec["models"] if rec.has("models") else models
 	var rows: Array = []
 	var worst := -1
 	var worst_times := INF
@@ -744,13 +1025,13 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionar
 		var arm: Dictionary = models[i]
 		var force := float(rec["forces"][i]) if bool(rec["known"]) else 0.0
 		var direction := str(rec["direction"])
-		var res := apply(arm, force, direction, float(rec.get("side_moment_nm", 0.0))) if bool(rec["known"]) else {"known": false, "reason": str(rec["reason"])}
-		var row := {"arm": arm, "force_n": force, "result": res}
+		var res := apply(arm, force, direction, float(rec.get("side_moment_nm", 0.0)), float(rec.get("from_tip_mm", 0.0))) if bool(rec["known"]) else {"known": false, "reason": str(rec["reason"])}
+		var row := {"arm": arm, "force_n": force, "result": res, "pushed": bool(arm.get("pushed", true))}
 		rows.append(row)
 		if bool(res.get("known", false)) and bool(res.get("strength_known", false)) and float(res["times"]) < worst_times:
 			worst_times = float(res["times"])
 			worst = i
-	if id == TWIST and bool(rec["known"]):
+	if (id == TWIST or TWISTING.has(id) and not rec.has("twist_note")) and bool(rec["known"]):
 		rec["twist_note"] = twist_note(arms)
 	return {"case": rec, "arms": rows, "worst": worst}
 

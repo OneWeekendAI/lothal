@@ -15,6 +15,12 @@ extends VBoxContainer
 ## No exaggerated bend control: it is not cheap to do honestly, so it is left out.
 
 signal changed
+## A click on the arm's centre line in the "own push" case: the push point, mm in from the motor end.
+signal push_point_picked(from_tip_mm: float)
+
+## Said under the map while the own push is chosen, and again when a click lands off the centre line.
+const PUSH_LINE_NOTE := "Click the middle of an arm to put the push there. Only points on the arm's centre line are taken: a push off the line would also twist the arm, which is not worked out."
+const PUSH_OFF_NOTE := "That is off the arm's centre line. A push there would also twist the arm, which is not worked out: click on the middle of the arm."
 
 const SCALE_KEY := "map_scale"
 const HEADINGS := ["", "Place", "From grip", "Left", "Stress", "Times over"]
@@ -40,6 +46,16 @@ var _legend_not_pushed: Label
 var _legend_not_pushed_swatch: Control
 var _readout: Label
 var _why: Label
+## "Show on the 3D frame": paints the Design Space's frame with these colours. The Design Space binds `overlay_sink`; it takes a spec
+## (`StrengthColours3D.of_block`, {} = put the normal look back) and answers `{ok, reason}`.
+var show3d_button: Button
+var overlay_sink := Callable()
+## While the 3D view shows the colours the page is hidden on purpose; the colours then stay on (the Design Space sets this).
+var hold_3d := false
+## The push chooser's owner, so the 3D view's panel can offer the same choice (a PushCasesView).
+var case_view: Control
+var _why3d: Label
+var _push_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
 ## Shapes are kept between pages of one frame: they depend on the drawing and the stations, never on the push.
@@ -70,6 +86,21 @@ func _init() -> void:
 	limit_button.pressed.connect(func() -> void: set_scale_mode(StrengthMap.COMPARE_LIMIT))
 	_head.add_child(places_button)
 	_head.add_child(limit_button)
+	show3d_button = Button.new()
+	show3d_button.text = "Show on the 3D frame"
+	show3d_button.toggle_mode = true
+	show3d_button.focus_mode = Control.FOCUS_ALL
+	show3d_button.tooltip_text = "Go to the 3D view with these colours on the frame. Back or Normal look there puts it all back."
+	show3d_button.toggled.connect(_on_3d)
+	_head.add_child(show3d_button)
+	_why3d = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_why3d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_why3d.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_why3d.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_why3d.visible = false
+	add_child(_why3d)
+	visibility_changed.connect(func() -> void: if not is_visible_in_tree() and not hold_3d: turn_off_3d())
+	tree_exiting.connect(turn_off_3d)
 	canvas = StrengthMapCanvas.new()
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.spot_hovered.connect(_on_hover)
@@ -101,6 +132,12 @@ func _init() -> void:
 	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 36)
 	_readout.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_readout)
+	_push_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_push_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_push_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_push_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_push_note.visible = false
+	add_child(_push_note)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 0)
 	add_child(_grid)
@@ -110,6 +147,58 @@ func _init() -> void:
 	_why.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_why.visible = false
 	add_child(_why)
+
+
+## The 3D frame wears the map's colours now (the button is down and the Design Space took the spec).
+func is_on_3d() -> bool:
+	return show3d_button != null and show3d_button.button_pressed
+
+
+func _on_3d(on: bool) -> void:
+	_why3d.visible = false
+	if not on:
+		if overlay_sink.is_valid():
+			overlay_sink.call({})
+		return
+	var res := _send_3d()
+	if not bool(res.get("ok", false)):
+		show3d_button.set_pressed_no_signal(false)
+		_why3d.text = str(res.get("reason", "The 3D view is not open."))
+		_why3d.visible = true
+
+
+func _send_3d() -> Dictionary:
+	if not overlay_sink.is_valid():
+		return {"ok": false, "reason": "There is no 3D view beside this map to paint."}
+	var spec := StrengthColours3D.of_block(self, Callable(self, "_turned_off_in_3d"))
+	if spec.is_empty():
+		return {"ok": false, "reason": "There is no strength map to paint."}
+	return overlay_sink.call(spec)
+
+
+## The 3D view's own "back to the normal look" button: the toggle follows.
+func _turned_off_in_3d() -> void:
+	hold_3d = false
+	show3d_button.set_pressed_no_signal(false)
+
+
+## Puts the normal look back and lets the button up (leaving the tab, the room, or the button itself).
+func turn_off_3d() -> void:
+	hold_3d = false
+	if show3d_button != null and show3d_button.button_pressed:
+		show3d_button.set_pressed_no_signal(false)
+		if overlay_sink.is_valid():
+			overlay_sink.call({})
+
+
+## The legend as the 3D view's panel draws it: scale name, the two end values, and which extra swatches apply.
+func legend_parts() -> Dictionary:
+	return {"scale": _legend_scale.text, "lo": _legend_lo.text, "hi": _legend_hi.text, "over": _legend_over.visible, "over_text": _legend_over_text.text,
+		"unchecked": _legend_unchecked.text, "not_pushed": _legend_not_pushed.visible, "not_pushed_text": _legend_not_pushed.text}
+
+
+func why_3d() -> String:
+	return _why3d.text if _why3d.visible else ""
 
 
 func _flow() -> HFlowContainer:
@@ -146,11 +235,15 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		var stations: Array = []
 		for a in _map["arms"]:
 			stations.append(a["profile"]["s_mm"] if bool(a["profile"]["known"]) else PackedFloat64Array())
-		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms), StrengthMap.unchecked_stations(arms[0]) if not arms.is_empty() else []])
+		# The shapes follow the models the answer was worked on (a case that pushes only some arms has split them).
+		var drawn: Array = []
+		for a in _map["arms"]:
+			drawn.append(a["arm"])
+		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(drawn), StrengthMap.unchecked_stations(drawn[0]) if not drawn.is_empty() else []])
 		if not _shape_cache.has(key):
 			if _shape_cache.size() > 8:
 				_shape_cache.clear()
-			_shape_cache[key] = StrengthMapShapes.build(document, arms, stations, specs)
+			_shape_cache[key] = StrengthMapShapes.build(document, drawn, stations, specs)
 		_shapes = _shape_cache[key]
 		if (_shapes["slices"] as Array).is_empty():
 			why = "this frame's drawing has no arm outline to colour"
@@ -162,9 +255,13 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_why.text = "No strength map: %s." % why if not has_map else ""
 	if not has_map:
 		_map = {"known": false, "points": [], "arms": []}
+		_push_note.visible = false
+		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		changed.emit()
 		return
+	_push_note.visible = bool(_map.get("show_push", false))
+	_push_note.text = PUSH_LINE_NOTE
 	var mode := effective_scale()
 	limit_button.disabled = not bool(_map["limit_available"])
 	places_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_PLACES)
@@ -179,13 +276,24 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_fill_legend(mode)
 	_fill_rows()
 	_fill_readout()
+	if is_on_3d():
+		_refresh_3d()
 	changed.emit()
+
+
+## What is on the 3D frame follows the map: a new answer or scale sends its colours again.
+func _refresh_3d() -> void:
+	var res := _send_3d()
+	if not bool(res.get("ok", false)):
+		show3d_button.set_pressed_no_signal(false)
+		_why3d.text = str(res.get("reason", ""))
+		_why3d.visible = true
 
 
 static func _kinds(arms: Array) -> Array:
 	var out: Array = []
 	for a in arms:
-		out.append([str((a as Dictionary).get("kind", "")), (a as Dictionary).get("plates", [])])
+		out.append([str((a as Dictionary).get("kind", "")), (a as Dictionary).get("plates", []), (a as Dictionary).get("ids", [])])
 	return out
 
 
@@ -207,6 +315,8 @@ func set_scale_mode(mode: String) -> void:
 	limit_button.set_pressed_no_signal(eff == StrengthMap.COMPARE_LIMIT)
 	canvas.use_scale(eff)
 	_fill_legend(eff)
+	if is_on_3d():
+		_refresh_3d()
 	changed.emit()
 
 
@@ -266,6 +376,15 @@ func _on_hover(spot: Dictionary) -> void:
 func _on_spot_clicked(spot: Dictionary) -> void:
 	if spot.is_empty():
 		return
+	if bool(_map.get("show_push", false)):
+		var prof0: Dictionary = _map["arms"][int(spot["arm"])]["profile"]
+		var gross: PackedFloat64Array = prof0["gross_mm"]
+		var st := clampi(int(spot["station"]), 0, gross.size() - 1)
+		if float(spot.get("off_mm", 0.0)) > maxf(1.0, 0.15 * float(gross[st])):
+			_push_note.text = PUSH_OFF_NOTE
+			return
+		_push_note.text = PUSH_LINE_NOTE
+		push_point_picked.emit(maxf(float(prof0["free_mm"]) - float(spot["s_mm"]), 0.0))
 	# A click on a listed place's own stretch of arm marks that place; elsewhere it reads the spot where you clicked.
 	var prof: Dictionary = _map["arms"][int(spot["arm"])]["profile"]
 	for pt in _map["points"]:
@@ -283,7 +402,7 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 # ---- what is shown ---------------------------------------------------------------------------------------------------------
 
 func _fill_legend(mode: String) -> void:
-	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0
+	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0 or not (_map.get("unpushed", []) as Array).is_empty()
 	_legend_not_pushed.visible = pushed_only
 	_legend_not_pushed_swatch.visible = pushed_only
 	var peak := float(_map["frame_peak_mpa"])

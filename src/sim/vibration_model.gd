@@ -314,7 +314,7 @@ static func for_build(build: Build) -> VibrationModel:
 	if TubeBeam.applies(build.frame):
 		# A TUBE arm: its mode comes from the section, the joints and the lumped masses (tube-arm T2), with a tier.
 		model.mode_reason = FrameMode.WHY_TUBE
-		var tube := TubeBeam.analyse(build.frame["arm_model"], FrameMaterials.load_default(), tube_tip_mass_kg(build) + mount_mass * float(build.motors_per_arm()))
+		var tube := TubeBeam.analyse(ArmSection.free_of_frame(build.frame), FrameMaterials.load_default(), tube_tip_mass_kg(build) + mount_mass * float(build.motors_per_arm()))
 		if float(tube["resonance_hz"]) > 0.0:
 			model.resonance_hz = float(tube["resonance_hz"])
 			model.mode_computed = true

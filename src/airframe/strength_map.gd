@@ -271,13 +271,20 @@ static func weak_points(prof: Dictionary, limit: int = MAX_PLACES) -> Array:
 ## `{n, arm, index, kind, s_mm, width_mm, stress_mpa, times, share_peak, share_limit}`.
 static func of_answer(answer: Dictionary) -> Dictionary:
 	var out := {"known": false, "reason": "", "arms": [], "points": [], "frame_peak_mpa": 0.0, "limit_available": false,
-		"worst_arm": -1, "unchecked": NOT_CHECKED.duplicate(), "upper_limit": false, "pushed_arm": -1}
+		"worst_arm": -1, "unchecked": NOT_CHECKED.duplicate(), "upper_limit": false, "pushed_arm": -1,
+		"unpushed": [], "from_tip_mm": 0.0, "show_push": false}
 	var rec: Dictionary = answer["case"]
 	if not bool(rec.get("known", false)):
 		out["reason"] = str(rec.get("reason", "not computed"))
 		return out
 	out["upper_limit"] = bool(rec.get("upper_limit", false))
+	out["from_tip_mm"] = float(rec.get("from_tip_mm", 0.0))
+	out["show_push"] = str(rec.get("id", "")) == PushCases.OWN
 	var rows: Array = answer["arms"]
+	# A case that pushes only some arms (one side at full throttle, two arms landing) marks the models that carry no push.
+	for ri in rows.size():
+		if not bool(rows[ri].get("pushed", true)):
+			(out["unpushed"] as Array).append(ri)
 	var peak := 0.0
 	var limit_all := true
 	var first_reason := ""
@@ -305,7 +312,7 @@ static func of_answer(answer: Dictionary) -> Dictionary:
 	var points: Array = []
 	for ai in out["arms"].size():
 		var prof: Dictionary = out["arms"][ai]["profile"]
-		if int(out["pushed_arm"]) >= 0 and ai != int(out["pushed_arm"]):
+		if (int(out["pushed_arm"]) >= 0 and ai != int(out["pushed_arm"])) or (out["unpushed"] as Array).has(ai):
 			continue
 		for p in weak_points(prof, per_arm):
 			p["arm"] = ai
