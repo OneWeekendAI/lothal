@@ -161,17 +161,25 @@ static func _tube_profile(arm: Dictionary, out: Dictionary, force_n: float, side
 	out["strength_known"] = strength_pa > 0.0
 	out["free_mm"] = length_mm
 	out["rows_peak_mpa"] = rows_peak
-	var unchecked: Array = []
-	for r in rows:
-		if str(r["rated"]) != "checked" and not _joint_of(model, r).is_empty():
-			unchecked.append(float(r["station_mm"]))
-	out["unchecked_joints_mm"] = unchecked
+	out["unchecked_joints_mm"] = unchecked_stations(arm)
 	var peak := 0
 	for i in stress.size():
 		if stress[i] > stress[peak]:
 			peak = i
 	out = _finish(out, peak)
 	out["beyond_rows"] = float(out["peak_mpa"]) > rows_peak * (1.0 + 1.0e-9) + 1.0e-12
+	return out
+
+
+## Where along a tube arm (mm from its root) a joint with no rated moment stands: the places the map does not colour.
+static func unchecked_stations(arm: Dictionary) -> Array:
+	var out: Array = []
+	if str(arm.get("kind", "")) != "tube":
+		return out
+	var model: Dictionary = arm["model"]
+	for r in TubeBeam.strength(model, arm["materials"], 1.0, 0.0):
+		if str(r["rated"]) != "checked" and not _joint_of(model, r).is_empty():
+			out.append(float(r["station_mm"]))
 	return out
 
 
@@ -263,11 +271,12 @@ static func weak_points(prof: Dictionary, limit: int = MAX_PLACES) -> Array:
 ## `{n, arm, index, kind, s_mm, width_mm, stress_mpa, times, share_peak, share_limit}`.
 static func of_answer(answer: Dictionary) -> Dictionary:
 	var out := {"known": false, "reason": "", "arms": [], "points": [], "frame_peak_mpa": 0.0, "limit_available": false,
-		"worst_arm": -1, "unchecked": NOT_CHECKED.duplicate()}
+		"worst_arm": -1, "unchecked": NOT_CHECKED.duplicate(), "upper_limit": false, "pushed_arm": -1}
 	var rec: Dictionary = answer["case"]
 	if not bool(rec.get("known", false)):
 		out["reason"] = str(rec.get("reason", "not computed"))
 		return out
+	out["upper_limit"] = bool(rec.get("upper_limit", false))
 	var rows: Array = answer["arms"]
 	var peak := 0.0
 	var limit_all := true
@@ -289,10 +298,15 @@ static func of_answer(answer: Dictionary) -> Dictionary:
 	out["known"] = true
 	out["frame_peak_mpa"] = peak
 	out["limit_available"] = limit_all
+	# One arm hits first: only that arm is pushed (the worst of the distinct ones); the others are "not pushed" and list no place.
+	if str(rec.get("id", "")) == PushCases.ONE_ARM:
+		out["pushed_arm"] = maxi(int(answer.get("worst", 0)), 0)
 	var per_arm := MAX_PLACES if rows.size() <= 2 else 2
 	var points: Array = []
 	for ai in out["arms"].size():
 		var prof: Dictionary = out["arms"][ai]["profile"]
+		if int(out["pushed_arm"]) >= 0 and ai != int(out["pushed_arm"]):
+			continue
 		for p in weak_points(prof, per_arm):
 			p["arm"] = ai
 			p["share_peak"] = float(p["stress_mpa"]) / peak if peak > 0.0 else 0.0

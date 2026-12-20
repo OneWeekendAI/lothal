@@ -27,6 +27,7 @@ var _worst: Label
 var _twist: Label
 var _typing: Timer
 var _pending := {}         # input key -> true while its field holds typing not yet counted
+var _settling := false
 var _limit_notes := {}     # input key -> what was said when a typed number was beyond the box's range
 var _results: VBoxContainer
 var _notices: VBoxContainer
@@ -127,6 +128,7 @@ func flush() -> void:
 	_dirty = false
 	_ctx = _ctx_fn.call() if _ctx_fn.is_valid() else PushCases.context_of_build(null)
 	_arms = _arms_fn.call() if _arms_fn.is_valid() else []
+	_show_defaults()
 	_draw()
 
 
@@ -281,11 +283,31 @@ func _build_inputs() -> void:
 		all_arms_check.button_pressed = bool(state["own_all"])
 		all_arms_check.toggled.connect(func(on: bool) -> void: set_input("own_all", on))
 		_inputs_box.add_child(FormRow.new("Where", all_arms_check, "", 260))
+	_show_defaults()
+
+
+## A box whose 0 means "the build's own figure" shows that figure, not "0.0": the pull the motors can make, a sideways push of one arm's
+## share of the weight. What is remembered stays 0 until the number is changed, so the answer stays exactly the build's.
+func _show_defaults() -> void:
+	if not bool(_ctx.get("known", false)):
+		return
+	var real := {"pull_g": float(_ctx["twr"]), "side_n": float(_ctx["weight_n"]) / float(maxi(int(_ctx["arms"]), 1))}
+	for key in real:
+		if spins.has(key) and float(PushCases.remembered()[key]) <= 0.0:
+			var spin: SpinBox = spins[key]
+			spin.step = 0.01
+			spin.set_value_no_signal(snappedf(float(real[key]), 0.01))
+
+
+## What box `key` shows (for tests).
+func shown_value(key: String) -> float:
+	return (spins[key] as SpinBox).value if spins.has(key) else NAN
 
 
 func _on_spin(key: String, value: float) -> void:
 	PushCases.remember(key, value)
-	_limit_notes.erase(key)
+	if not _settling:
+		_limit_notes.erase(key)
 	flush()
 	_draw()
 
@@ -305,6 +327,7 @@ func settle_typing() -> void:
 		return
 	var keys := _pending.keys()
 	_pending.clear()
+	_settling = true
 	for key in keys:
 		if not spins.has(key):
 			continue
@@ -317,8 +340,10 @@ func settle_typing() -> void:
 				spin.max_value, spin.suffix, _n(spin.min_value), used, spin.suffix]
 		else:
 			_limit_notes.erase(key)
-		spin.apply()
+		spin.apply()   # signals value_changed, which would erase the note just made: _settling holds it
 		PushCases.remember(key, spin.value)
+	_settling = false
+	_show_defaults()
 	flush()
 	_draw()
 

@@ -36,6 +36,8 @@ var _legend_scale: Label
 var _legend_lo: Label
 var _legend_hi: Label
 var _legend_unchecked: Label
+var _legend_not_pushed: Label
+var _legend_not_pushed_swatch: Control
 var _readout: Label
 var _why: Label
 var _grid: VBoxContainer
@@ -88,7 +90,9 @@ func _init() -> void:
 	_legend_unchecked = Tpl.text("not checked yet", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	for n in [_legend_scale, _legend_lo, _legend_ramp, _legend_hi]:
 		_legend_a.add_child(n)
-	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_over, _legend_over_text]:
+	_legend_not_pushed = Tpl.text("not pushed", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_legend_not_pushed_swatch = _Swatch.new(_Swatch.NOT_PUSHED)
+	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_not_pushed_swatch, _legend_not_pushed, _legend_over, _legend_over_text]:
 		_legend_b.add_child(n)
 	_readout = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,7 +144,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		var stations: Array = []
 		for a in _map["arms"]:
 			stations.append(a["profile"]["s_mm"] if bool(a["profile"]["known"]) else PackedFloat64Array())
-		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms)])
+		var key := hash([document.plates, stations, specs.get("arm_mm", 0.0), specs.get("arm_count", 0), specs.get("arm_angles_deg", []), _kinds(arms), StrengthMap.unchecked_stations(arms[0]) if not arms.is_empty() else []])
 		if not _shape_cache.has(key):
 			if _shape_cache.size() > 8:
 				_shape_cache.clear()
@@ -263,6 +267,9 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 # ---- what is shown ---------------------------------------------------------------------------------------------------------
 
 func _fill_legend(mode: String) -> void:
+	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0
+	_legend_not_pushed.visible = pushed_only
+	_legend_not_pushed_swatch.visible = pushed_only
 	var peak := float(_map["frame_peak_mpa"])
 	if mode == StrengthMap.COMPARE_LIMIT:
 		var lim := 0.0
@@ -272,7 +279,7 @@ func _fill_legend(mode: String) -> void:
 				break
 		_legend_scale.text = "Compared with the limit"
 		_legend_lo.text = "0%"
-		_legend_hi.text = "100%%: it breaks (%s MPa)" % _n(lim)
+		_legend_hi.text = "100%%: it %s (%s MPa)" % ["could break" if bool(_map.get("upper_limit", false)) else "breaks", _n(lim)]
 		_legend_over.visible = true
 		_legend_over_text.visible = true
 	else:
@@ -288,6 +295,8 @@ func legend_text() -> String:
 	if _legend_over.visible:
 		parts.append(_legend_over_text.text)
 	parts.append(_legend_unchecked.text)
+	if _legend_not_pushed.visible:
+		parts.append(_legend_not_pushed.text)
 	return " | ".join(parts)
 
 
@@ -319,21 +328,25 @@ func _style_rows() -> void:
 
 ## The cells of a listed place's row: its number, what it is, how far from the grip, the width left, the stress, the times over.
 func _cells_of(pt: Dictionary, prof: Dictionary) -> Array:
-	return [str(int(pt["n"])), _cap(str(pt["kind"])), "%s mm" % _from(float(pt["s_mm"])), _left_text(pt, prof), "%s MPa" % _n(float(pt["stress_mpa"])), _times_cell(float(pt["times"]), bool(prof["strength_known"]))]
+	return [str(int(pt["n"])), _cap(str(pt["kind"])), "%s mm" % _from(float(pt["s_mm"])), _left_text(pt, prof), "%s MPa" % _n(float(pt["stress_mpa"])), _times_cell(float(pt["times"]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
 
 
 func _left_text(pt: Dictionary, prof: Dictionary) -> String:
 	return "%s mm" % _n(float(pt["width_mm"])) if str(prof["kind"]) != "tube" else "%s mm tube" % _n(float(pt["width_mm"]))
 
 
-static func _times_cell(times: float, strength_known: bool) -> String:
-	if not strength_known:
-		return "—"
-	if is_inf(times):
-		return "no push"
-	if times < 1.0:
-		return "%s (breaks)" % ("%.2f" % times)
-	return "%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times
+static func _times_cell(times: float, strength_known: bool, upper_limit: bool = false) -> String:
+	var word := PushCases.verdict(times, strength_known, upper_limit)
+	match word:
+		PushCases.VERDICT_NO_STRENGTH:
+			return "—"
+		PushCases.VERDICT_NO_PUSH:
+			return "no push"
+		PushCases.VERDICT_LIMIT:
+			return "%s (%s)" % [PushCases.times_number(times), word]
+		PushCases.VERDICT_HOLDS:
+			return PushCases.times_number(times)
+	return "%s (%s)" % ["%.2f" % times, word]
 
 
 func rows() -> Array:
@@ -369,7 +382,7 @@ func readout_text() -> String:
 func _read_place(pt: Dictionary) -> String:
 	var prof: Dictionary = _map["arms"][int(pt["arm"])]["profile"]
 	var arm_name := _arm_name(int(pt["arm"]))
-	return "%s%s: %s mm from the grip, %s, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _width_phrase(float(pt["width_mm"]), prof), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]))]
+	return "%s%s: %s mm from the grip, %s, %s MPa, %s" % [arm_name, str(pt["kind"]), _from(float(pt["s_mm"])), _width_phrase(float(pt["width_mm"]), prof), _n(float(pt["stress_mpa"])), _holds_text(float(pt["times"]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
 
 
 ## The same for any spot on an arm (a station of its profile, nearest to `s_mm`).
@@ -383,7 +396,7 @@ func _read_spot(spot: Dictionary) -> String:
 	var n := int(spot.get("n", 0))
 	var lead := "%d  " % n if n > 0 else ""
 	var width := _width_phrase(float((prof["width_mm"] as PackedFloat64Array)[at]), prof)
-	return "%s%s%s mm from the grip, %s, %s MPa, %s" % [lead, _arm_name(int(spot["arm"])), _from(st[at]), width, _n(float((prof["stress_mpa"] as PackedFloat64Array)[at])), _holds_text(float((prof["times"] as PackedFloat64Array)[at]), bool(prof["strength_known"]))]
+	return "%s%s%s mm from the grip, %s, %s MPa, %s" % [lead, _arm_name(int(spot["arm"])), _from(st[at]), width, _n(float((prof["stress_mpa"] as PackedFloat64Array)[at])), _holds_text(float((prof["times"] as PackedFloat64Array)[at]), bool(prof["strength_known"]), bool(_map.get("upper_limit", false)))]
 
 
 static func _width_phrase(w_mm: float, prof: Dictionary) -> String:
@@ -396,14 +409,16 @@ func _arm_name(arm: int) -> String:
 	return "%s, " % str((_map["arms"][arm]["arm"] as Dictionary).get("name", "arm"))
 
 
-static func _holds_text(times: float, strength_known: bool) -> String:
-	if not strength_known:
-		return "no strength figure"
-	if is_inf(times):
-		return "no push"
-	if times < 1.0:
-		return "breaks (%s times too hard)" % ("%.1f" % (1.0 / times))
-	return "holds %s times over" % ("%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times)
+static func _holds_text(times: float, strength_known: bool, upper_limit: bool = false) -> String:
+	var word := PushCases.verdict(times, strength_known, upper_limit)
+	match word:
+		PushCases.VERDICT_NO_STRENGTH, PushCases.VERDICT_NO_PUSH:
+			return word
+		PushCases.VERDICT_LIMIT:
+			return word
+		PushCases.VERDICT_HOLDS:
+			return "holds %s times over" % PushCases.times_number(times)
+	return "%s (%s times too hard)" % [word, PushCases.ratio_text(1.0 / times)]
 
 
 static func _from(v: float) -> String:
@@ -437,12 +452,14 @@ class _Swatch extends Control:
 	const RAMP := 0
 	const UNCHECKED := 1
 	const OVER := 2
+	const NOT_PUSHED := 3
 	var kind := RAMP
 
 	func _init(p_kind: int) -> void:
 		kind = p_kind
 		custom_minimum_size = Vector2(110, 12) if kind == RAMP else Vector2(16, 12)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		clip_contents = true   # the hatch's diagonals start left of the box: they are cut at its edge, never drawn outside it
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -457,6 +474,8 @@ class _Swatch extends Control:
 				while x < size.x:
 					draw_line(Vector2(x, size.y), Vector2(x + size.y, 0.0), StrengthMapCanvas.UNCHECKED_HATCH, 1.0)
 					x += 4.0
+			NOT_PUSHED:
+				draw_rect(r, StrengthMapCanvas.NOT_PUSHED_FILL)
 			OVER:
 				draw_rect(r, StrengthMapCanvas.OVER)
 				draw_rect(r, StrengthMapCanvas.OVER_OUTLINE, false, 1.5)

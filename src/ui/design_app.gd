@@ -649,7 +649,9 @@ func show_design_space() -> DesignSpace:
 	_design_space_layer.name = "DesignSpaceLayer"
 	_design_space_layer.layer = TOGGLE_LAYER + 5
 	add_child(_design_space_layer)
-	design_space = DesignSpace.new(DesignSession.from_project(container.project), rooms.catalog_for_lab())
+	var opened := DesignSession.from_project(container.project)
+	PushCases.bind_store(opened.set_push_state, opened.push_state())   # the Arms tab's chosen case rides this project's file
+	design_space = DesignSpace.new(opened, rooms.catalog_for_lab())
 	design_space.project_name = container.project.name
 	design_space.refresh_identity()
 	# A project the builder already changed is a saved project; an untouched one is the class seed.
