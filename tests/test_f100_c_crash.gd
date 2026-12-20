@@ -110,6 +110,85 @@ static func run() -> Array:
 	r.append(TestResult.new("f100 c1/c2 ui: with a fitted build the Arms page shows the crash speed, what breaks first and whether the arm is replaceable",
 		before.begins_with("—") and before.contains("needs a fitted build") and speed.contains("m/s") and speed.contains("drop") and first.begins_with("arm root") \
 		and repl.begins_with("yes"), "%s | %s | %s" % [speed, first, repl]))
+	r.append_array(_softer_arm(catalog, ref))
 	r.append(TestResult.new("f100 c1 ui: the page footnote calls the crash speed a bracket and lists what is not computed",
 		note.contains("bracket") and note.contains("not computed"), note))
+	return r
+
+
+## The shipped 5-inch drawing with its third arm cut to half width and pinched in the middle (the capture tool's "weak" frame).
+static func _weak_doc(catalog: PartsCatalog, pinch_width: float = 0.25, plate_index: int = 2) -> AirframeDocument:
+	var doc := FittedFrame.arm_document(catalog.get_part("frame_5in_freestyle"))
+	var plate: Dictionary = doc.plates[plate_index]
+	var out_pts := AirframeDocument.points_of(plate["outline"])
+	var dir := AirframeDocument.point_of(plate["tip_point"]).normalized()
+	var across := Vector2(-dir.y, dir.x)
+	var squeezed := PackedVector2Array()
+	for p in out_pts:
+		var along := p.dot(dir)
+		squeezed.append(dir * along + across * p.dot(across) * (pinch_width if absf(along - 70.0) < 12.0 else 0.5))
+	plate["outline"] = AirframeDocument.flatten(squeezed)
+	if pinch_width < 0.5:
+		plate["holes"] = []
+	return doc
+
+
+## A softer arm stores more energy, so the arm with the lowest breaking LOAD is not always the one with the lowest crash SPEED.
+## Expected figures are worked out here arm by arm from F / sqrt(k m), not through CrashImpact's own choice of arm.
+static func _softer_arm(catalog: PartsCatalog, ref: Build) -> Array:
+	var r: Array = []
+	var m := ArmStrength.shared_materials()
+	var doc := _weak_doc(catalog)
+	var aset := ArmStrength.arm_set(doc, m)
+	var m_whole := ref.mass_properties.total_mass_kg
+	var m_tip := VibrationModel.tip_mass_kg_for(ref)
+	var speeds: Array = []
+	var tips: Array = []
+	for a in aset["arms"]:
+		var f := float(ArmStrength.capacity(a["beam"], m)["break_load_n"])
+		var k := (a["beam"] as ArmBeam).k_tip_n_per_m()
+		speeds.append(f / sqrt(k * m_whole))
+		tips.append(f / sqrt(k * m_tip))
+	var lowest := INF
+	var at := -1
+	for i in speeds.size():
+		if speeds[i] < lowest:
+			lowest = speeds[i]
+			at = i
+	var tip_lowest := INF
+	for t in tips:
+		tip_lowest = minf(tip_lowest, t)
+	var weakest_i := int(aset["weakest"])
+	r.append(TestResult.new("f100 c crash: the premise holds, the lowest-load arm is not the lowest-speed arm",
+		weakest_i != at and absf(speeds[weakest_i] - lowest) > 0.02, "weakest %d at %.3f, lowest speed arm %d at %.3f" % [weakest_i, speeds[weakest_i], at, lowest]))
+	var res := CrashImpact.for_document(doc, m, m_whole, m_tip, ArmStrength.beam_of(doc, m), aset)
+	r.append(TestResult.new("f100 c crash: the quoted crash speed is the lowest over all arms, in both ends of the bracket",
+		_near(float(res["v_break_whole_ms"]), lowest, 1.0e-9) and _near(float(res["v_break_tip_ms"]), tip_lowest, 1.0e-9),
+		"whole %.4f want %.4f, tip %.4f want %.4f" % [float(res["v_break_whole_ms"]), lowest, float(res["v_break_tip_ms"]), tip_lowest]))
+	r.append(TestResult.new("f100 c crash: the breaking load is still the lowest-load arm's",
+		_near(float(res["f_break_n"]), float(ArmStrength.capacity(aset["arms"][weakest_i]["beam"], m)["break_load_n"]), 1.0e-9), ""))
+	var panel := ArmsDetails.new()
+	panel.render(doc)
+	panel.render_tube(catalog.get_part("frame_5in_freestyle"), ref)
+	var row := panel.row_text("crash_speed")
+	panel.free()
+	r.append(TestResult.new("f100 c crash: the Arms tab row quotes that speed (1.2, not the narrowed arm's 1.5); three arms tie, so none is named",
+		row.contains("about %.1f m/s" % lowest) and not row.contains("about %.1f m/s" % speeds[weakest_i]) and not row.contains("arm)"), row))
+	# Half width and no pinch: the narrowed arm is now alone in being lowest, so it is named.
+	var lone_doc := _weak_doc(catalog, 0.5)
+	var lone_set := ArmStrength.arm_set(lone_doc, m)
+	var lone := ArmsDetails.new()
+	lone.render(lone_doc)
+	lone.render_tube(catalog.get_part("frame_5in_freestyle"), ref)
+	var lone_row := lone.row_text("crash_speed")
+	lone.free()
+	var lone_name := str(lone_set["arms"][2]["name"])
+	r.append(TestResult.new("f100 c crash: an arm alone in being lowest is named", lone_row.contains("(%s arm)" % lone_name), lone_row))
+	# Four alike arms: nothing named, same figure as the first arm.
+	var alike := ArmsDetails.new()
+	alike.render(FittedFrame.arm_document(catalog.get_part("frame_5in_freestyle")))
+	alike.render_tube(catalog.get_part("frame_5in_freestyle"), ref)
+	var alike_row := alike.row_text("crash_speed")
+	alike.free()
+	r.append(TestResult.new("f100 c crash: four alike arms name no arm", not alike_row.contains("arm)"), alike_row))
 	return r
