@@ -121,9 +121,9 @@ const CHECKS := [
 		"ids": ["no_strap_slots", "strap_slot_narrow", "strap_slot_off_pack", "pad_too_soft", "pad_passes_frame_mode"],
 		"pass_value": "slots under the pack", "limit": "strap slots under the pack", "fix": FIX_HARDWARE,
 		"why": "The battery is held by straps through slots in the plate; a soft pad must not pass the frame's own ring."},
-	{"id": "prop_clearance", "group": GROUP_FIT, "title": "Clearances between props", "ids": ["prop_clearance", "prop_overlap", "tight_prop_clearance"],
-		"pass_value": "props clear the frame and each other", "limit": "no strike", "fix": FIX_NONE,
-		"why": "Props that are too big strike the frame or each other; a part close to a prop disc is a risk."},
+	{"id": "prop_clearance", "group": GROUP_FIT, "title": "Clearances between props", "ids": ["prop_strikes_frame", "prop_clearance", "prop_overlap", "prop_passes_close", "tight_prop_clearance"],
+		"pass_value": "props clear the frame and each other", "limit": PropHeight.NO_TOUCH, "fix": FIX_NONE,
+		"why": "A prop strikes a plate or standoff only where it overlaps it in plan AND in height, so both are compared (the prop's height from the motor's and prop's own sizes); props that are too big also strike each other."},
 	{"id": "camera_view", "group": GROUP_FIT, "title": "Props in the camera view",
 		"ids": ["camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage"], "pass_value": "clear view",
 		"limit": "no prop or plate in view", "fix": FIX_FIT,
@@ -169,7 +169,7 @@ const META := {
 	"vib_hover": {"basis": BASIS_THUMB, "needs": ["motor", "propeller", "battery"]},
 	"vib_filter": {"basis": BASIS_CALCULATED, "needs": ["motor", "propeller", "battery"]},
 	"straps_pad": {"basis": BASIS_CALCULATED, "tag": SourceTag.ESTIMATE, "needs": ["battery"], "tube_np": true},
-	"prop_clearance": {"basis": BASIS_CALCULATED, "needs": ["propeller"], "fail": ["prop_clearance", "prop_overlap"]},
+	"prop_clearance": {"basis": BASIS_CALCULATED, "needs": ["propeller"], "fail": ["prop_strikes_frame", "prop_overlap"]},
 	"camera_view": {"basis": BASIS_CALCULATED, "needs": ["propeller"]},
 	"antenna_prop": {"basis": BASIS_CALCULATED, "needs": ["propeller", "battery"], "fail": ["component_in_prop_disc", "pack_in_prop_disc"]},
 	"carbon_contact": {"basis": BASIS_THUMB},
@@ -236,7 +236,7 @@ const NOT_PREDICTED_ROWS := [
 ]
 
 ## The warning ids that are about the frame beyond the ones its checks list: fit warnings of the frame with its parts.
-const EXTRA_FRAME_IDS := ["prop_clearance", "prop_overlap", "camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage",
+const EXTRA_FRAME_IDS := ["prop_clearance", "prop_overlap", "prop_strikes_frame", "prop_passes_close", "camera_obstruction", "camera_tilt_into_top_plate", "camera_wider_than_cage",
 	"carbon_contact", "tight_prop_clearance", "arm_weaker_than_class", "tube_arm_strength", "tube_arm_overstress"]
 ## The Lab-list rows whose warnings are the frame's.
 const FRAME_ITEMS := [WarningRows.FRAME, WarningRows.ARMS, WarningRows.HARDWARE, WarningRows.LAYOUT, WarningRows.STRAPS]
@@ -789,7 +789,16 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 			pass_value = "%d arms, an even count" % arm_count_of(inp)
 		var meta_now := meta.duplicate()
 		meta_now["drawn"] = bool(inp["drawn"])
-		rows.append(_from_warning(str(c["id"]), str(c["group"]), str(c["title"]), problems, c["fix"], pass_value, str(c["limit"]), c, meta_now))
+		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
+			pass_value = PropHeight.pass_text(inp["prop_check"])
+		var made := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), problems, c["fix"], pass_value, str(c["limit"]), c, meta_now)
+		if str(c["id"]) == "prop_clearance" and inp.has("prop_check") and bool((inp["prop_check"] as Dictionary).get("ok", false)):
+			made["why"] = (str(made["why"]) + " " + Tpl.user_text(PropHeight.unknown_text(inp["prop_check"]))).strip_edges()
+			# A verdict that rests on the prop's height rests on estimates; a clear plan view does not.
+			if str(made["result"]) != PASS and str((inp["prop_check"] as Dictionary)["result"]) != "pass":
+				made["source"] = SourceTag.ESTIMATE
+				made["estimate"] = true
+		rows.append(made)
 	return rows
 
 
@@ -815,6 +824,8 @@ static func _from_warning(id: String, group: String, title: String, found: Array
 		result = FAIL
 	var margin := NAN
 	var value := worst.short if worst.short != "" else worst.message
+	if worst.values.has("row_text"):
+		value = str(worst.values["row_text"])
 	if bool(c.get("margin", false)) and worst.values.has("edge_distance_mm") and float(worst.values.get("required_mm", 0.0)) > 0.0:
 		margin = float(worst.values["edge_distance_mm"]) / float(worst.values["required_mm"])
 		value = "%s mm from the edge" % _n(float(worst.values["edge_distance_mm"]))
@@ -903,7 +914,9 @@ static func geometry_warnings(inp: Dictionary) -> Array:
 	var build: Build = inp["build"]
 	if build != null and not (inp["missing"] as Array).has("propeller"):
 		var inches := float((build.propeller.get("specs", {}) as Dictionary).get("diameter_inches", 0.0))
-		out.append_array(prop_geometry_warnings(doc, inches * 25.4))
+		if inches > 0.0:
+			inp["prop_check"] = PropHeight.check(doc, build)
+			out.append_array(PropHeight.warnings(doc, build, true))
 	return out
 
 
@@ -932,52 +945,3 @@ static func _arm_spread(doc: AirframeDocument) -> Dictionary:
 		lo = minf(lo, d)
 		hi = maxf(hi, d)
 	return {"min": lo if lo != INF else 0.0, "max": hi, "spread": hi - lo if lo != INF else 0.0}
-
-
-## Props of `diameter_mm` on the drawing's real motors: two discs that overlap (the motors are closer than one prop), and a disc that
-## reaches a plate drawn ABOVE the motor (a top or side plate: the prop sweeps through it). Arms and plates below the motor are under
-## the prop, not in it.
-static func prop_geometry_warnings(doc: AirframeDocument, diameter_mm: float) -> Array:
-	var out: Array = []
-	if doc == null or diameter_mm <= 0.0 or doc.motors.size() < 2:
-		return out
-	var centres: Array = []
-	for m in doc.motors:
-		centres.append(AirframeDocument.point_of(m["position_mm"]))
-	var closest := INF
-	var pair := [0, 1]
-	for i in centres.size():
-		for j in range(i + 1, centres.size()):
-			var d: float = (centres[i] as Vector2).distance_to(centres[j])
-			if d < closest:
-				closest = d
-				pair = [i, j]
-	if closest < diameter_mm:
-		out.append(BuildWarning.impossible(&"prop_overlap", "Motors %d and %d are %.0f mm apart on this drawing, but the props are %.0f mm across: they overlap by %.0f mm and would hit each other." % [
-			int(pair[0]) + 1, int(pair[1]) + 1, closest, diameter_mm, diameter_mm - closest],
-			{"spacing_mm": closest, "prop_mm": diameter_mm, "tip_gap_mm": closest - diameter_mm}))
-	var radius := diameter_mm * 0.5
-	var reach := {}
-	for k in doc.plates.size():
-		var plate: Dictionary = doc.plates[k]
-		if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
-			continue
-		var outline := AirframeDocument.plate_plan_outline(plate)
-		if outline.size() < 3:
-			continue
-		for i in centres.size():
-			if AirframeDocument.plate_z_mm(plate) <= float(doc.motors[i].get("z_mm", 0.0)):
-				continue
-			var c: Vector2 = centres[i]
-			var gap := FrameHardware.signed_edge_distance_mm(outline, c)
-			# `gap` is the signed distance from the motor to the plate's edge, positive when the motor is over the plate: the disc reaches
-			# `radius + gap` into it (a positive number means the tip is past the edge).
-			var into := radius + gap
-			if into > 0.0 and (reach.is_empty() or into > float(reach["into_mm"])):
-				reach = {"into_mm": into, "gap_mm": gap, "motor": i + 1, "part": FrameHardware.arm_name(doc, plate)}
-	if not reach.is_empty():
-		var clear_in := 2.0 * maxf(0.0, -float(reach["gap_mm"])) / 25.4
-		out.append(BuildWarning.impossible(&"prop_clearance", "The %.0f mm prop on motor %d reaches %.0f mm into the %s that is drawn above the motors, so it would strike the frame." % [
-			diameter_mm, int(reach["motor"]), float(reach["into_mm"]), str(reach["part"])],
-			{"prop_inches": diameter_mm / 25.4, "max_prop_inches": maxf(0.0, clear_in), "into_mm": float(reach["into_mm"])}))
-	return out

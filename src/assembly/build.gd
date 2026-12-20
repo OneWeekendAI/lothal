@@ -516,6 +516,9 @@ const USABLE_CAPACITY_FRACTION := 0.80
 var frame: Dictionary
 ## The designer's edit to the fitted frame (FittedFrame.edit_of) — `{}` flies the catalogue frame.
 var _frame_edit: Dictionary = {}
+## The frame drawing the designer holds (DesignSession.build), when there is one: the height rule (PropHeight) reads it so a prop that
+## strikes a plate is a warning here as in the Frame Tests tab. Null for a build made without a session, which flies the catalogue frame.
+var drawn_frame: AirframeDocument = null
 ## throttle_limit_for's memo, amps -> throttle. Cleared wherever what it is solved from changes.
 var _throttle_limits: Dictionary = {}
 var _ceiling_rpm_cache := -1.0
