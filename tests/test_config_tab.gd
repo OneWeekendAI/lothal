@@ -53,7 +53,13 @@ static func run(tree: SceneTree) -> Array:
 	# Spin
 	ds.open_part_sheet("motor", "spin")
 	var spin := ds.part_sheet.tab("spin") as ConfigTab
+	# The sheet DRAWS the motors in plan with their directions (it said "drawn on your aircraft" and drew nothing).
+	var m1_before: float = float((spin.diagram.spin_check.get("spin", {}) as Dictionary).get("M1", 0.0)) if spin.diagram != null else 0.0
+	out.append(TestResult.new("the Spin sheet carries a plan drawing of the motors, motors mode, in the tree",
+		spin.diagram != null and spin.diagram.is_inside_tree() and spin.diagram.mode == ConfigDiagram.MODE_MOTORS and m1_before != 0.0, str(m1_before)))
 	(spin.panel as ConfigMotorsPanel).motor_spin_edited.emit("props_in")
+	out.append(TestResult.new("and the drawing turns M1 the other way when props-in is chosen",
+		spin.diagram != null and float((spin.diagram.spin_check.get("spin", {}) as Dictionary).get("M1", 0.0)) == -m1_before and m1_before != 0.0, str(spin.diagram.spin_check.get("spin", {}))))
 	out.append(TestResult.new("a motor-spin edit lands", String(s.config().get("motor_spin", "")) == "props_in", str(s.config())))
 	# Tune
 	var tunes_path := "user://test_config_tab_tunes.json"
