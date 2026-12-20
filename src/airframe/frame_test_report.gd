@@ -93,13 +93,13 @@ const CHECKS := [
 		"pass_value": "as strong as its class", "limit": "the weakest catalogue frame", "fix": FIX_ARMS,
 		"why": "A ranking against the catalogue's frames of the same size, not a prediction of a crash."},
 	{"id": "tube_strength", "group": GROUP_STRENGTH, "title": "Tube arm holds under its safety factor",
-		"ids": ["tube_arm_strength", "tube_arm_overstress"], "pass_value": "holds", "limit": "safety factor", "fix": FIX_ARMS,
+		"ids": ["tube_arm_strength", "tube_arm_overstress"], "info": ["tube_arm_strength"], "pass_value": "holds", "limit": "safety factor", "fix": FIX_ARMS,
 		"why": "The tube arm's own stress check, from its section and joints."},
 	{"id": "arm_count", "group": GROUP_SHAPE, "title": "Arm count", "ids": ["arm_count_odd"],
 		"pass_value": "even arm count", "limit": "an even count", "fix": FIX_SHAPE,
 		"why": "An odd arm count spins in yaw."},
 	{"id": "motor_out", "group": GROUP_SHAPE, "title": "Flying with one motor lost",
-		"ids": ["motor_out_cannot_hold", "motor_out_survives", "motor_out_yaw_degraded"],
+		"ids": ["motor_out_cannot_hold", "motor_out_survives", "motor_out_yaw_degraded"], "info": ["motor_out_survives"],
 		"pass_value": "not worked out", "limit": "holds on the rest", "fix": FIX_SHAPE,
 		"why": "Whether the frame can hold and yaw on the motors that remain. A quad cannot: that describes it, it is not a mistake."},
 	{"id": "vib_motor", "group": GROUP_VIBRATION, "title": "First arm bend against motor and prop speeds",
@@ -176,6 +176,9 @@ const EXTRA_FRAME_IDS := ["prop_clearance", "prop_overlap", "camera_obstruction"
 	"carbon_contact", "tight_prop_clearance", "arm_weaker_than_class", "tube_arm_strength", "tube_arm_overstress"]
 ## The Lab-list rows whose warnings are the frame's.
 const FRAME_ITEMS := [WarningRows.FRAME, WarningRows.ARMS, WarningRows.HARDWARE, WarningRows.LAYOUT, WarningRows.STRAPS]
+
+## The checks that need the plates and arms of a drawing: a moulded frame answers them "not predicted".
+const MOULDED_NO_DRAWING := ["drawing_sane", "balance", "screws_long_enough", "hole_edge", "cut_ready", "arm_vs_class", "straps_pad"]
 
 const HOLE_INSIDE := {"id": "holes_inside", "group": GROUP_SHAPE, "title": "Holes lie inside the plate"}
 
@@ -622,11 +625,28 @@ static func _pool_of(pool: Array, ids: Array) -> Array:
 static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 	var rows: Array = []
 	for c in CHECKS:
+		# A check that does not apply to this kind of frame is not listed; one that needs a drawing a moulded frame has not says so.
+		if str(c["id"]) == "tube_strength" and not bool(inp["tube"]):
+			continue
+		if str(c["id"]) == "arm_vs_class" and bool(inp["tube"]):
+			continue
+		if bool(inp["moulded"]) and MOULDED_NO_DRAWING.has(str(c["id"])):
+			rows.append(_missing(str(c["id"]), str(c["group"]), str(c["title"]), "A one-piece moulded frame has no plates or arms drawn, so there is nothing to measure.", c["fix"]))
+			continue
 		var found := _pool_of(pool, c["ids"])
 		if bool(c.get("mode", false)):
 			rows.append(_vibration_row(c, found, pool, inp))
 			continue
-		var row := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), found, c["fix"], str(c["pass_value"]), str(c["limit"]), bool(c.get("margin", false)))
+		# A note that only says what the frame is (a tube's safety factor, a motor-out that survives) is a value, not a problem.
+		var problems: Array = []
+		var notes: Array = []
+		for w in found:
+			(notes if (c.get("info", []) as Array).has(str(w.id)) else problems).append(w)
+		var pass_value := str(c["pass_value"])
+		if problems.is_empty() and not notes.is_empty():
+			pass_value = (notes[0] as BuildWarning).short if (notes[0] as BuildWarning).short != "" else pass_value
+		found = problems
+		var row := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), found, c["fix"], pass_value, str(c["limit"]), bool(c.get("margin", false)))
 		row["why"] = Tpl.user_text(str(c["why"]) if found.is_empty() else str(c["why"]) + " " + str((found[0] as BuildWarning).message))
 		rows.append(row)
 	return rows

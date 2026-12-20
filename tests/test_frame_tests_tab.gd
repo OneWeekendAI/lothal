@@ -82,10 +82,11 @@ static func _per_check(catalog: PartsCatalog) -> Array:
 	var resonance := BuildWarning.new(BuildWarning.Severity.CHARACTERISTIC, &"frame_resonance", "x", {"resonance_hz": 200.0, "hover_hz": 150.0, "max_hz": 390.0, "blades": 3.0})
 	for c in FrameTestReport.CHECKS:
 		var id := str(c["id"])
+		inp["tube"] = id == "tube_strength"
 		var good_rows := FrameTestReport._vibration_and_checks([resonance], inp)
 		var good := _row(good_rows, id)
 		out.append(TestResult.new("check %s: with nothing raised it passes" % id, good.get("result", "") == FrameTestReport.PASS, str(good.get("result", ""))))
-		var first := str((c["ids"] as Array)[0])
+		var first := str((c["ids"] as Array).filter(func(i): return not (c.get("info", []) as Array).has(i))[0])
 		var sev := BuildWarning.Severity.IMPOSSIBLE if bool(c.get("margin", false)) or id in ["screws_long_enough", "layout_control", "drawing_sane", "antenna_prop"] else BuildWarning.Severity.LIMITING
 		if bool(c.get("mode", false)):
 			sev = BuildWarning.Severity.CHARACTERISTIC
@@ -255,7 +256,11 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 ## Every frame in the catalogue gives a full list with no NaN, infinity, empty text or internal words.
 static func _catalogue(catalog: PartsCatalog) -> Array:
 	var out: Array = []
-	var expected := FrameTestReport.collect(_session(catalog), catalog, 2.0).size()
+	var always: Array = []
+	for r in FrameTestReport.collect(_session(catalog), catalog, 2.0):
+		if not str(r["id"]) in ["arm_vs_class", "tube_strength"]:
+			always.append(str(r["id"]))
+	var expected := always.size()
 	for f in catalog.list_category("frame"):
 		var id := str(f["part_id"])
 		var s := _session(catalog, id)
@@ -271,7 +276,8 @@ static func _catalogue(catalog: PartsCatalog) -> Array:
 				bad.append("%s.reason" % r["id"])
 			if not FrameTestReport.WORDS.has(r["result"]) or not SourceTag.VOCAB.has(r["source"]):
 				bad.append("%s.vocab" % r["id"])
-		out.append(TestResult.new("%s: a full list of %d rows, no NaN, empty text or internal words" % [id, expected], rows.size() == expected and bad.is_empty(), str(bad.slice(0, 4)) + " rows=" + str(rows.size())))
+		var have := rows.filter(func(r): return always.has(str(r["id"]))).size()
+		out.append(TestResult.new("%s: a full list of %d rows (%d answer), no NaN, empty text or internal words" % [id, rows.size(), have], have == expected and bad.is_empty(), str(bad.slice(0, 4)) + " rows=" + str(rows.size())))
 	return out
 
 

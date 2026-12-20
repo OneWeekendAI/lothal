@@ -259,7 +259,6 @@ func _make_row(r: Dictionary) -> Control:
 	head.toggled.connect(func(on: bool) -> void: _set_open(id, on))
 	var body := VBoxContainer.new()
 	body.name = "Body"
-	body.visible = false
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	var why := Tpl.text(_why_text(r), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	why.name = "Why"
@@ -269,6 +268,7 @@ func _make_row(r: Dictionary) -> Control:
 	var indent := MarginContainer.new()
 	indent.add_theme_constant_override("margin_left", RESULT_W + LothalTheme.SPACE_3)
 	indent.add_theme_constant_override("margin_bottom", LothalTheme.SPACE_2)
+	indent.add_theme_constant_override("margin_right", LothalTheme.SPACE_6)
 	indent.add_child(body)
 	body.add_child(why)
 	var go := Tpl.link_button("Go to the %s" % str((r["fix"] as Dictionary)["label"]).to_lower().replace("tab", "tab").replace("sheet", "sheet"))
