@@ -39,6 +39,32 @@ func _init() -> void:
 	for i in 40:
 		await process_frame
 	var ds: DesignSpace = shell.design_space
+	if kind == "weak":
+		# One weakened arm, made the way the Shape tab makes it: the room's document goes to the design through `adopt_frame_document`, so the
+		# 3D frame is redrawn from it and the strength colours are worked from it. The third arm is cut to 40% of its width and pinched
+		# in the middle of its free length.
+		var sdoc := AirframeDocument.from_dictionary(ds.session.frame_document().to_dictionary())
+		var seen := 0
+		for plate in sdoc.plates:
+			if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
+				continue
+			seen += 1
+			if seen != 3:
+				continue
+			var out_pts := AirframeDocument.points_of(plate["outline"])
+			var tip := AirframeDocument.point_of(plate["tip_point"])
+			var dir := tip.normalized()
+			var across := Vector2(-dir.y, dir.x)
+			var squeezed := PackedVector2Array()
+			for p in out_pts:
+				var along := p.dot(dir)
+				var pinch := 0.25 if absf(along - 70.0) < 12.0 else 0.5
+				squeezed.append(dir * along + across * p.dot(across) * pinch)
+			plate["outline"] = AirframeDocument.flatten(squeezed)
+			plate["holes"] = []
+		print("adopt: ", Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": sdoc.to_dictionary(), "push_undo": true}))
+		for i in 10:
+			await process_frame
 	ds.open_part_sheet("frame", "arms")
 	for i in 20:
 		await process_frame
@@ -46,23 +72,6 @@ func _init() -> void:
 	var scale_mode: String = args[5] if args.size() > 5 else ""
 	for k in arms.panels:
 		if arms.panels[k] is ArmsDetails:
-			if kind == "weak":
-				# One weakened arm: the third arm of the drawing is cut to 40% of its width and pinched in the middle of its free length.
-				var panel: ArmsDetails = arms.panels[k]
-				var doc: AirframeDocument = panel._document
-				var plate: Dictionary = doc.plates[2]
-				var out_pts := AirframeDocument.points_of(plate["outline"])
-				var tip := AirframeDocument.point_of(plate["tip_point"])
-				var dir := tip.normalized()
-				var across := Vector2(-dir.y, dir.x)
-				var squeezed := PackedVector2Array()
-				for p in out_pts:
-					var along := p.dot(dir)
-					var pinch := 0.25 if absf(along - 70.0) < 12.0 else 0.5
-					squeezed.append(dir * along + across * p.dot(across) * pinch)
-				plate["outline"] = AirframeDocument.flatten(squeezed)
-				plate["holes"] = []
-				panel.render(doc)
 			var view: PushCasesView = (arms.panels[k] as ArmsDetails).push_view()
 			view.select_case(case_id)
 			if scale_mode != "":

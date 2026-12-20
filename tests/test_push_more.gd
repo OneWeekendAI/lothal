@@ -258,7 +258,7 @@ static func _three_d() -> Array:
 	var spec := StrengthColours3D.of_block(block)
 	out.append(_r("3d: pressing 'Show on the 3D frame' paints the four arms with a shader and names the first to break",
 		ds.strength_colours_on() and ds.strength_nodes().size() == 4 and ds.strength_nodes().all(func(n): return (n as MeshInstance3D).material_override is ShaderMaterial)
-		and ds.strength_marker() != null and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains("not checked yet"), ds.strength_legend_text()))
+		and ds.strength_marker() != null and ds.strength_legend_text().contains("Weakest place") and ds.strength_legend_text().contains("not checked yet"), ds.strength_legend_text()))
 	# Five known points on both: the flat map's painted corners and the 3D strip at the same distance along the arm.
 	var canvas := block.canvas
 	var checked := 0
@@ -380,7 +380,7 @@ static func _view(ds: DesignSpace, _old: StrengthMapBlock, _before: Array) -> Ar
 	var grey_ok := frame_mi == null or (frame_mi.material_override is StandardMaterial3D and frame_mi.material_override != mine and (frame_mi.material_override as StandardMaterial3D).albedo_color == StrengthMapCanvas.UNCHECKED_FILL)
 	out.append(_r("view: props and motors are hidden and the centre plate is the not-checked grey, not its own look", hidden_ok and grey_ok, ""))
 	out.append(_r("view: the legend text names the push, both ends, 'not checked yet' and the first break",
-		ds.strength_legend_text().contains("How it is pushed") and ds.strength_legend_text().contains("not checked yet") and ds.strength_legend_text().contains("First to break") and ds.strength_legend_text().contains(" to "), ds.strength_legend_text()))
+		ds.strength_legend_text().contains("How it is pushed") and ds.strength_legend_text().contains("not checked yet") and ds.strength_legend_text().contains("Weakest place") and ds.strength_legend_text().contains(" to "), ds.strength_legend_text()))
 	# The push can be changed from the panel.
 	var before_case := view.case_id()
 	var other := PushCases.ONE_SIDED if before_case != PushCases.ONE_SIDED else PushCases.IDS[0]

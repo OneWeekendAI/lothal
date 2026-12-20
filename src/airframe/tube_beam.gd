@@ -173,10 +173,13 @@ static func strength(model: Dictionary, materials: FrameMaterials, force_n: floa
 	var length_m := ArmSection.length_mm(model) * 1.0e-3
 	var strength_pa := float(mat["strength_mpa"]) * 1.0e6
 	var rows: Array = []
+	# A model the hub has already been taken off (ArmSection.free_model) measures from where the hub lets go: a joint is still
+	# named by its place along the tube as built, so the hinge at 175 mm stays "at 175 mm" while its station in the free part is 43.
+	var cut_mm := float(model.get(ArmSection.FREE_CUT_KEY, 0.0))
 	var stations: Array = [{"where": "root", "station_mm": 0.0, "joint": ArmJoint.root_of(model)}]
 	for j in ArmJoint.joints_of(model):
 		if float(j["station_mm"]) > 0.0:
-			stations.append({"where": "%s at %.0f mm" % [String(j["kind"]), float(j["station_mm"])], "station_mm": float(j["station_mm"]), "joint": j})
+			stations.append({"where": "%s at %.0f mm" % [String(j["kind"]), float(j["station_mm"]) + cut_mm], "station_mm": float(j["station_mm"]), "joint": j})
 	for st in stations:
 		var x_m := float(st["station_mm"]) * 1.0e-3
 		var moment := force_n * (length_m - x_m) + extra_moment_nm
@@ -184,7 +187,7 @@ static func strength(model: Dictionary, materials: FrameMaterials, force_n: floa
 		var joint: Dictionary = st["joint"]
 		var row := {"where": st["where"], "station_mm": st["station_mm"], "moment_nm": moment, "stress_mpa": sigma * 1.0e-6,
 			"safety_factor": strength_pa / sigma if strength_pa > 0.0 and sigma > 0.0 else 0.0,
-			"strength_known": strength_pa > 0.0, "tier": String(mat["provenance"]),
+			"tube_station_mm": float(st["station_mm"]) + cut_mm, "strength_known": strength_pa > 0.0, "tier": String(mat["provenance"]),
 			"rated_moment_nm": 0.0, "rated_factor": 0.0, "rated": "not checked"}
 		if not joint.is_empty() and float(joint.get("rated_moment_nm", 0.0)) > 0.0 and moment > 0.0:
 			row["rated_moment_nm"] = float(joint["rated_moment_nm"])

@@ -395,6 +395,10 @@ func _build_base() -> Array:
 		seg.append(to_px(p))
 	if seg.size() >= 2:
 		out.append({"t": "hatch", "what": "plate", "segs": seg, "col": UNCHECKED_HATCH})
+	# The part of a tube arm the hub plates hold is never checked: flat grey, never a colour.
+	for held in shapes.get("held", []):
+		out.append({"t": "fill", "what": "held", "poly": _px_poly(held["poly"]), "cols": PackedColorArray([UNCHECKED_FILL])})
+		out.append({"t": "outline", "what": "held", "poly": _closed(_px_poly(held["poly"])), "col": PLATE_EDGE, "w": 1.0})
 	if bool(map.get("known", false)):
 		# Then the checked free length of each arm, in colour; where it is over the limit, one solid fill over it.
 		for sl in shapes["slices"]:

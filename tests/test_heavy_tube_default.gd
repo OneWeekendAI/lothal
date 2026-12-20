@@ -73,14 +73,15 @@ static func _mass(id: String) -> Array:
 	]
 
 
-## A coaxial arm's mode carries both motors. Hand: k = fixity x 3 E I / L^3, m = tip + 33/140 arm + hinge share.
+## A coaxial arm's mode carries both motors. Hand: k = fixity x 3 E I / L^3, m = tip + 33/140 arm + hinge share. The tube bends from the hub
+## edge (132 mm plates): L = 0.6 - 0.132 = 0.468 m, so the free arm is 468 mm of tube and the 175 mm hinge stands 43 mm along it (was L = 0.6, hinge at 175).
 static func _mode(id: String, motors: float) -> Array:
 	var b := _session(id).build(PartsCatalog.load_default())
 	var i_m4 := PI / 64.0 * (pow(0.030, 4) - pow(0.027, 4))
-	var k := 1.0 * 3.0 * 117.2e9 * i_m4 / pow(0.6, 3)
+	var k := 1.0 * 3.0 * 117.2e9 * i_m4 / pow(0.468, 3)
 	var tip := motors * (float(b.motor["mass_g"]) + float(b.propeller["mass_g"])) / 1000.0
-	var arm := PI / 4.0 * (0.030 * 0.030 - 0.027 * 0.027) * 0.6 * 1520.0
-	var u := 0.175 / 0.6
+	var arm := PI / 4.0 * (0.030 * 0.030 - 0.027 * 0.027) * 0.468 * 1520.0
+	var u := 0.043 / 0.468
 	var phi := (3.0 * u * u - u * u * u) / 2.0
 	var hand := sqrt(k / (tip + 33.0 / 140.0 * arm + 0.086 * phi * phi)) / TAU
 	var v := VibrationModel.for_build(b)

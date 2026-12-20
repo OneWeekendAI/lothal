@@ -2267,6 +2267,10 @@ var _sv_scroll: ScrollContainer
 var _sv_scroll_y := 0
 var _sv_adding := false
 var _sv_grey: StandardMaterial3D
+var _sv_glass: StandardMaterial3D   ## the grey of the plates over the arms, about a quarter opaque
+const STRENGTH_GLASS_ALPHA := 0.25
+## A plate whose underside is within this of the arms' top surface (metres) rests on them, so it is over them.
+const STRENGTH_TOUCH_M := 0.0005
 
 ## Paints the frame's arms from `spec` ({} puts the normal look back). Answers `{ok, reason}`: a frame this view cannot colour says why.
 func set_strength_colours(spec: Dictionary) -> Dictionary:
@@ -2405,6 +2409,17 @@ func _dim_others(_root: Node3D) -> void:
 		_sv_grey = StandardMaterial3D.new()
 		_sv_grey.albedo_color = StrengthMapCanvas.UNCHECKED_FILL
 		_sv_grey.roughness = 0.9
+	if _sv_glass == null:
+		# The same grey, a quarter opaque: the plates over the arms must not hide the roots, which is where arms break.
+		_sv_glass = StandardMaterial3D.new()
+		_sv_glass.albedo_color = Color(StrengthMapCanvas.UNCHECKED_FILL, STRENGTH_GLASS_ALPHA)
+		_sv_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sv_glass.roughness = 0.9
+		_sv_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The top of the arms, in the root the arms are measured in: a plate that starts there or higher is over them.
+	var arm_top := -INF
+	for w in _strength_worn:
+		arm_top = maxf(arm_top, (PickRegistry._xform_to(w as Node3D, _colour_root()) * (w as MeshInstance3D).mesh.get_aabb()).end.y)
 	var scope: Array = [model]
 	if _payload_node != null:
 		scope.append(_payload_node)
@@ -2418,7 +2433,9 @@ func _dim_others(_root: Node3D) -> void:
 			_strength_others[n] = {"visible": n.visible, "override": n.material_override}
 			var nm := String(n.name)
 			if top == model and (nm.begins_with("frame") or nm.begins_with("Pad_")) and n.mesh != null:
-				n.material_override = _sv_grey
+				var bottom := (PickRegistry._xform_to(n, _colour_root()) * n.mesh.get_aabb()).position.y
+				var over_arms := nm.begins_with("frame") and not nm.begins_with("frame_arm") and not nm.begins_with("frame_extra") and bottom >= arm_top - STRENGTH_TOUCH_M
+				n.material_override = _sv_glass if over_arms else _sv_grey
 			else:
 				n.visible = false
 

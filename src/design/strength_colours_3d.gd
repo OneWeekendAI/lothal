@@ -53,11 +53,16 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 		var prof2: Dictionary = map["arms"][int(pt["arm"])]["profile"]
 		var word := PushCases.verdict(float(pt["times"]), bool(prof2["strength_known"]), bool(map.get("upper_limit", false)))
 		var name := str((map["arms"][int(pt["arm"])]["arm"] as Dictionary).get("name", "arm"))
+		# Every pushed arm that is as weak as the first place, at the same distance from its grip: the first to break is one of
+		# them, and the one shown is the one whose weak spot is best seen from the default camera.
+		var tied: Array = []
 		for a in arms:
-			if int(a["arm"]) == int(pt["arm"]) and canvas.is_pushed(int(a["inst"])):
-				out["first"] = {"arm": int(pt["arm"]), "inst": int(a["inst"]), "s_mm": float(pt["s_mm"]),
-					"text": "First to break: %s, %.0f mm from the grip (%s, %s)" % [name, float(pt["s_mm"]), str(pt["kind"]), word]}
-				break
+			if canvas.is_pushed(int(a["inst"])) and _ties(map, int(a["arm"]), pt):
+				tied.append(a)
+		if not tied.is_empty():
+			var pick: Dictionary = best_seen(tied, float(pt["s_mm"]))
+			out["first"] = {"arm": int(pick["arm"]), "inst": int(pick["inst"]), "s_mm": float(pt["s_mm"]), "tied": tied.size(),
+				"text": first_text(name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
 	return out
 
 
@@ -90,3 +95,46 @@ static func material(a: Dictionary, to_local: Transform3D) -> ShaderMaterial:
 	mat.set_shader_parameter("free_len", float(a["free_mm"]) * 0.001)
 	mat.set_shader_parameter("unchecked", StrengthMapCanvas.UNCHECKED_FILL)
 	return mat
+
+
+## Whether a distinct arm has a listed place as weak as `pt` at the same distance from its grip (its own arm always does).
+static func _ties(map: Dictionary, arm: int, pt: Dictionary) -> bool:
+	if arm == int(pt["arm"]):
+		return true
+	for p in map["points"]:
+		if int(p["arm"]) == arm and absf(float(p["times"]) - float(pt["times"])) <= 1.0e-9 * maxf(absf(float(pt["times"])), 1.0) \
+				and absf(float(p["s_mm"]) - float(pt["s_mm"])) <= 1.0e-6:
+			return true
+	return false
+
+
+## The arm drawing, of those that tie, whose weak spot reads best from the default camera: the one lying most nearly across the view
+## (its whole length and its root are side-on, not end-on or hidden behind the body), and of those the one on the right, clear of the
+## panel on the left. Pure geometry on the arms' directions and the camera's home yaw, so it is the same every time.
+static func best_seen(tied: Array, _s_mm: float) -> Dictionary:
+	var toward := Vector2(sin(CameraRig.HOME_YAW), cos(CameraRig.HOME_YAW))
+	var right := Vector2(cos(CameraRig.HOME_YAW), -sin(CameraRig.HOME_YAW))
+	var best: Dictionary = tied[0]
+	var best_end := INF
+	var best_right := -INF
+	for a in tied:
+		var d: Vector2 = a["dir"]
+		var end_on := snappedf(absf(d.dot(toward)), 0.001)
+		var r := snappedf(d.dot(right), 0.001)
+		if end_on < best_end or (end_on == best_end and r > best_right):
+			best = a
+			best_end = end_on
+			best_right = r
+	return best
+
+
+## The legend's sentence: "Weakest place: ..., holds 25.6 times over" while nothing breaks, "Breaks first: ..." when something does.
+static func first_text(arm_name: String, s_mm: float, kind: String, word: String, times: float, tied: int) -> String:
+	var where := "%s, %.0f mm from the grip (%s)" % [arm_name, s_mm, kind]
+	var alike := "" if tied < 2 else "; all %d arms alike" % tied
+	match word:
+		PushCases.VERDICT_HOLDS:
+			return "Weakest place: %s, holds %s times over%s" % [where, PushCases.times_number(times), alike]
+		PushCases.VERDICT_BREAKS, PushCases.VERDICT_COULD_BREAK, PushCases.VERDICT_LIMIT:
+			return "Breaks first: %s, %s%s" % [where, word, alike]
+	return "Weakest place: %s, %s%s" % [where, word, alike]

@@ -838,7 +838,8 @@ static func _get_arm_model(ctx: OpCtx, args: Dictionary) -> Dictionary:
 		if b != null and b.absent.is_empty():
 			tip_kg = VibrationModel.tube_tip_mass_kg(b)
 			force = float(b.peak_thrust()["thrust_n"]) / float(maxi(b.geometry.count, 1))
-	var out := ArmModelArgs.describe(got["model"], tip_kg, force)
+	var arm_mm := float((built_in.get("specs", {}) as Dictionary).get("arm_mm", rec.get("arm_mm", 0.0)))
+	var out := ArmModelArgs.describe(got["model"], tip_kg, force, arm_mm)
 	out["class_id"] = String(args["class_id"])
 	out["frame_mass_g"] = {"value": float(rec["mass_g"]), "tier": CustomClasses.basis_of(rec) if built_in.is_empty() else PartFacts.frame_provenance(built_in)}
 	return out

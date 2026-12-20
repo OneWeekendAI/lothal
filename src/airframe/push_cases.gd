@@ -625,7 +625,8 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 static func tube_arm(frame: Dictionary, materials: FrameMaterials, tip_mass_kg: float, count: int) -> Array:
 	if not TubeBeam.applies(frame):
 		return []
-	var model: Dictionary = frame["arm_model"]
+	# The tube bends from where the hub lets go of it: the model every figure below reads is that free part (ArmSection.free_model).
+	var model: Dictionary = ArmSection.free_of_frame(frame)
 	var side := side_model(model)
 	var tips: Array = []
 	var ids: Array = []
@@ -635,7 +636,7 @@ static func tube_arm(frame: Dictionary, materials: FrameMaterials, tip_mass_kg: 
 			var p := geo.position_at(k, 1.0)
 			tips.append(Vector2(p.x, p.z))
 			ids.append(k)
-	return [{"name": "tube arm", "count": maxi(count, 1), "tips": tips, "ids": ids, "kind": "tube", "model": model, "side_model": side, "materials": materials,
+	return [{"name": "tube arm", "count": maxi(count, 1), "tips": tips, "ids": ids, "kind": "tube", "model": model, "side_model": side, "hold": ArmSection.hold_of_frame(frame), "materials": materials,
 		"tip_mass_kg": tip_mass_kg, "k_up": float(TubeBeam.analyse(model, materials, tip_mass_kg)["k_tip_n_per_m"]),
 		"k_side": float(TubeBeam.analyse(side, materials, tip_mass_kg)["k_tip_n_per_m"]), "weakest": true,
 		"k_tier": TubeBeam.weakest([str(TubeBeam.analyse(model, materials, tip_mass_kg)["tier"]), str(TubeBeam.analyse(side, materials, tip_mass_kg)["tier"])])}]
