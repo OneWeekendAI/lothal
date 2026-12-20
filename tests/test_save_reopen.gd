@@ -105,6 +105,8 @@ static func run(tree: SceneTree) -> Array:
 	PushCases.remember("case", PushCases.LANDING)
 	PushCases.remember("drop_cm", 33.0)
 	out.append(TestResult.new("the chosen push case and drop height reached the session's project", s1.push_state().get("case", "") == PushCases.LANDING and absf(float(s1.push_state().get("drop_cm", 0.0)) - 33.0) < 1e-9, str(s1.push_state())))
+	s1.set_target_margin(3.5)   # the Tests tab's own target margin rides the file too
+	out.append(TestResult.new("the target margin reached the session's project", absf(s1.target_margin() - 3.5) < 1e-9 and (s1.mission_block().get("tests", {}) as Dictionary).has("target_margin"), str(s1.mission_block())))
 	PushCases.forget()
 	var want_payload := JSON.stringify(s1.payload())
 	var path: String = shell.container.path
@@ -141,6 +143,7 @@ static func run(tree: SceneTree) -> Array:
 		and absf(b2.rise_m_for(b2.components["gps"]) - 0.030) < 1e-9, want_com))
 	out.append(TestResult.new("the chosen push case and its typed drop height survive close and reopen (the live choice was cleared before)",
 		PushCases.remembered()["case"] == PushCases.LANDING and absf(float(PushCases.remembered()["drop_cm"]) - 33.0) < 1e-9 and s2.push_state().get("case", "") == PushCases.LANDING, str(PushCases.remembered())))
+	out.append(TestResult.new("the Tests tab's target margin survives close and reopen (3.5 times)", absf(s2.target_margin() - 3.5) < 1e-9, str(s2.target_margin())))
 	out.append(TestResult.new("the goal survives close and reopen", s2.goals() == want_goals and not want_goals.is_empty(), str(s2.goals())))
 	out.append(TestResult.new("the payload is DRAWN on the reopened drone, before any click",
 		ds != null and ds._payload_node != null and is_instance_valid(ds._payload_node) and ds._payload_node.is_inside_tree(), ""))

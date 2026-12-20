@@ -39,7 +39,7 @@ const ICONS := {PASS: "✓", LOOK: "!", FAIL: "✕", NOT_PREDICTED: "–"}
 
 const DEFAULT_TARGET := 2.0
 const MIN_TARGET := 1.0
-const MAX_TARGET := 20.0
+const MAX_TARGET := 50.0
 const TARGET_LABEL := "Your target margin (your own number, not a standard)"
 
 const RULES := [
@@ -320,6 +320,8 @@ static func push_arms(inp: Dictionary, arm_set: Dictionary) -> Array:
 static func _row(id: String, group: String, title: String, result: String, value: String, limit: String, why: String, fix: Dictionary,
 		source: String = SourceTag.DERIVED, margin: float = NAN) -> Dictionary:
 	var has := not is_nan(margin)
+	why = Tpl.user_text(why)
+	value = Tpl.user_text(value)
 	return {"id": id, "group": group, "title": title, "result": result, "value": value, "limit": limit,
 		"margin": margin if has else 0.0, "has_margin": has, "source": source, "estimate": source == SourceTag.ESTIMATE or source == SourceTag.NOT_SOURCED and result != NOT_PREDICTED,
 		"why": why, "fix": fix, "reason": ""}
@@ -625,7 +627,7 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 			rows.append(_vibration_row(c, found, pool, inp))
 			continue
 		var row := _from_warning(str(c["id"]), str(c["group"]), str(c["title"]), found, c["fix"], str(c["pass_value"]), str(c["limit"]), bool(c.get("margin", false)))
-		row["why"] = str(c["why"]) if found.is_empty() else str(c["why"]) + " " + str((found[0] as BuildWarning).message)
+		row["why"] = Tpl.user_text(str(c["why"]) if found.is_empty() else str(c["why"]) + " " + str((found[0] as BuildWarning).message))
 		rows.append(row)
 	return rows
 
