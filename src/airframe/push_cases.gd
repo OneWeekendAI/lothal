@@ -367,10 +367,10 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var g := int(a["group"])
 		if by_group.has(g):
 			out[int(by_group[g])]["count"] = int(out[int(by_group[g])]["count"]) + 1
-			(out[int(by_group[g])]["plates"] as Array).append(int(a["index"]))
+			(out[int(by_group[g])]["plates"] as Array).append(int(a["plate_index"]))
 			continue
 		var beam: ArmBeam = a["beam"]
-		var plate: Dictionary = document.plates[int(a["index"])]
+		var plate: Dictionary = document.plates[int(a["plate_index"])]
 		var hold := ArmClamp.hold(document, plate)
 		var stations := PackedFloat64Array()
 		for s in beam.profile_s_m:
@@ -380,7 +380,7 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		var side := ArmProfile.side_section_flat(plate.get("outline", PackedFloat64Array()), plate.get("holes", []),
 			grip.x, grip.y, tip.x, tip.y, AirframeDocument.plate_thickness_mm(plate), stations)
 		by_group[g] = out.size()
-		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["index"])],
+		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["plate_index"])],
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):

@@ -104,9 +104,12 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 	if document == null:
 		return out
 	var plates: Array = []
-	for plate in document.plates:
-		if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
-			plates.append(plate)
+	var plate_at: Array = []   # where each arm plate sits in `document.plates` (the arm's ordinal is NOT that: plates come first in a drawn frame)
+	for pi in document.plates.size():
+		var candidate: Dictionary = document.plates[pi]
+		if str(candidate.get("role", "")) == AirframeDocument.ROLE_ARM:
+			plates.append(candidate)
+			plate_at.append(pi)
 	out["count"] = plates.size()
 	var measured: Array = []   # one entry per distinct shape: {shape, beam, break_n, hz}
 	var arms: Array = []
@@ -138,7 +141,7 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 		if entry["beam"] == null:
 			unmeasured.append(_unmeasured_name(plate, k))
 			continue
-		arms.append({"index": k, "name": _arm_name(hold["tip"] as Vector2), "beam": entry["beam"],
+		arms.append({"index": k, "plate_index": int(plate_at[k]), "name": _arm_name(hold["tip"] as Vector2), "beam": entry["beam"],
 			"group": 0, "break_n": float(entry["break_n"]), "hz": float(entry["hz"])})
 	out["unmeasured"] = unmeasured
 	if arms.is_empty():
