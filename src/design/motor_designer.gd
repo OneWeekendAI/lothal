@@ -918,7 +918,7 @@ func _tag_options(row: HFlowContainer, options: Array) -> void:
 func _refresh() -> void:
 	_syncing = true
 	if name_field.text != design.name:
-		name_field.text = design.name
+		DsUi.set_line_text(name_field, design.name)
 	name_field.placeholder_text = design.default_name()
 	var row := cfg.get_size(design.size)
 	size_label.text = design.size
@@ -931,7 +931,7 @@ func _refresh() -> void:
 	sync_typed(poles_spin, float(design.poles))
 	sync_typed(shaft_spin, design.shaft_mm)
 	if mount_edit.text != design.mount:
-		mount_edit.text = design.mount
+		DsUi.set_line_text(mount_edit, design.mount)
 	var wl := design.warnings(cfg)
 	warn_label.text = "\n".join(wl)
 	warn_label.visible = not wl.is_empty()

@@ -11,6 +11,7 @@ static func run() -> Array:
 	out.append_array(_lengths(catalog))
 	out.append_array(_arm_size(catalog))
 	out.append_array(_typing(catalog))
+	out.append_array(_every_field(catalog))
 	out.append_array(_wheel(catalog))
 	out.append_array(_weakest(catalog))
 	out.append_array(_save_says_where(catalog))
@@ -231,4 +232,51 @@ static func _source_text_scan() -> Array:
 				hits.append("%s: %s" % [path.get_file(), leak])
 	out.append(TestResult.new("catalogue and part-card text carry no private path, no 'weighed by Build', no broken quote (%d files read)" % read,
 		read == paths.size() and paths.size() > 5 and hits.is_empty(), str(hits)))
+	return out
+
+
+## EVERY text field a refresh fills goes through DsUi.set_line_text (written only when it differs, caret kept). Three checks:
+## the helper itself, a second real field (the motor designer's name, typed a letter at a time with its own refresh), and a
+## scan that no refresh-filled LineEdit is assigned `.text =` directly again.
+static func _every_field(_catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var edit := LineEdit.new()
+	edit.text = "hello"
+	edit.caret_column = 2
+	DsUi.set_line_text(edit, "hello")
+	out.append(TestResult.new("the shared writer leaves the caret alone when the text is the same (%d)" % edit.caret_column, edit.caret_column == 2, ""))
+	DsUi.set_line_text(edit, "help")
+	out.append(TestResult.new("and keeps it, clamped, when the text differs (%d)" % edit.caret_column, edit.text == "help" and edit.caret_column == 2, ""))
+	DsUi.set_line_text(edit, "h")
+	out.append(TestResult.new("clamped to the new length (%d)" % edit.caret_column, edit.caret_column == 1, ""))
+	edit.free()
+
+	var designer := MotorDesigner.new(MotorConfigs.load_default(), PartsCatalog.load_default())
+	designer.name_field.text = ""
+	designer.name_field.caret_column = 0
+	for letter in ["a", "b", "c"]:
+		designer.name_field.insert_text_at_caret(letter)
+		designer.name_field.text_changed.emit(designer.name_field.text)
+	out.append(TestResult.new("the motor designer's name keeps typed letters in order (%s)" % designer.name_field.text,
+		designer.name_field.text == "abc" and designer.design.name == "abc", designer.design.name))
+	designer.free()
+
+	var files := ["src/ui/frame_controls.gd", "src/design/motor_designer.gd", "src/design/prop_designer.gd", "src/design/pack_designer.gd",
+		"src/ui/field_system.gd", "src/design/ds_stepper.gd", "src/design/payload_panel.gd", "src/ui/harness_inspector.gd", "src/ui/class_editor.gd"]
+	var fields := RegEx.create_from_string("\\b(name_field|mount_edit|fore_edit|name_edit|conn_family_edit|motor_mount_edit|stack_mount_edit|edit)\\.text = ")
+	var read := 0
+	var offenders: Array = []
+	for f in files:
+		var text := FileAccess.get_file_as_string("res://" + f)
+		if text != "":
+			read += 1
+		for line in text.split("\n"):
+			var code := line.strip_edges()
+			# a reset or a load of a saved record (`name_edit.text = ""`, `... = String(rec[...])`) is not a refresh
+			if code.begins_with("#") or code.begins_with("name_edit.text = \"\"") or code.contains("String(rec[") or code.contains("(rec["):
+				continue
+			if fields.search(line) != null:
+				offenders.append("%s: %s" % [f, code])
+	out.append(TestResult.new("the scan read all %d files" % files.size(), read == files.size(), str(read)))
+	out.append(TestResult.new("no refresh-filled text field is assigned `.text =` directly (%d)" % offenders.size(), offenders.is_empty(), str(offenders)))
 	return out

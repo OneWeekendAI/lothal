@@ -62,7 +62,7 @@ func _decimals() -> int:
 
 func _show() -> void:
 	if edit != null:
-		edit.text = ("%." + str(_decimals()) + "f") % value
+		DsUi.set_line_text(edit, ("%." + str(_decimals()) + "f") % value)
 		if is_unusual():
 			edit.add_theme_color_override("font_color", SoftRange.AMBER)
 			edit.tooltip_text = usual_note()
