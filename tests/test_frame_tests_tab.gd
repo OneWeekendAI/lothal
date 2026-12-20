@@ -48,6 +48,10 @@ static func run() -> Array:
 	out.append_array(_equal_to_other_tabs(catalog))
 	out.append_array(_catalogue(catalog))
 	out.append_array(_tab(catalog))
+	out.append_array(_review_numbers(catalog))
+	out.append_array(_review_arms(catalog))
+	out.append_array(_review_parts(catalog))
+	out.append_array(_review_tab(catalog))
 	return out
 
 
@@ -87,16 +91,21 @@ static func _per_check(catalog: PartsCatalog) -> Array:
 		var good := _row(good_rows, id)
 		out.append(TestResult.new("check %s: with nothing raised it passes" % id, good.get("result", "") == FrameTestReport.PASS, str(good.get("result", ""))))
 		var first := str((c["ids"] as Array).filter(func(i): return not (c.get("info", []) as Array).has(i))[0])
-		var sev := BuildWarning.Severity.IMPOSSIBLE if bool(c.get("margin", false)) or id in ["screws_long_enough", "layout_control", "drawing_sane", "antenna_prop"] else BuildWarning.Severity.LIMITING
+		var sev := BuildWarning.Severity.IMPOSSIBLE if bool(c.get("margin", false)) or id in ["screws_long_enough", "layout_control", "drawing_sane", "antenna_prop", "prop_clearance"] else BuildWarning.Severity.LIMITING
 		if bool(c.get("mode", false)):
 			sev = BuildWarning.Severity.CHARACTERISTIC
 		var bad_rows := FrameTestReport._vibration_and_checks([resonance, _bad(StringName(first), sev)], inp)
 		var bad := _row(bad_rows, id)
-		var want := FrameTestReport.FAIL if sev == BuildWarning.Severity.IMPOSSIBLE else FrameTestReport.LOOK
+		# Item 5 review: a rule of thumb (hole edge, thread length) is never red, and a prop that strikes is always red.
+		var want := FrameTestReport.FAIL if sev == BuildWarning.Severity.IMPOSSIBLE and not id in ["screws_long_enough", "hole_edge"] else FrameTestReport.LOOK
+		if id == "prop_clearance":
+			want = FrameTestReport.FAIL
 		if first in ["frame_mode_not_computed", "frame_resonance_range"]:
 			want = FrameTestReport.NOT_PREDICTED
 		out.append(TestResult.new("check %s: a planted '%s' makes it %s" % [id, first, want], bad.get("result", "") == want, str(bad.get("result", ""))))
-		out.append(TestResult.new("check %s: its row names the place to fix it" % id, str((bad.get("fix", {}) as Dictionary).get("tab", "")) != "" or str((bad.get("fix", {}) as Dictionary).get("category", "")) != "", ""))
+		# A row whose subject no tab shows has no place to send you (no button), and says so by an empty fix.
+		var no_place: bool = id in ["motor_out", "prop_clearance", "carbon_contact", "mounts_match"]
+		out.append(TestResult.new("check %s: its row names the place to fix it (or has no button)" % id, (str((bad.get("fix", {}) as Dictionary).get("tab", "")) != "") != no_place, ""))
 	return out
 
 
@@ -183,7 +192,7 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	var s9 := _session(catalog)
 	s9.remove("battery")
 	var rows9 := FrameTestReport.collect(s9, catalog, 2.0)
-	out.append(TestResult.new("a drone with no battery: the push rows are not predicted and say why", str(_row(rows9, "push_full").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(rows9, "push_full").get("reason", "")).contains("complete build"), str(_row(rows9, "push_full").get("reason", ""))))
+	out.append(TestResult.new("a drone with no battery: the push rows are not predicted and say why", str(_row(rows9, "push_full").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(rows9, "push_full").get("reason", "")).contains("Fit a battery"), str(_row(rows9, "push_full").get("reason", ""))))
 	# 10: the target margin turns a pass into a look
 	var low := FrameTestReport.collect(_session(catalog), catalog, 2.0)
 	var high := FrameTestReport.collect(_session(catalog), catalog, 40.0)
@@ -195,7 +204,8 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("rerate gives exactly what collect gives for the same target", JSON.stringify(FrameTestReport.rerate(low, 40.0)) == JSON.stringify(high), ""))
 	# 11: a hole too near the edge fails with a margin under 1
 	var edge := _row(base_rows, "hole_edge")
-	out.append(TestResult.new("planted error 'hole near the edge' (the stock 5 inch): the row fails with a margin under 1 and says how far", edge.get("result", "") == F and bool(edge.get("has_margin", false)) and float(edge["margin"]) < 1.0 and str(edge["value"]).contains("mm"), str(edge.get("value", ""))))
+	# Item 5 review: 1.5 diameters is a rule of thumb, so a margin under 1 is "look at this", never red.
+	out.append(TestResult.new("planted error 'hole near the edge' (the stock 5 inch): look at this (a rule of thumb), margin under 1, says how far", edge.get("result", "") == FrameTestReport.LOOK and bool(edge.get("has_margin", false)) and float(edge["margin"]) < 1.0 and str(edge["value"]).contains("mm"), str(edge.get("value", ""))))
 	# 12: a worst-case landing never fails by itself
 	var s12 := _session(catalog)
 	s12.set_arm_width(_arm_plate_indices(_doc(s12))[0], 0.7)
@@ -310,7 +320,11 @@ static func _tab(catalog: PartsCatalog) -> Array:
 		first_fail = str(r["result"])
 		break
 	out.append(TestResult.new("the problems come first", first_fail in [FrameTestReport.FAIL, FrameTestReport.LOOK], first_fail))
-	var any_row := str(tab.rows[0]["id"])
+	var any_row := ""
+	for r in tab.rows:
+		if not (r["fix"] as Dictionary).is_empty():
+			any_row = str(r["id"])
+			break
 	tab.open_row(any_row)
 	out.append(TestResult.new("a row opens to say why, with a button to where it is fixed", (tab.row_node(any_row).get_node("Open") as Control).visible and tab.row_node(any_row).find_child("Go", true, false) != null, any_row))
 	out.append(TestResult.new("the go-to button reaches the tab that fixes it", tab.go_to_fix(any_row), any_row))
@@ -339,3 +353,246 @@ static func _project_with_mission(mission: Dictionary) -> Project:
 	p.parts = s.selection.duplicate(true)
 	p.mission = mission.duplicate(true)
 	return p
+
+
+# ---------------------------------------------------------------------------
+# Item 5 review: the tester's planted errors and the rules behind them. One test per case.
+# ---------------------------------------------------------------------------
+
+## Numbers, tags, limits: each written against a figure worked out here, not read back from the code under test.
+static func _review_numbers(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var rows := FrameTestReport.collect(_session(catalog), catalog, 2.0)
+	# crash margin: speed that breaks / speed of the drop (sqrt(2 g h) at the app's own 50 cm)
+	var crash := _row(rows, "crash_speed")
+	var v := float(str(crash["value"]).split(" ")[0])
+	var v_drop := sqrt(2.0 * 9.80665 * 0.5)
+	out.append(TestResult.new("crash speed margin is the breaking speed over sqrt(2 g h) (%.2f)" % (v / v_drop), absf(float(crash["margin"]) - v / v_drop) < 0.06 / v_drop + 0.01, "%s vs %s" % [crash["margin"], v / v_drop]))
+	out.append(TestResult.new("crash speed rests on an estimate: tag estimate and the word says so", crash["source"] == SourceTag.ESTIMATE and FrameTestReport.word_of(crash).contains("(estimate)"), str(crash["source"])))
+	for id in ["vib_motor", "vib_hover", "vib_filter"]:
+		var r := _row(rows, id)
+		out.append(TestResult.new("%s rests on an estimate: tag estimate" % id, r["source"] == SourceTag.ESTIMATE and bool(r["estimate"]), str(r["source"])))
+	var res := BuildWarning.new(BuildWarning.Severity.CHARACTERISTIC, &"frame_resonance", "x", {"resonance_hz": 200.0, "hover_hz": 150.0, "max_hz": 390.0, "blades": 3.0})
+	var inp := FrameTestReport.inputs_of(_session(catalog), catalog)
+	var vib := FrameTestReport._vibration_and_checks([res], inp)
+	out.append(TestResult.new("hover limit says the hover speed (150 Hz), not the top speed", str(_row(vib, "vib_hover")["limit"]).contains("150") and not str(_row(vib, "vib_hover")["limit"]).contains("390"), str(_row(vib, "vib_hover")["limit"])))
+	out.append(TestResult.new("the motor limit says both speeds", str(_row(vib, "vib_motor")["limit"]).contains("150") and str(_row(vib, "vib_motor")["limit"]).contains("390"), str(_row(vib, "vib_motor")["limit"])))
+	out.append(TestResult.new("a rough strength result never passes whatever the margin", FrameTestReport.rerate([{"id": "x", "result": "pass", "margin": 10.0, "rated": true, "upper": false, "rough": true}], 2.0)[0]["result"] == FrameTestReport.LOOK, ""))
+	out.append(TestResult.new("a sound strength result at 10 times passes", FrameTestReport.rerate([{"id": "x", "result": "look", "margin": 10.0, "rated": true, "upper": false, "rough": false}], 2.0)[0]["result"] == FrameTestReport.PASS, ""))
+	# the weakest row follows the push chosen on the Arms tab
+	PushCases.remember("case", PushCases.PULL)
+	PushCases.remember("pull_g", 40.0)
+	var pulled := FrameTestReport.collect(_session(catalog), catalog, 2.0)
+	out.append(TestResult.new("the weakest place names the push chosen on the Arms tab, not full throttle", str(_row(pulled, "weakest_place")["limit"]).to_lower().contains(str(PushCases.LABELS[PushCases.PULL]).to_lower()) and str(_row(pulled, "weakest_place")["limit"]) != str(_row(rows, "weakest_place")["limit"]), str(_row(pulled, "weakest_place")["limit"])))
+	PushCases.forget()
+	out.append(TestResult.new("no height typed: the row says the app's starting drop height", str(_row(rows, "push_landing")["why"]).contains("starting drop height") and not str(_row(rows, "push_landing")["why"]).contains("you typed"), str(_row(rows, "push_landing")["why"]).substr(0, 80)))
+	PushCases.remember("drop_cm", 80.0)
+	var typed := FrameTestReport.collect(_session(catalog), catalog, 2.0)
+	out.append(TestResult.new("a typed height is called the height you typed", str(_row(typed, "push_landing")["why"]).contains("you typed (80.0 cm)"), str(_row(typed, "push_landing")["why"]).substr(0, 80)))
+	PushCases.forget()
+	# a worst warning decides, with the others counted and listed
+	var chk := func(label: String, ws: Array, want_value: String, want_more: int) -> void:
+		var r := _row(FrameTestReport._vibration_and_checks(ws, inp), "drawing_sane")
+		out.append(TestResult.new("%s: value %s, %d more" % [label, want_value, want_more], str(r["value"]) == want_value and int(r["more"]) == want_more and (r["others"] as Array).size() == want_more, "%s / %s" % [r["value"], r["more"]]))
+	var imp := BuildWarning.new(BuildWarning.Severity.IMPOSSIBLE, &"frame_has_no_plates", "No plates drawn.", {})
+	var lim := BuildWarning.new(BuildWarning.Severity.LIMITING, &"custom_frame", "A custom frame.", {})
+	var chr := BuildWarning.new(BuildWarning.Severity.CHARACTERISTIC, &"implausible_frame_mass", "Odd mass.", {})
+	chk.call("the most serious wins (listed least serious first)", [chr, lim, imp], imp.short, 2)
+	chk.call("the most serious wins (listed most serious first)", [imp, lim, chr], imp.short, 2)
+	var two := _row(FrameTestReport._vibration_and_checks([chr, imp], inp), "drawing_sane")
+	out.append(TestResult.new("the row's reason is the same warning's sentence, and its result Fail", str(two["why"]).contains("No plates drawn.") and not str(two["why"]).contains("Odd mass.") and two["result"] == FrameTestReport.FAIL, str(two["why"])))
+	out.append(TestResult.new("the others are listed in full for the open row", str((two["others"] as Array)[0]).contains("Odd mass."), str(two["others"])))
+	# every row says where its limit comes from
+	for r in rows:
+		out.append(TestResult.new("row %s says where its limit comes from" % r["id"], ["calculated", "sourced", "rule of thumb", "yours"].has(str(r["basis"])), str(r["basis"])))
+	return out
+
+
+## Every arm, every plate; no motor, prop or battery; uneven, odd and moved arms; the mounts; tube frames.
+static func _review_arms(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var d0 := _doc(_session(catalog))
+	var arms := _arm_plate_indices(d0)
+	for k in arms.size():
+		# the motor end made 8 mm wide on arm k: its screw holes now hang outside the arm
+		var s := _session(catalog)
+		var d := _doc(s)
+		var plate: Dictionary = d["plates"][arms[k]]
+		for hole in plate.get("holes", []):
+			for i in range(0, hole.size(), 2):
+				hole[i] = float(hole[i]) + 400.0
+		s.adopt_frame_document(d)
+		var row := _row(FrameTestReport.collect(s, catalog, 2.0), "holes_inside")
+		out.append(TestResult.new("holes moved off arm %d of %d: holes_inside fails and names that arm" % [k + 1, arms.size()], row["result"] == FrameTestReport.FAIL and str(row["value"]).contains("arm %d of %d" % [k + 1, arms.size()]), str(row["value"])))
+		var hw := FrameHardware.worst_edge_hole(s.frame_document())
+		out.append(TestResult.new("FrameHardware.worst_edge_hole finds arm %d (the Hardware tab agrees)" % [k + 1], float(hw["distance_mm"]) < -300.0 and str(hw["part"]) == "arm %d of %d" % [k + 1, arms.size()], str(hw.get("part", ""))))
+		# arm k cut from thick stock: the screws engage less thread
+		var t := _session(catalog)
+		t.set_plate_thickness(_arm_plate_indices(_doc(t))[k], 6.0)
+		var screws := _row(FrameTestReport.collect(t, catalog, 2.0), "screws_long_enough")
+		out.append(TestResult.new("arm %d of 6 mm stock: the screws row is not a pass (thread left < 1 diameter) and names it" % [k + 1], screws["result"] != FrameTestReport.PASS and str(screws["why"]).contains("arm %d of %d" % [k + 1, arms.size()]), "%s %s" % [screws["result"], str(screws["why"]).substr(0, 60)]))
+		out.append(TestResult.new("arm %d of 6 mm stock: the Hardware tab's joint check flags it too" % [k + 1], not FrameHardware.joint_warnings(t.frame_document()).is_empty(), ""))
+	# missing parts
+	for cat in ["motor", "propeller", "battery"]:
+		var s := _session(catalog)
+		s.remove(cat)
+		var rows := FrameTestReport.collect(s, catalog, 2.0)
+		for id in ["vib_motor", "vib_hover", "vib_filter", "crash_speed", "push_full", "weakest_place"]:
+			var r := _row(rows, id)
+			out.append(TestResult.new("no %s: %s is not predicted and says to fit one" % [cat, id], r["result"] == FrameTestReport.NOT_PREDICTED and str(r["reason"]).contains("Fit a %s" % cat), "%s %s" % [r["result"], r["reason"]]))
+	# props that overlap or strike after a move
+	var moved := func(label: String, edit: Callable, want: String) -> void:
+		var s := _session(catalog)
+		s.set_part("propeller", _prop_of_inches(catalog, 4.0))
+		var d := _doc(s)
+		edit.call(d)
+		s.adopt_frame_document(d)
+		var r := _row(FrameTestReport.collect(s, catalog, 2.0), "prop_clearance")
+		out.append(TestResult.new("%s: the props row is %s" % [label, want], r["result"] == want, "%s %s" % [r["result"], r["value"]]))
+	moved.call("the stock frame", func(_d): pass, FrameTestReport.PASS)
+	moved.call("motor 4 pulled to 60 mm from the middle (arm shortened, 4 inch props)", func(d): d["motors"][3]["position_mm"] = [-30.0, 30.0], FrameTestReport.FAIL)
+	moved.call("motor 2 dragged to 20 mm from motor 1", func(d): d["motors"][1]["position_mm"] = [float(d["motors"][0]["position_mm"][0]) + 20.0, float(d["motors"][0]["position_mm"][1])], FrameTestReport.FAIL)
+	# the arm count and balance tell the truth
+	var three := _session(catalog)
+	var d3 := _doc(three)
+	var cut: Array = []
+	for i in d3["plates"].size():
+		if i != arms[0]:
+			cut.append(d3["plates"][i])
+	d3["plates"] = cut
+	three.adopt_frame_document(d3)
+	var r3 := FrameTestReport.collect(three, catalog, 2.0)
+	out.append(TestResult.new("three arms: the arm count row is not a pass and says 3", _row(r3, "arm_count")["result"] != FrameTestReport.PASS and str(_row(r3, "arm_count")["value"]).contains("odd"), str(_row(r3, "arm_count")["value"])))
+	var short := _session(catalog)
+	var ds := _doc(short)
+	var m: Array = ds["motors"][0]["position_mm"]
+	ds["motors"][0]["position_mm"] = [m[0] * 0.5, m[1] * 0.5]
+	short.adopt_frame_document(ds)
+	var rb := _row(FrameTestReport.collect(short, catalog, 2.0), "balance")
+	out.append(TestResult.new("one motor pulled in: the balance row says the arms are not one length", rb["result"] != FrameTestReport.PASS and str(rb["why"]).contains("not one length"), "%s %s" % [rb["result"], str(rb["why"]).substr(0, 60)]))
+	return out
+
+
+## The mounts, the sources a pool is made from, the coverage rule, and the tube frame.
+static func _review_parts(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var s := _session(catalog)
+	s.set_part("motor", _motor_with_other_pattern(catalog, s))
+	var rows := FrameTestReport.collect(s, catalog, 2.0)
+	var home: Array = []
+	for w in s.build(catalog).warnings():
+		home.append(str(w.id))
+	out.append(TestResult.new("a motor with another bolt pattern: the home screen raises motor_mount", home.has("motor_mount"), str(home)))
+	out.append(TestResult.new("... and the Tests tab's mounts row is not a pass, nor does 'parts fit their plates' pretend to cover it", _row(rows, "mounts_match")["result"] == FrameTestReport.LOOK and str(_row(rows, "mounts_match")["value"]).contains("mount"), str(_row(rows, "mounts_match")["value"])))
+	for id in ["motor_mount", "stack_mount", "fc_stack_mount"]:
+		out.append(TestResult.new("%s has a row" % id, FrameTestReport.covered_ids().has(id), ""))
+	# every warning the home screen can raise for a stock build is on a row or on the exclusion list
+	var raised: Array = []
+	for cls in ["five_inch"]:
+		for f in catalog.list_category("frame"):
+			var t := _session(catalog, str(f["part_id"]))
+			for w in t.build(catalog).warnings():
+				raised.append(str(w.id))
+	var unaccounted := raised.filter(func(id): return not FrameTestReport.covered_ids().has(id) and not FrameTestReport.is_excluded(id))
+	out.append(TestResult.new("every warning a stock frame raises has a row or an exclusion", unaccounted.is_empty(), str(unaccounted)))
+	out.append(TestResult.new("the coverage test fails for any id with no row: a planted frame warning is found", FrameTestReport.uncovered(["arm_new_check", "motor_mount_new"]) == ["arm_new_check", "motor_mount_new"], ""))
+	out.append(TestResult.new("every id the app can raise has a row or a reasoned exclusion", FrameTestReport.uncovered().is_empty(), str(FrameTestReport.uncovered())))
+	out.append(TestResult.new("every exclusion has a reason and names an id the app has", FrameTestReport.EXCLUDED_IDS.keys().all(func(k): return str(FrameTestReport.EXCLUDED_IDS[k]) != "" and WarningRows.TABLE.has(StringName(k))) and FrameTestReport.EXCLUDED_ITEMS.values().all(func(v): return str(v) != ""), ""))
+	# warning sources: each must reach the pool (a dropped source would pass silently on a stock frame)
+	var cases := [["a heavy pack's fit against the plate", "battery", "battery_6s_4000_liion", "pack_wider_than_plate"],
+		["a heavy pack against the prop disc", "battery", "battery_6s_5600", "pack_in_prop_disc"], ["a pack the straps do not fit", "battery", "battery_6s_5600", "strap_slot_narrow"]]
+	for c in cases:
+		var t := _session(catalog)
+		t.set_part(str(c[1]), str(c[2]))
+		var inp := FrameTestReport.inputs_of(t, catalog)
+		var ids := FrameTestReport._warning_pool(t, catalog, inp, {}).map(func(w): return str(w.id))
+		out.append(TestResult.new("%s: %s reaches the list" % [c[0], c[3]], ids.has(str(c[3])), str(ids.size())))
+	var cam := _session(catalog, "frame_5in_cinewhoop")
+	cam.set_part("guard", "guard_duct_5in_cinewhoop")
+	cam.tweaks.set_mm(AssemblyTweaks.CAMERA_TILT, 0.0)
+	var cam_ids := FrameTestReport._warning_pool(cam, catalog, FrameTestReport.inputs_of(cam, catalog), {}).map(func(w): return str(w.id))
+	out.append(TestResult.new("a duct in the camera's view reaches the list", cam_ids.has("camera_obstruction"), str(cam_ids)))
+	# tube frames
+	var x8 := _session(catalog, "heavy_lift_frame_x8_1200_tube")
+	var xr := FrameTestReport.collect(x8, catalog, 2.0)
+	for id in ["screws_long_enough", "hole_edge", "holes_inside", "straps_pad", "cut_ready"]:
+		out.append(TestResult.new("X8 tube arm: %s is not predicted and says the joint is not modelled" % id, _row(xr, id)["result"] == FrameTestReport.NOT_PREDICTED and str(_row(xr, id)["reason"]).contains("not modelled"), str(_row(xr, id)["result"])))
+	out.append(TestResult.new("X8 tube arm: the tube strength rests on an estimate", _row(xr, "tube_strength")["source"] == SourceTag.ESTIMATE, str(_row(xr, "tube_strength")["source"])))
+	# hardware rows are tagged as the Hardware tab tags them
+	for id in ["screws_long_enough", "hole_edge", "straps_pad"]:
+		out.append(TestResult.new("%s is tagged estimate, as on the Hardware tab" % id, _row(FrameTestReport.collect(_session(catalog), catalog, 2.0), id)["source"] == SourceTag.ESTIMATE, ""))
+	return out
+
+
+static func _prop_of_inches(catalog: PartsCatalog, inches: float) -> String:
+	for p in catalog.list_category("propeller"):
+		if absf(float(p.get("specs", {}).get("diameter_inches", 0.0)) - inches) < 0.01:
+			return str(p["part_id"])
+	return ""
+
+
+static func _motor_with_other_pattern(catalog: PartsCatalog, s: DesignSession) -> String:
+	var want := str(s.build(catalog).frame["specs"].get("motor_mount", ""))
+	for m in catalog.list_category("motor"):
+		if str(m.get("mount_pattern", "")) != want and str(m.get("mount_pattern", "")) != "":
+			return str(m["part_id"])
+	return str(s.selection["motor"])
+
+
+static func _review_tab(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "tests")
+	var sheet := ds.part_sheet
+	var tab := sheet.tab("tests") as FrameTestsTab
+	out.append(TestResult.new("the fail ink is the danger colour, not the success one", FrameTestsTab._ink(FrameTestReport.FAIL) == LothalTheme.DANGER and FrameTestsTab._ink(FrameTestReport.FAIL) != FrameTestsTab._ink(FrameTestReport.PASS), ""))
+	# the group headings count the rows
+	for res in [FrameTestReport.PASS, FrameTestReport.LOOK, FrameTestReport.NOT_PREDICTED]:
+		var n := tab.rows.filter(func(r): return r["result"] == res).size()
+		var box := tab.find_child("Group_" + res, true, false)
+		var label := box.get_child(1) as Label
+		out.append(TestResult.new("the %s heading says %d" % [res, n], label.text.ends_with("·  %d" % n), label.text))
+	# an estimate row says so when opened
+	tab.open_row("crash_speed")
+	var why := tab.row_node("crash_speed").find_child("Why", true, false) as Label
+	out.append(TestResult.new("an opened estimate row says it rests on an estimate", why.text.contains("rests on an estimate"), why.text.substr(0, 60)))
+	var arrow := tab.row_node("crash_speed").find_child("Arrow", true, false) as Label
+	out.append(TestResult.new("an open row shows a down arrow, a shut one a right arrow", arrow.text == "▾" and (tab.row_node("weakest_place").find_child("Arrow", true, false) as Label).text == "▸", arrow.text))
+	# a row stays open after a redraw
+	tab.set_target(3.0)
+	out.append(TestResult.new("an open row stays open after the target redraws the list", (tab.row_node("crash_speed").get_node("Open") as Control).visible, ""))
+	# go buttons
+	out.append(TestResult.new("a not-predicted row has no go button", tab.row_node("np_nose_hit").find_child("Go", true, false) == null, ""))
+	var hw: Dictionary = tab.rows.filter(func(r): return str(r["id"]) == "screws_long_enough")[0]
+	out.append(TestResult.new("the screws row sends you to the Hardware tab", (hw["fix"] as Dictionary)["tab"] == "hardware" and tab.go_to_fix("screws_long_enough") and sheet.current_tab == "hardware", sheet.current_tab))
+	sheet.show_tab("tests")
+	# the target as typed
+	for c in [["3,5", 3.5, false], ["3.5", 3.5, false], ["abc", 3.5, true], ["999", 50.0, true], ["0", 1.0, true], ["7", 7.0, false]]:
+		tab.type_target(str(c[0]))
+		out.append(TestResult.new("target typed '%s' becomes %s and the message is %s" % [c[0], c[1], "shown" if c[2] else "hidden"], absf(tab.target - float(c[1])) < 1e-9 and tab.target_message.visible == bool(c[2]), "%s %s" % [tab.target, tab.target_message.visible]))
+	tab.type_target("40")
+	out.append(TestResult.new("a typed target takes effect as typed (no Enter)", absf(ds.session.target_margin() - 40.0) < 1e-9, ""))
+	tab.set_target(2.0)
+	out.append(TestResult.new("the target says which rows it applies to", tab.target_note.text.contains("strength rows only"), ""))
+	# a push choice made while the tab is shown re-works the list
+	var before := tab.computes
+	PushCases.remember("case", PushCases.PULL)
+	tab.refresh()
+	out.append(TestResult.new("a push chosen elsewhere makes the list work itself out again", tab.computes == before + 1, ""))
+	PushCases.forget()
+	# a design change while shown updates the rows at once
+	before = tab.computes
+	ds.session.set_plate_thickness(_arm_plate_indices(_doc(ds.session))[0], 1.0)
+	out.append(TestResult.new("a design change while the tab is shown works the list out at once", tab.computes > before, ""))
+	# the banner
+	out.append(TestResult.new("no banner while the Shape tab holds the frame being flown", tab.other_drawing_text() == "", tab.other_drawing_text()))
+	var shape: FrameShapeTab
+	sheet.show_tab("shape")
+	sheet.show_tab("tests")
+	shape = sheet.tab("shape") as FrameShapeTab
+	shape.seam_live = false
+	tab.update_banner()
+	out.append(TestResult.new("a different drawing on the Shape tab: the banner says so and names the frame judged", tab.banner.text.contains("different drawing") and tab.banner.text.contains(str(ds._catalog.get_part(str(ds.session.selection["frame"])).get("name", "?"))) and tab.banner_go.get_parent().visible, tab.banner.text))
+	ds.free()
+	return out

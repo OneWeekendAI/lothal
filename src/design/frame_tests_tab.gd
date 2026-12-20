@@ -136,9 +136,9 @@ func _on_design_changed() -> void:
 		refresh()
 
 
-## The design and the push choice the list was last worked out for.
+## The push choice the list was last worked out for. A design change is not in it: that sets `_stale` (the session's `changed`).
 func _design_key() -> String:
-	return "%d %s" % [ds.session.revision, var_to_str(PushCases.remembered())]
+	return var_to_str(PushCases.remembered())
 
 
 ## Works the list out again if it is stale (the design or the push choice moved), and only while shown.
