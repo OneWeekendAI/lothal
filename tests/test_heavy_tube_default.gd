@@ -8,6 +8,7 @@ extends RefCounted
 ## its own pin, `fresh_figures`: it is fitted a fresh harness from the current, and the sustained draw (42.38 A, a quarter 10.6 A) now sits under 20 AWG's
 ## 11 A, so the motor lead is fitted 20 AWG (15.5 g each) where the saved project keeps its 18 AWG (22.6 g each): auw_g 15745.49 -> 15717.01 g (4 x 7.1 g),
 ## inertia follows. Only the four motor leads differ; frame, motors, pack, ESC, FC and main lead are the same.
+## RE-PINNED 2026-12-20: every list of warnings gains carbon_contact (bare electronics on carbon, added 2026-12-18 in fb8d39c). No figure moved.
 const FIXTURE := "res://tests/fixtures/heavy_lift_before_tube.json"
 const PARTS := "user://test_heavy_tube_parts.json"
 
