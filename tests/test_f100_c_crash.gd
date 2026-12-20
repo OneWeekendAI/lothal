@@ -216,6 +216,11 @@ static func _one_place(catalog: PartsCatalog, ref: Build) -> Array:
 		r.append(TestResult.new("f100 c where: %s, 'Breaks first' and the push block's 'Where' say the same place (%s)" % [label, where],
 			first.begins_with("the arm, ") and first.contains(where) and right_text.contains(where) and not first.contains("arm root"),
 			"left '%s' right '%s'" % [first, where]))
+		# The left row names the weakest arm in a crash on ONE arm, the push block's the worst arm for the chosen push: the
+		# label must say which question it answers, or two different arms side by side read as a contradiction.
+		var row_label := str(panel.fact("breaks_first")["label"])
+		r.append(TestResult.new("f100 c label: %s, the left row says it is about a crash on one arm ('%s')" % [label, row_label],
+			row_label.contains("crash on one arm"), row_label))
 		panel.free()
 	PushCases.forget()
 	return r

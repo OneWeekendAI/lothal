@@ -65,7 +65,7 @@ const SPEC_ROWS := [
 	{"key": "strength_rank", "label": "Rank among catalog"},
 	# ---- CRASH (FRAME-100 C1/C2, CrashImpact) ----
 	{"key": "crash_speed", "label": "Breaks at (crash speed)"},
-	{"key": "breaks_first", "label": "Breaks first"},
+	{"key": "breaks_first", "label": "Breaks first (a crash on one arm)"},
 	{"key": "arm_replaceable", "label": "Arm replaceable"},
 ]
 
