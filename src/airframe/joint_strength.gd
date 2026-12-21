@@ -306,6 +306,18 @@ static func add_arm_bolts(document: AirframeDocument) -> Dictionary:
 	return {"ok": true, "reason": "", "bolts": added, "skipped": skipped, "plan": plan}
 
 
+## What "Add arm bolts" would do, in one sentence, worked out on a copy (nothing is changed): the count and the mass it would add. "" when it would add none.
+static func add_preview(document: AirframeDocument, materials: FrameMaterials) -> String:
+	var trial := AirframeDocument.from_dictionary(document.to_dictionary())
+	var done := add_arm_bolts(trial)
+	if not bool(done["ok"]):
+		return ""
+	var before := AirframeProperties.compute(document, materials).total_mass_g()
+	var after := AirframeProperties.compute(trial, materials).total_mass_g()
+	return "Adds %d arm bolts (two on each arm): a matching hole in each arm and the plate that holds it, and a screw each. The frame's mass would change by about %+.1f g. %s" % [
+		int(done["bolts"]), after - before, SCREW_MASS_NOTE]
+
+
 ## Keeps the tagged screws one per arm bolt found: after a bolt hole is deleted or dragged, its screw goes or follows. Does nothing (false) while
 ## the frame holds no tagged screw. True when it changed the hardware.
 static func sync_arm_bolt_screws(document: AirframeDocument) -> bool:
@@ -702,7 +714,13 @@ static func _joint_answer(document: AirframeDocument, materials: FrameMaterials,
 		reason = str((missing[0] as Dictionary)["reason"]) if not missing.is_empty() else "nothing could be worked out"
 	elif force <= 0.0 and is_inf(float(worst["times"])):
 		state = "no_load"
+	var centres: Array = []
+	var hole_ds: Array = []
+	for b in bolts:
+		centres.append(b["centre"])
+		hole_ds.append(float(b["hole_d_mm"]))
 	return {"joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"],
+		"tip_mm": joint["tip"], "bolt_centres": centres, "bolt_hole_d_mm": hole_ds, "plate_index": int(joint["plate_index"]),
 		"thread_d_mm": float(joint["thread_d_mm"]), "bolts": bolts.size(), "state": state, "times": float(worst["times"]) if not worst.is_empty() else NAN,
 		"worst": worst, "checks": checks, "missing": missing, "not_included": loads["not_included"], "reason": reason, "case": case_id,
 		"screw_class": screw_class, "screw_class_assumed": true}

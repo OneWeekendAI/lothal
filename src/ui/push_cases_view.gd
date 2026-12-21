@@ -42,6 +42,12 @@ var _geometry_fn := Callable()
 var _arms: Array = []
 ## "Where it would break": the strength map, drawn from the same answer (one state, not two). Computed once per change.
 var map_block: StrengthMapBlock
+## "Bolts and holes" (frame work item 6): one row per bolted joint for this same push; its rows are the map's and the 3D frame's rings.
+var joints_block: JointsBlock
+## Called by "Add arm bolts" (the owner draws them through the design's edit path): `{ok, reason, mass_before_g, mass_after_g}`. Unset: no button.
+var add_arm_bolts_handler := Callable()
+var _joint_first: Label
+var _added_text := ""
 var _map_sig := 0
 ## True when what is shown is out of date. The block is drawn only while it can be seen, once per frame however many times the
 ## page is rendered (a tab you are not on costs nothing), and at once when something reads it (`answer`, `rendered_text`).
@@ -69,6 +75,12 @@ func _init() -> void:
 	_says.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
 	_says.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_says)
+	_joint_first = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	_joint_first.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_joint_first.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_joint_first.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_joint_first.visible = false
+	add_child(_joint_first)
 	_worst = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	_worst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_worst.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
@@ -91,6 +103,11 @@ func _init() -> void:
 	map_block.case_view = self
 	map_block.push_point_picked.connect(func(mm: float) -> void: _pick_point(mm))
 	add_child(map_block)
+	joints_block = JointsBlock.new()
+	joints_block.add_requested.connect(_on_add_arm_bolts)
+	joints_block.joint_opened.connect(func(id: String) -> void: map_block.canvas.set_joint_picked(id))
+	map_block.canvas.joint_clicked.connect(func(id: String) -> void: if joints_block.opened() != id: joints_block.open_row(id))
+	add_child(joints_block)
 	_notices = VBoxContainer.new()
 	add_child(_notices)
 	_typing = Timer.new()
@@ -385,6 +402,7 @@ func _draw() -> void:
 	_answer = PushCases.evaluate(str(state["case"]), _ctx, _arms, state)
 	var rec: Dictionary = _answer["case"]
 	_draw_map(state)
+	_draw_joints()
 	for box in [_results, _notices]:
 		for c in (box as Node).get_children():
 			(box as Node).remove_child(c)
@@ -437,6 +455,44 @@ func _draw() -> void:
 		_notices.add_child(Notice.new(Notice.Severity.WARNING, str(w)))
 	_fill_how(rec)
 	changed.emit()
+
+
+## "Bolts and holes", for the push just worked out; the rows are handed on to the map's rings (one calculation).
+func _draw_joints() -> void:
+	var geo: Dictionary = _geometry_fn.call() if _geometry_fn.is_valid() else {}
+	var doc: AirframeDocument = geo.get("document", null)
+	var unavailable := str(geo.get("joints_unavailable", ""))
+	if unavailable == "" and (doc == null or doc.plates.is_empty()):
+		unavailable = "Not calculated: this frame has no plates drawn, so its bolts are not modelled."
+	var ctx := JointStrength.with_motor(_ctx, geo.get("build", null))
+	var materials: FrameMaterials = geo.get("materials", null)
+	if materials == null:
+		materials = ArmStrength.shared_materials()
+	var can_add := add_arm_bolts_handler.is_valid() and unavailable == "" and doc != null
+	var note := ""
+	if can_add and not bool(JointStrength.find(doc)["arm_bolts_drawn"]):
+		note = JointStrength.add_preview(doc, materials)
+	joints_block.set_data(doc, materials, ctx, _answer, unavailable, can_add, note)
+	joints_block.set_result(_added_text)
+	map_block.set_joints(joints_block.rows())
+	var first := joints_block.first_to_break()
+	_joint_first.text = str(first.get("text", ""))
+	_joint_first.visible = _joint_first.text != ""
+
+
+func _on_add_arm_bolts() -> void:
+	if not add_arm_bolts_handler.is_valid():
+		return
+	var res: Dictionary = add_arm_bolts_handler.call()
+	if bool(res.get("ok", false)):
+		_added_text = "Added %d arm bolts: a matching hole in each arm and in the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out and the screws added. %s" % [
+			int(res.get("bolts", 0)), float(res["mass_after_g"]) - float(res["mass_before_g"]), float(res["mass_before_g"]), float(res["mass_after_g"]), JointStrength.SCREW_MASS_NOTE]
+	else:
+		_added_text = str(res.get("reason", "Arm bolts could not be added."))
+	_dirty = true
+	_map_sig = 0
+	_queue()
+	flush()
 
 
 ## A push point clicked on the map: the box and the answer take it.

@@ -62,6 +62,8 @@ const GROUPS := [GROUP_STRENGTH, GROUP_VIBRATION, GROUP_SHAPE, GROUP_FIT, GROUP_
 const TUBE_NOT_MODELLED := "A tube-armed frame: the motor joint, its screws, the slots and the plates are not modelled."
 const FIX_ARMS := {"category": "frame", "tab": "arms", "label": "Arms tab"}
 const FIX_SHAPE := {"category": "frame", "tab": "shape", "label": "Shape tab"}
+## The two joint rows' place: the Arms tab's "Bolts and holes" rows (one per joint, each opening to every check), under the push and the map.
+const FIX_JOINTS := {"category": "frame", "tab": "arms", "label": "Arms tab, bolts and holes"}
 const FIX_HARDWARE := {"category": "frame", "tab": "hardware", "label": "Hardware tab"}
 const FIX_LAYOUT := {"category": "frame", "tab": "layout", "label": "Layout tab"}
 const FIX_PROP := {"category": "propeller", "tab": "sheet", "label": "Propeller sheet"}
@@ -562,7 +564,7 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 		why_not = "Needs a complete build (motors, props, battery): its weight and thrust."
 	if why_not != "":
 		for s in specs:
-			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), why_not, FIX_HARDWARE))
+			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), why_not, FIX_JOINTS))
 		return rows
 	var res := JointStrength.over_cases(doc, inp["materials"], ctx, push_arms(inp, arm_set), PushCases.remembered())
 	for s in specs:
@@ -578,7 +580,7 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 			var reason := str(res["note"]) if str(s[2]) == JointStrength.KIND_ARM and not any else "No check could be worked out for these bolts."
 			if str(s[2]) == JointStrength.KIND_ARM and any:
 				reason = "No check could be worked out for these bolts."
-			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), _sentence(reason), FIX_HARDWARE))
+			rows.append(_missing(str(s[0]), GROUP_STRENGTH, str(s[1]), _sentence(reason), FIX_JOINTS))
 			continue
 		var w: Dictionary = best["worst"]
 		var upper := str(best["case"]) in [PushCases.LANDING, PushCases.ONE_ARM, PushCases.TWO_ARM]
@@ -591,7 +593,7 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 			why += " Not calculated: " + "; ".join(names) + "."
 		var value := "%s on the %s: %s times over" % [str(w["label"]), str(best["arm_name"]), PushCases.times_number(float(w["times"]))] if not is_inf(float(w["times"])) else "no load"
 		rows.append(_rated(_row(str(s[0]), GROUP_STRENGTH, str(s[1]), result_of_margin(float(w["times"]), target, upper), value,
-			"breaks at 1 times over", why, FIX_HARDWARE, str(w["tag"]), float(w["times"])), upper, false))
+			"breaks at 1 times over", why, FIX_JOINTS, str(w["tag"]), float(w["times"])), upper, false))
 	return rows
 
 

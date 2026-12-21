@@ -19,6 +19,8 @@ extends Control
 signal spot_hovered(spot: Dictionary)
 signal spot_clicked(spot: Dictionary)
 signal pin_clicked(n: int)
+## A ring on a bolted joint was clicked (frame work item 6): the joint's id (`JointStrength` row `joint`).
+signal joint_clicked(id: String)
 
 const STOPS := [Color("3f7fd6"), Color("3bb3c4"), Color("a5d36a"), Color("ffe14d")]
 ## Over the limit: a colour no stop has, and always outlined.
@@ -57,6 +59,10 @@ var _anchors := {}
 ## A spot clicked on an arm (`{arm, s_mm}`) that is not one of the listed places: ringed on the drawing while its reading stays.
 var marked := {}
 var _base_plan: Array = []
+## The bolted joints' answers for this push (`JointStrength.for_case` rows, the Arms tab's "Bolts and holes" rows): each is ringed where it is, in the
+## colour `JointRings.colour_of` gives it (the same scale as the arms, over the limit pink with the white outline, grey for not calculated).
+var joints: Array = []
+var joint_picked := ""
 
 
 func _init() -> void:
@@ -125,6 +131,45 @@ func set_marked(spot: Dictionary) -> void:
 	if m != marked:
 		marked = m
 		queue_redraw()
+
+
+func set_joints(rows: Array) -> void:
+	joints = rows
+	queue_redraw()
+
+
+func set_joint_picked(id: String) -> void:
+	if id != joint_picked:
+		joint_picked = id
+		queue_redraw()
+
+
+## The ring of a joint, in pixels: its centre and radius (round every bolt of it, at least RING_MIN_R).
+func joint_ring(row: Dictionary) -> Dictionary:
+	var at := to_px(row["position_mm"])
+	var r := RING_MIN_R
+	var hole: Array = row.get("bolt_hole_d_mm", [])
+	var i := 0
+	for c in row.get("bolt_centres", []):
+		r = maxf(r, to_px(c).distance_to(at) + maxf(float(hole[i]) * 0.5 * _k, 2.5) + 6.0)
+		i += 1
+	return {"at": at, "r": r}
+
+
+const RING_MIN_R := 12.0
+
+
+## The joint whose ring is under a pixel ("" for none).
+func joint_at(px: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for row in joints:
+		var ring := joint_ring(row)
+		var d := (ring["at"] as Vector2).distance_to(px)
+		if d <= float(ring["r"]) + 4.0 and d < best_d:
+			best_d = d
+			best = str(row["joint"])
+	return best
 
 
 func set_picked(n: int) -> void:
@@ -336,19 +381,21 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var px: Vector2 = (event as InputEventMouseMotion).position
 		var pin := pin_at(px)
-		var spot := spot_at(px) if pin == 0 else {}
+		var spot := spot_at(px) if pin == 0 and joint_at(px) == "" else {}
 		if pin != 0:
 			var pt := _point(pin)
 			spot = {"arm": int(pt["arm"]), "station": int(pt["index"]), "s_mm": float(pt["s_mm"]), "inst": -1, "n": pin}
 		if spot != _last_spot:
 			_last_spot = spot
 			spot_hovered.emit(spot)
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not spot.is_empty() else Control.CURSOR_ARROW
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not spot.is_empty() or (pin == 0 and joint_at(px) != "") else Control.CURSOR_ARROW
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var px2: Vector2 = (event as InputEventMouseButton).position
 		var pin2 := pin_at(px2)
 		if pin2 != 0:
 			pin_clicked.emit(pin2)
+		elif joint_at(px2) != "":
+			joint_clicked.emit(joint_at(px2))
 		else:
 			spot_clicked.emit(spot_at(px2))
 
@@ -516,6 +563,15 @@ func _build_marks() -> Array:
 			if is_pushed(ii) and bool(pprof["known"]):
 				var at_s := maxf(float(pprof["free_mm"]) - float(map.get("from_tip_mm", 0.0)), 0.0)
 				out.append({"t": "push", "at": to_px(StrengthMapShapes.point_on(pinst, at_s)), "inst": ii, "s_mm": at_s})
+	for row in joints:
+		var ring := joint_ring(row)
+		var bolts: Array = []
+		var hole: Array = row.get("bolt_hole_d_mm", [])
+		for i in (row.get("bolt_centres", []) as Array).size():
+			bolts.append({"at": to_px(row["bolt_centres"][i]), "r": maxf(float(hole[i]) * 0.5 * _k, 2.5) + 1.0})
+		out.append({"t": "joint", "id": str(row["joint"]), "at": ring["at"], "r": ring["r"], "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
+			"calculated": str(row["state"]) != "not_calculated", "picked": str(row["joint"]) == joint_picked, "bolts": bolts,
+			"label": "%d x M%s" % [int(row["bolts"]), FrameHardware._trim(float(row["thread_d_mm"]))], "value": JointRings.value_of(row)})
 	for n in order:
 		var p := pin_px(n)
 		if p.x < -1.0e8:
@@ -563,6 +619,20 @@ func _paint(item: Dictionary) -> void:
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4), q + Vector2(4, 0), q + Vector2(0, 4), q + Vector2(-4, 0)]), PIN_FILL)
 		"ring":
 			draw_arc(item["at"], float(item["r"]), 0.0, TAU, 24, Color.WHITE, 2.0)
+		"joint":
+			var q: Vector2 = item["at"]
+			var rr := float(item["r"])
+			for b in item["bolts"]:
+				draw_arc(b["at"], float(b["r"]), 0.0, TAU, 16, Color.WHITE, 1.0)
+			# A white halo under the colour, so the ring reads over any plate or arm colour; over the limit it is outlined again outside.
+			draw_arc(q, rr, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 5.0)
+			draw_arc(q, rr, 0.0, TAU, 32, item["col"], 3.0)
+			if bool(item["over"]) or bool(item["picked"]):
+				draw_arc(q, rr + 3.0, 0.0, TAU, 32, Color.WHITE, 2.0 if bool(item["picked"]) else 1.0)
+			var jl: String = item["label"]
+			var jw := font.get_string_size(jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			draw_rect(Rect2(q + Vector2(rr + 3.0, -9.0), Vector2(jw + 4.0, 12.0)), Color(PIN_FILL, 0.8))
+			draw_string(font, q + Vector2(rr + 5.0, 0.0), jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"pin":
 			var p: Vector2 = item["at"]
 			var on: bool = item["on"]

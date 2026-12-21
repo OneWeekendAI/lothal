@@ -38,6 +38,7 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 				panel = ArmsDetails.new()
 				# The strength map's "Show on the 3D frame" paints this Design Space.
 				(panel as ArmsDetails).push_view().map_block.overlay_sink = ds.set_strength_colours
+				(panel as ArmsDetails).push_view().add_arm_bolts_handler = _add_arm_bolts
 			"fasteners": panel = FastenersDetails.new()
 			"straps": panel = StrapsDetails.new()
 			"layout": panel = LayoutDetails.new()
@@ -70,6 +71,38 @@ func document() -> AirframeDocument:
 	if frame.is_empty():
 		return null
 	return FittedFrame.arm_document(frame) if kind == "arms" else AirframeDocument.from_catalog_frame(frame)
+
+
+## "Add arm bolts" on the Arms tab: through the design's own edit path (one undo step), with the mass before and after.
+func _add_arm_bolts() -> Dictionary:
+	var doc := ds.session.frame_document()
+	var before := AirframeProperties.compute(doc, AirframePanel.materials()).total_mass_g() if doc != null else 0.0
+	var res := ds.session.add_arm_bolts()
+	if bool(res.get("ok", false)):
+		var after := AirframeProperties.compute(ds.session.frame_document(), AirframePanel.materials()).total_mass_g()
+		res["bolts"] = int(res.get("bolts", 0))
+		res["mass_before_g"] = before
+		res["mass_after_g"] = after
+	return res
+
+
+## The Tests tab's "Go to" for a joint row: the Arms page scrolled to "Bolts and holes", after the page has been laid out.
+func reveal_joints() -> void:
+	var arms := panels.get("arms") as ArmsDetails
+	if arms == null:
+		return
+	arms.push_view().flush()
+	_reveal_later.call_deferred(arms, 0)
+
+
+func _reveal_later(arms: ArmsDetails, tries: int) -> void:
+	if not is_instance_valid(arms) or not arms.is_inside_tree():
+		return
+	var block := arms.push_view().joints_block
+	if block.size.y <= 0.0 and tries < 6:
+		_reveal_later.call_deferred(arms, tries + 1)
+		return
+	arms.scroll_to_control(block)
 
 
 ## "30.0 × 1.5 mm" when the selected catalogue frame's arms are round tubes, else "".

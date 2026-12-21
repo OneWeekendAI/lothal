@@ -431,7 +431,11 @@ func go_to_fix(id: String) -> bool:
 		if fix.is_empty():
 			return false
 		if str(fix["category"]) == "frame" and sheet != null:
-			return sheet.show_tab(str(fix["tab"]))
+			var shown := sheet.show_tab(str(fix["tab"]))
+			# A joint row goes to its place on the Arms page, not just to the page.
+			if shown and fix == FrameTestReport.FIX_JOINTS and sheet.tab(str(fix["tab"])) != null and sheet.tab(str(fix["tab"])).has_method("reveal_joints"):
+				sheet.tab(str(fix["tab"])).reveal_joints()
+			return shown
 		return ds.open_part_sheet(str(fix["category"]), str(fix["tab"]))
 	return false
 

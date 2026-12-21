@@ -780,7 +780,12 @@ func _push_arms() -> Array:
 
 ## The frame's drawing and catalogue specs, for the strength map's picture.
 func _push_geometry() -> Dictionary:
-	return {"document": _document, "specs": _frame_specs}
+	var why := ""
+	if TubeBeam.applies(_frame_record):
+		why = JointsBlock.TUBE_NOTE
+	elif str(_frame_specs.get("construction", AirframeDocument.CONSTRUCTION_PLATE)) == AirframeDocument.CONSTRUCTION_MOULDED:
+		why = "Not calculated: this frame is moulded, with no plates, bolt holes or screws drawn."
+	return {"document": _document, "specs": _frame_specs, "materials": materials(), "build": _push_build, "joints_unavailable": why}
 
 
 func push_view() -> PushCasesView:

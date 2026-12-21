@@ -47,7 +47,12 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 			else:
 				lut.append(canvas.colour_of(canvas.value_at_s(ai, free * float(i) / float(LUT_N - 1))))
 		arms.append({"origin": inst["origin"], "dir": inst["dir"], "free_mm": free, "lut": lut, "arm": ai, "inst": ii, "name": str(inst.get("name", ""))})
-	var out := {"arms": arms, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
+	# The bolted joints' rings: the same stored rows the flat map rings, the same colour function (no second calculation).
+	var rings: Array = []
+	for row in block.joint_rows():
+		rings.append({"id": str(row["joint"]), "at": row["position_mm"], "bolts": row.get("bolt_centres", []), "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
+			"value": JointRings.value_of(row), "state": str(row["state"]), "title": JointRings.title_of(row)})
+	var out := {"arms": arms, "joints": rings, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
 	if not (map["points"] as Array).is_empty():
 		var pt: Dictionary = map["points"][0]
 		var prof2: Dictionary = map["arms"][int(pt["arm"])]["profile"]

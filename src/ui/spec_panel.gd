@@ -113,6 +113,12 @@ func use_design_space_look(boxed := true) -> void:
 
 
 ## Gives the vertical scroll a thin visible bar (the theme's own is zero wide), so rows below the fold announce themselves.
+## Scrolls the page so `node` is in view (a Tests tab "Go to" for a place further down the page).
+func scroll_to_control(node: Control) -> void:
+	if _scroll != null and node != null:
+		_scroll.ensure_control_visible(node)
+
+
 func show_scroll_bar(width_px := 8.0) -> void:
 	if _scroll != null:
 		_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(width_px, 0.0)

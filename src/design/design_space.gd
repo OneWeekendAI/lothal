@@ -2270,6 +2270,7 @@ func regenerate_frame() -> void:
 var _strength_spec := {}
 var _strength_worn := {}
 var _strength_marker: MeshInstance3D
+var _strength_rings: Array = []   ## the bolted joints' rings on the 3D frame (frame work item 6), one MeshInstance3D each, named strength_joint_<id>
 var _strength_others := {}   ## mesh -> {visible, override}: what was hidden or greyed for the colours, to be given back exactly
 var _sv: StrengthView        ## the panel over the 3D view while the colours are on
 var _sv_hidden: Array = []   ## the controls the 3D view moved out of the way (the page, the readouts, the shelf ...)
@@ -2366,7 +2367,55 @@ func _paint_strength() -> Dictionary:
 		return {"ok": false, "reason": "None of this frame's 3D arms line up with the map's arms."}
 	_dim_others(root)
 	_place_strength_marker(root)
+	_place_joint_rings(root)
 	return {"ok": true, "reason": ""}
+
+
+func strength_rings() -> Array:
+	return _strength_rings
+
+
+## A flat ring over each bolted joint, in the colour the flat map's ring has (`spec.joints`, the stored rows: no second calculation), with a white
+## halo under it; drawn over the plates (no depth test), the same way the first-break marker is.
+func _place_joint_rings(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	for j in _strength_spec.get("joints", []):
+		var at: Vector2 = j["at"]
+		var extent := 0.0
+		for b in j["bolts"]:
+			extent = maxf(extent, (b as Vector2).distance_to(at))
+		var r_out := maxf(extent + 5.0, 9.0) * 0.001
+		var ring := MeshInstance3D.new()
+		ring.name = "strength_joint_%s" % str(j["id"])
+		var torus := TorusMesh.new()
+		torus.outer_radius = r_out
+		torus.inner_radius = r_out * 0.78
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = j["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		torus.material = mat
+		ring.mesh = torus
+		ring.set_meta("colour", j["col"])
+		var halo := MeshInstance3D.new()
+		halo.name = "halo"
+		var ht := TorusMesh.new()
+		ht.outer_radius = r_out * 1.18
+		ht.inner_radius = r_out * 0.66
+		var hmat := StandardMaterial3D.new()
+		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hmat.albedo_color = Color(1, 1, 1, 0.9)
+		hmat.no_depth_test = true
+		hmat.render_priority = 8
+		ht.material = hmat
+		halo.mesh = ht
+		ring.add_child(halo)
+		root.add_child(ring)
+		ring.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + 0.001, 0.0)
+		_strength_rings.append(ring)
 
 
 func _place_strength_marker(root: Node3D) -> void:
@@ -2645,6 +2694,12 @@ func _release_strength() -> void:
 			_strength_marker.get_parent().remove_child(_strength_marker)
 		_strength_marker.free()
 	_strength_marker = null
+	for ring in _strength_rings:
+		if is_instance_valid(ring):
+			if (ring as Node).get_parent() != null:
+				(ring as Node).get_parent().remove_child(ring)
+			(ring as Node).free()
+	_strength_rings = []
 
 
 ## The normal look: overrides back, marker and legend gone, the spec forgotten.

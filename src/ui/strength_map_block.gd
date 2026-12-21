@@ -68,6 +68,7 @@ var _hover := {}
 ## The spot last clicked on an arm that is not a listed place: its reading stays until another spot or a row is clicked.
 var _clicked := {}
 var _answer := {}
+var _joint_rows: Array = []
 var _group := ButtonGroup.new()
 
 
@@ -295,6 +296,18 @@ static func _kinds(arms: Array) -> Array:
 	for a in arms:
 		out.append([str((a as Dictionary).get("kind", "")), (a as Dictionary).get("plates", []), (a as Dictionary).get("ids", [])])
 	return out
+
+
+## The bolted joints' answers (the Arms tab's "Bolts and holes" rows) the map rings: handed here once per change, read by the canvas and the 3D frame.
+func set_joints(joint_list: Array) -> void:
+	_joint_rows = joint_list
+	canvas.set_joints(joint_list)
+	if is_on_3d():
+		_refresh_3d()
+
+
+func joint_rows() -> Array:
+	return _joint_rows
 
 
 ## The scale in use: the one chosen, except that "with the limit" needs a strength figure and falls back to "places" without one.
