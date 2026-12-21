@@ -61,7 +61,7 @@ const TABLE := [
 		"why": "Diameter and pitch turn spin into thrust; a bigger bite pulls harder and draws more current.",
 		"method": "max_total_thrust_n", "format": "%.1f N bench thrust", "confidence": "propeller"},
 	{"id": "frame", "anchor": "frame/arm/BL", "match": ["frame/"], "name": "Frame",
-		"why": "The arms carry every motor's thrust into one body; the pockets cut weight. How hard each arm bends, and where it would break, is worked out in the Arms tab.",
+		"why": "The arms carry every motor's thrust into one body; the pockets cut weight. How hard each arm bends, and where it would break, is shown in the Arms tab.",
 		"method": "frame_mass_g", "format": "%.0f g frame", "confidence": "frame"},
 	{"id": "stack", "anchor": "part/stack", "match": ["part/stack", "part/aio"], "name": "FC / ESC stack",
 		"why": "The ESC hands the pack's current to the motors; its rating caps how hard they can pull.",
