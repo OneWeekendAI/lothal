@@ -1923,7 +1923,8 @@ func _update_tool_row() -> void:
 		return
 	var want := selected.begins_with("frame/") and session.frame_editable()
 	tool_row.visible = want
-	if shelf != null:
+	if shelf != null and _sv == null:
+		# (While the 3D strength view is up the shelf stays out of the way: it would come back half under the panel.)
 		# The tool row and the shelf share the left column; frame editing has it while a plate is
 		# selected.
 		shelf.visible = not want
@@ -2405,7 +2406,8 @@ func _strength_click(hits: Array) -> void:
 	var picked := -1
 	for h in hits:
 		var addr := String(h["address"])
-		if not (addr.begins_with("frame/arm") or addr.begins_with("frame/extra")):
+		# A slot or hole drawn on an arm is part of that arm: a click on it picks the arm.
+		if not (addr.begins_with("frame/arm") or addr.begins_with("frame/extra") or addr.begins_with("frame/pocket/arm") or addr.begins_with("frame/hole/arm")):
 			if _strength_worn.has((h["entry"] as Dictionary).get("node")):
 				pass
 			else:
@@ -2422,6 +2424,8 @@ func _strength_click(hits: Array) -> void:
 				best = dist
 				picked = int(a["inst"])
 		break
+	if picked < 0:
+		return   # empty space, or something hidden: nothing happens (the earlier pick and the colours stay)
 	_strength_picked = picked
 	if _sv != null:
 		_sv.update(_strength_spec)
@@ -2604,6 +2608,7 @@ func _end_strength_view(keep_camera := false) -> void:
 	_sv_tone = null
 	_sv_tone_old = []
 	_sv = null
+	_strength_picked = -1
 	for c in _sv_hidden:
 		if is_instance_valid(c):
 			(c as Control).visible = true

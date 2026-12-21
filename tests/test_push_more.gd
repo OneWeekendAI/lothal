@@ -41,7 +41,7 @@ static func _impact(m: float, k: float, h: float) -> float:
 
 static func run() -> Array:
 	var out: Array = []
-	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames()]:
+	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames(), _clicks_3d()]:
 		out.append_array(sec)
 	return out
 
@@ -517,6 +517,103 @@ static func _twist_frames() -> Array:
 				out.append(_r("%s twist, case %s: T %.4f N.m, %.4f MPa at height %.2f mm" % [k, id, w[0], w[1], w[2]], bool(tw["known"]) and _close(float(tw["torque_nm"]), w[0], 2.0e-4) and _close(float(tw["tau_mpa"]), w[1], 2.0e-4) and absf(float(tw["height_mm"]) - w[2]) < 0.01, str(tw)))
 			else:
 				out.append(_r("%s twist, case %s: straight up or down, no twisting" % [k, id], not bool(tw["applies"]) and float(tw["tau_mpa"]) == 0.0, str(tw)))
+	return out
+
+
+static func _mouse(pos: Vector2, pressed: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = pos
+	return e
+
+
+## A real press and release of the left button at `px` in the Design Space.
+static func _click_px(ds: DesignSpace, px: Vector2) -> void:
+	ds._gui_input(_mouse(px, true))
+	ds._gui_input(_mouse(px, false))
+
+
+static func _px_of(ds: DesignSpace, world: Vector3) -> Vector2:
+	var ndc := ds.rig.project(world)
+	return Vector2((ndc.x + 1.0) * 0.5 * ds.size.x, (1.0 - ndc.y) * 0.5 * ds.size.y)
+
+
+## The 3D strength view with real mouse events: the marker's arm is the arm named, a click on a coloured arm picks it and keeps the colours,
+## empty space and hidden parts do nothing, and the parts shelf stays away.
+static func _clicks_3d() -> Array:
+	var out: Array = []
+	var o := _open_ds("five_inch")
+	var ds: DesignSpace = o["ds"]
+	var block: StrengthMapBlock = o["block"]
+	(o["view"] as PushCasesView).flush()
+	block.show3d_button.button_pressed = true
+	ds.rig.aspect = ds.size.x / ds.size.y
+	ds.rig.snap()
+	var spec: Dictionary = ds._strength_spec
+	var arms: Array = spec["arms"]
+	# C: the arm that carries the white marker is the arm the text names.
+	var m := ds.strength_marker()
+	var mp: Vector3 = m.position
+	var at := Vector2(mp.x, mp.z) * 1000.0
+	var near_inst := -1
+	var near_name := ""
+	var best := INF
+	for a in arms:
+		var org: Vector2 = a["origin"]
+		var dir: Vector2 = a["dir"]
+		var d := at.distance_to(org + dir * clampf((at - org).dot(dir), 0.0, float(a["free_mm"])))
+		if d < best:
+			best = d
+			near_inst = int(a["inst"])
+			near_name = str(a["name"])
+	out.append(_r("click 3d: the arm under the white marker (%s) is the arm the text names" % near_name, near_name != "" and ds.strength_legend_text().contains(near_name) and int(spec["first"]["inst"]) == near_inst, ds.strength_legend_text()))
+	# G: a real click in the middle of each coloured arm picks that arm, keeps the colours, adds its figures.
+	var shelf_was := ds.shelf.visible
+	out.append(_r("click 3d: the parts shelf is out of the way while the 3D view is up", not shelf_was, ""))
+	var lut0: Array = arms.map(func(a): return (a["lut"] as PackedColorArray).duplicate())
+	var picked_all := true
+	var detail := ""
+	for i in arms.size():
+		var a: Dictionary = arms[i]
+		var mid2: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(a["free_mm"]) * 0.5
+		var node := (ds.strength_nodes()[i] as MeshInstance3D)
+		var top_y: float = (PickRegistry._xform_to(node, ds.model) * node.mesh.get_aabb().get_center()).y
+		var w := Vector3(mid2.x * 0.001, top_y, mid2.y * 0.001)
+		ds._strength_picked = -1
+		_click_px(ds, _px_of(ds, w))
+		var ok := ds.strength_picked() == int(a["inst"]) and ds.strength_legend_text().contains("Picked: " + str(a["name"]) + " arm")
+		picked_all = picked_all and ok
+		detail += "%d:%d@%s " % [int(a["inst"]), ds.strength_picked(), _px_of(ds, w)]
+	out.append(_r("click 3d: a click on each coloured arm picks that arm and prints 'Picked: <its name> arm' (%s)" % detail, picked_all, ds.strength_legend_text()))
+	out.append(_r("click 3d: the colours are still on and unchanged after the clicks", ds.strength_colours_on() and block.is_on_3d() and ds._sv != null and ds._strength_spec["arms"].size() == lut0.size() and ds._strength_spec["arms"].map(func(a): return a["lut"]) == lut0, ""))
+	# Hidden parts: a prop is hidden in this view; a click where it stands (outboard of the arm's tip) and one in empty space change nothing.
+	var held_inst := ds.strength_picked()
+	var held_text := ds.strength_legend_text()
+	var sel_before := ds.selected
+	var a0: Dictionary = arms[0]
+	var out_mm: Vector2 = (a0["origin"] as Vector2) + (a0["dir"] as Vector2) * (float(a0["free_mm"]) + 55.0)
+	var prop_y := 0.0
+	for n in ds.model.find_children("prop_*", "MeshInstance3D", true, false):
+		prop_y = (PickRegistry._xform_to(n as MeshInstance3D, ds.model) * (n as MeshInstance3D).mesh.get_aabb().get_center()).y
+		break
+	var spots := {"a hidden propeller's place": _px_of(ds, Vector3(out_mm.x * 0.001, prop_y, out_mm.y * 0.001)), "empty space": ds.strength_free_rect().position + Vector2(8.0, 8.0)}
+	for k in spots:
+		_click_px(ds, spots[k])
+		out.append(_r("click 3d: a click on %s changes nothing (no selection, no shelf, colours on, the earlier pick stays)" % k,
+			ds.selected == sel_before and not ds.shelf.visible and ds.strength_colours_on() and ds.strength_picked() == held_inst and ds.strength_legend_text() == held_text,
+			"%s %s %s" % [ds.selected, ds.shelf.visible, ds.strength_picked()]))
+	ds.clear_selection()
+	ds.clear_selection()
+	out.append(_r("click 3d: clearing or changing the selection while the view is up does not bring the parts shelf back", not ds.shelf.visible and ds.strength_colours_on(), str(ds.shelf.visible)))
+	var hidden_still := true
+	for n in ds.model.find_children("prop_*", "MeshInstance3D", true, false):
+		hidden_still = hidden_still and not (n as MeshInstance3D).visible
+	out.append(_r("click 3d: the propellers are still hidden after the clicks", hidden_still, ""))
+	# The shelf comes back with the page when the view ends, not before.
+	ds.end_strength_view(true)
+	out.append(_r("click 3d: after 'Normal look' the colours are off, nothing is picked", not ds.strength_colours_on() and ds.strength_picked() == -1, ""))
+	PushCases.forget()
 	return out
 
 
