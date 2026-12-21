@@ -189,6 +189,7 @@ const STRENGTH_PROPERTIES := [
 	{"property": "interlaminar_shear_strength", "label": "Layer-to-layer shear strength"},
 	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
 	{"property": "bearing_strength_ultimate", "label": "Bolt-hole bearing, ultimate"},
+	{"property": "tensile_strength", "label": "Tensile strength"},
 	{"property": "shear_modulus", "label": "Shear modulus"},
 	{"property": "glass_transition_c", "label": "Glass transition"},
 	{"property": "hdt_1p8_c", "label": "Softens under 1.8 MPa load"},
@@ -197,7 +198,7 @@ const STRENGTH_PROPERTIES := [
 ]
 ## "not stated" is a direction in its own right: a datasheet that does not say how its coupons were cut is not a "0/90" figure, and
 ## never falls back to or from one.
-const DIRECTIONS := ["any", "0/90", "45", "not stated"]
+const DIRECTIONS := ["any", "0/90", "45", "not stated", "along fibres", "across fibres"]
 ## Bolt-hole bearing depends on how far the hole is from the plate edge (e/D) and how wide the plate is (w/D), so a bearing record
 ## carries the condition it was tested at and there is no single headline number. Read them with `bearing()`.
 const BEARING_PROPERTIES := ["bearing_strength_offset", "bearing_strength_ultimate"]
@@ -328,6 +329,13 @@ func bearing_strength_mpa(material_id: String, ultimate := false, e_over_d := NA
 
 func shear_modulus_gpa(material_id: String, direction := "any") -> float:
 	return strength_value(material_id, "shear_modulus", direction)
+
+## The sourced gaps a material records ("not_sourced": property, direction, what was searched), for a card row to say why it is blank.
+func not_sourced_note(material_id: String, property: String, direction: String) -> String:
+	for g in get_material(material_id).get("not_sourced", []):
+		if str(g.get("property", "")) == property and str(g.get("direction", "any")) == direction:
+			return str(g.get("searched", ""))
+	return ""
 
 ## The directions a material has any record for, for a card that shows one line per direction.
 func directions_of(material_id: String, property: String) -> Array:

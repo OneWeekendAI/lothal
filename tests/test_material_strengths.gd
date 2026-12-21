@@ -83,7 +83,7 @@ static func _absent_is_nan_and_not_sourced(table: FrameMaterials) -> TestResult:
 	var tpu := table.strength("tpu_95a", "compression_strength")
 	var pc_all := true
 	for p in FrameMaterials.STRENGTH_PROPERTIES:
-		pc_all = pc_all and is_nan(table.strength_value("polycarbonate", str(p["property"])))
+		pc_all = pc_all and is_nan(table.strength_value("steel_fastener", str(p["property"])))
 	var ok := is_nan(float(s["value"])) and str(s["reason"]) == "not sourced" and is_nan(table.strength_value("aluminium_7075", "bending_strength")) \
 		and is_nan(float(tpu["value"])) and is_nan(table.bearing_strength_mpa("carbon_3k_twill_0_90")) \
 		and is_nan(table.strength_value("no_such_material", "bending_strength")) and pc_all \
@@ -138,7 +138,7 @@ static func _card_text(table: FrameMaterials) -> TestResult:
 	var twill := MaterialCard.new("carbon_3k_twill_0_90", table)
 	var tw := twill.shown_text()
 	var dashes := tpu_text.count("not sourced")
-	var ok := problems.is_empty() and dashes >= 8 and tw.contains("840") and tw.contains("along the weave") and tw.contains("Bending strength") \
+	var ok := problems.is_empty() and dashes >= 6 and tw.contains("840") and tw.contains("along the weave") and tw.contains("Bending strength") \
 		and tw.contains("Compression strength")
 	tpu.free()
 	twill.free()
@@ -173,7 +173,7 @@ static func _ranges_keep_every_record(table: FrameMaterials) -> TestResult:
 		and is_equal_approx(table.shear_strength_mpa("aluminium_7075"), 317.2) \
 		and is_equal_approx(float(tpu["value"]), 3.8) and is_equal_approx(float(tpu["value_high"]), 4.3) and int(tpu["count"]) == 1 \
 		and is_equal_approx(table.compression_strength_mpa("carbon_3k_twill_0_90", "not stated"), 615.0) \
-		and is_nan(table.compression_strength_mpa("carbon_3k_twill_0_90", "0/90")) \
+		and is_equal_approx(table.compression_strength_mpa("carbon_3k_twill_0_90", "0/90"), 554.0) \
 		and is_equal_approx(table.interlaminar_shear_strength_mpa("carbon_3k_twill_0_90"), 69.8) \
 		and is_equal_approx(table.strength_value("aluminium_7075", "bearing_strength_ultimate"), 786.0) \
 		and is_equal_approx(table.strength_value("tpu_95a", "hdt_0p45_c"), 50.3) and is_equal_approx(table.strength_value("tpu_95a", "vicat_c"), 115.7)
@@ -299,6 +299,40 @@ const U_PMC := "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/"
 ## [material, property, direction, value, value_high, tier, url, e/D (-1 = none), w/D (-1 = none)]. NASA ksi x 6.894757; the paper's
 ## Tables 2 and 3 (offset / ultimate, MPa): w/D 3 e/D 3 548/664; w/D 4 e/D 3 730/859; w/D 6 e/D 3 789/949; w/D 6 e/D 1.5 668/721; w/D 6 e/D 2 774/901.
 const PINNED := [
+	["carbon_3k_twill_0_90", "compression_strength", "0/90", 588.3, 685.5, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "compression_strength", "0/90", 554.0, 611.4, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength", "0/90", 39.0, 42.2, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 68.7, 70.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "compression_strength", "0/90", 883.0, 883.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 84.0, 84.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "glass_transition_c", "any", 121.1, 121.1, "handbook", "https://dragonplate.com/quasi-isotropic-carbon-fiber-twill_uni-sheet-1_8-x-12-x-24", -1.0, -1.0],
+	["carbon_quasi_isotropic", "compression_strength", "any", 455.6, 510.6, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_quasi_isotropic", "interlaminar_shear_strength", "any", 65.7, 68.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_quasi_isotropic", "bearing_strength_offset", "any", 547.0, 547.0, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", 3.0, 6.0],
+	["polycarbonate", "hdt_1p8_c", "any", 124.0, 124.0, "handbook", "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf", -1.0, -1.0],
+	["polycarbonate", "hdt_0p45_c", "any", 136.0, 136.0, "handbook", "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf", -1.0, -1.0],
+	["polycarbonate", "glass_transition_c", "any", 143.0, 143.0, "handbook", "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf", -1.0, -1.0],
+	["polycarbonate", "vicat_c", "any", 143.0, 145.0, "handbook", "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf", -1.0, -1.0],
+	["polycarbonate", "bending_strength", "any", 98.0, 98.0, "handbook", "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf", -1.0, -1.0],
+	["glass_filled_nylon", "hdt_1p8_c", "any", 210.0, 210.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
+	["glass_filled_nylon", "hdt_0p45_c", "any", 220.0, 220.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
+	["glass_filled_nylon", "bending_strength", "any", 180.0, 270.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
+	["carbon_filled_nylon", "hdt_1p8_c", "any", 173.0, 173.0, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
+	["carbon_filled_nylon", "hdt_0p45_c", "any", 215.0, 215.0, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
+	["carbon_filled_nylon", "glass_transition_c", "any", 74.2, 74.2, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
+	["carbon_filled_nylon", "vicat_c", "any", 219.2, 219.2, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
+	["carbon_filled_nylon", "bending_strength", "any", 29.2, 161.0, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
+	["carbon_roll_wrapped_uni_tube", "compression_strength", "along fibres", 1531.0, 1531.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_roll_wrapped_uni_tube", "shear_strength", "along fibres", 114.0, 114.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_roll_wrapped_uni_tube", "interlaminar_shear_strength", "along fibres", 128.0, 128.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_roll_wrapped_uni_tube", "tensile_strength", "across fibres", 81.0, 81.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_roll_wrapped_uni_tube", "glass_transition_c", "any", 200.0, 200.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_pultruded_tube", "compression_strength", "along fibres", 1531.0, 1531.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_pultruded_tube", "shear_strength", "along fibres", 114.0, 114.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_pultruded_tube", "interlaminar_shear_strength", "along fibres", 128.0, 128.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_pultruded_tube", "tensile_strength", "across fibres", 81.0, 81.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
+	["carbon_pultruded_tube", "glass_transition_c", "any", 200.0, 200.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "bending_strength", "0/90", 840.5, 840.5, "handbook", U_ROCKWEST, -1.0, -1.0],
 	["carbon_3k_twill_0_90", "glass_transition_c", "any", 205.6, 205.6, "handbook", U_ROCKWEST, -1.0, -1.0],
 	["carbon_3k_twill_0_90", "bending_strength", "not stated", 882.0, 882.0, "handbook", U_VENEER, -1.0, -1.0],
@@ -463,11 +497,11 @@ static func _bearing_loader_rules() -> TestResult:
 static func _veneer_direction_not_stated() -> TestResult:
 	var table := FrameMaterials.load_default()
 	var card := MaterialCard.new("carbon_3k_twill_0_90", table)
-	var comp := _fact(card, "Compression strength")
+	var comp := _fact(card, "Compression strength (fibre direction not stated)")
 	var bend_stated := _fact(card, "Bending strength (along the weave)")
 	var bend_unknown := _fact(card, "Bending strength (fibre direction not stated)")
 	var checks := {
-		"direction stored as not stated, not 0/90": table.directions_of("carbon_3k_twill_0_90", "compression_strength") == ["not stated"],
+		"direction stored as not stated, not 0/90": table.directions_of("carbon_3k_twill_0_90", "compression_strength").has("not stated") and not _close(table.compression_strength_mpa("carbon_3k_twill_0_90", "not stated"), 554.0),
 		"compression row says the direction is not stated": str(comp.get("label", "")).contains("not stated") and not str(comp.get("label", "")).contains("along the weave"),
 		"compression value is the datasheet's 615": str(comp.get("value", "")) == "615",
 		"bending 882 sits on the not-stated row": str(bend_unknown.get("value", "")) == "882",

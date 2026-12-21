@@ -5,13 +5,19 @@ extends VBoxContainer
 ## with no record is a dash and the words "not sourced": never zero, never the pull strength standing in for it.
 ## Built only from templates (FactTable, DocSection, SourceTag); the table's rows carry no ids, only words.
 
-const DIRECTION_WORDS := {"any": "", "0/90": " (along the weave)", "45": " (across the weave, 45°)", "not stated": " (fibre direction not stated)"}
+const DIRECTION_WORDS := {"any": "", "0/90": " (along the weave)", "45": " (across the weave, 45°)", "not stated": " (fibre direction not stated)",
+	"along fibres": " (along the fibres)", "across fibres": " (across the fibres)"}
 const UNIT_WORDS := {"degC": "°C"}
 const TIER_WORDS := {"published": "Measured on this product.", "handbook": "A published value for this class of material, not this product."}
 ## The value column of a card table is wider than a page table's, so a printed range ("840.5 to 882") sits in the value column
 ## like every other value instead of taking a left-aligned line of its own.
 const VALUE_W := 124
 const VALUE_FITS := 15
+const DIRECTION_HEADS := {"any": "Any direction", "0/90": "Along the weave (0/90)", "45": "Across the weave (45°)", "not stated": "Fibre direction not stated by the source",
+	"along fibres": "Along the fibres", "across fibres": "Across the fibres"}
+## The four things a builder asks of a material, one row each in every direction: bending, squashing, twisting (in-plane shear) and a bolt hole.
+const MAIN_PROPERTIES := ["bending_strength", "compression_strength", "shear_strength", "bearing_strength_offset"]
+const HEAT_PROPERTIES := ["glass_transition_c", "hdt_1p8_c", "hdt_0p45_c", "vicat_c"]
 const NO_PAGE := "No source page recorded for this figure."
 
 var material_id := ""
@@ -165,24 +171,51 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 	if specs.has("youngs_modulus_45_gpa"):
 		t.add_fact("Stiffness across the weave (45°)", "%d" % int(specs["youngs_modulus_45_gpa"]), "GPa", SourceTag.ESTIMATE,
 			(NO_PAGE + " ") + "A ranking figure, not a measurement.")
-		t.add_fact("Pulling strength across the weave (45°)", "—", "", SourceTag.NOT_SOURCED)
 	var any_bearing := false
-	for p in FrameMaterials.STRENGTH_PROPERTIES:
-		var prop := str(p["property"])
-		if prop in FrameMaterials.BEARING_PROPERTIES:
-			any_bearing = _add_bearing(t, materials, id, p, urls, sources) or any_bearing
-			continue
-		var dirs := materials.directions_of(id, prop)
-		if dirs.is_empty():
-			t.add_fact(str(p["label"]), "—", "", SourceTag.NOT_SOURCED)
-			continue
-		for d in dirs:
-			var rec := materials.strength(id, prop, str(d))
+	var groups := directions_for(materials, id)
+	for d in groups:
+		var dir := str(d)
+		t.add_child(_group_heading(str(DIRECTION_HEADS.get(dir, dir))))
+		for p in FrameMaterials.STRENGTH_PROPERTIES:
+			var prop := str(p["property"])
+			if prop in HEAT_PROPERTIES:
+				continue
+			var recs_here := _records_for(m, prop, dir)
+			if not (prop in MAIN_PROPERTIES) and not (prop == "interlaminar_shear_strength" and id.begins_with("carbon")) and recs_here.is_empty():
+				continue
+			if prop in FrameMaterials.BEARING_PROPERTIES:
+				if prop == "bearing_strength_ultimate" and recs_here.is_empty() and _records_for(m, "bearing_strength_offset", dir).is_empty() == false:
+					continue
+				any_bearing = _add_bearing(t, materials, id, p, urls, sources, dir) or any_bearing
+				continue
+			if recs_here.is_empty():
+				_add_not_sourced(t, materials, id, str(p["label"]), prop, dir)
+				continue
+			var rec := materials.strength(id, prop, dir)
 			var recs: Array = rec["records"]
 			var unit := str(rec["unit"])
-			t.add_fact(str(p["label"]) + str(DIRECTION_WORDS.get(str(d), "")), value_text(rec), str(UNIT_WORDS.get(unit, unit)),
+			var shown := t.add_fact(str(p["label"]) + str(DIRECTION_WORDS.get(dir, "")), value_text(rec), str(UNIT_WORDS.get(unit, unit)),
 				_tag_of(recs), Tpl.user_text(_footnote(rec)), false, OTHER_PRODUCT if _other(recs) else "")
+			_hover(shown, recs)
 			_collect_sources(recs, urls, sources)
+	if _has_heat_rows(id):
+		t.add_child(_group_heading("Heat limits"))
+		for p in FrameMaterials.STRENGTH_PROPERTIES:
+			var prop := str(p["property"])
+			if not (prop in HEAT_PROPERTIES):
+				continue
+			if prop != "glass_transition_c" and id.begins_with("carbon"):
+				continue
+			var label := ("Glass transition of the resin" if id.begins_with("carbon") else str(p["label"]))
+			var recs_h := _records_for(m, prop, "any")
+			if recs_h.is_empty():
+				_add_not_sourced(t, materials, id, label, prop, "any")
+				continue
+			var rec_h := materials.strength(id, prop, "any")
+			var hr: Array = rec_h["records"]
+			var shown_h := t.add_fact(label, value_text(rec_h), "°C", _tag_of(hr), Tpl.user_text(_footnote(rec_h)), false, OTHER_PRODUCT if _other(hr) else "")
+			_hover(shown_h, hr)
+			_collect_sources(hr, urls, sources)
 	t.add_fact("Layers splitting", "not predicted", "", SourceTag.ABSENT)
 	var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
 	doc.name = "MaterialNotes"
@@ -199,6 +232,63 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 		doc.add_paragraph(str(s), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL)
 	doc.add_sources(urls)
 	add_child(doc)
+
+
+## The direction groups a material's rows fall in: along and across the weave for a woven sheet, along and across the fibres for a carbon tube,
+## one "any direction" group otherwise, then any other direction a record carries (a source that did not say how its coupons were cut).
+static func directions_for(materials: FrameMaterials, id: String) -> Array:
+	var m := materials.get_material(id)
+	var out: Array = []
+	if (m.get("specs", {}) as Dictionary).has("youngs_modulus_45_gpa"):
+		out = ["0/90", "45"]
+	elif id.begins_with("carbon") and str((m.get("catalog", {}) as Dictionary).get("form", "")) == "tube":
+		out = ["along fibres", "across fibres"]
+	else:
+		out = ["any"]
+	for rec in m.get("strengths", []):
+		var d := str((rec as Dictionary).get("direction", "any"))
+		if not out.has(d) and not (str(rec["property"]) in HEAT_PROPERTIES):
+			out.append(d)
+	return out
+
+
+static func _records_for(m: Dictionary, prop: String, dir: String) -> Array:
+	var out: Array = []
+	for rec in m.get("strengths", []):
+		if str(rec.get("property", "")) == prop and str(rec.get("direction", "any")) == dir:
+			out.append(rec)
+	return out
+
+
+## Heat limits are for plastics (and the resin of a carbon part); a metal gets no row.
+static func _has_heat_rows(id: String) -> bool:
+	if id.begins_with("aluminium") or id.begins_with("steel") or id.begins_with("titanium"):
+		return false
+	return true
+
+
+static func _group_heading(text: String) -> Label:
+	var l := Tpl.text(text, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	l.name = "GroupHeading"
+	return l
+
+
+## The source on hover: every record's product, standard and page, read without leaving the card.
+static func _hover(shown: Label, recs: Array) -> void:
+	var lines: Array[String] = []
+	for r in recs:
+		var one: Dictionary = r
+		lines.append("%s (%s). %s" % [str(one["product"]), str(one["standard"]), str(one["source_url"])])
+	shown.tooltip_text = "\n".join(lines)
+	shown.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _add_not_sourced(t: FactTable, materials: FrameMaterials, id: String, label: String, prop: String, dir: String) -> void:
+	var searched := materials.not_sourced_note(id, prop, dir)
+	var shown := t.add_fact(label + str(DIRECTION_WORDS.get(dir, "")), "—", "", SourceTag.NOT_SOURCED, Tpl.user_text(searched) if searched != "" else "")
+	if searched != "":
+		shown.tooltip_text = searched
+		shown.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## A figure is "sourced" only where every record for it was measured on this very product. A published value for a similar
@@ -222,11 +312,14 @@ static func _collect_sources(recs: Array, urls: Array, sources: Array) -> void:
 
 
 ## One row per tested condition, each saying the e/D and w/D it was tested at. Returns whether any row was added.
-func _add_bearing(t: FactTable, materials: FrameMaterials, id: String, p: Dictionary, urls: Array, sources: Array) -> bool:
+func _add_bearing(t: FactTable, materials: FrameMaterials, id: String, p: Dictionary, urls: Array, sources: Array, dir := "any") -> bool:
 	var prop := str(p["property"])
-	var all: Array = materials.bearing(id, prop == "bearing_strength_ultimate")["records"]
+	var all: Array = []
+	for r in materials.bearing(id, prop == "bearing_strength_ultimate")["records"]:
+		if str((r as Dictionary).get("direction", "any")) == dir:
+			all.append(r)
 	if all.is_empty():
-		t.add_fact(str(p["label"]), "—", "", SourceTag.NOT_SOURCED)
+		_add_not_sourced(t, materials, id, str(p["label"]), prop, dir)
 		return false
 	for r in all:
 		var one: Dictionary = r
