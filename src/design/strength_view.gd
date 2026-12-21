@@ -129,7 +129,7 @@ func update(spec: Dictionary) -> void:
 	_scale_label.text = str(lg["scale"])
 	_ends.text = "%s  to  %s" % [lg["lo"], lg["hi"]]
 	_over_row.visible = bool(lg["over"])
-	_over_text.text = "%s (breaks)" % lg["over_text"]
+	_over_text.text = str(lg["over_text"])
 	_unchecked_text.text = "grey: %s" % lg["unchecked"]
 	_not_pushed_row.visible = bool(lg["not_pushed"])
 	_not_pushed_text.text = str(lg["not_pushed_text"])

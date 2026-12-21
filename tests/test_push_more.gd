@@ -41,7 +41,7 @@ static func _impact(m: float, k: float, h: float) -> float:
 
 static func run() -> Array:
 	var out: Array = []
-	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames(), _clicks_3d()]:
+	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames(), _clicks_3d(), _no_3d_words(), _plain_words(), _pill_and_home(), _x8_grip()]:
 		out.append_array(sec)
 	return out
 
@@ -613,6 +613,115 @@ static func _clicks_3d() -> Array:
 	# The shelf comes back with the page when the view ends, not before.
 	ds.end_strength_view(true)
 	out.append(_r("click 3d: after 'Normal look' the colours are off, nothing is picked", not ds.strength_colours_on() and ds.strength_picked() == -1, ""))
+	PushCases.forget()
+	return out
+
+
+## The 3" Cinewhoop's frame is carbon plate arms (data: carbon fibre 3K, 2 mm plates, 4 mm arms, TPU duct guards fitted separately). Its 3D picture is one
+## model, so the 3D colours are refused: the words must say that, not call the frame moulded.
+static func _no_3d_words() -> Array:
+	var out: Array = []
+	var o := _open_ds("cinewhoop_3")
+	var block: StrengthMapBlock = o["block"]
+	(o["view"] as PushCasesView).flush()
+	block.show3d_button.button_pressed = true
+	var why: String = block._why3d.text
+	var frame: Dictionary = PartsCatalog.load_default().get_part("frame_3in_cinewhoop")
+	out.append(_r("3\" cinewhoop: its data is carbon plate arms, not a moulded frame", str(frame["catalog"]["material"]) == "carbon fibre 3K" and not frame["specs"].has("construction"), str(frame["catalog"])))
+	out.append(_r("3\" cinewhoop: the 3D refusal says the picture is one model and points to the Arms tab, and never calls the frame moulded", block._why3d.visible and why.contains("one single model") and why.contains("Arms tab") and not why.contains("moulded"), why))
+	out.append(_r("3\" cinewhoop: the map is there (its arms are worked out) and the colours stay off", block.shown() and not block.is_on_3d(), ""))
+	PushCases.forget()
+	return out
+
+
+## No builders' notes in what the screen shows: a string literal in the UI, design or airframe code must not name an item, a round, a slice or a spec section.
+const BANNED := ["later item", "next slice", "this round", "work item", "of this work", "\u00a7", "TODO", "second pass", "(item "]
+
+
+static func _plain_words() -> Array:
+	var out: Array = []
+	var bad: Array = []
+	for dir in ["res://src/ui", "res://src/design", "res://src/airframe"]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"):
+				continue
+			var n := 0
+			for line in FileAccess.get_file_as_string(dir + "/" + f).split("\n"):
+				n += 1
+				var t := line.strip_edges()
+				if t.begins_with("#") or not t.contains("\""):
+					continue
+				var code := t.substr(0, t.find(" #")) if t.contains(" #") and t.find(" #") > t.rfind("\"") else t
+				for w in BANNED:
+					if code.contains(w):
+						bad.append("%s/%s:%d %s" % [dir, f, n, w])
+	out.append(_r("on-screen strings carry no builders' notes (item, round, slice, section signs, TODO)", bad.is_empty(), str(bad.slice(0, 6))))
+	return out
+
+
+## Save as names the design: the name pill AND the middle chip carry it. H in the 3D view frames the drone in the free area. The legend and the text say the same word.
+static func _pill_and_home() -> Array:
+	var out: Array = []
+	var saved_dir := DesignFile.dir
+	DesignFile.dir = "user://push_more_scratch"
+	DirAccess.make_dir_recursive_absolute(DesignFile.dir)
+	var o := _open_ds("five_inch")
+	var ds: DesignSpace = o["ds"]
+	var res := ds.save_design("Quad five")
+	out.append(_r("save as: the save worked", bool(res["ok"]), str(res)))
+	out.append(_r("save as: the middle chip says 'Quad five', not 'Untitled build'", ds.file_bar.identity_button.text.begins_with("Quad five") and not ds.file_bar.identity_button.text.contains("Untitled"), ds.file_bar.identity_button.text))
+	out.append(_r("save as: the name pill says 'Quad five' too", ds.file_bar.name_label.text == "Quad five", ds.file_bar.name_label.text))
+	DirAccess.remove_absolute(DesignFile.path_for("Quad five"))
+	DesignFile.dir = saved_dir
+	# Home in the 3D view.
+	var h := _open_ds("five_inch")
+	var hds: DesignSpace = h["ds"]
+	var block: StrengthMapBlock = h["block"]
+	(h["view"] as PushCasesView).flush()
+	block.show3d_button.button_pressed = true
+	hds.rig.aspect = hds.size.x / hds.size.y
+	hds.rig.goal_yaw += 1.2
+	hds.rig.goal_distance *= 0.5
+	hds.rig.snap()
+	var key := InputEventKey.new()
+	key.keycode = KEY_H
+	key.pressed = true
+	hds._unhandled_key_input(key)
+	var settled := PickerPlace.settled(hds.rig)
+	var rect := PickerPlace.screen_rect(settled, hds._strength_boxes(), hds.size)
+	var free := hds.strength_free_rect()
+	out.append(_r("home (H) in the 3D view: every arm is in the free area, clear of the panel", free.encloses(rect) and not hds.strength_panel_rect().intersects(rect), "%s in %s, panel %s" % [rect, free, hds.strength_panel_rect()]))
+	# One word: the legend's over-the-limit line and the text agree (could break on an upper-limit case, breaks on the others).
+	block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+	(h["view"] as PushCasesView).select_case(PushCases.TWO_ARM)
+	var upper := hds.strength_legend_text()
+	out.append(_r("legend: a worst-case (upper limit) push says 'could break' beside the colour, not 'breaks'", upper.contains("over the limit (could break)") and not upper.contains("(breaks)"), upper))
+	(h["view"] as PushCasesView).select_case(PushCases.FULL)
+	var plain := hds.strength_legend_text()
+	out.append(_r("legend: a plain push says 'breaks'", plain.contains("over the limit (breaks)") and not plain.contains("could break"), plain))
+	PushCases.forget()
+	return out
+
+
+## X8 tube frame, one arm: the grip is where it is over the limit, and the clamps that hold it must not hide it.
+static func _x8_grip() -> Array:
+	var out: Array = []
+	var o := _open_ds("heavy_lift_x8")
+	var block: StrengthMapBlock = o["block"]
+	(o["view"] as PushCasesView).flush()
+	(o["view"] as PushCasesView).select_case(PushCases.ONE_ARM)
+	block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+	block.show3d_button.button_pressed = true
+	var ds: DesignSpace = o["ds"]
+	var seen := 0
+	var opaque: Array = []
+	for n in ds.model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(n.name)
+		if nm.begins_with("frame_joint") or nm.begins_with("frame_hub_standoffs") or nm.begins_with("Pad_"):
+			seen += 1
+			if (n as MeshInstance3D).material_override != ds._sv_glass:
+				opaque.append(nm)
+	out.append(_r("x8 grip: the joints, standoffs and pads that hold the arms are see-through (%d seen)" % seen, ds.strength_colours_on() and seen >= 8 and opaque.is_empty(), str(opaque)))
 	PushCases.forget()
 	return out
 

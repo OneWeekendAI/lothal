@@ -547,6 +547,10 @@ func model_path() -> String:
 ## Home: the isometric view, with the drone clear of whatever is open beside it (the shelf on the
 ## left, the picker on the right). With neither open it is the plain home view.
 func go_home() -> void:
+	if _sv != null:
+		# The 3D strength view has its own home: the drone framed in the free area beside the panel, not behind it.
+		_frame_strength_view()
+		return
 	rig.go_home()
 	_room_before = {}
 	_room_goal = {}
@@ -1743,6 +1747,7 @@ func save_design(p_name: String = "") -> Dictionary:
 	project_name = n
 	project_name_given.emit(n)
 	file_bar.show_name(n)
+	refresh_identity()   # the middle pill carries the name too
 	file_bar.show_status("Saved")
 	file_bar.close_dialog()
 	return r
@@ -2286,7 +2291,7 @@ func set_strength_colours(spec: Dictionary) -> Dictionary:
 	var root := _colour_root()
 	if root == null or _arm_nodes().is_empty():
 		_clear_strength()
-		return {"ok": false, "reason": "This frame has no 3D arms to paint (a one-piece moulded frame is drawn as one body)."}
+		return {"ok": false, "reason": "This aircraft's 3D picture is one single model with no separate arms, so there is nothing to colour. Its arms are still worked out: see the Arms tab and the flat map."}
 	_strength_spec = spec
 	var res := _paint_strength()
 	if bool(res["ok"]):
@@ -2479,7 +2484,9 @@ func _dim_others(_root: Node3D) -> void:
 			if top == model and (nm.begins_with("frame") or nm.begins_with("Pad_")) and n.mesh != null:
 				var bottom := (PickRegistry._xform_to(n, _colour_root()) * n.mesh.get_aabb()).position.y
 				var over_arms := nm.begins_with("frame") and not nm.begins_with("frame_arm") and not nm.begins_with("frame_extra") and bottom >= arm_top - STRENGTH_TOUCH_M
-				n.material_override = _sv_glass if over_arms else _sv_grey
+				# A clamp, joint or pad that grips an arm is see-through too: the root under it is where an arm breaks first.
+				var grips := nm.begins_with("frame_joint") or nm.begins_with("frame_hub_standoffs") or nm.begins_with("frame_clamp") or nm.begins_with("Pad_")
+				n.material_override = _sv_glass if over_arms or grips else _sv_grey
 			else:
 				n.visible = false
 
