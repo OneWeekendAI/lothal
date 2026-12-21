@@ -41,7 +41,7 @@ static func _impact(m: float, k: float, h: float) -> float:
 
 static func run() -> Array:
 	var out: Array = []
-	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix()]:
+	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames()]:
 		out.append_array(sec)
 	return out
 
@@ -472,9 +472,10 @@ static func _fix() -> Array:
 	var tips: Array = ta[0]["tips"] if not ta.is_empty() else []
 	var arm_mm := float((tube_b.frame["specs"] as Dictionary).get("arm_mm", 0.0))
 	out.append(_r("tube tips: every tip stands arm_mm (%.0f) from the centre, in millimetres" % arm_mm, not tips.is_empty() and tips.all(func(t: Vector2) -> bool: return absf(t.length() - arm_mm) < 1.0e-6), str(tips)))
-	# Twisting: 10 N sideways at 20 mm above a 12 x 3 mm plate: T = 0.2 N.m, tau = T (3b + 1.8c) / (b^2 c^2) = 0.2 x 0.0414 / 1.296e-9 = 6.389 MPa.
+	# Twisting: 10 N sideways at 20 mm above a 12 x 3 mm plate: T = 0.2 N.m, tau = 3T / (8 a b^2) x [1 + 0.6095 r + 0.8865 r^2 - 1.8023 r^3 + 0.91 r^4], a = 6 mm, b = 1.5 mm, r = 0.25:
+	# 0.6 / (8 x 0.006 x 2.25e-6) = 5.5556e6 Pa; bracket 1 + 0.152375 + 0.055406 - 0.028161 + 0.003555 = 1.183175; tau = 6.5732 MPa (the exact series: 6.5746).
 	var tw := ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.SIDE, 20.0)
-	out.append(_r("twist: 10 N at 20 mm over a 12 x 3 plate is 0.2 N.m and 6.389 MPa", _close(float(tw["torque_nm"]), 0.2, 1.0e-9) and _close(float(tw["tau_mpa"]), 6.38889, 1.0e-4), str(tw)))
+	out.append(_r("twist: 10 N at 20 mm over a 12 x 3 plate is 0.2 N.m and 6.573 MPa", _close(float(tw["torque_nm"]), 0.2, 1.0e-9) and _close(float(tw["tau_mpa"]), 6.5732, 2.0e-5), str(tw)))
 	out.append(_r("twist: a push straight up twists nothing and says why", not bool(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.UP, 20.0)["applies"]), ""))
 	out.append(_r("twist: height 0 is no twist; an unknown height is 'not computed'", float(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.SIDE, 0.0)["torque_nm"]) == 0.0 and not bool(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.SIDE, -1.0)["known"]), ""))
 	# Round tube OD 20, wall 2, 10 N.m: r = 9 mm, tau = 10 / (2 pi x 81e-6 x 2e-3) = 9.824 MPa.
@@ -483,6 +484,39 @@ static func _fix() -> Array:
 	# Own point past the arm: said, with the value used.
 	var far := _go(PushCases.OWN, {"own_from_tip_mm": 500.0})
 	out.append(_r("own point 500 mm on a 100 mm arm: a warning naming 100 mm", (far["case"]["warnings"] as Array).any(func(w) -> bool: return str(w).contains("100 mm") and str(w).contains("is used")), str(far["case"]["warnings"])))
+	return out
+
+
+## Twisting on the two real default frames, every case, worked by hand.
+## 5 inch: narrowest place of the plate arm is 5.974 mm wide x 5 mm thick (a = 2.987, b = 2.5 mm, r = 0.83696, bracket 1.52099):
+##   10 N at 20 mm: T = 0.2 N.m, tau = 3 x 0.2 / (8 x 0.002987 x 6.25e-6) x 1.52099 = 4.0174e6 x 1.52099 = 6.111 MPa.
+##   the twist case: 1.2446 N at the prop height 28.704 mm: T = 0.035723 N.m, tau = 6.111 x 0.035723 / 0.2 = 1.0915 MPa.
+## X8: tube 30 x 1.5 mm, r = 14.25 mm, 2 pi r^2 wall = 1.9138e-6 m^3: tau = T / 1.9138e-6:
+##   10 N at 20 mm (T = 0.2) is 0.1045 MPa; the twist case 69.993 N at 81.47 mm (T = 5.7023 N.m) is 2.9796 MPa.
+## The other cases push straight up or down: no twist, said as such.
+static func _twist_frames() -> Array:
+	var out: Array = []
+	var cat := PartsCatalog.load_default()
+	var m := FrameMaterials.load_default()
+	var want := {"five_inch": {"own": [0.2, 6.111, 20.0], "twist": [0.035723, 1.0915, 28.704]}, "heavy_lift_x8": {"own": [0.2, 0.1045, 20.0], "twist": [5.7023, 2.9796, 81.47]}}
+	for k in want:
+		var b = DesignSession.default_for_class(k).build(cat)
+		var doc = FittedFrame.arm_document(b.frame)
+		var arms: Array = PushCases.tube_arm(b.frame, m, 0.1, b.geometry.count) if TubeBeam.applies(b.frame) else PushCases.plate_arms(doc, m)
+		var ctx := PushCases.context_of_build(b)
+		for id in PushCases.IDS:
+			var st := PushCases.default_inputs()
+			if id == "own":
+				st["own_dir"] = PushCases.SIDE
+				st["own_n"] = 10.0
+				st["own_height_mm"] = 20.0
+				st["own_from_tip_mm"] = 0.0
+			var tw: Dictionary = PushCases.evaluate(id, ctx, arms, st)["arms"][0]["result"]["twist"]
+			if want[k].has(id):
+				var w: Array = want[k][id]
+				out.append(_r("%s twist, case %s: T %.4f N.m, %.4f MPa at height %.2f mm" % [k, id, w[0], w[1], w[2]], bool(tw["known"]) and _close(float(tw["torque_nm"]), w[0], 2.0e-4) and _close(float(tw["tau_mpa"]), w[1], 2.0e-4) and absf(float(tw["height_mm"]) - w[2]) < 0.01, str(tw)))
+			else:
+				out.append(_r("%s twist, case %s: straight up or down, no twisting" % [k, id], not bool(tw["applies"]) and float(tw["tau_mpa"]) == 0.0, str(tw)))
 	return out
 
 

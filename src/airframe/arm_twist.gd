@@ -9,16 +9,19 @@ extends RefCounted
 ## lever; the motor's torque about the upright shaft bends the arm sideways (counted in the bending, not here).
 ##
 ## The shear stress in the section, T over the section's torsion constant:
-##   a plate / solid rectangle of width b (the longer side) and thickness c:   tau = T (3 b + 1.8 c) / (b^2 c^2)
-##       Roark's Formulas for Stress and Strain, torsion of a solid rectangle, maximum shear at the middle of the long side.
-##       For a square it gives 4.8 T / b^3 (the exact series: 4.81).
+##   a plate / solid rectangle of half-sides a >= b (maximum shear at the middle of the long side):
+##       tau = 3 T / (8 a b^2) x [1 + 0.6095 (b/a) + 0.8865 (b/a)^2 - 1.8023 (b/a)^3 + 0.9100 (b/a)^4]
+##       Roark's Formulas for Stress and Strain, Table 10.1, solid rectangle. The coefficients were NOT read from an opened copy of the
+##       book (none could be opened): they were checked against the exact Saint-Venant series computed independently, which they match
+##       within 0.2 % (12 x 3 mm: 6.575 MPa exact, 6.573 here, 6.389 for the earlier two-term form). The angle-of-twist constant of the
+##       same table, K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / 12 a^4)], is confirmed by Wikipedia's Torsion constant page; no angle is shown.
 ##   a round tube, mean radius r = (OD - wall) / 2:                              tau = T / (2 pi r^2 wall)
 ##   a rectangular tube, mean area A = (w - wall)(h - wall):                      tau = T / (2 A wall)
 ##       thin-walled closed section (Bredt), Roark's Formulas for Stress and Strain, torsion of thin-walled tubes.
 ## It is compared with the material's own SHEAR strength only when one is sourced (`FrameMaterials.shear_strength_mpa`); otherwise the
 ## stress is shown with "limit not sourced" and nothing is predicted: no pass, no fail.
 
-const SRC_RECT := "Roark's Formulas for Stress and Strain: torsion of a solid rectangle, tau = T (3b + 1.8c) / (b^2 c^2)"
+const SRC_RECT := "Roark's Formulas for Stress and Strain, Table 10.1: torsion of a solid rectangle, tau = 3T / (8 a b^2) x [1 + 0.6095 (b/a) + 0.8865 (b/a)^2 - 1.8023 (b/a)^3 + 0.9100 (b/a)^4], a and b the half sides (a the longer)"
 const SRC_TUBE := "Roark's Formulas for Stress and Strain: torsion of a thin-walled closed tube, tau = T / (2 A wall)"
 const NO_LIMIT := "limit not sourced"
 const NOT_PREDICTED := "not predicted"
@@ -49,7 +52,10 @@ static func rect_tau_pa(w_m: float, c_m: float, t_nm: float) -> float:
 	var c := minf(w_m, c_m)
 	if b <= 0.0 or c <= 0.0:
 		return -1.0
-	return t_nm * (3.0 * b + 1.8 * c) / (b * b * c * c)
+	var a_h := b * 0.5
+	var b_h := c * 0.5
+	var r := b_h / a_h
+	return 3.0 * t_nm / (8.0 * a_h * b_h * b_h) * (1.0 + 0.6095 * r + 0.8865 * r * r - 1.8023 * r * r * r + 0.9100 * r * r * r * r)
 
 
 ## What twisting does to `arm` under `force_n` sideways acting `height_mm` above its centre line, `from_tip_mm` in from the motor end:
@@ -88,7 +94,7 @@ static func of_arm(arm: Dictionary, force_n: float, direction: String, height_mm
 			if v > peak:
 				peak = v
 				at = s_mm
-		out["formula"] = "tau = T (3b + 1.8c) / (b^2 c^2), b the longer side of the section left at that place, c its other side"
+		out["formula"] = "tau = 3T / (8 a b^2) x [1 + 0.6095 (b/a) + 0.8865 (b/a)^2 - 1.8023 (b/a)^3 + 0.9100 (b/a)^4], a and b the half sides of the section left at that place (a the longer)"
 		out["source"] = SRC_RECT
 	elif str(arm.get("kind", "")) == "tube":
 		var model: Dictionary = arm["model"]
