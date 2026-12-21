@@ -87,10 +87,10 @@
           "value_high": 685.5,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D6641-01",
           "conditions": "Warp direction, 18-ply [0]18 laminate, fibre 54.0 vol%, normalised to 0.0079 in ply thickness. Table prints 85.32 to 99.43 ksi (normalised minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -100,10 +100,10 @@
           "value_high": 611.4,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D6641-01e1",
           "conditions": "Fill direction, 18-ply [90]18 laminate, fibre 53.8 vol%, normalised to 0.0079 in. Table prints 80.35 to 88.68 ksi (normalised minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -113,10 +113,10 @@
           "value_high": 74.3,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D3518-94",
           "conditions": "In-plane shear at 5% shear strain from a [+45/-45]2s 8-ply tension coupon (the fibres lie 0/90 to the shear). Table prints 9.99 to 10.77 ksi (measured minimum to mean). This is the figure at 5% strain, well past first yielding of the resin. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -126,10 +126,10 @@
           "value_high": 42.2,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D3518-94",
           "conditions": "In-plane shear at the 0.2% offset from the same [+45/-45]2s coupon (the knee, not the top). Table prints 5.65 to 6.12 ksi (measured minimum to mean). The lower, more cautious of the two shear figures kept for this layup. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -139,10 +139,10 @@
           "value_high": 70.9,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D2344-00e1",
-          "conditions": "Short-beam shear, lamina [90]14 (14 plies of fabric, all 0/90). Table prints 9.96 to 10.29 ksi (measured minimum to mean); the report notes deviations from the method in its section 10. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "conditions": "Short-beam shear, lamina [90]14 (14 plies of fabric, all 0/90). Table prints 9.96 to 10.29 ksi (measured minimum to mean); the report notes deviations from the method. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -238,10 +238,10 @@
           "value_high": 510.6,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D6641-01e1",
           "conditions": "Quasi-isotropic [45/0/-45/90]3s, 24 plies (the sheet is a different layup of the same fabric), normalised to 0.0079 in. Table prints 66.08 to 74.05 ksi (normalised minimum to mean). The report prints fibre volume 36.9% for this layup entry, below its other tables; read as printed. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -251,10 +251,10 @@
           "value_high": 68.9,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D2344-00e1",
           "conditions": "Laminate short-beam strength of the [45/0/-45/90]3s quasi-isotropic layup. Table prints 9.53 to 9.99 ksi (measured minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
         {
@@ -265,10 +265,10 @@
           "e_over_d": 3.0,
           "w_over_d": 6.0,
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
-          "source": "NCAMP test report NCP-RP-2008-003 Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its section 2.3 summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D5961-05 (single shear pin bearing)",
           "conditions": "[45/0/-45/90]2S, 16 plies, 0.25 in hole, plate 1.5 in wide, e/D 3, w/D 6, one protruding-head fastener. 2% offset strength: the weakest specimen is 79.34 ksi, the mean 88.26 ksi (608.5 MPa); the lowest is stored. Room temperature, dry, normalised to 0.0079 in. The ultimate figure was removed from the report in revision A.",
-          "product": "NCAMP/NIAR report NCP-RP-2008-003, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         }
       ],
@@ -1026,12 +1026,12 @@
         {
           "property": "bending_strength",
           "direction": "along fibres",
-          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural row)."
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
         },
         {
           "property": "bending_strength",
           "direction": "across fibres",
-          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural row)."
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
         },
         {
           "property": "bearing_strength_offset",
@@ -1128,12 +1128,12 @@
         {
           "property": "bending_strength",
           "direction": "along fibres",
-          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural row)."
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
         },
         {
           "property": "bending_strength",
           "direction": "across fibres",
-          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural row)."
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
         },
         {
           "property": "bearing_strength_offset",
