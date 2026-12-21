@@ -588,6 +588,11 @@ func frame_at(ndc: Vector2) -> bool:
 func click_at(ndc: Vector2) -> String:
 	var ray := rig.ray(ndc)
 	var all := picks.hits(ray["origin"], ray["dir"])
+	if _sv != null:
+		# While the strength colours are on, only a coloured arm can be clicked: it is picked and its figures shown, the colours stay,
+		# and nothing hidden (props, motors, battery) or empty space changes the selection or brings the parts shelf back.
+		_strength_click(all)
+		return selected
 	var order: Array = all.map(func(h): return String(h["address"]))
 	var again := ndc.distance_to(_last_click_ndc) < CLICK_AGAIN_NDC and order == _last_click_order
 	_last_click_ndc = ndc
@@ -2393,6 +2398,41 @@ func _place_strength_marker(root: Node3D) -> void:
 	_strength_marker.add_child(stalk)
 	root.add_child(_strength_marker)
 	_strength_marker.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + r * 3.0, 0.0)
+
+
+## The arm of the spec a click's ray hit (an arm pick shape), by how near the hit stands to each arm's centre line; -1 when none.
+func _strength_click(hits: Array) -> void:
+	var picked := -1
+	for h in hits:
+		var addr := String(h["address"])
+		if not (addr.begins_with("frame/arm") or addr.begins_with("frame/extra")):
+			if _strength_worn.has((h["entry"] as Dictionary).get("node")):
+				pass
+			else:
+				continue
+		var wp: Vector3 = h["position"]
+		var at := Vector2(wp.x, wp.z) * 1000.0
+		var best := INF
+		for a in _strength_spec["arms"]:
+			var o: Vector2 = a["origin"]
+			var d: Vector2 = a["dir"]
+			var t := clampf((at - o).dot(d), 0.0, float(a["free_mm"]) + 40.0)
+			var dist := at.distance_to(o + d * t)
+			if dist < best:
+				best = dist
+				picked = int(a["inst"])
+		break
+	_strength_picked = picked
+	if _sv != null:
+		_sv.update(_strength_spec)
+		_sv.show_arm(_strength_spec, picked)
+
+
+var _strength_picked := -1
+
+
+func strength_picked() -> int:
+	return _strength_picked
 
 
 func _arm_index_of(inst: int) -> int:

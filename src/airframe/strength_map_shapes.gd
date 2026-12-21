@@ -58,7 +58,7 @@ static func build(document: AirframeDocument, arms: Array, stations_of: Array, s
 				var grip: Vector2 = hold["clamp"]
 				if tip.distance_to(grip) <= 0.0:
 					continue
-				var inst := {"arm": ai, "origin": grip, "dir": (tip - grip).normalized()}
+				var inst := {"arm": ai, "origin": grip, "dir": (tip - grip).normalized(), "name": ArmStrength._arm_name(tip)}
 				(out["insts"] as Array).append(inst)
 				var outline := AirframeDocument.plate_plan_outline(plate)
 				var stations: PackedFloat64Array = stations_of[ai]
@@ -92,7 +92,7 @@ static func _tube_insts(out: Dictionary, arm: Dictionary, stations: PackedFloat6
 		var p := geometry.position_at(int(k), 1.0)
 		var dir := Vector2(p.x, p.z).normalized()
 		var origin := dir * root
-		(out["insts"] as Array).append({"arm": arm_i, "origin": origin, "dir": dir})
+		(out["insts"] as Array).append({"arm": arm_i, "origin": origin, "dir": dir, "name": ArmStrength._arm_name(Vector2(p.x, p.z))})
 		var n := Vector2(-dir.y, dir.x) * half
 		var bar := PackedVector2Array([origin - n, origin + dir * length - n, origin + dir * length + n, origin + n])
 		for q in bar:

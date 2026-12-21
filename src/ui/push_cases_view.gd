@@ -543,6 +543,8 @@ func _draw_arms(rec: Dictionary) -> void:
 			if rows.size() > 1:
 				facts.append(["This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", break_tag, "", true])
 			facts.append(["What breaks first", str(res["breaks_first"]), "", "", "", true])
+			if str(arm.get("kind", "")) == "tube":
+				facts.append(["Limit used", "the tube's pulling strength: bending may break it earlier", "", "", "", true])
 		# When every tagged row wears the same tag, say it once above the rows instead of on each.
 		var seen := {}
 		var tagged := 0

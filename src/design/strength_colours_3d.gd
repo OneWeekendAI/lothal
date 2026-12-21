@@ -46,7 +46,7 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 				lut.append(StrengthMapCanvas.NOT_PUSHED_FILL)
 			else:
 				lut.append(canvas.colour_of(canvas.value_at_s(ai, free * float(i) / float(LUT_N - 1))))
-		arms.append({"origin": inst["origin"], "dir": inst["dir"], "free_mm": free, "lut": lut, "arm": ai, "inst": ii})
+		arms.append({"origin": inst["origin"], "dir": inst["dir"], "free_mm": free, "lut": lut, "arm": ai, "inst": ii, "name": str(inst.get("name", ""))})
 	var out := {"arms": arms, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
 	if not (map["points"] as Array).is_empty():
 		var pt: Dictionary = map["points"][0]
@@ -61,8 +61,10 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 				tied.append(a)
 		if not tied.is_empty():
 			var pick: Dictionary = best_seen(tied, float(pt["s_mm"]))
-			out["first"] = {"arm": int(pick["arm"]), "inst": int(pick["inst"]), "s_mm": float(pt["s_mm"]), "tied": tied.size(),
-				"text": first_text(name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
+			# The arm named is the arm that carries the marker (the one picked), not the first arm of its group.
+			var pick_name := str(pick.get("name", "")) if str(pick.get("name", "")) != "" else name
+			out["first"] = {"arm": int(pick["arm"]), "inst": int(pick["inst"]), "s_mm": float(pt["s_mm"]), "tied": tied.size(), "name": pick_name,
+				"text": first_text(pick_name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
 	return out
 
 

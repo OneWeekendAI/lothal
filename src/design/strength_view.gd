@@ -151,6 +151,26 @@ func update(spec: Dictionary) -> void:
 	_updating = false
 
 
+## The arm the pointer picked: its own figures under the first-to-break line ("" picked = none).
+func show_arm(spec: Dictionary, inst: int) -> void:
+	var block: StrengthMapBlock = spec.get("block")
+	if block == null or inst < 0:
+		return
+	var map := block.map()
+	for a in spec["arms"]:
+		if int(a["inst"]) != inst:
+			continue
+		var prof: Dictionary = map["arms"][int(a["arm"])]["profile"]
+		if not bool(prof["known"]):
+			_first.text += "\n\nPicked: %s. Not calculated." % str(a.get("name", "arm"))
+			return
+		var verdict := PushCases.verdict(float((prof["times"] as PackedFloat64Array)[int(prof["peak_index"])]), bool(prof["strength_known"]), bool(map.get("upper_limit", false)))
+		var tm := float((prof["times"] as PackedFloat64Array)[int(prof["peak_index"])])
+		_first.text += "\n\nPicked: %s arm. Highest stress %.1f MPa, %.0f mm from the grip; %s." % [str(a.get("name", "arm")), float(prof["peak_mpa"]), float(prof["peak_mm"]),
+			("holds %s times" % PushCases.times_number(tm)) if verdict == PushCases.VERDICT_HOLDS else verdict]
+		return
+
+
 func texts() -> Array[String]:
 	var out: Array[String] = []
 	for l in find_children("*", "Label", true, false):
