@@ -416,6 +416,7 @@ func _draw() -> void:
 	for index in document.plates.size():
 		_draw_plate(index)
 	_draw_motors()
+	_draw_bolts()
 	_draw_scale_bar()
 
 
@@ -491,6 +492,50 @@ func _draw_plate(index: int) -> void:
 			var hot := index == hovered_plate and vertex == hovered_vertex
 			draw_circle(screen[vertex], VERTEX_RADIUS_PX + (2.0 if hot else 0.0),
 				LothalTheme.BORDER_FOCUS if hot else Color(fill, 0.9))
+
+
+## Every bolt the app finds on this drawing (`JointStrength.find`), as a circle with its size: the motor screws (white) and the arm bolts (accent).
+## Where the frame has no arm bolt, a faint dashed ring marks each place "Add arm bolts" would put one. Worked out when the drawing changes, not on
+## every repaint.
+var show_bolts := true
+var _bolt_sig := 0
+var _bolt_pic := {}
+
+
+## `{found: JointStrength.find, plan: [..propose_arm_bolts, only while no arm bolt is drawn]}` for the open drawing; read by `_draw_bolts` and by tests.
+func bolt_picture() -> Dictionary:
+	if document == null:
+		return {"found": {"joints": [], "arm_bolts_drawn": false, "note": ""}, "plan": []}
+	var sig := hash([document.plates, document.hardware])
+	if sig != _bolt_sig or _bolt_pic.is_empty():
+		_bolt_sig = sig
+		var found := JointStrength.find(document)
+		_bolt_pic = {"found": found, "plan": [] if bool(found["arm_bolts_drawn"]) else JointStrength.propose_arm_bolts(document)}
+	return _bolt_pic
+
+
+func _draw_bolts() -> void:
+	if not show_bolts or document == null:
+		return
+	var pic := bolt_picture()
+	var font := LothalTheme.draw_font()
+	var fs := LothalTheme.FONT_SIZE_SMALL
+	for p in pic["plan"]:
+		var gc := transform.to_pixels(p["centre_mm"])
+		var gr := maxf((float(p["thread_d_mm"]) + AirframeDocument.BOLT_CLEARANCE_MM) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
+		var a := 0.0
+		while a < TAU:
+			draw_arc(gc, gr, a, a + 0.35, 4, Color(LothalTheme.ACCENT, 0.55), 1.5)
+			a += 0.7
+	for j in pic["found"]["joints"]:
+		var is_arm := str(j["kind"]) == JointStrength.KIND_ARM
+		var colour := LothalTheme.ACCENT if is_arm else Color(LothalTheme.TEXT_MAIN, 0.9)
+		for b in j["bolts"]:
+			var c := transform.to_pixels(b["centre"])
+			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
+			draw_arc(c, r, 0.0, TAU, 20, colour, 1.5)
+		var at := transform.to_pixels(j["centre"]) + Vector2(10.0, -10.0)
+		draw_string(font, at, "%d x M%s" % [(j["bolts"] as Array).size(), FrameHardware._trim(float(j["thread_d_mm"]))], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, colour)
 
 
 ## Where the centre plate holds this arm (`ArmClamp`): a small tick across the centreline, always there and quiet, and its label

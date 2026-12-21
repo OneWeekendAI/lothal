@@ -232,6 +232,106 @@ static func propose_arm_bolts(document: AirframeDocument) -> Array:
 	return out
 
 
+## The tag on a screw item of `AirframeDocument.hardware` that `add_arm_bolts` put there. `sync_arm_bolt_screws` keeps these items one per arm
+## bolt found, so a bolt you delete or move takes its screw (and its mass) with it.
+const ARM_BOLT_TAG := "arm_bolt"
+const SCREW_MASS_NOTE := "No sourced screw mass is in the app (no weighed screw is on file), so the mass of each added bolt is DERIVED: the steel's density (materials.json) times the screw's volume (shank at 0.85 of its diameter, head as a plain cylinder: HardwareMass.screw_mass_g), a few percent off a real screw. The nut is not counted. The holes' mass is taken out of the arm and the centre plate by the plate's own area."
+
+
+## The centre plate that holds the arm at `at` (plan mm): of the plates `ArmClamp` says hold it, the one whose outline contains the point (ties: the
+## better holding, then the lower index). -1 when none does.
+static func _partner_of(document: AirframeDocument, arm_index: int, at: Vector2) -> int:
+	var arm: Dictionary = document.plates[arm_index]
+	var best := -1
+	var best_w := 0.0
+	for j in document.plates.size():
+		var other: Dictionary = document.plates[j]
+		if j == arm_index or not _is_centre_layer(other):
+			continue
+		var w := ArmClamp.holding_weight(arm, other)
+		if w > best_w + 1.0e-12 and Geometry2D.is_point_in_polygon(at, AirframeDocument.plate_outline(other)):
+			best = j
+			best_w = w
+	return best
+
+
+static func _screw_item(thread: float, at: Vector2, plate_indices: Array, document: AirframeDocument, template: Dictionary = {}) -> Dictionary:
+	var t_sum := 0.0
+	var z_low := INF
+	for i in plate_indices:
+		var pl: Dictionary = document.plates[int(i)]
+		t_sum += AirframeDocument.plate_thickness_mm(pl)
+		z_low = minf(z_low, AirframeDocument.plate_z_mm(pl))
+	var item := template.duplicate(true)
+	if item.is_empty():
+		item = {"kind": "screw", "material_id": FrameEdits.DEFAULT_SCREW_MATERIAL, ARM_BOLT_TAG: true}
+	item["thread_d_mm"] = thread
+	item["shank_len_mm"] = t_sum + 0.8 * thread
+	item["head_d_mm"] = thread * 1.9
+	item["head_h_mm"] = thread * 0.6
+	item["position_mm"] = [at.x, at.y]
+	item["z_mm"] = z_low if is_finite(z_low) else 0.0
+	return item
+
+
+## Draws the proposed arm bolts for real: a clearance hole at each place in the arm and in the centre plate that holds it, and a screw in
+## `hardware` for each (tagged `ARM_BOLT_TAG`). A proposal whose place is outside either plate is left out and counted. Works on `document`
+## itself: a caller that must be able to refuse (the session) hands it a copy. Returns `{ok, reason, bolts, skipped, plan}`; not ok (nothing
+## changed) when the frame already has arm bolts everywhere or none could be placed.
+static func add_arm_bolts(document: AirframeDocument) -> Dictionary:
+	var plan := propose_arm_bolts(document)
+	if plan.is_empty():
+		return {"ok": false, "reason": "There is nowhere to add arm bolts: every arm that a centre plate holds already has them, or no plate holds an arm.", "bolts": 0, "skipped": 0, "plan": plan}
+	var added := 0
+	var skipped := 0
+	var made: Array = []
+	for p in plan:
+		var ai := int(p["plate_index"])
+		var at: Vector2 = p["centre_mm"]
+		var thread := float(p["thread_d_mm"])
+		var partner := _partner_of(document, ai, at)
+		if partner < 0 or not Geometry2D.is_point_in_polygon(at, AirframeDocument.plate_outline(document.plates[ai])):
+			skipped += 1
+			continue
+		for pi in [ai, partner]:
+			var plate: Dictionary = document.plates[int(pi)]
+			var holes: Array = plate.get("holes", [])
+			holes.append(AirframeDocument.flatten(PolygonProps.tessellate_circle(at, (thread + AirframeDocument.BOLT_CLEARANCE_MM) * 0.5, FrameEdits.HOLE_CHORD_TOLERANCE_MM, true)))
+			plate["holes"] = holes
+		document.hardware.append(_screw_item(thread, at, [ai, partner], document))
+		made.append(at)
+		added += 1
+	if added == 0:
+		return {"ok": false, "reason": "No arm bolt could be placed: the proposed places lie outside the arm or the centre plate.", "bolts": 0, "skipped": skipped, "plan": plan}
+	return {"ok": true, "reason": "", "bolts": added, "skipped": skipped, "plan": plan}
+
+
+## Keeps the tagged screws one per arm bolt found: after a bolt hole is deleted or dragged, its screw goes or follows. Does nothing (false) while
+## the frame holds no tagged screw. True when it changed the hardware.
+static func sync_arm_bolt_screws(document: AirframeDocument) -> bool:
+	if document == null:
+		return false
+	var tagged: Array = []
+	var rest: Array = []
+	for item in document.hardware:
+		if bool((item as Dictionary).get(ARM_BOLT_TAG, false)):
+			tagged.append(item)
+		else:
+			rest.append(item)
+	if tagged.is_empty():
+		return false
+	var made: Array = []
+	for j in find(document)["joints"]:
+		if str(j["kind"]) != KIND_ARM:
+			continue
+		for b in j["bolts"]:
+			made.append(_screw_item(float(b["thread_d_mm"]), b["centre"], b["plates"], document, tagged[0]))
+	if str(made) == str(tagged):
+		return false
+	document.hardware = rest + made
+	return true
+
+
 # ---------------------------------------------------------------------------
 # Geometry helpers
 # ---------------------------------------------------------------------------

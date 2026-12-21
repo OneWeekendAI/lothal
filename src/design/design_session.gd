@@ -459,6 +459,14 @@ func fill(plate_index: int, hole_index: int) -> Dictionary:
 		return FrameTools.fill(doc, plate_index, hole_index))
 
 
+## "Add arm bolts" (frame work item 6): draws the bolts `JointStrength.propose_arm_bolts` places, as real matching holes in each arm and the plate
+## that holds it, with a screw each. One undo step; a refusal changes nothing. Only ever on the user's asking.
+func add_arm_bolts() -> Dictionary:
+	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
+		var done := JointStrength.add_arm_bolts(doc)
+		return done if bool(done["ok"]) else FrameTools.refuse(str(done["reason"])))
+
+
 func set_plate_thickness(plate_index: int, thickness_mm: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
 		return FrameTools.set_thickness(doc, plate_index, thickness_mm))
@@ -484,6 +492,7 @@ func _frame_op(op: Callable) -> Dictionary:
 	var verdict: Dictionary = op.call(trial)
 	if not verdict.get("ok", false):
 		return verdict
+	JointStrength.sync_arm_bolt_screws(trial)
 	_push_undo()
 	_frame_doc = trial
 	_changed()

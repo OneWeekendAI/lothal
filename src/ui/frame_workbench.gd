@@ -240,6 +240,8 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("+ Arm", _on_add_arm))
 	row.add_child(_button("+ Hardware", _on_add_hardware,
 		"An M3 standoff and its two screws, on the selected plate"))
+	row.add_child(_button("Add arm bolts", add_arm_bolts,
+		"Draw the bolts that hold each arm to the centre plate: a matching hole in both plates and a screw each. Nothing is added until you press this."))
 	row.add_child(_button("+ Motor mount", _on_add_motor_mount,
 		"A motor and its four bolt holes, cut into the selected plate"))
 	# "+ Stack mount" and the pattern it cuts, side by side: the picker is the button's argument, so
@@ -772,6 +774,27 @@ func _on_add_arm() -> void:
 		_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
 
 
+## "Add arm bolts": the bolts `JointStrength.propose_arm_bolts` places, drawn as matching holes in each arm and the plate that holds it, and a screw
+## each. Only when pressed. One undo step; the status line says the count and what the mass did. True when it added any.
+func add_arm_bolts() -> bool:
+	if editor.document == null:
+		return false
+	var trial := AirframeDocument.from_dictionary(editor.document.to_dictionary())
+	var probe := JointStrength.add_arm_bolts(trial)
+	if not bool(probe["ok"]):
+		_set_status(str(probe["reason"]))
+		return false
+	var before := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
+	editor.history.record(editor.document)
+	var done := JointStrength.add_arm_bolts(editor.document)
+	mark_hand_edited()
+	_on_document_edited(editor.document)
+	var after := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
+	_set_status("Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out, the screws added. %s" % [
+		int(done["bolts"]), after - before, before, after, JointStrength.SCREW_MASS_NOTE])
+	return true
+
+
 ## An M3 standoff and its two screws, on the selected plate.
 ##
 ## ON THE SELECTED PLATE, at its centroid, and at that plate's own height in the stack. A standoff
@@ -969,6 +992,8 @@ func _on_delete() -> void:
 ## away. Clearing the tag hides those sliders, which is the honest outcome — the frame stopped
 ## being a layout the moment it became a drawing.
 func _on_document_edited(document: AirframeDocument) -> void:
+	# A bolt hole deleted or dragged takes its screw (and its mass) with it.
+	JointStrength.sync_arm_bolt_screws(document)
 	editor.queue_redraw()
 	numbers.show_document(document)
 	controls.show_document(document, _selected_plate, controls.selected_motor)
