@@ -69,6 +69,7 @@ static func run() -> Array:
 	out.append_array(_shape_change())
 	out.append_array(_limits())
 	out.append_array(_cases_and_report())
+	out.append_array(_landing_screws())
 	return out
 
 
@@ -171,7 +172,12 @@ static func _missing_strength() -> Array:
 	var cs := JointStrength.plate_checks(doc, _mats(), 0, _bolt(15.0), Vector2(30, 0))
 	var cr := _id(cs, "crushing")
 	out.append(TestResult.new("carbon: crushing uses another material's figure, marked as such and as an estimate", str(cr["state"]) == "ok" and cr["tag"] == SourceTag.ESTIMATE and str(cr["source"]).begins_with("from another material"), str(cr["source"])))
-	out.append(TestResult.new("carbon: tear-out has no shear strength and stays visible as not calculated", str(_id(cs, "tear_out")["state"]) == "not_calculated" and str(_id(cs, "tear_out")["reason"]).contains("shear strength"), ""))
+	var to := _id(cs, "tear_out")
+	# Hole at x = 15 in a 20 wide, 2 thick plate, 30 N along x: e = 15 mm, 30 / (2 x 15 x 2) = 0.5 MPa against the lowest woven-carbon in-plane shear figure, 39.0 MPa (5.65 ksi, NCAMP 3K plain weave, 0.2% offset), 78 times.
+	out.append(TestResult.new("carbon: tear-out is calculated from another woven carbon's in-plane shear (39.0 MPa), tagged estimate, from another material", str(to["state"]) == "ok" and to["tag"] == SourceTag.ESTIMATE and str(to["source"]).begins_with("estimate, from another material (") and _near(float(to["force"]), 0.5, 0.01) and _near(float(to["limit"]), 39.0, 0.002) and _near(float(to["times"]), 78.0, 0.01), str(to)))
+	var qd := _plain(15.0, "carbon_quasi_isotropic")
+	var qto := _id(JointStrength.plate_checks(qd, _mats(), 0, _bolt(15.0), Vector2(30, 0)), "tear_out")
+	out.append(TestResult.new("quasi-isotropic carbon has no in-plane shear figure, so tear-out stays not calculated", str(qto["state"]) == "not_calculated" and str(qto["reason"]).contains("shear strength"), str(qto)))
 	var ad := _plain(15.0, "aluminium_6061")
 	var ac := JointStrength.plate_checks(ad, _mats(), 0, _bolt(15.0), Vector2(30, 0))
 	out.append(TestResult.new("6061: no bearing strength sourced, so crushing is not calculated, never borrowed from carbon", str(_id(ac, "crushing")["state"]) == "not_calculated", str(_id(ac, "crushing"))))
@@ -293,17 +299,18 @@ static func _cases_and_report() -> Array:
 	var ctx := PushCases.context_of_build(inp["build"])
 	var res := JointStrength.over_cases(doc, inp["materials"], ctx, arms, PushCases.remembered())
 	out.append(TestResult.new("the 5in with bolts added: 4 motor joints and 4 arm-bolt joints, each with a weakest check", res["joints"].size() == 8 and res["joints"].all(func(j): return str(j["state"]) == "ok" and not (j["worst"] as Dictionary).is_empty()), str(res["joints"].size())))
-	# Flat landing: the arm's share of the drop becomes tension on the motor screws, force / 4.
+	# Flat landing on the real 5 inch: the arm's push is NOT the screws' tension. A motor on top (the assumed way) is pressed onto the arm: no tension.
 	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())
-	var f_arm := float(land["arms"][0]["force_n"])
-	var rows := JointStrength.for_case(doc, inp["materials"], JointStrength.find(doc), land, ctx)
+	var ctx_m := JointStrength.with_motor(ctx, inp["build"])
+	var rows := JointStrength.for_case(doc, inp["materials"], JointStrength.find(doc), land, ctx_m)
 	var motor0: Dictionary = {}
 	for r in rows:
 		if str(r["kind"]) == "motor":
 			motor0 = r
 			break
 	var ten := _id(motor0["checks"], "screw_tension")
-	out.append(TestResult.new("flat landing: motor screw tension is the arm's push over 4 (%.1f N), against 4020 N" % (f_arm / 4.0), _near(float(ten["force"]), f_arm / 4.0, 0.002) and _near(float(ten["limit"]), 4020.0), str(ten)))
+	var f_arm := float(land["arms"][0]["force_n"])
+	out.append(TestResult.new("flat landing, motor on top: the screws carry no tension (the arm's push %.1f N is not theirs)" % f_arm, float(ten["force"]) == 0.0 and float(ctx_m["motor_prop_mass_kg"]) > 0.0 and str(motor0["not_included"]).contains("motor or the prop itself"), str(ten)))
 	var full := JointStrength.for_case(doc, inp["materials"], JointStrength.find(doc), PushCases.evaluate(PushCases.FULL, ctx, arms, PushCases.remembered()), ctx)
 	var shear_n := 0.0
 	for r in full:
@@ -324,4 +331,42 @@ static func _cases_and_report() -> Array:
 	out.append(TestResult.new("the stock 5in: the arm bolt row is not predicted and says no arm bolts are drawn; the motor screw row is real", str(_row(stock, "joint_arm_bolts").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(stock, "joint_arm_bolts").get("reason", "")).contains("no arm bolts drawn") and str(_row(stock, "joint_motor_screws").get("result", "")) != FrameTestReport.NOT_PREDICTED, str(_row(stock, "joint_arm_bolts").get("reason", ""))))
 	var no_bolts := _session_rows("frame_5in_race")
 	out.append(TestResult.new("a catalogue frame: the arm bolt row is not predicted and says no arm bolts are drawn", str(_row(no_bolts, "joint_arm_bolts").get("result", "")) == FrameTestReport.NOT_PREDICTED and str(_row(no_bolts, "joint_arm_bolts").get("reason", "")).contains("no arm bolts drawn"), str(_row(no_bolts, "joint_arm_bolts").get("reason", ""))))
+	return out
+
+
+# Hand-worked landing on the motor screws. 0.6 kg aircraft, four arms each pushed 15 N by the ground: 60 N over 0.6 kg slows the whole aircraft at 100 m/s2.
+# Motor and prop together 0.040 kg: 0.040 x 100 = 4 N to slow them, shared by 4 screws = 1.0 N each (not 15/4 = 3.75 N, the arm's push).
+# On top: 0 N (it is pressed onto the arm). Under the arm: 1.0 N each. Coaxial pair: the upper motor presses, the lower hangs: 1.0 N each.
+static func _landing_screws() -> Array:
+	var out: Array = []
+	var doc := _plain(15.0, "aluminium_7075")
+	var j := _joint(JointStrength.KIND_MOTOR, [_bolt(52, 4), _bolt(58, 4), _bolt(52, -4), _bolt(58, -4)], Vector2(60, 0))
+	var found := {"joints": [j]}
+	var arms: Array = []
+	for _i in 4:
+		arms.append({"arm": {"tips": [Vector2(60, 0)]}, "force_n": 15.0})
+	var answer := {"case": {"known": true, "id": PushCases.LANDING, "direction": PushCases.UP, "from_tip_mm": 0.0}, "arms": arms}
+	var tension := func(ctx: Dictionary) -> float:
+		var rows := JointStrength.for_case(doc, _mats(), found, answer, ctx)
+		return float(_id(rows[0]["checks"], "screw_tension")["force"]) if not rows.is_empty() else -1.0
+	var base := PushCases.context_of(0.6, 4, 40.0, 0.05)
+	base["motor_prop_mass_kg"] = 0.040
+	var under := base.duplicate()
+	under["motor_mount"] = JointStrength.MOUNT_UNDER
+	var coax := PushCases.context_of(0.6, 4, 40.0, 0.05, 2)
+	coax["motor_prop_mass_kg"] = 0.040
+	out.append(TestResult.new("landing, motor on top: 0 N tension on each screw", is_equal_approx(tension.call(base), 0.0), str(tension.call(base))))
+	out.append(TestResult.new("landing, motor under the arm: 1.0 N on each screw (0.040 kg x 100 m/s2 / 4), not 3.75", _near(tension.call(under), 1.0, 0.005), str(tension.call(under))))
+	out.append(TestResult.new("landing, coaxial pair: the lower motor hangs, 1.0 N on each screw", _near(tension.call(coax), 1.0, 0.005), str(tension.call(coax))))
+	var one_arm := {"case": {"known": true, "id": PushCases.ONE_ARM, "direction": PushCases.UP, "from_tip_mm": 0.0}, "arms": [{"arm": {"tips": [Vector2(60, 0)]}, "force_n": 30.0}]}
+	var rows1 := JointStrength.for_case(doc, _mats(), found, one_arm, under)
+	out.append(TestResult.new("one-arm hit, motor under: 30 N over 0.6 kg is 50 m/s2, 2 N, 0.5 N on each screw", _near(float(_id(rows1[0]["checks"], "screw_tension")["force"]), 0.5, 0.005), ""))
+	var no_mass := PushCases.context_of(0.6, 4, 40.0, 0.05)
+	var rows0 := JointStrength.for_case(doc, _mats(), found, answer, no_mass)
+	out.append(TestResult.new("no motor mass known: no tension is invented, and it is named as not counted", str(rows0[0]["not_included"]).contains("not known"), str(rows0[0]["not_included"])))
+	out.append(TestResult.new("a strike on the motor or prop itself is named as not included", str(JointStrength.for_case(doc, _mats(), found, answer, under)[0]["not_included"]).contains("motor or the prop itself"), ""))
+	# A thrust case is unchanged: lift in tension, F/n.
+	var full := {"case": {"known": true, "id": PushCases.FULL, "direction": PushCases.UP, "from_tip_mm": 0.0}, "arms": [{"arm": {"tips": [Vector2(60, 0)]}, "force_n": 12.0}]}
+	var rf := JointStrength.for_case(doc, _mats(), found, full, base)
+	out.append(TestResult.new("full throttle: lift 12 N is still 3.0 N on each screw", _near(float(_id(rf[0]["checks"], "screw_tension")["force"]), 3.0, 0.005), ""))
 	return out

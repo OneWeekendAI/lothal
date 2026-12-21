@@ -18,8 +18,10 @@ extends RefCounted
 ## torque case the motor torque. Thrust cases (hover, full, pull, one side) also carry the motor's torque, scaled with the thrust (torque
 ## goes with thrust, `k_q/k_t` constant); the landings, the one-arm hit and your own push carry none.
 ##
-##   Motor screws: lift in tension, F/n each, every case taken as tension (the safe way round in a landing, where the motor presses on the
-##   arm). Sideways force and torque in shear by the elastic bolt-group method, V/n plus T r / sum r^2, the worse sign. Overturning from a
+##   Motor screws: in the thrust cases, lift in tension, F/n each. In a landing or an arm hit the ground pushes the ARM against the motor and
+##   the screws do not carry that push: they carry only what it takes to slow the motor and prop (their mass x the aircraft's slowing, the
+##   ground's push over the aircraft's mass): none in tension for a motor on top of the arm (it is pressed on), that load shared by the screws
+##   for a motor under the arm and for the lower motor of a coaxial pair. A strike on the motor or prop itself is not included. Sideways force and torque in shear by the elastic bolt-group method, V/n plus T r / sum r^2, the worse sign. Overturning from a
 ##   thrust offset is NOT included: the build holds no height for the motor above the arm.
 ##   Arm bolts: the bending moment about the group's centre is carried as a couple across the bolt spacing along the arm,
 ##   F/n + M |x| / sum x^2 in tension; a sideways force and the torque turn the arm in the plane, and are carried in shear,
@@ -406,8 +408,16 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 			out.append(_missing("crushing", "Hole crushing", str(br["reason"]), pname))
 	# Tear-out.
 	var shear := materials.shear_strength_mpa(mat, "any")
+	var borrowed := false
+	if not is_finite(shear):
+		# A woven carbon sheet with no in-plane shear figure of its own may borrow one printed for another woven carbon laminate, said so in the tag.
+		shear = materials.shear_strength_mpa(mat, "0/90")
+		borrowed = is_finite(shear)
 	if open:
 		out.append(_missing("tear_out", "Tear-out to the edge", why_open, pname))
+	elif borrowed:
+		var rec0 := materials.strength(mat, "shear_strength", "0/90")
+		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "estimate, from another material (%s): in-plane shear strength, the lowest printed figure, fibres along the load (%s)" % [str(rec0.get("product", mat)), str(rec0.get("source_url", ""))], SourceTag.ESTIMATE, pname))
 	elif is_finite(shear):
 		var rec := materials.strength(mat, "shear_strength", "any")
 		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "%s in-plane shear strength (%s)" % [str(rec.get("product", mat)), str(rec.get("source_url", ""))], SourceTag.SOURCED, pname))
@@ -478,8 +488,63 @@ static func for_case(document: AirframeDocument, materials: FrameMaterials, foun
 			torque = float(rec.get("torque_nm", 0.0))
 		elif _thrust_case(str(rec["id"])) and peak > 0.0:
 			torque = float(ctx.get("torque_nm", 0.0)) * minf(force / peak, 1.0)
-		out.append(_joint_answer(document, materials, joint, bolt_loads(joint, axial, side, torque, float(rec.get("from_tip_mm", 0.0))), screw_class, str(rec["id"]), force))
+		var loads: Dictionary
+		if str(joint["kind"]) == KIND_MOTOR and str(rec["id"]) in IMPACT_CASES:
+			loads = bolt_loads(joint, motor_inertia_tension_n(ctx, answer), side, torque, float(rec.get("from_tip_mm", 0.0)))
+			loads["not_included"].append(MOTOR_STRIKE_NOT_INCLUDED)
+			loads["not_included"].append_array(_inertia_missing(ctx))
+		else:
+			loads = bolt_loads(joint, axial, side, torque, float(rec.get("from_tip_mm", 0.0)))
+		out.append(_joint_answer(document, materials, joint, loads, screw_class, str(rec["id"]), force))
 	return out
+
+
+## The cases where the ground hits the ARM and the arm pushes up on the motor (the landings and the arm hits). The motor screws do not carry that
+## push: they carry only what it takes to slow the motor and prop down.
+const IMPACT_CASES := [PushCases.LANDING, PushCases.ONE_ARM, PushCases.TWO_ARM]
+const MOTOR_STRIKE_NOT_INCLUDED := "the ground hitting the motor or the prop itself (a different case, not included)"
+const MOUNT_TOP := "top"
+const MOUNT_UNDER := "under"
+const MOUNT_COAXIAL := "coaxial"
+
+
+## The context with the motor's and prop's mass from the build (kg, together) and where the motor sits on the arm: "top" unless the frame has a
+## coaxial pair (an upper motor on top of the arm and a lower one hanging under it). A single motor mounted under the arm is set by the caller
+## (`motor_mount` = "under"); the build holds no height for the motor, so "top", the usual way, is an assumption.
+static func with_motor(ctx: Dictionary, build: Build) -> Dictionary:
+	var out := ctx.duplicate()
+	if build != null and not build.motor.is_empty() and not build.propeller.is_empty():
+		out["motor_prop_mass_kg"] = (float(build.motor.get("mass_g", 0.0)) + float(build.propeller.get("mass_g", 0.0))) / 1000.0
+	return out
+
+
+static func motor_mount_of(ctx: Dictionary) -> String:
+	if int(ctx.get("motors_per_arm", 1)) >= 2:
+		return MOUNT_COAXIAL
+	return str(ctx.get("motor_mount", MOUNT_TOP))
+
+
+## The pull on ONE motor's screws, together, in a landing or arm hit: the motor's and prop's mass times the aircraft's slowing, which is the
+## total push of the ground on the aircraft over the aircraft's mass (the same case's numbers). A motor on top of its arm is pressed onto it by this
+## (no tension, 0); a motor under the arm, and the lower motor of a coaxial pair, hangs from the screws.
+static func motor_inertia_tension_n(ctx: Dictionary, answer: Dictionary) -> float:
+	var m_motor := float(ctx.get("motor_prop_mass_kg", 0.0))
+	var mass := float(ctx.get("mass_kg", 0.0))
+	if m_motor <= 0.0 or mass <= 0.0:
+		return 0.0
+	var total := 0.0
+	for row in answer["arms"]:
+		# A row stands for `count` equal arms (a plate frame groups its arms), each pushed `force_n`.
+		total += float((row as Dictionary).get("force_n", 0.0)) * float(((row as Dictionary).get("arm", {}) as Dictionary).get("count", 1))
+	if motor_mount_of(ctx) == MOUNT_TOP:
+		return 0.0
+	return m_motor * total / mass
+
+
+static func _inertia_missing(ctx: Dictionary) -> Array:
+	if float(ctx.get("motor_prop_mass_kg", 0.0)) <= 0.0:
+		return ["the motor screws' pull in this hit (the motor and prop mass is not known here, so none is counted)"]
+	return []
 
 
 ## The push row (an arm model's) whose motor end is the nearest to `tip`, within half the distance from the middle: the drawing the joints were

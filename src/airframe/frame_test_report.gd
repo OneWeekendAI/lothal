@@ -552,7 +552,7 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 	var rows: Array = []
 	var doc: AirframeDocument = inp["shape_doc"]
 	var lack := needs_text(inp, ["motor", "propeller", "battery"])
-	var ctx := PushCases.context_of_build(inp["build"])
+	var ctx := JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"])
 	var why_not := ""
 	if bool(inp["tube"]) or bool(inp["moulded"]) or doc == null:
 		why_not = TUBE_NOT_MODELLED if bool(inp["tube"]) else "This frame has no plates drawn, so its bolts are not modelled."
