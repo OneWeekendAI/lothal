@@ -1,0 +1,121 @@
+class_name ArmTwist
+extends RefCounted
+## Twisting along an arm (frame work item 3): a sideways force acting ABOVE the arm's centre line turns the arm about its own axis.
+##
+##     T = F x h        F the side force on the arm (N), h the height it acts above the arm's centre line (m)
+##
+## The torque is the same from the motor end back to the grip (a push `from_tip_mm` in from the end twists only the part inboard of it).
+## Nothing else twists an arm here: a thrust, a landing or a weight on the arm's own centre line is straight up or down and has no
+## lever; the motor's torque about the upright shaft bends the arm sideways (counted in the bending, not here).
+##
+## The shear stress in the section, T over the section's torsion constant:
+##   a plate / solid rectangle of width b (the longer side) and thickness c:   tau = T (3 b + 1.8 c) / (b^2 c^2)
+##       Roark's Formulas for Stress and Strain, torsion of a solid rectangle, maximum shear at the middle of the long side.
+##       For a square it gives 4.8 T / b^3 (the exact series: 4.81).
+##   a round tube, mean radius r = (OD - wall) / 2:                              tau = T / (2 pi r^2 wall)
+##   a rectangular tube, mean area A = (w - wall)(h - wall):                      tau = T / (2 A wall)
+##       thin-walled closed section (Bredt), Roark's Formulas for Stress and Strain, torsion of thin-walled tubes.
+## It is compared with the material's own SHEAR strength only when one is sourced (`FrameMaterials.shear_strength_mpa`); otherwise the
+## stress is shown with "limit not sourced" and nothing is predicted: no pass, no fail.
+
+const SRC_RECT := "Roark's Formulas for Stress and Strain: torsion of a solid rectangle, tau = T (3b + 1.8c) / (b^2 c^2)"
+const SRC_TUBE := "Roark's Formulas for Stress and Strain: torsion of a thin-walled closed tube, tau = T / (2 A wall)"
+const NO_LIMIT := "limit not sourced"
+const NOT_PREDICTED := "not predicted"
+const NO_LEVER := "No twisting: the push is straight up or down on the arm's centre line, which has no lever to turn the arm. Only a sideways force above the arm twists it."
+const NO_HEIGHT := "not computed: the height of the prop above the arm is not known for this build"
+const SAMPLES := 32
+
+
+## Shear stress in Pa of a section under torque `t_nm`; -1 when the section cannot be measured.
+static func tau_pa(sec: Dictionary, t_nm: float) -> float:
+	match str(sec.get("kind", "")):
+		ArmSection.KIND_PLATE:
+			return rect_tau_pa(float(sec.get("width_mm", 0.0)) * 1.0e-3, float(sec.get("thickness_mm", 0.0)) * 1.0e-3, t_nm)
+		ArmSection.KIND_ROUND:
+			var wall := float(sec.get("wall_mm", 0.0)) * 1.0e-3
+			var r := (float(sec.get("od_mm", 0.0)) * 1.0e-3 - wall) * 0.5
+			return t_nm / (2.0 * PI * r * r * wall) if r > 0.0 and wall > 0.0 else -1.0
+		ArmSection.KIND_RECT:
+			var wall2 := float(sec.get("wall_mm", 0.0)) * 1.0e-3
+			var area := (float(sec.get("width_mm", 0.0)) * 1.0e-3 - wall2) * (float(sec.get("height_mm", 0.0)) * 1.0e-3 - wall2)
+			return t_nm / (2.0 * area * wall2) if area > 0.0 and wall2 > 0.0 else -1.0
+	return -1.0
+
+
+## The solid-rectangle formula: `w_m` and `c_m` are the two sides, either way round.
+static func rect_tau_pa(w_m: float, c_m: float, t_nm: float) -> float:
+	var b := maxf(w_m, c_m)
+	var c := minf(w_m, c_m)
+	if b <= 0.0 or c <= 0.0:
+		return -1.0
+	return t_nm * (3.0 * b + 1.8 * c) / (b * b * c * c)
+
+
+## What twisting does to `arm` under `force_n` sideways acting `height_mm` above its centre line, `from_tip_mm` in from the motor end:
+## `{applies, known, reason, torque_nm, height_mm, tau_mpa, where_mm, limit_known, limit_mpa, times, formula, source, verdict}`.
+static func of_arm(arm: Dictionary, force_n: float, direction: String, height_mm: float, from_tip_mm: float = 0.0) -> Dictionary:
+	var out := {"applies": false, "known": false, "reason": "", "torque_nm": 0.0, "height_mm": height_mm, "tau_mpa": 0.0, "where_mm": 0.0,
+		"limit_known": false, "limit_mpa": 0.0, "times": 0.0, "formula": "", "source": "", "verdict": ""}
+	if direction != PushCases.SIDE:
+		out["reason"] = NO_LEVER
+		return out
+	out["applies"] = true
+	if height_mm < 0.0:
+		out["reason"] = NO_HEIGHT
+		return out
+	var t_nm := absf(force_n) * height_mm * 1.0e-3
+	out["torque_nm"] = t_nm
+	if height_mm <= 0.0 or force_n == 0.0:
+		out["known"] = true
+		out["reason"] = "No twisting: the push acts on the arm's centre line (height 0)." if height_mm <= 0.0 else "No push on this arm."
+		return out
+	var free_mm := PushCases._free_length_mm(arm)
+	var reach_mm := maxf(free_mm - maxf(from_tip_mm, 0.0), 0.0)
+	var peak := -1.0
+	var at := 0.0
+	var mats: FrameMaterials = null
+	var mat_id := ""
+	if str(arm.get("kind", "")) == "plate":
+		var beam: ArmBeam = arm["beam"]
+		mats = beam.materials
+		mat_id = beam.material_id
+		for i in beam.profile_s_m.size():
+			var s_mm := beam.profile_s_m[i] * 1000.0
+			if s_mm >= reach_mm - 1.0e-9 or beam.profile_s_m[i] >= beam.length_m:
+				continue
+			var v := rect_tau_pa(beam.profile_b_m[i], beam.thickness_m, t_nm)
+			if v > peak:
+				peak = v
+				at = s_mm
+		out["formula"] = "tau = T (3b + 1.8c) / (b^2 c^2), b the longer side of the section left at that place, c its other side"
+		out["source"] = SRC_RECT
+	elif str(arm.get("kind", "")) == "tube":
+		var model: Dictionary = arm["model"]
+		mats = arm["materials"]
+		mat_id = str(model.get("material_id", ""))
+		for k in SAMPLES + 1:
+			var s_mm2 := free_mm * float(k) / float(SAMPLES)
+			if s_mm2 >= reach_mm - 1.0e-9:
+				continue
+			var v2 := tau_pa(ArmSection.section_at(model, s_mm2 * 1.0e-3), t_nm)
+			if v2 > peak:
+				peak = v2
+				at = s_mm2
+		out["formula"] = "tau = T / (2 A wall), A the area inside the tube's mean line"
+		out["source"] = SRC_TUBE
+	if peak < 0.0:
+		out["reason"] = "not computed: no section of this arm could be measured for twisting"
+		return out
+	out["known"] = true
+	out["tau_mpa"] = peak * 1.0e-6
+	out["where_mm"] = at
+	var lim := mats.shear_strength_mpa(mat_id) if mats != null and mat_id != "" else NAN
+	if is_finite(lim) and lim > 0.0:
+		out["limit_known"] = true
+		out["limit_mpa"] = lim
+		out["times"] = lim / float(out["tau_mpa"]) if float(out["tau_mpa"]) > 0.0 else INF
+		out["verdict"] = PushCases.verdict(float(out["times"]), true, false)
+	else:
+		out["verdict"] = "%s, %s" % [NO_LIMIT, NOT_PREDICTED]
+	return out

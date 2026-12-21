@@ -70,7 +70,7 @@ static func _one_sided() -> Array:
 	var body: Dictionary = a["case"]["body"]
 	# The body carries the 2 x 10 N and 2 x 10 N x 0.05 m = 1.0 N.m across the centre plate.
 	out.append(_r("one side: the body carries 20 N and 1.0 N.m (two arms 10 N at 50 mm across the frame)", _close(float(body["force_n"]), 20.0) and _close(float(body["moment_nm"]), 1.0), str(body)))
-	out.append(_r("one side: the body's strength is said plainly to be not checked yet", str(a["case"]["body_note"]).contains("not checked yet") and str(a["case"]["body_note"]).contains("20.0 N") and str(a["case"]["body_note"]).contains("1.00 N·m"), str(a["case"]["body_note"])))
+	out.append(_r("one side: the body's strength is said plainly to be not worked out yet", str(a["case"]["body_note"]).contains("not worked out yet") and str(a["case"]["body_note"]).contains("20.0 N") and str(a["case"]["body_note"]).contains("1.00 N·m"), str(a["case"]["body_note"])))
 	var off := _go(PushCases.ONE_SIDED, {}, PushCases.context_of(0.6, 4, 0.0, 0.0))
 	out.append(_r("one side: zero throttle pushes nothing (every arm 'no push')", off["arms"].all(func(r): return float(r["force_n"]) == 0.0 and is_inf(float(r["result"]["times"]))), str(off["arms"][0]["result"])))
 	return out
@@ -170,10 +170,10 @@ static func _twist_says() -> Array:
 		var a := _go(id)
 		var rec: Dictionary = a["case"]
 		if PushCases.TWISTING.has(id):
-			out.append(_r("twist: '%s' twists the arm and says twist strength is not checked" % id, bool(rec["known"]) and str(rec.get("twist_note", "")).contains("Twist strength is not checked"), str(rec.get("twist_note", ""))))
+			out.append(_r("twist: '%s' twists the arm and says the twisting is worked from the prop height and the limit is not sourced" % id, bool(rec["known"]) and str(rec.get("twist_note", "")).contains("sideways force acting above the arm") and str(rec.get("twist_note", "")).contains("not sourced"), str(rec.get("twist_note", ""))))
 	var side := _go(PushCases.OWN, {"own_dir": PushCases.SIDE})
 	var up := _go(PushCases.OWN, {"own_dir": PushCases.UP})
-	out.append(_r("twist: your own sideways push says it, an up push (which does not twist) does not", str(side["case"].get("twist_note", "")).contains("not checked") and not up["case"].has("twist_note"), ""))
+	out.append(_r("twist: your own sideways push says it, an up push (which does not twist) does not", str(side["case"].get("twist_note", "")).contains("not sourced") and not up["case"].has("twist_note"), ""))
 	return out
 
 
@@ -196,7 +196,7 @@ static func _ui() -> Array:
 	var panel := TestPushCases._panel_for("five_inch")
 	var view := panel.push_view()
 	view.select_case(PushCases.ONE_SIDED)
-	out.append(_r("ui: the one-sided case shows a side choice, pushes two arms and names the body's moment", view.side_picker != null and view.rendered_text().contains("not checked yet") and view.rendered_text().contains("not pushed"), view.rendered_text().substr(0, 400)))
+	out.append(_r("ui: the one-sided case shows a side choice, pushes two arms and names the body's moment", view.side_picker != null and view.rendered_text().contains("not worked out yet") and view.rendered_text().contains("not pushed"), view.rendered_text().substr(0, 400)))
 	view.side_picker.select(2)
 	view.side_picker.item_selected.emit(2)
 	out.append(_r("ui: choosing another side through the real picker changes the answer and is remembered", str(PushCases.remembered()["one_side"]) == "front" and str(view.answer()["case"]["side"]) == "front", ""))

@@ -49,7 +49,9 @@ const NOT_CHECKED := ["the part of the arm held in the centre plate", "the centr
 ## `{known, reason, kind, s_mm, stress_mpa, width_mm, gross_mm, cut, times, strength_mpa, strength_known, peak_mpa, peak_index,
 ## peak_mm, free_mm, rows_peak_mpa, beyond_rows, unchecked_joints_mm}`. The arrays have one entry per place; `s_mm` runs from the
 ## grip.  `width_mm` is the material left across the arm (the tube's depth for a tube); `gross_mm` what it would be with nothing cut.
-static func profile(arm: Dictionary, force_n: float, direction: String, side_moment_nm: float = 0.0) -> Dictionary:
+## `from_tip_mm` is how far in from the motor end the push stands (0 = at the motor end): the stress is the one `PushCases.apply` reads, and
+## nothing beyond the push point is stressed at all.
+static func profile(arm: Dictionary, force_n: float, direction: String, side_moment_nm: float = 0.0, from_tip_mm: float = 0.0) -> Dictionary:
 	var out := {"known": false, "reason": "", "kind": str(arm.get("kind", "")), "s_mm": PackedFloat64Array(),
 		"stress_mpa": PackedFloat64Array(), "width_mm": PackedFloat64Array(), "gross_mm": PackedFloat64Array(), "cut": [],
 		"times": PackedFloat64Array(), "strength_mpa": 0.0, "strength_known": false, "peak_mpa": 0.0, "peak_index": -1,
@@ -60,14 +62,22 @@ static func profile(arm: Dictionary, force_n: float, direction: String, side_mom
 		return out
 	var side := direction == PushCases.SIDE
 	var extra := absf(side_moment_nm) if side else 0.0
+	var free_mm := PushCases._free_length_mm(arm)
+	var d := clampf(from_tip_mm, 0.0, free_mm)
+	var f := force_n
+	if d > 0.0 and d >= free_mm - 1.0e-9:
+		# A push at the grip bends no part of the free arm (the same rule as `PushCases.apply`).
+		f = 0.0
+		d = 0.0
+		extra = 0.0
 	if kind == "plate":
-		return _plate_profile(arm, out, force_n, side, extra)
-	return _tube_profile(arm, out, force_n, side, extra)
+		return _plate_profile(arm, out, f, side, extra, d)
+	return _tube_profile(arm, out, f, side, extra, d)
 
 
-static func _plate_profile(arm: Dictionary, out: Dictionary, force_n: float, side: bool, extra: float) -> Dictionary:
+static func _plate_profile(arm: Dictionary, out: Dictionary, force_n: float, side: bool, extra: float, from_tip_mm: float = 0.0) -> Dictionary:
 	var beam: ArmBeam = arm["beam"]
-	var prof := PushCases.plate_profile(arm, force_n, side, extra)
+	var prof := PushCases.plate_profile(arm, force_n, side, extra, from_tip_mm * 0.001)
 	var peak := int(prof["peak"])
 	if peak < 0:
 		out["reason"] = "not computed: no section of this arm could be measured"
@@ -104,10 +114,13 @@ static func _plate_profile(arm: Dictionary, out: Dictionary, force_n: float, sid
 	return _finish(out, peak)
 
 
-static func _tube_profile(arm: Dictionary, out: Dictionary, force_n: float, side: bool, extra: float) -> Dictionary:
+static func _tube_profile(arm: Dictionary, out: Dictionary, force_n: float, side: bool, extra: float, from_tip_mm: float = 0.0) -> Dictionary:
 	var model: Dictionary = arm["side_model"] if side else arm["model"]
 	var mats: FrameMaterials = arm["materials"]
-	var rows := TubeBeam.strength(model, mats, force_n, extra)
+	# A push `from_tip_mm` in from the motor end bends only the arm up to it: the beam is cut there, and the places past it carry nothing.
+	var cut_at_mm := ArmSection.length_mm(model) - from_tip_mm
+	var loaded: Dictionary = model if from_tip_mm <= 0.0 else PushCases._truncated(model, cut_at_mm)
+	var rows := TubeBeam.strength(loaded, mats, force_n, extra)
 	if rows.is_empty():
 		out["reason"] = "not computed: this tube arm could not be measured"
 		return out
@@ -143,7 +156,7 @@ static func _tube_profile(arm: Dictionary, out: Dictionary, force_n: float, side
 	for r in rows:
 		rows_peak = maxf(rows_peak, float(r["stress_mpa"]))
 	for x_mm in places:
-		var sigma := TubeBeam.stress_pa_at(model, float(x_mm) * 1.0e-3, force_n, extra)
+		var sigma := TubeBeam.stress_pa_at(loaded, float(x_mm) * 1.0e-3, force_n, extra) if (from_tip_mm <= 0.0 or float(x_mm) < cut_at_mm) else 0.0
 		s_mm.append(float(x_mm))
 		stress.append(sigma * 1.0e-6)
 		var sec := ArmSection.section_at(model, float(x_mm) * 1.0e-3)
@@ -289,7 +302,7 @@ static func of_answer(answer: Dictionary) -> Dictionary:
 	var limit_all := true
 	var first_reason := ""
 	for row in rows:
-		var prof := profile(row["arm"], float(row["force_n"]), str(rec["direction"]), float(rec.get("side_moment_nm", 0.0)))
+		var prof := profile(row["arm"], float(row["force_n"]), str(rec["direction"]), float(rec.get("side_moment_nm", 0.0)), float(rec.get("from_tip_mm", 0.0)))
 		(out["arms"] as Array).append({"arm": row["arm"], "profile": prof})
 		if bool(prof["known"]):
 			peak = maxf(peak, float(prof["peak_mpa"]))

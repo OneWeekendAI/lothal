@@ -168,8 +168,8 @@ static func _cases() -> Array:
 	var up_only := PushCases.apply(_arm(), 5.0, PushCases.UP, 0.05)
 	out.append(_r("torque case: a motor's torque never bends the arm up or down, so an upward push ignores it", _close(float(up_only["moment_nm"]), 5.0 * L) and _close(float(up_only["stress_mpa"]), _sigma_up(5.0) * 1.0e-6), str(up_only)))
 	var note: String = str(tw["case"]["twist_note"])
-	out.append(_r("torque case: says twist strength is not checked, because the build has no motor height and no shear strength is sourced for carbon",
-		note.contains("Twist strength is not checked") and note.contains("height of the motor above the arm") and note.contains("no shear strength is sourced"), note))
+	out.append(_r("torque case: says the twisting is worked out and that no shear strength is sourced for carbon",
+		note.contains("Twisting along the arm") and note.contains("height above the arm") and note.contains("No shear strength is sourced"), note))
 	out.append(_r("torque case: is called 'Motor torque and side push', not a twist", str(tw["case"]["label"]) == "Motor torque and side push", str(tw["case"]["label"])))
 	# g. Own push.
 	var own_up := _row(_go(PushCases.OWN, {"own_n": 54.0, "own_dir": PushCases.UP}))["result"] as Dictionary
@@ -503,7 +503,7 @@ static func _around() -> Array:
 	view.select_case(PushCases.TWIST)
 	var tq_text := view.rendered_text()
 	out.append(_r("torque case: no twist stress, angle or 'holds' row is drawn (nothing twists the arm along its length here)", not tq_text.contains("Twist stress") and not tq_text.contains("Twist angle") and not tq_text.contains("Twist holds"), tq_text))
-	out.append(_r("torque case: the headline area says twist strength is not checked and why", tq_text.contains("Twist strength is not checked") and tq_text.contains("no shear strength is sourced"), tq_text))
+	out.append(_r("torque case: the headline area says how twisting is worked out and why no limit is shown", tq_text.contains("Twisting along the arm") and tq_text.contains("No shear strength is sourced"), tq_text))
 	view.select_case(PushCases.FULL)
 	out.append(_r("torque case: no other case carries the twist sentence", not view.rendered_text().contains("Twist strength"), view.rendered_text()))
 	# 6. The thrust sentence.

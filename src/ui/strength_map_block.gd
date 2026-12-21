@@ -19,8 +19,8 @@ signal changed
 signal push_point_picked(from_tip_mm: float)
 
 ## Said under the map while the own push is chosen, and again when a click lands off the centre line.
-const PUSH_LINE_NOTE := "Click the middle of an arm to put the push there. Only points on the arm's centre line are taken: a push off the line would also twist the arm, which is not worked out."
-const PUSH_OFF_NOTE := "That is off the arm's centre line. A push there would also twist the arm, which is not worked out: click on the middle of the arm."
+const PUSH_LINE_NOTE := "Click the middle of an arm to put the push there. Only points on the arm's centre line are taken: a push off the line would also twist the arm, so only the line is taken."
+const PUSH_OFF_NOTE := "That is off the arm's centre line. A push there would also twist the arm: click on the middle of the arm."
 
 const SCALE_KEY := "map_scale"
 const HEADINGS := ["", "Place", "From grip", "Left", "Stress", "Times over"]
