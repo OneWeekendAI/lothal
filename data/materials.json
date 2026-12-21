@@ -79,6 +79,139 @@
           "conditions": "Tests on 200T-3K-T300-42%RW, one layer 0.22 mm thick, at 23 +-2 degC and 50 +-5 % RH, by UKAS-approved labs. Fibre direction of the test coupons is not stated.",
           "note": "One layer thick; the datasheet's standard column prints EN 2563 for this row.",
           "product": "Customised Composites high gloss carbon veneer, one 0.22 mm layer"
+        },
+        {
+          "property": "compression_strength",
+          "direction": "0/90",
+          "value": 588.3,
+          "value_high": 685.5,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D6641-01",
+          "conditions": "Warp direction, 18-ply [0]18 laminate, fibre 54.0 vol%, normalised to 0.0079 in ply thickness. Table prints 85.32 to 99.43 ksi (normalised minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "compression_strength",
+          "direction": "0/90",
+          "value": 554.0,
+          "value_high": 611.4,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D6641-01e1",
+          "conditions": "Fill direction, 18-ply [90]18 laminate, fibre 53.8 vol%, normalised to 0.0079 in. Table prints 80.35 to 88.68 ksi (normalised minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "0/90",
+          "value": 68.9,
+          "value_high": 74.3,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D3518-94",
+          "conditions": "In-plane shear at 5% shear strain from a [+45/-45]2s 8-ply tension coupon (the fibres lie 0/90 to the shear). Table prints 9.99 to 10.77 ksi (measured minimum to mean). This is the figure at 5% strain, well past first yielding of the resin. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "0/90",
+          "value": 39.0,
+          "value_high": 42.2,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D3518-94",
+          "conditions": "In-plane shear at the 0.2% offset from the same [+45/-45]2s coupon (the knee, not the top). Table prints 5.65 to 6.12 ksi (measured minimum to mean). The lower, more cautious of the two shear figures kept for this layup. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "0/90",
+          "value": 68.7,
+          "value_high": 70.9,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D2344-00e1",
+          "conditions": "Short-beam shear, lamina [90]14 (14 plies of fabric, all 0/90). Table prints 9.96 to 10.29 ksi (measured minimum to mean); the report notes deviations from the method. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "compression_strength",
+          "direction": "0/90",
+          "value": 883.0,
+          "unit": "MPa",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), table for AGP193-PW, AS4 3K plain-weave prepreg, 193 gsm, opened 2026-12-20. AEROSPACE PREPREG, a different product from a hobby drone sheet.",
+          "standard": "not stated on the page",
+          "conditions": "0 degree compression, 25 C, dry; the page prints 883 MPa (128 ksi). The sheet does not say whether table values are typical or minimum; its resin table is headed \"Typical\".",
+          "product": "Hexcel HexPly 8552 / AS4 3K plain weave (AGP193-PW) laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "0/90",
+          "value": 84.0,
+          "unit": "MPa",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), table for AGP193-PW, AS4 3K plain-weave prepreg, opened 2026-12-20. AEROSPACE PREPREG, a different product from a hobby drone sheet.",
+          "standard": "not stated on the page (listed as \"Shortbeam shear\")",
+          "conditions": "0 degree ILSS, 25 C, dry; the page prints 84 MPa (12.2 ksi); wet at 25 C 75 MPa. Typical-versus-minimum not stated.",
+          "product": "Hexcel HexPly 8552 / AS4 3K plain weave (AGP193-PW) laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 121.1,
+          "unit": "degC",
+          "source_url": "https://dragonplate.com/quasi-isotropic-carbon-fiber-twill_uni-sheet-1_8-x-12-x-24",
+          "source": "DragonPlate product page \"Quasi-isotropic Carbon Fiber Twill/Uni Sheet 1/8 in x 12 in x 24 in\", opened 2026-12-20. A hobby-class sheet but a DIFFERENT product (twill outer skins over a unidirectional core); the twill resin is listed as NB301.",
+          "standard": "not stated on the page",
+          "conditions": "Page prints Tg 250 F (121.1 C), converted. Method (DSC/DMA), dry or wet, onset or peak are not stated. Lower than the Rock West figure for a high-temperature plate; both are kept and the lowest is the one read.",
+          "product": "DragonPlate quasi-isotropic twill/uni sheet, 1/8 in",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bending_strength",
+          "direction": "45",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
+        },
+        {
+          "property": "compression_strength",
+          "direction": "45",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
+        },
+        {
+          "property": "shear_strength",
+          "direction": "45",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
+        },
+        {
+          "property": "tensile_strength",
+          "direction": "45",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR pin-bearing tables are for a quasi-isotropic layup (stored under the quasi-isotropic sheet), none for 0/90 fabric alone."
+        },
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: the NCAMP pin-bearing table for ultimate strength was removed from the report in its revision A."
         }
       ]
     },
@@ -96,7 +229,61 @@
         "modulus_tier": "engineering",
         "strength_tier": "characteristic"
       },
-      "source": "CNC Carbon Fiber 3K sheet data (1.55 g/cm3, 0/90/±45 lay-up) with modulus from the ScienceDirect quasi-isotropic CFRP study ([-45/90/45/0]2s, E ≈ 49.7 GPa)."
+      "source": "CNC Carbon Fiber 3K sheet data (1.55 g/cm3, 0/90/±45 lay-up) with modulus from the ScienceDirect quasi-isotropic CFRP study ([-45/90/45/0]2s, E ≈ 49.7 GPa).",
+      "strengths": [
+        {
+          "property": "compression_strength",
+          "direction": "any",
+          "value": 455.6,
+          "value_high": 510.6,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D6641-01e1",
+          "conditions": "Quasi-isotropic [45/0/-45/90]3s, 24 plies (the sheet is a different layup of the same fabric), normalised to 0.0079 in. Table prints 66.08 to 74.05 ksi (normalised minimum to mean). The report prints fibre volume 36.9% for this layup entry, below its other tables; read as printed. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "any",
+          "value": 65.7,
+          "value_high": 68.9,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D2344-00e1",
+          "conditions": "Laminate short-beam strength of the [45/0/-45/90]3s quasi-isotropic layup. Table prints 9.53 to 9.99 ksi (measured minimum to mean). Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "value": 547.0,
+          "unit": "MPa",
+          "e_over_d": 3.0,
+          "w_over_d": 6.0,
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D5961-05 (single shear pin bearing)",
+          "conditions": "[45/0/-45/90]2S, 16 plies, 0.25 in hole, plate 1.5 in wide, e/D 3, w/D 6, one protruding-head fastener. 2% offset strength: the weakest specimen is 79.34 ksi, the mean 88.26 ksi (608.5 MPa); the lowest is stored. Room temperature, dry, normalised to 0.0079 in. The ultimate figure was removed from the report in revision A.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (compression, short-beam and pin bearing only), DragonPlate sheet page."
+        },
+        {
+          "property": "shear_strength",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (compression, short-beam and pin bearing only), DragonPlate sheet page."
+        }
+      ]
     },
     {
       "material_id": "pa12_sls",
@@ -163,6 +350,13 @@
           "conditions": "Vicat softening temperature, conditioned as above.",
           "product": "Formlabs Nylon 12 Powder (Fuse printer)"
         }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: web search for plastic bolt-hole bearing strength found no datasheet that prints it."
+        }
       ]
     },
     {
@@ -217,6 +411,13 @@
           "conditions": "Vicat softening, +-0.9 degC, printed sample.",
           "product": "UltiMaker TPU 95A filament, printed"
         }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: web search for plastic bolt-hole bearing strength found no datasheet that prints it."
+        }
       ]
     },
     {
@@ -246,6 +447,13 @@
           "standard": "not stated on the page",
           "conditions": "Page prints 207 MPa (30000 psi) for the alloy. It does not name the temper or the product form; its tensile and yield rows read 310 and 276 MPa.",
           "product": "AZoM 6061 alloy table"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NASA NTRS 6061 materials handbook (1969) record opened but its PDF text was not readable here; MatWeb ASM 6061-T6 page did not respond (a search snippet showed 607 and 386 MPa at e/D 2.0 for it, not opened, so not recorded)."
         }
       ]
     },
@@ -487,6 +695,13 @@
           "value_high": 45.0,
           "product": "AZoM Ti6Al4V grade 5 table"
         }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: MatWeb Ti-6Al-4V page did not respond; a web search found no bearing table for it."
+        }
       ]
     },
     {
@@ -503,7 +718,77 @@
         "modulus_tier": "characteristic",
         "strength_tier": "characteristic"
       },
-      "source": "Published PC datasheet density ~1.19-1.21 g/cm3; 1200 kg/m3 is the figure FPV propellers are quoted at. Modulus and yield from Covestro Makrolon 2405 (ISO 527, 23 C, 50 % r.h.): 2400 MPa, 65 MPa. A general moulding PC, not a named prop's blend: read by PropStructure as an estimate, never a guarantee. Flex stays a figure and does not reach the aero (propulsion.md §2.1)."
+      "source": "Published PC datasheet density ~1.19-1.21 g/cm3; 1200 kg/m3 is the figure FPV propellers are quoted at. Modulus and yield from Covestro Makrolon 2405 (ISO 527, 23 C, 50 % r.h.): 2400 MPa, 65 MPa. A general moulding PC, not a named prop's blend: read by PropStructure as an estimate, never a guarantee. Flex stays a figure and does not reach the aero (propulsion.md §2.1).",
+      "strengths": [
+        {
+          "property": "hdt_1p8_c",
+          "direction": "any",
+          "value": 124.0,
+          "unit": "degC",
+          "standard": "ISO 75-1,-2",
+          "conditions": "1.80 MPa bending stress on a moulded bar; typical value.",
+          "source_url": "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf",
+          "source": "Covestro Makrolon 2407 ISO datasheet, edition 30.11.2017 (copy hosted by UQG Optics), opened 2026-12-20. A general-purpose polycarbonate grade, not the frame maker's grade.",
+          "product": "Covestro Makrolon 2407 polycarbonate",
+          "tier": "handbook"
+        },
+        {
+          "property": "hdt_0p45_c",
+          "direction": "any",
+          "value": 136.0,
+          "unit": "degC",
+          "standard": "ISO 75-1,-2",
+          "conditions": "0.45 MPa bending stress; typical value.",
+          "source_url": "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf",
+          "source": "Covestro Makrolon 2407 ISO datasheet, edition 30.11.2017 (copy hosted by UQG Optics), opened 2026-12-20. A general-purpose polycarbonate grade, not the frame maker's grade.",
+          "product": "Covestro Makrolon 2407 polycarbonate",
+          "tier": "handbook"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 143.0,
+          "unit": "degC",
+          "standard": "ISO 11357-1,-2",
+          "conditions": "DSC at 10 C/min; typical value.",
+          "source_url": "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf",
+          "source": "Covestro Makrolon 2407 ISO datasheet, edition 30.11.2017 (copy hosted by UQG Optics), opened 2026-12-20. A general-purpose polycarbonate grade, not the frame maker's grade.",
+          "product": "Covestro Makrolon 2407 polycarbonate",
+          "tier": "handbook"
+        },
+        {
+          "property": "vicat_c",
+          "direction": "any",
+          "value": 143.0,
+          "value_high": 145.0,
+          "unit": "degC",
+          "standard": "ISO 306",
+          "conditions": "50 N; 143 C at 50 C/h and 145 C at 120 C/h (the page prints both).",
+          "source_url": "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf",
+          "source": "Covestro Makrolon 2407 ISO datasheet, edition 30.11.2017 (copy hosted by UQG Optics), opened 2026-12-20. A general-purpose polycarbonate grade, not the frame maker's grade.",
+          "product": "Covestro Makrolon 2407 polycarbonate",
+          "tier": "handbook"
+        },
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 98.0,
+          "unit": "MPa",
+          "standard": "ISO 178",
+          "conditions": "Flexural strength at 2 mm/min on a moulded bar; typical value; the page prints 7.0% strain at that stress.",
+          "source_url": "https://www.uqgoptics.com/wp-content/uploads/2019/11/Makrolon_2407.pdf",
+          "source": "Covestro Makrolon 2407 ISO datasheet, edition 30.11.2017 (copy hosted by UQG Optics), opened 2026-12-20. A general-purpose polycarbonate grade, not the frame maker's grade.",
+          "product": "Covestro Makrolon 2407 polycarbonate",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: web search for plastic bolt-hole bearing strength found no datasheet that prints it."
+        }
+      ]
     },
     {
       "material_id": "glass_filled_nylon",
@@ -519,7 +804,53 @@
         "modulus_tier": "characteristic",
         "strength_tier": "characteristic"
       },
-      "source": "Published PA6-GF30 datasheet density ~1.36-1.42 g/cm3, rounded to 1400. Modulus and stress at break from BASF Ultramid B3WG6 (PA6-GF30, ISO 527), the CONDITIONED column, 6200 MPa and 115 MPa, because a prop lives in humid air; dry reads 9500 and 185. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1)."
+      "source": "Published PA6-GF30 datasheet density ~1.36-1.42 g/cm3, rounded to 1400. Modulus and stress at break from BASF Ultramid B3WG6 (PA6-GF30, ISO 527), the CONDITIONED column, 6200 MPa and 115 MPa, because a prop lives in humid air; dry reads 9500 and 185. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1).",
+      "strengths": [
+        {
+          "property": "hdt_1p8_c",
+          "direction": "any",
+          "value": 210.0,
+          "unit": "degC",
+          "standard": "ISO 75-1/-2",
+          "conditions": "HDT A, 1.8 MPa; \"typical values for uncoloured product at 23 C\"; dry as moulded. A 3D-printed glass-filled nylon filament prints about 82 to 87 C, so the process matters (not read by this record).",
+          "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "product": "BASF Ultramid B3EG6 (PA6-GF30)",
+          "tier": "handbook"
+        },
+        {
+          "property": "hdt_0p45_c",
+          "direction": "any",
+          "value": 220.0,
+          "unit": "degC",
+          "standard": "ISO 75-1/-2",
+          "conditions": "HDT B, 0.45 MPa; typical value.",
+          "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "product": "BASF Ultramid B3EG6 (PA6-GF30)",
+          "tier": "handbook"
+        },
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 180.0,
+          "value_high": 270.0,
+          "unit": "MPa",
+          "standard": "ISO 178",
+          "conditions": "Flexural strength: 270 MPa dry, 180 MPa conditioned (23 C, 50% humidity); the range is dry against conditioned. Typical values.",
+          "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "product": "BASF Ultramid B3EG6 (PA6-GF30)",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: web search for plastic bolt-hole bearing strength found no datasheet that prints it."
+        }
+      ]
     },
     {
       "material_id": "carbon_filled_nylon",
@@ -535,7 +866,77 @@
         "modulus_tier": "characteristic",
         "strength_tier": "characteristic"
       },
-      "source": "Published PA6-CF datasheet density ~1.25-1.45 g/cm3 depending on fill, taken at the middle. Modulus and stress at break from AKRO-PLASTIC AKROMID B3 ICF 20 black 5103 (PA6-CF20, ISO 527-2), the CONDITIONED column, 7000 MPa and 100 MPa, because a prop lives in humid air; dry reads 13500 and 150. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1)."
+      "source": "Published PA6-CF datasheet density ~1.25-1.45 g/cm3 depending on fill, taken at the middle. Modulus and stress at break from AKRO-PLASTIC AKROMID B3 ICF 20 black 5103 (PA6-CF20, ISO 527-2), the CONDITIONED column, 7000 MPa and 100 MPa, because a prop lives in humid air; dry reads 13500 and 150. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1).",
+      "strengths": [
+        {
+          "property": "hdt_1p8_c",
+          "direction": "any",
+          "value": 173.0,
+          "unit": "degC",
+          "standard": "ISO 75",
+          "conditions": "1.8 MPa; typical value; printed specimens.",
+          "source_url": "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf",
+          "source": "Polymaker Fiberon PA6-CF20 technical data sheet V1.1 (a 3D-printing filament), opened 2026-12-20. A printed carbon-filled nylon, not an injection-moulded one; the frame's nylon+CF figures may not match.",
+          "product": "Polymaker Fiberon PA6-CF20 (printed)",
+          "tier": "handbook"
+        },
+        {
+          "property": "hdt_0p45_c",
+          "direction": "any",
+          "value": 215.0,
+          "unit": "degC",
+          "standard": "ISO 75",
+          "conditions": "0.45 MPa; typical value; printed specimens.",
+          "source_url": "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf",
+          "source": "Polymaker Fiberon PA6-CF20 technical data sheet V1.1 (a 3D-printing filament), opened 2026-12-20. A printed carbon-filled nylon, not an injection-moulded one; the frame's nylon+CF figures may not match.",
+          "product": "Polymaker Fiberon PA6-CF20 (printed)",
+          "tier": "handbook"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 74.2,
+          "unit": "degC",
+          "standard": "DSC, 10 C/min",
+          "conditions": "DSC midpoint as printed; this is the soft-up temperature of the nylon matrix itself, well below its HDT.",
+          "source_url": "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf",
+          "source": "Polymaker Fiberon PA6-CF20 technical data sheet V1.1 (a 3D-printing filament), opened 2026-12-20. A printed carbon-filled nylon, not an injection-moulded one; the frame's nylon+CF figures may not match.",
+          "product": "Polymaker Fiberon PA6-CF20 (printed)",
+          "tier": "handbook"
+        },
+        {
+          "property": "vicat_c",
+          "direction": "any",
+          "value": 219.2,
+          "unit": "degC",
+          "standard": "ISO 306, GB/T 1633",
+          "conditions": "Typical value, printed specimens.",
+          "source_url": "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf",
+          "source": "Polymaker Fiberon PA6-CF20 technical data sheet V1.1 (a 3D-printing filament), opened 2026-12-20. A printed carbon-filled nylon, not an injection-moulded one; the frame's nylon+CF figures may not match.",
+          "product": "Polymaker Fiberon PA6-CF20 (printed)",
+          "tier": "handbook"
+        },
+        {
+          "property": "bending_strength",
+          "direction": "any",
+          "value": 29.2,
+          "value_high": 161.0,
+          "unit": "MPa",
+          "standard": "ISO 178, GB/T 9341",
+          "conditions": "Printed bars: along the print plane (X-Y) 161.0 MPa dry and 64.9 MPa wet; across the layers (Z) 71.3 MPa dry and 29.2 MPa wet. The range runs from Z wet to X-Y dry; the lowest is the one read. Sensitive to moisture.",
+          "source_url": "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf",
+          "source": "Polymaker Fiberon PA6-CF20 technical data sheet V1.1 (a 3D-printing filament), opened 2026-12-20. A printed carbon-filled nylon, not an injection-moulded one; the frame's nylon+CF figures may not match.",
+          "product": "Polymaker Fiberon PA6-CF20 (printed)",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: web search for plastic bolt-hole bearing strength found no datasheet that prints it."
+        }
+      ]
     },
     {
       "material_id": "carbon_roll_wrapped_uni_tube",
@@ -553,7 +954,91 @@
         "tier": "published"
       },
       "source": "ACP Composites unidirectional roll-wrapped carbon tube product page, read 2026-12-05: density 1.52 g/cm3, tensile modulus 17 msi (117.2 GPa), tensile strength 275 ksi (1896 MPa), 58% fibre volume. The page itself says the data is 'a guide only; not a specification', and the modulus and strength are TENSILE along the fibre, not flexural, so both are quoted characteristic. A tube wound with off-axis plies is softer.",
-      "source_url": "https://acpcomposites.com/shop/brands/acp-composites/carbon-fiber-uni-roll-wrapped-tubes"
+      "source_url": "https://acpcomposites.com/shop/brands/acp-composites/carbon-fiber-uni-roll-wrapped-tubes",
+      "strengths": [
+        {
+          "property": "compression_strength",
+          "direction": "along fibres",
+          "value": 1531.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. Roll-wrapped tubes are made from unidirectional prepreg, so this is the closest class; the resin and fibre of the tube are not the same product.",
+          "conditions": "0 degree compression, 25 C, dry; page prints 1531 MPa (222 ksi). Typical-versus-minimum not stated. Across the fibres: not sourced.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "along fibres",
+          "value": 114.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. Roll-wrapped tubes are made from unidirectional prepreg, so this is the closest class; the resin and fibre of the tube are not the same product.",
+          "conditions": "In-plane shear, 25 C, dry; page prints 114 MPa (16.6 ksi); 105 MPa at 93 C. Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "along fibres",
+          "value": 128.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. Roll-wrapped tubes are made from unidirectional prepreg, so this is the closest class; the resin and fibre of the tube are not the same product.",
+          "conditions": "0 degree short-beam shear (ILSS), 25 C, dry; page prints 128 MPa (18.5 ksi). Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "tensile_strength",
+          "direction": "across fibres",
+          "value": 81.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. Roll-wrapped tubes are made from unidirectional prepreg, so this is the closest class; the resin and fibre of the tube are not the same product.",
+          "conditions": "90 degree tensile (pulling across the fibres), 25 C, dry; page prints 81 MPa (11.7 ksi). Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 200.0,
+          "unit": "degC",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. Roll-wrapped tubes are made from unidirectional prepreg, so this is the closest class; the resin and fibre of the tube are not the same product.",
+          "conditions": "Neat 8552 resin, Tg dry 200 C (wet 154 C), listed as \"Typical Neat Resin Data\". The tube maker's resin is not known.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "compression_strength",
+          "direction": "across fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet prints only 0 degree compression."
+        },
+        {
+          "property": "bending_strength",
+          "direction": "along fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
+        },
+        {
+          "property": "bending_strength",
+          "direction": "across fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: no tube bolt-hole bearing table found."
+        }
+      ]
     },
     {
       "material_id": "carbon_pultruded_tube",
@@ -571,7 +1056,91 @@
         "tier": "published"
       },
       "source": "TAP Plastics 'Pultruded Carbon Rods & Tubes' datasheet, 'Carbon Tube Minimum Properties', read 2026-12-05: density 0.054 lb/in3 / 1.5 g/cm3, tensile modulus 19.5 msi / 134 GPa, tensile strength 240 ksi / 1.65 GPa, flexural strength 200 ksi, flexural modulus 18.5 msi / 127 GPa, 60% fibre volume. These are MINIMUM values; strength is tensile (the flexural 1.37 GPa is not used).",
-      "source_url": "https://www.tapplastics.com/image/pdf/Pultruded_Carbon_Rods__Tubes.pdf"
+      "source_url": "https://www.tapplastics.com/image/pdf/Pultruded_Carbon_Rods__Tubes.pdf",
+      "strengths": [
+        {
+          "property": "compression_strength",
+          "direction": "along fibres",
+          "value": 1531.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. A pultruded tube is a different process from this autoclave prepreg laminate; the numbers are for the same kind of fibre and epoxy class only.",
+          "conditions": "0 degree compression, 25 C, dry; page prints 1531 MPa (222 ksi). Typical-versus-minimum not stated. Across the fibres: not sourced.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "shear_strength",
+          "direction": "along fibres",
+          "value": 114.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. A pultruded tube is a different process from this autoclave prepreg laminate; the numbers are for the same kind of fibre and epoxy class only.",
+          "conditions": "In-plane shear, 25 C, dry; page prints 114 MPa (16.6 ksi); 105 MPa at 93 C. Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "interlaminar_shear_strength",
+          "direction": "along fibres",
+          "value": 128.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. A pultruded tube is a different process from this autoclave prepreg laminate; the numbers are for the same kind of fibre and epoxy class only.",
+          "conditions": "0 degree short-beam shear (ILSS), 25 C, dry; page prints 128 MPa (18.5 ksi). Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "tensile_strength",
+          "direction": "across fibres",
+          "value": 81.0,
+          "unit": "MPa",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. A pultruded tube is a different process from this autoclave prepreg laminate; the numbers are for the same kind of fibre and epoxy class only.",
+          "conditions": "90 degree tensile (pulling across the fibres), 25 C, dry; page prints 81 MPa (11.7 ksi). Typical-versus-minimum not stated.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        },
+        {
+          "property": "glass_transition_c",
+          "direction": "any",
+          "value": 200.0,
+          "unit": "degC",
+          "source": "Hexcel HexPly 8552 product data sheet (copy hosted by Oak Ridge National Laboratory), unidirectional AS4 12K table, opened 2026-12-20. AEROSPACE PREPREG, a different product from this tube. A pultruded tube is a different process from this autoclave prepreg laminate; the numbers are for the same kind of fibre and epoxy class only.",
+          "conditions": "Neat 8552 resin, Tg dry 200 C (wet 154 C), listed as \"Typical Neat Resin Data\". The tube maker's resin is not known.",
+          "source_url": "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf",
+          "standard": "not stated on the page",
+          "product": "Hexcel HexPly 8552 / AS4 unidirectional prepreg laminate",
+          "tier": "handbook"
+        }
+      ],
+      "not_sourced": [
+        {
+          "property": "compression_strength",
+          "direction": "across fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet prints only 0 degree compression."
+        },
+        {
+          "property": "bending_strength",
+          "direction": "along fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
+        },
+        {
+          "property": "bending_strength",
+          "direction": "across fibres",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: Hexcel 8552 UD data sheet (no flexural figure)."
+        },
+        {
+          "property": "bearing_strength_offset",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: no tube bolt-hole bearing table found."
+        }
+      ]
     },
     {
       "material_id": "aluminium_6061_t6_tube",
@@ -589,7 +1158,14 @@
         "tier": "estimated"
       },
       "source": "Wikipedia '6061 aluminium alloy', read 2026-12-05 (Aluminum Association values): density 2.70 g/cm3; Young's modulus 69 GPa in the properties section (the infobox says 68 GPa, the two disagree and 69 is used); T6 ultimate tensile strength at least 290 MPa (typical 310), yield at least 240 MPa. The MINIMUM ultimate strength is used. A handbook value for the alloy and temper, not for one tube product.",
-      "source_url": "https://en.wikipedia.org/wiki/6061_aluminium_alloy"
+      "source_url": "https://en.wikipedia.org/wiki/6061_aluminium_alloy",
+      "not_sourced": [
+        {
+          "property": "bearing_strength_ultimate",
+          "direction": "any",
+          "searched": "Searched 2026-12-20, nothing opened that prints it: NASA NTRS 6061 materials handbook (1969) record opened but its PDF text was not readable here; MatWeb ASM 6061-T6 page did not respond (a search snippet showed 607 and 386 MPa at e/D 2.0 for it, not opened, so not recorded)."
+        }
+      ]
     },
     {
       "material_id": "aluminium_7075_t6_tube",

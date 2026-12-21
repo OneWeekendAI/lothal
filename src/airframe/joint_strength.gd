@@ -1,0 +1,660 @@
+class_name JointStrength
+extends RefCounted
+## The loaded bolted joints of a frame (frame work item 6): the motor screws on each arm and the bolts that hold each arm to the
+## centre plates. Found from the real drawing, loaded by the push cases, and checked bolt by bolt. No UI here.
+##
+## ## Finding the joints (`find`)
+##
+## A round hole on an arm plate is a bolt hole when `FrameHardware.bolt_hole_thread_mm` reads it as one (a clearance hole for M2, M2.5, M3 or
+## M4). It is an ARM BOLT when a hole of another plan-view plate (bottom, top or mid; not an arm, not an upright side) drilled for the same screw coincides with it: the
+## two centres are no further apart than the larger hole's clearance over the screw, which is exactly when one screw still passes both.
+## Otherwise, lying nearer the arm's motor end than its root, it is a MOTOR SCREW. A hole that is neither is left out and counted.
+## The stock catalogue presets (`AirframeDocument.from_catalog_frame`) draw only the motor pattern on each arm: none has arm bolts, and the
+## result then says "not calculated: no arm bolts drawn". `propose_arm_bolts` is a pure function that says where bolts could go (never applied).
+##
+## ## Loads (`for_case`)
+##
+## Each push case (`PushCases.evaluate`) gives, per arm, a force at the motor end, its direction (up/down: lift; side: sideways) and for the
+## torque case the motor torque. Thrust cases (hover, full, pull, one side) also carry the motor's torque, scaled with the thrust (torque
+## goes with thrust, `k_q/k_t` constant); the landings, the one-arm hit and your own push carry none.
+##
+##   Motor screws: in the thrust cases, lift in tension, F/n each. In a landing or an arm hit the ground pushes the ARM against the motor and
+##   the screws do not carry that push: they carry only what it takes to slow the motor and prop (their mass x the aircraft's slowing, the
+##   ground's push over the aircraft's mass): none in tension for a motor on top of the arm (it is pressed on), that load shared by the screws
+##   for a motor under the arm and for the lower motor of a coaxial pair. A strike on the motor or prop itself is not included. Sideways force and torque in shear by the elastic bolt-group method, V/n plus T r / sum r^2, the worse sign. Overturning from a
+##   thrust offset is NOT included: the build holds no height for the motor above the arm.
+##   Arm bolts: the bending moment about the group's centre is carried as a couple across the bolt spacing along the arm,
+##   F/n + M |x| / sum x^2 in tension; a sideways force and the torque turn the arm in the plane, and are carried in shear,
+##   V/n plus M r / sum r^2. Where the plates clamp the arm, friction is ignored (safe: it is never counted as help; no friction value is
+##   sourced). One bolt alone cannot carry a moment: that part is said as not worked out.
+##
+## ## Checks, per bolt and per plate it bears on
+##
+##   crushing    F / (d t) against bearing strength (`FrameMaterials.bearing`, 2% offset; the ultimate figure only when no offset is printed)
+##   tear-out    F / (2 e t) against the in-plane shear strength; e is the shorter way to the nearest edge or other hole along the force
+##   splitting   F / ((w - d) t) against the material's tensile strength; w - d is the material either side of the bolt across the force
+##   snapping    the screw in shear and in tension, from the stress area and the ASSUMED class (`DEFAULT_CLASS`, an input)
+##   pull-through of the head: no source found, always "not calculated"
+## A check with no sourced strength is "not calculated" and stays in the list. A strength borrowed from another material is marked so.
+
+const DEFAULT_CLASS := "8.8"
+## `rm`: minimum tensile strength, MPa (ISO 898-1 for the steel classes, ISO 3506-1 for stainless; both read from pages that opened, see
+## the notes). `alpha`: shear strength over tensile strength for a shear plane through the thread (EN 1993-1-8 prints 0.6 for 8.8, 0.5 for
+## 10.9; the others have no printed factor and borrow one: estimate).
+const CLASSES := {
+	"8.8": {"rm": 800.0, "alpha": 0.6, "alpha_tag": "estimate", "note": "ISO 898-1 class 8.8, Rm 800 MPa (trfastenings.com/knowledge-base/metric-screws/screws-and-bolts-mechanical-properties); shear factor 0.6 from EN 1993-1-8 (structural bolts, used by analogy)"},
+	"10.9": {"rm": 1040.0, "alpha": 0.5, "alpha_tag": "estimate", "note": "ISO 898-1 class 10.9, Rm 1040 MPa; shear factor 0.5 from EN 1993-1-8 (structural bolts, used by analogy)"},
+	"12.9": {"rm": 1220.0, "alpha": 0.5, "alpha_tag": "estimate", "note": "ISO 898-1 class 12.9, Rm 1220 MPa; no printed shear factor, the 10.9 one is borrowed"},
+	"A2-70": {"rm": 700.0, "alpha": 0.6, "alpha_tag": "estimate", "note": "ISO 3506-1 class 70, Rm 700 MPa (secondary pages: totalmateria.com, fastenal.com); no printed shear factor, the 8.8 one is borrowed"},
+}
+## Thread profile constants of ISO 68-1 / ISO 724, for the stress area A_s = pi/4 ((d2 + d3)/2)^2 (formula printed by Fastenal's
+## "Mechanical Properties of Metric Fasteners"). d2 = d - 0.6495 P, d3 = d - 1.2269 P. It gives 5.03 mm2 for M3 and 8.78 for M4, the
+## printed values (Bossard; Engineering ToolBox citing ISO 724), and is what M2 and M2.5 (whose areas no page read prints) use.
+const PITCH_MM := {2.0: 0.4, 2.5: 0.45, 3.0: 0.5, 4.0: 0.7}
+const COMPARABLE_BEARING := {"carbon_3k_twill_0_90": "carbon_aero_prepreg_qi_reference", "carbon_quasi_isotropic": "carbon_aero_prepreg_qi_reference"}
+
+const KIND_MOTOR := "motor"
+const KIND_ARM := "arm"
+const NO_ARM_BOLTS := "not calculated: no arm bolts drawn"
+
+## The edge rule, as the sources say it (the app's own flag stays at 1.5, the lowest of the metal range; see `edge_rule`).
+const EDGE_METAL_LOW := 1.5
+const EDGE_METAL_HIGH := 2.0
+const EDGE_CARBON := 3.0
+const EDGE_RULE_TEXT := "Guideline, not a calculated limit: the NASA handbook for 7075 sheet tabulates bearing at e/D 1.5 and 2.0 (ntrs.nasa.gov/api/citations/19720022809/downloads/19720022809.pdf); a 2024 CFRP bolted-joint study (pmc.ncbi.nlm.nih.gov/articles/PMC10975377/) found shear failure below e/D 2.0 and advised e/D of at least 3.0 and w/D of at least 6.0 (one study on aerospace prepreg, not a standard)."
+
+static var _loads: FastenerLoads = null
+
+
+static func fastener_loads() -> FastenerLoads:
+	if _loads == null:
+		_loads = FastenerLoads.load_default()
+	return _loads
+
+
+# ---------------------------------------------------------------------------
+# The screw
+# ---------------------------------------------------------------------------
+
+## Tensile stress area, mm2, from the thread formula.
+static func stress_area_mm2(thread_d_mm: float) -> float:
+	var p := float(PITCH_MM.get(thread_d_mm, 0.0))
+	if p <= 0.0:
+		return 0.0
+	var d2 := thread_d_mm - 0.6495 * p
+	var d3 := thread_d_mm - 1.2269 * p
+	var mean := (d2 + d3) * 0.5
+	return PI * 0.25 * mean * mean
+
+
+## `{n, tag, source}` of a screw's breaking load in tension: the ISO 898-1 table where a page printed it (M3, M4), else A_s x Rm.
+static func tension_limit(thread_d_mm: float, screw_class: String) -> Dictionary:
+	var cls: Dictionary = CLASSES.get(screw_class, {})
+	if cls.is_empty():
+		return {"n": NAN, "tag": SourceTag.NOT_SOURCED, "source": "screw class %s is not in the table" % screw_class}
+	var name := "M%s" % FrameHardware._trim(thread_d_mm)
+	var printed := fastener_loads().min_breaking_n(name, screw_class)
+	if is_finite(printed):
+		return {"n": printed, "tag": SourceTag.SOURCED, "source": "ISO 898-1 minimum breaking load, %s class %s (data/fastener_loads.json)" % [name, screw_class]}
+	var area := stress_area_mm2(thread_d_mm)
+	if area <= 0.0:
+		return {"n": NAN, "tag": SourceTag.NOT_SOURCED, "source": "no thread data for M%s" % FrameHardware._trim(thread_d_mm)}
+	return {"n": area * float(cls["rm"]), "tag": SourceTag.DERIVED, "source": "stress area %.2f mm2 (thread formula) x Rm %.0f MPa, %s" % [area, float(cls["rm"]), cls["note"]]}
+
+
+static func shear_limit(thread_d_mm: float, screw_class: String) -> Dictionary:
+	var t := tension_limit(thread_d_mm, screw_class)
+	var cls: Dictionary = CLASSES.get(screw_class, {})
+	if cls.is_empty() or not is_finite(float(t["n"])):
+		return t
+	return {"n": float(t["n"]) * float(cls["alpha"]), "tag": SourceTag.ESTIMATE,
+		"source": "%.1f x the breaking load; %s" % [float(cls["alpha"]), cls["note"]]}
+
+
+# ---------------------------------------------------------------------------
+# Finding the joints
+# ---------------------------------------------------------------------------
+
+static func _hole_d(hole: PackedVector2Array) -> float:
+	var c := PolygonProps.centroid(hole)
+	var r := 0.0
+	for p in hole:
+		r = maxf(r, p.distance_to(c))
+	return r * 2.0
+
+
+static func _is_centre_layer(plate: Dictionary) -> bool:
+	var role := str(plate.get("role", ""))
+	return role == AirframeDocument.ROLE_BOTTOM or role == AirframeDocument.ROLE_TOP or role == AirframeDocument.ROLE_MID
+
+
+## `{joints: [...], arm_bolts_drawn, motor_screws_drawn, left_out, note}`. A joint is `{id, kind, plate_index, arm_name, bolts: [{centre,
+## thread_d_mm, hole_d_mm, plates: [plate indices the bolt bears on, the arm first]}], centre, axis (unit, root to tip), tip, root}`.
+static func find(document: AirframeDocument) -> Dictionary:
+	var out := {"joints": [], "arm_bolts_drawn": false, "motor_screws_drawn": false, "left_out": 0, "unpaired_near_root": 0, "note": NO_ARM_BOLTS}
+	if document == null:
+		return out
+	var arm_count := 0
+	for index in document.plates.size():
+		var plate: Dictionary = document.plates[index]
+		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
+			continue
+		arm_count += 1
+		var hold := ArmClamp.hold(document, plate)
+		var root: Vector2 = hold["root"]
+		var tip: Vector2 = hold["tip"]
+		var axis := (tip - root).normalized() if root.distance_to(tip) > 0.0 else Vector2.RIGHT
+		var motor_bolts: Array = []
+		var arm_bolts: Array = []
+		for hole in AirframeDocument.plate_holes(plate):
+			var thread := FrameHardware.bolt_hole_thread_mm(hole)
+			if thread <= 0.0:
+				out["left_out"] = int(out["left_out"]) + 1
+				continue
+			var centre := PolygonProps.centroid(hole)
+			var d := _hole_d(hole)
+			var bears: Array = [index]
+			for j in document.plates.size():
+				var other: Dictionary = document.plates[j]
+				if j == index or not _is_centre_layer(other):
+					continue
+				for oh in AirframeDocument.plate_holes(other):
+					# Only a hole drilled for the same screw can be its partner: a big lightening hole whose middle happens to be near is not one.
+					if absf(FrameHardware.bolt_hole_thread_mm(oh) - thread) > 1.0e-6:
+						continue
+					var od := _hole_d(oh)
+					if PolygonProps.centroid(oh).distance_to(centre) <= maxf(maxf(d, od) - thread, AirframeDocument.BOLT_CLEARANCE_MM):
+						bears.append(j)
+						break
+			var bolt := {"centre": centre, "thread_d_mm": thread, "hole_d_mm": d, "plates": bears}
+			if bears.size() > 1:
+				arm_bolts.append(bolt)
+			elif centre.distance_to(tip) < centre.distance_to(root):
+				motor_bolts.append(bolt)
+			else:
+				out["left_out"] = int(out["left_out"]) + 1
+				out["unpaired_near_root"] = int(out["unpaired_near_root"]) + 1
+		var name := FrameHardware.arm_name(document, plate)
+		if not motor_bolts.is_empty():
+			out["motor_screws_drawn"] = true
+			out["joints"].append(_joint("%s_motor_%d" % [KIND_MOTOR, index], KIND_MOTOR, index, name, motor_bolts, root, tip, axis))
+		if not arm_bolts.is_empty():
+			out["arm_bolts_drawn"] = true
+			out["joints"].append(_joint("%s_bolts_%d" % [KIND_ARM, index], KIND_ARM, index, name, arm_bolts, root, tip, axis))
+	if bool(out["arm_bolts_drawn"]):
+		out["note"] = ""
+	elif arm_count == 0:
+		out["note"] = "not calculated: this frame has no plate arm drawn"
+	elif int(out["unpaired_near_root"]) > 0:
+		out["note"] = NO_ARM_BOLTS + " (%d bolt-size holes near the arm roots have no matching hole in a centre plate, so no bolt goes through both)" % int(out["unpaired_near_root"])
+	return out
+
+
+static func _joint(id: String, kind: String, plate_index: int, name: String, bolts: Array, root: Vector2, tip: Vector2, axis: Vector2) -> Dictionary:
+	var c := Vector2.ZERO
+	for b in bolts:
+		c += b["centre"]
+	c /= float(bolts.size())
+	return {"id": id, "kind": kind, "plate_index": plate_index, "arm_name": name, "bolts": bolts, "centre": c, "axis": axis, "tip": tip, "root": root,
+		"thread_d_mm": float((bolts[0] as Dictionary)["thread_d_mm"])}
+
+
+## Where arm bolts could go, as `[{plate_index, centre_mm, thread_d_mm}]`: two bolts along each arm's centreline, inside the first centre plate that
+## holds it, at the middle of its held stretch each side by a quarter of it (so the spacing is half the held length). Pure: nothing is
+## changed, and mass is not touched. Empty for an arm that is not held by a plate or already has bolts. The screw is the one the motor screws
+## use (else M3).
+static func propose_arm_bolts(document: AirframeDocument) -> Array:
+	var out: Array = []
+	if document == null:
+		return out
+	var found := find(document)
+	var has := {}
+	for j in found["joints"]:
+		if str(j["kind"]) == KIND_ARM:
+			has[int(j["plate_index"])] = true
+	var thread := 3.0
+	var screws := FrameHardware.items_of_kind(document, "screw")
+	if not screws.is_empty():
+		thread = float((screws[0] as Dictionary).get("thread_d_mm", 3.0))
+	for index in document.plates.size():
+		var plate: Dictionary = document.plates[index]
+		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM or has.has(index):
+			continue
+		var hold := ArmClamp.hold(document, plate)
+		if not bool(hold["held"]) or float(hold["held_mm"]) <= 0.0:
+			continue
+		var root: Vector2 = hold["root"]
+		var tip: Vector2 = hold["tip"]
+		var axis := (tip - root).normalized()
+		var held := float(hold["held_mm"])
+		for f in [0.25, 0.75]:
+			out.append({"plate_index": index, "centre_mm": root + axis * held * f, "thread_d_mm": thread})
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Geometry helpers
+# ---------------------------------------------------------------------------
+
+static func _rings(plate: Dictionary) -> Array:
+	var rings: Array = [AirframeDocument.plate_outline(plate)]
+	rings.append_array(AirframeDocument.plate_holes(plate))
+	return rings
+
+
+## Distance from `origin` along `dir` to the nearest edge of the plate's outline or of a hole other than the one `origin` sits in. INF when none.
+static func ray_to_edge(plate: Dictionary, origin: Vector2, dir: Vector2) -> float:
+	var best := INF
+	var rings := _rings(plate)
+	for k in rings.size():
+		var ring: PackedVector2Array = rings[k]
+		if ring.size() < 3:
+			continue
+		if k > 0 and Geometry2D.is_point_in_polygon(origin, ring):
+			continue
+		for i in ring.size():
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[(i + 1) % ring.size()]
+			var e := b - a
+			var denom := dir.x * e.y - dir.y * e.x
+			if absf(denom) < 1.0e-12:
+				continue
+			var ao := a - origin
+			var t := (ao.x * e.y - ao.y * e.x) / denom
+			var u := (ao.x * dir.y - ao.y * dir.x) / denom
+			if t > 1.0e-9 and u >= -1.0e-9 and u <= 1.0 + 1.0e-9:
+				best = minf(best, t)
+	return best
+
+
+# ---------------------------------------------------------------------------
+# Loads
+# ---------------------------------------------------------------------------
+
+## The forces on each bolt of `joint` for one arm's push: `{ok, bolts: [{axial_n, shear: Vector2}], notes, not_included}`.
+## `axial_n` lift on the arm at the motor end, `side_n` the sideways force at the motor end, `torque_nm` the motor torque on the arm, `from_tip_mm`
+## where the push acts along the arm (0 = the motor end).
+static func bolt_loads(joint: Dictionary, axial_n: float, side_n: float, torque_nm: float, from_tip_mm: float = 0.0) -> Dictionary:
+	var bolts: Array = joint["bolts"]
+	var n := bolts.size()
+	var c: Vector2 = joint["centre"]
+	var axis: Vector2 = joint["axis"]
+	var perp := Vector2(-axis.y, axis.x)
+	var out := {"ok": true, "bolts": [], "notes": [], "not_included": []}
+	var rs: Array = []
+	var sum_r2 := 0.0
+	var sum_x2 := 0.0
+	for b in bolts:
+		var r: Vector2 = (b["centre"] as Vector2) - c
+		rs.append(r)
+		sum_r2 += r.length_squared()
+		sum_x2 += r.dot(axis) * r.dot(axis)
+	if str(joint["kind"]) == KIND_MOTOR:
+		out["not_included"].append("overturning of the motor from its thrust acting above the arm (the build holds no height for the motor)")
+		for i in n:
+			var r: Vector2 = rs[i]
+			var v := perp * (side_n / float(n))
+			var tang := Vector2.ZERO
+			if sum_r2 > 0.0:
+				tang = Vector2(-r.y, r.x) * (absf(torque_nm) * 1000.0 / sum_r2)
+			var s1 := (v + tang).length()
+			var s2 := (-v + tang).length()
+			out["bolts"].append({"axial_n": absf(axial_n) / float(n), "shear": (v + tang) if s1 >= s2 else (-v + tang)})
+		if sum_r2 <= 0.0 and absf(torque_nm) > 0.0:
+			out["not_included"].append("the motor torque (a single screw cannot carry a turning moment)")
+		return out
+	# Arm bolts: the lever from the group's centre to the push point along the arm.
+	var lever := maxf(0.0, ((joint["tip"] as Vector2) - c).dot(axis) - from_tip_mm) / 1000.0
+	var m_bend := absf(axial_n) * lever
+	var m_turn := absf(side_n) * lever + absf(torque_nm)
+	# Bolts side by side across the arm (all at one station along it) have a spread of zero up to rounding: no couple along the arm.
+	var spread := sum_x2 > 1.0e-6 * sum_r2 and sum_x2 > 0.0
+	if not spread and m_bend > 0.0:
+		out["not_included"].append("the bending moment (bolts not spread along the arm cannot carry a couple)")
+	if sum_r2 <= 0.0 and m_turn > 0.0:
+		out["not_included"].append("the turning moment of the sideways force and torque (one bolt cannot carry it)")
+	for i in n:
+		var r: Vector2 = rs[i]
+		var x := absf(r.dot(axis)) / 1000.0
+		var tension := absf(axial_n) / float(n)
+		if spread:
+			tension += m_bend * x / (sum_x2 / 1.0e6)
+		var v := perp * (side_n / float(n))
+		var tang := Vector2.ZERO
+		if sum_r2 > 0.0:
+			tang = Vector2(-r.y, r.x) * (m_turn * 1000.0 / sum_r2)
+		var s1 := (v + tang).length()
+		var s2 := (-v + tang).length()
+		out["bolts"].append({"axial_n": tension, "shear": (v + tang) if s1 >= s2 else (-v + tang)})
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Checks
+# ---------------------------------------------------------------------------
+
+static func _check(id: String, label: String, force: float, limit: float, unit: String, source: String, tag: String, plate := "") -> Dictionary:
+	var times := INF if force <= 0.0 else limit / force
+	return {"id": id, "label": label, "state": "ok", "force": force, "limit": limit, "unit": unit, "times": times, "source": source, "tag": tag,
+		"reason": "", "plate": plate}
+
+
+static func _missing(id: String, label: String, reason: String, plate := "") -> Dictionary:
+	return {"id": id, "label": label, "state": "not_calculated", "force": NAN, "limit": NAN, "unit": "", "times": NAN, "source": "", "tag": SourceTag.NOT_SOURCED,
+		"reason": reason, "plate": plate}
+
+
+## Bearing strength for a joint: `{value, tag, source, reason}` (value NAN with a reason when none is sourced). A carbon plate with no figure of
+## its own reads the aerospace prepreg's, marked as from another material and an estimate.
+static func bearing_of(materials: FrameMaterials, material_id: String, e_over_d: float, w_over_d: float) -> Dictionary:
+	var ids: Array = [material_id]
+	if COMPARABLE_BEARING.has(material_id):
+		ids.append(COMPARABLE_BEARING[material_id])
+	var reason := ""
+	for k in ids.size():
+		var id := str(ids[k])
+		for ultimate in [false, true]:
+			var ans := materials.bearing(id, ultimate, e_over_d, w_over_d)
+			if is_finite(float(ans["value"])):
+				var own := k == 0
+				var word := "2% offset" if not ultimate else "ultimate (no offset figure printed)"
+				var src := "%s bearing, %s, tested at e/D %s, w/D %s (%s)" % [str(ans.get("product", id)), word, str(ans.get("e_over_d", "")), str(ans.get("w_over_d", "not stated")), str(ans.get("source_url", ""))]
+				if not own:
+					src = "from another material (%s), estimate: %s" % [materials.get_material(id).get("name", id), src]
+				return {"value": float(ans["value"]), "tag": SourceTag.SOURCED if own else SourceTag.ESTIMATE, "source": src, "reason": ""}
+			if str(ans["reason"]) != "" and reason == "":
+				reason = str(ans["reason"])
+			elif str(ans["reason"]).begins_with(FrameMaterials.BEARING_BELOW_RANGE):
+				reason = str(ans["reason"])
+	return {"value": NAN, "tag": SourceTag.NOT_SOURCED, "source": "", "reason": reason if reason != "" else "no bearing strength sourced for this material"}
+
+
+## The three plate checks for one bolt on one plate under `force` (a vector in the plate's plane).
+static func plate_checks(document: AirframeDocument, materials: FrameMaterials, plate_index: int, bolt: Dictionary, force: Vector2) -> Array:
+	var plate: Dictionary = document.plates[plate_index]
+	var pname := FrameHardware.arm_name(document, plate)
+	var t := AirframeDocument.plate_thickness_mm(plate)
+	var d := float(bolt["thread_d_mm"])
+	var f := force.length()
+	var mat := document.plate_material_id(plate)
+	var out: Array = []
+	if t <= 0.0:
+		return [_missing("crushing", "Hole crushing", "the plate has no thickness", pname)]
+	if f <= 0.0:
+		for pair in [["crushing", "Hole crushing"], ["tear_out", "Tear-out to the edge"], ["splitting", "Plate splitting"]]:
+			out.append(_check(pair[0], pair[1], 0.0, 1.0, "MPa", "no load", SourceTag.DERIVED, pname))
+		return out
+	var dir := force / f
+	var perp := Vector2(-dir.y, dir.x)
+	var centre: Vector2 = bolt["centre"]
+	var e := minf(ray_to_edge(plate, centre, dir), ray_to_edge(plate, centre, -dir))
+	var l1 := ray_to_edge(plate, centre, perp) - d * 0.5
+	var l2 := ray_to_edge(plate, centre, -perp) - d * 0.5
+	var open := is_inf(e) or is_inf(l1) or is_inf(l2)
+	var outside := not Geometry2D.is_point_in_polygon(centre, AirframeDocument.plate_outline(plate))
+	var why_open := "the hole's centre lies outside this plate's outline, so nothing bears on it" if outside else "the hole is not enclosed by the plate's outline"
+	# Crushing.
+	var sigma_b := f / (d * t)
+	if open:
+		out.append(_missing("crushing", "Hole crushing", why_open, pname))
+	else:
+		var net := maxf(l1 + l2, 0.0)
+		var br := bearing_of(materials, mat, e / d, (net + d) / d)
+		if is_finite(float(br["value"])):
+			var c := _check("crushing", "Hole crushing", sigma_b, float(br["value"]), "MPa", str(br["source"]), str(br["tag"]), pname)
+			c["e_over_d"] = e / d
+			out.append(c)
+		else:
+			out.append(_missing("crushing", "Hole crushing", str(br["reason"]), pname))
+	# Tear-out.
+	var shear := materials.shear_strength_mpa(mat, "any")
+	var borrowed := false
+	if not is_finite(shear):
+		# A woven carbon sheet with no in-plane shear figure of its own may borrow one printed for another woven carbon laminate, said so in the tag.
+		shear = materials.shear_strength_mpa(mat, "0/90")
+		borrowed = is_finite(shear)
+	if open:
+		out.append(_missing("tear_out", "Tear-out to the edge", why_open, pname))
+	elif borrowed:
+		var rec0 := materials.strength(mat, "shear_strength", "0/90")
+		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "estimate, from another material (%s): in-plane shear strength, the lowest printed figure, fibres along the load (%s)" % [str(rec0.get("product", mat)), str(rec0.get("source_url", ""))], SourceTag.ESTIMATE, pname))
+	elif is_finite(shear):
+		var rec := materials.strength(mat, "shear_strength", "any")
+		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "%s in-plane shear strength (%s)" % [str(rec.get("product", mat)), str(rec.get("source_url", ""))], SourceTag.SOURCED, pname))
+	else:
+		out.append(_missing("tear_out", "Tear-out to the edge", "no in-plane shear strength is sourced for %s" % str(materials.get_material(mat).get("name", mat)), pname))
+	# Splitting.
+	var tensile := materials.strength_mpa(mat)
+	if open:
+		out.append(_missing("splitting", "Plate splitting", why_open, pname))
+	elif tensile > 0.0:
+		var tier := ArmStrength.strength_tier_of(materials, mat)
+		var tag := SourceTag.ESTIMATE if tier.contains("character") or tier.contains("estimat") else SourceTag.DERIVED
+		var section := maxf(l1 + l2, 0.0)
+		out.append(_check("splitting", "Plate splitting", f / maxf(section * t, 1.0e-9), tensile, "MPa", "the material's tensile strength (materials.json, %s tier), no notch factor" % tier, tag, pname))
+	else:
+		out.append(_missing("splitting", "Plate splitting", "no tensile strength is stated for this material", pname))
+	return out
+
+
+static func screw_checks(bolt: Dictionary, axial_n: float, shear_n: float, screw_class: String) -> Array:
+	var d := float(bolt["thread_d_mm"])
+	var out: Array = []
+	var sh := shear_limit(d, screw_class)
+	if is_finite(float(sh["n"])):
+		out.append(_check("screw_shear", "Screw snapping in shear", shear_n, float(sh["n"]), "N", str(sh["source"]), str(sh["tag"])))
+	else:
+		out.append(_missing("screw_shear", "Screw snapping in shear", str(sh["source"])))
+	var te := tension_limit(d, screw_class)
+	if is_finite(float(te["n"])):
+		out.append(_check("screw_tension", "Screw snapping in tension", axial_n, float(te["n"]), "N", str(te["source"]), str(te["tag"])))
+	else:
+		out.append(_missing("screw_tension", "Screw snapping in tension", str(te["source"])))
+	out.append(_missing("pull_through", "Head pulling through the plate", "no source was found for the head pull-through strength of a plate this thin"))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# One case, every joint
+# ---------------------------------------------------------------------------
+
+static func _thrust_case(id: String) -> bool:
+	return id in [PushCases.HOVER, PushCases.FULL, PushCases.PULL, PushCases.ONE_SIDED]
+
+
+## Every joint's answer for ONE push case's `answer` (`PushCases.evaluate`). `ctx` is the build's context (`PushCases.context_of_build`).
+## Returns `[{joint, arm_name, kind, position_mm, thread_d_mm, state, times, worst, checks, missing, not_included, reason, case}]`; `state` is
+## "ok" (a check was worked out), "no_load" or "not_calculated". The worst check is the joint's answer.
+static func for_case(document: AirframeDocument, materials: FrameMaterials, found: Dictionary, answer: Dictionary, ctx: Dictionary, screw_class: String = DEFAULT_CLASS) -> Array:
+	var out: Array = []
+	var rec: Dictionary = answer["case"]
+	if not bool(rec.get("known", false)):
+		return out
+	var tips: Array = []
+	for row in answer["arms"]:
+		for tip in (row["arm"] as Dictionary).get("tips", []):
+			tips.append({"tip": tip, "row": row})
+	var direction := str(rec.get("direction", PushCases.UP))
+	var peak := float(ctx.get("peak_per_arm_n", 0.0))
+	for joint in found["joints"]:
+		var row := _row_at(tips, joint["tip"])
+		if row.is_empty():
+			continue
+		var force := float(row["force_n"])
+		var axial := force if direction != PushCases.SIDE else 0.0
+		var side := force if direction == PushCases.SIDE else 0.0
+		var torque := 0.0
+		if str(rec["id"]) == PushCases.TWIST:
+			torque = float(rec.get("torque_nm", 0.0))
+		elif _thrust_case(str(rec["id"])) and peak > 0.0:
+			torque = float(ctx.get("torque_nm", 0.0)) * minf(force / peak, 1.0)
+		var loads: Dictionary
+		if str(joint["kind"]) == KIND_MOTOR and str(rec["id"]) in IMPACT_CASES:
+			loads = bolt_loads(joint, motor_inertia_tension_n(ctx, answer), side, torque, float(rec.get("from_tip_mm", 0.0)))
+			loads["not_included"].append(MOTOR_STRIKE_NOT_INCLUDED)
+			loads["not_included"].append_array(_inertia_missing(ctx))
+		else:
+			loads = bolt_loads(joint, axial, side, torque, float(rec.get("from_tip_mm", 0.0)))
+		out.append(_joint_answer(document, materials, joint, loads, screw_class, str(rec["id"]), force))
+	return out
+
+
+## The cases where the ground hits the ARM and the arm pushes up on the motor (the landings and the arm hits). The motor screws do not carry that
+## push: they carry only what it takes to slow the motor and prop down.
+const IMPACT_CASES := [PushCases.LANDING, PushCases.ONE_ARM, PushCases.TWO_ARM]
+const MOTOR_STRIKE_NOT_INCLUDED := "the ground hitting the motor or the prop itself (a different case, not included)"
+const MOUNT_TOP := "top"
+const MOUNT_UNDER := "under"
+const MOUNT_COAXIAL := "coaxial"
+
+
+## The context with the motor's and prop's mass from the build (kg, together) and where the motor sits on the arm: "top" unless the frame has a
+## coaxial pair (an upper motor on top of the arm and a lower one hanging under it). A single motor mounted under the arm is set by the caller
+## (`motor_mount` = "under"); the build holds no height for the motor, so "top", the usual way, is an assumption.
+static func with_motor(ctx: Dictionary, build: Build) -> Dictionary:
+	var out := ctx.duplicate()
+	if build != null and not build.motor.is_empty() and not build.propeller.is_empty():
+		out["motor_prop_mass_kg"] = (float(build.motor.get("mass_g", 0.0)) + float(build.propeller.get("mass_g", 0.0))) / 1000.0
+	return out
+
+
+static func motor_mount_of(ctx: Dictionary) -> String:
+	if int(ctx.get("motors_per_arm", 1)) >= 2:
+		return MOUNT_COAXIAL
+	return str(ctx.get("motor_mount", MOUNT_TOP))
+
+
+## The pull on ONE motor's screws, together, in a landing or arm hit: the motor's and prop's mass times the aircraft's slowing, which is the
+## total push of the ground on the aircraft over the aircraft's mass (the same case's numbers). A motor on top of its arm is pressed onto it by this
+## (no tension, 0); a motor under the arm, and the lower motor of a coaxial pair, hangs from the screws.
+static func motor_inertia_tension_n(ctx: Dictionary, answer: Dictionary) -> float:
+	var m_motor := float(ctx.get("motor_prop_mass_kg", 0.0))
+	var mass := float(ctx.get("mass_kg", 0.0))
+	if m_motor <= 0.0 or mass <= 0.0:
+		return 0.0
+	var total := 0.0
+	for row in answer["arms"]:
+		# A row stands for `count` equal arms (a plate frame groups its arms), each pushed `force_n`.
+		total += float((row as Dictionary).get("force_n", 0.0)) * float(((row as Dictionary).get("arm", {}) as Dictionary).get("count", 1))
+	if motor_mount_of(ctx) == MOUNT_TOP:
+		return 0.0
+	return m_motor * total / mass
+
+
+static func _inertia_missing(ctx: Dictionary) -> Array:
+	if float(ctx.get("motor_prop_mass_kg", 0.0)) <= 0.0:
+		return ["the motor screws' pull in this hit (the motor and prop mass is not known here, so none is counted)"]
+	return []
+
+
+## The push row (an arm model's) whose motor end is the nearest to `tip`, within half the distance from the middle: the drawing the joints were
+## found on may be a different document of the same frame than the one the arm models were measured from, so arms are matched by place.
+static func _row_at(tips: Array, tip: Vector2) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for t in tips:
+		var d := (t["tip"] as Vector2).distance_to(tip)
+		if d < best_d:
+			best_d = d
+			best = t["row"]
+	return best if best_d <= maxf(tip.length() * 0.5, 1.0) else {}
+
+
+static func _joint_answer(document: AirframeDocument, materials: FrameMaterials, joint: Dictionary, loads: Dictionary, screw_class: String, case_id: String, force: float) -> Dictionary:
+	var all: Array = []
+	var bolts: Array = joint["bolts"]
+	for i in bolts.size():
+		var ld: Dictionary = loads["bolts"][i]
+		var shear: Vector2 = ld["shear"]
+		var cs := screw_checks(bolts[i], float(ld["axial_n"]), shear.length(), screw_class)
+		for c in cs:
+			c["bolt"] = i
+		all.append_array(cs)
+		for pi in bolts[i]["plates"]:
+			# The bolt pushes this plate with the force the plate pushes the bolt with: the same vector, the plate's own thickness and strength.
+			for c in plate_checks(document, materials, int(pi), bolts[i], shear):
+				c["bolt"] = i
+				all.append(c)
+	# One line per check id: the worst bolt's, the missing ones kept visible.
+	var worst := {}
+	var per_id := {}
+	var missing: Array = []
+	for c in all:
+		var key := str(c["id"])
+		if str(c["state"]) != "ok":
+			var mkey := "%s|%s|%s|missing" % [key, str(c["plate"]), str(c["reason"])]
+			if not per_id.has(mkey):
+				per_id[mkey] = c
+				missing.append(c)
+			continue
+		if not per_id.has(key) or float(c["times"]) < float((per_id[key] as Dictionary)["times"]):
+			per_id[key] = c
+		if worst.is_empty() or float(c["times"]) < float(worst["times"]):
+			worst = c
+	var checks: Array = []
+	for key in per_id:
+		if not str(key).ends_with("|missing"):
+			checks.append(per_id[key])
+	var state := "ok"
+	var reason := ""
+	if worst.is_empty():
+		state = "not_calculated"
+		reason = str((missing[0] as Dictionary)["reason"]) if not missing.is_empty() else "nothing could be worked out"
+	elif force <= 0.0 and is_inf(float(worst["times"])):
+		state = "no_load"
+	return {"joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"],
+		"thread_d_mm": float(joint["thread_d_mm"]), "bolts": bolts.size(), "state": state, "times": float(worst["times"]) if not worst.is_empty() else NAN,
+		"worst": worst, "checks": checks, "missing": missing, "not_included": loads["not_included"], "reason": reason, "case": case_id,
+		"screw_class": screw_class, "screw_class_assumed": true}
+
+
+## Every joint's answer over EVERY push case but your own (so also each landing and the one-arm hit): the weakest case per joint. `inputs` as
+## `PushCases.evaluate`. Returns `{found, joints: [...for_case rows plus case_label, by_case: {case: row}], note}`.
+static func over_cases(document: AirframeDocument, materials: FrameMaterials, ctx: Dictionary, arms: Array, inputs: Dictionary, screw_class: String = DEFAULT_CLASS) -> Dictionary:
+	var found := find(document)
+	var out := {"found": found, "joints": [], "note": str(found["note"]), "screw_class": screw_class}
+	var best := {}
+	for id in PushCases.IDS:
+		if str(id) == PushCases.OWN:
+			continue
+		var answer := PushCases.evaluate(str(id), ctx, arms, inputs)
+		for row in for_case(document, materials, found, answer, ctx, screw_class):
+			row["case_label"] = str(PushCases.LABELS.get(str(id), id))
+			var key := str(row["joint"])
+			if not best.has(key):
+				best[key] = row
+				best[key]["by_case"] = {}
+			var held: Dictionary = best[key]
+			(held["by_case"] as Dictionary)[str(id)] = row
+			if _worse(row, held):
+				var by: Dictionary = held["by_case"]
+				best[key] = row
+				row["by_case"] = by
+	for key in best:
+		out["joints"].append(best[key])
+	return out
+
+
+static func _worse(a: Dictionary, b: Dictionary) -> bool:
+	var ta := float(a["times"]) if str(a["state"]) != "not_calculated" else INF
+	var tb := float(b["times"]) if str(b["state"]) != "not_calculated" else INF
+	if str(b["state"]) == "not_calculated" and str(a["state"]) != "not_calculated":
+		return true
+	return ta < tb
+
+
+## What a map needs, one record per joint: position, kind, which check is worst, how many times over, and why it is grey. The colour itself is the
+## screen's: `state` "ok" with `times`, "no_load" (no push) or "not_calculated" (grey, with `reason`).
+static func map_data(result: Dictionary) -> Array:
+	var rows: Array = []
+	for j in result["joints"]:
+		var worst: Dictionary = j["worst"]
+		rows.append({"id": j["joint"], "kind": j["kind"], "arm_name": j["arm_name"], "position_mm": j["position_mm"], "state": j["state"],
+			"worst_check": str(worst.get("id", "")), "worst_label": str(worst.get("label", "")), "times": j["times"],
+			"reason": j["reason"], "case": j["case_label"], "tag": str(worst.get("tag", SourceTag.NOT_SOURCED))})
+	return rows
+
+
+## The edge rule: what the app flags and what the sources say. `{flag_ratio, metals, carbon, text}`.
+static func edge_rule() -> Dictionary:
+	return {"flag_ratio": HardwareMass.EDGE_DISTANCE_RATIO, "metals": [EDGE_METAL_LOW, EDGE_METAL_HIGH], "carbon": EDGE_CARBON, "text": EDGE_RULE_TEXT}
