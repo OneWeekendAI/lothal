@@ -201,7 +201,7 @@ static func _sourcing() -> Array:
 	var undrawn_fact := undrawn_panel.fact("free_length")
 	out.append(TestResult.new("arm clamp: the Arms tab's free-length row shows the rule's value and flags an unpublished plate",
 		str(drawn_fact["value"]) == "75" and not str(drawn_fact["note"]).contains("not published")
-			and str(undrawn_fact["tag"]) == SourceTag.ESTIMATE and str(undrawn_fact["note"]).contains("Centre plate size not published"),
+			and str(undrawn_fact["tag"]) == SourceTag.NOT_SOURCED and str(undrawn_fact["note"]).contains("Not sourced"),
 		"drawn %s / undrawn %s %s" % [drawn_fact, undrawn_fact["value"], undrawn_fact["note"]]))
 	drawn_panel.free()
 	undrawn_panel.free()
@@ -373,8 +373,8 @@ static func _no_cliff() -> Array:
 	drawn.free()
 	var assumed_label := FramePlanEditor.grip_label(ArmClamp.hold_of(FittedFrame.arm_document(race)))
 	var drawn_label := FramePlanEditor.grip_label(ArmClamp.hold_of(FittedFrame.arm_document(_frame())))
-	out.append(TestResult.new("arm clamp: the grip label on the Shape canvas says estimate and 'centre plate size not published' only when it is",
-		assumed_label.contains("estimate") and assumed_label.contains(ArmClamp.NOT_PUBLISHED) and not drawn_label.contains("estimate") and drawn_label.begins_with("held here"),
+	out.append(TestResult.new("arm clamp: the grip label on the Shape canvas says 'not sourced: the app uses N mm, its own guess' only when it is",
+		assumed_label.contains("not sourced: the app uses") and assumed_label.contains("its own guess") and not drawn_label.contains("not sourced") and drawn_label.begins_with("held here"),
 		"'%s' / '%s'" % [assumed_label, drawn_label]))
 	return out
 

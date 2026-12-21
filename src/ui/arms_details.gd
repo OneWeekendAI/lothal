@@ -141,7 +141,7 @@ const HEADLINE := [
 ]
 ## Said under every figure that rests on where the arm is held, when the centre plate that holds it is a generator's fraction of arm
 ## length and not a drawing (`ArmClamp.NOT_PUBLISHED`).
-const GRIP_NOTE := "Centre plate size not published: where the arm is held is a guess, so every figure resting on it is an estimate."
+const GRIP_NOTE := "Not sourced: the centre plate size not published, so where the arm is held is the app's own guess, and every figure resting on it is an estimate."
 ## Said under the free length only while a centre plate that does not touch the arm is holding it part-way (`ArmClamp`).
 const PARTIAL_HOLD_NOTE := "A centre plate that does not touch the arm holds it in proportion: fully at contact, not at all one arm thickness away. That is our assumption, not a measurement."
 ## The assumption a tube arm carries in place of a width: its size and stiffness stand in for a tube nobody named.
@@ -577,7 +577,10 @@ func _fact_parts(key: String) -> Dictionary:
 			var held := ArmClamp.hold_of(_document)
 			if not bool(held["ok"]):
 				return _unknown()
-			return _f(FittedFrame.round_mm(float(held["from_centre_mm"])), "mm", SourceTag.ESTIMATE if bool(held["assumed"]) and not user_drawn else geometry_tag(),
+			if bool(held["assumed"]) and not user_drawn:
+				return _f(FittedFrame.round_mm(float(held["from_centre_mm"])), "mm", SourceTag.NOT_SOURCED,
+					"Not sourced: the app uses %s mm, its own guess. Arm length is this plus the free length below." % FittedFrame.round_mm(float(held["from_centre_mm"])))
+			return _f(FittedFrame.round_mm(float(held["from_centre_mm"])), "mm", geometry_tag(),
 				"Arm length is this plus the free length below.")
 		"free_length":
 			# Found from the geometry (ArmClamp), the same way for a preset, a shipped drawing and a frame somebody drew. Where the
@@ -588,7 +591,7 @@ func _fact_parts(key: String) -> Dictionary:
 			if partial_hold_acting():
 				note += " " + PARTIAL_HOLD_NOTE
 			if assumed:
-				return _f(FittedFrame.round_mm(beam.length_m * 1000.0), "mm", SourceTag.ESTIMATE, "%s Centre plate size not published." % note)
+				return _f(FittedFrame.round_mm(beam.length_m * 1000.0), "mm", SourceTag.NOT_SOURCED, "%s Not sourced: the app uses its own guess for the centre plate." % note)
 			return _f(FittedFrame.round_mm(beam.length_m * 1000.0), "mm", _beam_tag("engineering-grade"), note)
 		"section":
 			# Width MEASURED off the outline at the root, where the bending moment is largest, and an estimate when that

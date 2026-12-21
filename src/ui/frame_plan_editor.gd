@@ -522,7 +522,7 @@ func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
 static func grip_label(hold: Dictionary) -> String:
 	var text := "held here · %d mm free" % roundi(float(hold["free_mm"]))
 	if bool(hold["assumed"]):
-		text += " · estimate: %s" % ArmClamp.NOT_PUBLISHED
+		text += " · not sourced: the app uses %d mm, its own guess" % roundi(float(hold["from_centre_mm"]))
 	return text
 
 

@@ -308,8 +308,8 @@ static func _pocket_says_stiffness(ds: DesignSpace) -> TestResult:
 	var it := ds.callouts.item("frame")
 	ds.hovered = ""
 	var text := " ".join(it.get("lines", []))
-	return TestResult.new("hovering a pocket expands the frame callout, which says stiffness is not modelled",
-		not it.is_empty() and it["expanded"] and text.contains("Stiffness is not modelled"), text)
+	return TestResult.new("hovering a pocket expands the frame callout, which points to the Arms tab for bending and breaking",
+		not it.is_empty() and it["expanded"] and text.contains("shown in the Arms tab"), text)
 
 
 static func _pin_px(ds: DesignSpace, address: String) -> Vector2:

@@ -529,6 +529,16 @@ func _draw_arms(rec: Dictionary) -> void:
 			if bool(res["large_move"]):
 				move_text = "outside what the formula can tell (it says %.0f mm)" % move_mm
 			facts.append(["Motor end moves", move_text, "" if bool(res["large_move"]) else "mm", move_tag, "", false])
+			var tw: Dictionary = res.get("twist", {})
+			if not tw.is_empty():
+				if not bool(tw.get("applies", false)):
+					facts.append(["Twisting along the arm", "none: a push on the centre line has no lever", "", "", "", true])
+				elif not bool(tw.get("known", false)) or float(tw["torque_nm"]) <= 0.0:
+					facts.append(["Twisting along the arm", str(tw.get("reason", "")).trim_prefix("not computed: "), "", "" if bool(tw.get("known", false)) else SourceTag.NOT_SOURCED, "", true])
+				else:
+					facts.append(["Twisting moment", _n(float(tw["torque_nm"])), "N·m", PushCases.weakest_tag([tag, SourceTag.ESTIMATE]), "", false])
+					facts.append(["Twisting shear stress", _n(float(tw["tau_mpa"])), "MPa", PushCases.weakest_tag([tag, SourceTag.ESTIMATE]), "", false])
+					facts.append(["Twisting limit", ("%s MPa, holds %s times" % [_n(float(tw["limit_mpa"])), PushCases.times_number(float(tw["times"]))]) if bool(tw["limit_known"]) else "limit not sourced: not predicted", "", "" if bool(tw["limit_known"]) else SourceTag.NOT_SOURCED, "", true])
 			# One arm shown: the headline above already answers it. Several: each arm's own answer, under its own name.
 			if rows.size() > 1:
 				facts.append(["This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", break_tag, "", true])
