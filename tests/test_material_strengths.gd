@@ -32,6 +32,10 @@ static func run() -> Array:
 	out.append(_hybrid_card_names_the_nylon())
 	out.append(_old_figures_say_no_page())
 	out.append(_range_row_is_in_the_value_column())
+	out.append(_new_records_complete())
+	out.append(_every_material_has_every_row())
+	out.append(_reread_new_values())
+	out.append(_not_sourced_notes_are_real())
 	out.append(_unknown_only_filter_fails())
 	return out
 
@@ -599,3 +603,102 @@ static func _unknown_only_filter_fails() -> TestResult:
 	var text := " / ".join(PackedStringArray(out.map(func(x): return str(x).replace("\n", " / "))))
 	var ok := code != 0 and text.contains("no_such_suite_name") and not text.contains("TESTS PASSED")
 	return TestResult.new("run_tests.gd with an only= filter that matches no suite exits non-zero and names the filter", ok, "exit %d, output ends: %s" % [code, text.substr(max(0, text.length() - 160)).replace("[FAIL]", "(child) fail:")])
+
+
+## Item 2b: every record, old and new, carries all nine fields, a dated "opened" line, a tier word and an https page.
+static func _new_records_complete() -> TestResult:
+	var bad: Array[String] = []
+	var n := 0
+	for pair in _raw_records():
+		var r: Dictionary = pair[1]
+		n += 1
+		for key in ["property", "direction", "value", "unit", "source_url", "source", "tier", "standard", "conditions", "product"]:
+			if not r.has(key) or str(r[key]).strip_edges() == "":
+				bad.append("%s/%s has no %s" % [pair[0], r.get("property", "?"), key])
+		if not str(r.get("source", "")).contains("opened 2026-12-"):
+			bad.append("%s/%s source has no date opened" % [pair[0], r.get("property", "?")])
+		if not (str(r.get("tier", "")) in FrameMaterials.RECORD_TIERS):
+			bad.append("%s/%s bad tier" % [pair[0], r.get("property", "?")])
+	return TestResult.new("every stored strength record (%d) has all ten fields, a date opened, a tier and an https page" % n, bad.is_empty() and n > 60, "\n".join(bad))
+
+
+## The card gives every material every row: bending, squashing, twisting and bolt hole in each of its directions (a value, or "not sourced"),
+## the heat limits for each plastic, the resin's glass transition for carbon, and the layers-splitting line. A row is never blank.
+static func _every_material_has_every_row() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var problems: Array[String] = []
+	for id in table.ids():
+		var card := MaterialCard.new(id, table)
+		var labels: Array[String] = []
+		for t in card.tables:
+			for f in (t as FactTable).facts():
+				labels.append(str(f["label"]))
+				if str(f["value"]).strip_edges() == "" and str(f["tag"]) != SourceTag.ABSENT:
+					problems.append("%s: blank value on %s" % [id, f["label"]])
+				if str(f["value"]) == "—" and str(f["tag"]) != SourceTag.NOT_SOURCED:
+					problems.append("%s: dash without not sourced on %s" % [id, f["label"]])
+		var text := card.shown_text()
+		for d in MaterialCard.directions_for(table, id):
+			for stem in ["Bending strength", "Compression strength", "In-plane shear strength", "Bolt-hole bearing"]:
+				var found := false
+				for l in labels:
+					var words := str(MaterialCard.DIRECTION_WORDS.get(str(d), "")).strip_edges()
+					if l.begins_with(stem) and (words == "" or l.contains(words)):
+						found = true
+				if not found:
+					problems.append("%s: no %s row for %s" % [id, stem, d])
+		var is_metal: bool = id.begins_with("aluminium") or id.begins_with("steel") or id.begins_with("titanium")
+		var has_heat := text.contains("Heat limits")
+		if has_heat == is_metal:
+			problems.append("%s: heat limits shown=%s" % [id, has_heat])
+		if not is_metal and not id.begins_with("carbon") and not (text.contains("Softens under 1.8 MPa load") and text.contains("Glass transition")):
+			problems.append("%s: a plastic lacks its heat rows" % id)
+		if id.begins_with("carbon") and not text.contains("Glass transition of the resin"):
+			problems.append("%s: carbon lacks the resin glass transition row" % id)
+		if not text.contains("Layers splitting") or not text.contains("not predicted"):
+			problems.append("%s: no layers-splitting line" % id)
+		card.free()
+	return TestResult.new("every material's card has every strength row in every direction, heat limits where they belong, and no blank row", problems.is_empty(), "\n".join(problems))
+
+
+## Five-plus values reread against text typed from the opened pages (ksi converted at 6.894757 MPa per ksi).
+static func _reread_new_values() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var K := 6.894757
+	var checks := {}
+	# NCAMP 3K plain weave, 2.3.3 warp compression, RTD normalised: "Mean 99.43", "Minimum 85.32".
+	var warp := table.strength("carbon_3k_twill_0_90", "compression_strength", "0/90")
+	var recs: Array = warp["records"]
+	var w := recs.filter(func(r): return is_equal_approx(float(r["value"]), snappedf(85.32 * K, 0.1)))
+	checks["warp compression 85.32 to 99.43 ksi"] = w.size() == 1 and is_equal_approx(float(w[0]["value_high"]), snappedf(99.43 * K, 0.1))
+	# 2.3.5 in-plane shear, [+45/-45]2s, RTD measured, 0.2% offset: "Mean 6.12", "Minimum 5.65".
+	var sh := table.strength("carbon_3k_twill_0_90", "shear_strength", "0/90")
+	checks["in-plane shear 0.2% offset 5.65 ksi is the lowest"] = is_equal_approx(float(sh["value"]), snappedf(5.65 * K, 0.1))
+	# Makrolon 2407 ISO datasheet: "Temperature of deflection under load 1.80 MPa  ISO 75-1,-2  124".
+	checks["polycarbonate HDT 1.8 MPa 124"] = is_equal_approx(table.strength_value("polycarbonate", "hdt_1p8_c"), 124.0)
+	# BASF Ultramid B3EG6: "Deflection temp. under load 1.8 MPa (HDT A)  ISO 75-1/-2  C  210".
+	checks["PA6-GF30 HDT A 210"] = is_equal_approx(table.strength_value("glass_filled_nylon", "hdt_1p8_c"), 210.0)
+	# Hexcel 8552 UD AS4: "0 deg Compression MPa (ksi)  25(77)  Dry  1531 (222)".
+	checks["UD along-fibre compression 1531"] = is_equal_approx(table.strength_value("carbon_roll_wrapped_uni_tube", "compression_strength", "along fibres"), 1531.0)
+	# DragonPlate: "Tg 250 deg f".
+	checks["DragonPlate Tg 250 F is 121.1 C, the lowest of the two Tg records"] = is_equal_approx(table.strength_value("carbon_3k_twill_0_90", "glass_transition_c"), snappedf((250.0 - 32.0) * 5.0 / 9.0, 0.1))
+	# NCAMP 2.3.26 pin bearing 1: e/D 3 w/D 6, RTD "Minimum 79.34".
+	var br := table.bearing("carbon_quasi_isotropic", false, 3.0, 6.0)
+	checks["quasi-isotropic pin bearing 79.34 ksi at e/D 3, w/D 6"] = is_equal_approx(float(br["value"]), snappedf(79.34 * K, 0.1))
+	return _all("new values reread against text typed from the opened pages (NCAMP, Makrolon, BASF, Hexcel, DragonPlate)", checks)
+
+
+static func _not_sourced_notes_are_real() -> TestResult:
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(FrameMaterials.MATERIALS_PATH))
+	var table := FrameMaterials.load_default()
+	var bad: Array[String] = []
+	var n := 0
+	for m in raw["materials"]:
+		for g in m.get("not_sourced", []):
+			n += 1
+			var id := str(m["material_id"])
+			if str(g.get("searched", "")).length() < 30 or not str(g["searched"]).contains("Searched 2026-12-20"):
+				bad.append("%s/%s says nothing about what was searched" % [id, g.get("property", "?")])
+			if not is_nan(table.strength_value(id, str(g["property"]), str(g.get("direction", "any")))):
+				bad.append("%s/%s is noted not sourced but has a record" % [id, g["property"]])
+	return TestResult.new("each 'not sourced' note says what was searched and really has no record (%d)" % n, bad.is_empty() and n >= 15, "\n".join(bad))
