@@ -647,6 +647,14 @@ static func _every_material_has_every_row() -> TestResult:
 						found = true
 				if not found:
 					problems.append("%s: no %s row for %s" % [id, stem, d])
+		if id == "carbon_3k_twill_0_90":
+			for stem in ["Bending strength (across the weave, 45°)", "Compression strength (across the weave, 45°)", "In-plane shear strength (across the weave, 45°)", "Bolt-hole bearing, 2% offset (along the weave)"]:
+				if not labels.has(stem):
+					problems.append("%s: no explicit row %s" % [id, stem])
+		if id.begins_with("carbon_") and id.ends_with("tube"):
+			for stem in ["Bending strength (across the fibres)", "Compression strength (across the fibres)", "Compression strength (along the fibres)"]:
+				if not labels.has(stem):
+					problems.append("%s: no explicit row %s" % [id, stem])
 		var is_metal: bool = id.begins_with("aluminium") or id.begins_with("steel") or id.begins_with("titanium")
 		var has_heat := text.contains("Heat limits")
 		if has_heat == is_metal:
