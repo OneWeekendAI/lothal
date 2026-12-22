@@ -61,6 +61,10 @@ static func run() -> Array:
 	parts["off centre"] = _off_centre()
 	parts["stock landing"] = _stock_landing()
 	parts["rows name the push"] = _rows_name_push()
+	parts["twist grey"] = _twist_grey()
+	parts["slot and pocket kt"] = _slot_pocket_kt()
+	parts["heights"] = _heights()
+	parts["rings over"] = _rings_over()
 	var out: Array = []
 	for k in parts:
 		out.append(TestResult.new("section '%s' ran and returned tests" % k, not (parts[k] as Array).is_empty(), str(k)))
@@ -242,7 +246,18 @@ static func _report() -> Array:
 	out.append(TestResult.new("report: the not-predicted body rows are gone, a real body row is there", not ids.has("np_body_bend") and not ids.has("np_plate_cracks") and ids.has("body_bend"), str(ids.filter(func(i): return str(i).begins_with("body")))))
 	var spots := rows.filter(func(r): return str(r["id"]).begins_with("body_spot_"))
 	var doc: AirframeDocument = FrameTestReport.inputs_of(s, cat)["shape_doc"]
-	out.append(TestResult.new("report: one row per weak spot of the 5in body plates", spots.size() == BodyPlates.features(doc).size() and spots.size() > 0, "%d vs %d" % [spots.size(), BodyPlates.features(doc).size()]))
+	# Mirrored spots with the same name, push and figure are ONE row saying "N alike"; the counts over the rows add up to every spot, and no
+	# two rows read the same (the reviewer's duplicate "3.2 mm hole, plate 5 (top) ... 0.64 times" twice).
+	var counted := 0
+	var seen := {}
+	var dup := false
+	for r in spots:
+		var m := RegEx.create_from_string(", (\\d+) alike \\(mirrored\\)$").search(str(r["title"]))
+		counted += int(m.get_string(1)) if m != null else 1
+		var k := str(r["title"]) + "|" + str(r["value"])
+		dup = dup or seen.has(k)
+		seen[k] = true
+	out.append(TestResult.new("report: every weak spot of the 5in body plates is counted once, mirrored ones folded into one row each", counted == BodyPlates.features(doc).size() and spots.size() < counted and not dup, "%d rows, %d counted vs %d spots, dup %s" % [spots.size(), counted, BodyPlates.features(doc).size(), dup]))
 	out.append(TestResult.new("report: a calculated spot under 1 times is Fail and says estimate", spots.all(func(x): return not bool(x["has_margin"]) or float(x["margin"]) >= 1.0 or (str(x["result"]) == FrameTestReport.FAIL and bool(x["estimate"]))), ""))
 	# A drawn sharp corner: the 5in's bottom plate gets a notch. Its rows say Look at this, never Pass, at any target.
 	var cdoc := AirframeDocument.from_dictionary(s.frame_document().to_dictionary())
@@ -260,7 +275,7 @@ static func _report() -> Array:
 	out.append(TestResult.new("report: the notched 5in is taken by the session", s.adopt_frame_document(cdoc.to_dictionary(), true, "notch"), ""))
 	var rows2 := FrameTestReport.rerate(FrameTestReport.collect(s, cat), 1.0)
 	var sharp := rows2.filter(func(x): return str(x["value"]) == BodyPlates.SHARP)
-	out.append(TestResult.new("report: a sharp corner row is Look at this, never Pass (target 1)", sharp.size() == 2 and sharp.all(func(x): return str(x["result"]) == FrameTestReport.LOOK and not bool(x["has_margin"])), str(sharp.map(func(x): return x["result"]))))
+	out.append(TestResult.new("report: a sharp corner row is Look at this, never Pass (target 1)", sharp.size() == 1 and str(sharp[0]["title"]).ends_with(", 2 alike (mirrored)") and sharp.all(func(x): return str(x["result"]) == FrameTestReport.LOOK and not bool(x["has_margin"])), str(sharp.map(func(x): return x["result"]))))
 	return out
 
 
@@ -370,14 +385,16 @@ static func _orientation() -> Array:
 	var ka := float(BodyPlates.spot_kt(fore, ff[0], BodyPlates.ACROSS)["kt"])
 	var kl := float(BodyPlates.spot_kt(fore, ff[0], BodyPlates.ALONG)["kt"])
 	out.append(TestResult.new("orientation: a fore-aft slot with the stress along it: Kt 1.444", _near(ka, 1.4444, 0.002), str(ka)))
-	out.append(TestResult.new("orientation: a fore-aft slot with the stress across it: Kt 10.0", _near(kl, 10.0, 0.002), str(kl)))
+	# Across it the slot's ROUND END (radius 2 mm, half its 4 mm width) is where the stress peaks: Inglis by tip radius, 1 + 2 sqrt(9 / 2) = 5.2426
+	# (the ellipse of its extents, 1 + 2 x 9 / 2 = 10, has a 0.44 mm tip: b^2 / a, far sharper than the drawn end).
+	out.append(TestResult.new("orientation: a fore-aft slot with the stress across it: Kt 5.243 (its 2 mm end radius)", _near(kl, 5.2426, 0.001), str(kl)))
 	var sp := BodyPlates.spot_check(fore, _mats(), ff[0], _four())
-	out.append(TestResult.new("orientation: a fore-aft slot's worst is the along cut at Kt 10 on 22.5 MPa gross", str(sp["dir"]) == "along" and _near(float(sp["kt"]), 10.0, 0.002) and _near(float(sp["nominal_mpa"]), 22.5, 0.002), "%s %s %s" % [sp["dir"], sp["kt"], sp["nominal_mpa"]]))
+	out.append(TestResult.new("orientation: a fore-aft slot's worst is the along cut at Kt 5.243 on 22.5 MPa gross", str(sp["dir"]) == "along" and _near(float(sp["kt"]), 5.2426, 0.001) and _near(float(sp["nominal_mpa"]), 22.5, 0.002), "%s %s %s" % [sp["dir"], sp["kt"], sp["nominal_mpa"]]))
 	var side := _doc([FrameTools.slot_pocket(Vector2(-7, 20), Vector2(7, 20), 4.0)])
 	var sf := BodyPlates.features(side)
 	var sa := float(BodyPlates.spot_kt(side, sf[0], BodyPlates.ACROSS)["kt"]) if not sf.is_empty() else NAN
 	var sp2 := BodyPlates.spot_check(side, _mats(), sf[0], _four()) if not sf.is_empty() else {"dir": ""}
-	out.append(TestResult.new("orientation: the same slot side to side: Kt 10 for the across cut, which is now its worst", _near(sa, 10.0, 0.002) and str(sp2["dir"]) == "across", "%s %s" % [sa, sp2["dir"]]))
+	out.append(TestResult.new("orientation: the same slot side to side: Kt 5.243 for the across cut, which is now its worst", _near(sa, 5.2426, 0.001) and str(sp2["dir"]) == "across", "%s %s" % [sa, sp2["dir"]]))
 	return out
 
 
@@ -537,4 +554,180 @@ static func _rows_name_push() -> Array:
 	out.append(TestResult.new("rows name the push: body row starts with the push and shows both bounds", starts.call(bv) and bv.contains("plates tied") and bv.contains("plates separate"), bv))
 	var spots: Array = rows.filter(func(r): return str(r["id"]).begins_with("body_spot_") and bool(r.get("has_margin", false)))
 	out.append(TestResult.new("rows name the push: every calculated weak-spot row starts with its push and says gross", not spots.is_empty() and spots.all(func(r): return starts.call(str(r["value"])) and str(r["value"]).contains("gross")), str(spots.map(func(r): return r["value"]).slice(0, 2))))
+	return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# Item 7c. TWIST IS GREY: plates tied by standoffs resist twist by bending in opposite directions, which is not modelled, so the separate-
+# strip figure is only a lower limit and is never a pass, a Fail or the first break. Hand-worked on the stock 5in drawing (motor ends at
+# (+-77.78, +-77.78) mm):
+#   two arms hit first, the pushed (front-left) arm end F = 408.77 N; the cut along the left arm roots has that one end outboard, 77.78 mm
+#     along the cut from its middle: T = 408.77 x 0.07778 = 31.79 N.m
+#   one arm hits first, F = 579.55 N at one end; the middle cut takes half of the end's moment (the aircraft's own turning inertia takes the
+#     other half): T = 0.5 x 579.55 x 0.07778 = 22.54 N.m
+# PLANTED ERRORS 7c (each made by hand, the suite run, restored; see the commit message):
+#   C1 twist decides the cut again                -> "twist grey: one arm ..."      C5 pocket a x 0.25         -> "pocket: Kt 8.445 ..."
+#   C2 slot back to the ellipse 1 + 2 a / b       -> "slot: ... 5.243"              C6 generated heights read  -> "heights: catalogue ..."
+#   C3 one-bound below 1 shown as a figure        -> "one bound: ..."               C7 body ring never over    -> "rings over: ..."
+#   C4 mirrored weak-spot rows repeated           -> "report: every weak spot ..."  C8 contact model inverted  -> "push cases: landing ..."
+# ---------------------------------------------------------------------------------------------------------------------------------------
+
+static func _stock() -> Dictionary:
+	PushCases.forget()
+	var s := DesignSession.default_for_class("five_inch")
+	var inp := FrameTestReport.inputs_of(s, PartsCatalog.load_default())
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
+	var ctx := PushCases.context_of_build(inp["build"])
+	return {"s": s, "inp": inp, "doc": inp["shape_doc"], "arms": arms, "ctx": ctx}
+
+
+static func _sec_named(res: Dictionary, prefix: String) -> Dictionary:
+	for sec in res["sections"]:
+		if str(sec["name"]).begins_with(prefix):
+			return sec
+	return {}
+
+
+static func _twist_grey() -> Array:
+	var out: Array = []
+	var st := _stock()
+	var mats: FrameMaterials = st["inp"]["materials"]
+	var two := PushCases.evaluate(PushCases.TWO_ARM, st["ctx"], st["arms"], PushCases.remembered())
+	var f2 := float(two["arms"][0]["force_n"])
+	var r2 := BodyPlates.for_answer(st["doc"], mats, two)
+	var left := _sec_named(r2, "Body along the left arm roots")
+	out.append(TestResult.new("twist grey: two arms, the left-root cut takes T = F x 77.78 mm = 31.79 N.m (F = %.1f N)" % f2, not left.is_empty()
+		and _near(float(left["t_nm"]), f2 * 0.07778, 0.001) and absf(float(left["t_nm"]) - 31.79) < 0.05, str(left.get("t_nm"))))
+	var tw2: Dictionary = left.get("twist", {})
+	out.append(TestResult.new("twist grey: two arms, its twist is NOT CALCULATED with the separate limit shown (about 0.32x, a lower bound)", str(tw2.get("state", "")) == BodyPlates.NOT_CALCULATED
+		and absf(float(tw2.get("sep_times", NAN)) - 0.32) < 0.02 and str(tw2.get("text", "")).begins_with("not calculated: tied twist not modelled; separate-plates limit 0.32 times"), str(tw2)))
+	out.append(TestResult.new("twist grey: two arms, the cut is decided by bending alone (ok, above 1x, not the 0.32x twist)", str(left.get("state", "")) == BodyPlates.OK
+		and str(left.get("decided_by", "")) == "bending" and float(left.get("times", 0.0)) > 1.0, "%s %s %s" % [left.get("state"), left.get("decided_by"), left.get("times")]))
+	var one := PushCases.evaluate(PushCases.ONE_ARM, st["ctx"], st["arms"], PushCases.remembered())
+	var f1 := float(one["arms"][0]["force_n"])
+	var r1 := BodyPlates.for_answer(st["doc"], mats, one)
+	var mid := _sec_named(r1, "Body across the middle")
+	out.append(TestResult.new("twist grey: one arm, the middle cut takes T = 0.5 x F x 77.78 mm = 22.54 N.m (F = %.1f N)" % f1, not mid.is_empty()
+		and _near(float(mid["t_nm"]), 0.5 * f1 * 0.07778, 0.001) and absf(float(mid["t_nm"]) - 22.54) < 0.05, str(mid.get("t_nm"))))
+	var tw1: Dictionary = mid.get("twist", {})
+	out.append(TestResult.new("twist grey: one arm, its twist is grey with the separate limit 0.12x; the cut is the tied bending figure (about 35x, the tie holds)",
+		str(tw1.get("state", "")) == BodyPlates.NOT_CALCULATED and absf(float(tw1.get("sep_times", NAN)) - 0.12) < 0.01 and str(mid.get("state", "")) == BodyPlates.OK
+		and str(mid.get("basis", "")) == BodyPlates.TIED and float(mid.get("times", 0.0)) > 30.0, "%s %s %s" % [tw1, mid.get("basis"), mid.get("times")]))
+	out.append(TestResult.new("twist grey: no section of any push is decided by twisting", (r1["sections"] + r2["sections"]).all(func(x): return str(x["decided_by"]) in ["", "bending"]), ""))
+	# First break, one arm: the body's twist is out, so the arm decides (0.37x on this drawing), not "Body across the middle".
+	var fb := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), one)
+	var arm_t := float(one["arms"][0]["result"]["times"])
+	out.append(TestResult.new("twist grey: one arm, the first break is the arm at its own figure (%.3fx), below every calculated body place" % arm_t,
+		str(fb.get("which", "")) == "arm" and _near(float(fb["times"]), arm_t, 1.0e-6) and absf(arm_t - 0.367) < 0.005 and float(fb["body_times"]) > arm_t, "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
+	var fb2 := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), two)
+	out.append(TestResult.new("twist grey: two arms, the first break is the arm (about 0.52x), not the body's 0.32x twist", str(fb2.get("which", "")) == "arm" and absf(float(fb2["times"]) - 0.52) < 0.01, "%s %s" % [fb2.get("which"), fb2.get("times")]))
+	# The Tests tab: one grey twist row with the lowest limit (one arm, 0.12x), never rated; the bending row is not a twist figure.
+	var rows := FrameTestReport.collect(st["s"], PartsCatalog.load_default())
+	var tw_rows := rows.filter(func(r): return str(r["id"]) == "body_twist")
+	var bend := rows.filter(func(r): return str(r["id"]) == "body_bend")
+	out.append(TestResult.new("twist grey: the Tests tab has one 'Body twisting' row, not predicted (grey), 'One arm hits first: Body across the middle: not calculated: tied twist not modelled; separate-plates limit 0.12 times'",
+		tw_rows.size() == 1 and str(tw_rows[0]["result"]) == FrameTestReport.NOT_PREDICTED and not bool(tw_rows[0].get("has_margin", false))
+		and str(tw_rows[0]["value"]) == "One arm hits first: Body across the middle (front half against back): not calculated: tied twist not modelled; separate-plates limit 0.12 times (a lower bound)",
+		str(tw_rows.map(func(r): return [r["result"], r["value"]]))))
+	out.append(TestResult.new("twist grey: the 'Body bending' row passes on bending (not Fail, figure above 1)", bend.size() == 1 and str(bend[0]["title"]) == "Body bending" and str(bend[0]["result"]) != FrameTestReport.FAIL
+		and float(bend[0]["margin"]) > 1.0, str(bend.map(func(r): return [r["result"], r["value"]]))))
+	# ONE BOUND: a two-plate stack whose tie is not calculated (no standoffs drawn) and whose separate figure is below 1 is grey, not a Fail.
+	var big := {"known": true, "reason": "", "upper": false, "centre": Vector2.ZERO, "points": [{"at": Vector2(-60, -60), "f": 400.0}, {"at": Vector2(60, -60), "f": 400.0}, {"at": Vector2(-60, 60), "f": 400.0}, {"at": Vector2(60, 60), "f": 400.0}]}
+	var ob := BodyPlates.section(_doc([], true), _mats(), [0, 1], big, Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	out.append(TestResult.new("one bound: tie not calculated and separate below 1x: not calculated, the separate limit named (%s)" % ob["reason"], str(ob["state"]) == BodyPlates.NOT_CALCULATED
+		and float(ob["sep_times"]) < 1.0 and str(ob["reason"]).begins_with("not calculated: only the separate-plates limit is known"), "%s %s" % [ob["state"], ob["sep_times"]]))
+	var ob_ok := BodyPlates.section(_doc([], true), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	out.append(TestResult.new("one bound: the same stack with a small push passes on its lower bound (ok, above 1x)", str(ob_ok["state"]) == BodyPlates.OK and float(ob_ok["times"]) >= 1.0, "%s %s" % [ob_ok["state"], ob_ok["times"]]))
+	return out
+
+
+# THE SLOT AND POCKET Kt, from the drawing.
+#   slot 4 x 18 mm on the stock 5in top plate, full throttle: its long axis lies across the stress, so its round end (radius 2 mm, half its width)
+#     is where the stress peaks: Kt = 1 + 2 sqrt(9 / 2) = 5.2426 (Inglis by tip radius; https://en.wikipedia.org/wiki/Stress_concentration).
+#     The margin is S / (Kt x sigma_nominal): 52.1x (the old ellipse Kt 10 gave 27.3x).
+#   pocket: the catalogue 5in's strap pocket, 22 x 3.5 mm with corners of the cutting bit's radius (1/16 in / 2 = 0.79375 mm), read from the
+#     drawn arcs: across its length Kt = 1 + 2 sqrt(11 / 0.79375) = 8.445; across its width 1 + 2 sqrt(1.75 / 0.79375) = 3.970.
+static func _slot_pocket_kt() -> Array:
+	var out: Array = []
+	var st := _stock()
+	var mats: FrameMaterials = st["inp"]["materials"]
+	var full := BodyPlates.for_answer(st["doc"], mats, PushCases.evaluate(PushCases.FULL, st["ctx"], st["arms"], PushCases.remembered()))
+	var slot := {}
+	for sp in full["spots"]:
+		if str(sp["name"]).begins_with("4 x 18 mm slot"):
+			slot = sp
+	var s600 := float(slot.get("strength_mpa", 0.0))
+	var want := s600 / (5.2426 * float(slot.get("nominal_mpa", NAN)))
+	out.append(TestResult.new("slot: the stock 5in's 4 x 18 slot at full throttle: Kt 5.243 by its 2 mm end radius, margin S / (5.243 x nominal) = %.1fx (about 52x, not 27x)" % want,
+		not slot.is_empty() and _near(float(slot["kt"]), 5.2426, 0.001) and _near(float(slot["times"]), want, 0.001) and absf(float(slot["times"]) - 52.1) < 0.5 and str(slot["formula"]).contains("rho = 2 mm"),
+		"%s %s %s" % [slot.get("kt"), slot.get("times"), slot.get("formula")]))
+	var cat := AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame)
+	var pocket := {}
+	for f in BodyPlates.features(cat):
+		if str(f["kind"]) == BodyPlates.KIND_POCKET and str(f["name"]).begins_with("22 x 3.5 mm"):
+			pocket = f
+	out.append(TestResult.new("pocket: the catalogue 5in's 22 x 3.5 mm strap pocket, its corner radius read from the drawn arcs (0.794 mm, the bit's radius)", not pocket.is_empty()
+		and _near(float(pocket["radius_mm"]), 0.79375, 0.01), str(pocket.get("radius_mm"))))
+	if not pocket.is_empty():
+		var ka := float(BodyPlates.spot_kt(cat, pocket, BodyPlates.ACROSS)["kt"])
+		var kl := float(BodyPlates.spot_kt(cat, pocket, BodyPlates.ALONG)["kt"])
+		out.append(TestResult.new("pocket: Kt 8.445 across its 22 mm length and 3.970 across its 3.5 mm width (1 + 2 sqrt(a / 0.79375))",
+			_near(maxf(ka, kl), 8.445, 0.003) and _near(minf(ka, kl), 3.970, 0.003), "%s %s" % [ka, kl]))
+	return out
+
+
+# ONE CONTACT MODEL AND ONE TIE CHECK for both documents, from the heights each has. The stock 5in's drawing has heights (bottom plate 2 mm
+# below the arms: plate first). The catalogue generator's document has none of its own (bottom plate level with the arms by its layout, the
+# standoff length scaled from the arm), so what touches first, and the tie, are NOT CALCULATED there; give it real heights and the same code
+# decides plate-first on it too.
+static func _heights() -> Array:
+	var out: Array = []
+	var st := _stock()
+	var mats: FrameMaterials = st["inp"]["materials"]
+	var b := DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default())
+	var cat := AirframeDocument.from_catalog_frame(b.frame)
+	out.append(TestResult.new("heights: the drawn stock 5in has its own heights, the catalogue document's are generated", not BodyPlates.heights_assumed(st["doc"]) and BodyPlates.heights_assumed(cat), ""))
+	var cat_arms := PushCases.plate_arms(cat, mats)
+	var land := PushCases.evaluate(PushCases.LANDING, st["ctx"], cat_arms, PushCases.remembered())
+	var res := BodyPlates.for_answer(cat, mats, land)
+	out.append(TestResult.new("heights: catalogue landing: the body is not calculated (what touches first is not known) and the push says so",
+		not bool(res["known"]) and str(res["reason"]) == BodyPlates.HEIGHTS_ASSUMED and str(land["case"]["touch_text"]).begins_with("Touches first: not known"), "%s | %s" % [res["reason"], land["case"]["touch_text"]]))
+	var full := BodyPlates.for_answer(cat, mats, PushCases.evaluate(PushCases.FULL, st["ctx"], cat_arms, PushCases.remembered()))
+	var mid := _sec_named(full, "Body across the middle")
+	out.append(TestResult.new("heights: catalogue full throttle: the standoff tie is not calculated, so the separate figure alone (a lower bound) is used",
+		str(mid.get("tie", {}).get("state", "")) == BodyPlates.TIE_NOT_CALCULATED and bool(mid.get("one_bound", false)), str(mid.get("tie", {}).get("text", ""))))
+	# The same document given real heights: bottom plate 2 mm under the arms, nothing generated. The one contact model now says plate first.
+	var real := AirframeDocument.from_dictionary(cat.to_dictionary())
+	for p in real.plates:
+		p.erase(AirframeDocument.PLATE_Z_ASSUMED)
+		if str(p["role"]) == AirframeDocument.ROLE_BOTTOM:
+			p["z_mm"] = -AirframeDocument.plate_thickness_mm(p)
+	var real_arms := PushCases.plate_arms(real, mats)
+	var land2 := PushCases.evaluate(PushCases.LANDING, st["ctx"], real_arms, PushCases.remembered())
+	var res2 := BodyPlates.for_answer(real, mats, land2)
+	out.append(TestResult.new("heights: the catalogue document with drawn heights (bottom plate a plate's thickness below the arms) lands plate first, body calculated",
+		str(land2["case"]["touch"]) == PushCases.TOUCH_PLATE and bool(res2["known"]) and str(res2["touch"]) == BodyPlates.TOUCH_PLATE and _near(float(land2["case"]["body_gap_mm"]), AirframeDocument.plate_thickness_mm(real.plates[BodyPlates.body_indices(real)[0]]), 1.0e-6),
+		"%s %s %s" % [land2["case"].get("touch"), res2["known"], res2["reason"]]))
+	return out
+
+
+# THE PLATE COLOUR is "over" exactly when its figure is below 1: one arm on the stock 5in puts the top plate's 3.2 mm hole at about 0.9x
+# (over), full throttle leaves every plate far above 1 (not over).
+static func _rings_over() -> Array:
+	var out: Array = []
+	var st := _stock()
+	var mats: FrameMaterials = st["inp"]["materials"]
+	var one := BodyPlates.for_answer(st["doc"], mats, PushCases.evaluate(PushCases.ONE_ARM, st["ctx"], st["arms"], PushCases.remembered()))
+	var full := BodyPlates.for_answer(st["doc"], mats, PushCases.evaluate(PushCases.FULL, st["ctx"], st["arms"], PushCases.remembered()))
+	var over_one := 0
+	var under_one := 0
+	for k in one["plates"]:
+		var e: Dictionary = one["plates"][k]
+		if str(e["state"]) == BodyPlates.OK and float(e["times"]) < 1.0:
+			under_one += 1
+			over_one += 1 if BodyRings.is_over(e) else 0
+	out.append(TestResult.new("rings over: one arm, every body plate under 1x is drawn over the limit (%d of %d)" % [over_one, under_one], under_one >= 1 and over_one == under_one, ""))
+	out.append(TestResult.new("rings over: full throttle, no body plate is drawn over", (full["plates"] as Dictionary).values().all(func(e): return not BodyRings.is_over(e)), ""))
+	var spot_over := (one["spots"] as Array).filter(func(sp): return str(sp["state"]) == BodyPlates.OK and float(sp["times"]) < 1.0)
+	out.append(TestResult.new("rings over: one arm, every weak spot under 1x has an over ring", not spot_over.is_empty() and spot_over.all(func(sp): return BodyRings.spot_is_over(sp)), str(spot_over.size())))
 	return out
