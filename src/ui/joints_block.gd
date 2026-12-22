@@ -115,7 +115,7 @@ func set_data(document: AirframeDocument, materials: FrameMaterials, ctx: Dictio
 	elif _rows.is_empty() and (_found["joints"] as Array).is_empty():
 		_lead.text = "Not calculated: no bolt holes were found on this frame's arms."
 	else:
-		_lead.text = "For \"%s\". Each row is the joint's weakest check. Click a row to see every check." % _case_label
+		_lead.text = "For \"%s\", the push chosen above. Each row is the joint's weakest check. The Tests tab shows the worst of all pushes, so its figure can be lower. Click a row to see every check." % _case_label
 	if not bool(_found["arm_bolts_drawn"]):
 		_head.text = "No arm bolts are drawn: nothing in this drawing holds each arm to the body, so the arm-to-body joint is not calculated. %s" % str(_found["note"]).trim_prefix("not calculated: no arm bolts drawn").strip_edges()
 		_head.visible = true

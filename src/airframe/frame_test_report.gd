@@ -332,7 +332,25 @@ static func margin_text(row: Dictionary) -> String:
 	var m := float(row["margin"])
 	if str(row.get("id", "")) == "hole_edge":
 		return "%s of needed" % PushCases.times_number(m)
-	return "no push" if is_inf(m) else "%s times" % PushCases.times_number(m)
+	return "no push" if is_inf(m) else "%s times" % margin_number(row)
+
+
+## The margin's number, with enough digits to explain the result: 1.96 against a target of 2 reads "1.96" (look at this), never "2.0".
+static func margin_number(row: Dictionary) -> String:
+	var m := float(row["margin"])
+	var text := PushCases.times_number(m)
+	if not row.has("target") or is_inf(m) or is_nan(m):
+		return text
+	var t := float(row["target"])
+	var shown := float(text)
+	var res := str(row["result"])
+	var hides := (res == LOOK or res == FAIL) and shown >= t and m < t
+	hides = hides or (res == PASS and shown < t and m >= t)
+	hides = hides or (res == FAIL and shown >= 1.0 and m < 1.0)
+	if not hides:
+		return text
+	# Cut, not rounded, so the figure never reaches the line it is below.
+	return "%.3f" % (floorf(m * 1000.0) / 1000.0) if res != PASS else "%.3f" % (ceilf(m * 1000.0) / 1000.0)
 
 
 static func counts(rows: Array) -> Dictionary:
@@ -466,6 +484,7 @@ static func rerate(rows: Array, target: float) -> Array:
 		if bool(row.get("rated", false)):
 			var res := result_of_margin(float(row["margin"]), target, bool(row["upper"]))
 			row["result"] = LOOK if bool(row["rough"]) and res == PASS else res
+			row["target"] = target
 		out.append(row)
 	return out
 
@@ -534,7 +553,7 @@ static func _strength_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 		var rid := "push_" + str(id)
 		var group := GROUP_STRENGTH
 		if lack != "" or not bool(ctx["known"]):
-			rows.append(_missing(rid, group, title, lack if lack != "" else "Needs a complete build (motors, props, battery): its weight and thrust.", FIX_ARMS))
+			rows.append(_missing(rid, group, title, lack if lack != "" else "Needs a complete build (motors, props, battery): its weight and thrust.", fix_for_push(str(id))))
 			continue
 		var answer := PushCases.evaluate(str(id), ctx, arms, state)
 		if str(id) == str(state["case"]):
@@ -586,8 +605,10 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 			continue
 		var w: Dictionary = best["worst"]
 		var upper := str(best["case"]) in [PushCases.LANDING, PushCases.ONE_ARM, PushCases.TWO_ARM]
-		var why := "%s, the weakest of %d check%s under \"%s\": %s. The screw class is assumed (%s)." % [str(w["label"]), (best["checks"] as Array).size(),
-			"" if (best["checks"] as Array).size() == 1 else "s", str(best["case_label"]).to_lower(), str(w["source"]), str(best["screw_class"])]
+		var why := "Worst of all pushes: %s. %s, the weakest of %d check%s: %s. The Arms tab shows only the push chosen there, so its figure can be higher. The screw class is assumed (%s)." % [str(best["case_label"]).to_lower(),
+			str(w["label"]), (best["checks"] as Array).size(), "" if (best["checks"] as Array).size() == 1 else "s", str(w["source"]), str(best["screw_class"])]
+		if int((res["found"] as Dictionary).get("read_from_screw_list", 0)) > 0:
+			why += " Some holes are not a standard clearance size, so their screw is read from the drawing's screw list or the nearest size under the hole."
 		if not (best["missing"] as Array).is_empty():
 			var names: Array = []
 			for m in best["missing"]:
@@ -599,9 +620,16 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 	return rows
 
 
+## The Arms tab with ONE push chosen: a push row's "Go to" opens the page showing that row's own push, not whichever was chosen last.
+static func fix_for_push(push_id: String) -> Dictionary:
+	var fix := FIX_ARMS.duplicate()
+	fix["push"] = push_id
+	return fix
+
+
 static func _push_row(rid: String, group: String, title: String, answer: Dictionary, inp: Dictionary, target: float, state: Dictionary) -> Dictionary:
 	var rec: Dictionary = answer["case"]
-	var fix := FIX_ARMS
+	var fix := fix_for_push(str(rec.get("id", rid.trim_prefix("push_"))))
 	if not bool(rec.get("known", false)):
 		return _missing(rid, group, title, _sentence(str(rec.get("reason", "not computed"))), fix)
 	if inp["arms_doc"] == null or (answer["arms"] as Array).is_empty() or (answer["arms"][0]["arm"] as Dictionary).is_empty():
@@ -861,6 +889,8 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 			if str(made["result"]) != PASS and float(((inp["prop_check"] as Dictionary).get("best", {}) as Dictionary).get("u_mm", 0.0)) > 0.0:
 				made["source"] = SourceTag.ESTIMATE
 				made["estimate"] = true
+		if str(c["id"]) == "arm_count" and problems.is_empty() and arm_count_of(inp) == 0:
+			made = _missing("arm_count", str(c["group"]), str(c["title"]), "No arms are drawn on this frame (it is one moulded piece), so there is no arm count to check.", c["fix"])
 		rows.append(made)
 	return rows
 

@@ -54,6 +54,7 @@ static func run() -> Array:
 	out.append_array(_review_tab(catalog))
 	out.append_array(_prop_height(catalog))
 	out.append_array(_opening_time(catalog))
+	out.append_array(_round_u(catalog))
 	return out
 
 
@@ -856,4 +857,111 @@ static func _opening_time(catalog: PartsCatalog) -> Array:
 	var rows := FrameTestReport.collect(xs, catalog, 2.0)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	out.append(TestResult.new("the X8 tube frame's Tests list works out in under 250 ms (%.0f ms; it was 450)" % ms, ms < 250.0 and rows.size() > 20, "%.0f ms" % ms))
+	return out
+
+
+# ---- round U (screen test of items 2, 5, 6): every case is its own test, and each was seen to fail against the fault it guards ----
+
+static func _class_rows(class_id: String, target := 2.0) -> Array:
+	var s := DesignSession.default_for_class(class_id)
+	return FrameTestReport.collect(s, PartsCatalog.load_default(), target)
+
+
+## Item 1: the motor screws row of every class's own frame. A frame whose motor holes are drawn is worked out (7" and 3.5" used to say "no check could
+## be worked out": their drawn holes are scaled off a clearance size); a frame with nothing drawn (moulded, tube) says so in its reason.
+static func _round_u(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var allowed := {"tiny_whoop": "no plates drawn", "heavy_lift_x4": "tube-armed", "heavy_lift_x8": "tube-armed", "custom_heavy_lift_x6": "no plates drawn"}
+	for cid in DroneClass.ids():
+		var s := DesignSession.default_for_class(cid)
+		if s == null:
+			continue
+		var row := _row(FrameTestReport.collect(s, catalog, 2.0), "joint_motor_screws")
+		var computed: bool = row.get("result", "") != FrameTestReport.NOT_PREDICTED
+		var why_ok: bool = allowed.has(cid) and str(row.get("reason", "")).contains(str(allowed[cid]))
+		out.append(TestResult.new("%s (%s): motor screws are worked out, or the row names why the frame draws none" % [cid, s.selection.get("frame", "")],
+			(computed and not allowed.has(cid)) or (not computed and why_ok), "%s | %s" % [row.get("result", "?"), row.get("reason", "")]))
+	var seven := _row(_class_rows("seven_lr"), "joint_motor_screws")
+	out.append(TestResult.new("7\" Long Range: the motor screws row has a figure in times over, not 'not predicted'",
+		seven.get("result", "") != FrameTestReport.NOT_PREDICTED and float(seven.get("margin", 0.0)) > 1.0 and str(seven["value"]).contains("times over"), str(seven.get("value", ""))))
+	var small := _row(_class_rows("sub250_35"), "joint_motor_screws")
+	out.append(TestResult.new("3.5\" frame: the motor screws row has a figure too", small.get("result", "") != FrameTestReport.NOT_PREDICTED and float(small.get("margin", 0.0)) > 1.0, str(small.get("value", ""))))
+	out.append(TestResult.new("the row says plainly when a hole was read from the drawing's screw list rather than a standard clearance",
+		str(seven["why"]).contains("not a standard clearance size"), str(seven["why"]).substr(0, 300)))
+	# a lightening hole is never taken for a bolt hole: the same drawing's big holes stay out of the joints
+	var s7 := DesignSession.default_for_class("seven_lr")
+	var found := JointStrength.find(FrameTestReport.inputs_of(s7, catalog)["shape_doc"])
+	var bolts := 0
+	for j in found["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_MOTOR:
+			bolts += (j["bolts"] as Array).size()
+	out.append(TestResult.new("7\": exactly the 4 motor screws of each of the 4 arms are found (16), no lightening hole among them", bolts == 16, str(bolts)))
+
+	# item 2: the two figures for the same screws say which push each is for
+	var motor := _row(_class_rows("five_inch"), "joint_motor_screws")
+	out.append(TestResult.new("the Tests motor screws row says it is the worst of all pushes, and that the Arms tab shows the chosen one",
+		str(motor["why"]).begins_with("Worst of all pushes:") and str(motor["why"]).contains("Arms tab shows only the push chosen"), str(motor["why"]).substr(0, 200)))
+	var jb := JointsBlock.new()
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	var ctx := JointStrength.with_motor(PushCases.context_of_build(ds.session.build(catalog)), ds.session.build(catalog))
+	var answer := PushCases.evaluate(PushCases.FULL, ctx, FrameTestReport.push_arms(FrameTestReport.inputs_of(ds.session, catalog), {}), PushCases.remembered())
+	jb.set_data(ds.session.frame_document(), ArmStrength.shared_materials(), ctx, answer, "", false)
+	out.append(TestResult.new("the Arms joint rows say they are for the push chosen above, and that Tests shows the worst of all pushes",
+		jb.rendered_text().contains("the push chosen above") and jb.rendered_text().contains("worst of all pushes"), jb.rendered_text().substr(0, 220)))
+	jb.free()
+
+	# item 3: a push row's Go to opens the Arms tab with that row's own push chosen
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "tests")
+	var tab := ds.part_sheet.tab("tests") as FrameTestsTab
+	var all_ok := true
+	var seen: Array = []
+	for id in PushCases.IDS:
+		if id == PushCases.OWN:
+			continue
+		var rid := "push_" + str(id)
+		var row := _row(tab.rows, rid)
+		PushCases.remember("case", PushCases.FULL if str(id) != PushCases.FULL else PushCases.HOVER)
+		ds.part_sheet.show_tab("tests")
+		var went := tab.go_to_fix(rid)
+		var arms := ds.part_sheet.tab("arms") as FrameFiguresTab
+		var shown := ((arms.panels["arms"] as ArmsDetails).push_view()).case_id() if arms != null else "?"
+		var ok := went and str(row.get("fix", {}).get("push", "")) == str(id) and shown == str(id) and str(PushCases.remembered()["case"]) == str(id) and ds.part_sheet.current_tab == "arms"
+		if not ok:
+			all_ok = false
+			seen.append("%s -> %s" % [id, shown])
+	out.append(TestResult.new("every push row's Go to opens the Arms tab with that row's own push chosen (%d pushes)" % (PushCases.IDS.size() - 1), all_ok, str(seen)))
+	PushCases.remember("case", PushCases.FULL)
+	ds.free()
+
+	# item 5: nothing drawn is not predicted; the margin shows enough digits to explain its result
+	var whoop := _row(_class_rows("tiny_whoop"), "arm_count")
+	out.append(TestResult.new("a frame with no arms drawn does not pass 'an even count': the arm count is not predicted", whoop.get("result", "") == FrameTestReport.NOT_PREDICTED and str(whoop.get("reason", "")).contains("No arms"), str(whoop.get("value", ""))))
+	out.append(TestResult.new("a four-arm frame still passes its even count", _row(_class_rows("five_inch"), "arm_count").get("result", "") == FrameTestReport.PASS, ""))
+	var x8 := _row(_class_rows("heavy_lift_x8"), "push_landing")
+	var x8_text := FrameTestReport.margin_text(x8)
+	out.append(TestResult.new("X8 flat landing (1.96 against a target of 2) says look and shows 1.96, never '2.0 times'",
+		x8["result"] == FrameTestReport.LOOK and not x8_text.begins_with("2.0") and float(x8_text.split(" ")[0]) < 2.0, "%s %s" % [x8["result"], x8_text]))
+	for c in [[1.96, 2.0, FrameTestReport.LOOK, "1.960"], [2.0004, 2.0, FrameTestReport.PASS, "2.0"], [1.04, 1.0, FrameTestReport.PASS, "1.04"], [0.9996, 2.0, FrameTestReport.FAIL, "0.999"], [3.0, 2.0, FrameTestReport.PASS, "3.0"]]:
+		var row := {"margin": c[0], "target": c[1], "has_margin": true, "result": FrameTestReport.result_of_margin(c[0], c[1]), "id": "x"}
+		var shown := FrameTestReport.margin_number(row)
+		out.append(TestResult.new("margin %s against target %s is %s and reads %s" % [c[0], c[1], c[2], c[3]], row["result"] == c[2] and shown == c[3], "%s %s" % [row["result"], shown]))
+	var at_target: Dictionary = FrameTestReport.rerate([{"id": "x", "margin": 2.0, "rated": true, "upper": false, "rough": false, "result": "", "has_margin": true}], 2.0)[0]
+	out.append(TestResult.new("a margin exactly at the target is a pass (at or above is pass)", at_target["result"] == FrameTestReport.PASS, str(at_target["result"])))
+
+	# item 6: the summary counts, each in its own place
+	var mk := func(res: String, n: int) -> Array:
+		var a: Array = []
+		for i in n:
+			a.append({"result": res})
+		return a
+	var rows: Array = []
+	rows.append_array(mk.call(FrameTestReport.PASS, 2))
+	rows.append_array(mk.call(FrameTestReport.LOOK, 3))
+	rows.append_array(mk.call(FrameTestReport.FAIL, 5))
+	rows.append_array(mk.call(FrameTestReport.NOT_PREDICTED, 7))
+	out.append(TestResult.new("the summary puts each count in its own place (2 pass, 3 look, 5 fail, 7 not predicted)",
+		FrameTestReport.summary_text(rows) == "2 pass, 3 to look at, 5 fail, 7 not predicted", FrameTestReport.summary_text(rows)))
+	var counts := FrameTestReport.counts(rows)
+	out.append(TestResult.new("the counts are 2, 3, 5 and 7 with the four results all different (a swap cannot hide)", counts[FrameTestReport.PASS] == 2 and counts[FrameTestReport.LOOK] == 3 and counts[FrameTestReport.FAIL] == 5 and counts[FrameTestReport.NOT_PREDICTED] == 7, str(counts)))
 	return out

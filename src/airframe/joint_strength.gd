@@ -137,6 +137,7 @@ static func find(document: AirframeDocument) -> Dictionary:
 	if document == null:
 		return out
 	var arm_count := 0
+	var stated := _stated_threads(document)
 	for index in document.plates.size():
 		var plate: Dictionary = document.plates[index]
 		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
@@ -151,6 +152,10 @@ static func find(document: AirframeDocument) -> Dictionary:
 		for hole in AirframeDocument.plate_holes(plate):
 			var thread := FrameHardware.bolt_hole_thread_mm(hole)
 			if thread <= 0.0:
+				thread = _thread_from_drawing(hole, stated)
+				if thread > 0.0:
+					out["read_from_screw_list"] = int(out.get("read_from_screw_list", 0)) + 1
+			if thread <= 0.0:
 				out["left_out"] = int(out["left_out"]) + 1
 				continue
 			var centre := PolygonProps.centroid(hole)
@@ -162,7 +167,10 @@ static func find(document: AirframeDocument) -> Dictionary:
 					continue
 				for oh in AirframeDocument.plate_holes(other):
 					# Only a hole drilled for the same screw can be its partner: a big lightening hole whose middle happens to be near is not one.
-					if absf(FrameHardware.bolt_hole_thread_mm(oh) - thread) > 1.0e-6:
+					var oth := FrameHardware.bolt_hole_thread_mm(oh)
+					if oth <= 0.0:
+						oth = _thread_from_drawing(oh, stated)
+					if absf(oth - thread) > 1.0e-6:
 						continue
 					var od := _hole_d(oh)
 					if PolygonProps.centroid(oh).distance_to(centre) <= maxf(maxf(d, od) - thread, AirframeDocument.BOLT_CLEARANCE_MM):
@@ -195,6 +203,43 @@ static func find(document: AirframeDocument) -> Dictionary:
 	elif int(out["unpaired_near_root"]) > 0:
 		out["note"] = NO_ARM_BOLTS + " (%d bolt-size holes near the arm roots have no matching hole in a centre plate, so no bolt goes through both)" % int(out["unpaired_near_root"])
 	return out
+
+
+## The screw sizes the drawing itself lists (its hardware), smallest first.
+static func _stated_threads(document: AirframeDocument) -> Array:
+	var out: Array = []
+	for screw in FrameHardware.items_of_kind(document, "screw"):
+		var t := float((screw as Dictionary).get("thread_d_mm", 0.0))
+		if t > 0.0 and not out.has(t):
+			out.append(t)
+	out.sort()
+	return out
+
+
+## How much wider than the screw a drawing's own hole may be and still be read as that screw's (a drawing scaled up leaves 0.6 mm over an M3 at 7").
+const STATED_SLACK_MM := 1.0
+
+
+## A round hole that is no standard clearance (a drawing scaled from another size leaves a 3.8 mm hole for an M3, a 2.1 mm one for an M2) is still read
+## as the screw the DRAWING says it carries when it is wider than that screw and no more than `STATED_SLACK_MM` over it. 0 when it is not round, too
+## tight or too loose, so a big lightening hole is never taken for a bolt hole.
+static func _thread_from_drawing(hole: PackedVector2Array, stated: Array) -> float:
+	var shape := StrapSlots.measure(hole)
+	var length := float(shape["length_mm"])
+	if length <= 0.0 or float(shape["width_mm"]) / length < FrameHardware.ROUND_HOLE_MIN_RATIO:
+		return 0.0
+	var d := _hole_d(hole)
+	var best := 0.0
+	for t in stated:
+		if d > float(t) + 0.05 and d <= float(t) + STATED_SLACK_MM:
+			best = float(t)
+	if best > 0.0:
+		return best
+	# The drawing's screw list names no screw this hole could take (a 2.1 mm hole beside a list of M3): the standard screw it is just wider than.
+	for t in FrameHardware.BOLT_THREADS_MM:
+		if d > float(t) + 0.05 and d <= float(t) + FrameHardware.BOLT_HOLE_LOOSE_MM:
+			best = float(t)
+	return best
 
 
 static func _joint(id: String, kind: String, plate_index: int, name: String, bolts: Array, root: Vector2, tip: Vector2, axis: Vector2, pivot := Vector2(NAN, NAN), held_mm := 0.0) -> Dictionary:

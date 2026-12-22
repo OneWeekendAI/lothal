@@ -84,7 +84,7 @@ func _init() -> void:
 		{"key": "cg", "label": "CG offset"},
 		{"key": "roll", "label": "Roll inertia"},
 		{"key": "yaw", "label": "Yaw inertia"},
-		{"key": "warnings", "label": "Checks"},
+		{"key": "warnings", "label": "Drawing checks"},
 	]:
 		_summary.add_child(_stat(str(spec["key"]), str(spec["label"])))
 
@@ -191,6 +191,8 @@ func show_document(document: AirframeDocument) -> void:
 	_set_stat("warnings", "all clear" if warnings.is_empty()
 		else "%d to look at" % warnings.size())
 	(_values["warnings"] as Label).text = "all clear" if warnings.is_empty() else "▲ %d to look at" % warnings.size()
+	(_values["warnings"] as Label).tooltip_text = "Counts only the warnings about the drawn shape. The Tests tab counts every check on the whole aircraft, so its list is longer."
+	(_values["warnings"] as Label).mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var estimate := CutCost.estimate(document)
 	_set_stat("cost", ("Cutting ~%s" % CutCost.labelled_text(estimate)) if bool(estimate["ok"])

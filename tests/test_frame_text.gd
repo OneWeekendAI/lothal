@@ -15,6 +15,7 @@ static func run() -> Array:
 	out.append_array(_plain_sentences())
 	out.append_array(_scan_every_frame())
 	out.append_array(_every_other_category())
+	out.append_array(_drawer_checks_count())
 	return out
 
 
@@ -280,4 +281,25 @@ static func _every_other_category() -> Array:
 		failing.is_empty() and total >= 160, "\n".join(failing.slice(0, 40))))
 	out.append(TestResult.new("every number in a part's source_display also stands in that record's own provenance or fields", invented.is_empty(), "\n".join(invented.slice(0, 40))))
 	out.append(TestResult.new("every part keeps its original provenance text", lost_source.is_empty(), ", ".join(lost_source)))
+	return out
+
+
+## Screen test item 4: the Shape tab said "3 to look at" while the Tests tab said 5 fails. The two lists count different things, and each now says so: the
+## Shape tab's number is captioned "Drawing checks" and says on hover that Tests counts the whole aircraft.
+static func _drawer_checks_count() -> Array:
+	var out: Array = []
+	var parts := PartsCatalog.load_default()
+	var ds := _session_on("frame_5in_freestyle", parts)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var numbers := shape.workbench.numbers
+	var caption := ""
+	for key in numbers._captions:
+		if str(key) == "warnings":
+			caption = (numbers._captions[key] as Label).text
+	var value: Label = numbers._values["warnings"]
+	out.append(TestResult.new("the Shape tab's count is captioned as the DRAWING's checks, not all checks", caption == "Drawing checks", caption))
+	out.append(TestResult.new("and says on hover that the Tests tab counts every check on the whole aircraft", value.tooltip_text.contains("Tests tab counts every check"), value.tooltip_text))
+	ds.free()
 	return out

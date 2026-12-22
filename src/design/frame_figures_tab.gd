@@ -88,6 +88,13 @@ func _add_arm_bolts() -> Dictionary:
 	return res
 
 
+## The Tests tab's "Go to" for a push row: the Arms page showing that push.
+func choose_push(id: String) -> void:
+	var arms := panels.get("arms") as ArmsDetails
+	if arms != null:
+		arms.push_view().select_case(id)
+
+
 ## The Tests tab's "Go to" for a joint row: the Arms page scrolled to "Bolts and holes", after the page has been laid out.
 func reveal_joints() -> void:
 	var arms := panels.get("arms") as ArmsDetails

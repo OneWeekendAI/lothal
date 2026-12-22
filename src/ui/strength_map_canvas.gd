@@ -631,8 +631,9 @@ func _paint(item: Dictionary) -> void:
 				draw_arc(q, rr + 3.0, 0.0, TAU, 32, Color.WHITE, 2.0 if bool(item["picked"]) else 1.0)
 			var jl: String = item["label"]
 			var jw := font.get_string_size(jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_rect(Rect2(q + Vector2(rr + 3.0, -9.0), Vector2(jw + 4.0, 12.0)), Color(PIN_FILL, 0.8))
-			draw_string(font, q + Vector2(rr + 5.0, 0.0), jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+			var box := joint_label_rect(q, rr, jw + 4.0, to_px(Vector2.ZERO).x, size.x)
+			draw_rect(box, Color(PIN_FILL, 0.8))
+			draw_string(font, box.position + Vector2(2.0, 9.0), jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"pin":
 			var p: Vector2 = item["at"]
 			var on: bool = item["on"]
@@ -642,6 +643,15 @@ func _paint(item: Dictionary) -> void:
 			var fs := 12 if label.length() < 2 else 10
 			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(font, p + Vector2(-w * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## Where a joint's label sits: on the side of its ring that faces AWAY from the frame's centre line (`centre_x`), so a ring at the arm's root never
+## puts its words under the centre plate, and kept inside the canvas (`width`) so the end of a long label is never cut off at the edge.
+static func joint_label_rect(ring_at: Vector2, ring_r: float, label_w: float, centre_x: float, width: float) -> Rect2:
+	var left := ring_at.x < centre_x
+	var x := ring_at.x - ring_r - 3.0 - label_w if left else ring_at.x + ring_r + 3.0
+	x = clampf(x, 0.0, maxf(width - label_w, 0.0))
+	return Rect2(Vector2(x, ring_at.y - 9.0), Vector2(label_w, 12.0))
 
 
 func _inst_of(arm: int) -> Dictionary:

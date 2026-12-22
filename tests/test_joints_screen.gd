@@ -167,6 +167,7 @@ static func over_limit_words() -> TestResult:
 static func run() -> Array:
 	var out: Array = []
 	out.append(over_limit_words())
+	out.append_array(_map_labels())
 	var before := stage(false)
 	var bv: PushCasesView = before["view"]
 	var brows := bv.joints_block.rows()
@@ -467,3 +468,19 @@ static func cut_lines_have_tooltips(block: JointsBlock) -> bool:
 			if (l as Label).tooltip_text == "" or not (l as Label).tooltip_text.begins_with(t.trim_suffix("...").substr(0, 40)):
 				return false
 	return found
+
+
+## Screen test (item 11): a joint's label on the map sits on the side of its ring that faces away from the centre line, so a ring at an arm's root
+## never writes its words under the centre plate, and is kept inside the canvas.
+static func _map_labels() -> Array:
+	var out: Array = []
+	var centre := 260.0
+	var w := 36.0
+	var left := StrengthMapCanvas.joint_label_rect(Vector2(220.0, 120.0), 10.0, w, centre, 520.0)
+	var right := StrengthMapCanvas.joint_label_rect(Vector2(300.0, 120.0), 10.0, w, centre, 520.0)
+	out.append(_r("a joint left of the centre line has its label to the left of its ring (clear of the centre plate)", left.end.x <= 220.0 - 10.0 and left.position.x >= 0.0, str(left)))
+	out.append(_r("a joint right of the centre line has its label to the right of its ring", right.position.x >= 300.0 + 10.0 and right.end.x <= 520.0, str(right)))
+	var edge := StrengthMapCanvas.joint_label_rect(Vector2(500.0, 40.0), 10.0, w, centre, 520.0)
+	var edge_left := StrengthMapCanvas.joint_label_rect(Vector2(8.0, 40.0), 10.0, w, centre, 520.0)
+	out.append(_r("a label near either canvas edge is pulled inside it, not cut off", edge.end.x <= 520.0 and edge_left.position.x >= 0.0, "%s %s" % [edge, edge_left]))
+	return out
