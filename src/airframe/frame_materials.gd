@@ -186,7 +186,7 @@ const STRENGTH_PROPERTIES := [
 	{"property": "bending_strength", "label": "Bending strength"},
 	{"property": "compression_strength", "label": "Compression strength"},
 	{"property": "shear_strength", "label": "In-plane shear strength"},
-	{"property": "shear_strength_5pct_strain", "label": "In-plane shear at 5 % strain (a test cut-off, not a failure)"},
+	{"property": "shear_strength_5pct_strain", "label": "In-plane shear at 5 % strain (test cut-off)"},
 	{"property": "interlaminar_shear_strength", "label": "Layer-to-layer shear strength"},
 	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
 	{"property": "bearing_strength_ultimate", "label": "Bolt-hole bearing, ultimate"},
