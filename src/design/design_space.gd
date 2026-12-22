@@ -1073,10 +1073,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif command and key == KEY_Y:
 		redo()
 	elif command and key == KEY_S:
-		if ke.shift_pressed or design_name == "":
-			open_save_as()
-		else:
-			save_design()
+		save_shortcut(ke.shift_pressed)
 	elif command and key == KEY_O:
 		open_open_dialog()
 	elif key == KEY_F and not command and not ke.shift_pressed and not ke.alt_pressed:
@@ -1850,6 +1847,29 @@ func save_design(p_name: String = "") -> Dictionary:
 	file_bar.show_status("Saved")
 	file_bar.close_dialog()
 	return r
+
+
+## Cmd+S (Cmd+Shift+S with `as_new`). A drone the shell already keeps in a file is saved IN PLACE: it was opening Save as for a
+## project that was saved and reopened (such a design has a project but no design-file name), so Cmd+S asked for a name it already
+## had. Save as opens only for Cmd+Shift+S, or when there is nothing to save in place. A design with a design-file name writes that
+## file too. Returns which it did: "saved", "save as".
+func save_shortcut(as_new := false) -> String:
+	if as_new:
+		open_save_as()
+		return "save as"
+	var in_place := save_in_place.is_valid() and bool(save_in_place.call())
+	if design_name != "":
+		save_design()
+		return "saved"
+	if in_place:
+		file_bar.show_status("Saved")
+		return "saved"
+	open_save_as()
+	return "save as"
+
+
+## Set by the shell: writes the open drone to its own file now; false when it has none (`save_shortcut`).
+var save_in_place: Callable
 
 
 func open_save_as() -> void:

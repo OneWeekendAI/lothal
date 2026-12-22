@@ -710,6 +710,7 @@ func show_design_space() -> DesignSpace:
 	design_space.current_project = func() -> String: return container.path if container != null else ""
 	design_space.project_open_requested.connect(_open_project_from_design)
 	design_space.keep_before_open = _keep_before_open
+	design_space.save_in_place = save_project_now
 	design_space.project_name_given.connect(_on_design_named)
 	design_space.project_deleted.connect(func(gone: String) -> void:
 		settings.forget_project(gone)
@@ -1005,6 +1006,16 @@ func _on_autosave_tick() -> void:
 	_sync_project()
 	_sync_design_space()
 	_save_container()
+
+
+## Cmd+S on a drone that has a file: written now, in place (`DesignSpace.save_shortcut`). False with no file to write to.
+func save_project_now() -> bool:
+	if container == null or container.path == "":
+		return false
+	_sync_project()
+	_sync_design_space()
+	_save_container(true)
+	return true
 
 
 ## What the Design Space holds goes into the project: the session is a COPY (`DesignSession.from_project`),

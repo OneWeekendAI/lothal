@@ -352,10 +352,13 @@ func _handle_key(event: InputEventKey) -> void:
 				delete_selected_bolt()
 				_consume()
 		KEY_F:
-			fit_to_document()
+			if not (event.ctrl_pressed or event.meta_pressed):
+				fit_to_document()
 		KEY_S:
-			symmetric_arms = not symmetric_arms
-			queue_redraw()
+			# Cmd+S is Save (the Design Space's): it must not also flip symmetry on its way past the canvas.
+			if not (event.ctrl_pressed or event.meta_pressed):
+				symmetric_arms = not symmetric_arms
+				queue_redraw()
 
 
 ## Marks a shortcut handled so the Design Space's own Ctrl-Z (the whole design's history) does not
