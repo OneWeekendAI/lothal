@@ -112,6 +112,9 @@ var _opening := false
 ## "Add arm bolts" on Arms). Each returns whether it did anything. Unset where the room stands alone.
 var outside_undo := Callable()
 var outside_redo := Callable()
+## Called with "undo" / "redo" when the design owns the history and neither it nor the canvas had a step: the owner says "Nothing to ..."
+## on its own lines (the sheet header, the file bar) as well as this one.
+var outside_nothing := Callable()
 ## Whether the design has a step to take back / forward (what greys the toolbar buttons out); unset where the room stands alone.
 var outside_can_undo := Callable()
 ## True while the design's history IS this room's (the Shape tab on the frame that flies): Undo and Redo then step the design, which the
@@ -469,6 +472,7 @@ func undo_edit() -> bool:
 		editor.undo()
 		say("Undid: %s" % editor.history.last_step_name)
 		return true
+	_say_nothing("undo")
 	return false
 
 
@@ -480,6 +484,7 @@ func redo_edit() -> bool:
 		editor.redo()
 		say("Redid: %s" % editor.history.last_step_name)
 		return true
+	_say_nothing("redo")
 	return false
 
 
@@ -1215,6 +1220,14 @@ func _refresh_zoom_label() -> void:
 
 ## Lines of status text the toolbar always has room for (the longest message, Add arm bolts, runs to about four at the narrowest window).
 const STATUS_LINES := 4
+
+
+## An Undo or Redo with no step: "Nothing to undo" / "Nothing to redo", through the design when it owns the history.
+func _say_nothing(which: String) -> void:
+	if _design_owns() and outside_nothing.is_valid():
+		outside_nothing.call(which)
+	else:
+		say("Nothing to %s" % which)
 
 
 ## The room's status line, from outside (the Design Space names the step an Undo took there).

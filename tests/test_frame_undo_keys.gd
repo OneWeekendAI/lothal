@@ -12,6 +12,9 @@ extends RefCounted
 ##   - FrameShapeTab._on_settled: flush at once (no wait for the open run): the 700 ms cases (1280 and 1024) split into two steps (200 ms lands before the 0.25 s settle).
 ##   - DesignSpace.say_step: write nothing: the "Undid:" cases fail.
 ##   - DesignSession._push_undo: drop the step name: the "nudge bolt (Shape)" cases fail.
+##   - DesignSpace.undo / redo: say nothing when no step is left: the "Nothing to undo/redo" key cases fail.
+##   - FrameWorkbench._say_nothing: always say on the canvas line only: the toolbar "Nothing to undo" case fails (header, file bar).
+##   - DesignFileBar.show_status: keep the fixed 150 px box: the file bar fit cases fail for "Undid: add arm bolts (Shape)".
 
 const PAUSE_MS := FramePlanEditor.NUDGE_RUN_GAP_MS
 
@@ -24,6 +27,8 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(await _two_taps(tree, Vector2i(1280, 800), PAUSE_MS + 100))
 	out.append_array(await _held_key(tree))
 	out.append_array(await _undo_from_arms_tab(tree))
+	out.append_array(await _nothing_left(tree))
+	out.append_array(await _file_bar_status_fits(tree))
 	return out
 
 
@@ -163,5 +168,95 @@ static func _undo_from_arms_tab(tree: SceneTree) -> Array:
 	out.append(_r("Cmd+Shift+Z on the Arms tab puts it back and says 'Redid: nudge bolt (Shape)'", _saved(ds) == nudged and status == "Redid: nudge bolt (Shape)", status))
 	ds.part_sheet.show_tab("shape")
 	await tree.process_frame
+	_done(ds)
+	return out
+
+
+static func _cmd_z(tree: SceneTree, shift: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_Z
+	e.physical_keycode = KEY_Z
+	e.pressed = true
+	e.meta_pressed = true
+	e.shift_pressed = shift
+	tree.root.push_input(e)
+	var u := e.duplicate() as InputEventKey
+	u.pressed = false
+	tree.root.push_input(u)
+	await tree.process_frame
+
+
+## The three lines a step is named on: the sheet header, the Shape canvas, the file bar.
+static func _lines(ds: DesignSpace) -> Array:
+	return [ds.part_sheet.header.status_label.text, _wb(ds).status_text(), ds.file_bar.status_label.text]
+
+
+static func _all_say(ds: DesignSpace, text: String) -> bool:
+	for l in _lines(ds):
+		if l != text:
+			return false
+	return true
+
+
+## Cmd+Z with nothing left to take back must SAY so: the old "Undid: ..." staying up read as if it had undone that step again. Same for
+## redo, through the keys on the Shape tab, the keys on the Arms tab, and the toolbar's own Undo (the canvas's `undo_edit`).
+static func _nothing_left(tree: SceneTree) -> Array:
+	var out: Array = []
+	var ds: DesignSpace = await _stage(tree, Vector2i(1280, 800))
+	var wb := _wb(ds)
+	var steps := 0
+	while (ds.session.can_undo() or wb.editor.history.can_undo()) and steps < 40:
+		await _cmd_z(tree, false)
+		steps += 1
+	var before: Array = _lines(ds)
+	await _cmd_z(tree, false)
+	out.append(_r("Cmd+Z on the Shape tab with nothing left says 'Nothing to undo' on all three lines (after %d steps)" % steps,
+		steps > 0 and str(before[0]).begins_with("Undid") and _all_say(ds, "Nothing to undo"), "before %s, after %s" % [before, _lines(ds)]))
+	wb.redo_edit()
+	await tree.process_frame
+	var redid: Array = _lines(ds)
+	wb.undo_edit()
+	await tree.process_frame
+	var undid: Array = _lines(ds)
+	wb.undo_edit()
+	await tree.process_frame
+	out.append(_r("the toolbar's Undo with nothing left says 'Nothing to undo' on all three lines",
+		str(redid[0]).begins_with("Redid") and str(undid[0]).begins_with("Undid") and _all_say(ds, "Nothing to undo"), "%s | %s | %s" % [redid, undid, _lines(ds)]))
+	ds.part_sheet.show_tab("arms")
+	var focus := tree.root.gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	await tree.process_frame
+	steps = 0
+	while ds.session.can_redo() and steps < 40:
+		await _cmd_z(tree, true)
+		steps += 1
+	before = _lines(ds)
+	await _cmd_z(tree, true)
+	var header: String = ds.part_sheet.header.status_label.text
+	out.append(_r("Cmd+Shift+Z on the Arms tab with nothing left says 'Nothing to redo' (header and file bar)",
+		steps > 0 and str(before[0]).begins_with("Redid") and header == "Nothing to redo" and ds.file_bar.status_label.text == "Nothing to redo", "before %s, after %s" % [before, _lines(ds)]))
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	_done(ds)
+	return out
+
+
+## The file bar's copy of the status was cut by 3 px ("Undid: add arm bolts (Shape)" needs 153 px in a 150 px box). Its box, laid out in the
+## tree, and its minimum size must both hold the whole message, for the longest step names the sheet says.
+static func _file_bar_status_fits(tree: SceneTree) -> Array:
+	var out: Array = []
+	var ds: DesignSpace = await _stage(tree, Vector2i(1280, 800))
+	var bar := ds.file_bar
+	for text in ["Undid: add arm bolts (Shape)", "Redid: add arm bolts (Shape)", "Undid: nudge bolt (Shape)", "Nothing to undo", "Undid: drag corner (Shape)"]:
+		bar.show_status(text)
+		await tree.process_frame
+		await tree.process_frame
+		var need := bar.status_text_width(text)
+		var box := bar.status_label.size.x
+		var least := bar.status_label.get_combined_minimum_size().x
+		var inside := bar.status_label.get_global_rect().end.x <= float(tree.root.size.x)
+		out.append(_r("file bar: '%s' (%.0f px) fits its status box (box %.0f, minimum %.0f, on screen %s)" % [text, need, box, least, inside],
+			need > 0.0 and box >= need and least >= need and inside))
 	_done(ds)
 	return out

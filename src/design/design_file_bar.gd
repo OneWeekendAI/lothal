@@ -33,6 +33,8 @@ const ROW_LEFT := 268.0
 const ROW_TOP := 20.0
 const DIALOG_W := 360.0
 const MENU_W := 130.0
+## The status box's least width (it grows to its message, `show_status`).
+const STATUS_MIN_W := 150.0
 const DIALOG_TOP := 60.0
 ## How many recent designs the open dialog lists.
 const MAX_RECENT := 8
@@ -113,7 +115,7 @@ func _init() -> void:
 	identity_button.pressed.connect(func(): identity_pressed.emit())
 	_row.add_child(identity_button)
 	status_label = _label("", INK_FAINT, LothalTheme.FONT_SIZE_SMALL)
-	status_label.custom_minimum_size = Vector2(150, 0)
+	status_label.custom_minimum_size = Vector2(STATUS_MIN_W, 0)
 	status_label.clip_text = true
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_row.add_child(status_label)
@@ -277,8 +279,17 @@ func show_identity(chip_text: String) -> void:
 	identity_button.visible = chip_text != ""
 
 
+## The status box is at least STATUS_MIN_W and grows to the whole message: a fixed 150 px cut "Undid: add arm bolts (Shape)" (153 px) by 3 px.
 func show_status(text: String) -> void:
 	status_label.text = text
+	status_label.custom_minimum_size.x = maxf(STATUS_MIN_W, ceilf(status_text_width(text)) + 2.0)
+
+
+## The width `text` needs in the status label's own font and size.
+func status_text_width(text: String) -> float:
+	var font := status_label.get_theme_font("font")
+	var fs := status_label.get_theme_font_size("font_size")
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
 ## The one-line reason of a refused save or load, in the warning amber, inside the open dialog.

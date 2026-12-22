@@ -70,6 +70,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.outside_owns = func() -> bool: return seam_live
 	workbench.outside_undo = _undo_design
 	workbench.outside_redo = _redo_design
+	workbench.outside_nothing = func(which: String) -> void: ds.say_nothing(which)
 	workbench.outside_can_undo = func() -> bool: return seam_live and ds.session.can_undo()
 	workbench.outside_can_redo = func() -> bool: return seam_live and ds.session.can_redo()
 	ds.session.changed.connect(workbench.refresh_history_buttons)

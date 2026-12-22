@@ -293,7 +293,10 @@ func undo() -> bool:
 	var shape := _front_shape_tab()
 	if shape != null and bool(shape.undo_edit()):
 		return true
-	return undo_design()
+	if undo_design():
+		return true
+	say_nothing("undo")
+	return false
 
 
 ## The design's own step back. The Shape tab's Undo reaches it here (`undo` would hand it straight back).
@@ -310,7 +313,10 @@ func redo() -> bool:
 	var shape := _front_shape_tab()
 	if shape != null and bool(shape.redo_edit()):
 		return true
-	return redo_design()
+	if redo_design():
+		return true
+	say_nothing("redo")
+	return false
 
 
 func redo_design() -> bool:
@@ -327,6 +333,16 @@ func redo_design() -> bool:
 ## on the sheet's status line (whichever tab is in front), on the Shape canvas's own line, and on the file bar.
 func say_step(verb: String) -> void:
 	var text := "%s: %s" % [verb, session.last_step_name if session.last_step_name != "" else "edit"]
+	_say_everywhere(text)
+
+
+## An Undo or Redo with no step left says so ("Nothing to undo"), on the same three lines, so the last "Undid: ..." does not stay up and read
+## as if it had been taken again. `which` is "undo" or "redo".
+func say_nothing(which: String) -> void:
+	_say_everywhere("Nothing to %s" % which)
+
+
+func _say_everywhere(text: String) -> void:
 	last_step_said = text
 	if part_sheet != null:
 		part_sheet.set_status(text)
