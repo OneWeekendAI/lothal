@@ -204,6 +204,9 @@ func first_to_break() -> Dictionary:
 	return {"id": str(_first["joint"]), "text": str(_first["text"])}
 
 
+const NO_LOAD_WORDS := "carries no load in this push"
+
+
 func _times_only(times: float) -> String:
 	return "%s times over" % PushCases.times_number(times) if times >= 1.0 else "%s times too hard" % PushCases.ratio_text(1.0 / times)
 
@@ -269,8 +272,11 @@ static func summary_of(r: Dictionary, upper: bool) -> String:
 		"not_calculated":
 			return "not calculated: %s" % str(r["reason"])
 		"no_load":
-			return "no push on it in this case"
+			return NO_LOAD_WORDS
 	var w: Dictionary = r["worst"]
+	if JointRings.times_text(r, upper) == "no push on it":
+		# A check with nothing pushing on it has no "weakest": the row says so and names no check.
+		return NO_LOAD_WORDS
 	return "weakest: %s (%s), %s" % [str(w["label"]).to_lower(), MEANING.get(str(w["id"]), ""), JointRings.times_text(r, upper)]
 
 

@@ -444,7 +444,7 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 	var ot := tension_of(arm_row((one["view"] as PushCasesView).joints_block.rows()))
 	out.append(_r("one-arm hit: the arm bolt's tension is about 3785 N, twice the flat landing's (the push is twice the share)", absf(ot - 3785.4) <= 12.0 and absf(ot / lt - 2.0) <= 0.01, "%s %s" % [ot, lt]))
 	var land_text := (lan["view"] as PushCasesView).joints_block.rendered_text()
-	out.append(_r("flat landing: a motor screw with nothing pulling on it says 'no push on it', not '0.00 times too hard'", land_text.contains("motor front left, 4 x M3: weakest: screw snapping in shear (the screw snaps sideways), no push on it") and not land_text.contains("0.00 times too hard"), land_text.substr(0, 300)))
+	out.append(_r("flat landing: a motor screw with nothing pulling on it says 'carries no load in this push' and names no weakest check, not '0.00 times too hard'", land_text.contains("motor front left, 4 x M3: carries no load in this push") and not land_text.contains("no push on it") and not land_text.contains("0.00 times too hard"), land_text.substr(0, 300)))
 	# The Tests tab's row can take the same answer without a screen.
 	var yv: PushCasesView = (stage(true)["view"] as PushCasesView)
 	var ta := FirstBreak.for_answer(yv.joints_block.found().get("doc", null) if false else after["doc"], AirframePanel.materials(), JointStrength.with_motor(yv._ctx, (after["inp"] as Dictionary)["build"]), yv._answer)
