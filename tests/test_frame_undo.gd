@@ -45,6 +45,7 @@ static func run() -> Array:
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	out.append_array(_test_arm_bolts_from_arms_tab_undo_from_shape_toolbar())
 	out.append_array(_test_a_bolt_is_pickable_movable_deletable())
+	out.append(_test_the_hold_mark_is_a_bar_at_every_zoom())
 	return out
 
 
@@ -561,3 +562,19 @@ static func _test_a_bolt_is_pickable_movable_deletable() -> Array:
 	out.append(TestResult.new("a bolt cannot be dragged out of its plates (refused, nothing changes)", not bool(far["ok"]) and _doc(wb) == start_doc, str(far)))
 	ds.free()
 	return out
+
+
+## Screen test item 8: the hold mark was a tiny cross at the plate edge. It is a bar across the arm: at least 28 px long and 4 px thick at
+## any zoom, reaching past the arm's width on both sides, and the drawing code really calls it (a canvas drawn at a far zoom-out and a close
+## zoom-in keeps `grip_bar` as the one source of its size).
+static func _test_the_hold_mark_is_a_bar_at_every_zoom() -> TestResult:
+	var problems: Array[String] = []
+	for half_width_px in [0.5, 3.0, 12.0, 40.0, 150.0]:
+		var bar := FramePlanEditor.grip_bar(half_width_px)
+		if float(bar["half_px"]) * 2.0 < 28.0 or float(bar["line_px"]) < 4.0 or float(bar["half_px"]) < half_width_px + 7.0:
+			problems.append("%s px: %s" % [half_width_px, bar])
+	var src := FileAccess.get_file_as_string("res://src/ui/frame_plan_editor.gd")
+	var body := src.substr(src.find("func _draw_grip_mark"), 1400)
+	if not body.contains("grip_bar(") or body.contains("draw_circle(at, 2.5"):
+		problems.append("the drawing does not use grip_bar, or still draws the old dot")
+	return TestResult.new("the hold mark is a bar across the arm, at least 28 px long, 4 px thick and wider than the arm at every zoom", problems.is_empty(), "\n".join(problems))

@@ -669,9 +669,20 @@ func _draw_bolts() -> void:
 		draw_string(font, at, "%d x M%s" % [(j["bolts"] as Array).size(), FrameHardware._trim(float(j["thread_d_mm"]))], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, colour)
 
 
-## Where the centre plate holds this arm (`ArmClamp`): a small tick across the centreline, always there and quiet, and its label
-## only while the arm is hovered or selected. The arm bends from this point, so it is the length the Arms tab's bending
+## Where the centre plate holds this arm (`ArmClamp`): a short bar across the arm at the hold, always there, with a dark edge so it reads on a
+## plate, on carbon and on the grid. It spans the arm's own width and a little past it at every zoom (never under `GRIP_BAR_MIN_HALF_PX` each
+## side), and its label shows while the arm is hovered or selected. The arm bends from this point, so it is the length the Arms tab's bending
 ## figures use, and a plate edge dragged past it moves it.
+const GRIP_BAR_MIN_HALF_PX := 14.0
+const GRIP_BAR_PAST_PX := 7.0
+const GRIP_BAR_LINE_PX := 4.0
+
+
+## How far each side of the arm's centreline the hold bar reaches, and how thick it is, in pixels, for an arm `arm_half_width_px` wide each side.
+static func grip_bar(arm_half_width_px: float) -> Dictionary:
+	return {"half_px": maxf(arm_half_width_px + GRIP_BAR_PAST_PX, GRIP_BAR_MIN_HALF_PX), "line_px": GRIP_BAR_LINE_PX}
+
+
 func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
 	var hold := ArmClamp.hold(document, plate)
 	if not bool(hold["ok"]):
@@ -679,14 +690,21 @@ func _draw_grip_mark(plate: Dictionary, show_label: bool) -> void:
 	var at := transform.to_pixels(hold["clamp"])
 	var along: Vector2 = (transform.to_pixels(hold["tip"]) - transform.to_pixels(hold["root"])).normalized()
 	var across := Vector2(-along.y, along.x)
-	var colour := Color(LothalTheme.TEXT_MAIN, 0.85 if show_label else 0.5)
-	draw_line(at - across * 6.0, at + across * 6.0, colour, 2.0)
-	draw_circle(at, 2.5, colour)
+	var across_mm := Vector2(-(hold["tip"] - hold["root"]).normalized().y, (hold["tip"] - hold["root"]).normalized().x)
+	var half_mm := 0.0
+	for d in [across_mm, -across_mm]:
+		var r := JointStrength.ray_to_edge(plate, hold["clamp"], d)
+		half_mm = maxf(half_mm, r if is_finite(r) else 0.0)
+	var bar := grip_bar(half_mm * transform.scale_px_per_mm)
+	var half := float(bar["half_px"])
+	var colour := Color(LothalTheme.ACCENT, 1.0 if show_label else 0.9)
+	draw_line(at - across * half, at + across * half, Color(LothalTheme.SURFACE_BASE, 0.95), float(bar["line_px"]) + 3.0)
+	draw_line(at - across * half, at + across * half, colour, float(bar["line_px"]))
 	if show_label:
 		var text := grip_label(hold)
 		var font := LothalTheme.draw_font()
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LothalTheme.FONT_SIZE_SMALL).x
-		var anchor := at + across * 10.0
+		var anchor := at + across * (half + 4.0)
 		anchor.x = clampf(anchor.x, 6.0, maxf(6.0, size.x - width - 6.0))
 		# On a quiet backing so it reads over the plate and the dashed line behind it.
 		draw_rect(Rect2(anchor + Vector2(-4.0, -float(LothalTheme.FONT_SIZE_SMALL) - 1.0), Vector2(width + 8.0, float(LothalTheme.FONT_SIZE_SMALL) + 6.0)),
