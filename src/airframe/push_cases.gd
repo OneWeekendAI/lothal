@@ -173,7 +173,7 @@ static func inputs_of(id: String) -> Array:
 		OWN:
 			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01},
 				{"key": "own_from_tip_mm", "label": "Push point, in from the motor end", "unit": "mm", "min": 0.0, "max": 2000.0, "step": 1.0},
-				{"key": "own_height_mm", "label": "Height above the arm (sideways push)", "unit": "mm", "min": 0.0, "max": MAX_HEIGHT_MM, "step": 0.5}]
+				{"key": "own_height_mm", "label": "Height above the arm (used by a sideways push: it sets the twisting)", "unit": "mm", "min": 0.0, "max": MAX_HEIGHT_MM, "step": 0.5}]
 	return []
 
 
@@ -430,6 +430,8 @@ static func own_push(arms: Array, force_n: float, direction: String, all_arms: b
 	for a in arms:
 		if str((a as Dictionary).get("kind", "")) != "":
 			shortest = minf(shortest, _free_length_mm(a))
+	if direction != SIDE and height_mm > 0.0:
+		(rec["warnings"] as Array).append("The height above the arm, %.1f mm, is not used: only a sideways push twists the arm. An up or down push acts on the arm's own line, which has no lever. Pick Sideways to use the height." % height_mm)
 	if from_tip_mm < 0.0:
 		(rec["warnings"] as Array).append("The push point, %.0f mm, is below zero: that is not on the arm. 0 (the motor end itself) is used." % from_tip_mm)
 	if is_finite(shortest) and from_tip_mm > shortest:

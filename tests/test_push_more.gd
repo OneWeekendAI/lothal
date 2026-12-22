@@ -783,4 +783,14 @@ static func _fix_r() -> Array:
 	var qtw: Dictionary = qans["arms"][0]["result"]["twist"]
 	out.append(_r("no twist limit at all (quasi-isotropic): 'twisting not checked against a limit' and nothing borrowed", qnote.contains("Twisting not checked against a limit") and not bool(qtw["limit_known"]) and not bool(qtw["limit_borrowed"]), qnote))
 	out.append(_r("a borrowed twist limit says so on the result, never silently", bool(hi["twist"]["limit_borrowed"]) and str(hi["twist"]["limit_label"]).begins_with("estimate, from another material ("), str(hi["twist"].get("limit_label", ""))))
+	# Item 7: a typed height with a direction that does not use it is said, with what it does; sideways uses it and does not warn.
+	var h_up := PushCases.own_push([TestPushCases._arm()], 10.0, PushCases.UP, false, 0.0, 20.0)
+	var h_side := PushCases.own_push([TestPushCases._arm()], 10.0, PushCases.SIDE, false, 0.0, 20.0)
+	var h_none := PushCases.own_push([TestPushCases._arm()], 10.0, PushCases.UP, false, 0.0, 0.0)
+	out.append(_r("height typed with Up says it is not used and why; Sideways does not; no height says nothing", (h_up["warnings"] as Array).size() == 1 and str(h_up["warnings"][0]).contains("not used") and str(h_up["warnings"][0]).contains("20.0 mm") and (h_side["warnings"] as Array).is_empty() and (h_none["warnings"] as Array).is_empty(), str(h_up["warnings"])))
+	var lbl := ""
+	for inp in PushCases.inputs_of(PushCases.OWN):
+		if str(inp["key"]) == "own_height_mm":
+			lbl = str(inp["label"])
+	out.append(_r("the height box says what it does", lbl.contains("sideways") and lbl.contains("twisting"), lbl))
 	return out
