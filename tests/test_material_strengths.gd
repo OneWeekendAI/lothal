@@ -305,8 +305,10 @@ const U_PMC := "https://pmc.ncbi.nlm.nih.gov/articles/PMC10975377/"
 const PINNED := [
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 588.3, 685.5, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 554.0, 611.4, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
-	["carbon_3k_twill_0_90", "shear_strength", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength", "0/90", 22.4, 22.4, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength", "0/90", 39.0, 42.2, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 39.1, 39.1, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 68.7, 70.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 883.0, 883.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 84.0, 84.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
@@ -681,7 +683,9 @@ static func _reread_new_values() -> TestResult:
 	checks["warp compression 85.32 to 99.43 ksi"] = w.size() == 1 and is_equal_approx(float(w[0]["value_high"]), snappedf(99.43 * K, 0.1))
 	# 2.3.5 in-plane shear, [+45/-45]2s, RTD measured, 0.2% offset: "Mean 6.12", "Minimum 5.65".
 	var sh := table.strength("carbon_3k_twill_0_90", "shear_strength", "0/90")
-	checks["in-plane shear 0.2% offset 5.65 ksi is the lowest"] = is_equal_approx(float(sh["value"]), snappedf(5.65 * K, 0.1))
+	# The app's failure figure is the 0.2 % offset, lowest on file: 3.25 ksi = 22.4 MPa (hot, wet); RTD 5.65 ksi stays on file beside it.
+	checks["in-plane shear 0.2% offset: lowest 22.4 MPa, RTD 5.65 ksi kept"] = is_equal_approx(float(sh["value"]), 22.4) and int(sh["count"]) == 2
+	checks["5 % strain shear is its own property, never the failure limit"] = is_equal_approx(table.strength_value("carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90"), 39.1)
 	# Makrolon 2407 ISO datasheet: "Temperature of deflection under load 1.80 MPa  ISO 75-1,-2  124".
 	checks["polycarbonate HDT 1.8 MPa 124"] = is_equal_approx(table.strength_value("polycarbonate", "hdt_1p8_c"), 124.0)
 	# BASF Ultramid B3EG6: "Deflection temp. under load 1.8 MPa (HDT A)  ISO 75-1/-2  C  210".
