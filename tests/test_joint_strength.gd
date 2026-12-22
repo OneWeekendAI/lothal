@@ -173,8 +173,8 @@ static func _missing_strength() -> Array:
 	var cr := _id(cs, "crushing")
 	out.append(TestResult.new("carbon: crushing uses another material's figure, marked as such and as an estimate", str(cr["state"]) == "ok" and cr["tag"] == SourceTag.ESTIMATE and str(cr["source"]).begins_with("from another material"), str(cr["source"])))
 	var to := _id(cs, "tear_out")
-	# Hole at x = 15 in a 20 wide, 2 thick plate, 30 N along x: e = 15 mm, 30 / (2 x 15 x 2) = 0.5 MPa against the lowest woven-carbon in-plane shear figure, 39.0 MPa (5.65 ksi, NCAMP 3K plain weave, 0.2% offset), 78 times.
-	out.append(TestResult.new("carbon: tear-out is calculated from another woven carbon's in-plane shear (39.0 MPa), tagged estimate, from another material", str(to["state"]) == "ok" and to["tag"] == SourceTag.ESTIMATE and str(to["source"]).begins_with("estimate, from another material (") and _near(float(to["force"]), 0.5, 0.01) and _near(float(to["limit"]), 39.0, 0.002) and _near(float(to["times"]), 78.0, 0.01), str(to)))
+	# Hole at x = 15 in a 20 wide, 2 thick plate, 30 N along x: e = 15 mm, 30 / (2 x 15 x 2) = 0.5 MPa against the lowest woven-carbon in-plane shear figure at the 0.2 % offset, 22.4 MPa (3.25 ksi, NCAMP 3K plain weave), 44.8 times (the 5 % strain figures are another property and are not used).
+	out.append(TestResult.new("carbon: tear-out is calculated from another woven carbon's in-plane shear (22.4 MPa, 0.2 % offset), tagged estimate, from another material", str(to["state"]) == "ok" and to["tag"] == SourceTag.ESTIMATE and str(to["source"]).begins_with("estimate, from another material (") and _near(float(to["force"]), 0.5, 0.01) and _near(float(to["limit"]), 22.4, 0.002) and _near(float(to["times"]), 44.8, 0.01), str(to)))
 	var qd := _plain(15.0, "carbon_quasi_isotropic")
 	var qto := _id(JointStrength.plate_checks(qd, _mats(), 0, _bolt(15.0), Vector2(30, 0)), "tear_out")
 	out.append(TestResult.new("quasi-isotropic carbon has no in-plane shear figure, so tear-out stays not calculated", str(qto["state"]) == "not_calculated" and str(qto["reason"]).contains("shear strength"), str(qto)))

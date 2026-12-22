@@ -170,10 +170,10 @@ static func _twist_says() -> Array:
 		var a := _go(id)
 		var rec: Dictionary = a["case"]
 		if PushCases.TWISTING.has(id):
-			out.append(_r("twist: '%s' twists the arm and says the twisting is worked from the prop height and the limit is not sourced" % id, bool(rec["known"]) and str(rec.get("twist_note", "")).contains("sideways force acting above the arm") and str(rec.get("twist_note", "")).contains("not sourced"), str(rec.get("twist_note", ""))))
+			out.append(_r("twist: '%s' twists the arm and says the twisting is worked from the prop height and the twill limit is a labelled borrow" % id, bool(rec["known"]) and str(rec.get("twist_note", "")).contains("sideways force acting above the arm") and str(rec.get("twist_note", "")).contains("estimate, from another material"), str(rec.get("twist_note", ""))))
 	var side := _go(PushCases.OWN, {"own_dir": PushCases.SIDE})
 	var up := _go(PushCases.OWN, {"own_dir": PushCases.UP})
-	out.append(_r("twist: your own sideways push says it, an up push (which does not twist) does not", str(side["case"].get("twist_note", "")).contains("not sourced") and not up["case"].has("twist_note"), ""))
+	out.append(_r("twist: your own sideways push says it, an up push (which does not twist) does not", str(side["case"].get("twist_note", "")).contains("another material") and not up["case"].has("twist_note"), ""))
 	return out
 
 
@@ -763,4 +763,24 @@ static func _fix_r() -> Array:
 		var rec := PushCases.own_push([arm100], 10.0, PushCases.UP, false, float(case[0]))
 		var warned := not (rec["warnings"] as Array).is_empty()
 		out.append(_r("push point %.0f mm on a 100 mm arm %s" % [case[0], "warns" if case[1] else "does not warn"], warned == bool(case[1]), str(rec["warnings"])))
+	# Item 6: the headline is the worse of bending and twisting. Uniform 100 x 12 x 3 arm: bending holds 10 N sideways 43.2 times (432 N);
+	# twisting at 20 mm high is 6.5732 MPa against the 22.4 MPa twill shear limit = 3.4078 times; at 1 mm high 0.32866 MPa = 68.15 times.
+	var u := TestPushCases._arm()
+	var hi := PushCases.apply(u, 10.0, PushCases.SIDE, 0.0, 0.0, 20.0)
+	var lo := PushCases.apply(u, 10.0, PushCases.SIDE, 0.0, 0.0, 1.0)
+	var up := PushCases.apply(u, 10.0, PushCases.UP, 0.0, 0.0, 20.0)
+	out.append(_r("headline: twisting at 20 mm high (3.408 times) is worse than bending (43.2), the headline is 3.408 and says twisting", _close(float(hi["times"]), 22.4 / 6.5732, 1.0e-3) and _close(float(hi["times_bending"]), 43.2, 1.0e-3) and str(hi["decided_by"]) == "twisting", str({"t": hi["times"], "b": hi["times_bending"], "d": hi["decided_by"]})))
+	out.append(_r("headline: at 1 mm high bending (43.2 times) is the worse, so bending decides", _close(float(lo["times"]), 43.2, 1.0e-3) and str(lo["decided_by"]) == "bending", str({"t": lo["times"], "d": lo["decided_by"]})))
+	out.append(_r("headline: a push straight up has no twisting and bending decides", str(up["decided_by"]) == "bending" and _close(float(up["times"]), float(up["times_bending"]), 1.0e-12), ""))
+	var ans := PushCases.evaluate(PushCases.OWN, TestPushCases._ctx(), [u], {"own_dir": PushCases.SIDE, "own_n": 10.0, "own_height_mm": 20.0, "own_from_tip_mm": 0.0, "own_all": false})
+	var note := str(ans["case"].get("twist_note", ""))
+	out.append(_r("headline note names the worse one and the borrowed twill limit", note.contains("twisting (3.4") and note.contains("twisting decides") and note.contains("estimate, from another material"), note))
+	# A material with no shear figure at all: the twist is shown, checked against nothing, and the note says so.
+	var qb := ArmBeam.uniform(TestPushCases.L, TestPushCases.B, TestPushCases.T, "carbon_quasi_isotropic", m)
+	var qarm := {"name": "qi", "count": 4, "kind": "plate", "beam": qb, "side": {"i_m4": PackedFloat64Array([TestPushCases.I_SIDE, TestPushCases.I_SIDE]), "c_m": PackedFloat64Array([0.006, 0.006])}, "k_up": qb.k_tip_n_per_m(), "k_side": 90720.0, "weakest": true}
+	var qans := PushCases.evaluate(PushCases.OWN, TestPushCases._ctx(), [qarm], {"own_dir": PushCases.SIDE, "own_n": 10.0, "own_height_mm": 20.0, "own_from_tip_mm": 0.0, "own_all": false})
+	var qnote := str(qans["case"].get("twist_note", ""))
+	var qtw: Dictionary = qans["arms"][0]["result"]["twist"]
+	out.append(_r("no twist limit at all (quasi-isotropic): 'twisting not checked against a limit' and nothing borrowed", qnote.contains("Twisting not checked against a limit") and not bool(qtw["limit_known"]) and not bool(qtw["limit_borrowed"]), qnote))
+	out.append(_r("a borrowed twist limit says so on the result, never silently", bool(hi["twist"]["limit_borrowed"]) and str(hi["twist"]["limit_label"]).begins_with("estimate, from another material ("), str(hi["twist"].get("limit_label", ""))))
 	return out

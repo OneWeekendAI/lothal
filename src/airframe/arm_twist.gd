@@ -70,7 +70,7 @@ static func rect_tau_pa(w_m: float, c_m: float, t_nm: float) -> float:
 ## `{applies, known, reason, torque_nm, height_mm, tau_mpa, where_mm, twisted_length_mm, limit_known, limit_mpa, times, formula, source, verdict}`.
 static func of_arm(arm: Dictionary, force_n: float, direction: String, height_mm: float, from_tip_mm: float = 0.0) -> Dictionary:
 	var out := {"applies": false, "known": false, "reason": "", "torque_nm": 0.0, "height_mm": height_mm, "tau_mpa": 0.0, "where_mm": 0.0,
-		"limit_known": false, "limit_mpa": 0.0, "times": 0.0, "formula": "", "source": "", "verdict": "", "twisted_length_mm": 0.0}
+		"limit_known": false, "limit_mpa": 0.0, "times": 0.0, "formula": "", "source": "", "verdict": "", "twisted_length_mm": 0.0, "limit_borrowed": false, "limit_label": ""}
 	if direction != PushCases.SIDE:
 		out["reason"] = NO_LEVER
 		return out
@@ -128,9 +128,18 @@ static func of_arm(arm: Dictionary, force_n: float, direction: String, height_mm
 	out["tau_mpa"] = peak * 1.0e-6
 	out["where_mm"] = at
 	var lim := mats.shear_strength_mpa(mat_id) if mats != null and mat_id != "" else NAN
+	# The same rule as tear-out's: a limit printed for another woven carbon laminate (0/90) may stand in, only when it says
+	# "estimate, from another material (name)". Nothing else is borrowed.
+	var borrowed := false
+	if not is_finite(lim) and mats != null and mat_id != "":
+		lim = mats.shear_strength_mpa(mat_id, "0/90")
+		borrowed = is_finite(lim)
 	if is_finite(lim) and lim > 0.0:
 		out["limit_known"] = true
 		out["limit_mpa"] = lim
+		out["limit_borrowed"] = borrowed
+		if borrowed:
+			out["limit_label"] = "estimate, from another material (%s): in-plane shear at the 0.2 %% offset, the lowest on file" % str(mats.strength(mat_id, "shear_strength", "0/90").get("product", mat_id))
 		out["times"] = lim / float(out["tau_mpa"]) if float(out["tau_mpa"]) > 0.0 else INF
 		out["verdict"] = PushCases.verdict(float(out["times"]), true, false)
 	else:
