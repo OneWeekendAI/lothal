@@ -23,9 +23,9 @@ extends RefCounted
 ##   ground's push over the aircraft's mass): none in tension for a motor on top of the arm (it is pressed on), that load shared by the screws
 ##   for a motor under the arm and for the lower motor of a coaxial pair. A strike on the motor or prop itself is not included. Sideways force and torque in shear by the elastic bolt-group method, V/n plus T r / sum r^2, the worse sign. Overturning from a
 ##   thrust offset is NOT included: the build holds no height for the motor above the arm.
-##   Arm bolts: the bending moment about the group's centre is carried as a couple across the bolt spacing along the arm,
-##   F/n + M |x| / sum x^2 in tension; a sideways force and the torque turn the arm in the plane, and are carried in shear,
-##   V/n plus M r / sum r^2. Where the plates clamp the arm, friction is ignored (safe: it is never counted as help; no friction value is
+##   Arm bolts: the arm is levered about the edge of the plate that holds it (`LOAD_MODEL_TEXT`): bolt i, a_i mm inboard of that edge, pulls
+##   M a_i / sum a^2 with M = F x lever from the edge, never less than F shared between them; a sideways force and the torque turn the arm in the plane,
+##   and are carried in shear, V/n plus M r / sum r^2. Where the plates clamp the arm, friction is ignored (safe: it is never counted as help; no friction value is
 ##   sourced). One bolt alone cannot carry a moment: that part is said as not worked out.
 ##
 ## ## Checks, per bolt and per plate it bears on
@@ -180,7 +180,12 @@ static func find(document: AirframeDocument) -> Dictionary:
 			out["joints"].append(_joint("%s_motor_%d" % [KIND_MOTOR, index], KIND_MOTOR, index, name, motor_bolts, root, tip, axis))
 		if not arm_bolts.is_empty():
 			out["arm_bolts_drawn"] = true
-			out["joints"].append(_joint("%s_bolts_%d" % [KIND_ARM, index], KIND_ARM, index, name, arm_bolts, root, tip, axis))
+			var pivot := Vector2(NAN, NAN)
+			var held := 0.0
+			if bool(hold.get("held", false)) and float(hold.get("held_mm", 0.0)) > 0.0:
+				held = float(hold["held_mm"])
+				pivot = root + axis * held
+			out["joints"].append(_joint("%s_bolts_%d" % [KIND_ARM, index], KIND_ARM, index, name, arm_bolts, root, tip, axis, pivot, held))
 	if bool(out["arm_bolts_drawn"]):
 		out["note"] = ""
 	elif arm_count == 0:
@@ -190,19 +195,23 @@ static func find(document: AirframeDocument) -> Dictionary:
 	return out
 
 
-static func _joint(id: String, kind: String, plate_index: int, name: String, bolts: Array, root: Vector2, tip: Vector2, axis: Vector2) -> Dictionary:
+static func _joint(id: String, kind: String, plate_index: int, name: String, bolts: Array, root: Vector2, tip: Vector2, axis: Vector2, pivot := Vector2(NAN, NAN), held_mm := 0.0) -> Dictionary:
 	var c := Vector2.ZERO
 	for b in bolts:
 		c += b["centre"]
 	c /= float(bolts.size())
 	return {"id": id, "kind": kind, "plate_index": plate_index, "arm_name": name, "bolts": bolts, "centre": c, "axis": axis, "tip": tip, "root": root,
-		"thread_d_mm": float((bolts[0] as Dictionary)["thread_d_mm"])}
+		"pivot": pivot, "held_mm": held_mm, "thread_d_mm": float((bolts[0] as Dictionary)["thread_d_mm"])}
 
 
-## Where arm bolts could go, as `[{plate_index, centre_mm, thread_d_mm}]`: two bolts along each arm's centreline, inside the first centre plate that
-## holds it, at the middle of its held stretch each side by a quarter of it (so the spacing is half the held length). Pure: nothing is
-## changed, and mass is not touched. Empty for an arm that is not held by a plate or already has bolts. The screw is the one the motor screws
-## use (else M3).
+## Where arm bolts could go, as `[{plate_index, centre_mm, thread_d_mm, edge_mm, spacing_mm, relaxed, held_mm, smaller_than}]`: two bolts on each arm's centreline, both
+## inside the arm AND inside the first centre plate that holds it, and each whole hole clear of both plates' outlines and of every other hole by at least `WEB_MIN_MM`
+## of material. The edge distance sought is `EDGE_RULE_D` hole widths (the app's own flag, 1.5, from the lowest of the metals' range) from either plate's outline or from
+## any other hole; where the overlap is too short for that, the rule is given up in steps, never below the web, until the two bolts can stand `SPACING_MIN_D` hole widths
+## apart (a stated minimum: it clears the screw heads and lets the pair carry a couple). `relaxed` says the rule was given up; `edge_mm` is the nearest edge of either
+## bolt, centre to edge; `spacing_mm` the distance between the two. The screw is the one the motor screws use (else M3); where the arm cannot take two of it, the next
+## smaller (M2.5, then M2) is tried, and `smaller_than` names the size it gave way from (0 when it did not). An arm that cannot take two bolts of any size is left out
+## (no entry). Pure: nothing is changed, and mass is not touched. Empty for an arm that is not held by a plate or already has bolts.
 static func propose_arm_bolts(document: AirframeDocument) -> Array:
 	var out: Array = []
 	if document == null:
@@ -227,9 +236,75 @@ static func propose_arm_bolts(document: AirframeDocument) -> Array:
 		var tip: Vector2 = hold["tip"]
 		var axis := (tip - root).normalized()
 		var held := float(hold["held_mm"])
-		for f in [0.25, 0.75]:
-			out.append({"plate_index": index, "centre_mm": root + axis * held * f, "thread_d_mm": thread})
+		var partner := -1
+		for f in [0.5, 0.25, 0.75, 0.1, 0.9]:
+			partner = _partner_of(document, index, root + axis * held * f)
+			if partner >= 0:
+				break
+		if partner < 0:
+			continue
+		for size in SCREW_SIZES:
+			if float(size) > thread + 1.0e-9:
+				continue
+			var spot := _spread_along(document, [index, partner], root, axis, held, float(size) + AirframeDocument.BOLT_CLEARANCE_MM)
+			if spot.is_empty():
+				continue
+			for s_mm in [spot["a"], spot["b"]]:
+				out.append({"plate_index": index, "centre_mm": root + axis * float(s_mm), "thread_d_mm": float(size), "edge_mm": float(spot["edge_mm"]),
+					"spacing_mm": float(spot["b"]) - float(spot["a"]), "relaxed": bool(spot["relaxed"]), "held_mm": held, "smaller_than": thread if float(size) < thread - 1.0e-9 else 0.0})
+			break
 	return out
+
+
+const SCREW_SIZES := [4.0, 3.0, 2.5, 2.0]
+const WEB_MIN_MM := 0.5
+const EDGE_RULE_D := 1.5
+const SPACING_MIN_D := 2.0
+const SAMPLE_MM := 0.1
+
+
+## The nearest edge to `p`, centre to edge, over the plates `plates` (indices): the outline of each, and every hole of each other than a hole `p` sits in
+## when `skip_own_hole` (a bolt's own hole is not an edge to it). Negative when `p` is outside an outline.
+static func edge_gap(document: AirframeDocument, plates: Array, p: Vector2, skip_own_hole := true) -> float:
+	var best := INF
+	for pi in plates:
+		var rings := _rings(document.plates[int(pi)])
+		for k in rings.size():
+			var ring: PackedVector2Array = rings[k]
+			if ring.size() < 3:
+				continue
+			var inside := Geometry2D.is_point_in_polygon(p, ring)
+			if k > 0 and inside and skip_own_hole:
+				continue
+			var d := INF
+			for i in ring.size():
+				d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])))
+			if (k == 0 and not inside) or (k > 0 and inside):
+				d = -d
+			best = minf(best, d)
+	return best
+
+
+## The two stations (mm from the arm's root end, along its centreline) for a pair of bolts, or {}: see `propose_arm_bolts`.
+static func _spread_along(document: AirframeDocument, plates: Array, root: Vector2, axis: Vector2, held: float, hole_d: float) -> Dictionary:
+	var n := int(floor(held / SAMPLE_MM)) + 1
+	var margin := PackedFloat64Array()
+	for i in n:
+		margin.append(edge_gap(document, plates, root + axis * (float(i) * SAMPLE_MM), false))
+	var floor_gap := hole_d * 0.5 + WEB_MIN_MM
+	var g := EDGE_RULE_D * hole_d
+	while g >= floor_gap - 1.0e-9:
+		var lo := -1
+		var hi := -1
+		for i in n:
+			if margin[i] >= g:
+				if lo < 0:
+					lo = i
+				hi = i
+		if lo >= 0 and float(hi - lo) * SAMPLE_MM >= SPACING_MIN_D * hole_d:
+			return {"a": float(lo) * SAMPLE_MM, "b": float(hi) * SAMPLE_MM, "edge_mm": minf(margin[lo], margin[hi]), "relaxed": g < EDGE_RULE_D * hole_d - 1.0e-9}
+		g -= 0.05
+	return {}
 
 
 ## The tag on a screw item of `AirframeDocument.hardware` that `add_arm_bolts` put there. `sync_arm_bolt_screws` keeps these items one per arm
@@ -395,12 +470,10 @@ static func bolt_loads(joint: Dictionary, axial_n: float, side_n: float, torque_
 	var out := {"ok": true, "bolts": [], "notes": [], "not_included": []}
 	var rs: Array = []
 	var sum_r2 := 0.0
-	var sum_x2 := 0.0
 	for b in bolts:
 		var r: Vector2 = (b["centre"] as Vector2) - c
 		rs.append(r)
 		sum_r2 += r.length_squared()
-		sum_x2 += r.dot(axis) * r.dot(axis)
 	if str(joint["kind"]) == KIND_MOTOR:
 		out["not_included"].append("overturning of the motor from its thrust acting above the arm (the build holds no height for the motor)")
 		for i in n:
@@ -415,30 +488,60 @@ static func bolt_loads(joint: Dictionary, axial_n: float, side_n: float, torque_
 		if sum_r2 <= 0.0 and absf(torque_nm) > 0.0:
 			out["not_included"].append("the motor torque (a single screw cannot carry a turning moment)")
 		return out
-	# Arm bolts: the lever from the group's centre to the push point along the arm.
+	# Arm bolts. In-plane: the lever from the group's centre to the push point turns the arm in the plane. Bending: the arm is levered about the edge of
+	# the plate that holds it (see LOAD_MODEL_TEXT), so each bolt pulls in proportion to its distance inboard of that edge.
 	var lever := maxf(0.0, ((joint["tip"] as Vector2) - c).dot(axis) - from_tip_mm) / 1000.0
-	var m_bend := absf(axial_n) * lever
 	var m_turn := absf(side_n) * lever + absf(torque_nm)
-	# Bolts side by side across the arm (all at one station along it) have a spread of zero up to rounding: no couple along the arm.
-	var spread := sum_x2 > 1.0e-6 * sum_r2 and sum_x2 > 0.0
-	if not spread and m_bend > 0.0:
-		out["not_included"].append("the bending moment (bolts not spread along the arm cannot carry a couple)")
+	var pivot_u := pivot_station(joint)
+	var lever_b := maxf(0.0, ((joint["tip"] as Vector2) - c).dot(axis) - pivot_u - from_tip_mm)
+	var arms_in: Array = []
+	var sum_a2 := 0.0
+	for b in bolts:
+		var a := maxf(pivot_u - ((b["centre"] as Vector2) - c).dot(axis), 0.0)
+		arms_in.append(a)
+		sum_a2 += a * a
+	var m_bend_nmm := absf(axial_n) * lever_b
+	if sum_a2 <= 1.0e-9 and absf(axial_n) > 0.0:
+		out["not_included"].append("the bending moment (no bolt lies inboard of the plate's edge to resist it)")
 	if sum_r2 <= 0.0 and m_turn > 0.0:
 		out["not_included"].append("the turning moment of the sideways force and torque (one bolt cannot carry it)")
+	var pull: Array = []
+	var total := 0.0
+	for i in n:
+		var t := m_bend_nmm * float(arms_in[i]) / sum_a2 if sum_a2 > 1.0e-9 else absf(axial_n) / float(n)
+		pull.append(t)
+		total += t
+	# The bolts must hold at least the whole lift between them (the plate's edge can only push, never pull).
+	if total > 0.0 and total < absf(axial_n):
+		for i in n:
+			pull[i] = float(pull[i]) * absf(axial_n) / total
 	for i in n:
 		var r: Vector2 = rs[i]
-		var x := absf(r.dot(axis)) / 1000.0
-		var tension := absf(axial_n) / float(n)
-		if spread:
-			tension += m_bend * x / (sum_x2 / 1.0e6)
 		var v := perp * (side_n / float(n))
 		var tang := Vector2.ZERO
 		if sum_r2 > 0.0:
 			tang = Vector2(-r.y, r.x) * (m_turn * 1000.0 / sum_r2)
 		var s1 := (v + tang).length()
 		var s2 := (-v + tang).length()
-		out["bolts"].append({"axial_n": tension, "shear": (v + tang) if s1 >= s2 else (-v + tang)})
+		out["bolts"].append({"axial_n": float(pull[i]), "shear": (v + tang) if s1 >= s2 else (-v + tang)})
 	return out
+
+
+## Where an arm joint's bending pivot is, along the arm from the group's centre (mm, toward the tip positive): the edge of the plate that holds the arm
+## (where the arm's centreline leaves the plate), else, for a joint with no plate edge known, the outermost bolt.
+static func pivot_station(joint: Dictionary) -> float:
+	var c: Vector2 = joint["centre"]
+	var axis: Vector2 = joint["axis"]
+	var pv: Vector2 = joint.get("pivot", Vector2(NAN, NAN))
+	if is_finite(pv.x) and is_finite(pv.y):
+		return (pv - c).dot(axis)
+	var best := -INF
+	for b in joint["bolts"]:
+		best = maxf(best, ((b["centre"] as Vector2) - c).dot(axis))
+	return best
+
+
+const LOAD_MODEL_TEXT := "Load model: the arm is levered about the edge of the plate it is bolted to (the plate's edge is the fulcrum, where the arm leaves it and is pressed onto it); each bolt pulls in proportion to how far it lies inboard of that edge, so the bolt nearer the middle of the plate carries the most and a bolt close to the edge carries little. Chosen over a pivot at the outer bolt because the plate's edge is where the arm really bears, and over the middle of the bolt group because that would count both bolts pulling and then be far from equilibrium. A rigid-arm, rigid-plate estimate: the plate flexing and the clamp friction are not counted (friction is never counted as help)."
 
 
 # ---------------------------------------------------------------------------
@@ -719,11 +822,47 @@ static func _joint_answer(document: AirframeDocument, materials: FrameMaterials,
 	for b in bolts:
 		centres.append(b["centre"])
 		hole_ds.append(float(b["hole_d_mm"]))
-	return {"joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"],
+	var geo := geometry_of(document, joint)
+	return {"joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"], "geometry": geo,
+		"model": LOAD_MODEL_TEXT if str(joint["kind"]) == KIND_ARM else "",
 		"tip_mm": joint["tip"], "bolt_centres": centres, "bolt_hole_d_mm": hole_ds, "plate_index": int(joint["plate_index"]),
 		"thread_d_mm": float(joint["thread_d_mm"]), "bolts": bolts.size(), "state": state, "times": float(worst["times"]) if not worst.is_empty() else NAN,
 		"worst": worst, "checks": checks, "missing": missing, "not_included": loads["not_included"], "reason": reason, "case": case_id,
 		"screw_class": screw_class, "screw_class_assumed": true}
+
+
+## Where a joint's bolts stand: `{spacing_mm (the widest distance between two bolts, 0 for one), edge_mm (the nearest edge of any bolt, centre to edge, over the
+## plates it bears on), edge_over_d (that over the bolt's hole width), held_mm (how far the plate holds the arm: 0 where unknown), short_overlap, text}`. `short_overlap`
+## is true when the guideline is not met and the arm is held over less than two M3 bolts need to stand `SPACING_MIN_D` apart with `EDGE_RULE_D` of edge each (a plain consequence of how
+## far the arm reaches into the plate, not of where a bolt was dragged); `text` says it in words.
+static func geometry_of(document: AirframeDocument, joint: Dictionary) -> Dictionary:
+	var bolts: Array = joint["bolts"]
+	var spacing := 0.0
+	var edge := INF
+	var d := 0.0
+	for i in bolts.size():
+		var bi: Dictionary = bolts[i]
+		d = maxf(d, float(bi["hole_d_mm"]))
+		for j in range(i + 1, bolts.size()):
+			spacing = maxf(spacing, (bi["centre"] as Vector2).distance_to((bolts[j] as Dictionary)["centre"]))
+		edge = minf(edge, edge_gap(document, bi["plates"], bi["centre"], true))
+	var held := float(joint.get("held_mm", 0.0))
+	# What overlap two M3 bolts (3.2 mm holes; a smaller screw needs less) would need to keep both rules, edge to edge: 2 widths apart, 1.5 widths from each end.
+	var need := (SPACING_MIN_D + 2.0 * EDGE_RULE_D) * maxf(d, 3.2)
+	var unmet := is_finite(edge) and d > 0.0 and (edge < EDGE_RULE_D * d - 1.0e-6 or (bolts.size() > 1 and spacing < SPACING_MIN_D * d - 1.0e-6))
+	var short := str(joint["kind"]) == KIND_ARM and held > 0.0 and held < need and unmet
+	var text := ""
+	if str(joint["kind"]) == KIND_ARM and not bolts.is_empty():
+		text = "%d bolts, %s mm apart; the nearest edge is %s mm from a bolt's centre (%s hole widths; the guideline is %s)." % [
+			bolts.size(), _mm(spacing), _mm(edge), _mm(edge / d) if d > 0.0 else "?", FrameHardware._trim(EDGE_RULE_D)]
+		if short:
+			text += " The arm reaches only %s mm into the plate that holds it; two M3 bolts %s hole widths apart, each %s hole widths from an edge, need about %s mm, so the bolts stand close together and close to an edge." % [
+				_mm(held), FrameHardware._trim(SPACING_MIN_D), FrameHardware._trim(EDGE_RULE_D), _mm(need)]
+	return {"spacing_mm": spacing, "edge_mm": edge, "edge_over_d": edge / d if d > 0.0 else NAN, "held_mm": held, "short_overlap": short, "text": text}
+
+
+static func _mm(v: float) -> String:
+	return "%.1f" % v
 
 
 ## Every joint's answer over EVERY push case but your own (so also each landing and the one-arm hit): the weakest case per joint. `inputs` as

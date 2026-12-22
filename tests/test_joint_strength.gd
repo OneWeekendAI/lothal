@@ -70,6 +70,8 @@ static func run() -> Array:
 	out.append_array(_limits())
 	out.append_array(_cases_and_report())
 	out.append_array(_landing_screws())
+	out.append_array(_pivot_model())
+	out.append_array(_bolt_positions())
 	return out
 
 
@@ -126,14 +128,16 @@ static func _motor_pattern() -> Array:
 	return out
 
 
-# Two bolts on the arm at x = 10 and 30 (centre 20), the tip at 150: lever 0.13 m, 40 N lift is M = 5.2 N.m. x = +-0.01 m, sum x^2 = 2e-4 m2: couple
-# 5.2 x 0.01 / 2e-4 = 260 N, plus 40/2 = 20: 280 N in tension on each. 30 N sideways: M = 3.9 N.m turning, r = 10 mm each, sum r^2 = 200 mm2: 3900 x 10/200 = 195 N
+# Two bolts on the arm at x = 10 and 30 (centre 20), the tip at 150, NO plate edge known, so the pivot is the outermost bolt (x = 30): the inner bolt is a = 20 mm
+# inboard, the outer 0. Lever from the pivot 150 - 30 = 120 mm, 40 N lift is M = 4800 N.mm; sum a^2 = 400 mm2: the inner bolt pulls 4800 x 20 / 400 = 240 N, the outer
+# none (it is the fulcrum). (This replaced the old "couple about the group's centre" figure of 280 N on each bolt, which counted both bolts pulling.)
+# 30 N sideways: M = 30 x 130 mm = 3.9 N.m turning, r = 10 mm each, sum r^2 = 200 mm2: 3900 x 10/200 = 195 N
 # (the bolts lie on the arm's line, so it acts across the arm) + 15 N direct, also across: 210 N.
 static func _arm_root() -> Array:
 	var out: Array = []
 	var j := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0), _bolt(30, 0, 2.0)], Vector2(150, 0))
 	var up := JointStrength.bolt_loads(j, 40.0, 0.0, 0.0)
-	out.append(TestResult.new("two-bolt arm root: 40 N lift gives 280 N tension on each bolt (couple 260 + direct 20)", _near(float(up["bolts"][0]["axial_n"]), 280.0, 0.002), str(up["bolts"][0])))
+	out.append(TestResult.new("two-bolt arm root, no plate edge known (pivot at the outer bolt): 40 N lift gives 240 N on the inner bolt and none on the outer", _near(float(up["bolts"][0]["axial_n"]), 240.0, 0.002) and float(up["bolts"][1]["axial_n"]) == 0.0, str(up["bolts"])))
 	var side := JointStrength.bolt_loads(j, 0.0, 30.0, 0.0)
 	out.append(TestResult.new("two-bolt arm root: 30 N sideways gives 210 N shear on each bolt (195 turning + 15 direct, both across the arm)", _near((side["bolts"][0]["shear"] as Vector2).length(), 210.0, 0.002), str(side["bolts"][0])))
 	var one := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0)], Vector2(150, 0))
@@ -369,4 +373,102 @@ static func _landing_screws() -> Array:
 	var full := {"case": {"known": true, "id": PushCases.FULL, "direction": PushCases.UP, "from_tip_mm": 0.0}, "arms": [{"arm": {"tips": [Vector2(60, 0)]}, "force_n": 12.0}]}
 	var rf := JointStrength.for_case(doc, _mats(), found, full, base)
 	out.append(TestResult.new("full throttle: lift 12 N is still 3.0 N on each screw", _near(float(_id(rf[0]["checks"], "screw_tension")["force"]), 3.0, 0.005), ""))
+	return out
+
+
+# The arm is levered about the plate's edge. Bolts at x = 10 and 30, the plate edge (pivot) at x = 40, the tip at 150, centre 20: the bolts lie 30 and 10 mm inboard
+# of the edge, the lever from the edge is 150 - 40 = 110 mm; 40 N lift is M = 4400 N.mm, sum a^2 = 900 + 100 = 1000 mm2: bolt 1 pulls 4400 x 30 / 1000 = 132 N, bolt 2 44 N.
+static func _pivot_model() -> Array:
+	var out: Array = []
+	var j := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0), _bolt(30, 0, 2.0)], Vector2(150, 0))
+	j["pivot"] = Vector2(40, 0)
+	var l := JointStrength.bolt_loads(j, 40.0, 0.0, 0.0)
+	out.append(TestResult.new("pivot at the plate edge (x = 40): 40 N lift pulls 132 N on the bolt 30 mm inboard and 44 N on the one 10 mm inboard", _near(float(l["bolts"][0]["axial_n"]), 132.0, 0.001) and _near(float(l["bolts"][1]["axial_n"]), 44.0, 0.001), str(l["bolts"])))
+	# Push point 5 mm past the edge: lever 5, M = 200 N.mm, the bolts would pull 6 and 2 N, less than the 40 N lift: they are scaled up to hold all of it (30 and 10 N).
+	var short := JointStrength.bolt_loads(j, 40.0, 0.0, 0.0, 105.0)
+	out.append(TestResult.new("a push close to the plate's edge: the bolts still hold the whole 40 N between them (30 and 10 N, in the same ratio as 6 and 2)", _near(float(short["bolts"][0]["axial_n"]), 30.0, 0.001) and _near(float(short["bolts"][1]["axial_n"]), 10.0, 0.001), str(short["bolts"])))
+	# Two bolts side by side across the arm, both 20 mm inboard of the edge (centre x = 20): sum a^2 = 800, M = 4400: 4400 x 20 / 800 = 110 N each, no couple along the arm needed.
+	var across := _joint(JointStrength.KIND_ARM, [_bolt(20, 6, 2.0), _bolt(20, -6, 2.0)], Vector2(150, 0))
+	across["pivot"] = Vector2(40, 0)
+	var la := JointStrength.bolt_loads(across, 40.0, 0.0, 0.0)
+	out.append(TestResult.new("two bolts side by side 20 mm inboard of the edge carry 110 N each", _near(float(la["bolts"][0]["axial_n"]), 110.0, 0.001) and _near(float(la["bolts"][1]["axial_n"]), 110.0, 0.001), str(la["bolts"])))
+	# A bolt AT the plate's edge carries none of the bending and the other all of it.
+	var edge := _joint(JointStrength.KIND_ARM, [_bolt(10, 0, 2.0), _bolt(40, 0, 2.0)], Vector2(150, 0))
+	edge["pivot"] = Vector2(40, 0)
+	var le := JointStrength.bolt_loads(edge, 40.0, 0.0, 0.0)
+	out.append(TestResult.new("a bolt standing at the plate's edge is the fulcrum: none on it, 4400/30 = 146.7 N on the other", float(le["bolts"][1]["axial_n"]) == 0.0 and _near(float(le["bolts"][0]["axial_n"]), 146.667, 0.001), str(le["bolts"])))
+	var seen := JointStrength.LOAD_MODEL_TEXT
+	out.append(TestResult.new("the model says which pivot and why", seen.contains("edge of the plate") and seen.contains("outer bolt") and seen.contains("because"), seen.substr(0, 60)))
+	return out
+
+
+## A synthetic arm (flat root end at x = 0, 12 mm wide, along +x to 100) held by a bottom plate whose edge is at x = 40: the centreline's distance to the arm's own end is
+## s and to the plate edge is 40 - s, so a 3.2 mm hole (M3) gets the 1.5-widths rule (4.8 mm) at s from 4.8 to 35.2: the bolts stand there, 30.4 apart, not relaxed.
+static func _synthetic_held(plate_edge_x: float) -> AirframeDocument:
+	var doc := AirframeDocument.new()
+	doc.material_id = "carbon_3k_twill_0_90"
+	var arm := PackedVector2Array([Vector2(0, -6), Vector2(100, -6), Vector2(100, 6), Vector2(0, 6)])
+	doc.plates.append(AirframeDocument.make_arm_plate(arm, [], 2.0, 0.0, Vector2(0, 0), Vector2(100, 0)))
+	var bottom := PackedVector2Array([Vector2(-30, -30), Vector2(plate_edge_x, -30), Vector2(plate_edge_x, 30), Vector2(-30, 30)])
+	doc.plates.append(AirframeDocument.make_plate(bottom, [], 2.0, 0.0, AirframeDocument.ROLE_BOTTOM))
+	return doc
+
+
+## The stock 5in frame as the session draws it (arm roots at 45 degrees to the bottom plate's edge).
+static func _stock_5in() -> AirframeDocument:
+	return AirframeDocument.from_dictionary(DesignSession.default_for_class("five_inch").frame_document().to_dictionary())
+
+
+static func _bolt_positions() -> Array:
+	var out: Array = []
+	var roomy := _synthetic_held(40.0)
+	var plan := JointStrength.propose_arm_bolts(roomy)
+	var ok := plan.size() == 2 and not bool(plan[0]["relaxed"])
+	if ok:
+		ok = absf((plan[0]["centre_mm"] as Vector2).x - 4.8) <= 0.11 and absf((plan[1]["centre_mm"] as Vector2).x - 35.2) <= 0.11 and absf(float(plan[0]["spacing_mm"]) - 30.4) <= 0.2 and absf(float(plan[0]["edge_mm"]) - 4.8) <= 0.11
+	out.append(TestResult.new("roomy overlap (40 mm): bolts at 4.8 and 35.2 mm, 30.4 apart, 4.8 mm (1.5 hole widths) from the edges, rule kept", ok, str(plan)))
+	# The same arm held over only 11.4 mm of its length: the rule cannot be kept at a 2-width spacing; the bolts stand where the web is least bad and the proposal says it gave the rule up.
+	var tight := _synthetic_held(11.4)
+	var tp := JointStrength.propose_arm_bolts(tight)
+	# Hand: dist to the end = s, to the plate edge = 11.4 - s; at a spacing of 6.4: s = m and 11.4 - m' ... m + (11.4 - m) - m = 6.4 -> m = 2.5 (ends at 2.5 and 8.9).
+	var tight_ok := tp.size() == 2 and bool(tp[0]["relaxed"]) and absf((tp[0]["centre_mm"] as Vector2).x - 2.5) <= 0.11 and absf((tp[1]["centre_mm"] as Vector2).x - 8.9) <= 0.11 and absf(float(tp[0]["edge_mm"]) - 2.5) <= 0.11
+	out.append(TestResult.new("short overlap (11.4 mm): bolts at 2.5 and 8.9, 6.4 apart (2 hole widths), edge 2.5 mm, and the proposal is marked as having given the edge rule up", tight_ok, str(tp)))
+	# Both inside the arm and inside the plate, the hole itself too (web left beside the hole, edge minus the hole's radius, not negative).
+	var all_in := true
+	for doc in [roomy, tight, _stock_5in()]:
+		for p in JointStrength.propose_arm_bolts(doc):
+			var at: Vector2 = p["centre_mm"]
+			var partner := JointStrength._partner_of(doc, int(p["plate_index"]), at)
+			all_in = all_in and partner >= 0 and JointStrength.edge_gap(doc, [int(p["plate_index"]), partner], at, false) - (float(p["thread_d_mm"]) + AirframeDocument.BOLT_CLEARANCE_MM) * 0.5 >= JointStrength.WEB_MIN_MM - 1.0e-6 and Geometry2D.is_point_in_polygon(at, AirframeDocument.plate_outline(doc.plates[int(p["plate_index"])])) and Geometry2D.is_point_in_polygon(at, AirframeDocument.plate_outline(doc.plates[partner]))
+	out.append(TestResult.new("every proposed bolt, on the synthetic arms and the stock 5in, lies inside its arm and its plate with its whole hole and 0.5 mm of web clear of both outlines and of every other hole", all_in, ""))
+	# The stock 5in: the arm reaches only 11.36 mm into the bottom plate (45 degrees to its edge), and its own 22 mm lightening hole starts 9.0 mm from the root end
+	# (centre 20.0 along, radius 11), so on the centreline the nearest edges are s (the arm's end) and 9.0 - s (that hole). Two M3 (hole 3.2, web 0.5 so edge >= 2.1)
+	# cannot stand 6.4 apart (2.1 + 6.4 + 2.1 > 9.0), nor can M2.5 (hole 2.7: 1.85 + 5.4 + 1.85 > 9.0); M2 (hole 2.2, edge >= 1.6, spacing 4.4) can: the largest equal
+	# edge distance is (9.0 - 4.4) / 2 = 2.3 mm, so the bolts stand 2.3 and 6.7 mm from the root end, 4.4 apart, 2.3 mm (1.05 hole widths) from the nearest edge.
+	var five := _stock_5in()
+	var fp := JointStrength.propose_arm_bolts(five)
+	var five_ok := fp.size() == 8
+	for k in range(0, fp.size(), 2):
+		var root: Vector2 = ArmClamp.hold(five, five.plates[int(fp[k]["plate_index"])])["root"]
+		five_ok = five_ok and absf((fp[k]["centre_mm"] as Vector2).distance_to(root) - 2.3) <= 0.12 and absf((fp[k + 1]["centre_mm"] as Vector2).distance_to(root) - 6.7) <= 0.12 \
+			and absf(float(fp[k]["spacing_mm"]) - 4.4) <= 0.15 and absf(float(fp[k]["edge_mm"]) - 2.3) <= 0.12 and bool(fp[k]["relaxed"]) and float(fp[k]["thread_d_mm"]) == 2.0 and float(fp[k]["smaller_than"]) == 3.0
+	out.append(TestResult.new("stock 5in: each arm's two bolts are M2 (M3 does not fit), 2.3 and 6.7 mm from its root end, 4.4 apart, 2.3 mm from the nearest edge, rule given up", five_ok, str(fp.slice(0, 2))))
+	# The row says it in words: the overlap is short, so the pair is close together and close to the edge.
+	var done := _stock_5in()
+	JointStrength.add_arm_bolts(done)
+	var armj := {}
+	for j in JointStrength.find(done)["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			armj = j
+			break
+	var geo := JointStrength.geometry_of(done, armj)
+	out.append(TestResult.new("the 5in's arm-bolt row states the spacing and the short overlap in plain words (11.4 mm held)", bool(geo["short_overlap"]) and str(geo["text"]).contains("apart") and str(geo["text"]).contains("reaches only 11.4 mm into the plate"), str(geo["text"])))
+	var roomy_done := _synthetic_held(40.0)
+	JointStrength.add_arm_bolts(roomy_done)
+	var rj := {}
+	for j in JointStrength.find(roomy_done)["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			rj = j
+	var rg := JointStrength.geometry_of(roomy_done, rj)
+	out.append(TestResult.new("a roomy overlap says nothing about a short one: 30.4 apart, edge 4.8 mm = 1.5 hole widths", not bool(rg["short_overlap"]) and absf(float(rg["spacing_mm"]) - 30.4) <= 0.2 and absf(float(rg["edge_over_d"]) - 1.5) <= 0.04 and not str(rg["text"]).contains("reaches only"), str(rg["text"])))
 	return out
