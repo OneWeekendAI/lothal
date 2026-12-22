@@ -710,7 +710,7 @@ func _build_marks() -> Array:
 	for item in out.duplicate():
 		if str(item["t"]) == "joint":
 			var jw := font.get_string_size(str(item["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 4.0
-			var jrect := joint_label_rect(item["at"], float(item["r"]), jw, to_px(Vector2.ZERO).x, size.x)
+			var jrect := joint_label_rect(item["at"], float(item["r"]), jw, to_px(Vector2.ZERO).x, size.x, size.y)
 			taken.append(jrect)
 			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"], "rect": jrect})
 	# Every weak spot has its ring, but a plate can have a dozen holes: the words go only beside the places that matter (the one that breaks first, a sharp corner,
@@ -810,11 +810,16 @@ func _paint(item: Dictionary) -> void:
 
 ## Where a joint's label sits: on the side of its ring that faces AWAY from the frame's centre line (`centre_x`), so a ring at the arm's root never
 ## puts its words under the centre plate, and kept inside the canvas (`width`) so the end of a long label is never cut off at the edge.
-static func joint_label_rect(ring_at: Vector2, ring_r: float, label_w: float, centre_x: float, width: float) -> Rect2:
+## `height` < 0 leaves the label's height unclamped (callers that only lay out sideways); the map passes its own height, so a ring near the top or
+## bottom edge keeps its words inside the canvas (item 7c: at 1024x600 a ring at the top wrote its label above the canvas).
+static func joint_label_rect(ring_at: Vector2, ring_r: float, label_w: float, centre_x: float, width: float, height := -1.0) -> Rect2:
 	var left := ring_at.x < centre_x
 	var x := ring_at.x - ring_r - 3.0 - label_w if left else ring_at.x + ring_r + 3.0
 	x = clampf(x, 0.0, maxf(width - label_w, 0.0))
-	return Rect2(Vector2(x, ring_at.y - 9.0), Vector2(label_w, 12.0))
+	var y := ring_at.y - 9.0
+	if height >= 0.0:
+		y = clampf(y, 0.0, maxf(height - LABEL_H, 0.0))
+	return Rect2(Vector2(x, y), Vector2(label_w, LABEL_H))
 
 
 func _inst_of(arm: int) -> Dictionary:

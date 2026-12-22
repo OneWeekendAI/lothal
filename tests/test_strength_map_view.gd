@@ -58,7 +58,7 @@ static func apart(a: Color, b: Color) -> float:
 static func legend_ok(text: String, mode: String, peak_text: String) -> bool:
 	if mode == StrengthMap.COMPARE_LIMIT:
 		return text.contains("Compared with the limit") and text.contains("0%") and text.contains("100%") and text.contains("over the limit") and text.contains("not checked yet")
-	return text.contains("worst place") and text.contains(peak_text) and text.contains("not checked yet") and not text.contains("over the limit")
+	return text.contains("arms' most stressed place") and text.contains(peak_text) and text.contains("not checked yet") and not text.contains("over the limit")
 
 
 static func pins_apart(positions: Array, radius: float) -> bool:
@@ -127,7 +127,7 @@ static func _scales() -> Array:
 	var map: Dictionary = block.map()
 	var peak: float = float(map["frame_peak_mpa"])
 	out.append(_r("the map is shown for the 5 inch and starts on 'compare places'", block.shown() and block.effective_scale() == StrengthMap.COMPARE_PLACES and block.places_button.button_pressed, block.rendered_text()))
-	out.append(_r("places: the legend says so and gives its end value, the frame's worst place (%.1f MPa)" % peak, legend_ok(block.legend_text(), StrengthMap.COMPARE_PLACES, "%.1f" % peak), block.legend_text()))
+	out.append(_r("places: the legend says so and gives its end value, the arms' most stressed place (%.1f MPa)" % peak, legend_ok(block.legend_text(), StrengthMap.COMPARE_PLACES, "%.1f" % peak), block.legend_text()))
 	var prof: Dictionary = map["arms"][0]["profile"]
 	var last := (prof["stress_mpa"] as PackedFloat64Array).size() - 1
 	var spread_places := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_PLACES, peak) - StrengthMap.value_at(prof, last, StrengthMap.COMPARE_PLACES, peak)

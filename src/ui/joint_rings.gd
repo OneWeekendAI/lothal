@@ -4,7 +4,7 @@ extends RefCounted
 ## the three cannot disagree. A joint is read on the map's "compared with the limit" scale: its weakest check's force over its limit, 0 to 1, on the same
 ## ramp; past 1 the map's "over the limit" pink with the white outline; a joint nothing could be worked out for is the map's grey.
 ##
-## Always the limit scale, whichever of the map's two scales is chosen: "compared with this frame's worst place" has no worst place for a bolt (its checks
+## Always the limit scale, whichever of the map's two scales is chosen: "compared with the arms' peak" has no such place for a bolt (its checks
 ## are not stresses along the arm), so the honest scale for a joint is its own limit.
 
 

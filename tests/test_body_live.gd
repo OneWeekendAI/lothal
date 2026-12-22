@@ -150,7 +150,7 @@ static func run(tree: SceneTree) -> Array:
 	ProjectLibrary.ensure_dir()
 	# ---- 5 labels, 6 same part, 7 one verdict: stock 5in, both pushes, both window sizes
 	for size in SIZES:
-		for case_id in [PushCases.LANDING, PushCases.FULL]:
+		for case_id in [PushCases.LANDING, PushCases.FULL, PushCases.ONE_ARM]:
 			var st: Stage = await stage(tree, size, case_id)
 			var view := st.view
 			var cv := view.map_block.canvas
@@ -160,6 +160,31 @@ static func run(tree: SceneTree) -> Array:
 			out.append(_r("labels %s: the map has real size and words to place" % at, cv.size.x > 250.0 and cv.size.y > 150.0 and spot_labels.size() >= 1, "%s, %d spot labels" % [cv.size, spot_labels.size()]))
 			out.append(_r("labels %s: no two label rectangles overlap" % at, clashes(rects).is_empty(), str(clashes(rects))))
 			out.append(_r("labels %s: every label lies inside the canvas" % at, outside(rects, cv.size).is_empty(), str(outside(rects, cv.size))))
+			# Item 7c: scrolled into view as a reader would, every label also lies inside the scroll's visible rectangle (s12 had the top one cut).
+			var sc: Node = cv.get_parent()
+			while sc != null and not (sc is ScrollContainer):
+				sc = sc.get_parent()
+			var cut: Array = []
+			if sc != null:
+				(sc as ScrollContainer).ensure_control_visible(cv)
+				for i in 6:
+					await tree.process_frame
+				var vis := (sc as ScrollContainer).get_global_rect()
+				var cg := cv.get_global_rect().position
+				for r in rects:
+					var g := Rect2((r["rect"] as Rect2).position + cg, (r["rect"] as Rect2).size)
+					if not vis.grow(0.01).encloses(g):
+						cut.append("%s %s" % [r["label"], g])
+			out.append(_r("labels %s: scrolled into view, every label lies inside the visible scroll rectangle" % at, sc != null and cut.is_empty(), "scroll %s, cut %s" % [sc != null, cut]))
+			# Item 7c, legend: the places scale's top is the arms' own peak (StrengthMap takes it over the arms only), and it says so; never "this frame's worst".
+			var arm_peak := 0.0
+			for a in view.map_block._map["arms"]:
+				if bool(a["profile"]["known"]):
+					arm_peak = maxf(arm_peak, float(a["profile"]["peak_mpa"]))
+			var lg := view.map_block.legend_text()
+			if not lg.begins_with("Compared with the limit"):
+				out.append(_r("legend %s: the scale's top is the arms' most stressed place, %s MPa, and the legend never calls it the frame's worst" % [at, StrengthMapBlock._n(arm_peak)],
+					arm_peak > 0.0 and lg.contains("%s MPa, the arms' most stressed place" % StrengthMapBlock._n(arm_peak)) and not lg.contains("frame's worst place"), lg))
 			var first := view.map_block.first_break()
 			var name := str(first.get("name", ""))
 			var line_text: String = view._joint_first.text
@@ -183,6 +208,10 @@ static func run(tree: SceneTree) -> Array:
 	var tight := StrengthMapCanvas.place_labels(wanted, [], wanted.map(func(w): return w["at"]), Vector2(200.0, 40.0), 100.0)
 	var trects: Array = tight.values().map(func(v): return {"rect": v["rect"], "label": "x"})
 	out.append(_r("labels: in a canvas with room for two of five (and a sixth wider than it), the rest are left out; none overlap or leave the canvas", tight.size() >= 1 and tight.size() < 6 and not tight.has("wide") and clashes(trects).is_empty() and outside(trects, Vector2(200.0, 40.0)).is_empty(), "%d placed" % tight.size()))
+	# Item 7c: a joint ring at the very top or bottom of the map keeps its words inside the canvas (the label was placed at ring y - 9, unclamped).
+	var top := StrengthMapCanvas.joint_label_rect(Vector2(400.0, 3.0), 12.0, 40.0, 260.0, 520.0, 290.0)
+	var bottom := StrengthMapCanvas.joint_label_rect(Vector2(400.0, 289.0), 12.0, 40.0, 260.0, 520.0, 290.0)
+	out.append(_r("labels: a joint ring at the canvas's top or bottom edge has its label inside the canvas", top.position.y >= 0.0 and bottom.end.y <= 290.0 + 0.01, "%s %s" % [top, bottom]))
 	# ---- 4 round sharp corners by real clicks
 	out.append_array(await _round_case(tree, "one plate", true))
 	out.append_array(await _round_case(tree, "all plates", false))

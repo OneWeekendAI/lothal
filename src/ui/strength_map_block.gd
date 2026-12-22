@@ -530,9 +530,9 @@ func _fill_legend(mode: String) -> void:
 		_legend_over_text.text = "over the limit (%s)" % ("could break" if bool(_map.get("upper_limit", false)) else "breaks")
 		_legend_over_text.visible = true
 	else:
-		_legend_scale.text = "Compared with this frame's worst place"
+		_legend_scale.text = "Compared with the arms' peak"
 		_legend_lo.text = "0"
-		_legend_hi.text = "%s MPa, the most stressed place on an arm" % _n(peak)
+		_legend_hi.text = "%s MPa, the arms' most stressed place" % _n(peak)
 		_legend_over.visible = false
 		_legend_over_text.visible = false
 
