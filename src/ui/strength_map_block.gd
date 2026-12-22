@@ -47,6 +47,9 @@ var _legend_not_pushed_swatch: Control
 var _readout: Label
 ## Under the legend while bolted joints are ringed: what the rings are and how they are coloured.
 var _rings_note: Label
+## Under the rings note while the body plates are coloured (item 7): what the plate fills and the small rings are.
+var _body_note: Label
+const BODY_NOTE := "Body plates: each plate is filled by how much of its limit the push uses (the same scale); a small ring marks each hole, slot, pocket or inside corner, with its name. A sharp inside corner has no stress figure (its stress concentration is unbounded), so it is ringed in violet and never shown as holding. Grey is not calculated."
 const RINGS_NOTE := "Rings: each bolted joint, coloured on this same scale but always against its own weakest limit (0 to 100%). Pink is over the limit, grey is not calculated. Click a ring to open its row below."
 var _why: Label
 ## "Show on the 3D frame": paints the Design Space's frame with these colours. The Design Space binds `overlay_sink`; it takes a spec
@@ -74,6 +77,8 @@ var _answer := {}
 var _joint_rows: Array = []
 ## The body plates under this answer (item 7, `BodyPlates.for_answer`): worked out once per answer, read by FirstBreak, the canvas and the 3D frame.
 var _body: Dictionary = {}
+## The drawing the body answer was worked on (its plates' mesh names say which 3D mesh each body plate is).
+var _body_doc: AirframeDocument
 var _first: Dictionary = {}   # what breaks first, the weakest of the arms and the joints: `FirstBreak.compute`, worked out once per answer or joint list
 var _group := ButtonGroup.new()
 
@@ -140,6 +145,12 @@ func _init() -> void:
 	_rings_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_rings_note.visible = false
 	add_child(_rings_note)
+	_body_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_body_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_body_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_body_note.visible = false
+	add_child(_body_note)
 	_readout = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 36)
@@ -238,6 +249,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_arms = arms
 	_map = StrengthMap.of_answer(answer)
 	_body = BodyPlates.for_answer(document, AirframePanel.materials(), answer) if document != null else {}
+	_body_doc = document
 	var why := ""
 	if not bool(_map["known"]):
 		why = str(_map["reason"]).trim_prefix("not computed: ")
@@ -273,6 +285,8 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		_push_note.visible = false
 		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
+		canvas.set_body({})
+		_body_note.visible = false
 		changed.emit()
 		return
 	_push_note.visible = bool(_map.get("show_push", false))
@@ -282,6 +296,9 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	places_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_PLACES)
 	limit_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_LIMIT)
 	canvas.set_data(_map, _shapes, mode)
+	canvas.set_body(_body)
+	_body_note.text = BODY_NOTE
+	_body_note.visible = not (_body.get("plates", {}) as Dictionary).is_empty()
 	_clicked = {}
 	_keep_readout_height()
 	if _picked < 1 or _picked > (_map["points"] as Array).size():
@@ -331,6 +348,11 @@ func joint_rows() -> Array:
 ## The body plates' answer for the push shown (`BodyPlates.for_answer`), {} when there is no drawing.
 func body() -> Dictionary:
 	return _body
+
+
+## The drawing `body()` was worked on.
+func body_document() -> AirframeDocument:
+	return _body_doc
 
 
 ## What breaks first, the weakest of the arms' places AND the bolted joints (`FirstBreak`): the one stored answer the 3D panel, the line under the headline, the

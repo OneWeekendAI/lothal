@@ -2487,6 +2487,7 @@ func _paint_strength() -> Dictionary:
 	_dim_others(root)
 	_place_strength_marker(root)
 	_place_joint_rings(root)
+	_place_spot_rings(root)
 	return {"ok": true, "reason": ""}
 
 
@@ -2546,14 +2547,64 @@ func _place_joint_rings(root: Node3D) -> void:
 		_strength_rings.append(ring)
 
 
+const SPOT_RING_R_M := 0.004
+
+
+## A small ring on each weak spot of the body plates (item 7): the stored spot rows' colours (`BodyRings`), over the plates like the joint rings. A sharp corner's
+## ring is the violet that is no scale colour, and a little larger.
+func _place_spot_rings(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	for sp in _strength_spec.get("spots", []):
+		var r_out := SPOT_RING_R_M * (1.35 if bool(sp["flagged"]) else 1.0)
+		var ring := MeshInstance3D.new()
+		ring.name = "strength_spot_%s" % str(sp["id"])
+		var torus := TorusMesh.new()
+		torus.outer_radius = r_out
+		torus.inner_radius = r_out - JOINT_RING_WIDTH_M
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = sp["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		torus.material = mat
+		ring.mesh = torus
+		ring.set_meta("colour", sp["col"])
+		var edge := MeshInstance3D.new()
+		edge.name = "edge"
+		var et := TorusMesh.new()
+		et.outer_radius = r_out + 0.0004
+		et.inner_radius = r_out - JOINT_RING_WIDTH_M - 0.0004
+		var emat := StandardMaterial3D.new()
+		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		emat.albedo_color = Color(0.06, 0.07, 0.09, 0.8)
+		emat.no_depth_test = true
+		emat.render_priority = 8
+		et.material = emat
+		edge.mesh = et
+		ring.add_child(edge)
+		root.add_child(ring)
+		ring.position = AirframeDocument.world_m(sp["at"], 0.0) + Vector3(0.0, top + 0.0015, 0.0)
+		_strength_rings.append(ring)
+
+
+## The colour a body plate's 3D mesh `nm` wears in `_strength_spec` ({} when it is none of the body plates): matched by the plate's mesh name, or `frame_extra_<index>`.
+func _body_plate_of(nm: String) -> Dictionary:
+	for bp in _strength_spec.get("plates", []):
+		if (str(bp["mesh"]) != "" and str(bp["mesh"]) == nm) or (str(bp["mesh"]) == "" and nm == "frame_extra_%d" % int(bp["index"])):
+			return bp
+	return {}
+
+
 func _place_strength_marker(root: Node3D) -> void:
 	var first: Dictionary = _strength_spec.get("first", {})
 	if first.is_empty():
 		return
 	var at: Vector2 = Vector2.ZERO
 	var free_mm := 80.0
-	if str(first.get("which", "arm")) == "joint":
-		# A joint breaks first: the marker stands on that joint (the middle of its bolts), not on an arm.
+	if str(first.get("which", "arm")) in ["joint", "body"]:
+		# A joint or a body plate place breaks first: the marker stands on it (the middle of the joint's bolts, the weak spot or the cut), not on an arm.
 		at = first["at"]
 	else:
 		var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
@@ -2671,6 +2722,17 @@ func _dim_others(_root: Node3D) -> void:
 				# A clamp, joint or pad that grips an arm is see-through too: the root under it is where an arm breaks first.
 				var grips := nm.begins_with("frame_joint") or nm.begins_with("frame_hub_standoffs") or nm.begins_with("frame_clamp") or nm.begins_with("Pad_")
 				n.material_override = _sv_glass if over_arms or grips else _sv_grey
+				# A body plate wears its own margin's colour (item 7), unshaded so it reaches the screen as the legend shows it; over the arms it stays see-through.
+				var bp := _body_plate_of(nm)
+				if not bp.is_empty():
+					var bm := StandardMaterial3D.new()
+					bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					bm.albedo_color = Color(bp["col"], 0.55) if over_arms else bp["col"]
+					if over_arms:
+						bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bm.set_meta("body_plate", int(bp["index"]))
+					n.material_override = bm
 			else:
 				n.visible = false
 
@@ -2743,7 +2805,7 @@ func strength_free_rect() -> Rect2:
 func _strength_boxes() -> Array:
 	var out: Array = []
 	for e in picks.entries:
-		if not e["proxy"] and (_strength_worn.has(e["node"]) or (_strength_others.has(e["node"]) and (e["node"] as MeshInstance3D).material_override == _sv_grey)):
+		if not e["proxy"] and (_strength_worn.has(e["node"]) or (_strength_others.has(e["node"]) and ((e["node"] as MeshInstance3D).material_override == _sv_grey or ((e["node"] as MeshInstance3D).material_override != null and (e["node"] as MeshInstance3D).material_override.has_meta("body_plate"))))):
 			out.append(e["box"])
 	return out
 
