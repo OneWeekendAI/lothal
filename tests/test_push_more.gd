@@ -41,7 +41,7 @@ static func _impact(m: float, k: float, h: float) -> float:
 
 static func run() -> Array:
 	var out: Array = []
-	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames(), _clicks_3d(), _no_3d_words(), _plain_words(), _pill_and_home(), _x8_grip()]:
+	for sec in [_one_sided(), _two_arm(), _own_point(), _limits(), _twist_says(), _map_marks(), _ui(), _three_d(), _fix(), _twist_frames(), _clicks_3d(), _no_3d_words(), _plain_words(), _pill_and_home(), _x8_grip(), _fix_r()]:
 		out.append_array(sec)
 	return out
 
@@ -478,8 +478,8 @@ static func _fix() -> Array:
 	out.append(_r("twist: 10 N at 20 mm over a 12 x 3 plate is 0.2 N.m and 6.573 MPa", _close(float(tw["torque_nm"]), 0.2, 1.0e-9) and _close(float(tw["tau_mpa"]), 6.5732, 2.0e-5), str(tw)))
 	out.append(_r("twist: a push straight up twists nothing and says why", not bool(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.UP, 20.0)["applies"]), ""))
 	out.append(_r("twist: height 0 is no twist; an unknown height is 'not computed'", float(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.SIDE, 0.0)["torque_nm"]) == 0.0 and not bool(ArmTwist.of_arm(TestPushCases._arm(), 10.0, PushCases.SIDE, -1.0)["known"]), ""))
-	# Round tube OD 20, wall 2, 10 N.m: r = 9 mm, tau = 10 / (2 pi x 81e-6 x 2e-3) = 9.824 MPa.
-	out.append(_r("twist: round tube 20 x 2 under 10 N.m is 9.824 MPa", _close(ArmTwist.tau_pa(ArmSection.round_section(20.0, 2.0), 10.0) * 1.0e-6, 9.8244, 1.0e-4), ""))
+	# Round tube OD 20, wall 2, 10 N.m: J = pi/32 (20^4 - 16^4) = 9273.9 mm^4, tau = 10000 x 10 / 9273.9 = 10.783 MPa (the thin-wall form read 9.824).
+	out.append(_r("twist: round tube 20 x 2 under 10 N.m is 10.783 MPa (exact, not thin-wall)", _close(ArmTwist.tau_pa(ArmSection.round_section(20.0, 2.0), 10.0) * 1.0e-6, 10.7829, 1.0e-3), ""))
 	out.append(_r("twist: no limit is given when no shear strength is sourced, and then nothing is predicted", not bool(tw["limit_known"]) or str(tw["verdict"]) != "", str(tw["verdict"])))
 	# Own point past the arm: said, with the value used.
 	var far := _go(PushCases.OWN, {"own_from_tip_mm": 500.0})
@@ -492,13 +492,13 @@ static func _fix() -> Array:
 ##   10 N at 20 mm: T = 0.2 N.m, tau = 3 x 0.2 / (8 x 0.002987 x 6.25e-6) x 1.52099 = 4.0174e6 x 1.52099 = 6.111 MPa.
 ##   the twist case: 1.2446 N at the prop height 28.704 mm: T = 0.035723 N.m, tau = 6.111 x 0.035723 / 0.2 = 1.0915 MPa.
 ## X8: tube 30 x 1.5 mm, r = 14.25 mm, 2 pi r^2 wall = 1.9138e-6 m^3: tau = T / 1.9138e-6:
-##   10 N at 20 mm (T = 0.2) is 0.1045 MPa; the twist case 69.993 N at 81.47 mm (T = 5.7023 N.m) is 2.9796 MPa.
+##   10 N at 20 mm (T = 0.2) is 0.1097 MPa (J = 27347 mm^4 for 30 x 1.5); the twist case 69.993 N at 81.47 mm (T = 5.7023 N.m) is 3.1277 MPa.
 ## The other cases push straight up or down: no twist, said as such.
 static func _twist_frames() -> Array:
 	var out: Array = []
 	var cat := PartsCatalog.load_default()
 	var m := FrameMaterials.load_default()
-	var want := {"five_inch": {"own": [0.2, 6.111, 20.0], "twist": [0.035723, 1.0915, 28.704]}, "heavy_lift_x8": {"own": [0.2, 0.1045, 20.0], "twist": [5.7023, 2.9796, 81.47]}}
+	var want := {"five_inch": {"own": [0.2, 6.111, 20.0], "twist": [0.035723, 1.0915, 28.704]}, "heavy_lift_x8": {"own": [0.2, 0.1097, 20.0], "twist": [5.7023, 3.1277, 81.47]}}
 	for k in want:
 		var b = DesignSession.default_for_class(k).build(cat)
 		var doc = FittedFrame.arm_document(b.frame)
@@ -730,4 +730,37 @@ static func merge_state(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out := a.duplicate()
 	for k in b:
 		out[k] = b[k]
+	return out
+
+
+## Re-test fixes (items 2, 3, 4), every figure worked by hand.
+##   tube 30 x 1.5: J = pi/32 (30^4 - 27^4) = 27347.5 mm^4, tau = 5702.3 N.mm x 15 mm / J = 3.1277 MPa (thin-wall gave 2.98, 5 % low).
+##   stepped plate arm, 60 mm free, 3 mm thick: 12 mm wide from the grip to 20 mm, 6 mm wide from 40 mm out. 10 N at 20 mm high: T = 0.2 N.m.
+##     6 x 3 section: a = 3, b = 1.5 mm, r = 0.5, bracket 1 + 0.30475 + 0.221625 - 0.2252875 + 0.056875 = 1.357963,
+##       tau = 3 x 0.2 / (8 x 0.003 x 2.25e-6) x 1.357963 = 11.1111e6 x 1.357963 = 15.088 MPa (the narrow part, 40 mm from the grip).
+##     12 x 3 section: 6.5732 MPa (worked in _twist_says' sibling above).
+##   A push 30 mm in from the end acts on the 30 mm nearest the grip only: the narrow part is beyond it, so tau is 6.5732, not 15.088.
+static func _fix_r() -> Array:
+	var out: Array = []
+	var tube_tau := ArmTwist.tau_pa(ArmSection.round_section(30.0, 1.5), 5.7023) * 1.0e-6
+	out.append(_r("twist: the X8 tube 30 x 1.5 at 5.7023 N.m is 3.1277 MPa (exact J), not the thin-wall 2.98", _close(tube_tau, 3.1277, 2.0e-4) and tube_tau > 3.1, "%.4f" % tube_tau))
+	var m := FrameMaterials.load_default()
+	var beam := ArmBeam.make(0.06, PackedFloat64Array([0.0, 0.02, 0.04]), PackedFloat64Array([0.012, 0.012, 0.006]), 0.003, TestPushCases.T3K, m)
+	var arm := {"name": "stepped", "count": 4, "kind": "plate", "beam": beam, "side": {"i_m4": PackedFloat64Array([1.0e-10, 1.0e-10]), "c_m": PackedFloat64Array([0.003, 0.003])}, "k_up": beam.k_tip_n_per_m(), "k_side": 1000.0, "weakest": true}
+	var at_end := ArmTwist.of_arm(arm, 10.0, PushCases.SIDE, 20.0, 0.0)
+	var at_30 := ArmTwist.of_arm(arm, 10.0, PushCases.SIDE, 20.0, 30.0)
+	var at_70 := ArmTwist.of_arm(arm, 10.0, PushCases.SIDE, 20.0, 70.0)
+	out.append(_r("twist: push at the motor end twists the whole 60 mm; worst is the 6 x 3 part, 15.088 MPa", _close(float(at_end["tau_mpa"]), 15.088, 1.0e-3) and _close(float(at_end["twisted_length_mm"]), 60.0, 1.0e-9), str(at_end)))
+	out.append(_r("twist: a typed push point 30 mm in twists only the 30 mm nearest the grip, 6.573 MPa, torque unchanged", _close(float(at_30["tau_mpa"]), 6.5732, 1.0e-3) and _close(float(at_30["twisted_length_mm"]), 30.0, 1.0e-9) and _close(float(at_30["torque_nm"]), 0.2, 1.0e-9), str(at_30)))
+	out.append(_r("twist: a push point past the arm twists nothing (zero moment beyond the push)", float(at_70["twisted_length_mm"]) == 0.0, str(at_70)))
+	# The same through the whole path: own push 10 N sideways at 20 mm high, typed push point 0 then 30.
+	var res0 := PushCases.apply(arm, 10.0, PushCases.SIDE, 0.0, 0.0, 20.0)
+	var res30 := PushCases.apply(arm, 10.0, PushCases.SIDE, 0.0, 30.0, 20.0)
+	out.append(_r("twist: through PushCases.apply the push point changes the twisting stress (15.088 then 6.573)", _close(float((res0["twist"] as Dictionary)["tau_mpa"]), 15.088, 1.0e-3) and _close(float((res30["twist"] as Dictionary)["tau_mpa"]), 6.5732, 1.0e-3), ""))
+	# Push point warning: arm free length 100 mm in TestPushCases._arm.
+	var arm100 := TestPushCases._arm()
+	for case in [[101.0, true], [150.0, true], [199.0, true], [250.0, true], [99.0, false], [100.0, false], [0.0, false], [-5.0, true]]:
+		var rec := PushCases.own_push([arm100], 10.0, PushCases.UP, false, float(case[0]))
+		var warned := not (rec["warnings"] as Array).is_empty()
+		out.append(_r("push point %.0f mm on a 100 mm arm %s" % [case[0], "warns" if case[1] else "does not warn"], warned == bool(case[1]), str(rec["warnings"])))
 	return out

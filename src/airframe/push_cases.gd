@@ -430,6 +430,8 @@ static func own_push(arms: Array, force_n: float, direction: String, all_arms: b
 	for a in arms:
 		if str((a as Dictionary).get("kind", "")) != "":
 			shortest = minf(shortest, _free_length_mm(a))
+	if from_tip_mm < 0.0:
+		(rec["warnings"] as Array).append("The push point, %.0f mm, is below zero: that is not on the arm. 0 (the motor end itself) is used." % from_tip_mm)
 	if is_finite(shortest) and from_tip_mm > shortest:
 		(rec["warnings"] as Array).append("The push point, %.0f mm in from the motor end, is past the grip of an arm that is only %.0f mm free. On that arm %.0f mm is used: the push is at its grip and bends nothing there." % [from_tip_mm, shortest, shortest])
 	rec["assumptions"] = ["On one arm, the others carry nothing." if not all_arms else "The same force on every arm."]
