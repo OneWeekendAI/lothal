@@ -449,14 +449,28 @@ func _open_project_from_design(path: String) -> void:
 	open_project(path)
 
 
-## "Save as" named the design: that name is the project's name everywhere (Projects, the Open list, the title), not only on
-## the Design Space's own pill. Written now, so the Projects list reads it from the file.
-func _on_design_named(new_name: String) -> void:
+## "Save as" under a NEW name: the open project stays as it is, under its own name, and a new project of that name starts from the design on
+## screen (a Duplicate with the name you gave) and becomes the open one. The Projects list then holds both. It used to RENAME the open project,
+## which took the old name out of the list; the name typed is the new project's name everywhere (Projects, the Open list, the title).
+## A build with no file yet (nothing to keep) simply takes the name.
+func _on_design_named(new_name: String, save_as := true) -> void:
 	if container == null or container.project.name == new_name:
 		return
-	if Ops.run("rename_project", OpCtx.for_project(container.project), {"name": new_name})["ok"] and container.path != "":
-		_sync_design_space()
-		_save_container(true)
+	if container.path == "" or not save_as:
+		if Ops.run("rename_project", OpCtx.for_project(container.project), {"name": new_name})["ok"]:
+			_sync_design_space()
+			if container.path != "":
+				_save_container(true)
+		return
+	_on_autosave_tick()   # the project being left is on disk as it stands, under its own name
+	var copy := ProjectLibrary.duplicate_of(container.project)
+	copy.name = new_name
+	container = ProjectContainer.make(copy)
+	container.write(ProjectLibrary.path_for(copy))
+	if lab != null:
+		lab.drone_name = new_name
+	_remember(container.path)
+	_refresh_status()
 
 
 ## The Design Space is about to replace its build with a saved design: the open build is kept as its own project first

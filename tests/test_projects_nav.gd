@@ -156,15 +156,22 @@ static func run_open_and_names() -> Array:
 	var path := shell.container.path
 	var ds := shell.design_space
 	# Save a design, then change the open build and open the saved one through the dialog's button.
+	var original_name := shell.container.project.name
 	ds.save_design("copy one")
-	# Save as names the PROJECT, not only the pill: the file on disk, the Projects list and the Open list all say "copy one".
-	var listed := ""
+	# Save as KEEPS the open project under its own name and starts a new project called "copy one" (file, Projects list and shell agree).
+	var copy_path := shell.container.path
+	var listed_new := ""
+	var listed_old := ""
 	for row in ProjectRows.list(null):
+		if String(row["path"]) == copy_path:
+			listed_new = String(row["name"])
 		if String(row["path"]) == path:
-			listed = String(row["name"])
-	out.append(TestResult.new("Save as gives the project that name: file, Projects list and shell all agree",
-		ProjectContainer.open(path).project.name == "copy one" and listed == "copy one" and shell.container.project.name == "copy one",
-		"file %s list %s" % [ProjectContainer.open(path).project.name, listed]))
+			listed_old = String(row["name"])
+	out.append(TestResult.new("Save as makes a NEW project of that name: its file, the Projects list and the shell all say \"copy one\"",
+		copy_path != path and ProjectContainer.open(copy_path).project.name == "copy one" and listed_new == "copy one" and shell.container.project.name == "copy one",
+		"file %s list %s" % [ProjectContainer.open(copy_path).project.name, listed_new]))
+	out.append(TestResult.new("and the project it was saved from stays on disk and in the Projects list under its own name (it is not renamed)",
+		ProjectContainer.open(path).project.name == original_name and listed_old == original_name and original_name != "copy one", "file %s list %s" % [ProjectContainer.open(path).project.name, listed_old]))
 	ds.session.selection["battery"] = String(DroneClass.parts_for("six_inch")["battery"])
 	ds.session.changed.emit()
 	shell.container.project.name = "My open build"
@@ -236,6 +243,7 @@ static func run_open_and_names() -> Array:
 	for f in added3:
 		_rm(f)
 	_rm(path)
+	_rm(copy_path)
 	shell.free()
 	for f in DirAccess.get_files_at(DesignFile.dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(DesignFile.dir + "/" + f))
@@ -254,6 +262,8 @@ static func run_title_after_reopen() -> TestResult:
 	var ds := shell.show_design_space()
 	ds.save_design("Bolt test")
 	shell._on_autosave_tick()
+	var original_path := path
+	path = shell.container.path   # Save as started a new project: that is the one named "Bolt test"
 	for i in 3:
 		shell.back_to_class_picker()
 		shell._on_project_action("projects")
@@ -264,6 +274,7 @@ static func run_title_after_reopen() -> TestResult:
 	var blank_text := blank.file_bar.name_label.text
 	blank.free()
 	_rm(path)
+	_rm(original_path)
 	shell.free()
 	return TestResult.new("after save-as, close and reopen (three times) the title beside the file buttons is the project's name, never Untitled; a nameless design still says Untitled",
 		seen == ["Bolt test", "Bolt test", "Bolt test"] and blank_text == "Untitled", "%s / blank '%s'" % [str(seen), blank_text])
