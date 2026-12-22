@@ -255,7 +255,7 @@ static func mismatch_text(stated: Array, read: Array, hole_d_mm: float) -> Strin
 	var b: Array = []
 	for t in read:
 		b.append("M" + FrameHardware._trim(float(t)))
-	return "the parts list says %s but the drawn holes fit %s (a %.2f mm hole is too small for the larger screw; the hole checks use the drawing)" % [" and ".join(a), " and ".join(b), hole_d_mm]
+	return "the parts list says %s but the drawn holes fit %s. A %.2f mm hole is too small for the larger screw, so the hole checks use the drawing" % [" and ".join(a), " and ".join(b), hole_d_mm]
 
 
 ## The screw sizes the drawing itself lists (its hardware), smallest first. `listed_only` leaves out the screws "Add arm bolts" drew.
