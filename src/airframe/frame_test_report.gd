@@ -208,10 +208,6 @@ const NOT_PREDICTED_ROWS := [
 		"reason": "No model of the body twisting under uneven motor torque yet."},
 	{"id": "np_pull_through", "title": "Bolt head pulling through the plate", "fix": FIX_NONE,
 		"reason": "No source was found for the pull-through strength of a screw head in a plate this thin."},
-	{"id": "np_plate_cracks", "title": "Plate cracking at slots and corners", "fix": FIX_NONE,
-		"reason": "Slots and corners are taken out of the width, with no stress-concentration factor."},
-	{"id": "np_body_bend", "title": "Body bending and twisting", "fix": FIX_NONE,
-		"reason": "Only the arms are modelled as beams; the centre body is not."},
 	{"id": "np_standoffs", "title": "Standoffs bending or stripping", "fix": FIX_NONE,
 		"reason": "How an impact loads the standoffs depends on the clamp geometry, which is not modelled."},
 	{"id": "np_camera_cage", "title": "Camera cage folding", "fix": FIX_NONE,
@@ -507,6 +503,7 @@ static func collect(session: DesignSession, catalog: PartsCatalog, target: float
 	var arm_set: Dictionary = ArmStrength.arm_set(arms_doc, materials) if arms_doc != null and not bool(inp["moulded"]) else {}
 	rows.append_array(_strength_rows(inp, arm_set, target))
 	rows.append_array(_joint_rows(inp, arm_set, target))
+	rows.append_array(_body_rows(inp, arm_set, target))
 	var pool := _warning_pool(session, catalog, inp, arm_set, serious_only)
 	pool.append_array(extra_warnings)
 	rows.append_array(_vibration_and_checks(pool, inp))
@@ -620,6 +617,70 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 	return rows
 
 
+## Item 7: the body plates. One row for the body's bending and twisting (the worst cut over every push) and one row per weak spot (hole,
+## slot, pocket, inside corner), each the worst over every push (your own push left out). A sharp corner is LOOK AT THIS, never a pass.
+const BODY_TITLE := "Body bending and twisting"
+const SPOTS_TITLE := "Plate cracking at slots and corners"
+
+
+static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> Array:
+	var rows: Array = []
+	var doc: AirframeDocument = inp["shape_doc"]
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
+	var ctx := PushCases.context_of_build(inp["build"])
+	var why_not := ""
+	if bool(inp["tube"]) or bool(inp["moulded"]) or doc == null:
+		why_not = TUBE_NOT_MODELLED if bool(inp["tube"]) else "This frame has no plates drawn, so its body is not modelled."
+	elif BodyPlates.body_indices(doc).is_empty():
+		why_not = "No body plates (top, bottom or mid) are drawn."
+	elif lack != "":
+		why_not = lack
+	elif not bool(ctx["known"]):
+		why_not = "Needs a complete build (motors, props, battery): its weight and thrust."
+	if why_not != "":
+		rows.append(_missing("body_bend", GROUP_STRENGTH, BODY_TITLE, why_not, FIX_SHAPE))
+		rows.append(_missing("body_spots", GROUP_STRENGTH, SPOTS_TITLE, why_not, FIX_SHAPE))
+		return rows
+	var res := BodyPlates.over_cases(doc, inp["materials"], ctx, push_arms(inp, arm_set), PushCases.remembered())
+	var worst := {}
+	for sec in res["sections"]:
+		if str(sec["state"]) == BodyPlates.OK and (worst.is_empty() or float(sec["times"]) < float(worst["times"])):
+			worst = sec
+	if worst.is_empty():
+		rows.append(_missing("body_bend", GROUP_STRENGTH, BODY_TITLE, "No cut across the body could be worked out: a sideways push is not modelled, and no up or down push reached the plates.", FIX_SHAPE))
+	else:
+		var upper := bool(worst.get("upper", false))
+		var plate_name := ReadyToCut.plate_label(doc, int(worst["decided_plate"])).to_lower()
+		var why := "Worst of all pushes: %s. %s, %s of %s (%s N.m bending, %s N.m twisting at the cut). %s %s." % [str(worst["case_label"]).to_lower(),
+			str(worst["name"]), str(worst["decided_by"]), plate_name, _n(float(worst["m_nm"])), _n(float(worst["t_nm"])), BodyPlates.MODEL_TEXT,
+			BodyPlates.SRC_BEND if str(worst["decided_by"]) == "bending" else ArmTwist.SRC_RECT]
+		rows.append(_rated(_row("body_bend", GROUP_STRENGTH, BODY_TITLE, result_of_margin(float(worst["times"]), target, upper),
+			"%s: %s times over" % [str(worst["name"]), PushCases.times_number(float(worst["times"]))], "breaks at 1 times over", why, FIX_SHAPE, str(worst["tag"]), float(worst["times"])), upper, false))
+	var spots: Array = res["spots"]
+	if spots.is_empty():
+		rows.append(_missing("body_spots", GROUP_STRENGTH, SPOTS_TITLE, "The body plates have no holes, slots, pockets or inside corners.", FIX_SHAPE, SourceTag.DERIVED))
+	for sp in spots:
+		var rid := "body_spot_" + str(sp["id"])
+		var title := "Weak spot: %s" % str(sp["name"])
+		match str(sp["state"]):
+			BodyPlates.FLAGGED:
+				var r := _row(rid, GROUP_STRENGTH, title, LOOK, BodyPlates.SHARP, "no margin: round it", BodyPlates.SHARP_WHY + " Source: " + BodyPlates.KT_SOURCE + ".", FIX_SHAPE, SourceTag.NOT_SOURCED)
+				r["spot"] = str(sp["id"])
+				rows.append(r)
+			BodyPlates.OK, BodyPlates.NO_LOAD:
+				var up := bool(sp.get("upper", false))
+				var t := float(sp["times"])
+				var value := "Kt %s on %s MPa: %s times over" % [_n(float(sp["kt"])), _n(float(sp["nominal_mpa"])), PushCases.times_number(t)] if not is_inf(t) else "no load"
+				var why2 := "Worst of all pushes: %s. %s; peak %s MPa against the plate's %s MPa pulling strength. %s Source: %s." % [str(sp["case_label"]).to_lower(),
+					str(sp["formula"]), _n(float(sp["peak_mpa"])), _n(float(sp["strength_mpa"])), BodyPlates.KT_CAVEAT, BodyPlates.KT_SOURCE]
+				var r2 := _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(t, target, up), value, "breaks at 1 times over", why2, FIX_SHAPE, SourceTag.ESTIMATE, t), up, false)
+				r2["spot"] = str(sp["id"])
+				rows.append(r2)
+			_:
+				rows.append(_missing(rid, GROUP_STRENGTH, title, _sentence(str(sp["reason"])), FIX_SHAPE))
+	return rows
+
+
 ## The Arms tab with ONE push chosen: a push row's "Go to" opens the page showing that row's own push, not whichever was chosen last.
 static func fix_for_push(push_id: String) -> Dictionary:
 	var fix := FIX_ARMS.duplicate()
@@ -678,6 +739,11 @@ static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, ctx
 	var tag := _case_tag(rec, res, inp)
 	# The one record the Arms tab, map line and 3D panel read: a bolted joint that is strictly weaker than the arm's weakest place is named instead.
 	var fb := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(ctx, inp["build"]), answer)
+	if str(fb.get("which", "")) == FirstBreak.BODY:
+		var blabel := str(PushCases.LABELS.get(str(rec["id"]), ""))
+		return _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(float(fb["times"]), target, upper), str(fb["name"]), "under: %s" % blabel.to_lower(),
+			"The place that works hardest under the push you chose on the Arms tab (%s): a body plate, weaker than any place along the arms or any bolted joint." % blabel.to_lower(),
+			FIX_SHAPE, str(fb["tag"]), float(fb["times"])), upper, false)
 	if str(fb.get("which", "")) == FirstBreak.JOINT:
 		var jlabel := str(PushCases.LABELS.get(str(rec["id"]), ""))
 		var jupper := str(rec["id"]) in JointStrength.IMPACT_CASES

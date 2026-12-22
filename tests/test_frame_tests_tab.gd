@@ -265,7 +265,10 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("the crash speed row is the Arms tab's figure (%s)" % v, crash_text.contains(v.replace(" m/s", "")) and str(_row(rows, "crash_speed")["value"]).begins_with(v), crash_text))
 	var map := StrengthMap.of_answer(answer)
 	var weakest := _row(rows, "weakest_place")
-	out.append(TestResult.new("the weakest place row is the strength map's first place", absf(float(weakest["margin"]) - float(map["points"][0]["times"])) < 1e-9, str(weakest["margin"])))
+	# Item 7: the body plates join "what breaks first"; the row is FirstBreak's figure, and never above the strength map's first place.
+	var inp := FrameTestReport.inputs_of(ds.session, catalog)
+	var fb0 := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"]), answer)
+	out.append(TestResult.new("the weakest place row is FirstBreak's figure, no higher than the strength map's first place", absf(float(weakest["margin"]) - float(fb0["times"])) < 1e-9 and float(weakest["margin"]) <= float(map["points"][0]["times"]) + 1e-9, str(weakest["margin"])))
 	# the weakest place names the joint when it is weaker than the arm (item 5 + 6): stock 5in, without and with arm bolts
 	for add in [false, true]:
 		PushCases.forget()
@@ -283,9 +286,10 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 		if add:
 			# The stock arm bolts' tear-out is held against the RTD minimum 0.2 % offset shear 38.955 MPa (5.65 ksi x 6.894757): it was 17.6 times on the 22.4 MPa figure, and 17.6 x 38.955 / 22.4 = 30.65 times,
 			# above the arm's 25.6, so with the bolts added the arm is still the weaker (it was the joint, 17.6, when the limit was the 22.4 MPa hot-wet mean).
-			out.append(TestResult.new("with arm bolts (held 30.65 times over, above the arm's 25.6) the weakest place row still names the arm, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(fb["joint_times"]) - 30.65) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(wrow["margin"]) - arm_t) < 1e-9, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
+			# Item 7: the top plate's 4 x 18 mm slot (6.4 times, Kt on the body's bending) is now weaker than both, so the row names the body; the arm keeps its 25.6.
+			out.append(TestResult.new("with arm bolts (held 30.65 times over, above the arm's 25.6) the joint is not first; the body slot is, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.BODY and absf(float(fb["joint_times"]) - 30.65) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["times"]) < arm_t, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
 		else:
-			out.append(TestResult.new("without arm bolts the weakest place row names the arm, the same times-over", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(wrow["margin"]) - arm_t) < 1e-9 and not str(wrow["value"]).contains("bolt"), "%s | %s" % [wrow["value"], wrow["margin"]]))
+			out.append(TestResult.new("without arm bolts the weakest place row names the body slot (item 7), FirstBreak's figure, the arm's kept", str(fb.get("which", "")) == FirstBreak.BODY and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and not str(wrow["value"]).contains("bolt"), "%s | %s" % [wrow["value"], wrow["margin"]]))
 	var pool_ids: Array = []
 	for w in arms.warnings_shown():
 		pool_ids.append(str(w.id))
@@ -315,7 +319,7 @@ static func _catalogue(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var always: Array = []
 	for r in FrameTestReport.collect(_session(catalog), catalog, 2.0):
-		if not str(r["id"]) in ["arm_vs_class", "tube_strength"]:
+		if not str(r["id"]) in ["arm_vs_class", "tube_strength"] and not str(r["id"]).begins_with("body_spot_"):
 			always.append(str(r["id"]))
 	var expected := always.size()
 	for f in catalog.list_category("frame"):
@@ -334,6 +338,9 @@ static func _catalogue(catalog: PartsCatalog) -> Array:
 			if not FrameTestReport.WORDS.has(r["result"]) or not SourceTag.VOCAB.has(r["source"]):
 				bad.append("%s.vocab" % r["id"])
 		var have := rows.filter(func(r): return always.has(str(r["id"]))).size()
+		# Weak spot rows are one per drawn hole, slot and corner, so their number is the frame's own; a frame has them or says why not.
+		if rows.filter(func(r): return str(r["id"]).begins_with("body_spot_")).is_empty():
+			have += 0 if rows.any(func(r): return str(r["id"]) == "body_spots") else -1000
 		out.append(TestResult.new("%s: a full list of %d rows (%d answer), no NaN, empty text or internal words" % [id, rows.size(), have], have == expected and bad.is_empty(), str(bad.slice(0, 4)) + " rows=" + str(rows.size())))
 	return out
 

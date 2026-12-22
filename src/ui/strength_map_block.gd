@@ -72,6 +72,8 @@ var _hover := {}
 var _clicked := {}
 var _answer := {}
 var _joint_rows: Array = []
+## The body plates under this answer (item 7, `BodyPlates.for_answer`): worked out once per answer, read by FirstBreak, the canvas and the 3D frame.
+var _body: Dictionary = {}
 var _first: Dictionary = {}   # what breaks first, the weakest of the arms and the joints: `FirstBreak.compute`, worked out once per answer or joint list
 var _group := ButtonGroup.new()
 
@@ -235,6 +237,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_answer = answer
 	_arms = arms
 	_map = StrengthMap.of_answer(answer)
+	_body = BodyPlates.for_answer(document, AirframePanel.materials(), answer) if document != null else {}
 	var why := ""
 	if not bool(_map["known"]):
 		why = str(_map["reason"]).trim_prefix("not computed: ")
@@ -325,6 +328,11 @@ func joint_rows() -> Array:
 	return _joint_rows
 
 
+## The body plates' answer for the push shown (`BodyPlates.for_answer`), {} when there is no drawing.
+func body() -> Dictionary:
+	return _body
+
+
 ## What breaks first, the weakest of the arms' places AND the bolted joints (`FirstBreak`): the one stored answer the 3D panel, the line under the headline, the
 ## headline's figure and the marker all read. `{}` when nothing is pushed or worked out.
 func first_break() -> Dictionary:
@@ -339,7 +347,7 @@ func _recompute_first() -> void:
 	if not bool(_map.get("known", false)) or drawn.is_empty():
 		_first = {}
 		return
-	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows)
+	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body)
 
 
 ## The scale in use: the one chosen, except that "with the limit" needs a strength figure and falls back to "places" without one.
