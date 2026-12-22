@@ -236,6 +236,15 @@ static func _nothing_left(tree: SceneTree) -> Array:
 	var header: String = ds.part_sheet.header.status_label.text
 	out.append(_r("Cmd+Shift+Z on the Arms tab with nothing left says 'Nothing to redo' (header and file bar)",
 		steps > 0 and str(before[0]).begins_with("Redid") and header == "Nothing to redo" and ds.file_bar.status_label.text == "Nothing to redo", "before %s, after %s" % [before, _lines(ds)]))
+	steps = 0
+	while ds.session.can_undo() and steps < 40:
+		await _cmd_z(tree, false)
+		steps += 1
+	before = _lines(ds)
+	await _cmd_z(tree, false)
+	header = ds.part_sheet.header.status_label.text
+	out.append(_r("Cmd+Z on the Arms tab with nothing left says 'Nothing to undo' (header and file bar)",
+		steps > 0 and str(before[0]).begins_with("Undid") and header == "Nothing to undo" and ds.file_bar.status_label.text == "Nothing to undo", "before %s, after %s" % [before, _lines(ds)]))
 	ds.part_sheet.show_tab("shape")
 	await tree.process_frame
 	_done(ds)
