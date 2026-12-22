@@ -9,7 +9,7 @@ extends RefCounted
 ## second, so the second tap was read after the pause had (by the app's clock) run out. Only a run with the real timer sees it.
 ##
 ## MUTATIONS (each makes the named cases fail):
-##   - FrameShapeTab._on_settled: flush at once (no wait for the open run): the 200 ms and 700 ms cases split into two steps.
+##   - FrameShapeTab._on_settled: flush at once (no wait for the open run): the 700 ms cases (1280 and 1024) split into two steps (200 ms lands before the 0.25 s settle).
 ##   - DesignSpace.say_step: write nothing: the "Undid:" cases fail.
 ##   - DesignSession._push_undo: drop the step name: the "nudge bolt (Shape)" cases fail.
 
