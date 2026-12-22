@@ -43,6 +43,7 @@ static func run() -> Array:
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_rules_and_coverage())
+	out.append_array(_group_order(catalog))
 	out.append_array(_per_check(catalog))
 	out.append_array(_planted(catalog))
 	out.append_array(_equal_to_other_tabs(catalog))
@@ -964,4 +965,29 @@ static func _round_u(catalog: PartsCatalog) -> Array:
 		FrameTestReport.summary_text(rows) == "2 pass, 3 to look at, 5 fail, 7 not predicted", FrameTestReport.summary_text(rows)))
 	var counts := FrameTestReport.counts(rows)
 	out.append(TestResult.new("the counts are 2, 3, 5 and 7 with the four results all different (a swap cannot hide)", counts[FrameTestReport.PASS] == 2 and counts[FrameTestReport.LOOK] == 3 and counts[FrameTestReport.FAIL] == 5 and counts[FrameTestReport.NOT_PREDICTED] == 7, str(counts)))
+	return out
+
+
+## The Tests tab lists the problems first: Fail, then Look at this, then Pass, then Not predicted. (Planted: ORDER = [LOOK, FAIL, ...] was caught by no suite.)
+static func _group_order(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var rows: Array = []
+	for res in [FrameTestReport.NOT_PREDICTED, FrameTestReport.PASS, FrameTestReport.LOOK, FrameTestReport.FAIL, FrameTestReport.LOOK, FrameTestReport.PASS]:
+		rows.append({"id": "r%d" % rows.size(), "result": res})
+	var sorted := FrameTestReport.sorted(rows).map(func(r): return r["result"])
+	out.append(TestResult.new("the rows come out Fail, Look, Look, Pass, Pass, Not predicted",
+		sorted == [FrameTestReport.FAIL, FrameTestReport.LOOK, FrameTestReport.LOOK, FrameTestReport.PASS, FrameTestReport.PASS, FrameTestReport.NOT_PREDICTED], str(sorted)))
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "tests")
+	var tab := ds.part_sheet.tab("tests") as FrameTestsTab
+	var names: Array = []
+	for c in tab._list.get_children():
+		if str(c.name).begins_with("Group_"):
+			names.append(str(c.name))
+	var want := ["Group_fail", "Group_look", "Group_pass", "Group_not_predicted"].filter(func(n): return names.has(n))
+	out.append(TestResult.new("on the real tab the group headings stand in that order, and Fail and Look both appear on the stock 5\"", names == want and names.size() >= 3 and names.has("Group_fail") and names.has("Group_look"), str(names)))
+	var note := tab.get_node_or_null("CountsNote") as Label
+	out.append(TestResult.new("the tab says what its count covers: the whole aircraft, not just the shape", note != null and note.text.contains("every check on the whole aircraft"), ""))
+	ds.free()
 	return out

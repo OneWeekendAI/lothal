@@ -171,6 +171,11 @@ func swatch_colour(id: String) -> Color:
 	return (_swatch[id] as _Swatch).colour if _swatch.has(id) else Color(0, 0, 0, 0)
 
 
+## Whether row `id`'s swatch is outlined as over its limit.
+func swatch_over(id: String) -> bool:
+	return _swatch.has(id) and (_swatch[id] as _Swatch).over
+
+
 func title_of(id: String) -> String:
 	return str(_titles.get(id, ""))
 

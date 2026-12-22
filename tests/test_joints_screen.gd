@@ -167,6 +167,8 @@ static func over_limit_words() -> TestResult:
 static func run() -> Array:
 	var out: Array = []
 	out.append(over_limit_words())
+	out.append(swatch_over_marks())
+	out.append(hole_notes_on_rows())
 	out.append_array(_map_labels())
 	var before := stage(false)
 	var bv: PushCasesView = before["view"]
@@ -484,3 +486,39 @@ static func _map_labels() -> Array:
 	var edge_left := StrengthMapCanvas.joint_label_rect(Vector2(8.0, 40.0), 10.0, w, centre, 520.0)
 	out.append(_r("a label near either canvas edge is pulled inside it, not cut off", edge.end.x <= 520.0 and edge_left.position.x >= 0.0, "%s %s" % [edge, edge_left]))
 	return out
+
+
+static func _fake_row(id: String, times: float) -> Dictionary:
+	return {"joint": id, "arm_name": "front left arm", "kind": "arm", "state": "ok", "times": times, "bolts": 2, "thread_d_mm": 3.0,
+		"worst": {"id": "screw_shear", "label": "Screw snapping in shear", "tag": "derived", "source": "t", "times": times},
+		"checks": [], "missing": [], "not_included": [], "screw_class": "8.8", "case": "x", "hole_notes": []}
+
+
+## A joint under its limit has its swatch outlined; one comfortably over does not. (Planted: is_over passed as false, so nothing was ever outlined, and no suite noticed.)
+static func swatch_over_marks() -> TestResult:
+	var blk := JointsBlock.new()
+	var weak := _fake_row("arm_bolts_0", 0.6)
+	var strong := _fake_row("arm_bolts_1", 4.0)
+	blk._rows = [weak, strong]
+	blk._list.add_child(blk._make_row(weak))
+	blk._list.add_child(blk._make_row(strong))
+	var ok := blk.swatch_over("arm_bolts_0") and not blk.swatch_over("arm_bolts_1") and JointRings.is_over(weak) and not JointRings.is_over(strong)
+	var detail := "weak %s strong %s" % [blk.swatch_over("arm_bolts_0"), blk.swatch_over("arm_bolts_1")]
+	blk.free()
+	return _r("a joint 0.6 times its limit has its swatch marked over; one at 4 times is not", ok, detail)
+
+
+## A looser-than-coarse hole and the list-vs-drawing disagreement are written on the joint's own row, not only inside it.
+static func hole_notes_on_rows() -> TestResult:
+	var blk := JointsBlock.new()
+	var r := _fake_row("arm_bolts_0", 3.0)
+	r["hole_notes"] = ["3.83 mm: looser than an M3 clearance hole (coarse 3.6 mm, ISO 273)"]
+	blk._found = {}
+	var row := blk._make_row(r)
+	var words := JointsBlock._collect_text(row)
+	var shown := false
+	for c in row.get_children():
+		shown = shown or (c is Label and (c as Label).name.begins_with("HoleNote_") and (c as Label).text.contains("looser than an M3 clearance hole (coarse 3.6 mm, ISO 273)"))
+	row.free()
+	blk.free()
+	return _r("the loose-hole sentence is a visible line on the row", shown, words)

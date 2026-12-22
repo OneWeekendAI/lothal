@@ -45,6 +45,9 @@ static func run() -> Array:
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	out.append_array(_test_arm_bolts_from_arms_tab_undo_from_shape_toolbar())
 	out.append_array(_test_a_bolt_is_pickable_movable_deletable())
+	out.append_array(_test_bolt_drag_is_cheap_and_one_step())
+	out.append_array(_test_add_drag_nudge_delete_undo_redo())
+	out.append_array(_test_crossing_plate_loops_do_not_freeze())
 	out.append_array(_test_redo_replays_every_step())
 	out.append_array(_test_undo_redo_buttons_grey_out())
 	out.append(_test_the_hold_mark_is_a_bar_at_every_zoom())
@@ -706,3 +709,147 @@ static func _test_the_hold_mark_is_a_bar_at_every_zoom() -> TestResult:
 	if not body.contains("grip_bar(") or body.contains("draw_circle(at, 2.5"):
 		problems.append("the drawing does not use grip_bar, or still draws the old dot")
 	return TestResult.new("the hold mark is a bar across the arm, at least 28 px long, 4 px thick and wider than the arm at every zoom", problems.is_empty(), "\n".join(problems))
+
+
+## The first arm bolt on the canvas: where it sits on screen and the shift in mm that keeps it inside its plates.
+static func _first_arm_bolt(editor: FramePlanEditor) -> Dictionary:
+	for j in JointStrength.find(editor.document)["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			return (j["bolts"] as Array)[0]
+	return {}
+
+
+## Re-test blocker: dragging an arm bolt froze the app (every mouse move rebuilt and re-summed the document). With REAL mouse events over 200 px: no
+## move touches the document or costs 100 ms; release is ONE edit and ONE undo step; the bolt ends where the last accepted position was.
+static func _test_bolt_drag_is_cheap_and_one_step() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	editor.snap_mm = 0.5
+	wb.add_arm_bolts()
+	var bolt := _first_arm_bolt(editor)
+	var start := editor.transform.to_pixels(bolt["centre"])
+	var before := _doc(wb)
+	var depth0 := editor.history.depth()
+	var changed_signals := [0]
+	editor.document_changed.connect(func(_d: AirframeDocument) -> void: changed_signals[0] += 1)
+	_mouse(editor, true, start)
+	var worst_ms := 0.0
+	var untouched := true
+	for i in range(1, 201):
+		var to := start + Vector2(float(i), float(i) * 0.5)
+		var t0 := Time.get_ticks_usec()
+		_motion(editor, to)
+		worst_ms = maxf(worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+		if i % 20 == 0 and _doc(wb) != before:
+			untouched = false
+	var moved_on_screen := editor.bolt_drag_offset_mm().length() > 0.5
+	out.append(TestResult.new("dragging a bolt 200 px: the picture follows but the document is not touched, nothing is announced, and no history step yet",
+		untouched and moved_on_screen and changed_signals[0] == 0 and editor.history.depth() == depth0, "untouched %s, offset %s, signals %d, depth %d -> %d" % [untouched, editor.bolt_drag_offset_mm(), changed_signals[0], depth0, editor.history.depth()]))
+	out.append(TestResult.new("every mouse move of a 200 px bolt drag costs under 100 ms of main-thread work (worst %.2f ms)" % worst_ms, worst_ms < 100.0, "%.2f ms" % worst_ms))
+	var t1 := Time.get_ticks_usec()
+	_mouse(editor, false, start + Vector2(200.0, 100.0))
+	var release_ms := (Time.get_ticks_usec() - t1) / 1000.0
+	out.append(TestResult.new("the release is the one edit: the document changed once, one undo step, one announcement (release took %.0f ms)" % release_ms,
+		_doc(wb) != before and editor.history.depth() == depth0 + 1 and changed_signals[0] == 1 and editor.bolt_drag_offset_mm() == Vector2.ZERO, "depth %d -> %d, signals %d" % [depth0, editor.history.depth(), changed_signals[0]]))
+	editor.undo()
+	out.append(TestResult.new("one Undo takes the whole drag back", _doc(wb) == before, ""))
+	# A press and release with no move is not a step.
+	_mouse(editor, true, start)
+	_mouse(editor, false, start)
+	out.append(TestResult.new("a click on a bolt without moving it records no undo step", editor.history.depth() == depth0 - 0 or editor.history.depth() == depth0, "depth %d" % editor.history.depth()))
+	ds.free()
+	return out
+
+
+## Re-test item 2: add, drag, nudge x5, delete, then Undo x4 and Redo x4: the saved frame equals each state in turn (a drag, a run of nudges, a delete and Add arm bolts
+## are four separate steps).
+static func _test_add_drag_nudge_delete_undo_redo() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	editor.snap_mm = 0.5
+	var s0 := _doc(wb)
+	wb.add_arm_bolts()
+	shape.flush()
+	var s1 := _doc(wb)
+	var bolt := _first_arm_bolt(editor)
+	var at := editor.transform.to_pixels(bolt["centre"])
+	_mouse(editor, true, at)
+	for i in range(1, 7):
+		_motion(editor, at + Vector2(float(i), float(i) * 0.5))
+	_mouse(editor, false, at + Vector2(6.0, 3.0))
+	shape.flush()
+	var s2 := _doc(wb)
+	var key := KEY_DOWN
+	for k in [KEY_DOWN, KEY_UP, KEY_LEFT, KEY_RIGHT]:
+		var here := _doc(wb)
+		_arm_key(editor, k)
+		if _doc(wb) != here:
+			key = k
+			break
+	var kept_depth := editor.history.depth()
+	for i in 4:
+		_arm_key(editor, key)
+	out.append(TestResult.new("five arrow presses in a row are one undo step", editor.history.depth() == kept_depth, "depth %d -> %d" % [kept_depth, editor.history.depth()]))
+	shape.flush()
+	var s3 := _doc(wb)
+	_arm_key(editor, KEY_DELETE)
+	shape.flush()
+	var s4 := _doc(wb)
+	var states := [s0, s1, s2, s3, s4]
+	var distinct := true
+	for i in range(1, 5):
+		distinct = distinct and states[i] != states[i - 1]
+	out.append(TestResult.new("the five states (before, bolts added, dragged, nudged x5, deleted) are all different", distinct, str(states.map(func(x): return hash(x)))))
+	var back: Array = []
+	for i in 4:
+		_press_button(wb, "Undo")
+		shape.flush()
+		back.append(_doc(wb))
+	out.append(TestResult.new("Undo x4 gives the nudged, the dragged, the bolts-added and the original frame, each exactly",
+		back[0] == s3 and back[1] == s2 and back[2] == s1 and back[3] == s0, "%s %s" % [[back[0] == s3, back[1] == s2, back[2] == s1, back[3] == s0], back.map(func(x): return hash(x))]))
+	var fwd: Array = []
+	for i in 4:
+		_press_button(wb, "Redo")
+		shape.flush()
+		fwd.append(_doc(wb))
+	out.append(TestResult.new("Redo x4 brings back each state in turn, ending at the deleted frame",
+		fwd[0] == s1 and fwd[1] == s2 and fwd[2] == s3 and fwd[3] == s4, "%s" % [[fwd[0] == s1, fwd[1] == s2, fwd[2] == s3, fwd[3] == s4]]))
+	# The five nudges were one step, and a nudge after a pause or after another edit starts a new one.
+	ds.free()
+	return out
+
+
+## Re-test blocker, the cause: a plate corner dragged over its own arm makes an outline that crosses itself; the 3D builder split edges for minutes and the 2D
+## canvas logged a triangulation error per plate per repaint. Now the builder says "not closed" within a budget and the canvas draws such a plate as an outline.
+static func _test_crossing_plate_loops_do_not_freeze() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	wb.add_arm_bolts()
+	var doc := AirframeDocument.from_dictionary(wb.editor.document.to_dictionary())
+	var plate: Dictionary = doc.plates[0]
+	var good := FrameGen.plate_arrays(plate, false)
+	var pts := AirframeDocument.plate_outline(plate)
+	pts[0] = Vector2(-15.5, -12.0)
+	pts[1] = Vector2(-12.727916, -21.2132)
+	plate["outline"] = AirframeDocument.flatten(pts)
+	var t0 := Time.get_ticks_msec()
+	var bad := FrameGen.plate_arrays(plate, false)
+	var ms := Time.get_ticks_msec() - t0
+	out.append(TestResult.new("the sound arm plate is built and closed", bool(good["ok"]) and not FrameGen.crossing_loops(AirframeDocument.plate_outline(doc.plates[1]), AirframeDocument.plate_holes(doc.plates[1])), ""))
+	out.append(TestResult.new("an arm plate whose root corners were dragged over its holes is built in under 150 ms and reported not closed (it took minutes)",
+		ms < 150 and not bool(bad["ok"]) and FrameGen.crossing_loops(AirframeDocument.plate_outline(plate), AirframeDocument.plate_holes(plate)), "%d ms, ok %s" % [ms, bad["ok"]]))
+	var bowtie := PackedVector2Array([Vector2(0, 0), Vector2(10, 10), Vector2(10, 0), Vector2(0, 10)])
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)])
+	out.append(TestResult.new("the canvas never hands the engine a polygon it cannot fill: a bowtie is refused, a square and a ring are drawn",
+		not FramePlanEditor.is_drawable_polygon(bowtie) and FramePlanEditor.is_drawable_polygon(square) and not FramePlanEditor.is_drawable_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1, 1)])), ""))
+	ds.free()
+	return out

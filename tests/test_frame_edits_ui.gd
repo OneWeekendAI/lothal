@@ -28,6 +28,7 @@ static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
 	results.append_array(_test_round_trip(catalog))
+	results.append_array(_test_status_line_keeps_its_room())
 	results.append_array(_test_solid_pieces(catalog))
 	results.append_array(_test_drill_through(catalog))
 	results.append_array(_test_refusal(catalog))
@@ -353,3 +354,19 @@ static func _press_opens_shape(ds: DesignSpace) -> bool:
 		ds.part_sheet.free()
 		ds.part_sheet = null
 	return ok
+
+
+## Re-test item 5: "Add arm bolts" wrapped the status line to a second line and the whole map moved ~20 px down, so a click aimed at a bolt dragged a plate.
+## The line now always has room for its longest message, so its height cannot change with what it says.
+static func _test_status_line_keeps_its_room() -> Array:
+	var wb := FrameWorkbench.new(PartsCatalog.load_default())
+	var before := wb._status.get_combined_minimum_size().y
+	wb._set_status("Added 8 arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. " + "The drawn plates, holes and screws weigh 31.20 g, up +0.40 g from 30.80 g: the holes' material taken out, the screws added. ".repeat(3))
+	var after := wb._status.get_combined_minimum_size().y
+	var hover := wb._status.tooltip_text
+	wb._set_status("")
+	var empty := wb._status.get_combined_minimum_size().y
+	var out := [TestResult.new("the status line's height is the same empty, short and a long message (so the map under it never moves)", is_equal_approx(before, after) and is_equal_approx(before, empty) and before >= 4.0 * LothalTheme.FONT_SIZE_SMALL, "%.1f / %.1f / %.1f" % [before, after, empty]),
+		TestResult.new("the whole long message stays on hover", hover.contains("Added 8 arm bolts") and hover.length() > 300, "")]
+	wb.free()
+	return out

@@ -59,6 +59,7 @@ static func _row(rows: Array, id: String) -> Dictionary:
 
 static func run() -> Array:
 	var out: Array = []
+	out.append_array(_holes_vs_list())
 	out.append_array(_screws())
 	out.append_array(_single_bolt())
 	out.append_array(_motor_pattern())
@@ -472,3 +473,51 @@ static func _bolt_positions() -> Array:
 	var rg := JointStrength.geometry_of(roomy_done, rj)
 	out.append(TestResult.new("a roomy overlap says nothing about a short one: 30.4 apart, edge 4.8 mm = 1.5 hole widths", not bool(rg["short_overlap"]) and absf(float(rg["spacing_mm"]) - 30.4) <= 0.2 and absf(float(rg["edge_over_d"]) - 1.5) <= 0.04 and not str(rg["text"]).contains("reaches only"), str(rg["text"])))
 	return out
+
+
+## The two screw-size findings of the 5-6 re-test: the 3.5" parts list says M3 while its drawn holes are 2.11 mm (M2), and the 7" motor holes are
+## 3.83 mm, looser than an M3 coarse clearance (3.6). Each is said in words, and the loose hole's real width goes into the plate sums.
+static func _holes_vs_list() -> Array:
+	var out: Array = []
+	var cat := PartsCatalog.load_default()
+	var small := _class_doc("sub250_35", cat)
+	var found := JointStrength.find(small)
+	var mm: Dictionary = found.get("stated_mismatch", {})
+	var text := str(mm.get("text", ""))
+	out.append(TestResult.new("the 3.5\" frame: the parts list's M3 and the drawn 2.11 mm holes (M2) disagree, said in plain words",
+		text.begins_with("the parts list says M3 but the drawn holes fit M2"), text))
+	var read_m2 := false
+	for j in found["joints"]:
+		for b in j["bolts"]:
+			read_m2 = read_m2 or (absf(float(b["thread_d_mm"]) - 2.0) < 1.0e-6 and absf(float(b["hole_d_mm"]) - 2.11) < 0.02)
+	out.append(TestResult.new("the hole checks use the drawing: the 2.11 mm holes are read as M2, not as the listed M3", read_m2, ""))
+	out.append(TestResult.new("a frame whose list and holes agree (the 5\") says nothing of the kind", not JointStrength.find(_class_doc("five_inch", cat)).has("stated_mismatch"), ""))
+	var big := _class_doc("seven_lr", cat)
+	var loose := ""
+	var bolt := {}
+	for j in JointStrength.find(big)["joints"]:
+		for b in j["bolts"]:
+			if JointStrength.looser_than_coarse(float(b["thread_d_mm"]), float(b["hole_d_mm"])):
+				loose = JointStrength.looseness_note(float(b["thread_d_mm"]), float(b["hole_d_mm"]))
+				bolt = b
+	out.append(TestResult.new("the 7\" motor holes (3.83 mm) are named 'looser than an M3 clearance hole (coarse 3.6 mm, ISO 273)'",
+		loose == "3.83 mm: looser than an M3 clearance hole (coarse 3.6 mm, ISO 273)", loose))
+	out.append(TestResult.new("clearance classes: M3 3.2 / 3.4 / 3.6 is within; 3.6 itself is not 'looser'; 3.61 is",
+		not JointStrength.looser_than_coarse(3.0, 3.6) and JointStrength.looser_than_coarse(3.0, 3.61) and JointStrength.looseness_note(3.0, 3.4) == "", ""))
+	if not bolt.is_empty():
+		var d_used := JointStrength.plate_sum_d(bolt)
+		var normal := JointStrength.plate_sum_d({"thread_d_mm": 3.0, "hole_d_mm": 3.2})
+		out.append(TestResult.new("the plate sums use the real 3.83 mm hole where it is looser than coarse, and the screw for a normal clearance hole", absf(d_used - 3.83) < 0.02 and normal == 3.0, "%s / %s" % [d_used, normal]))
+		var mats := ArmStrength.shared_materials()
+		var doc := big
+		var f := Vector2(20.0, 0.0)
+		var real := JointStrength.plate_checks(doc, mats, int(bolt["plates"][0]), bolt, f)
+		var as_screw := JointStrength.plate_checks(doc, mats, int(bolt["plates"][0]), bolt.merged({"hole_d_mm": 3.2}, true), f)
+		var differs := JSON.stringify(real) != JSON.stringify(as_screw)
+		out.append(TestResult.new("a loose hole changes the crushing/tear-out numbers (a 3.2 mm hole at the same place gives different ones)", differs, ""))
+	return out
+
+
+static func _class_doc(class_id: String, _cat: PartsCatalog) -> AirframeDocument:
+	var s := DesignSession.default_for_class(class_id)
+	return s.frame_document()
