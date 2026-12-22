@@ -3830,7 +3830,9 @@ func ranked_warnings() -> Array[BuildWarning]:
 ## `serious_only` drops the CHARACTERISTIC rows and skips `_prop_unloading` (which only ever emits one, and pays for
 ## the calibration-cruise and top-speed solves to do it): the same impossible/limiting rows as the full call, for a
 ## caller that reads no other kind (Suggestions ranks thousands of trial builds on exactly these).
-func warnings(serious_only: bool = false) -> Array[BuildWarning]:
+## `frame_only` also skips the sources that raise no frame warning (the flight-quality margins and the harness's wire and plug checks) and the arm-count and
+## class checks the caller asks for directly, for the Tests tab, which reads the frame's ids alone; their rows are absent from the result, every other row is as without it.
+func warnings(serious_only: bool = false, frame_only: bool = false) -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not absent.is_empty():
 		return _absent_warnings()
@@ -3939,7 +3941,8 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# 3500 m has been handed the conclusion before the premise.
 	out.append_array(_field_air())
 	out.append_array(_field_wind())
-	out.append_array(_flight_quality())
+	if not frame_only:
+		out.append_array(_flight_quality())
 	if not serious_only:
 		out.append_array(_prop_unloading())
 	out.append_array(_vibration_character())
@@ -3996,7 +3999,8 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# with the one on the pack. Last of the list because it is the only entry that reads a primed
 	# powertrain, and a reader meeting "your leads lose 0.4 V" before they have been told what the
 	# build draws has been handed a consequence with no premise.
-	out.append_array(HarnessChecks.warnings_for(self))
+	if not frame_only:
+		out.append_array(HarnessChecks.warnings_for(self))
 
 	# And what the builder will type into a configurator (config-room design §5, slice C2): today,
 	# a motor map that cannot fly. Registered here exactly as the eleven modules above are, because
@@ -4004,8 +4008,10 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	out.append_array(ConfigPlausibility.warnings_for(self))
 
 	# Any number of arms is allowed; what an odd count, a bad layout or a dead motor does is said here.
-	out.append_array(ArmCountPlausibility.warnings_for(self))
-	out.append_array(ClassPlausibility.warnings_for(self))
+	# (`frame_only`: the Tests tab asks these two directly, whole, so they are not worked out twice.)
+	if not frame_only:
+		out.append_array(ArmCountPlausibility.warnings_for(self))
+		out.append_array(ClassPlausibility.warnings_for(self))
 	if serious_only:
 		var serious: Array[BuildWarning] = []
 		for w in out:

@@ -799,7 +799,7 @@ static func _warning_pool(session: DesignSession, _catalog: PartsCatalog, inp: D
 static func build_lists(build: Build, serious_only: bool = true) -> Array:
 	if not serious_only:
 		return [build.warnings()]
-	return [build.warnings(true), build._vibration_character(), build._tube_strength(), FramePlausibility.warnings_for(build),
+	return [build.warnings(true, true), build._vibration_character(), build._tube_strength(), FramePlausibility.warnings_for(build),
 		CarbonContact.warnings_for(build), VideoPlausibility.warnings_for(build), ArmCountPlausibility.warnings_for(build),
 		ClassPlausibility.warnings_for(build)]
 
