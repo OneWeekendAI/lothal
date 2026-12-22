@@ -136,6 +136,15 @@ static func first_names_body(view: PushCasesView) -> bool:
 		and (spec["first"]["at"] as Vector2).is_equal_approx(first["at"]) and str(cell["label"]).contains(str(first["name"]))
 
 
+static func first_reads_record(view: PushCasesView) -> bool:
+	var first := view.map_block.first_break()
+	if first.is_empty():
+		return false
+	var spec := StrengthColours3D.of_block(view.map_block)
+	var cell: Dictionary = view._strip.cells()[0]
+	return view._joint_first.text == str(first["text"]) and str((spec["first"] as Dictionary).get("text", "")) == str(first["text"]) and str(cell["label"]).contains(str(first["name"]))
+
+
 ## The 3D plate colours and rings are the flat map's own stored colours.
 static func three_d_agrees(view: PushCasesView) -> bool:
 	var spec := StrengthColours3D.of_block(view.map_block)
@@ -187,7 +196,9 @@ static func run() -> Array:
 	canvas.set_body(body)
 	out.append(_r("rings: one ring per weak spot, where it is; the weakest few carry their names, the first-break slot among them", rings_named(view) and items(view, "slabel").any(func(l): return str(l["label"]).contains("4 x 18 mm slot")), str(items(view, "slabel").map(func(l): return l["label"]))))
 	out.append(_r("3D: each plate and ring wears the flat map's colour", three_d_agrees(view) and three_d_agrees(tv)))
-	out.append(_r("first break: names the body place (stock 5in, full throttle: the top plate's slot, 6.40 times), in the line, the 3D sentence, the headline and the marker", first_names_body(view), str(view.map_block.first_break().get("text", ""))))
+	# Which part is first depends on the physics (stock 5in: the arm at full throttle and landing), so the line, 3D sentence, headline and marker are
+	# checked against the stored record whatever it names; the body-first case is planted below with a body record handed to FirstBreak.
+	out.append(_r("first break: the line, the 3D sentence, the headline and the marker all read the stored record", first_reads_record(view), str(view.map_block.first_break().get("text", ""))))
 	out.append(_r("note: the legend says what the plate fills and the small rings are", view.map_block._body_note.visible and view.map_block._body_note.text.contains("sharp inside corner")))
 	# The button: off, with its reason, when nothing is sharp.
 	out.append(_r("button: off, with its reason, when nothing is sharp", view.body_block.round_button.disabled and view.body_block.note_text() == BodyBlock.NOTHING_SHARP and view.body_block.sharp_count() == 0, view.body_block.note_text()))

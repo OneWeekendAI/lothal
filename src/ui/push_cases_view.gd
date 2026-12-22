@@ -443,8 +443,14 @@ func _draw() -> void:
 			focal = str(jfig["value"])
 			unit = str(jfig["unit"])
 			head_tag = PushCases.weakest_tag([head_tag, str(first["tag"])])
-		var label := "Holds this push" if focal != "—" else "Holds this push (not computed)"
-		if joint_first and focal != "—":
+		# ONE verdict sentence: "Holds this push (name)" when it holds; otherwise the label only says which place and the figure beside it carries the single
+		# verdict word ("could break"), so the headline never says "holds" and "could break" together.
+		var head_times := float(first["times"]) if joint_first else float(res["times"]) if bool(res.get("known", false)) else NAN
+		var head_word := PushCases.verdict(head_times, true, bool(rec["upper_limit"])) if not is_nan(head_times) else ""
+		var label := "Holds this push" if head_word in ["", PushCases.VERDICT_HOLDS] else "This push, weakest place"
+		if focal == "—":
+			label = "Holds this push (not computed)"
+		if not first.is_empty() and focal != "—":
 			label += " (%s)" % str(first["name"])
 		elif named and focal != "—":
 			label += " (%s)" % str((shown["arm"] as Dictionary).get("name", "arm"))

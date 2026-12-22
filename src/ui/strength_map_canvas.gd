@@ -149,18 +149,83 @@ const WEAK_LABELS := 3
 ## The ids of the spots that get a label: the one that breaks first (`first_id`), flagged, over the limit, and the WEAK_LABELS lowest margins.
 static func labelled_spots(spots: Array, first_id := "") -> Dictionary:
 	var out := {}
+	for id in label_order(spots, first_id):
+		out[id] = true
+	return out
+
+
+## The same spots, most important first: the one that breaks first, flagged, over the limit (lowest margin first), then the weakest few. The room for words on
+## the map is small, so `place_labels` gives them out in this order and the later ones may go without.
+static func label_order(spots: Array, first_id := "") -> Array:
+	var out: Array = []
 	if first_id != "":
-		out[first_id] = true
+		out.append(first_id)
+	var flagged: Array = []
+	var over: Array = []
 	var calc: Array = []
 	for sp in spots:
-		if str(sp["state"]) == BodyPlates.FLAGGED or BodyRings.spot_is_over(sp):
-			out[str(sp["id"])] = true
+		if str(sp["state"]) == BodyPlates.FLAGGED:
+			flagged.append(sp)
+		elif BodyRings.spot_is_over(sp):
+			over.append(sp)
 		elif str(sp["state"]) == BodyPlates.OK:
 			calc.append(sp)
-	calc.sort_custom(func(a, b): return float(a["times"]) < float(b["times"]))
-	for i in mini(WEAK_LABELS, calc.size()):
-		out[str(calc[i]["id"])] = true
+	var by_times := func(a, b): return float(a["times"]) < float(b["times"])
+	over.sort_custom(by_times)
+	calc.sort_custom(by_times)
+	for sp in flagged + over + calc.slice(0, WEAK_LABELS):
+		if not out.has(str(sp["id"])):
+			out.append(str(sp["id"]))
 	return out
+
+
+## Where each wanted label goes so that no two labels (nor a fixed one in `obstacles`) touch and every one lies inside `bounds`. `wanted`: `[{id, at, r, w}]`
+## most important first; `rings`: every ring's centre (a label avoids sitting on a ring, but may when nothing else is free). Returns `{id: {rect, leader}}`;
+## `leader` is true when the label sits away from its ring (a line is drawn to it). A label that fits nowhere is left out, never overlapped.
+static func place_labels(wanted: Array, obstacles: Array, rings: Array, bounds: Vector2, centre_x: float) -> Dictionary:
+	var placed: Array = []
+	for o in obstacles:
+		placed.append(o)
+	var out := {}
+	for wnt in wanted:
+		var at: Vector2 = wnt["at"]
+		var w := float(wnt["w"])
+		var r := float(wnt["r"])
+		var best := Rect2()
+		var best_cost := INF
+		var sides: Array = [1.0, -1.0] if at.x >= centre_x else [-1.0, 1.0]
+		for side in sides:
+			for ex in LABEL_DX:
+				for dy in LABEL_DY:
+					var x: float = at.x + r + 3.0 + ex if side > 0.0 else at.x - r - 3.0 - ex - w
+					var rect := Rect2(Vector2(clampf(x, 0.0, maxf(bounds.x - w, 0.0)), clampf(at.y - 9.0 + dy, 0.0, maxf(bounds.y - LABEL_H, 0.0))), Vector2(w, LABEL_H))
+					if rect.end.x > bounds.x + 0.01 or rect.end.y > bounds.y + 0.01:
+						continue
+					var clash := false
+					for q in placed:
+						if rect.grow(1.0).intersects(q):
+							clash = true
+							break
+					if clash:
+						continue
+					var cost := rect.get_center().distance_to(at) + (0.0 if side * (1.0 if at.x >= centre_x else -1.0) > 0.0 else 15.0)
+					for c in rings:
+						if rect.grow(r + 1.0).has_point(c) and not (c as Vector2).is_equal_approx(at):
+							cost += 60.0
+					if cost < best_cost:
+						best_cost = cost
+						best = rect
+		if best_cost < INF:
+			placed.append(best)
+			var near := Vector2(clampf(at.x, best.position.x, best.end.x), clampf(at.y, best.position.y, best.end.y))
+			out[str(wnt["id"])] = {"rect": best, "leader": near.distance_to(at) > r + 5.0}
+	return out
+
+
+## Label height, and the offsets tried from a ring: further out sideways, then up and down in steps.
+const LABEL_H := 12.0
+const LABEL_DX: Array = [0.0, 20.0, 45.0, 80.0, 120.0, 170.0]
+const LABEL_DY: Array = [0.0, -13.0, 13.0, -26.0, 26.0, -39.0, 39.0, -52.0, 52.0, -65.0, 65.0, -78.0, 78.0, -91.0, 91.0, -104.0, 104.0, -117.0, 117.0]
 
 
 func set_body(p_body: Dictionary, first_spot: Variant = null) -> void:
@@ -640,15 +705,34 @@ func _build_marks() -> Array:
 		out.append({"t": "spot", "id": str(sp["id"]), "plate": int(sp["plate"]), "at": to_px(sp["at"]), "r": SPOT_R, "col": BodyRings.spot_colour(sp), "flagged": str(sp["state"]) == "flagged",
 			"over": BodyRings.spot_is_over(sp), "label": BodyRings.spot_label(sp), "value": BodyRings.spot_value(sp)})
 	# The joints' words last, so no pin or lead line is drawn over them.
+	var taken: Array = []
+	var font := ThemeDB.fallback_font
 	for item in out.duplicate():
 		if str(item["t"]) == "joint":
-			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"]})
-	# Every weak spot has its ring, but a plate can have a dozen holes: the words go only beside the places that matter (a sharp corner, one over the limit, the
-	# WEAK_LABELS weakest, and the one that breaks first), so they stay readable. The full name of every spot is on the Tests tab.
-	var named := labelled_spots(body.get("spots", []), body_first_spot)
-	for item in out.duplicate():
-		if str(item["t"]) == "spot" and named.has(str(item["id"])):
-			out.append({"t": "slabel", "id": item["id"], "at": item["at"], "r": item["r"], "label": item["label"]})
+			var jw := font.get_string_size(str(item["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 4.0
+			var jrect := joint_label_rect(item["at"], float(item["r"]), jw, to_px(Vector2.ZERO).x, size.x)
+			taken.append(jrect)
+			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"], "rect": jrect})
+	# Every weak spot has its ring, but a plate can have a dozen holes: the words go only beside the places that matter (the one that breaks first, a sharp corner,
+	# one over the limit, the WEAK_LABELS weakest), laid out so no two labels touch and none leaves the canvas (a line joins a label that had to move to its ring).
+	# A place that finds no room goes without words; the full name of every spot is on the Tests tab.
+	var spots: Array = body.get("spots", [])
+	var by_id := {}
+	var ring_at: Array = []
+	for item in out:
+		if str(item["t"]) == "spot":
+			by_id[str(item["id"])] = item
+			ring_at.append(item["at"])
+	var wanted: Array = []
+	for id in label_order(spots, body_first_spot):
+		if by_id.has(id):
+			var it: Dictionary = by_id[id]
+			wanted.append({"id": id, "at": it["at"], "r": it["r"], "w": font.get_string_size(str(it["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 4.0})
+	var spot_boxes := place_labels(wanted, taken, ring_at, size, to_px(Vector2.ZERO).x)
+	for id in label_order(spots, body_first_spot):
+		if spot_boxes.has(id):
+			var it2: Dictionary = by_id[id]
+			out.append({"t": "slabel", "id": id, "at": it2["at"], "r": it2["r"], "label": it2["label"], "rect": spot_boxes[id]["rect"], "leader": spot_boxes[id]["leader"]})
 	return out
 
 
@@ -702,17 +786,17 @@ func _paint(item: Dictionary) -> void:
 			elif bool(item["over"]):
 				draw_arc(sq, sr + 3.0, 0.0, TAU, 24, Color.WHITE, 1.0)
 		"slabel":
-			var sl: String = item["label"]
-			var sw := font.get_string_size(sl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			var sbox := joint_label_rect(item["at"], float(item["r"]), sw + 4.0, to_px(Vector2.ZERO).x, size.x)
+			var sbox: Rect2 = item["rect"]
+			if bool(item["leader"]):
+				var sat: Vector2 = item["at"]
+				var snear := Vector2(clampf(sat.x, sbox.position.x, sbox.end.x), clampf(sat.y, sbox.position.y, sbox.end.y))
+				draw_line(sat, snear, Color(1, 1, 1, 0.9), 1.0)
 			draw_rect(sbox, Color(PIN_FILL, 0.8))
-			draw_string(font, sbox.position + Vector2(2.0, 9.0), sl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+			draw_string(font, sbox.position + Vector2(2.0, 9.0), str(item["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"jlabel":
-			var jl: String = item["label"]
-			var jw := font.get_string_size(jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			var box := joint_label_rect(item["at"], float(item["r"]), jw + 4.0, to_px(Vector2.ZERO).x, size.x)
+			var box: Rect2 = item["rect"]
 			draw_rect(box, Color(PIN_FILL, 0.8))
-			draw_string(font, box.position + Vector2(2.0, 9.0), jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+			draw_string(font, box.position + Vector2(2.0, 9.0), str(item["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"pin":
 			var p: Vector2 = item["at"]
 			var on: bool = item["on"]

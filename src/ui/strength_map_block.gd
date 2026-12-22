@@ -79,6 +79,8 @@ var _joint_rows: Array = []
 var _body: Dictionary = {}
 ## The drawing the body answer was worked on (its plates' mesh names say which 3D mesh each body plate is).
 var _body_doc: AirframeDocument
+var _legend_worst: Label
+var _first_row: Label
 var _first: Dictionary = {}   # what breaks first, the weakest of the arms and the joints: `FirstBreak.compute`, worked out once per answer or joint list
 var _group := ButtonGroup.new()
 
@@ -133,11 +135,13 @@ func _init() -> void:
 	_legend_over = _Swatch.new(_Swatch.OVER)
 	_legend_over_text = Tpl.text("over the limit", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	_legend_unchecked = Tpl.text("not checked yet", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_legend_worst = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
+	_legend_worst.visible = false
 	for n in [_legend_scale, _legend_lo, _legend_ramp, _legend_hi]:
 		_legend_a.add_child(n)
 	_legend_not_pushed = Tpl.text("not pushed", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	_legend_not_pushed_swatch = _Swatch.new(_Swatch.NOT_PUSHED)
-	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_not_pushed_swatch, _legend_not_pushed, _legend_over, _legend_over_text]:
+	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_not_pushed_swatch, _legend_not_pushed, _legend_over, _legend_over_text, _legend_worst]:
 		_legend_b.add_child(n)
 	_rings_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	_rings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -162,6 +166,12 @@ func _init() -> void:
 	_push_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_push_note.visible = false
 	add_child(_push_note)
+	_first_row = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
+	_first_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_first_row.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_first_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_first_row.visible = false
+	add_child(_first_row)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 0)
 	add_child(_grid)
@@ -282,6 +292,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	if not has_map:
 		_map = {"known": false, "points": [], "arms": []}
 		_first = {}
+		_fill_first()
 		_push_note.visible = false
 		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
@@ -297,6 +308,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	limit_button.set_pressed_no_signal(mode == StrengthMap.COMPARE_LIMIT)
 	canvas.set_data(_map, _shapes, mode)
 	canvas.set_body(_body)
+	_recompute_first()
 	_body_note.text = BODY_NOTE
 	_body_note.visible = not (_body.get("plates", {}) as Dictionary).is_empty()
 	_clicked = {}
@@ -308,7 +320,6 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_fill_legend(mode)
 	_fill_rows()
 	_fill_readout()
-	_recompute_first()
 	if is_on_3d():
 		_refresh_3d()
 	changed.emit()
@@ -371,6 +382,28 @@ func _recompute_first() -> void:
 		return
 	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body)
 	canvas.set_body(_body, str(_first.get("spot", "")) if str(_first.get("which", "")) == FirstBreak.BODY else "")
+	_fill_first()
+
+
+## "The worst place", said in the legend and above the list: both from the ONE stored first-break record (`_first`), never from a minimum of their own.
+func _fill_first() -> void:
+	if _first.is_empty():
+		_legend_worst.visible = false
+		_first_row.visible = false
+		return
+	var words := "holds %s times over" % PushCases.times_number(float(_first["times"])) if str(_first["word"]) == PushCases.VERDICT_HOLDS else str(_first["word"])
+	_legend_worst.text = "The worst place: %s" % str(_first["name"])
+	_legend_worst.visible = true
+	_first_row.text = "Weakest place of all (the places below are on the arms only): %s, %s" % [str(_first["name"]), words]
+	_first_row.visible = shown()
+
+
+func worst_place_text() -> String:
+	return _legend_worst.text if _legend_worst.visible else ""
+
+
+func first_row_text() -> String:
+	return _first_row.text if _first_row.visible else ""
 
 
 ## The scale in use: the one chosen, except that "with the limit" needs a strength figure and falls back to "places" without one.
@@ -497,7 +530,7 @@ func _fill_legend(mode: String) -> void:
 	else:
 		_legend_scale.text = "Compared with this frame's worst place"
 		_legend_lo.text = "0"
-		_legend_hi.text = "%s MPa, the worst place" % _n(peak)
+		_legend_hi.text = "%s MPa, the most stressed place on an arm" % _n(peak)
 		_legend_over.visible = false
 		_legend_over_text.visible = false
 
@@ -509,6 +542,8 @@ func legend_text() -> String:
 	parts.append(_legend_unchecked.text)
 	if _legend_not_pushed.visible:
 		parts.append(_legend_not_pushed.text)
+	if _legend_worst.visible:
+		parts.append(_legend_worst.text)
 	return " | ".join(parts)
 
 
