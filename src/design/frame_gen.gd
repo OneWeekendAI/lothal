@@ -149,18 +149,28 @@ static func plate_mesh(plate: Dictionary, local_xf: Transform3D, face_mat: Mater
 
 ## Whether this plate's loops cross: an outline that crosses itself (Godot cannot triangulate it either), a hole that is not wholly
 ## inside the outline, or two holes that overlap. Native polygon operations, so the answer costs well under a millisecond.
-static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
-	if outline.size() >= 3 and Geometry2D.triangulate_polygon(outline).is_empty():
-		return true
-	# Triangulation does not refuse every outline that crosses itself (a hexagon whose first and third edges cross near a tip came back
-	# triangulated), so the edges are also tested pair by pair: every pair that does not share a corner, the closing edge included.
+## Where the outline's own edges cross, one point per crossing pair. Every pair of edges that does not share a corner is tested: edge i
+## against edges i+2 .. n-1, except edge 0 against the closing edge n-1 (they share corner 0). Edge 0 against edge n-2 IS tested.
+static func outline_edge_crossings(outline: PackedVector2Array) -> Array:
+	var pts: Array = []
 	var n := outline.size()
 	for i in n:
 		for j in range(i + 2, n):
 			if i == 0 and j == n - 1:
 				continue
-			if Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n]) != null:
-				return true
+			var at = Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n])
+			if at != null:
+				pts.append(at)
+	return pts
+
+
+static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
+	if outline.size() >= 3 and Geometry2D.triangulate_polygon(outline).is_empty():
+		return true
+	# Triangulation does not refuse every outline that crosses itself (a hexagon whose first and third edges cross near a tip came back
+	# triangulated), so the edges are also tested pair by pair: every pair that does not share a corner, the closing edge included.
+	if not outline_edge_crossings(outline).is_empty():
+		return true
 	for i in holes.size():
 		var h := holes[i] as PackedVector2Array
 		if h.size() < 3:
@@ -183,13 +193,8 @@ static func crossing_points(outline: PackedVector2Array, holes: Array) -> Array:
 	if not crossing_loops(outline, holes):
 		return marks
 	var n := outline.size()
-	for i in n:
-		for j in range(i + 2, n):
-			if i == 0 and j == n - 1:
-				continue
-			var at = Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n])
-			if at != null:
-				marks.append({"kind": "outline", "at": at})
+	for at in outline_edge_crossings(outline):
+		marks.append({"kind": "outline", "at": at})
 	for i in holes.size():
 		var h := holes[i] as PackedVector2Array
 		if h.size() < 3:

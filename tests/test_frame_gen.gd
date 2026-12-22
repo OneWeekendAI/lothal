@@ -340,6 +340,27 @@ static func _test_crossing_loops_direct() -> Array:
 	var bow_marks := FrameGen.crossing_points(bow, [])
 	var bow_at: Vector2 = bow_marks[0]["at"] if bow_marks.size() > 0 else Vector2(-1e9, -1e9)
 	out.append(TestResult.new("crossing: the bow tie's mark is where its two diagonals meet (50, 30)", bow_at.distance_to(Vector2(50, 30)) < 0.01, str(bow_at)))
+	# Edge 0 against edge n-2: a pentagon whose ONLY crossing is its first edge (0,0)-(10,0) against its fourth (6,10)-(4,-5). Every pair
+	# is told, so a check that skips any one non-adjacent pair (including this one) fails here; adjacent pairs must never count.
+	var pent := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(6, 10), Vector2(4, -5)])
+	var pn := pent.size()
+	var pair_bad: Array = []
+	for i in pn:
+		for j in range(i + 1, pn):
+			var adjacent := j == i + 1 or (i == 0 and j == pn - 1)
+			var hit = Geometry2D.segment_intersects_segment(pent[i], pent[(i + 1) % pn], pent[j], pent[(j + 1) % pn])
+			var expect := not adjacent and i == 0 and j == pn - 2
+			if adjacent:
+				continue
+			if (hit != null) != expect:
+				pair_bad.append("%d/%d" % [i, j])
+	out.append(TestResult.new("crossing: the hand-made pentagon crosses only at edge 0 / edge n-2 (fixture check)", pair_bad.is_empty(), str(pair_bad)))
+	var pent_pts := FrameGen.outline_edge_crossings(pent)
+	out.append(TestResult.new("crossing: edge 0 against edge n-2 is tested (one crossing near (4.67, 0))", pent_pts.size() == 1 and (pent_pts[0] as Vector2).distance_to(Vector2(14.0 / 3.0, 0)) < 0.01, str(pent_pts)))
+	var pent_marks := FrameGen.crossing_points(pent, [])
+	out.append(TestResult.new("crossing: the edge 0 / n-2 crossing is marked as 'outline'", FrameGen.crossing_loops(pent, []) and pent_marks.size() > 0 and str(pent_marks[0]["kind"]) == "outline", str(pent_marks)))
+	var sq_pts := FrameGen.outline_edge_crossings(plate)
+	out.append(TestResult.new("crossing: a sound rectangle has no edge crossings (adjacent and closing pairs not counted)", sq_pts.is_empty(), str(sq_pts)))
 	return out
 
 
