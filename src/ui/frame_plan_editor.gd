@@ -287,7 +287,7 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 	# nothing at all.
 	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE):
 		_snapshot_pending = false
-		history.record(document)
+		history.record(document, "drag corner" if _drag == Drag.VERTEX else "move plate")
 
 	match _drag:
 		Drag.PAN:
@@ -559,7 +559,7 @@ func _end_bolt_drag() -> void:
 	if not moved or selected_bolt.is_empty() or document == null:
 		queue_redraw()
 		return
-	history.record(document)
+	history.record(document, "drag bolt")
 	_move_selected_bolt_to(to_mm, {"list": _drag_mirrors_at_release, "missing": 0})
 	queue_redraw()
 
@@ -588,17 +588,32 @@ func nudge_selected_bolt(keycode: Key, big := false) -> bool:
 		notice.emit(BOLT_OFF_PLATE_TEXT)
 		return false
 	# A run of nudges (the keys repeating, or pressed again within a moment) is one step; the first of a run records it.
-	var now: int = int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
+	var now := _now_ms()
 	var key := int(keycode) + (1000000 if big else 0)
 	var joins := _nudge_open and history.records == _nudge_records and key == _nudge_key and not history.can_redo() and now - _nudge_at_ms <= NUDGE_RUN_GAP_MS
 	if not joins:
-		history.record(document)
+		history.record(document, "nudge bolt")
 		_nudge_records = history.records
 		_nudge_key = key
-	_nudge_at_ms = now
 	var done := _move_selected_bolt_to(target, mirrors)
+	# The pause is counted from when this nudge's work is DONE, not from when its key arrived: the move redraws the sums and the 3D, and
+	# a key pressed meanwhile waits in the queue, so measuring from the arrival charged the builder's pause with the app's own time.
+	_nudge_at_ms = _now_ms()
 	_nudge_open = done
 	return done
+
+
+func _now_ms() -> int:
+	return int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
+
+
+## How long the open nudge run stays open, ms: 0 when no run is open or its pause has passed. The Shape tab waits this long before it
+## hands the run to the design, because that hand-off redraws the drone and takes long enough (most of a second) to push the next key
+## of the run past the pause: two quick taps became two undo steps.
+func nudge_run_left_ms() -> int:
+	if not _nudge_open:
+		return 0
+	return maxi(0, NUDGE_RUN_GAP_MS - (_now_ms() - _nudge_at_ms) + 1)
 
 
 ## Deletes the picked bolt: both holes, and its screw with them. One undo step. False with no bolt picked.
@@ -609,7 +624,7 @@ func delete_selected_bolt() -> bool:
 	if not bool(trial["ok"]):
 		return false
 	_nudge_open = false
-	history.record(document)
+	history.record(document, "delete bolt")
 	JointStrength.delete_arm_bolt(document, selected_bolt)
 	selected_bolt = {}
 	hovered_bolt = {}

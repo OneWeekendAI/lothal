@@ -301,6 +301,8 @@ func undo_design() -> bool:
 	_hand_over_shape_tab()
 	var ok := bool(Ops.run("undo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
+	if ok:
+		say_step("Undid")
 	return ok
 
 
@@ -315,7 +317,28 @@ func redo_design() -> bool:
 	_hand_over_shape_tab()
 	var ok := bool(Ops.run("redo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
+	if ok:
+		say_step("Redid")
 	return ok
+
+
+## ONE HISTORY, SO SAY WHAT IT TOOK. The design's history is app-wide: Cmd+Z on the Arms tab can take back a bolt nudged on the Shape
+## tab. That is right only if the builder is told, so every Undo and Redo of the design names the step ("Undid: nudge bolt (Shape)")
+## on the sheet's status line (whichever tab is in front), on the Shape canvas's own line, and on the file bar.
+func say_step(verb: String) -> void:
+	var text := "%s: %s" % [verb, session.last_step_name if session.last_step_name != "" else "edit"]
+	last_step_said = text
+	if part_sheet != null:
+		part_sheet.set_status(text)
+		var shape := part_sheet.tab("shape")
+		if shape != null and shape.get("workbench") != null:
+			(shape.get("workbench") as FrameWorkbench).say(text)
+	if file_bar != null:
+		file_bar.show_status(text)
+
+
+## What the last Undo or Redo of the design said (`say_step`).
+var last_step_said := ""
 
 
 ## The Shape tab while it is the sheet's front tab: Cmd+Z then belongs to the room's one history, whatever holds the keyboard focus.

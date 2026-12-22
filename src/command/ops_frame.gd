@@ -71,7 +71,7 @@ static func register() -> void:
 		"apply": OpsFrame._arm_width, "parity": {"fixture": "five", "args": {"plate": "$FRAME_ARM", "scale": 1.1}}})
 	Ops.register({"name": "adopt_frame_document", "area": "frame", "kind": "project", "target": "project", "syncs": true,
 		"description": "Make a whole edited frame document THE fitted frame (the Shape tab's plan editor does this as you draw). Refused if the frame is not the fitted one.",
-		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)")},
+		"args": {"frame": _a("object", "an AirframeDocument dictionary (get_frame / get_library_frame shape)", true), "push_undo": _a("boolean", "record one undo step first (default true)"), "step": _a("string", "what the edit was, in a few words, for the undo history (default \"frame edit\")")},
 		"apply": OpsFrame._adopt, "parity": {"fixture": "five", "args": {"frame": "$FRAME_DOC_MOVED"}}})
 
 
@@ -306,7 +306,7 @@ static func _adopt(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var s := _session(ctx)
 	if s == null:
 		return _fail("no project is open")
-	if not s.adopt_frame_document(args["frame"], bool(args.get("push_undo", true))):
+	if not s.adopt_frame_document(args["frame"], bool(args.get("push_undo", true)), String(args.get("step", "frame edit"))):
 		return _fail("not adopted: the frame is not the fitted, editable one, or it has no plates")
 	return {"adopted": true}
 
