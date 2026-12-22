@@ -265,11 +265,14 @@ func _handle_key(event: InputEventKey) -> void:
 	match event.keycode:
 		KEY_Z:
 			if event.ctrl_pressed or event.meta_pressed:
+				# Nothing left on the canvas's own stack: the shortcut is not ours, so the design's Ctrl-Z gets it.
 				if event.shift_pressed:
-					redo()
-				else:
+					if history.can_redo():
+						redo()
+						_consume()
+				elif history.can_undo():
 					undo()
-				_consume()
+					_consume()
 		KEY_Y:
 			if event.ctrl_pressed or event.meta_pressed:
 				redo()

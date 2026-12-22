@@ -498,8 +498,7 @@ func _on_add_arm_bolts() -> void:
 		return
 	var res: Dictionary = add_arm_bolts_handler.call()
 	if bool(res.get("ok", false)):
-		_added_text = "Added %d arm bolts: a matching hole in each arm and in the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out and the screws added (derived from steel density and the screw's size: no weighed screw is on file; the nut is not counted)." % [
-			int(res.get("bolts", 0)), float(res["mass_after_g"]) - float(res["mass_before_g"]), float(res["mass_before_g"]), float(res["mass_after_g"])]
+		_added_text = FrameWorkbench.mass_words(int(res.get("bolts", 0)), float(res["mass_before_g"]), float(res["mass_after_g"]), float(res.get("mass_flown_g", -1.0)))
 	else:
 		_added_text = str(res.get("reason", "Arm bolts could not be added."))
 	_dirty = true

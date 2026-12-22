@@ -43,6 +43,7 @@ static func run() -> Array:
 	out.append(_test_an_edited_frame_has_one_mass_on_label_and_card())
 	out.append_array(_test_one_frame_mass_on_every_tab())
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
+	out.append_array(_test_arm_bolts_from_arms_tab_undo_from_shape_toolbar())
 	return out
 
 
@@ -366,3 +367,49 @@ static func _find_strip(node: Node) -> FigureStrip:
 		if f != null:
 			return f
 	return null
+
+
+static func _screws(doc: AirframeDocument) -> int:
+	return FrameHardware.items_of_kind(doc, "screw").size()
+
+
+## Screen test item 3: "Add arm bolts" pressed on the Arms tab, then the SHAPE toolbar's Undo did nothing (only Cmd+Z undid it): the
+## canvas kept its own empty history and an old copy of the frame. Now the canvas follows the design, and the toolbar's Undo and
+## Redo take the design's one step when the canvas has none of its own.
+static func _test_arm_bolts_from_arms_tab_undo_from_shape_toolbar() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var base := _screws(ds.session.frame_document())
+	ds.part_sheet.show_tab("arms")
+	var push := ((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()
+	push._on_add_arm_bolts()
+	var said := push._added_text
+	var res := {"ok": ds.session.frame_document() != null and _screws(ds.session.frame_document()) > base}
+	var flown_g := float(ds.session.build(PartsCatalog.load_default()).frame["mass_g"])
+	var catalogue_g := float(PartsCatalog.load_default().get_part(String(ds.session.selection.get("frame", ""))).get("mass_g", 0.0))
+	out.append(TestResult.new("the 'Add arm bolts' line says what each mass counts: drawn plates, holes and screws; and the frame that flies (%.1f g, not the catalogue's %.0f)" % [flown_g, catalogue_g],
+		said.contains("drawn plates, holes and screws weigh") and said.contains("The frame that flies weighs %.1f g" % flown_g) and said.contains("weighed catalogue mass") and absf(flown_g - catalogue_g) > 0.5, said))
+	var added := _screws(ds.session.frame_document())
+	ds.part_sheet.show_tab("shape")
+	out.append(TestResult.new("Add arm bolts on the Arms tab adds screws, and the Shape canvas shows them when the tab is brought forward",
+		bool(res.get("ok", false)) and added > base and _screws(wb.editor.document) == added, "%d -> %d, canvas %d" % [base, added, _screws(wb.editor.document)]))
+	_press_button(wb, "Undo")
+	out.append(TestResult.new("the Shape toolbar's Undo takes the arm bolts back in ONE step, canvas and design alike",
+		_screws(ds.session.frame_document()) == base and _screws(wb.editor.document) == base and not ds.session.can_undo(),
+		"design %d canvas %d can_undo %s" % [_screws(ds.session.frame_document()), _screws(wb.editor.document), ds.session.can_undo()]))
+	_press_button(wb, "Redo")
+	out.append(TestResult.new("the Shape toolbar's Redo puts them back, canvas and design alike",
+		_screws(ds.session.frame_document()) == added and _screws(wb.editor.document) == added, "design %d canvas %d" % [_screws(ds.session.frame_document()), _screws(wb.editor.document)]))
+	ds.undo()
+	out.append(TestResult.new("Cmd+Z (the design's undo) with the Shape tab open takes the canvas back too",
+		_screws(ds.session.frame_document()) == base and _screws(wb.editor.document) == base, "design %d canvas %d" % [_screws(ds.session.frame_document()), _screws(wb.editor.document)]))
+	# The canvas's own edits keep their own step: an edit on the canvas, then Undo, is the canvas's undo, not the design's.
+	_select_arm(wb)
+	var before_doc := _doc(wb)
+	_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + 3.0)
+	_press_button(wb, "Undo")
+	out.append(TestResult.new("an edit drawn on the canvas still undoes on the canvas", _doc(wb) == before_doc, ""))
+	ds.free()
+	return out

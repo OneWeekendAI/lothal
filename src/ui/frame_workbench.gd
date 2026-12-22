@@ -106,6 +106,10 @@ var _selected_plate := -1
 ## other edit, and without this flag every open would immediately mark the frame it just opened as
 ## hand-drawn — which would hide the layout sliders on a layout the builder had only just chosen.
 var _opening := false
+## What Undo / Redo do when the canvas itself has nothing to step: the design's own history (an edit made on another tab, such as
+## "Add arm bolts" on Arms). Each returns whether it did anything. Unset where the room stands alone.
+var outside_undo := Callable()
+var outside_redo := Callable()
 ## Whether an export or print hands its file or folder to the desktop. A test turns it off: opening a
 ## Finder window from a headless run can block it.
 var open_in_desktop := true
@@ -272,8 +276,8 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("Delete", _on_delete))
 	row.add_child(VSeparator.new())
 
-	row.add_child(_button("Undo", func() -> void: editor.undo(), "Step back one edit  (Ctrl/Cmd-Z)"))
-	row.add_child(_button("Redo", func() -> void: editor.redo(), "Step forward again  (Ctrl/Cmd-Shift-Z)"))
+	row.add_child(_button("Undo", undo_edit, "Step back one edit  (Ctrl/Cmd-Z)"))
+	row.add_child(_button("Redo", redo_edit, "Step forward again  (Ctrl/Cmd-Shift-Z)"))
 	row.add_child(VSeparator.new())
 
 	row.add_child(_button("−", func() -> void: _zoom(1.0 / FramePlanEditor.ZOOM_STEP), "Zoom out"))
@@ -413,6 +417,27 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 		return
 	_source_frame = frame
 	_open(document, "The fitted %s." % RowFacts.display_name(document.name))
+
+
+## The toolbar's Undo and Ctrl/Cmd-Z read the same two answers: the canvas's own last edit, else the design's.
+func undo_edit() -> void:
+	if editor.history.can_undo():
+		editor.undo()
+	elif outside_undo.is_valid():
+		outside_undo.call()
+
+
+func redo_edit() -> void:
+	if editor.history.can_redo():
+		editor.redo()
+	elif outside_redo.is_valid():
+		outside_redo.call()
+
+
+## Replaces the canvas with a document the design changed from outside (history cleared: the design's history is the one that
+## holds that edit). Same frame, so the zoom stays.
+func reopen_from_design(document: AirframeDocument, status: String) -> void:
+	_open(document, status)
 
 
 ## One frame edit through the command layer (the same ops MCP runs) on the OPEN document, in place; the room keeps its
@@ -790,9 +815,26 @@ func add_arm_bolts() -> bool:
 	mark_hand_edited()
 	_on_document_edited(editor.document)
 	var after := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
-	_set_status("Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out, the screws added (derived from steel density and the screw's size: no weighed screw is on file; the nut is not counted)." % [
-		int(done["bolts"]), after - before, before, after])
+	_set_status(mass_words(int(done["bolts"]), before, after, _flown_mass_after()))
 	return true
+
+
+## What the frame that FLIES weighs after the edit (the weighed catalogue mass moved by what was drawn), or -1 where this drawing is not the frame that flies.
+func _flown_mass_after() -> float:
+	if not numbers.flown_frame.is_valid() or editor.document == null:
+		return -1.0
+	var flown: Dictionary = numbers.flown_frame.call(editor.document)
+	return float(flown.get("mass_g", -1.0)) if not flown.is_empty() else -1.0
+
+
+## The status after "Add arm bolts": each mass says what it counts. The drawn figure is the plates as drawn, holes and screws; the flown
+## one is the catalogue's weighed mass moved by the same change.
+static func mass_words(bolts: int, before_g: float, after_g: float, flown_g: float) -> String:
+	var text := "Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. The drawn plates, holes and screws weigh %.2f g, up %+.2f g from %.2f g: the holes' material taken out, the screws added (derived from steel density and the screw's size: no weighed screw is on file; the nut is not counted)." % [
+		bolts, after_g, after_g - before_g, before_g]
+	if flown_g > 0.0:
+		text += " The frame that flies weighs %.1f g: the weighed catalogue mass plus that change." % flown_g
+	return text
 
 
 ## An M3 standoff and its two screws, on the selected plate.

@@ -33,6 +33,8 @@ var _fitted_at_open := false
 var _dirty := false
 var _undo_pushed := false
 var _timer: Timer
+## The design's revision as of the last time the canvas and the design were known to agree.
+var _seen_revision := -1
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -63,6 +65,9 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_opening = false
 	_fitted_at_open = seam_live
 	workbench.document_changed.connect(_on_changed)
+	workbench.outside_undo = _undo_design
+	workbench.outside_redo = _redo_design
+	_seen_revision = ds.session.revision
 
 
 ## The arm the drawer describes: the catalogue frame's while the canvas still holds the fitted frame as it was loaded (that is
@@ -134,6 +139,49 @@ func flush() -> bool:
 	if ok:
 		_undo_pushed = true
 		adopted += 1
+		_seen_revision = ds.session.revision
+	return ok
+
+
+## The sheet brought this tab to the front.
+func on_shown() -> void:
+	refresh_from_design()
+
+
+## Takes the design's frame onto the canvas when something other than this canvas changed it (Add arm bolts on the Arms tab, an
+## undo from the keyboard). A no-op while the canvas holds edits not yet handed over, and when the two already agree.
+func refresh_from_design() -> bool:
+	if not seam_live or _dirty or ds.session.revision == _seen_revision:
+		return false
+	_seen_revision = ds.session.revision
+	var fitted := ds.session.frame_document()
+	if fitted == null or workbench.editor.document == null:
+		return false
+	if JSON.stringify(fitted.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
+		return false
+	_opening = true
+	workbench.reopen_from_design(AirframeDocument.from_dictionary(fitted.to_dictionary()), fly_status(fitted))
+	_opening = false
+	return true
+
+
+## The toolbar's Undo with nothing on the canvas's own stack: one step of the design's history, then the canvas follows it.
+func _undo_design() -> bool:
+	flush()
+	if not seam_live or not ds.session.can_undo():
+		return false
+	var ok := ds.undo()
+	_undo_pushed = false
+	refresh_from_design()
+	return ok
+
+
+func _redo_design() -> bool:
+	flush()
+	if not seam_live or not ds.session.can_redo():
+		return false
+	var ok := ds.redo()
+	refresh_from_design()
 	return ok
 
 

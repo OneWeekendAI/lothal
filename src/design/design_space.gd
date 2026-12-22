@@ -285,11 +285,24 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
-	return bool(Ops.run("undo", op_ctx(), {})["ok"])
+	var ok := bool(Ops.run("undo", op_ctx(), {})["ok"])
+	_follow_in_shape_tab()
+	return ok
 
 
 func redo() -> bool:
-	return bool(Ops.run("redo", op_ctx(), {})["ok"])
+	var ok := bool(Ops.run("redo", op_ctx(), {})["ok"])
+	_follow_in_shape_tab()
+	return ok
+
+
+## An open Shape tab shows the design's frame: after a history step it takes the design's frame, not its own stale copy.
+func _follow_in_shape_tab() -> void:
+	if part_sheet == null:
+		return
+	var shape := part_sheet.tab("shape")
+	if shape != null and shape.has_method("refresh_from_design"):
+		shape.refresh_from_design()
 
 
 ## Everything a changed selection moves: readouts, the drawn parts, pick shapes, picker, inspector.

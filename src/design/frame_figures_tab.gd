@@ -83,6 +83,8 @@ func _add_arm_bolts() -> Dictionary:
 		res["bolts"] = int(res.get("bolts", 0))
 		res["mass_before_g"] = before
 		res["mass_after_g"] = after
+		var flown: Dictionary = ds.session.build(ds._catalog).frame
+		res["mass_flown_g"] = float(flown.get("mass_g", -1.0)) if flown != null else -1.0
 	return res
 
 
