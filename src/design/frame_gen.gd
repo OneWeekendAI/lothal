@@ -42,6 +42,8 @@ const MAX_SPLIT_ROUNDS := 24
 ## for minutes (rounds past 1500 points cost seconds each). A sound plate settles near 250 points, the catalog 5-inch
 ## being the worst measured; past this the plate is returned as it stands with `ok` false.
 const MAX_LOOP_POINTS := 1200
+## Wall-clock cap on the splitting rounds of ONE plate, so a shape nobody foresaw cannot freeze the window.
+const MAX_BUILD_MS := 300
 ## The frame's triangle budget (plates + hardware), checked by tests/test_frame_gen.gd. The catalog
 ## 5" frame uses about 16.5k; the head room is for drilled holes and pockets.
 const TRIANGLE_BUDGET := 25000
@@ -86,7 +88,11 @@ static func plate_arrays(plate: Dictionary, turn: bool, opts: Dictionary = {}) -
 	var tri_top := PackedInt32Array()
 	var tri_bot := PackedInt32Array()
 	var ok := false
-	for _round in MAX_SPLIT_ROUNDS:
+	# Loops that cross each other (a hole over an edge, two holes on top of each other, an outline that crosses itself) never
+	# become Delaunay edges: every round would split the same edges again. One pass is made and the plate said not closed.
+	var rounds := 1 if crossing_loops(outline, holes) else MAX_SPLIT_ROUNDS
+	var started := Time.get_ticks_msec()
+	for _round in rounds:
 		var a := _face_tris(loops, true)
 		var b := _face_tris(loops, false)
 		tri_top = a["tris"]
@@ -97,7 +103,7 @@ static func plate_arrays(plate: Dictionary, turn: bool, opts: Dictionary = {}) -
 		if missing.is_empty():
 			ok = true
 			break
-		if _point_count(loops) > MAX_LOOP_POINTS:
+		if _point_count(loops) > MAX_LOOP_POINTS or Time.get_ticks_msec() - started > MAX_BUILD_MS:
 			break
 		_split(loops, missing)
 	var faces := {"verts": [], "normals": [], "uvs": []}
@@ -139,6 +145,24 @@ static func plate_mesh(plate: Dictionary, local_xf: Transform3D, face_mat: Mater
 		if mats[s] != null:
 			mesh.surface_set_material(mesh.get_surface_count() - 1, mats[s])
 	return mesh
+
+
+## Whether this plate's loops cross: an outline that crosses itself (Godot cannot triangulate it either), a hole that is not wholly
+## inside the outline, or two holes that overlap. Native polygon operations, so the answer costs well under a millisecond.
+static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
+	if outline.size() >= 3 and Geometry2D.triangulate_polygon(outline).is_empty():
+		return true
+	for i in holes.size():
+		var h := holes[i] as PackedVector2Array
+		if h.size() < 3:
+			continue
+		if not Geometry2D.clip_polygons(h, outline).is_empty():
+			return true
+		for j in range(i + 1, holes.size()):
+			var g := holes[j] as PackedVector2Array
+			if g.size() >= 3 and not Geometry2D.intersect_polygons(h, g).is_empty():
+				return true
+	return false
 
 
 # --- loops -------------------------------------------------------------------------------------

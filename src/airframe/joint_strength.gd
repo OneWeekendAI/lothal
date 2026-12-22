@@ -473,6 +473,15 @@ static func arm_bolt_at(document: AirframeDocument, arm_index: int, at: Vector2,
 	return best
 
 
+## Whether `move_arm_bolt` would accept `target`, without touching the document (the cheap check a drag makes on every mouse move).
+static func bolt_can_go(document: AirframeDocument, bolt: Dictionary, target: Vector2) -> bool:
+	for pi in bolt["plates"]:
+		var plate: Dictionary = document.plates[int(pi)]
+		if _bolt_hole_index(plate, bolt) < 0 or not Geometry2D.is_point_in_polygon(target, AirframeDocument.plate_outline(plate)):
+			return false
+	return true
+
+
 ## Moves one arm bolt: BOTH its holes (in the arm and in the centre plate that holds it) go to `target`, together, and the bolt stays one bolt. Refused
 ## (nothing changes) when `target` lies outside either plate, since a hole that leaves a plate is no bolt through both. The screw follows in
 ## `sync_arm_bolt_screws`. Returns `{ok, reason, centre}`.

@@ -646,13 +646,13 @@ static func _test_a_bolt_is_pickable_movable_deletable() -> Array:
 		if ((editor.selected_bolt["centre"] as Vector2) - after).length() > 1.0:
 			break
 	var after2 := (editor.selected_bolt["centre"] as Vector2)
-	out.append(TestResult.new("the arrow keys move the picked bolt 0.5 mm (Shift: 2.5 mm), one undo step per press",
-		absf((after - before).y - 0.5) < 1.0e-3 and absf((after2 - after).length() - 2.5) < 1.0e-3 and editor.history.depth() == depth1 + 2 and _screws(editor.document) == screws0,
+	out.append(TestResult.new("the arrow keys move the picked bolt 0.5 mm (Shift: 2.5 mm), and a run of presses is one undo step",
+		absf((after - before).y - 0.5) < 1.0e-3 and absf((after2 - after).length() - 2.5) < 1.0e-3 and editor.history.depth() == depth1 + 1 and _screws(editor.document) == screws0,
 		"%s -> %s -> %s, depth %d -> %d" % [before, after, after2, depth1, editor.history.depth()]))
-	# Undo steps them all back (drag + two nudges) to exactly the drawn bolts.
-	for i in 3:
+	# Undo steps them all back (the drag, then the run of nudges) to exactly the drawn bolts.
+	for i in 2:
 		editor.undo()
-	out.append(TestResult.new("three undos restore the bolt exactly where Add arm bolts put it", _doc(wb) == start_doc, ""))
+	out.append(TestResult.new("two undos (the nudge run, the drag) restore the bolt exactly where Add arm bolts put it", _doc(wb) == start_doc, ""))
 	# Delete: both holes and the screw, one step; the Arms rows follow (the joint goes from 2 bolts to 1).
 	_mouse(editor, true, at_px)
 	_mouse(editor, false, at_px)

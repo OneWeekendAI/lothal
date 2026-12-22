@@ -65,6 +65,16 @@ var selected_bolt := {}
 var hovered_bolt := {}
 ## Where the bolt's centre is from the mouse at the press, so a grabbed bolt does not jump to the cursor.
 var _bolt_grab_mm := Vector2.ZERO
+## While a bolt is dragged only its drawing moves: where it would land (`_bolt_drag_to_mm`, always a place `move_arm_bolt` accepts) and how far
+## that is from where it sits. The document, its strength sums and the other tabs are touched once, on release. See `_end_bolt_drag`.
+var _bolt_dragging := false
+var _bolt_drag_to_mm := Vector2.ZERO
+## Whether the last arrow-key nudge is still the open step of a run: more nudges while the keys repeat join it (one Undo takes the run back).
+var _nudge_open := false
+var _nudge_depth := -1
+var _nudge_at_ms := 0
+## How long a pause ends a run of nudges, in milliseconds.
+const NUDGE_RUN_GAP_MS := 800
 var hovered_plate := -1
 var hovered_vertex := -1
 
@@ -112,6 +122,8 @@ func open(p_document: AirframeDocument, keep_history := false) -> void:
 	selected_plate = -1
 	selected_bolt = {}
 	hovered_bolt = {}
+	_bolt_dragging = false
+	_nudge_open = false
 	hovered_plate = -1
 	hovered_vertex = -1
 	_fitted = false
@@ -206,6 +218,8 @@ func _handle_button(event: InputEventMouseButton) -> void:
 		return
 
 	if not event.pressed:
+		if _drag == Drag.BOLT:
+			_end_bolt_drag()
 		_snapshot_pending = false
 		_drag = Drag.NONE
 		_drag_vertex = -1
@@ -214,11 +228,12 @@ func _handle_button(event: InputEventMouseButton) -> void:
 	_last_mouse_px = event.position
 	# A bolt is picked before the plate under it: it sits ON a plate, and a click on it means the bolt.
 	var bolt := bolt_at(event.position)
+	_nudge_open = false
 	if not bolt.is_empty():
-		_snapshot_pending = true
 		selected_plate = -1
 		selected_bolt = bolt
 		_bolt_grab_mm = (bolt["centre"] as Vector2) - transform.to_mm(event.position)
+		_bolt_dragging = false
 		_drag = Drag.BOLT
 		selection_changed.emit(-1)
 		bolt_selected.emit(bolt)
@@ -261,7 +276,7 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 	# THE SNAPSHOT IS TAKEN AT THE FIRST MOVE OF A DRAG, not at the press: a plain click selects and
 	# changes nothing, and a history entry for it made the first Undo after a click appear to do
 	# nothing at all.
-	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE or _drag == Drag.BOLT):
+	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE):
 		_snapshot_pending = false
 		history.record(document)
 
@@ -273,7 +288,7 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 			_drag_vertex_to(event.position, event.ctrl_pressed)
 		Drag.BOLT:
 			var want := FrameEdits.snap(transform.to_mm(event.position) + _bolt_grab_mm, _active_snap(event.ctrl_pressed))
-			_move_selected_bolt_to(want)
+			_drag_bolt_to(want)
 		Drag.PLATE:
 			# Plate drags are snapped by their DELTA rather than by their position, so a plate whose
 			# corners are off-grid keeps its shape instead of being quantised corner by corner.
@@ -335,6 +350,8 @@ func undo() -> void:
 	if not history.can_undo():
 		return
 	document = history.undo(document)
+	_bolt_dragging = false
+	_nudge_open = false
 	selected_plate = mini(selected_plate, document.plates.size() - 1)
 	if not selected_bolt.is_empty():
 		selected_bolt = {}
@@ -348,6 +365,8 @@ func redo() -> void:
 	if not history.can_redo():
 		return
 	document = history.redo(document)
+	_bolt_dragging = false
+	_nudge_open = false
 	selected_plate = mini(selected_plate, document.plates.size() - 1)
 	if not selected_bolt.is_empty():
 		selected_bolt = {}
@@ -395,6 +414,40 @@ func _move_selected_bolt_to(target_mm: Vector2) -> bool:
 	return not selected_bolt.is_empty()
 
 
+## A drag's move of the picked bolt: only the picture follows (a cheap point-in-plate test, no document edit, no strength sums), and only
+## to places the bolt may go; a mouse move onto a place it may not leaves it where it was.
+func _drag_bolt_to(want_mm: Vector2) -> void:
+	if selected_bolt.is_empty() or document == null:
+		return
+	var from_mm: Vector2 = _bolt_drag_to_mm if _bolt_dragging else (selected_bolt["centre"] as Vector2)
+	if want_mm.distance_to(from_mm) < 1.0e-9:
+		return
+	if not JointStrength.bolt_can_go(document, selected_bolt, want_mm):
+		return
+	_bolt_dragging = true
+	_bolt_drag_to_mm = want_mm
+
+
+## The release of a bolt drag: ONE edit (one undo step, one set of sums) for the whole drag, or nothing when it never moved.
+func _end_bolt_drag() -> void:
+	var moved := _bolt_dragging
+	var to_mm := _bolt_drag_to_mm
+	_bolt_dragging = false
+	if not moved or selected_bolt.is_empty() or document == null:
+		queue_redraw()
+		return
+	history.record(document)
+	_move_selected_bolt_to(to_mm)
+	queue_redraw()
+
+
+## How far the picked bolt's drawing is from its hole while it is dragged (zero when it is not).
+func bolt_drag_offset_mm() -> Vector2:
+	if not _bolt_dragging or selected_bolt.is_empty():
+		return Vector2.ZERO
+	return _bolt_drag_to_mm - (selected_bolt["centre"] as Vector2)
+
+
 ## One arrow-key step of the picked bolt: the snap step (0.5 mm with snap off), five times that with Shift. One undo step each.
 func nudge_selected_bolt(keycode: Key, big := false) -> bool:
 	if selected_bolt.is_empty() or document == null:
@@ -407,11 +460,18 @@ func nudge_selected_bolt(keycode: Key, big := false) -> bool:
 		KEY_UP: dir = Vector2(0, -1)
 		KEY_DOWN: dir = Vector2(0, 1)
 	var target: Vector2 = (selected_bolt["centre"] as Vector2) + dir * step
-	var trial := JointStrength.move_arm_bolt(AirframeDocument.from_dictionary(document.to_dictionary()), selected_bolt, target)
-	if not bool(trial["ok"]):
+	if not JointStrength.bolt_can_go(document, selected_bolt, target):
 		return false
-	history.record(document)
-	return _move_selected_bolt_to(target)
+	# A run of nudges (the keys repeating, or pressed again within a moment) is one step; the first of a run records it.
+	var now := Time.get_ticks_msec()
+	var joins := _nudge_open and history.depth() == _nudge_depth and not history.can_redo() and now - _nudge_at_ms <= NUDGE_RUN_GAP_MS
+	if not joins:
+		history.record(document)
+		_nudge_depth = history.depth()
+	_nudge_at_ms = now
+	var done := _move_selected_bolt_to(target)
+	_nudge_open = done
+	return done
 
 
 ## Deletes the picked bolt: both holes, and its screw with them. One undo step. False with no bolt picked.
@@ -421,6 +481,7 @@ func delete_selected_bolt() -> bool:
 	var trial := JointStrength.delete_arm_bolt(AirframeDocument.from_dictionary(document.to_dictionary()), selected_bolt)
 	if not bool(trial["ok"]):
 		return false
+	_nudge_open = false
 	history.record(document)
 	JointStrength.delete_arm_bolt(document, selected_bolt)
 	selected_bolt = {}
@@ -588,18 +649,30 @@ func _draw_plate(index: int) -> void:
 	# stiffness and resonance are computed, and which plates those are is the single most
 	# consequential piece of state on this canvas.
 	var fill := LothalTheme.ACCENT if is_arm else LothalTheme.TEXT_MAIN
-	draw_colored_polygon(screen, Color(fill, 0.16 if not selected else 0.28))
-	draw_polyline(_closed(screen), Color(fill, 0.9 if selected else 0.6), 2.0 if selected else 1.0)
+	# NEVER HAND THE ENGINE A POLYGON IT CANNOT TRIANGULATE: it logs an error per call and per repaint, and a drag fires a repaint per mouse move.
+	# A plate whose outline crosses itself (a corner dragged over its own arm) is drawn as an outline only, in the warning colour.
+	var outline_ok := is_drawable_polygon(screen)
+	if outline_ok:
+		draw_colored_polygon(screen, Color(fill, 0.16 if not selected else 0.28))
+		draw_polyline(_closed(screen), Color(fill, 0.9 if selected else 0.6), 2.0 if selected else 1.0)
+	else:
+		draw_polyline(_closed(screen), Color(LothalTheme.WARNING, 0.95), 2.0)
 
+	var drag_shift := bolt_drag_offset_mm()
 	for hole in ([] if upright else AirframeDocument.plate_holes(plate)):
 		var hole_screen := PackedVector2Array()
+		var moving: bool = drag_shift != Vector2.ZERO and index in selected_bolt.get("plates", []) \
+			and PolygonProps.centroid(hole).distance_to(selected_bolt["centre"]) < 0.05
 		for point in hole:
-			hole_screen.append(transform.to_pixels(point))
+			hole_screen.append(transform.to_pixels(point + drag_shift if moving else point))
 		if hole_screen.size() >= 3:
 			# Holes are drawn as the SURFACE colour rather than as an outline, so a hole that
 			# overlaps an edge reads as material missing rather than as a circle drawn on top.
-			draw_colored_polygon(hole_screen, LothalTheme.SURFACE_BASE)
-			draw_polyline(_closed(hole_screen), Color(fill, 0.5), 1.0)
+			if is_drawable_polygon(hole_screen):
+				draw_colored_polygon(hole_screen, LothalTheme.SURFACE_BASE)
+				draw_polyline(_closed(hole_screen), Color(fill, 0.5), 1.0)
+			else:
+				draw_polyline(_closed(hole_screen), Color(LothalTheme.WARNING, 0.95), 1.5)
 
 	if is_arm and plate.has("root_point") and plate.has("tip_point"):
 		var root := transform.to_pixels(AirframeDocument.point_of(plate["root_point"]))
@@ -614,6 +687,11 @@ func _draw_plate(index: int) -> void:
 			var hot := index == hovered_plate and vertex == hovered_vertex
 			draw_circle(screen[vertex], VERTEX_RADIUS_PX + (2.0 if hot else 0.0),
 				LothalTheme.BORDER_FOCUS if hot else Color(fill, 0.9))
+
+
+## Whether the engine can fill this polygon: three points or more, no crossing edges (`Geometry2D.triangulate_polygon` finds triangles).
+static func is_drawable_polygon(points: PackedVector2Array) -> bool:
+	return points.size() >= 3 and not Geometry2D.triangulate_polygon(points).is_empty()
 
 
 ## Every bolt the app finds on this drawing (`JointStrength.find`), as a circle with its size: the motor screws (white) and the arm bolts (accent).
@@ -657,9 +735,9 @@ func _draw_bolts() -> void:
 		var is_arm := str(j["kind"]) == JointStrength.KIND_ARM
 		var colour := LothalTheme.ACCENT if is_arm else Color(LothalTheme.TEXT_MAIN, 0.9)
 		for b in j["bolts"]:
-			var c := transform.to_pixels(b["centre"])
-			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
 			var picked := is_arm and _same_bolt(selected_bolt, j, b)
+			var c := transform.to_pixels((b["centre"] as Vector2) + (bolt_drag_offset_mm() if picked else Vector2.ZERO))
+			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
 			var hot := is_arm and _same_bolt(hovered_bolt, j, b)
 			if picked or hot:
 				draw_circle(c, r + 2.0, Color(LothalTheme.ACCENT, 0.28 if picked else 0.14))
