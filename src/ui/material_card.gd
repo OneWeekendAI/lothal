@@ -60,7 +60,12 @@ static func is_moulded(frame: Dictionary) -> bool:
 ## What the file does say about an unpaged figure: the source text it was typed from, so the card is plain about it being a
 ## recollection of a datasheet range and not a figure anyone can open.
 static func _unpaged_words(m: Dictionary) -> String:
-	var src := str(m.get("source", "")).strip_edges()
+	# Only the sentences that name the source: the file's own maintenance notes (the ones that cite its design document) stay out of the card.
+	var keep: Array[String] = []
+	for sentence in str(m.get("source", "")).split(". "):
+		if not sentence.contains("§") and not sentence.contains("airframe.md"):
+			keep.append(sentence.strip_edges())
+	var src := ". ".join(keep).strip_edges()
 	if src == "":
 		return "No source is named for it either."
 	return "The record only says: \"%s\" That text is not a page that can be opened." % src
