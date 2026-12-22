@@ -416,7 +416,10 @@ static func _ui() -> Array:
 	var want := PushCases.impact_force_n(float(ctx["mass_kg"]), PushCases.total_stiffness(PushCases.plate_arms(AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame), FrameMaterials.load_default()), 4), 0.8) / 4.0
 	out.append(_r("ui: typing 80 cm in the drop spin box changes the push on the arm to the energy-method force", _close(float(forces[0]), want, 1.0e-6), "%s vs %s" % [forces[0], want]))
 	out.append(_r("ui: each distinct arm shows force, moment, highest stress, where, tip movement, holds N times over and what breaks first",
-		_has_all(view.rendered_text(), ["Push on this arm", "Bending moment", "Highest stress", "Where", "Motor end moves", "Holds this push", "What breaks first"]), view.rendered_text()))
+		# Since the plate-first landing contact (01ae38a..42d5613) an 80 cm flat landing breaks at a body plate pocket, so the one-arm
+		# headline carries the times figure under "This push, weakest place" instead of "Holds this push". Either label is the margin line.
+		_has_all(view.rendered_text(), ["Push on this arm", "Bending moment", "Highest stress", "Where", "Motor end moves", "What breaks first"])
+			and (view.rendered_text().contains("Holds this push") or view.rendered_text().contains("This push, weakest place")), view.rendered_text()))
 	# The fold.
 	var closed := not view.is_folded_open()
 	view.fold_button.pressed.emit()
@@ -494,7 +497,9 @@ static func _around() -> Array:
 	view.select_case(PushCases.LANDING)
 	view.set_input("drop_cm", 150.0)
 	var landing_again := view.rendered_text()
-	out.append(_r("duplicates: on a landing 'Holds this push' and the verdict each appear once", landing_again.count("Holds this push") == 1 and landing_again.count("could break") == 1, landing_again))
+	# A 150 cm landing now breaks (plate-first contact model), so the single headline reads "This push, weakest place" with one
+	# "could break"; what must hold is ONE headline label and ONE verdict word, never "holds" beside "could break".
+	out.append(_r("duplicates: on a landing 'Holds this push' and the verdict each appear once", landing_again.count("Holds this push") + landing_again.count("This push, weakest place") == 1 and landing_again.count("could break") == 1 and not (landing_again.contains("Holds this push") and landing_again.contains("could break")), landing_again))
 	out.append(_r("duplicates: the landing arm rows all wear 'estimate', so the chip is drawn once, not on every row (and every row still records it)",
 		view.chips_drawn() == 1 and view.row_tag("Bending moment") == SourceTag.ESTIMATE and view.row_tag("Push on this arm") == SourceTag.ESTIMATE, str(view.chips_drawn())))
 	view.select_case(PushCases.FULL)
