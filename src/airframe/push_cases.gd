@@ -210,6 +210,8 @@ static func context_of_build(build: Build) -> Dictionary:
 	# the motor's boss, bell and adapter are the app's own figures).
 	var heights := PropHeight.figures(build)
 	out["prop_height_mm"] = float(heights["mount"]) + 0.5 * float(heights["stack"])
+	# What stops with each arm end when the body touches first (BodyPlates.landing_contact): one motor and its prop.
+	out["tip_mass_kg"] = VibrationModel.tip_mass_kg_for(build) * float(build.motors_per_arm())
 	var lumped_kt := build.lumped_k_t()
 	if lumped_kt > 0.0:
 		var each := float(out["peak_per_arm_n"]) * build.k_q / lumped_kt
@@ -355,6 +357,9 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 	for a in arms:
 		forces.append(total * float(a.get("k_up", 0.0)) / k_total)
 	rec["forces"] = forces
+	rec["drop_m"] = drop_cm * 0.01
+	rec["travel_m"] = travel_mm * 0.001
+	rec["tip_mass_kg"] = float(ctx.get("tip_mass_kg", 0.0))
 	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
 		_input("Aircraft mass", float(ctx["mass_kg"]), "kg", "from the build"), _input("All arms' stiffness", k_total, "N/m", "from each arm's bending"),
 		_input("Total push on the ground", total, "N", "worked out")]

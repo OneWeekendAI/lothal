@@ -24,9 +24,10 @@ extends RefCounted
 ## from the drawing (outline minus holes): strips of width w_i and thickness t. An arm plate whose root crosses the cut (held between
 ## the plates) counts too, and is checked there: the inboard part of an arm is otherwise not checked anywhere.
 ##
-##   bending: the plates are taken to bend EACH ABOUT ITS OWN MIDDLE. The standoffs are a few pins, not a web, so they are not counted
-##            as tying top and bottom into one deep beam (conservative: tied, the stress would be far lower). I = sum w_i t^3 / 12 over every
-##            strip of every plate, and a plate of thickness t sees sigma = M (t/2) / I.
+##   bending: BOTH BOUNDS (`section`): the plates tied into one beam by the standoffs, and each plate about its own middle (the
+##            pessimistic limit, which bends the body far more than the rigid body the loads assume). The tied figure is the margin
+##            only where the standoffs outboard of the cut can carry the tie (`tie_check`: screw shear and standoff sway); else separate.
+##            Every plate crossing the cut counts, held arm strips included.
 ##   twist:   each strip as a solid rectangle, the torque shared by torsion constant K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / 12 a^4)]
 ##            (a >= b half sides; Roark Table 10.1), and the shear in each strip from `ArmTwist.rect_tau_pa` (the same Roark series).
 ## Bending is checked against the plate material's pulling strength (`FrameMaterials.strength_mpa`, as the arms); twisting against its
@@ -35,25 +36,26 @@ extends RefCounted
 ## ## Weak spots (`features`, `spot_check`)
 ##
 ## Every hole, slot and pocket (a closed hole contour) and every inside corner of the outline of a body plate. Each takes the local
-## nominal bending stress at a cut through it (both directions; the worse is kept) times a stress concentration factor
+## nominal bending stress at a cut through it (both directions; the worse is kept), on the GROSS section (the hole left in), times
 ##
-##     Kt = 1 + 2 sqrt(a / rho)     Inglis (1913), the elliptical hole in a wide plate; a circular hole (a = rho) gives 3.
+##     Kt = 1 + 2 a / b        Inglis (1913), the ellipse of the drawn extents: a across the stress, b along it (holes and slots)
+##     Kt = 1 + 2 sqrt(a / rho)   the same law by tip radius (pockets, by their smallest corner; outline corners, a their depth)
 ##
-## a is half the feature's width across the stress (for an outline corner: how deep the notch is cut in, measured to the outline's convex
-## hull) and rho the smallest corner radius the drawing has there (`ReadyToCut.corners`). Read as an UPPER ESTIMATE three ways, all said on
-## every row: the far-field formula applied to the net-section stress, a tension figure applied to bending (bending factors are lower), and
-## an isotropic factor applied to woven carbon (whose notch sensitivity is lower). rho = 0 (a sharp corner): the stress has no bound, so the
+## read from the feature's own contour against the cut's stress direction, so a slot lying along the load gives little and across it a
+## lot. Labelled an UPPER ESTIMATE on every row (KT_CAVEAT). rho = 0 (a sharp corner): the stress has no bound, so the
 ## spot is FLAGGED and never passes: "sharp: Kt not bounded, flagged". Twisting shear at a spot is not raised by a factor here.
 
-const KT_SOURCE := "Inglis (1913), elliptical hole in a wide plate, Kt = 1 + 2 sqrt(a / rho); a circular hole gives 3 (en.wikipedia.org/wiki/Stress_concentration)"
-const KT_CAVEAT := "Upper estimate: the wide-plate factor on the net-section stress, a pulling factor used for bending, and an isotropic factor on woven carbon (its notch sensitivity is lower)."
+const KT_SOURCE := "Inglis (1913), elliptical hole in a wide plate, Kt = 1 + 2 a / b = 1 + 2 sqrt(a / rho), a the half-width across the stress; a circular hole gives 3 (https://en.wikipedia.org/wiki/Stress_concentration)"
+const KT_CAVEAT := "Upper estimate: a slot is read as the ellipse of its drawn extents (a round-ended slot lying across the stress has blunter ends than that ellipse, so its real factor is lower; no openly published Peterson/Pilkey slot chart was found to use instead, only unlicensed copies of the book), a pulling factor used for bending, and an isotropic factor on woven carbon (its notch sensitivity is lower)."
+const GROSS_TEXT := "Kt on the gross nominal stress (the section with this hole left in), as Kt is defined"
+const CORNER_TEXT := "Kt on the stress at the corner's own section (an outline corner has no gross section): reads high"
 const SHARP := "sharp: Kt not bounded, flagged"
 const SHARP_WHY := "A corner of zero radius has no bounded stress concentration (Inglis: as rho goes to 0 the peak stress has no limit), so no margin can be given and it cannot pass. Round it."
 const SIDE_NOT_MODELLED := "not calculated: a sideways push bends the plates in their own plane, which is not modelled"
 const NO_BODY := "not calculated: no body plates drawn"
 const TUBE := "not calculated: a tube-armed frame's body is not modelled"
-const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight at the centre (overstates the bending); each plate bends about its own middle, the standoffs not counted as tying the plates into one deep beam (overstates the stress); twisting by Roark's solid-rectangle series."
-const SRC_BEND := "Beam bending sigma = M c / I with I = sum w t^3 / 12 of the plates bending separately (any strength-of-materials text)"
+const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight at the centre (overstates the bending); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
+const SRC_BEND := "Beam bending sigma = M c / I: tied, the transformed section about its neutral axis (parallel-axis theorem); separate, I = sum w t^3 / 12 (any strength-of-materials text). Standoff screws: ISO 898-1 breaking loads (JointStrength); standoff sway M = V L / 2 of a post fixed at both plates"
 const KIND_HOLE := "hole"
 const KIND_SLOT := "slot"
 const KIND_POCKET := "pocket"
@@ -67,6 +69,15 @@ const OK := "ok"
 const NO_LOAD := "no_load"
 const NOT_CALCULATED := "not_calculated"
 const FLAGGED := "flagged"
+const SEPARATE := "separate"
+const TIED := "tied"
+const TIE_HOLDS := "holds"
+const TIE_FAILS := "fails"
+const TIE_NONE := "none"
+const TIE_NOT_CALCULATED := "not_calculated"
+const BASIS_TEXT := {"tied": "plates tied by standoffs", "separate": "plates separate"}
+const TOUCH_PLATE := "bottom plate"
+const TOUCH_TIPS := "arm tips"
 
 
 ## The plan-view body plates of a document (bottom, top, mid; not arms, not upright sides), by index.
@@ -122,12 +133,60 @@ static func loads_of(answer: Dictionary) -> Dictionary:
 	return out
 
 
+## FLAT LANDING: what touches first, from the drawn heights. The lowest body plate's underside against the lowest arm plate's underside:
+## when the body is lower by more than 0.01 mm the bottom plate meets the ground first and the body stops there; the arm ends, which carry
+## the motor and prop, keep moving and bend the arms down. Each arm end then pushes as its own mass on its own arm spring, dropped the same
+## height (`PushCases.impact_force_n` with the tip mass and that arm's stiffness), and no harder than the arm bent through the gap, k x gap:
+## once it has bent that far its end is on the ground too. Otherwise the arm tips touch first and the loads are left as the case gives them.
+## Sets `touch` ("bottom plate"/"arm tips") and `touch_text`. A body-first landing with no tip mass known is not calculated.
+static func landing_contact(doc: AirframeDocument, answer: Dictionary, loads: Dictionary) -> Dictionary:
+	var rec: Dictionary = answer.get("case", {})
+	if str(rec.get("id", "")) != PushCases.LANDING or not bool(loads.get("known", false)):
+		return loads
+	var body_low := INF
+	for i in body_indices(doc):
+		body_low = minf(body_low, AirframeDocument.plate_z_mm(doc.plates[int(i)]))
+	var arm_low := INF
+	for i in arm_indices(doc):
+		arm_low = minf(arm_low, AirframeDocument.plate_z_mm(doc.plates[int(i)]))
+	if not is_finite(arm_low) or not is_finite(body_low) or body_low >= arm_low - 0.01:
+		loads["touch"] = TOUCH_TIPS
+		loads["touch_text"] = "Touches first: arm tips (the bottom plate's underside is not below the arms')."
+		return loads
+	var gap_mm := arm_low - body_low
+	var m_tip := float(rec.get("tip_mass_kg", 0.0))
+	loads["touch"] = TOUCH_PLATE
+	if m_tip <= 0.0:
+		loads["known"] = false
+		loads["reason"] = "not calculated: the bottom plate touches first (%s mm below the arms) and the mass at each arm end is not known" % _mm(gap_mm)
+		loads["touch_text"] = "Touches first: bottom plate, %s mm below the arms." % _mm(gap_mm)
+		return loads
+	var pts: Array = []
+	var capped := false
+	var f_each := 0.0
+	for row in answer.get("arms", []):
+		if not bool(row.get("pushed", true)):
+			continue
+		var arm: Dictionary = row["arm"]
+		var k := float(arm.get("k_up", 0.0))
+		var free := PushCases.impact_force_n(m_tip, k, float(rec.get("drop_m", 0.0)), float(rec.get("travel_m", 0.0)))
+		var f := minf(free, k * gap_mm * 1.0e-3)
+		capped = capped or free > f
+		f_each = maxf(f_each, f)
+		for tip in arm.get("tips", []):
+			pts.append({"at": tip, "f": -f})
+	loads["points"] = pts
+	loads["touch_text"] = "Touches first: bottom plate, %s mm below the arms. The body stops there; each arm end (%s g of motor and prop) bends its arm down, %s N at the end%s." % [
+		_mm(gap_mm), _mm(m_tip * 1000.0), _n0(f_each), ", as far as the %s mm gap: the arm ends then reach the ground too" % _mm(gap_mm) if capped else ""]
+	return loads
+
+
 ## Bending and twisting moment (N.m, magnitudes) at the cut through `p0` along `u` (plan mm).
 static func cut_moments(loads: Dictionary, p0: Vector2, u: Vector2) -> Dictionary:
 	var nrm := Vector2(-u.y, u.x)
 	var dc: float = (loads["centre"] - p0).dot(nrm)
 	var sides := [1.0, -1.0] if absf(dc) < 1.0e-6 else [-signf(dc)]
-	var best := {"m_nm": 0.0, "t_nm": 0.0}
+	var best := {"m_nm": 0.0, "t_nm": 0.0, "side": float(sides[0])}
 	for side in sides:
 		var m := 0.0
 		var t := 0.0
@@ -139,7 +198,7 @@ static func cut_moments(loads: Dictionary, p0: Vector2, u: Vector2) -> Dictionar
 			m += float(pt["f"]) * d * 1.0e-3
 			t += float(pt["f"]) * r.dot(u) * 1.0e-3
 		if absf(m) > float(best["m_nm"]) or (absf(m) == float(best["m_nm"]) and absf(t) > float(best["t_nm"])):
-			best = {"m_nm": absf(m), "t_nm": absf(t)}
+			best = {"m_nm": absf(m), "t_nm": absf(t), "side": float(side)}
 	return best
 
 
@@ -168,10 +227,14 @@ static func intervals(poly: PackedVector2Array, p0: Vector2, u: Vector2) -> Arra
 
 
 ## The material strips of a plate along the cut (widths, mm): the outline's intervals minus every hole's.
-static func strips(plate: Dictionary, p0: Vector2, u: Vector2) -> PackedFloat64Array:
+## `skip` names one hole contour left IN (the gross section a weak spot's Kt is referred to), -1 for none.
+static func strips(plate: Dictionary, p0: Vector2, u: Vector2, skip: int = -1) -> PackedFloat64Array:
 	var mat := intervals(AirframeDocument.plate_outline(plate), p0, u)
-	for hole in AirframeDocument.plate_holes(plate):
-		for cut in intervals(hole, p0, u):
+	var holes := AirframeDocument.plate_holes(plate)
+	for hi in holes.size():
+		if hi == skip:
+			continue
+		for cut in intervals(holes[hi], p0, u):
 			var next: Array = []
 			for seg in mat:
 				var a := float(seg[0])
@@ -210,36 +273,51 @@ static func shear_limit(mats: FrameMaterials, mat_id: String) -> Dictionary:
 	return {"mpa": lim if is_finite(lim) and lim > 0.0 else NAN, "borrowed": borrowed}
 
 
-## One cut across the body: `{name, p0, u, m_nm, t_nm, plates: [{plate, t_mm, strips, w_mm, sigma_mpa, tau_mpa, strength_mpa, shear_mpa,
-## borrowed, times_bend, times_twist}], times, state, decided_by, reason, tag}`.
-static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, loads: Dictionary, p0: Vector2, u: Vector2, name: String, held: Array = []) -> Dictionary:
-	var out := {"name": name, "p0": p0, "u": u, "m_nm": 0.0, "t_nm": 0.0, "plates": [], "times": NAN, "state": NOT_CALCULATED, "decided_by": "", "decided_plate": -1, "reason": "",
-		"tag": SourceTag.DERIVED}
+## One cut across the body: `{name, p0, u, m_nm, t_nm, side, plates: [...], times, basis, sep_times, tied_times, tie, state, decided_by,
+## decided_plate, reason, tag}`. Each plate entry: `{plate, t_mm, z_mm, strips, w_mm, sigma_mpa (the basis used), sigma_sep_mpa,
+## sigma_tied_mpa, tau_mpa, strength_mpa, shear_mpa, borrowed, times_bend, times_bend_sep, times_bend_tied, times_twist, arm}`.
+##
+## BOTH BOUNDS of bending are worked out:
+##   plates separate  I = sum w t^3 / 12, each plate about its own middle; sigma = M (t/2) / I. The pessimistic limit: it bends the body
+##                    far more than the rigid body the loads assume.
+##   plates tied      one beam through the standoffs (transformed section, E_i / E_ref): neutral axis z_bar = sum n A z / sum n A,
+##                    I = sum n (w t^3 / 12 + A (z - z_bar)^2), sigma_i = n_i M (|z_i - z_bar| + t_i / 2) / I.
+## The tie is CHECKED (`tie_check`): the force the plates above the standoffs carry, F = M Q_top / I, has to pass through the standoffs
+## outboard of the cut. The margin used is the tied one only when that tie holds; otherwise the separate one, and the row says which.
+## `skip_plate`/`skip_hole` leave one hole in (the gross section a weak spot is referred to).
+static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, loads: Dictionary, p0: Vector2, u: Vector2, name: String, held: Array = [],
+		skip_plate: int = -1, skip_hole: int = -1) -> Dictionary:
+	var out := {"name": name, "p0": p0, "u": u, "m_nm": 0.0, "t_nm": 0.0, "side": 1.0, "plates": [], "times": NAN, "state": NOT_CALCULATED, "decided_by": "",
+		"decided_plate": -1, "reason": "", "tag": SourceTag.DERIVED, "basis": SEPARATE, "sep_times": NAN, "tied_times": NAN, "tie": {"state": TIE_NOT_CALCULATED, "times": NAN, "text": ""},
+		"touch": str(loads.get("touch", "")), "touch_text": str(loads.get("touch_text", ""))}
 	if not bool(loads.get("known", false)):
 		out["reason"] = str(loads.get("reason", "not computed"))
 		return out
 	var mo := cut_moments(loads, p0, u)
 	out["m_nm"] = mo["m_nm"]
 	out["t_nm"] = mo["t_nm"]
-	var i_total := 0.0
+	out["side"] = mo["side"]
+	var i_sep := 0.0
 	var k_total := 0.0
 	var any_body := false
 	for idx in body + held:
 		var plate: Dictionary = doc.plates[int(idx)]
 		var t_mm := AirframeDocument.plate_thickness_mm(plate)
-		var ws := strips(plate, p0, u)
+		var ws := strips(plate, p0, u, skip_hole if int(idx) == skip_plate else -1)
 		if ws.is_empty():
 			continue
 		any_body = any_body or body.has(idx)
 		var w := 0.0
 		for x in ws:
 			w += x
-			i_total += x * 1.0e-3 * pow(t_mm * 1.0e-3, 3.0) / 12.0
+			i_sep += x * 1.0e-3 * pow(t_mm * 1.0e-3, 3.0) / 12.0
 			k_total += torsion_k_m4(x * 1.0e-3, t_mm * 1.0e-3)
 		var mat_id := doc.plate_material_id(plate)
 		var sh := shear_limit(mats, mat_id)
-		(out["plates"] as Array).append({"plate": int(idx), "t_mm": t_mm, "strips": ws, "w_mm": w, "sigma_mpa": 0.0, "tau_mpa": 0.0,
-			"strength_mpa": mats.strength_mpa(mat_id) if mats != null else 0.0, "shear_mpa": sh["mpa"], "borrowed": sh["borrowed"], "times_bend": NAN, "times_twist": NAN, "arm": held.has(idx)})
+		(out["plates"] as Array).append({"plate": int(idx), "t_mm": t_mm, "z_mm": AirframeDocument.plate_z_mm(plate) + t_mm * 0.5, "strips": ws, "w_mm": w,
+			"e_gpa": mats.modulus_gpa(mat_id) if mats != null else 0.0, "sigma_mpa": 0.0, "sigma_sep_mpa": 0.0, "sigma_tied_mpa": NAN, "tau_mpa": 0.0,
+			"strength_mpa": mats.strength_mpa(mat_id) if mats != null else 0.0, "shear_mpa": sh["mpa"], "borrowed": sh["borrowed"], "times_bend": NAN,
+			"times_bend_sep": NAN, "times_bend_tied": NAN, "times_twist": NAN, "arm": held.has(idx)})
 	if not any_body:
 		out["reason"] = "not calculated: no body plate crosses this line"
 		return out
@@ -248,37 +326,171 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		out["times"] = INF
 		out["reason"] = "no push reaches this cut"
 		return out
-	var worst := INF
-	var any := false
+	var tied := tied_section(out["plates"])
 	for pr in out["plates"]:
 		var t_m := float(pr["t_mm"]) * 1.0e-3
-		pr["sigma_mpa"] = float(mo["m_nm"]) * t_m * 0.5 / i_total * 1.0e-6
+		pr["sigma_sep_mpa"] = float(mo["m_nm"]) * t_m * 0.5 / i_sep * 1.0e-6
+		if bool(tied["ok"]):
+			pr["sigma_tied_mpa"] = float(mo["m_nm"]) * float(pr["n"]) * (absf(float(pr["z_mm"]) - float(tied["z_bar_mm"])) + float(pr["t_mm"]) * 0.5) * 1.0e-3 / float(tied["i_m4"]) * 1.0e-6
 		var tau := 0.0
 		for x in pr["strips"]:
 			var share := float(mo["t_nm"]) * torsion_k_m4(float(x) * 1.0e-3, t_m) / k_total
 			tau = maxf(tau, ArmTwist.rect_tau_pa(float(x) * 1.0e-3, t_m, share))
 		pr["tau_mpa"] = tau * 1.0e-6
+	out["tie"] = tie_check(doc, mats, out["plates"], tied, float(mo["m_nm"]), p0, u, float(mo["side"]))
+	var use_tied: bool = str(out["tie"]["state"]) == TIE_HOLDS
+	out["basis"] = TIED if use_tied else SEPARATE
+	var worst := {SEPARATE: INF, TIED: INF}
+	var decided := {SEPARATE: ["", -1], TIED: ["", -1]}
+	var any := false
+	for pr in out["plates"]:
 		if float(pr["strength_mpa"]) > 0.0:
 			any = true
-			pr["times_bend"] = float(pr["strength_mpa"]) / float(pr["sigma_mpa"]) if float(pr["sigma_mpa"]) > 0.0 else INF
-			if float(pr["times_bend"]) < worst:
-				worst = float(pr["times_bend"])
-				out["decided_by"] = "bending"
-				out["decided_plate"] = int(pr["plate"])
+			pr["times_bend_sep"] = float(pr["strength_mpa"]) / float(pr["sigma_sep_mpa"]) if float(pr["sigma_sep_mpa"]) > 0.0 else INF
+			if not is_nan(float(pr["sigma_tied_mpa"])):
+				pr["times_bend_tied"] = float(pr["strength_mpa"]) / float(pr["sigma_tied_mpa"]) if float(pr["sigma_tied_mpa"]) > 0.0 else INF
 		if is_finite(float(pr["shear_mpa"])):
 			pr["times_twist"] = float(pr["shear_mpa"]) / float(pr["tau_mpa"]) if float(pr["tau_mpa"]) > 0.0 else INF
-			if float(pr["times_twist"]) < worst:
-				worst = float(pr["times_twist"])
-				out["decided_by"] = "twisting"
-				out["decided_plate"] = int(pr["plate"])
-			if bool(pr["borrowed"]) and out["decided_by"] == "twisting":
-				out["tag"] = SourceTag.ESTIMATE
+		for basis in [SEPARATE, TIED]:
+			var tb := float(pr["times_bend_sep"] if basis == SEPARATE else pr["times_bend_tied"])
+			if not is_nan(tb) and tb < float(worst[basis]):
+				worst[basis] = tb
+				decided[basis] = ["bending", int(pr["plate"])]
+			if not is_nan(float(pr["times_twist"])) and float(pr["times_twist"]) < float(worst[basis]):
+				worst[basis] = float(pr["times_twist"])
+				decided[basis] = ["twisting", int(pr["plate"])]
+				if bool(pr["borrowed"]):
+					out["tag"] = SourceTag.ESTIMATE
+	for pr in out["plates"]:
+		pr["sigma_mpa"] = pr["sigma_tied_mpa"] if use_tied else pr["sigma_sep_mpa"]
+		pr["times_bend"] = pr["times_bend_tied"] if use_tied else pr["times_bend_sep"]
 	if not any:
 		out["reason"] = "not calculated: no pulling strength is sourced for the body plates' material"
 		return out
+	out["sep_times"] = worst[SEPARATE]
+	out["tied_times"] = worst[TIED] if bool(tied["ok"]) else NAN
+	var b: String = out["basis"]
 	out["state"] = OK
-	out["times"] = worst
+	out["times"] = worst[b]
+	out["decided_by"] = decided[b][0]
+	out["decided_plate"] = decided[b][1]
 	return out
+
+
+## The transformed section of a cut's plates tied into one beam: `{ok, z_bar_mm, i_m4, e_ref, reason}`; writes `n` (E_i / E_ref) into
+## each plate entry. Not ok when a plate's modulus is not sourced (the share each plate takes cannot be worked out).
+static func tied_section(plates: Array) -> Dictionary:
+	var e_ref := 0.0
+	for pr in plates:
+		if float(pr["e_gpa"]) <= 0.0:
+			return {"ok": false, "reason": "a plate's stiffness (modulus) is not sourced", "z_bar_mm": NAN, "i_m4": NAN, "e_ref": 0.0}
+		e_ref = maxf(e_ref, float(pr["e_gpa"]))
+	var na := 0.0
+	var nz := 0.0
+	for pr in plates:
+		pr["n"] = float(pr["e_gpa"]) / e_ref
+		var area := float(pr["w_mm"]) * float(pr["t_mm"])
+		na += float(pr["n"]) * area
+		nz += float(pr["n"]) * area * float(pr["z_mm"])
+	if na <= 0.0:
+		return {"ok": false, "reason": "no material at the cut", "z_bar_mm": NAN, "i_m4": NAN, "e_ref": e_ref}
+	var z_bar := nz / na
+	var i_mm4 := 0.0
+	for pr in plates:
+		var t := float(pr["t_mm"])
+		var area := float(pr["w_mm"]) * t
+		i_mm4 += float(pr["n"]) * (float(pr["w_mm"]) * t * t * t / 12.0 + area * pow(float(pr["z_mm"]) - z_bar, 2.0))
+	return {"ok": true, "z_bar_mm": z_bar, "i_m4": i_mm4 * 1.0e-12, "e_ref": e_ref, "reason": ""}
+
+
+## Whether the standoffs can tie the plates at a cut: the force the plates above the standoffs carry, F = M Q_top / I (Q_top = sum over
+## those plates of n A (z - z_bar)), must cross the standoffs OUTBOARD of the cut (between the cut and the free end, where that force is
+## zero). Each standoff takes F / n as a shear at the plate face; it is checked two ways:
+##   the screw into it, in shear (`JointStrength.shear_limit`, ISO 898-1 breaking loads, the class the joints use);
+##   the standoff as a post fixed at both plates and swayed by that shear: M = V L / 2, sigma = M / Z, Z = pi (D^4 - d^4) / (32 D)
+##   (a hex post taken as its across-flats circle, the smaller), against its material's pulling strength.
+## `{state (holds/fails/not_calculated/none), times, n, force_n, each_n, screw_n, screw_times, post_mpa, post_strength_mpa, post_times, text}`.
+static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array, tied: Dictionary, m_nm: float, p0: Vector2, u: Vector2, side: float) -> Dictionary:
+	var out := {"state": TIE_NOT_CALCULATED, "times": NAN, "n": 0, "force_n": NAN, "each_n": NAN, "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN,
+		"post_strength_mpa": NAN, "post_times": NAN, "text": ""}
+	if not bool(tied["ok"]):
+		out["text"] = "Plates tied: not calculated (%s)." % str(tied["reason"])
+		return out
+	var posts := FrameHardware.standoffs(doc)
+	if posts.is_empty():
+		out["text"] = "Plates tied: not calculated (no standoffs drawn)."
+		return out
+	var nrm := Vector2(-u.y, u.x)
+	var out_posts: Array = []
+	var z_hi := -INF
+	for p in posts:
+		var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
+		z_hi = maxf(z_hi, float(p.get("z_mm", 0.0)) + float(p.get("length_mm", 0.0)) * 0.5)
+		if (at - p0).dot(nrm) * side > 0.5:
+			out_posts.append(p)
+	var q_top := 0.0
+	for pr in plates:
+		if float(pr["z_mm"]) >= z_hi - 0.01:
+			q_top += float(pr["n"]) * float(pr["w_mm"]) * float(pr["t_mm"]) * (float(pr["z_mm"]) - float(tied["z_bar_mm"]))
+	var force := absf(m_nm * q_top * 1.0e-9 / float(tied["i_m4"]))
+	out["force_n"] = force
+	if q_top == 0.0:
+		out["text"] = "Plates tied: not calculated (no plate sits above the standoffs at this cut)."
+		return out
+	if out_posts.is_empty():
+		out["state"] = TIE_NONE
+		out["text"] = "Plates tied: no standoff stands between this cut and the plate's end, so nothing ties the plates here (%s N would have to cross); the separate figure is used." % _n0(force)
+		return out
+	var each := force / float(out_posts.size())
+	out["n"] = out_posts.size()
+	out["each_n"] = each
+	var worst := INF
+	var worst_screw := INF
+	var worst_post := INF
+	for p in out_posts:
+		var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
+		var screw := {}
+		for h in FrameHardware.items_of_kind(doc, "screw"):
+			if Vector2(float(h["position_mm"][0]), float(h["position_mm"][1])).distance_to(at) < 0.5:
+				screw = h
+				break
+		if screw.is_empty():
+			out["text"] = "Plates tied: not calculated (a standoff has no screw drawn into it)."
+			return out
+		var lim := JointStrength.shear_limit(float(screw.get("thread_d_mm", 0.0)), JointStrength.DEFAULT_CLASS)
+		if not is_finite(float(lim["n"])):
+			out["text"] = "Plates tied: not calculated (no sourced shear strength for an M%s screw)." % _mm(float(screw.get("thread_d_mm", 0.0)))
+			return out
+		out["screw_n"] = float(lim["n"])
+		worst_screw = minf(worst_screw, float(lim["n"]) / each)
+		var d_out := float(p.get("outer_d_mm", p.get("across_flats_mm", 0.0)))
+		var d_in := float(p.get("bore_d_mm", 0.0))
+		var strength := mats.strength_mpa(str(p.get("material_id", ""))) if mats != null else 0.0
+		if d_out <= d_in or strength <= 0.0:
+			out["text"] = "Plates tied: not calculated (a standoff's size or material strength is not known)."
+			return out
+		var z := PI * (pow(d_out, 4.0) - pow(d_in, 4.0)) / (32.0 * d_out)
+		var sigma := each * float(p.get("length_mm", 0.0)) * 0.5 / z
+		out["post_mpa"] = sigma
+		out["post_strength_mpa"] = strength
+		worst_post = minf(worst_post, strength / sigma if sigma > 0.0 else INF)
+	worst = minf(worst_screw, worst_post)
+	out["screw_times"] = worst_screw
+	out["post_times"] = worst_post
+	out["times"] = worst
+	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
+	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa against %s MPa (%s times over): %s." % [
+		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])),
+		_n0(strength_of(out)), PushCases.times_number(worst_post), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+	return out
+
+
+static func strength_of(tie: Dictionary) -> float:
+	return float(tie["post_strength_mpa"])
+
+
+static func _n0(v: float) -> String:
+	return "%d" % roundi(v) if absf(v) >= 10.0 else ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
 
 ## The cuts of a document for a set of loads: the two midlines and a parallel cut through each row of arm hold points.
@@ -378,12 +590,55 @@ static func kt(a_mm: float, rho_mm: float) -> float:
 	return 1.0 + 2.0 * sqrt(maxf(a_mm, 0.0) / rho_mm)
 
 
+## Inglis' ellipse in its semi-axis form, Kt = 1 + 2 a / b: `a` the half-extent ACROSS the stress, `b` along it. A slot lying along the
+## load (a small) gives little; the same slot across it (a large) a lot. A circle (a = b) gives 3.
+static func kt_ellipse(a_mm: float, b_mm: float) -> float:
+	if b_mm <= RADIUS_EPS_MM:
+		return INF
+	return 1.0 + 2.0 * maxf(a_mm, 0.0) / b_mm
+
+
+## Half the extent of `pts` along the unit direction `d`, mm.
+static func half_extent(pts: PackedVector2Array, d: Vector2) -> float:
+	var lo := INF
+	var hi := -INF
+	for q in pts:
+		lo = minf(lo, q.dot(d))
+		hi = maxf(hi, q.dot(d))
+	return (hi - lo) * 0.5 if hi >= lo else 0.0
+
+
+## The Kt of a weak spot for a cut along `u` (the bending stress then runs along the cut's normal): `{kt, a, b, text}`. Holes and slots by
+## the ellipse of the drawn extents (a across the stress, b along it, from the contour itself so a slot drawn at any angle is read at its
+## angle); pockets and outline corners by the tip-radius form with their smallest drawn corner radius.
+static func spot_kt(doc: AirframeDocument, f: Dictionary, u: Vector2) -> Dictionary:
+	var nrm := Vector2(-u.y, u.x)
+	var rho := float(f["radius_mm"])
+	match str(f["kind"]):
+		KIND_HOLE:
+			return {"kt": kt_ellipse(rho, rho), "a": rho, "b": rho, "text": "Kt = 1 + 2 a / b with a = b = %s mm (a round hole)" % _mm(rho)}
+		KIND_SLOT:
+			var pts: PackedVector2Array = AirframeDocument.plate_holes(doc.plates[int(f["plate"])])[int(f["contour"])]
+			var a := half_extent(pts, u)
+			var b := half_extent(pts, nrm)
+			return {"kt": kt_ellipse(a, b), "a": a, "b": b, "text": "Kt = 1 + 2 a / b with a = %s mm across the stress, b = %s mm along it (the slot's drawn direction)" % [_mm(a), _mm(b)]}
+		KIND_POCKET:
+			var pts2: PackedVector2Array = AirframeDocument.plate_holes(doc.plates[int(f["plate"])])[int(f["contour"])]
+			var a2 := half_extent(pts2, u)
+			return {"kt": kt(a2, rho), "a": a2, "b": NAN, "text": "Kt = 1 + 2 sqrt(a / rho) with a = %s mm across the stress, rho = %s mm" % [_mm(a2), _mm(rho)]}
+	var dep := float(f["depth_mm"])
+	return {"kt": kt(dep, rho), "a": dep, "b": NAN, "text": "Kt = 1 + 2 sqrt(a / rho) with a = %s mm notch depth, rho = %s mm" % [_mm(dep), _mm(rho)]}
+
+
 ## One weak spot under a set of loads: `{id, name, plate, kind, at, state (ok/no_load/not_calculated/flagged), times, kt, nominal_mpa, peak_mpa,
-## strength_mpa, dir ("across"/"along": the cut through it that is worse), reason, tag, formula}`.
+## strength_mpa, dir ("across"/"along": the cut through it that is worse), basis, convention, reason, tag, formula}`.
+## The nominal stress is the GROSS one (the section with this hole left in), the convention Kt is defined on (Wikipedia, Stress
+## concentration: "nominal stress ... of the gross cross-section"); an outline corner has no gross section, so its own cut is used. The
+## bending basis (tied or separate) is the one the cut through the spot uses (`section`).
 static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionary, loads: Dictionary) -> Dictionary:
 	var out := {"id": f["id"], "name": f["name"], "plate": f["plate"], "kind": f["kind"], "at": f["at"], "radius_mm": f["radius_mm"], "sharp": f["sharp"],
 		"state": NOT_CALCULATED, "times": NAN, "kt": NAN, "nominal_mpa": 0.0, "peak_mpa": 0.0, "strength_mpa": 0.0, "dir": "", "reason": "", "tag": SourceTag.ESTIMATE,
-		"source": KT_SOURCE, "formula": ""}
+		"source": KT_SOURCE, "formula": "", "basis": "", "convention": "", "touch": str(loads.get("touch", "")), "touch_text": str(loads.get("touch_text", ""))}
 	var all_body := body_indices(doc)
 	if not bool(loads.get("known", false)):
 		out["reason"] = str(loads.get("reason", "not computed"))
@@ -391,10 +646,10 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 			out["state"] = FLAGGED
 			out["reason"] = SHARP
 		return out
+	var gross := str(f["kind"]) != KIND_CORNER
 	var best := {}
-	for dir in [[ACROSS, "across", float(f["half_u"])], [ALONG, "along", float(f["half_v"])]]:
-		var sec := section(doc, mats, all_body, loads, f["at"], dir[0], "", arm_indices(doc))
-		# The cut through a hole's centre runs through the hole; its net strips are what the nominal stress is on.
+	for dir in [[ACROSS, "across"], [ALONG, "along"]]:
+		var sec := section(doc, mats, all_body, loads, f["at"], dir[0], "", arm_indices(doc), int(f["plate"]) if gross else -1, int(f["contour"]) if gross else -1)
 		var sigma := 0.0
 		var strength := 0.0
 		for pr in sec["plates"]:
@@ -403,8 +658,9 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 				strength = float(pr["strength_mpa"])
 		if str(sec["state"]) == NOT_CALCULATED and (sec["plates"] as Array).is_empty():
 			continue
-		var k := kt(float(dir[2]), float(f["radius_mm"]))
-		var cand := {"dir": dir[1], "kt": k, "a": float(dir[2]), "nominal": sigma, "strength": strength, "peak": sigma * k if is_finite(k) else INF}
+		var kd := spot_kt(doc, f, dir[0])
+		var k := float(kd["kt"])
+		var cand := {"dir": dir[1], "kt": k, "kt_text": kd["text"], "nominal": sigma, "strength": strength, "peak": sigma * k if is_finite(k) else INF, "basis": str(sec["basis"])}
 		if best.is_empty() or float(cand["peak"]) > float(best["peak"]) or (float(cand["peak"]) == float(best["peak"]) and float(cand["nominal"]) > float(best["nominal"])):
 			best = cand
 	if best.is_empty():
@@ -417,7 +673,9 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 	out["kt"] = best["kt"]
 	out["nominal_mpa"] = best["nominal"]
 	out["strength_mpa"] = best["strength"]
-	out["formula"] = "peak = Kt x sigma_nominal, Kt = 1 + 2 sqrt(a / rho) with a = %s mm, rho = %s mm" % [_mm(float(best["a"])), _mm(float(f["radius_mm"]))]
+	out["basis"] = best["basis"]
+	out["convention"] = GROSS_TEXT if gross else CORNER_TEXT
+	out["formula"] = "peak = Kt x sigma_nominal, %s" % str(best["kt_text"])
 	if bool(f["sharp"]):
 		out["state"] = FLAGGED
 		out["reason"] = SHARP
@@ -439,7 +697,7 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 
 ## Everything for one answer (the push chosen): `{known, reason, sections, spots, plates: {index: {state, times}}, upper}`.
 static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dictionary) -> Dictionary:
-	var out := {"known": false, "reason": "", "sections": [], "spots": [], "plates": {}, "upper": false}
+	var out := {"known": false, "reason": "", "sections": [], "spots": [], "plates": {}, "upper": false, "touch": "", "touch_text": ""}
 	if doc == null or body_indices(doc).is_empty():
 		out["reason"] = NO_BODY
 		return out
@@ -447,7 +705,9 @@ static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dict
 		if str((row["arm"] as Dictionary).get("kind", "")) == "tube":
 			out["reason"] = TUBE
 			return out
-	var loads := loads_of(answer)
+	var loads := landing_contact(doc, answer, loads_of(answer))
+	out["touch"] = str(loads.get("touch", ""))
+	out["touch_text"] = str(loads.get("touch_text", ""))
 	out["upper"] = loads["upper"]
 	out["known"] = bool(loads["known"])
 	out["reason"] = str(loads["reason"])

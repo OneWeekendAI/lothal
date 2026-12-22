@@ -623,6 +623,38 @@ const BODY_TITLE := "Body bending and twisting"
 const SPOTS_TITLE := "Plate cracking at slots and corners"
 
 
+## The body row's figure: the push, the cut, the margin used and which bound it is, and the other bound beside it.
+static func body_value_text(sec: Dictionary) -> String:
+	var used := str(sec.get("basis", BodyPlates.SEPARATE))
+	var other := BodyPlates.TIED if used == BodyPlates.SEPARATE else BodyPlates.SEPARATE
+	var other_t := float(sec.get("tied_times" if other == BodyPlates.TIED else "sep_times", NAN))
+	var other_txt := "%s %s times over" % [BodyPlates.BASIS_TEXT[other], PushCases.times_number(other_t)] if not is_nan(other_t) else "%s not calculated" % BodyPlates.BASIS_TEXT[other]
+	return "%s: %s: %s times over (%s%s); %s" % [str(sec.get("case_label", "")), str(sec["name"]), PushCases.times_number(float(sec["times"])), BodyPlates.BASIS_TEXT[used],
+		"" if used == BodyPlates.TIED else _tie_word(sec), other_txt]
+
+
+static func _tie_word(sec: Dictionary) -> String:
+	match str((sec.get("tie", {}) as Dictionary).get("state", "")):
+		BodyPlates.TIE_FAILS: return ": the standoff tie fails"
+		BodyPlates.TIE_NONE: return ": no standoff ties this cut"
+	return ": the tie is not calculated"
+
+
+## Both bounds in words, with the standoff tie check that decides between them.
+static func body_bounds_text(sec: Dictionary) -> String:
+	var best_sep := NAN
+	var best_tied := NAN
+	for pr in sec.get("plates", []):
+		if bool(pr.get("arm", false)):
+			continue
+		best_sep = maxf(best_sep, float(pr["sigma_sep_mpa"])) if not is_nan(best_sep) else float(pr["sigma_sep_mpa"])
+		if not is_nan(float(pr["sigma_tied_mpa"])):
+			best_tied = maxf(best_tied, float(pr["sigma_tied_mpa"])) if not is_nan(best_tied) else float(pr["sigma_tied_mpa"])
+	return "Plates tied by standoffs (one beam): %s MPa, %s times over. Plates separate (each about its own middle, the pessimistic limit): %s MPa, %s times over. %s The margin above is the %s figure." % [
+		_n(best_tied) if not is_nan(best_tied) else "not calculated", PushCases.times_number(float(sec.get("tied_times", NAN))) if not is_nan(float(sec.get("tied_times", NAN))) else "not calculated",
+		_n(best_sep), PushCases.times_number(float(sec.get("sep_times", NAN))), str((sec.get("tie", {}) as Dictionary).get("text", "")), BodyPlates.BASIS_TEXT[str(sec.get("basis", BodyPlates.SEPARATE))]]
+
+
 static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> Array:
 	var rows: Array = []
 	var doc: AirframeDocument = inp["shape_doc"]
@@ -651,11 +683,11 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 	else:
 		var upper := bool(worst.get("upper", false))
 		var plate_name := ReadyToCut.plate_label(doc, int(worst["decided_plate"])).to_lower()
-		var why := "Worst of all pushes: %s. %s, %s of %s (%s N.m bending, %s N.m twisting at the cut). %s %s." % [str(worst["case_label"]).to_lower(),
-			str(worst["name"]), str(worst["decided_by"]), plate_name, _n(float(worst["m_nm"])), _n(float(worst["t_nm"])), BodyPlates.MODEL_TEXT,
-			BodyPlates.SRC_BEND if str(worst["decided_by"]) == "bending" else ArmTwist.SRC_RECT]
+		var why := "Worst of all pushes: %s. %s, %s of %s (%s N.m bending, %s N.m twisting at the cut). %s %s %s %s." % [str(worst["case_label"]).to_lower(),
+			str(worst["name"]), str(worst["decided_by"]), plate_name, _n(float(worst["m_nm"])), _n(float(worst["t_nm"])), body_bounds_text(worst),
+			str(worst.get("touch_text", "")), BodyPlates.MODEL_TEXT, BodyPlates.SRC_BEND if str(worst["decided_by"]) == "bending" else ArmTwist.SRC_RECT]
 		rows.append(_rated(_row("body_bend", GROUP_STRENGTH, BODY_TITLE, result_of_margin(float(worst["times"]), target, upper),
-			"%s: %s times over" % [str(worst["name"]), PushCases.times_number(float(worst["times"]))], "breaks at 1 times over", why, FIX_SHAPE, str(worst["tag"]), float(worst["times"])), upper, false))
+			body_value_text(worst), "breaks at 1 times over", why, FIX_SHAPE, str(worst["tag"]), float(worst["times"])), upper, false))
 	var spots: Array = res["spots"]
 	if spots.is_empty():
 		rows.append(_missing("body_spots", GROUP_STRENGTH, SPOTS_TITLE, "The body plates have no holes, slots, pockets or inside corners.", FIX_SHAPE, SourceTag.DERIVED))
@@ -670,9 +702,11 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 			BodyPlates.OK, BodyPlates.NO_LOAD:
 				var up := bool(sp.get("upper", false))
 				var t := float(sp["times"])
-				var value := "Kt %s on %s MPa: %s times over" % [_n(float(sp["kt"])), _n(float(sp["nominal_mpa"])), PushCases.times_number(t)] if not is_inf(t) else "no load"
-				var why2 := "Worst of all pushes: %s. %s; peak %s MPa against the plate's %s MPa pulling strength. %s Source: %s." % [str(sp["case_label"]).to_lower(),
-					str(sp["formula"]), _n(float(sp["peak_mpa"])), _n(float(sp["strength_mpa"])), BodyPlates.KT_CAVEAT, BodyPlates.KT_SOURCE]
+				var value := "%s: Kt %s on %s MPa gross: %s times over (%s)" % [str(sp["case_label"]), _n(float(sp["kt"])), _n(float(sp["nominal_mpa"])), PushCases.times_number(t),
+					BodyPlates.BASIS_TEXT.get(str(sp["basis"]), "")] if not is_inf(t) else "%s: no load" % str(sp["case_label"])
+				var why2 := "Worst of all pushes: %s. %s; peak %s MPa against the plate's %s MPa pulling strength. %s; bending by %s. %s %s Source: %s." % [str(sp["case_label"]).to_lower(),
+					str(sp["formula"]), _n(float(sp["peak_mpa"])), _n(float(sp["strength_mpa"])), str(sp["convention"]), BodyPlates.BASIS_TEXT.get(str(sp["basis"]), "?"),
+					str(sp.get("touch_text", "")), BodyPlates.KT_CAVEAT, BodyPlates.KT_SOURCE]
 				var r2 := _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(t, target, up), value, "breaks at 1 times over", why2, FIX_SHAPE, SourceTag.ESTIMATE, t), up, false)
 				r2["spot"] = str(sp["id"])
 				rows.append(r2)

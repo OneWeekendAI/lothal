@@ -3,7 +3,7 @@ extends RefCounted
 ## Frame work item 7: body plates (BodyPlates). One test per case, each against a number worked out by hand in the comment above it.
 ## MUTATIONS (planted by hand, each must fail a named test; see the commit message for the run):
 ##   M1 sigma with c = t instead of t/2                     -> "bending: 45.0 MPa"
-##   M2 the two plates tied into one beam (I x2 -> I x4)    -> "two plates bending separately: 22.5 MPa each"
+##   M2 the two plates tied into one beam (I x2 -> I x4)    -> "two plates bending separately: 22.5 MPa each" (now sigma_sep_mpa)
 ##   M3 twist torque not shared (each plate takes all of T) -> "twist shared by two plates"
 ##   M4 Kt = 1 + 2 a/rho (no square root)                   -> "corner Kt" (a hole still gives 3, so the hole test cannot see it)
 ##   M5 a sharp corner given rho = 0.001 mm (finite Kt)      -> "a sharp corner is flagged, never a margin"
@@ -53,6 +53,13 @@ static func run() -> Array:
 	parts["loads"] = _loads()
 	parts["first"] = _first_break()
 	parts["report"] = _report()
+	parts["bounds"] = _bounds()
+	parts["tie"] = _tie()
+	parts["arm strips"] = _arm_strips()
+	parts["orientation"] = _orientation()
+	parts["touch"] = _touch()
+	parts["stock landing"] = _stock_landing()
+	parts["rows name the push"] = _rows_name_push()
 	var out: Array = []
 	for k in parts:
 		out.append(TestResult.new("section '%s' ran and returned tests" % k, not (parts[k] as Array).is_empty(), str(k)))
@@ -75,7 +82,7 @@ static func _bending() -> Array:
 	out.append(TestResult.new("bending: margin is the pulling strength over 45.0 MPa, state ok", str(sec["state"]) == BodyPlates.OK and _near(float(sec["times"]), s / 45.0), "%s vs %s" % [sec["times"], s / 45.0]))
 	# Top and bottom alike, each bending about its own middle: I doubles, so each sees 22.5 MPa (tied by the standoffs into one beam it would be far lower).
 	var two := BodyPlates.section(_doc([], true), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
-	var ok := (two["plates"] as Array).size() == 2 and (two["plates"] as Array).all(func(p): return _near(float(p["sigma_mpa"]), 22.5))
+	var ok := (two["plates"] as Array).size() == 2 and (two["plates"] as Array).all(func(p): return _near(float(p["sigma_sep_mpa"]), 22.5))
 	out.append(TestResult.new("two plates bending separately: 22.5 MPa each", ok, str(two["plates"].map(func(p): return p["sigma_mpa"]))))
 	return out
 
@@ -102,10 +109,12 @@ static func _twist() -> Array:
 
 
 # A 3.2 mm round hole at (0, 20). Inglis: a = rho = 1.6 mm, Kt = 1 + 2 sqrt(1) = 3.
+#   Kt is referred to the GROSS section (the hole left in: Wikipedia, Stress concentration, "nominal stress ... of the gross cross-section").
 #   Cut across through it (v = 20): the centre is on the front side, so only the back two motor ends count, 40 mm away:
-#     M = 2 x 10 x 0.040 = 0.8 N.m; net width 40 - 3.2 = 36.8 mm; I = 0.0368 x 8e-9 / 12 = 2.4533e-11; sigma = 0.8 x 0.001 / I = 32.61 MPa
-#   Cut along through it (u = 0): through the centre, the worse side, two ends 60 mm away: M = 1.2 N.m; net 80 - 3.2 = 76.8 mm; sigma = 23.44 MPa
-#   Worse: across, 32.61 MPa; peak 3 x 32.61 = 97.83 MPa; margin S / 97.83.
+#     M = 2 x 10 x 0.040 = 0.8 N.m; gross width 40 mm; I = 0.040 x 8e-9 / 12 = 2.6667e-11; sigma = 0.8 x 0.001 / I = 30.0 MPa
+#     (on the NET width, 36.8 mm, it would read 32.61 MPa: the double count the reviewer found)
+#   Cut along through it (u = 0): through the centre, the worse side, two ends 60 mm away: M = 1.2 N.m; gross 80 mm; sigma = 22.5 MPa
+#   Worse: across, 30.0 MPa; peak 3 x 30.0 = 90.0 MPa; margin S / 90.0.
 static func _hole() -> Array:
 	var out: Array = []
 	var hole := PolygonProps.tessellate_circle(Vector2(0, 20), 1.6, PolygonProps.DEFAULT_CHORD_TOLERANCE_MM, true)
@@ -121,9 +130,10 @@ static func _hole() -> Array:
 	out.append(TestResult.new("hole: net width 36.8 mm across it (outline minus the hole)", _near(net, 36.8, 0.003), str(net)))
 	var sp := BodyPlates.spot_check(doc, _mats(), feats[0], _four())
 	out.append(TestResult.new("hole: Kt 3 (Inglis, a = rho)", _near(float(sp["kt"]), 3.0, 0.01), str(sp["kt"])))
-	out.append(TestResult.new("hole: the cut through it takes the far side only: 32.61 MPa nominal, across", _near(float(sp["nominal_mpa"]), 32.61, 0.004) and str(sp["dir"]) == "across", "%s %s" % [sp["nominal_mpa"], sp["dir"]]))
+	out.append(TestResult.new("hole: the cut through it takes the far side only, on the GROSS section: 30.0 MPa nominal, across (net would be 32.61)", _near(float(sp["nominal_mpa"]), 30.0, 0.002) and str(sp["dir"]) == "across", "%s %s" % [sp["nominal_mpa"], sp["dir"]]))
+	out.append(TestResult.new("hole: the row states the gross convention", str(sp["convention"]) == BodyPlates.GROSS_TEXT, str(sp["convention"])))
 	var s := _mats().strength_mpa(MAT)
-	out.append(TestResult.new("hole: margin S / 97.83 MPa, state ok, an estimate", str(sp["state"]) == BodyPlates.OK and _near(float(sp["times"]), s / 97.83, 0.01) and str(sp["tag"]) == SourceTag.ESTIMATE, "%s vs %s" % [sp["times"], s / 97.83]))
+	out.append(TestResult.new("hole: margin S / 90.0 MPa, state ok, an estimate", str(sp["state"]) == BodyPlates.OK and _near(float(sp["times"]), s / 90.0, 0.003) and str(sp["tag"]) == SourceTag.ESTIMATE, "%s vs %s" % [sp["times"], s / 90.0]))
 	return out
 
 
@@ -249,4 +259,203 @@ static func _report() -> Array:
 	var rows2 := FrameTestReport.rerate(FrameTestReport.collect(s, cat), 1.0)
 	var sharp := rows2.filter(func(x): return str(x["value"]) == BodyPlates.SHARP)
 	out.append(TestResult.new("report: a sharp corner row is Look at this, never Pass (target 1)", sharp.size() == 2 and sharp.all(func(x): return str(x["result"]) == FrameTestReport.LOOK and not bool(x["has_margin"])), str(sharp.map(func(x): return x["result"]))))
+	return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# Item 7b: both bending bounds, the standoff tie, arm strips in I, Kt by the slot's direction, what touches first in a flat landing.
+# PLANTED ERRORS (each made by hand, the suite run, the error restored; see the commit message):
+#   B1 slot Kt orientation swapped (a and b exchanged)            -> "orientation: a fore-aft slot ..." (the reviewer's missed Q1)
+#   B2 held arm strips left out of the section                     -> "arm strips: ... 15.0 MPa" (the reviewer's missed Q3)
+#   B3 Kt on the net section (the hole not left in)                -> "hole: ... GROSS section: 30.0 MPa"
+#   B4 tie check without the standoff sway                         -> "tie: a push 20x larger fails the standoffs' sway"
+#   B5 tied figure used even when the tie fails                    -> "tie: a push 20x larger fails ... separate used"
+#   B6 standoffs counted on both sides of a cut                    -> "tie: an off-centre cut with no standoff outboard"
+#   B7 body-first landing not capped at k x gap                    -> "touch: bottom plate 2 mm low ... 132.66 N"
+#   B8 touch decision inverted                                     -> "touch: arms below the body ... arm tips"
+#   B9 tied neutral axis at the plates' plain middle               -> "stock 5in landing: tied ..."
+#   B10 the Tests row's figure without the push's name             -> "rows name the push: body row"
+# ---------------------------------------------------------------------------------------------------------------------------------------
+
+const POST_D := 5.5
+const POST_BORE := 3.0
+
+
+## The two-plate doc (bottom z 0..2, top z 30..32) with round aluminium standoffs 28 mm long between them, each with an M3 screw, at `at`.
+static func _tied_doc(at: Array) -> AirframeDocument:
+	var doc := _doc([], true)
+	for p in at:
+		var v: Vector2 = p
+		doc.hardware.append({"kind": "standoff_round", "material_id": "aluminium_6061", "outer_d_mm": POST_D, "bore_d_mm": POST_BORE, "length_mm": 28.0,
+			"position_mm": [v.x, v.y], "z_mm": 16.0})
+		doc.hardware.append({"kind": "screw", "material_id": "steel_fastener", "thread_d_mm": 3.0, "shank_len_mm": 8.0, "head_d_mm": 5.5, "head_h_mm": 1.8,
+			"position_mm": [v.x, v.y], "z_mm": 32.0})
+	return doc
+
+
+const POSTS := [Vector2(-10, -20), Vector2(10, -20), Vector2(-10, 20), Vector2(10, 20)]
+
+
+# Both bounds, the middle cut of two 40 x 2 mm plates whose mid-planes are 30 mm apart (z 1 and 31), M = 1.2 N.m:
+#   separate: I = 2 x 40 x 8 / 12 = 53.33 mm^4, sigma = 1200 x 1 / 53.33 = 22.5 MPa each
+#   tied:     z_bar = 16; I = 2 x (26.667 + 80 x 15^2) = 36,053.3 mm^4; c = 15 + 1 = 16; sigma = 1200 x 16 / 36,053.3 = 0.5325 MPa
+static func _bounds() -> Array:
+	var out: Array = []
+	var sec := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	var ps: Array = sec["plates"]
+	out.append(TestResult.new("bounds: plates separate, 22.5 MPa each", ps.size() == 2 and ps.all(func(p): return _near(float(p["sigma_sep_mpa"]), 22.5)), str(ps.map(func(p): return p["sigma_sep_mpa"]))))
+	out.append(TestResult.new("bounds: plates tied by standoffs, 0.5325 MPa each (z_bar 16, I 36,053 mm^4)", ps.size() == 2 and ps.all(func(p): return _near(float(p["sigma_tied_mpa"]), 0.53254, 0.002)), str(ps.map(func(p): return p["sigma_tied_mpa"]))))
+	var s := _mats().strength_mpa(MAT)
+	out.append(TestResult.new("bounds: both margins kept on the section (tied S/0.5325, separate S/22.5)", _near(float(sec["tied_times"]), s / 0.53254, 0.002) and _near(float(sec["sep_times"]), s / 22.5), "%s %s" % [sec["tied_times"], sec["sep_times"]]))
+	var none := BodyPlates.section(_doc([], true), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	out.append(TestResult.new("bounds: no standoffs drawn: tie not calculated, the separate figure is the margin", str(none["tie"]["state"]) == BodyPlates.TIE_NOT_CALCULATED and str(none["basis"]) == BodyPlates.SEPARATE and _near(float(none["times"]), s / 22.5), "%s %s %s" % [none["tie"]["state"], none["basis"], none["times"]]))
+	return out
+
+
+# The tie, same cut. The top plate carries F = M Q_top / I = 1200 x (80 x 15) / 36,053.3 = 39.94 N, across the 2 standoffs on the side worked
+# (v > 0): 19.97 N each. Standoff sway: Z = pi (5.5^4 - 3^4) / (32 x 5.5) = 14.888 mm^3; M = 19.97 x 28 / 2 = 279.6 N.mm; sigma = 18.78 MPa;
+# 6061's 310 MPa gives 16.5 times. The screw: the M3 8.8 shear limit (JointStrength) over 19.97 N.
+# 20x the push (200 N at each end): sway 375.6 MPa, 0.825 times: the tie FAILS, so the separate 450 MPa (S / 450) is the margin.
+static func _tie() -> Array:
+	var out: Array = []
+	var sec := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	var tie: Dictionary = sec["tie"]
+	out.append(TestResult.new("tie: 39.94 N through 2 standoffs outboard, 19.97 N each", _near(float(tie["force_n"]), 39.941, 0.002) and int(tie["n"]) == 2 and _near(float(tie["each_n"]), 19.970, 0.002), str(tie)))
+	out.append(TestResult.new("tie: standoff sway 18.78 MPa, 16.5 times against 310 MPa", _near(float(tie["post_mpa"]), 18.779, 0.003) and _near(float(tie["post_times"]), 310.0 / 18.779, 0.003), "%s %s" % [tie["post_mpa"], tie["post_times"]]))
+	var lim := float(JointStrength.shear_limit(3.0, JointStrength.DEFAULT_CLASS)["n"])
+	out.append(TestResult.new("tie: screw shear is the M3 limit over 19.97 N", _near(float(tie["screw_times"]), lim / 19.970, 0.003), "%s vs %s" % [tie["screw_times"], lim / 19.970]))
+	var s := _mats().strength_mpa(MAT)
+	out.append(TestResult.new("tie: it holds, so the tied figure is the margin and the row says so", str(tie["state"]) == BodyPlates.TIE_HOLDS and str(sec["basis"]) == BodyPlates.TIED and _near(float(sec["times"]), s / 0.53254, 0.002) and str(tie["text"]).contains("tied figure is used"), "%s %s %s" % [tie["state"], sec["basis"], sec["times"]]))
+	var big := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(200.0), Vector2.ZERO, BodyPlates.ACROSS, "mid")
+	var bt: Dictionary = big["tie"]
+	out.append(TestResult.new("tie: a push 20x larger fails the standoffs' sway (375.6 MPa, 0.825 times)", str(bt["state"]) == BodyPlates.TIE_FAILS and _near(float(bt["post_times"]), 310.0 / 375.58, 0.003), "%s %s" % [bt["state"], bt["post_times"]]))
+	out.append(TestResult.new("tie: a push 20x larger fails, so the separate figure is used (S / 450), the tied one kept beside it", str(big["basis"]) == BodyPlates.SEPARATE and _near(float(big["times"]), s / 450.0) and _near(float(big["tied_times"]), s / 10.6508, 0.002) and str(bt["text"]).contains("FAILS"), "%s %s %s" % [big["basis"], big["times"], big["tied_times"]]))
+	# Off-centre cut at v = 30: the side worked is v > 30 (away from the centre); the standoffs stand at v = +-20, all inboard.
+	var off := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(), Vector2(0, 30), BodyPlates.ACROSS, "off")
+	out.append(TestResult.new("tie: an off-centre cut with no standoff outboard is not tied (none), separate used", str(off["tie"]["state"]) == BodyPlates.TIE_NONE and str(off["basis"]) == BodyPlates.SEPARATE, "%s %s" % [off["tie"]["state"], off["basis"]]))
+	return out
+
+
+# Arm strips: a 10 mm wide, 4 mm thick arm plate (z 2..6) crosses the middle cut over the 40 x 2 mm bottom plate (z 0..2). M = 1.2 N.m.
+#   separate: I = 40 x 8 / 12 + 10 x 64 / 12 = 26.667 + 53.333 = 80 mm^4; bottom sigma = 1200 x 1 / 80 = 15.0 MPa (without the arm: 45.0)
+#   tied:     z_bar = (80 x 1 + 40 x 4) / 120 = 2; I = 80 + 80 x 1 + 40 x 4 = 320 mm^4; bottom c = 2: 7.5 MPa
+static func _arm_strips() -> Array:
+	var out: Array = []
+	var doc := _doc()
+	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-5, -50), Vector2(5, -50), Vector2(5, 50), Vector2(-5, 50)]), [], 4.0, 2.0, AirframeDocument.ROLE_ARM))
+	var sec := BodyPlates.section(doc, _mats(), [0], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid", BodyPlates.arm_indices(doc))
+	var bottom: Dictionary = {}
+	for p in sec["plates"]:
+		if int(p["plate"]) == 0:
+			bottom = p
+	out.append(TestResult.new("arm strips: a held arm crossing the cut counts in I: the bottom plate sees 15.0 MPa separate (45.0 without it)", _near(float(bottom.get("sigma_sep_mpa", 0.0)), 15.0), str(bottom.get("sigma_sep_mpa"))))
+	out.append(TestResult.new("arm strips: tied with the arm, 7.5 MPa (z_bar 2 mm, I 320 mm^4)", _near(float(bottom.get("sigma_tied_mpa", 0.0)), 7.5), str(bottom.get("sigma_tied_mpa"))))
+	return out
+
+
+# Kt by the slot's drawn direction (Inglis, Kt = 1 + 2 a / b, a the half-extent ACROSS the stress). A 4 x 18 mm slot drawn fore-aft (along v):
+#   cut across (a line along u, the stress along v, along the slot): a = 2, b = 9: Kt = 1 + 4/9 = 1.444
+#   cut along  (a line along v, the stress along u, across the slot): a = 9, b = 2: Kt = 1 + 18/2 = 10.0
+# The same slot drawn side to side swaps them. Under _four the along cut (M 1.2 N.m on 80 mm gross: 22.5 MPa, x 10 = 225) beats the across
+# cut (M 0.8 N.m on 40 mm gross: 30.0 MPa, x 1.444 = 43.3), so the fore-aft slot's worst is "along" at Kt 10; side to side it is "across".
+static func _orientation() -> Array:
+	var out: Array = []
+	var fore := _doc([FrameTools.slot_pocket(Vector2(0, 13), Vector2(0, 27), 4.0)])
+	var ff := BodyPlates.features(fore)
+	out.append(TestResult.new("orientation: the 4 x 18 slot is read as a slot", ff.size() == 1 and str(ff[0]["kind"]) == BodyPlates.KIND_SLOT, str(ff)))
+	if ff.is_empty():
+		return out
+	var ka := float(BodyPlates.spot_kt(fore, ff[0], BodyPlates.ACROSS)["kt"])
+	var kl := float(BodyPlates.spot_kt(fore, ff[0], BodyPlates.ALONG)["kt"])
+	out.append(TestResult.new("orientation: a fore-aft slot with the stress along it: Kt 1.444", _near(ka, 1.4444, 0.002), str(ka)))
+	out.append(TestResult.new("orientation: a fore-aft slot with the stress across it: Kt 10.0", _near(kl, 10.0, 0.002), str(kl)))
+	var sp := BodyPlates.spot_check(fore, _mats(), ff[0], _four())
+	out.append(TestResult.new("orientation: a fore-aft slot's worst is the along cut at Kt 10 on 22.5 MPa gross", str(sp["dir"]) == "along" and _near(float(sp["kt"]), 10.0, 0.002) and _near(float(sp["nominal_mpa"]), 22.5, 0.002), "%s %s %s" % [sp["dir"], sp["kt"], sp["nominal_mpa"]]))
+	var side := _doc([FrameTools.slot_pocket(Vector2(-7, 20), Vector2(7, 20), 4.0)])
+	var sf := BodyPlates.features(side)
+	var sa := float(BodyPlates.spot_kt(side, sf[0], BodyPlates.ACROSS)["kt"]) if not sf.is_empty() else NAN
+	var sp2 := BodyPlates.spot_check(side, _mats(), sf[0], _four()) if not sf.is_empty() else {"dir": ""}
+	out.append(TestResult.new("orientation: the same slot side to side: Kt 10 for the across cut, which is now its worst", _near(sa, 10.0, 0.002) and str(sp2["dir"]) == "across", "%s %s" % [sa, sp2["dir"]]))
+	return out
+
+
+## A flat-landing answer with one arm of stiffness 66,332 N/m (the stock 5in's), its motor end at (60, 60), dropped 0.5 m.
+static func _landing_answer(tip_kg: float) -> Dictionary:
+	return {"case": {"id": PushCases.LANDING, "known": true, "direction": PushCases.UP, "drop_m": 0.5, "travel_m": 0.0, "tip_mass_kg": tip_kg, "upper_limit": true},
+		"arms": [{"arm": {"tips": [Vector2(60, 60)], "k_up": 66332.0, "kind": "plate"}, "force_n": 289.0, "pushed": true}]}
+
+
+static func _touch_doc(body_z: float, arm_z: float) -> AirframeDocument:
+	var doc := AirframeDocument.new()
+	doc.material_id = MAT
+	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-20, -40), Vector2(20, -40), Vector2(20, 40), Vector2(-20, 40)]), [], 2.0, body_z, AirframeDocument.ROLE_BOTTOM))
+	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-5, -5), Vector2(65, 55), Vector2(55, 65), Vector2(-5, 5)]), [], 4.0, arm_z, AirframeDocument.ROLE_ARM))
+	return doc
+
+
+# What touches first. Bottom plate at z -2, arm at z 0: the plate is 2 mm lower, so it lands first and the body stops. The arm end (36.5 g)
+# then bends its arm down as its own mass on its own spring: m g = 0.35794 N; F = m g + sqrt((m g)^2 + 2 k m g h)
+#   = 0.35794 + sqrt(0.12812 + 2 x 66,332 x 0.35794 x 0.5) = 154.45 N; but bent through the 2 mm gap the end is on the ground:
+#   k x gap = 66,332 x 0.002 = 132.66 N, the smaller, and the push (down). With a 4 mm gap the cap is 265 N, so 154.45 N.
+static func _touch() -> Array:
+	var out: Array = []
+	var l := BodyPlates.landing_contact(_touch_doc(-2.0, 0.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
+	var f := float(l["points"][0]["f"]) if not (l["points"] as Array).is_empty() else 0.0
+	out.append(TestResult.new("touch: bottom plate 2 mm low touches first; each arm end pushes min(154.45, k x gap) = 132.66 N down", str(l["touch"]) == BodyPlates.TOUCH_PLATE and _near(f, -132.664, 0.001) and str(l["touch_text"]).begins_with("Touches first: bottom plate"), "%s %s" % [l["touch"], f]))
+	var l4 := BodyPlates.landing_contact(_touch_doc(-4.0, 0.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
+	out.append(TestResult.new("touch: a 4 mm gap does not cap it: 154.45 N", _near(float(l4["points"][0]["f"]), -154.447, 0.001), str(l4["points"])))
+	var la := BodyPlates.landing_contact(_touch_doc(0.0, -3.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
+	out.append(TestResult.new("touch: arms below the body: the arm tips touch first, the case's 289 N kept", str(la["touch"]) == BodyPlates.TOUCH_TIPS and _near(float(la["points"][0]["f"]), 289.0), "%s %s" % [la["touch"], la["points"]]))
+	var l0 := BodyPlates.landing_contact(_touch_doc(-2.0, 0.0), _landing_answer(0.0), BodyPlates.loads_of(_landing_answer(0.0)))
+	out.append(TestResult.new("touch: body first with no tip mass known: not calculated (grey), and says why", not bool(l0["known"]) and str(l0["reason"]).begins_with("not calculated"), str(l0["reason"])))
+	return out
+
+
+# The stock 5in, flat landing (the reviewer's case). Top plate 32 mm of material at the middle cut, z 21.5..23.5 (mid 22.5); bottom 30 mm, z -2..0
+# (mid -1); both 2 mm. The bottom plate is 2 mm below the arms, so it touches first and each arm end pushes k x 2 mm (k about 66,332 N/m: 132.7 N),
+# M = 2 x 132.7 N x 77.8 mm = 20.64 N.m.
+#   separate: I = (32 + 30) x 8 / 12 = 41.333 mm^4; sigma = M x 1 / 41.333               (499 MPa)
+#   tied:     z_bar = (64 x 22.5 + 60 x -1) / 124 = 11.129; I = 41.333 + 64 x 11.371^2 + 60 x 12.129^2 = 17,143.3 mm^4;
+#             top c = 11.371 + 1 = 12.371: sigma = M x 12.371 / 17,143.3                (14.9 MPa)
+static func _stock_landing() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var s := DesignSession.default_for_class("five_inch")
+	var inp := FrameTestReport.inputs_of(s, PartsCatalog.load_default())
+	var doc: AirframeDocument = inp["shape_doc"]
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
+	var res := BodyPlates.for_answer(doc, inp["materials"], PushCases.evaluate(PushCases.LANDING, PushCases.context_of_build(inp["build"]), arms, PushCases.remembered()))
+	out.append(TestResult.new("stock 5in landing: touches first: bottom plate", str(res["touch"]) == BodyPlates.TOUCH_PLATE, str(res["touch_text"])))
+	var mid: Dictionary = {}
+	for sec in res["sections"]:
+		if str(sec["name"]).begins_with("Body across the middle"):
+			mid = sec
+	if mid.is_empty():
+		out.append(TestResult.new("stock 5in landing: a middle cut", false, ""))
+		return out
+	var m := float(mid["m_nm"]) * 1000.0
+	var top: Dictionary = {}
+	for p in mid["plates"]:
+		if AirframeDocument.plate_z_mm(doc.plates[int(p["plate"])]) > 10.0:
+			top = p
+	out.append(TestResult.new("stock 5in landing: M = 2 x 132.7 N x 77.8 mm = 20.64 N.m", _near(float(mid["m_nm"]), 20.64, 0.005), str(mid["m_nm"])))
+	out.append(TestResult.new("stock 5in landing: separate M / 41.333 (about 499 MPa)", _near(float(top.get("sigma_sep_mpa", 0.0)), m / 41.3333, 0.002), "%s vs %s" % [top.get("sigma_sep_mpa"), m / 41.3333]))
+	out.append(TestResult.new("stock 5in landing: tied M x 12.371 / 17,143.3 (about 14.9 MPa)", _near(float(top.get("sigma_tied_mpa", 0.0)), m * 12.371 / 17143.3, 0.002), "%s vs %s" % [top.get("sigma_tied_mpa"), m * 12.371 / 17143.3]))
+	out.append(TestResult.new("stock 5in landing: the tie is checked and named, and the margin used matches its basis", str(mid["tie"]["state"]) in [BodyPlates.TIE_HOLDS, BodyPlates.TIE_FAILS]
+		and float(mid["times"]) == float(mid["tied_times"] if str(mid["basis"]) == BodyPlates.TIED else mid["sep_times"]) and (str(mid["basis"]) == BodyPlates.TIED) == (str(mid["tie"]["state"]) == BodyPlates.TIE_HOLDS), "%s %s" % [mid["basis"], mid["tie"]["text"]]))
+	return out
+
+
+# Every body figure on the Tests tab names the push behind it, and the body row shows both bounds.
+static func _rows_name_push() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var rows := FrameTestReport.collect(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var labels: Array = PushCases.LABELS.values()
+	var starts := func(v: String) -> bool: return labels.any(func(l): return v.begins_with(str(l) + ":"))
+	var body: Array = rows.filter(func(r): return str(r["id"]) == "body_bend")
+	var bv := str(body[0]["value"]) if not body.is_empty() else ""
+	out.append(TestResult.new("rows name the push: body row starts with the push and shows both bounds", starts.call(bv) and bv.contains("plates tied") and bv.contains("plates separate"), bv))
+	var spots: Array = rows.filter(func(r): return str(r["id"]).begins_with("body_spot_") and bool(r.get("has_margin", false)))
+	out.append(TestResult.new("rows name the push: every calculated weak-spot row starts with its push and says gross", not spots.is_empty() and spots.all(func(r): return starts.call(str(r["value"])) and str(r["value"]).contains("gross")), str(spots.map(func(r): return r["value"]).slice(0, 2))))
 	return out
