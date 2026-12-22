@@ -314,8 +314,8 @@ static func add_preview(document: AirframeDocument, materials: FrameMaterials) -
 		return ""
 	var before := AirframeProperties.compute(document, materials).total_mass_g()
 	var after := AirframeProperties.compute(trial, materials).total_mass_g()
-	return "Adds %d arm bolts (two on each arm): a matching hole in each arm and the plate that holds it, and a screw each. The frame's mass would change by about %+.1f g. %s" % [
-		int(done["bolts"]), after - before, SCREW_MASS_NOTE]
+	return "Adds %d arm bolts (two on each arm): a matching hole in each arm and in the plate that holds it, and a screw each. The frame's mass would change by about %+.1f g (derived from steel density and the screw's size: no weighed screw is on file)." % [
+		int(done["bolts"]), after - before]
 
 
 ## Keeps the tagged screws one per arm bolt found: after a bolt hole is deleted or dragged, its screw goes or follows. Does nothing (false) while

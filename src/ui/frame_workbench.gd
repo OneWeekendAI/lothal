@@ -790,8 +790,8 @@ func add_arm_bolts() -> bool:
 	mark_hand_edited()
 	_on_document_edited(editor.document)
 	var after := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
-	_set_status("Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out, the screws added. %s" % [
-		int(done["bolts"]), after - before, before, after, JointStrength.SCREW_MASS_NOTE])
+	_set_status("Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. Mass %+.2f g (%.2f to %.2f g): the holes' material taken out, the screws added (derived from steel density and the screw's size: no weighed screw is on file; the nut is not counted)." % [
+		int(done["bolts"]), after - before, before, after])
 	return true
 
 

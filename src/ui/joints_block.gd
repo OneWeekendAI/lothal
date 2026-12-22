@@ -53,6 +53,11 @@ func _init() -> void:
 	add_child(SectionHeading.new("Bolts and holes", "Each bolted joint, for the push chosen above."))
 	_lead = _wrapped(LothalTheme.TEXT_MUTED)
 	add_child(_lead)
+	_head = _wrapped(LothalTheme.TEXT_MAIN)
+	add_child(_head)
+	_result = _wrapped(LothalTheme.TEXT_MUTED)
+	_result.visible = false
+	add_child(_result)
 	_add_note = _wrapped(LothalTheme.TEXT_MUTED)
 	add_child(_add_note)
 	add_button = Button.new()
@@ -62,11 +67,6 @@ func _init() -> void:
 	add_button.tooltip_text = "Draw the bolts that hold each arm to the centre plate: a matching hole in both plates and a screw each. Nothing is added until you press this."
 	add_button.pressed.connect(func() -> void: add_requested.emit())
 	add_child(add_button)
-	_result = _wrapped(LothalTheme.TEXT_MUTED)
-	_result.visible = false
-	add_child(_result)
-	_head = _wrapped(LothalTheme.TEXT_MAIN)
-	add_child(_head)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	add_child(_list)

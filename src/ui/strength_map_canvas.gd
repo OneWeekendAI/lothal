@@ -625,8 +625,8 @@ func _paint(item: Dictionary) -> void:
 			for b in item["bolts"]:
 				draw_arc(b["at"], float(b["r"]), 0.0, TAU, 16, Color.WHITE, 1.0)
 			# A white halo under the colour, so the ring reads over any plate or arm colour; over the limit it is outlined again outside.
-			draw_arc(q, rr, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 5.0)
-			draw_arc(q, rr, 0.0, TAU, 32, item["col"], 3.0)
+			draw_arc(q, rr, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 7.0)
+			draw_arc(q, rr, 0.0, TAU, 32, item["col"], 4.5)
 			if bool(item["over"]) or bool(item["picked"]):
 				draw_arc(q, rr + 3.0, 0.0, TAU, 32, Color.WHITE, 2.0 if bool(item["picked"]) else 1.0)
 			var jl: String = item["label"]

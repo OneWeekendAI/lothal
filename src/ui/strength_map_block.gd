@@ -45,6 +45,9 @@ var _legend_unchecked: Label
 var _legend_not_pushed: Label
 var _legend_not_pushed_swatch: Control
 var _readout: Label
+## Under the legend while bolted joints are ringed: what the rings are and how they are coloured.
+var _rings_note: Label
+const RINGS_NOTE := "Rings: each bolted joint, coloured on this same scale but always against its own weakest limit (0 to 100%). Pink is over the limit, grey is not calculated. Click a ring to open its row below."
 var _why: Label
 ## "Show on the 3D frame": paints the Design Space's frame with these colours. The Design Space binds `overlay_sink`; it takes a spec
 ## (`StrengthColours3D.of_block`, {} = put the normal look back) and answers `{ok, reason}`.
@@ -128,6 +131,12 @@ func _init() -> void:
 	_legend_not_pushed_swatch = _Swatch.new(_Swatch.NOT_PUSHED)
 	for n in [_Swatch.new(_Swatch.UNCHECKED), _legend_unchecked, _legend_not_pushed_swatch, _legend_not_pushed, _legend_over, _legend_over_text]:
 		_legend_b.add_child(n)
+	_rings_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_rings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rings_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_rings_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_rings_note.visible = false
+	add_child(_rings_note)
 	_readout = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_readout.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 36)
@@ -302,6 +311,8 @@ static func _kinds(arms: Array) -> Array:
 func set_joints(joint_list: Array) -> void:
 	_joint_rows = joint_list
 	canvas.set_joints(joint_list)
+	_rings_note.text = RINGS_NOTE
+	_rings_note.visible = not joint_list.is_empty() and shown()
 	if is_on_3d():
 		_refresh_3d()
 
