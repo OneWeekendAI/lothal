@@ -30,8 +30,10 @@ extends RefCounted
 ##            pessimistic limit, which bends the body far more than the rigid body the loads assume). The tied figure is the margin
 ##            only where the standoffs outboard of the cut can carry the tie (`tie_check`: screw shear and standoff sway); else separate.
 ##            Every plate crossing the cut counts, held arm strips included.
-##   twist:   each strip as a solid rectangle, the torque shared by torsion constant K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / 12 a^4)]
-##            (a >= b half sides; Roark Table 10.1), and the shear in each strip from `ArmTwist.rect_tau_pa` (the same Roark series).
+##   twist:   NOT CALCULATED (grey, TWIST_TEXT): the plates tied by standoffs resist twist by bending in opposite directions, which is not
+##            modelled. Each strip is worked as a solid rectangle (torsion constant K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / 12 a^4)], Roark
+##            Table 10.1; shear from `ArmTwist.rect_tau_pa`) and that separate-strip figure is kept only as a LOWER LIMIT: never a pass,
+##            never a Fail, never the first break. Bending alone decides a cut.
 ## Bending is checked against the plate material's pulling strength (`FrameMaterials.strength_mpa`, as the arms); twisting against its
 ## in-plane shear strength when sourced, or borrowed from another woven carbon under the same labelled rule as `ArmTwist`.
 ##
@@ -40,15 +42,16 @@ extends RefCounted
 ## Every hole, slot and pocket (a closed hole contour) and every inside corner of the outline of a body plate. Each takes the local
 ## nominal bending stress at a cut through it (both directions; the worse is kept), on the GROSS section (the hole left in), times
 ##
-##     Kt = 1 + 2 a / b        Inglis (1913), the ellipse of the drawn extents: a across the stress, b along it (holes and slots)
-##     Kt = 1 + 2 sqrt(a / rho)   the same law by tip radius (pockets, by their smallest corner; outline corners, a their depth)
+##     Kt = 1 + 2 sqrt(a / rho)   Inglis (1913) by tip radius: a slot across the stress by its drawn END radius, a pocket by its smallest
+##                                drawn corner radius, an outline corner with a its depth; a round hole gives 3
+##     Kt = 1 + 2 a / b          the same law in semi-axis form, only for a slot lying along the stress (its peak is on the flat flank)
 ##
 ## read from the feature's own contour against the cut's stress direction, so a slot lying along the load gives little and across it a
 ## lot. Labelled an UPPER ESTIMATE on every row (KT_CAVEAT). rho = 0 (a sharp corner): the stress has no bound, so the
 ## spot is FLAGGED and never passes: "sharp: Kt not bounded, flagged". Twisting shear at a spot is not raised by a factor here.
 
 const KT_SOURCE := "Inglis (1913), elliptical hole in a wide plate, Kt = 1 + 2 a / b = 1 + 2 sqrt(a / rho), a the half-width across the stress; a circular hole gives 3 (https://en.wikipedia.org/wiki/Stress_concentration)"
-const KT_CAVEAT := "Upper estimate: a slot is read as the ellipse of its drawn extents (a round-ended slot lying across the stress has blunter ends than that ellipse, so its real factor is lower; no openly published Peterson/Pilkey slot chart was found to use instead, only unlicensed copies of the book), a pulling factor used for bending, and an isotropic factor on woven carbon (its notch sensitivity is lower)."
+const KT_CAVEAT := "Upper estimate: Inglis' law is for an elliptical hole; a round-ended slot is read by its drawn end radius and a pocket by its smallest drawn corner radius (a flat-ended pocket's real factor is lower; no openly published Peterson/Pilkey chart was found to use instead), a pulling factor used for bending, and an isotropic factor on woven carbon (its notch sensitivity is lower)."
 const GROSS_TEXT := "Kt on the gross nominal stress (the section with this hole left in), as Kt is defined"
 const CORNER_TEXT := "Kt on the stress at the corner's own section (an outline corner has no gross section): reads high"
 const SHARP := "sharp: Kt not bounded, flagged"
@@ -139,6 +142,19 @@ static func loads_of(answer: Dictionary) -> Dictionary:
 	return out
 
 
+const HEIGHTS_ASSUMED := "not calculated: this frame's plate heights are generated (the catalogue publishes none, and no drawing ships with it), so what touches first in a flat landing is not known"
+
+
+## Whether any body or arm plate's height is the generator's, not drawn (`AirframeDocument.PLATE_Z_ASSUMED`).
+static func heights_assumed(doc: AirframeDocument) -> bool:
+	if doc == null:
+		return false
+	for i in body_indices(doc) + arm_indices(doc):
+		if bool((doc.plates[int(i)] as Dictionary).get(AirframeDocument.PLATE_Z_ASSUMED, false)):
+			return true
+	return false
+
+
 ## FLAT LANDING: how far the lowest body plate's underside sits below the lowest arm plate's underside, mm (the drawn heights), or 0 when it
 ## is not lower by more than 0.01 mm (the arm tips touch first) or either is missing. `PushCases.plate_arms` puts this on every arm model, so
 ## the ONE contact model (`PushCases.flat_landing`: what touches first sets every load of the push) is decided from the same drawing.
@@ -168,6 +184,10 @@ static func landing_contact(doc: AirframeDocument, answer: Dictionary, loads: Di
 	var touch := str(rec.get("touch", ""))
 	loads["touch"] = touch
 	loads["touch_text"] = str(rec.get("touch_text", ""))
+	if heights_assumed(doc):
+		loads["known"] = false
+		loads["reason"] = HEIGHTS_ASSUMED
+		return loads
 	var want := TOUCH_PLATE if gap > 0.0 else TOUCH_TIPS
 	if bool(loads.get("known", false)) and (touch != want or (gap > 0.0 and absf(float(rec.get("body_gap_mm", 0.0)) - gap) > GAP_EPS_MM)):
 		loads["known"] = false
@@ -296,7 +316,8 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		skip_plate: int = -1, skip_hole: int = -1) -> Dictionary:
 	var out := {"name": name, "p0": p0, "u": u, "m_nm": 0.0, "t_nm": 0.0, "side": 1.0, "plates": [], "times": NAN, "state": NOT_CALCULATED, "decided_by": "",
 		"decided_plate": -1, "reason": "", "tag": SourceTag.DERIVED, "basis": SEPARATE, "sep_times": NAN, "tied_times": NAN, "tie": {"state": TIE_NOT_CALCULATED, "times": NAN, "text": ""},
-		"touch": str(loads.get("touch", "")), "touch_text": str(loads.get("touch_text", ""))}
+		"touch": str(loads.get("touch", "")), "touch_text": str(loads.get("touch_text", "")), "one_bound": false,
+		"twist": {"state": NOT_CALCULATED, "sep_times": NAN, "plate": -1, "t_nm": 0.0, "text": "not calculated"}}
 	if not bool(loads.get("known", false)):
 		out["reason"] = str(loads.get("reason", "not computed"))
 		return out
@@ -350,6 +371,7 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	var worst := {SEPARATE: INF, TIED: INF}
 	var decided := {SEPARATE: ["", -1], TIED: ["", -1]}
 	var any := false
+	var tw := {"state": NOT_CALCULATED, "sep_times": INF, "plate": -1, "t_nm": float(mo["t_nm"]), "tau_mpa": NAN, "shear_mpa": NAN, "borrowed": false, "text": ""}
 	for pr in out["plates"]:
 		if float(pr["strength_mpa"]) > 0.0:
 			any = true
@@ -358,16 +380,19 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 				pr["times_bend_tied"] = float(pr["strength_mpa"]) / float(pr["sigma_tied_mpa"]) if float(pr["sigma_tied_mpa"]) > 0.0 else INF
 		if is_finite(float(pr["shear_mpa"])):
 			pr["times_twist"] = float(pr["shear_mpa"]) / float(pr["tau_mpa"]) if float(pr["tau_mpa"]) > 0.0 else INF
+			if float(pr["times_twist"]) < float(tw["sep_times"]):
+				tw["sep_times"] = float(pr["times_twist"])
+				tw["plate"] = int(pr["plate"])
+				tw["tau_mpa"] = float(pr["tau_mpa"])
+				tw["shear_mpa"] = float(pr["shear_mpa"])
+				tw["borrowed"] = bool(pr["borrowed"])
+		# BENDING ALONE decides the cut (TWIST_TEXT: the plates' tied twist is not modelled, so twisting has a lower limit only).
 		for basis in [SEPARATE, TIED]:
 			var tb := float(pr["times_bend_sep"] if basis == SEPARATE else pr["times_bend_tied"])
 			if not is_nan(tb) and tb < float(worst[basis]):
 				worst[basis] = tb
 				decided[basis] = ["bending", int(pr["plate"])]
-			if not is_nan(float(pr["times_twist"])) and float(pr["times_twist"]) < float(worst[basis]):
-				worst[basis] = float(pr["times_twist"])
-				decided[basis] = ["twisting", int(pr["plate"])]
-				if bool(pr["borrowed"]):
-					out["tag"] = SourceTag.ESTIMATE
+	out["twist"] = _twist_verdict(tw)
 	for pr in out["plates"]:
 		pr["sigma_mpa"] = pr["sigma_tied_mpa"] if use_tied else pr["sigma_sep_mpa"]
 		pr["times_bend"] = pr["times_bend_tied"] if use_tied else pr["times_bend_sep"]
@@ -377,12 +402,51 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	out["sep_times"] = worst[SEPARATE]
 	out["tied_times"] = worst[TIED] if bool(tied["ok"]) else NAN
 	var b: String = out["basis"]
-	out["state"] = OK
-	out["times"] = worst[b]
 	out["decided_by"] = decided[b][0]
 	out["decided_plate"] = decided[b][1]
+	# ONE BOUND ONLY: plates at two or more heights whose tie could not be checked have only the separate (pessimistic) figure. At or above
+	# 1x that lower bound is an honest pass; below 1x it is not a figure for the frame, so the cut is not calculated (grey), never a Fail.
+	out["one_bound"] = str(out["tie"]["state"]) == TIE_NOT_CALCULATED and stacked(out["plates"])
+	if bool(out["one_bound"]) and float(worst[b]) < 1.0:
+		out["times"] = NAN
+		out["reason"] = one_bound_reason(float(worst[b]), str(out["tie"]["text"]))
+		return out
+	out["state"] = OK
+	out["times"] = worst[b]
 	out["fails_text"] = fails_text(doc, out)
 	return out
+
+
+const TWIST_TEXT := "not calculated: tied twist not modelled; separate-plates limit %s times (a lower bound)"
+const TWIST_WHY := "Twisting is worked out only with each plate as a separate strip (Roark's solid-rectangle series). Plates tied by standoffs resist twist mostly by bending in opposite directions (a couple carried through the posts), which is not modelled, so the separate figure is only a lower limit: it is shown, but it is never a pass, never a Fail and never the first break."
+
+
+## The twist verdict of a cut: always not calculated (grey) unless no twist reaches it; the separate-strip figure is kept as a lower limit.
+static func _twist_verdict(tw: Dictionary) -> Dictionary:
+	if float(tw["t_nm"]) == 0.0:
+		tw["state"] = NO_LOAD
+		tw["sep_times"] = INF
+		tw["text"] = "no twist reaches this cut"
+		return tw
+	if int(tw["plate"]) < 0:
+		tw["sep_times"] = NAN
+		tw["text"] = "not calculated: tied twist not modelled, and no shear strength is sourced for the plates"
+		return tw
+	tw["text"] = TWIST_TEXT % PushCases.times_number(float(tw["sep_times"]))
+	return tw
+
+
+## Whether a cut's plates sit at two or more heights (a stack the standoffs would tie); a single layer's separate figure is exact.
+static func stacked(plates: Array) -> bool:
+	for pr in plates:
+		if absf(float(pr["z_mm"]) - float(plates[0]["z_mm"])) > 0.01:
+			return true
+	return false
+
+
+static func one_bound_reason(sep_times: float, tie_text: String) -> String:
+	return "not calculated: only the separate-plates limit is known (%s times, a lower bound) because the standoff tie is not calculated (%s)" % [
+		PushCases.times_number(sep_times), tie_text.trim_prefix("Plates tied: not calculated (").trim_suffix(").")]
 
 
 ## What fails at a cut and at what load, in words, for the rows that show a figure: the deciding stress against its strength.
@@ -394,9 +458,6 @@ static func fails_text(doc: AirframeDocument, sec: Dictionary) -> String:
 	if pr.is_empty():
 		return ""
 	var plate := ReadyToCut.plate_label(doc, int(pr["plate"])).to_lower() + (", the arm's root held between the plates" if bool(pr.get("arm", false)) else "")
-	if str(sec["decided_by"]) == "twisting":
-		return "twisting decides: %s N.m of twist at the cut, %s MPa shear in %s against its %s MPa (the plates are counted as separate strips in twisting; the standoffs' tie is not credited there, as plates held apart by posts have no closed section and their warping is not modelled)" % [
-			_n2(float(sec["t_nm"])), _n0(float(pr["tau_mpa"])), plate, _n0(float(pr["shear_mpa"]))]
 	return "bending decides: %s N.m at the cut, %s MPa in %s against its %s MPa (%s)" % [_n2(float(sec["m_nm"])), _n0(float(pr["sigma_mpa"])), plate,
 		_n0(float(pr["strength_mpa"])), BASIS_TEXT[str(sec["basis"])]]
 
@@ -443,6 +504,9 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 		"post_strength_mpa": NAN, "post_times": NAN, "text": ""}
 	if not bool(tied["ok"]):
 		out["text"] = "Plates tied: not calculated (%s)." % str(tied["reason"])
+		return out
+	if heights_assumed(doc):
+		out["text"] = "Plates tied: not calculated (the plate heights and standoff length are generated, not drawn or published)."
 		return out
 	var posts := FrameHardware.standoffs(doc)
 	if posts.is_empty():
@@ -611,6 +675,10 @@ static func _mm(v: float) -> String:
 	return ("%.1f" % v).trim_suffix(".0")
 
 
+static func _mm2(v: float) -> String:
+	return ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+
+
 ## Inglis' factor for half-width `a_mm` across the stress and tip radius `rho_mm`; INF for a sharp tip.
 static func kt(a_mm: float, rho_mm: float) -> float:
 	if rho_mm <= RADIUS_EPS_MM:
@@ -646,10 +714,16 @@ static func spot_kt(doc: AirframeDocument, f: Dictionary, u: Vector2) -> Diction
 		KIND_HOLE:
 			return {"kt": kt_ellipse(rho, rho), "a": rho, "b": rho, "text": "Kt = 1 + 2 a / b with a = b = %s mm (a round hole)" % _mm(rho)}
 		KIND_SLOT:
+			# A ROUND-ENDED SLOT: Inglis' tip-radius form on the slot's own end radius (the drawn half-width), not the ellipse of its
+			# extents, whose tip is far sharper (b^2 / a) than the drawn end. Across the stress (a > rho) the round end sits where the
+			# stress peaks: Kt = 1 + 2 sqrt(a / rho). Along it (a <= rho) the peak sits on the straight flank, flatter than any ellipse
+			# of those extents, so the ellipse 1 + 2 a / b stands as the upper estimate.
 			var pts: PackedVector2Array = AirframeDocument.plate_holes(doc.plates[int(f["plate"])])[int(f["contour"])]
 			var a := half_extent(pts, u)
 			var b := half_extent(pts, nrm)
-			return {"kt": kt_ellipse(a, b), "a": a, "b": b, "text": "Kt = 1 + 2 a / b with a = %s mm across the stress, b = %s mm along it (the slot's drawn direction)" % [_mm(a), _mm(b)]}
+			if a > rho * (1.0 + 1.0e-3):
+				return {"kt": kt(a, rho), "a": a, "b": b, "text": "Kt = 1 + 2 sqrt(a / rho) with a = %s mm across the stress, rho = %s mm the slot's drawn end radius" % [_mm(a), _mm2(rho)]}
+			return {"kt": kt_ellipse(a, b), "a": a, "b": b, "text": "Kt = 1 + 2 a / b with a = %s mm across the stress, b = %s mm along it (the slot lies along the stress: its flank, flatter than this ellipse)" % [_mm(a), _mm(b)]}
 		KIND_POCKET:
 			var pts2: PackedVector2Array = AirframeDocument.plate_holes(doc.plates[int(f["plate"])])[int(f["contour"])]
 			var a2 := half_extent(pts2, u)
@@ -688,7 +762,8 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 			continue
 		var kd := spot_kt(doc, f, dir[0])
 		var k := float(kd["kt"])
-		var cand := {"dir": dir[1], "kt": k, "kt_text": kd["text"], "nominal": sigma, "strength": strength, "peak": sigma * k if is_finite(k) else INF, "basis": str(sec["basis"])}
+		var cand := {"dir": dir[1], "kt": k, "kt_text": kd["text"], "nominal": sigma, "strength": strength, "peak": sigma * k if is_finite(k) else INF, "basis": str(sec["basis"]),
+			"one_bound": bool(sec.get("one_bound", false)), "tie_text": str((sec.get("tie", {}) as Dictionary).get("text", ""))}
 		if best.is_empty() or float(cand["peak"]) > float(best["peak"]) or (float(cand["peak"]) == float(best["peak"]) and float(cand["nominal"]) > float(best["nominal"])):
 			best = cand
 	if best.is_empty():
@@ -718,8 +793,12 @@ static func spot_check(doc: AirframeDocument, mats: FrameMaterials, f: Dictionar
 		out["times"] = INF
 		out["reason"] = "no bending reaches this spot"
 		return out
+	var t := float(best["strength"]) / float(best["peak"])
+	if bool(best["one_bound"]) and t < 1.0:
+		out["reason"] = one_bound_reason(t, str(best["tie_text"]))
+		return out
 	out["state"] = OK
-	out["times"] = float(best["strength"]) / float(best["peak"])
+	out["times"] = t
 	return out
 
 
@@ -767,12 +846,12 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 	for idx in body_indices(doc):
 		(out["plates"] as Dictionary)[int(idx)] = {"state": NOT_CALCULATED, "times": NAN}
 	for sec in out["sections"]:
+		if str(sec["state"]) != OK:
+			continue
 		for pr in sec["plates"]:
-			if bool(pr.get("arm", false)):
+			if bool(pr.get("arm", false)) or is_nan(float(pr["times_bend"])):
 				continue
-			var t := minf(float(pr["times_bend"]) if not is_nan(float(pr["times_bend"])) else INF, float(pr["times_twist"]) if not is_nan(float(pr["times_twist"])) else INF)
-			if not is_nan(float(pr["times_bend"])) or not is_nan(float(pr["times_twist"])):
-				_lower(out["plates"], int(pr["plate"]), t)
+			_lower(out["plates"], int(pr["plate"]), float(pr["times_bend"]))
 	for sp in out["spots"]:
 		if str(sp["state"]) == OK or str(sp["state"]) == NO_LOAD:
 			_lower(out["plates"], int(sp["plate"]), float(sp["times"]))
@@ -806,6 +885,7 @@ static func weakest(result: Dictionary) -> Dictionary:
 static func over_cases(doc: AirframeDocument, mats: FrameMaterials, ctx: Dictionary, arms: Array, inputs: Dictionary) -> Dictionary:
 	var secs := {}
 	var spots := {}
+	var twists := {}
 	var reason := ""
 	for id in PushCases.IDS:
 		if str(id) == PushCases.OWN:
@@ -819,13 +899,17 @@ static func over_cases(doc: AirframeDocument, mats: FrameMaterials, ctx: Diction
 			sec["upper"] = res["upper"]
 			if not secs.has(sec["name"]) or _worse(sec, secs[sec["name"]]):
 				secs[sec["name"]] = sec
+			# The twist's lower limit is kept per cut over every push on its own (the push that bends a cut hardest need not twist it most).
+			var tl := float((sec.get("twist", {}) as Dictionary).get("sep_times", NAN))
+			if not is_nan(tl) and (not twists.has(sec["name"]) or tl < float(twists[sec["name"]]["twist"]["sep_times"])):
+				twists[sec["name"]] = sec
 		for sp in res["spots"]:
 			sp["case"] = str(id)
 			sp["case_label"] = str(PushCases.LABELS.get(str(id), id))
 			sp["upper"] = res["upper"]
 			if not spots.has(sp["id"]) or _worse(sp, spots[sp["id"]]):
 				spots[sp["id"]] = sp
-	return {"sections": secs.values(), "spots": spots.values(), "reason": reason}
+	return {"sections": secs.values(), "spots": spots.values(), "twists": twists.values(), "reason": reason}
 
 
 static func _rank(r: Dictionary) -> float:

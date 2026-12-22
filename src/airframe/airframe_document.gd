@@ -96,6 +96,9 @@ const PLATE_WIDTH_ASSUMED := "width_is_assumed"
 ## Set on a centre plate whose size is this file's fraction of the arm length rather than a drawing or a published figure.
 ## Read by `ArmClamp`: where an arm is held depends on the plate's edge, so a grip found on such a plate is an estimate.
 const PLATE_SIZE_ASSUMED := "size_is_assumed"
+## A generated plate's HEIGHT (z) is the generator's layout (the bottom plate level with the arms, the standoff length scaled from the arm),
+## not a drawn or published figure: what touches first in a flat landing, and the standoff tie, are then not calculated (BodyPlates).
+const PLATE_Z_ASSUMED := "z_is_assumed"
 
 ## `specs.construction` in `frames.json`. Absence means `plate` — see `from_catalog_frame`.
 const CONSTRUCTION_PLATE := "plate"
@@ -678,6 +681,7 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 		# the two apart: an arm you authored carries no caveat because you really did choose its
 		# width, and a generated preset says out loud that its width is assumed.
 		arm_plate["width_is_assumed"] = not specs.has("arm_width_mm")
+		arm_plate[PLATE_Z_ASSUMED] = true
 		doc.plates.append(arm_plate)
 		for i in 4:
 			doc.hardware.append({
@@ -696,6 +700,7 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var stack_holes := stack_mount_holes(Vector2.ZERO, stack_spec)
 	var bottom_plate := make_plate(_square(plate_side), stack_holes, t_plate, 0.0, ROLE_BOTTOM)
 	bottom_plate[PLATE_SIZE_ASSUMED] = true
+	bottom_plate[PLATE_Z_ASSUMED] = true
 	doc.plates.append(bottom_plate)
 	# The top plate carries the pack, so it carries the two strap slots a pack is strapped through
 	# (airframe.md §6.4). GUESSED, as the arm width is: the catalog publishes no slot, so these are
@@ -704,6 +709,7 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var top_plate := make_plate(_square(plate_side),
 		stack_holes + StrapSlots.preset_slots(plate_side, stack_pitch), t_plate, top_z, ROLE_TOP)
 	top_plate[PLATE_SIZE_ASSUMED] = true
+	top_plate[PLATE_Z_ASSUMED] = true
 	doc.plates.append(top_plate)
 
 	for corner in _bolt_pattern(Vector2.ZERO, stack_pitch, 0.0):

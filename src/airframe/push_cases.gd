@@ -66,6 +66,7 @@ const DIRECTIONS := [UP, DOWN, SIDE]
 ## Said under a landing or a one-arm hit when the aircraft is drawn on landing legs: the legs have no published strength or stiffness (the
 ## class model's gear is weighed inside the frame), so they are not worked into this answer, and they are what touches first.
 const GEAR_NOTE := "This aircraft has landing legs. If the legs touch first, the arms are not what takes this landing, and the figure below (the arms alone) does not describe it. The legs' own strength is not known, so it is not included."
+const WORST_CASE_PLATE := "Worst case: hard ground and rigid plates. The bottom plate stops the body and each arm end bends its arm through the gap; give in the props, battery and plates would soak up some, so the real push is smaller."
 const WORST_CASE_NOTE := "Worst case: hard ground, and the arms take all of it. The body, battery and motors would soak up some in a real landing, so the real push is smaller."
 
 ## The largest force a typed field accepts, N. Far above any arm's breaking load (a few hundred N; the strongest tube here breaks at
@@ -364,13 +365,20 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 	rec["travel_m"] = travel_mm * 0.001
 	rec["tip_mass_kg"] = float(ctx.get("tip_mass_kg", 0.0))
 	var gap := 0.0
+	var assumed := false
 	for a in arms:
 		gap = maxf(gap, float(a.get("body_gap_mm", 0.0)))
+		assumed = assumed or bool(a.get("heights_assumed", false))
+	# Generated heights (no drawing, none published): what touches first is not known, so the arm tips are taken, the worst case for the
+	# arms; the body is not calculated for this push (BodyPlates.landing_contact says why).
+	if assumed:
+		gap = 0.0
 	rec["body_gap_mm"] = gap
+	rec["heights_assumed"] = assumed
 	if gap > 0.0:
 		return _body_first(rec, ctx, arms, gap, drop_cm, travel_mm)
 	rec["touch"] = TOUCH_TIPS
-	rec["touch_text"] = "Touches first: arm tips (the bottom plate's underside is not below the arms')."
+	rec["touch_text"] = "Touches first: not known (this frame's plate heights are generated, not drawn or published); the arm tips are taken, the worst case for the arms." if assumed else "Touches first: arm tips (the bottom plate's underside is not below the arms')."
 	var total := impact_force_n(float(ctx["mass_kg"]), k_total, drop_cm * 0.01, travel_mm * 0.001)
 	var forces: Array = []
 	for a in arms:
@@ -401,6 +409,7 @@ static func body_first_force_n(tip_mass_kg: float, k_n_per_m: float, drop_m: flo
 static func _body_first(rec: Dictionary, ctx: Dictionary, arms: Array, gap: float, drop_cm: float, travel_mm: float) -> Dictionary:
 	var m_tip := float(ctx.get("tip_mass_kg", 0.0))
 	rec["touch"] = TOUCH_PLATE
+	rec["worst_case"] = WORST_CASE_PLATE
 	rec["direction"] = DOWN
 	rec["where"] = "at the motor end of every arm, after the bottom plate has touched"
 	if m_tip <= 0.0:
@@ -718,8 +727,10 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
 	# What touches first in a flat landing, from this drawing's heights: every model carries it, so the case decides every load from one contact.
 	var gap := BodyPlates.landing_gap_mm(document)
+	var assumed := BodyPlates.heights_assumed(document)
 	for m in out:
 		m["body_gap_mm"] = gap
+		m["heights_assumed"] = assumed
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):
 		out[int(by_group[weakest_group])]["weakest"] = true

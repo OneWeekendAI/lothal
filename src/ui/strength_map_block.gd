@@ -394,7 +394,9 @@ func _fill_first() -> void:
 	var words := "holds %s times over" % PushCases.times_number(float(_first["times"])) if str(_first["word"]) == PushCases.VERDICT_HOLDS else str(_first["word"])
 	_legend_worst.text = "The worst place: %s" % str(_first["name"])
 	_legend_worst.visible = true
-	_first_row.text = "Weakest place of all (the places below are on the arms only): %s, %s" % [str(_first["name"]), words]
+	# One statement, no contradiction: when the weakest place is on the body, say the list underneath is the arms' places, not that it is.
+	var tail := " (on the body plates; the list below is the arms' places)" if str(_first.get("which", "")) == FirstBreak.BODY else ""
+	_first_row.text = "Weakest place of all: %s, %s%s" % [str(_first["name"]), words, tail]
 	_first_row.visible = shown()
 
 
