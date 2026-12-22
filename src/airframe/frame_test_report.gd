@@ -746,6 +746,9 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	if str(rec["id"]) in [PushCases.LANDING, PushCases.ONE_ARM]:
 		value += ", from %s cm" % _n(float(state["drop_cm"]))
 		why = "Worst case from %s (%s cm); it depends on that height. %s" % [_drop_words(), _n(float(state["drop_cm"])), why]
+	if str(rec.get("touch", "")) == PushCases.TOUCH_PLATE:
+		value += ", bottom plate touches first"
+		why += " " + str(rec.get("touch_text", ""))
 	if bool(res.get("large_move", false)):
 		why += " The arm bends past what the small-bend formula can tell, so this figure is rough."
 		tag = SourceTag.ESTIMATE

@@ -944,6 +944,11 @@ static func motor_inertia_tension_n(ctx: Dictionary, answer: Dictionary) -> floa
 		total += float((row as Dictionary).get("force_n", 0.0)) * float(((row as Dictionary).get("arm", {}) as Dictionary).get("count", 1))
 	if motor_mount_of(ctx) == MOUNT_TOP:
 		return 0.0
+	# The case's own slowing when it gives one: a flat landing on the bottom plate stops the body first, and each motor is then slowed by its
+	# own arm's push alone (`PushCases.flat_landing`), far harder than the whole aircraft's total over its mass.
+	var rec: Dictionary = answer.get("case", {})
+	if rec.has("slowing_mps2"):
+		return m_motor * float(rec["slowing_mps2"])
 	return m_motor * total / mass
 
 

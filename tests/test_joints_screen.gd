@@ -297,7 +297,7 @@ static func _planted(before: Dictionary, after: Dictionary, wv: PushCasesView, r
 	b.call("arm bolts that lie outside their plate", not positions_ok(out_doc))
 	# 18 a flat-landing figure ten times off
 	var lt2 := tension_of(arm_row(stage(true, PushCases.LANDING)["view"].joints_block.rows()))
-	b.call("a flat-landing figure ten times too low", not (absf(lt2 / 10.0 - 1884.5) <= 6.0))
+	b.call("a flat-landing figure ten times too low", not (absf(lt2 / 10.0 - 865.0) <= 3.0))
 	# 19 a cut line with no way to the whole text
 	var cut := JointsBlock.new()
 	var lab := Label.new()
@@ -453,13 +453,15 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 			out.append(_r("full throttle: each of the motor's 4 screws takes a quarter of the lift (%.3f N of %.3f N)" % [mt, f], absf(mt - f / 4.0) <= 1.0e-3 * f))
 		else:
 			out.append(_r("%s: the motor screws carry no push (the motor sits on the arm and is pressed on)" % case_id, is_inf(float(m["times"]))))
-	# Literal figures for the stock 5in, M2 arm bolts: 54.1 N at full throttle, 1884.5 N in a flat landing, 3785.4 N in the one-arm hit (arm bolts' screw tension, M2 breaking 1658.6 N).
+	# Literal figures for the stock 5in, M2 arm bolts: 54.1 N at full throttle, 865.0 N in a flat landing, 3785.4 N in the one-arm hit (arm bolts' screw tension, M2 breaking 1658.6 N).
+	# The flat landing lands on the bottom plate (2 mm below the arms; item 7b), so each arm end pushes k x 2 mm = 132.7 N, not the arms-first 289 N:
+	# 1884.5 x 132.66 / 289.0 = 865.0 N. The one-arm hit is unchanged (580 N at the tip), 580 / 132.66 = 4.37 times the landing.
 	var lan := stage(true, PushCases.LANDING)
 	var lt := tension_of(arm_row((lan["view"] as PushCasesView).joints_block.rows()))
-	out.append(_r("flat landing: the arm bolt's tension is about 1884 N, over the M2 screw's 1659 N (0.88 times: it gives way)", absf(lt - 1884.5) <= 6.0, str(lt)))
+	out.append(_r("flat landing: the arm bolt's tension is about 865 N, under the M2 screw's 1659 N (1.9 times: it holds)", absf(lt - 865.0) <= 3.0, str(lt)))
 	var one := stage(true, PushCases.ONE_ARM)
 	var ot := tension_of(arm_row((one["view"] as PushCasesView).joints_block.rows()))
-	out.append(_r("one-arm hit: the arm bolt's tension is about 3785 N, twice the flat landing's (the push is twice the share)", absf(ot - 3785.4) <= 12.0 and absf(ot / lt - 2.0) <= 0.01, "%s %s" % [ot, lt]))
+	out.append(_r("one-arm hit: the arm bolt's tension is about 3785 N, 4.37 times the flat landing's (580 N at the tip against 132.7 N)", absf(ot - 3785.4) <= 12.0 and absf(ot / lt - 4.37) <= 0.02, "%s %s" % [ot, lt]))
 	var land_text := (lan["view"] as PushCasesView).joints_block.rendered_text()
 	out.append(_r("flat landing: a motor screw with nothing pulling on it says 'carries no load in this push' and names no weakest check, not '0.00 times too hard'", land_text.contains("motor front left, 4 x M3: carries no load in this push") and not land_text.contains("no push on it") and not land_text.contains("0.00 times too hard"), land_text.substr(0, 300)))
 	# The Tests tab's row can take the same answer without a screen.

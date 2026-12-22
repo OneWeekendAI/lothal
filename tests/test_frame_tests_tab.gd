@@ -214,6 +214,15 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	var s12 := _session(catalog)
 	s12.set_arm_width(_arm_plate_indices(_doc(s12))[0], 0.7)
 	s12.set_plate_thickness(_arm_plate_indices(_doc(s12))[0], 1.0)
+	# The stock drawing lands on its bottom plate (2 mm below the arms; item 7b), which caps each arm end at k x 2 mm, so for the rule the
+	# bottom plate is raised level with the arms: the arm tips touch first and the aircraft stops through the thin arms.
+	var rows12_plate := FrameTestReport.collect(s12, catalog, 2.0)
+	out.append(TestResult.new("the same thin arm under the stock heights: the bottom plate touches first, and the row says so", str(_row(rows12_plate, "push_landing").get("value", "")).contains("bottom plate touches first"), str(_row(rows12_plate, "push_landing").get("value", ""))))
+	var d12 := _doc(s12)
+	for pl in d12["plates"]:
+		if str(pl["role"]) == AirframeDocument.ROLE_BOTTOM:
+			pl["z_mm"] = 0.0
+	s12.adopt_frame_document(d12, false, "level")
 	var rows12 := FrameTestReport.collect(s12, catalog, 2.0)
 	out.append(TestResult.new("a worst-case landing on a thin narrow arm is FAIL, with its height said", str(_row(rows12, "push_landing").get("result", "")) == FrameTestReport.FAIL and str(_row(rows12, "push_landing").get("value", "")).contains("cm"), str(_row(rows12, "push_landing").get("value", ""))))
 	# 13 (re-test): 0.94 and 0.91 times are Fail on an estimate row too; 1.0 up to the target stays Look; the rules text says so.

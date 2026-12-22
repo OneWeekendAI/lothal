@@ -379,10 +379,61 @@ static func _orientation() -> Array:
 	return out
 
 
-## A flat-landing answer with one arm of stiffness 66,332 N/m (the stock 5in's), its motor end at (60, 60), dropped 0.5 m.
-static func _landing_answer(tip_kg: float) -> Dictionary:
-	return {"case": {"id": PushCases.LANDING, "known": true, "direction": PushCases.UP, "drop_m": 0.5, "travel_m": 0.0, "tip_mass_kg": tip_kg, "upper_limit": true},
-		"arms": [{"arm": {"tips": [Vector2(60, 60)], "k_up": 66332.0, "kind": "plate"}, "force_n": 289.0, "pushed": true}]}
+# ONE CONTACT MODEL (item 7b, part 1). What touches first is decided ONCE, by PushCases.flat_landing from the drawn heights the arm models
+# carry (`body_gap_mm`, BodyPlates.landing_gap_mm), and every load of the push reads it: the arm rows, the joints, the motor screws and the body.
+# Stated assumption: rigid plates and ground; the bottom plate stops the body where it touches; each arm end (motor and prop, 36.5 g) keeps
+# falling and bends its arm as its own mass on its own spring until the arm has bent through the gap, when its end is on the ground too.
+#   m g = 0.0365 x 9.80665 = 0.35794 N; free F = m g + sqrt((m g)^2 + 2 k m g h) = 0.35794 + sqrt(0.12812 + 2 x 66,332 x 0.35794 x 0.5) = 154.45 N
+#   cap k x gap = 66,332 x 0.002 = 132.66 N, the smaller: each arm end 132.66 N, pushing DOWN on the arm (the body holds the root).
+#   With a 4 mm gap the cap is 265.3 N, so 154.45 N. Arms below the body (no gap): the old arms-first share, total / 4 with
+#   total = m g + sqrt((m g)^2 + 2 (4k) m g h), m = 0.5 kg: 4.90333 + sqrt(24.0426 + 2 x 265,328 x 4.90333 x 0.5) = 1145.68 N, 286.42 N each.
+#   The motor screws: the body has stopped, so each motor is slowed by its own arm's push, 132.66 / 0.0365 = 3634.6 m/s^2 (the old
+#   whole-aircraft figure, 4 x 132.66 / 0.5 = 1061.3 m/s^2, would understate it 3.4x).
+static func _arm_model(gap: float) -> Dictionary:
+	return {"name": "a", "count": 4, "kind": "plate", "k_up": 66332.0, "tips": [Vector2(60, 60), Vector2(-60, 60), Vector2(60, -60), Vector2(-60, -60)], "body_gap_mm": gap}
+
+
+static func _ctx_tip(tip_kg: float) -> Dictionary:
+	var c := PushCases.context_of(0.5, 4, 40.0)
+	c["tip_mass_kg"] = tip_kg
+	return c
+
+
+## The answer `PushCases.evaluate` would build from a case record, without an arm beam (these models are stiffness and tips only).
+static func _answer_of(rec: Dictionary, models: Array) -> Dictionary:
+	var rows: Array = []
+	for i in models.size():
+		rows.append({"arm": models[i], "force_n": float(rec["forces"][i]) if bool(rec["known"]) else 0.0, "pushed": true})
+	return {"case": rec, "arms": rows, "worst": -1}
+
+
+static func _touch() -> Array:
+	var out: Array = []
+	var r2 := PushCases.flat_landing(_ctx_tip(0.0365), [_arm_model(2.0)], 50.0)
+	var f2 := float(r2["forces"][0]) if not (r2["forces"] as Array).is_empty() else 0.0
+	out.append(TestResult.new("touch: bottom plate 2 mm low touches first; the CASE gives each arm end min(154.45, k x gap) = 132.66 N, pushing down", str(r2.get("touch", "")) == PushCases.TOUCH_PLATE and _near(f2, 132.664, 0.001) and str(r2["direction"]) == PushCases.DOWN and str(r2["touch_text"]).begins_with("Touches first: bottom plate"), "%s %s %s" % [r2.get("touch"), f2, r2["direction"]]))
+	var r4 := PushCases.flat_landing(_ctx_tip(0.0365), [_arm_model(4.0)], 50.0)
+	out.append(TestResult.new("touch: a 4 mm gap does not cap it: 154.45 N", _near(float(r4["forces"][0]), 154.447, 0.001), str(r4["forces"])))
+	var r0 := PushCases.flat_landing(_ctx_tip(0.0365), [_arm_model(0.0)], 50.0)
+	out.append(TestResult.new("touch: no gap: the arm tips touch first, 286.42 N each (total 1145.68 N over four), pushing up", str(r0.get("touch", "")) == PushCases.TOUCH_TIPS and _near(float(r0["forces"][0]), 286.42, 0.001) and str(r0["direction"]) == PushCases.UP, "%s %s" % [r0.get("touch"), r0["forces"]]))
+	var rn := PushCases.flat_landing(_ctx_tip(0.0), [_arm_model(2.0)], 50.0)
+	out.append(TestResult.new("touch: body first with no tip mass known: the push itself is not computed, and says why", not bool(rn["known"]) and str(rn["reason"]).contains("bottom plate touches first"), str(rn["reason"])))
+	# Every reader takes the same force: the arm row, the body's motor-end points, and the motor screws' slowing.
+	var ans := _answer_of(r2, [_arm_model(2.0)])
+	var doc := _touch_doc(-2.0, 0.0)
+	var loads := BodyPlates.landing_contact(doc, ans, BodyPlates.loads_of(ans))
+	var body_f := float(loads["points"][0]["f"]) if not (loads["points"] as Array).is_empty() else 0.0
+	out.append(TestResult.new("one model: the arm row and the body's motor end carry the same 132.66 N (body sees it downward)", _near(float(ans["arms"][0]["force_n"]), 132.664, 0.001) and _near(body_f, -132.664, 0.001) and bool(loads["known"]), "%s %s" % [ans["arms"][0]["force_n"], body_f]))
+	var mctx := _ctx_tip(0.0365)
+	mctx["motor_prop_mass_kg"] = 0.0365
+	mctx["motor_mount"] = JointStrength.MOUNT_UNDER
+	out.append(TestResult.new("one model: an under-slung motor's screws carry 0.0365 x 3634.6 = 132.66 N (its own arm's push), not 0.0365 x 1061.3", _near(JointStrength.motor_inertia_tension_n(mctx, ans), 132.664, 0.001), str(JointStrength.motor_inertia_tension_n(mctx, ans))))
+	# The body refuses a push worked out on other heights (the arms got the arms-first 286 N while this drawing lands on the plate).
+	var tips_first := _answer_of(r0, [_arm_model(0.0)])
+	var bad := BodyPlates.landing_contact(doc, tips_first, BodyPlates.loads_of(tips_first))
+	out.append(TestResult.new("one model: a push worked out arms-first on a plate-first drawing is not calculated by the body, and says why", not bool(bad["known"]) and str(bad["reason"]).contains("this drawing's heights"), str(bad["reason"])))
+	out.append(TestResult.new("one model: the drawing's gap is read from the heights: plate at -2, arm at 0 -> 2 mm; arm lower -> 0", _near(BodyPlates.landing_gap_mm(doc), 2.0) and BodyPlates.landing_gap_mm(_touch_doc(0.0, -3.0)) == 0.0, "%s" % BodyPlates.landing_gap_mm(doc)))
+	return out
 
 
 static func _touch_doc(body_z: float, arm_z: float) -> AirframeDocument:
@@ -391,24 +442,6 @@ static func _touch_doc(body_z: float, arm_z: float) -> AirframeDocument:
 	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-20, -40), Vector2(20, -40), Vector2(20, 40), Vector2(-20, 40)]), [], 2.0, body_z, AirframeDocument.ROLE_BOTTOM))
 	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-5, -5), Vector2(65, 55), Vector2(55, 65), Vector2(-5, 5)]), [], 4.0, arm_z, AirframeDocument.ROLE_ARM))
 	return doc
-
-
-# What touches first. Bottom plate at z -2, arm at z 0: the plate is 2 mm lower, so it lands first and the body stops. The arm end (36.5 g)
-# then bends its arm down as its own mass on its own spring: m g = 0.35794 N; F = m g + sqrt((m g)^2 + 2 k m g h)
-#   = 0.35794 + sqrt(0.12812 + 2 x 66,332 x 0.35794 x 0.5) = 154.45 N; but bent through the 2 mm gap the end is on the ground:
-#   k x gap = 66,332 x 0.002 = 132.66 N, the smaller, and the push (down). With a 4 mm gap the cap is 265 N, so 154.45 N.
-static func _touch() -> Array:
-	var out: Array = []
-	var l := BodyPlates.landing_contact(_touch_doc(-2.0, 0.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
-	var f := float(l["points"][0]["f"]) if not (l["points"] as Array).is_empty() else 0.0
-	out.append(TestResult.new("touch: bottom plate 2 mm low touches first; each arm end pushes min(154.45, k x gap) = 132.66 N down", str(l["touch"]) == BodyPlates.TOUCH_PLATE and _near(f, -132.664, 0.001) and str(l["touch_text"]).begins_with("Touches first: bottom plate"), "%s %s" % [l["touch"], f]))
-	var l4 := BodyPlates.landing_contact(_touch_doc(-4.0, 0.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
-	out.append(TestResult.new("touch: a 4 mm gap does not cap it: 154.45 N", _near(float(l4["points"][0]["f"]), -154.447, 0.001), str(l4["points"])))
-	var la := BodyPlates.landing_contact(_touch_doc(0.0, -3.0), _landing_answer(0.0365), BodyPlates.loads_of(_landing_answer(0.0365)))
-	out.append(TestResult.new("touch: arms below the body: the arm tips touch first, the case's 289 N kept", str(la["touch"]) == BodyPlates.TOUCH_TIPS and _near(float(la["points"][0]["f"]), 289.0), "%s %s" % [la["touch"], la["points"]]))
-	var l0 := BodyPlates.landing_contact(_touch_doc(-2.0, 0.0), _landing_answer(0.0), BodyPlates.loads_of(_landing_answer(0.0)))
-	out.append(TestResult.new("touch: body first with no tip mass known: not calculated (grey), and says why", not bool(l0["known"]) and str(l0["reason"]).begins_with("not calculated"), str(l0["reason"])))
-	return out
 
 
 # The stock 5in, flat landing (the reviewer's case). Top plate 32 mm of material at the middle cut, z 21.5..23.5 (mid 22.5); bottom 30 mm, z -2..0
@@ -426,6 +459,19 @@ static func _stock_landing() -> Array:
 	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
 	var res := BodyPlates.for_answer(doc, inp["materials"], PushCases.evaluate(PushCases.LANDING, PushCases.context_of_build(inp["build"]), arms, PushCases.remembered()))
 	out.append(TestResult.new("stock 5in landing: touches first: bottom plate", str(res["touch"]) == BodyPlates.TOUCH_PLATE, str(res["touch_text"])))
+	# The arm rows of the same push take the same 132.7 N, and the arm's breaking load is the arm's own (the same as under hovering): the
+	# arm landing figure moves from 0.74 (289 N at the tip) to break load / 132.7, about 1.6.
+	var ctx := PushCases.context_of_build(inp["build"])
+	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())
+	var hov := PushCases.evaluate(PushCases.HOVER, ctx, arms, PushCases.remembered())
+	var k := float(arms[0]["k_up"])
+	var fl := float(land["arms"][0]["force_n"])
+	var lr: Dictionary = land["arms"][0]["result"]
+	var hr: Dictionary = hov["arms"][0]["result"]
+	out.append(TestResult.new("stock 5in landing: the arm row's push is k x 2 mm (%.1f N), not the arms-first 289 N" % (k * 0.002), _near(fl, k * 0.002, 0.0001) and fl < 200.0, "%s vs %s" % [fl, k * 0.002]))
+	out.append(TestResult.new("stock 5in landing: the arm's breaking load is unchanged (landing times x push = hovering times x push)", _near(float(lr["times"]) * fl, float(hr["times"]) * float(hov["arms"][0]["force_n"]), 0.001), "%s vs %s" % [float(lr["times"]) * fl, float(hr["times"]) * float(hov["arms"][0]["force_n"])]))
+	var fb := FirstBreak.for_answer(doc, inp["materials"], JointStrength.with_motor(ctx, inp["build"]), land)
+	out.append(TestResult.new("stock 5in landing: first break is the arm, holding (above 1), below the body's weakest place", str(fb.get("which", "")) == "arm" and float(fb["times"]) > 1.0 and float(fb["times"]) < float(fb["body_times"]), "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
 	var mid: Dictionary = {}
 	for sec in res["sections"]:
 		if str(sec["name"]).begins_with("Body across the middle"):

@@ -337,8 +337,16 @@ static func total_stiffness(arms: Array, arm_total: int) -> float:
 	return k + k / float(n) * float(maxi(arm_total - n, 0))
 
 
-## d. Flat landing: every arm meets the ground together and the aircraft stops through all of them. The force on each arm is its
-## share of the total, in proportion to its stiffness.
+## d. Flat landing. WHAT TOUCHES FIRST, from the drawn heights (`body_gap_mm` on the arm models, `BodyPlates.landing_gap_mm`), sets every load
+## of this push: the arms, their joints and motor screws, and the body all read these forces.
+##   - arm tips first (no gap): every arm meets the ground together and the aircraft stops through all of them; each arm's share of the
+##     total in proportion to its stiffness.
+##   - bottom plate first (gap g > 0): THE CONTACT MODEL. Rigid body plates and ground: the bottom plate stops the centre body where it touches,
+##     a contact spread under the plate that bends nothing modelled here. Each arm end (motor and prop, `tip_mass_kg` from the build) keeps
+##     falling and bends its arm down as its own mass on its own spring (`impact_force_n(m_tip, k, h)`), until the arm has bent through the
+##     gap: its end is then on the ground too, so no arm is bent harder than k x g; the rest of that end's fall goes straight into the ground
+##     through the motor, not into the arm (`body_first_force_n`). The arm end's force is the ground's push on the arm turned round: the arm
+##     pushes DOWN on its end, the body holds it UP at the root. With no tip mass known this is not computed.
 static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm: float = 0.0) -> Dictionary:
 	var rec := _record(LANDING, UP, "at the motor end of every arm",
 		"The aircraft's fall energy (weight x drop height) is taken up by the arms bending like springs, as stiff as each arm is. The harder the arms, the harder the hit.",
@@ -352,21 +360,83 @@ static func flat_landing(ctx: Dictionary, arms: Array, drop_cm: float, travel_mm
 	var k_total := total_stiffness(arms, int(ctx["arms"]))
 	if k_total <= 0.0:
 		return _fail(rec, "not computed: the arms' stiffness could not be worked out (no arm beam on this frame)")
+	rec["drop_m"] = drop_cm * 0.01
+	rec["travel_m"] = travel_mm * 0.001
+	rec["tip_mass_kg"] = float(ctx.get("tip_mass_kg", 0.0))
+	var gap := 0.0
+	for a in arms:
+		gap = maxf(gap, float(a.get("body_gap_mm", 0.0)))
+	rec["body_gap_mm"] = gap
+	if gap > 0.0:
+		return _body_first(rec, ctx, arms, gap, drop_cm, travel_mm)
+	rec["touch"] = TOUCH_TIPS
+	rec["touch_text"] = "Touches first: arm tips (the bottom plate's underside is not below the arms')."
 	var total := impact_force_n(float(ctx["mass_kg"]), k_total, drop_cm * 0.01, travel_mm * 0.001)
 	var forces: Array = []
 	for a in arms:
 		forces.append(total * float(a.get("k_up", 0.0)) / k_total)
 	rec["forces"] = forces
-	rec["drop_m"] = drop_cm * 0.01
-	rec["travel_m"] = travel_mm * 0.001
-	rec["tip_mass_kg"] = float(ctx.get("tip_mass_kg", 0.0))
+	rec["slowing_mps2"] = total / float(ctx["mass_kg"])
 	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
 		_input("Aircraft mass", float(ctx["mass_kg"]), "kg", "from the build"), _input("All arms' stiffness", k_total, "N/m", "from each arm's bending"),
 		_input("Total push on the ground", total, "N", "worked out")]
-	rec["assumptions"] = ["All the stopping is done by the arms and the landing part: a rigid centre body and ground, no prop or battery give, no damping. This is a rough upper estimate of the force.",
+	rec["assumptions"] = ["The arm tips touch first (the drawing's bottom plate is not below the arms). All the stopping is done by the arms and the landing part: a rigid centre body and ground, no prop or battery give, no damping. This is a rough upper estimate of the force.",
 		"A landing part with travel is taken to give at one steady force over that travel.",
 		"Dropped from exactly 0 cm the aircraft just rests: its weight."]
 	return rec
+
+
+const TOUCH_PLATE := "bottom plate"
+const TOUCH_TIPS := "arm tips"
+
+
+## The push on one arm's end when the body touches first (`flat_landing`): `{f, free, capped}`, N. `free` is the arm end's own mass on the
+## arm's spring, dropped `drop_m`; `f` is that, but no more than the arm bent through the gap, k x gap.
+static func body_first_force_n(tip_mass_kg: float, k_n_per_m: float, drop_m: float, travel_m: float, gap_mm: float) -> Dictionary:
+	var free := impact_force_n(tip_mass_kg, k_n_per_m, drop_m, travel_m)
+	var cap := k_n_per_m * gap_mm * 1.0e-3
+	return {"f": minf(free, cap), "free": free, "capped": free > cap}
+
+
+static func _body_first(rec: Dictionary, ctx: Dictionary, arms: Array, gap: float, drop_cm: float, travel_mm: float) -> Dictionary:
+	var m_tip := float(ctx.get("tip_mass_kg", 0.0))
+	rec["touch"] = TOUCH_PLATE
+	rec["direction"] = DOWN
+	rec["where"] = "at the motor end of every arm, after the bottom plate has touched"
+	if m_tip <= 0.0:
+		rec["touch_text"] = "Touches first: bottom plate, %s mm below the arms." % _mm1(gap)
+		return _fail(rec, "not computed: the bottom plate touches first (%s mm below the arms) and the mass at each arm end is not known" % _mm1(gap))
+	var forces: Array = []
+	var capped := false
+	var free_max := 0.0
+	var f_max := 0.0
+	for a in arms:
+		var r := body_first_force_n(m_tip, float(a.get("k_up", 0.0)), drop_cm * 0.01, travel_mm * 0.001, gap)
+		forces.append(float(r["f"]))
+		capped = capped or bool(r["capped"])
+		free_max = maxf(free_max, float(r["free"]))
+		f_max = maxf(f_max, float(r["f"]))
+	rec["forces"] = forces
+	# What slows each motor and prop: its own arm's push (the body has stopped), not the whole aircraft's.
+	rec["slowing_mps2"] = f_max / m_tip
+	rec["formula"] = "The bottom plate touches the ground first and stops the body. Each motor end keeps falling and bends its arm down like a spring, until the arm has bent through the gap and its end reaches the ground too."
+	rec["touch_text"] = "Touches first: bottom plate, %s mm below the arms. The body stops there; each arm end (%s g of motor and prop) bends its arm down, %s N at the end%s." % [
+		_mm1(gap), _mm1(m_tip * 1000.0), str(roundi(f_max)), ", as far as the %s mm gap: the arm ends then reach the ground too" % _mm1(gap) if capped else ""]
+	var k_first := float(arms[0].get("k_up", 0.0)) if not arms.is_empty() else 0.0
+	rec["split"] = {"gap_mm": gap, "tip_mass_kg": m_tip, "free_n": free_max, "cap_n": k_first * gap * 1.0e-3, "f_n": f_max, "capped": capped,
+		"body_mass_kg": maxf(float(ctx["mass_kg"]) - m_tip * float(ctx.get("arms", arms.size())), 0.0)}
+	rec["inputs"] = [_input("Drop height", drop_cm, "cm", "your input"), _input("Landing part's travel", travel_mm, "mm", "your input"),
+		_input("Bottom plate below the arms", gap, "mm", "from the drawing's heights"), _input("Mass at each arm end", m_tip, "kg", "from the build (motor and prop)"),
+		_input("Arm end alone on its arm", free_max, "N", "worked out"), _input("Arm bent through the gap (k x gap)", k_first * gap * 1.0e-3, "N", "worked out"),
+		_input("Push at each arm end", f_max, "N", "worked out: the smaller")]
+	rec["assumptions"] = ["The bottom plate touches first (it is drawn %s mm below the arms). Rigid plates and ground: the bottom plate stops the body where it touches; that push is spread under the plate and bends nothing modelled here." % _mm1(gap),
+		"Each arm end (its motor and prop) keeps falling and bends its arm as its own mass on its own spring; once bent through the gap its end is on the ground too, and the rest of its fall goes through the motor into the ground, not into the arm.",
+		"No prop, battery or plate give, no damping: a rough upper estimate of the force."]
+	return rec
+
+
+static func _mm1(v: float) -> String:
+	return str(snappedf(v, 0.1)).trim_suffix(".0")
 
 
 ## e. One arm hits first: the same drop, the whole aircraft's fall energy through that one arm's tip.
@@ -646,6 +716,10 @@ static func plate_arms(document: AirframeDocument, materials: FrameMaterials, ar
 		by_group[g] = out.size()
 		out.append({"name": str(a["name"]), "count": 1, "kind": "plate", "beam": beam, "side": side, "plates": [int(a["plate_index"])], "tips": [tip],
 			"k_up": beam.k_tip_n_per_m(), "k_side": _side_stiffness(beam, side), "weakest": false})
+	# What touches first in a flat landing, from this drawing's heights: every model carries it, so the case decides every load from one contact.
+	var gap := BodyPlates.landing_gap_mm(document)
+	for m in out:
+		m["body_gap_mm"] = gap
 	var weakest_group := int(measured["arms"][int(measured["weakest"])]["group"]) if int(measured["weakest"]) >= 0 else -1
 	if weakest_group >= 0 and by_group.has(weakest_group):
 		out[int(by_group[weakest_group])]["weakest"] = true

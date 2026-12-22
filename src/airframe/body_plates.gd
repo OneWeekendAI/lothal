@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## THE REACTION (the aircraft's weight and slowing, or the ground's push in a landing) is taken at the body's centre (the mean of the
 ## motor ends): the motors' own weight at the arm ends is not subtracted, so the moment is overstated (the safe side). A cut through the
-## centre takes the worse of its two sides; any other cut takes the side away from the centre. A sideways push bends the plates in their
+## centre takes the worse of its two sides; any other cut takes the side away from the centre. In a flat landing on the bottom plate the reaction is that plate's contact, also
+## taken at the centre (spread under the plate it would take more off). A sideways push bends the plates in their
 ## own plane, where they are 40 mm or more deep: that is not modelled, and says so.
 ##
 ## ## The cuts (`SECTIONS`)
@@ -54,7 +55,7 @@ const SHARP_WHY := "A corner of zero radius has no bounded stress concentration 
 const SIDE_NOT_MODELLED := "not calculated: a sideways push bends the plates in their own plane, which is not modelled"
 const NO_BODY := "not calculated: no body plates drawn"
 const TUBE := "not calculated: a tube-armed frame's body is not modelled"
-const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight at the centre (overstates the bending); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
+const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight and slowing at the centre (overstates the bending); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
 const SRC_BEND := "Beam bending sigma = M c / I: tied, the transformed section about its neutral axis (parallel-axis theorem); separate, I = sum w t^3 / 12 (any strength-of-materials text). Standoff screws: ISO 898-1 breaking loads (JointStrength); standoff sway M = V L / 2 of a post fixed at both plates"
 const KIND_HOLE := "hole"
 const KIND_SLOT := "slot"
@@ -78,6 +79,8 @@ const TIE_NOT_CALCULATED := "not_calculated"
 const BASIS_TEXT := {"tied": "plates tied by standoffs", "separate": "plates separate"}
 const TOUCH_PLATE := "bottom plate"
 const TOUCH_TIPS := "arm tips"
+## Heights closer than this are taken as level (the arm tips touch first).
+const GAP_EPS_MM := 0.01
 
 
 ## The plan-view body plates of a document (bottom, top, mid; not arms, not upright sides), by index.
@@ -133,51 +136,40 @@ static func loads_of(answer: Dictionary) -> Dictionary:
 	return out
 
 
-## FLAT LANDING: what touches first, from the drawn heights. The lowest body plate's underside against the lowest arm plate's underside:
-## when the body is lower by more than 0.01 mm the bottom plate meets the ground first and the body stops there; the arm ends, which carry
-## the motor and prop, keep moving and bend the arms down. Each arm end then pushes as its own mass on its own arm spring, dropped the same
-## height (`PushCases.impact_force_n` with the tip mass and that arm's stiffness), and no harder than the arm bent through the gap, k x gap:
-## once it has bent that far its end is on the ground too. Otherwise the arm tips touch first and the loads are left as the case gives them.
-## Sets `touch` ("bottom plate"/"arm tips") and `touch_text`. A body-first landing with no tip mass known is not calculated.
-static func landing_contact(doc: AirframeDocument, answer: Dictionary, loads: Dictionary) -> Dictionary:
-	var rec: Dictionary = answer.get("case", {})
-	if str(rec.get("id", "")) != PushCases.LANDING or not bool(loads.get("known", false)):
-		return loads
+## FLAT LANDING: how far the lowest body plate's underside sits below the lowest arm plate's underside, mm (the drawn heights), or 0 when it
+## is not lower by more than 0.01 mm (the arm tips touch first) or either is missing. `PushCases.plate_arms` puts this on every arm model, so
+## the ONE contact model (`PushCases.flat_landing`: what touches first sets every load of the push) is decided from the same drawing.
+static func landing_gap_mm(doc: AirframeDocument) -> float:
+	if doc == null:
+		return 0.0
 	var body_low := INF
 	for i in body_indices(doc):
 		body_low = minf(body_low, AirframeDocument.plate_z_mm(doc.plates[int(i)]))
 	var arm_low := INF
 	for i in arm_indices(doc):
 		arm_low = minf(arm_low, AirframeDocument.plate_z_mm(doc.plates[int(i)]))
-	if not is_finite(arm_low) or not is_finite(body_low) or body_low >= arm_low - 0.01:
-		loads["touch"] = TOUCH_TIPS
-		loads["touch_text"] = "Touches first: arm tips (the bottom plate's underside is not below the arms')."
+	if not is_finite(arm_low) or not is_finite(body_low) or body_low >= arm_low - GAP_EPS_MM:
+		return 0.0
+	return arm_low - body_low
+
+
+## FLAT LANDING: the body reads what touches first from the push itself (`PushCases.flat_landing` decided it, and set the arm-end forces the
+## arms, joints and motor screws take too), so the loads here are the case's own. It only CHECKS that the push was worked out on this
+## drawing's heights: a push that put the case's arms-first figure on a frame whose bottom plate is lower (or the other way round) is not
+## calculated here, and says why, rather than giving the body one contact model and the arms another.
+static func landing_contact(doc: AirframeDocument, answer: Dictionary, loads: Dictionary) -> Dictionary:
+	var rec: Dictionary = answer.get("case", {})
+	if str(rec.get("id", "")) != PushCases.LANDING:
 		return loads
-	var gap_mm := arm_low - body_low
-	var m_tip := float(rec.get("tip_mass_kg", 0.0))
-	loads["touch"] = TOUCH_PLATE
-	if m_tip <= 0.0:
+	var gap := landing_gap_mm(doc)
+	var touch := str(rec.get("touch", ""))
+	loads["touch"] = touch
+	loads["touch_text"] = str(rec.get("touch_text", ""))
+	var want := TOUCH_PLATE if gap > 0.0 else TOUCH_TIPS
+	if bool(loads.get("known", false)) and (touch != want or (gap > 0.0 and absf(float(rec.get("body_gap_mm", 0.0)) - gap) > GAP_EPS_MM)):
 		loads["known"] = false
-		loads["reason"] = "not calculated: the bottom plate touches first (%s mm below the arms) and the mass at each arm end is not known" % _mm(gap_mm)
-		loads["touch_text"] = "Touches first: bottom plate, %s mm below the arms." % _mm(gap_mm)
-		return loads
-	var pts: Array = []
-	var capped := false
-	var f_each := 0.0
-	for row in answer.get("arms", []):
-		if not bool(row.get("pushed", true)):
-			continue
-		var arm: Dictionary = row["arm"]
-		var k := float(arm.get("k_up", 0.0))
-		var free := PushCases.impact_force_n(m_tip, k, float(rec.get("drop_m", 0.0)), float(rec.get("travel_m", 0.0)))
-		var f := minf(free, k * gap_mm * 1.0e-3)
-		capped = capped or free > f
-		f_each = maxf(f_each, f)
-		for tip in arm.get("tips", []):
-			pts.append({"at": tip, "f": -f})
-	loads["points"] = pts
-	loads["touch_text"] = "Touches first: bottom plate, %s mm below the arms. The body stops there; each arm end (%s g of motor and prop) bends its arm down, %s N at the end%s." % [
-		_mm(gap_mm), _mm(m_tip * 1000.0), _n0(f_each), ", as far as the %s mm gap: the arm ends then reach the ground too" % _mm(gap_mm) if capped else ""]
+		loads["reason"] = "not calculated: this push was worked out with the %s touching first, but this drawing's heights put the %s first (%s mm)" % [
+			touch if touch != "" else "arm tips", want, _mm(gap)]
 	return loads
 
 
@@ -706,6 +698,10 @@ static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dict
 			out["reason"] = TUBE
 			return out
 	var loads := landing_contact(doc, answer, loads_of(answer))
+	return _for_loads(doc, mats, loads, out)
+
+
+static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dictionary, out: Dictionary) -> Dictionary:
 	out["touch"] = str(loads.get("touch", ""))
 	out["touch_text"] = str(loads.get("touch_text", ""))
 	out["upper"] = loads["upper"]
