@@ -7,16 +7,20 @@ extends RefCounted
 ## `compute` returns `{}` when nothing is pushed or nothing could be worked out, else
 ## `{which: "arm"|"joint", times, word, name, tied, text, inst (the arm drawing the marker stands on, or -1), arm, s_mm, joint (id, "" for an arm), at (plan mm of a
 ## joint, else ZERO), tag (a joint's weakest check's tag, else ""), arm_times (the arm's own, NAN if none), joint_times (the weakest joint's, NAN if none)}`.
-## A joint is first only when it is STRICTLY weaker than the arm's weakest place: a tie goes to the arm.
+## A joint is first only when it is STRICTLY weaker than the arm's weakest place: a tie goes to the arm. A body plate place (item 7:
+## `which` "body", with `plate` and `spot`) is first only when strictly weaker than both.
 
 const ARM := "arm"
 const JOINT := "joint"
+const BODY := "body"
 
 
 ## `insts`: the map's arm drawings, `[{arm, inst, dir, name}]`; `is_pushed` takes an `inst` and says whether the push reaches it.
-static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_rows: Array) -> Dictionary:
+static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_rows: Array, body: Dictionary = {}) -> Dictionary:
 	var arm := _arm_candidate(map, insts, is_pushed)
 	var jnt := _joint_candidate(joint_rows)
+	var bod := _body_candidate(body)
+	var bod_t := float(bod["times"]) if not bod.is_empty() else NAN
 	var arm_t := float(arm["times"]) if not arm.is_empty() else NAN
 	var jnt_t := float(jnt["times"]) if not jnt.is_empty() else NAN
 	var out := {}
@@ -24,11 +28,34 @@ static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_ro
 		out = jnt
 	elif not arm.is_empty():
 		out = arm
-	else:
+	# A body plate place is first only when strictly weaker than both (a tie goes to the arm, then the joint).
+	if not bod.is_empty() and (out.is_empty() or bod_t < float(out["times"])):
+		out = bod
+	if out.is_empty():
 		return {}
 	out["arm_times"] = arm_t
 	out["joint_times"] = jnt_t
+	out["body_times"] = bod_t
 	return out
+
+
+## The weakest calculated place of the body plates (`BodyPlates.for_answer`), as a candidate.
+static func _body_candidate(body: Dictionary) -> Dictionary:
+	var w := BodyPlates.weakest(body)
+	if w.is_empty():
+		return {}
+	var t := float(w["times"])
+	var word := PushCases.verdict(t, true, bool(body.get("upper", false)))
+	var text := ""
+	match word:
+		PushCases.VERDICT_HOLDS:
+			text = "Weakest place: %s, holds %s times over" % [str(w["name"]), PushCases.times_number(t)]
+		PushCases.VERDICT_BREAKS, PushCases.VERDICT_COULD_BREAK, PushCases.VERDICT_LIMIT:
+			text = "Breaks first: %s, %s" % [str(w["name"]), word]
+		_:
+			text = "Weakest place: %s, %s" % [str(w["name"]), word]
+	return {"which": BODY, "times": t, "word": word, "name": str(w["name"]), "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
+		"at": w["at"], "tag": SourceTag.ESTIMATE if str(w["spot"]) != "" else SourceTag.DERIVED, "plate": int(w["plate"]), "spot": str(w["spot"]), "text": text}
 
 
 ## The same answer without a screen: for the Tests tab's "Weakest place" row, which needs no strength-map block. `answer` is `PushCases.evaluate` for the chosen push,
@@ -41,7 +68,8 @@ static func for_answer(document: AirframeDocument, materials: FrameMaterials, ct
 	var rows: Array = []
 	if document != null and materials != null and bool(answer.get("case", {}).get("known", false)):
 		rows = JointStrength.for_case(document, materials, JointStrength.find(document), answer, ctx)
-	return compute(map, insts, func(_i: int) -> bool: return true, rows)
+	var body := BodyPlates.for_answer(document, materials, answer) if document != null and materials != null else {}
+	return compute(map, insts, func(_i: int) -> bool: return true, rows, body)
 
 
 static func _arm_candidate(map: Dictionary, insts: Array, is_pushed: Callable) -> Dictionary:

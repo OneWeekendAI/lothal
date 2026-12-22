@@ -377,8 +377,14 @@ static func _view(ds: DesignSpace, _old: StrengthMapBlock, _before: Array) -> Ar
 	# Hidden and greyed.
 	block.show3d_button.button_pressed = true
 	var hidden_ok := prop == null or not prop.visible
-	var grey_ok := frame_mi == null or (frame_mi.material_override is StandardMaterial3D and frame_mi.material_override != mine and (frame_mi.material_override as StandardMaterial3D).albedo_color == StrengthMapCanvas.UNCHECKED_FILL)
-	out.append(_r("view: props and motors are hidden and the centre plate is the not-checked grey, not its own look", hidden_ok and grey_ok, ""))
+	# Item 7: a body plate is no longer "not checked": it wears the colour of its own stored margin (BodyRings), not its own look. A plate with no body figure stays the grey.
+	var grey_ok := true
+	if frame_mi != null:
+		var want := ds._body_plate_of(String(frame_mi.name))
+		var got := frame_mi.material_override as StandardMaterial3D
+		var wc: Color = want["col"] if not want.is_empty() else StrengthMapCanvas.UNCHECKED_FILL
+		grey_ok = got != null and got != mine and absf(got.albedo_color.r - wc.r) < 0.002 and absf(got.albedo_color.g - wc.g) < 0.002 and absf(got.albedo_color.b - wc.b) < 0.002
+	out.append(_r("view: props and motors are hidden and the centre plate wears its body margin's colour (grey when not calculated), not its own look", hidden_ok and grey_ok, ""))
 	out.append(_r("view: the legend text names the push, both ends, 'not checked yet' and the first break",
 		ds.strength_legend_text().contains("How it is pushed") and ds.strength_legend_text().contains("not checked yet") and ds.strength_legend_text().contains("Weakest place") and ds.strength_legend_text().contains(" to "), ds.strength_legend_text()))
 	# The push can be changed from the panel.
@@ -567,7 +573,11 @@ static func _clicks_3d() -> Array:
 			best = d
 			near_inst = int(a["inst"])
 			near_name = str(a["name"])
-	out.append(_r("click 3d: the arm under the white marker (%s) is the arm the text names" % near_name, near_name != "" and ds.strength_legend_text().contains(near_name) and int(spec["first"]["inst"]) == near_inst, ds.strength_legend_text()))
+	if str(spec["first"].get("which", "")) == FirstBreak.BODY:
+		# Item 7: on the stock 5in the body's slot is first, so the marker stands on that place and the text names it (the arm check below holds when an arm is first).
+		out.append(_r("click 3d: the white marker stands on the body place the text names (%s)" % str(spec["first"]["name"]), at.distance_to(spec["first"]["at"]) < 0.5 and ds.strength_legend_text().contains(str(spec["first"]["text"])), ds.strength_legend_text()))
+	else:
+		out.append(_r("click 3d: the arm under the white marker (%s) is the arm the text names" % near_name, near_name != "" and ds.strength_legend_text().contains(near_name) and int(spec["first"]["inst"]) == near_inst, ds.strength_legend_text()))
 	# G: a real click in the middle of each coloured arm picks that arm, keeps the colours, adds its figures.
 	var shelf_was := ds.shelf.visible
 	out.append(_r("click 3d: the parts shelf is out of the way while the 3D view is up", not shelf_was, ""))

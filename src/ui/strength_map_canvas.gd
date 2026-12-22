@@ -63,6 +63,10 @@ var _base_plan: Array = []
 ## colour `JointRings.colour_of` gives it (the same scale as the arms, over the limit pink with the white outline, grey for not calculated).
 var joints: Array = []
 var joint_picked := ""
+## The body plates' answer (item 7, `BodyPlates.for_answer`): each body plate is filled by its margin (`BodyRings`, the joints' scale and grey), each weak spot ringed.
+var body: Dictionary = {}
+## The id of the weak spot that breaks first overall (`FirstBreak` "body"), "" when it is not a spot: always labelled.
+var body_first_spot := ""
 
 
 func _init() -> void:
@@ -138,6 +142,35 @@ func set_joints(rows: Array) -> void:
 	queue_redraw()
 
 
+## How many of the weakest calculated spots get their words beside the ring.
+const WEAK_LABELS := 3
+
+
+## The ids of the spots that get a label: the one that breaks first (`first_id`), flagged, over the limit, and the WEAK_LABELS lowest margins.
+static func labelled_spots(spots: Array, first_id := "") -> Dictionary:
+	var out := {}
+	if first_id != "":
+		out[first_id] = true
+	var calc: Array = []
+	for sp in spots:
+		if str(sp["state"]) == BodyPlates.FLAGGED or BodyRings.spot_is_over(sp):
+			out[str(sp["id"])] = true
+		elif str(sp["state"]) == BodyPlates.OK:
+			calc.append(sp)
+	calc.sort_custom(func(a, b): return float(a["times"]) < float(b["times"]))
+	for i in mini(WEAK_LABELS, calc.size()):
+		out[str(calc[i]["id"])] = true
+	return out
+
+
+func set_body(p_body: Dictionary, first_spot: Variant = null) -> void:
+	body = p_body
+	if first_spot != null:
+		body_first_spot = str(first_spot)
+	_base_plan = []
+	queue_redraw()
+
+
 func set_joint_picked(id: String) -> void:
 	if id != joint_picked:
 		joint_picked = id
@@ -157,6 +190,8 @@ func joint_ring(row: Dictionary) -> Dictionary:
 
 
 const RING_MIN_R := 12.0
+## A weak spot of a body plate (a hole, slot, pocket or corner) is ringed this big, in pixels.
+const SPOT_R := 8.0
 
 
 ## The joint whose ring is under a pixel ("" for none).
@@ -442,6 +477,18 @@ func _build_base() -> Array:
 		seg.append(to_px(p))
 	if seg.size() >= 2:
 		out.append({"t": "hatch", "what": "plate", "segs": seg, "col": UNCHECKED_HATCH})
+	# The body plates (item 7), each filled by its own margin on the joints' scale; one not worked out stays the grey above.
+	var bplates: Dictionary = body.get("plates", {})
+	if bool(map.get("known", false)):
+		for pl in shapes["plates"]:
+			var bi := int(pl.get("index", -1))
+			if not bplates.has(bi):
+				continue
+			var entry: Dictionary = bplates[bi]
+			out.append({"t": "fill", "what": "body", "plate": bi, "poly": _px_poly(pl["outline"]), "cols": PackedColorArray([BodyRings.colour_of(entry)]),
+				"over": BodyRings.is_over(entry), "value": BodyRings.value_of(entry), "flagged": bool(entry.get("flagged", false))})
+			if BodyRings.is_over(entry):
+				out.append({"t": "outline", "what": "body_over", "poly": _closed(_px_poly(pl["outline"])), "col": OVER_OUTLINE, "w": OVER_OUTLINE_W})
 	# The part of a tube arm the hub plates hold is never checked: flat grey, never a colour.
 	for held in shapes.get("held", []):
 		out.append({"t": "fill", "what": "held", "poly": _px_poly(held["poly"]), "cols": PackedColorArray([UNCHECKED_FILL])})
@@ -588,10 +635,20 @@ func _build_marks() -> Array:
 				var half := _arm_half_px(inst)
 				out.append({"t": "cross", "n": n, "from": from - across * half, "to": from + across * half})
 		out.append({"t": "pin", "n": n, "at": p, "label": str(n), "on": on})
+	# The body plates' weak spots (item 7): a ring where each is, in the colour its margin has; a sharp corner has no margin and its own ring.
+	for sp in body.get("spots", []):
+		out.append({"t": "spot", "id": str(sp["id"]), "plate": int(sp["plate"]), "at": to_px(sp["at"]), "r": SPOT_R, "col": BodyRings.spot_colour(sp), "flagged": str(sp["state"]) == "flagged",
+			"over": BodyRings.spot_is_over(sp), "label": BodyRings.spot_label(sp), "value": BodyRings.spot_value(sp)})
 	# The joints' words last, so no pin or lead line is drawn over them.
 	for item in out.duplicate():
 		if str(item["t"]) == "joint":
 			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"]})
+	# Every weak spot has its ring, but a plate can have a dozen holes: the words go only beside the places that matter (a sharp corner, one over the limit, the
+	# WEAK_LABELS weakest, and the one that breaks first), so they stay readable. The full name of every spot is on the Tests tab.
+	var named := labelled_spots(body.get("spots", []), body_first_spot)
+	for item in out.duplicate():
+		if str(item["t"]) == "spot" and named.has(str(item["id"])):
+			out.append({"t": "slabel", "id": item["id"], "at": item["at"], "r": item["r"], "label": item["label"]})
 	return out
 
 
@@ -633,6 +690,23 @@ func _paint(item: Dictionary) -> void:
 			draw_arc(q, rr, 0.0, TAU, 32, item["col"], 4.5)
 			if bool(item["over"]) or bool(item["picked"]):
 				draw_arc(q, rr + 3.0, 0.0, TAU, 32, Color.WHITE, 2.0 if bool(item["picked"]) else 1.0)
+		"spot":
+			var sq: Vector2 = item["at"]
+			var sr := float(item["r"])
+			draw_arc(sq, sr, 0.0, TAU, 24, Color(1, 1, 1, 0.9), 6.0)
+			draw_arc(sq, sr, 0.0, TAU, 24, item["col"], 3.5)
+			if bool(item["flagged"]):
+				# A sharp corner: two crossing white strokes through the ring say "no figure", whatever the plate beside it reads.
+				draw_line(sq + Vector2(-sr, -sr) * 0.7, sq + Vector2(sr, sr) * 0.7, Color.WHITE, 2.0)
+				draw_line(sq + Vector2(-sr, sr) * 0.7, sq + Vector2(sr, -sr) * 0.7, Color.WHITE, 2.0)
+			elif bool(item["over"]):
+				draw_arc(sq, sr + 3.0, 0.0, TAU, 24, Color.WHITE, 1.0)
+		"slabel":
+			var sl: String = item["label"]
+			var sw := font.get_string_size(sl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			var sbox := joint_label_rect(item["at"], float(item["r"]), sw + 4.0, to_px(Vector2.ZERO).x, size.x)
+			draw_rect(sbox, Color(PIN_FILL, 0.8))
+			draw_string(font, sbox.position + Vector2(2.0, 9.0), sl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"jlabel":
 			var jl: String = item["label"]
 			var jw := font.get_string_size(jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x

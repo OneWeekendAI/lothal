@@ -52,7 +52,20 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 	for row in block.joint_rows():
 		rings.append({"id": str(row["joint"]), "at": row["position_mm"], "bolts": row.get("bolt_centres", []), "hole_r_mm": float((row.get("bolt_hole_d_mm", [3.2]) as Array)[0]) * 0.5, "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
 			"value": JointRings.value_of(row), "state": str(row["state"]), "title": JointRings.title_of(row)})
-	var out := {"arms": arms, "joints": rings, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
+	# The body plates (item 7): each body plate's colour and each weak spot's ring, the stored answer through `BodyRings` (no second calculation).
+	var body := block.body()
+	var bdoc := block.body_document()
+	var plates: Array = []
+	var spots: Array = []
+	if bdoc != null and bool(map.get("known", false)):
+		for idx in (body.get("plates", {}) as Dictionary):
+			var entry: Dictionary = body["plates"][idx]
+			plates.append({"index": int(idx), "mesh": str((bdoc.plates[int(idx)] as Dictionary).get("mesh", "")), "col": BodyRings.colour_of(entry), "over": BodyRings.is_over(entry),
+				"value": BodyRings.value_of(entry), "state": str(entry["state"])})
+		for sp in body.get("spots", []):
+			spots.append({"id": str(sp["id"]), "plate": int(sp["plate"]), "at": sp["at"], "col": BodyRings.spot_colour(sp), "over": BodyRings.spot_is_over(sp),
+				"flagged": str(sp["state"]) == BodyPlates.FLAGGED, "value": BodyRings.spot_value(sp), "label": BodyRings.spot_label(sp), "state": str(sp["state"])})
+	var out := {"arms": arms, "joints": rings, "plates": plates, "spots": spots, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
 	# What breaks first: the block's one stored answer (the weakest of the arms AND the joints); the marker stands on it.
 	var first := block.first_break()
 	if not first.is_empty():

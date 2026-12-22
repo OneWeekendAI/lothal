@@ -5,7 +5,7 @@ extends RefCounted
 ## so a change of push (or scale) never rebuilds the shapes, only the colours.
 ##
 ## `build` returns `{plates, insts, slices, hatch, bounds, tube}`, all in plan mm like the Airframe plan view:
-##   plates  - every drawn plate: `{outline, holes, arm}` (`arm` true for a plate that is an arm of a plate frame)
+##   plates  - every drawn plate: `{outline, holes, arm, index}` (`index` the plate's place in the document; `arm` true for a plate that is an arm of a plate frame)
 ##   insts   - every arm drawn, `{arm, origin, dir}`: which distinct arm (an index into the arm models), where its free length starts
 ##             (the grip) and the unit direction towards the motor
 ##   slices  - `{inst, station, poly}`: the part of the arm between two stations, cut from the arm's own outline (slots included)
@@ -42,7 +42,7 @@ static func build(document: AirframeDocument, arms: Array, stations_of: Array, s
 		var poly := AirframeDocument.plate_plan_outline(plate)
 		if poly.size() < 3:
 			continue
-		(out["plates"] as Array).append({"outline": poly, "holes": AirframeDocument.plate_holes(plate), "arm": is_arm})
+		(out["plates"] as Array).append({"outline": poly, "holes": AirframeDocument.plate_holes(plate), "arm": is_arm, "index": i})
 		for p in poly:
 			rect = Rect2(p, Vector2.ZERO) if first else rect.expand(p)
 			first = false

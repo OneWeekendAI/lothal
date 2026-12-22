@@ -39,6 +39,7 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 				# The strength map's "Show on the 3D frame" paints this Design Space.
 				(panel as ArmsDetails).push_view().map_block.overlay_sink = ds.set_strength_colours
 				(panel as ArmsDetails).push_view().add_arm_bolts_handler = _add_arm_bolts
+				(panel as ArmsDetails).push_view().round_corners_handler = _round_corners
 			"fasteners": panel = FastenersDetails.new()
 			"straps": panel = StrapsDetails.new()
 			"layout": panel = LayoutDetails.new()
@@ -88,6 +89,12 @@ func _add_arm_bolts() -> Dictionary:
 		var flown: Dictionary = ds.session.build(ds._catalog).frame
 		res["mass_flown_g"] = float(flown.get("mass_g", -1.0)) if flown != null else -1.0
 	return res
+
+
+## "Round sharp corners" on the Arms tab (frame work item 7): rounds the sharp inside corners of the chosen body plates (all when `plates` is empty) on a COPY of the
+## design's drawing and adopts the copy as ONE undo step named "Round sharp corners". Answers `{ok, rounded, reason}`; a refusal changes nothing.
+func _round_corners(plates: Array) -> Dictionary:
+	return BodyBlock.round_on(ds.session, plates)
 
 
 ## The Tests tab's "Go to" for a push row: the Arms page showing that push.

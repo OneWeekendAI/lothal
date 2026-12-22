@@ -46,6 +46,9 @@ var map_block: StrengthMapBlock
 var joints_block: JointsBlock
 ## Called by "Add arm bolts" (the owner draws them through the design's edit path): `{ok, reason, mass_before_g, mass_after_g}`. Unset: no button.
 var add_arm_bolts_handler := Callable()
+## "Round sharp corners" (item 7): takes the body plate indices to round (all when empty) and answers `{ok, rounded, reason}`; the owner makes ONE undo step.
+var round_corners_handler := Callable()
+var body_block: BodyBlock
 var _joint_first: Label
 var _added_text := ""
 var _map_sig := 0
@@ -103,6 +106,9 @@ func _init() -> void:
 	map_block.case_view = self
 	map_block.push_point_picked.connect(func(mm: float) -> void: _pick_point(mm))
 	add_child(map_block)
+	body_block = BodyBlock.new()
+	body_block.round_requested.connect(_on_round_corners)
+	add_child(body_block)
 	joints_block = JointsBlock.new()
 	joints_block.add_requested.connect(_on_add_arm_bolts)
 	joints_block.joint_opened.connect(func(id: String) -> void: map_block.canvas.set_joint_picked(id))
@@ -430,7 +436,8 @@ func _draw() -> void:
 		var head_tag := PushCases.weakest_tag([str(rec["tag"]), PushCases.tier_tag(str(res.get("tier", "")))])
 		# A joint that gives way before every place on the arm is what the headline is about (the same record the map line and the 3D panel read).
 		var first := map_block.first_break()
-		var joint_first := str(first.get("which", "")) == FirstBreak.JOINT
+		# (a bolted joint or a body plate place: both are named in the headline's label, from the same stored record)
+		var joint_first := str(first.get("which", "")) in [FirstBreak.JOINT, FirstBreak.BODY]
 		if joint_first:
 			var jfig := PushCases.times_figure(float(first["times"]), bool(rec["upper_limit"]))
 			focal = str(jfig["value"])
@@ -483,13 +490,14 @@ func _draw_joints() -> void:
 	var note := ""
 	if can_add and not bool(JointStrength.find(doc)["arm_bolts_drawn"]):
 		note = JointStrength.add_preview(doc, materials)
+	body_block.set_data(doc, round_corners_handler.is_valid() and unavailable == "")
 	joints_block.set_data(doc, materials, ctx, _answer, unavailable, can_add, note)
 	joints_block.set_result(_added_text)
 	map_block.set_joints(joints_block.rows())
 	# The one answer to "what breaks first" (arms and joints), stored on the map block: the line here, the headline's figure and the 3D panel all read it.
 	var first := map_block.first_break()
 	joints_block.set_first(first)
-	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() else ""
+	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() or str(first.get("which", "")) == FirstBreak.BODY else ""
 	_joint_first.visible = _joint_first.text != ""
 
 
@@ -507,6 +515,20 @@ func _on_add_arm_bolts() -> void:
 	flush()
 
 
+func _on_round_corners(plates: Array) -> void:
+	if not round_corners_handler.is_valid():
+		return
+	var res: Dictionary = round_corners_handler.call(plates)
+	if bool(res.get("ok", false)):
+		body_block.set_result("Rounded %d sharp corner%s. The margins above and on the Tests tab are worked out again." % [int(res.get("rounded", 0)), "" if int(res.get("rounded", 0)) == 1 else "s"])
+	else:
+		body_block.set_result(str(res.get("reason", "No corner could be rounded.")))
+	_dirty = true
+	_map_sig = 0
+	_queue()
+	flush()
+
+
 ## A push point clicked on the map: the box and the answer take it.
 func _pick_point(from_tip_mm: float) -> void:
 	if PushCases.remembered()["case"] == PushCases.OWN:
@@ -515,11 +537,12 @@ func _pick_point(from_tip_mm: float) -> void:
 
 ## The strength map, once per change: skipped when nothing it reads has moved since it was last drawn (this runs twice per edit).
 func _draw_map(state: Dictionary) -> void:
-	var sig := hash([state, _ctx, _arms])
+	var geo: Dictionary = _geometry_fn.call() if _geometry_fn.is_valid() else {}
+	var gdoc: AirframeDocument = geo.get("document", null)
+	var sig := hash([state, _ctx, _arms, gdoc.plates if gdoc != null else []])
 	if sig == _map_sig:
 		return
 	_map_sig = sig
-	var geo: Dictionary = _geometry_fn.call() if _geometry_fn.is_valid() else {}
 	map_block.set_answer(_answer, geo.get("document", null), geo.get("specs", {}), _arms)
 
 
