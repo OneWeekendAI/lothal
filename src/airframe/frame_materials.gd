@@ -186,6 +186,7 @@ const STRENGTH_PROPERTIES := [
 	{"property": "bending_strength", "label": "Bending strength"},
 	{"property": "compression_strength", "label": "Compression strength"},
 	{"property": "shear_strength", "label": "In-plane shear strength"},
+	{"property": "shear_strength_hot_wet", "label": "In-plane shear, hot and wet (250 F), for comparison"},
 	{"property": "shear_strength_5pct_strain", "label": "In-plane shear at 5 % strain (test cut-off)"},
 	{"property": "interlaminar_shear_strength", "label": "Layer-to-layer shear strength"},
 	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
@@ -337,6 +338,16 @@ func not_sourced_note(material_id: String, property: String, direction: String) 
 		if str(g.get("property", "")) == property and str(g.get("direction", "any")) == direction:
 			return str(g.get("searched", ""))
 	return ""
+
+## Every test condition a source printed for a property (CTD, RTD, ETW, ETW2), each its own entry with mean, minimum, specimen count,
+## temperature, moisture, page and URL. `property` is e.g. "in_plane_shear_0p2_offset"; "" for all. These are kept for reading; the
+## limits the app uses are the `strengths` records.
+func test_conditions(material_id: String, property := "") -> Array:
+	var out: Array = []
+	for e in get_material(material_id).get("test_conditions", []):
+		if property == "" or str(e.get("property", "")) == property:
+			out.append(e)
+	return out
 
 ## The directions a material has any record for, for a card that shows one line per direction.
 func directions_of(material_id: String, property: String) -> Array:

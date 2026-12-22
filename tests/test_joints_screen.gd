@@ -412,9 +412,9 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 	var bview: PushCasesView = bare["view"]
 	var f0 := bview.map_block.first_break()
 	out.append(_r("arm weaker (full throttle, no arm bolts): the arm is what breaks first, in the line, the 3D sentence and the headline", str(f0.get("which", "")) == FirstBreak.ARM and float(f0["arm_times"]) < float(f0["joint_times"]) and first_agrees(bview), str(f0.get("text", ""))))
-	# The joint is the weaker with the stock arm bolts added (the arm bolts' tear-out against the 22 MPa 0.2 % offset shear, about 18.5 times, under the arm's 25.6).
+	# With the stock arm bolts added the tear-out is held against the RTD minimum 0.2 % offset shear, 38.955 MPa (5.65 ksi x 6.894757), not the 22.4 MPa hot-wet mean it used to be: it was 17.6 times on the 22.4 MPa figure, and 17.6 x 38.955 / 22.4 = 30.65 times, now ABOVE the arm's 25.6, so the arm is the weaker and breaks first (it was the joint before). The near-edge bolt case below still has the joint weaker.
 	var f2 := av.map_block.first_break()
-	out.append(_r("joint weaker (full throttle, stock arm bolts added): the arm-to-body joint is what breaks first, everywhere", str(f2.get("which", "")) == FirstBreak.JOINT and first_agrees(av), str(f2.get("text", ""))))
+	out.append(_r("arm still weaker (full throttle, stock arm bolts added): the bolts hold about 30.65 times (was 17.6 on the 22.4 MPa hot-wet figure; the old comment said about 18.5), the arm's 25.6 is lower, so the arm breaks first, everywhere", str(f2.get("which", "")) == FirstBreak.ARM and absf(float(f2["joint_times"]) - 30.65) < 0.1 and float(f2["joint_times"]) > float(f2["arm_times"]) and first_agrees(av), str(f2.get("text", "")) + " joint " + str(f2.get("joint_times"))))
 	# The joint is the weaker: a bolt dragged near the arm's edge (the Shape tab's drag); the first joint named is the weakest row, the marker stands on it.
 	var f1 := wv.map_block.first_break()
 	out.append(_r("joint weaker (a bolt 2.4 mm from the edge): the joint is what breaks first, in the line, the 3D sentence, the headline and the marker", str(f1.get("which", "")) == FirstBreak.JOINT and float(f1["joint_times"]) < float(f1["arm_times"]) and first_agrees(wv), str(f1.get("text", ""))))

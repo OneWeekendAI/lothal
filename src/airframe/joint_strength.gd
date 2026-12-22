@@ -823,7 +823,7 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 		out.append(_missing("tear_out", "Tear-out to the edge", why_open, pname))
 	elif borrowed:
 		var rec0 := materials.strength(mat, "shear_strength", "0/90")
-		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "estimate, from another material (%s): %s, the lowest printed figure, fibres along the load (%s)" % [str(rec0.get("product", mat)), TEAR_OUT_LIMIT_LABEL, str(rec0.get("source_url", ""))], SourceTag.ESTIMATE, pname))
+		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "estimate, from another material (%s): %s, room temperature, dry, the lowest of 26 specimens, fibres along the load (%s)" % [str(rec0.get("product", mat)), TEAR_OUT_LIMIT_LABEL, str(rec0.get("source_url", ""))], SourceTag.ESTIMATE, pname))
 	elif is_finite(shear):
 		var rec := materials.strength(mat, "shear_strength", "any")
 		out.append(_check("tear_out", "Tear-out to the edge", f / (2.0 * e * t), shear, "MPa", "%s; %s (%s)" % [TEAR_OUT_LIMIT_LABEL, str(rec.get("product", mat)), str(rec.get("source_url", ""))], SourceTag.SOURCED, pname))

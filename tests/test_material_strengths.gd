@@ -40,6 +40,8 @@ static func run() -> Array:
 	out.append(_tpu_pulling_row_reads_the_sheet())
 	out.append(_pa12_pulling_row_is_plain_about_no_page())
 	out.append(_unknown_only_filter_fails())
+	out.append(_shear_conditions_not_swapped())
+	out.append(_hot_wet_shear_row_on_the_card())
 	return out
 
 
@@ -309,8 +311,9 @@ const PINNED := [
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 588.3, 685.5, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 554.0, 611.4, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
-	["carbon_3k_twill_0_90", "shear_strength", "0/90", 22.4, 22.4, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
-	["carbon_3k_twill_0_90", "shear_strength", "0/90", 39.0, 42.2, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	# RTD 0.2 % offset: minimum 5.65 ksi x 6.894757 = 38.955 MPa, mean 6.12 ksi = 42.196 MPa (the figure the app uses). ETW2 (hot, wet): minimum 2.98 ksi = 20.546, mean 3.25 ksi = 22.408.
+	["carbon_3k_twill_0_90", "shear_strength", "0/90", 38.955, 42.196, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "shear_strength_hot_wet", "0/90", 20.546, 22.408, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 39.1, 39.1, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 68.7, 70.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 883.0, 883.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
@@ -687,8 +690,10 @@ static func _reread_new_values() -> TestResult:
 	checks["warp compression 85.32 to 99.43 ksi"] = w.size() == 1 and is_equal_approx(float(w[0]["value_high"]), snappedf(99.43 * K, 0.1))
 	# 2.3.5 in-plane shear, [+45/-45]2s, RTD measured, 0.2% offset: "Mean 6.12", "Minimum 5.65".
 	var sh := table.strength("carbon_3k_twill_0_90", "shear_strength", "0/90")
-	# The app's failure figure is the 0.2 % offset, lowest on file: 3.25 ksi = 22.4 MPa (hot, wet); RTD 5.65 ksi stays on file beside it.
-	checks["in-plane shear 0.2% offset: lowest 22.4 MPa, RTD 5.65 ksi kept"] = is_equal_approx(float(sh["value"]), 22.4) and int(sh["count"]) == 2
+	# The app's failure figure is the 0.2 % offset at room temperature, dry, the MINIMUM: 5.65 ksi x 6.894757 = 38.955 MPa (was 22.4 MPa, the
+	# hot-wet mean, 3.25 ksi). The hot-wet minimum 2.98 ksi x 6.894757 = 20.546 MPa is its own property and never the limit.
+	checks["in-plane shear 0.2% offset used by the app: RTD minimum 38.955 MPa, one record"] = is_equal_approx(float(sh["value"]), 38.955) and int(sh["count"]) == 1 and is_equal_approx(float(sh["value_high"]), 42.196)
+	checks["hot-wet shear is its own row: 20.546 MPa minimum"] = is_equal_approx(table.strength_value("carbon_3k_twill_0_90", "shear_strength_hot_wet", "0/90"), 20.546)
 	checks["5 % strain shear is its own property, never the failure limit"] = is_equal_approx(table.strength_value("carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90"), 39.1)
 	# Makrolon 2407 ISO datasheet: "Temperature of deflection under load 1.80 MPa  ISO 75-1,-2  124".
 	checks["polycarbonate HDT 1.8 MPa 124"] = is_equal_approx(table.strength_value("polycarbonate", "hdt_1p8_c"), 124.0)
@@ -820,3 +825,57 @@ static func _pa12_pulling_row_is_plain_about_no_page() -> TestResult:
 		and text.contains("Xometry") and text.contains("not a page that can be opened")
 	card.free()
 	return TestResult.new("PA12 48 MPa is an estimate and the card says the record names a datasheet range in words but no page", ok, text.substr(0, 400))
+
+
+## The twill's in-plane shear, every test condition kept as its own entry. Typed from NIAR report NCP-RP-2008-003 Rev D section 2.3.5
+## (ASTM D3518-94, [+45/-45]2s, measured), ksi: [condition, F, mean, minimum, specimens] at the 0.2 % offset, then at 5 % strain.
+const SHEAR_0P2 := [["CTD", -65, 8.27, 7.58, 18], ["RTD", 75, 6.12, 5.65, 26], ["ETW", 200, 3.88, 3.63, 20], ["ETW2", 250, 3.25, 2.98, 21]]
+const SHEAR_5PCT := [["CTD", -65, 14.08, 13.01, 13], ["RTD", 75, 10.77, 9.99, 26], ["ETW", 200, 6.80, 6.13, 17], ["ETW2", 250, 5.67, 5.14, 19]]
+
+
+## Fails if RTD and ETW2 are swapped (or any condition mislabelled): each entry is looked up by its condition and must carry that
+## condition's own temperature, specimen count, mean and minimum; and the figure the app uses must be the RTD one, not the ETW2 one.
+static func _shear_conditions_not_swapped() -> TestResult:
+	var t := FrameMaterials.load_default()
+	var K := 6.894757
+	var problems: Array[String] = []
+	for grp in [["in_plane_shear_0p2_offset", SHEAR_0P2], ["in_plane_shear_5pct_strain", SHEAR_5PCT]]:
+		var entries := t.test_conditions("carbon_3k_twill_0_90", str(grp[0]))
+		if entries.size() != 4:
+			problems.append("%s has %d entries, not 4" % [grp[0], entries.size()])
+		for want in grp[1]:
+			var hit := entries.filter(func(x): return str(x["condition"]) == str(want[0]))
+			if hit.size() != 1:
+				problems.append("%s %s: %d entries" % [grp[0], want[0], hit.size()])
+				continue
+			var e: Dictionary = hit[0]
+			if int(e["temperature_f"]) != int(want[1]) or int(e["specimens"]) != int(want[4]) \
+					or not is_equal_approx(float(e["mean_ksi"]), float(want[2])) or not is_equal_approx(float(e["minimum_ksi"]), float(want[3])) \
+					or absf(float(e["mean_mpa"]) - float(want[2]) * K) > 0.001 or absf(float(e["minimum_mpa"]) - float(want[3]) * K) > 0.001:
+				problems.append("%s %s does not carry its own figures: %s" % [grp[0], want[0], str(e)])
+			for key in ["moisture", "section", "page", "source", "source_url"]:
+				if str(e.get(key, "")).strip_edges().is_empty():
+					problems.append("%s %s has no %s" % [grp[0], want[0], key])
+			if not str(e.get("source", "")).contains("opened 2026-12-22 from the user's downloaded copy"):
+				problems.append("%s %s: source does not say when and from what it was opened" % [grp[0], want[0]])
+	# The swap itself: RTD is 75 F dry and the app's limit; ETW2 is 250 F wet and lower.
+	var all02 := t.test_conditions("carbon_3k_twill_0_90", "in_plane_shear_0p2_offset")
+	var rtd := all02.filter(func(x): return str(x["condition"]) == "RTD")
+	var hot := all02.filter(func(x): return str(x["condition"]) == "ETW2")
+	var used := t.shear_strength_mpa("carbon_3k_twill_0_90", "0/90")
+	if rtd.size() == 1 and hot.size() == 1:
+		if not (float(rtd[0]["minimum_mpa"]) > float(hot[0]["minimum_mpa"])) or str(rtd[0]["moisture"]) != "dry" or str(hot[0]["moisture"]).contains("dry"):
+			problems.append("RTD must be dry and stronger than ETW2")
+		if absf(used - float(rtd[0]["minimum_mpa"])) > 0.001 or absf(used - float(hot[0]["minimum_mpa"])) < 1.0:
+			problems.append("the app's limit %s is not the RTD minimum %s" % [used, rtd[0]["minimum_mpa"]])
+	return TestResult.new("shear conditions: CTD/RTD/ETW/ETW2 each carry their own figures for both properties, RTD and ETW2 cannot be swapped, and the app's limit is the RTD minimum 38.955 MPa", problems.is_empty(), "\n".join(problems))
+
+
+## The hot-wet shear figure is its own row on the twill's card (20.5 MPa minimum to 22.4 mean), beside the room-temperature one.
+static func _hot_wet_shear_row_on_the_card() -> TestResult:
+	var t := FrameMaterials.load_default()
+	var card := MaterialCard.new("carbon_3k_twill_0_90", t)
+	var shown := MaterialCard.value_text(t.strength("carbon_3k_twill_0_90", "shear_strength_hot_wet", "0/90"))
+	var text := card.shown_text()
+	card.free()
+	return TestResult.new("the card shows the hot-wet shear as its own row: 20.5 to 22.4 MPa (minimum 2.98 ksi, mean 3.25 ksi)", text.contains("hot and wet") and text.contains("20.5") and shown == "20.5 to 22.4", shown)

@@ -139,7 +139,7 @@ static func of_arm(arm: Dictionary, force_n: float, direction: String, height_mm
 		out["limit_mpa"] = lim
 		out["limit_borrowed"] = borrowed
 		if borrowed:
-			out["limit_label"] = "estimate, from another material (%s): in-plane shear at the 0.2 %% offset, the lowest on file" % str(mats.strength(mat_id, "shear_strength", "0/90").get("product", mat_id))
+			out["limit_label"] = "estimate, from another material (%s): in-plane shear at the 0.2 %% offset, room temperature, dry, the lowest of 26 specimens (aerospace prepreg)" % str(mats.strength(mat_id, "shear_strength", "0/90").get("product", mat_id))
 		out["times"] = lim / float(out["tau_mpa"]) if float(out["tau_mpa"]) > 0.0 else INF
 		out["verdict"] = PushCases.verdict(float(out["times"]), true, false)
 	else:

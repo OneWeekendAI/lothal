@@ -281,7 +281,9 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 		var wrow := _row(jrows, "weakest_place")
 		var arm_t := float(StrengthMap.of_answer(jans)["points"][0]["times"])
 		if add:
-			out.append(TestResult.new("with arm bolts the weakest place row names the joint, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.JOINT and str(wrow["value"]) == str(fb["name"]) and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and float(wrow["margin"]) < arm_t, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
+			# The stock arm bolts' tear-out is held against the RTD minimum 0.2 % offset shear 38.955 MPa (5.65 ksi x 6.894757): it was 17.6 times on the 22.4 MPa figure, and 17.6 x 38.955 / 22.4 = 30.65 times,
+			# above the arm's 25.6, so with the bolts added the arm is still the weaker (it was the joint, 17.6, when the limit was the 22.4 MPa hot-wet mean).
+			out.append(TestResult.new("with arm bolts (held 30.65 times over, above the arm's 25.6) the weakest place row still names the arm, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(fb["joint_times"]) - 30.65) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(wrow["margin"]) - arm_t) < 1e-9, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
 		else:
 			out.append(TestResult.new("without arm bolts the weakest place row names the arm, the same times-over", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(wrow["margin"]) - arm_t) < 1e-9 and not str(wrow["value"]).contains("bolt"), "%s | %s" % [wrow["value"], wrow["margin"]]))
 	var pool_ids: Array = []
