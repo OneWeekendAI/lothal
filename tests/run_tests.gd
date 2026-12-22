@@ -48,6 +48,12 @@ func _relaunch_isolated() -> bool:
 	var home := "/tmp/%s%d" % [HOME_PREFIX, OS.get_process_id()]
 	DirAccess.make_dir_recursive_absolute(home + "/xdg")
 	var args: Array[String] = []
+	# get_cmdline_args() drops the engine's own flags: without these the child opened a window (and, being windowed,
+	# never quit) and ran from whatever directory the shell was in.
+	if DisplayServer.get_name() == "headless":
+		args.append("--headless")
+	args.append("--path")
+	args.append(ProjectSettings.globalize_path("res://"))
 	for a in OS.get_cmdline_args():
 		args.append(a)
 	args.append("--")
