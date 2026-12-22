@@ -46,6 +46,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.set_anchors_preset(Control.PRESET_FULL_RECT)
 	workbench.numbers.printing = ds.session.printing()
 	add_child(workbench)
+	workbench.minimum_size_changed.connect(update_minimum_size)
 	workbench.numbers.arms_document = _arms_document
 	workbench.numbers.flown_frame = _flown_frame
 	_timer = Timer.new()
@@ -183,6 +184,11 @@ func _step_name() -> String:
 
 
 ## The room's one Undo / Redo (the Design Space's Cmd+Z reaches them while this tab is in front).
+## As tall and wide as the room it holds needs: the part sheet scrolls a window too small for it (`FrameWorkbench._get_minimum_size`).
+func _get_minimum_size() -> Vector2:
+	return workbench.get_combined_minimum_size() if workbench != null else Vector2.ZERO
+
+
 func undo_edit() -> bool:
 	return workbench.undo_edit()
 

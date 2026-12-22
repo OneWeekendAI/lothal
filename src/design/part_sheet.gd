@@ -12,6 +12,10 @@ signal closed
 
 const MARGIN_X := 36
 const MARGIN_Y := 24
+## Below these sizes (points) the window keeps only MARGIN_NARROW round it (`_fit_margins`).
+const NARROW_W := 1100.0
+const NARROW_H := 640.0
+const MARGIN_NARROW := 8
 
 var category := ""
 var ds: DesignSpace
@@ -21,6 +25,8 @@ var header: PageHeader
 var title_label: Label
 var status_label: Label
 var body: Control
+var body_scroll: ScrollContainer
+var tab_row: HBoxContainer
 var tab_buttons := {}
 var current_tab := ""
 var _built := {}
@@ -64,12 +70,29 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	title_label.name = "Title"
 	status_label = header.status_label
 	status_label.name = "Status"
-	body = Control.new()
+	# The tab strip's own row, used when the bar is too narrow to hold Back, the title, the tabs and the status on one line (`_reflow`).
+	tab_row = HBoxContainer.new()
+	tab_row.name = "TabRow"
+	tab_row.visible = false
+	root.add_child(tab_row)
+	# FIT AT ANY ZOOM. At 1.5x UI zoom a 1280x800 window is 853x533 points, and the sheet used to be as wide as its widest row (the bar
+	# with ten tabs, 1013) and its body a bare Control that ignored its tab's size, so the tabs, the canvas and the Arms columns ran off
+	# the window. The body is now a scroll (up and down) around a stack that takes the shown tab's minimum size: a tab taller than the
+	# window scrolls; one that fills (the Shape canvas) fills. Nothing is meant to need sideways scrolling (the tabs reflow to the width);
+	# the sideways bar is only the last resort, and it keeps a too-wide tab from pushing the whole sheet off the window.
+	body_scroll = ScrollContainer.new()
+	body_scroll.name = "BodyScroll"
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	body_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	root.add_child(body_scroll)
+	body = MarginContainer.new()
 	body.name = "Body"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.clip_contents = true
-	root.add_child(body)
+	body_scroll.add_child(body)
 	for t in PartSheetTabs.for_category(category):
 		var b := DsUi.button(String(t["label"]), true)
 		b.name = "Tab_" + String(t["id"])
@@ -77,6 +100,56 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 		b.pressed.connect(func(): show_tab(id))
 		tab_bar.add_child(b)
 		tab_buttons[id] = b
+	resized.connect(_fit_margins)
+	# The bar's widths are only right once the theme's fonts apply (in the tree), and a new title or status changes them: look again.
+	header.minimum_size_changed.connect(func() -> void: _reflow.call_deferred())
+	tab_bar.minimum_size_changed.connect(func() -> void: _reflow.call_deferred())
+
+
+## A small window (1.5x zoom leaves 853 points of a 1280 one) gives the sheet its margins back: the Shape room's shelf, canvas and
+## controls need about 780 across, and 36 a side left 753.
+func _fit_margins() -> void:
+	var mx := float(MARGIN_X) if size.x >= NARROW_W else float(MARGIN_NARROW)
+	var my := float(MARGIN_Y) if size.y >= NARROW_H else float(MARGIN_NARROW)
+	window.offset_left = mx
+	window.offset_right = -mx
+	window.offset_top = my
+	window.offset_bottom = -my
+	_reflow()
+
+
+## The tabs sit on the bar while Back, the title, the tabs and the status (at its least width) fit across the window; past that they
+## move to a row of their own under the bar, so the bar is never wider than the window.
+func _reflow() -> void:
+	# The room the window is GIVEN (the sheet less its margins), not the window's own width: that is never less than the bar's minimum,
+	# so it would always say the tabs fit.
+	var room := size.x - window.offset_left + window.offset_right
+	var style := window.get_theme_stylebox("panel")
+	if style != null:
+		room -= style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT)
+	var on_bar := tab_bar.get_parent() == header
+	var tabs_w := tab_bar.get_combined_minimum_size().x
+	var bar_w := header.get_combined_minimum_size().x
+	var bar_without := bar_w - (tabs_w + header.get_theme_constant("separation") if on_bar else 0.0)
+	var fits := bar_without + header.get_theme_constant("separation") + tabs_w <= room
+	if fits and not on_bar:
+		tab_row.remove_child(tab_bar)
+		header.add_child(tab_bar)
+		header.move_child(tab_bar, header.title_label.get_index() + 1)
+	elif not fits and on_bar:
+		header.remove_child(tab_bar)
+		tab_row.add_child(tab_bar)
+	tab_row.visible = tab_bar.get_parent() == tab_row
+
+
+## True while the tabs have a row of their own (the bar is too narrow for them).
+func tabs_on_own_row() -> bool:
+	return tab_bar.get_parent() == tab_row
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_READY or what == NOTIFICATION_THEME_CHANGED:
+		_fit_margins.call_deferred()
 
 
 func _title() -> String:

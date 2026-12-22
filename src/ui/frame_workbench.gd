@@ -149,6 +149,10 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	column.offset_bottom = -LothalTheme.SPACE_2
 	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(column)
+	_column = column
+	# The room is as tall as its column needs (the wrapped toolbar, the canvas's 320, the Details drawer), so a part sheet too short
+	# for it scrolls instead of cutting the drawer off below the window (re-test 4, 1.5x zoom).
+	column.minimum_size_changed.connect(update_minimum_size)
 
 	column.add_child(_build_toolbar())
 
@@ -1228,6 +1232,15 @@ func _say_nothing(which: String) -> void:
 		outside_nothing.call(which)
 	else:
 		say("Nothing to %s" % which)
+
+
+var _column: VBoxContainer
+
+
+func _get_minimum_size() -> Vector2:
+	if _column == null:
+		return Vector2.ZERO
+	return _column.get_combined_minimum_size() + Vector2(2.0 * LothalTheme.SPACE_2, 2.0 * LothalTheme.SPACE_2)
 
 
 ## The room's status line, from outside (the Design Space names the step an Undo took there).

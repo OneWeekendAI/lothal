@@ -1,5 +1,5 @@
 class_name FrameFiguresTab
-extends HBoxContainer
+extends BoxContainer  # not HBoxContainer: that one cannot be turned vertical, and Hardware stacks its panels when narrow
 ## One of the frame sheet's reading tabs: Numbers (mass from geometry, centre of gravity, inertia),
 ## Arms (beam, first mode, strength), Hardware (screws, standoffs, straps and the battery pad) and
 ## Layout (motor positions and control effectiveness). The panels are the old Setup pages' own
@@ -53,6 +53,8 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		# nothing to say there was more: give THIS scroll a thin visible bar.
 		panel.show_scroll_bar()
 	ds.session.changed.connect(refresh)
+	# The sheet's width changes with the window and the UI zoom: side by side or stacked is decided again each time.
+	resized.connect(func() -> void: _fit_widths.call_deferred())
 	refresh()
 
 
@@ -161,15 +163,36 @@ func refresh() -> void:
 		get_tree().create_timer(0.1).timeout.connect(_fit_widths)
 
 
+## The width this tab has to fill: the part sheet's body scroll when it sits in one, else its own.
+func available_width() -> float:
+	var p := get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			return (p as Control).size.x
+		p = p.get_parent()
+	return size.x
+
+
 ## Each panel as wide as its rows want (the panel scrolls sideways only past the cap).
 func _fit_widths() -> void:
 	if not is_inside_tree():
 		return
+	# Side by side while each panel gets at least MIN_W of the room the sheet has; stacked (one under the other, each the full width)
+	# below that, which is how Hardware's two panels fit a window zoomed to 1.5x. The room is the sheet's scroll, not this tab's own
+	# width, which is never less than the panels' minimum widths and so could never say "too narrow".
+	var room := available_width()
+	var n := maxf(1.0, float(panels.size()))
+	# What the panels need at the least: a panel's rows do not scroll sideways, so its least width is its widest row's, not MIN_W.
+	var need := 12.0 * n
+	for k in panels:
+		(panels[k] as Control).custom_minimum_size.x = MIN_W
+		need += maxf(MIN_W, (panels[k] as Control).get_combined_minimum_size().x)
+	vertical = panels.size() > 1 and ((room - 12.0 * n) / n < MIN_W or need > room)
+	var share := room - 12.0 if vertical else (room - 12.0 * n) / n
 	for k in panels:
 		var panel: SpecPanel = panels[k]
 		# A value too long for its panel wraps onto a second line (sideways scrolling is off: the theme draws no bar).
 		panel._scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		var share := (size.x - 12.0 * panels.size()) / maxf(1.0, float(panels.size()))
 		panel.custom_minimum_size.x = clampf(panel.content_width(), MIN_W, maxf(MIN_W, minf(MAX_W, share)))
 		if panel is AirframePanel:
 			# A wide sheet flows the page into two columns (facts left; notes right) instead of leaving its right half empty.
