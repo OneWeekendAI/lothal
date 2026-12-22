@@ -264,6 +264,24 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 	var map := StrengthMap.of_answer(answer)
 	var weakest := _row(rows, "weakest_place")
 	out.append(TestResult.new("the weakest place row is the strength map's first place", absf(float(weakest["margin"]) - float(map["points"][0]["times"])) < 1e-9, str(weakest["margin"])))
+	# the weakest place names the joint when it is weaker than the arm (item 5 + 6): stock 5in, without and with arm bolts
+	for add in [false, true]:
+		PushCases.forget()
+		var js := DesignSession.default_for_class("five_inch")
+		if add:
+			js.add_arm_bolts()
+		var jrows := FrameTestReport.collect(js, catalog, 2.0)
+		var jinp := FrameTestReport.inputs_of(js, catalog)
+		var jset := ArmStrength.arm_set(jinp["arms_doc"], jinp["materials"])
+		var jctx := PushCases.context_of_build(jinp["build"])
+		var jans := PushCases.evaluate(str(PushCases.remembered()["case"]), jctx, FrameTestReport.push_arms(jinp, jset), PushCases.remembered())
+		var fb := FirstBreak.for_answer(jinp["shape_doc"], jinp["materials"], JointStrength.with_motor(jctx, jinp["build"]), jans)
+		var wrow := _row(jrows, "weakest_place")
+		var arm_t := float(StrengthMap.of_answer(jans)["points"][0]["times"])
+		if add:
+			out.append(TestResult.new("with arm bolts the weakest place row names the joint, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.JOINT and str(wrow["value"]) == str(fb["name"]) and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and float(wrow["margin"]) < arm_t, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
+		else:
+			out.append(TestResult.new("without arm bolts the weakest place row names the arm, the same times-over", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(wrow["margin"]) - arm_t) < 1e-9 and not str(wrow["value"]).contains("bolt"), "%s | %s" % [wrow["value"], wrow["margin"]]))
 	var pool_ids: Array = []
 	for w in arms.warnings_shown():
 		pool_ids.append(str(w.id))

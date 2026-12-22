@@ -629,7 +629,7 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	return _rated(_row(rid, group, title, result, value, limit, why, fix, tag, times), upper, bool(res.get("large_move", false)))
 
 
-static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, _ctx: Dictionary) -> Dictionary:
+static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, ctx: Dictionary) -> Dictionary:
 	var title := "Weakest place along an arm"
 	var rid := "weakest_place"
 	if answer.is_empty():
@@ -648,6 +648,14 @@ static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, _ct
 	var upper := bool(map.get("upper_limit", false))
 	var res: Dictionary = answer["arms"][int(p["arm"])]["result"]
 	var tag := _case_tag(rec, res, inp)
+	# The one record the Arms tab, map line and 3D panel read: a bolted joint that is strictly weaker than the arm's weakest place is named instead.
+	var fb := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(ctx, inp["build"]), answer)
+	if str(fb.get("which", "")) == FirstBreak.JOINT:
+		var jlabel := str(PushCases.LABELS.get(str(rec["id"]), ""))
+		var jupper := str(rec["id"]) in JointStrength.IMPACT_CASES
+		return _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(float(fb["times"]), target, jupper), str(fb["name"]), "under: %s" % jlabel.to_lower(),
+			"The place that works hardest under the push you chose on the Arms tab (%s): a bolted joint, weaker than any place along the arms." % jlabel.to_lower(),
+			FIX_ARMS, str(fb["tag"]), float(fb["times"])), jupper, false)
 	var value := "%s, %s mm from where the arm is held" % [str(p["kind"]), _n(float(p["s_mm"]))]
 	var label := str(PushCases.LABELS.get(str(rec["id"]), ""))
 	return _rated(_row(rid, GROUP_STRENGTH, title, result_of_margin(times, target, upper), value, "under: %s" % label.to_lower(),
