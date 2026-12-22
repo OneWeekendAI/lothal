@@ -532,22 +532,22 @@ static func _catalogue_arm_rows(catalog: PartsCatalog) -> Array:
 	var page := _arms_page(four, FittedFrame.arm_document(four))
 	var drawn_row := page.fact("arm_length")
 	var cat_row := page.fact("catalogue_arm")
-	out.append(TestResult.new("arms tab: the 4 inch's Arm length is the drawing's 87.5 mm and the catalogue's 96 is its own row",
+	out.append(TestResult.new("arms tab: the 4 inch's Arm length is the drawing's 87.5 mm and the maker's 96 is kept as its own row",
 		page.catalogue_arm_shown() and str(drawn_row["value"]) in ["87", "88"] and str(cat_row["value"]) == "96"
 			and str(cat_row["label"]) == "Catalogue arm length", "%s / %s" % [drawn_row["value"], cat_row["value"]]))
 	out.append(TestResult.new("arms tab: the catalogue row carries a source tag (class-typical record = estimate) and says the flight uses it",
-		str(cat_row["tag"]) == SourceTag.ESTIMATE and str(cat_row["note"]).contains("The flight uses the catalogue figure"),
+		str(cat_row["tag"]) == SourceTag.ESTIMATE and str(cat_row["note"]) == "The maker lists 96 mm; the drawing measures 87.5 mm; Lothal flies the drawing.",
 		"%s / %s" % [cat_row["tag"], cat_row["note"]]))
 	out.append(TestResult.new("arms tab: the row is in the page's Arm geometry table, right under Arm length",
 		(ArmsDetails.GROUPS[0]["keys"] as Array).find("catalogue_arm") == (ArmsDetails.GROUPS[0]["keys"] as Array).find("arm_length") + 1, ""))
-	# The claim in the sentence: an unedited frame flies the catalogue arm.
+	# The claim in the sentence: an unedited frame flies the DRAWING's arm (hand-worked: 87.5 mm), not the maker's 96.
 	var built := Build.from_ids(catalog, "frame_4in_freestyle", ReferenceBuild.MOTOR_ID, ReferenceBuild.PROPELLER_ID,
 		ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID, ReferenceBuild.FC_ID)
-	out.append(TestResult.new("arms tab: the aircraft really flies the catalogue arm length (96 mm), as the row says",
-		absf(built.arm_m * 1000.0 - 96.0) < 1.0e-9, "%.4f mm" % (built.arm_m * 1000.0)))
+	out.append(TestResult.new("arms tab: the aircraft really flies the drawing's arm length (87.5 mm), as the row says",
+		absf(built.arm_m * 1000.0 - 87.5) < 0.01, "%.4f mm" % (built.arm_m * 1000.0)))
 	var edited := _arms_page(four, FittedFrame.arm_document(four), true)
-	out.append(TestResult.new("arms tab: a frame the builder edited says the flight uses the catalogue figure moved by the edit",
-		str(edited.fact("catalogue_arm")["note"]).contains("moved by what you changed"), str(edited.fact("catalogue_arm")["note"])))
+	out.append(TestResult.new("arms tab: a frame the builder edited says what they changed moves the flown arm from there",
+		str(edited.fact("catalogue_arm")["note"]).contains("What you changed in the drawing moves it"), str(edited.fact("catalogue_arm")["note"])))
 	edited.free()
 	var flown := four.duplicate(true)
 	flown["drawn_edit"] = {"part_id": "frame_4in_freestyle"}
@@ -568,7 +568,7 @@ static func _catalogue_arm_rows(catalog: PartsCatalog) -> Array:
 	var uneven := _arms_page(five, doc)
 	var row := uneven.fact("arm_length")
 	out.append(TestResult.new("arms tab: arms of different length show their range and say they are not averaged",
-		str(row["value"]).contains(" to ") and str(row["note"]).contains("not all the same length") and uneven.catalogue_arm_shown(),
+		str(row["value"]).contains(" to ") and str(row["note"]).contains("not all the same length") and not uneven.catalogue_arm_shown(),
 		"%s / %s" % [row["value"], row["note"]]))
 	uneven.free()
 	page.free()

@@ -345,25 +345,20 @@ static func _differs_shown(a: float, b: float) -> bool:
 	return absf(a - b) >= 0.5
 
 
-## The catalogue's published arm length, mm: what the aircraft flies on when the frame is unedited. 0 when this page is not
-## showing a catalogue frame (a frame the builder edited in the Lab arrives already carrying its flown length, not the catalogue's).
+## The maker's published arm length, mm, when it differs from the drawing the aircraft flies (`specs.arm_published_mm`, written by
+## PartsCatalog from the drawing). 0 when this page is not showing a catalogue frame, or the two agree (a frame the builder edited
+## in the Lab arrives already carrying its flown length, not the catalogue's).
 func _catalogue_arm_mm() -> float:
 	if _frame_record.is_empty() or _frame_record.has("drawn_edit"):
 		return 0.0
 	if _document == null or str(_frame_record.get("part_id", "")) != _document.id:
 		return 0.0
-	return float((_frame_record.get("specs", {}) as Dictionary).get("arm_mm", 0.0))
+	return float((_frame_record.get("specs", {}) as Dictionary).get("arm_published_mm", 0.0))
 
 
-## True when the catalogue's arm length differs from some drawn arm by more than rounding: then it is shown as its own row.
+## True when the maker's published arm length is kept as a note: it differs from the drawing, which is what flies.
 func catalogue_arm_shown() -> bool:
-	var catalogue := _catalogue_arm_mm()
-	if catalogue <= 0.0:
-		return false
-	for d in _motor_distances_mm():
-		if _differs_shown(float(d), catalogue):
-			return true
-	return false
+	return _catalogue_arm_mm() > 0.0
 
 
 ## True when the drawn arms are not all the same length (to the shown millimetre), so no single figure stands for them.
@@ -569,9 +564,9 @@ func _fact_parts(key: String) -> Dictionary:
 			if not catalogue_arm_shown():
 				return _unknown("The catalogue's arm length matches the drawing.")
 			var catalogue := _catalogue_arm_mm()
-			var sentence := "The catalogue figure is not the drawing's. The flight uses the catalogue figure, so inertia and control authority follow it."
+			var sentence := FittedFrame.published_arm_note(_frame_record)
 			if user_drawn:
-				sentence = "The catalogue figure is not the drawing's. The flight uses it moved by what you changed in the drawing."
+				sentence += " What you changed in the drawing moves it from there."
 			return _f("%.0f" % catalogue, "mm", SourceTag.field("Catalogue arm length", SourceTag.SOURCED, _frame_record), sentence)
 		"held_length":
 			# The part of the arm inside the centre plate's grip, so that held + free is the arm length the page headlines.

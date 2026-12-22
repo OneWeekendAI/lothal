@@ -125,7 +125,7 @@ static func _test_the_build_crosses_into_sim(catalog: PartsCatalog) -> Array:
 	var baked_in := 0.0778 * sqrt(2.0)
 	results.append(TestResult.new(
 		"the handed-over build renders a 7\" airframe with its four propellers",
-		absf(reach - 0.150) < 0.001 and prop_count == 4
+		absf(reach - 0.145) < 0.001 and prop_count == 4
 			and absf(prop_radius - 0.0889) < 0.001 and absf(reach - baked_in) > 0.01,
 		"arm %.3f m (baked was %.3f m), %d props of radius %.4f m" % [
 			reach, baked_in, prop_count, prop_radius]

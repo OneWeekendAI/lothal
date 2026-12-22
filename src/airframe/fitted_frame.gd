@@ -56,14 +56,51 @@ static func drawn(document: AirframeDocument) -> Dictionary:
 	if document == null:
 		return {"mass_g": 0.0, "arm_mm": 0.0, "motors": 0, "plates": 0}
 	var props := AirframeProperties.compute(document, AirframePanel.materials())
-	# The arm is read off the first four motors (the ones the sim flies): a motor added beyond them is drawn, not flown,
-	# so it must not move the arm the other four fly at.
+	return {"mass_g": props.total_mass_g(), "arm_mm": arm_of(document),
+		"motors": document.motors.size(), "plates": document.plates.size()}
+
+
+## The mean centre-to-motor distance of a drawing, mm. The arm is read off the first four motors (the ones the sim flies): a motor
+## added beyond them is drawn, not flown, so it must not move the arm the other four fly at.
+static func arm_of(document: AirframeDocument) -> float:
+	if document == null:
+		return 0.0
 	var arm := 0.0
 	var counted := mini(document.motors.size(), QUAD_MOTORS)
 	for i in counted:
 		arm += AirframeDocument.point_of((document.motors[i] as Dictionary).get("position_mm", [0.0, 0.0])).length()
-	return {"mass_g": props.total_mass_g(), "arm_mm": arm / counted if counted > 0 else 0.0,
-		"motors": document.motors.size(), "plates": document.plates.size()}
+	return arm / counted if counted > 0 else 0.0
+
+
+## THE ONE SOURCE OF A SHIPPED FRAME'S FLOWN ARM LENGTH: the arm measured off the frame's own drawing, to the thousandth of a
+## millimetre (the drawing is stored as float32, which leaves ~1e-5 mm of noise on a round figure), or 0.0 when the frame ships
+## no drawing. `PartsCatalog` writes it into `specs.arm_mm` when it loads a frame, so mass, inertia, strength and prop clearance
+## all read the drawing's length and the catalogue's can no longer drift from it. The maker's published figure is kept as
+## `specs.arm_published_mm` (see `published_arm_note`).
+static func drawing_arm_mm(frame_id: String) -> float:
+	var path := DesignSession.frame_document_path(frame_id)
+	if path == "":
+		return 0.0
+	if not _arm_cache.has(path):
+		var shipped := AirframeDocument.load_from(path)
+		_arm_cache[path] = snappedf(arm_of(shipped), 0.001) if not shipped.plates.is_empty() else 0.0
+	return float(_arm_cache[path])
+
+
+static var _arm_cache: Dictionary = {}
+
+
+## The note the catalogue's published figure is kept as when the drawing measures something else, or "" when they agree.
+static func published_arm_note(frame: Dictionary) -> String:
+	var specs: Dictionary = frame.get("specs", {})
+	if not specs.has("arm_published_mm"):
+		return ""
+	return "The maker lists %s mm; the drawing measures %s mm; Lothal flies the drawing." % [
+		_plain_mm(float(specs["arm_published_mm"])), _plain_mm(float(specs["arm_mm"]))]
+
+
+static func _plain_mm(mm: float) -> String:
+	return ("%.1f" % mm).trim_suffix(".0")
 
 
 ## The document the ARM figures of a catalogue frame are read from, everywhere: the Arms tab, the Shape drawer, the sim's frame
