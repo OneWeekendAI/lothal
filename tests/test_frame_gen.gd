@@ -331,10 +331,12 @@ static func _test_crossing_loops_direct() -> Array:
 		var marks := FrameGen.crossing_points(c[1], holes)
 		out.append(TestResult.new("crossing: %s is %s" % [c[0], "seen" if c[3] else "not flagged"], found == c[3] and (marks.size() > 0) == c[3], "loops %s, %d marks" % [found, marks.size()]))
 		if c[3]:
-			out.append(TestResult.new("crossing: %s is marked as '%s'" % [c[0], c[4]], str(marks[0]["kind"]) == c[4], str(marks)))
+			out.append(TestResult.new("crossing: %s is marked as '%s'" % [c[0], c[4]], (str(marks[0]["kind"]) if marks.size() > 0 else "none") == c[4], str(marks)))
 	var holes_overlap: Array = [_sq(10, 10, 10, 10), _sq(15, 12, 10, 10)]
-	var at: Vector2 = FrameGen.crossing_points(plate, holes_overlap)[0]["at"]
+	var overlap_marks := FrameGen.crossing_points(plate, holes_overlap)
+	var at: Vector2 = overlap_marks[0]["at"] if overlap_marks.size() > 0 else Vector2(-1e9, -1e9)
 	out.append(TestResult.new("crossing: the overlap mark sits inside the overlap (x 15..20, y 12..20)", at.x >= 15.0 and at.x <= 20.0 and at.y >= 12.0 and at.y <= 20.0, str(at)))
-	var bow_at: Vector2 = FrameGen.crossing_points(bow, [])[0]["at"]
+	var bow_marks := FrameGen.crossing_points(bow, [])
+	var bow_at: Vector2 = bow_marks[0]["at"] if bow_marks.size() > 0 else Vector2(-1e9, -1e9)
 	out.append(TestResult.new("crossing: the bow tie's mark is where its two diagonals meet (50, 30)", bow_at.distance_to(Vector2(50, 30)) < 0.01, str(bow_at)))
 	return out
