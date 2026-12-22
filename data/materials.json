@@ -414,6 +414,20 @@
           "product": "UltiMaker TPU 95A filament, printed"
         },
         {
+          "property": "tensile_strength",
+          "direction": "any",
+          "value": 6.4,
+          "value_high": 37.9,
+          "unit": "MPa",
+          "source_url": "https://um-support-files.ultimaker.com/materials/2.85mm/tds/TPU-95A/TDS-TPU95A-V2.01-250915.pdf",
+          "source": "UltiMaker TPU 95A technical data sheet V2.01 (September 2025), opened 2026-12-19. Filament printed on UltiMaker printers; a different product from whatever TPU a user prints with.",
+          "tier": "handbook",
+          "standard": "ASTM D3039 (50 mm/min)",
+          "conditions": "Tensile stress at break (the sheet prints no yield: tensile stress at yield reads 'No yield'). Printed at 100 % infill: flat (XY) 23.7 +-2.1, on its side (YZ) 37.9 +-1.6, upright (Z, pulled across the layers) 6.4 +-0.5 MPa. The low end of the range is the upright print.",
+          "note": "The weakest print direction is the layer-to-layer one; the app reads the lowest.",
+          "product": "UltiMaker TPU 95A filament, printed"
+        },
+        {
           "property": "hdt_0p45_c",
           "direction": "any",
           "value": 50.3,

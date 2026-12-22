@@ -57,6 +57,15 @@ static func is_moulded(frame: Dictionary) -> bool:
 	return str((frame.get("specs", {}) as Dictionary).get("construction", "")) == "moulded" or words.begins_with("injection-moulded")
 
 
+## What the file does say about an unpaged figure: the source text it was typed from, so the card is plain about it being a
+## recollection of a datasheet range and not a figure anyone can open.
+static func _unpaged_words(m: Dictionary) -> String:
+	var src := str(m.get("source", "")).strip_edges()
+	if src == "":
+		return "No source is named for it either."
+	return "The record only says: \"%s\" That text is not a page that can be opened." % src
+
+
 static func _tube_id(frame: Dictionary, materials: FrameMaterials) -> String:
 	var model = frame.get("arm_model", {})
 	if not (model is Dictionary):
@@ -153,6 +162,7 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 	var urls: Array = []
 	var sources: Array = []
 	var specs: Dictionary = m.get("specs", {})
+	var pull_from_record := false
 	var own_url := str(m.get("source_url", ""))
 	var has_page := own_url.begins_with("https://")
 	if has_page:
@@ -164,8 +174,17 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 		if not has_page:
 			# An old figure with no page recorded is an estimate, whatever its tier word says, and the card says why.
 			pull_tag = SourceTag.ESTIMATE
-			pull_note = NO_PAGE + " " + pull_note
+			pull_note = NO_PAGE + " " + _unpaged_words(m) + " " + pull_note
 		t.add_fact("Pulling strength", "%d" % int(specs["strength_mpa"]), "MPa", pull_tag, pull_note)
+	elif not _records_for(m, "tensile_strength", "any").is_empty():
+		# No single figure for the arm maths, but a datasheet prints tensile stress at break: the row shows it, with its own source.
+		var pull_rec := materials.strength(id, "tensile_strength", "any")
+		var pull_recs: Array = pull_rec["records"]
+		var pull_shown := t.add_fact("Pulling strength", value_text(pull_rec), str(UNIT_WORDS.get(str(pull_rec["unit"]), str(pull_rec["unit"]))),
+			_tag_of(pull_recs), Tpl.user_text(_footnote(pull_rec)), false, OTHER_PRODUCT if _other(pull_recs) else "")
+		_hover(pull_shown, pull_recs)
+		_collect_sources(pull_recs, urls, sources)
+		pull_from_record = true
 	else:
 		t.add_fact("Pulling strength", "—", "", SourceTag.NOT_SOURCED)
 	if specs.has("youngs_modulus_45_gpa"):
@@ -181,6 +200,8 @@ func _build(materials: FrameMaterials, id: String, role: String, extra_note := "
 			if prop in HEAT_PROPERTIES:
 				continue
 			var recs_here := _records_for(m, prop, dir)
+			if pull_from_record and prop == "tensile_strength" and dir == "any":
+				continue
 			if not (prop in MAIN_PROPERTIES) and not (prop == "interlaminar_shear_strength" and id.begins_with("carbon")) and recs_here.is_empty():
 				continue
 			if prop in FrameMaterials.BEARING_PROPERTIES:

@@ -36,6 +36,9 @@ static func run() -> Array:
 	out.append(_every_material_has_every_row())
 	out.append(_reread_new_values())
 	out.append(_not_sourced_notes_are_real())
+	out.append(_card_rows_never_deny_or_invent_a_source())
+	out.append(_tpu_pulling_row_reads_the_sheet())
+	out.append(_pa12_pulling_row_is_plain_about_no_page())
 	out.append(_unknown_only_filter_fails())
 	return out
 
@@ -142,7 +145,7 @@ static func _card_text(table: FrameMaterials) -> TestResult:
 	var twill := MaterialCard.new("carbon_3k_twill_0_90", table)
 	var tw := twill.shown_text()
 	var dashes := tpu_text.count("not sourced")
-	var ok := problems.is_empty() and dashes >= 6 and tw.contains("840") and tw.contains("along the weave") and tw.contains("Bending strength") \
+	var ok := problems.is_empty() and dashes == 5 and tw.contains("840") and tw.contains("along the weave") and tw.contains("Bending strength") \
 		and tw.contains("Compression strength")
 	tpu.free()
 	twill.free()
@@ -349,6 +352,7 @@ const PINNED := [
 	["pa12_sls", "hdt_0p45_c", "any", 171.0, 171.0, "handbook", U_FORMLABS, -1.0, -1.0],
 	["pa12_sls", "vicat_c", "any", 175.0, 175.0, "handbook", U_FORMLABS, -1.0, -1.0],
 	["tpu_95a", "bending_strength", "any", 3.8, 4.3, "handbook", U_ULTIMAKER, -1.0, -1.0],
+	["tpu_95a", "tensile_strength", "any", 6.4, 37.9, "handbook", U_ULTIMAKER, -1.0, -1.0],
 	["tpu_95a", "hdt_0p45_c", "any", 50.3, 50.3, "handbook", U_ULTIMAKER, -1.0, -1.0],
 	["tpu_95a", "vicat_c", "any", 115.7, 115.7, "handbook", U_ULTIMAKER, -1.0, -1.0],
 	["aluminium_6061", "shear_strength", "any", 207.0, 207.0, "handbook", U_AZOM_6061, -1.0, -1.0],
@@ -714,3 +718,105 @@ static func _not_sourced_notes_are_real() -> TestResult:
 			if not is_nan(table.strength_value(id, str(g["property"]), str(g.get("direction", "any")))):
 				bad.append("%s/%s is noted not sourced but has a record" % [id, g["property"]])
 	return TestResult.new("each 'not sourced' note says what was searched and really has no record (%d)" % n, bad.is_empty() and n >= 15, "\n".join(bad))
+
+
+## Which stored property and direction a card row label stands for (longest label stem, then the direction words).
+static func _row_property(label: String) -> Array:
+	var best := ""
+	for p in FrameMaterials.STRENGTH_PROPERTIES:
+		var l := str(p["label"])
+		if label.begins_with(l) and l.length() > best.length():
+			best = str(p["property"])
+	if best == "":
+		return []
+	var dir := "any"
+	for d in MaterialCard.DIRECTION_WORDS:
+		var w := str(MaterialCard.DIRECTION_WORDS[d]).strip_edges()
+		if w != "" and label.contains(w):
+			dir = str(d)
+	return [best, dir]
+
+
+## Walks every material's card, every row. A row that says "not sourced" must have no record in the data; a row with a record
+## must show a number; every shown number carries a tag other than "not sourced", and one with no page URL is an estimate.
+static func _card_rows_never_deny_or_invent_a_source() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var problems: Array[String] = []
+	var rows := 0
+	for id in table.ids():
+		var m := table.get_material(id)
+		var card := MaterialCard.new(id, table)
+		var shown_props := {}
+		for t in card.tables:
+			for f in (t as FactTable).facts():
+				var label := str(f["label"])
+				var tag := str(f["tag"])
+				var dash := str(f["value"]) == "—"
+				if tag == SourceTag.ABSENT:
+					continue
+				rows += 1
+				if dash != (tag == SourceTag.NOT_SOURCED):
+					problems.append("%s / %s: value %s but tag %s" % [id, label, f["value"], tag])
+				var key := _row_property(label)
+				if label == "Pulling strength":
+					var held := (m["specs"] as Dictionary).has("strength_mpa") or not MaterialCard._records_for(m, "tensile_strength", "any").is_empty()
+					if held == dash:
+						problems.append("%s / Pulling strength: data holds a value=%s, row dash=%s" % [id, held, dash])
+					if not dash and (m["specs"] as Dictionary).has("strength_mpa") and not str(m.get("source_url", "")).begins_with("https://") and tag != SourceTag.ESTIMATE:
+						problems.append("%s / Pulling strength has no page but reads %s" % [id, tag])
+					continue
+				if label.begins_with("Stiffness across the weave"):
+					if tag != SourceTag.ESTIMATE:
+						problems.append("%s / %s has no page but reads %s" % [id, label, tag])
+					continue
+				if key.is_empty():
+					continue
+				shown_props["%s|%s" % [key[0], key[1]]] = true
+				var held_here: bool
+				if str(key[0]) in FrameMaterials.BEARING_PROPERTIES:
+					held_here = false
+					for r in m.get("strengths", []):
+						if str(r["property"]) == str(key[0]) and str(r.get("direction", "any")) == str(key[1]):
+							held_here = true
+				else:
+					held_here = not MaterialCard._records_for(m, str(key[0]), str(key[1])).is_empty()
+				if held_here == dash:
+					problems.append("%s / %s: data holds a record=%s, row dash=%s" % [id, label, held_here, dash])
+				if not dash and tag == SourceTag.SOURCED:
+					for r in MaterialCard._records_for(m, str(key[0]), str(key[1])):
+						if str(r["tier"]) != "published" or not str(r["source_url"]).begins_with("https://"):
+							problems.append("%s / %s reads sourced from a non-published or pageless record" % [id, label])
+		# Every stored record shows somewhere (a record the card hides is a figure shown as nothing).
+		for r in m.get("strengths", []):
+			var k := "%s|%s" % [r["property"], r.get("direction", "any")]
+			var pulled: bool = str(r["property"]) == "tensile_strength" and str(r.get("direction", "any")) == "any" and not (m["specs"] as Dictionary).has("strength_mpa")
+			var heat: bool = str(r["property"]) in MaterialCard.HEAT_PROPERTIES
+			if not shown_props.has(k) and not pulled and not heat:
+				problems.append("%s: stored %s is not on the card" % [id, k])
+		card.free()
+	return TestResult.new("walk every material card (%d rows): no figure the data holds is shown as not sourced, no dash without it, no pageless figure called sourced" % rows,
+		problems.is_empty() and rows > 150, "\n".join(problems))
+
+
+static func _tpu_pulling_row_reads_the_sheet() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var card := MaterialCard.new("tpu_95a", table)
+	var pull := _fact(card, "Pulling strength")
+	var text := card.shown_text()
+	# The UltiMaker V2.01 sheet: tensile stress at break (ASTM D3039, 50 mm/min, no yield) flat 23.7, side 37.9, upright 6.4 MPa.
+	var ok := str(pull.get("value", "")) == "6.4 to 37.9" and str(pull.get("tag", "")) == SourceTag.ESTIMATE and text.contains("ASTM D3039") \
+		and text.contains("23.7") and text.contains("upright") and not text.contains("Tensile strength")
+	var lowest := table.strength_value("tpu_95a", "tensile_strength", "any")
+	card.free()
+	return TestResult.new("TPU 95A pulling strength reads the UltiMaker sheet: 6.4 to 37.9 MPa at break (ASTM D3039), one row, an estimate for another product's print", ok and is_equal_approx(lowest, 6.4), str(pull))
+
+
+static func _pa12_pulling_row_is_plain_about_no_page() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var card := MaterialCard.new("pa12_sls", table)
+	var pull := _fact(card, "Pulling strength")
+	var text := card.shown_text()
+	var ok := str(pull.get("value", "")) == "48" and str(pull.get("tag", "")) == SourceTag.ESTIMATE and text.contains("No source page recorded") \
+		and text.contains("Xometry") and text.contains("not a page that can be opened")
+	card.free()
+	return TestResult.new("PA12 48 MPa is an estimate and the card says the record names a datasheet range in words but no page", ok, text.substr(0, 400))
