@@ -167,6 +167,8 @@ static func over_limit_words() -> TestResult:
 static func run() -> Array:
 	var out: Array = []
 	out.append(over_limit_words())
+	out.append_array(row_words_follow_upper_limit())
+	out.append_array(edge_line_names_the_closest_bolt())
 	out.append(swatch_over_marks())
 	out.append_array(unloaded_joints_are_grey())
 	out.append(hole_notes_on_rows())
@@ -543,3 +545,53 @@ static func hole_notes_on_rows() -> TestResult:
 	row.free()
 	blk.free()
 	return _r("the loose-hole sentence is a visible line on the row", shown, words)
+
+
+## The text of a joint row's button, as the block draws it.
+static func _row_button_text(blk: JointsBlock, r: Dictionary) -> String:
+	var node := blk._make_row(r)
+	var texts: Array = []
+	for b in node.find_children("*", "Button", true, false):
+		texts.append((b as Button).text)
+	node.free()
+	return " | ".join(texts)
+
+
+## Planted "the row button ignores the upper-limit wording" was missed: on a push given as an UPPER LIMIT (a flat landing's worst case) a joint
+## under 1 times over "could break"; on an ordinary push it "breaks". One case per wording, read off the drawn row button.
+static func row_words_follow_upper_limit() -> Array:
+	var out: Array = []
+	for upper_v in [true, false]:
+		var upper: bool = upper_v
+		var blk := JointsBlock.new()
+		blk._upper = upper
+		var text := _row_button_text(blk, _fake_row("arm_bolts_0", 0.6))
+		var want: String = PushCases.VERDICT_COULD_BREAK if upper else PushCases.VERDICT_BREAKS
+		var ok: bool = text.contains(want + " (") and (upper or not text.contains(PushCases.VERDICT_COULD_BREAK))
+		out.append(_r("a joint at 0.6 times on %s push: its row says '%s'" % ["an upper-limit" if upper else "an ordinary", want], ok, text))
+		blk.free()
+	return out
+
+
+## Planted "the closest-to-edge distance takes the FARTHEST bolt" (`>` for `<`) was caught by frame undo only; this screen must catch it too.
+## Bolts at 3.7, 2.1 and 5.0 hole widths from an edge, over two rows: the edge line names 2.1, in each order they can come in.
+static func edge_line_names_the_closest_bolt() -> Array:
+	var out: Array = []
+	var orders := [[[3.7, 2.1], [5.0]], [[5.0], [2.1, 3.7]], [[2.1], [5.0, 3.7]]]
+	for order in orders:
+		var blk := JointsBlock.new()
+		var rows: Array = []
+		for list in order:
+			var r := _fake_row("arm_bolts_%d" % rows.size(), 2.0)
+			var checks: Array = []
+			for v in list:
+				checks.append({"id": "tear_out", "label": "Tear-out", "times": 2.0, "e_over_d": v})
+			r["checks"] = checks
+			rows.append(r)
+		blk._rows = rows
+		var node := blk._make_edge()
+		var text := blk.edge_text()
+		out.append(_r("the edge line names the closest bolt, 2.1 hole widths (bolts in the order %s)" % str(order), text.contains("2.1 hole widths from an edge") and not text.contains("5.0 hole widths") and not text.contains("3.7 hole widths"), text))
+		node.free()
+		blk.free()
+	return out

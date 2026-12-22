@@ -284,6 +284,13 @@ func _call_disk_changes_run() -> Variant:
 ## obvious tidy-up, and it looks like one — and the same abort takes `_init()` with it, `quit()`
 ## is never reached, and the full suite hangs for ever. Nothing else in this file states that
 ## dependency, which is why it is stated here. Do not inline this dispatch.
+## Frame undo: the headless cases, then the real-key cases in the tree (TestFrameUndoKeys).
+func _frame_undo_all() -> Array:
+	var all: Array = TestFrameUndo.run()
+	all.append_array(await TestFrameUndoKeys.run(self))
+	return all
+
+
 func _run_suite(suite_name: String) -> Array:
 	match suite_name:
 		# F9 — terrain and wind in the lap fingerprint, and the pre-field best laps proved to survive it
@@ -457,7 +464,7 @@ func _run_suite(suite_name: String) -> Array:
 		"frame edits": return TestFrameEdits.run()
 		"frame plan editor": return TestFramePlanEditor.run()
 		"frame workbench": return TestFrameWorkbench.run()
-		"frame undo": return TestFrameUndo.run()
+		"frame undo": return await _frame_undo_all()
 		"frame added flies": return TestFrameAddedFlies.run()
 		"screen fixes": return TestScreenFixes.run()
 		"plate mesh": return TestPlateMesh.run()

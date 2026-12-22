@@ -199,7 +199,7 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 
 	controls = FrameControls.new()
 	controls.document_changed.connect(_on_document_edited)
-	controls.edit_began.connect(func() -> void: editor.history.record(editor.document))
+	controls.edit_began.connect(func() -> void: editor.history.record(editor.document, "change a dimension"))
 	editor.notice.connect(func(text: String) -> void:
 		_set_status(text.substr(0, 1).to_upper() + text.substr(1) + ".")
 		_status_special = true)
@@ -467,6 +467,7 @@ func undo_edit() -> bool:
 		return true
 	if editor.history.can_undo():
 		editor.undo()
+		say("Undid: %s" % editor.history.last_step_name)
 		return true
 	return false
 
@@ -477,6 +478,7 @@ func redo_edit() -> bool:
 		return true
 	if editor.history.can_redo():
 		editor.redo()
+		say("Redid: %s" % editor.history.last_step_name)
 		return true
 	return false
 
@@ -529,7 +531,7 @@ func _replace_frame(document: AirframeDocument, status: String) -> void:
 	if document == null:
 		return
 	if editor.document != null:
-		editor.history.record(editor.document)
+		editor.history.record(editor.document, "replace the frame")
 	_open(document, status, true)
 
 
@@ -667,7 +669,7 @@ func _export_parts() -> void:
 func set_cutting_bit(diameter_mm: float) -> bool:
 	if editor.document == null or diameter_mm <= 0.0:
 		return false
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "set the cutting bit")
 	_run_op("frame_set_cutting_bit", {"diameter_mm": diameter_mm})
 	_on_document_edited(editor.document)
 	_set_status("Cutting bit set to %.2f mm — the corner and gap checks now assume it." % diameter_mm)
@@ -686,7 +688,7 @@ func round_tight_corners() -> int:
 		_set_status(String(done["error"]))
 		return 0
 	var rounded := int(done["rounded"])
-	editor.history.record(AirframeDocument.from_dictionary(before))
+	editor.history.record(AirframeDocument.from_dictionary(before), "round tight corners")
 	_on_document_edited(editor.document)
 	_set_status("Rounded %d inside corner%s to %.2f mm." % [rounded, "" if rounded == 1 else "s",
 		editor.document.cutting_bit_mm * 0.5])
@@ -702,7 +704,7 @@ func toggle_countersinks() -> int:
 		return 0
 	var plate: Dictionary = editor.document.plates[_selected_plate]
 	var any := not (plate.get(AirframeDocument.PLATE_COUNTERSUNK_HOLES, []) as Array).is_empty()
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "countersink holes")
 	var changed := int(_run_op("frame_toggle_countersinks", {"plate": _selected_plate})["changed"])
 	_on_document_edited(editor.document)
 	_set_status("%s %d screw hole%s on this plate — marked on the DXF's _COUNTERSINK layer." % [
@@ -769,7 +771,7 @@ func import_file(path: String) -> bool:
 	if not added["ok"]:
 		_set_status(String(added["error"]))
 		return false
-	editor.history.record(AirframeDocument.from_dictionary(before))
+	editor.history.record(AirframeDocument.from_dictionary(before), "import a drawing")
 
 	_select(int(added["first_plate"]))
 	# An imported outline is a drawing, whatever the frame was before it: the layout sliders cannot
@@ -822,7 +824,7 @@ func _on_print() -> void:
 # ---------------------------------------------------------------------------
 
 func _on_add_plate() -> void:
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a plate")
 	var index := int(_run_op("frame_add_plate")["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
@@ -830,7 +832,7 @@ func _on_add_plate() -> void:
 
 
 func _on_add_arm() -> void:
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add an arm")
 	# Added on the 45 degree diagonal, which is where the first arm of an X goes, and then mirrored.
 	# Starting anywhere else would make the common case two steps.
 	var done := _run_op("frame_add_arm")
@@ -858,7 +860,7 @@ func add_arm_bolts() -> bool:
 		_set_status(str(probe["reason"]))
 		return false
 	var before := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add arm bolts")
 	var done := JointStrength.add_arm_bolts(editor.document)
 	mark_hand_edited()
 	_on_document_edited(editor.document)
@@ -895,7 +897,7 @@ static func mass_words(bolts: int, before_g: float, after_g: float, flown_g: flo
 func _on_add_hardware() -> void:
 	if editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add hardware")
 	var length := float(FrameLayouts.DEFAULTS["standoff_len_mm"])
 	var args := {}
 	if _selected_plate >= 0:
@@ -922,7 +924,7 @@ func _on_add_motor_mount() -> void:
 		# why presses it three more times.
 		_set_status("Select the plate the motor bolts to first.")
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a motor mount")
 	var pitch := float(FrameLayouts.DEFAULTS["motor_pitch_mm"])
 	var done := _run_op("frame_add_motor_mount", {"plate": _selected_plate})
 	if not done["ok"]:
@@ -984,7 +986,7 @@ func add_stack_mount(pattern: String) -> bool:
 	if FrameEdits.stack_mount_collides(editor.document, _selected_plate, centre, pattern):
 		_set_status("That plate already has holes where a %s stack goes (the standoffs). Nothing was cut." % label)
 		return false
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a stack mount")
 	_run_op("frame_add_stack_mount", {"plate": _selected_plate, "pattern": pattern})
 	_on_document_edited(editor.document)
 	var spec := AirframeDocument.stack_mount_spec(pattern)
@@ -1011,7 +1013,7 @@ func add_camera_cage(size_id: String) -> bool:
 	if width <= 0.0:
 		_set_status("No camera class called %s." % size_id)
 		return false
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a camera cage")
 	var done := _run_op("frame_add_camera_cage", {"size": size_id})
 	if not done["ok"]:
 		return false
@@ -1031,7 +1033,7 @@ func add_camera_cage(size_id: String) -> bool:
 func _on_duplicate_plate() -> void:
 	if _selected_plate < 0 or editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "duplicate a plate")
 	var index := int(_run_op("frame_duplicate_plate", {"plate": _selected_plate})["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
@@ -1048,7 +1050,7 @@ func _on_replicate() -> void:
 	if _selected_plate < 0:
 		_set_status("Select an arm first, then mirror it.")
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "replicate a plate")
 	var count := int(_run_op("frame_replicate_arm", {"plate": _selected_plate})["count"])
 	_on_document_edited(editor.document)
 	_set_status("Repeated %d ways around the origin." % count)
@@ -1076,7 +1078,7 @@ func _on_delete() -> void:
 		return
 	if _selected_plate < 0 or editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "delete a plate")
 	_run_op("frame_delete_plate", {"plate": _selected_plate})
 	_select(-1)
 	_on_document_edited(editor.document)
@@ -1213,6 +1215,15 @@ func _refresh_zoom_label() -> void:
 
 ## Lines of status text the toolbar always has room for (the longest message, Add arm bolts, runs to about four at the narrowest window).
 const STATUS_LINES := 4
+
+
+## The room's status line, from outside (the Design Space names the step an Undo took there).
+func say(text: String) -> void:
+	_set_status(text)
+
+
+func status_text() -> String:
+	return _status.text
 
 
 func _set_status(text: String) -> void:

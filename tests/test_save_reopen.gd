@@ -186,6 +186,8 @@ static func run(tree: SceneTree) -> Array:
 	boot.get_parent().remove_child(boot)
 	boot.free()
 
+	out.append_array(await _test_cmd_s_saves_in_place(tree))
+
 	held.restore()
 	_clean()
 	ProjectLibrary.root = saved_root
@@ -238,3 +240,69 @@ static func _clean() -> void:
 				DirAccess.remove_absolute(dir + "/" + f)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH + "/trash"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+
+
+## Re-test: Cmd+S on a drone that already has its file opened Save as. A project made, bolts added (Arms tab) and one nudged on the Shape canvas,
+## then Cmd+S as a real key press into the window: no dialog, "Saved", the file on disk holds the moved bolt (the frame op already writes
+## through, so the file alone cannot tell Cmd+S from the op; the dialog and the status can), symmetry is not flipped on the way past the canvas, and a fresh app reopens the same frame.
+static func _test_cmd_s_saves_in_place(tree: SceneTree) -> Array:
+	var out: Array = []
+	var shell := DesignApp.new()
+	tree.root.add_child(shell)
+	await tree.process_frame
+	shell._autosave.stop()
+	shell._on_project_action("new")
+	shell.class_picker.show_class(CLASS_ID)
+	shell.class_picker.choose()
+	var ds := shell.show_design_space()
+	await tree.process_frame
+	var path: String = shell.container.path
+	ds.open_part_sheet("frame", "shape")
+	await tree.process_frame
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var editor := shape.workbench.editor
+	editor.size = Vector2(800, 600)
+	editor.fit_to_document()
+	TestFrameUndo._pick_first_bolt(shape.workbench, 0)
+	editor.grab_focus()
+	var bolts_added := JSON.stringify(ds.session.frame_document().to_dictionary())
+	TestFrameUndo._arm_key(editor, KEY_RIGHT)
+	editor.end_nudge_run()
+	shape.flush()
+	var want := JSON.stringify(ds.session.frame_document().to_dictionary())
+	var symmetric := editor.symmetric_arms
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_S
+		e.physical_keycode = KEY_S
+		e.meta_pressed = true
+		e.pressed = pressed
+		tree.root.push_input(e)
+	await tree.process_frame
+	var opened := ProjectContainer.open(path)
+	var disk_doc := JSON.stringify(AirframeDocument.from_dictionary(opened.project.airframe).to_dictionary(), "", true) if opened != null and not opened.project.airframe.is_empty() else ""
+	out.append(_r_cmd("Cmd+S on a drone with a file opens no Save as dialog", not ds.file_bar.dialog_open(), ""))
+	out.append(_r_cmd("after Cmd+S the drone's own file holds the nudged bolt", path != "" and want != bolts_added
+		and disk_doc == JSON.stringify(ds.session.frame_document().to_dictionary(), "", true), path))
+	out.append(_r_cmd("Cmd+S did not flip the canvas's symmetry on its way past", editor.symmetric_arms == symmetric, ""))
+	out.append(_r_cmd("Cmd+S says Saved on the file bar", ds.file_bar.status_label.text == "Saved", ds.file_bar.status_label.text))
+	shell.get_parent().remove_child(shell)
+	shell.free()
+	var boot := DesignApp.new()
+	tree.root.add_child(boot)
+	await tree.process_frame
+	var ds2 := boot.show_design_space()
+	var back := JSON.stringify(ds2.session.frame_document().to_dictionary()) if ds2 != null else ""
+	out.append(_r_cmd("close and reopen: the same project, with the bolt where it was nudged", boot.container != null and boot.container.path == path and back == want, ""))
+	boot.get_parent().remove_child(boot)
+	boot.free()
+	return out
+
+
+static func _r_cmd(name: String, ok: bool, detail: String) -> TestResult:
+	return TestResult.new("save reopen: " + name, ok, detail)
+

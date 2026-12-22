@@ -29,6 +29,7 @@ static func run() -> Array:
 	results.append_array(_test_edited(catalog))
 	results.append_array(_test_overlapping_holes_terminate(doc))
 	results.append_array(_test_crossing_loops_direct())
+	results.append_array(_test_every_segment_pair_crossing())
 	ds.free()
 	return results
 
@@ -339,4 +340,50 @@ static func _test_crossing_loops_direct() -> Array:
 	var bow_marks := FrameGen.crossing_points(bow, [])
 	var bow_at: Vector2 = bow_marks[0]["at"] if bow_marks.size() > 0 else Vector2(-1e9, -1e9)
 	out.append(TestResult.new("crossing: the bow tie's mark is where its two diagonals meet (50, 30)", bow_at.distance_to(Vector2(50, 30)) < 0.01, str(bow_at)))
+	return out
+
+
+## Planted "crossing_points skips the j = i + 2 segment pairs" was missed by every suite: the bow tie only crosses segments 0 and 2. So: for EVERY
+## pair of non-adjacent outline segments of a hexagon (segment k runs from point k to k + 1, the last one closes the loop back to point 0, so the
+## pairs that reach round the end, 0-4, 1-5, 2-5 and 3-5, are in it), a hexagon where that pair and only that pair crosses, found by a seeded
+## search, must be marked "outline" AT the crossing (the fallback mark sits at the middle of the plate, so a skipped pair cannot hide behind it).
+static func _test_every_segment_pair_crossing() -> Array:
+	var out: Array = []
+	var n := 6
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261222
+	var pairs: Array = []
+	for i in n:
+		for j in range(i + 2, n):
+			if not (i == 0 and j == n - 1):
+				pairs.append(Vector2i(i, j))
+	out.append(TestResult.new("crossing: a hexagon has 9 pairs of segments that do not touch, and all 9 are tried", pairs.size() == 9, str(pairs)))
+	for pair in pairs:
+		var found := PackedVector2Array()
+		var at := Vector2.ZERO
+		for attempt in 200000:
+			var poly := PackedVector2Array()
+			for k in n:
+				poly.append(Vector2(rng.randf_range(0.0, 100.0), rng.randf_range(0.0, 100.0)))
+			var crossings: Array = []
+			for i in n:
+				for j in range(i + 2, n):
+					if i == 0 and j == n - 1:
+						continue
+					var x = Geometry2D.segment_intersects_segment(poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n])
+					if x != null:
+						crossings.append([Vector2i(i, j), x])
+			if crossings.size() == 1 and crossings[0][0] == pair:
+				found = poly
+				at = crossings[0][1]
+				break
+		if found.is_empty():
+			out.append(TestResult.new("crossing: segments %d and %d crossing is marked where they cross" % [pair.x, pair.y], false, "no such hexagon found"))
+			continue
+		var marks := FrameGen.crossing_points(found, [])
+		var hit := false
+		for m in marks:
+			if str(m["kind"]) == "outline" and (m["at"] as Vector2).distance_to(at) < 1e-6:
+				hit = true
+		out.append(TestResult.new("crossing: segments %d and %d crossing is marked where they cross" % [pair.x, pair.y], hit, "%s at %s, marks %s" % [found, at, marks]))
 	return out

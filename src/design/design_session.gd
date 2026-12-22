@@ -298,7 +298,7 @@ func swap(catalog: PartsCatalog, category: String, part_id: String) -> Dictionar
 		return verdict
 	if String(selection.get(category, "")) == part_id:
 		return verdict
-	_push_undo()
+	_push_undo("swap %s" % category)
 	selection[category] = part_id
 	_changed()
 	return verdict
@@ -318,7 +318,7 @@ func swap_frame(catalog: PartsCatalog, frame_id: String) -> Dictionary:
 	if not verdict["ok"] or String(selection.get("frame", "")) == frame_id:
 		return verdict
 	verdict["dropped_edits"] = not frame_edit(catalog).is_empty()
-	_push_undo()
+	_push_undo("swap the frame")
 	selection["frame"] = frame_id
 	_load_frame_document()
 	_changed()
@@ -342,7 +342,7 @@ func drop(catalog: PartsCatalog, part_id: String, point: Vector3, map: Dictionar
 	if String(selection.get(category, "")) == part_id:
 		return verdict
 	verdict["replaced"] = String(selection.get(category, ""))
-	_push_undo()
+	_push_undo("add a part")
 	selection[category] = part_id
 	_changed()
 	return verdict
@@ -359,7 +359,7 @@ func remove(category: String) -> Dictionary:
 	if ProjectSchema.is_visual(category):
 		if String(selection.get(category, "")) == "" and (selection.has(category) or not SwapLook.class_draws(drone_class, category)):
 			return FrameTools.refuse("Nothing is fitted there.")
-		_push_undo()
+		_push_undo("remove %s" % category)
 		selection[category] = ""   # present and empty: taken off (absent would mean "as the class model draws it")
 		_changed()
 		return {"ok": true, "reason": ""}
@@ -367,7 +367,7 @@ func remove(category: String) -> Dictionary:
 		return FrameTools.refuse("%s is not a part of this drone." % category)
 	if String(selection[category]) == "":
 		return FrameTools.refuse("Nothing is fitted there.")
-	_push_undo()
+	_push_undo("remove %s" % category)
 	if ProjectSchema.is_extra_slot(category):
 		selection.erase(category)
 	else:
@@ -379,14 +379,14 @@ func remove(category: String) -> Dictionary:
 ## Fits `part_id` in a NEW slot (an extra instance "battery#2", or a primary that was removed), one undo step.
 ## No judging here: `PartEdit.add` is the caller that does.
 func add_slot(slot: String, part_id: String) -> void:
-	_push_undo()
+	_push_undo("add a part")
 	selection[slot] = part_id
 	_changed()
 
 
 ## Fills several slots at once (PartEdit.many), as one undo step.
 func set_slots(parts: Dictionary) -> void:
-	_push_undo()
+	_push_undo("change parts")
 	selection.merge(parts, true)
 	_changed()
 
@@ -444,19 +444,19 @@ func hole_of_proxy(proxy_name: String) -> Vector2i:
 ## free. Returns {ok, reason}; a refusal changes nothing, history included.
 func drill(plate_index: int, point_mm: Vector2, d_mm: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.drill(doc, plate_index, point_mm, d_mm))
+		return FrameTools.drill(doc, plate_index, point_mm, d_mm), "drill a hole")
 
 
 ## Cuts a pocket: `shape` is a closed polygon from FrameTools.rect_pocket or FrameTools.slot_pocket.
 func pocket(plate_index: int, shape: PackedVector2Array) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.pocket(doc, plate_index, shape))
+		return FrameTools.pocket(doc, plate_index, shape), "cut a pocket")
 
 
 ## Fills hole (or pocket) `hole_index` of a plate back in.
 func fill(plate_index: int, hole_index: int) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.fill(doc, plate_index, hole_index))
+		return FrameTools.fill(doc, plate_index, hole_index), "fill a hole")
 
 
 ## "Add arm bolts" (frame work item 6): draws the bolts `JointStrength.propose_arm_bolts` places, as real matching holes in each arm and the plate
@@ -464,23 +464,23 @@ func fill(plate_index: int, hole_index: int) -> Dictionary:
 func add_arm_bolts() -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
 		var done := JointStrength.add_arm_bolts(doc)
-		return done if bool(done["ok"]) else FrameTools.refuse(str(done["reason"])))
+		return done if bool(done["ok"]) else FrameTools.refuse(str(done["reason"])), "add arm bolts")
 
 
 func set_plate_thickness(plate_index: int, thickness_mm: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.set_thickness(doc, plate_index, thickness_mm))
+		return FrameTools.set_thickness(doc, plate_index, thickness_mm), "set plate thickness")
 
 
 ## Sets an arm's width, as a multiple of the arm as drawn (FrameTools.ARM_WIDTH_MIN..MAX).
 func set_arm_width(plate_index: int, scale: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.set_arm_width(doc, plate_index, scale))
+		return FrameTools.set_arm_width(doc, plate_index, scale), "set arm width")
 
 
 ## Runs one op on a COPY of the document, and adopts the copy (with one undo step) only on `ok`, so a
 ## refusal can leave nothing behind even if an op wrote before it refused.
-func _frame_op(op: Callable) -> Dictionary:
+func _frame_op(op: Callable, step_name := "frame edit") -> Dictionary:
 	if _frame_doc == null:
 		return FrameTools.refuse("This frame has no drawing here, so it cannot be edited; the class model stands in for it." if frame_has_no_drawing()
 			else "This class's frame is moulded or ducted and has no editable drawing.")
@@ -493,7 +493,7 @@ func _frame_op(op: Callable) -> Dictionary:
 	if not verdict.get("ok", false):
 		return verdict
 	JointStrength.sync_arm_bolt_screws(trial)
-	_push_undo()
+	_push_undo(step_name)
 	_frame_doc = trial
 	_changed()
 	return verdict
@@ -502,14 +502,14 @@ func _frame_op(op: Callable) -> Dictionary:
 ## Takes a frame document the plan editor has been editing (as a dictionary) as THE frame document:
 ## the room edits a copy, and this is how the copy reaches the design. Refused (false) when the frame
 ## is not editable or the dictionary describes another frame. `push_undo` records one undo step first.
-func adopt_frame_document(frame_dict: Dictionary, push_undo := true) -> bool:
+func adopt_frame_document(frame_dict: Dictionary, push_undo := true, step_name := "frame edit") -> bool:
 	if not frame_editable() or String(frame_dict.get("id", "")) != _frame_doc.id:
 		return false
 	var doc := AirframeDocument.from_dictionary(frame_dict)
 	if doc.plates.is_empty():
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo(step_name)
 	_frame_doc = doc
 	_changed()
 	return true
@@ -547,7 +547,7 @@ func set_config(p_config: Dictionary, push_undo := true) -> bool:
 	if p_config == _project.config:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the config")
 	_project.config = p_config.duplicate(true)
 	_changed()
 	return true
@@ -563,7 +563,7 @@ func set_payload(p_payload: Dictionary, push_undo := true) -> bool:
 	if p_payload == _project.payload:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the payload")
 	_project.payload = p_payload.duplicate(true)
 	_changed()
 	return true
@@ -586,7 +586,7 @@ func set_goals(p_goals: Array, push_undo := true) -> bool:
 	if next == _project.mission:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the goals")
 	_project.mission = next
 	_changed()
 	return true
@@ -617,7 +617,7 @@ func set_printing(p_printing: Dictionary, push_undo := true) -> bool:
 	if p_printing == _project.printing:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change print settings")
 	_project.printing = p_printing.duplicate(true)
 	_changed()
 	return true
@@ -644,7 +644,7 @@ func set_harness_overrides(overrides: Dictionary, push_undo := true) -> bool:
 	if overrides == harness_overrides:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the harness")
 	harness_overrides = overrides.duplicate(true)
 	_changed()
 	return true
@@ -655,7 +655,7 @@ func set_tweaks(p_tweaks: AssemblyTweaks, push_undo := true) -> bool:
 	if p_tweaks.to_dict() == tweaks.to_dict():
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("move a part")
 	tweaks = AssemblyTweaks.from_dict(p_tweaks.to_dict())
 	_changed()
 	return true
@@ -685,8 +685,12 @@ func _changed() -> void:
 	changed.emit()
 
 
-func _push_undo() -> void:
-	_undo.append(_snapshot())
+## `step_name` is what the edit after this snapshot was, in a few plain words ("nudge bolt (Shape)"): Undo and Redo report it
+## (`last_step_name`), so an Undo pressed on one tab that takes back an edit made on another says what it took back.
+func _push_undo(step_name := "edit") -> void:
+	var entry := _snapshot()
+	entry[STEP_KEY] = step_name
+	_undo.append(entry)
 	_redo.clear()
 	last_move = "edit"
 
@@ -705,7 +709,7 @@ func _has_step(stack: Array) -> bool:
 		return false
 	var now := _snapshot().hash()
 	for i in range(stack.size() - 1, -1, -1):
-		if (stack[i] as Dictionary).hash() != now:
+		if _bare(stack[i] as Dictionary).hash() != now:
 			return true
 	return false
 
@@ -715,8 +719,12 @@ func undo() -> bool:
 	_drop_unchanging(_undo)
 	if _undo.is_empty():
 		return false
-	_redo.append(_snapshot())
-	_restore(_undo.pop_back())
+	var entry: Dictionary = _undo.pop_back()
+	last_step_name = String(entry.get(STEP_KEY, "edit"))
+	var now := _snapshot()
+	now[STEP_KEY] = last_step_name
+	_redo.append(now)
+	_restore(entry)
 	last_move = "undo"
 	_changed()
 	return true
@@ -727,8 +735,12 @@ func redo() -> bool:
 	_drop_unchanging(_redo)
 	if _redo.is_empty():
 		return false
-	_undo.append(_snapshot())
-	_restore(_redo.pop_back())
+	var entry: Dictionary = _redo.pop_back()
+	last_step_name = String(entry.get(STEP_KEY, "edit"))
+	var now := _snapshot()
+	now[STEP_KEY] = last_step_name
+	_undo.append(now)
+	_restore(entry)
 	last_move = "redo"
 	_changed()
 	return true
@@ -736,6 +748,19 @@ func redo() -> bool:
 
 ## What the history last did: "edit" (a step was recorded), "undo" or "redo". The Shape canvas reads it to know whether what it had undone is still ahead.
 var last_move := ""
+## The name of the step the last Undo or Redo took (see `_push_undo`).
+var last_step_name := ""
+## Where a history entry keeps the name of the edit that followed it. Not part of the design: `_bare` drops it before two states are compared.
+const STEP_KEY := "_step"
+
+
+## A history entry as a design state (its step name dropped), for comparing with `_snapshot()`.
+static func _bare(entry: Dictionary) -> Dictionary:
+	if not entry.has(STEP_KEY):
+		return entry
+	var d := entry.duplicate()
+	d.erase(STEP_KEY)
+	return d
 
 
 ## A step that would leave the design exactly as it is, is not a step: it is dropped from the top of `stack` so an Undo or Redo always changes something
@@ -744,5 +769,5 @@ func _drop_unchanging(stack: Array) -> void:
 	if stack.is_empty():
 		return
 	var now := _snapshot().hash()
-	while not stack.is_empty() and (stack.back() as Dictionary).hash() == now:
+	while not stack.is_empty() and _bare(stack.back() as Dictionary).hash() == now:
 		stack.pop_back()

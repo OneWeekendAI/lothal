@@ -51,6 +51,7 @@ static func run() -> Array:
 	out.append_array(_test_redo_replays_every_step())
 	out.append_array(_test_one_history_random_sequences())
 	out.append_array(_test_nudge_run_ends())
+	out.append_array(_test_history_direct())
 	out.append_array(_test_plain_messages())
 	out.append_array(_test_symmetry_drags_mirrors())
 	out.append(_test_panel_fits_whatever_the_numbers())
@@ -1275,3 +1276,34 @@ static func _test_panel_fits_whatever_the_numbers() -> TestResult:
 	var w1 := wb.numbers.get_combined_minimum_size().x
 	ctx["ds"].free()
 	return TestResult.new("the numbers strip's least width stays under 400 px (the controls column is never pushed past the window), whatever the figures say", w0 < 400.0 and w1 < 400.0, "%.0f -> %.0f" % [w0, w1])
+
+
+## FrameHistory told directly, on the canvas's OWN history (a frame that does not fly keeps it; the seam cases above go through the design's).
+## Planted and missed by every suite: `record` no longer clearing the redo list, and MAX_DEPTH cut from 64 to 6.
+static func _numbered(k: int) -> AirframeDocument:
+	var d := AirframeDocument.new()
+	d.name = "step %d" % k
+	return d
+
+
+static func _test_history_direct() -> Array:
+	var out: Array = []
+	var h := FrameHistory.new()
+	h.record(_numbered(0), "first")
+	var back := h.undo(_numbered(1))
+	h.record(back, "second")
+	out.append(TestResult.new("history: a new edit after an Undo drops what was ahead (Redo has nothing to do)", not h.can_redo() and h.redo(_numbered(9)).name == "step 9", ""))
+	var deep := FrameHistory.new()
+	for k in 70:
+		deep.record(_numbered(k), "edit %d" % k)
+	out.append(TestResult.new("history: it holds 64 steps, no fewer (70 recorded)", deep.depth() == 64 and FrameHistory.MAX_DEPTH == 64, str(deep.depth())))
+	var cur := _numbered(70)
+	var undos := 0
+	while deep.can_undo():
+		cur = deep.undo(cur)
+		undos += 1
+	out.append(TestResult.new("history: 64 Undos walk back to the oldest kept step (70 recorded, the first 6 dropped)", undos == 64 and cur.name == "step 6", "%d undos, at %s" % [undos, cur.name]))
+	out.append(TestResult.new("history: each Undo names its step (the last one took 'edit 6')", deep.last_step_name == "edit 6", deep.last_step_name))
+	cur = deep.redo(cur)
+	out.append(TestResult.new("history: Redo names the step it put back", deep.last_step_name == "edit 6" and cur.name == "step 7", "%s %s" % [deep.last_step_name, cur.name]))
+	return out

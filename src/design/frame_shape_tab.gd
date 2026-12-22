@@ -51,7 +51,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S
-	_timer.timeout.connect(flush)
+	_timer.timeout.connect(_on_settled)
 	add_child(_timer)
 	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
 	var doc := ds.session.frame_document()
@@ -144,7 +144,17 @@ func _on_changed(document: AirframeDocument) -> void:
 	_dirty = true
 	var problem := workbench.editor.problem_text()
 	_status(problem if problem != "" else fly_status(document))
-	_timer.start()
+	_timer.start(SETTLE_S)
+
+
+## The settle timer ran out. A nudge run still open waits out its pause first (`FramePlanEditor.nudge_run_left_ms`): handing it over
+## in the middle stalls the app long enough that the next tap of the run lands after the pause and starts a step of its own.
+func _on_settled() -> void:
+	var left := workbench.editor.nudge_run_left_ms()
+	if left > 0 and _timer.is_inside_tree():
+		_timer.start(left / 1000.0)
+		return
+	flush()
 
 
 ## Hands the room's document to the design now. True when the design took it.
@@ -156,12 +166,19 @@ func flush() -> bool:
 	var held := ds.session.frame_document()
 	if held != null and JSON.stringify(held.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
 		return false
-	var ok := bool(Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": workbench.editor.document.to_dictionary(), "push_undo": not _undo_pushed})["ok"])
+	var ok := bool(Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": workbench.editor.document.to_dictionary(), "push_undo": not _undo_pushed,
+		"step": _step_name()})["ok"])
 	if ok:
 		_undo_pushed = true
 		adopted += 1
 		_seen_revision = ds.session.revision
 	return ok
+
+
+## The name the design's history gives the canvas step being handed over: the canvas's own name for it, and the tab it was made on.
+func _step_name() -> String:
+	var n := workbench.editor.history.top_name()
+	return "%s (Shape)" % (n if n != "" else "frame edit")
 
 
 ## The room's one Undo / Redo (the Design Space's Cmd+Z reaches them while this tab is in front).

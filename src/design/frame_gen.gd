@@ -152,6 +152,15 @@ static func plate_mesh(plate: Dictionary, local_xf: Transform3D, face_mat: Mater
 static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
 	if outline.size() >= 3 and Geometry2D.triangulate_polygon(outline).is_empty():
 		return true
+	# Triangulation does not refuse every outline that crosses itself (a hexagon whose first and third edges cross near a tip came back
+	# triangulated), so the edges are also tested pair by pair: every pair that does not share a corner, the closing edge included.
+	var n := outline.size()
+	for i in n:
+		for j in range(i + 2, n):
+			if i == 0 and j == n - 1:
+				continue
+			if Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n]) != null:
+				return true
 	for i in holes.size():
 		var h := holes[i] as PackedVector2Array
 		if h.size() < 3:
