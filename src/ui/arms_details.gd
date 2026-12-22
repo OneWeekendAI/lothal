@@ -697,7 +697,7 @@ func _crash_fact(key: String) -> Dictionary:
 		var first := str(result["breaks_first"])
 		if first == "not computed":
 			return _unknown("Not computed.")
-		return _f(first, "", _beam_tag("characteristic"), "Not computed: motor mount, arm bolts and standoffs.")
+		return _f(first, "", _beam_tag("characteristic"), "Not computed in a crash: the motor mount, arm bolts and standoffs. Their checks under a push are on the Tests tab.")
 	if not bool(result["known"]):
 		return _unknown(CrashImpact.phrase(result))
 	# The arm with the lowest crash SPEED, not the lowest breaking load: they differ when one arm is softer.

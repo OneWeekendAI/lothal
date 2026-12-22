@@ -173,7 +173,7 @@ static func inputs_of(id: String) -> Array:
 		OWN:
 			return [{"key": "own_n", "label": "Force", "unit": "N", "min": 0.0, "max": FORCE_CAP_N, "step": 0.01},
 				{"key": "own_from_tip_mm", "label": "Push point, in from the motor end", "unit": "mm", "min": 0.0, "max": 2000.0, "step": 1.0},
-				{"key": "own_height_mm", "label": "Height above the arm (sideways push)", "unit": "mm", "min": 0.0, "max": MAX_HEIGHT_MM, "step": 0.5}]
+				{"key": "own_height_mm", "label": "Height above the arm (used by a sideways push: it sets the twisting)", "unit": "mm", "min": 0.0, "max": MAX_HEIGHT_MM, "step": 0.5}]
 	return []
 
 
@@ -430,6 +430,10 @@ static func own_push(arms: Array, force_n: float, direction: String, all_arms: b
 	for a in arms:
 		if str((a as Dictionary).get("kind", "")) != "":
 			shortest = minf(shortest, _free_length_mm(a))
+	if direction != SIDE and height_mm > 0.0:
+		(rec["warnings"] as Array).append("The height above the arm, %.1f mm, is not used: only a sideways push twists the arm. An up or down push acts on the arm's own line, which has no lever. Pick Sideways to use the height." % height_mm)
+	if from_tip_mm < 0.0:
+		(rec["warnings"] as Array).append("The push point, %.0f mm, is below zero: that is not on the arm. 0 (the motor end itself) is used." % from_tip_mm)
 	if is_finite(shortest) and from_tip_mm > shortest:
 		(rec["warnings"] as Array).append("The push point, %.0f mm in from the motor end, is past the grip of an arm that is only %.0f mm free. On that arm %.0f mm is used: the push is at its grip and bends nothing there." % [from_tip_mm, shortest, shortest])
 	rec["assumptions"] = ["On one arm, the others carry nothing." if not all_arms else "The same force on every arm."]
@@ -794,6 +798,14 @@ static func apply(arm: Dictionary, force_n: float, direction: String, side_momen
 	var res := _apply_plate(arm, out, extra, d) if str(arm["kind"]) == "plate" else _apply_tube(arm, out, extra, d)
 	res["from_tip_mm"] = d
 	res["twist"] = ArmTwist.of_arm(arm, force_n, direction, height_mm, d)
+	# The headline is the worse of bending and twisting where the twisting stress has a limit (sourced, or borrowed and said so).
+	res["times_bending"] = res["times"]
+	res["decided_by"] = "bending"
+	var tw: Dictionary = res["twist"]
+	if bool(res["known"]) and bool(res["strength_known"]) and bool(tw.get("known", false)) and bool(tw.get("limit_known", false)) and float(tw["times"]) < float(res["times"]):
+		res["times"] = float(tw["times"])
+		res["decided_by"] = "twisting"
+		res["breaks_first"] = "the arm twisting about its own axis (shear)"
 	if bool(res["known"]) and force_n > 0.0 and bool(res["strength_known"]) and not is_inf(float(res["times"])):
 		res["break_n"] = float(res["times"]) * force_n
 	if bool(res["known"]):
@@ -1019,6 +1031,7 @@ static func _apply_tube(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0,
 ## What twisting along the arm is and is not, in words, for the headline area: the figures are `ArmTwist`'s. Said whenever the case is shown.
 static func twist_note(arms: Array) -> String:
 	var sourced := false
+	var borrowed := false
 	for arm in arms:
 		var mats: FrameMaterials = null
 		var mat_id := ""
@@ -1030,9 +1043,26 @@ static func twist_note(arms: Array) -> String:
 			mat_id = str((arm["model"] as Dictionary).get("material_id", ""))
 		if mats != null and mat_id != "":
 			var ss := mats.shear_strength_mpa(mat_id)
+			if not is_finite(ss) and is_finite(mats.shear_strength_mpa(mat_id, "0/90")):
+				borrowed = true
+				ss = mats.shear_strength_mpa(mat_id, "0/90")
 			sourced = sourced or (is_finite(ss) and ss > 0.0)
-	var why := "A shear strength is sourced for this material, so the twisting stress is compared with it." if sourced else "No shear strength is sourced for this material: the twisting stress is shown with its limit \"not sourced\", and nothing is predicted."
+	var why := "A shear strength is sourced for this material, so the twisting stress is compared with it." if sourced and not borrowed else "No shear strength is sourced for this exact material; the one printed for another woven carbon laminate stands in, labelled estimate, from another material, and the twisting stress is compared with it." if sourced else "No shear strength is sourced for this material: the twisting stress is shown with its limit \"not sourced\", and nothing is predicted."
 	return "Twisting along the arm: a sideways force acting above the arm turns it, torque = force x the prop's height above the arm (an estimate), and the shear stress in the section follows. A thrust, landing or weight on the arm's own centre line twists nothing. The motor's torque about its upright shaft bends the arm sideways and is counted in the bending. %s" % why
+
+
+## Which of bending and twisting decides the headline, said under it: "" when the case does not twist the arm.
+static func twist_decision(rows: Array, worst: int) -> String:
+	if rows.is_empty():
+		return ""
+	var res: Dictionary = (rows[worst if worst >= 0 else 0] as Dictionary)["result"]
+	var tw: Dictionary = res.get("twist", {})
+	if not bool(tw.get("applies", false)) or not bool(tw.get("known", false)) or float(tw.get("torque_nm", 0.0)) <= 0.0:
+		return ""
+	if not bool(tw.get("limit_known", false)):
+		return " Twisting not checked against a limit: the headline is bending only."
+	var borrowed := (" The twisting limit is an " + str(tw["limit_label"]) + ".") if bool(tw.get("limit_borrowed", false)) else ""
+	return " The headline takes the worse of bending (%s times) and twisting (%s times): %s decides.%s" % [times_number(float(res.get("times_bending", res["times"]))), times_number(float(tw["times"])), str(res.get("decided_by", "bending")), borrowed]
 
 
 ## The whole answer for a case: `{case, arms: [{arm, force_n, result, twist}], worst}`. `arms` are arm models (`plate_arms`,
@@ -1057,6 +1087,8 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionar
 			worst = i
 	if (id == TWIST or TWISTING.has(id) and not rec.has("twist_note")) and bool(rec["known"]):
 		rec["twist_note"] = twist_note(arms)
+	if rec.has("twist_note") and bool(rec["known"]):
+		rec["twist_note"] = str(rec["twist_note"]) + twist_decision(rows, worst)
 	return {"case": rec, "arms": rows, "worst": worst}
 
 

@@ -55,7 +55,7 @@ const TIER := "characteristic (strength is a characteristic figure; the load cas
 
 const MOTOR_MOUNT := "motor mount (plate at the motor screws)"
 const NOT_COMPUTED_MOUNT := "not computed: no bearing strength is sourced for the plate (only tensile figures are), so no load is quoted"
-const NOT_COMPUTED_ARM_BOLTS := "not computed: the frame data holds no arm-to-body bolt holes"
+const NOT_COMPUTED_ARM_BOLTS := "not computed: a crash on the arm is not worked through the arm bolts (their checks under a push are on the Tests tab)"
 const NOT_COMPUTED_STANDOFFS := "not computed: how an arm impact loads the standoffs depends on the clamp geometry, which is not modelled"
 
 
