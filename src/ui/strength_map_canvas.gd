@@ -588,6 +588,10 @@ func _build_marks() -> Array:
 				var half := _arm_half_px(inst)
 				out.append({"t": "cross", "n": n, "from": from - across * half, "to": from + across * half})
 		out.append({"t": "pin", "n": n, "at": p, "label": str(n), "on": on})
+	# The joints' words last, so no pin or lead line is drawn over them.
+	for item in out.duplicate():
+		if str(item["t"]) == "joint":
+			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"]})
 	return out
 
 
@@ -629,9 +633,10 @@ func _paint(item: Dictionary) -> void:
 			draw_arc(q, rr, 0.0, TAU, 32, item["col"], 4.5)
 			if bool(item["over"]) or bool(item["picked"]):
 				draw_arc(q, rr + 3.0, 0.0, TAU, 32, Color.WHITE, 2.0 if bool(item["picked"]) else 1.0)
+		"jlabel":
 			var jl: String = item["label"]
 			var jw := font.get_string_size(jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			var box := joint_label_rect(q, rr, jw + 4.0, to_px(Vector2.ZERO).x, size.x)
+			var box := joint_label_rect(item["at"], float(item["r"]), jw + 4.0, to_px(Vector2.ZERO).x, size.x)
 			draw_rect(box, Color(PIN_FILL, 0.8))
 			draw_string(font, box.position + Vector2(2.0, 9.0), jl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		"pin":
