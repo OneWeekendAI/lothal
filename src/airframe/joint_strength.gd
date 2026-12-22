@@ -395,6 +395,86 @@ static func add_preview(document: AirframeDocument, materials: FrameMaterials) -
 		int(done["bolts"]), after - before]
 
 
+## The hole of `plate` that is one half of `bolt` (a bolt of `find`): the bolt-size hole whose centre is nearest the bolt's, within a hole width. -1 when none.
+static func _bolt_hole_index(plate: Dictionary, bolt: Dictionary) -> int:
+	var best := -1
+	var best_d := INF
+	var at: Vector2 = bolt["centre"]
+	var holes := AirframeDocument.plate_holes(plate)
+	for k in holes.size():
+		var hole: PackedVector2Array = holes[k]
+		if absf(FrameHardware.bolt_hole_thread_mm(hole) - float(bolt["thread_d_mm"])) > 1.0e-6:
+			continue
+		var d := PolygonProps.centroid(hole).distance_to(at)
+		if d < best_d and d <= maxf(float(bolt["hole_d_mm"]), AirframeDocument.BOLT_CLEARANCE_MM + float(bolt["thread_d_mm"])):
+			best = k
+			best_d = d
+	return best
+
+
+## The arm bolt of `find` (a joint of kind arm) at plan point `at` on plate `arm_index`, as `{arm, centre, thread_d_mm, hole_d_mm, plates}`; {} when none is
+## within `tol_mm`. The one place a bolt picked on the canvas is turned into the thing the edits below take.
+static func arm_bolt_at(document: AirframeDocument, arm_index: int, at: Vector2, tol_mm := 0.5) -> Dictionary:
+	var best := {}
+	var best_d := tol_mm
+	for j in find(document)["joints"]:
+		if str(j["kind"]) != KIND_ARM or int(j["plate_index"]) != arm_index:
+			continue
+		for b in j["bolts"]:
+			var d := (b["centre"] as Vector2).distance_to(at)
+			if d <= best_d:
+				best_d = d
+				best = {"arm": arm_index, "centre": b["centre"], "thread_d_mm": b["thread_d_mm"], "hole_d_mm": b["hole_d_mm"], "plates": (b["plates"] as Array).duplicate()}
+	return best
+
+
+## Moves one arm bolt: BOTH its holes (in the arm and in the centre plate that holds it) go to `target`, together, and the bolt stays one bolt. Refused
+## (nothing changes) when `target` lies outside either plate, since a hole that leaves a plate is no bolt through both. The screw follows in
+## `sync_arm_bolt_screws`. Returns `{ok, reason, centre}`.
+static func move_arm_bolt(document: AirframeDocument, bolt: Dictionary, target: Vector2) -> Dictionary:
+	var at: Vector2 = bolt["centre"]
+	var delta := target - at
+	var picks: Array = []
+	for pi in bolt["plates"]:
+		var plate: Dictionary = document.plates[int(pi)]
+		var k := _bolt_hole_index(plate, bolt)
+		if k < 0:
+			return {"ok": false, "reason": "that bolt's hole is no longer drawn", "centre": at}
+		if not Geometry2D.is_point_in_polygon(target, AirframeDocument.plate_outline(plate)):
+			return {"ok": false, "reason": "a bolt stays inside the arm and the plate that holds it", "centre": at}
+		picks.append([int(pi), k])
+	for pick in picks:
+		var plate: Dictionary = document.plates[int(pick[0])]
+		var holes: Array = plate["holes"]
+		var pts := AirframeDocument.points_of(holes[int(pick[1])])
+		for i in pts.size():
+			pts[i] += delta
+		holes[int(pick[1])] = AirframeDocument.flatten(pts)
+	return {"ok": true, "reason": "", "centre": at + delta}
+
+
+## Removes one arm bolt: both its holes. The screw goes in `sync_arm_bolt_screws`. A countersink mark on a later hole keeps pointing at its own hole.
+static func delete_arm_bolt(document: AirframeDocument, bolt: Dictionary) -> Dictionary:
+	var picks: Array = []
+	for pi in bolt["plates"]:
+		var k := _bolt_hole_index(document.plates[int(pi)], bolt)
+		if k < 0:
+			return {"ok": false, "reason": "that bolt's hole is no longer drawn"}
+		picks.append([int(pi), k])
+	for pick in picks:
+		var plate: Dictionary = document.plates[int(pick[0])]
+		var holes: Array = plate["holes"]
+		var k := int(pick[1])
+		holes.remove_at(k)
+		if plate.has(AirframeDocument.PLATE_COUNTERSUNK_HOLES):
+			var kept: Array = []
+			for entry in plate[AirframeDocument.PLATE_COUNTERSUNK_HOLES]:
+				if int(entry) != k:
+					kept.append(int(entry) - 1 if int(entry) > k else int(entry))
+			plate[AirframeDocument.PLATE_COUNTERSUNK_HOLES] = kept
+	return {"ok": true, "reason": ""}
+
+
 ## Keeps the tagged screws one per arm bolt found: after a bolt hole is deleted or dragged, its screw goes or follows. Does nothing (false) while
 ## the frame holds no tagged screw. True when it changed the hardware.
 static func sync_arm_bolt_screws(document: AirframeDocument) -> bool:

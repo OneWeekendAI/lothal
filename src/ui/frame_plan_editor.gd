@@ -40,6 +40,8 @@ signal selection_changed(plate_index: int)
 ## to that one and re-integrating the mass of every plate because somebody scrolled a wheel is work
 ## for an answer that cannot have moved.
 signal view_changed
+## An arm bolt was picked (or let go of: `{}`). `bolt` is `JointStrength.arm_bolt_at`'s answer.
+signal bolt_selected(bolt: Dictionary)
 
 ## How close, in PIXELS, the cursor has to be to grab a vertex. In pixels rather than millimetres
 ## because it describes a hand rather than a frame: at 8 px it is the same physical distance whether
@@ -50,7 +52,7 @@ const VERTEX_RADIUS_PX := 4.0
 const ZOOM_STEP := 1.15
 
 ## What is being dragged, if anything.
-enum Drag { NONE, VERTEX, PLATE, PAN }
+enum Drag { NONE, VERTEX, PLATE, PAN, BOLT }
 
 var document: AirframeDocument
 var history := FrameHistory.new()
@@ -58,6 +60,11 @@ var transform := PlanTransform.new()
 
 ## Which plate is selected, and which of its vertices is hovered. −1 for none, in both cases.
 var selected_plate := -1
+## The arm bolt picked on the canvas: `{arm, centre, thread_d_mm, hole_d_mm, plates}` (JointStrength.arm_bolt_at), or {}.
+var selected_bolt := {}
+var hovered_bolt := {}
+## Where the bolt's centre is from the mouse at the press, so a grabbed bolt does not jump to the cursor.
+var _bolt_grab_mm := Vector2.ZERO
 var hovered_plate := -1
 var hovered_vertex := -1
 
@@ -103,6 +110,8 @@ func open(p_document: AirframeDocument, keep_history := false) -> void:
 	if not keep_history:
 		history.clear()
 	selected_plate = -1
+	selected_bolt = {}
+	hovered_bolt = {}
 	hovered_plate = -1
 	hovered_vertex = -1
 	_fitted = false
@@ -203,6 +212,22 @@ func _handle_button(event: InputEventMouseButton) -> void:
 		return
 
 	_last_mouse_px = event.position
+	# A bolt is picked before the plate under it: it sits ON a plate, and a click on it means the bolt.
+	var bolt := bolt_at(event.position)
+	if not bolt.is_empty():
+		_snapshot_pending = true
+		selected_plate = -1
+		selected_bolt = bolt
+		_bolt_grab_mm = (bolt["centre"] as Vector2) - transform.to_mm(event.position)
+		_drag = Drag.BOLT
+		selection_changed.emit(-1)
+		bolt_selected.emit(bolt)
+		grab_focus()
+		queue_redraw()
+		return
+	if not selected_bolt.is_empty():
+		selected_bolt = {}
+		bolt_selected.emit({})
 	var hit := _vertex_at(event.position)
 	if hit[0] >= 0:
 		# THE SNAPSHOT IS TAKEN ON PRESS, ONCE — not per motion event. A drag is one edit as far as
@@ -236,7 +261,7 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 	# THE SNAPSHOT IS TAKEN AT THE FIRST MOVE OF A DRAG, not at the press: a plain click selects and
 	# changes nothing, and a history entry for it made the first Undo after a click appear to do
 	# nothing at all.
-	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE):
+	if _snapshot_pending and (_drag == Drag.VERTEX or _drag == Drag.PLATE or _drag == Drag.BOLT):
 		_snapshot_pending = false
 		history.record(document)
 
@@ -246,6 +271,9 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 			_view_moved = true
 		Drag.VERTEX:
 			_drag_vertex_to(event.position, event.ctrl_pressed)
+		Drag.BOLT:
+			var want := FrameEdits.snap(transform.to_mm(event.position) + _bolt_grab_mm, _active_snap(event.ctrl_pressed))
+			_move_selected_bolt_to(want)
 		Drag.PLATE:
 			# Plate drags are snapped by their DELTA rather than by their position, so a plate whose
 			# corners are off-grid keeps its shape instead of being quantised corner by corner.
@@ -253,6 +281,7 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 			OpsFrame.run_live("frame_move_plate", document, {"plate": selected_plate, "dx_mm": moved.x, "dy_mm": moved.y})
 			document_changed.emit(document)
 		Drag.NONE:
+			hovered_bolt = bolt_at(event.position)
 			var hit := _vertex_at(event.position)
 			var plate := _plate_at(event.position)
 			if hit[0] != hovered_plate or hit[1] != hovered_vertex or plate != hovered_plate:
@@ -277,6 +306,14 @@ func _handle_key(event: InputEventKey) -> void:
 			if event.ctrl_pressed or event.meta_pressed:
 				redo()
 				_consume()
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			if not selected_bolt.is_empty():
+				nudge_selected_bolt(event.keycode, event.shift_pressed)
+				_consume()
+		KEY_DELETE, KEY_BACKSPACE:
+			if not selected_bolt.is_empty():
+				delete_selected_bolt()
+				_consume()
 		KEY_F:
 			fit_to_document()
 		KEY_S:
@@ -299,6 +336,9 @@ func undo() -> void:
 		return
 	document = history.undo(document)
 	selected_plate = mini(selected_plate, document.plates.size() - 1)
+	if not selected_bolt.is_empty():
+		selected_bolt = {}
+		bolt_selected.emit({})
 	queue_redraw()
 	document_changed.emit(document)
 
@@ -309,8 +349,87 @@ func redo() -> void:
 		return
 	document = history.redo(document)
 	selected_plate = mini(selected_plate, document.plates.size() - 1)
+	if not selected_bolt.is_empty():
+		selected_bolt = {}
+		bolt_selected.emit({})
 	queue_redraw()
 	document_changed.emit(document)
+
+
+## The arm bolt under a screen position (`JointStrength.arm_bolt_at` form), or {}. Its grab circle is the drawn ring, at least `BOLT_GRAB_MIN_PX`
+## across, so a bolt stays pickable however far the view is zoomed out.
+func bolt_at(position_px: Vector2) -> Dictionary:
+	if document == null or not show_bolts:
+		return {}
+	var best := {}
+	var best_d := INF
+	for j in bolt_picture()["found"]["joints"]:
+		if str(j["kind"]) != JointStrength.KIND_ARM:
+			continue
+		for b in j["bolts"]:
+			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, BOLT_GRAB_MIN_PX)
+			var d := transform.to_pixels(b["centre"]).distance_to(position_px)
+			if d <= r and d < best_d:
+				best_d = d
+				best = {"arm": int(j["plate_index"]), "centre": b["centre"], "thread_d_mm": b["thread_d_mm"], "hole_d_mm": b["hole_d_mm"], "plates": (b["plates"] as Array).duplicate()}
+	return best
+
+
+const BOLT_GRAB_MIN_PX := 9.0
+const BOLT_NUDGE_MM := 0.5
+
+
+## Moves the picked bolt (both its holes) to `target_mm`; false when refused (outside its plates) or it did not move.
+func _move_selected_bolt_to(target_mm: Vector2) -> bool:
+	if selected_bolt.is_empty() or document == null:
+		return false
+	if target_mm.distance_to(selected_bolt["centre"]) < 1.0e-9:
+		return false
+	var res := JointStrength.move_arm_bolt(document, selected_bolt, target_mm)
+	if not bool(res["ok"]):
+		return false
+	selected_bolt = JointStrength.arm_bolt_at(document, int(selected_bolt["arm"]), res["centre"], 0.05)
+	JointStrength.sync_arm_bolt_screws(document)
+	document_changed.emit(document)
+	queue_redraw()
+	return not selected_bolt.is_empty()
+
+
+## One arrow-key step of the picked bolt: the snap step (0.5 mm with snap off), five times that with Shift. One undo step each.
+func nudge_selected_bolt(keycode: Key, big := false) -> bool:
+	if selected_bolt.is_empty() or document == null:
+		return false
+	var step := (snap_mm if snap_mm > 0.0 else BOLT_NUDGE_MM) * (5.0 if big else 1.0)
+	var dir := Vector2.ZERO
+	match keycode:
+		KEY_LEFT: dir = Vector2(-1, 0)
+		KEY_RIGHT: dir = Vector2(1, 0)
+		KEY_UP: dir = Vector2(0, -1)
+		KEY_DOWN: dir = Vector2(0, 1)
+	var target: Vector2 = (selected_bolt["centre"] as Vector2) + dir * step
+	var trial := JointStrength.move_arm_bolt(AirframeDocument.from_dictionary(document.to_dictionary()), selected_bolt, target)
+	if not bool(trial["ok"]):
+		return false
+	history.record(document)
+	return _move_selected_bolt_to(target)
+
+
+## Deletes the picked bolt: both holes, and its screw with them. One undo step. False with no bolt picked.
+func delete_selected_bolt() -> bool:
+	if selected_bolt.is_empty() or document == null:
+		return false
+	var trial := JointStrength.delete_arm_bolt(AirframeDocument.from_dictionary(document.to_dictionary()), selected_bolt)
+	if not bool(trial["ok"]):
+		return false
+	history.record(document)
+	JointStrength.delete_arm_bolt(document, selected_bolt)
+	selected_bolt = {}
+	hovered_bolt = {}
+	JointStrength.sync_arm_bolt_screws(document)
+	bolt_selected.emit({})
+	document_changed.emit(document)
+	queue_redraw()
+	return true
 
 
 ## Moves the dragged vertex, and its counterparts on the other arms when symmetry is on.
@@ -517,6 +636,10 @@ func bolt_picture() -> Dictionary:
 	return _bolt_pic
 
 
+func _same_bolt(pick: Dictionary, joint: Dictionary, b: Dictionary) -> bool:
+	return not pick.is_empty() and int(pick["arm"]) == int(joint["plate_index"]) and (pick["centre"] as Vector2).distance_to(b["centre"]) < 0.05
+
+
 func _draw_bolts() -> void:
 	if not show_bolts or document == null:
 		return
@@ -536,6 +659,11 @@ func _draw_bolts() -> void:
 		for b in j["bolts"]:
 			var c := transform.to_pixels(b["centre"])
 			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
+			var picked := is_arm and _same_bolt(selected_bolt, j, b)
+			var hot := is_arm and _same_bolt(hovered_bolt, j, b)
+			if picked or hot:
+				draw_circle(c, r + 2.0, Color(LothalTheme.ACCENT, 0.28 if picked else 0.14))
+				draw_arc(c, r + 2.0, 0.0, TAU, 24, LothalTheme.ACCENT if picked else Color(LothalTheme.ACCENT, 0.7), 3.0 if picked else 2.0)
 			draw_arc(c, r, 0.0, TAU, 20, colour, 1.5)
 		var at := transform.to_pixels(j["centre"]) + Vector2(10.0, -10.0)
 		draw_string(font, at, "%d x M%s" % [(j["bolts"] as Array).size(), FrameHardware._trim(float(j["thread_d_mm"]))], HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, colour)

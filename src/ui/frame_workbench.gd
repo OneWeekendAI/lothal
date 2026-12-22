@@ -173,6 +173,7 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	editor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	editor.document_changed.connect(_on_canvas_edited)
 	editor.selection_changed.connect(_on_selection_changed)
+	editor.bolt_selected.connect(_on_bolt_selected)
 	editor.view_changed.connect(_refresh_zoom_label)
 	_canvas_host.add_child(editor)
 
@@ -1011,7 +1012,21 @@ func _on_replicate() -> void:
 ## THE MOTOR GOES WITH THE ARM. Leaving it behind gives a frame with a motor hanging in mid-air at
 ## the end of an arm that no longer exists: `ControlEffectiveness` still counts it, the mixer still
 ## drives it, and the aircraft flies on thrust applied to nothing.
+## A bolt picked on the canvas: said once, with what it can do.
+func _on_bolt_selected(bolt: Dictionary) -> void:
+	if bolt.is_empty() or editor.document == null:
+		return
+	var plate: Dictionary = editor.document.plates[int(bolt["arm"])]
+	_set_status("Bolt M%s on the %s picked, with the plate that holds it. Drag it or use the arrow keys (Shift for bigger steps) to move both holes together; Delete removes it." % [
+		FrameHardware._trim(float(bolt["thread_d_mm"])), FrameHardware.arm_name(editor.document, plate)])
+
+
 func _on_delete() -> void:
+	if not editor.selected_bolt.is_empty():
+		var thread := FrameHardware._trim(float(editor.selected_bolt["thread_d_mm"]))
+		if editor.delete_selected_bolt():
+			_set_status("Deleted the M%s bolt: both its holes and its screw. Undo brings it back." % thread)
+		return
 	if _selected_plate < 0 or editor.document == null:
 		return
 	editor.history.record(editor.document)

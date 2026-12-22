@@ -44,6 +44,7 @@ static func run() -> Array:
 	out.append_array(_test_one_frame_mass_on_every_tab())
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	out.append_array(_test_arm_bolts_from_arms_tab_undo_from_shape_toolbar())
+	out.append_array(_test_a_bolt_is_pickable_movable_deletable())
 	return out
 
 
@@ -411,5 +412,152 @@ static func _test_arm_bolts_from_arms_tab_undo_from_shape_toolbar() -> Array:
 	_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + 3.0)
 	_press_button(wb, "Undo")
 	out.append(TestResult.new("an edit drawn on the canvas still undoes on the canvas", _doc(wb) == before_doc, ""))
+	ds.free()
+	return out
+
+
+static func _arm_key(editor: FramePlanEditor, keycode: Key, shift := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.shift_pressed = shift
+	event.pressed = true
+	editor._gui_input(event)
+
+
+static func _motion(editor: FramePlanEditor, to: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = to
+	editor._gui_input(move)
+
+
+## The centres of the bolt-size holes of every plate, flat, rounded to 0.001 mm, for comparing two documents.
+static func _hole_centres(doc: AirframeDocument) -> Array:
+	var out: Array = []
+	for pi in doc.plates.size():
+		for hole in AirframeDocument.plate_holes(doc.plates[pi]):
+			var c := PolygonProps.centroid(hole)
+			out.append([pi, snappedf(c.x, 0.001), snappedf(c.y, 0.001)])
+	return out
+
+
+static func _arm_bolt_rows(ds: DesignSpace) -> Array:
+	ds.part_sheet.show_tab("arms")
+	var arms := (ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails
+	arms.push_view().flush()
+	return arms.push_view().joints_block.rows().filter(func(r): return str(r["kind"]) == JointStrength.KIND_ARM)
+
+
+## Screen test item 6: a bolt could not be selected, moved or deleted (a click on it selected the plate). On the Shape tab a click now
+## picks the bolt, a drag or the arrow keys move BOTH its holes (the arm's and the plate's) together, Delete removes both with the screw,
+## each one undo step, and the Arms tab's "Bolts and holes" rows follow.
+static func _test_a_bolt_is_pickable_movable_deletable() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	wb.add_arm_bolts()
+	var start_doc := _doc(wb)
+	var found := JointStrength.find(editor.document)
+	var arm_joint: Dictionary = {}
+	for j in found["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			arm_joint = j
+			break
+	var bolt0: Dictionary = (arm_joint["bolts"] as Array)[0]
+	var at_px := editor.transform.to_pixels(bolt0["centre"])
+	var screws0 := _screws(editor.document)
+	var holes0 := _hole_centres(editor.document)
+	# Pick: a click on the bolt selects the BOLT, not the plate under it (with the bolts hidden the same click selects a plate: the check can fail).
+	editor.show_bolts = false
+	_mouse(editor, true, at_px)
+	var plate_instead := editor.selected_plate >= 0 and editor.selected_bolt.is_empty()
+	_mouse(editor, false, at_px)
+	editor.show_bolts = true
+	editor.selected_plate = -1
+	_mouse(editor, true, at_px)
+	var picked := not editor.selected_bolt.is_empty() and editor.selected_plate == -1 and (editor.selected_bolt["plates"] as Array).size() == 2 \
+		and int(editor.selected_bolt["arm"]) == int(arm_joint["plate_index"])
+	out.append(TestResult.new("a click on a bolt picks the bolt (not the plate under it); with the bolts hidden the same click picks the plate", picked and plate_instead, str(editor.selected_bolt)))
+	# Drag: both holes move together by the same distance, the screw follows, one undo step for the whole drag.
+	var depth0 := editor.history.depth()
+	var to_px := at_px + Vector2(0.0, 0.0)
+	var shift_mm := Vector2(1.5, 0.0)
+	if not Geometry2D.is_point_in_polygon((bolt0["centre"] as Vector2) + shift_mm, AirframeDocument.plate_outline(editor.document.plates[int(arm_joint["plate_index"])])):
+		shift_mm = Vector2(-1.5, 0.0)
+	to_px = at_px + shift_mm * editor.transform.scale_px_per_mm
+	_motion(editor, at_px + shift_mm * 0.5 * editor.transform.scale_px_per_mm)
+	_motion(editor, to_px)
+	_mouse(editor, false, to_px)
+	var moved := _hole_centres(editor.document)
+	var new_c: Vector2 = editor.selected_bolt["centre"]
+	var both_moved := 0
+	for i in moved.size():
+		if absf(float(moved[i][1]) - float(holes0[i][1])) > 0.01 or absf(float(moved[i][2]) - float(holes0[i][2])) > 0.01:
+			both_moved += 1
+			if absf(float(moved[i][1]) - float(holes0[i][1]) - shift_mm.x) > 0.01 or absf(float(moved[i][2]) - float(holes0[i][2]) - shift_mm.y) > 0.01:
+				both_moved += 100
+	var screw_follows := false
+	for item in editor.document.hardware:
+		if bool((item as Dictionary).get(JointStrength.ARM_BOLT_TAG, false)):
+			var sp := AirframeDocument.point_of((item as Dictionary)["position_mm"])
+			if sp.distance_to(new_c) < 0.01:
+				screw_follows = true
+	out.append(TestResult.new("dragging a bolt moves BOTH its holes (arm and plate) by the same distance, the screw follows, and the drag is one undo step",
+		both_moved == 2 and screw_follows and _screws(editor.document) == screws0 and editor.history.depth() == depth0 + 1, "moved holes %d, screw %s, depth %d -> %d" % [both_moved, screw_follows, depth0, editor.history.depth()]))
+	# Arrow keys: 0.5 mm with snap off, one step each; Shift is five times that.
+	var before := (editor.selected_bolt["centre"] as Vector2)
+	var depth1 := editor.history.depth()
+	_arm_key(editor, KEY_DOWN)
+	var after := (editor.selected_bolt["centre"] as Vector2)
+	# Shift: a big step in whichever direction keeps the bolt inside its plates (the arm is slanted).
+	for k in [KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP]:
+		_arm_key(editor, k, true)
+		if ((editor.selected_bolt["centre"] as Vector2) - after).length() > 1.0:
+			break
+	var after2 := (editor.selected_bolt["centre"] as Vector2)
+	out.append(TestResult.new("the arrow keys move the picked bolt 0.5 mm (Shift: 2.5 mm), one undo step per press",
+		absf((after - before).y - 0.5) < 1.0e-3 and absf((after2 - after).length() - 2.5) < 1.0e-3 and editor.history.depth() == depth1 + 2 and _screws(editor.document) == screws0,
+		"%s -> %s -> %s, depth %d -> %d" % [before, after, after2, depth1, editor.history.depth()]))
+	# Undo steps them all back (drag + two nudges) to exactly the drawn bolts.
+	for i in 3:
+		editor.undo()
+	out.append(TestResult.new("three undos restore the bolt exactly where Add arm bolts put it", _doc(wb) == start_doc, ""))
+	# Delete: both holes and the screw, one step; the Arms rows follow (the joint goes from 2 bolts to 1).
+	_mouse(editor, true, at_px)
+	_mouse(editor, false, at_px)
+	shape.flush()
+	var rows_before := _arm_bolt_rows(ds)
+	ds.part_sheet.show_tab("shape")
+	var holes_before := _hole_centres(editor.document).size()
+	var depth2 := editor.history.depth()
+	_arm_key(editor, KEY_DELETE)
+	shape.flush()
+	var rows_after := _arm_bolt_rows(ds)
+	var title_before := JointRings.title_of(rows_before[0]) if not rows_before.is_empty() else ""
+	var title_after := JointRings.title_of(rows_after[0]) if not rows_after.is_empty() else ""
+	out.append(TestResult.new("Delete removes both holes of the picked bolt and its screw in one undo step",
+		_hole_centres(editor.document).size() == holes_before - 2 and _screws(editor.document) == screws0 - 1 and editor.history.depth() == depth2 + 1 and editor.selected_bolt.is_empty(),
+		"holes %d -> %d, screws %d -> %d" % [holes_before, _hole_centres(editor.document).size(), screws0, _screws(editor.document)]))
+	out.append(TestResult.new("the Arms tab's bolt rows follow: '2 x M2' becomes '1 x M2' for that arm", title_before.contains("2 x M2") and title_after.contains("1 x M2"), "'%s' -> '%s'" % [title_before, title_after]))
+	editor.undo()
+	out.append(TestResult.new("undo after Delete brings the bolt back whole", _doc(wb) == start_doc, ""))
+	# The toolbar's Delete button removes a picked bolt, not a plate.
+	_mouse(editor, true, at_px)
+	_mouse(editor, false, at_px)
+	var plates0 := editor.document.plates.size()
+	_press_button(wb, "Delete")
+	out.append(TestResult.new("the Delete button removes the picked bolt and leaves every plate", editor.document.plates.size() == plates0 and _screws(editor.document) == screws0 - 1, ""))
+	# A move that would take the bolt out of its plates is refused and changes nothing.
+	editor.undo()
+	_mouse(editor, true, at_px)
+	_mouse(editor, false, at_px)
+	if editor.selected_bolt.is_empty():
+		out.append(TestResult.new("(setup) the bolt is pickable again after undo", false, str(_hole_centres(editor.document))))
+		ds.free()
+		return out
+	var far := JointStrength.move_arm_bolt(editor.document, editor.selected_bolt, Vector2(5000.0, 5000.0))
+	out.append(TestResult.new("a bolt cannot be dragged out of its plates (refused, nothing changes)", not bool(far["ok"]) and _doc(wb) == start_doc, str(far)))
 	ds.free()
 	return out
