@@ -177,7 +177,12 @@ var design_name := ""
 ## The open project's own name, set by the shell. The identity chip and sheet show it until the design has a
 ## SAVED design-file name (`design_name`), so a named drone no longer reads "Untitled · Cinelifter". It is
 ## display only: it is never a save target (the file bar and Save as still start at "Untitled").
-var project_name := ""
+var project_name := "":
+	set(value):
+		project_name = value
+		# The title beside the buttons follows the open project's name until the design has a saved file name of its own.
+		if file_bar != null:
+			file_bar.show_name(shown_title())
 ## Where the design came from (DsIdentity.SOURCES): the class seed until opened from or saved to a design file.
 var design_source := "class seed"
 ## The identity sheet (B5), a left drawer opened by the chip in the top bar.
@@ -314,6 +319,11 @@ func _sync() -> void:
 
 
 var _synced_revision := -1
+
+
+## The title beside the file buttons: the saved design's name, else the open project's own name, else "" (the bar then says Untitled).
+func shown_title() -> String:
+	return design_name if design_name != "" else project_name
 
 
 func _after_change() -> void:
@@ -1738,7 +1748,7 @@ func _build_file_bar() -> void:
 	file_bar.project_chosen.connect(func(path: String): project_open_requested.emit(path))
 	file_bar.project_delete_confirmed.connect(delete_project)
 	file_bar.open_chosen.connect(func(f: String): open_design(f))
-	file_bar.show_name(design_name)
+	file_bar.show_name(shown_title())
 
 
 ## Save under `p_name` (or the design's own name). With no name at all the Save-as dialog opens.
@@ -1836,7 +1846,7 @@ func open_design(file_name: String) -> Dictionary:
 	set_frame_tool("")
 	select("")
 	_after_change()
-	file_bar.show_name(design_name)
+	file_bar.show_name(shown_title())
 	file_bar.show_status("Opened")
 	file_bar.close_dialog()
 	return {"ok": true, "reason": ""}

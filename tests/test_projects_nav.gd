@@ -73,6 +73,7 @@ static func run() -> Array:
 	shell.free()
 	results.append_array(run_class_change())
 	results.append_array(run_open_and_names())
+	results.append(run_title_after_reopen())
 	return results
 
 
@@ -240,3 +241,29 @@ static func run_open_and_names() -> Array:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(DesignFile.dir + "/" + f))
 	DesignFile.dir = saved_dir
 	return out
+
+
+## Screen test item 10: after reopening, the title beside the file buttons read "Untitled" next to the project name "Bolt test" (the Design Space is
+## built first, and the shell hands it the project's name afterwards). Save as, close, reopen, three times over: the title is the project's name each
+## time, and a project with no name of its own still reads Untitled.
+static func run_title_after_reopen() -> TestResult:
+	var shell := DesignApp.new()
+	shell.new_project()
+	var path := shell.container.path
+	var seen: Array[String] = []
+	var ds := shell.show_design_space()
+	ds.save_design("Bolt test")
+	shell._on_autosave_tick()
+	for i in 3:
+		shell.back_to_class_picker()
+		shell._on_project_action("projects")
+		shell.open_project(path)
+		ds = shell.show_design_space()
+		seen.append(ds.file_bar.name_label.text)
+	var blank := DesignSpace.new(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var blank_text := blank.file_bar.name_label.text
+	blank.free()
+	_rm(path)
+	shell.free()
+	return TestResult.new("after save-as, close and reopen (three times) the title beside the file buttons is the project's name, never Untitled; a nameless design still says Untitled",
+		seen == ["Bolt test", "Bolt test", "Bolt test"] and blank_text == "Untitled", "%s / blank '%s'" % [str(seen), blank_text])
