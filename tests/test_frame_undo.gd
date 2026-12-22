@@ -851,5 +851,10 @@ static func _test_crossing_plate_loops_do_not_freeze() -> Array:
 	var square := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)])
 	out.append(TestResult.new("the canvas never hands the engine a polygon it cannot fill: a bowtie is refused, a square and a ring are drawn",
 		not FramePlanEditor.is_drawable_polygon(bowtie) and FramePlanEditor.is_drawable_polygon(square) and not FramePlanEditor.is_drawable_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1, 1)])), ""))
+	var holed := [PackedVector2Array([Vector2(8, 4), Vector2(12, 4), Vector2(12, 6), Vector2(8, 6)])]
+	var inside := PackedVector2Array([Vector2(3, 3), Vector2(5, 3), Vector2(5, 5), Vector2(3, 5)])
+	var overlap := PackedVector2Array([Vector2(4, 4), Vector2(6, 4), Vector2(6, 6), Vector2(4, 6)])
+	out.append(TestResult.new("loops that cross are told from loops that do not: a bowtie outline, a hole over the edge and two overlapping holes cross; a square with one hole inside does not",
+		FrameGen.crossing_loops(bowtie, []) and FrameGen.crossing_loops(square, holed) and FrameGen.crossing_loops(square, [inside, overlap]) and not FrameGen.crossing_loops(square, [inside]), ""))
 	ds.free()
 	return out
