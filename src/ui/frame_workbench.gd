@@ -110,6 +110,11 @@ var _opening := false
 ## "Add arm bolts" on Arms). Each returns whether it did anything. Unset where the room stands alone.
 var outside_undo := Callable()
 var outside_redo := Callable()
+## Whether the design has a step to take back / forward (what greys the toolbar buttons out); unset where the room stands alone.
+var outside_can_undo := Callable()
+var outside_can_redo := Callable()
+var _undo_button: Button
+var _redo_button: Button
 ## Whether an export or print hands its file or folder to the desktop. A test turns it off: opening a
 ## Finder window from a headless run can block it.
 var open_in_desktop := true
@@ -277,8 +282,10 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("Delete", _on_delete))
 	row.add_child(VSeparator.new())
 
-	row.add_child(_button("Undo", undo_edit, "Step back one edit  (Ctrl/Cmd-Z)"))
-	row.add_child(_button("Redo", redo_edit, "Step forward again  (Ctrl/Cmd-Shift-Z)"))
+	_undo_button = _button("Undo", undo_edit, "Step back one edit  (Ctrl/Cmd-Z)")
+	_redo_button = _button("Redo", redo_edit, "Step forward again  (Ctrl/Cmd-Shift-Z)")
+	row.add_child(_undo_button)
+	row.add_child(_redo_button)
 	row.add_child(VSeparator.new())
 
 	row.add_child(_button("−", func() -> void: _zoom(1.0 / FramePlanEditor.ZOOM_STEP), "Zoom out"))
@@ -420,6 +427,14 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 	_open(document, "The fitted %s." % RowFacts.display_name(document.name))
 
 
+## Greys Undo and Redo out when there is nothing to step: no edit on the canvas and nothing the design holds either.
+func refresh_history_buttons() -> void:
+	if _undo_button == null or editor == null:
+		return
+	_undo_button.disabled = not (editor.history.can_undo() or (outside_can_undo.is_valid() and bool(outside_can_undo.call())))
+	_redo_button.disabled = not (editor.history.can_redo() or (outside_can_redo.is_valid() and bool(outside_can_redo.call())))
+
+
 ## The toolbar's Undo and Ctrl/Cmd-Z read the same two answers: the canvas's own last edit, else the design's.
 func undo_edit() -> void:
 	if editor.history.can_undo():
@@ -501,6 +516,7 @@ func _open(document: AirframeDocument, status: String, keep_history := false) ->
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
 	_set_status(status)
+	refresh_history_buttons()
 
 
 ## The Open menu, rebuilt each time it is shown: the builder's own frames first, then the catalog
@@ -1059,6 +1075,7 @@ func _on_document_edited(document: AirframeDocument) -> void:
 	# every mouse motion of a drag is a full mesh rebuild per frame for a picture nobody is at.
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
+	refresh_history_buttons()
 	document_changed.emit(document)
 
 

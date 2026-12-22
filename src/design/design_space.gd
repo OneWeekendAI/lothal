@@ -26,8 +26,8 @@ signal mission_requested
 signal flights_opened
 ## The Open dialog's Projects section: open this drone (the shell swaps the whole project) / this drone was deleted.
 signal project_open_requested(path: String)
-## Save as gave the design a name; the shell makes it the project's name too (Projects, the Open list, the chip).
-signal project_name_given(new_name: String)
+## Save as gave the design a name; the shell starts a NEW project of that name (the open one stays, under its own name). `save_as` is false for a plain Save.
+signal project_name_given(new_name: String, save_as: bool)
 signal project_deleted(path: String)
 
 const PANEL_FADE_S := 0.2
@@ -290,15 +290,26 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
+	_hand_over_shape_tab()
 	var ok := bool(Ops.run("undo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
 	return ok
 
 
 func redo() -> bool:
+	_hand_over_shape_tab()
 	var ok := bool(Ops.run("redo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
 	return ok
+
+
+## Edits the Shape canvas holds but has not yet handed over reach the design before a history step is taken, so the step is taken on them.
+func _hand_over_shape_tab() -> void:
+	if part_sheet == null:
+		return
+	var shape := part_sheet.tab("shape")
+	if shape != null and shape.has_method("flush"):
+		shape.flush()
 
 
 ## An open Shape tab shows the design's frame: after a history step it takes the design's frame, not its own stale copy.
@@ -1768,7 +1779,7 @@ func save_design(p_name: String = "") -> Dictionary:
 	design_name = n
 	design_source = "design file"
 	project_name = n
-	project_name_given.emit(n)
+	project_name_given.emit(n, p_name != "")
 	file_bar.show_name(n)
 	refresh_identity()   # the middle pill carries the name too
 	file_bar.show_status("Saved")

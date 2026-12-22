@@ -688,31 +688,61 @@ func _changed() -> void:
 func _push_undo() -> void:
 	_undo.append(_snapshot())
 	_redo.clear()
+	last_move = "edit"
 
 
 func can_undo() -> bool:
-	return not _undo.is_empty()
+	return _has_step(_undo)
 
 
 func can_redo() -> bool:
-	return not _redo.is_empty()
+	return _has_step(_redo)
+
+
+## Whether `stack` holds a step that would change the design (see `_drop_unchanging`).
+func _has_step(stack: Array) -> bool:
+	if stack.is_empty():
+		return false
+	var now := _snapshot().hash()
+	for i in range(stack.size() - 1, -1, -1):
+		if (stack[i] as Dictionary).hash() != now:
+			return true
+	return false
 
 
 ## Steps back one swap or frame edit. False if there is nothing to undo.
 func undo() -> bool:
+	_drop_unchanging(_undo)
 	if _undo.is_empty():
 		return false
 	_redo.append(_snapshot())
 	_restore(_undo.pop_back())
+	last_move = "undo"
 	_changed()
 	return true
 
 
 ## Re-applies the last undone swap or frame edit. False if there is nothing to redo.
 func redo() -> bool:
+	_drop_unchanging(_redo)
 	if _redo.is_empty():
 		return false
 	_undo.append(_snapshot())
 	_restore(_redo.pop_back())
+	last_move = "redo"
 	_changed()
 	return true
+
+
+## What the history last did: "edit" (a step was recorded), "undo" or "redo". The Shape canvas reads it to know whether what it had undone is still ahead.
+var last_move := ""
+
+
+## A step that would leave the design exactly as it is, is not a step: it is dropped from the top of `stack` so an Undo or Redo always changes something
+## (the Shape canvas hands its edits over as one step of the design, which the canvas has already undone one by one).
+func _drop_unchanging(stack: Array) -> void:
+	if stack.is_empty():
+		return
+	var now := _snapshot().hash()
+	while not stack.is_empty() and (stack.back() as Dictionary).hash() == now:
+		stack.pop_back()

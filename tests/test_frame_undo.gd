@@ -45,6 +45,8 @@ static func run() -> Array:
 	out.append_array(_test_a_layout_picture_is_one_undo_step())
 	out.append_array(_test_arm_bolts_from_arms_tab_undo_from_shape_toolbar())
 	out.append_array(_test_a_bolt_is_pickable_movable_deletable())
+	out.append_array(_test_redo_replays_every_step())
+	out.append_array(_test_undo_redo_buttons_grey_out())
 	out.append(_test_the_hold_mark_is_a_bar_at_every_zoom())
 	return out
 
@@ -413,6 +415,132 @@ static func _test_arm_bolts_from_arms_tab_undo_from_shape_toolbar() -> Array:
 	_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + 3.0)
 	_press_button(wb, "Undo")
 	out.append(TestResult.new("an edit drawn on the canvas still undoes on the canvas", _doc(wb) == before_doc, ""))
+	ds.free()
+	return out
+
+
+## One bolt picked on the canvas by a click on its ring.
+static func _pick_first_bolt(wb: FrameWorkbench, skip := 0) -> bool:
+	var editor := wb.editor
+	var seen := 0
+	for j in JointStrength.find(editor.document)["joints"]:
+		if str(j["kind"]) != JointStrength.KIND_ARM:
+			continue
+		for b in j["bolts"]:
+			if seen == skip:
+				var at_px := editor.transform.to_pixels(b["centre"])
+				_mouse(editor, true, at_px)
+				_mouse(editor, false, at_px)
+				return not editor.selected_bolt.is_empty()
+			seen += 1
+	return false
+
+
+## The whole saved form of the design's frame, for comparing two moments.
+static func _saved(ds: DesignSpace) -> String:
+	return JSON.stringify(ds.session.frame_document().to_dictionary(), "", true)
+
+
+## Screen test item 7: Add arm bolts (Arms tab), then move one bolt and delete one on the Shape canvas; Undo three times and Redo three
+## times must bring back EXACTLY the document there was before the first Undo. It used to give the bolts of the first step only (8 bolts, not 7):
+## the undo that crossed into the design's history threw away the canvas's undone steps. `via` is how the undo and redo are pressed.
+static func _round_trip(via: String) -> Dictionary:
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var base := _screws(ds.session.frame_document())
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	var added := _screws(editor.document)
+	_pick_first_bolt(wb, 0)
+	_arm_key(editor, KEY_DOWN)
+	var moved := _pick_first_bolt(wb, 2)
+	_arm_key(editor, KEY_DELETE)
+	shape.flush()
+	var final_saved := _saved(ds)
+	var final_canvas := _doc(wb)
+	var steps_ok := moved and _screws(editor.document) == added - 1 and added > base
+	for i in 3:
+		if via == "toolbar":
+			_press_button(wb, "Undo")
+		else:
+			_shortcut(ds, wb, true, false)
+	shape.flush()
+	var undone := _saved(ds)
+	var undone_screws := _screws(ds.session.frame_document())
+	var undone_canvas := _screws(editor.document)
+	for i in 3:
+		if via == "toolbar":
+			_press_button(wb, "Redo")
+		else:
+			_shortcut(ds, wb, true, true)
+	shape.flush()
+	var out := {"steps_ok": steps_ok, "base": base, "added": added, "undone_screws": undone_screws, "undone_is_base": undone_screws == base and undone_canvas == base, "undone_canvas": undone_canvas,
+		"same_saved": _saved(ds) == final_saved, "same_canvas": _doc(wb) == final_canvas, "screws": _screws(ds.session.frame_document()),
+		"canvas_screws": _screws(editor.document), "differs_from_undone": undone != final_saved}
+	ds.free()
+	return out
+
+
+## Cmd+Z / Cmd+Shift+Z as the real window sees them: the canvas takes it while it has a step of its own, else the design does.
+static func _shortcut(ds: DesignSpace, wb: FrameWorkbench, undo: bool, shift: bool) -> void:
+	var editor := wb.editor
+	if undo and not shift:
+		if editor.history.can_undo():
+			var e := InputEventKey.new()
+			e.keycode = KEY_Z
+			e.meta_pressed = true
+			e.pressed = true
+			editor._gui_input(e)
+		else:
+			ds.undo()
+	else:
+		if editor.history.can_redo():
+			var e2 := InputEventKey.new()
+			e2.keycode = KEY_Z
+			e2.meta_pressed = true
+			e2.shift_pressed = true
+			e2.pressed = true
+			editor._gui_input(e2)
+		else:
+			ds.redo()
+
+
+static func _test_redo_replays_every_step() -> Array:
+	var out: Array = []
+	for via in ["toolbar", "keyboard"]:
+		var r := _round_trip(via)
+		out.append(TestResult.new("%s: add bolts, move one, delete one (setup really made three steps)" % via, bool(r["steps_ok"]), str(r)))
+		out.append(TestResult.new("%s: three undos go back to the drawing before Add arm bolts" % via, bool(r["undone_is_base"]) and bool(r["differs_from_undone"]), str(r)))
+		out.append(TestResult.new("%s: three redos give exactly the document before the undos (whole saved dictionary, design and canvas)" % via,
+			bool(r["same_saved"]) and bool(r["same_canvas"]), "screws %d (canvas %d), added %d" % [int(r["screws"]), int(r["canvas_screws"]), int(r["added"])]))
+	return out
+
+
+## Screen test item 8: Undo and Redo grey out when there is nothing to undo or redo (the canvas's own steps AND the design's).
+static func _test_undo_redo_buttons_grey_out() -> Array:
+	var out: Array = []
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var undo := _find_button(wb, "Undo")
+	var redo := _find_button(wb, "Redo")
+	out.append(TestResult.new("with nothing done, Undo and Redo are both greyed out", undo.disabled and redo.disabled, "undo %s redo %s" % [undo.disabled, redo.disabled]))
+	_select_arm(wb)
+	_press_button(wb, "+ Motor mount")
+	out.append(TestResult.new("after an edit Undo is live and Redo is greyed out", not undo.disabled and redo.disabled, "undo %s redo %s" % [undo.disabled, redo.disabled]))
+	_press_button(wb, "Undo")
+	out.append(TestResult.new("after the undo Undo is greyed out again and Redo is live", undo.disabled and not redo.disabled, "undo %s redo %s" % [undo.disabled, redo.disabled]))
+	_press_button(wb, "Redo")
+	out.append(TestResult.new("after the redo Redo is greyed out again", redo.disabled and not undo.disabled, "undo %s redo %s" % [undo.disabled, redo.disabled]))
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	var fresh_ctx := ds.session.can_undo()
+	out.append(TestResult.new("a step the design holds (Add arm bolts from the Arms tab) keeps Undo live on the Shape toolbar", fresh_ctx and not undo.disabled, "undo %s" % undo.disabled))
 	ds.free()
 	return out
 

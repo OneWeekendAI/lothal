@@ -35,6 +35,8 @@ var _undo_pushed := false
 var _timer: Timer
 ## The design's revision as of the last time the canvas and the design were known to agree.
 var _seen_revision := -1
+## The canvas's undone steps, by the state it showed when the design's history took it back (see `refresh_from_design`).
+var _ahead := {}
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -67,6 +69,10 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.document_changed.connect(_on_changed)
 	workbench.outside_undo = _undo_design
 	workbench.outside_redo = _redo_design
+	workbench.outside_can_undo = func() -> bool: return seam_live and ds.session.can_undo()
+	workbench.outside_can_redo = func() -> bool: return seam_live and ds.session.can_redo()
+	ds.session.changed.connect(workbench.refresh_history_buttons)
+	workbench.refresh_history_buttons()
 	_seen_revision = ds.session.revision
 
 
@@ -146,6 +152,7 @@ func flush() -> bool:
 ## The sheet brought this tab to the front.
 func on_shown() -> void:
 	refresh_from_design()
+	workbench.refresh_history_buttons()
 
 
 ## Takes the design's frame onto the canvas when something other than this canvas changed it (Add arm bolts on the Arms tab, an
@@ -159,9 +166,22 @@ func refresh_from_design() -> bool:
 		return false
 	if JSON.stringify(fitted.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
 		return false
+	# What the canvas had undone is still ahead of the state it showed: kept under that state, and put back when the design's history comes
+	# back to it (a Redo of the design's step, then the canvas's own steps in order). A new edit ends it.
+	var leaving := JSON.stringify(workbench.editor.document.to_dictionary())
+	if ds.session.last_move == "edit":
+		_ahead.clear()
+	elif ds.session.last_move == "undo" and workbench.editor.history.can_redo():
+		_ahead[leaving] = workbench.editor.history.redo_snapshots()
 	_opening = true
 	workbench.reopen_from_design(AirframeDocument.from_dictionary(fitted.to_dictionary()), fly_status(fitted))
 	_opening = false
+	_undo_pushed = false
+	var now := JSON.stringify(workbench.editor.document.to_dictionary())
+	if _ahead.has(now):
+		workbench.editor.history.set_redo(_ahead[now])
+		_ahead.erase(now)
+	workbench.refresh_history_buttons()
 	return true
 
 

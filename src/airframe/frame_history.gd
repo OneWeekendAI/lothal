@@ -89,5 +89,15 @@ func clear() -> void:
 	_redo.clear()
 
 
+## The undone states (newest last) and a way to put them back: the canvas is re-opened on the design's frame after a step of the DESIGN's
+## own history, and what it had undone must survive that, or a Redo replays only the design's step and loses the canvas's later ones.
+func redo_snapshots() -> Array:
+	return _redo.duplicate()
+
+
+func set_redo(snapshots: Array) -> void:
+	_redo = snapshots.duplicate()
+
+
 func depth() -> int:
 	return _snapshots.size()
