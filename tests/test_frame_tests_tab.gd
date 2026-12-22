@@ -65,8 +65,8 @@ static func _rules_and_coverage() -> Array:
 	for c in [[3.0, 2.0, P], [2.0, 2.0, P], [1.5, 2.0, L], [1.0, 2.0, L], [0.99, 2.0, F], [0.0, 2.0, F], [INF, 2.0, P], [1.5, 1.0, P]]:
 		out.append(TestResult.new("rule: margin %s against target %s is %s" % [c[0], c[1], c[2]],
 			FrameTestReport.result_of_margin(c[0], c[1]) == c[2], FrameTestReport.result_of_margin(c[0], c[1])))
-	out.append(TestResult.new("rule: a worst-case landing below 1 is look at this, never fail (the height is typed in)",
-		FrameTestReport.result_of_margin(0.3, 2.0, true) == L and FrameTestReport.result_of_margin(0.3, 2.0, false) == F, ""))
+	out.append(TestResult.new("rule: a worst-case landing below 1 is FAIL, estimate or not (its height is said beside it)",
+		FrameTestReport.result_of_margin(0.3, 2.0, true) == F and FrameTestReport.result_of_margin(0.3, 2.0, false) == F, ""))
 	out.append(TestResult.new("the target is made safe: nothing, text, infinity and out of range all come back usable",
 		FrameTestReport.normalise_target(null) == 2.0 and FrameTestReport.normalise_target("x") == 2.0 and FrameTestReport.normalise_target(INF) == 2.0
 		and FrameTestReport.normalise_target(0.2) == 1.0 and FrameTestReport.normalise_target(500.0) == FrameTestReport.MAX_TARGET, ""))
@@ -208,12 +208,35 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	var edge := _row(base_rows, "hole_edge")
 	# Item 5 review: 1.5 diameters is a rule of thumb, so a margin under 1 is "look at this", never red.
 	out.append(TestResult.new("planted error 'hole near the edge' (the stock 5 inch): look at this (a rule of thumb), margin under 1, says how far", edge.get("result", "") == FrameTestReport.LOOK and bool(edge.get("has_margin", false)) and float(edge["margin"]) < 1.0 and str(edge["value"]).contains("mm"), str(edge.get("value", ""))))
-	# 12: a worst-case landing never fails by itself
+	# 12: a worst-case landing under 1 times is Fail (estimate or not)
 	var s12 := _session(catalog)
 	s12.set_arm_width(_arm_plate_indices(_doc(s12))[0], 0.7)
 	s12.set_plate_thickness(_arm_plate_indices(_doc(s12))[0], 1.0)
 	var rows12 := FrameTestReport.collect(s12, catalog, 2.0)
-	out.append(TestResult.new("a worst-case landing on a thin narrow arm is look at this, with its height said, never fail", str(_row(rows12, "push_landing").get("result", "")) == FrameTestReport.LOOK and str(_row(rows12, "push_landing").get("value", "")).contains("cm"), str(_row(rows12, "push_landing").get("value", ""))))
+	out.append(TestResult.new("a worst-case landing on a thin narrow arm is FAIL, with its height said", str(_row(rows12, "push_landing").get("result", "")) == FrameTestReport.FAIL and str(_row(rows12, "push_landing").get("value", "")).contains("cm"), str(_row(rows12, "push_landing").get("value", ""))))
+	# 13 (re-test): 0.94 and 0.91 times are Fail on an estimate row too; 1.0 up to the target stays Look; the rules text says so.
+	var est := {"result": FrameTestReport.FAIL, "estimate": true}
+	out.append(TestResult.new("0.94 times over on an upper-limit row is Fail, and the word says estimate", FrameTestReport.result_of_margin(0.94, 2.0, true) == FrameTestReport.FAIL and FrameTestReport.word_of(est) == "Fail (estimate)", ""))
+	out.append(TestResult.new("0.91 times over on the crash-speed kind of row is Fail", FrameTestReport.result_of_margin(0.91, 2.0, true) == FrameTestReport.FAIL, ""))
+	out.append(TestResult.new("1.0 and 1.9 times over stay Look at this, 2.0 passes", FrameTestReport.result_of_margin(1.0, 2.0, true) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(1.9, 2.0, false) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(2.0, 2.0, true) == FrameTestReport.PASS, ""))
+	out.append(TestResult.new("'How results are decided' says under 1 times is Fail, estimate or not", " ".join(FrameTestReport.RULES).contains("under 1 times on any calculated row, estimate or not"), ""))
+	# 14 (re-test): stale "the app does not calculate" claims are gone, and the filter row names its numbers.
+	var stale := ["no strength or fatigue", "no stiffness change", "Not computed: motor mount, arm bolts and standoffs.", "Needs the motor's height above the arm"]
+	var read := 0
+	var hits: Array = []
+	for path in ["res://src/design/frame_tools.gd", "res://src/ui/arms_details.gd", "res://src/airframe/frame_test_report.gd"]:
+		var txt := FileAccess.get_file_as_string(path)
+		if txt != "":
+			read += 1
+		for ph in stale:
+			if txt.contains(str(ph)):
+				hits.append("%s: %s" % [path, ph])
+	out.append(TestResult.new("no stale 'not modelled' / 'not computed' claims in the frame tools panel, arm facts or Tests tab", read == 3 and hits.is_empty(), str(hits)))
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	var lim := FrameTestReport.filter_limit_text(b)
+	out.append(TestResult.new("the gyro-filter row names its cutoffs: gyro 150 Hz, D term 75 and 150 Hz", lim == "filters cut off at 150 Hz (gyro), 75 and 150 Hz (D term)", lim))
+	var vib := _row(FrameTestReport.collect(_session(catalog), catalog, 2.0), "vib_filter")
+	out.append(TestResult.new("the collected vib_filter row carries those numbers as its limit", str(vib.get("limit", "")).contains("75 and 150 Hz (D term)"), str(vib.get("limit", "")) + " / " + str(vib.get("result", ""))))
 	return out
 
 
