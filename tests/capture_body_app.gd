@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool, not a test: photographs the body plates (frame work item 7) in the REAL app window. Needs a real window, never --headless.
 ##   HOME=<scratch> godot --path . --script res://tests/capture_body_app.gd -- <png base> [WxH]
 ## Shots: <base>_map.png (stock 5in, body plates coloured), <base>_ring.png (a weak spot's ring and name, cropped from the window), <base>_notch_before.png and
-## <base>_notch_after.png (a square notch on the bottom plate, then the real "Round sharp corners" button), <base>_tests.png (the Tests tab's body rows).
+## <base>_notch_after.png (a square notch on the bottom plate, then the real "Round sharp corners" button), <base>_tests.png (the Tests tab's flat-landing row, opened).
 
 func _settle(n := 12) -> void:
 	for i in n:
@@ -78,7 +78,11 @@ func _init() -> void:
 	root.get_texture().get_image().save_png(base + "_notch_before.png")
 	_crop(canvas, Vector2(rx - 6, 0), Vector2i(150, 70), 3, base + "_notch_before_zoom.png")
 	var depth := ds.session._undo.size()
-	view.body_block.round_button.pressed.emit()
+	# A real left click needs the button on screen: scroll it into view first.
+	details.scroll_to_control(view.body_block.round_button)
+	await _settle(10)
+	print("BUTTON rect ", view.body_block.round_button.get_global_rect(), " visible ", view.body_block.round_button.is_visible_in_tree())
+	await TestBodyLive.click(self, view.body_block.round_button)
 	await _settle(30)
 	print("AFTER undo steps +", ds.session._undo.size() - depth, " sharp ", view.body_block.sharp_count(), " note ", view.body_block.note_text())
 	details.scroll_to_control(view.map_block)
@@ -88,10 +92,11 @@ func _init() -> void:
 	ds.open_part_sheet("frame", "tests")
 	await _settle(30)
 	var tab := ds.part_sheet.tab("tests") as FrameTestsTab
-	var node: Control = tab.row_node("body_bend")
-	print("TESTS body_bend node ", node != null)
+	# The flat-landing row (the arm and the body under the same push: what touches first, both bounds).
+	var node: Control = tab.row_node("push_landing")
+	print("TESTS push_landing node ", node != null)
 	if node != null:
-		tab.open_row("body_bend")
+		tab.open_row("push_landing")
 		await _settle(6)
 		var sc := tab.get_node("Scroll") as ScrollContainer
 		sc.scroll_vertical = int(node.get_global_rect().position.y - sc.get_global_rect().position.y + sc.scroll_vertical) - 6
