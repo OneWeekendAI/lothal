@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool, not a test: photographs "Bolts and holes" (frame work item 6) in the REAL app window. Needs a real window, never --headless.
 ##   HOME=<scratch> godot --path . --script res://tests/capture_joints_app.gd -- <png base> <five_inch|tube> <case id> [WxH]
-## LOTHAL_CAP="add=1,weak=1,open=<index>,shots=shape;map;rows;open;3d" : add presses "Add arm bolts" (the real button), weak moves every arm bolt to within 2.4 mm of
+## LOTHAL_CAP="add=1,weak=1,thin=<mm of the bolted plate>,open=<index>,shots=shape;map;rows;open;3d" : add presses "Add arm bolts" (the real button), weak moves every arm bolt to within 2.4 mm of
 ## its arm's edge (an edit made the way the Shape tab makes one), open opens that joint's row, shots names what to photograph.
 
 func _init() -> void:
@@ -75,6 +75,11 @@ func _init() -> void:
 							for q in pts.size():
 								pts[q] += shift
 							holes[hi] = AirframeDocument.flatten(pts)
+		if cap.has("thin"):
+			# The plate the arms are bolted to made thin (the Numbers/Shape thickness edit): arm bolts bear on it.
+			for pl in doc.plates:
+				if str(pl["role"]) == AirframeDocument.ROLE_BOTTOM:
+					pl["thickness_mm"] = float(cap["thin"])
 		JointStrength.sync_arm_bolt_screws(doc)
 		print("adopt: ", Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": doc.to_dictionary(), "push_undo": true})["ok"])
 		for i in 20:

@@ -52,6 +52,8 @@ static func times_text(row: Dictionary, upper_limit: bool = false) -> String:
 			return "no push on it"
 	var t := float(row["times"])
 	var word := PushCases.verdict(t, true, upper_limit)
+	if word == PushCases.VERDICT_NO_PUSH:
+		return "no push on it"
 	if word == PushCases.VERDICT_HOLDS:
 		return "holds %s times over" % PushCases.times_number(t)
 	if word == PushCases.VERDICT_LIMIT:
