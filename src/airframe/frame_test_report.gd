@@ -640,6 +640,22 @@ static func _tie_word(sec: Dictionary) -> String:
 	return ": the tie is not calculated"
 
 
+## The body under the same push as an arm row (the same forces, the same contact): its weakest cut with both bounds, or "" when the body
+## is not worked out for this push.
+static func push_body_text(inp: Dictionary, answer: Dictionary) -> String:
+	var doc: AirframeDocument = inp.get("shape_doc")
+	if doc == null or bool(inp.get("tube", false)) or BodyPlates.body_indices(doc).is_empty():
+		return ""
+	var res := BodyPlates.for_answer(doc, inp["materials"], answer)
+	var worst := {}
+	for sec in res["sections"]:
+		if str(sec["state"]) == BodyPlates.OK and (worst.is_empty() or float(sec["times"]) < float(worst["times"])):
+			worst = sec
+	if worst.is_empty():
+		return ""
+	return " The body under this same push: %s, %s times over; %s. %s" % [str(worst["name"]), PushCases.times_number(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst)]
+
+
 ## Both bounds in words, with the standoff tie check that decides between them.
 static func body_bounds_text(sec: Dictionary) -> String:
 	var best_sep := NAN
@@ -683,8 +699,8 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 	else:
 		var upper := bool(worst.get("upper", false))
 		var plate_name := ReadyToCut.plate_label(doc, int(worst["decided_plate"])).to_lower()
-		var why := "Worst of all pushes: %s. %s, %s of %s (%s N.m bending, %s N.m twisting at the cut). %s %s %s %s." % [str(worst["case_label"]).to_lower(),
-			str(worst["name"]), str(worst["decided_by"]), plate_name, _n(float(worst["m_nm"])), _n(float(worst["t_nm"])), body_bounds_text(worst),
+		var why := "Worst of all pushes: %s. %s, %s of %s (%s N.m bending, %s N.m twisting at the cut): %s. %s %s %s %s." % [str(worst["case_label"]).to_lower(),
+			str(worst["name"]), str(worst["decided_by"]), plate_name, _n(float(worst["m_nm"])), _n(float(worst["t_nm"])), str(worst.get("fails_text", "")), body_bounds_text(worst),
 			str(worst.get("touch_text", "")), BodyPlates.MODEL_TEXT, BodyPlates.SRC_BEND if str(worst["decided_by"]) == "bending" else ArmTwist.SRC_RECT]
 		rows.append(_rated(_row("body_bend", GROUP_STRENGTH, BODY_TITLE, result_of_margin(float(worst["times"]), target, upper),
 			body_value_text(worst), "breaks at 1 times over", why, FIX_SHAPE, str(worst["tag"]), float(worst["times"])), upper, false))
@@ -749,6 +765,7 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	if str(rec.get("touch", "")) == PushCases.TOUCH_PLATE:
 		value += ", bottom plate touches first"
 		why += " " + str(rec.get("touch_text", ""))
+	why += push_body_text(inp, answer)
 	if bool(res.get("large_move", false)):
 		why += " The arm bends past what the small-bend formula can tell, so this figure is rough."
 		tag = SourceTag.ESTIMATE

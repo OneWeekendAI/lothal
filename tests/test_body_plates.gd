@@ -58,6 +58,7 @@ static func run() -> Array:
 	parts["arm strips"] = _arm_strips()
 	parts["orientation"] = _orientation()
 	parts["touch"] = _touch()
+	parts["off centre"] = _off_centre()
 	parts["stock landing"] = _stock_landing()
 	parts["rows name the push"] = _rows_name_push()
 	var out: Array = []
@@ -88,20 +89,21 @@ static func _bending() -> Array:
 
 
 # Twisting: only the front-left motor end pushed (10 N at (-60, -60)). At the middle cut along u:
-#   M = 10 x 0.060 = 0.6 N.m bending, T = 10 x 0.060 = 0.6 N.m twisting (60 mm along the cut from its middle)
+#   the side with the end: M = 10 x 0.060 = 0.6 N.m bending, T = 10 x 0.060 = 0.6 N.m twisting (60 mm along the cut from its middle),
+#   less half the whole push's moment (the aircraft's turning inertia, item 7b): M = T = 0.6 - 0.3 = 0.3 N.m
 #   Roark solid rectangle 40 x 2 mm, half sides a = 0.020, b = 0.001, b/a = 0.05:
 #   tau = 3 T / (8 a b^2) x [1 + 0.6095 (0.05) + 0.8865 (0.05)^2 - 1.8023 (0.05)^3 + 0.9100 (0.05)^4]
-#       = 1.8 / 1.6e-7 x 1.032472 = 11.25 MPa x 1.032472 = 11.615 MPa
-# Two equal plates share T by their torsion constants, half each: 0.3 N.m, 5.808 MPa.
+#       = 0.9 / 1.6e-7 x 1.032472 = 5.625 MPa x 1.032472 = 5.808 MPa
+# Two equal plates share T by their torsion constants, half each: 0.15 N.m, 2.904 MPa.
 static func _twist() -> Array:
 	var out: Array = []
 	var one := {"known": true, "reason": "", "upper": false, "centre": Vector2.ZERO, "points": [{"at": Vector2(-60, -60), "f": 10.0}]}
 	var sec := BodyPlates.section(_doc(), _mats(), [0], one, Vector2.ZERO, BodyPlates.ACROSS, "mid")
 	var pr: Dictionary = sec["plates"][0]
-	out.append(TestResult.new("twist: T = 0.6 N.m and M = 0.6 N.m at the middle cut", _near(float(sec["t_nm"]), 0.6) and _near(float(sec["m_nm"]), 0.6), "%s %s" % [sec["t_nm"], sec["m_nm"]]))
-	out.append(TestResult.new("twist: 11.615 MPa in a 40 x 2 mm plate (Roark series)", _near(float(pr["tau_mpa"]), 11.615, 0.0005), str(pr["tau_mpa"])))
+	out.append(TestResult.new("twist: T = 0.3 N.m and M = 0.3 N.m at the middle cut (0.6 less half the push's own 0.6)", _near(float(sec["t_nm"]), 0.3) and _near(float(sec["m_nm"]), 0.3), "%s %s" % [sec["t_nm"], sec["m_nm"]]))
+	out.append(TestResult.new("twist: 5.808 MPa in a 40 x 2 mm plate (Roark series)", _near(float(pr["tau_mpa"]), 5.8077, 0.0005), str(pr["tau_mpa"])))
 	var two := BodyPlates.section(_doc([], true), _mats(), [0, 1], one, Vector2.ZERO, BodyPlates.ACROSS, "mid")
-	out.append(TestResult.new("twist shared by two plates: 5.808 MPa each", (two["plates"] as Array).all(func(p): return _near(float(p["tau_mpa"]), 5.8077, 0.001)), str(two["plates"].map(func(p): return p["tau_mpa"]))))
+	out.append(TestResult.new("twist shared by two plates: 2.904 MPa each", (two["plates"] as Array).all(func(p): return _near(float(p["tau_mpa"]), 2.9038, 0.001)), str(two["plates"].map(func(p): return p["tau_mpa"]))))
 	# A balanced push twists nothing: the four motor ends cancel along the cut.
 	var bal := BodyPlates.section(_doc(), _mats(), [0], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
 	out.append(TestResult.new("twist: four equal pushes give no twisting at the middle", absf(float(bal["t_nm"])) < 1.0e-9, str(bal["t_nm"])))
@@ -442,6 +444,37 @@ static func _touch_doc(body_z: float, arm_z: float) -> AirframeDocument:
 	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-20, -40), Vector2(20, -40), Vector2(20, 40), Vector2(-20, 40)]), [], 2.0, body_z, AirframeDocument.ROLE_BOTTOM))
 	doc.plates.append(AirframeDocument.make_plate(PackedVector2Array([Vector2(-5, -5), Vector2(65, 55), Vector2(55, 65), Vector2(-5, 5)]), [], 4.0, arm_z, AirframeDocument.ROLE_ARM))
 	return doc
+
+
+# OFF-CENTRE PUSHES (part 2). One arm hits: the case gives every arm model the hitting arm's force, but the body takes it at ONE motor end.
+# A rigid aircraft hit off its centre also turns; d'Alembert puts -dm (a + alpha x r) on every bit of mass, and about a cut through the
+# centre each mirror-symmetric half carries alpha I / 2: half the whole push's moment. 100 N up at (60, 60) on the 40 x 80 x 2 plate:
+#   across cut (the line y = 0): front side 100 x 0.060 = 6.0 N.m, whole push 6.0 N.m, so M = 6.0 - 3.0 = 3.0 N.m; the back side
+#   0 - 3.0, the same 3.0 N.m: the two sides agree, as equilibrium needs (with the old centre reaction they gave 6.0 and 0).
+#   twist on the same cut: 100 x 0.060 (along the line from the middle) - half of 6.0 = 3.0 N.m.
+#   Four arms alike (the flat landing): the whole push's moment is 0 and nothing changes: 10 N x 4 gives 1.2 N.m, as in "bending".
+static func _off_centre() -> Array:
+	var out: Array = []
+	var one := {"known": true, "reason": "", "upper": false, "centre": Vector2.ZERO, "points": [{"at": Vector2(60, 60), "f": 100.0}]}
+	var mo := BodyPlates.cut_moments(one, Vector2.ZERO, BodyPlates.ACROSS)
+	out.append(TestResult.new("off centre: one end 100 N at (60, 60): the middle cut takes M = 6.0 - 6.0 / 2 = 3.0 N.m, twist 3.0 N.m", _near(float(mo["m_nm"]), 3.0) and _near(float(mo["t_nm"]), 3.0), "%s %s" % [mo["m_nm"], mo["t_nm"]]))
+	var four := BodyPlates.cut_moments(_four(), Vector2.ZERO, BodyPlates.ACROSS)
+	out.append(TestResult.new("off centre: four ends alike are unchanged: 1.2 N.m, no twist", _near(float(four["m_nm"]), 1.2) and _near(float(four["t_nm"]), 0.0), "%s %s" % [four["m_nm"], four["t_nm"]]))
+	var root := BodyPlates.cut_moments(one, Vector2(0, 20), BodyPlates.ACROSS)
+	out.append(TestResult.new("off centre: a cut off the centre (y = 20) keeps the outboard side alone: 100 x 0.040 = 4.0 N.m", _near(float(root["m_nm"]), 4.0), str(root["m_nm"])))
+	# One arm: the body sees one motor end, not four.
+	var ctx := _ctx_tip(0.0365)
+	var ans := _answer_of(PushCases.one_arm_first(ctx, [_arm_model(2.0)], 50.0), [_arm_model(2.0)])
+	var res := BodyPlates.for_answer(_doc([], true), _mats(), ans)
+	var f := float(ans["arms"][0]["force_n"])
+	var mid := {}
+	for sec in res["sections"]:
+		if str(sec["name"]).begins_with("Body across the middle"):
+			mid = sec
+	# One end of four at (+-60, +-60) with force f: M at the middle cut = f x 0.060 / 2.
+	out.append(TestResult.new("one arm: the body takes the hit at ONE motor end: middle M = f x 0.060 / 2 (four ends would give 2 x f x 0.060)", not mid.is_empty() and _near(float(mid["m_nm"]), f * 0.030, 0.001) and res.has("hit_at"), "%s vs %s" % [mid.get("m_nm"), f * 0.030]))
+	out.append(TestResult.new("one arm: the row says what fails and at what load", not mid.is_empty() and str(mid.get("fails_text", "")).contains(" decides: ") and str(mid.get("fails_text", "")).contains("MPa"), str(mid.get("fails_text", ""))))
+	return out
 
 
 # The stock 5in, flat landing (the reviewer's case). Top plate 32 mm of material at the middle cut, z 21.5..23.5 (mid 22.5); bottom 30 mm, z -2..0

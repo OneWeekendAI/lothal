@@ -52,10 +52,12 @@ static func _body_candidate(body: Dictionary) -> Dictionary:
 			text = "Weakest place: %s, holds %s times over" % [str(w["name"]), PushCases.times_number(t)]
 		PushCases.VERDICT_BREAKS, PushCases.VERDICT_COULD_BREAK, PushCases.VERDICT_LIMIT:
 			text = "Breaks first: %s, %s" % [str(w["name"]), word]
+			if str(w.get("fails_text", "")) != "":
+				text += ": " + str(w["fails_text"])
 		_:
 			text = "Weakest place: %s, %s" % [str(w["name"]), word]
 	return {"which": BODY, "times": t, "word": word, "name": str(w["name"]), "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
-		"at": w["at"], "tag": SourceTag.ESTIMATE if str(w["spot"]) != "" else SourceTag.DERIVED, "plate": int(w["plate"]), "spot": str(w["spot"]), "text": text}
+		"at": w["at"], "tag": SourceTag.ESTIMATE if str(w["spot"]) != "" else SourceTag.DERIVED, "plate": int(w["plate"]), "spot": str(w["spot"]), "text": text, "fails_text": str(w.get("fails_text", ""))}
 
 
 ## The same answer without a screen: for the Tests tab's "Weakest place" row, which needs no strength-map block. `answer` is `PushCases.evaluate` for the chosen push,

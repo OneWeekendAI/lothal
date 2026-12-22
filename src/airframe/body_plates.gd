@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## THE REACTION (the aircraft's weight and slowing, or the ground's push in a landing) is taken at the body's centre (the mean of the
 ## motor ends): the motors' own weight at the arm ends is not subtracted, so the moment is overstated (the safe side). A cut through the
-## centre takes the worse of its two sides; any other cut takes the side away from the centre. In a flat landing on the bottom plate the reaction is that plate's contact, also
+## centre takes the worse of its two sides, less half the whole push's moment about the cut (the aircraft's turning inertia, `cut_moments`);
+## any other cut takes the side away from the centre. In a flat landing on the bottom plate the reaction is that plate's contact, also
 ## taken at the centre (spread under the plate it would take more off). A sideways push bends the plates in their
 ## own plane, where they are 40 mm or more deep: that is not modelled, and says so.
 ##
@@ -55,7 +56,7 @@ const SHARP_WHY := "A corner of zero radius has no bounded stress concentration 
 const SIDE_NOT_MODELLED := "not calculated: a sideways push bends the plates in their own plane, which is not modelled"
 const NO_BODY := "not calculated: no body plates drawn"
 const TUBE := "not calculated: a tube-armed frame's body is not modelled"
-const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight and slowing at the centre (overstates the bending); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
+const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight and slowing at the centre (overstates the bending); a push off the centre also turns the aircraft, and its own turning inertia takes half of that turning moment on each side of a cut through the middle (mass taken as mirror-symmetric about the cut; at the arm-root cuts the outboard part's own inertia is left out); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
 const SRC_BEND := "Beam bending sigma = M c / I: tied, the transformed section about its neutral axis (parallel-axis theorem); separate, I = sum w t^3 / 12 (any strength-of-materials text). Standoff screws: ISO 898-1 breaking loads (JointStrength); standoff sway M = V L / 2 of a post fixed at both plates"
 const KIND_HOLE := "hole"
 const KIND_SLOT := "slot"
@@ -81,6 +82,8 @@ const TOUCH_PLATE := "bottom plate"
 const TOUCH_TIPS := "arm tips"
 ## Heights closer than this are taken as level (the arm tips touch first).
 const GAP_EPS_MM := 0.01
+## A cut this close to the centre (mm) goes through it (the centre is a mean of motor ends, so it carries rounding of about 1e-5 mm).
+const CENTRE_EPS_MM := 0.001
 
 
 ## The plan-view body plates of a document (bottom, top, mid; not arms, not upright sides), by index.
@@ -177,11 +180,23 @@ static func landing_contact(doc: AirframeDocument, answer: Dictionary, loads: Di
 static func cut_moments(loads: Dictionary, p0: Vector2, u: Vector2) -> Dictionary:
 	var nrm := Vector2(-u.y, u.x)
 	var dc: float = (loads["centre"] - p0).dot(nrm)
-	var sides := [1.0, -1.0] if absf(dc) < 1.0e-6 else [-signf(dc)]
+	var sides := [1.0, -1.0] if absf(dc) < CENTRE_EPS_MM else [-signf(dc)]
 	var best := {"m_nm": 0.0, "t_nm": 0.0, "side": float(sides[0])}
+	# THE TURNING INERTIA at a cut through the centre. A push off the centre (one or two arms, one side) turns the aircraft as well as
+	# slowing it: rigid-body statics (d'Alembert) puts an inertia force -dm (a + alpha x r) on every bit of mass. Taken about the cut line,
+	# the turning part on one side is alpha I_side, and with the mass mirror-symmetric about the cut I_side = I / 2 whatever its spread, so
+	# each side's own inertia takes HALF of the whole push's moment about that line (m_g, t_g below). The slowing part (a) is taken at the
+	# centre, on the cut, as before: it would only take more off. A push that is balanced (four arms alike) has m_g = t_g = 0 and is as it was.
+	var m_g := 0.0
+	var t_g := 0.0
+	if sides.size() == 2:
+		for pt in loads["points"]:
+			var r0: Vector2 = pt["at"] - p0
+			m_g += float(pt["f"]) * r0.dot(nrm) * 1.0e-3
+			t_g += float(pt["f"]) * r0.dot(u) * 1.0e-3
 	for side in sides:
-		var m := 0.0
-		var t := 0.0
+		var m := -0.5 * m_g
+		var t := -0.5 * t_g
 		for pt in loads["points"]:
 			var r: Vector2 = pt["at"] - p0
 			var d := r.dot(nrm)
@@ -366,7 +381,28 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	out["times"] = worst[b]
 	out["decided_by"] = decided[b][0]
 	out["decided_plate"] = decided[b][1]
+	out["fails_text"] = fails_text(doc, out)
 	return out
+
+
+## What fails at a cut and at what load, in words, for the rows that show a figure: the deciding stress against its strength.
+static func fails_text(doc: AirframeDocument, sec: Dictionary) -> String:
+	var pr := {}
+	for p in sec["plates"]:
+		if int(p["plate"]) == int(sec["decided_plate"]):
+			pr = p
+	if pr.is_empty():
+		return ""
+	var plate := ReadyToCut.plate_label(doc, int(pr["plate"])).to_lower() + (", the arm's root held between the plates" if bool(pr.get("arm", false)) else "")
+	if str(sec["decided_by"]) == "twisting":
+		return "twisting decides: %s N.m of twist at the cut, %s MPa shear in %s against its %s MPa (the plates are counted as separate strips in twisting; the standoffs' tie is not credited there, as plates held apart by posts have no closed section and their warping is not modelled)" % [
+			_n2(float(sec["t_nm"])), _n0(float(pr["tau_mpa"])), plate, _n0(float(pr["shear_mpa"]))]
+	return "bending decides: %s N.m at the cut, %s MPa in %s against its %s MPa (%s)" % [_n2(float(sec["m_nm"])), _n0(float(pr["sigma_mpa"])), plate,
+		_n0(float(pr["strength_mpa"])), BASIS_TEXT[str(sec["basis"])]]
+
+
+static func _n2(v: float) -> String:
+	return str(snappedf(v, 0.01))
 
 
 ## The transformed section of a cut's plates tied into one beam: `{ok, z_bar_mm, i_m4, e_ref, reason}`; writes `n` (E_i / E_ref) into
@@ -698,6 +734,23 @@ static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dict
 			out["reason"] = TUBE
 			return out
 	var loads := landing_contact(doc, answer, loads_of(answer))
+	# ONE ARM HITS FIRST: the case gives every arm model the force of the arm that hits (each arm's own worst), but only ONE motor end is
+	# hit. The body takes that force at one motor end at a time, and the worst of them is its answer (not all four ends at once).
+	var case_id := str((answer.get("case", {}) as Dictionary).get("id", ""))
+	if case_id == PushCases.ONE_ARM and bool(loads["known"]) and (loads["points"] as Array).size() > 1:
+		var best := {}
+		for pt in loads["points"]:
+			var one := loads.duplicate()
+			one["points"] = [pt]
+			var r := _for_loads(doc, mats, one, out.duplicate(true))
+			r["hit_at"] = pt["at"]
+			var w := weakest(r)
+			var t := float(w["times"]) if not w.is_empty() else INF
+			if best.is_empty() or t < float(best["_t"]):
+				best = r
+				best["_t"] = t
+		best.erase("_t")
+		return best
 	return _for_loads(doc, mats, loads, out)
 
 
@@ -740,10 +793,12 @@ static func weakest(result: Dictionary) -> Dictionary:
 	var best := {}
 	for sec in result.get("sections", []):
 		if str(sec["state"]) == OK and (best.is_empty() or float(sec["times"]) < float(best["times"])):
-			best = {"times": float(sec["times"]), "name": str(sec["name"]), "at": sec["p0"], "plate": -1, "spot": ""}
+			best = {"times": float(sec["times"]), "name": str(sec["name"]), "at": sec["p0"], "plate": -1, "spot": "", "fails_text": str(sec.get("fails_text", ""))}
 	for sp in result.get("spots", []):
 		if str(sp["state"]) == OK and (best.is_empty() or float(sp["times"]) < float(best["times"])):
-			best = {"times": float(sp["times"]), "name": str(sp["name"]), "at": sp["at"], "plate": int(sp["plate"]), "spot": str(sp["id"])}
+			best = {"times": float(sp["times"]), "name": str(sp["name"]), "at": sp["at"], "plate": int(sp["plate"]), "spot": str(sp["id"]),
+				"fails_text": "Kt %s on %s MPa gross: peak %s MPa against the plate's %s MPa (%s)" % [_n2(float(sp.get("kt", NAN))), _n0(float(sp.get("nominal_mpa", NAN))),
+					_n0(float(sp.get("peak_mpa", NAN))), _n0(float(sp.get("strength_mpa", NAN))), BASIS_TEXT.get(str(sp.get("basis", "")), "")] if sp.has("kt") else ""}
 	return best
 
 
