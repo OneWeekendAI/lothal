@@ -22,9 +22,14 @@ extends PanelContainer
 ## The two conventions, in the order they are offered. props-out first because §8 ships it as the
 ## default — as a convention, not as a finding.
 const SPIN_CHOICES := [
-	{"value": "props_out", "label": "Props out (default)"},
+	{"value": "props_out", "label": "Props out (this app's starting setting)"},
 	{"value": "props_in", "label": "Props in"},
 ]
+
+## Betaflight's own words (Configurator Motors tab, https://betaflight.com/docs/wiki/app/motors-tab, read 2026-12-22): the normal setting is "props in",
+## the props spin in towards the camera at the front; "Motor direction is reversed" is "props out". So Betaflight's default differs from this app's
+## starting setting; the app's flight maths keeps its own starting setting, and either choice flies.
+const BETAFLIGHT_FACT := "Betaflight's own default is props in (props spin in towards the camera at the front); \"motor direction is reversed\" there means props out. Source: betaflight.com/docs/wiki/app/motors-tab."
 
 ## What a per-motor authored map reads as in the chooser: neither convention, and saying so is
 ## better than silently showing one of them (§5.3 — a map Lothal did not write is still flown).
@@ -79,6 +84,14 @@ func _init() -> void:
 		_chooser.add_item(String(choice["label"]))
 	_chooser.item_selected.connect(_on_choice)
 	root.add_child(_chooser)
+
+	var bf := Label.new()
+	bf.text = BETAFLIGHT_FACT
+	bf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bf.custom_minimum_size = Vector2(280, 0)
+	DsUi.quiet(bf, LothalTheme.FONT_SIZE_BODY)
+	root.add_child(bf)
+	_prose.append(bf)
 
 	root.add_child(HSeparator.new())
 
