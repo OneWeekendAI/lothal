@@ -42,7 +42,7 @@ const DETAILS_HEIGHT := 180
 
 var materials := FrameMaterials.load_default()
 
-var _summary: HBoxContainer
+var _summary: HFlowContainer
 var _values: Dictionary = {}
 var _captions: Dictionary = {}
 var _toggle: Button
@@ -73,8 +73,11 @@ var printing: Dictionary = {}
 func _init() -> void:
 	add_theme_constant_override("separation", 4)
 
-	_summary = HBoxContainer.new()
-	_summary.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	# A FLOW, not a row: a row's least width is the sum of its figures (a longer "CG offset" value pushed the whole room past the
+	# window and cut the controls column at the right edge); a flow's is its widest figure, and the Details button drops to a
+	# second line when the room is narrow.
+	_summary = HFlowContainer.new()
+	_summary.add_theme_constant_override("h_separation", LothalTheme.SPACE_3)
 	add_child(_summary)
 
 	for spec in [
@@ -88,10 +91,6 @@ func _init() -> void:
 	]:
 		_summary.add_child(_stat(str(spec["key"]), str(spec["label"])))
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_summary.add_child(spacer)
-
 	_toggle = Button.new()
 	_toggle.text = "Details ▾"
 	_toggle.toggle_mode = true
@@ -104,6 +103,9 @@ func _init() -> void:
 	# beside the section list at 1440 (1125 px against 1057), and the list folded away.
 	_flies = Label.new()
 	DsUi.quiet(_flies)
+	_flies.clip_text = true
+	_flies.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_flies.mouse_filter = Control.MOUSE_FILTER_PASS
 	_flies.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
 	_values["flies"] = _flies
 	add_child(_flies)

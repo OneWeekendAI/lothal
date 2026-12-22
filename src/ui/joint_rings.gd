@@ -29,6 +29,9 @@ static func colour_of(row: Dictionary) -> Color:
 	var v := value_of(row)
 	if is_nan(v):
 		return StrengthMapCanvas.UNCHECKED_FILL
+	# A joint nothing pushes on is "not pushed" grey, as the legend says, never the blue of a lightly loaded one.
+	if times_text(row) == "no push on it":
+		return StrengthMapCanvas.NOT_PUSHED_FILL
 	if v > 1.0:
 		return StrengthMapCanvas.OVER
 	return StrengthMapCanvas.ramp(v)

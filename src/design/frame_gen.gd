@@ -165,6 +165,49 @@ static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
 	return false
 
 
+## WHERE the loops cross, so the builder can be told and shown: [{"kind": "outline" | "hole_edge" | "holes" | "hole_out", "at": Vector2}],
+## at most MAX_CROSSING_MARKS, empty exactly when `crossing_loops` is false. "outline": the outline crosses itself; "hole_edge": a hole's
+## edge crosses the outline; "holes": two holes overlap; "hole_out": a hole sits wholly outside the plate (no edge crosses, so the mark
+## is the hole's middle).
+static func crossing_points(outline: PackedVector2Array, holes: Array) -> Array:
+	var marks: Array = []
+	if not crossing_loops(outline, holes):
+		return marks
+	var n := outline.size()
+	for i in n:
+		for j in range(i + 2, n):
+			if i == 0 and j == n - 1:
+				continue
+			var at = Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n])
+			if at != null:
+				marks.append({"kind": "outline", "at": at})
+	for i in holes.size():
+		var h := holes[i] as PackedVector2Array
+		if h.size() < 3:
+			continue
+		var found := false
+		for a in h.size():
+			for b in n:
+				var at2 = Geometry2D.segment_intersects_segment(h[a], h[(a + 1) % h.size()], outline[b], outline[(b + 1) % n])
+				if at2 != null:
+					marks.append({"kind": "hole_edge", "at": at2})
+					found = true
+		if not found and not Geometry2D.clip_polygons(h, outline).is_empty():
+			marks.append({"kind": "hole_out", "at": PolygonProps.centroid(h)})
+		for j in range(i + 1, holes.size()):
+			var g := holes[j] as PackedVector2Array
+			if g.size() < 3 or Geometry2D.intersect_polygons(h, g).is_empty():
+				continue
+			var polys := Geometry2D.intersect_polygons(h, g)
+			marks.append({"kind": "holes", "at": PolygonProps.centroid(polys[0])})
+	if marks.is_empty():
+		marks.append({"kind": "outline", "at": PolygonProps.centroid(outline)})
+	return marks.slice(0, MAX_CROSSING_MARKS)
+
+
+const MAX_CROSSING_MARKS := 6
+
+
 # --- loops -------------------------------------------------------------------------------------
 
 ## A boundary loop: true points (plan mm, CCW) and per point the miter direction into the material,

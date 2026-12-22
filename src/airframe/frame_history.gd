@@ -32,6 +32,13 @@ extends RefCounted
 ## trivial amount of memory for documents this size.
 const MAX_DEPTH := 64
 
+## Said just BEFORE a snapshot is taken (the document still shows the state the edit starts from). The Shape tab hands the design the
+## previous step's result on it, so every canvas step is one step of the design's history too.
+signal about_to_record
+
+## How many steps were ever recorded: a count that, unlike `depth`, does not stop at MAX_DEPTH, so "was a step recorded since" is always answerable.
+var records := 0
+
 var _snapshots: Array = []
 ## Snapshots of states that were undone, newest last. A new edit empties it: once the builder has
 ## done something else, the undone future is no longer a place they can return to.
@@ -46,6 +53,8 @@ var _redo: Array = []
 func record(document: AirframeDocument) -> void:
 	if document == null:
 		return
+	about_to_record.emit()
+	records += 1
 	_snapshots.append(document.to_dictionary())
 	_redo.clear()
 	if _snapshots.size() > MAX_DEPTH:

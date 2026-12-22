@@ -168,6 +168,7 @@ static func run() -> Array:
 	var out: Array = []
 	out.append(over_limit_words())
 	out.append(swatch_over_marks())
+	out.append_array(unloaded_joints_are_grey())
 	out.append(hole_notes_on_rows())
 	out.append_array(_map_labels())
 	var before := stage(false)
@@ -506,6 +507,26 @@ static func swatch_over_marks() -> TestResult:
 	var detail := "weak %s strong %s" % [blk.swatch_over("arm_bolts_0"), blk.swatch_over("arm_bolts_1")]
 	blk.free()
 	return _r("a joint 0.6 times its limit has its swatch marked over; one at 4 times is not", ok, detail)
+
+
+## A joint nothing pushes on is "not pushed" grey (the legend's own swatch), on the row's swatch; a joint with a push is on the ramp, never that grey.
+## (Planted: the no-push check dropped from `JointRings.colour_of`: the blue of a lightly loaded joint came back.)
+static func unloaded_joints_are_grey() -> Array:
+	var out: Array = []
+	var none := _fake_row("arm_bolts_0", INF)
+	var no_load := _fake_row("arm_bolts_1", INF)
+	no_load["state"] = "no_load"
+	var loaded := _fake_row("arm_bolts_2", 9.0)
+	var grey := StrengthMapCanvas.NOT_PUSHED_FILL
+	out.append(_r("a joint with an infinite margin (nothing pushes on it) is grey", JointRings.colour_of(none) == grey, str(JointRings.colour_of(none))))
+	out.append(_r("a joint whose state is no load is grey", JointRings.colour_of(no_load) == grey, str(JointRings.colour_of(no_load))))
+	out.append(_r("a joint held 9 times over is on the ramp, not grey", JointRings.colour_of(loaded) != grey and JointRings.colour_of(loaded) == StrengthMapCanvas.ramp(1.0 / 9.0), str(JointRings.colour_of(loaded))))
+	var blk := JointsBlock.new()
+	blk._rows = [none]
+	blk._list.add_child(blk._make_row(none))
+	out.append(_r("the grey is the colour on the row's swatch, the legend's own colour", blk._list.get_child(0).find_children("*", "Control", true, false).any(func(n): return "colour" in n and n.colour == grey), "no swatch with the grey"))
+	blk.free()
+	return out
 
 
 ## A looser-than-coarse hole and the list-vs-drawing disagreement are written on the joint's own row, not only inside it.

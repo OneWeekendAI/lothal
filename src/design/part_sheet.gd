@@ -102,6 +102,8 @@ func show_tab(tab_id: String) -> bool:
 		_built.erase(tab_id)
 		body.remove_child(stale)
 		stale.queue_free()
+	if tab_id != "shape":
+		ds.draw_pending_frame()
 	if not _built.has(tab_id):
 		var c := PartSheetTabs.build(category, tab_id, ds, self)
 		if c == null:

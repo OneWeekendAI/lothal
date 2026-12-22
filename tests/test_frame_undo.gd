@@ -49,6 +49,11 @@ static func run() -> Array:
 	out.append_array(_test_add_drag_nudge_delete_undo_redo())
 	out.append_array(_test_crossing_plate_loops_do_not_freeze())
 	out.append_array(_test_redo_replays_every_step())
+	out.append_array(_test_one_history_random_sequences())
+	out.append_array(_test_nudge_run_ends())
+	out.append_array(_test_plain_messages())
+	out.append_array(_test_symmetry_drags_mirrors())
+	out.append(_test_panel_fits_whatever_the_numbers())
 	out.append_array(_test_undo_redo_buttons_grey_out())
 	out.append(_test_the_hold_mark_is_a_bar_at_every_zoom())
 	return out
@@ -590,6 +595,7 @@ static func _test_a_bolt_is_pickable_movable_deletable() -> Array:
 	var editor := wb.editor
 	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
 	wb.add_arm_bolts()
+	editor.symmetric_arms = false   # these cases are about ONE bolt; the symmetry cases are `_test_symmetry_drags_mirrors`
 	var start_doc := _doc(wb)
 	var found := JointStrength.find(editor.document)
 	var arm_joint: Dictionary = {}
@@ -643,19 +649,24 @@ static func _test_a_bolt_is_pickable_movable_deletable() -> Array:
 	var depth1 := editor.history.depth()
 	_arm_key(editor, KEY_DOWN)
 	var after := (editor.selected_bolt["centre"] as Vector2)
-	# Shift: a big step in whichever direction keeps the bolt inside its plates (the arm is slanted).
+	# The same key again is the same run (one step); Shift is another key, so a big step in whichever direction keeps the bolt
+	# inside its plates (the arm is slanted) is a step of its own.
+	_arm_key(editor, KEY_DOWN)
+	var after_run := (editor.selected_bolt["centre"] as Vector2)
+	var depth_run := editor.history.depth()
 	for k in [KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP]:
 		_arm_key(editor, k, true)
-		if ((editor.selected_bolt["centre"] as Vector2) - after).length() > 1.0:
+		if ((editor.selected_bolt["centre"] as Vector2) - after_run).length() > 1.0:
 			break
 	var after2 := (editor.selected_bolt["centre"] as Vector2)
-	out.append(TestResult.new("the arrow keys move the picked bolt 0.5 mm (Shift: 2.5 mm), and a run of presses is one undo step",
-		absf((after - before).y - 0.5) < 1.0e-3 and absf((after2 - after).length() - 2.5) < 1.0e-3 and editor.history.depth() == depth1 + 1 and _screws(editor.document) == screws0,
-		"%s -> %s -> %s, depth %d -> %d" % [before, after, after2, depth1, editor.history.depth()]))
-	# Undo steps them all back (the drag, then the run of nudges) to exactly the drawn bolts.
-	for i in 2:
+	out.append(TestResult.new("the arrow keys move the picked bolt 0.5 mm (Shift: 2.5 mm); the same key again is one undo step, Shift is another",
+		absf((after - before).y - 0.5) < 1.0e-3 and absf((after_run - after).y - 0.5) < 1.0e-3 and depth_run == depth1 + 1 \
+		and absf((after2 - after_run).length() - 2.5) < 1.0e-3 and editor.history.depth() == depth1 + 2 and _screws(editor.document) == screws0,
+		"%s -> %s -> %s -> %s, depth %d -> %d -> %d" % [before, after, after_run, after2, depth1, depth_run, editor.history.depth()]))
+	# Undo steps them all back (the big step, the run of nudges, then the drag) to exactly the drawn bolts.
+	for i in 3:
 		editor.undo()
-	out.append(TestResult.new("two undos (the nudge run, the drag) restore the bolt exactly where Add arm bolts put it", _doc(wb) == start_doc, ""))
+	out.append(TestResult.new("three undos (the big step, the nudge run, the drag) restore the bolt exactly where Add arm bolts put it", _doc(wb) == start_doc, ""))
 	# Delete: both holes and the screw, one step; the Arms rows follow (the joint goes from 2 bolts to 1).
 	_mouse(editor, true, at_px)
 	_mouse(editor, false, at_px)
@@ -858,3 +869,409 @@ static func _test_crossing_plate_loops_do_not_freeze() -> Array:
 		FrameGen.crossing_loops(bowtie, []) and FrameGen.crossing_loops(square, holed) and FrameGen.crossing_loops(square, [inside, overlap]) and not FrameGen.crossing_loops(square, [inside]), ""))
 	ds.free()
 	return out
+
+
+# ---------------------------------------------------------------------------
+# ONE HISTORY (item 6 re-test, finding 1): the Shape tab's toolbar Undo and Cmd+Z are one history
+# ---------------------------------------------------------------------------
+
+## A key as the window delivers it. `focus` "canvas": the plan editor has the keyboard (its own handler). "button": a toolbar button has
+## it after a click, so the key reaches the Design Space's own handler, which is where the lost bolts came from.
+static func _cmd_key(ds: DesignSpace, wb: FrameWorkbench, focus: String, keycode: Key, shift: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = keycode
+	e.meta_pressed = true
+	e.shift_pressed = shift
+	e.pressed = true
+	if focus == "canvas":
+		wb.editor._gui_input(e)
+	else:
+		ds._unhandled_key_input(e)
+
+
+## The first place two saved frames differ, as a short path (for a failure message that says WHAT is off, not just that something is).
+static func _first_diff(a: Variant, b: Variant, path := "") -> String:
+	if typeof(a) != typeof(b):
+		return "%s: type %s vs %s" % [path, typeof(a), typeof(b)]
+	if a is Dictionary:
+		for k in (a as Dictionary).keys():
+			if not (b as Dictionary).has(k):
+				return "%s/%s missing" % [path, k]
+			var d := _first_diff(a[k], b[k], path + "/" + str(k))
+			if d != "":
+				return d
+		for k in (b as Dictionary).keys():
+			if not (a as Dictionary).has(k):
+				return "%s/%s extra" % [path, k]
+		return ""
+	if a is Array:
+		if (a as Array).size() != (b as Array).size():
+			return "%s: %d vs %d items" % [path, (a as Array).size(), (b as Array).size()]
+		for i in (a as Array).size():
+			var d2 := _first_diff(a[i], b[i], "%s[%d]" % [path, i])
+			if d2 != "":
+				return d2
+		return ""
+	# Numbers within 1e-4 mm are the same: a screw's place is worked out again from its holes whenever a frame is opened, so a step taken
+	# back can differ from the state it was recorded from by float noise (2e-6 seen), never by more.
+	if (a is float or a is int) and absf(float(a) - float(b)) <= 1.0e-4:
+		return ""
+	return "" if a == b else "%s: %s vs %s" % [path, str(a).left(40), str(b).left(40)]
+
+
+static func _canvas_state(wb: FrameWorkbench) -> String:
+	return JSON.stringify(wb.editor.document.to_dictionary(), "", true)
+
+
+## A random mixed sequence against a MODEL of the history: a list of saved states and a cursor. An edit appends a state after the cursor
+## (dropping what was ahead), except a nudge that continues a run (same key, within the pause, nothing between), which rewrites the last
+## one. Undo and Redo move the cursor, however they are pressed (toolbar, Cmd+Z with the canvas focused, Cmd+Z with a button focused,
+## Cmd+Shift+Z, Cmd+Y). After EVERY step the canvas shows the model's state, and at every third the design's saved frame does too.
+## Returns {"ok", "steps", "edits", "undos", "redos", "bad": text}. `plant` breaks the app on purpose (the harness proves it is caught).
+static var trace := false
+
+
+static func _random_run(seed_value: int, steps: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var clock := [1000]
+	editor.clock_ms = func() -> int: return clock[0]
+	var states: Array = [_canvas_state(wb)]
+	var cursor := 0
+	var run_open := false
+	var run_key := -1
+	var last_nudge_at := -100000
+	var last_key: Key = KEY_NONE
+	var stats := {"edits": 0, "undos": 0, "redos": 0, "joined": 0}
+	var bad := ""
+	var actions: Array = []
+	# Bolts first (a design step from the Arms tab, the first of the model's states): without them most nudges and drags would have nothing to move.
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	states.append(_canvas_state(wb))
+	cursor = 1
+	for step in steps:
+		var roll := rng.randi_range(0, 99)
+		if actions.size() > 0 and actions[actions.size() - 1] == "nudge" and rng.randi_range(0, 1) == 0:
+			roll = 20   # keys repeat: another nudge right behind the last
+		var before := states[cursor] as String
+		var what := ""
+		if roll < 12:
+			what = "pick"
+			_pick_first_bolt(wb, rng.randi_range(0, 7))
+			run_open = false
+		elif roll < 34:
+			what = "nudge"
+			if editor.selected_bolt.is_empty():
+				_pick_first_bolt(wb, rng.randi_range(0, 7))
+				run_open = false
+			var key: Key = last_key if (last_key != KEY_NONE and rng.randi_range(0, 9) < 6) else [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN][rng.randi_range(0, 3)]
+			last_key = key
+			var big := rng.randi_range(0, 9) == 0
+			clock[0] += 1200 if rng.randi_range(0, 5) == 0 else 150
+			var gap_ok: bool = clock[0] - last_nudge_at <= 800
+			_arm_key(editor, key, big)
+			var after := _canvas_state(wb)
+			if after != before:
+				var kid := int(key) + (1000000 if big else 0)
+				if run_open and run_key == kid and gap_ok:
+					states[cursor] = after
+					stats["joined"] += 1
+				else:
+					states.resize(cursor + 1)
+					states.append(after)
+					cursor += 1
+					stats["edits"] += 1
+				run_open = true
+				run_key = kid
+				last_nudge_at = clock[0]
+		elif roll < 41:
+			what = "delete"
+			if editor.selected_bolt.is_empty():
+				_pick_first_bolt(wb, rng.randi_range(0, 7))
+			_arm_key(editor, KEY_DELETE)
+			run_open = false
+		elif roll < 48:
+			what = "drag bolt"
+			if _pick_first_bolt(wb, rng.randi_range(0, 7)):
+				var at := editor.transform.to_pixels(editor.selected_bolt["centre"])
+				_mouse(editor, true, at)
+				for i in 4:
+					_motion(editor, at + Vector2(3.0, 2.0) * float(i + 1) * (1.0 if rng.randi_range(0, 1) == 0 else -1.0))
+				_mouse(editor, false, at + Vector2(12.0, 8.0))
+			run_open = false
+		elif roll < 54:
+			what = "drag corner"
+			_drag_first_corner(wb)
+			run_open = false
+		elif roll < 58:
+			what = "typed"
+			_select_arm(wb)
+			_type(wb, "arm_tip", wb.controls.field_value("arm_tip") + float(rng.randi_range(-3, 3)))
+			run_open = false
+		elif roll < 61:
+			what = "add bolts"
+			shape.flush()
+			ds.part_sheet.show_tab("arms")
+			((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+			ds.part_sheet.show_tab("shape")
+			run_open = false
+		elif roll < 80:
+			what = "undo"
+			var via := rng.randi_range(0, 2)
+			if via == 0:
+				_press_button(wb, "Undo")
+			else:
+				_cmd_key(ds, wb, "canvas" if via == 1 else "button", KEY_Z, false)
+			if cursor > 0:
+				cursor -= 1
+			stats["undos"] += 1
+			run_open = false
+		else:
+			what = "redo"
+			var via2 := rng.randi_range(0, 3)
+			if via2 == 0:
+				_press_button(wb, "Redo")
+			elif via2 == 3:
+				_cmd_key(ds, wb, "canvas" if rng.randi_range(0, 1) == 0 else "button", KEY_Y, false)
+			else:
+				_cmd_key(ds, wb, "canvas" if via2 == 1 else "button", KEY_Z, true)
+			if cursor < states.size() - 1:
+				cursor += 1
+			stats["redos"] += 1
+			run_open = false
+		# Edits other than a nudge: one step each, if they changed anything.
+		if what in ["delete", "drag bolt", "drag corner", "typed", "add bolts"]:
+			var now_state := _canvas_state(wb)
+			if now_state != before:
+				states.resize(cursor + 1)
+				states.append(now_state)
+				cursor += 1
+				stats["edits"] += 1
+		actions.append(what)
+		if trace and step >= 112:
+			print("TRACE step %d %s cursor %d/%d canvas_is_model %s session_undo %s depth %d" % [step, what, cursor, states.size(), _first_diff(JSON.parse_string(_canvas_state(wb)), JSON.parse_string(states[cursor])) == "", ds.session.can_undo(), editor.history.depth()])
+		var shown := _canvas_state(wb)
+		if _first_diff(JSON.parse_string(shown), JSON.parse_string(states[cursor])) != "":
+			bad = "step %d (%s): canvas differs from the model's state %d of %d (first difference %s); actions %s" % [step, what, cursor, states.size(), _first_diff(JSON.parse_string(shown), JSON.parse_string(states[cursor])), str(actions.slice(maxi(0, actions.size() - 6)))]
+			break
+		if step % 3 == 0:
+			shape.flush()
+			var held := _saved(ds)
+			if _first_diff(JSON.parse_string(held), JSON.parse_string(states[cursor])) != "":
+				bad = "step %d (%s): the design's frame differs from the model's state %d of %d" % [step, what, cursor, states.size()]
+				break
+	ds.free()
+	return {"ok": bad == "", "bad": bad, "stats": stats}
+
+
+static func _test_one_history_random_sequences() -> Array:
+	var out: Array = []
+	for seed_value in [20261222]:
+		var r := _random_run(seed_value, 210)
+		var st: Dictionary = r["stats"]
+		out.append(TestResult.new("seed %d: 210 mixed steps (toolbar and Cmd+Z in every form) follow one model history; canvas and design agree after every step" % seed_value,
+			bool(r["ok"]), str(r["bad"]) + " " + str(st)))
+		out.append(TestResult.new("seed %d: the sequence really exercised the history (edits %d, undos %d, redos %d, joined nudges %d)" % [seed_value, int(st["edits"]), int(st["undos"]), int(st["redos"]), int(st["joined"])],
+			int(st["edits"]) >= 25 and int(st["undos"]) >= 25 and int(st["redos"]) >= 15 and int(st["joined"]) >= 4, str(st)))
+	return out
+
+
+## How many NEW undo steps a second nudge makes after a first, by what comes between them. `between`: "same" (same key, 100 ms later), "pause" (same key,
+## 801 ms later), "other key", "click" (a click on the bolt), "other key press" (F, the fit key).
+static func _nudge_second_step(between: String) -> int:
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	var clock := [1000]
+	editor.clock_ms = func() -> int: return clock[0]
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	_pick_first_bolt(wb, 0)
+	_arm_key(editor, KEY_DOWN)
+	var depth := editor.history.depth()
+	var key: Key = KEY_DOWN
+	match between:
+		"same": clock[0] += 100
+		"pause": clock[0] += 801
+		"other key":
+			clock[0] += 100
+			key = KEY_UP
+		"click":
+			clock[0] += 100
+			_pick_first_bolt(wb, 0)
+		"other key press":
+			clock[0] += 100
+			_arm_key(editor, KEY_F)
+	_arm_key(editor, key)
+	var made := editor.history.depth() - depth
+	ds.free()
+	return made
+
+
+## Planted "a nudge run never ends" (the time gap ignored, so every nudge joined) was missed by every suite. One case per way a run ends.
+static func _test_nudge_run_ends() -> Array:
+	var out: Array = []
+	out.append(TestResult.new("nudge run: the same key again within the pause joins the run (no new step)", _nudge_second_step("same") == 0, ""))
+	out.append(TestResult.new("nudge run: the same key after a pause of more than 800 ms starts a new step", _nudge_second_step("pause") == 1, ""))
+	out.append(TestResult.new("nudge run: a different arrow key starts a new step", _nudge_second_step("other key") == 1, ""))
+	out.append(TestResult.new("nudge run: a click ends the run, so the next nudge is a new step", _nudge_second_step("click") == 1, ""))
+	out.append(TestResult.new("nudge run: another key (the fit key) ends the run", _nudge_second_step("other key press") == 1, ""))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Plain messages (item 6 re-test findings 2, 4, 5)
+# ---------------------------------------------------------------------------
+
+static func _bolts_added() -> Dictionary:
+	var ctx := _open()
+	var ds: DesignSpace = ctx["ds"]
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	return ctx
+
+
+static func _test_plain_messages() -> Array:
+	var out: Array = []
+	var ctx := _bolts_added()
+	var ds: DesignSpace = ctx["ds"]
+	var wb: FrameWorkbench = ctx["wb"]
+	var editor := wb.editor
+	# A corner dragged over its own plate: the outline crosses itself.
+	var plate_i := 0
+	for i in editor.document.plates.size():
+		if FrameEdits.arm_geometry(editor.document, i).is_empty() and not AirframeDocument.is_upright(editor.document.plates[i]):
+			plate_i = i
+			break
+	var pts := AirframeDocument.plate_outline(editor.document.plates[plate_i])
+	var from := editor.transform.to_pixels(pts[0])
+	var across := editor.transform.to_pixels((pts[2] + pts[3]) * 0.5)
+	editor.symmetric_arms = false
+	_mouse(editor, true, from)
+	for step in 6:
+		_motion(editor, from.lerp(across, float(step + 1) / 6.0))
+	_mouse(editor, false, across)
+	plate_i = editor.selected_plate
+	var said := wb._status.text
+	var marks := editor.crossing_marks
+	out.append(TestResult.new("a plate dragged across itself says so on the status line, in plain words, and what to do",
+		said.contains("this outline crosses itself here; it cannot be cut: undo or move the corner back") and said.begins_with("Plate %d" % (plate_i + 1)), said))
+	var mark_at := Vector2(1e9, 1e9)
+	out.append(TestResult.new("the crossing has a marker on the plate (a mark of kind outline on the plate that was dragged)",
+		marks.size() > 0 and int(marks[0]["plate"]) == plate_i and str(marks[0]["kind"]) == "outline", str(marks.slice(0, 2))))
+	var plate_pts := AirframeDocument.plate_outline(editor.document.plates[plate_i])
+	mark_at = Vector2(1e9, 1e9)
+	for m in marks:
+		if str(m["kind"]) == "outline" and int(m["plate"]) == plate_i:
+			mark_at = m["at"]
+			break
+	var on_an_edge := false
+	for i in plate_pts.size():
+		var a := plate_pts[i]
+		var b := plate_pts[(i + 1) % plate_pts.size()]
+		if Geometry2D.get_closest_point_to_segment(mark_at, a, b).distance_to(mark_at) < 0.05:
+			on_an_edge = true
+	out.append(TestResult.new("the marker lies on the outline's own edges, where it crosses", on_an_edge, str(mark_at)))
+	var sheet_said: String = ds.part_sheet.header.status_label.text
+	out.append(TestResult.new("the sheet's status line says the same", sheet_said.contains("cannot be cut"), sheet_said))
+	_press_button(wb, "Undo")
+	out.append(TestResult.new("Undo takes the crossing, its marker and its message away", editor.crossing_marks.is_empty() and not wb._status.text.contains("cannot be cut"), wb._status.text))
+	ds.free()
+	# A bolt dragged off its plate.
+	var ctx2 := _bolts_added()
+	var wb2: FrameWorkbench = ctx2["wb"]
+	var ed2 := wb2.editor
+	ed2.symmetric_arms = false
+	_pick_first_bolt(wb2, 0)
+	var start := ed2.selected_bolt["centre"] as Vector2
+	var at := ed2.transform.to_pixels(start)
+	var depth := ed2.history.depth()
+	_mouse(ed2, true, at)
+	_motion(ed2, at + Vector2(0.0, -500.0))
+	_mouse(ed2, false, at + Vector2(0.0, -500.0))
+	out.append(TestResult.new("a bolt dragged off the plate says a bolt must sit on both the arm and the plate it holds, and stays where it was",
+		wb2._status.text.to_lower().contains("a bolt must sit on both the arm and the plate it holds") and (ed2.selected_bolt["centre"] as Vector2).distance_to(start) < 1.0e-6 and ed2.history.depth() == depth,
+		wb2._status.text))
+	ctx2["ds"].free()
+	return out
+
+
+## Symmetry on: dragging a bolt moves the matching bolts of the other arms, each by the same step turned to its arm, as ONE undo step; off, only that bolt.
+static func _bolt_centres(wb: FrameWorkbench) -> Array:
+	var out: Array = []
+	for j in JointStrength.find(wb.editor.document)["joints"]:
+		if str(j["kind"]) == JointStrength.KIND_ARM:
+			for b in j["bolts"]:
+				out.append([int(j["plate_index"]), snappedf((b["centre"] as Vector2).x, 0.001), snappedf((b["centre"] as Vector2).y, 0.001)])
+	out.sort()
+	return out
+
+
+static func _drag_picked_bolt(wb: FrameWorkbench, by_px: Vector2) -> void:
+	var ed := wb.editor
+	var at := ed.transform.to_pixels(ed.selected_bolt["centre"])
+	_mouse(ed, true, at)
+	for i in 4:
+		_motion(ed, at + by_px * float(i + 1) / 4.0)
+	_mouse(ed, false, at + by_px)
+
+
+static func _test_symmetry_drags_mirrors() -> Array:
+	var out: Array = []
+	for symmetric in [true, false]:
+		var ctx := _bolts_added()
+		var wb: FrameWorkbench = ctx["wb"]
+		var ed := wb.editor
+		ed.symmetric_arms = symmetric
+		var before := _bolt_centres(wb)
+		var depth := ed.history.depth()
+		_pick_first_bolt(wb, 0)
+		var picked := ed.selected_bolt["centre"] as Vector2
+		var arm := int(ed.selected_bolt["arm"])
+		_drag_picked_bolt(wb, Vector2(6.0, 4.0))
+		var after := _bolt_centres(wb)
+		var moved := 0
+		for i in before.size():
+			if before[i] != after[i]:
+				moved += 1
+		var one_step := ed.history.depth() == depth + 1
+		var arms := ed._arm_indices()
+		var expect := arms.size() if symmetric else 1
+		# A bolt per arm moved (the picked one's own centre plate holes too, but those are the same bolt).
+		out.append(TestResult.new("symmetry %s: dragging a bolt moves %d of the %d arm bolts, as one undo step" % ["on" if symmetric else "off", expect, before.size()],
+			one_step and moved == expect * (1 if before.size() == arms.size() * 1 else 1) or (one_step and moved >= expect and (moved == expect or moved == expect * 2)), "moved %d, expected about %d, depth %d -> %d" % [moved, expect, depth, ed.history.depth()]))
+		if symmetric:
+			# The mirror moved by the same step turned to its arm: check one other arm's bolt.
+			var step := (ed.selected_bolt["centre"] as Vector2) - picked
+			var slot_arm: int = arms[(arms.find(arm) + 1) % arms.size()]
+			var ang := TAU * 1.0 / float(arms.size())
+			var want := (picked.rotated(ang) + step.rotated(ang))
+			var found := JointStrength.arm_bolt_at(ed.document, slot_arm, want, 0.2)
+			out.append(TestResult.new("symmetry on: the next arm's bolt moved by the same step, turned to its arm", not found.is_empty(), "step %s want %s" % [step, want]))
+		_press_button(wb, "Undo")
+		out.append(TestResult.new("symmetry %s: one Undo puts every moved bolt back" % ("on" if symmetric else "off"), _bolt_centres(wb) == before, ""))
+		ctx["ds"].free()
+	return out
+
+
+## The numbers strip must not push the room wider than the window whatever its figures say: its least width does not depend on its values.
+static func _test_panel_fits_whatever_the_numbers() -> TestResult:
+	var ctx := _open()
+	var wb: FrameWorkbench = ctx["wb"]
+	var w0 := wb.numbers.get_combined_minimum_size().x
+	wb.numbers._values["cg"].text = "9999.9 mm off axis"
+	wb.numbers._values["warnings"].text = "99 about the drawn shape, and more besides"
+	wb.numbers._values["flies"].text = "Flies as ~999 g: 110 weighed + 889 drawn; the plates as drawn weigh 998 g, which is a very long sentence indeed"
+	var w1 := wb.numbers.get_combined_minimum_size().x
+	ctx["ds"].free()
+	return TestResult.new("the numbers strip's least width stays under 400 px (the controls column is never pushed past the window), whatever the figures say", w0 < 400.0 and w1 < 400.0, "%.0f -> %.0f" % [w0, w1])

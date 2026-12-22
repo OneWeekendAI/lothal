@@ -28,6 +28,7 @@ static func run() -> Array:
 	results.append_array(_test_countersink(doc))
 	results.append_array(_test_edited(catalog))
 	results.append_array(_test_overlapping_holes_terminate(doc))
+	results.append_array(_test_crossing_loops_direct())
 	ds.free()
 	return results
 
@@ -305,3 +306,35 @@ static func _test_overlapping_holes_terminate(doc: AirframeDocument) -> Array:
 		points += (surf["verts"] as PackedVector3Array).size()
 	return [TestResult.new("a plate with overlapping holes is built in bounded time and reported as not closed",
 		ms < 8000 and not bool(arr["ok"]) and points > 0, "%d ms, ok %s, %d verts" % [ms, arr["ok"], points])]
+
+
+## `FrameGen.crossing_loops` / `crossing_points` told directly (until now only the frame undo suite noticed when the overlapping-holes case stopped
+## being seen). One case each: a sound plate, an outline that crosses itself, a hole over the edge, a hole outside, two overlapping holes, two apart.
+static func _sq(x: float, y: float, w: float, h: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)])
+
+
+static func _test_crossing_loops_direct() -> Array:
+	var out: Array = []
+	var plate := _sq(0, 0, 100, 60)
+	var bow := PackedVector2Array([Vector2(0, 0), Vector2(100, 60), Vector2(100, 0), Vector2(0, 60)])
+	var cases := [
+		["a sound plate with two apart holes", plate, [_sq(10, 10, 10, 10), _sq(40, 10, 10, 10)], false, ""],
+		["an outline that crosses itself (a bow tie)", bow, [], true, "outline"],
+		["a hole whose edge crosses the plate's edge", plate, [_sq(95, 20, 10, 10)], true, "hole_edge"],
+		["a hole wholly outside the plate", plate, [_sq(200, 20, 10, 10)], true, "hole_out"],
+		["two holes that overlap", plate, [_sq(10, 10, 10, 10), _sq(15, 12, 10, 10)], true, "holes"],
+	]
+	for c in cases:
+		var holes: Array = c[2]
+		var found := FrameGen.crossing_loops(c[1], holes)
+		var marks := FrameGen.crossing_points(c[1], holes)
+		out.append(TestResult.new("crossing: %s is %s" % [c[0], "seen" if c[3] else "not flagged"], found == c[3] and (marks.size() > 0) == c[3], "loops %s, %d marks" % [found, marks.size()]))
+		if c[3]:
+			out.append(TestResult.new("crossing: %s is marked as '%s'" % [c[0], c[4]], str(marks[0]["kind"]) == c[4], str(marks)))
+	var holes_overlap: Array = [_sq(10, 10, 10, 10), _sq(15, 12, 10, 10)]
+	var at: Vector2 = FrameGen.crossing_points(plate, holes_overlap)[0]["at"]
+	out.append(TestResult.new("crossing: the overlap mark sits inside the overlap (x 15..20, y 12..20)", at.x >= 15.0 and at.x <= 20.0 and at.y >= 12.0 and at.y <= 20.0, str(at)))
+	var bow_at: Vector2 = FrameGen.crossing_points(bow, [])[0]["at"]
+	out.append(TestResult.new("crossing: the bow tie's mark is where its two diagonals meet (50, 30)", bow_at.distance_to(Vector2(50, 30)) < 0.01, str(bow_at)))
+	return out

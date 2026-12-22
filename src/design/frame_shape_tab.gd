@@ -31,12 +31,11 @@ var _opening := false
 ## Whether the sheet opened on the frame that flies, so an Undo back to it can put the seam live again.
 var _fitted_at_open := false
 var _dirty := false
+## Whether the canvas step in progress already has its own step in the design's history (its first adoption pushes it).
 var _undo_pushed := false
 var _timer: Timer
 ## The design's revision as of the last time the canvas and the design were known to agree.
 var _seen_revision := -1
-## The canvas's undone steps, by the state it showed when the design's history took it back (see `refresh_from_design`).
-var _ahead := {}
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -67,6 +66,8 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_opening = false
 	_fitted_at_open = seam_live
 	workbench.document_changed.connect(_on_changed)
+	workbench.editor.history.about_to_record.connect(_on_step_begins)
+	workbench.outside_owns = func() -> bool: return seam_live
 	workbench.outside_undo = _undo_design
 	workbench.outside_redo = _redo_design
 	workbench.outside_can_undo = func() -> bool: return seam_live and ds.session.can_undo()
@@ -113,6 +114,15 @@ func _status(text: String) -> void:
 		sheet.set_status(text)
 
 
+## A canvas step is about to be recorded (the canvas still shows the state it starts from): what the last step left is handed to the
+## design NOW, not on the settle timer, so two quick steps are two steps of the design's history, and the next adoption pushes its own.
+func _on_step_begins() -> void:
+	if _opening:
+		return
+	flush()
+	_undo_pushed = false
+
+
 func _on_changed(document: AirframeDocument) -> void:
 	if _opening:
 		return
@@ -132,7 +142,8 @@ func _on_changed(document: AirframeDocument) -> void:
 	if not seam_live:
 		return
 	_dirty = true
-	_status(fly_status(document))
+	var problem := workbench.editor.problem_text()
+	_status(problem if problem != "" else fly_status(document))
 	_timer.start()
 
 
@@ -141,12 +152,25 @@ func flush() -> bool:
 	if not _dirty or not seam_live or workbench.editor.document == null:
 		return false
 	_dirty = false
+	# A "change" that left the drawing as the design already holds it (a field typed to the value it had) is no step of the design's history.
+	var held := ds.session.frame_document()
+	if held != null and JSON.stringify(held.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
+		return false
 	var ok := bool(Ops.run("adopt_frame_document", ds.op_ctx(), {"frame": workbench.editor.document.to_dictionary(), "push_undo": not _undo_pushed})["ok"])
 	if ok:
 		_undo_pushed = true
 		adopted += 1
 		_seen_revision = ds.session.revision
 	return ok
+
+
+## The room's one Undo / Redo (the Design Space's Cmd+Z reaches them while this tab is in front).
+func undo_edit() -> bool:
+	return workbench.undo_edit()
+
+
+func redo_edit() -> bool:
+	return workbench.redo_edit()
 
 
 ## The sheet brought this tab to the front.
@@ -166,21 +190,10 @@ func refresh_from_design() -> bool:
 		return false
 	if JSON.stringify(fitted.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
 		return false
-	# What the canvas had undone is still ahead of the state it showed: kept under that state, and put back when the design's history comes
-	# back to it (a Redo of the design's step, then the canvas's own steps in order). A new edit ends it.
-	var leaving := JSON.stringify(workbench.editor.document.to_dictionary())
-	if ds.session.last_move == "edit":
-		_ahead.clear()
-	elif ds.session.last_move == "undo" and workbench.editor.history.can_redo():
-		_ahead[leaving] = workbench.editor.history.redo_snapshots()
 	_opening = true
 	workbench.reopen_from_design(AirframeDocument.from_dictionary(fitted.to_dictionary()), fly_status(fitted))
 	_opening = false
 	_undo_pushed = false
-	var now := JSON.stringify(workbench.editor.document.to_dictionary())
-	if _ahead.has(now):
-		workbench.editor.history.set_redo(_ahead[now])
-		_ahead.erase(now)
 	workbench.refresh_history_buttons()
 	return true
 
@@ -190,7 +203,7 @@ func _undo_design() -> bool:
 	flush()
 	if not seam_live or not ds.session.can_undo():
 		return false
-	var ok := ds.undo()
+	var ok := ds.undo_design()
 	_undo_pushed = false
 	refresh_from_design()
 	return ok
@@ -200,7 +213,7 @@ func _redo_design() -> bool:
 	flush()
 	if not seam_live or not ds.session.can_redo():
 		return false
-	var ok := ds.redo()
+	var ok := ds.redo_design()
 	refresh_from_design()
 	return ok
 

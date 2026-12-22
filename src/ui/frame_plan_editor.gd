@@ -42,6 +42,8 @@ signal selection_changed(plate_index: int)
 signal view_changed
 ## An arm bolt was picked (or let go of: `{}`). `bolt` is `JointStrength.arm_bolt_at`'s answer.
 signal bolt_selected(bolt: Dictionary)
+## A plain sentence for the status line: why an action did nothing (a bolt refused a place), or what symmetry did not do.
+signal notice(text: String)
 
 ## How close, in PIXELS, the cursor has to be to grab a vertex. In pixels rather than millimetres
 ## because it describes a hand rather than a frame: at 8 px it is the same physical distance whether
@@ -56,6 +58,9 @@ enum Drag { NONE, VERTEX, PLATE, PAN, BOLT }
 
 var document: AirframeDocument
 var history := FrameHistory.new()
+## The room's one Undo / Redo (toolbar and keys alike), set by the workbench: each returns whether it took a step. Unset: the canvas's own.
+var undo_hook := Callable()
+var redo_hook := Callable()
 var transform := PlanTransform.new()
 
 ## Which plate is selected, and which of its vertices is hovered. −1 for none, in both cases.
@@ -71,7 +76,11 @@ var _bolt_dragging := false
 var _bolt_drag_to_mm := Vector2.ZERO
 ## Whether the last arrow-key nudge is still the open step of a run: more nudges while the keys repeat join it (one Undo takes the run back).
 var _nudge_open := false
-var _nudge_depth := -1
+## `history.records` as of the run's first step, and the key (with Shift) that made it: a run is ONE key held or tapped on.
+var _nudge_records := -1
+var _nudge_key := -1
+## The clock the nudge run reads, milliseconds; unset: the engine's. A test sets it to put a pause between two presses.
+var clock_ms := Callable()
 var _nudge_at_ms := 0
 ## How long a pause ends a run of nudges, in milliseconds.
 const NUDGE_RUN_GAP_MS := 800
@@ -306,21 +315,34 @@ func _handle_motion(event: InputEventMouseMotion) -> void:
 
 
 func _handle_key(event: InputEventKey) -> void:
+	# Any key but an arrow ends a nudge run: whatever it does next is a step of its own.
+	if not event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+		_nudge_open = false
 	match event.keycode:
 		KEY_Z:
 			if event.ctrl_pressed or event.meta_pressed:
 				# Nothing left on the canvas's own stack: the shortcut is not ours, so the design's Ctrl-Z gets it.
 				if event.shift_pressed:
-					if history.can_redo():
+					if redo_hook.is_valid():
+						if bool(redo_hook.call()):
+							_consume()
+					elif history.can_redo():
 						redo()
+						_consume()
+				elif undo_hook.is_valid():
+					if bool(undo_hook.call()):
 						_consume()
 				elif history.can_undo():
 					undo()
 					_consume()
 		KEY_Y:
 			if event.ctrl_pressed or event.meta_pressed:
-				redo()
-				_consume()
+				if redo_hook.is_valid():
+					if bool(redo_hook.call()):
+						_consume()
+				else:
+					redo()
+					_consume()
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 			if not selected_bolt.is_empty():
 				nudge_selected_bolt(event.keycode, event.shift_pressed)
@@ -341,6 +363,11 @@ func _handle_key(event: InputEventKey) -> void:
 func _consume() -> void:
 	if is_inside_tree():
 		accept_event()
+
+
+## The next nudge starts a step of its own.
+func end_nudge_run() -> void:
+	_nudge_open = false
 
 
 ## Steps back one edit. Public because the toolbar drives it too, and both paths must be the same
@@ -398,15 +425,105 @@ const BOLT_GRAB_MIN_PX := 9.0
 const BOLT_NUDGE_MM := 0.5
 
 
-## Moves the picked bolt (both its holes) to `target_mm`; false when refused (outside its plates) or it did not move.
-func _move_selected_bolt_to(target_mm: Vector2) -> bool:
+const BOLT_OFF_PLATE_TEXT := "a bolt must sit on both the arm and the plate it holds"
+const BOLT_NO_MIRROR_TEXT := "Symmetry is on, but this bolt has no matching bolt on the other arms, so only this one moved."
+
+
+## With symmetry on, the matching bolts of the OTHER arms: each `{bolt, angle}`, the bolt being the one of that arm nearest the picked bolt turned about the origin
+## by `angle` (each whole-circle share of the arm count). `missing` counts turns that land on no bolt.
+func mirror_bolts(bolt: Dictionary) -> Dictionary:
+	var out := {"list": [], "missing": 0}
+	if not symmetric_arms or document == null or bolt.is_empty():
+		return out
+	var arms := _arm_indices()
+	if arms.size() < 2 or not arms.has(int(bolt["arm"])):
+		return out
+	var joints: Array = JointStrength.find(document)["joints"]   # ONE search for every arm (each `arm_bolt_at` would run it again)
+	# By turning, not by index: arm k of the list is not always the k-th quarter turn from arm j (the quad's list runs left, right, left, right), so each
+	# turn of a whole circle over the arm count is looked up across the OTHER arms for the bolt it lands on.
+	for k in range(1, arms.size()):
+		var angle := TAU * float(k) / float(arms.size())
+		var found := {}
+		var best := 0.75
+		for other in arms:
+			if int(other) == int(bolt["arm"]):
+				continue
+			var cand := _bolt_in(joints, int(other), (bolt["centre"] as Vector2).rotated(angle), best)
+			if not cand.is_empty():
+				found = cand
+				best = (cand["centre"] as Vector2).distance_to((bolt["centre"] as Vector2).rotated(angle))
+		if found.is_empty():
+			out["missing"] += 1
+		else:
+			(out["list"] as Array).append({"bolt": found, "angle": angle})
+	return out
+
+
+## `JointStrength.arm_bolt_at` over joints already found.
+static func _bolt_in(joints: Array, arm_index: int, at: Vector2, tol_mm: float) -> Dictionary:
+	var best := {}
+	var best_d := tol_mm
+	for j in joints:
+		if str(j["kind"]) != JointStrength.KIND_ARM or int(j["plate_index"]) != arm_index:
+			continue
+		for b in j["bolts"]:
+			var d := (b["centre"] as Vector2).distance_to(at)
+			if d <= best_d:
+				best_d = d
+				best = {"arm": arm_index, "centre": b["centre"], "thread_d_mm": b["thread_d_mm"], "hole_d_mm": b["hole_d_mm"], "plates": (b["plates"] as Array).duplicate()}
+	return best
+
+
+## Whether the picked bolt, and with symmetry on its mirrors, may all go where `target_mm` (and their turned copies of the same step) says.
+func _bolts_can_go(target_mm: Vector2, mirrors: Array) -> bool:
+	if not JointStrength.bolt_can_go(document, selected_bolt, target_mm):
+		return false
+	var delta := target_mm - (selected_bolt["centre"] as Vector2)
+	for m in mirrors:
+		var mb: Dictionary = m["bolt"]
+		if not JointStrength.bolt_can_go(document, mb, (mb["centre"] as Vector2) + delta.rotated(float(m["angle"]))):
+			return false
+	return true
+
+
+## How far a bolt's drawing is from its hole while the picked bolt (or a mirror of it) is dragged.
+func _drag_shift_of(arm: int, centre: Vector2) -> Vector2:
+	if not _bolt_dragging or selected_bolt.is_empty():
+		return Vector2.ZERO
+	var offset := bolt_drag_offset_mm()
+	if int(selected_bolt["arm"]) == arm and (selected_bolt["centre"] as Vector2).distance_to(centre) < 0.05:
+		return offset
+	for m in _drag_mirrors:
+		var mb: Dictionary = m["bolt"]
+		if int(mb["arm"]) == arm and (mb["centre"] as Vector2).distance_to(centre) < 0.05:
+			return offset.rotated(float(m["angle"]))
+	return Vector2.ZERO
+
+
+var _drag_mirrors: Array = []
+
+
+## Moves the picked bolt (both its holes) to `target_mm`, and with symmetry on the matching bolts of the other arms by the same step turned to
+## their arm; false when refused (outside its plates) or it did not move. One document edit, so the caller's one history step covers them all.
+func _move_selected_bolt_to(target_mm: Vector2, found_mirrors := {}) -> bool:
 	if selected_bolt.is_empty() or document == null:
 		return false
 	if target_mm.distance_to(selected_bolt["centre"]) < 1.0e-9:
 		return false
+	var mirrors: Dictionary = found_mirrors if not found_mirrors.is_empty() else mirror_bolts(selected_bolt)
+	if not _bolts_can_go(target_mm, mirrors["list"]):
+		notice.emit(BOLT_OFF_PLATE_TEXT)
+		return false
+	var delta := target_mm - (selected_bolt["centre"] as Vector2)
 	var res := JointStrength.move_arm_bolt(document, selected_bolt, target_mm)
 	if not bool(res["ok"]):
+		notice.emit(BOLT_OFF_PLATE_TEXT)
 		return false
+	for m in mirrors["list"]:
+		var mb: Dictionary = m["bolt"]
+		JointStrength.move_arm_bolt(document, mb, (mb["centre"] as Vector2) + delta.rotated(float(m["angle"])))
+	if int(mirrors["missing"]) > 0:
+		notice.emit(BOLT_NO_MIRROR_TEXT)
 	selected_bolt = JointStrength.arm_bolt_at(document, int(selected_bolt["arm"]), res["centre"], 0.05)
 	JointStrength.sync_arm_bolt_screws(document)
 	document_changed.emit(document)
@@ -422,8 +539,12 @@ func _drag_bolt_to(want_mm: Vector2) -> void:
 	var from_mm: Vector2 = _bolt_drag_to_mm if _bolt_dragging else (selected_bolt["centre"] as Vector2)
 	if want_mm.distance_to(from_mm) < 1.0e-9:
 		return
-	if not JointStrength.bolt_can_go(document, selected_bolt, want_mm):
+	var mirrors: Dictionary = {"list": _drag_mirrors, "missing": 0} if _bolt_dragging else mirror_bolts(selected_bolt)
+	if not _bolts_can_go(want_mm, mirrors["list"]):
+		notice.emit(BOLT_OFF_PLATE_TEXT)
 		return
+	if not _bolt_dragging:
+		_drag_mirrors = mirrors["list"]
 	_bolt_dragging = true
 	_bolt_drag_to_mm = want_mm
 
@@ -433,11 +554,13 @@ func _end_bolt_drag() -> void:
 	var moved := _bolt_dragging
 	var to_mm := _bolt_drag_to_mm
 	_bolt_dragging = false
+	var _drag_mirrors_at_release := _drag_mirrors
+	_drag_mirrors = []
 	if not moved or selected_bolt.is_empty() or document == null:
 		queue_redraw()
 		return
 	history.record(document)
-	_move_selected_bolt_to(to_mm)
+	_move_selected_bolt_to(to_mm, {"list": _drag_mirrors_at_release, "missing": 0})
 	queue_redraw()
 
 
@@ -460,16 +583,20 @@ func nudge_selected_bolt(keycode: Key, big := false) -> bool:
 		KEY_UP: dir = Vector2(0, -1)
 		KEY_DOWN: dir = Vector2(0, 1)
 	var target: Vector2 = (selected_bolt["centre"] as Vector2) + dir * step
-	if not JointStrength.bolt_can_go(document, selected_bolt, target):
+	var mirrors := mirror_bolts(selected_bolt)
+	if not _bolts_can_go(target, mirrors["list"]):
+		notice.emit(BOLT_OFF_PLATE_TEXT)
 		return false
 	# A run of nudges (the keys repeating, or pressed again within a moment) is one step; the first of a run records it.
-	var now := Time.get_ticks_msec()
-	var joins := _nudge_open and history.depth() == _nudge_depth and not history.can_redo() and now - _nudge_at_ms <= NUDGE_RUN_GAP_MS
+	var now: int = int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
+	var key := int(keycode) + (1000000 if big else 0)
+	var joins := _nudge_open and history.records == _nudge_records and key == _nudge_key and not history.can_redo() and now - _nudge_at_ms <= NUDGE_RUN_GAP_MS
 	if not joins:
 		history.record(document)
-		_nudge_depth = history.depth()
+		_nudge_records = history.records
+		_nudge_key = key
 	_nudge_at_ms = now
-	var done := _move_selected_bolt_to(target)
+	var done := _move_selected_bolt_to(target, mirrors)
 	_nudge_open = done
 	return done
 
@@ -598,9 +725,68 @@ func _draw() -> void:
 
 	for index in document.plates.size():
 		_draw_plate(index)
+	_draw_crossings()
 	_draw_motors()
 	_draw_bolts()
 	_draw_scale_bar()
+
+
+## Where a plate's outline or holes cross, as `refresh_crossings` found them: `{plate, kind, at}` (plan mm), `kind` from `FrameGen.crossing_points`.
+var crossing_marks: Array = []
+
+
+## The words for one kind of crossing: what is wrong and what to do, in the one voice the status line and the plate both use.
+static func crossing_text(kind: String) -> String:
+	match kind:
+		"hole_edge": return "this hole crosses the edge of its plate here; it cannot be cut: undo or move the hole back"
+		"holes": return "two holes overlap here; it cannot be cut: undo or move one back"
+		"hole_out": return "this hole is outside its plate; it cannot be cut: undo or move it back"
+	return "this outline crosses itself here; it cannot be cut: undo or move the corner back"
+
+
+## Looks for plates that cannot be cut (an outline crossing itself, a hole over an edge or another hole). After every edit, not every redraw.
+func refresh_crossings() -> void:
+	crossing_marks = []
+	if document == null:
+		return
+	for i in document.plates.size():
+		var plate: Dictionary = document.plates[i]
+		if AirframeDocument.is_upright(plate):
+			continue
+		for m in FrameGen.crossing_points(AirframeDocument.plate_outline(plate), AirframeDocument.plate_holes(plate)):
+			crossing_marks.append({"plate": i, "kind": m["kind"], "at": m["at"]})
+	queue_redraw()
+
+
+## The status line's sentence for the first crossing, or "" when every plate can be cut.
+func problem_text() -> String:
+	if crossing_marks.is_empty():
+		return ""
+	var m: Dictionary = crossing_marks[0]
+	var text := "Plate %d: %s." % [int(m["plate"]) + 1, crossing_text(str(m["kind"]))]
+	return text
+
+
+func _draw_crossings() -> void:
+	var labelled := {}
+	var font := LothalTheme.draw_font()
+	var fs := LothalTheme.FONT_SIZE_SMALL
+	for m in crossing_marks:
+		var at := transform.to_pixels(m["at"])
+		draw_circle(at, 9.0, Color(LothalTheme.WARNING, 0.25))
+		draw_arc(at, 9.0, 0.0, TAU, 24, LothalTheme.WARNING, 2.0)
+		draw_line(at + Vector2(-5.0, -5.0), at + Vector2(5.0, 5.0), LothalTheme.WARNING, 2.0)
+		draw_line(at + Vector2(-5.0, 5.0), at + Vector2(5.0, -5.0), LothalTheme.WARNING, 2.0)
+		if labelled.has(int(m["plate"])):
+			continue
+		labelled[int(m["plate"])] = true
+		var text := crossing_text(str(m["kind"]))
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+		var anchor := at + Vector2(14.0, -14.0)
+		anchor.x = clampf(anchor.x, 6.0, maxf(6.0, size.x - width - 6.0))
+		anchor.y = clampf(anchor.y, float(fs) + 6.0, maxf(float(fs) + 6.0, size.y - 8.0))
+		draw_rect(Rect2(anchor + Vector2(-4.0, -float(fs) - 1.0), Vector2(width + 8.0, float(fs) + 6.0)), Color(LothalTheme.SURFACE_BASE, 0.92))
+		draw_string(font, anchor, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, LothalTheme.WARNING)
 
 
 func _draw_grid() -> void:
@@ -658,13 +844,11 @@ func _draw_plate(index: int) -> void:
 	else:
 		draw_polyline(_closed(screen), Color(LothalTheme.WARNING, 0.95), 2.0)
 
-	var drag_shift := bolt_drag_offset_mm()
 	for hole in ([] if upright else AirframeDocument.plate_holes(plate)):
 		var hole_screen := PackedVector2Array()
-		var moving: bool = drag_shift != Vector2.ZERO and index in selected_bolt.get("plates", []) \
-			and PolygonProps.centroid(hole).distance_to(selected_bolt["centre"]) < 0.05
+		var drag_shift := _hole_drag_shift(index, hole)
 		for point in hole:
-			hole_screen.append(transform.to_pixels(point + drag_shift if moving else point))
+			hole_screen.append(transform.to_pixels(point + drag_shift))
 		if hole_screen.size() >= 3:
 			# Holes are drawn as the SURFACE colour rather than as an outline, so a hole that
 			# overlaps an edge reads as material missing rather than as a circle drawn on top.
@@ -718,6 +902,20 @@ func _same_bolt(pick: Dictionary, joint: Dictionary, b: Dictionary) -> bool:
 	return not pick.is_empty() and int(pick["arm"]) == int(joint["plate_index"]) and (pick["centre"] as Vector2).distance_to(b["centre"]) < 0.05
 
 
+## How far the drag moves this hole's drawing: the picked bolt's holes by the drag, a mirror bolt's by the drag turned to its arm.
+func _hole_drag_shift(plate_index: int, hole: PackedVector2Array) -> Vector2:
+	if not _bolt_dragging:
+		return Vector2.ZERO
+	var c := PolygonProps.centroid(hole)
+	if plate_index in selected_bolt.get("plates", []) and c.distance_to(selected_bolt["centre"]) < 0.05:
+		return bolt_drag_offset_mm()
+	for m in _drag_mirrors:
+		var mb: Dictionary = m["bolt"]
+		if plate_index in mb["plates"] and c.distance_to(mb["centre"]) < 0.05:
+			return bolt_drag_offset_mm().rotated(float(m["angle"]))
+	return Vector2.ZERO
+
+
 func _draw_bolts() -> void:
 	if not show_bolts or document == null:
 		return
@@ -736,7 +934,7 @@ func _draw_bolts() -> void:
 		var colour := LothalTheme.ACCENT if is_arm else Color(LothalTheme.TEXT_MAIN, 0.9)
 		for b in j["bolts"]:
 			var picked := is_arm and _same_bolt(selected_bolt, j, b)
-			var c := transform.to_pixels((b["centre"] as Vector2) + (bolt_drag_offset_mm() if picked else Vector2.ZERO))
+			var c := transform.to_pixels((b["centre"] as Vector2) + _drag_shift_of(int(j["plate_index"]), b["centre"]))
 			var r := maxf(float(b["hole_d_mm"]) * 0.5 * transform.scale_px_per_mm + 3.0, 6.0)
 			var hot := is_arm and _same_bolt(hovered_bolt, j, b)
 			if picked or hot:

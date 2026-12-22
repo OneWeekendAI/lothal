@@ -290,6 +290,14 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
+	var shape := _front_shape_tab()
+	if shape != null and bool(shape.undo_edit()):
+		return true
+	return undo_design()
+
+
+## The design's own step back. The Shape tab's Undo reaches it here (`undo` would hand it straight back).
+func undo_design() -> bool:
 	_hand_over_shape_tab()
 	var ok := bool(Ops.run("undo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
@@ -297,10 +305,25 @@ func undo() -> bool:
 
 
 func redo() -> bool:
+	var shape := _front_shape_tab()
+	if shape != null and bool(shape.redo_edit()):
+		return true
+	return redo_design()
+
+
+func redo_design() -> bool:
 	_hand_over_shape_tab()
 	var ok := bool(Ops.run("redo", op_ctx(), {})["ok"])
 	_follow_in_shape_tab()
 	return ok
+
+
+## The Shape tab while it is the sheet's front tab: Cmd+Z then belongs to the room's one history, whatever holds the keyboard focus.
+func _front_shape_tab() -> Control:
+	if part_sheet == null or part_sheet.current_tab != "shape":
+		return null
+	var shape := part_sheet.tab("shape")
+	return shape if shape != null and shape.has_method("undo_edit") else null
 
 
 ## Edits the Shape canvas holds but has not yet handed over reach the design before a history step is taken, so the step is taken on them.
@@ -345,8 +368,14 @@ func _after_change() -> void:
 	clear_preview()
 	refresh()
 	_sync_frame_baseline()
-	regenerate_frame()
-	apply_look()
+	# THE 3D FRAME IS HIDDEN BEHIND THE SHAPE TAB, so a bolt nudge or a corner drag does not redraw it (about 170 ms of every edit): the
+	# drawing is brought up to date, whole, the moment the sheet shows another tab or closes. Nothing it shows is different, only when.
+	if part_sheet != null and part_sheet.visible and part_sheet.current_tab == "shape":
+		_frame_stale = true
+	else:
+		_frame_stale = false
+		regenerate_frame()
+		apply_look()
 	refresh_payload_model()
 	if selected != "" and not picks.addresses().has(selected):
 		selected = _plate_address_of(selected)
@@ -354,6 +383,19 @@ func _after_change() -> void:
 	if selected != "" or suggestion_note != "":
 		_fill_inspector()
 	refresh_shelf()
+
+
+## Whether the 3D frame still shows an earlier edit (see `_after_change`).
+var _frame_stale := false
+
+
+## Draws the 3D frame as the design now holds it, if an edit while the Shape tab was in front left it behind.
+func draw_pending_frame() -> void:
+	if not _frame_stale:
+		return
+	_frame_stale = false
+	regenerate_frame()
+	apply_look()
 
 
 ## The identity of what is on the stage (DsIdentity.describe with this design's name and source).
@@ -3061,6 +3103,7 @@ func open_part_sheet(category: String, tab := "") -> bool:
 	var sheet := PartSheet.new(self, category)
 	part_sheet = sheet
 	sheet.closed.connect(func():
+		draw_pending_frame()
 		if part_sheet == sheet:
 			part_sheet = null
 		sheet.queue_free())

@@ -101,6 +101,8 @@ var stack_picker: OptionButton
 ## The camera class "+ Camera cage" spaces its side plates for: one entry per `CameraCage.SIZES` (G5).
 var cage_picker: OptionButton
 var _status: Label
+## Whether the status line shows a crossing or a refusal that the next edit that is fine should take down.
+var _status_special := false
 var _selected_plate := -1
 ## True while a document is being opened. `FramePlanEditor.open` emits `document_changed` like any
 ## other edit, and without this flag every open would immediately mark the frame it just opened as
@@ -112,6 +114,9 @@ var outside_undo := Callable()
 var outside_redo := Callable()
 ## Whether the design has a step to take back / forward (what greys the toolbar buttons out); unset where the room stands alone.
 var outside_can_undo := Callable()
+## True while the design's history IS this room's (the Shape tab on the frame that flies): Undo and Redo then step the design, which the
+## canvas follows. False: the canvas's own steps first, as ever.
+var outside_owns := Callable()
 var outside_can_redo := Callable()
 var _undo_button: Button
 var _redo_button: Button
@@ -195,6 +200,11 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	controls = FrameControls.new()
 	controls.document_changed.connect(_on_document_edited)
 	controls.edit_began.connect(func() -> void: editor.history.record(editor.document))
+	editor.notice.connect(func(text: String) -> void:
+		_set_status(text.substr(0, 1).to_upper() + text.substr(1) + ".")
+		_status_special = true)
+	editor.undo_hook = undo_edit
+	editor.redo_hook = redo_edit
 	body.add_child(controls)
 
 
@@ -432,27 +442,43 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 	_open(document, "The fitted %s." % RowFacts.display_name(document.name))
 
 
+## The design's history is the room's while the Shape tab edits the frame that flies.
+func _design_owns() -> bool:
+	return outside_owns.is_valid() and bool(outside_owns.call())
+
+
 ## Greys Undo and Redo out when there is nothing to step: no edit on the canvas and nothing the design holds either.
 func refresh_history_buttons() -> void:
 	if _undo_button == null or editor == null:
 		return
-	_undo_button.disabled = not (editor.history.can_undo() or (outside_can_undo.is_valid() and bool(outside_can_undo.call())))
-	_redo_button.disabled = not (editor.history.can_redo() or (outside_can_redo.is_valid() and bool(outside_can_redo.call())))
+	var out_undo: bool = outside_can_undo.is_valid() and bool(outside_can_undo.call())
+	var out_redo: bool = outside_can_redo.is_valid() and bool(outside_can_redo.call())
+	_undo_button.disabled = not (editor.history.can_undo() or out_undo)
+	_redo_button.disabled = not (editor.history.can_redo() or out_redo)
 
 
-## The toolbar's Undo and Ctrl/Cmd-Z read the same two answers: the canvas's own last edit, else the design's.
-func undo_edit() -> void:
+## THE ONE UNDO. The toolbar's Undo, Ctrl/Cmd-Z on the canvas and the Design Space's own Ctrl/Cmd-Z (while this tab is in front) all
+## land here, so they cannot disagree. On the frame that flies the design's history is the room's history (every canvas step was
+## handed over as one step of it, `FrameShapeTab.flush`) and the canvas follows it; on any other frame the canvas's own steps.
+## True when a step was taken.
+func undo_edit() -> bool:
+	editor.end_nudge_run()   # pressing Undo or Redo (even with nothing to step) ends a run of nudges, as any other key does
+	if _design_owns() and outside_undo.is_valid() and bool(outside_undo.call()):
+		return true
 	if editor.history.can_undo():
 		editor.undo()
-	elif outside_undo.is_valid():
-		outside_undo.call()
+		return true
+	return false
 
 
-func redo_edit() -> void:
+func redo_edit() -> bool:
+	editor.end_nudge_run()
+	if _design_owns() and outside_redo.is_valid() and bool(outside_redo.call()):
+		return true
 	if editor.history.can_redo():
 		editor.redo()
-	elif outside_redo.is_valid():
-		outside_redo.call()
+		return true
+	return false
 
 
 ## Replaces the canvas with a document the design changed from outside (history cleared: the design's history is the one that
@@ -1070,6 +1096,14 @@ func _on_delete() -> void:
 ## away. Clearing the tag hides those sliders, which is the honest outcome — the frame stopped
 ## being a layout the moment it became a drawing.
 func _on_document_edited(document: AirframeDocument) -> void:
+	editor.refresh_crossings()
+	var problem := editor.problem_text()
+	if problem != "":
+		_set_status(problem)
+		_status_special = true
+	elif _status_special:
+		_status_special = false
+		_set_status("")
 	# A bolt hole deleted or dragged takes its screw (and its mass) with it.
 	JointStrength.sync_arm_bolt_screws(document)
 	editor.queue_redraw()
