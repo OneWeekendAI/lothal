@@ -14,6 +14,7 @@ static func _free_all(nodes: Array) -> void:
 
 static func run() -> Array:
 	var out: Array = []
+	out.append_array(_links_and_banner())
 
 	# DocSection.add_prose: a long text is its first three sentences, the rest behind Show all / Show less; Sources stay up.
 	var prose := DocSection.new("Where")
@@ -339,3 +340,23 @@ static func _gd_files(dir_path: String) -> Array[String]:
 		if f.ends_with(".gd"):
 			found.append(dir_path + "/" + f)
 	return found
+
+
+## Screen test (item 10): a link in a sentence is shown and copied exactly as stored; the rest of the sentence is still made readable.
+## Screen test (item 11): a long status in a sheet's header wraps instead of being cut with "...".
+static func _links_and_banner() -> Array:
+	var out: Array = []
+	var url := "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf"
+	var shown := Tpl.user_text("Strength from %s (see arm_width_mm) and the in_plane_shear value." % url)
+	out.append(TestResult.new("a link keeps its underscores exactly as stored", shown.contains(url), shown))
+	out.append(TestResult.new("the words around the link are still made readable (no snake_case left outside it)", shown.contains("in plane shear") and not shown.contains("in_plane_shear"), shown))
+	var two := Tpl.user_text("A http://a.example/x_y_z and B https://b.example/p_q?r=1_2.")
+	out.append(TestResult.new("two links in one sentence both stay exact", two.contains("http://a.example/x_y_z") and two.contains("https://b.example/p_q?r=1_2"), two))
+	out.append(TestResult.new("a bare link is untouched", Tpl.user_text(url) == url, ""))
+	var header := PageHeader.new("5\" Freestyle", true)
+	header.set_status("Your edits fly, except one thing. The sim flies four motors and this drawing has eight, so the extra four are drawn but do not fly.")
+	out.append(TestResult.new("a long header status wraps (never ends in an ellipsis) and keeps all its words",
+		header.status_label.autowrap_mode != TextServer.AUTOWRAP_OFF and header.status_label.text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS and header.status_label.text.ends_with("do not fly."),
+		str(header.status_label.autowrap_mode)))
+	header.free()
+	return out

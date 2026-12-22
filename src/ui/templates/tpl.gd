@@ -72,6 +72,15 @@ static func user_text(s: String) -> String:
 	if s == "" or s.begins_with("http"):
 		return s
 	var out := s
+	# A link inside a sentence is shown and copied exactly as stored: set aside here, put back at the end.
+	var links: Array[String] = []
+	var finder := RegEx.new()
+	finder.compile("(?:https?://|www\\.)[^\\s)\\]>\"']+")
+	var found := finder.search_all(out)
+	for i in range(found.size() - 1, -1, -1):
+		var m := found[i]
+		links.push_front(m.get_string())
+		out = out.substr(0, m.get_start()) + "\u0001%d\u0001" % i + out.substr(m.get_end())
 	for pair in PHRASES:
 		out = out.replace(pair[0], pair[1])
 	var refs := RegEx.new()
@@ -99,6 +108,8 @@ static func user_text(s: String) -> String:
 			phrase = phrase.substr(0, 1).to_upper() + phrase.substr(1)
 		out = out.substr(0, start) + phrase + out.substr(m.get_end())
 		at = start + phrase.length()
+	for i in links.size():
+		out = out.replace("\u0001%d\u0001" % i, links[i])
 	return out.strip_edges() if out != s else s
 
 

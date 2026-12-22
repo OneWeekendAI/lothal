@@ -25,14 +25,16 @@ func _init(p_title: String = "", with_back := true, tabs: Control = null) -> voi
 	_status_dot.visible = false
 	add_child(_status_dot)
 	status_label = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
-	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	# Takes the rest of the bar, right-aligned, so a long status ellipsises instead of pushing the tabs.
+	# Takes the rest of the bar, right-aligned; a long status WRAPS onto more lines inside that room (it used to be cut with "...", which hid the
+	# sentence that says what does not fly), so it never pushes the tabs and never loses words.
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.custom_minimum_size.x = 200.0
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(status_label)
 
 
-## One line, ellipsised. `tag_word` (a SourceTag word) adds the coloured dot, else none.
+## The status, wrapped to the room it has. `tag_word` (a SourceTag word) adds the coloured dot, else none.
 func set_status(text: String, tag_word := "") -> void:
 	status_label.text = text.replace("\n", " ")
 	var w := SourceTag.normalize(tag_word)
