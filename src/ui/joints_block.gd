@@ -365,6 +365,12 @@ func detail_text(id: String) -> String:
 	return "\n".join(lines)
 
 
+static func _collect_text(node: Node) -> String:
+	var lines: Array[String] = []
+	_collect(node, lines)
+	return "\n".join(lines)
+
+
 static func _collect(node: Node, lines: Array[String]) -> void:
 	for c in node.get_children():
 		if c is Label:

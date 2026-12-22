@@ -146,8 +146,27 @@ static func near_edge(d: AirframeDocument) -> void:
 						holes[hi] = AirframeDocument.flatten(pts)
 
 
+## A joint check under 1 times over is NOT "N times over": at 0.6 it reads "1.7 times too hard" (planted P4 let "times over" go down to 0.5).
+static func over_limit_words() -> TestResult:
+	var problems: Array[String] = []
+	var blk := JointsBlock.new()
+	for t in [0.5, 0.6, 0.9, 0.99, 1.0, 1.4, 12.0]:
+		var row := {"checks": [{"id": "shear", "label": "Screw shear", "unit": "N", "force": 10.0, "limit": 10.0 * t, "times": t, "tag": "derived", "source": "test"}],
+			"missing": [], "not_included": [], "screw_class": "8.8"}
+		var words := JointsBlock._collect_text(blk._details_of(row))
+		var short_one := blk._times_only(t)
+		if t < 1.0:
+			if short_one.contains("times over") or not short_one.contains("times too hard") or words.contains("times over") or not words.contains("times too hard"):
+				problems.append("%.2f reads '%s' / detail '%s'" % [t, short_one, words])
+		elif not short_one.contains("times over") or short_one.contains("too hard") or words.contains("too hard"):
+			problems.append("%.2f reads '%s'" % [t, short_one])
+	blk.free()
+	return _r("a check under 1 times over reads 'times too hard', never 'times over' (0.5 to 0.99); 1.0 and up read 'times over'", problems.is_empty(), "\n".join(problems))
+
+
 static func run() -> Array:
 	var out: Array = []
+	out.append(over_limit_words())
 	var before := stage(false)
 	var bv: PushCasesView = before["view"]
 	var brows := bv.joints_block.rows()
