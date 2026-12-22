@@ -65,6 +65,8 @@ var joints: Array = []
 var joint_picked := ""
 ## The body plates' answer (item 7, `BodyPlates.for_answer`): each body plate is filled by its margin (`BodyRings`, the joints' scale and grey), each weak spot ringed.
 var body: Dictionary = {}
+## The id of the weak spot that breaks first overall (`FirstBreak` "body"), "" when it is not a spot: always labelled.
+var body_first_spot := ""
 
 
 func _init() -> void:
@@ -140,8 +142,31 @@ func set_joints(rows: Array) -> void:
 	queue_redraw()
 
 
-func set_body(p_body: Dictionary) -> void:
+## How many of the weakest calculated spots get their words beside the ring.
+const WEAK_LABELS := 3
+
+
+## The ids of the spots that get a label: the one that breaks first (`first_id`), flagged, over the limit, and the WEAK_LABELS lowest margins.
+static func labelled_spots(spots: Array, first_id := "") -> Dictionary:
+	var out := {}
+	if first_id != "":
+		out[first_id] = true
+	var calc: Array = []
+	for sp in spots:
+		if str(sp["state"]) == BodyPlates.FLAGGED or BodyRings.spot_is_over(sp):
+			out[str(sp["id"])] = true
+		elif str(sp["state"]) == BodyPlates.OK:
+			calc.append(sp)
+	calc.sort_custom(func(a, b): return float(a["times"]) < float(b["times"]))
+	for i in mini(WEAK_LABELS, calc.size()):
+		out[str(calc[i]["id"])] = true
+	return out
+
+
+func set_body(p_body: Dictionary, first_spot: Variant = null) -> void:
 	body = p_body
+	if first_spot != null:
+		body_first_spot = str(first_spot)
 	_base_plan = []
 	queue_redraw()
 
@@ -618,9 +643,12 @@ func _build_marks() -> Array:
 	for item in out.duplicate():
 		if str(item["t"]) == "joint":
 			out.append({"t": "jlabel", "at": item["at"], "r": item["r"], "label": item["label"]})
+	# Every weak spot has its ring, but a plate can have a dozen holes: the words go only beside the places that matter (a sharp corner, one over the limit, the
+	# WEAK_LABELS weakest, and the one that breaks first), so they stay readable. The full name of every spot is on the Tests tab.
+	var named := labelled_spots(body.get("spots", []), body_first_spot)
 	for item in out.duplicate():
-		if str(item["t"]) == "spot":
-			out.append({"t": "slabel", "at": item["at"], "r": item["r"], "label": item["label"]})
+		if str(item["t"]) == "spot" and named.has(str(item["id"])):
+			out.append({"t": "slabel", "id": item["id"], "at": item["at"], "r": item["r"], "label": item["label"]})
 	return out
 
 

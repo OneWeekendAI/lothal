@@ -9,6 +9,17 @@ func _settle(n := 12) -> void:
 		await process_frame
 
 
+## A crop of the real window around a canvas point (plan mm), enlarged `zoom` times, saved to `path`.
+func _crop(canvas: StrengthMapCanvas, mm: Vector2, half: Vector2i, zoom: int, path: String) -> void:
+	var img := root.get_texture().get_image()
+	var at: Vector2 = root.get_final_transform() * (canvas.get_global_transform_with_canvas() * canvas.to_px(mm))
+	var crop := Rect2i(Vector2i(at) - half, half * 2).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	var c := img.get_region(crop)
+	c.resize(c.get_width() * zoom, c.get_height() * zoom, Image.INTERPOLATE_NEAREST)
+	c.save_png(path)
+	print("CROP ", path.get_file(), " at ", at, " img ", img.get_size(), " final ", root.get_final_transform(), " rect ", canvas.get_global_rect(), " size ", canvas.size)
+
+
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var base: String = args[0]
@@ -40,18 +51,10 @@ func _init() -> void:
 	await _settle(10)
 	root.get_texture().get_image().save_png(base + "_map.png")
 	# A weak spot's ring and name, cropped from the real window around the slot's ring.
-	var slot := {}
-	for sp in body.get("spots", []):
-		if str(sp["name"]).contains("slot"):
-			slot = sp
-	if not slot.is_empty():
-		var at: Vector2 = canvas.get_global_rect().position + canvas.to_px(slot["at"])
-		var img := root.get_texture().get_image()
-		var crop := Rect2i(Vector2i(at) - Vector2i(170, 90), Vector2i(340, 180)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
-		var c := img.get_region(crop)
-		c.resize(c.get_width() * 2, c.get_height() * 2, Image.INTERPOLATE_NEAREST)
-		c.save_png(base + "_ring.png")
-		print("RING at ", at, " ", slot["name"])
+	var fb := view.map_block.first_break()
+	await _settle(6)
+	if str(fb.get("which", "")) == FirstBreak.BODY:
+		_crop(canvas, fb["at"] + Vector2(-8, 0), Vector2i(330, 110), 2, base + "_ring.png")
 	# A square notch cut into the bottom plate's right edge, taken through the real session edit path.
 	var cdoc := AirframeDocument.from_dictionary(ds.session.frame_document().to_dictionary())
 	var bottom := -1
@@ -73,6 +76,7 @@ func _init() -> void:
 	details.scroll_to_control(view.map_block)
 	await _settle(10)
 	root.get_texture().get_image().save_png(base + "_notch_before.png")
+	_crop(canvas, Vector2(rx - 6, 0), Vector2i(150, 70), 3, base + "_notch_before_zoom.png")
 	var depth := ds.session._undo.size()
 	view.body_block.round_button.pressed.emit()
 	await _settle(30)
@@ -80,6 +84,7 @@ func _init() -> void:
 	details.scroll_to_control(view.map_block)
 	await _settle(10)
 	root.get_texture().get_image().save_png(base + "_notch_after.png")
+	_crop(canvas, Vector2(rx - 6, 0), Vector2i(150, 70), 3, base + "_notch_after_zoom.png")
 	ds.open_part_sheet("frame", "tests")
 	await _settle(30)
 	var tab := ds.part_sheet.tab("tests") as FrameTestsTab

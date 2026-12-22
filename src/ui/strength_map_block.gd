@@ -370,6 +370,7 @@ func _recompute_first() -> void:
 		_first = {}
 		return
 	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body)
+	canvas.set_body(_body, str(_first.get("spot", "")) if str(_first.get("which", "")) == FirstBreak.BODY else "")
 
 
 ## The scale in use: the one chosen, except that "with the limit" needs a strength figure and falls back to "places" without one.

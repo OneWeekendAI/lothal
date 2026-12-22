@@ -55,7 +55,6 @@ static func stage(notch: bool, case_id := PushCases.FULL, bit_mm := 0.0, thin_to
 	view.flush()
 	view.map_block.canvas.size = Vector2(400, 300)
 	view.map_block.canvas.set_data(view.map_block.map(), view.map_block.shapes(), StrengthMap.COMPARE_PLACES)
-	view.map_block.canvas.set_body(view.map_block.body())
 	return {"session": s, "view": view, "cat": cat, "inp": inp}
 
 
@@ -107,18 +106,21 @@ static func sharp_never_pass(view: PushCasesView, doc: AirframeDocument) -> bool
 	return true
 
 
-## One ring per weak spot, where it is, named.
+## One ring per weak spot, where it is; a word beside the flagged, the over-limit and the weakest few (`StrengthMapCanvas.labelled_spots`), each its own name.
 static func rings_named(view: PushCasesView) -> bool:
 	var spots: Array = view.map_block.body().get("spots", [])
 	var rings := items(view, "spot")
 	var labels := items(view, "slabel")
-	if spots.is_empty() or rings.size() != spots.size() or labels.size() != spots.size():
+	var named := StrengthMapCanvas.labelled_spots(spots, view.map_block.canvas.body_first_spot)
+	if spots.is_empty() or rings.size() != spots.size() or labels.size() != named.size() or named.is_empty():
 		return false
 	for sp in spots:
 		var r := rings.filter(func(x): return str(x["id"]) == str(sp["id"]))
 		if r.size() != 1 or not (r[0]["at"] as Vector2).is_equal_approx(view.map_block.canvas.to_px(sp["at"])):
 			return false
-		if str(sp["state"]) != BodyPlates.FLAGGED and not labels.any(func(l): return str(l["label"]) == str(sp["name"]) and (l["at"] as Vector2).is_equal_approx(r[0]["at"])):
+		var want := BodyRings.spot_label(sp)
+		var has := labels.any(func(l): return str(l["id"]) == str(sp["id"]) and str(l["label"]) == want and (l["at"] as Vector2).is_equal_approx(r[0]["at"]))
+		if named.has(str(sp["id"])) != has:
 			return false
 	return true
 
@@ -183,7 +185,7 @@ static func run() -> Array:
 	var pink := items(view, "fill", "body")
 	out.append(_r("plates: a plate under 1 times is the over-the-limit pink with the white outline", pink.size() == 1 and (pink[0]["cols"] as PackedColorArray)[0] == StrengthMapCanvas.OVER and not items(view, "outline", "body_over").is_empty()))
 	canvas.set_body(body)
-	out.append(_r("rings: one ring per weak spot, where it is, with its name (the 5in's 18 mm slot among them)", rings_named(view) and (body["spots"] as Array).any(func(sp): return str(sp["name"]).contains("slot")), str((body["spots"] as Array).map(func(sp): return sp["name"]))))
+	out.append(_r("rings: one ring per weak spot, where it is; the weakest few carry their names, the first-break slot among them", rings_named(view) and items(view, "slabel").any(func(l): return str(l["label"]).contains("4 x 18 mm slot")), str(items(view, "slabel").map(func(l): return l["label"]))))
 	out.append(_r("3D: each plate and ring wears the flat map's colour", three_d_agrees(view) and three_d_agrees(tv)))
 	out.append(_r("first break: names the body place (stock 5in, full throttle: the top plate's slot, 6.40 times), in the line, the 3D sentence, the headline and the marker", first_names_body(view), str(view.map_block.first_break().get("text", ""))))
 	out.append(_r("note: the legend says what the plate fills and the small rings are", view.map_block._body_note.visible and view.map_block._body_note.text.contains("sharp inside corner")))
