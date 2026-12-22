@@ -220,6 +220,23 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("0.91 times over on the crash-speed kind of row is Fail", FrameTestReport.result_of_margin(0.91, 2.0, true) == FrameTestReport.FAIL, ""))
 	out.append(TestResult.new("1.0 and 1.9 times over stay Look at this, 2.0 passes", FrameTestReport.result_of_margin(1.0, 2.0, true) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(1.9, 2.0, false) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(2.0, 2.0, true) == FrameTestReport.PASS, ""))
 	out.append(TestResult.new("'How results are decided' says under 1 times is Fail, estimate or not", " ".join(FrameTestReport.RULES).contains("under 1 times on any calculated row, estimate or not"), ""))
+	# 14 (re-test): stale "the app does not calculate" claims are gone, and the filter row names its numbers.
+	var stale := ["no strength or fatigue", "no stiffness change", "Not computed: motor mount, arm bolts and standoffs.", "Needs the motor's height above the arm"]
+	var read := 0
+	var hits: Array = []
+	for path in ["res://src/design/frame_tools.gd", "res://src/ui/arms_details.gd", "res://src/airframe/frame_test_report.gd"]:
+		var txt := FileAccess.get_file_as_string(path)
+		if txt != "":
+			read += 1
+		for ph in stale:
+			if txt.contains(str(ph)):
+				hits.append("%s: %s" % [path, ph])
+	out.append(TestResult.new("no stale 'not modelled' / 'not computed' claims in the frame tools panel, arm facts or Tests tab", read == 3 and hits.is_empty(), str(hits)))
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	var lim := FrameTestReport.filter_limit_text(b)
+	out.append(TestResult.new("the gyro-filter row names its cutoffs: gyro 150 Hz, D term 75 and 150 Hz", lim == "filters cut off at 150 Hz (gyro), 75 and 150 Hz (D term)", lim))
+	var vib := _row(FrameTestReport.collect(_session(catalog), catalog, 2.0), "vib_filter")
+	out.append(TestResult.new("the collected vib_filter row carries those numbers as its limit", str(vib.get("limit", "")).contains("75 and 150 Hz (D term)"), str(vib.get("limit", "")) + " / " + str(vib.get("result", ""))))
 	return out
 
 

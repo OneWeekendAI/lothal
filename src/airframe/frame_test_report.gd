@@ -222,7 +222,7 @@ const NOT_PREDICTED_ROWS := [
 	{"id": "np_body_vibration", "title": "Body and plate vibration", "fix": FIX_NONE,
 		"reason": "Only the arms' first bend is worked out, not the plates'."},
 	{"id": "np_arm_twist_split", "title": "Arm splitting in twist", "fix": FIX_NONE, "kept_for_good": true,
-		"reason": "Needs the motor's height above the arm and a sourced shear strength; this app does not predict it."},
+		"reason": "The twisting stress is worked out from the prop's height above the arm and checked on the Arms tab; splitting between the layers along the arm needs a layer-to-layer test of the real laminate, which this app does not predict."},
 	{"id": "np_delamination", "title": "Carbon layers peeling apart", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "Needs the layup and a test of the real laminate; this app does not predict it."},
 	{"id": "np_screws_loosen", "title": "Screws loosening", "fix": FIX_NONE, "kept_for_good": true,
@@ -898,6 +898,13 @@ static func _from_warning(id: String, group: String, title: String, found: Array
 
 
 ## The three vibration rows read the one `frame_resonance` warning for the frequency and the others for the verdict.
+## The gyro and D-term low-pass cutoffs this build runs, as the row's limit: the flight controller's own gyro cutoff (150 Hz where it states none)
+## and the two fixed D-term filters of the simulated Betaflight loop (75 and 150 Hz). The same numbers the warning is worked against.
+static func filter_limit_text(build: Build) -> String:
+	var gyro_hz := float((build.fc.get("specs", {}) as Dictionary).get("gyro_cutoff_hz", Gyro.DEFAULT_CUTOFF_HZ))
+	return "filters cut off at %.0f Hz (gyro), %.0f and %.0f Hz (D term)" % [gyro_hz, BetaflightPid.DTERM_LPF1_HZ, BetaflightPid.DTERM_LPF2_HZ]
+
+
 static func _vibration_row(c: Dictionary, found: Array, pool: Array, inp: Dictionary) -> Dictionary:
 	var title := str(c["title"])
 	var rid := str(c["id"])
@@ -918,6 +925,8 @@ static func _vibration_row(c: Dictionary, found: Array, pool: Array, inp: Dictio
 		limit = "motors turn %s to %s Hz" % [_n(float(vals.get("hover_hz", 0.0))), _n(float(vals.get("max_hz", 0.0)))]
 	elif rid == "vib_hover":
 		limit = "hover turns %s Hz" % _n(float(vals.get("hover_hz", 0.0)))
+	elif rid == "vib_filter":
+		limit = filter_limit_text(build)
 	var source := SourceTag.ESTIMATE
 	if found.is_empty():
 		return _row(rid, GROUP_VIBRATION, title, PASS, value, limit, str(c["why"]), c["fix"], source)

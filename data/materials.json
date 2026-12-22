@@ -154,7 +154,7 @@
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
           "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy. Value for this row taken from the statistical report of the same data.",
           "standard": "ASTM D3518-94",
-          "conditions": "Elevated temperature, wet (the report's ETW2 environment). Mean 5.671 ksi = 39.1 MPa at 5 % shear strain, read from the NCAMP statistical analysis report of the same material (NCP-RP-2008-003 Rev D table); the PDF named in source_url could not be opened a second time (site blocks automated readers), so no minimum is stored. DEFINITION: the stress when the coupon has sheared 5 %, a test cut-off, not a failure point; the app does not use it as a limit.",
+          "conditions": "Elevated temperature, wet (the report's ETW2 environment). Mean 5.671 ksi = 39.1 MPa at 5 % shear strain, read from the statistical analysis report of the same material; the PDF named in source_url could not be opened a second time (site blocks automated readers), so no minimum is stored. DEFINITION: the stress when the coupon has sheared 5 %, a test cut-off, not a failure point; the app does not use it as a limit.",
           "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
