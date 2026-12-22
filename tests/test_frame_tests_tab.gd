@@ -286,10 +286,11 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 		if add:
 			# The stock arm bolts' tear-out is held against the RTD minimum 0.2 % offset shear 38.955 MPa (5.65 ksi x 6.894757): it was 17.6 times on the 22.4 MPa figure, and 17.6 x 38.955 / 22.4 = 30.65 times,
 			# above the arm's 25.6, so with the bolts added the arm is still the weaker (it was the joint, 17.6, when the limit was the 22.4 MPa hot-wet mean).
-			# Item 7: the top plate's 4 x 18 mm slot (6.4 times, Kt on the body's bending) is now weaker than both, so the row names the body; the arm keeps its 25.6.
-			out.append(TestResult.new("with arm bolts (held 30.65 times over, above the arm's 25.6) the joint is not first; the body slot is, with FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.BODY and absf(float(fb["joint_times"]) - 30.65) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["times"]) < arm_t, "%s | %s | %s" % [wrow["value"], wrow["margin"], fb.get("text", "")]))
+			# Item 7b: the top plate's 4 x 18 mm slot, read by its direction (Kt 10 only with the stress across it, where the full-throttle
+			# bending is small), holds 27.3 times: above the arm's 25.6, so the arm is first again; the body's figure is kept, above the arm's.
+			out.append(TestResult.new("with arm bolts (held 30.65 times over, above the arm's 25.6) the arm is first; the body (27.3, its slot by direction) is kept above it", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(fb["joint_times"]) - 30.65) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t, "%s | %s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("text", ""), fb.get("body_times")]))
 		else:
-			out.append(TestResult.new("without arm bolts the weakest place row names the body slot (item 7), FirstBreak's figure, the arm's kept", str(fb.get("which", "")) == FirstBreak.BODY and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and not str(wrow["value"]).contains("bolt"), "%s | %s" % [wrow["value"], wrow["margin"]]))
+			out.append(TestResult.new("without arm bolts the weakest place row names the arm (the body's slot, 27.3 by direction, is above it), FirstBreak's figure", str(fb.get("which", "")) == FirstBreak.ARM and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t and not str(wrow["value"]).contains("bolt"), "%s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("body_times")]))
 	var pool_ids: Array = []
 	for w in arms.warnings_shown():
 		pool_ids.append(str(w.id))
