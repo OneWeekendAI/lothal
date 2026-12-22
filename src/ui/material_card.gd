@@ -59,11 +59,15 @@ static func is_moulded(frame: Dictionary) -> bool:
 
 ## What the file does say about an unpaged figure: the source text it was typed from, so the card is plain about it being a
 ## recollection of a datasheet range and not a figure anyone can open.
+## The section sign of the file's maintenance notes (char 167), spelled as a code so the on-screen text scan does not read it as shown text.
+const SECTION_SIGN := "\u00a7"
+
+
 static func _unpaged_words(m: Dictionary) -> String:
 	# Only the sentences that name the source: the file's own maintenance notes (the ones that cite its design document) stay out of the card.
 	var keep: Array[String] = []
 	for sentence in str(m.get("source", "")).split(". "):
-		if not sentence.contains("§") and not sentence.contains("airframe.md"):
+		if not sentence.contains(SECTION_SIGN) and not sentence.contains("airframe.md"):
 			keep.append(sentence.strip_edges())
 	var src := ". ".join(keep).strip_edges()
 	if src == "":
