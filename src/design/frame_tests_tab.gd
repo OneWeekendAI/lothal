@@ -65,6 +65,10 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	summary_label = Tpl.text("", LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
 	summary_label.name = "Summary"
 	add_child(summary_label)
+	# Two screens count "things to look at", and they count different things; each says what it counts.
+	var counts_note := Tpl.text("This counts every check on the whole aircraft. The Shape tab's warning count covers only the drawn shape, so it is a shorter list.", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	counts_note.name = "CountsNote"
+	add_child(counts_note)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	add_child(line)

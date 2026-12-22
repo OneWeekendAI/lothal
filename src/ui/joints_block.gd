@@ -259,6 +259,18 @@ func _make_row(r: Dictionary) -> Control:
 					changed.emit())
 		line.add_child(src)
 		box.add_child(line)
+	# What is odd about the holes is said on the row itself, not only when it is opened.
+	var notes: Array = r.get("hole_notes", [])
+	var mism: Dictionary = _found.get("stated_mismatch", {})
+	if not mism.is_empty() and str(r["kind"]) == JointStrength.KIND_MOTOR:
+		notes = notes + [str(mism["text"])]
+	for n in notes:
+		var note := _wrapped(LothalTheme.WARNING)
+		note.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
+		note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W - 30, 0)
+		note.name = "HoleNote_" + id
+		note.text = sentence(str(n))
+		box.add_child(note)
 	var table := _details_of(r)
 	table.visible = false
 	_details[id] = table

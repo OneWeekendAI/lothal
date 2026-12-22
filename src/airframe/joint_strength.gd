@@ -117,6 +117,40 @@ static func shear_limit(thread_d_mm: float, screw_class: String) -> Dictionary:
 # Finding the joints
 # ---------------------------------------------------------------------------
 
+## ISO 273 clearance holes, `[fine, medium, coarse]` in mm, by thread. Read from a page that opened (2026-12-22):
+## https://www.amesweb.info/Screws/metric-clearance-hole-chart.aspx lists these same figures as close / normal / loose, under ASME B18.2.8; the page does
+## not name ISO 273, so the ISO names are carried over as the same numbers, not read from the standard itself.
+const CLEARANCE_MM := {2.0: [2.2, 2.4, 2.6], 2.5: [2.7, 2.9, 3.1], 3.0: [3.2, 3.4, 3.6], 4.0: [4.3, 4.5, 4.8], 5.0: [5.3, 5.5, 5.8]}
+const CLEARANCE_SOURCE := "https://www.amesweb.info/Screws/metric-clearance-hole-chart.aspx"
+
+
+## The coarse clearance for this thread, or 0 when the table has none.
+static func coarse_clearance_mm(thread_d_mm: float) -> float:
+	for t in CLEARANCE_MM:
+		if absf(float(t) - thread_d_mm) < 1.0e-6:
+			return float((CLEARANCE_MM[t] as Array)[2])
+	return 0.0
+
+
+## Whether this hole is wider than even the coarse clearance class of the screw it is read as.
+static func looser_than_coarse(thread_d_mm: float, hole_d_mm: float) -> bool:
+	var coarse := coarse_clearance_mm(thread_d_mm)
+	return coarse > 0.0 and hole_d_mm > coarse + 0.005
+
+
+## The sentence a row carries for such a hole ("" when it is not one).
+static func looseness_note(thread_d_mm: float, hole_d_mm: float) -> String:
+	if not looser_than_coarse(thread_d_mm, hole_d_mm):
+		return ""
+	return "%.2f mm: looser than an M%s clearance hole (coarse %s mm, ISO 273)" % [hole_d_mm, FrameHardware._trim(thread_d_mm), FrameHardware._trim(coarse_clearance_mm(thread_d_mm))]
+
+
+## The width the plate sums use for this bolt: the real hole where it is looser than the coarse class, else the screw (a normal clearance hole bears on its screw).
+static func plate_sum_d(bolt: Dictionary) -> float:
+	var d := float(bolt["thread_d_mm"])
+	return float(bolt["hole_d_mm"]) if looser_than_coarse(d, float(bolt.get("hole_d_mm", d))) else d
+
+
 static func _hole_d(hole: PackedVector2Array) -> float:
 	var c := PolygonProps.centroid(hole)
 	var r := 0.0
@@ -138,6 +172,9 @@ static func find(document: AirframeDocument) -> Dictionary:
 		return out
 	var arm_count := 0
 	var stated := _stated_threads(document)
+	var listed := _stated_threads(document, true)
+	var mismatch_read: Array = []
+	var mismatch_hole := 0.0
 	for index in document.plates.size():
 		var plate: Dictionary = document.plates[index]
 		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
@@ -155,6 +192,9 @@ static func find(document: AirframeDocument) -> Dictionary:
 				thread = _thread_from_drawing(hole, stated)
 				if thread > 0.0:
 					out["read_from_screw_list"] = int(out.get("read_from_screw_list", 0)) + 1
+					if not listed.is_empty() and not listed.has(thread) and not mismatch_read.has(thread):
+						mismatch_read.append(thread)
+						mismatch_hole = _hole_d(hole)
 			if thread <= 0.0:
 				out["left_out"] = int(out["left_out"]) + 1
 				continue
@@ -196,6 +236,8 @@ static func find(document: AirframeDocument) -> Dictionary:
 				held = float(hold["held_mm"])
 				pivot = root + axis * held
 			out["joints"].append(_joint("%s_bolts_%d" % [KIND_ARM, index], KIND_ARM, index, name, arm_bolts, root, tip, axis, pivot, held))
+	if not mismatch_read.is_empty():
+		out["stated_mismatch"] = {"stated": listed, "read": mismatch_read, "hole_d_mm": mismatch_hole, "text": mismatch_text(listed, mismatch_read, mismatch_hole)}
 	if bool(out["arm_bolts_drawn"]):
 		out["note"] = ""
 	elif arm_count == 0:
@@ -205,10 +247,23 @@ static func find(document: AirframeDocument) -> Dictionary:
 	return out
 
 
-## The screw sizes the drawing itself lists (its hardware), smallest first.
-static func _stated_threads(document: AirframeDocument) -> Array:
+## The words for a parts list and a drawing that name different screws.
+static func mismatch_text(stated: Array, read: Array, hole_d_mm: float) -> String:
+	var a: Array = []
+	for t in stated:
+		a.append("M" + FrameHardware._trim(float(t)))
+	var b: Array = []
+	for t in read:
+		b.append("M" + FrameHardware._trim(float(t)))
+	return "the parts list says %s but the drawn holes fit %s (a %.2f mm hole is too small for the larger screw; the hole checks use the drawing)" % [" and ".join(a), " and ".join(b), hole_d_mm]
+
+
+## The screw sizes the drawing itself lists (its hardware), smallest first. `listed_only` leaves out the screws "Add arm bolts" drew.
+static func _stated_threads(document: AirframeDocument, listed_only := false) -> Array:
 	var out: Array = []
 	for screw in FrameHardware.items_of_kind(document, "screw"):
+		if listed_only and bool((screw as Dictionary).get(ARM_BOLT_TAG, false)):
+			continue
 		var t := float((screw as Dictionary).get("thread_d_mm", 0.0))
 		if t > 0.0 and not out.has(t):
 			out.append(t)
@@ -725,7 +780,7 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 	var plate: Dictionary = document.plates[plate_index]
 	var pname := FrameHardware.arm_name(document, plate)
 	var t := AirframeDocument.plate_thickness_mm(plate)
-	var d := float(bolt["thread_d_mm"])
+	var d := plate_sum_d(bolt)
 	var f := force.length()
 	var mat := document.plate_material_id(plate)
 	var out: Array = []
@@ -959,7 +1014,12 @@ static func _joint_answer(document: AirframeDocument, materials: FrameMaterials,
 		centres.append(b["centre"])
 		hole_ds.append(float(b["hole_d_mm"]))
 	var geo := geometry_of(document, joint)
-	return {"joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"], "geometry": geo,
+	var notes: Array = []
+	for b in bolts:
+		var n := looseness_note(float(b["thread_d_mm"]), float(b["hole_d_mm"]))
+		if n != "" and not notes.has(n):
+			notes.append(n)
+	return {"hole_notes": notes, "joint": str(joint["id"]), "arm_name": str(joint["arm_name"]), "kind": str(joint["kind"]), "position_mm": joint["centre"], "geometry": geo,
 		"model": LOAD_MODEL_TEXT if str(joint["kind"]) == KIND_ARM else "",
 		"tip_mm": joint["tip"], "bolt_centres": centres, "bolt_hole_d_mm": hole_ds, "plate_index": int(joint["plate_index"]),
 		"thread_d_mm": float(joint["thread_d_mm"]), "bolts": bolts.size(), "state": state, "times": float(worst["times"]) if not worst.is_empty() else NAN,

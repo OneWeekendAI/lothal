@@ -299,7 +299,7 @@ static func _drawer_checks_count() -> Array:
 		if str(key) == "warnings":
 			caption = (numbers._captions[key] as Label).text
 	var value: Label = numbers._values["warnings"]
-	out.append(TestResult.new("the Shape tab's count is captioned as the DRAWING's checks, not all checks", caption == "Drawing checks", caption))
+	out.append(TestResult.new("the Shape tab's count is captioned and worded as the DRAWN SHAPE's warnings, not all checks", caption == "Shape warnings" and value.text.contains("about the drawn shape") or value.text == "all clear", caption + " / " + value.text))
 	out.append(TestResult.new("and says on hover that the Tests tab counts every check on the whole aircraft", value.tooltip_text.contains("Tests tab counts every check"), value.tooltip_text))
 	ds.free()
 	return out

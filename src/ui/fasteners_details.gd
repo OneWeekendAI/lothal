@@ -86,7 +86,9 @@ func row_text(key: String) -> String:
 				return "— (no bolted joint modelled)"
 			# Grouped by thread size, because "20 × M3" is the line on a build sheet and "20 screws"
 			# is not — FrameHardware's, shared with the Screws & standoffs page's summary.
-			return FrameHardware.screw_summary(_document)
+			var mism: Dictionary = JointStrength.find(_document).get("stated_mismatch", {})
+			var summary := FrameHardware.screw_summary(_document)
+			return summary if mism.is_empty() else "%s  (%s)" % [summary, str(mism["text"])]
 
 		"hardware_mass":
 			var total := _total_hardware_mass_g()

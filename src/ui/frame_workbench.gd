@@ -331,6 +331,11 @@ func _build_toolbar() -> Control:
 	# fragment ("A 30.5x30.5 stack pattern does not fi"), so a refusal could not be read.
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# THE MAP MUST NOT MOVE WHEN A MESSAGE ARRIVES: the line always holds room for STATUS_LINES lines, shows no more than that (the whole text is
+	# on hover), so a click aimed at a bolt a moment after "Add arm bolts" still lands on the bolt.
+	_status.max_lines_visible = STATUS_LINES
+	_status.custom_minimum_size.y = STATUS_LINES * (LothalTheme.FONT_SIZE_SMALL + 8)
+	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	_compact(_open_button)
 	_compact(_export_button)
@@ -1172,5 +1177,10 @@ func _refresh_zoom_label() -> void:
 	_zoom_label.text = "" if view_3d.visible else "%.1f×" % editor.zoom_ratio()
 
 
+## Lines of status text the toolbar always has room for (the longest message, Add arm bolts, runs to about four at the narrowest window).
+const STATUS_LINES := 4
+
+
 func _set_status(text: String) -> void:
 	_status.text = text
+	_status.tooltip_text = text
