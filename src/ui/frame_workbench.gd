@@ -1017,7 +1017,7 @@ func _on_bolt_selected(bolt: Dictionary) -> void:
 	if bolt.is_empty() or editor.document == null:
 		return
 	var plate: Dictionary = editor.document.plates[int(bolt["arm"])]
-	_set_status("Bolt M%s on the %s picked, with the plate that holds it. Drag it or use the arrow keys (Shift for bigger steps) to move both holes together; Delete removes it." % [
+	_set_status("Bolt M%s on %s picked, with the plate that holds it. Drag it or use the arrow keys (Shift for bigger steps) to move both holes together; Delete removes it." % [
 		FrameHardware._trim(float(bolt["thread_d_mm"])), FrameHardware.arm_name(editor.document, plate)])
 
 
