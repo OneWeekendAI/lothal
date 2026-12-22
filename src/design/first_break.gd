@@ -1,0 +1,109 @@
+class_name FirstBreak
+extends RefCounted
+## The one answer to "what breaks first" (frame work item 6): the weakest of the arms' places AND the bolted joints, for the push chosen on the Arms tab, worked
+## out once per change from the stored rows (the strength map's listed places and the "Bolts and holes" rows) and stored on the strength map block. The 3D panel's
+## line, the map line under the headline, the headline's own figure and its marker all read this one record; none of them re-derives it.
+##
+## `compute` returns `{}` when nothing is pushed or nothing could be worked out, else
+## `{which: "arm"|"joint", times, word, name, tied, text, inst (the arm drawing the marker stands on, or -1), arm, s_mm, joint (id, "" for an arm), at (plan mm of a
+## joint, else ZERO), tag (a joint's weakest check's tag, else ""), arm_times (the arm's own, NAN if none), joint_times (the weakest joint's, NAN if none)}`.
+## A joint is first only when it is STRICTLY weaker than the arm's weakest place: a tie goes to the arm.
+
+const ARM := "arm"
+const JOINT := "joint"
+
+
+## `insts`: the map's arm drawings, `[{arm, inst, dir, name}]`; `is_pushed` takes an `inst` and says whether the push reaches it.
+static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_rows: Array) -> Dictionary:
+	var arm := _arm_candidate(map, insts, is_pushed)
+	var jnt := _joint_candidate(joint_rows)
+	var arm_t := float(arm["times"]) if not arm.is_empty() else NAN
+	var jnt_t := float(jnt["times"]) if not jnt.is_empty() else NAN
+	var out := {}
+	if not jnt.is_empty() and (arm.is_empty() or jnt_t < arm_t):
+		out = jnt
+	elif not arm.is_empty():
+		out = arm
+	else:
+		return {}
+	out["arm_times"] = arm_t
+	out["joint_times"] = jnt_t
+	return out
+
+
+## The same answer without a screen: for the Tests tab's "Weakest place" row, which needs no strength-map block. `answer` is `PushCases.evaluate` for the chosen push,
+## `ctx` the build's context (`JointStrength.with_motor`). Arms are not told apart by their drawing here (each listed arm counts as pushed, facing the same way).
+static func for_answer(document: AirframeDocument, materials: FrameMaterials, ctx: Dictionary, answer: Dictionary) -> Dictionary:
+	var map := StrengthMap.of_answer(answer)
+	var insts: Array = []
+	for i in (map.get("arms", []) as Array).size():
+		insts.append({"arm": i, "inst": i, "dir": Vector2.RIGHT, "name": ""})
+	var rows: Array = []
+	if document != null and materials != null and bool(answer.get("case", {}).get("known", false)):
+		rows = JointStrength.for_case(document, materials, JointStrength.find(document), answer, ctx)
+	return compute(map, insts, func(_i: int) -> bool: return true, rows)
+
+
+static func _arm_candidate(map: Dictionary, insts: Array, is_pushed: Callable) -> Dictionary:
+	if not bool(map.get("known", false)) or (map["points"] as Array).is_empty() or insts.is_empty():
+		return {}
+	var pt: Dictionary = map["points"][0]
+	var prof: Dictionary = map["arms"][int(pt["arm"])]["profile"]
+	var word := PushCases.verdict(float(pt["times"]), bool(prof["strength_known"]), bool(map.get("upper_limit", false)))
+	var name := str((map["arms"][int(pt["arm"])]["arm"] as Dictionary).get("name", "arm"))
+	# Every pushed arm that is as weak as the first place, at the same distance from its grip: the first to break is one of them, and the one shown is the one
+	# whose weak spot is best seen from the default camera.
+	var tied: Array = []
+	for a in insts:
+		if is_pushed.call(int(a["inst"])) and ties(map, int(a["arm"]), pt):
+			tied.append(a)
+	if tied.is_empty():
+		return {}
+	var pick: Dictionary = StrengthColours3D.best_seen(tied, float(pt["s_mm"]))
+	var pick_name := str(pick.get("name", "")) if str(pick.get("name", "")) != "" else name
+	return {"which": ARM, "times": float(pt["times"]), "word": word, "name": pick_name, "tied": tied.size(), "inst": int(pick["inst"]), "arm": int(pick["arm"]),
+		"s_mm": float(pt["s_mm"]), "joint": "", "at": Vector2.ZERO, "tag": "",
+		"text": StrengthColours3D.first_text(pick_name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
+
+
+static func _joint_candidate(rows: Array) -> Dictionary:
+	var best := INF
+	for r in rows:
+		if str(r["state"]) == "ok" and not is_nan(float(r["times"])):
+			best = minf(best, float(r["times"]))
+	if is_inf(best):
+		return {}
+	var tied: Array = []
+	for r in rows:
+		if str(r["state"]) == "ok" and absf(float(r["times"]) - best) <= 1.0e-9 * maxf(absf(best), 1.0):
+			var tip: Vector2 = r.get("tip_mm", Vector2.ZERO)
+			var at: Vector2 = r["position_mm"]
+			tied.append({"dir": (tip - at).normalized() if tip.distance_to(at) > 0.0 else Vector2.RIGHT, "row": r})
+	var pick: Dictionary = StrengthColours3D.best_seen(tied, 0.0)
+	var row: Dictionary = pick["row"]
+	var upper := str(row["case"]) in JointStrength.IMPACT_CASES
+	var word := PushCases.verdict(best, true, upper)
+	var w: Dictionary = row["worst"]
+	var where := "%s, %s" % [JointRings.title_of(row), str(w["label"]).to_lower()]
+	var alike := "" if tied.size() < 2 else "; all %d alike" % tied.size()
+	var text := ""
+	match word:
+		PushCases.VERDICT_HOLDS:
+			text = "Weakest place: %s, holds %s times over%s" % [where, PushCases.times_number(best), alike]
+		PushCases.VERDICT_BREAKS, PushCases.VERDICT_COULD_BREAK, PushCases.VERDICT_LIMIT:
+			text = "Breaks first: %s, %s%s" % [where, word, alike]
+		_:
+			text = "Weakest place: %s, %s%s" % [where, word, alike]
+	return {"which": JOINT, "times": best, "word": word, "name": JointRings.title_of(row), "tied": tied.size(), "inst": -1, "arm": -1, "s_mm": 0.0, "joint": str(row["joint"]),
+		"at": row["position_mm"], "tag": str(w["tag"]), "text": text}
+
+
+## Whether arm `arm` of the map has a listed place as weak as `pt` at the same distance from its grip (its own arm always does).
+static func ties(map: Dictionary, arm: int, pt: Dictionary) -> bool:
+	if arm == int(pt["arm"]):
+		return true
+	for p in map["points"]:
+		if int(p["arm"]) == arm and absf(float(p["times"]) - float(pt["times"])) <= 1.0e-9 * maxf(absf(float(pt["times"])), 1.0) \
+				and absf(float(p["s_mm"]) - float(pt["s_mm"])) <= 1.0e-6:
+			return true
+	return false

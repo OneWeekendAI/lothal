@@ -303,7 +303,8 @@ func _build_inputs() -> void:
 		spin.get_line_edit().text_changed.connect(func(_t: String) -> void: _typed(key))
 		spin.get_line_edit().focus_exited.connect(settle_typing)
 		spins[key] = spin
-		_inputs_box.add_child(FormRow.new(str(spec["label"]), spin, "", 260))
+		var in_row := FormRow.new(str(spec["label"]), spin, "", 260)
+		_inputs_box.add_child(in_row)
 	if str(state["case"]) == PushCases.ONE_SIDED or str(state["case"]) == PushCases.TWO_ARM:
 		var key := "one_side" if str(state["case"]) == PushCases.ONE_SIDED else "pair_side"
 		side_picker = OptionButton.new()
@@ -427,8 +428,18 @@ func _draw() -> void:
 			unit = str(fig["unit"])
 		# The headline is only as sound as the weakest thing it uses: the case, and the arm's breaking load.
 		var head_tag := PushCases.weakest_tag([str(rec["tag"]), PushCases.tier_tag(str(res.get("tier", "")))])
+		# A joint that gives way before every place on the arm is what the headline is about (the same record the map line and the 3D panel read).
+		var first := map_block.first_break()
+		var joint_first := str(first.get("which", "")) == FirstBreak.JOINT
+		if joint_first:
+			var jfig := PushCases.times_figure(float(first["times"]), bool(rec["upper_limit"]))
+			focal = str(jfig["value"])
+			unit = str(jfig["unit"])
+			head_tag = PushCases.weakest_tag([head_tag, str(first["tag"])])
 		var label := "Holds this push" if focal != "—" else "Holds this push (not computed)"
-		if named and focal != "—":
+		if joint_first and focal != "—":
+			label += " (%s)" % str(first["name"])
+		elif named and focal != "—":
 			label += " (%s)" % str((shown["arm"] as Dictionary).get("name", "arm"))
 		if focal != "—" and bool(res.get("large_move", false)):
 			# The beam formula cannot tell a bend this big: the figure stays, with the warning beside it.
@@ -475,8 +486,10 @@ func _draw_joints() -> void:
 	joints_block.set_data(doc, materials, ctx, _answer, unavailable, can_add, note)
 	joints_block.set_result(_added_text)
 	map_block.set_joints(joints_block.rows())
-	var first := joints_block.first_to_break()
-	_joint_first.text = str(first.get("text", ""))
+	# The one answer to "what breaks first" (arms and joints), stored on the map block: the line here, the headline's figure and the 3D panel all read it.
+	var first := map_block.first_break()
+	joints_block.set_first(first)
+	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() else ""
 	_joint_first.visible = _joint_first.text != ""
 
 
@@ -594,7 +607,7 @@ func _draw_arms(rec: Dictionary) -> void:
 				else:
 					facts.append(["Twisting moment", _n(float(tw["torque_nm"])), "N·m", PushCases.weakest_tag([tag, SourceTag.ESTIMATE]), "", false])
 					facts.append(["Twisting shear stress", _n(float(tw["tau_mpa"])), "MPa", PushCases.weakest_tag([tag, SourceTag.ESTIMATE]), "", false])
-					facts.append(["Twisting limit", ("%s MPa, holds %s times" % [_n(float(tw["limit_mpa"])), PushCases.times_number(float(tw["times"]))]) if bool(tw["limit_known"]) else "limit not sourced: not predicted", "", "" if bool(tw["limit_known"]) else SourceTag.NOT_SOURCED, "", true])
+					facts.append(["Twisting limit", ("%s MPa (%s), holds %s times" % [_n(float(tw["limit_mpa"])), str(tw.get("limit_label", "")) if str(tw.get("limit_label", "")) != "" else JointStrength.TEAR_OUT_LIMIT_LABEL, PushCases.times_number(float(tw["times"]))]) if bool(tw["limit_known"]) else "limit not sourced: not predicted", "", "" if bool(tw["limit_known"]) else SourceTag.NOT_SOURCED, "", true])
 			# One arm shown: the headline above already answers it. Several: each arm's own answer, under its own name.
 			if rows.size() > 1:
 				facts.append(["This arm", PushCases.times_words(float(res["times"]), bool(res["strength_known"]), bool(rec["upper_limit"])), "", break_tag, "", true])

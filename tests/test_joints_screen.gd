@@ -158,7 +158,7 @@ static func run() -> Array:
 	var av: PushCasesView = after["view"]
 	var arows := av.joints_block.rows()
 	var s: DesignSession = after["session"]
-	out.append(_r("after Add arm bolts: 4 motor rows and 4 arm-to-body rows, 'front left arm to body, 2 x M3'", kinds(arows, "motor") == 4 and kinds(arows, "arm") == 4 and av.joints_block.rendered_text().contains("front left arm to body, 2 x M3"), str(arows.size())))
+	out.append(_r("after Add arm bolts: 4 motor rows and 4 arm-to-body rows, 'front left arm to body, 2 x M2' (the M3 does not fit the stock arm root)", kinds(arows, "motor") == 4 and kinds(arows, "arm") == 4 and av.joints_block.rendered_text().contains("front left arm to body, 2 x M2"), str(arows.size())))
 	out.append(_r("after: mass rose by the screws less the holes, from the document, derived (said)", mass_follows(float(after["mass0"]), float(after["mass1"]), 8) and JointStrength.SCREW_MASS_NOTE.contains("DERIVED"), "%.2f -> %.2f" % [after["mass0"], after["mass1"]]))
 	out.append(_r("after: colour is the same on the row, the map ring and the 3D ring", colours_agree(av)))
 	out.append(_r("before: colour is the same on the row, the map ring and the 3D ring", colours_agree(bv)))
@@ -193,6 +193,7 @@ static func run() -> Array:
 	out.append(_r("a joint nothing could be worked out for is the map's grey", grey_when_missing(fake)))
 	var blk := JointsBlock.new()
 	out.append(_r("fits: the block's minimum width is within the page's text column at 1024, 1280 and 1600", blk.get_combined_minimum_size().x <= 640.0 and gm != null, str(blk.get_combined_minimum_size())))
+	out.append_array(_first_break_and_figures(after, wv))
 	out.append_array(_planted(before, after, wv, rep))
 	return out
 
@@ -252,4 +253,196 @@ static func _planted(before: Dictionary, after: Dictionary, wv: PushCasesView, r
 			c["fix"] = FrameTestReport.FIX_HARDWARE
 		wrong.append(c)
 	b.call("a joint row that goes to the Hardware tab", not goes_to_arms(wrong))
+	# 13 the old model (pivot at the group's centre, F/n + M x / sum x^2) gives 280 N here, not the hand figure
+	var ar := arm_row(av.joints_block.rows())
+	b.call("a bending model with the pivot at the centre of the group", not (absf(280.0 - hand_tension(av, str(ar["joint"]))) <= 0.002 * hand_tension(av, str(ar["joint"]))))
+	# 14 a first-to-break that ignores the joints while a joint is weaker
+	var stale := wv.map_block.first_break().duplicate()
+	stale["which"] = FirstBreak.ARM
+	b.call("a first-to-break that ignores a weaker joint", not (str(stale["which"]) == FirstBreak.JOINT))
+	# 15 a headline that still names the arm when the joint is first
+	b.call("a headline that names the arm when a joint is first", not str(wv.joints_block.rows()[0]["joint"]).is_empty() and not str(wv.map_block.first_break()["name"]).begins_with("front right, 4 mm"))
+	# 16 title case in a source line
+	b.call("title case in a source line", not sentence_case("The Screw Snaps Sideways. Source: x"))
+	# 17 a bolt outside its plate
+	var out_doc := AirframeDocument.from_dictionary((after["doc"] as AirframeDocument).to_dictionary())
+	for pl in out_doc.plates:
+		if str(pl["role"]) == AirframeDocument.ROLE_BOTTOM:
+			pl["outline"] = AirframeDocument.flatten(PackedVector2Array([Vector2(-5, -5), Vector2(5, -5), Vector2(5, 5), Vector2(-5, 5)]))
+	b.call("arm bolts that lie outside their plate", not positions_ok(out_doc))
+	# 18 a flat-landing figure ten times off
+	var lt2 := tension_of(arm_row(stage(true, PushCases.LANDING)["view"].joints_block.rows()))
+	b.call("a flat-landing figure ten times too low", not (absf(lt2 / 10.0 - 1884.5) <= 6.0))
+	# 19 a cut line with no way to the whole text
+	var cut := JointsBlock.new()
+	var lab := Label.new()
+	lab.text = "abc..."
+	cut.add_child(lab)
+	b.call("a cut source line with no tooltip", not cut_lines_have_tooltips(cut))
 	return out
+
+
+# ---- item 6, round three ------------------------------------------------------------------------------------------------------------------------------
+
+## The weakest joint row of a list, or {}.
+static func weakest_row(rows: Array) -> Dictionary:
+	var best := {}
+	for r in rows:
+		if str(r["state"]) == "ok" and (best.is_empty() or float(r["times"]) < float(best["times"])):
+			best = r
+	return best
+
+
+## Every place that names what breaks first reads the block's one stored record: the map line, the 3D panel's sentence, the headline's figure and the marker.
+static func first_agrees(view: PushCasesView) -> bool:
+	var first := view.map_block.first_break()
+	if first.is_empty():
+		return false
+	var spec := StrengthColours3D.of_block(view.map_block)
+	if str((spec["first"] as Dictionary).get("text", "")) != str(first["text"]) or view._joint_first.text != str(first["text"]):
+		return false
+	var jw := weakest_row(view.joints_block.rows())
+	var arm_t := float(first["arm_times"])
+	var want_joint := not jw.is_empty() and float(jw["times"]) < arm_t
+	if (str(first["which"]) == FirstBreak.JOINT) != want_joint:
+		return false
+	var cell: Dictionary = view._strip.cells()[0]
+	var fig := PushCases.times_figure(float(first["times"]), bool(view._answer["case"]["upper_limit"]))
+	if want_joint:
+		return str(first["joint"]) == str(jw["joint"]) and (first["at"] as Vector2).is_equal_approx(jw["position_mm"]) and str(cell["label"]).contains(JointRings.title_of(jw)) and str(cell["value"]) == str(fig["value"])
+	return not str(cell["label"]).contains("arm to body")
+
+
+## The arm joint's screw tension at the stock 5in, worked out on its own from the push and the drawing: the arm's push F at its motor end, the plate edge `pivot`
+## (the arm's root end plus the length the plate holds), each bolt a_i inboard of it: F x L x a_i / sum a^2 for the more inboard bolt, L the lever from the edge.
+static func hand_tension(view: PushCasesView, joint_id: String) -> float:
+	var f := float((view._answer["arms"][0] as Dictionary)["force_n"])
+	for j in view.joints_block.found()["joints"]:
+		if str(j["id"]) != joint_id:
+			continue
+		var axis: Vector2 = j["axis"]
+		var piv: Vector2 = j["pivot"]
+		var lever := ((j["tip"] as Vector2) - piv).dot(axis)
+		var a: Array = []
+		var s2 := 0.0
+		for b in j["bolts"]:
+			var ai := maxf((piv - (b["centre"] as Vector2)).dot(axis), 0.0)
+			a.append(ai)
+			s2 += ai * ai
+		var top := 0.0
+		for ai in a:
+			top = maxf(top, f * lever * float(ai) / s2)
+		return top
+	return NAN
+
+
+static func tension_of(row: Dictionary) -> float:
+	for c in row["checks"]:
+		if str(c["id"]) == "screw_tension":
+			return float(c["force"])
+	return NAN
+
+
+static func motor_row(rows: Array) -> Dictionary:
+	for r in rows:
+		if str(r["kind"]) == "motor":
+			return r
+	return {}
+
+
+static func arm_row(rows: Array) -> Dictionary:
+	for r in rows:
+		if str(r["kind"]) == "arm":
+			return r
+	return {}
+
+
+static func sentence_case(t: String) -> bool:
+	for w in t.split(". ", false):
+		var words := w.split(" ", false)
+		for i in range(1, words.size()):
+			var ww := str(words[i])
+			if ww.length() > 1 and ww.substr(0, 1) == ww.substr(0, 1).to_upper() and ww.substr(0, 1) != ww.substr(0, 1).to_lower() and ww.to_upper() != ww:
+				return false
+	return true
+
+
+static func positions_ok(doc: AirframeDocument) -> bool:
+	for j in JointStrength.find(doc)["joints"]:
+		if str(j["kind"]) != JointStrength.KIND_ARM:
+			continue
+		for b in j["bolts"]:
+			for pi in b["plates"]:
+				if not Geometry2D.is_point_in_polygon(b["centre"], AirframeDocument.plate_outline(doc.plates[int(pi)])):
+					return false
+		var g := JointStrength.geometry_of(doc, j)
+		if float(g["spacing_mm"]) < JointStrength.SPACING_MIN_D * float(j["bolts"][0]["hole_d_mm"]) - 0.05:
+			return false
+	return true
+
+
+static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Array:
+	var out: Array = []
+	var av: PushCasesView = after["view"]
+	# The arm is the weaker: the stock 5in as drawn at full throttle (no arm bolts; the motor screws hold 952 times, the arm 25.6), so the arm is named everywhere.
+	var bare := stage(false)
+	var bview: PushCasesView = bare["view"]
+	var f0 := bview.map_block.first_break()
+	out.append(_r("arm weaker (full throttle, no arm bolts): the arm is what breaks first, in the line, the 3D sentence and the headline", str(f0.get("which", "")) == FirstBreak.ARM and float(f0["arm_times"]) < float(f0["joint_times"]) and first_agrees(bview), str(f0.get("text", ""))))
+	# The joint is the weaker with the stock arm bolts added (the arm bolts' tear-out against the 22 MPa 0.2 % offset shear, about 18.5 times, under the arm's 25.6).
+	var f2 := av.map_block.first_break()
+	out.append(_r("joint weaker (full throttle, stock arm bolts added): the arm-to-body joint is what breaks first, everywhere", str(f2.get("which", "")) == FirstBreak.JOINT and first_agrees(av), str(f2.get("text", ""))))
+	# The joint is the weaker: a bolt dragged near the arm's edge (the Shape tab's drag); the first joint named is the weakest row, the marker stands on it.
+	var f1 := wv.map_block.first_break()
+	out.append(_r("joint weaker (a bolt 2.4 mm from the edge): the joint is what breaks first, in the line, the 3D sentence, the headline and the marker", str(f1.get("which", "")) == FirstBreak.JOINT and float(f1["joint_times"]) < float(f1["arm_times"]) and first_agrees(wv), str(f1.get("text", ""))))
+	out.append(_r("the joint's sentence names the check and says how many times over", str(f1.get("text", "")).contains("arm to body") and str(f1.get("text", "")).contains("tear-out") and str(f1.get("text", "")).contains("times over"), str(f1.get("text", ""))))
+	# Figures hand-checked: full throttle, flat landing and the one-arm hit, with and without arm bolts, on the stock 5in.
+	for case_id in [PushCases.FULL, PushCases.LANDING, PushCases.ONE_ARM]:
+		var no := stage(false, case_id)
+		var yes := stage(true, case_id)
+		var nrows: Array = (no["view"] as PushCasesView).joints_block.rows()
+		var yrows: Array = (yes["view"] as PushCasesView).joints_block.rows()
+		out.append(_r("%s without arm bolts: four motor rows and no arm row (it says so)" % case_id, kinds(nrows, "motor") == 4 and kinds(nrows, "arm") == 0 and (no["view"] as PushCasesView).joints_block.rendered_text().contains("No arm bolts are drawn")))
+		var ar := arm_row(yrows)
+		var got := tension_of(ar)
+		var want := hand_tension(yes["view"], str(ar["joint"]))
+		out.append(_r("%s with arm bolts: the arm bolt's screw tension %.1f N is the hand figure F L a / sum a^2 (%.1f N)" % [case_id, got, want], absf(got - want) <= 0.002 * want, "%s vs %s" % [got, want]))
+		var m := motor_row(yrows)
+		if case_id == PushCases.FULL:
+			var f := float(((yes["view"] as PushCasesView)._answer["arms"][0] as Dictionary)["force_n"])
+			var mt := 0.0
+			for c in m["checks"]:
+				if str(c["id"]) == "screw_tension":
+					mt = float(c["force"])
+			out.append(_r("full throttle: each of the motor's 4 screws takes a quarter of the lift (%.3f N of %.3f N)" % [mt, f], absf(mt - f / 4.0) <= 1.0e-3 * f))
+		else:
+			out.append(_r("%s: the motor screws carry no push (the motor sits on the arm and is pressed on)" % case_id, is_inf(float(m["times"]))))
+	# Literal figures for the stock 5in, M2 arm bolts: 54.1 N at full throttle, 1884.5 N in a flat landing, 3785.4 N in the one-arm hit (arm bolts' screw tension, M2 breaking 1658.6 N).
+	var lan := stage(true, PushCases.LANDING)
+	var lt := tension_of(arm_row((lan["view"] as PushCasesView).joints_block.rows()))
+	out.append(_r("flat landing: the arm bolt's tension is about 1884 N, over the M2 screw's 1659 N (0.88 times: it gives way)", absf(lt - 1884.5) <= 6.0, str(lt)))
+	var one := stage(true, PushCases.ONE_ARM)
+	var ot := tension_of(arm_row((one["view"] as PushCasesView).joints_block.rows()))
+	out.append(_r("one-arm hit: the arm bolt's tension is about 3785 N, twice the flat landing's (the push is twice the share)", absf(ot - 3785.4) <= 12.0 and absf(ot / lt - 2.0) <= 0.01, "%s %s" % [ot, lt]))
+	# The Tests tab's row can take the same answer without a screen.
+	var yv: PushCasesView = (stage(true)["view"] as PushCasesView)
+	var ta := FirstBreak.for_answer(yv.joints_block.found().get("doc", null) if false else after["doc"], AirframePanel.materials(), JointStrength.with_motor(yv._ctx, (after["inp"] as Dictionary)["build"]), yv._answer)
+	out.append(_r("FirstBreak.for_answer (for the Tests tab) names the same part and figure as the screen", str(ta.get("which", "")) == str(yv.map_block.first_break()["which"]) and absf(float(ta["times"]) - float(yv.map_block.first_break()["times"])) <= 1.0e-9, str(ta.get("text", ""))))
+	# Words and reach.
+	var open_row_text := av.joints_block.rendered_text() + av.joints_block.detail_text(str(arm_row(av.joints_block.rows())["joint"]))
+	out.append(_r("source lines are in sentence case ('The screw snaps sideways.')", sentence_case(open_row_text) and open_row_text.contains("The screw snaps sideways") or open_row_text.contains("The bolt rips"), ""))
+	out.append(_r("a cut source line is whole on hover", cut_lines_have_tooltips(av.joints_block)))
+	out.append(_r("the tear-out limit says '0.2 % offset shear, the onset of permanent damage (conservative)'", JointStrength.TEAR_OUT_LIMIT_LABEL == "0.2 % offset shear, the onset of permanent damage (conservative)" and av.joints_block.detail_text(str(arm_row(av.joints_block.rows())["joint"])).contains("onset of permanent damage"), ""))
+	out.append(_r("every proposed arm bolt of the stock 5in lies inside its arm and its plate, and the pair stands at least two hole widths apart", positions_ok(after["doc"])))
+	return out
+
+
+static func cut_lines_have_tooltips(block: JointsBlock) -> bool:
+	var found := false
+	for l in block.find_children("*", "Label", true, false):
+		var t := (l as Label).text
+		if t.ends_with("..."):
+			found = true
+			if (l as Label).tooltip_text == "" or not (l as Label).tooltip_text.begins_with(t.trim_suffix("...").substr(0, 40)):
+				return false
+	return found

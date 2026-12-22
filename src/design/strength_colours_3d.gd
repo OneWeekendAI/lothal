@@ -50,26 +50,13 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 	# The bolted joints' rings: the same stored rows the flat map rings, the same colour function (no second calculation).
 	var rings: Array = []
 	for row in block.joint_rows():
-		rings.append({"id": str(row["joint"]), "at": row["position_mm"], "bolts": row.get("bolt_centres", []), "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
+		rings.append({"id": str(row["joint"]), "at": row["position_mm"], "bolts": row.get("bolt_centres", []), "hole_r_mm": float((row.get("bolt_hole_d_mm", [3.2]) as Array)[0]) * 0.5, "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
 			"value": JointRings.value_of(row), "state": str(row["state"]), "title": JointRings.title_of(row)})
 	var out := {"arms": arms, "joints": rings, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
-	if not (map["points"] as Array).is_empty():
-		var pt: Dictionary = map["points"][0]
-		var prof2: Dictionary = map["arms"][int(pt["arm"])]["profile"]
-		var word := PushCases.verdict(float(pt["times"]), bool(prof2["strength_known"]), bool(map.get("upper_limit", false)))
-		var name := str((map["arms"][int(pt["arm"])]["arm"] as Dictionary).get("name", "arm"))
-		# Every pushed arm that is as weak as the first place, at the same distance from its grip: the first to break is one of
-		# them, and the one shown is the one whose weak spot is best seen from the default camera.
-		var tied: Array = []
-		for a in arms:
-			if canvas.is_pushed(int(a["inst"])) and _ties(map, int(a["arm"]), pt):
-				tied.append(a)
-		if not tied.is_empty():
-			var pick: Dictionary = best_seen(tied, float(pt["s_mm"]))
-			# The arm named is the arm that carries the marker (the one picked), not the first arm of its group.
-			var pick_name := str(pick.get("name", "")) if str(pick.get("name", "")) != "" else name
-			out["first"] = {"arm": int(pick["arm"]), "inst": int(pick["inst"]), "s_mm": float(pt["s_mm"]), "tied": tied.size(), "name": pick_name,
-				"text": first_text(pick_name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
+	# What breaks first: the block's one stored answer (the weakest of the arms AND the joints); the marker stands on it.
+	var first := block.first_break()
+	if not first.is_empty():
+		out["first"] = first
 	return out
 
 
@@ -102,17 +89,6 @@ static func material(a: Dictionary, to_local: Transform3D) -> ShaderMaterial:
 	mat.set_shader_parameter("free_len", float(a["free_mm"]) * 0.001)
 	mat.set_shader_parameter("unchecked", StrengthMapCanvas.UNCHECKED_FILL)
 	return mat
-
-
-## Whether a distinct arm has a listed place as weak as `pt` at the same distance from its grip (its own arm always does).
-static func _ties(map: Dictionary, arm: int, pt: Dictionary) -> bool:
-	if arm == int(pt["arm"]):
-		return true
-	for p in map["points"]:
-		if int(p["arm"]) == arm and absf(float(p["times"]) - float(pt["times"])) <= 1.0e-9 * maxf(absf(float(pt["times"])), 1.0) \
-				and absf(float(p["s_mm"]) - float(pt["s_mm"])) <= 1.0e-6:
-			return true
-	return false
 
 
 ## The arm drawing, of those that tie, whose weak spot reads best from the default camera: the one lying most nearly across the view

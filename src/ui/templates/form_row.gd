@@ -26,6 +26,8 @@ func _init(p_label := "", p_input: Control = null, help := "", label_w := LABEL_
 	add_child(line)
 	label_label = Tpl.text(p_label, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	label_label.custom_minimum_size = Vector2(_label_w, 0)
+	# A long label wraps inside its width instead of widening the row past its column.
+	label_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_child(label_label)
 	input = p_input
 	if input != null:

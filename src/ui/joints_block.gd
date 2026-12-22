@@ -32,8 +32,7 @@ var _rows: Array = []
 var _found := {}
 var _case_label := ""
 var _upper := false
-var _arm_times := NAN
-var _arm_name := ""
+var _first := {}
 var _opened := ""
 var _list: VBoxContainer
 var _head: Label
@@ -87,7 +86,6 @@ func set_data(document: AirframeDocument, materials: FrameMaterials, ctx: Dictio
 	_found = {}
 	_unavailable = unavailable
 	_case_label = ""
-	_arm_times = NAN
 	_closest_e_d = NAN
 	for c in _list.get_children():
 		_list.remove_child(c)
@@ -111,12 +109,6 @@ func set_data(document: AirframeDocument, materials: FrameMaterials, ctx: Dictio
 		_case_label = str(rec.get("label", ""))
 		_upper = bool(rec.get("upper_limit", false))
 		_rows = JointStrength.for_case(document, materials, _found, answer, ctx)
-		var wi := int(answer.get("worst", -1))
-		if wi >= 0:
-			var res: Dictionary = (answer["arms"][wi] as Dictionary)["result"]
-			if bool(res.get("known", false)) and bool(res.get("strength_known", false)):
-				_arm_times = float(res["times"])
-				_arm_name = str(((answer["arms"][wi] as Dictionary)["arm"] as Dictionary).get("name", "the arm"))
 	_lead.visible = true
 	if not bool(rec.get("known", false)):
 		_lead.text = "Not calculated: %s" % str(rec.get("reason", "this push is not worked out yet")).trim_prefix("not computed: ")
@@ -200,16 +192,16 @@ func _set_open(id: String, on: bool) -> void:
 		(_swatch[k] as _Swatch).queue_redraw()
 
 
-## The row of the weakest joint when it is weaker than the arm: `{id, text}`, else {}.
+## The one answer to "what breaks first" (`FirstBreak`, stored on the strength map block), handed here so this block and the headline name the same thing.
+func set_first(first: Dictionary) -> void:
+	_first = first
+
+
+## The row of the weakest joint when it is weaker than every place on the arm: `{id, text}` (the same sentence the 3D panel and the headline use), else {}.
 func first_to_break() -> Dictionary:
-	var best := {}
-	for r in _rows:
-		if str(r["state"]) == "ok" and (best.is_empty() or float(r["times"]) < float(best["times"])):
-			best = r
-	if best.is_empty() or is_nan(_arm_times) or float(best["times"]) >= _arm_times:
+	if str(_first.get("which", "")) != FirstBreak.JOINT:
 		return {}
-	return {"id": str(best["joint"]), "text": "A joint gives way before the arm: %s, %s, %s (the arm itself, %s, %s)." % [
-		JointRings.title_of(best), str((best["worst"] as Dictionary)["label"]).to_lower(), JointRings.times_text(best, _upper), _arm_name, _times_only(_arm_times)]}
+	return {"id": str(_first["joint"]), "text": str(_first["text"])}
 
 
 func _times_only(times: float) -> String:
@@ -251,7 +243,17 @@ func _make_row(r: Dictionary) -> Control:
 		var src := _wrapped(LothalTheme.TEXT_FAINT)
 		src.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 		src.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W - 100, 0)
-		src.text = "%s. Source: %s" % [MEANING.get(str(w["id"]), "").capitalize(), _short(str(w["source"]))]
+		var full := "%s. Source: %s" % [sentence(str(MEANING.get(str(w["id"]), ""))), str(w["source"])]
+		src.text = _short(full)
+		# A cut line ("...") is whole on hover, and a click on it swaps the short line for the whole one and back.
+		if src.text != full:
+			src.tooltip_text = full
+			src.mouse_filter = Control.MOUSE_FILTER_STOP
+			src.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			src.gui_input.connect(func(ev: InputEvent) -> void:
+				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					src.text = full if src.text != full else _short(full)
+					changed.emit())
 		line.add_child(src)
 		box.add_child(line)
 	var table := _details_of(r)
@@ -276,6 +278,11 @@ static func _short(s: String) -> String:
 	return s if s.length() <= 150 else s.substr(0, 147) + "..."
 
 
+## The first letter a capital and the rest as written (never title case: `String.capitalize` would make "The Screw Snaps Sideways.").
+static func sentence(s: String) -> String:
+	return s.substr(0, 1).to_upper() + s.substr(1) if s != "" else s
+
+
 func _details_of(r: Dictionary) -> Control:
 	var holder := VBoxContainer.new()
 	holder.add_theme_constant_override("separation", LothalTheme.SPACE_1)
@@ -286,12 +293,12 @@ func _details_of(r: Dictionary) -> Control:
 		var label := str(c["label"])
 		if str(c.get("plate", "")) != "":
 			label += " (%s)" % str(c["plate"])
-		table.add_fact(label, val, "", str(c["tag"]), "%s. Source: %s" % [MEANING.get(str(c["id"]), "").capitalize(), str(c["source"])], true)
+		table.add_fact(label, val, "", str(c["tag"]), "%s. Source: %s" % [sentence(str(MEANING.get(str(c["id"]), ""))), str(c["source"])], true)
 	for m in (r["missing"] as Array):
 		var ml := str(m["label"])
 		if str(m.get("plate", "")) != "":
 			ml += " (%s)" % str(m["plate"])
-		table.add_fact(ml, "not calculated: %s" % str(m["reason"]), "", SourceTag.NOT_SOURCED, MEANING.get(str(m["id"]), "").capitalize(), true)
+		table.add_fact(ml, "not calculated: %s" % str(m["reason"]), "", SourceTag.NOT_SOURCED, sentence(str(MEANING.get(str(m["id"]), ""))), true)
 	holder.add_child(table)
 	for n in (r["not_included"] as Array):
 		var l := _wrapped(LothalTheme.TEXT_FAINT)

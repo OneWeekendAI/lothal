@@ -2375,23 +2375,32 @@ func strength_rings() -> Array:
 	return _strength_rings
 
 
-## A flat ring over each bolted joint, in the colour the flat map's ring has (`spec.joints`, the stored rows: no second calculation), with a white
-## halo under it; drawn over the plates (no depth test), the same way the first-break marker is.
+## Radius of a joint's 3D ring in metres: just outside its bolt pattern (the farthest bolt from the joint's middle, plus the screw's hole radius and 1.5 mm).
+static func joint_ring_radius_m(j: Dictionary) -> float:
+	var extent := 0.0
+	for b in j["bolts"]:
+		extent = maxf(extent, (b as Vector2).distance_to(j["at"]))
+	return (extent + float(j.get("hole_r_mm", 1.6)) + 1.5) * 0.001
+
+
+const JOINT_RING_WIDTH_M := 0.0011
+
+
+## A slim ring round each bolted joint, in the colour the flat map's ring has (`spec.joints`, the stored rows: no second calculation), sized to its bolt
+## pattern and drawn over the plates (no depth test), the same way the first-break marker is. Only a thin band is drawn, so what lies inside it (the motor's
+## hole, the bolts' own holes) stays visible; there is no white halo, a thin dark edge keeps the colour readable over a light plate.
 func _place_joint_rings(root: Node3D) -> void:
 	var top := 0.0
 	for n in _strength_worn:
 		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
 	for j in _strength_spec.get("joints", []):
 		var at: Vector2 = j["at"]
-		var extent := 0.0
-		for b in j["bolts"]:
-			extent = maxf(extent, (b as Vector2).distance_to(at))
-		var r_out := maxf(extent + 5.0, 9.0) * 0.001
+		var r_out := joint_ring_radius_m(j)
 		var ring := MeshInstance3D.new()
 		ring.name = "strength_joint_%s" % str(j["id"])
 		var torus := TorusMesh.new()
 		torus.outer_radius = r_out
-		torus.inner_radius = r_out * 0.78
+		torus.inner_radius = maxf(r_out - JOINT_RING_WIDTH_M, r_out * 0.5)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = j["col"]
@@ -2400,19 +2409,19 @@ func _place_joint_rings(root: Node3D) -> void:
 		torus.material = mat
 		ring.mesh = torus
 		ring.set_meta("colour", j["col"])
-		var halo := MeshInstance3D.new()
-		halo.name = "halo"
-		var ht := TorusMesh.new()
-		ht.outer_radius = r_out * 1.18
-		ht.inner_radius = r_out * 0.66
-		var hmat := StandardMaterial3D.new()
-		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		hmat.albedo_color = Color(1, 1, 1, 0.9)
-		hmat.no_depth_test = true
-		hmat.render_priority = 8
-		ht.material = hmat
-		halo.mesh = ht
-		ring.add_child(halo)
+		var edge := MeshInstance3D.new()
+		edge.name = "edge"
+		var et := TorusMesh.new()
+		et.outer_radius = r_out + 0.0004
+		et.inner_radius = maxf(r_out - JOINT_RING_WIDTH_M - 0.0004, r_out * 0.45)
+		var emat := StandardMaterial3D.new()
+		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		emat.albedo_color = Color(0.06, 0.07, 0.09, 0.8)
+		emat.no_depth_test = true
+		emat.render_priority = 8
+		et.material = emat
+		edge.mesh = et
+		ring.add_child(edge)
 		root.add_child(ring)
 		ring.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + 0.001, 0.0)
 		_strength_rings.append(ring)
@@ -2422,13 +2431,20 @@ func _place_strength_marker(root: Node3D) -> void:
 	var first: Dictionary = _strength_spec.get("first", {})
 	if first.is_empty():
 		return
-	var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
-	var at: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(first["s_mm"])
+	var at: Vector2 = Vector2.ZERO
+	var free_mm := 80.0
+	if str(first.get("which", "arm")) == "joint":
+		# A joint breaks first: the marker stands on that joint (the middle of its bolts), not on an arm.
+		at = first["at"]
+	else:
+		var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
+		at = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(first["s_mm"])
+		free_mm = float(a["free_mm"])
 	var top := 0.0
 	for n in _strength_worn:
 		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
 	# A white ball on a short stalk, standing on the place: big enough to see from the default camera and part of the model, so it turns with it.
-	var r := clampf(float(a["free_mm"]) * 0.001 * 0.07, 0.005, 0.014)
+	var r := clampf(free_mm * 0.001 * 0.07, 0.005, 0.014)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color.WHITE
