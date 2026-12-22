@@ -79,8 +79,9 @@ const CONDITIONAL_ROWS := [
 ## the shared footer (`set_footer_visible`), and this sentence must not go with it.
 const STRENGTH_NOTE := "Strength ranks arms under one steady load at the motor. The crash speed is a bracket from " \
 	+ "energy conservation (the whole aircraft on one arm, to the motor and prop alone), with a carbon strength that is " \
-	+ "itself characteristic: it says roughly when an arm breaks, not that a crash is survived. Arm-to-body bolts and " \
-	+ "standoffs are not computed. Slots, pockets and holes are taken out of the arm's width at every section; no " \
+	+ "itself characteristic: it says roughly when an arm breaks, not that a crash is survived. The bolted joints are " \
+	+ "not part of this arm figure: the motor screws and (once drawn) the arm bolts are checked under a push on the Tests tab, " \
+	+ "and the standoffs are not computed anywhere. Slots, pockets and holes are taken out of the arm's width at every section; no " \
 	+ "stress-concentration factor is included at their edges. Catalog arms are Lothal's generated presets of the plate frames (widths assumed where " \
 	+ "unpublished); a moulded frame has no plate arm to rank."
 
@@ -697,7 +698,7 @@ func _crash_fact(key: String) -> Dictionary:
 		var first := str(result["breaks_first"])
 		if first == "not computed":
 			return _unknown("Not computed.")
-		return _f(first, "", _beam_tag("characteristic"), "Not computed in a crash: the motor mount, arm bolts and standoffs. Their checks under a push are on the Tests tab.")
+		return _f(first, "", _beam_tag("characteristic"), "This crash figure counts the arm only. The motor screws and arm bolts are checked under a push on the Tests tab (arm bolts once they are drawn); the standoffs are not computed.")
 	if not bool(result["known"]):
 		return _unknown(CrashImpact.phrase(result))
 	# The arm with the lowest crash SPEED, not the lowest breaking load: they differ when one arm is softer.

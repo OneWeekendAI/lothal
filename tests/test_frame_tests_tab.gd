@@ -221,7 +221,7 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("1.0 and 1.9 times over stay Look at this, 2.0 passes", FrameTestReport.result_of_margin(1.0, 2.0, true) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(1.9, 2.0, false) == FrameTestReport.LOOK and FrameTestReport.result_of_margin(2.0, 2.0, true) == FrameTestReport.PASS, ""))
 	out.append(TestResult.new("'How results are decided' says under 1 times is Fail, estimate or not", " ".join(FrameTestReport.RULES).contains("under 1 times on any calculated row, estimate or not"), ""))
 	# 14 (re-test): stale "the app does not calculate" claims are gone, and the filter row names its numbers.
-	var stale := ["no strength or fatigue", "no stiffness change", "Not computed: motor mount, arm bolts and standoffs.", "Needs the motor's height above the arm"]
+	var stale := ["no strength or fatigue", "no stiffness change", "Not computed: motor mount, arm bolts and standoffs.", "Needs the motor's height above the arm", "Arm-to-body bolts and ", "Not computed in a crash: the motor mount, arm bolts and standoffs", "standoffs are not computed. Slots"]
 	var read := 0
 	var hits: Array = []
 	for path in ["res://src/design/frame_tools.gd", "res://src/ui/arms_details.gd", "res://src/airframe/frame_test_report.gd"]:
