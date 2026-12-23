@@ -91,9 +91,17 @@ static func _arm_candidate(map: Dictionary, insts: Array, is_pushed: Callable) -
 		return {}
 	var pick: Dictionary = StrengthColours3D.best_seen(tied, float(pt["s_mm"]))
 	var pick_name := str(pick.get("name", "")) if str(pick.get("name", "")) != "" else name
-	return {"which": ARM, "times": float(pt["times"]), "word": word, "name": pick_name, "tied": tied.size(), "inst": int(pick["inst"]), "arm": int(pick["arm"]),
-		"s_mm": float(pt["s_mm"]), "joint": "", "at": Vector2.ZERO, "tag": "",
-		"text": StrengthColours3D.first_text(pick_name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())}
+	var text := StrengthColours3D.first_text(pick_name, float(pt["s_mm"]), str(pt["kind"]), word, float(pt["times"]), tied.size())
+	# ONE ARM FIGURE (item 7e): the bending profile's weakest place, unless the arm's own verdict (twisting included, PushCases) is lower;
+	# then that figure is the arm's, and the line says twisting decides.
+	var t := float(pt["times"])
+	var own := float(map["arms"][int(pt["arm"])].get("times", NAN))
+	if not is_nan(own) and own < t and str(map["arms"][int(pt["arm"])].get("decided_by", "")) == "twisting":
+		t = own
+		word = PushCases.verdict(t, bool(prof["strength_known"]), bool(map.get("upper_limit", false)))
+		text = "Weakest place: %s, twisting decides, %s %s times over%s" % [pick_name, word, PushCases.times_number(t), "; all %d arms alike" % tied.size() if tied.size() > 1 else ""]
+	return {"which": ARM, "times": t, "word": word, "name": pick_name, "tied": tied.size(), "inst": int(pick["inst"]), "arm": int(pick["arm"]),
+		"s_mm": float(pt["s_mm"]), "joint": "", "at": Vector2.ZERO, "tag": "", "text": text}
 
 
 static func _joint_candidate(rows: Array) -> Dictionary:

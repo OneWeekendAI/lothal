@@ -131,7 +131,10 @@ static func _planted(catalog: PartsCatalog) -> Array:
 	s1.set_arm_width(arm_i, 0.7)
 	PushCases.remember("pull_g", 40.0)
 	bad_results.call("one arm plate 1 mm thick and 70% wide, pulled out at 40 g", s1, "push_pull", [F], "push_pull")
-	bad_results.call("the same arm: its weakest place is not a pass", s1, "weakest_place", [FrameTestReport.LOOK, F])
+	# Item 7e: the weakest place is the worst over every push (already a Fail on the stock 5in, one arm hits first), so the planted thin arm must LOWER it.
+	var w_before := float(_row(base_rows, "weakest_place").get("margin", NAN))
+	var w_after := float(_row(FrameTestReport.collect(s1, catalog, 2.0), "weakest_place").get("margin", NAN))
+	out.append(TestResult.new("planted error 'the same arm: its weakest place drops' (%s -> %s)" % [w_before, w_after], w_after < w_before * 0.9, "%s -> %s" % [w_before, w_after]))
 	PushCases.forget()
 	var s2 := _session(catalog)
 	s2.set_plate_thickness(_arm_plate_indices(_doc(s2))[0], 1.0)
@@ -277,7 +280,16 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 	# Item 7: the body plates join "what breaks first"; the row is FirstBreak's figure, and never above the strength map's first place.
 	var inp := FrameTestReport.inputs_of(ds.session, catalog)
 	var fb0 := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"]), answer)
-	out.append(TestResult.new("the weakest place row is FirstBreak's figure, no higher than the strength map's first place", absf(float(weakest["margin"]) - float(fb0["times"])) < 1e-9 and float(weakest["margin"]) <= float(map["points"][0]["times"]) + 1e-9, str(weakest["margin"])))
+	# Item 7e: the push row carries FirstBreak's record for its push; the weakest-place row is the arms' worst over every push (never the picker's).
+	var prow := _row(rows, "push_" + str(answer["case"]["id"]))
+	var w_all := INF
+	for pid in PushCases.IDS:
+		if str(pid) != PushCases.OWN:
+			var pm := StrengthMap.of_answer(PushCases.evaluate(str(pid), PushCases.context_of_build(inp["build"]), FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"])), PushCases.remembered()))
+			if bool(pm.get("known", false)) and not (pm["points"] as Array).is_empty():
+				w_all = minf(w_all, float(pm["points"][0]["times"]))
+	out.append(TestResult.new("the push row is FirstBreak's figure; the weakest place row is the arms' worst over every push, no higher than this push's map place", absf(float(prow["margin"]) - float(fb0["times"])) < 1e-9
+		and absf(float(weakest["margin"]) - w_all) < 1e-9 and float(weakest["margin"]) <= float(map["points"][0]["times"]) + 1e-9, "%s %s %s %s" % [prow["margin"], fb0["times"], weakest["margin"], w_all]))
 	# the weakest place names the joint when it is weaker than the arm (item 5 + 6): stock 5in, without and with arm bolts
 	for add in [false, true]:
 		PushCases.forget()
@@ -290,7 +302,7 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 		var jctx := PushCases.context_of_build(jinp["build"])
 		var jans := PushCases.evaluate(str(PushCases.remembered()["case"]), jctx, FrameTestReport.push_arms(jinp, jset), PushCases.remembered())
 		var fb := FirstBreak.for_answer(jinp["shape_doc"], jinp["materials"], JointStrength.with_motor(jctx, jinp["build"]), jans)
-		var wrow := _row(jrows, "weakest_place")
+		var wrow := _row(jrows, "push_" + str(PushCases.remembered()["case"]))
 		var arm_t := float(StrengthMap.of_answer(jans)["points"][0]["times"])
 		if add:
 			# The stock arm bolts' tear-out is held against the RTD minimum 0.2 % offset shear 38.955 MPa (5.65 ksi x 6.894757): it was 17.6 times on the 22.4 MPa figure, and 17.6 x 38.955 / 22.4 = 30.65 times,
@@ -443,11 +455,13 @@ static func _review_numbers(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("the motor limit says both speeds", str(_row(vib, "vib_motor")["limit"]).contains("150") and str(_row(vib, "vib_motor")["limit"]).contains("390"), str(_row(vib, "vib_motor")["limit"])))
 	out.append(TestResult.new("a rough strength result never passes whatever the margin", FrameTestReport.rerate([{"id": "x", "result": "pass", "margin": 10.0, "rated": true, "upper": false, "rough": true}], 2.0)[0]["result"] == FrameTestReport.LOOK, ""))
 	out.append(TestResult.new("a sound strength result at 10 times passes", FrameTestReport.rerate([{"id": "x", "result": "look", "margin": 10.0, "rated": true, "upper": false, "rough": false}], 2.0)[0]["result"] == FrameTestReport.PASS, ""))
-	# the weakest row follows the push chosen on the Arms tab
+	# Item 7e: the weakest row never follows the push chosen on the Arms tab (the Tests list must not move with that picker).
 	PushCases.remember("case", PushCases.PULL)
-	PushCases.remember("pull_g", 40.0)
 	var pulled := FrameTestReport.collect(_session(catalog), catalog, 2.0)
-	out.append(TestResult.new("the weakest place names the push chosen on the Arms tab, not full throttle", str(_row(pulled, "weakest_place")["limit"]).to_lower().contains(str(PushCases.LABELS[PushCases.PULL]).to_lower()) and str(_row(pulled, "weakest_place")["limit"]) != str(_row(rows, "weakest_place")["limit"]), str(_row(pulled, "weakest_place")["limit"])))
+	var same := pulled.size() == rows.size()
+	for r in pulled:
+		same = same and str(_row(rows, str(r["id"])).get("result", "?")) == str(r["result"]) and str(_row(rows, str(r["id"])).get("margin", "?")) == str(r.get("margin", ""))
+	out.append(TestResult.new("picking another push on the Arms tab moves no Tests row, the weakest place included (%s)" % str(_row(pulled, "weakest_place")["limit"]), same, str(_row(pulled, "weakest_place")["limit"])))
 	PushCases.forget()
 	out.append(TestResult.new("no height typed: the row says the app's starting drop height", str(_row(rows, "push_landing")["why"]).contains("starting drop height") and not str(_row(rows, "push_landing")["why"]).contains("you typed"), str(_row(rows, "push_landing")["why"]).substr(0, 80)))
 	PushCases.remember("drop_cm", 80.0)

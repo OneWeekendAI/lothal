@@ -205,6 +205,10 @@ static func hottest_problem(view: PushCasesView) -> String:
 				var body_plates: Dictionary = blk.body().get("plates", {})
 				var on: int = int(first["plate"]) if body_plates.has(int(first["plate"])) else -1
 				own = vals.filter(func(v): return str(v[0]).contains("plate ") and (int(v[3]) == on or (on < 0 and absf(float(v[1]) - want) <= tol)))
+	# Item 7e: an arm whose own verdict is decided by twisting is named at that figure, but the map and 3D draw the arm's bending profile; its
+	# colour is then below the first break's, never above (checked just above), and the line says twisting decides.
+	if str(first["which"]) == FirstBreak.ARM and str(first.get("text", "")).contains("twisting decides"):
+		return ""
 	var need := 1 if str(first["which"]) == FirstBreak.ARM else 2
 	if own.size() < need:
 		return "the first break's part (%s %s) is not drawn on both the map and 3D: %s" % [first["which"], first["name"], str(own.map(func(v): return v[0]))]

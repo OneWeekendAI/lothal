@@ -222,6 +222,8 @@ static func run(tree: SceneTree) -> Array:
 	var top := StrengthMapCanvas.joint_label_rect(Vector2(400.0, 3.0), 12.0, 40.0, 260.0, 520.0, 290.0)
 	var bottom := StrengthMapCanvas.joint_label_rect(Vector2(400.0, 289.0), 12.0, 40.0, 260.0, 520.0, 290.0)
 	out.append(_r("labels: a joint ring at the canvas's top or bottom edge has its label inside the canvas", top.position.y >= 0.0 and bottom.end.y <= 290.0 + 0.01, "%s %s" % [top, bottom]))
+	# ---- item 7e: one verdict per push on every surface, Tests independent of the picker, colours read from the screen
+	out.append_array(await _every_push(tree))
 	# ---- 4 round sharp corners by real clicks
 	out.append_array(await _round_case(tree, "one plate", true))
 	out.append_array(await _round_case(tree, "all plates", false))
@@ -229,6 +231,109 @@ static func run(tree: SceneTree) -> Array:
 	ProjectLibrary.root = saved_root
 	_clean()
 	held.restore()
+	return out
+
+
+## The colour every drawn value must carry, read independently of JointRings / BodyRings: pink (OVER) past 1, else the ramp of the shown value.
+## The shown value is already relative on the places scale (share / first break's share), so one rule covers both scales.
+static func colour_problems(view: PushCasesView) -> Array:
+	var bad: Array = []
+	var vals: Array = []
+	for f in TestBodyScreen.items(view, "fill", "body"):
+		vals.append(["plate %d" % int(f["plate"]), float(f["value"]), (f["cols"] as PackedColorArray)[0]])
+	for r in TestBodyScreen.items(view, "spot"):
+		vals.append(["spot %s" % str(r["id"]), float(r["value"]), r["col"]])
+	var spec := StrengthColours3D.of_block(view.map_block)
+	for p in spec.get("plates", []):
+		vals.append(["3D plate %d" % int(p["index"]), float(p["value"]), p["col"]])
+	for sp in spec.get("spots", []):
+		vals.append(["3D spot %s" % str(sp["id"]), float(sp["value"]), sp["col"]])
+	for v in vals:
+		if is_nan(float(v[1])) or float(v[1]) == 0.0:
+			continue   # no figure, or no push reaches it: drawn grey by design
+		var want: Color = StrengthMapCanvas.OVER if float(v[1]) > 1.0 + 1.0e-9 else StrengthMapCanvas.ramp(float(v[1]))
+		if not (v[2] as Color).is_equal_approx(want):
+			bad.append("%s value %s colour %s want %s" % [v[0], v[1], v[2], want])
+	return bad
+
+
+## The largest shown body value at or below 1.5 and above 1 (a figure the colour rule must call pink), or NAN: the fixture that makes the colour check bite.
+static func near_over(view: PushCasesView) -> float:
+	var best := NAN
+	for f in TestBodyScreen.items(view, "fill", "body") + TestBodyScreen.items(view, "spot"):
+		var v := float(f["value"])
+		if v > 1.0 + 1.0e-9 and v <= 1.5:
+			best = v
+	return best
+
+
+## Item 7e (review 4, items 5, 6, 8): for EVERY push, the Arms headline, its map line, the map's worst-place legend, the 3D frame's hottest part and
+## the Tests tab's push row name the same part at the same figure; the Tests tab's list (summary and every row) does not move with the Arms
+## picker; and every body colour on the map and in 3D is the colour its shown value demands, on both scales.
+static func _every_push(tree: SceneTree) -> Array:
+	var out: Array = []
+	var st: Stage = await stage(tree, Vector2i(1280, 800), PushCases.HOVER)
+	var sheet := st.ds.part_sheet
+	var lists: Dictionary = {}
+	var near := NAN
+	for id in PushCases.IDS:
+		if str(id) == PushCases.OWN:
+			continue
+		sheet.show_tab("arms")
+		for i in 4:
+			await tree.process_frame
+		st.view.select_case(str(id))
+		for i in 8:
+			await tree.process_frame
+		var view := st.view
+		var first := view.map_block.first_break()
+		var name := str(first.get("name", ""))
+		var ft := float(first.get("times", NAN))
+		var fig := str(PushCases.times_figure(ft, bool(view._answer["case"]["upper_limit"]))["value"])
+		var head := headline_text(view)
+		var line_text: String = view._joint_first.text
+		var wp := view.map_block.worst_place_text()
+		var hot := TestBodyScreen.hottest_problem(view)
+		var cols := colour_problems(view)
+		view.map_block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+		for i in 2:
+			await tree.process_frame
+		cols.append_array(colour_problems(view))
+		var hot_lim := TestBodyScreen.hottest_problem(view)
+		if is_nan(near):
+			near = near_over(view)
+		view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
+		sheet.show_tab("tests")
+		for i in 6:
+			await tree.process_frame
+		var tab := sheet.tab("tests") as FrameTestsTab
+		var row := {}
+		for r in tab.rows:
+			if str(r["id"]) == "push_" + str(id):
+				row = r
+		var named_ok := str(first.get("which", "")) == FirstBreak.ARM or str(row.get("limit", "")).contains(name)
+		out.append(_r("one verdict %s: headline, map line, legend, Tests push row name %s at %s, and the 3D frame's hottest part is it on both scales" % [id, name, fig],
+			name != "" and head.contains(name) and head.contains(fig) and line_text.contains(name) and wp.contains(name) and not row.is_empty()
+			and absf(float(row.get("margin", NAN)) - ft) <= 1.0e-9 * maxf(1.0, ft) and named_ok and hot == "" and hot_lim == "",
+			"%s %s | head %s | line %s | legend %s | row %s %s | 3D %s / %s" % [name, ft, head, line_text, wp, row.get("margin"), row.get("limit"), hot, hot_lim]))
+		out.append(_r("colours %s: every body plate and spot on the map and in 3D carries the colour of its shown value (pink past 1, else the ramp), both scales" % id, cols.is_empty(), str(cols.slice(0, 4))))
+		var lst: Array = [tab.summary_label.text]
+		for r in tab.rows:
+			lst.append("%s %s %s" % [r["id"], r["result"], r.get("margin", "")])
+		lists[str(id)] = lst
+	out.append(_r("colours: the run met a body value between 1 and 1.5 on the limit scale (%s), so a pink threshold moved off 1 is seen" % near, not is_nan(near)))
+	var base: Array = lists.values()[0]
+	var moved: Array = []
+	for k in lists:
+		if lists[k] != base:
+			for j in maxi((lists[k] as Array).size(), base.size()):
+				var a := str(base[j]) if j < base.size() else "-"
+				var b := str(lists[k][j]) if j < (lists[k] as Array).size() else "-"
+				if a != b:
+					moved.append("%s: %s -> %s" % [k, a, b])
+					break
+	out.append(_r("Tests list: the summary and every row are the same whichever push the Arms tab shows (%d pushes)" % lists.size(), lists.size() == PushCases.IDS.size() - 1 and moved.is_empty(), str(moved)))
+	drop(st)
 	return out
 
 
@@ -241,6 +346,17 @@ static func _clean() -> void:
 	if d != null:
 		for f in d.get_files():
 			d.remove(f)
+
+
+static func _tap_undo(tree: SceneTree) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_Z
+		e.physical_keycode = KEY_Z
+		e.pressed = pressed
+		e.meta_pressed = true
+		tree.root.push_input(e)
+		await tree.process_frame
 
 
 static func _round_case(tree: SceneTree, what: String, one_plate: bool) -> Array:
@@ -275,7 +391,7 @@ static func _round_case(tree: SceneTree, what: String, one_plate: bool) -> Array
 	var doc := st.session.frame_document()
 	out.append(_r("rounding %s: the real click pressed an enabled button (setup)" % what, enabled and flagged0.size() >= 1, "enabled %s, %d flagged on the target" % [enabled, flagged0.size()]))
 	var steps := st.session._undo.size() - depth0
-	out.append(_r("rounding %s: exactly one undo step, named 'Round sharp corners'" % what, steps == 1 and str((st.session._undo.back() as Dictionary).get(DesignSession.STEP_KEY, "")) == BodyBlock.STEP_NAME, "%d steps" % steps))
+	out.append(_r("rounding %s: exactly one undo step, named 'Round sharp corners' (the words, not the constant)" % what, steps == 1 and str((st.session._undo.back() as Dictionary).get(DesignSession.STEP_KEY, "")) == "Round sharp corners", "%d steps" % steps))
 	var now := after_spots.filter(func(sp): return flagged0.any(func(f): return str(f["id"]) == str(sp["id"])))
 	out.append(_r("rounding %s: each rounded corner's margin goes from flagged to a number" % what, now.size() == flagged0.size() and now.all(func(sp): return str(sp["state"]) == BodyPlates.OK and is_finite(float(sp["times"]))), str(now.map(func(sp): return [sp["state"], sp["times"]]))))
 	var plates1: Dictionary = view.map_block.body()["plates"]
@@ -292,6 +408,24 @@ static func _round_case(tree: SceneTree, what: String, one_plate: bool) -> Array
 		if not targets.has(int(i)):
 			want_left += int(sharp_before[int(i)])
 	out.append(_r("rounding %s: the chosen plate%s have no sharp corner left%s" % [what, "" if one_plate else "s", ", the other plate keeps its own" if one_plate else ""], left == want_left, "left %d, want %d" % [left, want_left]))
+	# Item 7e: Cmd+Z by a synthetic key press takes the rounding back and the sheet's status line says so in words; the next edit (a second
+	# real click on the button) clears that line, so "Undid" is never left up describing something it did not do.
+	var stl: Label = st.ds.part_sheet.header.status_label
+	await _tap_undo(tree)
+	for i in 10:
+		await tree.process_frame
+	var said := stl.text
+	var fb_said: String = st.ds.file_bar.status_label.text if st.ds.file_bar != null else said
+	var back_sharp := 0
+	for i in bodies:
+		back_sharp += BodyPlates.sharp_corners(st.session.frame_document(), int(i)).size()
+	out.append(_r("rounding %s: a real Cmd+Z puts the sharp corners back and the status line reads 'Undid: Round sharp corners'" % what, said == "Undid: Round sharp corners" and fb_said == said and back_sharp > left, "'%s' / '%s', sharp %d" % [said, fb_said, back_sharp]))
+	await click(tree, bb.round_button)
+	for i in 14:
+		await tree.process_frame
+	var fb_now: String = st.ds.file_bar.status_label.text if st.ds.file_bar != null else ""
+	out.append(_r("rounding %s: the next rounding clears the stale 'Undid' line on the sheet and the file bar" % what, not stl.text.begins_with("Undid") and not fb_now.begins_with("Undid"), "'%s' / '%s'" % [stl.text, fb_now]))
+	doc = st.session.frame_document()
 	# save, quit, reopen: the rounded corners are in the file
 	var want_doc := JSON.stringify(doc.to_dictionary())
 	var path: String = st.shell.container.path

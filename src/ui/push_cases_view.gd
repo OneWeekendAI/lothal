@@ -473,7 +473,7 @@ func _draw() -> void:
 		var place := head_place(first, shown, named)
 		if place != "" and focal != "—":
 			label += " (%s)" % place
-		if focal != "—" and bool(res.get("large_move", false)):
+		if focal != "—" and bool(res.get("large_move", false)) and not joint_first:
 			# The beam formula cannot tell a bend this big: the figure stays, with the warning beside it.
 			label += " - outside the beam formula's range"
 		figures.append({"label": label, "value": focal, "unit": unit, "tag": head_tag, "unknown": focal == "—"})

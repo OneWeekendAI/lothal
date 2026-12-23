@@ -303,7 +303,9 @@ static func of_answer(answer: Dictionary) -> Dictionary:
 	var first_reason := ""
 	for row in rows:
 		var prof := profile(row["arm"], float(row["force_n"]), str(rec["direction"]), float(rec.get("side_moment_nm", 0.0)), float(rec.get("from_tip_mm", 0.0)))
-		(out["arms"] as Array).append({"arm": row["arm"], "profile": prof})
+		# The arm's own verdict (PushCases: the worse of bending and twisting), kept beside the bending profile so FirstBreak reads one figure.
+		var rres: Dictionary = row.get("result", {})
+		(out["arms"] as Array).append({"arm": row["arm"], "profile": prof, "times": float(rres.get("times", NAN)), "decided_by": str(rres.get("decided_by", "bending"))})
 		if bool(prof["known"]):
 			peak = maxf(peak, float(prof["peak_mpa"]))
 			limit_all = limit_all and bool(prof["strength_known"])
