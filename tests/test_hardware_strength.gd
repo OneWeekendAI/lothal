@@ -16,6 +16,11 @@ static func run() -> Array:
 		"five_inch": _five_inch(),
 		"motor_screws": _motor_screws(),
 		"report": _report(),
+		"one_mass_path": _one_mass_path(),
+		"screw_count": _screw_count(),
+		"engagement_tag": _engagement_tag(),
+		"no_gap": _no_gap(),
+		"weaker_thread": _weaker_thread(),
 	}
 	var out: Array = []
 	for k in sections:
@@ -49,7 +54,7 @@ static func _buckling() -> Array:
 
 # Roy Mech (same material, used for the steel screw's own thread): A = 0.5 pi d_p L_e, d_p = D - 0.64952 p. M3 (p 0.5), L_e 6 mm:
 # d_p = 2.67524, A = 25.2135 mm2; the 8.8 screw's thread (0.6 x 800 = 480 MPa, NASA RP-1228's shear ratio) at 12102.5 N.
-# NASA RP-1228 p. 20 (a tapped hole of a different, weaker material): P = pi d_m F_s L / 3: A = pi x 2.67524 x 6 / 3 = 16.8090 mm2; into
+# NASA RP-1228 printed p. 21 (PDF p. 25) (a tapped hole of a different, weaker material): P = pi d_m F_s L / 3: A = pi x 2.67524 x 6 / 3 = 16.8090 mm2; into
 # 6061 (207 MPa shear) the standoff's thread strips at 207 x 16.8090 = 3479.5 N, 34.795 times a 100 N pull. The lower (the aluminium) decides.
 static func _stripping() -> Array:
 	var out: Array = []
@@ -84,7 +89,7 @@ static func _bending() -> Array:
 	out.append(TestResult.new("screw bending, hand-worked: against the 580.52 MPa proof stress it holds 7.747 times", _near(float(cs[0]["times"]), 7.7468) and _near(float(cs[0]["limit"]), 580.517), "%s %s" % [cs[0]["times"], cs[0]["limit"]]))
 	out.append(TestResult.new("screw bending: the pinned worst case (3.873 times) is shown, not deciding", _near(float(cs[0]["worst"]), 3.8734) and str(cs[0]["worst_text"]).contains("not deciding"), str(cs[0]["worst"])))
 	var flat := HardwareStrength.motor_screw_checks(null, bolt, 5.0, 0.0, 100.0, {"soft_mount_mm": 0.0}, "8.8")
-	out.append(TestResult.new("screw bending: no pad, no gap: the screw is not bent (shear only)", bool(flat[0].get("no_gap", false)) and is_inf(float(flat[0]["times"])), ""))
+	out.append(TestResult.new("screw bending: no pad, no gap: the check does not apply (grey, not calculated, no margin)", bool(flat[0].get("no_gap", false)) and str(flat[0]["state"]) == HardwareStrength.NOT_CALCULATED and not is_finite(float(flat[0]["times"])), ""))
 	out.append(TestResult.new("screw bending: a motor whose listing states no screw has no stripping figure", str(flat[flat.size() - 1]["state"]) == HardwareStrength.NOT_CALCULATED, ""))
 	return out
 
@@ -373,4 +378,173 @@ static func _motor_screws() -> Array:
 			row = r
 	out.append(TestResult.new("motor screws: the 5\"'s motor screw stripping row is grey 'motor thread depth not sourced', not 2917x", str(row.get("result", "")) == FrameTestReport.NOT_PREDICTED
 		and str(row.get("why", "")).contains("motor thread depth not sourced"), str(row.get("why", ""))))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Item 8c
+# ---------------------------------------------------------------------------
+
+## The four builds every mass caller is checked on: the stock 5", the Heavy Lift X8 (16 drawn motor screws, picked length), the 3.5"
+## and the 5" with a listed XING2 2207 (4 x M3 x 8 a motor, length sourced).
+static func _builds() -> Array:
+	var catalog := PartsCatalog.load_default()
+	var out: Array = []
+	for pair in [["5\"", "five_inch"], ["X8", "heavy_lift_x8"], ["3.5\"", "sub250_35"]]:
+		PushCases.forget()
+		var inp := FrameTestReport.inputs_of(DesignSession.default_for_class(pair[1]), catalog)
+		out.append({"name": pair[0], "doc": inp["shape_doc"], "build": inp["build"], "spec": HardwareStrength.motor_screw_spec(inp["build"])})
+	PushCases.forget()
+	var five := FrameTestReport.inputs_of(DesignSession.default_for_class("five_inch"), catalog)
+	var b: Build = five["build"]
+	var listed := b.motor.duplicate()
+	listed["name"] = "iFlight XING2 2207 1800KV"
+	b.motor = listed
+	out.append({"name": "5\" + XING2", "doc": five["shape_doc"], "build": b, "spec": HardwareStrength.motor_screw_spec(b)})
+	return out
+
+
+static func _tab_for(doc: AirframeDocument, spec: Variant) -> FastenersDetails:
+	var tab := FastenersDetails.new()
+	tab.render(doc)
+	tab.motor_screws = spec
+	return tab
+
+
+static func _motor_g(groups: Array) -> float:
+	for g in groups:
+		if bool(g.get("motor", false)) and is_finite(float(g["g"])):
+			return float(g["g"])
+	return 0.0
+
+
+static func _hardware_in_frame_g(doc: AirframeDocument, mats: FrameMaterials) -> float:
+	var bare := AirframeDocument.from_dictionary(doc.to_dictionary())
+	bare.hardware = []
+	return AirframeProperties.compute(doc, mats).total_mass_g() - AirframeProperties.compute(bare, mats).total_mass_g()
+
+
+# ONE MASS PATH: the Hardware tab's figure, and every other caller equal to it for the same design. The X8 used to price its 16 drawn
+# motor screws (picked 8 mm length, 0.80 g each) on the build sheet and the section rows: 21.9 g there against the tab's 9.1 g.
+static func _one_mass_path() -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	for b in _builds():
+		var doc: AirframeDocument = b["doc"]
+		var tab := _tab_for(doc, b["spec"])
+		var tab_g := float(tab.mass_total()["g"])
+		var groups := tab._groups()
+		tab.free()
+		var n := str(b["name"])
+		var ctx := {"frame_document": doc}
+		out.append(TestResult.new("one mass path, %s: the Hardware tab's figure is a real figure (%.2f g)" % [n, tab_g], tab_g > 0.0, str(tab_g)))
+		var sheet_g := float(BuildSheet.compose(doc, {}, b["spec"])["mass"]["hardware_g"])
+		out.append(TestResult.new("one mass path, %s: the build sheet's hardware equals the Hardware tab's" % n, _near(sheet_g, tab_g, 1.0e-9), "%s vs %s" % [sheet_g, tab_g]))
+		out.append(TestResult.new("one mass path, %s: FrameHardware.mass_g equals the Hardware tab's" % n, _near(FrameHardware.mass_g(doc, mats, b["spec"]), tab_g, 1.0e-9), ""))
+		var row := SectionRows.number_of(&"hardware", b["build"], ctx)
+		out.append(TestResult.new("one mass path, %s: the section row reads the Hardware tab's ~%d g" % [n, roundi(tab_g)], row == "~%d g hardware" % roundi(tab_g), row))
+		var page := SectionRows.page_numbers(&"hardware", b["build"], ctx)
+		out.append(TestResult.new("one mass path, %s: the section page reads the Hardware tab's ~%d g" % [n, roundi(tab_g)], not page.is_empty() and page[0] == ["Hardware", "~%d g" % roundi(tab_g)], str(page)))
+		# The frame's own mass carries the drawn hardware without any motor screw: the tab's figure less its motor-screw group.
+		var in_frame := _hardware_in_frame_g(doc, mats)
+		out.append(TestResult.new("one mass path, %s: the frame (aircraft) mass carries the tab's hardware less the motor's own screws (%.2f g)" % [n, tab_g - _motor_g(groups)],
+			_near(in_frame, tab_g - _motor_g(groups), 1.0e-6), "%s vs %s" % [in_frame, tab_g - _motor_g(groups)]))
+		if n == "X8":
+			out.append(TestResult.new("one mass path, X8: no unsourced motor screw is priced (the tab's figure has no motor-screw grams)", _motor_g(groups) == 0.0 and tab_g < 15.0, str(tab_g)))
+		if n.contains("XING2"):
+			out.append(TestResult.new("one mass path, 5\" + XING2: the listed motor screws are in (15.576 + 16 x 0.80 = 28.376 g)", _near(tab_g, 28.3763, 1.0e-4), str(tab_g)))
+	return out
+
+
+# The "Screws" header counts from the same list as the rows: X8 8 frame + 32 motor = 40 x M3; 5" + XING2 16 + 16 = 32 x M3.
+static func _screw_count() -> Array:
+	var out: Array = []
+	for b in _builds():
+		var tab := _tab_for(b["doc"], b["spec"])
+		var counted := 0
+		for g in tab._groups():
+			if str(g["kind"]) == HardwareStrength.KIND_SCREW and is_finite(float(g.get("thread_d_mm", NAN))):
+				counted += int(g["count"])
+		var header := tab.row_text("screws")
+		tab.free()
+		var head_n := 0
+		for part in header.split(", "):
+			head_n += int(part.split(" ")[0])
+		out.append(TestResult.new("screw count, %s: the header's count (%s) is the rows' %d" % [b["name"], header, counted], counted > 0 and head_n == counted, header))
+		if str(b["name"]) == "X8":
+			out.append(TestResult.new("screw count, X8: 40 x M3 (8 frame + 32 motor)", header.begins_with("40 × M3"), header))
+		if str(b["name"]).contains("XING2"):
+			out.append(TestResult.new("screw count, 5\" + XING2: 32 x M3", header.begins_with("32 × M3"), header))
+	return out
+
+
+# The engagement figure (screw length less the arm and pad) is tagged the weakest of its inputs: the stock 5"'s arm is an estimate on the
+# Arms tab, so 8 (sourced) - 5.0 (estimate) is an estimate, never derived.
+static func _engagement_tag() -> Array:
+	var out: Array = []
+	var bs := _builds()
+	var x: Dictionary = bs[3]
+	var tab := _tab_for(x["doc"], x["spec"])
+	var f := tab.fact("engagement")
+	var geo := tab.geometry_tag()
+	tab.free()
+	out.append(TestResult.new("engagement tag: the stock 5\"'s arm thickness is an estimate on the Arms tab (the precondition)", geo == SourceTag.ESTIMATE, geo))
+	out.append(TestResult.new("engagement tag: 3.0 mm with the XING2, tagged estimate (the weakest of sourced length and estimate arm)", str(f.get("value", "")).begins_with("3.0 mm") and str(f.get("tag", "")) == SourceTag.ESTIMATE, str(f)))
+	# The engagement into the standoffs: a picked screw length makes the stripping rows estimate (the Tests tab caught this alone before).
+	var inp := _five_inputs()
+	var res := HardwareStrength.for_answer(inp["shape_doc"], inp["materials"], PushCases.evaluate(PushCases.HOVER, PushCases.context_of_build(inp["build"]),
+		FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"])), PushCases.remembered()), {})
+	var seen := 0
+	for c in res["checks"]:
+		if str(c["id"]) in [HardwareStrength.ID_STRIP_STANDOFF, HardwareStrength.ID_STRIP_SCREW]:
+			seen += 1
+			out.append(TestResult.new("engagement tag: the 5\"'s %s is estimate (its screws' 8 mm is a picked length)" % str(c["id"]), str(c["state"]) == HardwareStrength.OK and str(c["tag"]) == SourceTag.ESTIMATE, str(c["tag"])))
+	out.append(TestResult.new("engagement tag: both stripping rows were read in the hover", seen == 2, str(seen)))
+	return out
+
+
+# No soft-mount gap: the bending check does not apply. Grey "not applicable: no gap", never a pass with a margin.
+static func _no_gap() -> Array:
+	var out: Array = []
+	var cs := HardwareStrength.motor_screw_checks(null, {"thread_d_mm": 3.0}, 5.0, 50.0, 10.0, {"soft_mount_mm": 0.0}, "8.8")
+	var bend: Dictionary = cs[0]
+	out.append(TestResult.new("no gap: the motor screw bending check is not calculated, 'not applicable: no gap', with no margin", str(bend["state"]) == HardwareStrength.NOT_CALCULATED
+		and str(bend["reason"]).begins_with("not applicable: no gap") and not is_finite(float(bend["times"])), str(bend)))
+	var rows := FrameTestReport.hardware_rows(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var row := {}
+	for r in rows:
+		if str(r["id"]) == "hw_screw_bending":
+			row = r
+	out.append(TestResult.new("no gap: the 5\"'s Tests row is grey (not predicted), never a pass", str(row.get("result", "")) == FrameTestReport.NOT_PREDICTED and not bool(row.get("has_margin", true)), str(row.get("result", ""))))
+	var tab := FastenersDetails.new()
+	tab.hardware_rows = rows
+	var f := {}
+	for i in rows.size():
+		if str(rows[i]["id"]) == "hw_screw_bending":
+			f = tab.fact("hwc:%d" % i)
+	tab.free()
+	out.append(TestResult.new("no gap: the Hardware tab's row reads grey 'not applicable: no gap'", str(f.get("value", "")) == "not applicable: no gap" and f.get("colour", Color.BLACK) == FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED), str(f)))
+	return out
+
+
+# The weaker thread decides: on the stock 5" (6061 standoffs, steel screws) the aluminium thread is the lower, and it is the one the
+# stripping pick returns, at the hand-worked 207 MPa x pi 2.67524 x L / 3. Taking the higher (the steel's) must fail here.
+static func _weaker_thread() -> Array:
+	var out: Array = []
+	var inp := _five_inputs()
+	var res := HardwareStrength.for_answer(inp["shape_doc"], inp["materials"], PushCases.evaluate(PushCases.HOVER, PushCases.context_of_build(inp["build"]),
+		FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"])), PushCases.remembered()), {})
+	var by := {}
+	for c in res["checks"]:
+		by[str(c["id"])] = c
+	var al: Dictionary = by.get(HardwareStrength.ID_STRIP_STANDOFF, {})
+	var st: Dictionary = by.get(HardwareStrength.ID_STRIP_SCREW, {})
+	var both := not al.is_empty() and not st.is_empty() and str(al.get("state", "")) == HardwareStrength.OK and str(st.get("state", "")) == HardwareStrength.OK
+	out.append(TestResult.new("weaker thread: both threads are calculated on the 5\"", both, "%s %s" % [al.get("state"), st.get("state")]))
+	var le := float(al.get("engaged_mm", NAN))
+	var hand := 207.0 * PI * (3.0 - 0.64952 * 0.5) * le / 3.0
+	out.append(TestResult.new("weaker thread: the aluminium's limit is the hand-worked 207 x pi 2.6752 x %s / 3 = %.1f N" % [le, hand], both and _near(float(al["limit"]), hand, 1.0e-4), str(al.get("limit"))))
+	var pick := HardwareStrength.weakest(res, [HardwareStrength.ID_BEND, HardwareStrength.ID_BUCKLE, HardwareStrength.ID_MOTOR_BEND, HardwareStrength.ID_MOTOR_STRIP, HardwareStrength.ID_MOTOR_STRIP_MOTOR])
+	out.append(TestResult.new("weaker thread: the stripping pick is the aluminium's (the lower), never the steel's", both and str(pick.get("id", "")) == HardwareStrength.ID_STRIP_STANDOFF
+		and float(pick["times"]) < float(st["times"]), str(pick.get("id", ""))))
 	return out
