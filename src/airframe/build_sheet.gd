@@ -40,7 +40,8 @@ const KIND_LABELS := {
 ##   mass: {total_g, hardware_g, typed_strap_g},
 ##   assembly: PackedStringArray,
 ##   cost: CutCost.estimate
-static func compose(document: AirframeDocument, rates: Dictionary = {}) -> Dictionary:
+## `motor`: the build's motor screws (`HardwareStrength.motor_screw_spec`), null when no build is known (FrameHardware.mass_g's one path).
+static func compose(document: AirframeDocument, rates: Dictionary = {}, motor: Variant = null) -> Dictionary:
 	var out := {"name": "", "plates": [], "screws": [], "standoffs": [], "strap": {}, "pads": [],
 		"cage": {}, "mass": {"total_g": 0.0, "hardware_g": 0.0, "typed_strap_g": 0.0},
 		"assembly": PackedStringArray(), "cost": CutCost.estimate(document, rates)}
@@ -59,7 +60,7 @@ static func compose(document: AirframeDocument, rates: Dictionary = {}) -> Dicti
 		typed_strap += float(strap.get("mass_g", 0.0))
 	out["mass"] = {
 		"total_g": AirframeProperties.compute(document, materials).total_mass_g(),
-		"hardware_g": FrameHardware.mass_g(document, materials),
+		"hardware_g": FrameHardware.mass_g(document, materials, motor),
 		"typed_strap_g": typed_strap,
 	}
 	out["assembly"] = assembly_order(document)
@@ -280,8 +281,8 @@ static func _plates_text(numbers: PackedStringArray) -> String:
 # ---------------------------------------------------------------------------
 
 ## The printable page.
-static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> String:
-	var sheet := compose(document, rates)
+static func to_html(document: AirframeDocument, rates: Dictionary = {}, motor: Variant = null) -> String:
+	var sheet := compose(document, rates, motor)
 	var o := PackedStringArray()
 	o.append("<!doctype html>")
 	o.append('<html lang="en"><head><meta charset="utf-8">')
@@ -355,7 +356,8 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> Strin
 	var mass: Dictionary = sheet["mass"]
 	o.append("<h2 id=\"mass\">Mass</h2><table>")
 	o.append("<tr><td>Frame, as drawn</td><td class=\"n\">%.1f g</td></tr>" % float(mass["total_g"]))
-	o.append("<tr><td class=\"muted\">of which hardware (screws, standoffs)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
+	# The frame as drawn never prices motor screws; the hardware figure adds them only when the motor's listing gives their length.
+	o.append("<tr><td class=\"muted\">hardware (screws, standoffs; motor screws only where the motor's listing gives their length)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
 	if float(mass["typed_strap_g"]) > 0.0:
 		o.append("<tr><td class=\"muted\">of which straps (published figure)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["typed_strap_g"]))
 	o.append("</table>")

@@ -426,7 +426,7 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 			# Geometry times density over the hardware the frame document derives (airframe.md §5)
 			# — the preset's GUESS at the bag, not the bag you own, so it carries its `~`.
 			var document := context.get("frame_document") as AirframeDocument
-			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \
+			var grams := FrameHardware.mass_g(document, AirframePanel.materials(), HardwareStrength.motor_screw_spec(build)) \
 				if document != null else 0.0
 			return "~%d g hardware" % roundi(grams) if grams > 0.0 else ""
 		&"straps":
@@ -573,9 +573,9 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 					arm_rows.append(["Arm breaks at motor under", "%.0f N" % float(vib.mode_numbers["break_load_n"])])
 			return arm_rows
 		&"hardware":
-			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \
+			var grams := FrameHardware.mass_g(document, AirframePanel.materials(), HardwareStrength.motor_screw_spec(build)) \
 				if document != null else 0.0
-			var screws := FrameHardware.screw_summary(document)
+			var screws := FrameHardware.screw_summary(document, HardwareStrength.motor_screw_spec(build))
 			return [["Hardware", "~%d g" % roundi(grams) if grams > 0.0 else "—"],
 				["Screws", screws if screws != "" else "—"]]
 		&"straps":

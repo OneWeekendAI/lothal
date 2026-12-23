@@ -333,6 +333,10 @@ static func _hardware_element(item: Dictionary, materials: FrameMaterials) -> Va
 
 	if not str(item.get("kind", "")) in ["standoff_round", "standoff_hex", "screw"]:
 		return null
+	# Item 8c: a drawn motor screw is the motor's, its length picked: never priced in the frame (the Hardware tab's one mass path,
+	# FrameHardware.mass_g, leaves it out too; the motor's listed screws are its own group there).
+	if bool(item.get("motor_screw", false)):
+		return null
 	# Item 8: the catalogue's mass where one lists the same part, else density x geometry (one path, FrameHardware's).
 	var mass_g := FrameHardware.item_mass_g(item, materials)
 

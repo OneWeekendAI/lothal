@@ -54,17 +54,14 @@ static func derived_mass_g(item: Dictionary, materials: FrameMaterials) -> float
 	return 0.0
 
 
-## Grams of all the hardware the document carries. Zero for a frame with no bolted joint.
-## `motor`: the motor's screws (`HardwareStrength.motor_screw_spec`), null for the drawing alone (see `HardwareStrength.groups`).
+## Grams of all the hardware the document carries: ONE path, `HardwareStrength.mass_total`, for every caller (the Hardware tab, the
+## build sheet, the section rows). `motor`: the motor's screws (`HardwareStrength.motor_screw_spec`); null when no build is known, which
+## prices like a motor whose listing states no screws: a drawn `motor_screw` (its length picked) is never priced, so motor screws enter
+## the mass only when the motor's listing gives their length.
 static func mass_g(document: AirframeDocument, materials: FrameMaterials, motor: Variant = null) -> float:
-	var total := 0.0
 	if document == null:
-		return total
-	if motor is Dictionary:
-		return float(HardwareStrength.mass_total(document, materials, motor)["g"])
-	for item in document.hardware:
-		total += item_mass_g(item, materials)
-	return total
+		return 0.0
+	return float(HardwareStrength.mass_total(document, materials, motor)["g"])
 
 
 ## "M3 · 4 standoffs": the thread sizes, then the standoff count. "" for no bolted joint.
@@ -85,15 +82,25 @@ static func choice(document: AirframeDocument) -> String:
 	return " · ".join(parts)
 
 
-## "24 × M3": screws grouped by thread size, the line on a build sheet. "" for none.
-static func screw_summary(document: AirframeDocument) -> String:
+## "40 × M3": screws grouped by thread size, the line on a build sheet. "" for none. Counted from the SAME list as the Hardware tab's rows
+## (`HardwareStrength.groups`, with the motor's screws as their own group: `motor` as in `mass_g`), so the header and the rows agree.
+static func screw_summary(document: AirframeDocument, motor: Variant = null) -> String:
 	var by_thread: Dictionary = {}
-	for item in items_of_kind(document, "screw"):
-		var thread := float(item.get("thread_d_mm", 0.0))
-		by_thread[thread] = int(by_thread.get(thread, 0)) + 1
+	var order: Array = []
+	if document == null:
+		return ""
+	for g in HardwareStrength.groups(document, FrameMaterials.load_default(), motor):
+		if str(g["kind"]) != HardwareStrength.KIND_SCREW or int(g.get("count", 0)) <= 0:
+			continue
+		var thread := float(g.get("thread_d_mm", NAN))
+		if not is_finite(thread):
+			continue
+		if not by_thread.has(thread):
+			order.append(thread)
+		by_thread[thread] = int(by_thread.get(thread, 0)) + int(g["count"])
 	var parts: Array[String] = []
-	for thread in by_thread:
-		parts.append("%d × M%.0f" % [int(by_thread[thread]), float(thread)])
+	for thread in order:
+		parts.append("%d × M%s" % [int(by_thread[thread]), _trim(float(thread))])
 	return ", ".join(parts)
 
 
