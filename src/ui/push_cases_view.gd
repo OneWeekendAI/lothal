@@ -105,6 +105,7 @@ func _init() -> void:
 	map_block = StrengthMapBlock.new()
 	map_block.case_view = self
 	map_block.push_point_picked.connect(func(mm: float) -> void: _pick_point(mm))
+	map_block.changed.connect(func() -> void: if joints_block != null: joints_block.recolour(map_block.canvas.scale_mode, map_block.canvas.places_ref))
 	add_child(map_block)
 	body_block = BodyBlock.new()
 	body_block.round_requested.connect(_on_round_corners)
@@ -452,10 +453,9 @@ func _draw() -> void:
 		var label := "Holds this push" if head_word in ["", PushCases.VERDICT_HOLDS] else "This push, weakest place"
 		if focal == "—":
 			label = "Holds this push (not computed)"
-		if not first.is_empty() and focal != "—":
-			label += " (%s)" % str(first["name"])
-		elif named and focal != "—":
-			label += " (%s)" % str((shown["arm"] as Dictionary).get("name", "arm"))
+		var place := head_place(first, shown, named)
+		if place != "" and focal != "—":
+			label += " (%s)" % place
 		if focal != "—" and bool(res.get("large_move", false)):
 			# The beam formula cannot tell a bend this big: the figure stays, with the warning beside it.
 			label += " - outside the beam formula's range"
@@ -472,7 +472,7 @@ func _draw() -> void:
 				break
 	_twist.text = str(rec.get("twist_note", "")) if bool(rec["known"]) else ""
 	_twist.visible = _twist.text != ""
-	_body.text = str(rec.get("body_note", "")) if bool(rec["known"]) else ""
+	_body.text = body_text(rec, map_block.body()) if bool(rec["known"]) else ""
 	_body.visible = _body.text != ""
 	for k in _limit_notes:
 		notes.append(str(_limit_notes[k]))
@@ -505,6 +505,7 @@ func _draw_joints() -> void:
 	# The one answer to "what breaks first" (arms and joints), stored on the map block: the line here, the headline's figure and the 3D panel all read it.
 	var first := map_block.first_break()
 	joints_block.set_first(first)
+	joints_block.recolour(map_block.canvas.scale_mode, map_block.canvas.places_ref)
 	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() or str(first.get("which", "")) == FirstBreak.BODY else ""
 	_joint_first.visible = _joint_first.text != ""
 
@@ -578,10 +579,45 @@ func _statement(rec: Dictionary, rows: Array) -> String:
 		lead = "%s: pushing %s at the motor end of each arm that is pushed, with %s%s." % [rec["label"], dir, ", ".join(parts), "; the other arms carry no push" if idle else ""]
 	if str(rec["id"]) == PushCases.TWIST:
 		lead += " The motor's torque (%.3f N·m net on each arm) bends the arm sideways as well." % float(rec["torque_nm"])
+	# Item 7d E: the line under the headline names the SAME place the headline does, from the one source (`head_place`).
 	var worst_i := int(_answer["worst"])
-	if worst_i >= 0 and _is_named(rows):
-		lead += " The answer above is for the %s." % str((rows[worst_i]["arm"] as Dictionary).get("name", "arm"))
+	var place := head_place(map_block.first_break(), rows[worst_i] if worst_i >= 0 else rows[0], _is_named(rows))
+	if place != "" and _is_named(rows):
+		lead += " The answer above is for the %s." % place
 	return lead
+
+
+## Item 7d F: under "one side at full throttle" the body is worked with the SAME body-plate model as every push (`BodyPlates.for_answer`, stored on the map
+## block): its weakest place and figure, or not calculated with the model's own reason. Every other push keeps the case's own note.
+static func body_text(rec: Dictionary, body: Dictionary) -> String:
+	var note := str(rec.get("body_note", ""))
+	if str(rec.get("id", "")) != PushCases.ONE_SIDED or not rec.has("body"):
+		return note
+	var b: Dictionary = rec["body"]
+	var head := "The body between the two sides carries %.1f N (the pushing arms' thrust added) and a turning moment of %.2f N·m across the centre plate." % [float(b["force_n"]), float(b["moment_nm"])]
+	var w := BodyPlates.weakest(body)
+	if w.is_empty():
+		var why := str(body.get("reason", ""))
+		for sec in body.get("sections", []):
+			if why == "" and str(sec["state"]) == BodyPlates.NOT_CALCULATED:
+				why = str(sec["reason"])
+		if why == "":
+			why = "no body plate place has a figure"
+		return head + " Its strength is not calculated: %s." % why.trim_prefix("not calculated: ")
+	var t := float(w["times"])
+	var word := PushCases.verdict(t, true, bool(body.get("upper", false)))
+	var said := "holds %s times over" % PushCases.times_number(t) if word == PushCases.VERDICT_HOLDS else "%s (%s times)" % [word, PushCases.times_number(t)]
+	return head + " Worked out on the body plates with the model every push uses (bending with the standoff tie, twisting, weak spots): the weakest body place is %s, %s." % [str(w["name"]), said]
+
+
+## The place the headline is about, the ONE source for the headline's label and the line under it: the stored first break (an arm instance by its name,
+## a joint or a body place), else the worst arm's name when arms are named, else "".
+static func head_place(first: Dictionary, shown: Dictionary, named: bool) -> String:
+	if not first.is_empty():
+		return str(first["name"])
+	if named:
+		return str((shown["arm"] as Dictionary).get("name", "arm"))
+	return ""
 
 
 ## An arm's name, and for a case that pushes only some arms whether this group is pushed.

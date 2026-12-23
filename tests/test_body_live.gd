@@ -182,10 +182,17 @@ static func run(tree: SceneTree) -> Array:
 				if bool(a["profile"]["known"]):
 					arm_peak = maxf(arm_peak, float(a["profile"]["peak_mpa"]))
 			var lg := view.map_block.legend_text()
-			if not lg.begins_with("Compared with the limit"):
+			var first := view.map_block.first_break()
+			if not lg.begins_with("Compared with the limit") and str(first.get("which", "")) == FirstBreak.ARM:
 				out.append(_r("legend %s: the scale's top is the arms' most stressed place, %s MPa, and the legend never calls it the frame's worst" % [at, StrengthMapBlock._n(arm_peak)],
 					arm_peak > 0.0 and lg.contains("%s MPa, the arms' most stressed place" % StrengthMapBlock._n(arm_peak)) and not lg.contains("frame's worst place"), lg))
-			var first := view.map_block.first_break()
+			elif not lg.begins_with("Compared with the limit"):
+				# Item 7d B: a joint or body place goes before the arms, so the places scale ranks every part against it, and the legend says so.
+				out.append(_r("legend %s: a %s place goes first, so the scale's top is the place that goes first and the legend names it (%s)" % [at, str(first.get("which", "")), str(first.get("name", ""))],
+					lg.begins_with("Compared with the place that goes first") and lg.contains("The worst place: %s" % str(first.get("name", "?"))) and not lg.contains("arms' most stressed place"), lg))
+			# Item 7d B/I: on the live page the part that breaks first is the hottest colour on the map and the 3D frame, at its own figure.
+			var hot := TestBodyScreen.hottest_problem(view)
+			out.append(_r("hottest %s: the first break's part is the hottest colour on map and 3D, at its own figure" % at, hot == "", hot))
 			var name := str(first.get("name", ""))
 			var line_text: String = view._joint_first.text
 			var wp := view.map_block.worst_place_text()

@@ -202,6 +202,17 @@ func set_first(first: Dictionary) -> void:
 	_first = first
 
 
+## Each row's swatch on the map's scale in use (item 7d B: the places scale ranks every part against the first break), so row, map ring and 3D ring agree.
+func recolour(scale_mode: String, ref: float) -> void:
+	for r in _rows:
+		var id := str(r["joint"])
+		if _swatch.has(id):
+			var sw: _Swatch = _swatch[id]
+			sw.colour = JointRings.colour_of(r, scale_mode, ref)
+			sw.over = JointRings.is_over(r, scale_mode, ref)
+			sw.queue_redraw()
+
+
 ## The row of the weakest joint when it is weaker than every place on the arm: `{id, text}` (the same sentence the 3D panel and the headline use), else {}.
 func first_to_break() -> Dictionary:
 	if str(_first.get("which", "")) != FirstBreak.JOINT:

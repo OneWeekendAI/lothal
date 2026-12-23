@@ -57,7 +57,7 @@ static func colours_agree(view: PushCasesView) -> bool:
 		return false
 	for r in rows:
 		var id := str(r["joint"])
-		var want := JointRings.colour_of(r)
+		var want := JointRings.colour_of(r, view.map_block.canvas.scale_mode, view.map_block.canvas.places_ref)
 		var ok := view.joints_block.swatch_colour(id).is_equal_approx(want)
 		ok = ok and rings.any(func(g): return str(g["id"]) == id and (g["col"] as Color).is_equal_approx(want))
 		ok = ok and plan.any(func(g): return str(g["id"]) == id and (g["col"] as Color).is_equal_approx(want))

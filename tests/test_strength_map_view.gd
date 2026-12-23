@@ -127,7 +127,13 @@ static func _scales() -> Array:
 	var map: Dictionary = block.map()
 	var peak: float = float(map["frame_peak_mpa"])
 	out.append(_r("the map is shown for the 5 inch and starts on 'compare places'", block.shown() and block.effective_scale() == StrengthMap.COMPARE_PLACES and block.places_button.button_pressed, block.rendered_text()))
-	out.append(_r("places: the legend says so and gives its end value, the arms' most stressed place (%.1f MPa)" % peak, legend_ok(block.legend_text(), StrengthMap.COMPARE_PLACES, "%.1f" % peak), block.legend_text()))
+	# Item 7d B: when a joint or a body place goes before the arms (the catalogue 5in at full throttle: its top plate's pocket), the places scale ranks every
+	# part against that place, and the legend says so and names it; with the arms first it is the arms' most stressed place, as before.
+	var first0 := block.first_break()
+	var lt := block.legend_text()
+	var legend_places := legend_ok(lt, StrengthMap.COMPARE_PLACES, "%.1f" % peak) if str(first0.get("which", "")) == FirstBreak.ARM else \
+		(lt.contains("Compared with the place that goes first") and lt.contains(str(first0.get("name", "?"))) and lt.contains("not checked yet") and not lt.contains("over the limit"))
+	out.append(_r("places: the legend says so and gives its end value (the arms' most stressed place, %.1f MPa, or the place that goes first when it is not an arm: %s)" % [peak, str(first0.get("name", ""))], legend_places, lt))
 	var prof: Dictionary = map["arms"][0]["profile"]
 	var last := (prof["stress_mpa"] as PackedFloat64Array).size() - 1
 	var spread_places := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_PLACES, peak) - StrengthMap.value_at(prof, last, StrengthMap.COMPARE_PLACES, peak)

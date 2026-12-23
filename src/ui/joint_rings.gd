@@ -20,18 +20,38 @@ static func value_of(row: Dictionary) -> float:
 	return 1.0 / t
 
 
-static func is_over(row: Dictionary) -> bool:
+## ONE SCALE FOR EVERY PART (item 7d B). On the limit scale a part shows its share of its own limit (pink past 1). On the places scale, when the frame's
+## first break is known (`ref` = its share of its limit, 1 / its times over), every part (arm, joint, body plate, weak spot) shows its share over `ref`,
+## so the part that goes first is the top of the ramp and nothing reads hotter; nothing is pink on that scale (it ranks, it does not judge).
+static func ranks(scale: String, ref: float) -> bool:
+	return scale == StrengthMap.COMPARE_PLACES and is_finite(ref) and ref > 0.0
+
+
+## The value shown for a share `v` on the scale in use (see `ranks`).
+static func shown(v: float, scale: String, ref: float) -> float:
+	return v / ref if ranks(scale, ref) and not is_nan(v) else v
+
+
+static func is_over(row: Dictionary, scale := "", ref := NAN) -> bool:
 	var v := value_of(row)
-	return not is_nan(v) and v > 1.0
+	return not is_nan(v) and (v / ref > 1.0 + 1.0e-9 if ranks(scale, ref) else v > 1.0)
 
 
-static func colour_of(row: Dictionary) -> Color:
+static func colour_of(row: Dictionary, scale := "", ref := NAN) -> Color:
 	var v := value_of(row)
 	if is_nan(v):
 		return StrengthMapCanvas.UNCHECKED_FILL
 	# A joint nothing pushes on is "not pushed" grey, as the legend says, never the blue of a lightly loaded one.
 	if times_text(row) == "no push on it":
 		return StrengthMapCanvas.NOT_PUSHED_FILL
+	return share_colour(v, scale, ref)
+
+
+## The colour of a share `v` (not NAN) on the scale in use: pink past 1 on the limit scale, else the ramp at the shown value.
+static func share_colour(v: float, scale: String, ref: float) -> Color:
+	if ranks(scale, ref):
+		# Above the reference cannot happen when `ref` is the first break's share; if it ever does, it is shown as over, never squeezed onto the ramp.
+		return StrengthMapCanvas.OVER if v / ref > 1.0 + 1.0e-9 else StrengthMapCanvas.ramp(v / ref)
 	if v > 1.0:
 		return StrengthMapCanvas.OVER
 	return StrengthMapCanvas.ramp(v)

@@ -379,10 +379,22 @@ func _recompute_first() -> void:
 		insts.append({"arm": int((drawn[ii] as Dictionary)["arm"]), "inst": ii, "dir": (drawn[ii] as Dictionary)["dir"], "name": str((drawn[ii] as Dictionary).get("name", ""))})
 	if not bool(_map.get("known", false)) or drawn.is_empty():
 		_first = {}
+		canvas.set_places_ref(NAN)
 		return
 	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body)
 	canvas.set_body(_body, str(_first.get("spot", "")) if str(_first.get("which", "")) == FirstBreak.BODY else "")
+	canvas.set_places_ref(places_ref_of(_first, _map))
 	_fill_first()
+	_fill_legend(effective_scale())
+
+
+## The share the places scale ranks against (item 7d B): the first break's share of its limit, 1 / its times over; NAN (no ranking, the arms' own stress
+## pattern) when nothing has a figure, nothing is pushed, or the arms have no strength figure to put them on the same footing as the joints and plates.
+static func places_ref_of(first: Dictionary, a_map: Dictionary) -> float:
+	if first.is_empty() or not bool(a_map.get("limit_available", false)):
+		return NAN
+	var t := float(first.get("times", NAN))
+	return 1.0 / t if is_finite(t) and t > 0.0 else NAN
 
 
 ## "The worst place", said in the legend and above the list: both from the ONE stored first-break record (`_first`), never from a minimum of their own.
@@ -529,6 +541,13 @@ func _fill_legend(mode: String) -> void:
 		_legend_over.visible = true
 		_legend_over_text.text = "over the limit (%s)" % ("could break" if bool(_map.get("upper_limit", false)) else "breaks")
 		_legend_over_text.visible = true
+	elif JointRings.ranks(mode, canvas.places_ref) and str(_first.get("which", "")) != FirstBreak.ARM:
+		# Ranked against a joint or a body place that goes before the arms: every part is shown as its share of its limit over that place's share.
+		_legend_scale.text = "Compared with the place that goes first"
+		_legend_lo.text = "0"
+		_legend_hi.text = "the place that goes first (named below)"
+		_legend_over.visible = false
+		_legend_over_text.visible = false
 	else:
 		_legend_scale.text = "Compared with the arms' peak"
 		_legend_lo.text = "0"

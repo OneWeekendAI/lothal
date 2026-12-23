@@ -44,6 +44,8 @@ const PIN_HIT := 13.0
 var map := {}
 var shapes := {}
 var scale_mode := StrengthMap.COMPARE_PLACES
+## The first break's share of its limit (1 / its times over), set by the block: on the places scale every part is shown against it (`JointRings.ranks`).
+var places_ref := NAN
 ## The listed place the page has chosen (a row or a pin), 0 for none; and the one the pointer is over.
 var picked := 0
 var hovered := 0
@@ -125,6 +127,15 @@ func set_data(p_map: Dictionary, p_shapes: Dictionary, p_scale: String) -> void:
 
 func use_scale(p_scale: String) -> void:
 	scale_mode = p_scale
+	_refresh_values()
+	_base_plan = []
+	queue_redraw()
+
+
+func set_places_ref(ref: float) -> void:
+	if ref == places_ref or (is_nan(ref) and is_nan(places_ref)):
+		return
+	places_ref = ref
 	_refresh_values()
 	_base_plan = []
 	queue_redraw()
@@ -292,8 +303,10 @@ func _refresh_values() -> void:
 		var prof: Dictionary = a["profile"]
 		var vals := PackedFloat64Array()
 		if bool(prof["known"]):
+			var ranked := JointRings.ranks(scale_mode, places_ref) and float(prof["strength_mpa"]) > 0.0
 			for i in (prof["stress_mpa"] as PackedFloat64Array).size():
-				vals.append(StrengthMap.value_at(prof, i, scale_mode, float(map["frame_peak_mpa"])))
+				# Ranked (item 7d B): the arm's share of its limit over the first break's share, the same scale the joints and body plates are shown on.
+				vals.append(StrengthMap.value_at(prof, i, StrengthMap.COMPARE_LIMIT, 0.0) / places_ref if ranked else StrengthMap.value_at(prof, i, scale_mode, float(map["frame_peak_mpa"])))
 		_values.append(vals)
 
 
@@ -550,9 +563,9 @@ func _build_base() -> Array:
 			if not bplates.has(bi):
 				continue
 			var entry: Dictionary = bplates[bi]
-			out.append({"t": "fill", "what": "body", "plate": bi, "poly": _px_poly(pl["outline"]), "cols": PackedColorArray([BodyRings.colour_of(entry)]),
-				"over": BodyRings.is_over(entry), "value": BodyRings.value_of(entry), "flagged": bool(entry.get("flagged", false))})
-			if BodyRings.is_over(entry):
+			out.append({"t": "fill", "what": "body", "plate": bi, "poly": _px_poly(pl["outline"]), "cols": PackedColorArray([BodyRings.colour_of(entry, scale_mode, places_ref)]),
+				"over": BodyRings.is_over(entry, scale_mode, places_ref), "value": BodyRings.value_of(entry, scale_mode, places_ref), "flagged": bool(entry.get("flagged", false))})
+			if BodyRings.is_over(entry, scale_mode, places_ref):
 				out.append({"t": "outline", "what": "body_over", "poly": _closed(_px_poly(pl["outline"])), "col": OVER_OUTLINE, "w": OVER_OUTLINE_W})
 	# The part of a tube arm the hub plates hold is never checked: flat grey, never a colour.
 	for held in shapes.get("held", []):
@@ -681,9 +694,9 @@ func _build_marks() -> Array:
 		var hole: Array = row.get("bolt_hole_d_mm", [])
 		for i in (row.get("bolt_centres", []) as Array).size():
 			bolts.append({"at": to_px(row["bolt_centres"][i]), "r": maxf(float(hole[i]) * 0.5 * _k, 2.5) + 1.0})
-		out.append({"t": "joint", "id": str(row["joint"]), "at": ring["at"], "r": ring["r"], "col": JointRings.colour_of(row), "over": JointRings.is_over(row),
+		out.append({"t": "joint", "id": str(row["joint"]), "at": ring["at"], "r": ring["r"], "col": JointRings.colour_of(row, scale_mode, places_ref), "over": JointRings.is_over(row, scale_mode, places_ref),
 			"calculated": str(row["state"]) != "not_calculated", "picked": str(row["joint"]) == joint_picked, "bolts": bolts,
-			"label": "%d x M%s" % [int(row["bolts"]), FrameHardware._trim(float(row["thread_d_mm"]))], "value": JointRings.value_of(row)})
+			"label": "%d x M%s" % [int(row["bolts"]), FrameHardware._trim(float(row["thread_d_mm"]))], "value": JointRings.shown(JointRings.value_of(row), scale_mode, places_ref)})
 	for n in order:
 		var p := pin_px(n)
 		if p.x < -1.0e8:
@@ -702,8 +715,8 @@ func _build_marks() -> Array:
 		out.append({"t": "pin", "n": n, "at": p, "label": str(n), "on": on})
 	# The body plates' weak spots (item 7): a ring where each is, in the colour its margin has; a sharp corner has no margin and its own ring.
 	for sp in body.get("spots", []):
-		out.append({"t": "spot", "id": str(sp["id"]), "plate": int(sp["plate"]), "at": to_px(sp["at"]), "r": SPOT_R, "col": BodyRings.spot_colour(sp), "flagged": str(sp["state"]) == "flagged",
-			"over": BodyRings.spot_is_over(sp), "label": BodyRings.spot_label(sp), "value": BodyRings.spot_value(sp)})
+		out.append({"t": "spot", "id": str(sp["id"]), "plate": int(sp["plate"]), "at": to_px(sp["at"]), "r": SPOT_R, "col": BodyRings.spot_colour(sp, scale_mode, places_ref), "flagged": str(sp["state"]) == "flagged",
+			"over": BodyRings.spot_is_over(sp, scale_mode, places_ref), "label": BodyRings.spot_label(sp), "value": BodyRings.spot_value(sp, scale_mode, places_ref)})
 	# The joints' words last, so no pin or lead line is drawn over them.
 	var taken: Array = []
 	var font := ThemeDB.fallback_font

@@ -725,7 +725,12 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 		return out
 	out["times"] = worst
 	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
-	out["text"] = "Twist tie: %s: %s." % ["; ".join(parts), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+	# THE BOUND, SAID (item 7d review): the force each half's standoffs are checked for is cautious twice over, and the row says so with the net
+	# figure beside it. The verdict is left as it is: no source was found for how a sandwich of posts shares the end shear, so the bound stays.
+	var net := absf(float(v_at.call(big_l * 0.5)))
+	out["net_n"] = net
+	out["text"] = "Twist tie: %s: %s. Cautious bound: both arm-root rows held fully against warping (the stiff case), and each half's standoffs carry the plate's in-plane shear at its root row plus its change to mid-span, shared equally; the net shear a half must pass to the plate is %s N." % [
+		"; ".join(parts), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used", _n0(net)]
 	return out
 
 
@@ -1171,6 +1176,19 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 		var tw: Dictionary = sec.get("twist", {})
 		if str(tw.get("state", "")) == OK and int(tw.get("plate", -1)) >= 0 and (out["plates"] as Dictionary).has(int(tw["plate"])):
 			_lower(out["plates"], int(tw["plate"]), float(tw["times"]))
+		# THE CUT'S DECIDING FIGURE (item 7d B) is on the plate it decided at, so the fill, the 3D plate and the first break read one figure. When it decided
+		# at an arm root held between the body plates (inside the body, hidden under its plates on the map and in 3D), it is shown on the body plates that
+		# hold that root at this cut, and the plate entry says so (`via`).
+		var dp := int(sec.get("decided_plate", -1))
+		if (out["plates"] as Dictionary).has(dp):
+			_lower(out["plates"], dp, float(sec["times"]))
+		elif dp >= 0:
+			for pr in sec["plates"]:
+				if not bool(pr.get("arm", false)) and (out["plates"] as Dictionary).has(int(pr["plate"])):
+					var before := float(out["plates"][int(pr["plate"])]["times"])
+					_lower(out["plates"], int(pr["plate"]), float(sec["times"]))
+					if float(out["plates"][int(pr["plate"])]["times"]) != before or is_nan(before):
+						out["plates"][int(pr["plate"])]["via"] = "%s: the arm root held between the plates (%s), %s" % [str(sec["name"]), ReadyToCut.plate_label(doc, dp).to_lower(), str(sec["decided_by"])]
 	for sp in out["spots"]:
 		if str(sp["state"]) == OK or str(sp["state"]) == NO_LOAD:
 			_lower(out["plates"], int(sp["plate"]), float(sp["times"]))
@@ -1191,7 +1209,7 @@ static func weakest(result: Dictionary) -> Dictionary:
 	var best := {}
 	for sec in result.get("sections", []):
 		if str(sec["state"]) == OK and (best.is_empty() or float(sec["times"]) < float(best["times"])):
-			best = {"times": float(sec["times"]), "name": str(sec["name"]), "at": sec["p0"], "plate": -1, "spot": "", "fails_text": str(sec.get("fails_text", ""))}
+			best = {"times": float(sec["times"]), "name": str(sec["name"]), "at": sec["p0"], "plate": int(sec.get("decided_plate", -1)), "spot": "", "fails_text": str(sec.get("fails_text", ""))}
 	for sp in result.get("spots", []):
 		if str(sp["state"]) == OK and (best.is_empty() or float(sp["times"]) < float(best["times"])):
 			best = {"times": float(sp["times"]), "name": str(sp["name"]), "at": sp["at"], "plate": int(sp["plate"]), "spot": str(sp["id"]),
