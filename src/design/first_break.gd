@@ -13,10 +13,11 @@ extends RefCounted
 const ARM := "arm"
 const JOINT := "joint"
 const BODY := "body"
+const HARDWARE := "hardware"
 
 
 ## `insts`: the map's arm drawings, `[{arm, inst, dir, name}]`; `is_pushed` takes an `inst` and says whether the push reaches it.
-static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_rows: Array, body: Dictionary = {}) -> Dictionary:
+static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_rows: Array, body: Dictionary = {}, hardware: Dictionary = {}) -> Dictionary:
 	var arm := _arm_candidate(map, insts, is_pushed)
 	var jnt := _joint_candidate(joint_rows)
 	var bod := _body_candidate(body)
@@ -31,12 +32,34 @@ static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_ro
 	# A body plate place is first only when strictly weaker than both (a tie goes to the arm, then the joint).
 	if not bod.is_empty() and (out.is_empty() or bod_t < float(out["times"])):
 		out = bod
+	# A standoff (item 8: bending, buckling, thread stripping) is first only when strictly weaker than everything above.
+	var hw := _hardware_candidate(hardware)
+	if not hw.is_empty() and (out.is_empty() or float(hw["times"]) < float(out["times"])):
+		out = hw
 	if out.is_empty():
 		return {}
 	out["arm_times"] = arm_t
 	out["joint_times"] = jnt_t
 	out["body_times"] = bod_t
 	return out
+
+
+## The weakest calculated standoff check (`HardwareStrength.for_answer`), as a candidate.
+## Standoff BENDING is left out: it is the item 7 standoff tie's own figure, which already enters the body's verdict through the tie capacity
+## rule (BodyPlates.CAPACITY_RULE: a tie that gives way leaves the plates carrying the push apart); counting it again here would put one
+## figure in two places. It is shown as its own row on the Tests and Hardware tabs.
+static func _hardware_candidate(hardware: Dictionary) -> Dictionary:
+	var w := HardwareStrength.weakest(hardware, [HardwareStrength.ID_BEND])
+	if w.is_empty():
+		return {}
+	var t := float(w["times"])
+	var upper := str(hardware.get("case", "")) in JointStrength.IMPACT_CASES
+	var word := PushCases.verdict(t, true, upper)
+	var name := str(w["label"]).to_lower()
+	var text := ("Weakest place: the standoffs, %s, holds %s times over" % [name, PushCases.times_number(t)]) if word == PushCases.VERDICT_HOLDS \
+		else ("Breaks first: the standoffs, %s, %s" % [name, word])
+	return {"which": HARDWARE, "times": t, "word": word, "name": "standoffs (%s)" % name, "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
+		"at": w.get("at", Vector2.ZERO), "tag": str(w["tag"]), "check": str(w["id"]), "text": text}
 
 
 ## The weakest calculated place of the body plates (`BodyPlates.for_answer`), as a candidate.
@@ -71,7 +94,8 @@ static func for_answer(document: AirframeDocument, materials: FrameMaterials, ct
 	if document != null and materials != null and bool(answer.get("case", {}).get("known", false)):
 		rows = JointStrength.for_case(document, materials, JointStrength.find(document), answer, ctx)
 	var body := BodyPlates.for_answer(document, materials, answer) if document != null and materials != null else {}
-	return compute(map, insts, func(_i: int) -> bool: return true, rows, body)
+	var hardware := HardwareStrength.for_answer(document, materials, answer, body) if document != null and materials != null else {}
+	return compute(map, insts, func(_i: int) -> bool: return true, rows, body, hardware)
 
 
 static func _arm_candidate(map: Dictionary, insts: Array, is_pushed: Callable) -> Dictionary:

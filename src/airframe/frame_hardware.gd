@@ -26,9 +26,15 @@ static func standoffs(document: AirframeDocument) -> Array:
 	return items_of_kind(document, "standoff_round") + items_of_kind(document, "standoff_hex")
 
 
-## Grams of one hardware item, through HardwareMass and never through a table. The density comes
-## from FrameMaterials by the item's own `material_id`.
+## Grams of one hardware item (item 8): the catalogue's figure where data/hardware_sources.json lists the same part
+## (`HardwareStrength.item_mass`, with its source), else density x the drawn geometry (`derived_mass_g`).
 static func item_mass_g(item: Dictionary, materials: FrameMaterials) -> float:
+	return float(HardwareStrength.item_mass(item, materials)["g"])
+
+
+## Grams of one hardware item from its geometry, through HardwareMass and never through a table. The density comes
+## from FrameMaterials by the item's own `material_id`.
+static func derived_mass_g(item: Dictionary, materials: FrameMaterials) -> float:
 	var density := materials.density(str(item.get("material_id", "")))
 	if density <= 0.0:
 		return 0.0

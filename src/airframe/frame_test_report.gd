@@ -208,8 +208,6 @@ const NOT_PREDICTED_ROWS := [
 		"reason": "The body twisted by uneven thrust is worked out (one side at full throttle, in the body rows); twisting by the motors' uneven yaw torque, which turns the body in its own plane, has no model yet."},
 	{"id": "np_pull_through", "title": "Bolt head pulling through the plate", "fix": FIX_NONE,
 		"reason": "No source was found for the pull-through strength of a screw head in a plate this thin."},
-	{"id": "np_standoffs", "title": "Standoffs bending or stripping", "fix": FIX_NONE,
-		"reason": "How an impact loads the standoffs depends on the clamp geometry, which is not modelled."},
 	{"id": "np_camera_cage", "title": "Camera cage folding", "fix": FIX_NONE,
 		"reason": "The cage's width is checked; its strength is not."},
 	{"id": "np_battery_strap", "title": "Battery breaking its strap", "fix": FIX_NONE,
@@ -504,6 +502,7 @@ static func collect(session: DesignSession, catalog: PartsCatalog, target: float
 	rows.append_array(_strength_rows(inp, arm_set, target))
 	rows.append_array(_joint_rows(inp, arm_set, target))
 	rows.append_array(_body_rows(inp, arm_set, target))
+	rows.append_array(_hardware_rows(inp, arm_set, target))
 	var pool := _warning_pool(session, catalog, inp, arm_set, serious_only)
 	pool.append_array(extra_warnings)
 	rows.append_array(_vibration_and_checks(pool, inp))
@@ -624,6 +623,102 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 		var value := "%s on the %s: %s times over" % [str(w["label"]), str(best["arm_name"]), PushCases.times_number(float(w["times"]))] if not is_inf(float(w["times"])) else "no load"
 		rows.append(_rated(_row(str(s[0]), GROUP_STRENGTH, str(s[1]), result_of_margin(float(w["times"]), target, upper), value,
 			"breaks at 1 times over", why, FIX_JOINTS, str(w["tag"]), float(w["times"])), upper, false))
+	return rows
+
+
+## Item 8: screws and standoffs. One row per check, each the worst over every push (your own left out): the standoffs' bending (the
+## item 7 tie loads, clamped ends deciding), buckling in the landing and thread stripping, and the motor screws' bending across the
+## soft-mount gap and thread stripping. A check that cannot be worked out is "not predicted" with its reason, never a pass.
+const HARDWARE_ROWS := [
+	["hw_standoff_bending", HardwareStrength.ID_BEND], ["hw_standoff_buckling", HardwareStrength.ID_BUCKLE],
+	["hw_standoff_thread_stripping", HardwareStrength.ID_STRIP_STANDOFF], ["hw_standoff_screw_stripping", HardwareStrength.ID_STRIP_SCREW],
+	["hw_screw_bending", HardwareStrength.ID_MOTOR_BEND], ["hw_screw_thread_stripping", HardwareStrength.ID_MOTOR_STRIP],
+	["hw_motor_thread_stripping", HardwareStrength.ID_MOTOR_STRIP_MOTOR],
+]
+const MOTOR_SCREW_IDS := [HardwareStrength.ID_MOTOR_BEND, HardwareStrength.ID_MOTOR_STRIP, HardwareStrength.ID_MOTOR_STRIP_MOTOR]
+
+
+## The item 8 checks over every push: `{check id: check}` (the worst push of each), standoffs and motor screws together.
+static func hardware_checks(inp: Dictionary, arm_set: Dictionary) -> Dictionary:
+	var doc: AirframeDocument = inp["shape_doc"]
+	var ctx := JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"])
+	var arms := push_arms(inp, arm_set)
+	var out := {}
+	for c in HardwareStrength.over_cases(doc, inp["materials"], ctx, arms, PushCases.remembered())["checks"]:
+		out[str(c["id"])] = c
+	var res := JointStrength.over_cases(doc, inp["materials"], ctx, arms, PushCases.remembered())
+	for j in res["joints"]:
+		if str(j["kind"]) != JointStrength.KIND_MOTOR:
+			continue
+		for case_id in (j.get("by_case", {}) as Dictionary):
+			var row: Dictionary = j["by_case"][case_id]
+			for c in (row["checks"] as Array) + (row["missing"] as Array):
+				var id := str(c["id"])
+				if not id in MOTOR_SCREW_IDS:
+					continue
+				var cc: Dictionary = (c as Dictionary).duplicate()
+				cc["case"] = str(case_id)
+				cc["case_label"] = str(PushCases.LABELS.get(str(case_id), case_id))
+				cc["arm_name"] = str(j["arm_name"])
+				if not out.has(id) or _hw_worse(cc, out[id]):
+					out[id] = cc
+	return out
+
+
+static func _hw_worse(a: Dictionary, b: Dictionary) -> bool:
+	if str(b["state"]) != "ok":
+		return str(a["state"]) == "ok"
+	if str(a["state"]) != "ok":
+		return false
+	return float(a["times"]) < float(b["times"])
+
+
+## The item 8 rows alone, for the Hardware tab: the SAME rows the Tests tab lists (one computation, so the two cannot disagree).
+static func hardware_rows(session: DesignSession, catalog: PartsCatalog, target: float = DEFAULT_TARGET) -> Array:
+	target = normalise_target(target)
+	var inp := inputs_of(session, catalog)
+	var materials: FrameMaterials = inp["materials"]
+	var arms_doc: AirframeDocument = inp["arms_doc"]
+	var arm_set: Dictionary = ArmStrength.arm_set(arms_doc, materials) if arms_doc != null and not bool(inp["moulded"]) else {}
+	return rerate(_hardware_rows(inp, arm_set, target), target)
+
+
+static func _hardware_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> Array:
+	var rows: Array = []
+	var doc: AirframeDocument = inp["shape_doc"]
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
+	var ctx := PushCases.context_of_build(inp["build"])
+	var why_not := ""
+	if bool(inp["tube"]) or bool(inp["moulded"]) or doc == null:
+		why_not = TUBE_NOT_MODELLED if bool(inp["tube"]) else "This frame has no plates drawn, so its screws and standoffs are not modelled."
+	elif lack != "":
+		why_not = lack
+	elif not bool(ctx["known"]):
+		why_not = "Needs a complete build (motors, props, battery): its weight and thrust."
+	var checks := {} if why_not != "" else hardware_checks(inp, arm_set)
+	for spec in HARDWARE_ROWS:
+		var id := str(spec[0])
+		var title := str(HardwareStrength.LABELS[spec[1]])
+		if why_not != "":
+			rows.append(_missing(id, GROUP_STRENGTH, title, why_not, FIX_HARDWARE))
+			continue
+		var c: Dictionary = checks.get(str(spec[1]), {})
+		if c.is_empty():
+			rows.append(_missing(id, GROUP_STRENGTH, title, "Not calculated: no push loads it on this frame.", FIX_HARDWARE))
+			continue
+		if str(c["state"]) != "ok":
+			rows.append(_missing(id, GROUP_STRENGTH, title, _sentence(str(c["reason"])), FIX_HARDWARE))
+			continue
+		var t := float(c["times"])
+		var upper := str(c.get("case", "")) in JointStrength.IMPACT_CASES
+		var where := " on the %s" % str(c["arm_name"]) if c.has("arm_name") else ""
+		var value := "%s%s: %s times over" % [str(c.get("case_label", "")), where, PushCases.times_number(t)] if not is_inf(t) else "no load (%s)" % str(c.get("case_label", ""))
+		if bool(c.get("no_gap", false)):
+			value = "no gap: the screw is not bent"
+		var why := "Worst of all pushes: %s. %s %s %s." % [str(c.get("case_label", "")).to_lower(), "%s %s against %s %s." % [_n(float(c["force"])), str(c["unit"]), _n(float(c["limit"])), str(c["unit"])] if not is_inf(t) else "",
+			str(c["source"]), "; " + str(c["worst_text"]) if str(c.get("worst_text", "")) != "" else ""]
+		rows.append(_rated(_row(id, GROUP_STRENGTH, title, result_of_margin(t, target, upper), value, "breaks at 1 times over", why, FIX_HARDWARE,
+			str(c["tag"]), t), upper, false))
 	return rows
 
 
@@ -878,7 +973,7 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	# ONE VERDICT PER PUSH (item 7e): the row carries the same first break the Arms tab's headline, its map line and the 3D panel name
 	# (FirstBreak.for_answer, the one record). Where a bolted joint or a body place goes before the arm, the row is that place, at its figure.
 	var fb := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"]), answer)
-	if str(fb.get("which", "")) in [FirstBreak.BODY, FirstBreak.JOINT] and is_finite(float(fb.get("times", NAN))):
+	if str(fb.get("which", "")) in [FirstBreak.BODY, FirstBreak.JOINT, FirstBreak.HARDWARE] and is_finite(float(fb.get("times", NAN))):
 		var arm_txt := "%s times" % PushCases.times_number(times) if not is_inf(times) else "no push"
 		times = float(fb["times"])
 		result = result_of_margin(times, target, upper)

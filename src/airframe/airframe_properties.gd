@@ -331,22 +331,10 @@ static func _hardware_element(item: Dictionary, materials: FrameMaterials) -> Va
 	if density <= 0.0:
 		return null
 
-	var mass_g := 0.0
-	match str(item.get("kind", "")):
-		"standoff_round":
-			mass_g = HardwareMass.standoff_round_mass_g(
-				float(item.get("outer_d_mm", 0.0)), float(item.get("bore_d_mm", 0.0)),
-				float(item.get("length_mm", 0.0)), density)
-		"standoff_hex":
-			mass_g = HardwareMass.standoff_hex_mass_g(
-				float(item.get("across_flats_mm", 0.0)), float(item.get("bore_d_mm", 0.0)),
-				float(item.get("length_mm", 0.0)), density)
-		"screw":
-			mass_g = HardwareMass.screw_mass_g(
-				float(item.get("thread_d_mm", 0.0)), float(item.get("shank_len_mm", 0.0)),
-				float(item.get("head_d_mm", 0.0)), float(item.get("head_h_mm", 0.0)), density)
-		_:
-			return null
+	if not str(item.get("kind", "")) in ["standoff_round", "standoff_hex", "screw"]:
+		return null
+	# Item 8: the catalogue's mass where one lists the same part, else density x geometry (one path, FrameHardware's).
+	var mass_g := FrameHardware.item_mass_g(item, materials)
 
 	return _point_element(
 		mass_g * G_TO_KG,

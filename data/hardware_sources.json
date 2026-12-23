@@ -1,0 +1,43 @@
+{
+  "_schema": "Frame work item 8: every figure and method the screw, standoff and signal-wire checks and masses use, each with the URL of a page that opened and printed it, and the date opened. A size or part with no row here is NOT SOURCED: its check is 'not calculated' and its mass is derived from a sourced density and the drawn geometry, or 0 g 'not sourced'. Nothing here is estimated.",
+  "stripping": {
+    "source_url": "https://roymech.org/Useful_Tables/Screws/Thread_Calcs.html",
+    "opened": "2026-12-23",
+    "text": "Roy Mech, 'Screw thread Calculations': thread shear area = 0.5 pi dp Le, dp = D - 0.64952 p (D the nominal diameter, p the pitch, Le the engaged length). The page prints it for male and female of the same material; here each thread is worked against its own material's shear strength. The FED-STD-H28 tolerance-limit form was searched for and no page that opened printed it as text (Engineers Edge pages returned 403)."
+  },
+  "buckling": {
+    "k_clamped": 0.5,
+    "k_pinned": 1.0,
+    "k_source": "Wikipedia 'Buckling', both ends fixed K = 0.50, both ends pinned K = 1.0 (https://en.wikipedia.org/wiki/Buckling, opened 2026-12-23); theoretical values, no recommended design values were found on a page that opened",
+    "text": "Euler P = pi^2 E I / (K L)^2 (https://en.wikipedia.org/wiki/Euler%27s%20critical%20load, opened 2026-12-23) above the transition slenderness sqrt(2 pi^2 E / yield); Johnson's parabola, critical stress = yield - (yield / (2 pi))^2 (KL/r)^2 / E, below it (https://en.wikipedia.org/wiki/Johnson%27s%20parabolic%20formula, opened 2026-12-23)"
+  },
+  "modulus": {
+    "aluminium_6061": {"gpa": 68.9, "source_url": "https://www.azom.com/article.aspx?ArticleID=6636", "opened": "2026-12-23", "note": "AZoM prints elastic modulus 68.9 GPa (10000 ksi) for the alloy; no temper printed beside it"}
+  },
+  "density": {
+    "aluminium_6061": {"kg_m3": 2700.0, "source_url": "https://en.wikipedia.org/wiki/6061%20aluminium%20alloy", "opened": "2026-12-05", "note": "density 2.70 g/cm3, as materials.json's aluminium_6061_t6_tube record reads it"},
+    "steel_fastener": {"kg_m3": 7850.0, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23", "note": "the catalogue's own mass table states rho = 7.85 kg/dm3"}
+  },
+  "screw_masses": [
+    {"standard": "ISO 4762", "name": "ISO 4762 socket head, steel, M2 x 8", "material_id": "steel_fastener", "thread_d_mm": 2.0, "length_mm": 8.0, "g_each": 0.255, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23"},
+    {"standard": "ISO 4762", "name": "ISO 4762 socket head, steel, M2.5 x 8", "material_id": "steel_fastener", "thread_d_mm": 2.5, "length_mm": 8.0, "g_each": 0.465, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23"},
+    {"standard": "ISO 4762", "name": "ISO 4762 socket head, steel, M3 x 8", "material_id": "steel_fastener", "thread_d_mm": 3.0, "length_mm": 8.0, "g_each": 0.8, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23"},
+    {"standard": "ISO 4762", "name": "ISO 4762 socket head, steel, M3 x 10", "material_id": "steel_fastener", "thread_d_mm": 3.0, "length_mm": 10.0, "g_each": 0.88, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23"},
+    {"standard": "ISO 4762", "name": "ISO 4762 socket head, steel, M4 x 8", "material_id": "steel_fastener", "thread_d_mm": 4.0, "length_mm": 8.0, "g_each": 1.65, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-23"},
+    {"standard": "ISO 7380-1", "name": "ISO 7380-1 button head, steel, M3 x 8", "material_id": "steel_fastener", "thread_d_mm": 3.0, "length_mm": 8.0, "g_each": 0.5, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%207380-1", "opened": "2026-12-23"},
+    {"standard": "ISO 7380-1", "name": "ISO 7380-1 button head, steel, M3 x 10", "material_id": "steel_fastener", "thread_d_mm": 3.0, "length_mm": 10.0, "g_each": 0.59, "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%207380-1", "opened": "2026-12-23"}
+  ],
+  "_screw_masses_note": "fasten.it prints 'Approximate mass, in kg x 1000 pcs (rho = 7.85 kg/dm3)'; kg per 1000 is g each. ISO 7380-1 M4 x 8 read as '1' (extraction may be incomplete) and is left out; ISO 7380-1 has no M2 or M2.5 row there.",
+  "standoff_masses": [],
+  "_standoff_masses_note": "No page that opened prints the mass of an aluminium M3 standoff (searched 2026-12-23: DigiKey RAF M1322-3005-AL prints none; element14/Farnell Harwin R30 timed out; RS returned 403). Standoff masses are therefore derived: the sourced density x the drawn section and length.",
+  "signal_wire": {
+    "gauges": [
+      {"awg": 26, "g_per_m": 3.0, "od_mm": 1.0, "name": "IEWC UL 1213 PTFE hook-up wire 1213/26 (7/34), 3 kg/km, OD 0.038 in", "source_url": "https://zoro.com/static/cms/enhanced_pdf/IEWCC%20Holdings%20Corp%20dba%20IEWC%20Corp_ul1213xxssxxb67c28.pdf", "opened": "2026-12-23"},
+      {"awg": 28, "g_per_m": 2.0, "od_mm": 0.9, "name": "IEWC UL 1213 PTFE hook-up wire 1213/28 (7/36), 2 kg/km, OD 0.035 in", "source_url": "https://zoro.com/static/cms/enhanced_pdf/IEWCC%20Holdings%20Corp%20dba%20IEWC%20Corp_ul1213xxssxxb67c28.pdf", "opened": "2026-12-23"},
+      {"awg": 30, "g_per_m": 2.0, "od_mm": 0.8, "name": "IEWC UL 1213 PTFE hook-up wire 1213/30 (7/38), 2 kg/km, OD 0.032 in", "source_url": "https://zoro.com/static/cms/enhanced_pdf/IEWCC%20Holdings%20Corp%20dba%20IEWC%20Corp_ul1213xxssxxb67c28.pdf", "opened": "2026-12-23"}
+    ],
+    "_note": "The datasheet prints weights rounded to whole kg/km. PTFE wire; no silicone signal-wire datasheet with a mass per metre opened.",
+    "length_reason": "the layout holds no signal wire runs (camera, VTX, receiver, GPS, buzzer) and no source publishes the lengths a builder solders, so each run's length is not sourced and it weighs 0 g",
+    "per_m_reason": "no signal wire mass per metre is sourced"
+  }
+}

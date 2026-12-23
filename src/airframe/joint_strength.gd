@@ -901,7 +901,7 @@ static func for_case(document: AirframeDocument, materials: FrameMaterials, foun
 			loads["not_included"].append_array(_inertia_missing(ctx))
 		else:
 			loads = bolt_loads(joint, axial, side, torque, float(rec.get("from_tip_mm", 0.0)))
-		out.append(_joint_answer(document, materials, joint, loads, screw_class, str(rec["id"]), force))
+		out.append(_joint_answer(document, materials, joint, loads, screw_class, str(rec["id"]), force, ctx))
 	return out
 
 
@@ -921,6 +921,9 @@ static func with_motor(ctx: Dictionary, build: Build) -> Dictionary:
 	var out := ctx.duplicate()
 	if build != null and not build.motor.is_empty() and not build.propeller.is_empty():
 		out["motor_prop_mass_kg"] = (float(build.motor.get("mass_g", 0.0)) + float(build.propeller.get("mass_g", 0.0))) / 1000.0
+	# Item 8: the soft-mount pad between motor and arm is the gap a motor screw spans (0: none fitted).
+	if build != null:
+		out["soft_mount_mm"] = maxf(float(build.assembly_value("soft_mount_m")), 0.0) * 1000.0
 	return out
 
 
@@ -971,13 +974,17 @@ static func _row_at(tips: Array, tip: Vector2) -> Dictionary:
 	return best if best_d <= maxf(tip.length() * 0.5, 1.0) else {}
 
 
-static func _joint_answer(document: AirframeDocument, materials: FrameMaterials, joint: Dictionary, loads: Dictionary, screw_class: String, case_id: String, force: float) -> Dictionary:
+static func _joint_answer(document: AirframeDocument, materials: FrameMaterials, joint: Dictionary, loads: Dictionary, screw_class: String, case_id: String, force: float, ctx: Dictionary = {}) -> Dictionary:
 	var all: Array = []
 	var bolts: Array = joint["bolts"]
 	for i in bolts.size():
 		var ld: Dictionary = loads["bolts"][i]
 		var shear: Vector2 = ld["shear"]
 		var cs := screw_checks(bolts[i], float(ld["axial_n"]), shear.length(), screw_class)
+		# Item 8: a motor screw's bending across the soft-mount gap and its thread stripping into the motor (HardwareStrength).
+		if str(joint["kind"]) == KIND_MOTOR:
+			var arm_t := AirframeDocument.plate_thickness_mm(document.plates[int(joint["plate_index"])])
+			cs.append_array(HardwareStrength.motor_screw_checks(document, bolts[i], arm_t, float(ld["axial_n"]), shear.length(), ctx, screw_class))
 		for c in cs:
 			c["bolt"] = i
 		all.append_array(cs)

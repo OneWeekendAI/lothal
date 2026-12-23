@@ -16,7 +16,7 @@ const SUITES := ["trust tools", "material strengths", "any part core", "top spee
 	"yaw authority", "gyro", "attitude estimator", "vbat compensation", "wind", "wind numbers", "r16 wind", "r21 field look", "motor mixer", "control path", "stick release", "warnings", "build warnings", "warning rows", "section list",
 	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "frame mode", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
 	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete", "project trash", "mcp", "mcp e2e", "mcp parity", "mcp coverage", "mcp reads", "mcp gaps", "suggestions",
-	"polygon props", "control effectiveness", "frame materials", "hardware mass",
+	"polygon props", "control effectiveness", "frame materials", "hardware mass", "hardware strength",
 	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "arm seat", "heavy tube default", "overlap 3d", "tube facts", "tube ui", "tube arms tab", "tube ui full", "tube hub pins", "design labels", "arm profile", "frame edits", "fitted frame", "flown arm", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "frame tests tab", "field page",
 	"propeller document", "blade geometry", "blade aero", "blade room", "bemt", "bemt converge", "calibration", "bemt forward", "propulsion panel", "motor spin up", "esc dynamics", "soft mount", "bemt ratios", "prop guard", "guard mesh", "planform edits", "authored blade", "stl writer", "propulsion export", "guard row", "mount row", "camera view",
 	"wire gauge", "power parts", "harness", "harness checks", "class leads", "power room",
@@ -478,6 +478,7 @@ func _run_suite(suite_name: String) -> Array:
 		"frame materials": return TestFrameMaterials.run()
 		"material strengths": return TestMaterialStrengths.run()
 		"hardware mass": return TestHardwareMass.run()
+		"hardware strength": return TestHardwareStrength.run()
 		"fitted frame": return TestFittedFrame.run()
 		"flown arm": return TestFlownArm.run()
 		"drawn frame persists": return TestDrawnFramePersists.run()
