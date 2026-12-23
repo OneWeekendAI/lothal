@@ -60,10 +60,57 @@ func default_tag(_key: String) -> String:
 
 
 func groups() -> Array:
-	return [
+	var parts: Array = []
+	for i in HardwareStrength.groups(_document, materials()).size():
+		parts.append("hwg:%d" % i)
+	for i in HardwareStrength.wire_rows().size():
+		parts.append("wire:%d" % i)
+	var checks: Array = []
+	for i in hardware_rows.size():
+		checks.append("hwc:%d" % i)
+	var out := [
 		{"title": "Standoffs and screws", "keys": ["standoffs", "screws", "hardware_mass", "hardware_share"]},
 		{"title": "Stack and joint", "keys": ["stack_height", "cg_height", "engagement", "checks"]},
+		{"title": "Each part and its mass", "keys": parts},
 	]
+	if not checks.is_empty():
+		out.append({"title": "Screw and standoff strength", "keys": checks})
+	return out
+
+
+## The check and wire rows are sentences: each on a line of its own.
+func wide_keys() -> Array:
+	var out: Array = []
+	for i in hardware_rows.size():
+		out.append("hwc:%d" % i)
+	for i in HardwareStrength.wire_rows().size():
+		out.append("wire:%d" % i)
+	return out
+
+
+## Item 8: the screw and standoff check rows, the Tests tab's own (`FrameTestReport.hardware_rows`), set by the tab before it renders.
+var hardware_rows: Array = []
+
+
+## Item 8 rows: one per screw size and standoff size (mass, with its source), one per signal wire gauge (mass per metre sourced, run length
+## not), and one per check (margin, coloured by its verdict; grey where not calculated).
+func fact(key: String) -> Dictionary:
+	if key.begins_with("hwg:"):
+		var g: Dictionary = HardwareStrength.groups(_document, materials())[int(key.substr(4))]
+		return {"label": str(g["label"]), "value": "%d × %.2f g = %.1f" % [int(g["count"]), float(g["g_each"]), float(g["g"])], "unit": "g", "tag": str(g["tag"]),
+			"note": str(g["source"]), "tooltip": str(g["source"])}
+	if key.begins_with("wire:"):
+		var w: Dictionary = HardwareStrength.wire_rows()[int(key.substr(5))]
+		var per := ("%.0f g/m (%s); " % [float(w["g_per_m"]), str(w["per_m_tag"])]) if is_finite(float(w["g_per_m"])) else ""
+		return {"label": str(w["label"]), "value": "%srun length not sourced, 0" % per, "unit": "g", "tag": SourceTag.NOT_SOURCED,
+			"note": "%s. Length: %s" % [str(w["per_m_source"]), str(w["length_reason"])], "tooltip": str(w["per_m_source"])}
+	if key.begins_with("hwc:"):
+		var r: Dictionary = hardware_rows[int(key.substr(4))]
+		var grey := str(r["result"]) == FrameTestReport.NOT_PREDICTED
+		var value := "not calculated" if grey else "%s, %s" % [FrameTestReport.WORDS[str(r["result"])], str(r["value"])]
+		return {"label": str(r["title"]), "value": value, "unit": "", "tag": str(r["source"]), "note": str(r["why"]), "tooltip": str(r["why"]),
+			"colour": FrameTestsTab._ink(str(r["result"]))}
+	return super(key)
 
 
 func row_text(key: String) -> String:

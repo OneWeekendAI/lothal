@@ -260,6 +260,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_map = StrengthMap.of_answer(answer)
 	_body = BodyPlates.for_answer(document, AirframePanel.materials(), answer) if document != null else {}
 	_body_doc = document
+	_hardware = HardwareStrength.for_answer(document, AirframePanel.materials(), answer, _body) if document != null else {}
 	var why := ""
 	if not bool(_map["known"]):
 		why = str(_map["reason"]).trim_prefix("not computed: ")
@@ -357,6 +358,9 @@ func joint_rows() -> Array:
 
 
 ## The body plates' answer for the push shown (`BodyPlates.for_answer`), {} when there is no drawing.
+var _hardware := {}
+
+
 func body() -> Dictionary:
 	return _body
 
@@ -381,7 +385,7 @@ func _recompute_first() -> void:
 		_first = {}
 		canvas.set_places_ref(NAN)
 		return
-	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body)
+	_first = FirstBreak.compute(_map, insts, func(i: int) -> bool: return canvas.is_pushed(i), _joint_rows, _body, _hardware)
 	canvas.set_body(_body, str(_first.get("spot", "")) if str(_first.get("which", "")) == FirstBreak.BODY else "")
 	canvas.set_places_ref(places_ref_of(_first, _map))
 	_fill_first()
@@ -407,7 +411,8 @@ func _fill_first() -> void:
 	_legend_worst.text = "The worst place: %s" % str(_first["name"])
 	_legend_worst.visible = true
 	# One statement, no contradiction: when the weakest place is on the body, say the list underneath is the arms' places, not that it is.
-	var tail := " (on the body plates; the list below is the arms' places)" if str(_first.get("which", "")) == FirstBreak.BODY else ""
+	var tail := " (on the body plates; the list below is the arms' places)" if str(_first.get("which", "")) == FirstBreak.BODY else \
+		(" (a standoff; the list below is the arms' places)" if str(_first.get("which", "")) == FirstBreak.HARDWARE else "")
 	_first_row.text = "Weakest place of all: %s, %s%s" % [str(_first["name"]), words, tail]
 	_first_row.visible = shown()
 

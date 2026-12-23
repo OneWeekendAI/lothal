@@ -457,7 +457,7 @@ func _draw() -> void:
 		# A joint that gives way before every place on the arm is what the headline is about (the same record the map line and the 3D panel read).
 		var first := map_block.first_break()
 		# (a bolted joint or a body plate place: both are named in the headline's label, from the same stored record)
-		var joint_first := str(first.get("which", "")) in [FirstBreak.JOINT, FirstBreak.BODY]
+		var joint_first := str(first.get("which", "")) in [FirstBreak.JOINT, FirstBreak.BODY, FirstBreak.HARDWARE]
 		if joint_first:
 			var jfig := PushCases.times_figure(float(first["times"]), bool(rec["upper_limit"]))
 			focal = str(jfig["value"])
@@ -523,7 +523,7 @@ func _draw_joints() -> void:
 	var first := map_block.first_break()
 	joints_block.set_first(first)
 	joints_block.recolour(map_block.canvas.scale_mode, map_block.canvas.places_ref)
-	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() or str(first.get("which", "")) == FirstBreak.BODY else ""
+	_joint_first.text = str(first.get("text", "")) if not joints_block.rows().is_empty() or str(first.get("which", "")) in [FirstBreak.BODY, FirstBreak.HARDWARE] else ""
 	_joint_first.visible = _joint_first.text != ""
 
 

@@ -2648,8 +2648,8 @@ func _place_strength_marker(root: Node3D) -> void:
 		return
 	var at: Vector2 = Vector2.ZERO
 	var free_mm := 80.0
-	if str(first.get("which", "arm")) in ["joint", "body"]:
-		# A joint or a body plate place breaks first: the marker stands on it (the middle of the joint's bolts, the weak spot or the cut), not on an arm.
+	if str(first.get("which", "arm")) in ["joint", "body", "hardware"]:
+		# A joint, a body plate place or a standoff (item 8) breaks first: the marker stands on it (the middle of the joint's bolts, the weak spot or the cut), not on an arm.
 		at = first["at"]
 	else:
 		var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]

@@ -145,6 +145,8 @@ func refresh() -> void:
 			(panels[k] as StructureDetails).tube_arms = {} if drawn_frame else FittedFrame.tube_arm_figures(fitted_frame)
 		elif panels[k] is FastenersDetails:
 			(panels[k] as FastenersDetails).flown_mass_g = flown_g
+			# Item 8: the Tests tab's own screw and standoff rows (one computation).
+			(panels[k] as FastenersDetails).hardware_rows = FrameTestReport.hardware_rows(ds.session, ds._catalog)
 		if k == "straps":
 			var build := ds.session.build(ds._catalog)
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})

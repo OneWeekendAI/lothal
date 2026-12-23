@@ -68,6 +68,9 @@ func show_facts(groups: Array, fact_for: Callable, wide_keys: Array = []) -> voi
 			var key = g["keys"][i]
 			var f: Dictionary = facts[i]
 			var value_label := table.add_fact(str(f["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), key in wide_keys)
+			# A row whose value carries a verdict colour (item 8: the Hardware tab's checks, pass / look / fail / grey).
+			if f.has("colour"):
+				value_label.add_theme_color_override("font_color", f["colour"])
 			if str(f.get("tooltip", "")) != "":
 				value_label.tooltip_text = str(f["tooltip"])
 				value_label.mouse_filter = Control.MOUSE_FILTER_STOP

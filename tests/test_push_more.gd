@@ -578,7 +578,7 @@ static func _clicks_3d() -> Array:
 			best = d
 			near_inst = int(a["inst"])
 			near_name = str(a["name"])
-	if str(spec["first"].get("which", "")) == FirstBreak.BODY:
+	if str(spec["first"].get("which", "")) in [FirstBreak.BODY, FirstBreak.HARDWARE]:
 		# Item 7: on the stock 5in the body's slot is first, so the marker stands on that place and the text names it (the arm check below holds when an arm is first).
 		out.append(_r("click 3d: the white marker stands on the body place the text names (%s)" % str(spec["first"]["name"]), at.distance_to(spec["first"]["at"]) < 0.5 and ds.strength_legend_text().contains(str(spec["first"]["text"])), ds.strength_legend_text()))
 	else:
