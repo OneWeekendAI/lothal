@@ -416,7 +416,9 @@ func _draw() -> void:
 			c.queue_free()
 	var notes: Array = []
 	var figures: Array = []
-	_worst.text = str(rec.get("worst_case", ""))
+	# What touches first in a flat landing is said beside the worst case (on a catalogue frame it is not known: its heights are generated).
+	var touch := str(rec.get("touch_text", ""))
+	_worst.text = (touch + " " if touch != "" else "") + str(rec.get("worst_case", ""))
 	_worst.visible = _worst.text != "" and bool(rec["known"])
 	if not bool(rec["known"]):
 		_says.text = str(rec["reason"])
