@@ -131,7 +131,7 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 			# plate the arm roots are not held on). How the push really shares between the plates is not worked out, so the row is grey and
 			# carries the bound, as the upper force bound is shown and never decides.
 			var g := _grey("hw:%s" % str(c["id"]), "standoffs (%s)" % str(c["label"]).to_lower(), "hardware",
-				"not calculated: how the push shares between the top and bottom plates is not known; upper bound, if all of it passes through the standoffs: %s times (%s)" % [
+				"not calculated: at worst %s times, if all of the push passes through the standoffs; how it shares between the top and bottom plates is not known (%s)" % [
 				PushCases.times_number(float(c["times"])), str(c.get("source", ""))])
 			g["bound_times"] = float(c["times"])
 			rows.append(g)
