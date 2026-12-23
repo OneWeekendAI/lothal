@@ -505,7 +505,7 @@ static func _arm_root(sec: Dictionary) -> Dictionary:
 
 
 const TWIST_SRC := "Vlasov mixed torsion of an open section as set out in AISC Design Guide 9, Torsional Analysis of Structural Steel Members (Seaburg and Carter, 2003): eq. 3.1 T = G J theta' - E Cw theta''', eq. 3.5 Cw = I_y h^2 / 4 (I_f h^2 / 2 for one flange pair), eq. 3.6 a = sqrt(E Cw / G J) (here lambda = 1 / a), warping normal stress E W_n theta'', warping shear E S_w theta''' / t, St Venant shear from G theta', and the stresses added at the flange tips by eqs. 4.8a and 4.9a (https://user.eng.umd.edu/~ccfu/ref/Design-Guide-9-torsion.pdf); the plates' G from the NCAMP in-plane shear modulus (data/materials.json)"
-const TWIST_MODEL := "Tied: the plates are the flanges of an open section and the standoffs its web (Vlasov mixed torsion, AISC Design Guide 9). Over the span between the two rows of arm roots the torque is taken as varying in a straight line between its values at the two root cuts (the aircraft's own turning inertia, spread along the body), and both root rows are taken as fully held against warping (the stiff bound: Design Guide 9, appendix C.2, says full warping restraint is harder to reach than it looks). The torque splits into each plate's own St Venant twist and the opposite in-plane bending of the plates (bimoment); bending and warping stresses are added at the plate edges. The standoffs must carry each plate's in-plane shear at each end and its change along the span, checked as the bending tie is (screw shear, standoff sway). Every standoff in each half of the span counts, inside the span too; the stretch from a root row to its nearest standoff has no web and the plates' own bending carries it. Each standoff is checked as a post with one end clamped and one pinned (M = F L; both ends clamped, F L / 2, is optimistic) against its yield strength. Separate: each plate twists on its own (Roark's solid-rectangle series). Where the tie holds the tied figure decides; where it gives way the figure is the larger of the tied figure capped at the tie's figure and the separate figure; where no standoff stands in a half of the span the separate figure decides."
+const TWIST_MODEL := "Tied: the plates are the flanges of an open section and the standoffs its web (Vlasov mixed torsion, AISC Design Guide 9). Over the span between the two rows of arm roots the torque is taken as varying in a straight line between its values at the two root cuts (the aircraft's own turning inertia, spread along the body), and both root rows are taken as fully held against warping (the stiff bound: Design Guide 9, appendix C.2, says full warping restraint is harder to reach than it looks). The torque splits into each plate's own St Venant twist and the opposite in-plane bending of the plates (bimoment); bending and warping stresses are added at the plate edges. The standoffs must carry each plate's in-plane shear at each end and its change along the span, checked as the bending tie is (screw shear, standoff sway). Every standoff in each half of the span counts, inside the span too; the stretch from a root row to its nearest standoff has no web and the plates' own bending carries it. Each standoff, screwed through both plates, is checked as a post clamped at both ends (M = F L / 2) against its yield strength; one end pinned (M = F L) is shown as the worst case if a standoff end works loose, never deciding. Separate: each plate twists on its own (Roark's solid-rectangle series). Where the tie holds the tied figure decides; where it gives way the figure is the larger of the tied figure capped at the tie's figure and the separate figure; where no standoff stands in a half of the span the separate figure decides."
 const TWIST_WHY := TWIST_MODEL
 const TWIST_EPS_NM := 1.0e-6
 
@@ -792,9 +792,9 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 		var each := f_half / float(mine.size())
 		var ws := INF
 		var wp := INF
-		var wpc := INF
+		var wpp := INF
 		var pm := 0.0
-		var pmc := 0.0
+		var pmp := 0.0
 		var st_text := ""
 		var where: Array = []
 		for p in mine:
@@ -804,17 +804,17 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 				return out
 			ws = minf(ws, float(pc["screw_times"]))
 			wp = minf(wp, float(pc["post_times"]))
-			wpc = minf(wpc, float(pc["post_times_clamped"]))
+			wpp = minf(wpp, float(pc["post_times_pinned"]))
 			pm = maxf(pm, float(pc["post_mpa"]))
-			pmc = maxf(pmc, float(pc["post_mpa_clamped"]))
+			pmp = maxf(pmp, float(pc["post_mpa_pinned"]))
 			st_text = str(pc["strength_text"])
 			where.append("%s, %s" % [_n0(float(p["position_mm"][0])), _n0(float(p["position_mm"][1]))])
 		worst = minf(worst, minf(ws, wp))
 		(out["halves"] as Array).append({"root": word, "force_n": f_half, "n": mine.size(), "each_n": each, "screw_times": ws, "post_times": wp, "post_mpa": pm,
-			"post_mpa_clamped": pmc, "post_times_clamped": wpc, "gap_mm": gap, "at": where})
-		parts.append("%s half %s N over %d standoff%s (at %s mm; the nearest %s mm inboard of the root row), %s N each: screw shear %s times, standoff sway %s MPa (%s; both ends clamped %s MPa, %s times) against %s (%s times)" % [
-			word, _n0(f_half), mine.size(), "" if mine.size() == 1 else "s", "; ".join(where), _n0(gap), _n0(each), PushCases.times_number(ws), _n0(pm), POST_ENDS, _n0(pmc),
-			PushCases.times_number(wpc), st_text, PushCases.times_number(wp)])
+			"post_mpa_clamped": pm, "post_times_clamped": wp, "post_mpa_pinned": pmp, "post_times_pinned": wpp, "gap_mm": gap, "at": where})
+		parts.append("%s half %s N over %d standoff%s (at %s mm; the nearest %s mm inboard of the root row), %s N each: screw shear %s times, standoff sway %s MPa (%s) against %s (%s times; worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding)" % [
+			word, _n0(f_half), mine.size(), "" if mine.size() == 1 else "s", "; ".join(where), _n0(gap), _n0(each), PushCases.times_number(ws), _n0(pm), POST_ENDS,
+			st_text, PushCases.times_number(wp), POST_WORST, _n0(pmp), PushCases.times_number(wpp)])
 	if parts.is_empty():
 		out["state"] = TIE_HOLDS
 		out["times"] = INF
@@ -953,6 +953,8 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 		out["post_mpa"] = pc["post_mpa"]
 		out["post_mpa_clamped"] = pc["post_mpa_clamped"]
 		out["post_times_clamped"] = minf(float(out.get("post_times_clamped", INF)), float(pc["post_times_clamped"]))
+		out["post_mpa_pinned"] = pc["post_mpa_pinned"]
+		out["post_times_pinned"] = minf(float(out.get("post_times_pinned", INF)), float(pc["post_times_pinned"]))
 		out["post_strength_mpa"] = pc["strength"]
 		out["post_strength_text"] = pc["strength_text"]
 		worst_screw = minf(worst_screw, float(pc["screw_times"]))
@@ -962,24 +964,25 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 	out["post_times"] = worst_post
 	out["times"] = worst
 	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
-	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa (%s; both ends clamped would be %s MPa) against %s (%s times over): %s." % [
+	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa (%s) against %s (%s times over; worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding): %s." % [
 		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])), POST_ENDS,
-		_n0(float(out["post_mpa_clamped"])), str(out["post_strength_text"]), PushCases.times_number(worst_post),
+		str(out["post_strength_text"]), PushCases.times_number(worst_post), POST_WORST, _n0(float(out["post_mpa_pinned"])), PushCases.times_number(float(out["post_times_pinned"])),
 		"the tie holds, so the tied figure is used" if worst >= 1.0 else ("the tie FAILS at %s times the push; %s" % [PushCases.times_number(worst), CAPACITY_RULE])]
 	return out
 
 
 ## One standoff and its screw carrying `each` N of shear between the plates: the screw in shear (ISO 898-1 via JointStrength) and the post
 ## swayed as a beam between the plates, sigma = M / Z, Z = pi (D^4 - d^4) / (32 D) (a hex post as its across-flats circle, the smaller).
-## THE END CONDITION (item 7e): two are worked out and the one that is not optimistic decides (POST_ENDS_TEXT):
-##   both ends clamped (fixed-guided, Roark table 8.1 case 1e): M = V L / 2;
-##   one end clamped, the other pinned (a 2 mm plate under one screw head is not a full clamp; Roark table 8.1 case 1a): M = V L.
+## THE END CONDITION (user decision 2026-12-23, POST_ENDS_TEXT): two are worked out:
+##   both ends clamped (fixed-guided, Roark table 8.1 case 1e): M = V L / 2 -- DECIDES (screwed through both plates);
+##   one end clamped, the other pinned (Roark table 8.1 case 1a): M = V L -- the labelled worst case if an end works loose, never deciding.
 ## Pinned at both ends carries no sway at all, so it is not a case. Against the post material's YIELD strength (a post that yields no
 ## longer ties), read from the material's sourced `yield_strength` record; with none, the check is not calculated (never the tensile figure).
-## `{err, screw_n, screw_times, post_mpa, post_mpa_clamped, strength, strength_text, post_times, post_times_clamped, ends}`.
+## `{err, screw_n, screw_times, post_mpa (= clamped, deciding), post_mpa_clamped, post_mpa_pinned (worst case), strength, strength_text, post_times,
+## post_times_clamped, post_times_pinned, ends}`.
 static func post_check(doc: AirframeDocument, mats: FrameMaterials, p: Dictionary, each: float) -> Dictionary:
 	var out := {"err": "", "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN, "post_mpa_clamped": NAN, "strength": NAN, "strength_text": "", "post_times": NAN,
-		"post_times_clamped": NAN, "ends": POST_ENDS}
+		"post_times_clamped": NAN, "post_mpa_pinned": NAN, "post_times_pinned": NAN, "ends": POST_ENDS}
 	var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
 	var screw := {}
 	for h in FrameHardware.items_of_kind(doc, "screw"):
@@ -1009,17 +1012,22 @@ static func post_check(doc: AirframeDocument, mats: FrameMaterials, p: Dictionar
 	var length := float(p.get("length_mm", 0.0))
 	var sigma := each * length / z
 	var sigma_c := each * length * 0.5 / z
-	out["post_mpa"] = sigma
+	# USER DECISION 2026-12-23: the standoff screwed through both plates is CLAMPED at both ends (M = F L / 2) and that decides;
+	# one end pinned (M = F L) is kept only as the labelled worst case, "if a standoff end works loose", never deciding.
+	out["post_mpa"] = sigma_c
 	out["post_mpa_clamped"] = sigma_c
+	out["post_mpa_pinned"] = sigma
 	out["strength"] = strength
 	out["strength_text"] = str(ys["text"])
-	out["post_times"] = strength / sigma if sigma > 0.0 else INF
-	out["post_times_clamped"] = strength / sigma_c if sigma_c > 0.0 else INF
+	out["post_times"] = strength / sigma_c if sigma_c > 0.0 else INF
+	out["post_times_clamped"] = out["post_times"]
+	out["post_times_pinned"] = strength / sigma if sigma > 0.0 else INF
 	return out
 
 
-const POST_ENDS := "one end clamped, one pinned"
-const POST_ENDS_TEXT := "standoff sway taken with one end clamped and one pinned, M = F L (Roark's Formulas, table 8.1 case 1a): a 2 mm plate held by one screw head is not a full clamp, so the both-ends-clamped M = F L / 2 (case 1e) is the optimistic one and is shown only beside it; against the post's yield strength"
+const POST_ENDS := "both ends clamped, M = F L / 2"
+const POST_WORST := "if a standoff end works loose"
+const POST_ENDS_TEXT := "standoff sway taken with the standoff screwed through both plates as clamped at both ends, M = F L / 2 (Roark's Formulas, table 8.1 case 1e), and that decides; one end pinned, M = F L (case 1a), is shown beside it as the worst case if a standoff end works loose, never deciding; against the post's yield strength"
 
 
 ## The yield strength a standoff is checked against: `{mpa, text}` from the material's sourced `yield_strength` record (NAN when none).

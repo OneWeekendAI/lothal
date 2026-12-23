@@ -934,13 +934,13 @@ static func _landing_exact() -> Array:
 			var first: Dictionary = view.map_block.first_break()
 			var t_hand := f_break / f_hand
 			var text := view.rendered_text()
-			# Item 7e: the arm's own figure is still break load / push; on the drawn 5in the top plate's slot goes first (separate bending once the
-			# pinned-post tie gives way, see TestBodyPlates), and the headline names whatever FirstBreak names, at its figure.
+			# The arm's own figure is break load / push; with the standoffs clamped at both ends (user decision 2026-12-23) the drawn 5in's bending
+			# tie holds, so the arm goes first (see TestBodyPlates), and the headline names whatever FirstBreak names, at its figure.
 			var arm_t := float(view.answer()["arms"][0]["result"]["times"])
 			var ft := float(first.get("times", NAN))
 			var flabel := ("Holds this push (%s)" if ft >= 1.0 else "This push, weakest place (%s)") % str(first.get("name", "?"))
 			out.append(_r("landing exact (%s, %d cm): the arm is at break load / push = %.3fx; the headline names the first break (%s) with its figure" % [which, int(h_cm), t_hand, str(first.get("name", ""))],
-				_close(arm_t, t_hand, 1.0e-4) and (str(first.get("which", "")) == "arm" or ft < arm_t) and (not drawn or str(first.get("name", "")).contains("slot"))
+				_close(arm_t, t_hand, 1.0e-4) and (str(first.get("which", "")) == "arm" or ft < arm_t) and (not drawn or (str(first.get("which", "")) == "arm" and _close(ft, arm_t, 1.0e-9)))
 				and text.contains(flabel) and text.contains(str(PushCases.times_figure(ft, true)["value"])) and not text.contains("pocket"),
 				"%s %s | %s" % [first.get("which"), first.get("times"), text.substr(0, 300)]))
 			# Item 7d C: on the catalogue document what touches first is not known (generated heights), and the page SAYS so beside the worst case.
