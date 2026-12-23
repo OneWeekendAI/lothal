@@ -37,7 +37,7 @@
       {"awg": 30, "g_per_m": 2.0, "od_mm": 0.8, "name": "IEWC UL 1213 PTFE hook-up wire 1213/30 (7/38), 2 kg/km, OD 0.032 in", "source_url": "https://zoro.com/static/cms/enhanced_pdf/IEWCC%20Holdings%20Corp%20dba%20IEWC%20Corp_ul1213xxssxxb67c28.pdf", "opened": "2026-12-23"}
     ],
     "_note": "The datasheet prints weights rounded to whole kg/km. PTFE wire; no silicone signal-wire datasheet with a mass per metre opened.",
-    "length_reason": "the layout holds no signal wire runs (camera, VTX, receiver, GPS, buzzer) and no source publishes the lengths a builder solders, so each run's length is not sourced and it weighs 0 g",
+    "length_reason": "the layout holds no signal wire runs (camera, VTX, receiver, GPS, buzzer) and no source publishes the lengths a builder solders, so each run's length is not sourced, its mass is not calculated and it is left out of the hardware mass",
     "per_m_reason": "no signal wire mass per metre is sourced"
   }
 }

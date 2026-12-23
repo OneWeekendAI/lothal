@@ -102,7 +102,7 @@ func fact(key: String) -> Dictionary:
 	if key.begins_with("wire:"):
 		var w: Dictionary = HardwareStrength.wire_rows()[int(key.substr(5))]
 		var per := ("%.0f g/m (%s); " % [float(w["g_per_m"]), str(w["per_m_tag"])]) if is_finite(float(w["g_per_m"])) else ""
-		return {"label": str(w["label"]), "value": "%srun length not sourced, 0" % per, "unit": "g", "tag": SourceTag.NOT_SOURCED,
+		return {"label": str(w["label"]), "value": "%s%s" % [per, HardwareStrength.WIRE_NOT_SOURCED], "unit": "", "tag": SourceTag.NOT_SOURCED, "colour": FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED),
 			"note": "%s. Length: %s" % [str(w["per_m_source"]), str(w["length_reason"])], "tooltip": str(w["per_m_source"])}
 	if key.begins_with("hwc:"):
 		var r: Dictionary = hardware_rows[int(key.substr(4))]
@@ -141,7 +141,7 @@ func row_text(key: String) -> String:
 			var total := _total_hardware_mass_g()
 			if total <= 0.0:
 				return "— (no bolted joint modelled)"
-			return "%.1f g" % total
+			return "%.1f g (%s)" % [total, HardwareStrength.WIRE_EXCLUDED]
 
 		"hardware_share":
 			var total := _total_hardware_mass_g()
