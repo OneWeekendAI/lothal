@@ -602,3 +602,67 @@ static func _item8d() -> Array:
 		str(cs[0]["tag"]) == SourceTag.ABSENT and str(f.get("tag", "")) == SourceTag.ABSENT and shown == "not applicable", "%s / %s / %s" % [cs[0]["tag"], f.get("tag", ""), shown]))
 	return out
 
+
+# ---------------------------------------------------------------------------
+# Item 8e: every caller against the Hardware tab, run from each caller's own suite
+# ---------------------------------------------------------------------------
+
+## The four callers of the Hardware tab's ONE mass path, on the four builds, each against the tab: the exported HTML build sheet (written
+## directly and through export_frame with the build), the weigh sheet's motor-screw line, the tab's "Share of frame mass" (frame hardware
+## only), and the section row and page. Called from the build sheet, section list, weigh sheet and frame export suites, so a caller that
+## takes its own path (drops the motor, prices its own screws, counts the motor screws in the share) fails in the suite that owns it too.
+static func callers_agree(suite: String) -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	var catalog := PartsCatalog.load_default()
+	var k := 0
+	for b in _builds():
+		var n := str(b["name"])
+		var doc: AirframeDocument = b["doc"]
+		var tab := _tab_for(doc, b["spec"])
+		var tab_g := float(tab.mass_total()["g"])
+		var tab_n := TestBuildSheet._summary_count(tab.row_text("screws").split(" — ")[0])
+		var tab_motor_g := _motor_g(tab._groups())
+		tab.flown_mass_g = 110.0
+		tab._props = AirframeProperties.compute(doc, mats)
+		var share := tab.row_text("hardware_share")
+		tab.free()
+		# Export, direct.
+		var path := "user://item8e_%s_%d.html" % [suite.to_snake_case(), k]
+		var wrote := FrameExport.write(doc, path, FrameExport.LAYOUT_ASSEMBLY, b["spec"])
+		var f := TestBuildSheet._html_figures(FileAccess.get_file_as_string(path))
+		out.append(TestResult.new("8e %s, %s: the exported HTML sheet prints the tab's %.1f g and %d screws" % [suite, n, tab_g, tab_n],
+			wrote and is_equal_approx(float(f["g"]), snappedf(tab_g, 0.1)) and int(f["screws"]) == tab_n, "%s vs %.1f g / %d" % [f, tab_g, tab_n]))
+		# Export, through the op with the room's build.
+		var op_path := "user://item8e_%s_op_%d.html" % [suite.to_snake_case(), k]
+		var ctx := OpCtx.for_session(null, catalog)
+		ctx.frame_doc = doc
+		ctx.frame_persist = false
+		ctx.build = b["build"]
+		var done := Ops.run("export_frame", ctx, {"path": op_path, "layout": FrameExport.LAYOUT_ASSEMBLY})
+		var g := TestBuildSheet._html_figures(FileAccess.get_file_as_string(op_path))
+		out.append(TestResult.new("8e %s, %s: export_frame with the build prints the tab's figures" % [suite, n],
+			bool(done.get("ok", false)) and is_equal_approx(float(g["g"]), snappedf(tab_g, 0.1)) and int(g["screws"]) == tab_n, "%s %s" % [done, g]))
+		for p in [path, op_path]:
+			if FileAccess.file_exists(p):
+				DirAccess.remove_absolute(p)
+		# Weigh sheet: the motor-screw line's figure is the tab's motor group, and it stays out of the total.
+		var line := {}
+		for l in WeighSheet.lines(b["build"]):
+			if str(l["id"]) == "hw_motor_screws":
+				line = l
+		var line_g := float(line.get("estimate_g", line.get("mass_g", NAN)))
+		out.append(TestResult.new("8e %s, %s: the weigh sheet's motor-screw figure is the tab's %.2f g, and not in the total" % [suite, n, tab_motor_g],
+			not line.is_empty() and _near(line_g, tab_motor_g, 1.0e-9) and float(line["mass_g"]) == 0.0, str(line)))
+		# Share: frame hardware only.
+		var frame_only := FrameHardware.mass_g(doc, mats)
+		out.append(TestResult.new("8e %s, %s: the share of frame mass counts frame hardware only (%.2f g of 110 g)" % [suite, n, frame_only],
+			share.begins_with(FastenersDetails._share_text(frame_only / 110.0 * 100.0) + " of the 110 g frame"), share))
+		# Section row and page.
+		var sctx := {"frame_document": doc}
+		var row := SectionRows.number_of(&"hardware", b["build"], sctx)
+		var page := SectionRows.page_numbers(&"hardware", b["build"], sctx)
+		out.append(TestResult.new("8e %s, %s: the section row and page read the tab's ~%d g" % [suite, n, roundi(tab_g)],
+			row == "~%d g hardware" % roundi(tab_g) and not page.is_empty() and page[0] == ["Hardware", "~%d g" % roundi(tab_g)], "%s / %s" % [row, page]))
+		k += 1
+	return out

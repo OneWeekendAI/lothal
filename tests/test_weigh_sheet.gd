@@ -141,6 +141,7 @@ static func run() -> Array:
 	out.append(TestResult.new("resetting the harness leaves the scale readings", not (h.weigh_edits()["adjustments"] as Array).is_empty(), ""))
 
 	out.append_array(_motor_screws_out_of_auw(catalog))
+	out.append_array(TestHardwareStrength.callers_agree("weigh sheet"))
 	out.append(TestResult.new(THE_END, true, ""))
 	return out
 

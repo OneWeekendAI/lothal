@@ -35,6 +35,7 @@ static func run() -> Array:
 	results.append(_straps_row_is_live(rows["Airframe"]))
 	results.append(_airframe_has_no_drone_row())
 	results.append_array(_hardware_is_frame_hardwares())
+	results.append_array(TestHardwareStrength.callers_agree("section list"))
 	# --- Propulsion
 	results.append(_motors_row(rows["Propulsion"]))
 	results.append(_propellers_row(build, rows["Propulsion"]))

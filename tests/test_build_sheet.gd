@@ -34,6 +34,7 @@ static func run() -> Array:
 	sections["workbench"] = _workbench(catalog)
 	sections["one path"] = _one_path()
 	sections["exported file"] = _exported_file(catalog)
+	sections["callers agree"] = TestHardwareStrength.callers_agree("build sheet")
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]

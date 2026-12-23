@@ -54,6 +54,7 @@ static func run() -> Array:
 	results.append(_test_every_part_writes_as_its_own_closed_solid())
 	results.append(_test_a_frame_name_cannot_break_the_file())
 	results.append(_test_writing_lands_on_disk())
+	results.append_array(TestHardwareStrength.callers_agree("frame export"))
 	return results
 
 
