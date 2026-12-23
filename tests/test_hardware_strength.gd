@@ -13,6 +13,8 @@ static func run() -> Array:
 		"wire": _wire(),
 		"first_break": _first_break(),
 		"one_source": _one_source(),
+		"five_inch": _five_inch(),
+		"motor_screws": _motor_screws(),
 		"report": _report(),
 	}
 	var out: Array = []
@@ -45,13 +47,22 @@ static func _buckling() -> Array:
 	return out
 
 
-# Roy Mech: A = 0.5 pi d_p L_e, d_p = D - 0.64952 p. M3 (p 0.5), L_e 6 mm: d_p = 2.67524, A = 25.2135 mm2; into 6061 (207 MPa shear)
-# the standoff's thread strips at 207 x 25.2135 = 5219.2 N; the 8.8 screw's (0.6 x 800 = 480 MPa) at 12102.5 N.
+# Roy Mech (same material, used for the steel screw's own thread): A = 0.5 pi d_p L_e, d_p = D - 0.64952 p. M3 (p 0.5), L_e 6 mm:
+# d_p = 2.67524, A = 25.2135 mm2; the 8.8 screw's thread (0.6 x 800 = 480 MPa, NASA RP-1228's shear ratio) at 12102.5 N.
+# NASA RP-1228 p. 20 (a tapped hole of a different, weaker material): P = pi d_m F_s L / 3: A = pi x 2.67524 x 6 / 3 = 16.8090 mm2; into
+# 6061 (207 MPa shear) the standoff's thread strips at 207 x 16.8090 = 3479.5 N, 34.795 times a 100 N pull. The lower (the aluminium) decides.
 static func _stripping() -> Array:
 	var out: Array = []
 	out.append(TestResult.new("stripping, hand-worked: an M3 thread engaged 6 mm has 25.2135 mm2 of shear area", _near(HardwareStrength.stripping_area_mm2(3.0, 6.0), 25.21354), str(HardwareStrength.stripping_area_mm2(3.0, 6.0))))
+	out.append(TestResult.new("stripping, hand-worked: NASA's internal-thread area for M3 engaged 6 mm is pi 2.67524 x 6 / 3 = 16.8090 mm2", _near(HardwareStrength.internal_stripping_area_mm2(3.0, 6.0), 16.80903), str(HardwareStrength.internal_stripping_area_mm2(3.0, 6.0))))
 	var cs := HardwareStrength.stripping_checks(3.0, 6.0, 100.0, {"mpa": 207.0, "text": "6061", "tag": SourceTag.SOURCED}, "8.8", [HardwareStrength.ID_STRIP_STANDOFF, HardwareStrength.ID_STRIP_SCREW], "standoff")
-	out.append(TestResult.new("stripping, hand-worked: the 6061 standoff's thread strips at 5219.2 N, 52.19 times a 100 N pull", _near(float(cs[0]["limit"]), 5219.20) and _near(float(cs[0]["times"]), 52.192), "%s" % cs[0]["limit"]))
+	out.append(TestResult.new("stripping, hand-worked: the 6061 standoff's thread strips at 3479.5 N, 34.795 times a 100 N pull (NASA RP-1228, dissimilar materials)", _near(float(cs[0]["limit"]), 3479.47) and _near(float(cs[0]["times"]), 34.7947), "%s" % cs[0]["limit"]))
+	out.append(TestResult.new("stripping: the aluminium's thread is the lower of the two and names NASA RP-1228 with an openable URL", float(cs[0]["limit"]) < float(cs[1]["limit"]) and str(cs[0]["source"]).contains("RP-1228") and str(cs[1]["source"]).contains("ntrs.nasa.gov"), str(cs[0]["source"]).left(200)))
+	var pinned_le := HardwareStrength.stripping_checks(3.0, 6.0, 100.0, {"mpa": 207.0, "text": "6061", "tag": SourceTag.SOURCED}, "8.8", ["a", "b"], "standoff", SourceTag.ESTIMATE)
+	out.append(TestResult.new("stripping: an engagement from a picked screw length tags both threads estimate", str(pinned_le[0]["tag"]) == SourceTag.ESTIMATE and str(pinned_le[1]["tag"]) == SourceTag.ESTIMATE, "%s %s" % [pinned_le[0]["tag"], pinned_le[1]["tag"]]))
+	var sh := HardwareStrength.screw_shear_mpa("8.8")
+	out.append(TestResult.new("stripping: the 0.6 shear ratio is NASA RP-1228's (alloy and carbon steels), and the assumed class 8.8 says so", _near(float(sh["mpa"]), 480.0) and str(sh["text"]).contains("ntrs.nasa.gov") and str(sh["text"]).contains("assumed") and str(sh["tag"]) == SourceTag.ESTIMATE, str(sh["text"])))
+	out.append(TestResult.new("stripping: a stainless A2-70 screw reads NASA's 0.55 ratio: 0.55 x 700 = 385 MPa", _near(float(HardwareStrength.screw_shear_mpa("A2-70")["mpa"]), 385.0), ""))
 	out.append(TestResult.new("stripping, hand-worked: the 8.8 screw's own thread strips at 12102.5 N", _near(float(cs[1]["limit"]), 12102.5), "%s" % cs[1]["limit"]))
 	out.append(TestResult.new("stripping: the screw's thread is tagged estimate (its shear factor is borrowed)", str(cs[1]["tag"]) == SourceTag.ESTIMATE, str(cs[1]["tag"])))
 	var none := HardwareStrength.stripping_checks(3.0, 0.0, 100.0, {"mpa": 207.0, "text": ""}, "8.8", ["a", "b"], "standoff")
@@ -74,7 +85,7 @@ static func _bending() -> Array:
 	out.append(TestResult.new("screw bending: the pinned worst case (3.873 times) is shown, not deciding", _near(float(cs[0]["worst"]), 3.8734) and str(cs[0]["worst_text"]).contains("not deciding"), str(cs[0]["worst"])))
 	var flat := HardwareStrength.motor_screw_checks(null, bolt, 5.0, 0.0, 100.0, {"soft_mount_mm": 0.0}, "8.8")
 	out.append(TestResult.new("screw bending: no pad, no gap: the screw is not bent (shear only)", bool(flat[0].get("no_gap", false)) and is_inf(float(flat[0]["times"])), ""))
-	out.append(TestResult.new("screw bending: a motor screw with none drawn has no stripping figure", str(flat[flat.size() - 1]["state"]) == HardwareStrength.NOT_CALCULATED, ""))
+	out.append(TestResult.new("screw bending: a motor whose listing states no screw has no stripping figure", str(flat[flat.size() - 1]["state"]) == HardwareStrength.NOT_CALCULATED, ""))
 	return out
 
 
@@ -94,10 +105,15 @@ static func _mass() -> Array:
 	var doc := _doc_with([screw, screw.duplicate(), post])
 	out.append(TestResult.new("mass sum, hand-worked: two M3 x 8 screws (0.8 g each, ISO 4762) and a 5 x 3 x 12 mm standoff (0.40715 g) weigh 2.00715 g", _near(FrameHardware.mass_g(doc, mats), 2.00715, 1.0e-4), str(FrameHardware.mass_g(doc, mats))))
 	var m := HardwareStrength.item_mass(screw, mats)
-	out.append(TestResult.new("mass: the screw is sourced, with its catalogue URL, and says the head type is not drawn", str(m["tag"]) == SourceTag.SOURCED and str(m["source"]).contains("fasten.it") and str(m["source"]).contains("not drawn"), str(m["source"])))
+	out.append(TestResult.new("mass: a screw with no head stored is the heaviest listed head (0.8 g), ESTIMATE, saying so", str(m["tag"]) == SourceTag.ESTIMATE and str(m["source"]).contains("fasten.it") and str(m["source"]).contains("head type not stored") and _near(float(m["g"]), 0.8), str(m["source"])))
 	var button := screw.duplicate()
-	button["head_standard"] = "ISO 7380-1"
-	out.append(TestResult.new("mass: a drawn ISO 7380-1 button head reads its own 0.5 g", _near(float(HardwareStrength.item_mass(button, mats)["g"]), 0.5), ""))
+	button["head"] = "button"
+	var bm := HardwareStrength.item_mass(button, mats)
+	out.append(TestResult.new("mass: a stored button head reads ISO 7380-1's own 0.5 g, sourced, never 'not drawn'", _near(float(bm["g"]), 0.5) and str(bm["tag"]) == SourceTag.SOURCED and str(bm["source"]).contains("7380-1") and not str(bm["source"]).contains("not drawn"), str(bm["source"])))
+	var picked := button.duplicate()
+	picked["shank_len_is_assumed"] = true
+	var pk := HardwareStrength.item_mass(picked, mats)
+	out.append(TestResult.new("mass: a picked screw length is never sourced: estimate, 'length not sourced'", str(pk["tag"]) == SourceTag.ESTIMATE and str(pk["source"]).contains("length not sourced"), str(pk["source"])))
 	var pm := HardwareStrength.item_mass(post, mats)
 	out.append(TestResult.new("mass: the standoff (no catalogue lists it) is derived, naming the density's source", str(pm["tag"]) == SourceTag.DERIVED and str(pm["source"]).contains("wikipedia"), str(pm["source"])))
 	var odd := screw.duplicate()
@@ -105,6 +121,10 @@ static func _mass() -> Array:
 	out.append(TestResult.new("mass: a length no catalogue lists falls back to the derived figure", str(HardwareStrength.item_mass(odd, mats)["tag"]) == SourceTag.DERIVED, ""))
 	var groups := HardwareStrength.groups(doc, mats)
 	out.append(TestResult.new("mass: the Hardware tab groups two screws in one row and the standoff in another", groups.size() == 2 and int(groups[0]["count"]) == 2 and _near(float(groups[0]["g"]), 1.6), "%d" % groups.size()))
+	var mt := HardwareStrength.mass_total(doc, mats)
+	out.append(TestResult.new("mass: the sum's tag is the weakest of its parts (estimate: a head not stored)", str(mt["tag"]) == SourceTag.ESTIMATE and _near(float(mt["g"]), 2.00715, 1.0e-4), str(mt)))
+	var src := _doc_with([button, post])
+	out.append(TestResult.new("mass: a sum of sourced and derived parts is derived, not estimate", str(HardwareStrength.mass_total(src, mats)["tag"]) == SourceTag.DERIVED, str(HardwareStrength.mass_total(src, mats))))
 	return out
 
 
@@ -249,4 +269,108 @@ static func _report() -> Array:
 	out.append(TestResult.new("report: the motor's thread (no material) is not predicted, grey, never a pass", str(motor.get("result", "")) == FrameTestReport.NOT_PREDICTED, str(motor.get("result", ""))))
 	var buck: Dictionary = by.get("hw_standoff_buckling", {})
 	out.append(TestResult.new("report: the 5\"'s standoff buckling is worked out in the landing, with its source", buck.get("has_margin", false) and str(buck["value"]).contains("landing") and str(buck["why"]).contains("wikipedia"), str(buck.get("value", ""))))
+	return out
+
+
+static func _five_inputs() -> Dictionary:
+	PushCases.forget()
+	return FrameTestReport.inputs_of(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+
+
+# STOCK 5", hand-worked.
+#   Mass: 8 hex standoffs 5.196 AF x 3 bore x 21.5 mm, 6061 2.70 g/cm3: the hex section (sqrt3/2) AF^2 - pi/4 d^2 = 23.383 - 7.0686
+#   = 16.314 mm2 x 21.5 x 2.7e-3 = 0.94703 g; x 8 = 7.5763 g.
+#   16 button-head M3 x 8 standoff screws, ISO 7380-1 0.50 g each = 8.00 g. Sum 15.576 g (the old socket-head price was 20.38 g).
+#   The motor (2207 1960KV) has no listing stating its screws: 16 motor screws (4 drawn holes x 4 motors) listed, length not sourced, no mass.
+#   Buckling in the flat landing: A = pi/4 (27 - 9) = 14.1372 mm2, I = pi/64 (729 - 81) = 31.8086 mm4, r = 1.5 mm, K 0.5 (clamped):
+#   KL/r = 7.1667 < 70.197 (Johnson): P = A (276 - (276 x 7.1667)^2 / (4 pi^2 68900)) = 3881.5 N. Pinned (K 1): 3820.6 N.
+static func _hand_column(k: float) -> float:
+	var a := PI / 4.0 * (27.0 - 9.0)
+	var lam := k * 21.5 / 1.5
+	return a * (276.0 - pow(276.0 * lam, 2.0) / (4.0 * PI * PI * 68900.0))
+
+
+static func _five_inch() -> Array:
+	var out: Array = []
+	var inp := _five_inputs()
+	var doc: AirframeDocument = inp["shape_doc"]
+	var mats: FrameMaterials = inp["materials"]
+	var spec := HardwareStrength.motor_screw_spec(inp["build"])
+	var groups := HardwareStrength.groups(doc, mats, spec)
+	var screws := {}
+	var motor := {}
+	for g in groups:
+		if bool(g.get("motor", false)):
+			motor = g
+		elif str(g["kind"]) == HardwareStrength.KIND_SCREW:
+			screws = g
+	out.append(TestResult.new("5\": the 16 standoff screws are the drawn button heads, ISO 7380-1 0.50 g each = 8.0 g, tagged estimate (length picked)", int(screws.get("count", 0)) == 16
+		and _near(float(screws.get("g", 0.0)), 8.0) and str(screws.get("tag", "")) == SourceTag.ESTIMATE and str(screws.get("source", "")).contains("7380-1") and str(screws.get("source", "")).contains("length not sourced"), str(screws)))
+	out.append(TestResult.new("5\": the 16 motor screws are listed (4 drawn holes x 4 motors), M3, length not sourced, no mass (never 0 g)", int(motor.get("count", 0)) == 16
+		and str(motor.get("label", "")).begins_with("M3") and is_nan(float(motor.get("g", 0.0))) and str(motor.get("tag", "")) == SourceTag.NOT_SOURCED and str(motor.get("source", "")).contains("length not sourced"), str(motor)))
+	var mt := HardwareStrength.mass_total(doc, mats, spec)
+	out.append(TestResult.new("5\": hardware mass, hand-worked, 7.5763 + 8.00 = 15.576 g, estimate, leaving out the wires and the motor screws", _near(float(mt["g"]), 15.5763, 1.0e-4)
+		and str(mt["tag"]) == SourceTag.ESTIMATE and (mt["excluded"] as Array).size() == 2, str(mt)))
+	out.append(TestResult.new("5\": FrameHardware.mass_g with the motor agrees with the sum", _near(FrameHardware.mass_g(doc, mats, spec), float(mt["g"]), 1.0e-9), ""))
+	# Buckling: the landing's row against the hand column (a K that is not the clamped 0.5 moves it 1.6 %).
+	var ctx := PushCases.context_of_build(inp["build"])
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], mats))
+	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())
+	var buck := {}
+	for c in HardwareStrength.for_answer(doc, mats, land, BodyPlates.for_answer(doc, mats, land))["checks"]:
+		if str(c["id"]) == HardwareStrength.ID_BUCKLE:
+			buck = c
+	var hand := _hand_column(0.5)
+	out.append(TestResult.new("5\": standoff buckling, hand-worked Johnson column with K 0.5 = %.1f N, so %.2fx in the landing" % [hand, hand / float(buck.get("force", NAN))],
+		not buck.is_empty() and _near(float(buck["limit"]), hand, 2.0e-4) and _near(float(buck["times"]), hand / float(buck["force"]), 2.0e-4) and absf(hand - 3881.5) < 1.0, "%s %s" % [buck.get("limit"), hand]))
+	out.append(TestResult.new("5\": its pinned worst case is the hand-worked K 1 column (%.1f N)" % _hand_column(1.0), not buck.is_empty() and _near(float(buck["worst"]), _hand_column(1.0) / float(buck["force"]), 2.0e-4), str(buck.get("worst"))))
+	return out
+
+
+# Motor screws come from the motor's listing, never from a drawn screw elsewhere (the old row priced a standoff screw 100 mm away).
+# A listed XING2 2207: 4 x M3 x 8 a motor. Over a 5 mm arm and no pad it reaches 3 mm into the motor; no motor's tapped depth is sourced,
+# so both threads are grey. Given a depth of 4 mm and a 6061 bell: engaged min(3, 4) = 3 mm, NASA area pi 2.67524 x 3 / 3 = 8.4045 mm2,
+# x 207 = 1739.7 N.
+static func _motor_screws() -> Array:
+	var out: Array = []
+	var inp := _five_inputs()
+	var b: Build = inp["build"]
+	var listed := b.motor.duplicate()
+	listed["name"] = "iFlight XING2 2207 1800KV"
+	var saved := b.motor
+	b.motor = listed
+	var spec := HardwareStrength.motor_screw_spec(b)
+	var g := HardwareStrength.motor_group(HardwareStrength.for_doc(spec, inp["shape_doc"]))
+	b.motor = saved
+	out.append(TestResult.new("motor screws: a listed XING2 2207 gives 4 x M3 x 8 a motor, 16 on 4 motors, length sourced", _near(float(spec.get("length_mm", 0.0)), 8.0) and int(spec.get("count", 0)) == 16
+		and str(spec.get("length_tag", "")) == SourceTag.SOURCED, str(spec)))
+	out.append(TestResult.new("motor screws: no head type is listed, so 16 x 0.80 g (ISO 4762, the heaviest) = 12.8 g, estimate, naming the 0.5 g lightest", _near(float(g["g"]), 12.8)
+		and str(g["tag"]) == SourceTag.ESTIMATE and str(g["source"]).contains("upper bound") and str(g["source"]).contains("7380-1"), str(g)))
+	var bolt := {"thread_d_mm": 3.0, "centre": Vector2(100, 0)}
+	var cs := HardwareStrength.motor_screw_checks(null, bolt, 5.0, 50.0, 10.0, {"soft_mount_mm": 0.0, "motor_screw": spec}, "8.8")
+	var strip := {}
+	for c in cs:
+		if str(c["id"]) == HardwareStrength.ID_MOTOR_STRIP:
+			strip = c
+	out.append(TestResult.new("motor screws: no tapped depth in the motor's data: grey 'motor thread depth not sourced', with the 3 mm reach", str(strip.get("state", "")) == HardwareStrength.NOT_CALCULATED
+		and str(strip.get("reason", "")).contains("motor thread depth not sourced") and str(strip.get("reason", "")).contains("reaches 3 mm"), str(strip)))
+	out.append(TestResult.new("motor screws: one reach figure, 8 - 5 - 0 = 3 mm", _near(HardwareStrength.motor_screw_reach_mm(spec, 5.0, 0.0), 3.0), ""))
+	var deep := spec.duplicate()
+	deep["thread_depth_mm"] = 4.0
+	deep["thread_material_id"] = "aluminium_6061"
+	var dc := HardwareStrength.motor_screw_checks(null, bolt, 5.0, 50.0, 10.0, {"soft_mount_mm": 0.0, "motor_screw": deep}, "8.8")
+	var inner := {}
+	for c in dc:
+		if str(c["id"]) == HardwareStrength.ID_MOTOR_STRIP_MOTOR:
+			inner = c
+	out.append(TestResult.new("motor screws: given a 4 mm tapped depth into 6061 the motor's thread strips at the hand-worked 1739.7 N (34.79x a 50 N pull)", str(inner.get("state", "")) == HardwareStrength.OK
+		and _near(float(inner["limit"]), 1739.73) and _near(float(inner["times"]), 34.7947), str(inner.get("limit"))))
+	# The stock 5" (no listing): the report's motor-stripping rows are grey with the reason, never a standoff screw's figure.
+	var rows := FrameTestReport.hardware_rows(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var row := {}
+	for r in rows:
+		if str(r["id"]) == "hw_screw_thread_stripping":
+			row = r
+	out.append(TestResult.new("motor screws: the 5\"'s motor screw stripping row is grey 'motor thread depth not sourced', not 2917x", str(row.get("result", "")) == FrameTestReport.NOT_PREDICTED
+		and str(row.get("why", "")).contains("motor thread depth not sourced"), str(row.get("why", ""))))
 	return out

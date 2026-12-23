@@ -55,10 +55,13 @@ static func derived_mass_g(item: Dictionary, materials: FrameMaterials) -> float
 
 
 ## Grams of all the hardware the document carries. Zero for a frame with no bolted joint.
-static func mass_g(document: AirframeDocument, materials: FrameMaterials) -> float:
+## `motor`: the motor's screws (`HardwareStrength.motor_screw_spec`), null for the drawing alone (see `HardwareStrength.groups`).
+static func mass_g(document: AirframeDocument, materials: FrameMaterials, motor: Variant = null) -> float:
 	var total := 0.0
 	if document == null:
 		return total
+	if motor is Dictionary:
+		return float(HardwareStrength.mass_total(document, materials, motor)["g"])
 	for item in document.hardware:
 		total += item_mass_g(item, materials)
 	return total

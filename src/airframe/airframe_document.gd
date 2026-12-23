@@ -687,11 +687,13 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 			doc.hardware.append({
 				"kind": "screw", "material_id": "steel_fastener",
 				"thread_d_mm": 3.0 if motor_pitch >= 16.0 else 2.0,
-				"shank_len_mm": 8.0,
+				"shank_len_mm": 8.0, "shank_len_is_assumed": true,
 				"head_d_mm": (3.0 if motor_pitch >= 16.0 else 2.0) * 1.9,
 				"head_h_mm": (3.0 if motor_pitch >= 16.0 else 2.0) * 0.6,
 				"position_mm": [direction.x * arm_mm, direction.y * arm_mm],
 				"z_mm": t_arm,
+				# Item 8: a motor screw (the motor's listing, where it states them, replaces these in the Hardware mass).
+				"motor_screw": true,
 			})
 
 	# Bottom and top centre plates. The arms are sandwiched between them, which is why the bottom
@@ -725,7 +727,7 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 		doc.hardware.append({
 			"kind": "screw", "material_id": "steel_fastener",
 			# The screw the stack holes were drilled for: an M2 stack is not held with M3 screws.
-			"thread_d_mm": stack_thread, "shank_len_mm": 8.0,
+			"thread_d_mm": stack_thread, "shank_len_mm": 8.0, "shank_len_is_assumed": true,
 			"head_d_mm": stack_thread * 1.9, "head_h_mm": stack_thread * 0.6,
 			"position_mm": [corner.x, corner.y],
 			"z_mm": 0.0 if i < 4 else top_z,

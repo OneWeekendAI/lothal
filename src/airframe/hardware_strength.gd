@@ -20,8 +20,9 @@ extends RefCounted
 ##   stripping  in the thrust cases (hover, full, one side, pull) the plates above the standoffs are pulled up through them: the whole
 ##              push of the case shared by the standoffs is the same safe-side bound. The screw's engagement is its length less the plate
 ##              it passes through (from the drawing), never more than half the standoff (a screw from each end). Both threads are
-##              checked: the standoff's internal thread (sheared at the screw's minor major diameter, A_n) against the standoff
-##              material's shear strength, and the screw's external thread (A_s) against the screw's.
+##              checked and the lower decides: the standoff's aluminium internal thread by NASA RP-1228's method for a tapped hole of
+##              a different, weaker material (P = pi d_m F_s L / 3, `stripping_dissimilar`), and the steel screw's external thread by
+##              Roy Mech's same-material area (0.5 pi d_p L_e) against the screw's shear strength (0.6 x Rm, NASA RP-1228).
 ##
 ## ## Motor screws (added to each motor joint's checks in `JointStrength`, so they join its worst and the first break)
 ##
@@ -29,8 +30,10 @@ extends RefCounted
 ##              clamped in the motor and under its head, the side push across the gap: M = V g / 2 decides, M = V g worst case, on the
 ##              thread's minor diameter, Z = pi d3^3 / 32, against the class's proof stress (proof load over stress area). No pad: no
 ##              gap, the screw carries the side push in shear only (the snapping check).
-##   stripping  the screw's reach past the arm and pad is its engagement (the motor's tapped depth is not in its data). The screw's
-##              own thread against the class's shear strength; the motor's thread is not calculated (its material is not in its data).
+##   stripping  the motor screw is the motor listing's own (thread, length, count: `motor_screw_spec`), never a drawn screw elsewhere.
+##              Its reach past the arm and pad is the most it can engage; the motor's tapped depth and thread material are not in
+##              any motor's data, so both threads are "not calculated: motor thread depth not sourced". A motor whose data gives them
+##              (`thread_depth_mm`, `thread_material_id`) is worked like a standoff.
 
 const DATA_PATH := "res://data/hardware_sources.json"
 const OK := "ok"
@@ -64,6 +67,11 @@ const BOUND_TEXT := "upper bound: the whole push of the case taken through the s
 const HEIGHTS_GENERATED := "the standoff length and plate heights are generated, not drawn or published"
 const NO_STANDOFFS := "no standoffs drawn"
 const MOTOR_MATERIAL_MISSING := "the motor's thread material is not in its data"
+const MOTOR_DEPTH_MISSING := "motor thread depth not sourced"
+const NO_MOTOR_SCREW := "the motor's listing states no screws"
+## The screw class is the app's assumed one (`JointStrength.DEFAULT_CLASS`): no build states its screws' class.
+const CLASS_ASSUMED := "the class is assumed: no build states its screws' class"
+const LENGTH_NOT_SOURCED := "length not sourced"
 
 static var _data := {}
 
@@ -100,13 +108,33 @@ static func stripping_area_mm2(d_mm: float, le_mm: float) -> float:
 	return 0.5 * PI * (d_mm - 0.64952 * p) * le_mm
 
 
-## The screw class's shear strength, MPa, and its source and tag: alpha x Rm (JointStrength.CLASSES; alpha is an estimate, said so).
-static func screw_shear_mpa(screw_class: String) -> Dictionary:
+## The internal thread's stripping area for a tapped hole of a different, weaker material, mm^2, by NASA RP-1228's method
+## (data/hardware_sources.json `stripping_dissimilar`): P = pi d_m F_s L / 3, so the area is pi d_p L_e x the factor (1/3), at the
+## pitch diameter d_p = D - 0.64952 p. NAN for an unknown pitch or a missing method.
+static func internal_stripping_area_mm2(d_mm: float, le_mm: float) -> float:
+	var p := float(JointStrength.PITCH_MM.get(d_mm, 0.0))
+	var f := float((data().get("stripping_dissimilar", {}) as Dictionary).get("factor", NAN))
+	if p <= 0.0 or not is_finite(f):
+		return NAN
+	if le_mm <= 0.0:
+		return 0.0
+	return f * PI * (d_mm - 0.64952 * p) * le_mm
+
+
+## The screw class's shear strength, MPa, and its source and tag: the shear ratio (NASA RP-1228, data `shear_ratio`) x Rm (ISO 898-1,
+## JointStrength.CLASSES). Tagged ESTIMATE while the class itself is assumed (`assumed`): no build states its screws' class.
+static func screw_shear_mpa(screw_class: String, assumed: bool = true) -> Dictionary:
 	var c: Dictionary = JointStrength.CLASSES.get(screw_class, {})
 	if c.is_empty():
 		return {"mpa": NAN, "tag": SourceTag.NOT_SOURCED, "text": "no strength for screw class %s" % screw_class}
-	return {"mpa": float(c["alpha"]) * float(c["rm"]), "tag": str(c["alpha_tag"]),
-		"text": "class %s shear %s x Rm %s MPa (%s)" % [screw_class, str(c["alpha"]), _n0(float(c["rm"])), str(c["note"])]}
+	var sr: Dictionary = data().get("shear_ratio", {})
+	var stainless := screw_class.begins_with("A")
+	var ratio := float(sr.get("stainless_steel" if stainless else "carbon_alloy_steel", NAN))
+	if not is_finite(ratio):
+		return {"mpa": NAN, "tag": SourceTag.NOT_SOURCED, "text": "no shear ratio sourced for class %s" % screw_class}
+	return {"mpa": ratio * float(c["rm"]), "tag": SourceTag.ESTIMATE if assumed else SourceTag.SOURCED,
+		"text": "class %s%s: shear %s x Rm %s MPa (Rm: %s; ratio: %s steels, %s, opened %s)" % [screw_class, " (%s)" % CLASS_ASSUMED if assumed else "",
+			str(ratio), _n0(float(c["rm"])), str(c["note"]).get_slice(";", 0), "stainless" if stainless else "alloy and carbon", str(sr.get("source_url", "")), str(sr.get("opened", ""))]}
 
 
 ## The screw class's proof stress, MPa: its sourced proof load over the thread's stress area (data/fastener_loads.json), NAN when not sourced.
@@ -120,12 +148,16 @@ static func proof_stress_mpa(d_mm: float, screw_class: String) -> Dictionary:
 
 
 ## Both threads of one screw-into-part joint stripped at `force_n` of pull: `[internal (the part's) check, external (the screw's) check]`.
-static func stripping_checks(d_mm: float, le_mm: float, force_n: float, part_mat: Dictionary, screw_class: String, ids: Array, part_name: String) -> Array:
+## `le_tag`: the tag of the engaged length (ESTIMATE when it comes from a picked screw length).
+static func stripping_checks(d_mm: float, le_mm: float, force_n: float, part_mat: Dictionary, screw_class: String, ids: Array, part_name: String, le_tag: String = SourceTag.DERIVED) -> Array:
 	var st: Dictionary = data().get("stripping", {})
+	var sd: Dictionary = data().get("stripping_dissimilar", {})
 	var method := "%s (%s, opened %s)" % [str(st.get("text", "")), str(st.get("source_url", "")), str(st.get("opened", ""))]
+	var method_in := "%s (opened %s)" % [str(sd.get("text", "")), str(sd.get("opened", ""))]
 	var out: Array = []
 	var area := stripping_area_mm2(d_mm, le_mm)
-	if not is_finite(area) or st.is_empty():
+	var area_in := internal_stripping_area_mm2(d_mm, le_mm)
+	if not is_finite(area) or not is_finite(area_in) or st.is_empty():
 		for id in ids:
 			out.append(_missing(str(id), "no thread pitch or stripping method is sourced for %s" % _key(d_mm)))
 		return out
@@ -136,9 +168,9 @@ static func stripping_checks(d_mm: float, le_mm: float, force_n: float, part_mat
 	if not is_finite(float(part_mat.get("mpa", NAN))):
 		out.append(_missing(str(ids[0]), str(part_mat.get("text", "no shear strength sourced for the %s" % part_name))))
 	else:
-		var c := _check(str(ids[0]), force_n, float(part_mat["mpa"]) * area, "N", "the %s's thread: %s mm2 over %s mm engaged x %s; %s" % [part_name, _n2(area), _n2(le_mm),
-			str(part_mat["text"]), method], SourceTag.DERIVED if str(part_mat.get("tag", SourceTag.SOURCED)) == SourceTag.SOURCED else str(part_mat["tag"]))
-		c["area_mm2"] = area
+		var c := _check(str(ids[0]), force_n, float(part_mat["mpa"]) * area_in, "N", "the %s's thread: %s mm2 over %s mm engaged x %s; %s" % [part_name, _n2(area_in), _n2(le_mm),
+			str(part_mat["text"]), method_in], le_tag if str(part_mat.get("tag", SourceTag.SOURCED)) == SourceTag.SOURCED else _weakest([str(part_mat["tag"]), le_tag]))
+		c["area_mm2"] = area_in
 		c["engaged_mm"] = le_mm
 		out.append(c)
 	var sh := screw_shear_mpa(screw_class)
@@ -146,7 +178,7 @@ static func stripping_checks(d_mm: float, le_mm: float, force_n: float, part_mat
 		out.append(_missing(str(ids[1]), str(sh["text"])))
 	else:
 		var c2 := _check(str(ids[1]), force_n, float(sh["mpa"]) * area, "N", "the screw's thread: %s mm2 over %s mm engaged x %s; %s" % [_n2(area), _n2(le_mm),
-			str(sh["text"]), method], str(sh["tag"]))
+			str(sh["text"]), method], _weakest([str(sh["tag"]), le_tag]))
 		c2["area_mm2"] = area
 		c2["engaged_mm"] = le_mm
 		out.append(c2)
@@ -347,7 +379,8 @@ static func _stripping(doc: AirframeDocument, mats: FrameMaterials, posts: Array
 		var sh := shear_of(mats, str(p.get("material_id", "")))
 		for s in screws:
 			var le := engagement_mm(doc, p, s)
-			var cs := stripping_checks(float(s.get("thread_d_mm", 0.0)), le, each, sh, screw_class, ids, "standoff")
+			var le_tag := SourceTag.ESTIMATE if bool(s.get("shank_len_is_assumed", false)) else SourceTag.DERIVED
+			var cs := stripping_checks(float(s.get("thread_d_mm", 0.0)), le, each, sh, screw_class, ids, "standoff", le_tag)
 			for c in cs:
 				c["at"] = Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
 				var id := str(c["id"])
@@ -361,24 +394,65 @@ static func _stripping(doc: AirframeDocument, mats: FrameMaterials, posts: Array
 # Motor screws (one bolt of a motor joint)
 # ---------------------------------------------------------------------------
 
-## The drawn screw nearest `at` that is not an arm bolt, or `{}`.
-static func motor_screw_near(doc: AirframeDocument, at: Vector2) -> Dictionary:
-	var best := {}
-	var best_d := INF
-	if doc == null:
-		return best
-	for h in FrameHardware.items_of_kind(doc, "screw"):
-		if bool(h.get(JointStrength.ARM_BOLT_TAG, false)):
+## The motor's own screws, from its listing (data/parts/hardware.json `motor_screws`, matched by motor name): `{thread_d_mm, length_mm,
+## per_motor, count, source, head}` (count = per motor x the build's motors), or `{}` when the listing states none. The listing gives the
+## count, thread and length (sourced) and never the head type or material. `thread_depth_mm` / `thread_material_id` are carried when
+## the motor's own data gives them (no motor's does today).
+static func motor_screw_spec(build: Build) -> Dictionary:
+	if build == null or build.motor.is_empty():
+		return {}
+	var name := str(build.motor.get("name", ""))
+	var motors := maxi(build.motor_count(), 0)
+	for row in WeighSheet.hardware().get("motor_screws", []):
+		if not name.contains(str(row["motor_name_contains"])):
 			continue
-		var d := Vector2(float(h["position_mm"][0]), float(h["position_mm"][1])).distance_to(at)
-		if d < best_d:
-			best_d = d
-			best = h
-	return best
+		var parts := str(row["screw"]).to_upper().trim_prefix("M").split("X")
+		if parts.size() != 2:
+			break
+		var out := {"thread_d_mm": float(parts[0]), "length_mm": float(parts[1]), "per_motor": int(row["per_motor"]), "listing": true,
+			"count": int(row["per_motor"]) * motors, "motors": motors, "length_tag": SourceTag.SOURCED,
+			"source": "%s (accessed %s)" % [str(row["source"]), str(row.get("accessed", ""))]}
+		_carry_thread(out, build)
+		return out
+	# No listing states this motor's screws: their thread and count come from the drawn motor holes (`for_doc`), their length from nowhere.
+	var none := {"thread_d_mm": NAN, "length_mm": NAN, "per_motor": 0, "count": 0, "motors": motors, "listing": false, "length_tag": SourceTag.NOT_SOURCED,
+		"source": "the motor's listing (%s) states no screws" % name}
+	_carry_thread(none, build)
+	return none
+
+
+static func _carry_thread(out: Dictionary, build: Build) -> void:
+	for k in ["thread_depth_mm", "thread_material_id"]:
+		if build.motor.has(k):
+			out[k] = build.motor[k]
+
+
+## The spec completed from the drawing where the listing is silent: the thread and the screws per motor are the drawn motor holes'
+## (the first motor joint's bolts, `JointStrength.find`), so the count is the drawing's; the length stays NOT SOURCED.
+static func for_doc(spec: Dictionary, doc: AirframeDocument) -> Dictionary:
+	if spec.is_empty() or bool(spec.get("listing", false)) or doc == null:
+		return spec
+	var out := spec.duplicate()
+	for j in JointStrength.find(doc).get("joints", []):
+		if str(j["kind"]) == JointStrength.KIND_MOTOR and not (j["bolts"] as Array).is_empty():
+			out["thread_d_mm"] = float(j["bolts"][0]["thread_d_mm"])
+			out["per_motor"] = (j["bolts"] as Array).size()
+			out["count"] = int(out["per_motor"]) * int(out["motors"])
+			out["source"] = "%s; %d per motor are the drawn motor holes (%s), x %d motors" % [str(spec["source"]), int(out["per_motor"]), _key(float(out["thread_d_mm"])), int(out["motors"])]
+			break
+	return out
+
+
+## How far a motor screw reaches past the arm and pad into the motor, mm: its length less the arm plate and the soft-mount pad. ONE figure,
+## read by the stripping rows and the Hardware tab's engagement row. NAN when no motor screw is stated.
+static func motor_screw_reach_mm(spec: Dictionary, plate_t_mm: float, pad_mm: float) -> float:
+	if spec.is_empty() or not is_finite(float(spec.get("length_mm", NAN))):
+		return NAN
+	return float(spec["length_mm"]) - plate_t_mm - maxf(pad_mm, 0.0)
 
 
 ## The motor screw checks for one bolt: bending across the soft-mount gap and thread stripping. `ctx["soft_mount_mm"]` is the pad (0 none).
-static func motor_screw_checks(doc: AirframeDocument, bolt: Dictionary, plate_t_mm: float, axial_n: float, shear_n: float, ctx: Dictionary, screw_class: String) -> Array:
+static func motor_screw_checks(_doc: AirframeDocument, bolt: Dictionary, plate_t_mm: float, axial_n: float, shear_n: float, ctx: Dictionary, screw_class: String) -> Array:
 	var d := float(bolt["thread_d_mm"])
 	var out: Array = []
 	var gap := float(ctx.get("soft_mount_mm", 0.0))
@@ -397,15 +471,27 @@ static func motor_screw_checks(doc: AirframeDocument, bolt: Dictionary, plate_t_
 		c["worst"] = float(proof["mpa"]) / s_p if s_p > 0.0 else INF
 		c["worst_text"] = "worst case, the head end loose (M = V g): %s MPa, %s times, not deciding" % [_n0(s_p), PushCases.times_number(float(c["worst"]))]
 		out.append(c)
-	var screw := motor_screw_near(doc, bolt["centre"])
-	if screw.is_empty():
-		out.append(_missing(ID_MOTOR_STRIP, "no motor screw is drawn"))
+	var spec: Dictionary = ctx.get("motor_screw", {})
+	if spec.is_empty():
+		out.append(_missing(ID_MOTOR_STRIP_MOTOR, NO_MOTOR_SCREW))
+		out.append(_missing(ID_MOTOR_STRIP, NO_MOTOR_SCREW))
 		return out
-	var le := float(screw.get("shank_len_mm", 0.0)) - plate_t_mm - gap
-	var cs := stripping_checks(d, le, axial_n, {"mpa": NAN, "text": MOTOR_MATERIAL_MISSING}, screw_class, [ID_MOTOR_STRIP_MOTOR, ID_MOTOR_STRIP], "motor")
+	var reach := motor_screw_reach_mm(spec, plate_t_mm, gap)
+	if not is_finite(reach):
+		out.append(_missing(ID_MOTOR_STRIP_MOTOR, "%s; the motor screw's %s (%s)" % [MOTOR_DEPTH_MISSING, LENGTH_NOT_SOURCED, str(spec.get("source", ""))]))
+		out.append(_missing(ID_MOTOR_STRIP, "%s; the motor screw's %s (%s)" % [MOTOR_DEPTH_MISSING, LENGTH_NOT_SOURCED, str(spec.get("source", ""))]))
+		return out
+	var reach_text := "the %s mm motor screw reaches %s mm past the %s mm arm and %s mm pad" % [_n2(float(spec["length_mm"])), _n2(reach), _n2(plate_t_mm), _n2(gap)]
+	if not spec.has("thread_depth_mm") or not spec.has("thread_material_id"):
+		out.append(_missing(ID_MOTOR_STRIP_MOTOR, "%s (%s)" % [MOTOR_DEPTH_MISSING, reach_text]))
+		out.append(_missing(ID_MOTOR_STRIP, "%s (%s)" % [MOTOR_DEPTH_MISSING, reach_text]))
+		return out
+	var le := minf(reach, float(spec["thread_depth_mm"]))
+	var mats := FrameMaterials.load_default()
+	var cs := stripping_checks(float(spec["thread_d_mm"]), le, axial_n, shear_of(mats, str(spec["thread_material_id"])), screw_class, [ID_MOTOR_STRIP_MOTOR, ID_MOTOR_STRIP], "motor")
 	for c in cs:
 		if str(c["state"]) == OK:
-			c["source"] = "engaged: the screw's %s mm less the %s mm arm and %s mm pad (the motor's tapped depth is not in its data); %s" % [_n2(float(screw.get("shank_len_mm", 0.0))), _n2(plate_t_mm), _n2(gap), str(c["source"])]
+			c["source"] = "engaged %s mm: %s, the motor tapped %s mm deep; %s" % [_n2(le), reach_text, _n2(float(spec["thread_depth_mm"])), str(c["source"])]
 	out.append_array(cs)
 	return out
 
@@ -459,13 +545,23 @@ static func _worse(a: Dictionary, b: Dictionary) -> bool:
 # ---------------------------------------------------------------------------
 
 ## One hardware item's mass `{g, tag, source}`: a catalogue figure where data/hardware_sources.json lists the same part (a screw by thread,
-## length and its drawn head standard, else the heaviest listed head; a standoff by thread, length and outer diameter); else density x the
-## drawn geometry (`FrameHardware.item_mass_g`'s formula), derived, with both sources named.
+## length and the head the drawing stores, `head` -> `head_standards`; a standoff by thread, length and outer diameter); else density x the
+## drawn geometry (`FrameHardware.item_mass_g`'s formula), derived, with both sources named. A screw whose length the drawing picked
+## (`shank_len_is_assumed`) or whose head has no catalogue standard is ESTIMATE, and its source says which.
 static func item_mass(item: Dictionary, mats: FrameMaterials) -> Dictionary:
 	var kind := str(item.get("kind", ""))
 	var row := catalogue_row(item)
 	if not row.is_empty():
-		return {"g": float(row["g_each"]), "tag": SourceTag.SOURCED, "source": "%s, %s g each (%s, opened %s)" % [str(row.get("name", "")), str(row["g_each"]), str(row["source_url"]), str(row.get("opened", ""))]}
+		var tag := SourceTag.SOURCED
+		var notes: Array = []
+		if kind == "screw" and bool(row.get("_heaviest", false)):
+			tag = SourceTag.ESTIMATE
+			notes.append(("head '%s' has no catalogue standard" % str(item["head"]) if str(item.get("head", "")) != "" else "head type not stored") + ": the heaviest listed head of this size, an upper bound")
+		if kind == "screw" and bool(item.get("shank_len_is_assumed", false)):
+			tag = SourceTag.ESTIMATE
+			notes.append("%s: the drawing's %s mm is a picked length" % [LENGTH_NOT_SOURCED, _n2(float(item.get("shank_len_mm", 0.0)))])
+		return {"g": float(row["g_each"]), "tag": tag, "source": "%s, %s g each (%s, opened %s)%s" % [str(row.get("name", "")), str(row["g_each"]), str(row["source_url"]), str(row.get("opened", "")),
+			"; " + "; ".join(notes) if not notes.is_empty() else ""]}
 	var g := FrameHardware.derived_mass_g(item, mats)
 	var rec := mats.get_material(str(item.get("material_id", ""))) if mats != null else {}
 	var dens: Dictionary = (data().get("density", {}) as Dictionary).get(str(item.get("material_id", "")), {})
@@ -473,32 +569,29 @@ static func item_mass(item: Dictionary, mats: FrameMaterials) -> Dictionary:
 		return {"g": 0.0, "tag": SourceTag.NOT_SOURCED, "source": "no density for %s" % str(item.get("material_id", ""))}
 	var dens_text := "density %s kg/m3 (%s)" % [_n0(mats.density(str(item.get("material_id", "")))), str(dens.get("source_url", "materials.json: %s" % str(rec.get("source", "")).substr(0, 60)))]
 	var how := "shank at 0.85 of its diameter, head as a plain cylinder" if kind == "screw" else "the drawn section x length"
-	return {"g": g, "tag": SourceTag.DERIVED if not dens.is_empty() else SourceTag.ESTIMATE, "source": "derived: %s x the drawn geometry (%s); no catalogue lists this size" % [dens_text, how]}
+	var tag2 := SourceTag.DERIVED if not dens.is_empty() else SourceTag.ESTIMATE
+	if kind == "screw" and bool(item.get("shank_len_is_assumed", false)):
+		tag2 = SourceTag.ESTIMATE
+	return {"g": g, "tag": tag2, "source": "derived: %s x the drawn geometry (%s); no catalogue lists this size" % [dens_text, how]}
 
 
-## The catalogue row for an item, or `{}`.
+## The catalogue standard of the head a screw item stores (`head`: "button" -> ISO 7380-1, "socket" -> ISO 4762), or "".
+static func head_standard_of(item: Dictionary) -> String:
+	if item.has("head_standard"):
+		return str(item["head_standard"])
+	if bool(item.get("countersunk", false)):
+		return ""
+	return str((data().get("head_standards", {}) as Dictionary).get(str(item.get("head", "")), ""))
+
+
+## The catalogue row for an item, or `{}`. A screw is matched by thread, length and its head's standard; with no standard (head not
+## stored, or one no catalogue row covers) the HEAVIEST listed head of that size is returned, marked `_heaviest`.
 static func catalogue_row(item: Dictionary) -> Dictionary:
 	var kind := str(item.get("kind", ""))
 	if str(item.get("material_id", "")) == "":
 		return {}
 	if kind == "screw":
-		# Matched by thread and length (how a screw is bought). The drawing names no head type unless the item carries `head_standard`;
-		# without it the HEAVIEST listed head of that size is taken (an upper bound, said in the source).
-		var best := {}
-		for r in data().get("screw_masses", []):
-			if str(r.get("material_id", "")) != str(item.get("material_id", "")) or absf(float(r["thread_d_mm"]) - float(item.get("thread_d_mm", 0.0))) > 0.01 \
-					or absf(float(r["length_mm"]) - float(item.get("shank_len_mm", 0.0))) > 0.01:
-				continue
-			if item.has("head_standard"):
-				if str(r["standard"]) == str(item["head_standard"]):
-					return r
-				continue
-			if best.is_empty() or float(r["g_each"]) > float(best["g_each"]):
-				best = r
-		if not best.is_empty() and not item.has("head_standard"):
-			best = best.duplicate()
-			best["name"] = "%s (the head type is not drawn: the heaviest listed head of this size, an upper bound)" % str(best.get("name", ""))
-		return best
+		return screw_row(str(item.get("material_id", "")), float(item.get("thread_d_mm", 0.0)), float(item.get("shank_len_mm", 0.0)), head_standard_of(item))
 	if kind in ["standoff_round", "standoff_hex"]:
 		for r in data().get("standoff_masses", []):
 			if str(r.get("kind", "")) == kind and str(r.get("material_id", "")) == str(item.get("material_id", "")) \
@@ -508,19 +601,72 @@ static func catalogue_row(item: Dictionary) -> Dictionary:
 	return {}
 
 
-## The hardware grouped for the Hardware tab: screws by thread and length, standoffs by size, `[{key, kind, label, count, g_each, g, tag, source, items}]`.
-static func groups(doc: AirframeDocument, mats: FrameMaterials) -> Array:
+## The catalogue screw row of this material, thread, length and head standard; `standard` "" = the heaviest listed head (`_heaviest`).
+static func screw_row(material_id: String, d_mm: float, l_mm: float, standard: String) -> Dictionary:
+	var best := {}
+	for r in data().get("screw_masses", []):
+		if str(r.get("material_id", "")) != material_id or absf(float(r["thread_d_mm"]) - d_mm) > 0.01 or absf(float(r["length_mm"]) - l_mm) > 0.01:
+			continue
+		if standard != "":
+			if str(r["standard"]) == standard:
+				return r
+			continue
+		if best.is_empty() or float(r["g_each"]) > float(best["g_each"]):
+			best = r
+	if not best.is_empty():
+		best = best.duplicate()
+		best["_heaviest"] = true
+	return best
+
+
+## The motor screws as one Hardware group, from the motor's listing (`motor_screw_spec`). The listing states no head type, so the mass is
+## the heaviest listed head of that thread and length (an upper bound), ESTIMATE; the lightest is named beside it. No listing: a grey row,
+## its mass NAN and left out of the sum.
+static func motor_group(spec: Dictionary) -> Dictionary:
+	if spec.is_empty():
+		return {"key": "motor_screw", "kind": KIND_SCREW, "label": "Motor screws", "count": 0, "g_each": NAN, "g": NAN, "tag": SourceTag.NOT_SOURCED,
+			"source": "not sourced: %s, so their count, size and mass are not known and they are left out of the hardware mass" % NO_MOTOR_SCREW, "items": [], "motor": true}
+	var d := float(spec["thread_d_mm"])
+	var l := float(spec["length_mm"])
+	if not is_finite(l):
+		var n := int(spec.get("count", 0))
+		return {"key": "motor_screw", "kind": KIND_SCREW, "label": "%s motor screws" % (_key(d) if is_finite(d) else "Motor"), "count": n, "g_each": NAN, "g": NAN,
+			"tag": SourceTag.NOT_SOURCED, "length_tag": SourceTag.NOT_SOURCED, "motor": true, "items": [],
+			"source": "%s; %s, so no catalogue mass can be read and they are left out of the hardware mass" % [str(spec.get("source", "")), LENGTH_NOT_SOURCED]}
+	var heavy := screw_row("steel_fastener", d, l, "")
+	var label := "%s x %s mm motor screws" % [_key(d), _n2(l)]
+	var base := "%d per motor x %d motors; thread, length and count from the motor's listing, %s" % [int(spec["per_motor"]), int(spec.get("motors", 0)), str(spec["source"])]
+	if heavy.is_empty():
+		return {"key": "motor_screw", "kind": KIND_SCREW, "label": label, "count": int(spec["count"]), "g_each": NAN, "g": NAN, "tag": SourceTag.NOT_SOURCED,
+			"source": "%s; no catalogue lists an %s x %s screw, so the mass is not sourced and left out" % [base, _key(d), _n2(l)], "items": [], "motor": true}
+	var light := {}
+	for r in data().get("screw_masses", []):
+		if absf(float(r["thread_d_mm"]) - d) <= 0.01 and absf(float(r["length_mm"]) - l) <= 0.01 and (light.is_empty() or float(r["g_each"]) < float(light["g_each"])):
+			light = r
+	var g_each := float(heavy["g_each"])
+	return {"key": "motor_screw", "kind": KIND_SCREW, "label": label, "count": int(spec["count"]), "g_each": g_each, "g": g_each * int(spec["count"]), "tag": SourceTag.ESTIMATE,
+		"source": "%s. The listing states no head type or material: %s, %s g each (%s), the heaviest listed head, an upper bound (lightest: %s, %s g)" % [base,
+			str(heavy.get("name", "")), str(heavy["g_each"]), str(heavy["source_url"]), str(light.get("name", "")), str(light.get("g_each", ""))], "items": [], "motor": true}
+
+
+## The hardware grouped for the Hardware tab: screws by thread, length and head, standoffs by size, `[{key, kind, label, count, g_each, g, tag,
+## source, items}]`. `motor`: null leaves the drawing as it is; a Dictionary (`motor_screw_spec`, `{}` when the listing states none) adds the
+## motor's screws as their own group and drops any screw the drawing tags `motor_screw` (the listing's count replaces the drawing's).
+static func groups(doc: AirframeDocument, mats: FrameMaterials, motor: Variant = null) -> Array:
 	var by := {}
 	var order: Array = []
 	if doc == null:
 		return []
 	for item in doc.hardware:
 		var kind := str(item.get("kind", ""))
+		if motor is Dictionary and kind == "screw" and bool(item.get("motor_screw", false)):
+			continue
 		var key := ""
 		var label := ""
 		if kind == "screw":
-			key = "screw|%s|%s" % [_n2(float(item.get("thread_d_mm", 0.0))), _n2(float(item.get("shank_len_mm", 0.0)))]
-			label = "%s x %s mm screws" % [_key(float(item.get("thread_d_mm", 0.0))), _n2(float(item.get("shank_len_mm", 0.0)))]
+			var std := head_standard_of(item)
+			key = "screw|%s|%s|%s|%s" % [_n2(float(item.get("thread_d_mm", 0.0))), _n2(float(item.get("shank_len_mm", 0.0))), std, str(item.get("shank_len_is_assumed", false))]
+			label = "%s x %s mm %sscrews" % [_key(float(item.get("thread_d_mm", 0.0))), _n2(float(item.get("shank_len_mm", 0.0))), "%s head " % str(item["head"]) if str(item.get("head", "")) != "" else ""]
 		else:
 			key = "%s|%s|%s" % [kind, _n2(float(item.get("outer_d_mm", item.get("across_flats_mm", 0.0)))), _n2(float(item.get("length_mm", 0.0)))]
 			label = "%s x %s mm standoffs (%s mm %s)" % [_key(float(item.get("bore_d_mm", 0.0))), _n2(float(item.get("length_mm", 0.0))),
@@ -537,7 +683,24 @@ static func groups(doc: AirframeDocument, mats: FrameMaterials) -> Array:
 	var out: Array = []
 	for k in order:
 		out.append(by[k])
+	if motor is Dictionary:
+		out.append(motor_group(for_doc(motor, doc)))
 	return out
+
+
+## The hardware mass: `{g, tag, excluded}`: the sum of every group with a mass, its tag the weakest of theirs, and what is left out
+## (signal wire runs always; motor screws when their mass is not sourced), worded for the row.
+static func mass_total(doc: AirframeDocument, mats: FrameMaterials, motor: Variant = null) -> Dictionary:
+	var total := 0.0
+	var tags: Array = []
+	var excluded: Array = ["signal wire runs"]
+	for g in groups(doc, mats, motor):
+		if is_finite(float(g["g"])):
+			total += float(g["g"])
+			tags.append(str(g["tag"]))
+		else:
+			excluded.append(str(g["label"]).to_lower())
+	return {"g": total, "tag": _weakest(tags) if not tags.is_empty() else SourceTag.NOT_SOURCED, "excluded": excluded}
 
 
 ## Signal wire runs: each sourced gauge's mass per metre, and the run length (not in the layout: "not sourced", its mass NAN, never 0 g, and
@@ -579,3 +742,13 @@ static func _n2(v: float) -> String:
 	if not is_finite(v):
 		return "–"
 	return ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+
+
+## The weakest of several source tags (SourceTag.STRENGTH order: not sourced < estimate < derived < sourced < measured).
+static func _weakest(tags: Array) -> String:
+	var best := SourceTag.MEASURED
+	for t in tags:
+		var i := SourceTag.STRENGTH.find(str(t))
+		if i >= 0 and i < SourceTag.STRENGTH.find(best):
+			best = str(t)
+	return best
