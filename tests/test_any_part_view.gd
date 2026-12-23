@@ -17,6 +17,7 @@ static func run() -> Array:
 	out.append_array(_edit_cases())
 	out.append_array(_persistence_cases())
 	out.append_array(_space_cases())
+	out.append_array(_single_click_fits())
 	return out
 
 
@@ -125,5 +126,36 @@ static func _space_cases() -> Array:
 	out.append(TestResult.new("space: the second pack sits above the first", copy != null and copy.position.y > primary.position.y, ""))
 	var r4 := ds.remove_slot("battery#2")
 	out.append(TestResult.new("space: removing battery#2 frees its node", r4["ok"] and ds._doc_root.find_child("battery#2", true, false) == null, str(r4)))
+	ds.free()
+	return out
+
+
+# Item 8e: a single click on a part card fits it, with nothing selected in 3D (the documented tile behaviour: the tile selects its own
+# slot, then swaps). The press starts a shelf drag, and DesignSpace._input marks the release handled, so the card's own `pressed`
+# never fires: the release, through end_drag on the same card, IS the click. It used to count only while a part was selected.
+static func _single_click_fits() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.select("part/battery")   # fills the shelf, as a first look at the drone does
+	ds.select("")
+	if not ds.shelf.expanded.get("battery", false):
+		ds.shelf.toggle_category("battery")
+	var before := String(ds.session.selection["battery"])
+	var target := ""
+	for p in catalog.list_category("battery"):
+		var id := String(p["part_id"])
+		if id != before and PartSwap.judge(ds.session, catalog, "battery", id, false)["ok"] and not ds.shelf.row_of(id).is_empty():
+			target = id
+			break
+	var b := ds.shelf.row_of(target).get("button") as Button if target != "" else null
+	if b != null:
+		b.position = Vector2(10, 10)
+		b.size = Vector2(60, 60)
+		ds.begin_shelf_drag(target)
+		ds.end_drag(b.get_global_rect().get_center())
+	out.append(TestResult.new("8e single click: with nothing selected, press and release on a battery card fits it (one undo step) and selects its slot",
+		b != null and String(ds.session.selection["battery"]) == target and ds.session.can_undo() and ds.swap_slot == "battery",
+		"%s -> %s (target %s), slot %s" % [before, ds.session.selection.get("battery", ""), target, ds.swap_slot]))
 	ds.free()
 	return out

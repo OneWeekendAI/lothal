@@ -3754,8 +3754,10 @@ func end_drag(screen_pos: Vector2) -> Dictionary:
 	var address := drag_address
 	cancel_drag()
 	_drag = ""
-	# Pressed and released on the same card while a part is selected: a click, which swaps it in.
-	if kind == "shelf" and swap_slot != "" and pointer_on_card(part, screen_pos):
+	# Pressed and released on the same card: a click, which swaps it in. Also with nothing selected (item 8e): this release is
+	# marked handled in `_input`, so the card's own `pressed` never fires, and a single click used to do nothing; `click_card`
+	# then selects the card's slot first, the documented tile behaviour (PartsShelf._add_row).
+	if kind == "shelf" and pointer_on_card(part, screen_pos):
 		return click_card(String(shelf.row_of(part)["category"]), part)
 	if kind == "shelf" and String(v.get("kind", "")) == "snap":
 		var done := PartSnap.resolve(session, _catalog, part, drop_point(screen_pos), _mount_map)
