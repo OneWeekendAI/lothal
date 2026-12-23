@@ -394,12 +394,16 @@ static func run() -> Array:
 	var cut1 := cut_row(rows)
 	out.append(_r("cut row: after rounding, 'Shape can be cut' passes (corners and gaps fit the bit)", str(cut1.get("result", "")) == FrameTestReport.PASS and str(cut1.get("value", "")) == "corners and gaps fit the bit", str(cut1)))
 	out.append(_r("rounding: the button goes off again with its reason", nview.body_block.round_button.disabled and nview.body_block.sharp_count() == 0))
+	# Item 7f: the press's result is shown, on its own line, with the radius; the disabled reason stays separate and never replaces it.
+	out.append(_r("rounding: after a round the result says 'Rounded 2 sharp corners to 0.79 mm.' and the reason ('nothing to round') is a separate line",
+		nview.body_block.result_text().begins_with("Rounded 2 sharp corners to 0.79 mm.") and nview.body_block.note_text() == BodyBlock.NOTHING_SHARP,
+		"result '%s' | note '%s'" % [nview.body_block.result_text(), nview.body_block.note_text()]))
 	ns.undo()
 	out.append(_r("rounding: undo brings the two sharp corners back", BodyPlates.sharp_corners(ns.frame_document(), int(bottom)).size() == 2))
 	# Item 7d H: the page redrawn on the undone drawing no longer says "Rounded ..." beside corners that are sharp again.
 	nview.select_case(PushCases.FULL)
 	nview.flush()
-	out.append(_r("status: after Undo the body block no longer says 'Rounded ...' (the corners are sharp again)", nview.body_block.sharp_count() == 2 and not nview.body_block.note_text().contains("Rounded"), nview.body_block.note_text()))
+	out.append(_r("status: after Undo the body block no longer says 'Rounded ...' (the corners are sharp again)", nview.body_block.sharp_count() == 2 and not nview.body_block.note_text().contains("Rounded") and nview.body_block.result_text() == "", nview.body_block.note_text() + " | " + nview.body_block.result_text()))
 	ns.redo()
 	out.append(_r("rounding: redo rounds them again", BodyPlates.sharp_corners(ns.frame_document(), int(bottom)).is_empty() and ns.last_step_name == BodyBlock.STEP_NAME))
 	# The margin moves the right way: a larger cutter radius (a 6.35 mm bit, 3.175 mm) gives the corners a larger margin than the default 0.79 mm.
@@ -412,7 +416,48 @@ static func run() -> Array:
 	var t_small := corner_times((small["view"] as PushCasesView).map_block.body(), ids)
 	var t_big := corner_times((big["view"] as PushCasesView).map_block.body(), ids)
 	out.append(_r("rounding: a corner's times rises with a larger radius (3.175 mm over 0.79 mm)", t_small > 0.0 and is_finite(t_small) and t_big > t_small, "%s -> %s" % [t_small, t_big]))
+	out.append_array(item7f())
 	out.append_array(planted())
+	return out
+
+
+## Every word the Arms push view shows (its labels, recursively) and the 3D panel's first-break text.
+static func shown_words(view: PushCasesView) -> String:
+	var words: Array[String] = []
+	var stack: Array = [view]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Label:
+			words.append((n as Label).text)
+		elif n is RichTextLabel:
+			words.append((n as RichTextLabel).get_parsed_text())
+		stack.append_array(n.get_children())
+	var spec := StrengthColours3D.of_block(view.map_block)
+	words.append(str((spec.get("first", {}) as Dictionary).get("text", "")))
+	words.append(str(spec.get("legend", "")))
+	return "\n".join(words)
+
+
+## ITEM 7f on the screen: two arms hit first, the stock 5in. (4) the front arms are 1.9x over on the limit scale: pink on the map (seen outside the body
+## plates) and in 3D, no slice corner past 1 in a ramp colour; (5) "this Body row" is never said on the Arms view or the 3D panel, while the root is named.
+static func item7f() -> Array:
+	var out: Array = []
+	var st := stage(false, PushCases.TWO_ARM)
+	var view: PushCasesView = st["view"]
+	view.map_block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+	var arm_bad := TestBodyLive.arm_colour_problems(view)
+	var over_arms := 0
+	for a in view.map_block.map()["arms"]:
+		if float(a["times"]) < 1.0:
+			over_arms += 1
+	out.append(_r("7f arm colours: two arms, limit scale: the over arm (1.9x) is pink on the map outside the plates and in 3D, never the ramp's yellow", over_arms >= 1 and arm_bad.is_empty(), str(arm_bad)))
+	view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
+	view.flush()
+	var words := shown_words(view)
+	out.append(_r("7f wording: the Arms view and 3D panel name the held arm root but never say 'this Body row'",
+		words.contains("Arm root held between the body plates") and not words.contains("Body row"), words.substr(0, 400)))
+	var first := view.map_block.first_break()
+	out.append(_r("7f first break on screen: two arms, about 0.46x (the root as the tie lets go), not 0.32x", absf(float(first.get("times", NAN)) - 0.4636) < 0.002, str(first.get("times"))))
 	return out
 
 

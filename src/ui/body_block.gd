@@ -20,6 +20,8 @@ var picker: OptionButton
 var round_button: Button
 var _lead: Label
 var _note: Label
+## What the last press did (item 7f): its own line, never replaced by the button's disabled reason.
+var _result_label: Label
 var _result := ""
 ## The drawing `_result` was said for (a hash of its plates); RESULT_PENDING until the next `set_data` hands it over.
 var _result_sig := 0
@@ -47,6 +49,8 @@ func _init() -> void:
 	row.add_child(round_button)
 	_note = _wrapped(LothalTheme.TEXT_MUTED)
 	add_child(_note)
+	_result_label = _wrapped(LothalTheme.TEXT_MUTED)
+	add_child(_result_label)
 
 
 static func _wrapped(ink: Color) -> Label:
@@ -75,6 +79,7 @@ func set_data(document: AirframeDocument, can_edit: bool) -> void:
 		at = _plates.find(keep) + 1
 	picker.select(at)
 	_radius_text = BodyPlates.rounding_radius_text(document) if document != null else ""
+	_radius_mm = BodyPlates.rounding_radius_mm(document) if document != null else NAN
 	_lead.text = "Rounds every sharp inside corner of the chosen body plate to %s." % _radius_text if _radius_text != "" else ""
 	round_button.tooltip_text = "Rounds each sharp inside corner to a radius of %s. One undo step; nothing changes until you press it." % _radius_text if _radius_text != "" else ""
 	_can_edit = can_edit
@@ -91,6 +96,12 @@ func set_data(document: AirframeDocument, can_edit: bool) -> void:
 
 
 var _can_edit := false
+var _radius_mm := NAN
+
+
+## The words for a successful press: "Rounded 1 sharp corner to 0.79 mm." (the radius the drawing's bit gives).
+func rounded_words(n: int) -> String:
+	return "Rounded %d sharp corner%s to %s mm." % [n, "" if n == 1 else "s", "%.2f" % _radius_mm if is_finite(_radius_mm) else "?"]
 
 
 ## The body plate chosen, or -1 for "All body plates".
@@ -123,8 +134,10 @@ func disabled_reason() -> String:
 func _refresh_button() -> void:
 	var why := disabled_reason()
 	round_button.disabled = why != ""
-	_note.text = why if why != "" else _result
-	_note.visible = _note.text != ""
+	_note.text = why
+	_note.visible = why != ""
+	_result_label.text = _result
+	_result_label.visible = _result != ""
 	changed.emit()
 
 
@@ -137,6 +150,11 @@ func set_result(text: String) -> void:
 
 func note_text() -> String:
 	return _note.text
+
+
+## What the last press did ("" when nothing is said), shown on its own line.
+func result_text() -> String:
+	return _result_label.text if _result_label.visible else ""
 
 
 func _on_pressed() -> void:

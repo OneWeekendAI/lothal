@@ -546,7 +546,7 @@ func _on_round_corners(plates: Array) -> void:
 		return
 	var res: Dictionary = round_corners_handler.call(plates)
 	if bool(res.get("ok", false)):
-		body_block.set_result("Rounded %d sharp corner%s. The margins above and on the Tests tab are worked out again." % [int(res.get("rounded", 0)), "" if int(res.get("rounded", 0)) == 1 else "s"])
+		body_block.set_result(body_block.rounded_words(int(res.get("rounded", 0))) + " The margins above and on the Tests tab are worked out again.")
 	else:
 		body_block.set_result(str(res.get("reason", "No corner could be rounded.")))
 	_dirty = true
