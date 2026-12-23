@@ -12,6 +12,9 @@ extends RefCounted
 ##
 ## The payload part ("payload", sparse: absent is none, so every file written before it reopens unloaded) rides in the file too.
 ## The goals ("goals", sparse: MissionGoals ids; absent is none) ride in the file the same way.
+## The crash block's typed crush distance ("crash": {"crush_mm": d}, sparse; absent, from any file written before it, is the derived
+## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
+## that read the file ignore it and older files need no migration step beyond that default.
 ## The authored harness ("harness"), the assembly tweaks ("assembly") and the Config decisions ("config"), the printing decisions and print records ("printing", "print_records") ride in the file when they are
 ## not the as-built defaults; a file without them opens as built. Not covered yet: a project that flies a
 ## drawn `Project.airframe`.
@@ -40,6 +43,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["payload"] = session.payload()
 	if not session.goals().is_empty():
 		out["goals"] = session.goals()
+	if not session.crash_state().is_empty():
+		out["crash"] = session.crash_state()
 	if not session.print_records().is_empty():
 		out["print_records"] = session.print_records()
 	if not session.tweaks.is_default():
@@ -173,6 +178,8 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		(d.get("print_records", []) as Array) if d.get("print_records", []) is Array else [],
 		(d.get("payload", {}) as Dictionary) if d.get("payload", {}) is Dictionary else {},
 		(d.get("goals", []) as Array) if d.get("goals", []) is Array else [])
+	var crush := CrashCases.crush_of(d.get("crash", {}))
+	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
 	return {"ok": true, "reason": "", "session": session, "name": str(d.get("name", ""))}
 
 

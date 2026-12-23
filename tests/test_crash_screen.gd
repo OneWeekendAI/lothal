@@ -21,6 +21,10 @@ static func _panel() -> Dictionary:
 
 static func run() -> Array:
 	var out: Array = []
+	var held_store := CrashCases.store
+	var held_crush := CrashCases.saved_crush_mm
+	CrashCases.store = Callable()
+	CrashCases.forget_crash()
 	var fx := _panel()
 	var panel: ArmsDetails = fx["panel"]
 	var view: CrashView = fx["view"]
@@ -121,6 +125,9 @@ static func run() -> Array:
 		and str(cage_row.get("state", "")) == "ok" and is_finite(float(cage_row.get("times", NAN))), "no_cage %s; %s" % [no_cage, cage_t.substr(cage_t.find("camera cage") - 40, 200)]))
 	panel.free()
 	PushCases.forget()
+	CrashCases.forget_crash()
+	CrashCases.saved_crush_mm = held_crush
+	CrashCases.store = held_store
 	return out
 
 
@@ -140,6 +147,14 @@ static func _crush_and_force(view: CrashView) -> Array:
 	var by_box := float(view.answer()["case"]["total_n"])
 	view.set_crush(10.9)
 	var f_half := float(view.answer()["case"]["total_n"])
+	var written: Array = []
+	CrashCases.store = func(state: Dictionary) -> void: written.append(state)
+	view.set_crush(10.9)
+	CrashCases.store = Callable()
+	var reopened: CrashView = _panel()["view"]
+	out.append(_r("a typed crush is kept: written to the open project, and a reopened Arms sheet comes back on 10.9 mm, not 21.8",
+		written == [{"crush_mm": 10.9}] and reopened.crush_mm() == 10.9 and reopened.crush_box.value == 10.9
+		and reopened.answer()["case"]["crush_mm"] == 10.9, "%s %s" % [written, reopened.crush_mm()]))
 	out.append(_r("a crush typed in decides: 10.9 mm gives twice the push of 21.8 mm (to the rounding of the default)", absf(f_half / f_def - CrashCases.default_crush_mm() / 10.9) < 1.0e-9
 		and absf(by_box - f_half) < 1.0e-9 and view.rendered_text().contains("over a 10.9 mm crush"), "%s %s %s" % [f_def, by_box, f_half]))
 	view.set_crush(0.0)

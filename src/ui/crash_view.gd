@@ -68,7 +68,9 @@ func _init() -> void:
 	crush_box.allow_greater = true
 	crush_box.step = 0.1
 	crush_box.suffix = "mm"
-	crush_box.value = snappedf(CrashCases.default_crush_mm(), 0.1)
+	# The d typed last time (the open project's, `CrashCases.saved_crush_mm`), else the derived default.
+	_crush_mm = CrashCases.saved_crush_mm
+	crush_box.value = snappedf(CrashCases.default_crush_mm(), 0.1) if is_nan(_crush_mm) else _crush_mm
 	crush_box.value_changed.connect(func(v: float) -> void: if not _settling: set_crush(v))
 	var crush_row := HBoxContainer.new()
 	crush_row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
@@ -156,6 +158,7 @@ func set_speed(v: float) -> void:
 ## The crush distance (mm). Never clamped: 0 or less is passed on and the crash says it cannot be worked out.
 func set_crush(mm: float) -> void:
 	_crush_mm = mm
+	CrashCases.remember_crush(mm)
 	_settling = true
 	crush_box.value = mm
 	_settling = false
@@ -167,6 +170,7 @@ func set_crush(mm: float) -> void:
 func reset_crush() -> void:
 	set_crush(snappedf(CrashCases.default_crush_mm(), 0.1))
 	_crush_mm = NAN
+	CrashCases.remember_crush(NAN)
 	_dirty = true
 	flush()
 

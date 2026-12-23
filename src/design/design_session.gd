@@ -74,6 +74,21 @@ func push_state() -> Dictionary:
 	return (_project.mission.get("push", {}) as Dictionary).duplicate(true)
 
 
+## The crash block's typed crush distance (`CrashCases.crash_saved`), in the mission block beside the push choice: {} is the default.
+func crash_state() -> Dictionary:
+	return (_project.mission.get("crash", {}) as Dictionary).duplicate(true)
+
+
+func set_crash_state(state: Dictionary) -> void:
+	if state == _project.mission.get("crash", {}):
+		return
+	if state.is_empty():
+		_project.mission.erase("crash")
+	else:
+		_project.mission["crash"] = state.duplicate(true)
+	revision += 1
+
+
 func set_push_state(state: Dictionary) -> void:
 	if state == _project.mission.get("push", {}):
 		return
@@ -597,6 +612,8 @@ func _keep_push(mission: Dictionary) -> Dictionary:
 		mission["push"] = (_project.mission["push"] as Dictionary).duplicate(true)
 	if _project.mission.has("tests"):
 		mission["tests"] = (_project.mission["tests"] as Dictionary).duplicate(true)
+	if _project.mission.has("crash"):
+		mission["crash"] = (_project.mission["crash"] as Dictionary).duplicate(true)
 	return mission
 
 

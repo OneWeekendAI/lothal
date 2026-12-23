@@ -687,6 +687,7 @@ func show_design_space() -> DesignSpace:
 	add_child(_design_space_layer)
 	var opened := DesignSession.from_project(container.project)
 	PushCases.bind_store(opened.set_push_state, opened.push_state())   # the Arms tab's chosen case rides this project's file
+	CrashCases.bind_crash_store(opened.set_crash_state, opened.crash_state())   # and the crash block's typed crush distance
 	design_space = DesignSpace.new(opened, rooms.catalog_for_lab())
 	design_space.project_name = container.project.name
 	design_space.refresh_identity()

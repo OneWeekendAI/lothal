@@ -93,6 +93,44 @@ const CAPPED := "capped: the arm alone stops it within d"
 const NO_CRUSH := "not calculated: a crush distance of 0 mm or less gives no finite force; set one above 0"
 
 
+## THE CRUSH DISTANCE THE USER TYPED rides the project file (item 9c): the mission block's "crash" entry, {"crush_mm": d}, sparse (absent
+## is the derived default, so every file written before it opens on 21.8 mm). The open project's session binds the writer (`bind_store`),
+## as `PushCases` does for the push case; a reopened project, and a reopened Arms sheet, come back on the d that was typed. Kept as
+## entered: a finite number of any sign is restored as it is (0 or less then says it cannot be worked out); only a non-number is dropped.
+static var saved_crush_mm := NAN
+static var store := Callable()
+
+
+static func crash_saved() -> Dictionary:
+	return {} if is_nan(saved_crush_mm) else {"crush_mm": saved_crush_mm}
+
+
+## The typed d (NAN: back to the derived default), written through to the bound project.
+static func remember_crush(mm: float) -> void:
+	saved_crush_mm = mm if is_finite(mm) else NAN
+	if store.is_valid():
+		store.call(crash_saved())
+
+
+## What a file's "crash" entry holds, read back: the d when it is a finite number, else the default (NAN).
+static func crush_of(data: Variant) -> float:
+	if data is Dictionary:
+		var v: Variant = (data as Dictionary).get("crush_mm", null)
+		if (v is float or v is int) and is_finite(float(v)):
+			return float(v)
+	return NAN
+
+
+static func bind_crash_store(writer: Callable, data: Dictionary) -> void:
+	store = Callable()
+	saved_crush_mm = crush_of(data)
+	store = writer
+
+
+static func forget_crash() -> void:
+	saved_crush_mm = NAN
+
+
 ## The default crush distance, mm: d = m v^2 / F_peak from the Avata measurement (21.8 mm).
 static func default_crush_mm() -> float:
 	return AVATA_MASS_KG * AVATA_SPEED_MS * AVATA_SPEED_MS / AVATA_PEAK_N * 1000.0

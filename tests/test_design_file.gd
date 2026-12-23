@@ -52,6 +52,7 @@ static func run() -> Array:
 	out.append(TestResult.new("list() shows only design files", DesignFile.list() == PackedStringArray(["my drone.lothaldesign"]), str(DesignFile.list())))
 	out.append(TestResult.new("list() shows the saved file", DesignFile.list().has("my drone.lothaldesign"), str(DesignFile.list())))
 	out.append(TestResult.new("no .tmp is left beside the file", not FileAccess.file_exists(path + ".tmp"), ""))
+	out.append_array(_crush_round_trip(catalog))
 	# Refusals.
 	var good := DesignFile.to_dict(s, "x")
 	out.append(_refused("unknown part id", _with(good, ["parts", "motor"], "no_such_motor"), catalog, "no_such_motor"))
@@ -136,6 +137,32 @@ static func _section7(catalog: PartsCatalog) -> Array:
 	if ds.get_parent() != null:
 		ds.get_parent().remove_child(ds)
 	ds.free()
+	return out
+
+
+## The crash block's typed crush distance rides the file (item 9c), and a file written before it opens on the derived default.
+static func _crush_round_trip(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var s := _edited(catalog)
+	s.set_crash_state({"crush_mm": 12.5})
+	var path := String(DesignFile.save(s, "crush drone")["path"])
+	var on_disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var r := DesignFile.load_file(path, catalog)
+	var l: DesignSession = r["session"]
+	out.append(TestResult.new("a typed crush distance (12.5 mm) is written into the design file and reads back as typed",
+		on_disk is Dictionary and float((on_disk as Dictionary).get("crash", {}).get("crush_mm", -1.0)) == 12.5 and l != null and float(l.crash_state().get("crush_mm", -1.0)) == 12.5,
+		str((on_disk as Dictionary).get("crash", null)) if on_disk is Dictionary else ""))
+	var old := DesignFile.to_dict(s, "old")
+	old.erase("crash")
+	var ro := DesignFile.from_dict(old, catalog)
+	var lo: DesignSession = ro["session"]
+	out.append(TestResult.new("a design file written before the crush distance loads, on the derived default (21.8 mm)",
+		bool(ro["ok"]) and lo != null and lo.crash_state().is_empty() and is_nan(CrashCases.crush_of(lo.crash_state()))
+		and not DesignFile.to_dict(lo, "o").has("crash"), str(ro["reason"])))
+	var bd := DesignFile.to_dict(s, "b")
+	bd["crash"] = {"crush_mm": "soft"}
+	var bad := DesignFile.from_dict(bd, catalog)
+	out.append(TestResult.new("a crush entry that is not a number loads on the default, never refused", bool(bad["ok"]) and (bad["session"] as DesignSession).crash_state().is_empty(), str(bad["reason"])))
 	return out
 
 

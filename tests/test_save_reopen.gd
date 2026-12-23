@@ -107,7 +107,10 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("the chosen push case and drop height reached the session's project", s1.push_state().get("case", "") == PushCases.LANDING and absf(float(s1.push_state().get("drop_cm", 0.0)) - 33.0) < 1e-9, str(s1.push_state())))
 	s1.set_target_margin(3.5)   # the Tests tab's own target margin rides the file too
 	out.append(TestResult.new("the target margin reached the session's project", absf(s1.target_margin() - 3.5) < 1e-9 and (s1.mission_block().get("tests", {}) as Dictionary).has("target_margin"), str(s1.mission_block())))
+	CrashCases.remember_crush(12.5)   # a crush distance typed in the crash block (bound by the same Design Space)
+	out.append(TestResult.new("the typed crush distance reached the session's project", float(s1.crash_state().get("crush_mm", -1.0)) == 12.5, str(s1.crash_state())))
 	PushCases.forget()
+	CrashCases.forget_crash()
 	var want_payload := JSON.stringify(s1.payload())
 	var path: String = shell.container.path
 	var want_class := s1.drone_class
@@ -143,6 +146,11 @@ static func run(tree: SceneTree) -> Array:
 		and absf(b2.rise_m_for(b2.components["gps"]) - 0.030) < 1e-9, want_com))
 	out.append(TestResult.new("the chosen push case and its typed drop height survive close and reopen (the live choice was cleared before)",
 		PushCases.remembered()["case"] == PushCases.LANDING and absf(float(PushCases.remembered()["drop_cm"]) - 33.0) < 1e-9 and s2.push_state().get("case", "") == PushCases.LANDING, str(PushCases.remembered())))
+	var crash_after := CrashView.new()
+	out.append(TestResult.new("the typed crush distance survives close and reopen: 12.5 mm in the session, and in a freshly opened crash block (the live value was cleared before)",
+		float(s2.crash_state().get("crush_mm", -1.0)) == 12.5 and CrashCases.saved_crush_mm == 12.5 and crash_after.crush_mm() == 12.5 and crash_after.crush_box.value == 12.5,
+		"%s %s" % [s2.crash_state(), CrashCases.saved_crush_mm]))
+	crash_after.free()
 	out.append(TestResult.new("the Tests tab's target margin survives close and reopen (3.5 times)", absf(s2.target_margin() - 3.5) < 1e-9, str(s2.target_margin())))
 	out.append(TestResult.new("the goal survives close and reopen", s2.goals() == want_goals and not want_goals.is_empty(), str(s2.goals())))
 	out.append(TestResult.new("the payload is DRAWN on the reopened drone, before any click",
@@ -183,11 +191,20 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("a payload block without the fore key loads at the default seat (centroid, shift 0)",
 		legacy2 != null and not legacy2.payload_part.is_empty() and legacy2.payload_fore_m() == 0.0
 		and legacy2.payload_attach_m().z == legacy2.thrust_centroid_xz_m().y, str(pay_block)))
+	# an older project file with no crash entry opens on the derived default crush distance
+	var od4 := Project.from_dict(boot.container.project.to_dict()).to_dict()
+	var had_crash := ((od4["decisions"] as Dictionary).get("mission", {}) as Dictionary).has("crash")
+	((od4["decisions"] as Dictionary)["mission"] as Dictionary).erase("crash")
+	var legacy4 := DesignSession.from_project(Project.from_dict(od4))
+	out.append(TestResult.new("a project file without the crash entry loads on the default crush distance (21.8 mm)",
+		had_crash and legacy4.crash_state().is_empty() and is_nan(CrashCases.crush_of(legacy4.crash_state())), str(legacy4.crash_state())))
 	boot.get_parent().remove_child(boot)
 	boot.free()
 
 	out.append_array(await _test_cmd_s_saves_in_place(tree))
 
+	CrashCases.store = Callable()
+	CrashCases.forget_crash()
 	held.restore()
 	_clean()
 	ProjectLibrary.root = saved_root
