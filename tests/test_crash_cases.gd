@@ -9,8 +9,14 @@ extends RefCounted
 ##   Nose hit at 5 m/s: the two front prop discs reach 67.3 mm ahead of the body and touch first.
 ##     DECIDED: F = m v^2 / d = 0.50748 x 25 / 0.021799 = 582.0 N in all; the two front arms alike, 291.0 N each along the hit:
 ##     bending part x sin 45 = 205.8 N, along the arm x cos 45 = 205.8 N.
-##     UPPER BOUND (shown, never deciding): k45 = 1 / (0.5 / k_a + 0.5 / k_s) = 1 802 683 N/m, K = 2 k45, v sqrt(K m) = 6763.2 N.
+##     UPPER BOUND (caps the push; 6763 N is above 582 N, so not applied here): k45 = 1 / (0.5 / k_a + 0.5 / k_s) = 1 802 683 N/m, K = 2 k45, v sqrt(K m) = 6763.2 N.
 ##   Side hit (moving right) at 5 m/s: the two right prop discs touch first (116.3 mm ahead of the body); the same 582.0 N, 205.8 N an arm.
+##   THE CAP (item 9c): F = min(m v^2 / d, v sqrt(K m)). Stock X8: m = 28.53949 kg, tube k_s = 46 902.76 N/m, no along-tube stiffness
+##     (taken rigid that way), so at 45 deg k45 = k_s / sin^2 45 = 2 k_s; nose: two front arms touch, K = 4 k_s = 187 611.0 N/m.
+##     5 m/s: m v^2 / d = 28.53949 x 25 / 0.021799 = 32 730.2 N; v sqrt(K m) = 5 x sqrt(187 611.0 x 28.53949) = 11 569.7 N: CAPPED, 11 569.7 N,
+##       4 090.5 N bending each front arm (11 569.7 / 2 x sin 45).
+##     20 m/s: m v^2 / d = 523 683 N; v sqrt(K m) = 46 278.8 N: CAPPED, 46 278.8 N.
+##     Stock 5in at 5 m/s: 582.0 N < 6763.2 N: not capped.
 ##   Doubling the speed QUADRUPLES every horizontal force exactly (F = m v^2 / d); a landing follows F = m g + sqrt((m g)^2 + k m v^2).
 
 const G := 9.80665
@@ -56,7 +62,7 @@ static func run() -> Array:
 	for t in [_nose_hand(), _side_hand(), _doubling_horizontal(), _doubling_landing(), _landing_is_arms_tab(), _no_stiffness_grey(),
 			_into_the_hit_grey(), _fail_and_replace(), _order(), _load_path(), _arm_agrees(), _motor_screws_full_push(), _strap_grey(),
 			_plate_first_no_decel(), _cage(), _body_first(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30(),
-			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_warns(), _nose_order_20(), _tie_replace(), _x8_replace()]:
+			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_caps(), _x8_capped(5.0, 11569.705), _x8_capped(20.0, 46278.820), _five_not_capped(), _nose_order_20(), _tie_replace(), _x8_replace()]:
 		out.append(t)
 	return out
 
@@ -93,9 +99,9 @@ static func _upper_bound_not_deciding() -> TestResult:
 			arm_force = float(r["force_n"])
 	var labelled := false
 	for i in rec["inputs"]:
-		labelled = labelled or (str(i["label"]).contains(CrashCases.UPPER_LABEL) and str(i["source"]).contains("never deciding") and _close(float(i["value"]), upper, 1.0e-6))
+		labelled = labelled or (str(i["label"]).contains(CrashCases.UPPER_LABEL) and str(i["source"]).contains("can never pass it") and _close(float(i["value"]), upper, 1.0e-6))
 	var ok := _close(float(rec["upper_bound_n"]), upper, 1.0e-6) and _close(upper, 6763.24, 1.0e-4) and labelled and _close(arm_force, float(rec["total_n"]) / 2.0 * sqrt(0.5), 1.0e-6)
-	return _r("nose hit, 5 m/s: the rigid-contact 6763.2 N is kept as the labelled upper bound ('if nothing gives but the arm'), never deciding", ok,
+	return _r("nose hit, 5 m/s: the rigid-contact 6763.2 N is kept as the labelled upper bound ('if nothing gives but the arm'), above the 582 N push so not applied", ok,
 		"%s %s %s" % [rec.get("upper_bound_n"), arm_force, rec.get("total_n")])
 
 
@@ -126,19 +132,54 @@ static func _crush_user() -> TestResult:
 		"%s %s %s" % [a10["case"]["total_n"], a5["case"]["total_n"], a0["case"]["reason"]])
 
 
-## A crush shorter than the arm's own bend puts the decided push above the rigid bound: worked out as set, with a warning.
-static func _crush_past_bound_warns() -> TestResult:
+## A crush shorter than the arm's own bend: the push is capped at the rigid bound (the arm alone stops it within d); the user's d is kept.
+static func _crush_past_bound_caps() -> TestResult:
 	var f := _five()
-	var m := float(f["ctx"]["mass_kg"])
 	var ans := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0, "front", 0.5)
-	var warned := false
-	for w in ans["case"]["warnings"]:
-		warned = warned or str(w).contains("above the upper bound")
-	var ok := warned and _close(float(ans["case"]["total_n"]), m * 25.0 / 0.0005, 1.0e-9) and float(ans["case"]["total_n"]) > float(ans["case"]["upper_bound_n"])
-	var quiet := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)
-	for w in quiet["case"]["warnings"]:
-		ok = ok and not str(w).contains("above the upper bound")
-	return _r("a 0.5 mm crush gives %.0f N, past the 6763 N bound: worked out as set, with a warning (never clamped)" % (m * 25.0 / 0.0005), ok, str(ans["case"]["warnings"]))
+	var rec: Dictionary = ans["case"]
+	var said := false
+	for w in rec["warnings"]:
+		said = said or str(w).contains(CrashCases.CAPPED)
+	var ok := said and bool(rec["capped"]) and _close(float(rec["total_n"]), 6763.24, 1.0e-4) and _close(float(rec["uncapped_n"]), float(f["ctx"]["mass_kg"]) * 25.0 / 0.0005, 1.0e-9) \
+		and float(rec["crush_mm"]) == 0.5 and CrashView.force_text(rec).contains(CrashCases.CAPPED)
+	var quiet: Dictionary = CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)["case"]
+	for w in quiet["warnings"]:
+		ok = ok and not str(w).contains(CrashCases.CAPPED)
+	return _r("a 0.5 mm crush: m v^2 / d would be 25374 N, capped at the 6763 N bound and said; the 0.5 mm is kept as entered", ok and not bool(quiet["capped"]), str(rec["warnings"]))
+
+
+static func _x8() -> Dictionary:
+	var b := DesignSession.default_for_class("heavy_lift_x8").build(PartsCatalog.load_default())
+	var mats := FrameMaterials.load_default()
+	var doc := FittedFrame.arm_document(b.frame)
+	var count := MotorLayout.geometry_from_specs(b.frame.get("specs", {})).count
+	return {"doc": doc, "ctx": CrashCases.context(b), "arms": PushCases.tube_arm(b.frame, mats, VibrationModel.tube_tip_mass_kg(b), count)}
+
+
+## The X8 nose hit on the default d: m v^2 / d passes the rigid bound, so the bound decides (hand figures in the header).
+static func _x8_capped(v: float, hand: float) -> TestResult:
+	var x := _x8()
+	var m := float(x["ctx"]["mass_kg"])
+	var k_s := float((x["arms"][0] as Dictionary)["k_side"])
+	var bound := v * sqrt(4.0 * k_s * m)
+	var unc := m * v * v / (0.410 * 3.5 * 3.5 / 230.4)
+	var ans := CrashCases.evaluate(CrashCases.NOSE, x["ctx"], x["arms"], x["doc"], v)
+	var rec: Dictionary = ans["case"]
+	var ok := _close(m, 28.5394870, 1.0e-6) and _close(k_s, 46902.760, 1.0e-6) and _close(bound, hand, 1.0e-6) and _close(float(rec["total_n"]), bound, 1.0e-6) \
+		and _close(float(rec["uncapped_n"]), unc, 1.0e-9) and bool(rec["capped"]) and float(rec["total_n"]) <= float(rec["upper_bound_n"]) * (1.0 + 1.0e-12) \
+		and _close(_pushed_force(ans), bound / 2.0 * sqrt(0.5), 1.0e-6) and CrashView.force_text(rec).contains("capped: the arm alone stops it within d")
+	return _r("X8 nose hit at %s m/s, default d: m v^2 / d = %.0f N capped to the arm's bound %.1f N, row says 'capped'" % [str(v), unc, hand], ok,
+		"%s %s %s %s" % [rec.get("total_n"), rec.get("uncapped_n"), rec.get("upper_bound_n"), CrashView.force_text(rec)])
+
+
+## The stock 5in at 5 m/s: 582.0 N, below its bound, uncapped, for the nose and the prop hit.
+static func _five_not_capped() -> TestResult:
+	var f := _five()
+	var nose: Dictionary = CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)["case"]
+	var prop: Dictionary = CrashCases.evaluate(CrashCases.PROP_HIT, f["ctx"], f["arms"], f["doc"], 5.0)["case"]
+	var ok := _close(float(nose["total_n"]), 582.00, 1.0e-4) and not bool(nose["capped"]) and _close(float(prop["total_n"]), 582.00, 1.0e-4) and not bool(prop["capped"]) \
+		and not CrashView.force_text(nose).contains(CrashCases.CAPPED)
+	return _r("5in at 5 m/s: 582.0 N, under the 6763 N (nose) and 3402 N (prop) bounds, not capped", ok, "%s %s" % [nose["total_n"], prop["total_n"]])
 
 
 static func _side_hand() -> TestResult:
@@ -432,7 +473,11 @@ static func _never_clamped() -> TestResult:
 	var warned := false
 	for w in big["case"]["warnings"]:
 		warned = warned or str(w).contains("outside the box")
-	return _r("a speed past the box (150 m/s) is worked out as given (30^2 = 900 x the 5 m/s push), with a warning, never clamped", warned and _close(_pushed_force(big), 900.0 * _pushed_force(a5), 1.0e-9))
+	# 150 m/s passes the arm's bound, so the push is capped there (item 9c): m v^2 / d is still worked out at the speed given (900 x), and the
+	# cap, v sqrt(K m), is 30 x the 5 m/s bound: the speed itself is never clamped.
+	return _r("a speed past the box (150 m/s) is worked out as given (m v^2 / d 900 x the 5 m/s figure, capped at 30 x its bound), with a warning, never clamped",
+		warned and _close(float(big["case"]["uncapped_n"]), 900.0 * float(a5["case"]["total_n"]), 1.0e-9) and bool(big["case"]["capped"])
+		and _close(float(big["case"]["total_n"]), 30.0 * float(a5["case"]["upper_bound_n"]), 1.0e-9) and float(big["case"]["speed_ms"]) == 150.0)
 
 
 static func _prop_hit_hand() -> TestResult:

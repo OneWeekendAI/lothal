@@ -133,8 +133,8 @@ static func _crush_and_force(view: CrashView) -> Array:
 	var rec: Dictionary = view.answer()["case"]
 	out.append(_r("the crush field shows the derived default, 21.8 mm, with its note", is_equal_approx(view.crush_box.value, 21.8) and t.contains(CrashCases.CRUSH_NOTE)
 		and t.contains("derived from a ducted DJI Avata, not a bare carbon frame"), str(view.crush_box.value)))
-	out.append(_r("the nose row shows the deciding push (582 N) and the upper bound (6763 N), labelled, never deciding",
-		t.contains("Push: 582 N, deciding") and t.contains("Upper bound if nothing gives but the arm: 6763 N. Shown, never deciding."), str(rec.get("total_n"))))
+	out.append(_r("the nose row shows the deciding push (582 N) and the upper bound (6763 N), labelled, the cap",
+		t.contains("Push: 582 N, deciding") and t.contains("Upper bound if nothing gives but the arm: 6763 N. The push can never pass it."), str(rec.get("total_n"))))
 	var f_def := float(view.answer()["case"]["total_n"])
 	view.crush_box.value_changed.emit(10.9)
 	var by_box := float(view.answer()["case"]["total_n"])

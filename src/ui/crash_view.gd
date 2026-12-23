@@ -287,7 +287,7 @@ func _draw() -> void:
 		_body.add_child(_how_section(rec))
 
 
-## The decided push and, beside it, the rigid-contact upper bound (never deciding).
+## The decided push and, beside it, the rigid-contact upper bound that caps it.
 func _force_line(rec: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
@@ -310,11 +310,13 @@ func _force_line(rec: Dictionary) -> Control:
 
 
 static func force_text(rec: Dictionary) -> String:
+	if bool(rec.get("capped", false)) and str(rec.get("touch", "")) != CrashCases.TOUCH_BODY:
+		return "Push: %s N, deciding, %s (%s mm crush kept as entered)" % [str(roundi(float(rec["total_n"]))), CrashCases.CAPPED, PushCases._mm1(float(rec["crush_mm"]))]
 	return "Push: %s N, deciding (m v^2 / d over a %s mm crush)" % [str(roundi(float(rec["total_n"]))), PushCases._mm1(float(rec["crush_mm"]))]
 
 
 static func upper_text(rec: Dictionary) -> String:
-	return "Upper bound %s: %s N. Shown, never deciding." % [CrashCases.UPPER_LABEL, str(roundi(float(rec["upper_bound_n"])))]
+	return "Upper bound %s: %s N. The push can never pass it." % [CrashCases.UPPER_LABEL, str(roundi(float(rec["upper_bound_n"])))]
 
 
 func _row(r: Dictionary) -> Control:

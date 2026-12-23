@@ -23,9 +23,11 @@ extends RefCounted
 ## 28.5 mm at 4 m/s). The Avata has ducts (prop guards) and a nylon-glass frame: this is derived from a ducted DJI Avata, not a bare carbon
 ## frame, which may stop in less and so take more. A guess with its provenance, and the user sets their own d (`evaluate`'s `crush_mm`).
 ##
-## THE UPPER BOUND, NEVER DECIDING: the old rigid-contact figure, F = v sqrt(k m), where the touching arms are the only spring (everything else
-## rigid: "if nothing gives but the arm"). It is shown beside the decided force as `upper_bound_n`; no verdict reads it. A crush distance set
-## so short that the decided force passes this bound is worked out as set, with a warning (warn, never clamp).
+## THE UPPER BOUND, AND THE CAP: the rigid-contact figure, F = v sqrt(k m), where the touching arms are the only spring (everything else
+## rigid: "if nothing gives but the arm"). It is shown beside the decided force as `upper_bound_n`. The arm's own bend is in series with the
+## crush, so the force can never pass what the arm alone allows: the decided force is min(m v^2 / d, v sqrt(k m)). When the bound is the
+## smaller (a heavy aircraft on the default d, or a very short d) the row says "capped: the arm alone stops it within d"; the user's d is
+## kept as entered (never clamped), only the force is capped. `uncapped_n` keeps m v^2 / d.
 ##
 ## Spring energy for the bound: (1/2) m v^2 = (1/2) k s^2 and F = k s give F = v sqrt(k m) (the same Engineering ToolBox page, eq. 2b; the
 ## same energy method as `CrashImpact`, https://en.wikipedia.org/wiki/Harmonic_oscillator). The springs are the parts' OWN stiffnesses: an
@@ -87,6 +89,7 @@ const AVATA_PEAK_N := 230.4
 const CRUSH_SOURCE := "https://arxiv.org/html/2602.05922v1"
 const CRUSH_NOTE := "Default 21.8 mm, derived from a ducted DJI Avata, not a bare carbon frame: 410 g at 3 to 4 m/s (3.5 used) peaked at 230 N on a load-cell wall (Mili et al., arXiv 2602.05922, Tables I and II); d = m v^2 / F. A guess: set your own."
 const UPPER_LABEL := "if nothing gives but the arm"
+const CAPPED := "capped: the arm alone stops it within d"
 const NO_CRUSH := "not calculated: a crush distance of 0 mm or less gives no finite force; set one above 0"
 
 
@@ -210,6 +213,9 @@ static func _record(id: String, speed_ms: float, crush_mm: float = NAN) -> Dicti
 	rec["crush_mm"] = crush_mm
 	rec["crush_default"] = false
 	rec["upper_bound_n"] = NAN
+	rec["uncapped_n"] = NAN
+	rec["capped"] = false
+	rec["model"] = "stopping"
 	rec["inplane_points"] = []
 	rec["label"] = LABELS.get(id, id)
 	rec["speed_ms"] = speed_ms
@@ -282,8 +288,11 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 				k_total += float(springs[i]["k"])
 		if k_total <= 0.0:
 			return PushCases._fail(rec, NO_STIFFNESS)
-		var f_total := crush_force(m, speed_ms, crush)
+		var f_crush := crush_force(m, speed_ms, crush)
 		var f_upper := speed_ms * sqrt(k_total * m)
+		var f_total := minf(f_crush, f_upper)
+		rec["uncapped_n"] = f_crush
+		rec["capped"] = f_crush > f_upper
 		for i in inst.size():
 			var f_i := f_total * float(springs[i]["k"]) / k_total if bool(members[i]) else 0.0
 			forces_inst.append(f_i * float(springs[i]["sin"]))
@@ -297,13 +306,13 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 		rec["slowing_mps2"] = f_total / m
 		rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
 			_crush_input(crush, bool(rec["crush_default"])),
-			PushCases._input("Total push", f_total, "N", "worked out: m v^2 / d"),
+			PushCases._input("Total push", f_total, "N", CAPPED if bool(rec["capped"]) else "worked out: m v^2 / d"),
 			PushCases._input("Touching arms' stiffness along the hit", k_total, "N/m", "from each arm's bending and stretching; shares the push between them"),
-			PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); shown, never deciding")]
+			PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); the push can never pass it")]
 		rec["assumptions"] = ["The arm ends that reach furthest touch first and stop the whole aircraft over the crush distance; the push peaks at its end.",
 			"The touching arms share the push by their stiffness along the hit (sideways bending and stretching along the length, each from its own section)." + ("" if r_prop > 0.0 else " The prop's size is not known, so the motor end is taken as what touches."),
 			"No air drag, no bounce, no spin: all of the speed is stopped by this one contact."]
-		_bound_warning(rec, f_total, f_upper)
+		_cap_note(rec)
 	else:
 		var m_tip := float(ctx.get("tip_mass_kg", 0.0))
 		var f_body := crush_force(m, speed_ms, crush)
@@ -318,7 +327,11 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 		for i in inst.size():
 			var k := float(springs[i]["k"])
 			var gap := (body_reach - float(reach[i])) * 1.0e-3
-			var f_i := minf(crush_force(m_tip, speed_ms, crush), k * gap) if k > 0.0 else 0.0
+			var f_c := minf(crush_force(m_tip, speed_ms, crush), k * gap) if k > 0.0 else 0.0
+			var f_b := minf(speed_ms * sqrt(k * m_tip), k * gap) if k > 0.0 else 0.0
+			var f_i := minf(f_c, f_b)
+			if f_c > f_b:
+				rec["capped"] = true
 			forces_inst.append(f_i * float(springs[i]["sin"]))
 			axial_inst.append(f_i * float(springs[i]["cos"]))
 			members[i] = k > 0.0
@@ -329,11 +342,11 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 		rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
 			_crush_input(crush, bool(rec["crush_default"])), PushCases._input("Total push", f_body, "N", "worked out: m v^2 / d"),
 			PushCases._input("Mass at each arm end", m_tip, "kg", "from the build (motor and prop)"),
-			PushCases._input("Push at an arm end", f_max, "N", "worked out: m_tip v^2 / d, no more than k x gap"),
-			PushCases._input("Upper bound at an arm end %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m_tip), no more than k x gap; shown, never deciding")]
+			PushCases._input("Push at an arm end", f_max, "N", "worked out: m_tip v^2 / d, no more than k x gap or the bound"),
+			PushCases._input("Upper bound at an arm end %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m_tip), no more than k x gap; the push at an arm end can never pass it")]
 		rec["assumptions"] = ["The %s touches first and stops the body over the crush distance." % body_part,
 			"Each arm end (its motor and prop) is slowed with the body through its arm, bending it, until it reaches the wall too."]
-		_bound_warning(rec, f_max, f_upper)
+		_cap_note(rec)
 	var models := PushCases.split_models(arms, members)
 	var forces: Array = []
 	var axial: Array = []
@@ -359,11 +372,11 @@ static func _crush_input(crush_mm: float, is_default: bool) -> Dictionary:
 	return PushCases._input("Crush distance", crush_mm, "mm", CRUSH_NOTE if is_default else "your input")
 
 
-## A crush so short that the decided push passes the rigid-contact bound: worked out as set, never clamped, and said.
-static func _bound_warning(rec: Dictionary, f: float, f_upper: float) -> void:
-	if is_finite(f_upper) and f_upper > 0.0 and f > f_upper:
-		(rec["warnings"] as Array).append("The crush distance %s mm is shorter than the arm's own bend in this hit: the push, %s N, is above the upper bound %s (%s N). Worked out as set." % [
-			PushCases._mm1(float(rec["crush_mm"])), str(roundi(f)), UPPER_LABEL, str(roundi(f_upper))])
+## The cap applied: said, with the user's d kept as entered (the force is capped, the input is not).
+static func _cap_note(rec: Dictionary) -> void:
+	if bool(rec["capped"]):
+		(rec["warnings"] as Array).append("Push %s: m v^2 / d over your %s mm would be %s N, more than the arm alone allows (%s N), so the push is %s N. Your crush distance is kept as entered." % [
+			CAPPED, PushCases._mm1(float(rec["crush_mm"])), str(roundi(float(rec["uncapped_n"]))) if is_finite(float(rec["uncapped_n"])) else "more", str(roundi(float(rec["upper_bound_n"]))), str(roundi(float(rec["total_n"]))) if is_finite(float(rec["total_n"])) else "?"])
 
 
 static func _count(members: Array) -> int:
@@ -399,32 +412,39 @@ static func prop_hit(ctx: Dictionary, arms: Array, speed_ms: float, crush_mm: fl
 	if not (crush > 0.0):
 		return PushCases._fail(rec, NO_CRUSH)
 	var m := float(ctx["mass_kg"])
-	var f := crush_force(m, speed_ms, crush)
+	var f_crush := crush_force(m, speed_ms, crush)
+	var f := 0.0
 	var forces: Array = []
 	var stiff := false
 	var f_upper := 0.0
 	for a in arms:
 		var k := float(a.get("k_side", 0.0))
 		stiff = stiff or k > 0.0
-		forces.append(f if k > 0.0 else 0.0)
+		# Each arm as the one hit: its own bound caps it (the arm's bend is in series with the crush).
+		var f_arm := minf(f_crush, speed_ms * sqrt(k * m)) if k > 0.0 else 0.0
+		if k > 0.0 and f_crush > speed_ms * sqrt(k * m):
+			rec["capped"] = true
+		forces.append(f_arm)
+		f = maxf(f, f_arm)
 		f_upper = maxf(f_upper, speed_ms * sqrt(k * m) if k > 0.0 else 0.0)
 		rec["axial"].append(0.0)
 		if k > 0.0:
 			for tip in (a as Dictionary).get("tips", []):
 				var ax := (tip as Vector2).normalized() if (tip as Vector2).length() > 0.0 else Vector2.RIGHT
-				(rec["inplane_points"] as Array).append({"at": tip, "f": Vector2(-ax.y, ax.x) * f})
+				(rec["inplane_points"] as Array).append({"at": tip, "f": Vector2(-ax.y, ax.x) * f_arm})
 	if not stiff:
 		return PushCases._fail(rec, NO_STIFFNESS)
 	rec["forces"] = forces
+	rec["uncapped_n"] = f_crush
 	rec["total_n"] = f
 	rec["upper_bound_n"] = f_upper
 	rec["slowing_mps2"] = f / m
 	rec["touch"] = TOUCH_ARMS
 	rec["touch_text"] = "Touches first: one arm's end (its prop and motor), square on. The whole aircraft is stopped through that arm over %s mm: %s N." % [PushCases._mm1(crush), str(roundi(f))]
 	rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
-		_crush_input(crush, bool(rec["crush_default"])), PushCases._input("Push", f, "N", "worked out: m v^2 / d"),
-		PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); shown, never deciding")]
-	_bound_warning(rec, f, f_upper)
+		_crush_input(crush, bool(rec["crush_default"])), PushCases._input("Push", f, "N", CAPPED if bool(rec["capped"]) else "worked out: m v^2 / d"),
+		PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); the push can never pass it")]
+	_cap_note(rec)
 	rec["assumptions"] = ["The whole aircraft's mass comes onto that one arm end: the worst case. Rigid body and post.",
 		"Each arm is read as if it were the one hit."]
 	return rec
