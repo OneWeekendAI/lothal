@@ -9,14 +9,14 @@
     "factor": 0.3333333333333333,
     "source_url": "https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf",
     "opened": "2026-12-23",
-    "text": "NASA RP-1228 'Fastener Design Manual' (R. T. Barrett, 1990), p. 20, 'Calculating Pullout Load for Threaded Hole': for a bolt in a tapped hole of a different (frequently lower strength) material, the pullout load P = pi d_m F_s L / 3, d_m the mean (pitch) diameter of the threaded hole, F_s the hole material's ultimate or yield shear stress, L the engaged length; 'the 1/3 factor is empirical. If the threads were perfectly mated, this factor would be 1/2 ... the 1/3 is used to allow for mismatch between threads'. The page's text prints the terms and the factor; the formula line itself is an image. Area at the pitch diameter, not the screw's major diameter (the FED-STD-H28/2 form, which no page that opened printed)."
+    "text": "NASA RP-1228 'Fastener Design Manual' (R. T. Barrett, 1990), printed p. 21 (PDF p. 25), 'Calculating Pullout Load for Threaded Hole': for a bolt in a tapped hole of a different (frequently lower strength) material, the pullout load P = pi d_m F_s L / 3, d_m the mean (pitch) diameter of the threaded hole, F_s the hole material's ultimate or yield shear stress, L the engaged length; 'the 1/3 factor is empirical. If the threads were perfectly mated, this factor would be 1/2 ... the 1/3 is used to allow for mismatch between threads'. The page's text prints the terms and the factor; the formula line itself is an image. Area at the pitch diameter, not the screw's major diameter (the FED-STD-H28/2 form, which no page that opened printed)."
   },
   "shear_ratio": {
     "carbon_alloy_steel": 0.6,
     "stainless_steel": 0.55,
     "source_url": "https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf",
     "opened": "2026-12-23",
-    "text": "NASA RP-1228 p. 20, 'Approximate Bearing and Shear Allowables': in the absence of specific shear allowables, alloy and carbon steels F_su = 0.6 F_tu, stainless steels F_su = 0.55 F_tu (F_su ultimate shear, F_tu ultimate tensile stress)"
+    "text": "NASA RP-1228 printed p. 21 (PDF p. 25), 'Approximate Bearing and Shear Allowables': in the absence of specific shear allowables, alloy and carbon steels F_su = 0.6 F_tu, stainless steels F_su = 0.55 F_tu (F_su ultimate shear, F_tu ultimate tensile stress)"
   },
   "head_standards": {
     "button": "ISO 7380-1",

@@ -42,7 +42,7 @@ const DEFAULT_CLASS := "8.8"
 ## the notes). `alpha`: shear strength over tensile strength for a shear plane through the thread (EN 1993-1-8 prints 0.6 for 8.8, 0.5 for
 ## 10.9; the others have no printed factor and borrow one: estimate).
 const CLASSES := {
-	"8.8": {"rm": 800.0, "alpha": 0.6, "alpha_tag": "estimate", "note": "ISO 898-1 class 8.8, Rm 800 MPa (trfastenings.com/knowledge-base/metric-screws/screws-and-bolts-mechanical-properties); shear factor 0.6: NASA RP-1228 p. 20 prints F_su = 0.6 F_tu for alloy and carbon steels (data/hardware_sources.json shear_ratio); the class itself is assumed, so estimate"},
+	"8.8": {"rm": 800.0, "alpha": 0.6, "alpha_tag": "estimate", "note": "ISO 898-1 class 8.8, Rm 800 MPa (trfastenings.com/knowledge-base/metric-screws/screws-and-bolts-mechanical-properties); shear factor 0.6: NASA RP-1228 printed p. 21 (PDF p. 25) prints F_su = 0.6 F_tu for alloy and carbon steels (data/hardware_sources.json shear_ratio); the class itself is assumed, so estimate"},
 	"10.9": {"rm": 1040.0, "alpha": 0.5, "alpha_tag": "estimate", "note": "ISO 898-1 class 10.9, Rm 1040 MPa; shear factor 0.5 from EN 1993-1-8 (structural bolts, used by analogy)"},
 	"12.9": {"rm": 1220.0, "alpha": 0.5, "alpha_tag": "estimate", "note": "ISO 898-1 class 12.9, Rm 1220 MPa; no printed shear factor, the 10.9 one is borrowed"},
 	"A2-70": {"rm": 700.0, "alpha": 0.6, "alpha_tag": "estimate", "note": "ISO 3506-1 class 70, Rm 700 MPa (secondary pages: totalmateria.com, fastenal.com); no printed shear factor, the 8.8 one is borrowed"},
