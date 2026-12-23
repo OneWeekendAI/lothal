@@ -45,19 +45,19 @@ static func compute(map: Dictionary, insts: Array, is_pushed: Callable, joint_ro
 
 
 ## The weakest calculated standoff check (`HardwareStrength.for_answer`), as a candidate.
-## Standoff BENDING is left out: it is the item 7 standoff tie's own figure, which already enters the body's verdict through the tie capacity
-## rule (BodyPlates.CAPACITY_RULE: a tie that gives way leaves the plates carrying the push apart); counting it again here would put one
-## figure in two places. It is shown as its own row on the Tests and Hardware tabs.
+## Standoff bending is IN (item 8 fix): it is the one standoff tie figure (`BodyPlates.standoff_tie`), the same the body text names, and a
+## standoff that yields is a broken part whatever the plates then carry, so below 1x it is a Fail and can go first.
 static func _hardware_candidate(hardware: Dictionary) -> Dictionary:
-	var w := HardwareStrength.weakest(hardware, [HardwareStrength.ID_BEND])
+	var w := HardwareStrength.weakest(hardware)
 	if w.is_empty():
 		return {}
 	var t := float(w["times"])
 	var upper := str(hardware.get("case", "")) in JointStrength.IMPACT_CASES
 	var word := PushCases.verdict(t, true, upper)
 	var name := str(w["label"]).to_lower()
-	var text := ("Weakest place: the standoffs, %s, holds %s times over" % [name, PushCases.times_number(t)]) if word == PushCases.VERDICT_HOLDS \
-		else ("Breaks first: the standoffs, %s, %s" % [name, word])
+	# The line names the part exactly as `name` does, so the headline, legend, list and line all carry the same words.
+	var text := ("Weakest place: the standoffs (%s), holds %s times over" % [name, PushCases.times_number(t)]) if word == PushCases.VERDICT_HOLDS \
+		else ("Breaks first: the standoffs (%s), %s" % [name, word])
 	return {"which": HARDWARE, "times": t, "word": word, "name": "standoffs (%s)" % name, "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
 		"at": w.get("at", Vector2.ZERO), "tag": str(w["tag"]), "check": str(w["id"]), "text": text}
 

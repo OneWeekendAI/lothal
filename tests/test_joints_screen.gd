@@ -334,6 +334,10 @@ static func first_agrees(view: PushCasesView) -> bool:
 	# A body plate place (item 7) is first only when strictly weaker than the arm and every joint: the line, the 3D sentence, the headline's label and figure and the marker agree.
 	var bt := float(first.get("body_times", NAN))
 	var other := minf(arm_t, float(jw["times"]) if not jw.is_empty() else INF)
+	# Item 8 fix: a standoff (its one tie figure) is first only when strictly weaker than the arm, every joint and the body; then it is named everywhere.
+	if str(first["which"]) == FirstBreak.HARDWARE:
+		return float(first["times"]) < minf(other, bt if not is_nan(bt) else INF) and str(cell["label"]).contains(str(first["name"])) and str(cell["value"]) == str(fig["value"]) \
+			and (spec["first"]["at"] as Vector2).is_equal_approx(first["at"]) and str(first["text"]).contains(str(first["name"]))
 	var want_body := not is_nan(bt) and bt < other
 	if (str(first["which"]) == FirstBreak.BODY) != want_body:
 		return false
@@ -425,9 +429,11 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 	# Item 7c: the top plate's 4 x 18 mm slot at full throttle, by its 2 mm end radius (Inglis by tip radius: Kt = 1 + 2 sqrt(9 / 2) = 5.24, not the
 	# ellipse's 10), holds 27.31 x 10 / 5.2426 = 52.1 times, above the arm's 25.6: the arm is first, the body's figure kept above it (the slot's
 	# own Kt and gross stress are hand-checked in the body plates suite).
-	out.append(_r("arm first (full throttle, no arm bolts): the arm's 25.6 is below the body slot's 52.1, so the arm breaks first, in the line, the 3D sentence, the headline and the marker", str(f0.get("which", "")) == FirstBreak.ARM and absf(float(f0["body_times"]) - 52.10) < 0.05 and float(f0["arm_times"]) > 25.0 and float(f0["body_times"]) > float(f0["arm_times"]) and first_agrees(bview), str(f0.get("text", "")) + " body " + str(f0.get("body_times"))))
+	# Item 8 fix: the standoff tie joins the first break; at full throttle its front-root bending tie holds 16.03x (19.613 N a post: 17.22 MPa
+	# against 276, hand-worked in the frame tests tab suite), below the arm's 25.6, so the standoffs are named; arm and body figures are kept.
+	out.append(_r("standoffs first (full throttle, no arm bolts): 16.03x, below the arm's 25.6 and the body slot's 52.1, named in the line, the 3D sentence, the headline and the marker", str(f0.get("which", "")) == FirstBreak.HARDWARE and absf(float(f0["times"]) - 16.027) < 0.01 and absf(float(f0["body_times"]) - 52.10) < 0.05 and float(f0["arm_times"]) > 25.0 and float(f0["body_times"]) > float(f0["arm_times"]) and first_agrees(bview), str(f0.get("text", "")) + " body " + str(f0.get("body_times"))))
 	var f2 := av.map_block.first_break()
-	out.append(_r("arm first (full throttle, stock arm bolts added): the arm's 25.6 is below the body's 52.1 and the bolts' 30.65 (kept as body_times and joint_times), so the arm is first, everywhere", str(f2.get("which", "")) == FirstBreak.ARM and absf(float(f2["body_times"]) - 52.10) < 0.05 and absf(float(f2["joint_times"]) - 30.65) < 0.1 and float(f2["arm_times"]) > 25.0 and float(f2["arm_times"]) < float(f2["body_times"]) and first_agrees(av), str(f2.get("text", "")) + " joint " + str(f2.get("joint_times")) + " body " + str(f2.get("body_times"))))
+	out.append(_r("standoffs first (full throttle, stock arm bolts added): 16.03x, below the arm's 25.6, the body's 52.1 and the bolts' 30.65 (kept as body_times and joint_times), everywhere", str(f2.get("which", "")) == FirstBreak.HARDWARE and absf(float(f2["times"]) - 16.027) < 0.01 and absf(float(f2["body_times"]) - 52.10) < 0.05 and absf(float(f2["joint_times"]) - 30.65) < 0.1 and float(f2["arm_times"]) > 25.0 and float(f2["arm_times"]) < float(f2["body_times"]) and first_agrees(av), str(f2.get("text", "")) + " joint " + str(f2.get("joint_times")) + " body " + str(f2.get("body_times"))))
 	# The joint is the weaker: a bolt dragged near the arm's edge (the Shape tab's drag); the first joint named is the weakest row, the marker stands on it.
 	var f1 := wv.map_block.first_break()
 	out.append(_r("joint weaker (a bolt 2.4 mm from the edge): the joint is what breaks first, in the line, the 3D sentence, the headline and the marker", str(f1.get("which", "")) == FirstBreak.JOINT and float(f1["joint_times"]) < float(f1["arm_times"]) and first_agrees(wv), str(f1.get("text", ""))))

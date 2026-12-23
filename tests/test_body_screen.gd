@@ -176,7 +176,11 @@ static func hottest_problem(view: PushCasesView) -> String:
 		vals.append(["spot %s" % str(r["id"]), float(r["value"]), r["col"], str(r["id"]), bool(r["over"])])
 	for j in items(view, "joint"):
 		vals.append(["joint %s" % str(j["id"]), float(j["value"]), j["col"], str(j["id"]), bool(j["over"])])
+	for so in items(view, "standoff"):
+		vals.append(["standoff %s" % str(so["plan"]), float(so["value"]), so["col"], so["plan"], bool(so["over"])])
 	var spec := StrengthColours3D.of_block(blk)
+	for s3 in spec.get("standoffs", []):
+		vals.append(["3D standoff %s" % str(s3["at"]), float(s3["value"]), s3["col"], s3["at"], bool(s3["over"])])
 	for p in spec.get("plates", []):
 		vals.append(["3D plate %d" % int(p["index"]), float(p["value"]), p["col"], int(p["index"]), bool(p["over"])])
 	for sp in spec.get("spots", []):
@@ -198,6 +202,11 @@ static func hottest_problem(view: PushCasesView) -> String:
 			own = vals.filter(func(v): return str(v[0]).begins_with("arm ") and int(v[3]) == int(first["inst"]))
 		FirstBreak.JOINT:
 			own = vals.filter(func(v): return str(v[0]).contains("joint ") and str(v[3]) == str(first["joint"]))
+		FirstBreak.HARDWARE:
+			# Item 8 fix: the standoff markers carry the bending (tie) margin; a buckling or stripping first break has no marker of its own.
+			if str(first.get("check", "")) != HardwareStrength.ID_BEND:
+				return ""
+			own = vals.filter(func(v): return str(v[0]).contains("standoff ") and (v[3] as Vector2).distance_to(first["at"]) < 1.0e-6)
 		FirstBreak.BODY:
 			if str(first["spot"]) != "":
 				own = vals.filter(func(v): return str(v[0]).contains("spot ") and str(v[3]) == str(first["spot"]))
@@ -336,7 +345,7 @@ static func run() -> Array:
 	var ct := catalogue_twist_all()
 	out.append(_r("twist decides: on the catalogue 5in, every push, no cut's figure comes from a grey twist (%d grey twists seen)" % int(ct[1]), (ct[0] as Array).is_empty() and int(ct[1]) > 0, str(ct[0])))
 	var hot := hottest_all(stage(false))
-	out.append(_r("hottest: on every push and both scales the first break's part is the hottest colour on map and 3D, at its own figure (two-arm: the body, 0.32x)", hot.is_empty(), str(hot)))
+	out.append(_r("hottest: on every push and both scales the first break's part is the hottest colour on map and 3D, at its own figure (two-arm: the standoffs, 0.33x)", hot.is_empty(), str(hot)))
 	# Which part is first depends on the physics (stock 5in: the arm at full throttle and landing), so the line, 3D sentence, headline and marker are
 	# checked against the stored record whatever it names; the body-first case is planted below with a body record handed to FirstBreak.
 	out.append(_r("first break: the line, the 3D sentence, the headline and the marker all read the stored record", first_reads_record(view), str(view.map_block.first_break().get("text", ""))))
@@ -454,10 +463,17 @@ static func item7f() -> Array:
 	view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
 	view.flush()
 	var words := shown_words(view)
-	out.append(_r("7f wording: the Arms view and 3D panel name the held arm root but never say 'this Body row'",
-		words.contains("Arm root held between the body plates") and not words.contains("Body row"), words.substr(0, 400)))
+	# Item 8 fix: the first break is now the standoffs (0.3254x), so the views name them; the held arm root is still the body's own weakest
+	# place (0.4636x), named as its own place, and nothing says "Body row".
+	var bw := BodyPlates.weakest(view.map_block.body())
+	out.append(_r("7f wording: the Arms view and 3D panel name the first break (the standoffs), the body's weakest place is still the held arm root, never 'this Body row'",
+		words.contains("standoffs (standoff bending)") and str(bw.get("name", "")).begins_with("Arm root held between the body plates") and absf(float(bw.get("times", NAN)) - 0.4636) < 0.001
+		and not words.contains("Body row"), words.substr(0, 400)))
 	var first := view.map_block.first_break()
-	out.append(_r("7f first break on screen: two arms, about 0.46x (the root as the tie lets go), not 0.32x", absf(float(first.get("times", NAN)) - 0.4636) < 0.002, str(first.get("times"))))
+	# Item 8 fix: the standoff tie is one figure and joins first break; on two arms its weakest post is the front-root bending tie, 966.09 N a post:
+	# 966.09 x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x (below the root-as-the-tie-lets-go 0.4636x, which the body row still reads).
+	out.append(_r("7f first break on screen: two arms, the standoffs' bending at 0.3254x (front-root bending tie), below the body's 0.4636x", str(first.get("which", "")) == FirstBreak.HARDWARE
+		and absf(float(first.get("times", NAN)) - 0.3254) < 0.0005, str(first.get("times"))))
 	return out
 
 

@@ -38,6 +38,8 @@ const NOT_CALCULATED := "not_calculated"
 const KIND_STANDOFF := "standoff"
 const KIND_SCREW := "screw"
 const KIND_WIRE := "wire"
+const WIRE_NOT_SOURCED := "not sourced: run length unknown"
+const WIRE_EXCLUDED := "excludes the signal wire runs (not sourced: run length unknown)"
 
 const ID_BEND := "standoff_bending"
 const ID_BUCKLE := "standoff_buckling"
@@ -268,35 +270,33 @@ static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dict
 	for c in checks:
 		c["case"] = case_id
 		if not c.has("at"):
-			# Bending: every standoff past the cut takes the same shear, so the first drawn standoff stands for them.
+			# A check with no place of its own (a missing one) stands at the first drawn standoff.
 			c["at"] = first_at
 	out["checks"] = checks
 	return out
 
 
-## Bending: the item 7 tie's own figures (clamped decides, pinned the worst case).
+## Bending: THE ONE STANDOFF TIE FIGURE (`BodyPlates.standoff_tie`): the weakest post over every bending and twist tie of this push,
+## clamped at both ends deciding, pinned the worst case. Read, never worked out again here; the body text and the markers read the same record.
 static func _bending(body: Dictionary) -> Dictionary:
-	var best := {}
-	var reason := "no standoff tie was worked out for this push"
-	for sec in body.get("sections", []):
-		for tie in [(sec as Dictionary).get("tie", {}), ((sec as Dictionary).get("twist", {}) as Dictionary).get("tie", {})]:
-			var t: Dictionary = tie
-			var tc := float(t.get("post_times_clamped", NAN))
-			if not is_finite(tc) and not is_inf(tc):
-				if str(t.get("text", "")) != "":
-					reason = str(t["text"]).trim_prefix("Plates tied: ").trim_prefix("Twist tie: ")
-				continue
-			if best.is_empty() or tc < float(best["times"]):
-				var sigma := float(t.get("post_mpa_clamped", NAN))
-				var limit := float(t.get("post_strength_mpa", NAN))
-				best = _check(ID_BEND, sigma, limit, "MPa", "%s at %s: %s N shear per standoff; %s; %s" % [BodyPlates.POST_ENDS, str(sec.get("name", "a cut")),
-					_n0(float(t.get("each_n", NAN))), BodyPlates.POST_ENDS_TEXT, str(t.get("post_strength_text", ""))], SourceTag.DERIVED)
-				best["times"] = tc
-				best["worst"] = float(t.get("post_times_pinned", NAN))
-				best["worst_text"] = "worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding" % [BodyPlates.POST_WORST,
-					_n0(float(t.get("post_mpa_pinned", NAN))), PushCases.times_number(float(t.get("post_times_pinned", NAN)))]
-	if best.is_empty():
+	var st := BodyPlates.standoff_tie(body)
+	if st.is_empty():
+		var reason := "no standoff tie was worked out for this push"
+		for sec in body.get("sections", []):
+			for tie in [(sec as Dictionary).get("tie", {}), ((sec as Dictionary).get("twist", {}) as Dictionary).get("tie", {})]:
+				if str((tie as Dictionary).get("text", "")) != "":
+					reason = str(tie["text"]).trim_prefix("Plates tied: ").trim_prefix("Twist tie: ").trim_suffix(".")
 		return _missing(ID_BEND, reason)
+	var sigma := float(st["mpa"])
+	var limit := sigma * float(st["times"]) if is_finite(float(st["times"])) else NAN
+	var best := _check(ID_BEND, sigma, limit, "MPa", "%s at %s (%s tie): %s N shear per standoff over its %s mm; %s; %s" % [BodyPlates.POST_ENDS, str(st["name"]), str(st["kind"]),
+		_n0(float(st["each_n"])), _n2(float(st["length_mm"])), BodyPlates.POST_ENDS_TEXT, str(st["strength_text"])], SourceTag.DERIVED)
+	best["times"] = float(st["times"])
+	best["at"] = st["at"]
+	best["posts"] = st["posts"]
+	best["worst"] = float(st["pinned"])
+	best["worst_text"] = "worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding" % [BodyPlates.POST_WORST,
+		_n0(float(st["mpa_pinned"])), PushCases.times_number(float(st["pinned"]))]
 	return best
 
 
@@ -540,18 +540,19 @@ static func groups(doc: AirframeDocument, mats: FrameMaterials) -> Array:
 	return out
 
 
-## Signal wire runs: each sourced gauge's mass per metre, and the run length (not in the layout: "not sourced", 0 g).
+## Signal wire runs: each sourced gauge's mass per metre, and the run length (not in the layout: "not sourced", its mass NAN, never 0 g, and
+## left out of every mass sum: `WIRE_EXCLUDED` says so wherever the sum is shown).
 static func wire_rows() -> Array:
 	var out: Array = []
 	var w: Dictionary = data().get("signal_wire", {})
 	for r in w.get("gauges", []):
 		out.append({"key": "wire|%d" % int(r["awg"]), "kind": KIND_WIRE, "label": "%d AWG signal wire" % int(r["awg"]), "g_per_m": float(r["g_per_m"]),
 			"per_m_tag": SourceTag.SOURCED, "per_m_source": "%s (%s, opened %s)" % [str(r.get("name", "")), str(r["source_url"]), str(r.get("opened", ""))],
-			"length_tag": SourceTag.NOT_SOURCED, "length_reason": str(w.get("length_reason", "")), "g": 0.0, "tag": SourceTag.NOT_SOURCED})
+			"length_tag": SourceTag.NOT_SOURCED, "length_reason": str(w.get("length_reason", "")), "g": NAN, "tag": SourceTag.NOT_SOURCED})
 	if out.is_empty():
 		out.append({"key": "wire", "kind": KIND_WIRE, "label": "Signal wire", "g_per_m": NAN, "per_m_tag": SourceTag.NOT_SOURCED,
 			"per_m_source": str(w.get("per_m_reason", "no signal wire mass per metre is sourced")), "length_tag": SourceTag.NOT_SOURCED,
-			"length_reason": str(w.get("length_reason", "")), "g": 0.0, "tag": SourceTag.NOT_SOURCED})
+			"length_reason": str(w.get("length_reason", "")), "g": NAN, "tag": SourceTag.NOT_SOURCED})
 	return out
 
 

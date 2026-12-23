@@ -261,6 +261,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 	_body = BodyPlates.for_answer(document, AirframePanel.materials(), answer) if document != null else {}
 	_body_doc = document
 	_hardware = HardwareStrength.for_answer(document, AirframePanel.materials(), answer, _body) if document != null else {}
+	canvas.set_standoffs(standoff_marks(document, _hardware))
 	var why := ""
 	if not bool(_map["known"]):
 		why = str(_map["reason"]).trim_prefix("not computed: ")
@@ -298,6 +299,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		canvas.set_body({})
+		canvas.set_standoffs([])
 		_body_note.visible = false
 		changed.emit()
 		return
@@ -359,6 +361,22 @@ func joint_rows() -> Array:
 
 ## The body plates' answer for the push shown (`BodyPlates.for_answer`), {} when there is no drawing.
 var _hardware := {}
+
+
+## Every drawn standoff with its margin from the ONE standoff tie record (the "Standoff bending" check's `posts`), NAN where no tie loads it.
+static func standoff_marks(document: AirframeDocument, hardware: Dictionary) -> Array:
+	var by := {}
+	for c in hardware.get("checks", []):
+		if str(c["id"]) == HardwareStrength.ID_BEND:
+			for pp in c.get("posts", []):
+				by["%.3f,%.3f" % [(pp["at"] as Vector2).x, (pp["at"] as Vector2).y]] = float(pp["times"])
+	var out: Array = []
+	if document == null:
+		return out
+	for p in FrameHardware.standoffs(document):
+		var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
+		out.append({"at": at, "times": float(by.get("%.3f,%.3f" % [at.x, at.y], NAN))})
+	return out
 
 
 func body() -> Dictionary:

@@ -810,11 +810,14 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 		var pmp := 0.0
 		var st_text := ""
 		var where: Array = []
+		var post_list: Array = []
 		for p in mine:
 			var pc := post_check(doc, mats, p, each)
 			if str(pc["err"]) != "":
 				out["text"] = "Twist tie: not calculated (%s)." % str(pc["err"])
 				return out
+			post_list.append({"at": Vector2(float(p["position_mm"][0]), float(p["position_mm"][1])), "times": float(pc["post_times_clamped"]),
+				"pinned": float(pc["post_times_pinned"]), "mpa": float(pc["post_mpa_clamped"]), "mpa_pinned": float(pc["post_mpa_pinned"]), "length_mm": float(p.get("length_mm", 0.0))})
 			ws = minf(ws, float(pc["screw_times"]))
 			wp = minf(wp, float(pc["post_times"]))
 			wpp = minf(wpp, float(pc["post_times_pinned"]))
@@ -824,7 +827,7 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 			where.append("%s, %s" % [_n0(float(p["position_mm"][0])), _n0(float(p["position_mm"][1]))])
 		worst = minf(worst, minf(ws, wp))
 		(out["halves"] as Array).append({"root": word, "force_n": f_half, "n": mine.size(), "each_n": each, "screw_times": ws, "post_times": wp, "post_mpa": pm,
-			"post_mpa_clamped": pm, "post_times_clamped": wp, "post_mpa_pinned": pmp, "post_times_pinned": wpp, "gap_mm": gap, "at": where})
+			"post_mpa_clamped": pm, "post_times_clamped": wp, "post_mpa_pinned": pmp, "post_times_pinned": wpp, "gap_mm": gap, "at": where, "post_list": post_list, "strength_text": st_text})
 		parts.append("%s half %s N over %d standoff%s (at %s mm; the nearest %s mm inboard of the root row), %s N each: screw shear %s times, standoff sway %s MPa (%s) against %s (%s times; worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding)" % [
 			word, _n0(f_half), mine.size(), "" if mine.size() == 1 else "s", "; ".join(where), _n0(gap), _n0(each), PushCases.times_number(ws), _n0(pm), POST_ENDS,
 			st_text, PushCases.times_number(wp), POST_WORST, _n0(pmp), PushCases.times_number(wpp)])
@@ -962,6 +965,10 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 		if str(pc["err"]) != "":
 			out["text"] = "Plates tied: not calculated (%s)." % str(pc["err"])
 			return out
+		if not out.has("post_list"):
+			out["post_list"] = []
+		(out["post_list"] as Array).append({"at": Vector2(float(p["position_mm"][0]), float(p["position_mm"][1])), "times": float(pc["post_times_clamped"]),
+			"pinned": float(pc["post_times_pinned"]), "mpa": float(pc["post_mpa_clamped"]), "mpa_pinned": float(pc["post_mpa_pinned"]), "length_mm": float(p.get("length_mm", 0.0))})
 		out["screw_n"] = pc["screw_n"]
 		out["post_mpa"] = pc["post_mpa"]
 		out["post_mpa_clamped"] = pc["post_mpa_clamped"]
@@ -1357,12 +1364,43 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 ## whichever cut decided the bending. `{times, name, tie}`, or {} when no cut's tie is checked. Stock 5in landing: across the front arm roots, 2 standoffs
 ## take 627 N, 314 N each, 275.3 MPa against 276 (1.0025x), below the middle cut's 1.435x.
 static func governing_tie(res: Dictionary) -> Dictionary:
+	var st := standoff_tie(res)
+	if st.is_empty():
+		return {}
+	return {"times": float(st["times"]), "name": str(st["name"]), "tie": st["tie"], "standoff": st}
+
+
+## THE ONE STANDOFF TIE FIGURE (item 8 fix): the weakest standoff sway over EVERY tie this push loads, the bending ties of every cut AND
+## both halves of every tied-twist tie, each post clamped at both plates (M = F L / 2, deciding) against its yield strength. The Hardware
+## tab's "Standoff bending" row, the body text's "weakest standoff tie", the first break and the standoff markers all read this one record.
+## `{}` when no tie was worked out, else `{times, pinned, mpa, mpa_pinned, each_n, length_mm, strength_text, name (the cut), kind ("bending"
+## or "twist"), at (the weakest post), posts: [{at, times}] (each post's weakest over every tie)}`.
+static func standoff_tie(res: Dictionary) -> Dictionary:
 	var best := {}
+	var per := {}
 	for sec in res.get("sections", []):
-		var tie: Dictionary = sec.get("tie", {})
-		var t := float(tie.get("times", NAN))
-		if str(tie.get("state", "")) in [TIE_HOLDS, TIE_FAILS] and not is_nan(t) and (best.is_empty() or t < float(best["times"])):
-			best = {"times": t, "name": str(sec["name"]), "tie": tie}
+		var ties: Array = []
+		var bt: Dictionary = sec.get("tie", {})
+		if str(bt.get("state", "")) in [TIE_HOLDS, TIE_FAILS]:
+			ties.append({"kind": "bending", "each": float(bt.get("each_n", NAN)), "list": bt.get("post_list", []), "text": str(bt.get("post_strength_text", "")), "src": bt})
+		var tt: Dictionary = (sec.get("twist", {}) as Dictionary).get("tie", {})
+		if str(tt.get("state", "")) in [TIE_HOLDS, TIE_FAILS]:
+			for h in tt.get("halves", []):
+				var hs: Dictionary = (h as Dictionary).duplicate()
+				hs["state"] = TIE_HOLDS if minf(float(h["screw_times"]), float(h["post_times"])) >= 1.0 else TIE_FAILS
+				ties.append({"kind": "twist", "each": float(h.get("each_n", NAN)), "list": h.get("post_list", []), "text": str(h.get("strength_text", "")), "src": hs})
+		for t in ties:
+			for pp in t["list"]:
+				var key := "%.3f,%.3f" % [(pp["at"] as Vector2).x, (pp["at"] as Vector2).y]
+				if not per.has(key) or float(pp["times"]) < float(per[key]["times"]):
+					per[key] = {"at": pp["at"], "times": float(pp["times"])}
+				if best.is_empty() or float(pp["times"]) < float(best["times"]):
+					best = {"times": float(pp["times"]), "pinned": float(pp["pinned"]), "mpa": float(pp["mpa"]), "mpa_pinned": float(pp["mpa_pinned"]),
+						"each_n": float(t["each"]), "length_mm": float(pp["length_mm"]), "strength_text": str(t["text"]), "name": str(sec["name"]),
+						"kind": str(t["kind"]), "at": pp["at"], "tie": t["src"]}
+	if best.is_empty():
+		return {}
+	best["posts"] = per.values()
 	return best
 
 

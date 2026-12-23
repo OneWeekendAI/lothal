@@ -67,7 +67,14 @@ static func of_block(block: StrengthMapBlock, off: Callable = Callable()) -> Dic
 		for sp in body.get("spots", []):
 			spots.append({"id": str(sp["id"]), "plate": int(sp["plate"]), "at": sp["at"], "col": BodyRings.spot_colour(sp, sc, ref), "over": BodyRings.spot_is_over(sp, sc, ref),
 				"flagged": str(sp["state"]) == BodyPlates.FLAGGED, "value": BodyRings.spot_value(sp, sc, ref), "label": BodyRings.spot_label(sp), "state": str(sp["state"])})
-	var out := {"arms": arms, "joints": rings, "plates": plates, "spots": spots, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
+	# The standoffs (item 8 fix): the flat map's own marks and colour function (no second calculation).
+	var standoffs: Array = []
+	if bool(map.get("known", false)):
+		for so in canvas.standoffs:
+			var t := float(so["times"])
+			standoffs.append({"at": so["at"], "times": t, "col": StrengthMapCanvas.standoff_colour(t, sc, ref), "value": JointRings.shown(StrengthMapCanvas.standoff_share(t), sc, ref),
+				"over": StrengthMapCanvas.standoff_is_over(t, sc, ref)})
+	var out := {"arms": arms, "joints": rings, "plates": plates, "spots": spots, "standoffs": standoffs, "scale": canvas.scale_mode, "first": {}, "legend": block.legend_text(), "off": off, "block": block}
 	# What breaks first: the block's one stored answer (the weakest of the arms AND the joints); the marker stands on it.
 	var first := block.first_break()
 	if not first.is_empty():

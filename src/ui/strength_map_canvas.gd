@@ -67,6 +67,9 @@ var joints: Array = []
 var joint_picked := ""
 ## The body plates' answer (item 7, `BodyPlates.for_answer`): each body plate is filled by its margin (`BodyRings`, the joints' scale and grey), each weak spot ringed.
 var body: Dictionary = {}
+## The standoffs (item 8 fix): `[{at (plan mm), times}]`, each post's weakest figure over every standoff tie of this push
+## (`BodyPlates.standoff_tie`, the Hardware tab's "Standoff bending" row's own record); `times` NAN where no tie loads it: grey.
+var standoffs: Array = []
 ## The id of the weak spot that breaks first overall (`FirstBreak` "body"), "" when it is not a spot: always labelled.
 var body_first_spot := ""
 
@@ -245,6 +248,32 @@ func set_body(p_body: Dictionary, first_spot: Variant = null) -> void:
 		body_first_spot = str(first_spot)
 	_base_plan = []
 	queue_redraw()
+
+
+func set_standoffs(posts: Array) -> void:
+	standoffs = posts
+	_base_plan = []
+	queue_redraw()
+
+
+## A standoff marker's colour: its share 1 / times on the scale in use (pink past the limit, as a joint), grey where not calculated.
+static func standoff_colour(times: float, scale_id: String, ref: float) -> Color:
+	if is_nan(times):
+		return UNCHECKED_FILL
+	return JointRings.share_colour(0.0 if is_inf(times) else 1.0 / times, scale_id, ref)
+
+
+## A standoff's share of its limit, 1 / times (0 with no load, NAN not calculated): the joints' own value rule.
+static func standoff_share(times: float) -> float:
+	if is_nan(times):
+		return NAN
+	return 0.0 if is_inf(times) or times <= 0.0 else 1.0 / times
+
+
+## Its over mark (the white outline): past the limit on the limit scale, past the first break on the ranked scale, as a joint's.
+static func standoff_is_over(times: float, scale_id: String, ref: float) -> bool:
+	var v := standoff_share(times)
+	return not is_nan(v) and (v / ref > 1.0 + 1.0e-9 if JointRings.ranks(scale_id, ref) else v > 1.0)
 
 
 func set_joint_picked(id: String) -> void:
@@ -719,6 +748,11 @@ func _build_marks() -> Array:
 	for sp in body.get("spots", []):
 		out.append({"t": "spot", "id": str(sp["id"]), "plate": int(sp["plate"]), "at": to_px(sp["at"]), "r": SPOT_R, "col": BodyRings.spot_colour(sp, scale_mode, places_ref), "flagged": str(sp["state"]) == "flagged",
 			"over": BodyRings.spot_is_over(sp, scale_mode, places_ref), "label": BodyRings.spot_label(sp), "value": BodyRings.spot_value(sp, scale_mode, places_ref)})
+	# The standoffs (item 8 fix): a small square at each, in the colour its tie margin has.
+	for so in standoffs:
+		var st := float(so.get("times", NAN))
+		out.append({"t": "standoff", "plan": so["at"], "at": to_px(so["at"]), "times": st, "col": standoff_colour(st, scale_mode, places_ref),
+			"value": JointRings.shown(standoff_share(st), scale_mode, places_ref), "over": standoff_is_over(st, scale_mode, places_ref)})
 	# The joints' words last, so no pin or lead line is drawn over them.
 	var taken: Array = []
 	var font := ThemeDB.fallback_font
@@ -800,6 +834,12 @@ func _paint(item: Dictionary) -> void:
 				draw_line(sq + Vector2(-sr, sr) * 0.7, sq + Vector2(sr, -sr) * 0.7, Color.WHITE, 2.0)
 			elif bool(item["over"]):
 				draw_arc(sq, sr + 3.0, 0.0, TAU, 24, Color.WHITE, 1.0)
+		"standoff":
+			var c: Vector2 = item["at"]
+			draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), Color(1, 1, 1, 0.9))
+			draw_rect(Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)), item["col"])
+			if bool(item["over"]):
+				draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color.WHITE, false, 1.0)
 		"slabel":
 			var sbox: Rect2 = item["rect"]
 			if bool(item["leader"]):

@@ -12,6 +12,7 @@ static func run() -> Array:
 		"mass": _mass(),
 		"wire": _wire(),
 		"first_break": _first_break(),
+		"one_source": _one_source(),
 		"report": _report(),
 	}
 	var out: Array = []
@@ -115,7 +116,16 @@ static func _wire() -> Array:
 		if str(r["label"]).begins_with("28"):
 			w28 = r
 	out.append(TestResult.new("wire: 28 AWG is 2 g/m, sourced from the maker's datasheet", not w28.is_empty() and _near(float(w28["g_per_m"]), 2.0) and str(w28["per_m_tag"]) == SourceTag.SOURCED and str(w28["per_m_source"]).contains("http"), ""))
-	out.append(TestResult.new("wire: the run length is not sourced and the run weighs 0 g", not w28.is_empty() and str(w28["length_tag"]) == SourceTag.NOT_SOURCED and float(w28["g"]) == 0.0, ""))
+	out.append(TestResult.new("wire: the run length is not sourced, so its mass is not calculated (NAN, never 0 g)", not w28.is_empty() and str(w28["length_tag"]) == SourceTag.NOT_SOURCED and is_nan(float(w28["g"])), str(w28.get("g"))))
+	var tab := FastenersDetails.new()
+	var key := ""
+	for i in rows.size():
+		if str(rows[i]["label"]).begins_with("28"):
+			key = "wire:%d" % i
+	var f: Dictionary = tab.fact(key) if key != "" else {}
+	out.append(TestResult.new("wire: the Hardware tab's row reads grey 'not sourced: run length unknown', no gram figure", str(f.get("value", "")).ends_with("not sourced: run length unknown")
+		and not str(f.get("value", "")).contains(", 0") and str(f.get("unit", "x")) == "" and f.get("colour", Color.BLACK) == FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED), str(f)))
+	tab.free()
 	return out
 
 
@@ -130,11 +140,96 @@ static func _first_break() -> Array:
 	out.append(TestResult.new("first break: a tie goes to the joint, not the standoff", str(tie.get("which", "")) == FirstBreak.JOINT, str(tie.get("which", ""))))
 	var bend := {"case": PushCases.LANDING, "checks": [{"id": HardwareStrength.ID_BEND, "label": "Standoff bending", "state": "ok", "times": 0.1, "tag": SourceTag.DERIVED}]}
 	var bfb := FirstBreak.compute({}, [], func(_i: int) -> bool: return true, joint, {}, bend)
-	out.append(TestResult.new("first break: standoff bending (the item 7 tie's own figure, already in the body's verdict) is not counted again", str(bfb.get("which", "")) == FirstBreak.JOINT, str(bfb.get("which", ""))))
+	out.append(TestResult.new("first break: standoff bending below 1x (0.1) is a Fail and goes first, ahead of a 0.9x joint", str(bfb.get("which", "")) == FirstBreak.HARDWARE and _near(float(bfb["times"]), 0.1), str(bfb.get("which", ""))))
 	hw["checks"][0]["state"] = HardwareStrength.NOT_CALCULATED
 	hw["checks"][0]["times"] = 0.1
 	var grey := FirstBreak.compute({}, [], func(_i: int) -> bool: return true, joint, {}, hw)
 	out.append(TestResult.new("first break: a not-calculated standoff check is never first", str(grey.get("which", "")) == FirstBreak.JOINT, ""))
+	return out
+
+
+# ONE STANDOFF TIE FIGURE (item 8 fix), stock 5", two arms hit first. Post: 5.196 mm across, 3 mm bore, 21.5 mm long, clamped at both plates
+# (M = F L / 2), 6061 yield 276 MPa. Z = pi (5.196^4 - 3^4) / (32 x 5.196) = 12.243 mm^3.
+#   Bending tie across the front arm roots: 1932.2 N crosses the 2 standoffs outboard of the cut, 966.09 N each:
+#     966.09 x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x.
+#   Twist tie along the left arm roots: 2712 N over 4 standoffs, 678.0 N each: 678.0 x 21.5 / 2 / 12.243 = 595.3 MPa, 0.4636x.
+# Same post, same length, same end condition, same section: only the load differs (966 vs 678 N, ratio 1.425 = 0.4636 / 0.3254).
+# The old Hardware row read the bending ties only (0.33) while the body text read the twist tie (0.46): now both read the weakest, 0.3254x.
+static func _one_source() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var s := DesignSession.default_for_class("five_inch")
+	var inp := FrameTestReport.inputs_of(s, PartsCatalog.load_default())
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
+	var ctx := PushCases.context_of_build(inp["build"])
+	var doc: AirframeDocument = inp["shape_doc"]
+	var mats: FrameMaterials = inp["materials"]
+	var two := PushCases.evaluate(PushCases.TWO_ARM, ctx, arms, PushCases.remembered())
+	var body := BodyPlates.for_answer(doc, mats, two)
+	var hw := HardwareStrength.for_answer(doc, mats, two, body)
+	var bend := {}
+	for c in hw["checks"]:
+		if str(c["id"]) == HardwareStrength.ID_BEND:
+			bend = c
+	var st := BodyPlates.standoff_tie(body)
+	var gt := BodyPlates.governing_tie(body)
+	var z := PI * (pow(5.196152, 4.0) - 81.0) / (32.0 * 5.196152)
+	var hand_bend := 276.0 / (966.09 * 21.5 * 0.5 / z)
+	var hand_twist := 276.0 / (677.97 * 21.5 * 0.5 / z)
+	out.append(TestResult.new("one source: hand-worked 966.09 N x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x; 678 N gives 0.4636x", absf(hand_bend - 0.3254) < 0.0005 and absf(hand_twist - 0.4636) < 0.0005, "%s %s" % [hand_bend, hand_twist]))
+	out.append(TestResult.new("one source: the 5\" two-arm standoff tie is 0.3254x, across the front arm roots (bending tie), 966 N a post", not st.is_empty()
+		and absf(float(st["times"]) - 0.3254) < 0.0005 and str(st["name"]).contains("front arm roots") and str(st["kind"]) == "bending" and absf(float(st["each_n"]) - 966.09) < 0.05, str(st)))
+	out.append(TestResult.new("one source: the Hardware 'Standoff bending' row, the body's governing tie and the record are the SAME figure (0.3254x)", not bend.is_empty()
+		and str(bend["state"]) == HardwareStrength.OK and float(bend["times"]) == float(st["times"]) and float(gt.get("times", NAN)) == float(st["times"]), "%s %s %s" % [bend.get("times"), gt.get("times"), st.get("times")]))
+	var tw_min := INF
+	for sec in body["sections"]:
+		var tt: Dictionary = (sec.get("twist", {}) as Dictionary).get("tie", {})
+		if str(tt.get("state", "")) == BodyPlates.TIE_FAILS:
+			tw_min = minf(tw_min, float(tt["times"]))
+	out.append(TestResult.new("one source: the twist tie's 0.4636x is weaker than nothing below it: the record takes the lower 0.3254x, never the twist's", absf(tw_min - 0.4636) < 0.0005 and float(st["times"]) < tw_min, str(tw_min)))
+	var txt := FrameTestReport.push_body_text(inp, two)
+	out.append(TestResult.new("one source: the body text under the two-arm push names the same tie, 'gives way at 0.33 times'", txt.contains("front arm roots: it gives way at 0.33 times"), txt))
+	var fb := FirstBreak.for_answer(doc, mats, JointStrength.with_motor(ctx, inp["build"]), two)
+	out.append(TestResult.new("one source: the 5\" two-arm first break is the standoffs' bending, 0.3254x (below 1x: a Fail joins first break)", str(fb.get("which", "")) == FirstBreak.HARDWARE
+		and str(fb.get("check", "")) == HardwareStrength.ID_BEND and absf(float(fb["times"]) - 0.3254) < 0.0005, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
+	# EVERY PUSH: the Hardware row, the body's governing tie and the record agree. One arm hits first is where the twist tie governs: its front
+	# arm-root half puts 734.93 N on each post: 734.93 x 21.5 / 2 / 12.243 = 645.3 MPa, 276 / 645.3 = 0.4277x (the bending ties there: 0.459x).
+	var disagree: Array = []
+	var one_t := NAN
+	for pid in PushCases.IDS:
+		if str(pid) == PushCases.OWN:
+			continue
+		var a := PushCases.evaluate(str(pid), ctx, arms, PushCases.remembered())
+		var b := BodyPlates.for_answer(doc, mats, a)
+		var rec := BodyPlates.standoff_tie(b)
+		var row := {}
+		for c in HardwareStrength.for_answer(doc, mats, a, b)["checks"]:
+			if str(c["id"]) == HardwareStrength.ID_BEND:
+				row = c
+		var g := BodyPlates.governing_tie(b)
+		if rec.is_empty():
+			# No tie loaded (the twist push): all three say so, the row grey.
+			if str(row.get("state", "")) != HardwareStrength.NOT_CALCULATED or not g.is_empty():
+				disagree.append([pid, row.get("state"), g])
+		elif float(row.get("times", NAN)) != float(rec["times"]) or float(g.get("times", NAN)) != float(rec["times"]):
+			disagree.append([pid, row.get("times"), g.get("times"), rec.get("times")])
+		if str(pid) == PushCases.ONE_ARM:
+			one_t = float(rec.get("times", NAN))
+	out.append(TestResult.new("one source: on every push the Hardware row, the body's governing tie and the record are one figure", disagree.is_empty(), str(disagree)))
+	var hand_one := 276.0 / (734.93 * 21.5 * 0.5 / z)
+	out.append(TestResult.new("one source: one arm first, the twist tie governs at the hand-worked %.4fx (734.93 N a post), not the bending ties' 0.459x" % hand_one, absf(one_t - hand_one) < 0.0005 and absf(hand_one - 0.4277) < 0.0005, str(one_t)))
+	var marks := StrengthMapBlock.standoff_marks(doc, hw)
+	var lo := INF
+	var n_fig := 0
+	for m in marks:
+		if not is_nan(float(m["times"])):
+			n_fig += 1
+			lo = minf(lo, float(m["times"]))
+	out.append(TestResult.new("markers: one mark per drawn standoff (%d), the weakest mark is the row's 0.3254x" % FrameHardware.standoffs(doc).size(), marks.size() == FrameHardware.standoffs(doc).size()
+		and n_fig > 0 and lo == float(st["times"]), "%d marks, %d with a figure, low %s" % [marks.size(), n_fig, lo]))
+	out.append(TestResult.new("markers: on the limit scale a 0.3254x standoff is the over-the-limit pink; a 2x one is the ramp at 0.5; a not-calculated one grey",
+		StrengthMapCanvas.standoff_colour(0.3254, StrengthMap.COMPARE_LIMIT, NAN) == StrengthMapCanvas.OVER and StrengthMapCanvas.standoff_colour(2.0, StrengthMap.COMPARE_LIMIT, NAN) == StrengthMapCanvas.ramp(0.5)
+		and StrengthMapCanvas.standoff_colour(NAN, StrengthMap.COMPARE_LIMIT, NAN) == StrengthMapCanvas.UNCHECKED_FILL, ""))
 	return out
 
 

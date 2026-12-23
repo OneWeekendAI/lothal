@@ -2533,6 +2533,7 @@ func _paint_strength() -> Dictionary:
 	_place_strength_marker(root)
 	_place_joint_rings(root)
 	_place_spot_rings(root)
+	_place_standoff_marks(root)
 	return {"ok": true, "reason": ""}
 
 
@@ -2632,6 +2633,36 @@ func _place_spot_rings(root: Node3D) -> void:
 		root.add_child(ring)
 		ring.position = AirframeDocument.world_m(sp["at"], 0.0) + Vector3(0.0, top + 0.0015, 0.0)
 		_strength_rings.append(ring)
+
+
+const STANDOFF_MARK_M := 0.005
+
+
+## A small square on each standoff (item 8 fix), over the plates like the joint rings, in the colour of its margin from the ONE standoff tie
+## record (`StrengthColours3D.of_block`'s "standoffs", the flat map's own colours); grey where no tie loads it.
+func _place_standoff_marks(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	var i := 0
+	for so in _strength_spec.get("standoffs", []):
+		var mark := MeshInstance3D.new()
+		mark.name = "strength_standoff_%d" % i
+		var box := BoxMesh.new()
+		box.size = Vector3(STANDOFF_MARK_M, 0.0005, STANDOFF_MARK_M)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = so["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		box.material = mat
+		mark.mesh = box
+		mark.set_meta("colour", so["col"])
+		mark.set_meta("times", so["times"])
+		root.add_child(mark)
+		mark.position = AirframeDocument.world_m(so["at"], 0.0) + Vector3(0.0, top + 0.0015, 0.0)
+		_strength_rings.append(mark)
+		i += 1
 
 
 ## The colour a body plate's 3D mesh `nm` wears in `_strength_spec` ({} when it is none of the body plates): matched by the plate's mesh name, or `frame_extra_<index>`.

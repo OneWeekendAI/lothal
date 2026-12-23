@@ -762,7 +762,7 @@ static func push_body_text(inp: Dictionary, answer: Dictionary) -> String:
 		return ""
 	var gt := BodyPlates.governing_tie(res)
 	var gt_txt := " The weakest standoff tie under this push is %s: it %s at %s times." % [str(gt["name"]).trim_prefix("Body ").get_slice(" (", 0),
-		"holds" if str(gt["tie"]["state"]) == BodyPlates.TIE_HOLDS else "gives way", PushCases.times_number(float(gt["times"]))] if not gt.is_empty() else ""
+		"holds" if float(gt["times"]) >= 1.0 else "gives way", PushCases.times_number(float(gt["times"]))] if not gt.is_empty() else ""
 	return " The body under this same push: %s, %s times over; %s. %s%s" % [str(worst["name"]), PushCases.times_number(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst), gt_txt]
 
 

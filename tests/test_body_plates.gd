@@ -571,8 +571,11 @@ static func _stock_landing() -> Array:
 		and absf(float(gt.get("times", NAN)) - 1.0025) < 0.0002 and str(gtie.get("state", "")) == BodyPlates.TIE_HOLDS, str(gt)))
 	out.append(TestResult.new("stock 5in landing: the body text under this push names the governing tie (1.00 times, the arm roots), not the middle cut's 1.4",
 		FrameTestReport.push_body_text(inp, land).contains("arm roots: it holds at 1.00 times"), FrameTestReport.push_body_text(inp, land)))
-	out.append(TestResult.new("stock 5in landing: the governing tie holds (1.0025x, clamped posts), so the first break is the arm at %.3fx (1.602x), not the slot" % float(lr["times"]),
-		str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - 1.6021) < 0.001 and absf(float(lr["times"]) - 1.6021) < 0.001, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
+	# Item 8 fix: the standoff tie is ONE figure (BodyPlates.standoff_tie) and joins the first break: 1.0025x (hand-worked above) holds, but is
+	# below the arm's 1.602x, so the weakest place is the standoffs' bending, not the arm and not the slot.
+	out.append(TestResult.new("stock 5in landing: the governing tie holds (1.0025x, clamped posts: within 0.5 % of 1, 'at its limit') and is the weakest place, below the arm's %.3fx (1.602x), not the slot" % float(lr["times"]),
+		str(fb.get("which", "")) == FirstBreak.HARDWARE and str(fb.get("check", "")) == HardwareStrength.ID_BEND and absf(float(fb["times"]) - 1.0025) < 0.0002
+		and absf(float(lr["times"]) - 1.6021) < 0.001 and str(fb.get("word", "")) == PushCases.VERDICT_LIMIT, "%s %s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times"), fb.get("word")]))
 	var mid: Dictionary = {}
 	for sec in res["sections"]:
 		if str(sec["name"]).begins_with("Body across the middle"):
@@ -734,8 +737,11 @@ static func _twist_grey() -> Array:
 		str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - arm_t) < 1.0e-9 and absf(arm_t - 0.367) < 0.005 and absf(float(fr1.get("times", NAN)) - 0.4277) < 0.001, "%s %s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times"), fr1.get("times")]))
 	var fb2 := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), two)
 	var arm2_t := float(two["arms"][0]["result"]["times"])
-	out.append(TestResult.new("tied twist: two arms, the first break is about 0.46x (the root as the tie lets go, 0.4636x, never its free-strip 0.3245x), then the arm at %.3fx (about 0.52x)" % arm2_t,
-		str(fb2.get("which", "")) == "body" and absf(float(fb2["times"]) - 0.4636) < 0.002 and absf(arm2_t - 0.52) < 0.01 and float(fb2["times"]) < arm2_t, "%s %s %s" % [fb2.get("which"), fb2.get("name"), fb2.get("times")]))
+	# Item 8 fix: the standoff tie joins the first break as ONE figure, the weakest post over every tie. On two arms that is the BENDING tie across
+	# the front arm roots, 966.09 N a post: 966.09 x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x, below the twist tie's 0.4636x
+	# (678 N a post), the body's 0.4636x and the arm's 0.52x.
+	out.append(TestResult.new("tied twist: two arms, the first break is the standoffs' bending at 0.3254x (front-root bending tie, 966 N a post), below the body's 0.4636x and the arm at %.3fx" % arm2_t,
+		str(fb2.get("which", "")) == FirstBreak.HARDWARE and absf(float(fb2["times"]) - 0.3254) < 0.0005 and absf(arm2_t - 0.52) < 0.01 and float(fb2["times"]) < arm2_t, "%s %s %s" % [fb2.get("which"), fb2.get("name"), fb2.get("times")]))
 	# The Tests tab: the twist row is rated (Fail, 0.12x) and names both bounds; the bending row is bending's own figure.
 	var rows := FrameTestReport.collect(st["s"], PartsCatalog.load_default())
 	var tw_rows := rows.filter(func(r): return str(r["id"]) == "body_twist")
