@@ -75,6 +75,13 @@ func motor_reach_mm() -> float:
 	return HardwareStrength.motor_screw_reach_mm(spec, _arm_thickness_mm(), motor_pad_mm)
 
 
+## The engagement figure's tag: the weakest of its inputs, the screw's length (the motor's listing) and the arm's thickness (the Arms
+## tab's own tag for it, `geometry_tag`). A figure worked from an estimate is an estimate.
+func engagement_tag() -> String:
+	var spec: Dictionary = motor_screws if motor_screws is Dictionary else {}
+	return SourceTag.truth(SourceTag.DERIVED, {}, [str(spec.get("length_tag", SourceTag.NOT_SOURCED)), geometry_tag()])
+
+
 ## The generator invents the standoffs, screws and stack (no vendor publishes them), so everything read off them is an estimate.
 func default_tag(_key: String) -> String:
 	return SourceTag.ESTIMATE
@@ -136,7 +143,7 @@ func fact(key: String) -> Dictionary:
 			return {"label": "Motor screw engagement", "value": "not calculated", "unit": "", "tag": SourceTag.NOT_SOURCED, "colour": FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED),
 				"note": "The motor screw's %s: %s." % [HardwareStrength.LENGTH_NOT_SOURCED, str(spec.get("source", ""))], "tooltip": str(spec.get("source", ""))}
 		var why := "At most: the %s mm screw less the %.1f mm arm and %.1f mm pad. The motor's tapped depth is not sourced." % [str(spec["length_mm"]), _arm_thickness_mm(), motor_pad_mm]
-		return {"label": "Motor screw engagement", "value": "%.1f mm past the arm" % reach, "unit": "", "tag": SourceTag.DERIVED, "note": why, "tooltip": why}
+		return {"label": "Motor screw engagement", "value": "%.1f mm past the arm" % reach, "unit": "", "tag": engagement_tag(), "note": why, "tooltip": why}
 	if key.begins_with("wire:"):
 		var w: Dictionary = HardwareStrength.wire_rows()[int(key.substr(5))]
 		var per := ("%.0f g/m (%s); " % [float(w["g_per_m"]), str(w["per_m_tag"])]) if is_finite(float(w["g_per_m"])) else ""
@@ -145,7 +152,7 @@ func fact(key: String) -> Dictionary:
 	if key.begins_with("hwc:"):
 		var r: Dictionary = hardware_rows[int(key.substr(4))]
 		var grey := str(r["result"]) == FrameTestReport.NOT_PREDICTED
-		var value := "not calculated" if grey else "%s, %s" % [FrameTestReport.WORDS[str(r["result"])], str(r["value"])]
+		var value := (HardwareStrength.NOT_APPLICABLE_NO_GAP if bool(r.get("not_applicable", false)) else "not calculated") if grey else "%s, %s" % [FrameTestReport.WORDS[str(r["result"])], str(r["value"])]
 		return {"label": str(r["title"]), "value": value, "unit": "", "tag": str(r["source"]), "note": str(r["why"]), "tooltip": str(r["why"]),
 			"colour": FrameTestsTab._ink(str(r["result"]))}
 	return super(key)
@@ -164,8 +171,8 @@ func row_text(key: String) -> String:
 			var first: Dictionary = posts[0]
 			var record := materials().get_material(str(first.get("material_id", "")))
 			var hex := str(first.get("kind", "")) == "standoff_hex"
-			return "%d × %.0f mm  (%.1f mm %s, %s)" % [
-				posts.size(), float(first.get("length_mm", 0.0)),
+			return "%d × %s mm  (%.1f mm %s, %s)" % [
+				posts.size(), FrameHardware._trim(float(first.get("length_mm", 0.0))),
 				float(first.get("across_flats_mm" if hex else "outer_d_mm", 0.0)), "hex" if hex else "OD",
 				str(record.get("name", first.get("material_id", "?")))]
 
@@ -175,7 +182,7 @@ func row_text(key: String) -> String:
 			# Grouped by thread size, because "20 × M3" is the line on a build sheet and "20 screws"
 			# is not — FrameHardware's, shared with the Screws & standoffs page's summary.
 			var mism: Dictionary = JointStrength.find(_document).get("stated_mismatch", {})
-			var summary := FrameHardware.screw_summary(_document)
+			var summary := FrameHardware.screw_summary(_document, motor_screws)
 			return summary if mism.is_empty() else "%s — %s" % [summary, str(mism["text"])]
 
 		"hardware_mass":
@@ -191,9 +198,9 @@ func row_text(key: String) -> String:
 			# The point of the row: this is usually more than a camera, and it is the part of a
 			# frame's mass nobody can see on a spec sheet.
 			if flown_mass_g > 0.0:
-				return "%.0f%% of the %.0f g frame" % [total / flown_mass_g * 100.0, flown_mass_g]
-			return "%.0f%% of the computed %.0f g" % [
-				total / _props.total_mass_g() * 100.0, _props.total_mass_g()]
+				return "%s of the %.0f g frame" % [_share_text(total / flown_mass_g * 100.0), flown_mass_g]
+			return "%s of the computed %.0f g" % [
+				_share_text(total / _props.total_mass_g() * 100.0), _props.total_mass_g()]
 
 		"stack_height":
 			var plate_t := _structural_plate_thickness_mm()
@@ -276,6 +283,11 @@ func _structural_plate_thickness_mm() -> float:
 		if thickness > 0.0:
 			thinnest = minf(thinnest, thickness)
 	return 0.0 if thinnest == INF else thinnest
+
+
+## A share in whole percent, but never "0%" for a share that is not nothing.
+static func _share_text(pct: float) -> String:
+	return "under 1%" if pct > 0.0 and pct < 0.5 else "%.0f%%" % pct
 
 
 ## The stock the arms are cut from — the plate a motor screw threads into.

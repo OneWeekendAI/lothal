@@ -707,14 +707,16 @@ static func _hardware_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 			rows.append(_missing(id, GROUP_STRENGTH, title, "Not calculated: no push loads it on this frame.", FIX_HARDWARE))
 			continue
 		if str(c["state"]) != "ok":
-			rows.append(_missing(id, GROUP_STRENGTH, title, _sentence(str(c["reason"])), FIX_HARDWARE))
+			var miss := _missing(id, GROUP_STRENGTH, title, _sentence(str(c["reason"])), FIX_HARDWARE)
+			if bool(c.get("no_gap", false)):
+				miss["value"] = HardwareStrength.NOT_APPLICABLE_NO_GAP
+				miss["not_applicable"] = true
+			rows.append(miss)
 			continue
 		var t := float(c["times"])
 		var upper := str(c.get("case", "")) in JointStrength.IMPACT_CASES
 		var where := " on the %s" % str(c["arm_name"]) if c.has("arm_name") else ""
 		var value := "%s%s: %s times over" % [str(c.get("case_label", "")), where, PushCases.times_number(t)] if not is_inf(t) else "no load (%s)" % str(c.get("case_label", ""))
-		if bool(c.get("no_gap", false)):
-			value = "no gap: the screw is not bent"
 		var why := "Worst of all pushes: %s. %s %s %s." % [str(c.get("case_label", "")).to_lower(), "%s %s against %s %s." % [_n(float(c["force"])), str(c["unit"]), _n(float(c["limit"])), str(c["unit"])] if not is_inf(t) else "",
 			str(c["source"]), "; " + str(c["worst_text"]) if str(c.get("worst_text", "")) != "" else ""]
 		rows.append(_rated(_row(id, GROUP_STRENGTH, title, result_of_margin(t, target, upper), value, "breaks at 1 times over", why, FIX_HARDWARE,

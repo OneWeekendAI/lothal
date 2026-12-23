@@ -68,6 +68,7 @@ const HEIGHTS_GENERATED := "the standoff length and plate heights are generated,
 const NO_STANDOFFS := "no standoffs drawn"
 const MOTOR_MATERIAL_MISSING := "the motor's thread material is not in its data"
 const MOTOR_DEPTH_MISSING := "motor thread depth not sourced"
+const NOT_APPLICABLE_NO_GAP := "not applicable: no gap"
 const NO_MOTOR_SCREW := "the motor's listing states no screws"
 ## The screw class is the app's assumed one (`JointStrength.DEFAULT_CLASS`): no build states its screws' class.
 const CLASS_ASSUMED := "the class is assumed: no build states its screws' class"
@@ -458,7 +459,9 @@ static func motor_screw_checks(_doc: AirframeDocument, bolt: Dictionary, plate_t
 	var gap := float(ctx.get("soft_mount_mm", 0.0))
 	var proof := proof_stress_mpa(d, screw_class)
 	if gap <= 0.0:
-		var c := _check(ID_MOTOR_BEND, 0.0, 1.0, "MPa", "no gap: no soft-mount pad is fitted, the motor sits on the arm, so the screw is not bent; it carries the side push in shear (the snapping check)", SourceTag.DERIVED)
+		# Not a pass: with no gap there is nothing to bend, so the check does not apply (grey, never a computed margin).
+		var c := _missing(ID_MOTOR_BEND, "")
+		c["reason"] = NOT_APPLICABLE_NO_GAP + " (no soft-mount pad is fitted, the motor sits on the arm, so the screw is not bent; it carries the side push in shear)"
 		c["no_gap"] = true
 		out.append(c)
 	elif not is_finite(float(proof["mpa"])):
@@ -650,16 +653,18 @@ static func motor_group(spec: Dictionary) -> Dictionary:
 
 
 ## The hardware grouped for the Hardware tab: screws by thread, length and head, standoffs by size, `[{key, kind, label, count, g_each, g, tag,
-## source, items}]`. `motor`: null leaves the drawing as it is; a Dictionary (`motor_screw_spec`, `{}` when the listing states none) adds the
+## source, items}]`. `motor`: null (no build known) drops the drawn motor screws and lists no motor group; a Dictionary (`motor_screw_spec`, `{}` when the listing states none) adds the
 ## motor's screws as their own group and drops any screw the drawing tags `motor_screw` (the listing's count replaces the drawing's).
 static func groups(doc: AirframeDocument, mats: FrameMaterials, motor: Variant = null) -> Array:
+	# No build known: the drawn motor screws (their lengths picked) are still never priced or counted; no motor group is listed.
+	var known := motor is Dictionary
 	var by := {}
 	var order: Array = []
 	if doc == null:
 		return []
 	for item in doc.hardware:
 		var kind := str(item.get("kind", ""))
-		if motor is Dictionary and kind == "screw" and bool(item.get("motor_screw", false)):
+		if kind == "screw" and bool(item.get("motor_screw", false)):
 			continue
 		var key := ""
 		var label := ""
@@ -674,6 +679,7 @@ static func groups(doc: AirframeDocument, mats: FrameMaterials, motor: Variant =
 		if not by.has(key):
 			var m := item_mass(item, mats)
 			by[key] = {"key": key, "kind": KIND_SCREW if kind == "screw" else KIND_STANDOFF, "label": label, "count": 0, "g_each": float(m["g"]), "g": 0.0,
+				"thread_d_mm": float(item.get("thread_d_mm", NAN)) if kind == "screw" else NAN,
 				"tag": str(m["tag"]), "source": str(m["source"]), "items": []}
 			order.append(key)
 		var g: Dictionary = by[key]
@@ -683,8 +689,12 @@ static func groups(doc: AirframeDocument, mats: FrameMaterials, motor: Variant =
 	var out: Array = []
 	for k in order:
 		out.append(by[k])
-	if motor is Dictionary:
-		out.append(motor_group(for_doc(motor, doc)))
+	if not known:
+		return out
+	var spec: Dictionary = for_doc(motor, doc)
+	var mg := motor_group(spec)
+	mg["thread_d_mm"] = float(spec.get("thread_d_mm", NAN))
+	out.append(mg)
 	return out
 
 
@@ -699,7 +709,7 @@ static func mass_total(doc: AirframeDocument, mats: FrameMaterials, motor: Varia
 			total += float(g["g"])
 			tags.append(str(g["tag"]))
 		else:
-			excluded.append(str(g["label"]).to_lower())
+			excluded.append(_lower_first(str(g["label"])))
 	return {"g": total, "tag": _weakest(tags) if not tags.is_empty() else SourceTag.NOT_SOURCED, "excluded": excluded}
 
 
@@ -742,6 +752,13 @@ static func _n2(v: float) -> String:
 	if not is_finite(v):
 		return "–"
 	return ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+
+
+## "Motor screws" -> "motor screws", but "M3 motor screws" stays (a thread size keeps its capital).
+static func _lower_first(t: String) -> String:
+	if t.length() >= 2 and t[0] == "M" and t[1] >= "0" and t[1] <= "9":
+		return t
+	return t.substr(0, 1).to_lower() + t.substr(1)
 
 
 ## The weakest of several source tags (SourceTag.STRENGTH order: not sourced < estimate < derived < sourced < measured).
