@@ -50,7 +50,7 @@ static func compose(document: AirframeDocument, rates: Dictionary = {}, motor: V
 	var materials := FrameMaterials.load_default()
 	out["name"] = document.name
 	out["plates"] = _plate_rows(document)
-	out["screws"] = _screw_rows(document, materials)
+	out["screws"] = _screw_rows(document, materials, motor)
 	out["standoffs"] = _standoff_rows(document, materials)
 	out["strap"] = _strap_section(document)
 	out["pads"] = _pad_rows(document, materials)
@@ -101,11 +101,16 @@ static func _plate_rows(document: AirframeDocument) -> Array:
 	return rows
 
 
-## Screws grouped by thread, length and material, in the order each group first appears.
-static func _screw_rows(document: AirframeDocument, materials: FrameMaterials) -> Array:
+## Screws grouped by thread, length and material, in the order each group first appears; then the motor's screws as one row, counted
+## by `HardwareStrength.groups` (the Hardware tab's list, `motor` as in `FrameHardware.mass_g`), so the sheet's count is the tab's.
+## With a build known (`motor` a Dictionary) a screw the drawing tags `motor_screw` is not listed: the motor's row replaces it, as on the
+## tab. With none, every drawn screw is listed (the bag as drawn; the mass still prices no drawn motor screw).
+static func _screw_rows(document: AirframeDocument, materials: FrameMaterials, motor: Variant = null) -> Array:
 	var rows: Array = []
 	var row_of: Dictionary = {}
 	for item in FrameHardware.items_of_kind(document, "screw"):
+		if motor is Dictionary and bool(item.get("motor_screw", false)):
+			continue
 		var thread := float(item.get("thread_d_mm", 0.0))
 		var length := float(item.get("shank_len_mm", 0.0))
 		var material := _material_name(materials, str(item.get("material_id", "")))
@@ -115,6 +120,12 @@ static func _screw_rows(document: AirframeDocument, materials: FrameMaterials) -
 			rows.append({"thread_d_mm": thread, "length_mm": length, "material": material,
 				"count": 0})
 		rows[row_of[key]]["count"] = int(rows[row_of[key]]["count"]) + 1
+	if motor is Dictionary:
+		for g in HardwareStrength.groups(document, materials, motor):
+			if bool(g.get("motor", false)) and int(g.get("count", 0)) > 0:
+				var spec: Dictionary = HardwareStrength.for_doc(motor, document)
+				rows.append({"thread_d_mm": float(g.get("thread_d_mm", NAN)), "length_mm": float(spec.get("length_mm", NAN)),
+					"material": "from the motor's listing" if bool(spec.get("listing", false)) else "not sourced", "count": int(g["count"]), "motor": true})
 	return rows
 
 
@@ -356,8 +367,8 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}, motor: V
 	var mass: Dictionary = sheet["mass"]
 	o.append("<h2 id=\"mass\">Mass</h2><table>")
 	o.append("<tr><td>Frame, as drawn</td><td class=\"n\">%.1f g</td></tr>" % float(mass["total_g"]))
-	# The frame as drawn never prices motor screws; the hardware figure adds them only when the motor's listing gives their length.
-	o.append("<tr><td class=\"muted\">hardware (screws, standoffs; motor screws only where the motor's listing gives their length)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
+	# The frame as drawn never prices motor screws; the hardware figure is the Hardware tab's, adding them only when the motor's listing gives their length.
+	o.append("<tr><td class=\"muted\">hardware (screws, standoffs, and the motor screws where the motor's listing gives their length: the Hardware tab's figure)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
 	if float(mass["typed_strap_g"]) > 0.0:
 		o.append("<tr><td class=\"muted\">of which straps (published figure)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["typed_strap_g"]))
 	o.append("</table>")
@@ -402,6 +413,9 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}, motor: V
 
 ## "M3 × 8 mm screw".
 static func screw_label(row: Dictionary) -> String:
+	if bool(row.get("motor", false)):
+		var l := float(row["length_mm"])
+		return "M%s × %s motor screw" % [_trim(float(row["thread_d_mm"])), ("%s mm" % _trim(l)) if is_finite(l) else "(length not sourced)"]
 	return "M%s × %s mm screw" % [_trim(float(row["thread_d_mm"])), _trim(float(row["length_mm"]))]
 
 

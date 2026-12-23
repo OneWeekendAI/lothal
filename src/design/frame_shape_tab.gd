@@ -49,6 +49,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.minimum_size_changed.connect(update_minimum_size)
 	workbench.numbers.arms_document = _arms_document
 	workbench.numbers.flown_frame = _flown_frame
+	workbench.build_source = func() -> Build: return ds.session.build(ds._catalog)
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S

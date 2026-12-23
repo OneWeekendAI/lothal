@@ -142,8 +142,9 @@ static func model_lines(b: Build) -> Array:
 static func derived_lines(b: Build) -> Array:
 	var out: Array = []
 	var hw := hardware()
-	# A screw spec applies only to a motor whose own listing states it, matched by name. No listing gives a screw mass
-	# (head type and material unstated), so the line is always 0 g "not sourced"; count and thread are metadata.
+	# A screw spec applies only to a motor whose own listing states it, matched by name. The line's grams are the Hardware tab's motor
+	# group (`HardwareStrength.motor_group` of `motor_screw_spec`): the heaviest listed head of the listed thread and length, an upper
+	# bound, tagged estimate. No listing (or no catalogue row): 0 g "not sourced", as the tab leaves them out of its sum.
 	var motor_name := str(b.motor.get("name", ""))
 	var ml := _line("hw_motor_screws", "hardware", "Motor screws (not sourced)", 0.0, "not sourced",
 		"no listing for this motor states its screws")
@@ -152,6 +153,13 @@ static func derived_lines(b: Build) -> Array:
 			ml["basis"] = "%d x %s per motor (%s, accessed %s); %s" % [int(row["per_motor"]), row["screw"], row["source"],
 				row["accessed"], row["reason"]]
 			break
+	var mg := HardwareStrength.motor_group(HardwareStrength.motor_screw_spec(b))
+	if is_finite(float(mg["g"])) and float(mg["g"]) > 0.0:
+		ml["name"] = "Motor screws"
+		ml["mass_g"] = float(mg["g"])
+		ml["model_g"] = float(mg["g"])
+		ml["source"] = "estimate"
+		ml["basis"] = "the Hardware tab's figure: %d x %s g = %s g; %s" % [int(mg["count"]), str(mg["g_each"]), str(snappedf(float(mg["g"]), 0.01)), str(mg["source"])]
 	ml["position"] = Vector3.ZERO
 	out.append(ml)
 	for id in hw["not_sourced"]:

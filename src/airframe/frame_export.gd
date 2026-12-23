@@ -809,14 +809,15 @@ static func _facet(out: PackedStringArray, a: Vector3, b: Vector3, c: Vector3) -
 # ---------------------------------------------------------------------------
 
 ## Writes one of the three formats to a path, chosen by extension. Returns whether it landed —
-## said out loud by the caller, because a save that failed silently is an evening lost.
-static func write(document: AirframeDocument, path: String, layout: String = LAYOUT_NEST) -> bool:
+## said out loud by the caller, because a save that failed silently is an evening lost. `motor`: the build's motor screws
+## (`HardwareStrength.motor_screw_spec`) for the HTML build sheet, so its hardware is the Hardware tab's; null when no build is known.
+static func write(document: AirframeDocument, path: String, layout: String = LAYOUT_NEST, motor: Variant = null) -> bool:
 	var text := ""
 	match path.get_extension().to_lower():
 		"svg": text = to_svg(document, layout)
 		"dxf": text = to_dxf(document, layout)
 		"stl": text = to_stl(document)
-		"html": text = BuildSheet.to_html(document)
+		"html": text = BuildSheet.to_html(document, {}, motor)
 		_: return false
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:

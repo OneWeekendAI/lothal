@@ -153,7 +153,9 @@ func fact(key: String) -> Dictionary:
 		var r: Dictionary = hardware_rows[int(key.substr(4))]
 		var grey := str(r["result"]) == FrameTestReport.NOT_PREDICTED
 		var value := (HardwareStrength.NOT_APPLICABLE_NO_GAP if bool(r.get("not_applicable", false)) else "not calculated") if grey else "%s, %s" % [FrameTestReport.WORDS[str(r["result"])], str(r["value"])]
-		return {"label": str(r["title"]), "value": value, "unit": "", "tag": str(r["source"]), "note": str(r["why"]), "tooltip": str(r["why"]),
+		# Not applicable is absent by choice, not unknown: no "not sourced" tag beside it.
+		var tag := SourceTag.ABSENT if bool(r.get("not_applicable", false)) else str(r["source"])
+		return {"label": str(r["title"]), "value": value, "unit": "", "tag": tag, "note": str(r["why"]), "tooltip": str(r["why"]),
 			"colour": FrameTestsTab._ink(str(r["result"]))}
 	return super(key)
 
@@ -192,14 +194,15 @@ func row_text(key: String) -> String:
 			return "%.1f g, left out: %s" % [total, ", ".join(mass_total()["excluded"])]
 
 		"hardware_share":
-			var total := _total_hardware_mass_g()
+			# Frame hardware only: the motor's screws come with the motor, not the frame, so they are not a share of the frame's mass.
+			var total := float(HardwareStrength.mass_total(_document, materials(), null)["g"])
 			if total <= 0.0 or _props == null or _props.total_mass_g() <= 0.0:
 				return "—"
 			# The point of the row: this is usually more than a camera, and it is the part of a
 			# frame's mass nobody can see on a spec sheet.
 			if flown_mass_g > 0.0:
-				return "%s of the %.0f g frame" % [_share_text(total / flown_mass_g * 100.0), flown_mass_g]
-			return "%s of the computed %.0f g" % [
+				return "%s of the %.0f g frame (frame hardware, motor screws not counted)" % [_share_text(total / flown_mass_g * 100.0), flown_mass_g]
+			return "%s of the computed %.0f g (frame hardware, motor screws not counted)" % [
 				_share_text(total / _props.total_mass_g() * 100.0), _props.total_mass_g()]
 
 		"stack_height":

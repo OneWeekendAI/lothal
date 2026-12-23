@@ -463,6 +463,8 @@ static func motor_screw_checks(_doc: AirframeDocument, bolt: Dictionary, plate_t
 		var c := _missing(ID_MOTOR_BEND, "")
 		c["reason"] = NOT_APPLICABLE_NO_GAP + " (no soft-mount pad is fitted, the motor sits on the arm, so the screw is not bent; it carries the side push in shear)"
 		c["no_gap"] = true
+		# Absent by choice, not unknown: "not applicable" is SourceTag's ABSENT marker, never "not sourced".
+		c["tag"] = SourceTag.ABSENT
 		out.append(c)
 	elif not is_finite(float(proof["mpa"])):
 		out.append(_missing(ID_MOTOR_BEND, str(proof["text"])))

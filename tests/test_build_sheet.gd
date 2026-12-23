@@ -32,6 +32,8 @@ static func run() -> Array:
 	sections["assembly"] = _assembly(catalog)
 	sections["mass"] = _mass(catalog)
 	sections["workbench"] = _workbench(catalog)
+	sections["one path"] = _one_path()
+	sections["exported file"] = _exported_file(catalog)
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -339,6 +341,8 @@ static func _mass(catalog: PartsCatalog) -> Array:
 static func _workbench(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var workbench := FrameWorkbench.new(catalog)
+	# Headless or not, never open Finder on the builder's screen: the file is checked instead.
+	workbench.open_in_desktop = false
 	workbench.start_from(catalog.get_part(FRAME_ID))
 	var id := -1
 	for index in FrameWorkbench.EXPORTS.size():
@@ -366,3 +370,104 @@ static func _workbench(catalog: PartsCatalog) -> Array:
 static func _trim(value: float) -> String:
 	var text := "%.1f" % value
 	return text.trim_suffix(".0")
+
+
+# ---------------------------------------------------------------------------
+# Item 8d: one mass path, one screw count
+# ---------------------------------------------------------------------------
+
+## The screws a "40 × M3, 16 × M2" summary counts.
+static func _summary_count(summary: String) -> int:
+	var n := 0
+	for part in summary.split(","):
+		n += int(part.strip_edges().split(" ")[0]) if part.strip_edges() != "" else 0
+	return n
+
+
+static func _sheet_screw_count(sheet: Dictionary) -> int:
+	var n := 0
+	for row in sheet["screws"]:
+		n += int(row["count"])
+	return n
+
+
+# The sheet's hardware mass and screw count are FrameHardware's (the Hardware tab's one path) on the 5", X8, 3.5" and 5" + XING2.
+static func _one_path() -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	for b in TestHardwareStrength._builds():
+		var doc: AirframeDocument = b["doc"]
+		var sheet := BuildSheet.compose(doc, {}, b["spec"])
+		var want_g := FrameHardware.mass_g(doc, mats, b["spec"])
+		var want_n := _summary_count(FrameHardware.screw_summary(doc, b["spec"]))
+		var got_g := float(sheet["mass"]["hardware_g"])
+		var got_n := _sheet_screw_count(sheet)
+		out.append(TestResult.new("8d build sheet, %s: hardware %.2f g and %d screws are FrameHardware's" % [str(b["name"]), want_g, want_n],
+			want_n > 0 and absf(got_g - want_g) <= 1.0e-9 * maxf(1.0, want_g) and got_n == want_n, "%s g / %d screws vs %s g / %d" % [got_g, got_n, want_g, want_n]))
+	return out
+
+
+## The figures an exported build sheet prints: its hardware grams and the screw quantities summed.
+static func _html_figures(text: String) -> Dictionary:
+	var re := RegEx.create_from_string("hardware \\(screws[^<]*</td><td class=\"n\">([0-9.]+) g")
+	var m := re.search(text)
+	var n := 0
+	var rows := RegEx.create_from_string("<tr><td>M[0-9.]+ × [^<]*screw</td><td>[^<]*</td><td class=\"n\">([0-9]+)</td></tr>")
+	for r in rows.search_all(text):
+		n += int(r.get_string(1))
+	return {"g": float(m.get_string(1)) if m != null else NAN, "screws": n}
+
+
+# The EXPORTED file (the button's path: the Shape tab's workbench, through the export op) prints the Hardware tab's figures:
+# 28.4 g and 32 screws for the 5" with the XING2, not the frame's 15.6 g and 16. Also the op with a build and export_fitted_frame.
+static func _exported_file(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var session := DesignSession.default_for_class("five_inch")
+	session.selection["motor"] = "motor_xing2_2207_1750kv"
+	var ds := DesignSpace.new(session, catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var wb := shape.workbench
+	wb.open_in_desktop = false
+	var build: Build = ds.session.build(catalog)
+	var spec := HardwareStrength.motor_screw_spec(build)
+	var doc: AirframeDocument = wb.editor.document
+	var tab := FastenersDetails.new()
+	tab.render(doc)
+	tab.motor_screws = spec
+	var tab_g := float(tab.mass_total()["g"])
+	var tab_n := _summary_count(tab.row_text("screws").split(" — ")[0])
+	tab.free()
+	var id := -1
+	for index in FrameWorkbench.EXPORTS.size():
+		if str(FrameWorkbench.EXPORTS[index]["extension"]) == "html":
+			id = index
+	var path := "%s/%s-build-sheet.html" % [FrameWorkbench.EXPORT_DIRECTORY, FrameWorkbench._safe_file_name(doc.name)]
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	wb._on_export_chosen(id)
+	var f := _html_figures(FileAccess.get_file_as_string(path))
+	out.append(TestResult.new("8d exported build sheet, 5\" + XING2 (Shape → Export): %.1f g and %d screws, the Hardware tab's" % [tab_g, tab_n],
+		str(spec.get("listing", false)) == "true" and tab_n == 32 and absf(tab_g - 28.3763) < 1.0e-3
+		and is_equal_approx(float(f["g"]), snappedf(tab_g, 0.1)) and int(f["screws"]) == tab_n, "%s vs %.1f g / %d" % [f, tab_g, tab_n]))
+	var op_path := "user://item8d_op.html"
+	var ctx := OpCtx.for_session(null, catalog)
+	ctx.frame_doc = doc
+	ctx.frame_persist = false
+	ctx.build = build
+	var done := Ops.run("export_frame", ctx, {"path": op_path, "layout": FrameExport.LAYOUT_ASSEMBLY})
+	var g := _html_figures(FileAccess.get_file_as_string(op_path))
+	out.append(TestResult.new("8d export_frame with the room's build: the file's figures are the tab's",
+		bool(done["ok"]) and is_equal_approx(float(g["g"]), snappedf(tab_g, 0.1)) and int(g["screws"]) == tab_n, "%s %s" % [done, g]))
+	var fit_path := "user://item8d_fitted.html"
+	var fctx := OpCtx.for_session(session, catalog)
+	var fdone := Ops.run("export_fitted_frame", fctx, {"path": fit_path, "layout": FrameExport.LAYOUT_ASSEMBLY})
+	var h := _html_figures(FileAccess.get_file_as_string(fit_path))
+	out.append(TestResult.new("8d export_fitted_frame: the fitted frame's sheet prices the project's motor screws (the tab's figures)",
+		bool(fdone["ok"]) and is_equal_approx(float(h["g"]), snappedf(tab_g, 0.1)) and int(h["screws"]) == tab_n, "%s %s" % [fdone, h]))
+	for p in [path, op_path, fit_path]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	ds.free()
+	return out

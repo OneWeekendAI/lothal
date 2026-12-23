@@ -21,6 +21,7 @@ static func run() -> Array:
 		"engagement_tag": _engagement_tag(),
 		"no_gap": _no_gap(),
 		"weaker_thread": _weaker_thread(),
+		"item8d": _item8d(),
 	}
 	var out: Array = []
 	for k in sections:
@@ -549,4 +550,54 @@ static func _weaker_thread() -> Array:
 	var pick := HardwareStrength.weakest(res, [HardwareStrength.ID_BEND, HardwareStrength.ID_BUCKLE, HardwareStrength.ID_MOTOR_BEND, HardwareStrength.ID_MOTOR_STRIP, HardwareStrength.ID_MOTOR_STRIP_MOTOR])
 	out.append(TestResult.new("weaker thread: the stripping pick is the aluminium's (the lower), never the steel's", both and str(pick.get("id", "")) == HardwareStrength.ID_STRIP_STANDOFF
 		and float(pick["times"]) < float(st["times"]), str(pick.get("id", ""))))
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Item 8d
+# ---------------------------------------------------------------------------
+
+# Three single-figure rules on the four builds: the weigh sheet's motor-screw line is the tab's motor group (12.8 g estimate with the
+# XING2, 0 g not sourced without a listing); "Share of frame mass" counts frame hardware only; the no-gap bending row is tagged absent.
+static func _item8d() -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	for b in _builds():
+		var n := str(b["name"])
+		var doc: AirframeDocument = b["doc"]
+		var tab := _tab_for(doc, b["spec"])
+		var tab_motor_g := _motor_g(tab._groups())
+		tab.flown_mass_g = 110.0
+		tab._props = AirframeProperties.compute(doc, mats)
+		var share := tab.row_text("hardware_share")
+		tab.free()
+		var line := {}
+		for l in WeighSheet.lines(b["build"]):
+			if str(l["id"]) == "hw_motor_screws":
+				line = l
+		var want_tag := SourceTag.ESTIMATE if tab_motor_g > 0.0 else "not sourced"
+		out.append(TestResult.new("8d one figure, %s: the weigh sheet's motor-screw line is the Hardware tab's %.2f g (%s)" % [n, tab_motor_g, want_tag],
+			not line.is_empty() and _near(float(line["mass_g"]), tab_motor_g, 1.0e-9) and str(line["source"]) == want_tag, str(line)))
+		var frame_only := FrameHardware.mass_g(doc, mats)
+		var pct := roundi(frame_only / 110.0 * 100.0)
+		out.append(TestResult.new("8d share, %s: the share of frame mass counts frame hardware only (%.2f g, %d%%), and says so" % [n, frame_only, pct],
+			share.begins_with(FastenersDetails._share_text(frame_only / 110.0 * 100.0) + " of the 110 g frame") and share.contains("motor screws not counted"), share))
+	var rows := FrameTestReport.hardware_rows(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var row := {}
+	for r in rows:
+		if str(r["id"]) == "hw_screw_bending":
+			row = r
+	var cs := HardwareStrength.motor_screw_checks(null, {"thread_d_mm": 3.0}, 5.0, 50.0, 10.0, {"soft_mount_mm": 0.0}, "8.8")
+	var hw_tab := FastenersDetails.new()
+	hw_tab.hardware_rows = rows
+	var f := {}
+	for i in rows.size():
+		if str(rows[i]["id"]) == "hw_screw_bending":
+			f = hw_tab.fact("hwc:%d" % i)
+	hw_tab.free()
+	var node := FrameTestsTab.source_node(row)
+	var shown := (node as Label).text if node is Label else "a %s tag" % str(node.get("word"))
+	node.free()
+	out.append(TestResult.new("8d no gap: the bending row is tagged not applicable, never 'not sourced': the check, the Hardware tab row, the Tests row",
+		str(cs[0]["tag"]) == SourceTag.ABSENT and str(f.get("tag", "")) == SourceTag.ABSENT and shown == "not applicable", "%s / %s / %s" % [cs[0]["tag"], f.get("tag", ""), shown]))
 	return out

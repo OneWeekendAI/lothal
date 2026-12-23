@@ -126,6 +126,9 @@ var _redo_button: Button
 ## Whether an export or print hands its file or folder to the desktop. A test turns it off: opening a
 ## Finder window from a headless run can block it.
 var open_in_desktop := true
+## The build the room's frame flies (`func() -> Build`, empty when none): the HTML build sheet prices its motor's screws
+## from it, as the Hardware tab does. The Shape tab sets it; a bare workbench has no build.
+var build_source := Callable()
 
 
 func _init(p_catalog: PartsCatalog = null) -> void:
@@ -504,6 +507,8 @@ func _run_op(op_name: String, args: Dictionary = {}) -> Dictionary:
 	var ctx := OpCtx.for_session(null, catalog)
 	ctx.frame_doc = editor.document
 	ctx.frame_persist = false
+	if build_source.is_valid() and op_name.begins_with("export"):
+		ctx.build = build_source.call()
 	return Ops.run(op_name, ctx, args)
 
 

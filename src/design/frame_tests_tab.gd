@@ -335,7 +335,7 @@ func _make_row(r: Dictionary) -> Control:
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	line.add_child(margin)
-	var tag := SourceTag.new(str(r["source"]))
+	var tag := source_node(r)
 	tag.name = "Source"
 	tag.custom_minimum_size = Vector2(TAG_W, 0)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -462,3 +462,13 @@ static func _collect(node: Node, out: Array[String]) -> void:
 		out.append((node as Button).text)
 	for c in node.get_children():
 		_collect(c, out)
+
+
+## The row's tag column: its SourceTag, or for a check that does not apply ("not applicable: no gap") the words "not applicable" and
+## no source dot: absent by choice is not unknown, so it never reads "not sourced" (`SourceTag.ABSENT`'s rule).
+static func source_node(r: Dictionary) -> Control:
+	if bool(r.get("not_applicable", false)):
+		var words := Tpl.text("not applicable", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+		words.set_meta("tag", SourceTag.ABSENT)
+		return words
+	return SourceTag.new(str(r["source"]))
