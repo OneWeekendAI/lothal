@@ -81,6 +81,7 @@ static func run() -> Array:
 	sections["input rows fit"] = _input_rows_fit()
 	sections["unchanged"] = _unchanged()
 	sections["worst arm"] = _worst_arm()
+	sections["one arm is one arm"] = _one_arm_is_one()
 	sections["planted: physics"] = _planted_physics()
 	sections["planted: screen"] = _planted_screen()
 	var out: Array = []
@@ -887,6 +888,38 @@ static func _worst_arm() -> Array:
 		"weakest %d, first %s, landing %s, one arm %s" % [int(aset["weakest"]), arms[0]["name"], want[PushCases.LANDING], want[PushCases.ONE_ARM]]))
 	out.append(_r("worst arm: the premise holds, for one-arm-first the answer is NOT the lowest-load arm", str(want[PushCases.ONE_ARM]) != "" and str(want[PushCases.ONE_ARM]) != str(arms[lowest_load]["name"]) or str(want[PushCases.LANDING]) != str(arms[lowest_load]["name"]),
 		"lowest load %s, landing %s, one arm %s" % [arms[lowest_load]["name"], want[PushCases.LANDING], want[PushCases.ONE_ARM]]))
+	PushCases.forget()
+	return out
+
+
+# ITEM 7f (review, "after a plate corner drag the one-arm push loaded three arms"): arms drawn unlike (here one narrowed, as a dragged corner changes
+# an arm's held length) each get their own force, 1 per distinct arm, because each is "if THIS arm hits". The sentence under the headline listed
+# every one as pushed ("front left 577 N, front right 460 N, back right 467 N"). One arm hits first: it names ONE arm and ONE force, the hit row's.
+static func _one_arm_is_one() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var catalog := PartsCatalog.load_default()
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	var doc := TestF100CCrash._weak_doc(catalog, 0.25, 0)
+	var panel := ArmsDetails.new()
+	panel.render(doc)
+	panel.render_tube(b.frame, b)
+	var view := panel.push_view()
+	view.select_case(PushCases.ONE_ARM)
+	view.picker.item_selected.emit(PushCases.IDS.find(PushCases.ONE_ARM))
+	var rows: Array = view.answer()["arms"]
+	var forces := {}
+	for r in rows:
+		forces[snappedf(float(r["force_n"]), 0.5)] = true
+	var said := view._says.text
+	var n_figures := 0
+	for r in rows:
+		if said.contains("%s N" % PushCasesView._n(float(r["force_n"]))):
+			n_figures += 1
+	var hr: Dictionary = rows[view.hit_row(rows)]
+	out.append(_r("one arm: arms drawn unlike (%d distinct forces) still push ONE arm: the sentence names one force, the hit arm's (%s N), and says 'the arm that hits'" % [forces.size(), PushCasesView._n(float(hr["force_n"]))],
+		forces.size() >= 2 and n_figures == 1 and said.contains("%s N pushing up at the motor end of the arm that hits" % PushCasesView._n(float(hr["force_n"]))) and not said.contains("each arm that is pushed"), said))
+	panel.free()
 	PushCases.forget()
 	return out
 

@@ -760,7 +760,10 @@ static func push_body_text(inp: Dictionary, answer: Dictionary) -> String:
 			worst = sec
 	if worst.is_empty():
 		return ""
-	return " The body under this same push: %s, %s times over; %s. %s" % [str(worst["name"]), PushCases.times_number(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst)]
+	var gt := BodyPlates.governing_tie(res)
+	var gt_txt := " The weakest standoff tie under this push is %s: it %s at %s times." % [str(gt["name"]).trim_prefix("Body ").get_slice(" (", 0),
+		"holds" if str(gt["tie"]["state"]) == BodyPlates.TIE_HOLDS else "gives way", PushCases.times_number(float(gt["times"]))] if not gt.is_empty() else ""
+	return " The body under this same push: %s, %s times over; %s. %s%s" % [str(worst["name"]), PushCases.times_number(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst), gt_txt]
 
 
 ## Both bounds in words, with the standoff tie check that decides between them.
@@ -810,7 +813,7 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 		var plate_name := ReadyToCut.plate_label(doc, bend_plate).to_lower()
 		var why := "Worst of all pushes: %s. %s, bending of %s (%s N.m at the cut). %s %s %s %s." % [str(worst["case_label"]).to_lower(),
 			str(worst["name"]), plate_name, _n(float(worst["m_nm"])), body_bounds_text(worst),
-			str(worst.get("touch_text", "")), BodyPlates.MODEL_TEXT, BodyPlates.SRC_BEND]
+			str(worst.get("touch_text", "")), BodyPlates.MODEL_TEXT, BodyPlates.SRC_BEND] + body_row_root_text(worst)
 		rows.append(_rated(_row("body_bend", GROUP_STRENGTH, BODY_TITLE, result_of_margin(float(worst["bend_times"]), target, upper),
 			body_value_text(worst), "breaks at 1 times over", why, FIX_SHAPE, str(worst["tag"]), float(worst["bend_times"])), upper, false))
 	rows.append(body_twist_row(res.get("twists", []), target))
@@ -891,6 +894,15 @@ static func _bend_plate(sec: Dictionary) -> int:
 	return best
 
 
+## ON A BODY ROW ONLY (item 7f): the arm root held between the plates at this cut, and that it never decides the row. The words "this Body row"
+## belong to the Tests tab; the Arms tab and the 3D panel name the root as its own place without them.
+static func body_row_root_text(sec: Dictionary) -> String:
+	var ar: Dictionary = sec.get("arm_root", {})
+	if ar.is_empty():
+		return ""
+	return " %s reads %s times (%s): %s." % [str(ar["name"]), PushCases.times_number(float(ar["times"])), str(ar["by"]), BodyPlates.ROOT_NOT_BODY_ROW]
+
+
 ## The body's twisting (item 7d): the worst calculated twist over every push and cut, rated like bending (the tied figure where the standoff tie
 ## holds, else the separate one, BodyPlates._twist_verdict), both bounds named. With no calculated twist, the lowest lower bound is shown grey.
 static func body_twist_row(sections: Array, target := 1.0) -> Dictionary:
@@ -915,7 +927,7 @@ static func body_twist_row(sections: Array, target := 1.0) -> Dictionary:
 			_n(float(pp.get("tau_w_mpa", NAN))), _n(float(pp.get("tau_sv_mpa", NAN)))]
 	var why := "%s %s N.m of twist at the cut. Separate: %s MPa shear against %s MPa.%s %s %s Sources: %s; separate strips: %s." % [value.substr(0, 1).to_upper() + value.substr(1) + ".",
 		_n(float(tw2["t_nm"])), _n(float(tw2["tau_mpa"])), _n(float(tw2["shear_mpa"])), tied_txt, str((tw2.get("tie", {}) as Dictionary).get("text", "")), BodyPlates.TWIST_MODEL,
-		BodyPlates.TWIST_SRC, ArmTwist.SRC_RECT]
+		BodyPlates.TWIST_SRC, ArmTwist.SRC_RECT] + body_row_root_text(low)
 	var tag := SourceTag.ESTIMATE if bool(tw2.get("borrowed", false)) else SourceTag.DERIVED
 	if str(tw2["state"]) != BodyPlates.OK:
 		var r := _row("body_twist", GROUP_STRENGTH, TWIST_TITLE, NOT_PREDICTED, value, "–", why, FIX_SHAPE, tag)

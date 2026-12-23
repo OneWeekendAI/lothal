@@ -99,6 +99,8 @@ static func capacity(tied_times: float, tie_times: float, sep_times: float, tie_
 	if capped > sep_times:
 		return {"times": capped, "basis": TIE_LIMITED}
 	return {"times": sep_times, "basis": SEPARATE}
+## Said on a Tests-tab Body row only (FrameTestReport.body_row_root_text), never on the Arms tab or the 3D panel.
+const ROOT_NOT_BODY_ROW := "it is the arm's part, so it never decides this Body row"
 const TOUCH_PLATE := "bottom plate"
 const TOUCH_TIPS := "arm tips"
 ## Heights closer than this are taken as level (the arm tips touch first).
@@ -485,13 +487,24 @@ static func _arm_root(sec: Dictionary) -> Dictionary:
 	for pr in sec["plates"]:
 		if not bool(pr.get("arm", false)):
 			continue
-		var cands: Array = [[float(pr["times_bend"]), "bending"]]
+		# THE TIE RULE ON THE ROOT ITS OWN WAY (item 7f): below the load the tie gives way at, the section acts tied and the held root is not a
+		# free strip, so where a tie fails the root's figure is max(min(its tied figure, the tie's), its separate figure), whatever basis the
+		# body plates' own figure fell on. Never its separate figure alone while the tie still holds above it.
+		var bend_t := float(pr["times_bend"])
+		var btie := float((sec.get("tie", {}) as Dictionary).get("times", NAN))
+		if str((sec.get("tie", {}) as Dictionary).get("state", "")) == TIE_FAILS and not is_nan(float(pr["times_bend_tied"])) and not is_nan(btie):
+			bend_t = maxf(minf(float(pr["times_bend_tied"]), btie), float(pr["times_bend_sep"]))
+		var cands: Array = [[bend_t, "bending"]]
 		if str(tw.get("state", "")) == OK:
 			var tt := NAN
-			match str(tw.get("basis", "")):
-				TIED: tt = float(td.get("arm_times", NAN))
-				TIE_LIMITED: tt = maxf(minf(float(td.get("arm_times", NAN)), float(tw.get("tie_times", NAN))), float(pr["times_twist"]))
-				_: tt = float(pr["times_twist"])
+			var arm_tied := float(td.get("arm_times", NAN))
+			var tie_tw := float(tw.get("tie_times", NAN))
+			if str(tw.get("basis", "")) == TIED:
+				tt = arm_tied
+			elif not is_nan(tie_tw) and not is_nan(arm_tied):
+				tt = maxf(minf(arm_tied, tie_tw), float(pr["times_twist"]))
+			else:
+				tt = float(pr["times_twist"])
 			cands.append([tt, "twisting"])
 		for c in cands:
 			if not is_nan(float(c[0])) and (best.is_empty() or float(c[0]) < float(best["times"])):
@@ -499,7 +512,7 @@ static func _arm_root(sec: Dictionary) -> Dictionary:
 	if best.is_empty() or is_inf(float(best["times"])):
 		return {}
 	best["name"] = "Arm root held between the body plates, %s" % str(sec["name"]).trim_prefix("Body ").get_slice(" (", 0)
-	best["text"] = "the arm root held between the plates here reads %s times (%s): it is the arm's part, so it never decides this Body row and is named as its own place (%s)" % [
+	best["text"] = "the arm root held between the plates here reads %s times (%s): it is the arm's part, named as its own place (%s)" % [
 		PushCases.times_number(float(best["times"])), str(best["by"]), str(best["name"])]
 	return best
 
@@ -1338,6 +1351,19 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 		elif str(sp["state"]) == FLAGGED:
 			out["plates"][int(sp["plate"])]["flagged"] = true
 	return out
+
+
+## THE GOVERNING TIE (item 7f) of one push's cuts (`for_answer`'s result): the cut whose bending standoff tie has the lowest figure, never the tie of
+## whichever cut decided the bending. `{times, name, tie}`, or {} when no cut's tie is checked. Stock 5in landing: across the front arm roots, 2 standoffs
+## take 627 N, 314 N each, 275.3 MPa against 276 (1.0025x), below the middle cut's 1.435x.
+static func governing_tie(res: Dictionary) -> Dictionary:
+	var best := {}
+	for sec in res.get("sections", []):
+		var tie: Dictionary = sec.get("tie", {})
+		var t := float(tie.get("times", NAN))
+		if str(tie.get("state", "")) in [TIE_HOLDS, TIE_FAILS] and not is_nan(t) and (best.is_empty() or t < float(best["times"])):
+			best = {"times": t, "name": str(sec["name"]), "tie": tie}
+	return best
 
 
 static func _lower(plates: Dictionary, idx: int, t: float) -> void:

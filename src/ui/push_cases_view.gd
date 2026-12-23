@@ -546,7 +546,7 @@ func _on_round_corners(plates: Array) -> void:
 		return
 	var res: Dictionary = round_corners_handler.call(plates)
 	if bool(res.get("ok", false)):
-		body_block.set_result("Rounded %d sharp corner%s. The margins above and on the Tests tab are worked out again." % [int(res.get("rounded", 0)), "" if int(res.get("rounded", 0)) == 1 else "s"])
+		body_block.set_result(body_block.rounded_words(int(res.get("rounded", 0))) + " The margins above and on the Tests tab are worked out again.")
 	else:
 		body_block.set_result(str(res.get("reason", "No corner could be rounded.")))
 	_dirty = true
@@ -572,6 +572,19 @@ func _draw_map(state: Dictionary) -> void:
 	map_block.set_answer(_answer, geo.get("document", null), geo.get("specs", {}), _arms)
 
 
+## ONE ARM HITS FIRST (item 7f): the row of the arm that hits in the answer shown: the arm at the body's worst hit point when the body was worked
+## (`BodyPlates.for_answer` keeps `hit_at`), else the answer's worst arm.
+func hit_row(rows: Array) -> int:
+	var at = map_block.body().get("hit_at", null) if map_block != null else null
+	if at is Vector2:
+		for i in rows.size():
+			for tip in (rows[i]["arm"] as Dictionary).get("tips", []):
+				if (tip as Vector2).distance_to(at) < 1.0e-6:
+					return i
+	var w := int(_answer.get("worst", 0))
+	return w if w >= 0 and w < rows.size() else 0
+
+
 static func _is_named(rows: Array) -> bool:
 	return rows.size() > 1 or (str((rows[0]["arm"] as Dictionary).get("name", "")) != "" and int((rows[0]["arm"] as Dictionary).get("count", 1)) > 1)
 
@@ -585,6 +598,13 @@ func _statement(rec: Dictionary, rows: Array) -> String:
 	var lead := ""
 	if same:
 		lead = "%s: %s N pushing %s %s." % [rec["label"], _n(float(rows[0]["force_n"])), dir, rec["where"]]
+	elif str(rec["id"]) == PushCases.ONE_ARM:
+		# ITEM 7f: ONE arm hits first, whatever the drawing. Arms drawn unlike (a dragged plate corner changes each arm's held length, so its
+		# stiffness, so the force it would take) give each its own figure, but only one of them hits: the arm the answer above is for. Listing
+		# every arm's figure read as three arms pushed at once.
+		var hr: Dictionary = rows[hit_row(rows)]
+		lead = "%s: %s N pushing %s at the motor end of the arm that hits, %s. Each arm is taken in turn; this is the one the answer above is for." % [
+			rec["label"], _n(float(hr["force_n"])), dir, _arm_title(hr["arm"])]
 	else:
 		var parts: Array[String] = []
 		var idle := false

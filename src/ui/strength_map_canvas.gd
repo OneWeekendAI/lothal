@@ -577,9 +577,9 @@ func _build_base() -> Array:
 			out.append(_slice_item(sl))
 		var regions := _over_regions()
 		for region in regions:
-			out.append({"t": "fill", "what": "over", "poly": _px_poly(region), "cols": PackedColorArray([OVER])})
+			out.append({"t": "fill", "what": "over", "inst": int(region["inst"]), "poly": _px_poly(region["poly"]), "cols": PackedColorArray([OVER])})
 		for region in regions:
-			out.append({"t": "outline", "what": "over", "poly": _closed(_px_poly(region)), "col": OVER_OUTLINE, "w": OVER_OUTLINE_W})
+			out.append({"t": "outline", "what": "over", "inst": int(region["inst"]), "poly": _closed(_px_poly(region["poly"])), "col": OVER_OUTLINE, "w": OVER_OUTLINE_W})
 		# A joint with no rated moment is not checked, whatever the tube beside it reads: grey and hatched over the colour.
 		for jt in shapes.get("joints", []):
 			out.append({"t": "fill", "what": "joint", "poly": _px_poly(jt["poly"]), "cols": PackedColorArray([UNCHECKED_FILL])})
@@ -609,7 +609,8 @@ func _slice_item(sl: Dictionary) -> Dictionary:
 	var cols := PackedColorArray()
 	for i in poly.size():
 		var v := value_at_s(arm, s_list[i])
-		cols.append(UNCHECKED_FILL if is_nan(v) else ramp(v))
+		# Item 7f: a corner past the limit is the over colour, never the ramp's top (yellow), so an arm over its limit is never drawn as if it held.
+		cols.append(colour_of(v))
 	return {"t": "fill", "what": "slice", "inst": int(sl["inst"]), "poly": _px_poly(poly), "cols": cols}
 
 
@@ -637,7 +638,8 @@ func _over_regions() -> Array:
 				list.append(piece)
 			per_inst[ii] = list
 	for ii in per_inst:
-		out.append_array(per_inst[ii])
+		for poly in per_inst[ii]:
+			out.append({"inst": int(ii), "poly": poly})
 	return out
 
 
