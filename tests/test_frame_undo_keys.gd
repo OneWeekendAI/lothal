@@ -14,6 +14,7 @@ extends RefCounted
 ##   - DesignSession._push_undo: drop the step name: the "nudge bolt (Shape)" cases fail.
 ##   - DesignSpace.undo / redo: say nothing when no step is left: the "Nothing to undo/redo" key cases fail.
 ##   - FrameWorkbench._say_nothing: always say on the canvas line only: the toolbar "Nothing to undo" case fails (header, file bar).
+##   - DesignSpace.clear_step_said: return at once: the three "gone after the next ..." cases fail.
 ##   - DesignFileBar.show_status: keep the fixed 150 px box: the file bar fit cases fail for "Undid: add arm bolts (Shape)".
 
 const PAUSE_MS := FramePlanEditor.NUDGE_RUN_GAP_MS
@@ -29,6 +30,7 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(await _undo_from_arms_tab(tree))
 	out.append_array(await _nothing_left(tree))
 	out.append_array(await _file_bar_status_fits(tree))
+	out.append_array(await _undid_goes_away(tree))
 	return out
 
 
@@ -267,5 +269,105 @@ static func _file_bar_status_fits(tree: SceneTree) -> Array:
 		var inside := bar.status_label.get_global_rect().end.x <= float(tree.root.size.x)
 		out.append(_r("file bar: '%s' (%.0f px) fits its status box (box %.0f, minimum %.0f, on screen %s)" % [text, need, box, least, inside],
 			need > 0.0 and box >= need and least >= need and inside))
+	_done(ds)
+	return out
+
+
+## A mouse click (press and release) at `node`'s middle, through the viewport.
+static func _click(tree: SceneTree, node: Control) -> void:
+	var at := node.get_global_rect().get_center()
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		tree.root.push_input(e)
+		await tree.process_frame
+
+
+static func _says_undid(ds: DesignSpace) -> bool:
+	for l in _lines(ds):
+		if str(l).begins_with("Undid"):
+			return true
+	return false
+
+
+## "Undid: ..." is news only until the next thing happens. After the next edit (a Right tap on the canvas), the next tab change (a click
+## on the Arms tab button) and the next push change (a number typed in the push box and Enter), no line still says it.
+static func _undid_goes_away(tree: SceneTree) -> Array:
+	var out: Array = []
+	var ds: DesignSpace = await _stage(tree, Vector2i(1280, 800))
+	await _tap(tree, KEY_RIGHT)
+	await tree.create_timer((PAUSE_MS + 600) / 1000.0).timeout
+	await _cmd_z(tree, false)
+	var shown := _lines(ds)
+	TestFrameUndo._pick_first_bolt(_wb(ds), 0)
+	_wb(ds).editor.grab_focus()
+	await tree.process_frame
+	var pre := _canvas(ds)
+	await _tap(tree, KEY_RIGHT)
+	await tree.create_timer((PAUSE_MS + 600) / 1000.0).timeout
+	var moved := _canvas(ds) != pre
+	out.append(_r("'Undid: ...' is gone from all three lines after the next edit (a Right tap)",
+		str(shown[0]).begins_with("Undid") and str(shown[1]).begins_with("Undid") and str(shown[2]).begins_with("Undid") and moved and not _says_undid(ds),
+		"before %s, after %s (moved %s)" % [shown, _lines(ds), moved]))
+	await _cmd_z(tree, false)
+	shown = _lines(ds)
+	await _click(tree, ds.part_sheet.tab_buttons["arms"] as Control)
+	await tree.process_frame
+	out.append(_r("'Undid: ...' is gone after the next tab change (a click on Arms)",
+		str(shown[0]).begins_with("Undid") and ds.part_sheet.current_tab == "arms" and not _says_undid(ds),
+		"before %s, after %s (tab %s)" % [shown, _lines(ds), ds.part_sheet.current_tab]))
+	var focus := tree.root.gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	await tree.process_frame
+	# Set-up, not the change tested: a case with numbers to type (the default case has none). Put back at the end.
+	var push := ((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()
+	var case_was := push.case_id()
+	push.select_case(PushCases.OWN)
+	await tree.process_frame
+	await _cmd_z(tree, true)
+	await _cmd_z(tree, false)
+	shown = _lines(ds)
+	var spin: SpinBox = null
+	for k in push.spins:
+		spin = push.spins[k]
+		break
+	var typed := false
+	if spin != null:
+		var le := spin.get_line_edit()
+		await _click(tree, le)
+		if not le.has_focus():
+			le.grab_focus()
+		await tree.process_frame
+		le.select_all()
+		var want := str(int(clampf(spin.value + spin.step * 2.0, spin.min_value, spin.max_value)))
+		if float(want) == spin.value:
+			want = str(int(spin.min_value))
+		for ch in want:
+			var e := InputEventKey.new()
+			e.keycode = ch.unicode_at(0) as Key
+			e.unicode = ch.unicode_at(0)
+			e.pressed = true
+			tree.root.push_input(e)
+		var ent := InputEventKey.new()
+		ent.keycode = KEY_ENTER
+		ent.physical_keycode = KEY_ENTER
+		ent.pressed = true
+		tree.root.push_input(ent)
+		await tree.process_frame
+		await tree.process_frame
+		await tree.create_timer(1.0).timeout
+		typed = absf(spin.value - float(want)) < 1e-6
+		if not typed:
+			print("PUSH TYPE: want=%s value=%s text=%s focus=%s" % [want, spin.value, le.text, tree.root.gui_get_focus_owner()])
+	out.append(_r("'Undid: ...' is gone after the next push change (a number typed in the push box)",
+		str(shown[0]).begins_with("Undid") and typed and not _says_undid(ds),
+		"before %s, after %s (typed %s)" % [shown, _lines(ds), typed]))
+	push.select_case(case_was)
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
 	_done(ds)
 	return out

@@ -188,6 +188,8 @@ func show_tab(tab_id: String) -> bool:
 		(_built[id] as Control).visible = id == tab_id
 	for id in tab_buttons:
 		(tab_buttons[id] as Button).set_pressed_no_signal(id == tab_id)
+	if current_tab != tab_id and ds != null and ds.has_method("clear_step_said"):
+		ds.clear_step_said()   # a tab change ends what the last Undo said
 	current_tab = tab_id
 	# A tab that works its figures out only while it is on screen is told when it is brought to the front.
 	if _built[tab_id].has_method("on_shown"):

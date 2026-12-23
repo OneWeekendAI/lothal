@@ -8,6 +8,8 @@ extends VBoxContainer
 ## "How this is worked out" fold. The case and every input are remembered in `PushCases.chosen`, so they survive leaving the tab.
 
 signal changed
+## The builder changed the push (case, side, direction, a number, a point on the map). Not emitted for a redraw.
+signal push_changed
 
 ## Said in "How this is worked out" for every case that rests on the motors' thrust.
 const THRUST_NOTE := "The thrust here is what this battery can really deliver at full throttle, with the pack sagging under load. That is why it can be lower than the bench thrust-to-weight shown elsewhere, which is the motor and prop on a stand with a full supply."
@@ -194,6 +196,7 @@ func set_input(key: String, value: Variant) -> void:
 	PushCases.remember(key, value)
 	flush()
 	_draw()
+	_said_push_changed()
 
 
 func answer() -> Dictionary:
@@ -279,6 +282,7 @@ func _on_case_picked(index: int) -> void:
 	_build_inputs()
 	flush()
 	_draw()
+	_said_push_changed()
 
 
 func _toggle_fold() -> void:
@@ -359,6 +363,7 @@ func _on_spin(key: String, value: float) -> void:
 		_limit_notes.erase(key)
 	flush()
 	_draw()
+	_said_push_changed()
 
 
 ## Something was typed in a field and not yet counted: count it after a short pause (or at once on losing focus, or on Enter).
@@ -395,6 +400,18 @@ func settle_typing() -> void:
 	_show_defaults()
 	flush()
 	_draw()
+	_said_push_changed()
+
+
+## A push change ends what the last Undo said in the Design Space holding this view (if any).
+func _said_push_changed() -> void:
+	push_changed.emit()
+	var n := get_parent()
+	while n != null:
+		if n.has_method("clear_step_said"):
+			n.clear_step_said()
+			return
+		n = n.get_parent()
 
 
 static func _n(v: float) -> String:

@@ -238,6 +238,7 @@ var _callout_version := 0        ## bumped when the numbers or the drawn meshes 
 func _init(p_session: DesignSession, p_catalog: PartsCatalog = null) -> void:
 	session = p_session
 	session.changed.connect(_sync)
+	session.changed.connect(clear_step_said)
 	_catalog = p_catalog if p_catalog != null else PartsCatalog.load_default()
 	name = "DesignSpace"
 	theme = LothalTheme.get_theme()
@@ -348,13 +349,41 @@ func _say_everywhere(text: String) -> void:
 		part_sheet.set_status(text)
 		var shape := part_sheet.tab("shape")
 		if shape != null and shape.get("workbench") != null:
-			(shape.get("workbench") as FrameWorkbench).say(text)
+			var wb := shape.get("workbench") as FrameWorkbench
+			if not wb.document_changed.is_connected(_on_canvas_changed):
+				wb.document_changed.connect(_on_canvas_changed)
+			wb.say(text)
 	if file_bar != null:
 		file_bar.show_status(text)
 
 
 ## What the last Undo or Redo of the design said (`say_step`).
 var last_step_said := ""
+
+
+## THE STEP SAID IS NEWS ONLY UNTIL THE NEXT THING HAPPENS. An "Undid: ..." left up after the next edit, tab change or push change
+## reads as if it described that. Each of those calls this: every line still showing what was said goes blank. Lines showing
+## something else (a line said since) are left alone. An Undo or Redo itself changes the design first and says its step after,
+## so its own change never clears what it says.
+func clear_step_said(_arg: Variant = null) -> void:
+	if last_step_said == "":
+		return
+	var said := last_step_said
+	last_step_said = ""
+	if part_sheet != null and is_instance_valid(part_sheet):
+		if part_sheet.header.status_label.text == said:
+			part_sheet.set_status("")
+		var shape := part_sheet.tab("shape")
+		if shape != null and shape.get("workbench") != null:
+			var wb := shape.get("workbench") as FrameWorkbench
+			if wb.status_text() == said:
+				wb.say("")
+	if file_bar != null and file_bar.status_label.text == said:
+		file_bar.show_status("")
+
+
+func _on_canvas_changed(_doc: AirframeDocument) -> void:
+	clear_step_said()
 
 
 ## The Shape tab while it is the sheet's front tab: Cmd+Z then belongs to the room's one history, whatever holds the keyboard focus.
