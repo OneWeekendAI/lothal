@@ -58,8 +58,27 @@ static func _hardware_candidate(hardware: Dictionary) -> Dictionary:
 	# The line names the part exactly as `name` does, so the headline, legend, list and line all carry the same words.
 	var text := ("Weakest place: the standoffs (%s), holds %s times over" % [name, PushCases.times_number(t)]) if word == PushCases.VERDICT_HOLDS \
 		else ("Breaks first: the standoffs (%s), %s" % [name, word])
+	# Item 8e: every standoff check this push has, by name, so "right at its limit" (bending) and the Hardware tab's buckling 58.5x read
+	# as two checks, not one figure contradicting another.
+	var named := standoff_checks_text(hardware)
+	if named != "":
+		text += " (%s)" % named
 	return {"which": HARDWARE, "times": t, "word": word, "name": "standoffs (%s)" % name, "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
 		"at": w.get("at", Vector2.ZERO), "tag": str(w["tag"]), "check": str(w["id"]), "text": text}
+
+
+## Every calculated standoff check of one push, by name: "standoff bending 1.0025x; buckling 58.5x" ("" when none is calculated).
+## Four decimals within half a percent of 1 (`PushCases.limit_number`), so a check right at its limit says which side it is on.
+static func standoff_checks_text(hardware: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for c in hardware.get("checks", []):
+		if str(c.get("state", "")) != HardwareStrength.OK or not (str(c["id"]) in HardwareStrength.STANDOFF_IDS) or not is_finite(float(c["times"])):
+			continue
+		var label := str(c["label"]).to_lower()
+		if not parts.is_empty():
+			label = label.trim_prefix("standoff ")
+		parts.append("%s %sx" % [label, PushCases.limit_number(float(c["times"]))])
+	return "; ".join(parts)
 
 
 ## The weakest calculated place of the body plates (`BodyPlates.for_answer`), as a candidate.
@@ -123,7 +142,7 @@ static func _arm_candidate(map: Dictionary, insts: Array, is_pushed: Callable) -
 	if not is_nan(own) and own < t and str(map["arms"][int(pt["arm"])].get("decided_by", "")) == "twisting":
 		t = own
 		word = PushCases.verdict(t, bool(prof["strength_known"]), bool(map.get("upper_limit", false)))
-		text = "Weakest place: %s, twisting decides, %s %s times over%s" % [pick_name, word, PushCases.times_number(t), "; all %d arms alike" % tied.size() if tied.size() > 1 else ""]
+		text = "Weakest place: %s, twisting decides, %s%s" % [pick_name, PushCases.times_over_text(t, bool(map.get("upper_limit", false))) if word != PushCases.VERDICT_HOLDS else "holds %s" % PushCases.times_over_text(t), "; all %d arms alike" % tied.size() if tied.size() > 1 else ""]
 	return {"which": ARM, "times": t, "word": word, "name": pick_name, "tied": tied.size(), "inst": int(pick["inst"]), "arm": int(pick["arm"]),
 		"s_mm": float(pt["s_mm"]), "joint": "", "at": Vector2.ZERO, "tag": "", "text": text}
 

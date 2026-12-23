@@ -874,7 +874,7 @@ static func fails_text(doc: AirframeDocument, sec: Dictionary) -> String:
 		var held := ""
 		if str(tw["basis"]) == TIE_LIMITED:
 			held = ": the standoff tie gives way at %s times the push and the plates carry it tied up to there; rule: %s" % [PushCases.times_number(float(tw.get("tie_times", NAN))), CAPACITY_RULE]
-		return "twisting decides: %s N.m of twist at the cut, %s times over in %s (%s%s)" % [_n2(float(sec["t_nm"])), PushCases.times_number(float(tw["times"])), plate,
+		return "twisting decides: %s N.m of twist at the cut, %s in %s (%s%s)" % [_n2(float(sec["t_nm"])), PushCases.times_over_text(float(tw["times"])), plate,
 			BASIS_TEXT[str(tw["basis"])], held]
 	if str(sec["decided_by"]) == "the standoff tie":
 		return "the standoff tie decides: %s N.m bending at the cut, the tie gives way at %s times the push (%s); rule: %s" % [_n2(float(sec["m_nm"])),
@@ -984,9 +984,9 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 	out["post_times"] = worst_post
 	out["times"] = worst
 	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
-	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa (%s) against %s (%s times over; worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding): %s." % [
-		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])), POST_ENDS,
-		str(out["post_strength_text"]), PushCases.times_number(worst_post), POST_WORST, _n0(float(out["post_mpa_pinned"])), PushCases.times_number(float(out["post_times_pinned"])),
+	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s, standoff sway %s MPa (%s) against %s (%s; worst case %s, one end pinned, M = F L: %s MPa, %s, not deciding): %s." % [
+		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_over_text(worst_screw), _n0(float(out["post_mpa"])), POST_ENDS,
+		str(out["post_strength_text"]), PushCases.times_over_text(worst_post), POST_WORST, _n0(float(out["post_mpa_pinned"])), PushCases.times_over_text(float(out["post_times_pinned"])),
 		"the tie holds, so the tied figure is used" if worst >= 1.0 else ("the tie FAILS at %s times the push; %s" % [PushCases.times_number(worst), CAPACITY_RULE])]
 	return out
 

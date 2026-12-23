@@ -328,8 +328,8 @@ static func _bending(body: Dictionary) -> Dictionary:
 	best["at"] = st["at"]
 	best["posts"] = st["posts"]
 	best["worst"] = float(st["pinned"])
-	best["worst_text"] = "worst case %s, one end pinned, M = F L: %s MPa, %s times, not deciding" % [BodyPlates.POST_WORST,
-		_n0(float(st["mpa_pinned"])), PushCases.times_number(float(st["pinned"]))]
+	best["worst_text"] = "worst case %s, one end pinned, M = F L: %s MPa, %s, not deciding" % [BodyPlates.POST_WORST,
+		_n0(float(st["mpa_pinned"])), PushCases.times_over_text(float(st["pinned"]))]
 	return best
 
 
@@ -358,7 +358,7 @@ static func _buckling(doc: AirframeDocument, mats: FrameMaterials, posts: Array,
 			str(cl["formula"]), _n2(l), _n2(d_out), _n2(d_in), str(b.get("k_clamped", "")), str(b.get("k_source", "")), _n2(float(cl["slenderness"])), _n2(float(cl["transition"])),
 			str(e["text"]), str(ys["text"]), str(b.get("text", "")), BOUND_TEXT], SourceTag.DERIVED)
 		c["worst"] = float(pn["n"]) / each if each > 0.0 else INF
-		c["worst_text"] = "worst case, pinned at both ends (K %s): %s N, %s times, not deciding" % [str(b.get("k_pinned", "")), _n0(float(pn["n"])), PushCases.times_number(float(c["worst"]))]
+		c["worst_text"] = "worst case, pinned at both ends (K %s): %s N, %s, not deciding" % [str(b.get("k_pinned", "")), _n0(float(pn["n"])), PushCases.times_over_text(float(c["worst"]))]
 		c["formula"] = cl["formula"]
 		c["length_mm"] = l
 		c["at"] = Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
@@ -474,7 +474,7 @@ static func motor_screw_checks(_doc: AirframeDocument, bolt: Dictionary, plate_t
 		var c := _check(ID_MOTOR_BEND, s_c, float(proof["mpa"]), "MPa", "the side push %s N across the %s mm pad; screw clamped in the motor and under its head, M = V g / 2 (Roark table 8.1 case 1e), on the minor diameter (Z = pi d3^3 / 32), against the %s" % [
 			_n2(shear_n), _n2(gap), str(proof["text"])], SourceTag.DERIVED)
 		c["worst"] = float(proof["mpa"]) / s_p if s_p > 0.0 else INF
-		c["worst_text"] = "worst case, the head end loose (M = V g): %s MPa, %s times, not deciding" % [_n0(s_p), PushCases.times_number(float(c["worst"]))]
+		c["worst_text"] = "worst case, the head end loose (M = V g): %s MPa, %s, not deciding" % [_n0(s_p), PushCases.times_over_text(float(c["worst"]))]
 		out.append(c)
 	var spec: Dictionary = ctx.get("motor_screw", {})
 	if spec.is_empty():

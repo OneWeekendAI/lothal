@@ -620,7 +620,7 @@ static func _joint_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> 
 			for m in best["missing"]:
 				names.append("%s (%s)" % [str(m["label"]).to_lower(), str(m["reason"])])
 			why += " Not calculated: " + "; ".join(names) + "."
-		var value := "%s on the %s: %s times over" % [str(w["label"]), str(best["arm_name"]), PushCases.times_number(float(w["times"]))] if not is_inf(float(w["times"])) else "no load"
+		var value := "%s on the %s: %s" % [str(w["label"]), str(best["arm_name"]), PushCases.times_over_text(float(w["times"]), upper)] if not is_inf(float(w["times"])) else "no load"
 		rows.append(_rated(_row(str(s[0]), GROUP_STRENGTH, str(s[1]), result_of_margin(float(w["times"]), target, upper), value,
 			"breaks at 1 times over", why, FIX_JOINTS, str(w["tag"]), float(w["times"])), upper, false))
 	return rows
@@ -716,7 +716,8 @@ static func _hardware_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 		var t := float(c["times"])
 		var upper := str(c.get("case", "")) in JointStrength.IMPACT_CASES
 		var where := " on the %s" % str(c["arm_name"]) if c.has("arm_name") else ""
-		var value := "%s%s: %s times over" % [str(c.get("case_label", "")), where, PushCases.times_number(t)] if not is_inf(t) else "no load (%s)" % str(c.get("case_label", ""))
+		# Item 8e: the value names its check ("standoff buckling, flat landing: 58.5 times over"), as the map's line names each check.
+		var value := "%s, %s%s: %s" % [title.to_lower(), str(c.get("case_label", "")).to_lower(), where, PushCases.times_over_text(t, upper)] if not is_inf(t) else "no load (%s)" % str(c.get("case_label", ""))
 		var why := "Worst of all pushes: %s. %s %s %s." % [str(c.get("case_label", "")).to_lower(), "%s %s against %s %s." % [_n(float(c["force"])), str(c["unit"]), _n(float(c["limit"])), str(c["unit"])] if not is_inf(t) else "",
 			str(c["source"]), "; " + str(c["worst_text"]) if str(c.get("worst_text", "")) != "" else ""]
 		rows.append(_rated(_row(id, GROUP_STRENGTH, title, result_of_margin(t, target, upper), value, "breaks at 1 times over", why, FIX_HARDWARE,
@@ -737,8 +738,8 @@ static func body_value_text(sec: Dictionary) -> String:
 	var used := str(sec.get("basis", BodyPlates.SEPARATE))
 	var other := BodyPlates.TIED if used == BodyPlates.SEPARATE else BodyPlates.SEPARATE
 	var other_t := float(sec.get("tied_times" if other == BodyPlates.TIED else "sep_times", NAN))
-	var other_txt := "%s %s times over" % [BodyPlates.BASIS_TEXT[other], PushCases.times_number(other_t)] if not is_nan(other_t) else "%s not calculated" % BodyPlates.BASIS_TEXT[other]
-	return "%s: %s: %s times over (%s%s); %s" % [str(sec.get("case_label", "")), str(sec["name"]), PushCases.times_number(float(sec.get("bend_times", sec["times"]))), BodyPlates.BASIS_TEXT[used],
+	var other_txt := "%s %s" % [BodyPlates.BASIS_TEXT[other], PushCases.times_over_text(other_t)] if not is_nan(other_t) else "%s not calculated" % BodyPlates.BASIS_TEXT[other]
+	return "%s: %s: %s (%s%s); %s" % [str(sec.get("case_label", "")), str(sec["name"]), PushCases.times_over_text(float(sec.get("bend_times", sec["times"]))), BodyPlates.BASIS_TEXT[used],
 		"" if used == BodyPlates.TIED else _tie_word(sec), other_txt]
 
 
@@ -765,7 +766,7 @@ static func push_body_text(inp: Dictionary, answer: Dictionary) -> String:
 	var gt := BodyPlates.governing_tie(res)
 	var gt_txt := " The weakest standoff tie under this push is %s: it %s at %s times." % [str(gt["name"]).trim_prefix("Body ").get_slice(" (", 0),
 		"holds" if float(gt["times"]) >= 1.0 else "gives way", PushCases.times_number(float(gt["times"]))] if not gt.is_empty() else ""
-	return " The body under this same push: %s, %s times over; %s. %s%s" % [str(worst["name"]), PushCases.times_number(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst), gt_txt]
+	return " The body under this same push: %s, %s; %s. %s%s" % [str(worst["name"]), PushCases.times_over_text(float(worst["times"])), str(worst.get("fails_text", "")), body_bounds_text(worst), gt_txt]
 
 
 ## Both bounds in words, with the standoff tie check that decides between them.
@@ -778,9 +779,9 @@ static func body_bounds_text(sec: Dictionary) -> String:
 		best_sep = maxf(best_sep, float(pr["sigma_sep_mpa"])) if not is_nan(best_sep) else float(pr["sigma_sep_mpa"])
 		if not is_nan(float(pr["sigma_tied_mpa"])):
 			best_tied = maxf(best_tied, float(pr["sigma_tied_mpa"])) if not is_nan(best_tied) else float(pr["sigma_tied_mpa"])
-	return "Plates tied by standoffs (one beam): %s MPa, %s times over. Plates separate (each about its own middle, the pessimistic limit): %s MPa, %s times over. %s The margin above is the %s figure." % [
-		_n(best_tied) if not is_nan(best_tied) else "not calculated", PushCases.times_number(float(sec.get("tied_times", NAN))) if not is_nan(float(sec.get("tied_times", NAN))) else "not calculated",
-		_n(best_sep), PushCases.times_number(float(sec.get("sep_times", NAN))), str((sec.get("tie", {}) as Dictionary).get("text", "")), BodyPlates.BASIS_TEXT[str(sec.get("basis", BodyPlates.SEPARATE))]]
+	return "Plates tied by standoffs (one beam): %s MPa, %s. Plates separate (each about its own middle, the pessimistic limit): %s MPa, %s. %s The margin above is the %s figure." % [
+		_n(best_tied) if not is_nan(best_tied) else "not calculated", PushCases.times_over_text(float(sec.get("tied_times", NAN))),
+		_n(best_sep), PushCases.times_over_text(float(sec.get("sep_times", NAN))), str((sec.get("tie", {}) as Dictionary).get("text", "")), BodyPlates.BASIS_TEXT[str(sec.get("basis", BodyPlates.SEPARATE))]]
 
 
 static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> Array:
@@ -850,7 +851,7 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 			BodyPlates.OK, BodyPlates.NO_LOAD:
 				var up := bool(sp.get("upper", false))
 				var t := float(sp["times"])
-				var value := "%s: Kt %s on %s MPa gross: %s times over (%s)" % [str(sp["case_label"]), _n(float(sp["kt"])), _n(float(sp["nominal_mpa"])), PushCases.times_number(t),
+				var value := "%s: Kt %s on %s MPa gross: %s (%s)" % [str(sp["case_label"]), _n(float(sp["kt"])), _n(float(sp["nominal_mpa"])), PushCases.times_over_text(t, up),
 					BodyPlates.BASIS_TEXT.get(str(sp["basis"]), "")] if not is_inf(t) else "%s: no load" % str(sp["case_label"])
 				var why2 := "Worst of all pushes: %s. %s; peak %s MPa against the plate's %s MPa pulling strength. %s; bending by %s. %s %s Source: %s." % [str(sp["case_label"]).to_lower(),
 					str(sp["formula"]), _n(float(sp["peak_mpa"])), _n(float(sp["strength_mpa"])), str(sp["convention"]), BodyPlates.BASIS_TEXT.get(str(sp["basis"]), "?"),
@@ -988,12 +989,12 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 	# (FirstBreak.for_answer, the one record). Where a bolted joint or a body place goes before the arm, the row is that place, at its figure.
 	var fb := FirstBreak.for_answer(inp["shape_doc"], inp["materials"], JointStrength.with_motor(PushCases.context_of_build(inp["build"]), inp["build"]), answer)
 	if str(fb.get("which", "")) in [FirstBreak.BODY, FirstBreak.JOINT, FirstBreak.HARDWARE] and is_finite(float(fb.get("times", NAN))):
-		var arm_txt := "%s times" % PushCases.times_number(times) if not is_inf(times) else "no push"
+		var arm_txt := PushCases.times_over_text(times, upper)
 		times = float(fb["times"])
 		result = result_of_margin(times, target, upper)
 		limit = "first to break: %s" % str(fb["name"])
-		why = "First to break under this push: %s, %s times (the place the Arms tab, its map and the 3D frame name). The arm itself: %s. %s" % [
-			str(fb["name"]), PushCases.times_number(times), arm_txt, why]
+		why = "First to break under this push: %s, %s (the place the Arms tab, its map and the 3D frame name). The arm itself: %s. %s" % [
+			str(fb["name"]), PushCases.times_over_text(times, upper), arm_txt, why]
 		tag = PushCases.weakest_tag([tag, str(fb["tag"])])
 		rough = false
 	return _rated(_row(rid, group, title, result, value, limit, why, fix, tag, times), upper, rough)

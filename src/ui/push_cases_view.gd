@@ -643,7 +643,7 @@ static func body_text(rec: Dictionary, body: Dictionary) -> String:
 		return head + " Its strength is not calculated: %s." % why.trim_prefix("not calculated: ")
 	var t := float(w["times"])
 	var word := PushCases.verdict(t, true, bool(body.get("upper", false)))
-	var said := "holds %s times over" % PushCases.times_number(t) if word == PushCases.VERDICT_HOLDS else "%s (%s times)" % [word, PushCases.times_number(t)]
+	var said := "holds %s times over" % PushCases.times_number(t) if word == PushCases.VERDICT_HOLDS else PushCases.times_over_text(t, bool(body.get("upper", false)))
 	return head + " Worked out on the body plates with the model every push uses (bending with the standoff tie, twisting, weak spots): the weakest body place is %s, %s." % [str(w["name"]), said]
 
 

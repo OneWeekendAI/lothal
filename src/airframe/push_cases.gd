@@ -1211,6 +1211,27 @@ static func times_number(times: float) -> String:
 	return "%.2f" % times if times < 1.1 else "%.1f" % times if times < 100.0 else "%.0f" % times
 
 
+## A times-over figure in words, the ONE wording for every line that says one (item 8e): "12.3 times over" when it holds, "right at its
+## limit (1.0025 times)" within half a percent of 1 (four decimals, so the side it is on can be read), and below 1 the app's below-1
+## words, "breaks (3.13 times too hard)" or "could break (...)" for an upper-limit case. Never "0.32 times over".
+static func times_over_text(times: float, upper_limit: bool = false) -> String:
+	if is_nan(times):
+		return "not calculated"
+	if is_inf(times):
+		return "no push"
+	var word := verdict(times, true, upper_limit)
+	if word == VERDICT_HOLDS:
+		return "%s times over" % times_number(times)
+	if word == VERDICT_LIMIT:
+		return "%s (%s times)" % [VERDICT_LIMIT, limit_number(times)]
+	return "%s (%s times too hard)" % [word, ratio_text(1.0 / times)]
+
+
+## A times figure with enough digits to say which side of 1 it is on: four decimals within half a percent of 1, else `times_number`.
+static func limit_number(times: float) -> String:
+	return "%.4f" % times if absf(times - 1.0) < 0.005 else times_number(times)
+
+
 ## How many times too hard a push is (the over-limit ratio): two decimals under 1.1, one otherwise.
 static func ratio_text(r: float) -> String:
 	return "%.2f" % r if r < 1.1 else "%.1f" % r

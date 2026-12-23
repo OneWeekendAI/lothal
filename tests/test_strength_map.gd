@@ -123,6 +123,7 @@ static func run() -> Array:
 	sections["not checked"] = _unchecked()
 	sections["no map"] = _none()
 	sections["planted: back end"] = _planted()
+	sections["8e two standoff checks"] = _named_standoff_checks()
 	var more := TestStrengthMapView.sections()
 	for k in more:
 		sections[k] = more[k]
@@ -374,4 +375,36 @@ static func _planted() -> Array:
 	var a0: Dictionary = map["arms"][0]["profile"]
 	out.append(_r("planted 13: the two scales differ (places 1.0 at the peak, limit 0.017) so one cannot stand for the other",
 		_close(StrengthMap.value_at(a0, 0, StrengthMap.COMPARE_PLACES, float(map["frame_peak_mpa"])), 1.0, 1.0e-9) and StrengthMap.value_at(a0, 0, StrengthMap.COMPARE_LIMIT, float(map["frame_peak_mpa"])) < 0.05))
+	return out
+
+
+# Item 8e: on the stock 5" flat landing the map's line said "standoffs ... right at its limit" while the Hardware tab gave buckling 58.5x.
+# They are two checks of the same push: bending 1.0025x (hand-worked in test_body_plates: 313.5 N x 21.5 / 2 / 12.243 = 275.3 MPa against
+# 276) and buckling. The line now names every standoff check of the push, with four decimals at the limit; the tab's row names its check.
+static func _named_standoff_checks() -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var s := DesignSession.default_for_class("five_inch")
+	var inp := FrameTestReport.inputs_of(s, PartsCatalog.load_default())
+	var doc: AirframeDocument = inp["shape_doc"]
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
+	var ctx := PushCases.context_of_build(inp["build"])
+	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())
+	var fb := FirstBreak.for_answer(doc, inp["materials"], JointStrength.with_motor(ctx, inp["build"]), land)
+	var hw := HardwareStrength.for_answer(doc, inp["materials"], land, BodyPlates.for_answer(doc, inp["materials"], land))
+	var buckle := NAN
+	for c in hw["checks"]:
+		if str(c["id"]) == HardwareStrength.ID_BUCKLE:
+			buckle = float(c["times"])
+	var text := str(fb.get("text", ""))
+	var want := "(standoff bending 1.0025x; buckling %sx)" % PushCases.times_number(buckle)
+	out.append(_r("8e flat landing, stock 5\": the map's line names both standoff checks, '%s'" % want,
+		text.contains("right at its limit") and text.ends_with(want) and absf(buckle - 58.5) < 0.05, text))
+	var rows := FrameTestReport.hardware_rows(s, PartsCatalog.load_default())
+	var named := 0
+	for r in rows:
+		if str(r["result"]) != FrameTestReport.NOT_PREDICTED and str(r["id"]) in ["hw_standoff_bending", "hw_standoff_buckling"]:
+			named += 1 if str(r["value"]).begins_with(str(r["title"]).to_lower() + ", ") else 0
+	out.append(_r("8e Hardware tab: the standoff bending and buckling rows each begin with their check's name", named == 2, str(rows.map(func(r): return [r["id"], r["value"]]))))
+	PushCases.forget()
 	return out

@@ -75,6 +75,7 @@ static func run() -> Array:
 	sections["tube"] = _tube()
 	sections["moulded"] = _moulded()
 	sections["ui"] = _ui()
+	sections["8e below 1 wording"] = _below_one_wording()
 	sections["around the block"] = _around()
 	sections["landing exact"] = _landing_exact()
 	sections["one place named"] = _one_place_named()
@@ -987,4 +988,30 @@ static func _landing_exact() -> Array:
 			out.append(_r("landing exact (%s, %d cm): the worst-case line matches the contact (%s)" % [which, int(h_cm), "plate first" if drawn else "tips taken"],
 				text.contains(PushCases.WORST_CASE_PLATE) != text.contains(PushCases.WORST_CASE_NOTE) and text.contains(PushCases.WORST_CASE_PLATE) == drawn, text.substr(0, 400)))
 		panel.free()
+	return out
+
+
+# Item 8e: below 1 a figure is never "0.32 times over": it reads in the app's below-1 words, "breaks (3.1 times too hard)", everywhere
+# the Tests tab and the Hardware tab say one (the stock 5" has a standoff bending Fail at 0.3254x on the two-arms push).
+static func _below_one_wording() -> Array:
+	var out: Array = []
+	var cases := [[0.3254, false, "breaks (3.1 times too hard)"], [0.5, true, "could break (2.0 times too hard)"], [1.0025, false, "right at its limit (1.0025 times)"],
+		[58.5, false, "58.5 times over"], [INF, false, "no push"]]
+	for c in cases:
+		var got := PushCases.times_over_text(float(c[0]), bool(c[1]))
+		out.append(TestResult.new("8e wording: %s%s reads '%s'" % [str(c[0]), " (upper limit)" if c[1] else "", c[2]], got == str(c[2]), got))
+	PushCases.forget()
+	var rows := FrameTestReport.collect(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	var re := RegEx.create_from_string("(?<![0-9.])0\\.[0-9]+ times over")
+	var bad: Array = []
+	var fails := 0
+	for r in rows:
+		if str(r.get("result", "")) == FrameTestReport.FAIL:
+			fails += 1
+		for k in ["value", "why"]:
+			var m := re.search(str(r.get(k, "")))
+			if m != null:
+				bad.append("%s.%s: ...%s..." % [str(r.get("id", "")), k, str(r[k]).substr(maxi(0, m.get_start() - 80), 120)])
+	out.append(TestResult.new("8e wording: no Tests/Hardware row of the stock 5\" says 'N times over' with N below 1 (%d Fail rows read)" % fails, fails > 0 and bad.is_empty(), str(bad)))
+	PushCases.forget()
 	return out
