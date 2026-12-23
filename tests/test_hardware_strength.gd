@@ -450,6 +450,8 @@ static func _one_mass_path() -> Array:
 		out.append(TestResult.new("one mass path, %s: the frame (aircraft) mass carries the tab's hardware less the motor's own screws (%.2f g)" % [n, tab_g - _motor_g(groups)],
 			_near(in_frame, tab_g - _motor_g(groups), 1.0e-6), "%s vs %s" % [in_frame, tab_g - _motor_g(groups)]))
 		if n == "X8":
+			out.append(TestResult.new("one mass path, X8: with no build known, FrameHardware.mass_g still prices no drawn motor screw (the tab's %.2f g, never 21.9)" % tab_g,
+				_near(FrameHardware.mass_g(doc, mats), tab_g, 1.0e-9), str(FrameHardware.mass_g(doc, mats))))
 			out.append(TestResult.new("one mass path, X8: no unsourced motor screw is priced (the tab's figure has no motor-screw grams)", _motor_g(groups) == 0.0 and tab_g < 15.0, str(tab_g)))
 		if n.contains("XING2"):
 			out.append(TestResult.new("one mass path, 5\" + XING2: the listed motor screws are in (15.576 + 16 x 0.80 = 28.376 g)", _near(tab_g, 28.3763, 1.0e-4), str(tab_g)))
