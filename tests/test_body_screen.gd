@@ -171,18 +171,22 @@ static func hottest_problem(view: PushCasesView) -> String:
 			top = maxf(top, cv.value_at_s(ai, float(s)))
 		vals.append(["arm %s" % str(shapes["insts"][ii].get("name", ai)), top, cv.colour_of(top), ii])
 	for f in items(view, "fill", "body"):
-		vals.append(["plate %d" % int(f["plate"]), float(f["value"]), (f["cols"] as PackedColorArray)[0], int(f["plate"])])
+		vals.append(["plate %d" % int(f["plate"]), float(f["value"]), (f["cols"] as PackedColorArray)[0], int(f["plate"]), bool(f["over"])])
 	for r in items(view, "spot"):
-		vals.append(["spot %s" % str(r["id"]), float(r["value"]), r["col"], str(r["id"])])
+		vals.append(["spot %s" % str(r["id"]), float(r["value"]), r["col"], str(r["id"]), bool(r["over"])])
 	for j in items(view, "joint"):
-		vals.append(["joint %s" % str(j["id"]), float(j["value"]), j["col"], str(j["id"])])
+		vals.append(["joint %s" % str(j["id"]), float(j["value"]), j["col"], str(j["id"]), bool(j["over"])])
 	var spec := StrengthColours3D.of_block(blk)
 	for p in spec.get("plates", []):
-		vals.append(["3D plate %d" % int(p["index"]), float(p["value"]), p["col"], int(p["index"])])
+		vals.append(["3D plate %d" % int(p["index"]), float(p["value"]), p["col"], int(p["index"]), bool(p["over"])])
 	for sp in spec.get("spots", []):
-		vals.append(["3D spot %s" % str(sp["id"]), float(sp["value"]), sp["col"], str(sp["id"])])
+		vals.append(["3D spot %s" % str(sp["id"]), float(sp["value"]), sp["col"], str(sp["id"]), bool(sp["over"])])
 	for jr in spec.get("joints", []):
-		vals.append(["3D joint %s" % str(jr["id"]), float(jr["value"]), jr["col"], str(jr["id"])])
+		vals.append(["3D joint %s" % str(jr["id"]), float(jr["value"]), jr["col"], str(jr["id"]), bool(jr["over"])])
+	# Item 7d I: every ring and plate's "over" mark (the white outline) is exactly "its shown value is past 1" (never on the ranked scale's own top).
+	for v in vals:
+		if v.size() > 4 and not is_nan(float(v[1])) and bool(v[4]) != (float(v[1]) > 1.0 + 1.0e-9):
+			return "%s: over mark %s with shown value %s" % [v[0], v[4], v[1]]
 	# Nothing hotter than the first break.
 	for v in vals:
 		if not is_nan(float(v[1])) and float(v[1]) > want + tol:
@@ -225,6 +229,45 @@ static func hottest_all(st: Dictionary) -> Array:
 				bad.append([str(id), sc, why])
 	view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
 	return bad
+
+
+## Item 7d I: a cut's figure is its bending figure, lowered by twisting ONLY when the twist figure is calculated (state ok); a grey twist (a lower bound
+## only) never decides. "" when every calculated cut on the screen's body answer obeys it.
+static func twist_decides_problem(body: Dictionary) -> String:
+	for sec in body.get("sections", []):
+		if str(sec["state"]) != BodyPlates.OK:
+			continue
+		var tw: Dictionary = sec.get("twist", {})
+		var want := float(sec["bend_times"])
+		if str(tw.get("state", "")) == BodyPlates.OK:
+			want = minf(want, float(tw["times"]))
+		if absf(float(sec["times"]) - want) > 1.0e-9 * maxf(want, 1.0):
+			return "%s: %s, bending %s, twist %s %s" % [sec["name"], sec["times"], sec["bend_times"], tw.get("state"), tw.get("sep_times")]
+	return ""
+
+
+## The catalogue 5in (generated heights: the tied twist is not calculated, so twist is grey wherever its separate bound is under 1) on every push.
+static func catalogue_twist_all() -> Array:
+	PushCases.forget()
+	var cat := PartsCatalog.load_default()
+	var b := DesignSession.default_for_class("five_inch").build(cat)
+	var panel := ArmsDetails.new()
+	panel.render(AirframeDocument.from_catalog_frame(b.frame))
+	panel.render_tube(b.frame, b)
+	var view := panel.push_view()
+	var bad: Array = []
+	var grey := 0
+	for id in PushCases.IDS:
+		view.select_case(str(id))
+		var body := view.map_block.body()
+		for sec in body.get("sections", []):
+			grey += 1 if str((sec.get("twist", {}) as Dictionary).get("state", "")) == BodyPlates.NOT_CALCULATED and is_finite(float((sec.get("twist", {}) as Dictionary).get("sep_times", NAN))) else 0
+		var why := twist_decides_problem(body)
+		if why != "":
+			bad.append("%s: %s" % [id, why])
+	panel.free()
+	PushCases.forget()
+	return [bad, grey]
 
 
 ## The 3D plate colours and rings are the flat map's own stored colours.
@@ -286,6 +329,8 @@ static func run() -> Array:
 	out.append(_r("rings: one ring per weak spot, where it is; the weakest few carry their names, the first-break slot among them", rings_named(view) and items(view, "slabel").any(func(l): return str(l["label"]).contains("4 x 18 mm slot")), str(items(view, "slabel").map(func(l): return l["label"]))))
 	out.append(_r("3D: each plate and ring wears the flat map's colour", three_d_agrees(view) and three_d_agrees(tv)))
 	# Item 7d B: for EVERY push, on both scales, the part that breaks first is the hottest on the map and in 3D and shows exactly its figure.
+	var ct := catalogue_twist_all()
+	out.append(_r("twist decides: on the catalogue 5in, every push, no cut's figure comes from a grey twist (%d grey twists seen)" % int(ct[1]), (ct[0] as Array).is_empty() and int(ct[1]) > 0, str(ct[0])))
 	var hot := hottest_all(stage(false))
 	out.append(_r("hottest: on every push and both scales the first break's part is the hottest colour on map and 3D, at its own figure (two-arm: the body, 0.32x)", hot.is_empty(), str(hot)))
 	# Which part is first depends on the physics (stock 5in: the arm at full throttle and landing), so the line, 3D sentence, headline and marker are

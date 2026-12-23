@@ -192,7 +192,10 @@ static func run(tree: SceneTree) -> Array:
 					lg.begins_with("Compared with the place that goes first") and lg.contains("The worst place: %s" % str(first.get("name", "?"))) and not lg.contains("arms' most stressed place"), lg))
 			# Item 7d B/I: on the live page the part that breaks first is the hottest colour on the map and the 3D frame, at its own figure.
 			var hot := TestBodyScreen.hottest_problem(view)
-			out.append(_r("hottest %s: the first break's part is the hottest colour on map and 3D, at its own figure" % at, hot == "", hot))
+			view.map_block.set_scale_mode(StrengthMap.COMPARE_LIMIT)
+			var hot_lim := TestBodyScreen.hottest_problem(view)
+			view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
+			out.append(_r("hottest %s: on both scales the first break's part is the hottest colour on map and 3D, at its own figure, and every over mark matches its value" % at, hot == "" and hot_lim == "", hot + " | " + hot_lim))
 			var name := str(first.get("name", ""))
 			var line_text: String = view._joint_first.text
 			var wp := view.map_block.worst_place_text()
