@@ -58,6 +58,7 @@ static func run() -> Array:
 	results.append(_test_a_drawn_arm_needs_no_caveat())
 	results.append(_test_moulded_frame_says_why_not(catalog))
 	results.append(_test_fasteners_are_derived_not_zero(catalog))
+	results.append_array(_hardware_tab_8b(catalog))
 	results.append(_test_a_flagged_joint_reads_as_a_short_line())
 	results.append(_test_the_designer_drawer_carries_the_catalogue_sheet(catalog))
 	results.append(_test_layout_is_controllable(catalog))
@@ -572,4 +573,52 @@ static func _catalogue_arm_rows(catalog: PartsCatalog) -> Array:
 		"%s / %s" % [row["value"], row["note"]]))
 	uneven.free()
 	page.free()
+	return out
+
+
+## Item 8b, the real Hardware tab of the stock 5" (DesignSpace, the tab's own refresh wiring): the standoffs row counts the hex standoffs
+## (it read "not applicable" over 8 listed ones), the mass row's tag is its parts' weakest and its text says what is left out in full, the
+## motor screws are listed (grey: length not sourced), and the engagement row and the stripping rows read ONE reach figure.
+static func _hardware_tab_8b(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "hardware")
+	var tab := ds.part_sheet.tab("hardware") as FrameFiguresTab
+	var panel: FastenersDetails = null
+	for k in tab.panels:
+		if tab.panels[k] is FastenersDetails:
+			panel = tab.panels[k]
+	if panel == null:
+		ds.free()
+		return [TestResult.new("Hardware tab 8b: the tab has a Fasteners panel", false, "")]
+	var so := panel.row_text("standoffs")
+	out.append(TestResult.new("Hardware tab: 'Standoffs' counts the 8 hex standoffs ('%s'), never 'not applicable'" % so, so.begins_with("8 × 22 mm") and so.contains("hex") and not so.begins_with("—"), so))
+	var mt := panel.mass_total()
+	var mf := panel.fact("hardware_mass")
+	out.append(TestResult.new("Hardware tab: the mass row is 15.6 g, its tag the weakest of its parts (%s), not the tab default" % str(mt["tag"]), str(mf.get("value", "")) == "15.6" and str(mf.get("tag", "")) == str(mt["tag"])
+		and str(mf.get("unit", "")) == "g", str(mf)))
+	out.append(TestResult.new("Hardware tab: the mass row's note says in full what is left out (signal wire runs, motor screws), no bracket fragment", str(mf.get("note", "")).begins_with("Left out: signal wire runs, m3 motor screws")
+		and not str(mf.get("value", "")).contains("("), str(mf.get("note", ""))))
+	var motor_row := {}
+	for g in panel.groups():
+		for key in g["keys"]:
+			if str(key).begins_with("hwg:") and str(panel.fact(key).get("label", "")).contains("motor screws"):
+				motor_row = panel.fact(key)
+	out.append(TestResult.new("Hardware tab: the 16 motor screws have a row, grey, '16 listed, mass not calculated', tagged not sourced", str(motor_row.get("value", "")) == "16 listed, mass not calculated"
+		and str(motor_row.get("tag", "")) == SourceTag.NOT_SOURCED and motor_row.get("colour", Color.BLACK) == FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED), str(motor_row)))
+	var ef := panel.fact("engagement")
+	out.append(TestResult.new("Hardware tab: with no motor screw length sourced the engagement row is grey 'not calculated', not '5.0 mm into 5.0 mm arm'", str(ef.get("value", "")) == "not calculated"
+		and str(ef.get("note", "")).contains("length not sourced"), str(ef)))
+	# One source: give the motor a listed 8 mm screw; the row and the stripping reason both read motor_screw_reach_mm (8 - 5 arm - 0 pad = 3).
+	var spec := {"thread_d_mm": 3.0, "length_mm": 8.0, "per_motor": 4, "count": 16, "motors": 4, "listing": true, "length_tag": SourceTag.SOURCED, "source": "test listing"}
+	panel.motor_screws = spec
+	var arm_t := FrameHardware.arm_thickness_mm(panel._document)
+	var reach := HardwareStrength.motor_screw_reach_mm(spec, arm_t, panel.motor_pad_mm)
+	var row_val := str(panel.fact("engagement").get("value", ""))
+	var strip: Array = HardwareStrength.motor_screw_checks(null, {"thread_d_mm": 3.0, "centre": Vector2.ZERO}, arm_t, 10.0, 10.0, {"soft_mount_mm": panel.motor_pad_mm, "motor_screw": spec}, "8.8")
+	var reason := str(strip[strip.size() - 1]["reason"])
+	out.append(TestResult.new("Hardware tab: one engagement figure: the row reads '%s' and the stripping row 'reaches %s mm' (8 - %.1f arm - %.1f pad)" % [row_val, HardwareStrength._n2(reach), arm_t, panel.motor_pad_mm],
+		absf(reach - 3.0) < 1.0e-9 and row_val == "%.1f mm past the arm" % reach and reason.contains("reaches %s mm" % HardwareStrength._n2(reach)), "%s | %s" % [row_val, reason]))
+	ds.free()
 	return out

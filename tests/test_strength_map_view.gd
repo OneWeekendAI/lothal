@@ -57,7 +57,9 @@ static func apart(a: Color, b: Color) -> float:
 
 static func legend_ok(text: String, mode: String, peak_text: String) -> bool:
 	if mode == StrengthMap.COMPARE_LIMIT:
-		return text.contains("Compared with the limit") and text.contains("0%") and text.contains("100%") and text.contains("over the limit") and text.contains("not checked yet")
+		# Item 8b: each part is coloured against its own limit (carbon, aluminium): no single MPa figure may stand at 100%.
+		return text.contains("Compared with the limit") and text.contains("0%") and text.contains("100%") and text.contains("over the limit") and text.contains("not checked yet") \
+			and text.contains("its own limit") and not text.contains("MPa")
 	return text.contains("arms' most stressed place") and text.contains(peak_text) and text.contains("not checked yet") and not text.contains("over the limit")
 
 

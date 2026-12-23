@@ -547,20 +547,21 @@ func _on_spot_clicked(spot: Dictionary) -> void:
 
 # ---- what is shown ---------------------------------------------------------------------------------------------------------
 
+## The 100% mark of the with-limit scale: each part at its own limit, no single MPa (the parts coloured have different limits).
+static func legend_limit_text(upper_limit: bool) -> String:
+	return "100%%: it %s (each part at its own limit)" % ("could break" if upper_limit else "breaks")
+
+
 func _fill_legend(mode: String) -> void:
 	var pushed_only := int(_map.get("pushed_arm", -1)) >= 0 or not (_map.get("unpushed", []) as Array).is_empty()
 	_legend_not_pushed.visible = pushed_only
 	_legend_not_pushed_swatch.visible = pushed_only
 	var peak := float(_map["frame_peak_mpa"])
 	if mode == StrengthMap.COMPARE_LIMIT:
-		var lim := 0.0
-		for a in _map["arms"]:
-			if bool(a["profile"]["known"]):
-				lim = float(a["profile"]["strength_mpa"])
-				break
+		# Item 8: each part is coloured against ITS OWN limit (carbon arms, aluminium standoffs, ...), so no single MPa figure is the 100% mark.
 		_legend_scale.text = "Compared with the limit"
 		_legend_lo.text = "0%"
-		_legend_hi.text = "100%%: it %s (%s MPa)" % ["could break" if bool(_map.get("upper_limit", false)) else "breaks", _n(lim)]
+		_legend_hi.text = legend_limit_text(bool(_map.get("upper_limit", false)))
 		_legend_over.visible = true
 		_legend_over_text.text = "over the limit (%s)" % ("could break" if bool(_map.get("upper_limit", false)) else "breaks")
 		_legend_over_text.visible = true

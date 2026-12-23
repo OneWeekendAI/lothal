@@ -50,8 +50,29 @@ func _items_of_kind(kind: String) -> Array:
 	return FrameHardware.items_of_kind(_document, kind)
 
 
+## Item 8: the motor's own screws (`HardwareStrength.motor_screw_spec`), set by the tab from the build; null when no build is known.
+var motor_screws: Variant = null
+## Item 8: the soft-mount pad under the motor, mm (the build's; 0 none), set by the tab.
+var motor_pad_mm := 0.0
+
+
 func _total_hardware_mass_g() -> float:
-	return FrameHardware.mass_g(_document, materials())
+	return float(mass_total()["g"])
+
+
+## `HardwareStrength.mass_total` for what this tab lists: `{g, tag, excluded}`.
+func mass_total() -> Dictionary:
+	return HardwareStrength.mass_total(_document, materials(), motor_screws)
+
+
+func _groups() -> Array:
+	return HardwareStrength.groups(_document, materials(), motor_screws)
+
+
+## The motor screw's reach past the arm and pad (`HardwareStrength.motor_screw_reach_mm`): the ONE engagement figure the stripping rows use.
+func motor_reach_mm() -> float:
+	var spec: Dictionary = motor_screws if motor_screws is Dictionary else {}
+	return HardwareStrength.motor_screw_reach_mm(spec, _arm_thickness_mm(), motor_pad_mm)
 
 
 ## The generator invents the standoffs, screws and stack (no vendor publishes them), so everything read off them is an estimate.
@@ -61,7 +82,7 @@ func default_tag(_key: String) -> String:
 
 func groups() -> Array:
 	var parts: Array = []
-	for i in HardwareStrength.groups(_document, materials()).size():
+	for i in _groups().size():
 		parts.append("hwg:%d" % i)
 	for i in HardwareStrength.wire_rows().size():
 		parts.append("wire:%d" % i)
@@ -96,9 +117,26 @@ var hardware_rows: Array = []
 ## not), and one per check (margin, coloured by its verdict; grey where not calculated).
 func fact(key: String) -> Dictionary:
 	if key.begins_with("hwg:"):
-		var g: Dictionary = HardwareStrength.groups(_document, materials())[int(key.substr(4))]
+		var g: Dictionary = _groups()[int(key.substr(4))]
+		if not is_finite(float(g["g"])):
+			return {"label": str(g["label"]), "value": "%d listed, mass not calculated" % int(g["count"]) if int(g["count"]) > 0 else "not calculated", "unit": "", "tag": str(g["tag"]),
+				"colour": FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED), "note": str(g["source"]), "tooltip": str(g["source"])}
 		return {"label": str(g["label"]), "value": "%d × %.2f g = %.1f" % [int(g["count"]), float(g["g_each"]), float(g["g"])], "unit": "g", "tag": str(g["tag"]),
 			"note": str(g["source"]), "tooltip": str(g["source"])}
+	if key == "hardware_mass":
+		var mt := mass_total()
+		if float(mt["g"]) <= 0.0:
+			return super(key)
+		var left := "Left out: %s (not sourced)." % ", ".join(mt["excluded"])
+		return {"label": "Hardware mass", "value": "%.1f" % float(mt["g"]), "unit": "g", "tag": str(mt["tag"]), "note": left, "tooltip": left}
+	if key == "engagement" and tube_arm == "" and motor_screws is Dictionary:
+		var reach := motor_reach_mm()
+		var spec: Dictionary = motor_screws
+		if not is_finite(reach):
+			return {"label": "Motor screw engagement", "value": "not calculated", "unit": "", "tag": SourceTag.NOT_SOURCED, "colour": FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED),
+				"note": "The motor screw's %s: %s." % [HardwareStrength.LENGTH_NOT_SOURCED, str(spec.get("source", ""))], "tooltip": str(spec.get("source", ""))}
+		var why := "At most: the %s mm screw less the %.1f mm arm and %.1f mm pad. The motor's tapped depth is not sourced." % [str(spec["length_mm"]), _arm_thickness_mm(), motor_pad_mm]
+		return {"label": "Motor screw engagement", "value": "%.1f mm past the arm" % reach, "unit": "", "tag": SourceTag.DERIVED, "note": why, "tooltip": why}
 	if key.begins_with("wire:"):
 		var w: Dictionary = HardwareStrength.wire_rows()[int(key.substr(5))]
 		var per := ("%.0f g/m (%s); " % [float(w["g_per_m"]), str(w["per_m_tag"])]) if is_finite(float(w["g_per_m"])) else ""
@@ -114,18 +152,21 @@ func fact(key: String) -> Dictionary:
 
 
 func row_text(key: String) -> String:
-	var standoffs := _items_of_kind("standoff_round")
+	var standoffs := FrameHardware.standoffs(_document)
 	var screws := _items_of_kind("screw")
 
 	match key:
 		"standoffs":
-			if standoffs.is_empty():
+			# Round and hex alike (FrameHardware.standoffs): the 5" layout draws hex ones, which the round-only count read as none.
+			var posts := FrameHardware.standoffs(_document)
+			if posts.is_empty():
 				return "— (no bolted joint modelled)"
-			var first: Dictionary = standoffs[0]
+			var first: Dictionary = posts[0]
 			var record := materials().get_material(str(first.get("material_id", "")))
-			return "%d × %.0f mm  (%.0f mm OD, %s)" % [
-				standoffs.size(), float(first.get("length_mm", 0.0)),
-				float(first.get("outer_d_mm", 0.0)),
+			var hex := str(first.get("kind", "")) == "standoff_hex"
+			return "%d × %.0f mm  (%.1f mm %s, %s)" % [
+				posts.size(), float(first.get("length_mm", 0.0)),
+				float(first.get("across_flats_mm" if hex else "outer_d_mm", 0.0)), "hex" if hex else "OD",
 				str(record.get("name", first.get("material_id", "?")))]
 
 		"screws":
@@ -141,7 +182,7 @@ func row_text(key: String) -> String:
 			var total := _total_hardware_mass_g()
 			if total <= 0.0:
 				return "— (no bolted joint modelled)"
-			return "%.1f g (%s)" % [total, HardwareStrength.WIRE_EXCLUDED]
+			return "%.1f g, left out: %s" % [total, ", ".join(mass_total()["excluded"])]
 
 		"hardware_share":
 			var total := _total_hardware_mass_g()

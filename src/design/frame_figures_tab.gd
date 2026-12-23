@@ -147,6 +147,12 @@ func refresh() -> void:
 			(panels[k] as FastenersDetails).flown_mass_g = flown_g
 			# Item 8: the Tests tab's own screw and standoff rows (one computation).
 			(panels[k] as FastenersDetails).hardware_rows = FrameTestReport.hardware_rows(ds.session, ds._catalog)
+			# Item 8: the motor's own screws and pad, from the build (null without one).
+			if flown_build != null:
+				(panels[k] as FastenersDetails).motor_screws = HardwareStrength.motor_screw_spec(flown_build)
+			else:
+				(panels[k] as FastenersDetails).motor_screws = null
+			(panels[k] as FastenersDetails).motor_pad_mm = float(JointStrength.with_motor({}, flown_build).get("soft_mount_mm", 0.0)) if flown_build != null else 0.0
 		if k == "straps":
 			var build := ds.session.build(ds._catalog)
 			(panels[k] as StrapsDetails).render_straps(doc, StrapsPads.figures(build, doc) if build != null else {})

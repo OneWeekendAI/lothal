@@ -56,6 +56,38 @@ static func run() -> Array:
 	out.append_array(_prop_height(catalog))
 	out.append_array(_opening_time(catalog))
 	out.append_array(_round_u(catalog))
+	out.append_array(_hardware_hand(catalog))
+	return out
+
+
+## Item 8b: the Tests tab's standoff rows against figures worked by hand, so a changed end condition or stripping method fails HERE too
+## (a planted buckling K 0.5 -> 1 was missed by every suite). Stock 5": hex standoff taken round at 5.196 AF, 3 bore, 21.5 mm, 6061
+## (E 68900, yield 276 MPa): A = pi/4 (27 - 9) = 14.1372 mm2, r = 1.5 mm, K 0.5: KL/r 7.1667, Johnson P = A (276 - (276 KL/r)^2 /
+## (4 pi^2 E)) = 3881.5 N, over the 8 standoffs' share of the landing's whole push. Stripping (full throttle): NASA RP-1228,
+## pi x 2.67524 x 6 / 3 = 16.809 mm2 x 207 MPa = 3479.5 N over the push / 8.
+static func _hardware_hand(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	PushCases.forget()
+	var s := _session(catalog)
+	var rows := FrameTestReport.collect(s, catalog, 2.0)
+	var inp := FrameTestReport.inputs_of(s, catalog)
+	var ctx := PushCases.context_of_build(inp["build"])
+	var arms := FrameTestReport.push_arms(inp, ArmStrength.arm_set(inp["arms_doc"], inp["materials"]))
+	var each_land := HardwareStrength.total_push_n(PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())) / 8.0
+	var each_full := HardwareStrength.total_push_n(PushCases.evaluate(PushCases.FULL, ctx, arms, PushCases.remembered())) / 8.0
+	var lam := 0.5 * 21.5 / 1.5
+	var col := PI / 4.0 * 18.0 * (276.0 - pow(276.0 * lam, 2.0) / (4.0 * PI * PI * 68900.0))
+	var buck := _row(rows, "hw_standoff_buckling")
+	var want := col / each_land
+	out.append(TestResult.new("Tests tab, hand-worked: standoff buckling is %.1f N / %.2f N = %.2fx (clamped, K 0.5)" % [col, each_land, want],
+		bool(buck.get("has_margin", false)) and absf(float(buck["margin"]) - want) <= 2.0e-4 * want and absf(col - 3881.5) < 1.0, "%s vs %s" % [buck.get("margin"), want]))
+	var strip := _row(rows, "hw_standoff_thread_stripping")
+	var want_s := 207.0 * PI * 2.67524 * 6.0 / 3.0 / each_full
+	out.append(TestResult.new("Tests tab, hand-worked: the standoff's thread strips at %.0fx (NASA RP-1228, the aluminium's own thread), estimate (picked screw length)" % want_s,
+		bool(strip.get("has_margin", false)) and absf(float(strip["margin"]) - want_s) <= 2.0e-4 * want_s and str(strip.get("source", "")) == SourceTag.ESTIMATE, "%s vs %s %s" % [strip.get("margin"), want_s, strip.get("source")]))
+	var motor := _row(rows, "hw_screw_thread_stripping")
+	out.append(TestResult.new("Tests tab: the motor screw stripping row is grey 'motor thread depth not sourced' (no standoff screw borrowed)", str(motor.get("result", "")) == FrameTestReport.NOT_PREDICTED
+		and str(motor.get("why", "")).contains("motor thread depth not sourced"), str(motor.get("why", ""))))
 	return out
 
 
