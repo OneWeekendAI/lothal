@@ -594,10 +594,15 @@ static func _hardware_tab_8b(catalog: PartsCatalog) -> Array:
 		return [TestResult.new("Hardware tab 8b: the tab has a Fasteners panel", false, "")]
 	var so := panel.row_text("standoffs")
 	out.append(TestResult.new("Hardware tab: 'Standoffs' counts the 8 hex standoffs ('%s'), never 'not applicable'" % so, so.begins_with("8 × 22 mm") and so.contains("hex") and not so.begins_with("—"), so))
-	var mt := panel.mass_total()
+	# The weakest tag of the parts with a mass, worked here from the rows (not read back from mass_total): standoffs derived, screws
+	# estimate (their 8 mm length is picked), so estimate.
+	var weakest := SourceTag.MEASURED
+	for g in panel._groups():
+		if is_finite(float(g["g"])) and SourceTag.STRENGTH.find(str(g["tag"])) < SourceTag.STRENGTH.find(weakest):
+			weakest = str(g["tag"])
 	var mf := panel.fact("hardware_mass")
-	out.append(TestResult.new("Hardware tab: the mass row is 15.6 g, its tag the weakest of its parts (%s), not the tab default" % str(mt["tag"]), str(mf.get("value", "")) == "15.6" and str(mf.get("tag", "")) == str(mt["tag"])
-		and str(mf.get("unit", "")) == "g", str(mf)))
+	out.append(TestResult.new("Hardware tab: the mass row is 15.6 g, its tag the weakest of its parts (%s), not the tab default" % weakest, str(mf.get("value", "")) == "15.6" and str(mf.get("tag", "")) == weakest
+		and weakest == SourceTag.ESTIMATE and str(mf.get("unit", "")) == "g", str(mf)))
 	out.append(TestResult.new("Hardware tab: the mass row's note says in full what is left out (signal wire runs, motor screws), no bracket fragment", str(mf.get("note", "")).begins_with("Left out: signal wire runs, m3 motor screws")
 		and not str(mf.get("value", "")).contains("("), str(mf.get("note", ""))))
 	var motor_row := {}
