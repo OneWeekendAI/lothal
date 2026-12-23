@@ -151,6 +151,7 @@ static func run(tree: SceneTree) -> Array:
 	# ---- 5 labels, 6 same part, 7 one verdict: stock 5in, both pushes, both window sizes
 	for size in SIZES:
 		for case_id in [PushCases.LANDING, PushCases.FULL, PushCases.ONE_ARM]:
+
 			var st: Stage = await stage(tree, size, case_id)
 			var view := st.view
 			var cv := view.map_block.canvas
@@ -257,6 +258,81 @@ static func colour_problems(view: PushCasesView) -> Array:
 	return bad
 
 
+## ITEM 7f: the ARMS follow their rows too. On the limit scale every pushed arm whose row is over (times < 1) has a pink over area on the map, some of
+## it outside every body plate (seen, not hidden under a pink plate), and pink in its 3D strip; an arm whose row holds has neither; and no arm slice
+## corner past 1 is drawn in a ramp colour (the yellow top of the ramp read as "holds"). Read from the plan and the 3D spec, not from colour_of.
+static func arm_colour_problems(view: PushCasesView) -> Array:
+	var bad: Array = []
+	var blk := view.map_block
+	var cv := blk.canvas
+	if cv.scale_mode != StrengthMap.COMPARE_LIMIT:
+		return bad
+	var map := blk.map()
+	var shapes := blk.shapes()
+	var spec := StrengthColours3D.of_block(blk)
+	var plates_px: Array = []
+	for pl in shapes.get("plates", []):
+		if not bool(pl["arm"]):
+			plates_px.append(cv._px_poly(pl["outline"]))
+	for ii in (shapes.get("insts", []) as Array).size():
+		var ai := int(shapes["insts"][ii]["arm"])
+		if not cv.is_pushed(ii) or not bool(map["arms"][ai]["profile"]["known"]):
+			continue
+		var t := float(map["arms"][ai]["times"])
+		var over := is_finite(t) and t < 1.0 and str(map["arms"][ai].get("decided_by", "bending")) == "bending"
+		var seen := 0.0
+		var any_fill := false
+		for f in TestBodyScreen.items(view, "fill", "over"):
+			if int(f.get("inst", -1)) != ii:
+				continue
+			any_fill = true
+			var rest: Array = [f["poly"]]
+			for pp in plates_px:
+				var nxt: Array = []
+				for r in rest:
+					nxt.append_array(Geometry2D.clip_polygons(r, pp))
+				rest = nxt
+			for r in rest:
+				seen += absf(_area(r))
+		var lut_over := false
+		for a in spec.get("arms", []):
+			if int(a["inst"]) == ii:
+				for c in a["lut"]:
+					lut_over = lut_over or (c as Color).is_equal_approx(StrengthMapCanvas.OVER)
+		var nm := str(shapes["insts"][ii].get("name", ii))
+		if over and (not any_fill or seen < 4.0 or not lut_over):
+			bad.append("arm %s row %.2fx over but map pink %s (%.1f px2 outside the plates), 3D pink %s" % [nm, 1.0 / t, any_fill, seen, lut_over])
+		if not over and is_finite(t) and t >= 1.0 and (any_fill or lut_over):
+			bad.append("arm %s holds (%.2fx) but is drawn pink" % [nm, t])
+		var fills := TestBodyScreen.items(view, "fill", "slice")
+		var sl_all: Array = (shapes["slices"] as Array).filter(func(x): return cv.is_pushed(int(x["inst"])))
+		if fills.size() == sl_all.size():
+			for k in fills.size():
+				if int(fills[k]["inst"]) != ii:
+					continue
+				var sv: PackedFloat64Array = sl_all[k]["s"]
+				for c in (fills[k]["cols"] as PackedColorArray).size():
+					var v := cv.value_at_s(ai, sv[c])
+					if v > 1.0 + 1.0e-9 and not (fills[k]["cols"][c] as Color).is_equal_approx(StrengthMapCanvas.OVER):
+						bad.append("arm %s slice corner at %.1f mm reads %.2f but is drawn %s" % [nm, sv[c], v, fills[k]["cols"][c]])
+						break
+		else:
+			bad.append("slice items %d vs pushed slices %d" % [fills.size(), sl_all.size()])
+		var top := -INF
+		for sv in map["arms"][ai]["profile"]["s_mm"]:
+			top = maxf(top, cv.value_at_s(ai, float(sv)))
+		if over and absf(top - 1.0 / t) > 1.0e-6 * top:
+			bad.append("arm %s: drawn top %.4f is not its row's %.4f" % [nm, top, 1.0 / t])
+	return bad
+
+
+static func _area(p: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in p.size():
+		a += p[i].cross(p[(i + 1) % p.size()])
+	return a * 0.5
+
+
 ## The largest shown body value at or below 1.5 and above 1 (a figure the colour rule must call pink), or NAN: the fixture that makes the colour check bite.
 static func near_over(view: PushCasesView) -> float:
 	var best := NAN
@@ -299,6 +375,8 @@ static func _every_push(tree: SceneTree) -> Array:
 		for i in 2:
 			await tree.process_frame
 		cols.append_array(colour_problems(view))
+		var arm_cols := arm_colour_problems(view)
+		out.append(_r("arm colours %s: on the limit scale an arm whose row is over is pink on the map (some of it outside the body plates) and in 3D, an arm that holds is not" % id, arm_cols.is_empty(), str(arm_cols)))
 		var hot_lim := TestBodyScreen.hottest_problem(view)
 		if is_nan(near):
 			near = near_over(view)
