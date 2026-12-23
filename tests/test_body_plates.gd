@@ -65,6 +65,7 @@ static func run() -> Array:
 	parts["slot and pocket kt"] = _slot_pocket_kt()
 	parts["heights"] = _heights()
 	parts["rings over"] = _rings_over()
+	parts["in plane"] = _in_plane()
 	var out: Array = []
 	for k in parts:
 		out.append(TestResult.new("section '%s' ran and returned tests" % k, not (parts[k] as Array).is_empty(), str(k)))
@@ -365,7 +366,7 @@ static func _tie() -> Array:
 		and str(tie["text"]).contains("both ends clamped, M = F L / 2") and str(tie["text"]).contains("276 MPa yield") and str(tie["text"]).contains("azom.com"), "%s %s %s" % [tie["post_mpa"], tie["post_times"], tie["text"]]))
 	out.append(TestResult.new("tie: the worst case is on the row, labelled and not deciding: one end pinned, M = F L, 37.56 MPa, 7.35 times, 'if a standoff end works loose'",
 		_near(float(tie["post_mpa_pinned"]), 37.558, 0.003) and _near(float(tie["post_times_pinned"]), 276.0 / 37.558, 0.003)
-		and str(tie["text"]).contains("worst case if a standoff end works loose, one end pinned, M = F L: 38 MPa, 7.3 times, not deciding"), "%s %s" % [tie.get("post_mpa_pinned"), tie["text"]]))
+		and str(tie["text"]).contains("worst case if a standoff end works loose, one end pinned, M = F L: 38 MPa, 7.3 times over, not deciding"), "%s %s" % [tie.get("post_mpa_pinned"), tie["text"]]))
 	var lim := float(JointStrength.shear_limit(3.0, JointStrength.DEFAULT_CLASS)["n"])
 	out.append(TestResult.new("tie: screw shear is the M3 limit over 19.97 N", _near(float(tie["screw_times"]), lim / 19.970, 0.003), "%s vs %s" % [tie["screw_times"], lim / 19.970]))
 	var s := _mats().strength_mpa(MAT)
@@ -854,3 +855,150 @@ static func _rings_over() -> Array:
 	var spot_over := (one["spots"] as Array).filter(func(sp): return str(sp["state"]) == BodyPlates.OK and float(sp["times"]) < 1.0)
 	out.append(TestResult.new("rings over: one arm, every weak spot under 1x has an over ring", not spot_over.is_empty() and spot_over.all(func(sp): return BodyRings.spot_is_over(sp)), str(spot_over.size())))
 	return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# IN-PLANE CRASH LOADS (nose hit): the push acts in the plates' own plane. Stock 5in, f = (0, +291) N at each of the two front motor ends (582 N).
+# Across-the-middle cut, hand-worked from the DRAWN strips (BodyPlates.strip_intervals, thickness t each), the cut line along x through the centre:
+#   A = sum t w;  y_bar = sum t w y_m / A;  I = sum t (w^3 / 12 + w (y_m - y_bar)^2);  c = the farthest strip edge from y_bar
+#   N = 582 N pressing (both pushes point at the cut from the front side);  M = sum (x_i - x_bar) f_y about the strip centroid, less half the whole
+#   push's moment about the centre (the turning inertia, as `cut_moments`); sigma = N / A + |M| c / I; times = strength / sigma (the lower of the pulling
+#   and the compression strength where sourced). The numbers are worked in the test from the drawing's strips and also pinned (see `want_*`).
+#   Standoffs: all 582 N shared by the n drawn standoffs, each a post clamped both ends (M = F L / 2): each = 582 / n.
+# MUTATIONS (planted, each must fail a named test): I1 drop the M term -> "sigma = N/A + M c/I"; I2 y not from the centroid -> same;
+#   I3 standoff share x0.5 -> "standoff each = 582 / n".
+static func _in_plane() -> Array:
+	var out: Array = []
+	var st := _stock()
+	var mats: FrameMaterials = st["inp"]["materials"]
+	var doc: AirframeDocument = st["doc"]
+	var base := PushCases.evaluate(PushCases.HOVER, st["ctx"], st["arms"], PushCases.remembered())
+	var tips: Array = []
+	for row in base["arms"]:
+		for t in row["arm"].get("tips", []):
+			tips.append(t)
+	var sum := Vector2.ZERO
+	for t in tips:
+		sum += t
+	var centre: Vector2 = sum / float(tips.size())
+	tips.sort_custom(func(a, b): return a.y < b.y)
+	var front: Array = [tips[0], tips[1]]
+	var f := 291.0
+	var ans := base.duplicate(true)
+	ans["case"] = {"known": true, "id": "crash_nose", "direction": PushCases.SIDE, "label": "nose crash",
+		"inplane_points": [{"at": front[0], "f": Vector2(0, f)}, {"at": front[1], "f": Vector2(0, f)}]}
+	var res := BodyPlates.for_answer(doc, mats, ans)
+	var mid := _sec_named(res, "Body across the middle")
+	out.append(TestResult.new("in plane: the nose crash is worked out (known, no longer 'not modelled')", bool(res["known"]) and not mid.is_empty() and str(mid["state"]) == BodyPlates.OK, str(res.get("reason", ""))))
+	if mid.is_empty() or str(mid["state"]) != BodyPlates.OK:
+		return out
+	var hand := _hand_across(doc, centre, [[front[0], Vector2(0, f)], [front[1], Vector2(0, f)]])
+	var a_mm2: float = hand["a"]
+	var i_mm4: float = hand["i"]
+	var c_mm: float = hand["c"]
+	var n_n: float = absf(float(hand["n"]))
+	var m_nmm: float = absf(float(hand["m"]))
+	var sigma: float = hand["sigma"]
+	var plate_i: int = int(mid["decided_plate"])
+	var strength: float = float(BodyPlates._plate_entry(mid, plate_i)["strength_mpa"])
+	var want_times := strength / sigma
+	out.append(TestResult.new("in plane: the push is 582 N pressing across the cut", _near(absf(float(mid["n_n"])), 582.0, 1.0e-9) and float(mid["n_n"]) < 0.0, str(mid.get("n_n"))))
+	out.append(TestResult.new("in plane: A, I, c are the drawn strips' (A %.3f mm2, I %.3f mm4, c %.3f mm)" % [a_mm2, i_mm4, c_mm],
+		_near(float(mid["a_mm2"]), a_mm2, 1.0e-6) and _near(float(mid["i_mm4"]), i_mm4, 1.0e-6) and _near(float(mid["c_mm"]), c_mm, 1.0e-6), "%s %s %s" % [mid.get("a_mm2"), mid.get("i_mm4"), mid.get("c_mm")]))
+	out.append(TestResult.new("in plane: sigma = N/A + M c/I = %.4f MPa (N/A %.4f, M %.2f N.mm)" % [sigma, n_n / a_mm2, m_nmm],
+		_near(float(mid["sigma_inplane_mpa"]), sigma, 1.0e-6), "%s vs %s" % [mid.get("sigma_inplane_mpa"), sigma]))
+	# ONE FRONT END HIT: 291 N at the left front end only; the push is off the middle, so M is real (the two-ends case above has M about 0 by symmetry).
+	var one := ans.duplicate(true)
+	one["case"]["inplane_points"] = [{"at": front[0], "f": Vector2(0, f)}]
+	var m1 := _sec_named(BodyPlates.for_answer(doc, mats, one), "Body across the middle")
+	var h1 := _hand_across(doc, centre, [[front[0], Vector2(0, f)]])
+	out.append(TestResult.new("in plane: one front end, sigma = N/A + M c/I = %.4f MPa with M = %.1f N.mm (a real moment, not 0)" % [float(h1["sigma"]), absf(float(h1["m"]))],
+		absf(float(h1["m"])) > 1000.0 and not m1.is_empty() and _near(float(m1["sigma_inplane_mpa"]), float(h1["sigma"]), 1.0e-6) and _near(float(m1["m_nm"]) * 1000.0, absf(float(h1["m"])), 1.0e-6)
+		and float(h1["sigma"]) > absf(float(h1["n"])) / float(h1["a"]) * 1.01, "%s vs %s" % [m1.get("sigma_inplane_mpa"), h1]))
+	out.append(TestResult.new("in plane: times = strength / sigma = %.4f" % want_times, _near(float(mid["times"]), want_times, 1.0e-6), "%s vs %s" % [mid["times"], want_times]))
+	out.append(TestResult.new("in plane: tagged ESTIMATE and says 'in its own plane'", str(mid["tag"]) == SourceTag.ESTIMATE and str(mid["model_text"]).contains("in its own plane") and str(mid["model_text"]).contains("move together"), str(mid["tag"])))
+	out.append(TestResult.new("in plane: the weakest place carries a figure", not BodyPlates.weakest(res).is_empty(), ""))
+	# A pure side push without in-plane points stays grey.
+	var grey := ans.duplicate(true)
+	(grey["case"] as Dictionary).erase("inplane_points")
+	var gl := BodyPlates.loads_of(grey)
+	out.append(TestResult.new("in plane: a side push without inplane_points is still SIDE_NOT_MODELLED", not bool(gl["known"]) and str(gl["reason"]) == BodyPlates.SIDE_NOT_MODELLED, str(gl["reason"])))
+	# Doubling f halves times.
+	var dbl := ans.duplicate(true)
+	dbl["case"]["inplane_points"] = [{"at": front[0], "f": Vector2(0, 2.0 * f)}, {"at": front[1], "f": Vector2(0, 2.0 * f)}]
+	var mid2 := _sec_named(BodyPlates.for_answer(doc, mats, dbl), "Body across the middle")
+	out.append(TestResult.new("in plane: doubling the push halves the times", not mid2.is_empty() and _near(float(mid2["times"]), float(mid["times"]) * 0.5, 1.0e-6), "%s vs %s" % [mid2.get("times"), mid["times"]]))
+	# Standoffs.
+	var n_posts := FrameHardware.standoffs(doc).size()
+	var tie := BodyPlates.standoff_tie(res)
+	out.append(TestResult.new("in plane: the standoff tie is worked out (%d standoffs)" % n_posts, n_posts > 0 and not tie.is_empty() and str(tie["tie"]["text"]).contains("UPPER BOUND"), str(tie)))
+	if not tie.is_empty():
+		out.append(TestResult.new("in plane: standoff each = 582 / n = %.3f N" % (582.0 / float(maxi(n_posts, 1))), _near(float(tie["each_n"]), 582.0 / float(n_posts), 1.0e-9) and (tie["posts"] as Array).size() == n_posts, str(tie.get("each_n"))))
+	var hw := HardwareStrength.for_answer(doc, mats, ans, res)
+	var bend := {}
+	for chk in hw["checks"]:
+		if str(chk["id"]) == HardwareStrength.ID_BEND:
+			bend = chk
+	out.append(TestResult.new("in plane: the Hardware standoff bending row is calculated, %.3f N each (= 582 / %d)" % [582.0 / float(maxi(n_posts, 1)), n_posts],
+		not bend.is_empty() and str(bend.get("state", "")) != "not_calculated" and is_finite(float(bend.get("times", NAN))) and str(bend.get("source", bend.get("reason", ""))) != "" and str(bend.get("label", "")) != "", str(bend)))
+	out.append_array(_in_plane_offset())
+	return out
+
+
+# A plate OFF the centre line (x from -10 to 30 mm, 80 mm deep in y, 2 mm thick), so the strip centroid is not the origin: one 291 N push (0, +291) at the
+# front-left motor end (-60, -60), the aircraft centre at the origin, across cut y = 0 along x:
+#   A = 2 x 40 = 80 mm2;  x_bar = 10;  I = t w^3 / 12 = 2 x 40^3 / 12 = 10,666.67 mm4;  c = 20 mm;  N = 291 N pressing
+#   M about the strip centroid (10, 0) = (-60 - 10) x 291 = -20,370 N.mm; the whole push's moment about the centre = -60 x 291 = -17,460; half of it, -8,730, is
+#   the turning inertia's, so M = -20,370 + 8,730 = -11,640 N.mm.  sigma = 291 / 80 + 11,640 x 20 / 10,666.67 = 3.6375 + 21.825 = 25.4625 MPa.
+static func _in_plane_offset() -> Array:
+	var out: Array = []
+	var doc := _doc([], false, PackedVector2Array([Vector2(-10, -40), Vector2(30, -40), Vector2(30, 40), Vector2(-10, 40)]))
+	var loads := {"known": true, "reason": "", "upper": false, "inplane": true, "centre": Vector2.ZERO,
+		"points": [{"at": Vector2(-60, -60), "f": 291.0, "fv": Vector2(0, 291)}]}
+	var sec := BodyPlates.section(doc, _mats(), BodyPlates.body_indices(doc), loads, Vector2.ZERO, BodyPlates.ACROSS, "x")
+	out.append(TestResult.new("in plane, off-centre plate: A 80, I 10,666.67, c 20 (y from the area centroid, not the origin)", str(sec["state"]) == BodyPlates.OK and _near(float(sec["a_mm2"]), 80.0, 1.0e-9)
+		and _near(float(sec["i_mm4"]), 10666.6667, 1.0e-7) and _near(float(sec["c_mm"]), 20.0, 1.0e-9), "%s %s %s" % [sec.get("a_mm2"), sec.get("i_mm4"), sec.get("c_mm")]))
+	out.append(TestResult.new("in plane, off-centre plate: M = 11,640 N.mm, sigma = 291 / 80 + M c / I = 25.4625 MPa", _near(float(sec["m_nm"]) * 1000.0, 11640.0, 1.0e-9)
+		and _near(float(sec["sigma_inplane_mpa"]), 25.4625, 1.0e-6), "%s %s" % [float(sec["m_nm"]) * 1000.0, sec.get("sigma_inplane_mpa")]))
+	return out
+
+
+## Hand-worked across-the-middle cut (line along x through `centre`) of in-plane pushes `pts` [[at, f Vector2]]: both sides tried, the worse kept. {a, i, c, n, m (N.mm), sigma}.
+static func _hand_across(doc: AirframeDocument, centre: Vector2, pts: Array) -> Dictionary:
+	var u := Vector2(1, 0)
+	var a_mm2 := 0.0
+	var sy := 0.0
+	var strips: Array = []
+	for idx in BodyPlates.body_indices(doc):
+		var plate: Dictionary = doc.plates[int(idx)]
+		var t := AirframeDocument.plate_thickness_mm(plate)
+		for sg in BodyPlates.strip_intervals(plate, centre, u):
+			var w: float = float(sg[1]) - float(sg[0])
+			a_mm2 += t * w
+			sy += t * w * 0.5 * (float(sg[0]) + float(sg[1]))
+			strips.append([t, float(sg[0]), float(sg[1])])
+	var ybar := sy / a_mm2
+	var i_mm4 := 0.0
+	var c_mm := 0.0
+	for sp in strips:
+		var w2: float = float(sp[2]) - float(sp[1])
+		var ym: float = 0.5 * (float(sp[1]) + float(sp[2])) - ybar
+		i_mm4 += float(sp[0]) * (w2 * w2 * w2 / 12.0 + w2 * ym * ym)
+		c_mm = maxf(c_mm, maxf(absf(float(sp[1]) - ybar), absf(float(sp[2]) - ybar)))
+	var xbar := centre.x + ybar
+	var mg := 0.0
+	for pt in pts:
+		mg += (pt[0].x - centre.x) * pt[1].y - (pt[0].y - centre.y) * pt[1].x
+	var best := {"sigma": -1.0}
+	for side in [-1.0, 1.0]:
+		var n_n := 0.0
+		var m := -0.5 * mg
+		for pt in pts:
+			if (pt[0].y - centre.y) * side <= 0.0:
+				continue
+			n_n += pt[1].y * side
+			m += (pt[0].x - xbar) * pt[1].y - (pt[0].y - centre.y) * pt[1].x
+		var sg2 := absf(n_n) / a_mm2 + absf(m) * c_mm / i_mm4
+		if sg2 > float(best["sigma"]):
+			best = {"a": a_mm2, "i": i_mm4, "c": c_mm, "n": n_n, "m": m, "sigma": sg2}
+	return best

@@ -58,6 +58,9 @@ const SHARP := "sharp: Kt not bounded, flagged"
 const SHARP_WHY := "A corner of zero radius has no bounded stress concentration (Inglis: as rho goes to 0 the peak stress has no limit), so no margin can be given and it cannot pass. Round it."
 const SIDE_NOT_MODELLED := "not calculated: a sideways push bends the plates in their own plane, which is not modelled"
 const NO_BODY := "not calculated: no body plates drawn"
+const CRASH_PROP := "crash_prop"
+const INPLANE_TEXT := "The crash's push on the aircraft acts in its own plane: the plates are loaded in the plane they lie in, not bent out of it. Each cut takes the pushes on its outer side (the weight and slowing at the centre, as above, with the turning inertia's half moment at a centre cut): the normal force N across the cut, the moment M about the plate normal at the cut's strip centroid and the shear V along it. ASSUMPTION: the plates move together in their plane (held to each other by the standoffs and by the arm clamps), so all the body plates crossing the cut share one section: A = sum t w, I = sum t (w^3 / 12 + w y^2), y from the area centroid along the cut; the arm roots held between the plates are left out of the section (the arm's part). sigma = |N| / A + |M| c / I (the two added in size, the safe side), c the farthest strip edge, against the material's pulling strength and, where N presses, the lower of that and its compression strength where sourced. Shear V is not checked here. An estimate: Kt, where a spot is read, is the same rule as the bending's."
+const INPLANE_TIE_TEXT := "UPPER BOUND: in an in-plane crash the standoffs pass the push between the plates; at most the whole push (every N of it, all of the aircraft's mass on the plate the arm roots are not held on) crosses them, shared equally by the drawn standoffs"
 const TUBE := "not calculated: a tube-armed frame's body is not modelled"
 const MODEL_TEXT := "The arms' pushes taken at the motor ends, the weight and slowing at the centre (overstates the bending); a push off the centre also turns the aircraft, and its own turning inertia takes half of that turning moment on each side of a cut through the middle (mass taken as mirror-symmetric about the cut; at the arm-root cuts the outboard part's own inertia is left out); bending worked out both with the plates tied into one beam by the standoffs and with each plate bending about its own middle, the tied figure used only when the standoffs can carry the tie; twisting by Roark's solid-rectangle series."
 const SRC_BEND := "Beam bending sigma = M c / I: tied, the transformed section about its neutral axis (parallel-axis theorem); separate, I = sum w t^3 / 12 (any strength-of-materials text). Standoff screws: ISO 898-1 breaking loads (JointStrength); standoff sway M = V L / 2 of a post fixed at both plates"
@@ -75,13 +78,14 @@ const NO_LOAD := "no_load"
 const NOT_CALCULATED := "not_calculated"
 const FLAGGED := "flagged"
 const SEPARATE := "separate"
+const INPLANE := "inplane"
 const TIED := "tied"
 const TIE_HOLDS := "holds"
 const TIE_FAILS := "fails"
 const TIE_NONE := "none"
 const TIE_NOT_CALCULATED := "not_calculated"
 const TIE_LIMITED := "tie_limited"
-const BASIS_TEXT := {"tied": "plates tied by standoffs", "separate": "plates separate", "tie_limited": "plates tied until the standoff tie gives way"}
+const BASIS_TEXT := {"inplane": "plates moving together in their own plane", "tied": "plates tied by standoffs", "separate": "plates separate", "tie_limited": "plates tied until the standoff tie gives way"}
 ## THE CAPACITY RULE (item 7e): a tie that gives way at k times the push still carried the push up to k. So where the standoff tie fails, the
 ## figure is max(min(tied, tie), separate): the tied figure capped by the tie's own, or the separate plates where that is higher. Never the
 ## separate figure alone, which would throw away a tie that holds up to k.
@@ -141,8 +145,11 @@ static func loads_of(answer: Dictionary) -> Dictionary:
 		out["reason"] = str(rec.get("reason", "not computed"))
 		return out
 	if str(rec.get("direction", "")) == PushCases.SIDE:
-		out["reason"] = SIDE_NOT_MODELLED
-		return out
+		var ip: Array = rec.get("inplane_points", []) if rec.get("inplane_points", []) is Array else []
+		if ip.is_empty():
+			out["reason"] = SIDE_NOT_MODELLED
+			return out
+		return _inplane_loads(answer, ip, out)
 	var sgn := -1.0 if str(rec.get("direction", "")) == PushCases.DOWN else 1.0
 	var sum := Vector2.ZERO
 	var n := 0
@@ -157,6 +164,27 @@ static func loads_of(answer: Dictionary) -> Dictionary:
 	if n == 0:
 		out["reason"] = "not calculated: the motor ends are not placed on the drawing"
 		return out
+	out["centre"] = sum / float(n)
+	out["known"] = true
+	return out
+
+
+## A crash's in-plane pushes (`inplane_points` on the case record): each {at (plan mm, the motor end), f (Vector2 N, the push ON the aircraft)}.
+## `points` keep `f` as the push's size (N) and `fv` as the vector; `centre` is the mean of ALL motor ends of the answer's arms, as everywhere.
+static func _inplane_loads(answer: Dictionary, ip: Array, out: Dictionary) -> Dictionary:
+	var sum := Vector2.ZERO
+	var n := 0
+	for row in answer.get("arms", []):
+		for tip in (row["arm"] as Dictionary).get("tips", []):
+			sum += tip as Vector2
+			n += 1
+	if n == 0:
+		out["reason"] = "not calculated: the motor ends are not placed on the drawing"
+		return out
+	for pt in ip:
+		var fv: Vector2 = pt["f"]
+		(out["points"] as Array).append({"at": pt["at"], "f": fv.length(), "fv": fv})
+	out["inplane"] = true
 	out["centre"] = sum / float(n)
 	out["known"] = true
 	return out
@@ -349,6 +377,8 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	if not bool(loads.get("known", false)):
 		out["reason"] = str(loads.get("reason", "not computed"))
 		return out
+	if bool(loads.get("inplane", false)):
+		return _inplane_section(doc, mats, body, loads, p0, u, name, skip_plate, skip_hole)
 	var mo := cut_moments(loads, p0, u)
 	out["m_nm"] = mo["m_nm"]
 	out["t_nm"] = mo["t_nm"]
@@ -475,6 +505,178 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	out["fails_text"] = fails_text(doc, out)
 	if not (out["arm_root"] as Dictionary).is_empty():
 		out["fails_text"] += "; %s" % str(out["arm_root"]["text"]) if str(out["fails_text"]) != "" else str(out["arm_root"]["text"])
+	return out
+
+
+## One cut under an in-plane push (INPLANE_TEXT): the same dict as `section`. `skip_plate`/`skip_hole` leave one hole in, as there.
+static func _inplane_section(doc: AirframeDocument, mats: FrameMaterials, body: Array, loads: Dictionary, p0: Vector2, u: Vector2, name: String,
+		skip_plate: int = -1, skip_hole: int = -1) -> Dictionary:
+	var out := {"name": name, "p0": p0, "u": u, "m_nm": 0.0, "t_nm": 0.0, "side": 1.0, "plates": [], "times": NAN, "state": NOT_CALCULATED, "decided_by": "",
+		"decided_plate": -1, "reason": "", "tag": SourceTag.ESTIMATE, "basis": INPLANE, "sep_times": NAN, "tied_times": NAN, "tie": {"state": TIE_NOT_CALCULATED, "times": NAN, "text": ""},
+		"touch": "", "touch_text": "", "one_bound": false, "inplane": true, "model_text": INPLANE_TEXT,
+		"twist": {"state": NOT_CALCULATED, "sep_times": NAN, "plate": -1, "t_nm": 0.0, "text": "not calculated"}}
+	var nrm := Vector2(-u.y, u.x)
+	var area := 0.0
+	var sy := 0.0
+	var strips_all: Array = []
+	for idx in body:
+		var plate: Dictionary = doc.plates[int(idx)]
+		var t_mm := AirframeDocument.plate_thickness_mm(plate)
+		var segs := strip_intervals(plate, p0, u, skip_hole if int(idx) == skip_plate else -1)
+		if segs.is_empty():
+			continue
+		var ws := PackedFloat64Array()
+		var w := 0.0
+		for sg in segs:
+			var wi := float(sg[1]) - float(sg[0])
+			ws.append(wi)
+			w += wi
+			area += t_mm * wi
+			sy += t_mm * wi * 0.5 * (float(sg[0]) + float(sg[1]))
+			strips_all.append({"t": t_mm, "a0": float(sg[0]), "a1": float(sg[1])})
+		var mat_id := doc.plate_material_id(plate)
+		(out["plates"] as Array).append({"plate": int(idx), "t_mm": t_mm, "z_mm": AirframeDocument.plate_z_mm(plate) + t_mm * 0.5, "strips": ws, "w_mm": w, "segs": segs,
+			"e_gpa": mats.modulus_gpa(mat_id) if mats != null else 0.0, "g_gpa": shear_modulus(mats, mat_id), "sigma_mpa": 0.0, "sigma_sep_mpa": NAN, "sigma_tied_mpa": NAN,
+			"tau_mpa": 0.0, "strength_mpa": mats.strength_mpa(mat_id) if mats != null else 0.0, "shear_mpa": NAN, "borrowed": false, "times_bend": NAN,
+			"times_bend_sep": NAN, "times_bend_tied": NAN, "times_twist": NAN, "arm": false, "mat": mat_id})
+	if strips_all.is_empty():
+		out["reason"] = "not calculated: no body plate crosses this line"
+		return out
+	var ybar := sy / area
+	var i_mm4 := 0.0
+	var c_mm := 0.0
+	for s in strips_all:
+		var w2 := float(s["a1"]) - float(s["a0"])
+		var y := 0.5 * (float(s["a0"]) + float(s["a1"])) - ybar
+		i_mm4 += float(s["t"]) * (w2 * w2 * w2 / 12.0 + w2 * y * y)
+		c_mm = maxf(c_mm, maxf(absf(float(s["a0"]) - ybar), absf(float(s["a1"]) - ybar)))
+	var cc := p0 + u * ybar
+	var c: Vector2 = loads["centre"]
+	var dc := (c - p0).dot(nrm)
+	var centre_cut := absf(dc) < CENTRE_EPS_MM
+	var sides := [1.0, -1.0] if centre_cut else [-signf(dc)]
+	# THE TURNING INERTIA at a centre cut: each side's own inertia takes half of the whole push's moment about the centre (as `cut_moments`).
+	var mg := 0.0
+	if centre_cut:
+		for pt in loads["points"]:
+			var rg: Vector2 = pt["at"] - c
+			mg += rg.x * (pt["fv"] as Vector2).y - rg.y * (pt["fv"] as Vector2).x
+	var best := {"sigma": -1.0}
+	for side in sides:
+		var o: Vector2 = nrm * float(side)
+		var f := Vector2.ZERO
+		var m := -0.5 * mg
+		for pt in loads["points"]:
+			if ((pt["at"] as Vector2) - p0).dot(nrm) * float(side) <= 0.0:
+				continue
+			var fv: Vector2 = pt["fv"]
+			var r: Vector2 = (pt["at"] as Vector2) - cc
+			f += fv
+			m += r.x * fv.y - r.y * fv.x
+		var n_n := f.dot(o)
+		var sg2 := absf(n_n) / area + absf(m) * c_mm / i_mm4
+		if sg2 > float(best["sigma"]):
+			best = {"sigma": sg2, "n": n_n, "m": m, "v": f.dot(u), "side": float(side)}
+	out["side"] = best["side"]
+	out["m_nm"] = absf(float(best["m"])) * 1.0e-3
+	out["n_n"] = float(best["n"])
+	out["v_n"] = float(best["v"])
+	out["a_mm2"] = area
+	out["i_mm4"] = i_mm4
+	out["c_mm"] = c_mm
+	out["sigma_inplane_mpa"] = float(best["sigma"])
+	if float(best["sigma"]) <= 0.0:
+		out["state"] = NO_LOAD
+		out["times"] = INF
+		out["reason"] = "no push reaches this cut"
+		return out
+	var worst := INF
+	var any := false
+	var compress: bool = float(best["n"]) < 0.0
+	for pr in out["plates"]:
+		pr["sigma_mpa"] = float(best["sigma"])
+		pr["sigma_sep_mpa"] = pr["sigma_mpa"]
+		var lim := float(pr["strength_mpa"])
+		if compress and mats != null:
+			var cs := mats.compression_strength_mpa(str(pr["mat"]))
+			if is_finite(cs) and cs > 0.0 and lim > 0.0:
+				lim = minf(lim, cs)
+		pr["strength_mpa"] = lim
+		if lim > 0.0:
+			any = true
+			pr["times_bend"] = lim / float(best["sigma"])
+			pr["times_bend_sep"] = pr["times_bend"]
+			if float(pr["times_bend"]) < worst:
+				worst = float(pr["times_bend"])
+				out["decided_plate"] = int(pr["plate"])
+	if not any:
+		out["reason"] = "not calculated: no pulling strength is sourced for the body plates' material"
+		return out
+	out["state"] = OK
+	out["times"] = worst
+	out["sep_times"] = worst
+	out["bend_times"] = worst
+	out["decided_by"] = "in-plane load"
+	out["fails_text"] = "in-plane load decides: %s N across the cut (%s) and %s N.m in its own plane, %s MPa in %s against its %s MPa (%s)" % [_n0(absf(float(best["n"]))),
+		"pressing" if compress else "pulling", _n2(float(out["m_nm"])), _n0(float(best["sigma"])), ReadyToCut.plate_label(doc, int(out["decided_plate"])).to_lower(),
+		_n0(float(_plate_entry(out, int(out["decided_plate"]))["strength_mpa"])), BASIS_TEXT[INPLANE]]
+	return out
+
+
+static func _plate_entry(sec: Dictionary, plate: int) -> Dictionary:
+	for pr in sec["plates"]:
+		if int(pr["plate"]) == plate:
+			return pr
+	return {"strength_mpa": NAN}
+
+
+## The standoff tie of an in-plane push (INPLANE_TIE_TEXT): the whole push shared by every drawn standoff, each a post clamped both ends. Same dict as `tie_check`.
+static func inplane_tie(doc: AirframeDocument, mats: FrameMaterials, loads: Dictionary) -> Dictionary:
+	var out := {"state": TIE_NOT_CALCULATED, "times": NAN, "n": 0, "force_n": NAN, "each_n": NAN, "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN,
+		"post_strength_mpa": NAN, "post_times": NAN, "text": "", "upper_bound": true}
+	if heights_assumed(doc):
+		out["text"] = "Plates tied: not calculated (the plate heights and standoff length are generated, not drawn or published)."
+		return out
+	var posts := FrameHardware.standoffs(doc)
+	if posts.is_empty():
+		out["text"] = "Plates tied: not calculated (no standoffs drawn)."
+		return out
+	var total := 0.0
+	for pt in loads["points"]:
+		total += (pt["fv"] as Vector2).length()
+	var each := total / float(posts.size())
+	out["force_n"] = total
+	out["each_n"] = each
+	out["n"] = posts.size()
+	var worst_screw := INF
+	var worst_post := INF
+	for p in posts:
+		var pc := post_check(doc, mats, p, each)
+		if str(pc["err"]) != "":
+			out["text"] = "Plates tied: not calculated (%s)." % str(pc["err"])
+			return out
+		if not out.has("post_list"):
+			out["post_list"] = []
+		(out["post_list"] as Array).append({"at": Vector2(float(p["position_mm"][0]), float(p["position_mm"][1])), "times": float(pc["post_times_clamped"]),
+			"pinned": float(pc["post_times_pinned"]), "mpa": float(pc["post_mpa_clamped"]), "mpa_pinned": float(pc["post_mpa_pinned"]), "length_mm": float(p.get("length_mm", 0.0))})
+		out["screw_n"] = pc["screw_n"]
+		out["post_mpa"] = pc["post_mpa"]
+		out["post_mpa_clamped"] = pc["post_mpa_clamped"]
+		out["post_times_clamped"] = minf(float(out.get("post_times_clamped", INF)), float(pc["post_times_clamped"]))
+		out["post_mpa_pinned"] = pc["post_mpa_pinned"]
+		out["post_times_pinned"] = minf(float(out.get("post_times_pinned", INF)), float(pc["post_times_pinned"]))
+		out["post_strength_mpa"] = pc["strength"]
+		out["post_strength_text"] = pc["strength_text"]
+		worst_screw = minf(worst_screw, float(pc["screw_times"]))
+		worst_post = minf(worst_post, float(pc["post_times"]))
+	var worst := minf(worst_screw, worst_post)
+	out["screw_times"] = worst_screw
+	out["post_times"] = worst_post
+	out["times"] = worst
+	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
+	out["text"] = "Standoff tie, %s: %s N crosses %d standoff%s, %s N each; screw shear %s, standoff sway %s MPa (%s) against %s (%s; worst case %s, one end pinned, M = F L: %s MPa, %s, not deciding)." % [
+		INPLANE_TIE_TEXT, _n0(total), posts.size(), "" if posts.size() == 1 else "s", _n0(each), PushCases.times_over_text(worst_screw), _n0(float(out["post_mpa"])), POST_ENDS,
+		str(out["post_strength_text"]), PushCases.times_over_text(worst_post), POST_WORST, _n0(float(out["post_mpa_pinned"])), PushCases.times_over_text(float(out["post_times_pinned"]))]
 	return out
 
 
@@ -1075,6 +1277,9 @@ static func sections(doc: AirframeDocument, mats: FrameMaterials, loads: Diction
 	var c: Vector2 = loads.get("centre", Vector2.ZERO)
 	var out: Array = []
 	out.append(section(doc, mats, body, loads, c, ACROSS, "Body across the middle (front half against back)", held))
+	if bool(loads.get("inplane", false)):
+		# The standoff tie of an in-plane push is one figure for the whole push; it rides on the first cut.
+		(out[0] as Dictionary)["tie"] = inplane_tie(doc, mats, loads)
 	out.append(section(doc, mats, body, loads, c, ALONG, "Body along the middle (left half against right)", held))
 	var seen_v := {}
 	var seen_u := {}
@@ -1299,7 +1504,7 @@ static func for_answer(doc: AirframeDocument, mats: FrameMaterials, answer: Dict
 	# ONE ARM HITS FIRST: the case gives every arm model the force of the arm that hits (each arm's own worst), but only ONE motor end is
 	# hit. The body takes that force at one motor end at a time, and the worst of them is its answer (not all four ends at once).
 	var case_id := str((answer.get("case", {}) as Dictionary).get("id", ""))
-	if case_id == PushCases.ONE_ARM and bool(loads["known"]) and (loads["points"] as Array).size() > 1:
+	if (case_id == PushCases.ONE_ARM or (case_id == CRASH_PROP and bool(loads.get("inplane", false)))) and bool(loads["known"]) and (loads["points"] as Array).size() > 1:
 		var best := {}
 		for pt in loads["points"]:
 			var one := loads.duplicate()
