@@ -12,6 +12,8 @@ const NOTE_MAX := 110
 
 var picker: OptionButton
 var speed_box: SpinBox
+## The crush distance, mm (nose, side and prop hits): the derived default until the user types one.
+var crush_box: SpinBox
 var preset_buttons: Array[Button] = []
 var map_button: Button
 var all_button: Button
@@ -23,6 +25,8 @@ var _arms_fn := Callable()
 var _geometry_fn := Callable()
 var _id: String = CrashCases.NOSE
 var _speed := 5.0
+## NAN: the derived default (`CrashCases.default_crush_mm`).
+var _crush_mm := NAN
 var _answer := {}
 var _report := {}
 var _arms: Array = []
@@ -42,6 +46,12 @@ func _init() -> void:
 	for id in CrashCases.IDS:
 		picker.add_item(str(CrashCases.LABELS[id]))
 	picker.item_selected.connect(func(i: int) -> void: select_crash(CrashCases.IDS[i]))
+	# KEYBOARD: with the picker focused and closed, Up and Down step the crash (an OptionButton alone only opens its list on Enter, and a
+	# key that did nothing read as a broken picker). The open list's own keys (arrows, then Enter) also choose, through item_selected.
+	picker.focus_mode = Control.FOCUS_ALL
+	picker.gui_input.connect(picker_key)
+	# A click on an item of the open list, wired here as well as through item_selected, so the click path is this block's own and tested.
+	picker.get_popup().index_pressed.connect(func(i: int) -> void: if i >= 0 and i < CrashCases.IDS.size(): select_crash(CrashCases.IDS[i]))
 	add_child(FormRow.new("What hits", picker))
 	speed_box = SpinBox.new()
 	speed_box.min_value = CrashCases.SPEED_MIN_MS
@@ -52,6 +62,24 @@ func _init() -> void:
 	speed_box.value = _speed
 	speed_box.value_changed.connect(func(v: float) -> void: if not _settling: set_speed(v))
 	add_child(FormRow.new("Speed", speed_box))
+	crush_box = SpinBox.new()
+	crush_box.min_value = 0.0
+	crush_box.max_value = 200.0
+	crush_box.allow_greater = true
+	crush_box.step = 0.1
+	crush_box.suffix = "mm"
+	crush_box.value = snappedf(CrashCases.default_crush_mm(), 0.1)
+	crush_box.value_changed.connect(func(v: float) -> void: if not _settling: set_crush(v))
+	var crush_row := HBoxContainer.new()
+	crush_row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	crush_row.add_child(crush_box)
+	crush_row.add_child(SourceTag.new(SourceTag.ESTIMATE))
+	add_child(FormRow.new("Crush distance", crush_row))
+	var crush_note := Tpl.text(CrashCases.CRUSH_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	crush_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	crush_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	crush_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(crush_note)
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	for v in CrashCases.PRESETS_MS:
@@ -101,7 +129,7 @@ func flush() -> void:
 	var mats: FrameMaterials = geo.get("materials", null)
 	if mats == null:
 		mats = FrameMaterials.load_default()
-	_answer = CrashCases.evaluate(_id, ctx, _arms, doc, _speed)
+	_answer = CrashCases.evaluate(_id, ctx, _arms, doc, _speed, "front", _crush_mm)
 	_report = CrashReport.of(doc, mats, ctx, _answer)
 	_draw()
 
@@ -123,6 +151,45 @@ func set_speed(v: float) -> void:
 	_settling = false
 	_dirty = true
 	flush()
+
+
+## The crush distance (mm). Never clamped: 0 or less is passed on and the crash says it cannot be worked out.
+func set_crush(mm: float) -> void:
+	_crush_mm = mm
+	_settling = true
+	crush_box.value = mm
+	_settling = false
+	_dirty = true
+	flush()
+
+
+## Back to the derived default.
+func reset_crush() -> void:
+	set_crush(snappedf(CrashCases.default_crush_mm(), 0.1))
+	_crush_mm = NAN
+	_dirty = true
+	flush()
+
+
+func crush_mm() -> float:
+	return CrashCases.default_crush_mm() if is_nan(_crush_mm) else _crush_mm
+
+
+## Up / Down on the focused, closed picker: the previous or next crash. Returns whether the key was used.
+func picker_key(ev: InputEvent) -> bool:
+	if not (ev is InputEventKey) or not ev.is_pressed() or picker.get_popup().visible:
+		return false
+	var step := 0
+	if ev.is_action("ui_down", true) or (ev as InputEventKey).keycode == KEY_DOWN:
+		step = 1
+	elif ev.is_action("ui_up", true) or (ev as InputEventKey).keycode == KEY_UP:
+		step = -1
+	if step == 0:
+		return false
+	var at := clampi(CrashCases.IDS.find(_id) + step, 0, CrashCases.IDS.size() - 1)
+	select_crash(CrashCases.IDS[at])
+	picker.accept_event()
+	return true
 
 
 func answer() -> Dictionary:
@@ -171,6 +238,7 @@ func _draw() -> void:
 	for w in rec.get("warnings", []):
 		_body.add_child(_text(str(w), LothalTheme.WARNING))
 	_body.add_child(_text(str(rec.get("touch_text", "")), LothalTheme.TEXT_MAIN))
+	_body.add_child(_force_line(rec))
 	_body.add_child(SectionHeading.new("Parts, first to break first", "", false))
 	var rows: Array = _report["rows"]
 	var shown := 0
@@ -217,6 +285,36 @@ func _draw() -> void:
 	_body.add_child(_how_button)
 	if _how_open:
 		_body.add_child(_how_section(rec))
+
+
+## The decided push and, beside it, the rigid-contact upper bound (never deciding).
+func _force_line(rec: Dictionary) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var total := float(rec.get("total_n", NAN))
+	var upper := float(rec.get("upper_bound_n", NAN))
+	var crush := float(rec.get("crush_mm", NAN))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	if is_finite(total) and is_finite(crush):
+		head.add_child(Tpl.text(force_text(rec), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+		head.add_child(SourceTag.new(SourceTag.ESTIMATE))
+	elif is_finite(total):
+		head.add_child(Tpl.text("Push: %s N (the Arms tab's drop model)" % str(roundi(total)), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	else:
+		head.add_child(Tpl.text("Push on the body: not calculated", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_FAINT))
+	box.add_child(head)
+	if is_finite(upper) and upper > 0.0:
+		box.add_child(_text(upper_text(rec), LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL))
+	return box
+
+
+static func force_text(rec: Dictionary) -> String:
+	return "Push: %s N, deciding (m v^2 / d over a %s mm crush)" % [str(roundi(float(rec["total_n"]))), PushCases._mm1(float(rec["crush_mm"]))]
+
+
+static func upper_text(rec: Dictionary) -> String:
+	return "Upper bound %s: %s N. Shown, never deciding." % [CrashCases.UPPER_LABEL, str(roundi(float(rec["upper_bound_n"])))]
 
 
 func _row(r: Dictionary) -> Control:
