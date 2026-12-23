@@ -155,6 +155,7 @@ static func _motor_screws_out_of_auw(catalog: PartsCatalog) -> Array:
 	var listed := xb.motor.duplicate()
 	listed["name"] = "iFlight XING2 2207 1800KV"
 	xb.motor = listed
+	xb.set_assembly(xb.assembly)   # re-reads the mass parts with the listed motor (the AUW is cached)
 	var l := _line(WeighSheet.lines(xb), "hw_motor_screws")
 	out.append(TestResult.new("8e XING2 motor screws: a separate labelled line '+ 12.8 g motor screws (estimate: head type not listed)', 0 g in the total",
 		str(l.get("name", "")) == "+ 12.8 g motor screws (estimate: head type not listed)" and float(l.get("mass_g", -1.0)) == 0.0
