@@ -243,6 +243,8 @@ func _draw() -> void:
 		_body.add_child(_text(str(w), LothalTheme.WARNING))
 	_body.add_child(_text(str(rec.get("touch_text", "")), LothalTheme.TEXT_MAIN))
 	_body.add_child(_force_line(rec))
+	_body.add_child(_text("%s: %s" % [str(CrashCases.LABELS.get(_id, _id)), CrashCases.model_label(_id)], LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
+	_body.add_child(_text(CrashCases.SCALING_NOTE, LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL))
 	_body.add_child(SectionHeading.new("Parts, first to break first", "", false))
 	var rows: Array = _report["rows"]
 	var shown := 0

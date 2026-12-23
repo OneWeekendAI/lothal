@@ -86,6 +86,7 @@ static func run() -> Array:
 	view.set_speed(5.0)
 	out.append_array(_crush_and_force(view))
 	out.append_array(_keyboard_and_click(view))
+	out.append_array(_model_labels(view))
 	# The map button.
 	var push: PushCasesView = fx["push"]
 	view.select_crash(CrashCases.NOSE)
@@ -161,6 +162,22 @@ static func _crush_and_force(view: CrashView) -> Array:
 	out.append(_r("a crush of 0 mm is not clamped: the crash says it cannot be worked out", view.rendered_text().contains("0 mm or less gives no finite force"), ""))
 	view.reset_crush()
 	out.append(_r("back to the default crush", absf(float(view.answer()["case"]["total_n"]) - f_def) < 1.0e-9 and is_nan(float(view._crush_mm)), ""))
+	return out
+
+
+## Each crash says which model it is on: landings the landing model (items 3-8), hits the stopping-distance model, and why they scale apart.
+static func _model_labels(view: CrashView) -> Array:
+	var out: Array = []
+	var landing := {PushCases.LANDING: true, PushCases.TWO_ARM: true, PushCases.ONE_ARM: true}
+	for id in CrashCases.IDS:
+		view.select_crash(id)
+		var t := view.rendered_text()
+		var want := "from the landing model (items 3-8)" if landing.has(id) else "from the stopping-distance model"
+		var other := "from the stopping-distance model" if landing.has(id) else "from the landing model (items 3-8)"
+		out.append(_r("'%s' is labelled '%s', and the line on why landings and hits scale differently is shown" % [CrashCases.LABELS[id], want],
+			t.contains("%s: %s" % [CrashCases.LABELS[id], want]) and not t.contains(other) and t.contains("Why landings and hits scale differently")
+			and t.contains("speed squared"), id))
+	view.select_crash(CrashCases.NOSE)
 	return out
 
 

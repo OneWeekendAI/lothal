@@ -89,6 +89,17 @@ const AVATA_PEAK_N := 230.4
 const CRUSH_SOURCE := "https://arxiv.org/html/2602.05922v1"
 const CRUSH_NOTE := "Default 21.8 mm, derived from a ducted DJI Avata, not a bare carbon frame: 410 g at 3 to 4 m/s (3.5 used) peaked at 230 N on a load-cell wall (Mili et al., arXiv 2602.05922, Tables I and II); d = m v^2 / F. A guess: set your own."
 const UPPER_LABEL := "if nothing gives but the arm"
+## Which model each crash is on (item 9c), said on the screen: the landings keep the Arms tab's ticked drop model, the hits are new.
+const MODEL_LANDING := "from the landing model (items 3-8)"
+const MODEL_STOPPING := "from the stopping-distance model"
+const SCALING_NOTE := "Why landings and hits scale differently: a landing is the arm alone acting as the spring, so its push grows about in step with speed (F = m g + sqrt((m g)^2 + k m v^2)); a hit is stopped over a fixed crush distance, so its push grows with speed squared (F = m v^2 / d, capped by the arm's own bound)."
+
+
+## The model line for crash `id`.
+static func model_label(id: String) -> String:
+	return MODEL_STOPPING if id in HORIZONTAL else MODEL_LANDING
+
+
 const CAPPED := "capped: the arm alone stops it within d"
 const NO_CRUSH := "not calculated: a crush distance of 0 mm or less gives no finite force; set one above 0"
 
@@ -506,6 +517,7 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, document: Airfram
 		var rec: Dictionary = answer["case"]
 		rec["speed_ms"] = v
 		rec["crash"] = true
+		rec["model"] = "landing"
 		rec["source"] = LANDING_SOURCE_TEXT
 		rec["crush_mm"] = NAN
 		rec["upper_bound_n"] = NAN
