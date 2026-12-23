@@ -5,12 +5,13 @@ extends RefCounted
 ##
 ## The hand numbers for the stock 5in (the stiffnesses are the arm's own, read once, and the formula is written out here, not called):
 ##   m = 0.50748 kg (the build), k_s = 912 201 N/m (sideways tip stiffness), k_a = 75 717 752 N/m (E t / integral(ds / b)), every arm at 45 deg.
+##   THE CRUSH DISTANCE (default, derived): d = 0.410 kg x (3.5 m/s)^2 / 230.4 N = 21.799 mm (DJI Avata, arXiv 2602.05922 Tables I and II).
 ##   Nose hit at 5 m/s: the two front prop discs reach 67.3 mm ahead of the body and touch first.
-##     k45 = 1 / (cos^2 45 / k_a + sin^2 45 / k_s) = 1 / (0.5 / 75 717 752 + 0.5 / 912 201) = 1 802 683 N/m
-##     K = 2 k45 = 3 605 366 N/m;  F = v sqrt(K m) = 5 x sqrt(3 605 366 x 0.50748) = 6763.2 N in all
-##     each front arm 3381.6 N along the hit: bending part x sin 45 = 2391.2 N, along the arm x cos 45 = 2391.2 N
-##   Side hit (moving right) at 5 m/s: the two right prop discs touch first (116.3 mm ahead of the body); by symmetry the same 6763.2 N, 2391.2 N an arm.
-##   Doubling the speed doubles every horizontal force exactly (no gravity work); a landing follows F = m g + sqrt((m g)^2 + k m v^2).
+##     DECIDED: F = m v^2 / d = 0.50748 x 25 / 0.021799 = 582.0 N in all; the two front arms alike, 291.0 N each along the hit:
+##     bending part x sin 45 = 205.8 N, along the arm x cos 45 = 205.8 N.
+##     UPPER BOUND (shown, never deciding): k45 = 1 / (0.5 / k_a + 0.5 / k_s) = 1 802 683 N/m, K = 2 k45, v sqrt(K m) = 6763.2 N.
+##   Side hit (moving right) at 5 m/s: the two right prop discs touch first (116.3 mm ahead of the body); the same 582.0 N, 205.8 N an arm.
+##   Doubling the speed QUADRUPLES every horizontal force exactly (F = m v^2 / d); a landing follows F = m g + sqrt((m g)^2 + k m v^2).
 
 const G := 9.80665
 
@@ -54,7 +55,8 @@ static func run() -> Array:
 	var out: Array = []
 	for t in [_nose_hand(), _side_hand(), _doubling_horizontal(), _doubling_landing(), _landing_is_arms_tab(), _no_stiffness_grey(),
 			_into_the_hit_grey(), _fail_and_replace(), _order(), _load_path(), _arm_agrees(), _motor_screws_full_push(), _strap_grey(),
-			_plate_first_no_decel(), _cage(), _body_first(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30()]:
+			_plate_first_no_decel(), _cage(), _body_first(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30(),
+			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_warns(), _nose_order_20(), _tie_replace(), _x8_replace()]:
 		out.append(t)
 	return out
 
@@ -62,33 +64,93 @@ static func run() -> Array:
 static func _nose_hand() -> TestResult:
 	var f := _five()
 	var m := float(f["ctx"]["mass_kg"])
-	var model: Dictionary = f["arms"][0]
-	var ks := float(model["k_side"])
-	var ka := CrashCases.axial_stiffness(model)
-	var k45 := 1.0 / (0.5 / ka + 0.5 / ks)
-	var total := 5.0 * sqrt(2.0 * k45 * m)
+	var d_m := 0.410 * 3.5 * 3.5 / 230.4
+	var total := m * 25.0 / d_m
 	var bend := total / 2.0 * sqrt(0.5)
 	var ans := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)
 	var rec: Dictionary = ans["case"]
-	var ok := _close(float(rec["total_n"]), total) and _close(total, 6763.24, 1.0e-4) and _close(_pushed_force(ans), bend) and _close(bend, 2391.17, 1.0e-4) \
+	var ok := _close(float(rec["total_n"]), total) and _close(total, 582.00, 1.0e-4) and _close(_pushed_force(ans), bend) and _close(bend, 205.767, 1.0e-4) \
 		and _close(float((rec["axial"] as Array).max()), bend, 1.0e-6) and _pushed_names(ans).contains("front") and not _pushed_names(ans).contains("back") \
-		and str(rec["touch"]) == CrashCases.TOUCH_ARMS and str(rec["touch_text"]).contains("prop discs, 2 of them")
-	return _r("nose hit, 5in, 5 m/s: 6763.2 N in all through the two front arms, 2391.2 N bending each (hand: v sqrt(2 k45 m))", ok,
+		and str(rec["touch"]) == CrashCases.TOUCH_ARMS and str(rec["touch_text"]).contains("prop discs, 2 of them") and _close(float(rec["crush_mm"]), 21.799045, 1.0e-6) \
+		and _close(float(rec["slowing_mps2"]), 25.0 / d_m, 1.0e-9)
+	return _r("nose hit, 5in, 5 m/s, default crush 21.8 mm: 582.0 N in all through the two front arms, 205.8 N bending each (hand: m v^2 / d)", ok,
 		"%s %s %s %s" % [rec.get("total_n"), _pushed_force(ans), _pushed_names(ans), rec.get("touch_text")])
+
+
+## The rigid-contact figure is still worked out and shown, as the upper bound, and decides nothing: every arm row reads the decided force.
+static func _upper_bound_not_deciding() -> TestResult:
+	var f := _five()
+	var m := float(f["ctx"]["mass_kg"])
+	var model: Dictionary = f["arms"][0]
+	var k45 := 1.0 / (0.5 / CrashCases.axial_stiffness(model) + 0.5 / float(model["k_side"]))
+	var upper := 5.0 * sqrt(2.0 * k45 * m)
+	var ans := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)
+	var rec: Dictionary = ans["case"]
+	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], ans)
+	var arm_force := NAN
+	for r in rep["rows"]:
+		if str(r["id"]).begins_with("arm:"):
+			arm_force = float(r["force_n"])
+	var labelled := false
+	for i in rec["inputs"]:
+		labelled = labelled or (str(i["label"]).contains(CrashCases.UPPER_LABEL) and str(i["source"]).contains("never deciding") and _close(float(i["value"]), upper, 1.0e-6))
+	var ok := _close(float(rec["upper_bound_n"]), upper, 1.0e-6) and _close(upper, 6763.24, 1.0e-4) and labelled and _close(arm_force, float(rec["total_n"]) / 2.0 * sqrt(0.5), 1.0e-6)
+	return _r("nose hit, 5 m/s: the rigid-contact 6763.2 N is kept as the labelled upper bound ('if nothing gives but the arm'), never deciding", ok,
+		"%s %s %s" % [rec.get("upper_bound_n"), arm_force, rec.get("total_n")])
+
+
+## The default crush distance is the Avata measurement turned round: put the Avata itself through F = m v^2 / d and its 230.4 N comes back.
+static func _crush_default_derived() -> TestResult:
+	var d := CrashCases.default_crush_mm()
+	var back := CrashCases.crush_force(0.410, 3.5, d)
+	var note := CrashCases.CRUSH_NOTE
+	var ok := _close(d, 21.799045, 1.0e-6) and _close(back, 230.4, 1.0e-12) and note.contains("derived from a ducted DJI Avata, not a bare carbon frame") \
+		and note.contains("2602.05922") and CrashCases.CRUSH_SOURCE == "https://arxiv.org/html/2602.05922v1"
+	return _r("the default crush 21.8 mm = 0.410 kg x 3.5^2 / 230.4 N, and labelled as derived from a ducted DJI Avata", ok, "%s %s" % [d, back])
+
+
+## The user's crush distance decides: half the crush, twice the push; 0 or less is not calculated, never clamped to something.
+static func _crush_user() -> TestResult:
+	var f := _five()
+	var m := float(f["ctx"]["mass_kg"])
+	var a10 := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0, "front", 10.0)
+	var a5 := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0, "front", 5.0)
+	var a0 := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0, "front", 0.0)
+	var p0 := CrashCases.evaluate(CrashCases.PROP_HIT, f["ctx"], f["arms"], f["doc"], 5.0, "front", -3.0)
+	var yours := false
+	for i in a10["case"]["inputs"]:
+		yours = yours or (str(i["label"]) == "Crush distance" and str(i["source"]) == "your input" and float(i["value"]) == 10.0)
+	var ok := _close(float(a10["case"]["total_n"]), m * 25.0 / 0.010, 1.0e-9) and _close(float(a5["case"]["total_n"]), 2.0 * float(a10["case"]["total_n"]), 1.0e-9) \
+		and yours and not bool(a0["case"]["known"]) and str(a0["case"]["reason"]) == CrashCases.NO_CRUSH and str(p0["case"]["reason"]) == CrashCases.NO_CRUSH
+	return _r("a crush the user sets decides (10 mm: %.1f N; 5 mm twice that); 0 mm or less is not calculated" % (m * 25.0 / 0.010), ok,
+		"%s %s %s" % [a10["case"]["total_n"], a5["case"]["total_n"], a0["case"]["reason"]])
+
+
+## A crush shorter than the arm's own bend puts the decided push above the rigid bound: worked out as set, with a warning.
+static func _crush_past_bound_warns() -> TestResult:
+	var f := _five()
+	var m := float(f["ctx"]["mass_kg"])
+	var ans := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0, "front", 0.5)
+	var warned := false
+	for w in ans["case"]["warnings"]:
+		warned = warned or str(w).contains("above the upper bound")
+	var ok := warned and _close(float(ans["case"]["total_n"]), m * 25.0 / 0.0005, 1.0e-9) and float(ans["case"]["total_n"]) > float(ans["case"]["upper_bound_n"])
+	var quiet := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)
+	for w in quiet["case"]["warnings"]:
+		ok = ok and not str(w).contains("above the upper bound")
+	return _r("a 0.5 mm crush gives %.0f N, past the 6763 N bound: worked out as set, with a warning (never clamped)" % (m * 25.0 / 0.0005), ok, str(ans["case"]["warnings"]))
 
 
 static func _side_hand() -> TestResult:
 	var f := _five()
 	var m := float(f["ctx"]["mass_kg"])
-	var model: Dictionary = f["arms"][0]
-	var k45 := 1.0 / (0.5 / CrashCases.axial_stiffness(model) + 0.5 / float(model["k_side"]))
-	var total := 5.0 * sqrt(2.0 * k45 * m)
+	var total := m * 25.0 / (0.410 * 3.5 * 3.5 / 230.4)
 	var ans := CrashCases.evaluate(CrashCases.SIDE_HIT, f["ctx"], f["arms"], f["doc"], 5.0)
 	var rec: Dictionary = ans["case"]
 	var names := _pushed_names(ans)
-	var ok := _close(float(rec["total_n"]), total, 1.0e-6) and _close(total, 6763.24, 1.0e-4) and _close(_pushed_force(ans), total / 2.0 * sqrt(0.5), 1.0e-6) \
+	var ok := _close(float(rec["total_n"]), total, 1.0e-6) and _close(total, 582.00, 1.0e-4) and _close(_pushed_force(ans), total / 2.0 * sqrt(0.5), 1.0e-6) \
 		and names == "front right and back right arms" and str(rec["touch_text"]).contains("116.3 mm ahead")
-	return _r("side hit, 5in, 5 m/s: the two right arms touch first (116.3 mm ahead of the body), 6763.2 N in all, 2391.2 N bending each", ok,
+	return _r("side hit, 5in, 5 m/s: the two right arms touch first (116.3 mm ahead of the body), 582.0 N in all, 205.8 N bending each", ok,
 		"%s %s %s" % [rec.get("total_n"), names, rec.get("touch_text")])
 
 
@@ -100,9 +162,10 @@ static func _doubling_horizontal() -> TestResult:
 		var a5 := CrashCases.evaluate(id, f["ctx"], f["arms"], f["doc"], 5.0)
 		var a10 := CrashCases.evaluate(id, f["ctx"], f["arms"], f["doc"], 10.0)
 		var r := _pushed_force(a10) / _pushed_force(a5)
-		ok = ok and _close(r, 2.0, 1.0e-9) and _close(float(a10["case"]["total_n"]), 2.0 * float(a5["case"]["total_n"]), 1.0e-9)
+		ok = ok and _close(r, 4.0, 1.0e-9) and _close(float(a10["case"]["total_n"]), 4.0 * float(a5["case"]["total_n"]), 1.0e-9) \
+			and _close(float(a10["case"]["upper_bound_n"]), 2.0 * float(a5["case"]["upper_bound_n"]), 1.0e-9)
 		detail += "%s %.12f; " % [id, r]
-	return _r("doubling the speed doubles every horizontal hit's force exactly (nose, side, prop)", ok, detail)
+	return _r("doubling the speed QUADRUPLES every horizontal hit's force (m v^2 / d; nose, side, prop); the rigid bound only doubles", ok, detail)
 
 
 static func _doubling_landing() -> TestResult:
@@ -153,18 +216,73 @@ static func _into_the_hit_grey() -> TestResult:
 
 
 static func _fail_and_replace() -> TestResult:
+	# At 5 m/s with the default crush nothing breaks (the arm is about 3.6 times over); at 20 m/s (16 x the push, 9312 N) the front arms do.
 	var f := _five()
-	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0))
+	var rep5 := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0))
+	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 20.0))
 	var first: Dictionary = rep["rows"][0]
 	var rp: Array = rep["replace"]
-	var ok := str(first["verdict"]) == CrashReport.FAIL and float(first["times"]) < 1.0 and rp.size() == 1 and str(rp[0]["part"]) == "arm plate" and int(rp[0]["count"]) == 2 \
+	var ok := str(rep5["rows"][0]["verdict"]) == CrashReport.PASS and (rep5["replace"] as Array).is_empty() \
+		and str(first["verdict"]) == CrashReport.FAIL and float(first["times"]) < 1.0 and rp.size() == 1 and str(rp[0]["part"]) == "arm plate" and int(rp[0]["count"]) == 2 \
 		and is_finite(float(rp[0]["spares_mass_g"])) and str(rp[0]["spares_tag"]) == SourceTag.DERIVED
 	var pass_row := {}
 	for r in rep["rows"]:
 		if str(r["state"]) == "ok" and float(r["times"]) >= 1.0:
 			pass_row = r
 	ok = ok and not pass_row.is_empty() and str(pass_row["verdict"]) == CrashReport.PASS
-	return _r("nose hit, 5in, 5 m/s: below 1x is a Fail; replace 2 arm plates, spare mass derived", ok, "%s %s" % [first, rp])
+	return _r("nose hit, 5in: 5 m/s breaks nothing (first %s x); 20 m/s is a Fail below 1x, replace 2 arm plates, spare mass derived" % PushCases.times_number(float(rep5["rows"][0]["times"])), ok,
+		"%s %s %s" % [rep5["rows"][0], first, rp])
+
+
+## The order parts fail in on the 5in nose hit, before (rigid contact) and after (crush): the same parts in the same order, since every
+## load scales with the one push; only the push and so the figures changed. At 20 m/s: arm compression with bending first, then bending.
+static func _nose_order_20() -> TestResult:
+	var f := _five()
+	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 20.0))
+	var rows: Array = rep["rows"]
+	var ok := rows.size() > 3 and str(rows[0]["id"]).begins_with("comp:") and str(rows[1]["id"]).begins_with("arm:") and bool(rows[0]["breaks"]) and not bool(rows[1]["breaks"])
+	return _r("nose hit, 5in, 20 m/s: compression with bending breaks first, then bending; the rest after", ok, "%s %s / %s %s" % [rows[0]["id"], rows[0]["times"], rows[1]["id"], rows[1]["times"]])
+
+
+## PLANTED-ERROR GUARD for the replace list: two DIFFERENT parts tied for first both appear; two checks on the same part are one line.
+static func _tie_replace() -> TestResult:
+	var arm := CrashReport._row("arm:0", "front arms", "arm", 2, 0.5, SourceTag.DERIVED, "")
+	arm["replace_name"] = "arm plate"
+	var comp := CrashReport._row("comp:0", "front arms, along their length", "arm", 2, 0.5005, SourceTag.ESTIMATE, "")
+	comp["replace_name"] = "arm plate"
+	var screws := CrashReport._row("joint:m0", "front left motor screws", "joint", 1, 0.501, SourceTag.ESTIMATE, "")
+	screws["replace_name"] = "4 x M3 screws"
+	screws["replace_count"] = 4
+	var far := CrashReport._row("body:x", "body across", "body", 1, 3.0, SourceTag.DERIVED, "")
+	var out := {"rows": CrashReport.rank([far, screws, comp, arm])}
+	CrashReport._after(out)
+	var names: Array = []
+	for rp in out["replace"]:
+		names.append("%s x%d" % [rp["part"], rp["count"]])
+	return _r("a tie for first between two different parts lists both to replace; one part met twice is one line", names == ["arm plate x2", "4 x M3 screws x4"], str(names))
+
+
+## X8 (tube arms): the replace list names the tube arm and its mass from the tube's own section and density, never an 'arm plate'.
+static func _x8_replace() -> TestResult:
+	var b := DesignSession.default_for_class("heavy_lift_x8").build(PartsCatalog.load_default())
+	var mats := FrameMaterials.load_default()
+	var doc := FittedFrame.arm_document(b.frame)
+	var count := MotorLayout.geometry_from_specs(b.frame.get("specs", {})).count
+	var arms := PushCases.tube_arm(b.frame, mats, VibrationModel.tube_tip_mass_kg(b), count)
+	var ctx := CrashCases.context(b)
+	var fig := FittedFrame.tube_arm_figures(b.frame)
+	var rep := CrashReport.of(doc, mats, ctx, CrashCases.evaluate(CrashCases.NOSE, ctx, arms, doc, 20.0))
+	var rp: Array = rep["replace"]
+	var ok := not arms.is_empty() and not fig.is_empty() and not rp.is_empty()
+	for e in rp:
+		ok = ok and not str(e["part"]).contains("plate")
+	var tube := {}
+	for e in rp:
+		if str(e["part"]).begins_with("tube arm"):
+			tube = e
+	ok = ok and not tube.is_empty() and _close(float(tube["spares_mass_g"]), float(fig["each_g"]), 1.0e-12) and str(tube["spares_tag"]) == SourceTag.DERIVED \
+		and float(tube["spares_mass_g"]) < 300.0 and str(tube["what"]).contains("fold hinge")
+	return _r("X8 nose hit at 20 m/s: replace the tube arm, %s g each from its section (not an 868 g 'arm plate'); its hinge named" % str(roundi(float(fig.get("each_g", 0.0)))), ok, str(rp))
 
 
 static func _order() -> TestResult:
@@ -271,12 +389,18 @@ static func _cage() -> TestResult:
 	var lim := float(JointStrength.shear_limit(2.0, JointStrength.DEFAULT_CLASS)["n"])
 	var a := float(ans["case"]["total_n"]) / float(f["ctx"]["mass_kg"])
 	var hand := lim / (float(f["ctx"]["camera_mass_kg"]) * a / float(holes))
-	return _r("a camera cage's screws: camera mass x deceleration over its %d screws, against the M2 shear limit" % holes, holes > 0 and not cage.is_empty() and str(cage["state"]) == "ok" \
-		and _close(float(cage["times"]), hand, 1.0e-9), "%s vs %s" % [cage, hand])
+	var stock := {}
+	for r in CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.SIDE_HIT, f["ctx"], f["arms"], f["doc"], 5.0))["rows"]:
+		if str(r["id"]) == "cage":
+			stock = r
+	return _r("a camera cage drawn on the 5in: camera mass x deceleration (v^2 / d) over its %d screws, against the M2 shear limit; the stock 5in has none, and says so" % holes,
+		holes > 0 and not cage.is_empty() and str(cage["state"]) == "ok" and _close(float(cage["times"]), hand, 1.0e-9) and _close(a, 25.0 / (0.410 * 3.5 * 3.5 / 230.4), 1.0e-9)
+		and str(stock.get("state", "")) == "not_applicable" and str(stock.get("note", "")).contains("no camera cage on this frame"), "%s vs %s; %s" % [cage, hand, stock])
 
 
 static func _body_first() -> TestResult:
-	# A body plate grown three times its size reaches past the prop discs: it touches first; each arm end then bends its own arm, min(v sqrt(k m_tip), k g).
+	# A body plate grown three times its size reaches past the prop discs: it touches first and stops the body over the crush, m v^2 / d;
+	# each arm end is slowed with it through its arm, min(m_tip v^2 / d, k g) x sin 45 (bound: min(v sqrt(k m_tip), k g)).
 	var f := _five()
 	var doc := FittedFrame.arm_document((f["build"] as Build).frame)
 	for p in doc.plates:
@@ -292,9 +416,13 @@ static func _body_first() -> TestResult:
 	var model: Dictionary = f["arms"][0]
 	var k45 := 1.0 / (0.5 / CrashCases.axial_stiffness(model) + 0.5 / float(model["k_side"]))
 	var gap := (float(rec["body_reach_mm"]) - float(rec["arm_reach_mm"])) * 1.0e-3
-	var hand := minf(2.0 * sqrt(k45 * float(f["ctx"]["tip_mass_kg"])), k45 * gap) * sqrt(0.5)
-	var ok := str(rec["touch"]) == CrashCases.TOUCH_BODY and gap > 0.0 and _close(_pushed_force(ans), hand, 1.0e-6) and is_nan(float(rec["slowing_mps2"]))
-	return _r("a body plate ahead of the props touches first: each arm end bends its arm, min(v sqrt(k m_tip), k g) x sin 45", ok, "%s vs %s, %s" % [_pushed_force(ans), hand, rec.get("touch_text")])
+	var d_m := 0.410 * 3.5 * 3.5 / 230.4
+	var m_tip := float(f["ctx"]["tip_mass_kg"])
+	var hand := minf(m_tip * 4.0 / d_m, k45 * gap) * sqrt(0.5)
+	var m := float(f["ctx"]["mass_kg"])
+	var ok := str(rec["touch"]) == CrashCases.TOUCH_BODY and gap > 0.0 and _close(_pushed_force(ans), hand, 1.0e-6) and _close(float(rec["slowing_mps2"]), 4.0 / d_m, 1.0e-9) \
+		and _close(float(rec["total_n"]), m * 4.0 / d_m, 1.0e-9) and float(rec["upper_bound_n"]) >= minf(2.0 * sqrt(k45 * m_tip), k45 * gap) * (1.0 - 1.0e-6)
+	return _r("a body plate ahead of the props touches first: the body stops over the crush, each arm end bends its arm, min(m_tip v^2 / d, k g) x sin 45", ok, "%s vs %s, %s" % [_pushed_force(ans), hand, rec.get("touch_text")])
 
 
 static func _never_clamped() -> TestResult:
@@ -304,15 +432,17 @@ static func _never_clamped() -> TestResult:
 	var warned := false
 	for w in big["case"]["warnings"]:
 		warned = warned or str(w).contains("outside the box")
-	return _r("a speed past the box (150 m/s) is worked out as given, with a warning, never clamped", warned and _close(_pushed_force(big), 30.0 * _pushed_force(a5), 1.0e-9))
+	return _r("a speed past the box (150 m/s) is worked out as given (30^2 = 900 x the 5 m/s push), with a warning, never clamped", warned and _close(_pushed_force(big), 900.0 * _pushed_force(a5), 1.0e-9))
 
 
 static func _prop_hit_hand() -> TestResult:
 	var f := _five()
 	var m := float(f["ctx"]["mass_kg"])
 	var ks := float((f["arms"][0] as Dictionary)["k_side"])
+	var d_m := 0.410 * 3.5 * 3.5 / 230.4
 	var ans := CrashCases.evaluate(CrashCases.PROP_HIT, f["ctx"], f["arms"], f["doc"], 5.0)
-	return _r("prop or arm-end hit, 5in, 5 m/s: v sqrt(k_s m) = %.1f N on the one arm" % (5.0 * sqrt(ks * m)), _close(_pushed_force(ans), 5.0 * sqrt(ks * m), 1.0e-12) and _close(5.0 * sqrt(ks * m), 3401.93, 1.0e-4))
+	return _r("prop or arm-end hit, 5in, 5 m/s: m v^2 / d = %.1f N on the one arm (bound v sqrt(k_s m) = %.1f N)" % [m * 25.0 / d_m, 5.0 * sqrt(ks * m)],
+		_close(_pushed_force(ans), m * 25.0 / d_m, 1.0e-12) and _close(float(ans["case"]["upper_bound_n"]), 5.0 * sqrt(ks * m), 1.0e-12) and _close(5.0 * sqrt(ks * m), 3401.93, 1.0e-4))
 
 
 static func _first_agrees_landing() -> TestResult:

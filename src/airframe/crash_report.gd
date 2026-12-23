@@ -34,7 +34,7 @@ const NONE := "not applicable"
 const TIE := 0.005
 const NO_STRAP := "not calculated: no battery strap strength is in data (the push on it is shown)"
 const NO_PROP := "not calculated: no prop strength or stiffness is in data"
-const NO_DECEL := "not calculated: the aircraft's deceleration is not known for this crash (a body plate touched first, or the case gives none)"
+const NO_DECEL := "not calculated: the aircraft's deceleration is not known for this crash (in a landing the bottom plate touched first, or the case gives none)"
 
 
 static func _row(id: String, part: String, kind: String, count: int, times: float, tag: String, note: String) -> Dictionary:
@@ -61,7 +61,7 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 		return out
 	var rows: Array = []
 	var horizontal := str(rec.get("id", "")) in CrashCases.HORIZONTAL
-	var spares := _arm_spares(document, materials)
+	var spares := _arm_spares(document, materials, answer, ctx)
 	# Arms.
 	for i in (answer.get("arms", []) as Array).size():
 		var row: Dictionary = answer["arms"][i]
@@ -76,9 +76,7 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 		var r := _row("arm:%d" % i, "%s, %s" % [label, str(res.get("where", ""))], "arm", n, t,
 			PushCases.tier_tag(str(res.get("tier", ""))), "%s at %s N at the motor end" % [bend, str(roundi(float(row["force_n"])))] if not is_nan(t) else str(res.get("reason", "not calculated")))
 		r["force_n"] = float(row["force_n"])
-		r["replace_name"] = spares.get("name", "arm") if not bool(spares.get("unibody", false)) else str(spares.get("name", "arm"))
-		r["spares_mass_g"] = float(spares.get("mass_g", NAN))
-		r["spares_tag"] = str(spares.get("tag", SourceTag.NOT_SOURCED))
+		_spares_onto(r, spares)
 		rows.append(r)
 		var axial_n := float((rec.get("axial", []) as Array)[i]) if i < (rec.get("axial", []) as Array).size() else 0.0
 		if horizontal and axial_n > 0.0:
@@ -126,7 +124,18 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 	elif not body.is_empty():
 		rows.append(_grey("body", "body plates", "body", str(body.get("reason", "not calculated"))))
 	var hw := HardwareStrength.for_answer(document, materials, answer, body) if document != null and materials != null else {}
+	var in_plane := horizontal and not (rec.get("inplane_points", []) as Array).is_empty()
 	for c in hw.get("checks", []):
+		if in_plane and str(c["id"]) == HardwareStrength.ID_BEND and str(c["state"]) == HardwareStrength.OK and is_finite(float(c["times"])):
+			# IN-PLANE STANDOFF BENDING IS A BOUND HERE, NEVER DECIDING: it takes the WHOLE push through the standoffs (all of the mass on the
+			# plate the arm roots are not held on). How the push really shares between the plates is not worked out, so the row is grey and
+			# carries the bound, as the upper force bound is shown and never decides.
+			var g := _grey("hw:%s" % str(c["id"]), "standoffs (%s)" % str(c["label"]).to_lower(), "hardware",
+				"not calculated: how the push shares between the top and bottom plates is not known; upper bound, if all of it passes through the standoffs: %s times (%s)" % [
+				PushCases.times_number(float(c["times"])), str(c.get("source", ""))])
+			g["bound_times"] = float(c["times"])
+			rows.append(g)
+			continue
 		if str(c["state"]) == HardwareStrength.OK and is_finite(float(c["times"])):
 			var r := _row("hw:%s" % str(c["id"]), "standoffs (%s)" % str(c["label"]).to_lower(), "hardware", FrameHardware.standoffs(document).size(), float(c["times"]), str(c["tag"]), str(c.get("source", "")))
 			r["replace_name"] = "standoffs"
@@ -181,9 +190,23 @@ static func _after(out: Dictionary) -> void:
 	else:
 		out["after_text"] = "Breaks first: %s, at %s of this crash's push. Once it breaks the path through it ends: no part behind it carries more than it did then, so every other part is at its own figure over %s and does not break in this hit. What the rest of the energy does next (a tumble, a second contact) is not worked out." % [
 			str(first[0]["part"]), PushCases.times_number(t0), PushCases.times_number(t0)]
+	# Every part that breaks is listed, one line per DIFFERENT part to buy: two checks on the same part (an arm in bending and in
+	# compression) are one line, at the larger count; two different parts tied for first are two lines.
 	var replace: Array = []
+	var at := {}
 	for r in first:
-		replace.append({"part": str(r.get("replace_name", r["part"])), "what": str(r["part"]), "count": int(r.get("replace_count", r["count"])),
+		var name := str(r.get("replace_name", r["part"]))
+		var count := int(r.get("replace_count", r["count"]))
+		if at.has(name):
+			var e: Dictionary = replace[int(at[name])]
+			e["count"] = maxi(int(e["count"]), count)
+			e["what"] = "%s; %s" % [str(e["what"]), str(r["part"])]
+			continue
+		at[name] = replace.size()
+		var what := str(r["part"])
+		if r.has("replace_note"):
+			what += " (%s)" % str(r["replace_note"])
+		replace.append({"part": name, "what": what, "count": count,
 			"spares_mass_g": float(r["spares_mass_g"]), "spares_tag": str(r["spares_tag"])})
 	out["replace"] = replace
 	var check: Array = []
@@ -219,10 +242,16 @@ static func _compression(materials: FrameMaterials, document: AirframeDocument, 
 		"%s N along the arm over %s mm2, plus %s MPa bending = %s MPa against %s MPa compression (%s)" % [str(roundi(axial_n)), str(snappedf(area * 1.0e6, 0.01)),
 			str(snappedf(float(res.get("stress_mpa", 0.0)), 0.1)), str(snappedf(sigma, 0.1)), str(best["value"]), str(best.get("source", best.get("url", "materials.json")))])
 	r["force_n"] = axial_n
+	_spares_onto(r, spares)
+	return r
+
+
+static func _spares_onto(r: Dictionary, spares: Dictionary) -> void:
 	r["replace_name"] = str(spares.get("name", "arm"))
 	r["spares_mass_g"] = float(spares.get("mass_g", NAN))
 	r["spares_tag"] = str(spares.get("tag", SourceTag.NOT_SOURCED))
-	return r
+	if spares.has("note"):
+		r["replace_note"] = str(spares["note"])
 
 
 ## The arms a (split) model stands for, by where each stands: "front right and back right arms", "front left arm and 3 alike".
@@ -268,9 +297,30 @@ static func _sin_by_tip(document: AirframeDocument, answer: Dictionary) -> Dicti
 	return out
 
 
-## A separate arm plate's mass (area x thickness x density), or the whole piece it is cut from when unibody: `{name, mass_g, tag, unibody}`.
-static func _arm_spares(document: AirframeDocument, materials: FrameMaterials) -> Dictionary:
+## The spare for a broken arm: `{name, mass_g, tag, unibody, note?}`.
+##   - A TUBE ARM (the answer's arms are tube models): the tube, its mass from its own section and density (`FittedFrame.tube_arm_figures`,
+##     derived), with the joint on it named in the note; the plan drawing's flat "arm plates" of a tube frame are a drawing aid, never priced.
+##     No tube figures: "tube arm", mass not known.
+##   - A plate arm: a separate arm plate's mass (area x thickness x density), or the whole piece it is cut from when unibody.
+static func _arm_spares(document: AirframeDocument, materials: FrameMaterials, answer: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:
 	var out := {"name": "arm", "mass_g": NAN, "tag": SourceTag.NOT_SOURCED, "unibody": false}
+	var tube := false
+	for row in answer.get("arms", []):
+		tube = tube or str(((row as Dictionary).get("arm", {}) as Dictionary).get("kind", "")) == "tube"
+	if tube:
+		out["name"] = "tube arm"
+		var fig: Dictionary = ctx.get("tube_arm", {})
+		if not fig.is_empty() and float(fig.get("each_g", 0.0)) > 0.0:
+			out["mass_g"] = float(fig["each_g"])
+			out["tag"] = SourceTag.DERIVED
+			var kind := str(fig.get("joint_kind", ""))
+			var joint: String = {ArmJoint.KIND_FOLD: "fold hinge", ArmJoint.KIND_CLAMP: "arm clamp", ArmJoint.KIND_RIGID: "root joint"}.get(kind, "joint")
+			out["name"] = "tube arm (%s)" % str(fig.get("text", "")).split(",")[0]
+			out["note"] = "tube only, %s g each from its section and density; the %s on each arm (%s g, %s) is not counted: check it for cracks" % [
+				str(roundi(float(fig["each_g"]))), joint, str(roundi(float(fig.get("joint_g", 0.0)))), str(fig.get("joint_tier", "")) if str(fig.get("joint_tier", "")) != "" else "not sourced"]
+		else:
+			out["note"] = "the tube's mass could not be worked out from the frame's arm model"
+		return out
 	if document == null or materials == null:
 		return out
 	var info := CrashImpact.replaceability(document)
@@ -308,7 +358,7 @@ static func _cage(document: AirframeDocument, ctx: Dictionary, decel: float, rec
 			if AirframeDocument.is_upright(plate):
 				screws += AirframeDocument.plate_holes(plate).size()
 	if screws == 0:
-		return _grey("cage", "camera cage", "cage", "this frame has no camera cage in its drawing", false)
+		return _grey("cage", "camera cage", "cage", "no camera cage on this frame (none in its drawing; add a camera cage to the frame to check its screws)", false)
 	var m := float(ctx.get("camera_mass_kg", 0.0))
 	if m <= 0.0:
 		return _grey("cage", "camera cage screws", "cage", "not calculated: the build gives no camera mass")

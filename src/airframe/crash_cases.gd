@@ -3,46 +3,62 @@ extends RefCounted
 ## Crashes (frame work item 9): a hit at a chosen SPEED and direction, what it does to every part, the order parts fail in, and what to replace.
 ## No UI here (the screen is `CrashView`).
 ##
-## ## The impact model (one model, every crash)
+## ## The impact model (one model, every horizontal crash)
 ##
-## A mass `m` arriving at speed `v` and stopped by a linear spring of stiffness `k` turns all its kinetic energy into the spring's strain
-## energy at the deepest point: (1/2) m v^2 = (1/2) k s^2, and the spring's push there is F = k s, so
+## THE DECIDED FORCE: the aircraft of mass `m` arriving at speed `v` is stopped over a crush (stopping) distance `d`, everything that gives
+## in series (prop, motor bell, arm, clamp, the ducts or cage, the obstacle). The work the impact force does over d equals the kinetic
+## energy; taking the force as rising like a spring over d, its peak at the end of the crush is
 ##
-##     F_max = v * sqrt(k m)
+##     F = m v^2 / d                (1/2 F d = 1/2 m v^2, Engineering ToolBox eq. 1 and 2b)
 ##
-## Source (opened 2026-12-23): https://www.engineeringtoolbox.com/impact-force-d_1780.html ("the work made by the impact force slowing down
-## the moving object equals to the work done by a spring force", W = 1/2 Fmax s = 1/2 k s^2, with E = 1/2 m v^2). This is the same energy
-## method as `CrashImpact` (arm break speeds), whose spring-energy source is https://en.wikipedia.org/wiki/Harmonic_oscillator.
-## The springs are the parts' OWN stiffnesses, already computed for the other tabs: an arm's sideways tip stiffness (`k_side`, PushCases) and,
-## along its length, E A / L integrated over the arm's net section (`axial_stiffness`). Nothing else is a spring here: a prop, a plate edge, a
-## camera cage or the obstacle has no stiffness in data, and where one of those is what stops the aircraft the load is NOT CALCULATED.
+## Source (opened 2026-12-23): https://www.engineeringtoolbox.com/impact-force-d_1780.html: eq. (1) E = 1/2 m v^2; eq. (2b) W = 1/2 Fmax s
+## ("the work made by the impact force slowing down the moving object equals to the work done by a spring force"). Its eq. (3b), a force
+## held constant over the crush, gives half of this (Favg = 1/2 m v^2 / s); the peak, the larger, is used: the parts fail at the peak.
+## So speed doubling QUADRUPLES the force.
+##
+## THE DEFAULT d IS DERIVED, NOT MEASURED ON THIS FRAME: from the one crash measurement found, Mili et al., "From Bench to Flight: Translating
+## Drone Impact Tests into Operational Safety Limits" (arXiv 2602.05922, https://arxiv.org/html/2602.05922v1, opened 2026-12-23): a DJI
+## Avata, 410 g (their Table I), flown into a wall on three load cells at "a speed between 3 - 4m/s", peaked at 230.4 +- 27.3 N (Table II,
+## Avata-0 deg). With the middle of the speed range, 3.5 m/s: d = m v^2 / F_peak = 0.410 x 3.5^2 / 230.4 = 21.8 mm (16.0 mm at 3 m/s,
+## 28.5 mm at 4 m/s). The Avata has ducts (prop guards) and a nylon-glass frame: this is derived from a ducted DJI Avata, not a bare carbon
+## frame, which may stop in less and so take more. A guess with its provenance, and the user sets their own d (`evaluate`'s `crush_mm`).
+##
+## THE UPPER BOUND, NEVER DECIDING: the old rigid-contact figure, F = v sqrt(k m), where the touching arms are the only spring (everything else
+## rigid: "if nothing gives but the arm"). It is shown beside the decided force as `upper_bound_n`; no verdict reads it. A crush distance set
+## so short that the decided force passes this bound is worked out as set, with a warning (warn, never clamp).
+##
+## Spring energy for the bound: (1/2) m v^2 = (1/2) k s^2 and F = k s give F = v sqrt(k m) (the same Engineering ToolBox page, eq. 2b; the
+## same energy method as `CrashImpact`, https://en.wikipedia.org/wiki/Harmonic_oscillator). The springs are the parts' OWN stiffnesses: an
+## arm's sideways tip stiffness (`k_side`, PushCases) and, along its length, E A / L integrated over the arm's net section (`axial_stiffness`).
+## The decided force is SHARED between the touching arms in proportion to those stiffnesses (parallel springs), so they still decide who
+## carries what, but not how much there is in all.
 ##
 ## ## Nose and side hits (horizontal: no gravity work, so F is exactly proportional to v)
 ##
 ## The aircraft moves along `d` (nose: forward, plan -v; side: to the right, plan +u) into a flat rigid obstacle. WHAT TOUCHES FIRST is read
 ## from the drawing in plan: each arm end reaches tip.d plus the prop's radius (the prop disc, when the build gives the prop), each body plate
 ## (side plates of a camera cage included) reaches the furthest point of its plan outline along d. Ties within `BodyPlates.GAP_EPS_MM`.
-##   - ARM ENDS FIRST: the arm ends that touch stop the whole aircraft (the worst case: rigid body, all the energy through those arms). An arm at
+##   - ARM ENDS FIRST: the arm ends that touch stop the whole aircraft over the crush d: F = m v^2 / d in all. An arm at
 ##     angle phi to d, sideways stiffness k_s and stiffness along its length k_a, is a spring along d of k = 1 / (cos^2 phi / k_a + sin^2 phi / k_s)
 ##     (the two directions are independent springs at its tip; its compliance along d is the sum of their compliances projected on d). The
-##     touching arms act in parallel: K = sum k, F = v sqrt(K m), each arm's share F_i = F k_i / K. Its bending part F_i sin phi bends it sideways
+##     touching arms act in parallel: K = sum k, each arm's share F_i = F k_i / K (the bound: v sqrt(K m)). Its bending part F_i sin phi bends it sideways
 ##     (that is what the arms, joints, body and hardware are checked under, through `PushCases.evaluate_record`, so the figures agree with the
 ##     other tabs); its along-arm part F_i cos phi compresses it (`CrashReport` adds it to the bending stress).
-##   - A BODY PLATE FIRST: the plate stops the body; the plate edge has no stiffness in data, so the body's own contact force is not calculated.
-##     Each arm end (motor and prop) keeps going and bends its arm along d as its own mass on its own spring, F = v sqrt(k m_tip), until it too
-##     has moved the gap g to the obstacle: no more than k g (the same contact model as the flat landing's bottom plate first, PushCases._body_first).
+##   - A BODY PLATE FIRST: the plate stops the body over the crush d, F = m v^2 / d, a slowing of v^2 / d. Each arm end (motor and prop) is
+##     slowed with it through its arm: m_tip v^2 / d bends the arm along d, no more than k g once the end has moved the gap g to the obstacle too
+##     (the bound: its own mass on its own spring, v sqrt(k m_tip); the same contact model as the flat landing's bottom plate first).
 ##
 ## ## Prop or arm-end hit (one arm, square on)
 ##
-## One arm end strikes a post moving square to the arm in the plane (phi = 90 degrees, all bending): F = v sqrt(k_s m), the whole aircraft's mass
-## on that one arm, the worst case (as `PushCases.one_arm_first` does for a drop). Every distinct arm is given the force it would take were it
+## One arm end strikes a post moving square to the arm in the plane (phi = 90 degrees, all bending): F = m v^2 / d (bound v sqrt(k_s m)), the whole
+## aircraft's mass on that one arm, the worst case (as `PushCases.one_arm_first` does for a drop). Every distinct arm is given the force it would take were it
 ## the one hit, so each is read at its own worst.
 ##
 ## ## Landings at a speed
 ##
 ## The flat, two-arm and one-arm landings are the existing push cases, from the drop height that free fall turns into that speed,
 ## h = v^2 / (2 g) (no drag; g standard, `CrashImpact.STANDARD_GRAVITY`). So a landing on this screen is the same figure as the same drop on the
-## Arms tab. Gravity's work while the arm bends is kept there (F = m g + sqrt((m g)^2 + k m v^2)), so a landing load is NOT exactly proportional
+## Arms tab, on that tab's rigid-contact model (the crush distance is NOT applied to landings: open, see the handover). Gravity's work while the arm bends is kept there (F = m g + sqrt((m g)^2 + k m v^2)), so a landing load is NOT exactly proportional
 ## to speed; the horizontal hits are.
 
 const NOSE := "crash_nose"
@@ -60,8 +76,29 @@ const SPEED_MIN_MS := 0.0
 const SPEED_MAX_MS := 100.0
 
 const SOURCE := "https://www.engineeringtoolbox.com/impact-force-d_1780.html"
-const SOURCE_TEXT := "F = v sqrt(k m): kinetic energy 1/2 m v^2 into spring energy 1/2 k s^2, F = k s (Engineering ToolBox, Impact Force, https://www.engineeringtoolbox.com/impact-force-d_1780.html, opened 2026-12-23)"
-const WORST_CASE := "Worst case: a rigid obstacle and a rigid body, and the touching arm ends take all of the hit. Props, plates, the battery and the obstacle would give a little, so the real push is smaller."
+const SOURCE_TEXT := "F = m v^2 / d: the work of the impact force over the crush d, 1/2 F d, equals the kinetic energy 1/2 m v^2 (Engineering ToolBox, Impact Force, eq. 1 and 2b, https://www.engineeringtoolbox.com/impact-force-d_1780.html, opened 2026-12-23). Upper bound v sqrt(k m): the same energy into the arm alone as the spring."
+const LANDING_SOURCE_TEXT := "Landings: the Arms tab's drop model, F = m g + sqrt((m g)^2 + k m v^2), the arm the spring (the crush distance is not applied to landings)."
+
+## THE DEFAULT CRUSH DISTANCE, DERIVED (see the header): Mili et al., arXiv 2602.05922, DJI Avata 410 g (Table I), 3 to 4 m/s, peak 230.4 N
+## (Table II, Avata-0 deg). The middle of the speed range is used.
+const AVATA_MASS_KG := 0.410
+const AVATA_SPEED_MS := 3.5
+const AVATA_PEAK_N := 230.4
+const CRUSH_SOURCE := "https://arxiv.org/html/2602.05922v1"
+const CRUSH_NOTE := "Default 21.8 mm, derived from a ducted DJI Avata, not a bare carbon frame: 410 g at 3 to 4 m/s (3.5 used) peaked at 230 N on a load-cell wall (Mili et al., arXiv 2602.05922, Tables I and II); d = m v^2 / F. A guess: set your own."
+const UPPER_LABEL := "if nothing gives but the arm"
+const NO_CRUSH := "not calculated: a crush distance of 0 mm or less gives no finite force; set one above 0"
+
+
+## The default crush distance, mm: d = m v^2 / F_peak from the Avata measurement (21.8 mm).
+static func default_crush_mm() -> float:
+	return AVATA_MASS_KG * AVATA_SPEED_MS * AVATA_SPEED_MS / AVATA_PEAK_N * 1000.0
+
+
+## The decided force of a mass `m_kg` at `speed_ms` stopped over `crush_mm`: F = m v^2 / d (N).
+static func crush_force(m_kg: float, speed_ms: float, crush_mm: float) -> float:
+	return m_kg * speed_ms * speed_ms / (crush_mm * 1.0e-3)
+const WORST_CASE := "The push is set by the crush distance: how far the aircraft travels from first touch to stopped. A shorter crush is a harder hit. The upper bound takes the arm as the only part that gives; props, motors, ducts and the obstacle all give more, so the real push is below it."
 const TOUCH_ARMS := "arm ends"
 const TOUCH_BODY := "body plate"
 
@@ -86,6 +123,14 @@ static func context(build: Build) -> Dictionary:
 		ctx["camera_name"] = str(cam.get("name", cam.get("id", "camera")))
 	if not build.battery.is_empty() and float(build.battery.get("mass_g", 0.0)) > 0.0:
 		ctx["battery_mass_kg"] = float(build.battery["mass_g"]) / 1000.0
+	# A tube-arm frame's spare arm: the tube's own mass from its section and density, and the joint on it (`FittedFrame.tube_arm_figures`).
+	ctx["tube_arm"] = FittedFrame.tube_arm_figures(build.frame) if build.frame is Dictionary else {}
+	if not (ctx["tube_arm"] as Dictionary).is_empty():
+		var joints := ArmJoint.joints_of(build.frame.get("arm_model", {}))
+		var root: Dictionary = joints[0] if not joints.is_empty() else {}
+		ctx["tube_arm"]["joint_kind"] = str(root.get("kind", ""))
+		ctx["tube_arm"]["joint_tier"] = str(root.get("tier", ""))
+		ctx["tube_arm"]["text"] = FittedFrame.tube_arm_text(build.frame)
 	return ctx
 
 
@@ -160,8 +205,12 @@ static func spring_along(k_side: float, k_axial: float, axis: Vector2, d: Vector
 	return out
 
 
-static func _record(id: String, speed_ms: float) -> Dictionary:
+static func _record(id: String, speed_ms: float, crush_mm: float = NAN) -> Dictionary:
 	var rec := PushCases._record(id, PushCases.SIDE, "", "", SourceTag.ESTIMATE)
+	rec["crush_mm"] = crush_mm
+	rec["crush_default"] = false
+	rec["upper_bound_n"] = NAN
+	rec["inplane_points"] = []
 	rec["label"] = LABELS.get(id, id)
 	rec["speed_ms"] = speed_ms
 	rec["upper_limit"] = true
@@ -174,10 +223,12 @@ static func _record(id: String, speed_ms: float) -> Dictionary:
 
 
 ## A nose or side hit at `speed_ms` (see the header): a push record `PushCases.evaluate_record` reads.
-static func horizontal(id: String, ctx: Dictionary, arms: Array, document: AirframeDocument, speed_ms: float) -> Dictionary:
-	var rec := _record(id, speed_ms)
+static func horizontal(id: String, ctx: Dictionary, arms: Array, document: AirframeDocument, speed_ms: float, crush_mm: float = NAN) -> Dictionary:
+	var crush := default_crush_mm() if is_nan(crush_mm) else crush_mm
+	var rec := _record(id, speed_ms, crush)
+	rec["crush_default"] = is_nan(crush_mm)
 	var d := direction_of(id)
-	rec["formula"] = "The aircraft hits a flat wall %s. Whatever reaches furthest %s touches first. The parts that stop it bend like springs, as stiff as each part is; the faster the hit, the harder the push: F = v sqrt(k m)." % [
+	rec["formula"] = "The aircraft hits a flat wall %s. Whatever reaches furthest %s touches first. It is stopped over the crush distance d, so the push peaks at F = m v^2 / d: double the speed and the push is four times as hard. The touching arms share it by their stiffness." % [
 		"nose first" if id == NOSE else "side on (moving right)", "forward" if id == NOSE else "to the right"]
 	rec["where"] = "at the motor end of the arms that touch"
 	if not bool(ctx.get("known", false)):
@@ -185,6 +236,8 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 	var inst := PushCases.instances(arms)
 	if inst.is_empty():
 		return PushCases._fail(rec, NO_STIFFNESS)
+	if not (crush > 0.0):
+		return PushCases._fail(rec, NO_CRUSH)
 	var r_prop := float(ctx.get("prop_radius_mm", -1.0))
 	# Reach of every arm end along d, and the spring each is along d.
 	var reach: Array = []
@@ -229,41 +282,58 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 				k_total += float(springs[i]["k"])
 		if k_total <= 0.0:
 			return PushCases._fail(rec, NO_STIFFNESS)
-		var f_total := speed_ms * sqrt(k_total * m)
+		var f_total := crush_force(m, speed_ms, crush)
+		var f_upper := speed_ms * sqrt(k_total * m)
 		for i in inst.size():
 			var f_i := f_total * float(springs[i]["k"]) / k_total if bool(members[i]) else 0.0
 			forces_inst.append(f_i * float(springs[i]["sin"]))
 			axial_inst.append(f_i * float(springs[i]["cos"]))
+			if f_i > 0.0:
+				(rec["inplane_points"] as Array).append({"at": inst[i]["tip"], "f": -d * f_i})
 		rec["touch"] = TOUCH_ARMS
-		rec["touch_text"] = "Touches first: %s, %d of them, %s mm ahead of the body. They stop the whole aircraft: %s N in all." % [what, _count(members), PushCases._mm1(arm_reach - body_reach) if is_finite(body_reach) else "?", str(roundi(f_total))]
+		rec["touch_text"] = "Touches first: %s, %d of them, %s mm ahead of the body. They stop the whole aircraft over %s mm: %s N in all." % [what, _count(members), PushCases._mm1(arm_reach - body_reach) if is_finite(body_reach) else "?", PushCases._mm1(crush), str(roundi(f_total))]
 		rec["total_n"] = f_total
+		rec["upper_bound_n"] = f_upper
 		rec["slowing_mps2"] = f_total / m
 		rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
-			PushCases._input("Touching arms' stiffness along the hit", k_total, "N/m", "from each arm's bending and stretching"),
-			PushCases._input("Total push", f_total, "N", "worked out: v sqrt(k m)")]
-		rec["assumptions"] = ["The arm ends that reach furthest touch first and stop the whole aircraft: a rigid body and a rigid wall. A rough upper estimate.",
-			"Each arm is a spring at its end: sideways bending and stretching along its length, both from its own section; the prop and motor pass the push on without giving." + ("" if r_prop > 0.0 else " The prop's size is not known, so the motor end is taken as what touches."),
+			_crush_input(crush, bool(rec["crush_default"])),
+			PushCases._input("Total push", f_total, "N", "worked out: m v^2 / d"),
+			PushCases._input("Touching arms' stiffness along the hit", k_total, "N/m", "from each arm's bending and stretching; shares the push between them"),
+			PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); shown, never deciding")]
+		rec["assumptions"] = ["The arm ends that reach furthest touch first and stop the whole aircraft over the crush distance; the push peaks at its end.",
+			"The touching arms share the push by their stiffness along the hit (sideways bending and stretching along the length, each from its own section)." + ("" if r_prop > 0.0 else " The prop's size is not known, so the motor end is taken as what touches."),
 			"No air drag, no bounce, no spin: all of the speed is stopped by this one contact."]
+		_bound_warning(rec, f_total, f_upper)
 	else:
 		var m_tip := float(ctx.get("tip_mass_kg", 0.0))
+		var f_body := crush_force(m, speed_ms, crush)
 		rec["touch"] = TOUCH_BODY
-		rec["touch_text"] = "Touches first: the %s, %s mm ahead of the arm ends. Its own push on the wall is not calculated (no stiffness for a plate edge in data)." % [body_part, PushCases._mm1(body_reach - arm_reach)]
+		rec["touch_text"] = "Touches first: the %s, %s mm ahead of the arm ends. It stops the aircraft over %s mm: %s N in all." % [body_part, PushCases._mm1(body_reach - arm_reach), PushCases._mm1(crush), str(roundi(f_body))]
+		rec["total_n"] = f_body
+		rec["slowing_mps2"] = f_body / m
 		if m_tip <= 0.0:
 			return PushCases._fail(rec, "not calculated: the %s touches first and the mass at each arm end is not known" % body_part)
 		var f_max := 0.0
+		var f_upper := 0.0
 		for i in inst.size():
 			var k := float(springs[i]["k"])
 			var gap := (body_reach - float(reach[i])) * 1.0e-3
-			var f_i := minf(speed_ms * sqrt(k * m_tip), k * gap) if k > 0.0 else 0.0
+			var f_i := minf(crush_force(m_tip, speed_ms, crush), k * gap) if k > 0.0 else 0.0
 			forces_inst.append(f_i * float(springs[i]["sin"]))
 			axial_inst.append(f_i * float(springs[i]["cos"]))
 			members[i] = k > 0.0
 			f_max = maxf(f_max, f_i)
-		rec["total_n"] = NAN
-		rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Mass at each arm end", m_tip, "kg", "from the build (motor and prop)"),
-			PushCases._input("Push at an arm end", f_max, "N", "worked out: v sqrt(k m), no more than k x gap")]
-		rec["assumptions"] = ["The %s touches first and stops the body; how hard it pushes on the wall is not known." % body_part,
-			"Each arm end (its motor and prop) keeps going and bends its arm as its own mass on its own spring, until it reaches the wall too."]
+			if k > 0.0:
+				f_upper = maxf(f_upper, minf(speed_ms * sqrt(k * m_tip), k * gap))
+		rec["upper_bound_n"] = f_upper
+		rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
+			_crush_input(crush, bool(rec["crush_default"])), PushCases._input("Total push", f_body, "N", "worked out: m v^2 / d"),
+			PushCases._input("Mass at each arm end", m_tip, "kg", "from the build (motor and prop)"),
+			PushCases._input("Push at an arm end", f_max, "N", "worked out: m_tip v^2 / d, no more than k x gap"),
+			PushCases._input("Upper bound at an arm end %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m_tip), no more than k x gap; shown, never deciding")]
+		rec["assumptions"] = ["The %s touches first and stops the body over the crush distance." % body_part,
+			"Each arm end (its motor and prop) is slowed with the body through its arm, bending it, until it reaches the wall too."]
+		_bound_warning(rec, f_max, f_upper)
 	var models := PushCases.split_models(arms, members)
 	var forces: Array = []
 	var axial: Array = []
@@ -283,6 +353,17 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 	rec["axial"] = axial
 	rec["members"] = members
 	return rec
+
+
+static func _crush_input(crush_mm: float, is_default: bool) -> Dictionary:
+	return PushCases._input("Crush distance", crush_mm, "mm", CRUSH_NOTE if is_default else "your input")
+
+
+## A crush so short that the decided push passes the rigid-contact bound: worked out as set, never clamped, and said.
+static func _bound_warning(rec: Dictionary, f: float, f_upper: float) -> void:
+	if is_finite(f_upper) and f_upper > 0.0 and f > f_upper:
+		(rec["warnings"] as Array).append("The crush distance %s mm is shorter than the arm's own bend in this hit: the push, %s N, is above the upper bound %s (%s N). Worked out as set." % [
+			PushCases._mm1(float(rec["crush_mm"])), str(roundi(f)), UPPER_LABEL, str(roundi(f_upper))])
 
 
 static func _count(members: Array) -> int:
@@ -307,40 +388,56 @@ static func _instances_by_split(arms: Array, members: Array) -> Dictionary:
 
 
 ## A prop or arm-end hit: every distinct arm as the one hit, square on (see the header).
-static func prop_hit(ctx: Dictionary, arms: Array, speed_ms: float) -> Dictionary:
-	var rec := _record(PROP_HIT, speed_ms)
-	rec["formula"] = "One arm's end hits a post square on, across the arm: all of the aircraft's speed is stopped by that arm bending sideways. F = v sqrt(k m)."
+static func prop_hit(ctx: Dictionary, arms: Array, speed_ms: float, crush_mm: float = NAN) -> Dictionary:
+	var crush := default_crush_mm() if is_nan(crush_mm) else crush_mm
+	var rec := _record(PROP_HIT, speed_ms, crush)
+	rec["crush_default"] = is_nan(crush_mm)
+	rec["formula"] = "One arm's end hits a post square on, across the arm: the whole aircraft is stopped through that arm over the crush distance d, bending it sideways. F = m v^2 / d: double the speed and the push is four times as hard."
 	rec["where"] = "at the motor end of the arm that hits"
 	if not bool(ctx.get("known", false)):
 		return PushCases._fail(rec, str(ctx.get("reason", PushCases.NOT_BUILD)))
+	if not (crush > 0.0):
+		return PushCases._fail(rec, NO_CRUSH)
 	var m := float(ctx["mass_kg"])
+	var f := crush_force(m, speed_ms, crush)
 	var forces: Array = []
 	var stiff := false
+	var f_upper := 0.0
 	for a in arms:
 		var k := float(a.get("k_side", 0.0))
 		stiff = stiff or k > 0.0
-		forces.append(speed_ms * sqrt(k * m) if k > 0.0 else 0.0)
+		forces.append(f if k > 0.0 else 0.0)
+		f_upper = maxf(f_upper, speed_ms * sqrt(k * m) if k > 0.0 else 0.0)
 		rec["axial"].append(0.0)
+		if k > 0.0:
+			for tip in (a as Dictionary).get("tips", []):
+				var ax := (tip as Vector2).normalized() if (tip as Vector2).length() > 0.0 else Vector2.RIGHT
+				(rec["inplane_points"] as Array).append({"at": tip, "f": Vector2(-ax.y, ax.x) * f})
 	if not stiff:
 		return PushCases._fail(rec, NO_STIFFNESS)
 	rec["forces"] = forces
-	rec["total_n"] = forces.max()
-	rec["slowing_mps2"] = float(forces.max()) / m
+	rec["total_n"] = f
+	rec["upper_bound_n"] = f_upper
+	rec["slowing_mps2"] = f / m
 	rec["touch"] = TOUCH_ARMS
-	rec["touch_text"] = "Touches first: one arm's end (its prop and motor), square on. The whole aircraft is stopped by that arm."
-	rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build")]
+	rec["touch_text"] = "Touches first: one arm's end (its prop and motor), square on. The whole aircraft is stopped through that arm over %s mm: %s N." % [PushCases._mm1(crush), str(roundi(f))]
+	rec["inputs"] = [PushCases._input("Speed", speed_ms, "m/s", "your input"), PushCases._input("Aircraft mass", m, "kg", "from the build"),
+		_crush_input(crush, bool(rec["crush_default"])), PushCases._input("Push", f, "N", "worked out: m v^2 / d"),
+		PushCases._input("Upper bound %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m); shown, never deciding")]
+	_bound_warning(rec, f, f_upper)
 	rec["assumptions"] = ["The whole aircraft's mass comes onto that one arm end: the worst case. Rigid body and post.",
 		"Each arm is read as if it were the one hit."]
 	return rec
 
 
 ## The whole answer for a crash, as `PushCases.evaluate` gives one: `{case, arms, worst}`. `side` picks the arms for a two-arm landing.
-static func evaluate(id: String, ctx: Dictionary, arms: Array, document: AirframeDocument, speed_ms: float, side: String = "front") -> Dictionary:
+## `crush_mm`: the crush distance for the nose, side and prop hits; NAN for the derived default (`default_crush_mm`). Landings ignore it.
+static func evaluate(id: String, ctx: Dictionary, arms: Array, document: AirframeDocument, speed_ms: float, side: String = "front", crush_mm: float = NAN) -> Dictionary:
 	# Never clamped: a speed past the box's range is worked out as given, with a warning beside it.
 	var v := maxf(speed_ms, 0.0)
 	var answer: Dictionary
 	if id in HORIZONTAL:
-		var rec := horizontal(id, ctx, arms, document, v) if id != PROP_HIT else prop_hit(ctx, arms, v)
+		var rec := horizontal(id, ctx, arms, document, v, crush_mm) if id != PROP_HIT else prop_hit(ctx, arms, v, crush_mm)
 		answer = PushCases.evaluate_record(rec, arms)
 	else:
 		var inputs := PushCases.default_inputs()
@@ -351,7 +448,9 @@ static func evaluate(id: String, ctx: Dictionary, arms: Array, document: Airfram
 		var rec: Dictionary = answer["case"]
 		rec["speed_ms"] = v
 		rec["crash"] = true
-		rec["source"] = SOURCE_TEXT
+		rec["source"] = LANDING_SOURCE_TEXT
+		rec["crush_mm"] = NAN
+		rec["upper_bound_n"] = NAN
 		# What stops the WHOLE aircraft, and so its deceleration (the battery's and camera's load): the arms, when the arm ends touch first
 		# (all pushed arm ends together; one arm alone for a one-arm landing). When the bottom plate touches first the body is stopped by
 		# the plate, whose stiffness is not in data: no deceleration for the body is known.
