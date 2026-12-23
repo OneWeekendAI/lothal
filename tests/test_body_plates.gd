@@ -259,6 +259,25 @@ static func _report() -> Array:
 		seen[k] = true
 	out.append(TestResult.new("report: every weak spot of the 5in body plates is counted once, mirrored ones folded into one row each", counted == BodyPlates.features(doc).size() and spots.size() < counted and not dup, "%d rows, %d counted vs %d spots, dup %s" % [spots.size(), counted, BodyPlates.features(doc).size(), dup]))
 	out.append(TestResult.new("report: a calculated spot under 1 times is Fail and says estimate", spots.all(func(x): return not bool(x["has_margin"]) or float(x["margin"]) >= 1.0 or (str(x["result"]) == FrameTestReport.FAIL and bool(x["estimate"]))), ""))
+	# Item 7d G: no two weak-spot rows share a title; rows of one hole size on one plate carry where each is ("front left, at x, y mm"), and the
+	# location named is that spot's own (its quadrant word from its drawn position).
+	var titles := spots.map(func(r): return str(r["title"]))
+	var unique := {}
+	for t in titles:
+		unique[t] = true
+	var named_ok := true
+	for r in spots:
+		var sp_id := str(r["id"]).trim_prefix("body_spot_")
+		var f: Array = BodyPlates.features(doc).filter(func(x): return str(x["id"]) == sp_id)
+		if f.size() == 1 and str(r["title"]).contains(", at "):
+			named_ok = named_ok and str(r["title"]).contains(FrameTestReport.spot_where(f[0]["at"]))
+	var repeated := titles.filter(func(t): return str(t).begins_with("Weak spot: 3.2 mm hole, plate 5 (top)"))
+	out.append(TestResult.new("report: weak-spot rows are named apart (plate + location): %d rows, %d titles; the 3.2 mm holes of the top plate carry where each is" % [titles.size(), unique.size()],
+		unique.size() == titles.size() and named_ok and repeated.size() >= 2 and repeated.all(func(t): return str(t).contains(", at ")), str(titles)))
+	# Item 7d review: the twist row states the tie force's cautious bound and the net shear beside it (the verdict is not changed).
+	var tw_rows := rows.filter(func(r): return str(r["id"]) == "body_twist")
+	out.append(TestResult.new("report: the twist row states the standoff force's cautious bound (roots held against warping; end shear plus change) and the net figure",
+		tw_rows.size() == 1 and str(tw_rows[0]["why"]).contains("Cautious bound: both arm-root rows held fully against warping") and str(tw_rows[0]["why"]).contains("the net shear a half must pass"), str(tw_rows.map(func(r): return r["why"])).substr(0, 300)))
 	# A drawn sharp corner: the 5in's bottom plate gets a notch. Its rows say Look at this, never Pass, at any target.
 	var cdoc := AirframeDocument.from_dictionary(s.frame_document().to_dictionary())
 	var bottom := -1

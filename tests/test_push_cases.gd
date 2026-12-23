@@ -77,6 +77,7 @@ static func run() -> Array:
 	sections["ui"] = _ui()
 	sections["around the block"] = _around()
 	sections["landing exact"] = _landing_exact()
+	sections["one place named"] = _one_place_named()
 	sections["input rows fit"] = _input_rows_fit()
 	sections["unchanged"] = _unchanged()
 	sections["worst arm"] = _worst_arm()
@@ -528,6 +529,57 @@ static func _around() -> Array:
 	return out
 
 
+## Item 7d E: the headline and the line under it name ONE place. "" when they agree (or the line names none), else what each says.
+static func one_place_problem(text: String) -> String:
+	var lead := "The answer above is for the "
+	var at := text.find(lead)
+	if at < 0:
+		return ""
+	if text.find(lead, at + 1) >= 0:
+		return "the line is said twice"
+	var rest := text.substr(at + lead.length())
+	var cut := rest.length()
+	for stop in [". ", ".\n"]:
+		if rest.find(stop) >= 0:
+			cut = mini(cut, rest.find(stop))
+	if cut == rest.length() and rest.ends_with("."):
+		cut = rest.length() - 1
+	var under := rest.substr(0, cut)
+	for head in ["Holds this push (", "This push, weakest place ("]:
+		var h := text.find(head)
+		if h >= 0:
+			return "" if text.substr(h + head.length()).begins_with(under + ")") else "headline '%s' vs line '%s'" % [text.substr(h, head.length() + under.length() + 12), under]
+	return "no headline place for line '%s'" % under
+
+
+## Every push on the stock 5in (catalogue document and shipped drawing): the headline's place and the line's place are the same words.
+static func _one_place_named() -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var b := DesignSession.default_for_class("five_inch").build(catalog)
+	for drawn in [false, true]:
+		PushCases.forget()
+		var doc: AirframeDocument = FittedFrame.arm_document(b.frame) if drawn else AirframeDocument.from_catalog_frame(b.frame)
+		var panel := ArmsDetails.new()
+		panel.render(doc)
+		panel.render_tube(b.frame, b)
+		var view := panel.push_view()
+		var bad: Array = []
+		var said := 0
+		for id in PushCases.IDS:
+			view.select_case(str(id))
+			var text := view.rendered_text()
+			said += 1 if text.contains("The answer above is for the ") else 0
+			var why := one_place_problem(text)
+			if why != "":
+				bad.append("%s: %s" % [id, why])
+		out.append(_r("one place (%s): on every push the headline and the line under it name the same place (%d pushes carry the line)" % ["drawing" if drawn else "catalogue", said],
+			bad.is_empty() and said >= 5, str(bad)))
+		panel.free()
+	PushCases.forget()
+	return out
+
+
 static func _has_all(text: String, needles: Array) -> bool:
 	for n in needles:
 		if not text.contains(str(n)):
@@ -887,6 +939,11 @@ static func _landing_exact() -> Array:
 				str(first.get("which", "")) == "arm" and _close(float(first.get("times", NAN)), t_hand, 1.0e-4) and text.contains(label)
 				and text.contains(str(PushCases.times_figure(t_hand, true)["value"])) and not text.contains("weakest place (Body") and not text.contains("pocket"),
 				"%s %s | %s" % [first.get("which"), first.get("times"), text.substr(0, 300)]))
+			# Item 7d C: on the catalogue document what touches first is not known (generated heights), and the page SAYS so beside the worst case.
+			if not drawn:
+				out.append(_r("landing touch (catalogue, %d cm): the page says 'Touches first: not known'" % int(h_cm), text.contains("Touches first: not known"), text.substr(0, 400)))
+			else:
+				out.append(_r("landing touch (drawing, %d cm): the page names the bottom plate as what touches first, never 'not known'" % int(h_cm), text.contains("Touches first: bottom plate") and not text.contains("Touches first: not known"), text.substr(0, 400)))
 			# The worst-case line matches what touched: never "the arms take all of it" after the bottom plate touched first.
 			out.append(_r("landing exact (%s, %d cm): the worst-case line matches the contact (%s)" % [which, int(h_cm), "plate first" if drawn else "tips taken"],
 				text.contains(PushCases.WORST_CASE_PLATE) != text.contains(PushCases.WORST_CASE_NOTE) and text.contains(PushCases.WORST_CASE_PLATE) == drawn, text.substr(0, 400)))

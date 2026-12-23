@@ -70,7 +70,8 @@ static func _one_sided() -> Array:
 	var body: Dictionary = a["case"]["body"]
 	# The body carries the 2 x 10 N and 2 x 10 N x 0.05 m = 1.0 N.m across the centre plate.
 	out.append(_r("one side: the body carries 20 N and 1.0 N.m (two arms 10 N at 50 mm across the frame)", _close(float(body["force_n"]), 20.0) and _close(float(body["moment_nm"]), 1.0), str(body)))
-	out.append(_r("one side: the body's strength is said plainly to be not worked out yet", str(a["case"]["body_note"]).contains("not worked out yet") and str(a["case"]["body_note"]).contains("20.0 N") and str(a["case"]["body_note"]).contains("1.00 N·m"), str(a["case"]["body_note"])))
+	# Item 7d F: the record itself has no drawing, so it says where the body is worked out (the page works it with the body-plate model; see _ui).
+	out.append(_r("one side: the record names the body's force and moment and says the body-plate model works it where a drawing exists (never 'not worked out yet')", not str(a["case"]["body_note"]).contains("not worked out yet") and str(a["case"]["body_note"]).contains("body-plate model") and str(a["case"]["body_note"]).contains("20.0 N") and str(a["case"]["body_note"]).contains("1.00 N·m"), str(a["case"]["body_note"])))
 	var off := _go(PushCases.ONE_SIDED, {}, PushCases.context_of(0.6, 4, 0.0, 0.0))
 	out.append(_r("one side: zero throttle pushes nothing (every arm 'no push')", off["arms"].all(func(r): return float(r["force_n"]) == 0.0 and is_inf(float(r["result"]["times"]))), str(off["arms"][0]["result"])))
 	return out
@@ -196,7 +197,11 @@ static func _ui() -> Array:
 	var panel := TestPushCases._panel_for("five_inch")
 	var view := panel.push_view()
 	view.select_case(PushCases.ONE_SIDED)
-	out.append(_r("ui: the one-sided case shows a side choice, pushes two arms and names the body's moment", view.side_picker != null and view.rendered_text().contains("not worked out yet") and view.rendered_text().contains("not pushed"), view.rendered_text().substr(0, 400)))
+	# Item 7d F: the body under one side at full throttle is worked with the body-plate model: its weakest place and the SAME figure BodyPlates gives.
+	var w1 := BodyPlates.weakest(view.map_block.body())
+	var t1 := float(w1.get("times", NAN))
+	out.append(_r("ui: the one-sided case shows a side choice, pushes two arms, and works the body with the body-plate model (%s, %s times)" % [str(w1.get("name", "?")), PushCases.times_number(t1)], view.side_picker != null and not view.rendered_text().contains("not worked out yet") and view.rendered_text().contains("not pushed")
+		and not w1.is_empty() and view.rendered_text().contains("the weakest body place is %s, " % str(w1["name"])) and view.rendered_text().contains(PushCases.times_number(t1)), view.rendered_text().substr(0, 600)))
 	view.side_picker.select(2)
 	view.side_picker.item_selected.emit(2)
 	out.append(_r("ui: choosing another side through the real picker changes the answer and is remembered", str(PushCases.remembered()["one_side"]) == "front" and str(view.answer()["case"]["side"]) == "front", ""))

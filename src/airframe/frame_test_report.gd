@@ -205,7 +205,7 @@ const EXCLUDED_IDS := {
 ## The checks the app has no figure for yet, each with the plain reason. `kept_for_good` rows are never predicted by this app.
 const NOT_PREDICTED_ROWS := [
 	{"id": "np_twist_throttle", "title": "One-sided throttle twisting the body", "fix": FIX_NONE,
-		"reason": "No model of the body twisting under uneven motor torque yet."},
+		"reason": "The body twisted by uneven thrust is worked out (one side at full throttle, in the body rows); twisting by the motors' uneven yaw torque, which turns the body in its own plane, has no model yet."},
 	{"id": "np_pull_through", "title": "Bolt head pulling through the plate", "fix": FIX_NONE,
 		"reason": "No source was found for the pull-through strength of a screw head in a plate this thin."},
 	{"id": "np_standoffs", "title": "Standoffs bending or stripping", "fix": FIX_NONE,
@@ -723,10 +723,15 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 		alike[key] = 1
 		sp["_key"] = key
 		shown.append(sp)
+	# Item 7d G: rows that still share a name (same hole size on the same plate, different figures) are told apart by where each is on the plate.
+	var name_count := {}
+	for sp in shown:
+		name_count[str(sp["name"])] = int(name_count.get(str(sp["name"]), 0)) + 1
 	for sp in shown:
 		var rid := "body_spot_" + str(sp["id"])
 		var n_alike := int(alike[sp["_key"]])
-		var title := "Weak spot: %s%s" % [str(sp["name"]), ", %d alike (mirrored)" % n_alike if n_alike > 1 else ""]
+		var where := ", %s" % spot_where(sp["at"]) if int(name_count[str(sp["name"])]) > 1 else ""
+		var title := "Weak spot: %s%s%s" % [str(sp["name"]), where, ", %d alike (mirrored)" % n_alike if n_alike > 1 else ""]
 		match str(sp["state"]):
 			BodyPlates.FLAGGED:
 				var r := _row(rid, GROUP_STRENGTH, title, LOOK, BodyPlates.SHARP, "no margin: round it", BodyPlates.SHARP_WHY + " Source: " + BodyPlates.KT_SOURCE + ".", FIX_SHAPE, SourceTag.NOT_SOURCED)
@@ -746,6 +751,28 @@ static func _body_rows(inp: Dictionary, arm_set: Dictionary, target: float) -> A
 			_:
 				rows.append(_missing(rid, GROUP_STRENGTH, title, _sentence(str(sp["reason"])), FIX_SHAPE))
 	return rows
+
+
+## Where a weak spot is, in the words a builder uses for a quad seen from above (nose up), with its drawn position: "front left, at -12, -20 mm";
+## within 1 mm of the centre, "at the centre".
+static func spot_where(at: Vector2) -> String:
+	if at.length() < 1.0:
+		return "at the centre"
+	return "%s, at %s, %s mm" % [ArmStrength._arm_name(at), _n0s(at.x), _n0s(at.y)]
+
+
+static func _n0s(v: float) -> String:
+	var r := snappedf(v, 1.0)
+	return "%d" % int(r) if r != 0.0 else "0"
+
+
+## The sharp inside corners (radius 0) of the body plates: the ones the weak-spot rows flag.
+static func sharp_count(doc: AirframeDocument) -> int:
+	return BodyPlates.features(doc).filter(func(f): return bool(f["sharp"])).size()
+
+
+static func cut_sharp_text(n: int) -> String:
+	return "can be cut, but %d sharp corner%s need%s rounding" % [n, "" if n == 1 else "s", "s" if n == 1 else ""]
 
 
 ## The body plate that decides a cut's bending (its lowest bending figure on the basis used).
@@ -1077,6 +1104,14 @@ static func _vibration_and_checks(pool: Array, inp: Dictionary) -> Array:
 			if str(made["result"]) != PASS and float(((inp["prop_check"] as Dictionary).get("best", {}) as Dictionary).get("u_mm", 0.0)) > 0.0:
 				made["source"] = SourceTag.ESTIMATE
 				made["estimate"] = true
+		# Item 7d D: "can be cut" never passes beside a flagged sharp inside corner (radius 0, Kt not bounded) on the same tab: the shape cuts, but those
+		# corners are the ones the body rows ask to round.
+		if str(c["id"]) == "cut_ready" and problems.is_empty() and inp.get("shape_doc", null) != null:
+			var n_sharp := sharp_count(inp["shape_doc"])
+			if n_sharp > 0:
+				made["result"] = LOOK
+				made["value"] = cut_sharp_text(n_sharp)
+				made["why"] = (str(made["why"]) + " " + BodyPlates.SHARP_WHY).strip_edges()
 		if str(c["id"]) == "arm_count" and problems.is_empty() and arm_count_of(inp) == 0:
 			made = _missing("arm_count", str(c["group"]), str(c["title"]), "No arms are drawn on this frame (it is one moulded piece), so there is no arm count to check.", c["fix"])
 		rows.append(made)

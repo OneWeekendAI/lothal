@@ -631,7 +631,7 @@ static func one_sided(ctx: Dictionary, arms: Array, side: String = "left") -> Di
 	rec["side"] = side
 	rec["body"] = {"force_n": force_sum, "moment_nm": moment}
 	rec["twist_note"] = twist_note(arms)
-	rec["body_note"] = "The body between the two sides carries %.1f N (the pushing arms' thrust added) and a turning moment of %.2f N·m across the centre plate. Its strength is not worked out yet, so no times-over figure is given for it." % [force_sum, moment]
+	rec["body_note"] = "The body between the two sides carries %.1f N (the pushing arms' thrust added) and a turning moment of %.2f N·m across the centre plate. Its strength needs the body plates' drawing: where there is one, the page and the Tests tab work it out with the body-plate model every push uses." % [force_sum, moment]
 	rec["inputs"] = [_input("Side at full throttle", float(mem["n_in"]), "arms", "your choice: %s" % side),
 		_input("Full thrust of one arm", float(ctx["peak_per_arm_n"]), "N", "from the build"),
 		_input("Force the body carries", force_sum, "N", "thrust of the arms that push"),

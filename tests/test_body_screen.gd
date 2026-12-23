@@ -72,7 +72,9 @@ static func plates_coloured(view: PushCasesView) -> bool:
 		var e: Dictionary = plates[int(f["plate"])]
 		var want := StrengthMapCanvas.UNCHECKED_FILL
 		if str(e["state"]) == BodyPlates.OK:
-			want = StrengthMapCanvas.OVER if 1.0 / float(e["times"]) > 1.0 else StrengthMapCanvas.ramp(1.0 / float(e["times"]))
+			# On the scale in use: the limit scale is ramp(1 / times), pink past 1; the places scale ranks it against the first break's share.
+			var cv := view.map_block.canvas
+			want = JointRings.share_colour(1.0 / float(e["times"]), cv.scale_mode, cv.places_ref)
 		elif str(e["state"]) == BodyPlates.NO_LOAD:
 			want = StrengthMapCanvas.NOT_PUSHED_FILL
 		if (f["cols"] as PackedColorArray)[0] != want:
@@ -145,6 +147,86 @@ static func first_reads_record(view: PushCasesView) -> bool:
 	return view._joint_first.text == str(first["text"]) and str((spec["first"] as Dictionary).get("text", "")) == str(first["text"]) and str(cell["label"]).contains(str(first["name"]))
 
 
+## THE PART THAT BREAKS FIRST IS THE HOTTEST (item 7d B), on the map AND the 3D frame, on the scale in use: "" when it holds, else what is wrong.
+## Every part's shown value is read back (arm stations, body plate fills, weak-spot rings, joint rings; the 3D spec's plates, rings and arm strips); the
+## first break's own part must show exactly the first break's share (1 / times; 1 on the ranked places scale) and nothing may show more.
+static func hottest_problem(view: PushCasesView) -> String:
+	var blk := view.map_block
+	var first := blk.first_break()
+	if first.is_empty() or not is_finite(float(first["times"])):
+		return ""
+	var cv := blk.canvas
+	var ranked := JointRings.ranks(cv.scale_mode, cv.places_ref)
+	var want := 1.0 if ranked else 1.0 / float(first["times"])
+	var tol := 1.0e-6 * maxf(want, 1.0)
+	var vals: Array = []   # [who, value, colour]
+	var map := blk.map()
+	var shapes := blk.shapes()
+	for ii in (shapes.get("insts", []) as Array).size():
+		var ai := int(shapes["insts"][ii]["arm"])
+		if not cv.is_pushed(ii) or not bool(map["arms"][ai]["profile"]["known"]):
+			continue
+		var top := -INF
+		for s in map["arms"][ai]["profile"]["s_mm"]:
+			top = maxf(top, cv.value_at_s(ai, float(s)))
+		vals.append(["arm %s" % str(shapes["insts"][ii].get("name", ai)), top, cv.colour_of(top), ii])
+	for f in items(view, "fill", "body"):
+		vals.append(["plate %d" % int(f["plate"]), float(f["value"]), (f["cols"] as PackedColorArray)[0], int(f["plate"])])
+	for r in items(view, "spot"):
+		vals.append(["spot %s" % str(r["id"]), float(r["value"]), r["col"], str(r["id"])])
+	for j in items(view, "joint"):
+		vals.append(["joint %s" % str(j["id"]), float(j["value"]), j["col"], str(j["id"])])
+	var spec := StrengthColours3D.of_block(blk)
+	for p in spec.get("plates", []):
+		vals.append(["3D plate %d" % int(p["index"]), float(p["value"]), p["col"], int(p["index"])])
+	for sp in spec.get("spots", []):
+		vals.append(["3D spot %s" % str(sp["id"]), float(sp["value"]), sp["col"], str(sp["id"])])
+	for jr in spec.get("joints", []):
+		vals.append(["3D joint %s" % str(jr["id"]), float(jr["value"]), jr["col"], str(jr["id"])])
+	# Nothing hotter than the first break.
+	for v in vals:
+		if not is_nan(float(v[1])) and float(v[1]) > want + tol:
+			return "%s shows %s, above the first break (%s %s, %s)" % [v[0], v[1], first["which"], first["name"], want]
+	# The first break's own part shows exactly its figure, in the scale colour of that figure, on the map and in 3D.
+	var own: Array = []
+	match str(first["which"]):
+		FirstBreak.ARM:
+			own = vals.filter(func(v): return str(v[0]).begins_with("arm ") and int(v[3]) == int(first["inst"]))
+		FirstBreak.JOINT:
+			own = vals.filter(func(v): return str(v[0]).contains("joint ") and str(v[3]) == str(first["joint"]))
+		FirstBreak.BODY:
+			if str(first["spot"]) != "":
+				own = vals.filter(func(v): return str(v[0]).contains("spot ") and str(v[3]) == str(first["spot"]))
+			else:
+				var body_plates: Dictionary = blk.body().get("plates", {})
+				var on: int = int(first["plate"]) if body_plates.has(int(first["plate"])) else -1
+				own = vals.filter(func(v): return str(v[0]).contains("plate ") and (int(v[3]) == on or (on < 0 and absf(float(v[1]) - want) <= tol)))
+	var need := 1 if str(first["which"]) == FirstBreak.ARM else 2
+	if own.size() < need:
+		return "the first break's part (%s %s) is not drawn on both the map and 3D: %s" % [first["which"], first["name"], str(own.map(func(v): return v[0]))]
+	var col := JointRings.share_colour(1.0 / float(first["times"]), cv.scale_mode, cv.places_ref)
+	for v in own:
+		if absf(float(v[1]) - want) > tol or (v[2] as Color) != col:
+			return "%s shows %s (%s), the first break is %s (%s)" % [v[0], v[1], v[2], want, col]
+	return ""
+
+
+## The hottest check over every push the app offers, on both scales: [push, scale, problem] for each that fails.
+static func hottest_all(st: Dictionary) -> Array:
+	var view: PushCasesView = st["view"]
+	var bad: Array = []
+	for id in PushCases.IDS:
+		view.select_case(str(id))
+		view.flush()
+		for sc in [StrengthMap.COMPARE_PLACES, StrengthMap.COMPARE_LIMIT]:
+			view.map_block.set_scale_mode(sc)
+			var why := hottest_problem(view)
+			if why != "":
+				bad.append([str(id), sc, why])
+	view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
+	return bad
+
+
 ## The 3D plate colours and rings are the flat map's own stored colours.
 static func three_d_agrees(view: PushCasesView) -> bool:
 	var spec := StrengthColours3D.of_block(view.map_block)
@@ -161,6 +243,13 @@ static func three_d_agrees(view: PushCasesView) -> bool:
 		if not rings.any(func(r): return str(r["id"]) == str(sp["id"]) and (r["col"] as Color) == sp["col"]):
 			return false
 	return true
+
+
+static func cut_row(rows: Array) -> Dictionary:
+	for r in rows:
+		if str(r["id"]) == "cut_ready":
+			return r
+	return {}
 
 
 static func undo_depth(s: DesignSession) -> int:
@@ -196,6 +285,9 @@ static func run() -> Array:
 	canvas.set_body(body)
 	out.append(_r("rings: one ring per weak spot, where it is; the weakest few carry their names, the first-break slot among them", rings_named(view) and items(view, "slabel").any(func(l): return str(l["label"]).contains("4 x 18 mm slot")), str(items(view, "slabel").map(func(l): return l["label"]))))
 	out.append(_r("3D: each plate and ring wears the flat map's colour", three_d_agrees(view) and three_d_agrees(tv)))
+	# Item 7d B: for EVERY push, on both scales, the part that breaks first is the hottest on the map and in 3D and shows exactly its figure.
+	var hot := hottest_all(stage(false))
+	out.append(_r("hottest: on every push and both scales the first break's part is the hottest colour on map and 3D, at its own figure (two-arm: the body, 0.32x)", hot.is_empty(), str(hot)))
 	# Which part is first depends on the physics (stock 5in: the arm at full throttle and landing), so the line, 3D sentence, headline and marker are
 	# checked against the stored record whatever it names; the body-first case is planted below with a body record handed to FirstBreak.
 	out.append(_r("first break: the line, the 3D sentence, the headline and the marker all read the stored record", first_reads_record(view), str(view.map_block.first_break().get("text", ""))))
@@ -211,6 +303,30 @@ static func run() -> Array:
 	var ndoc: AirframeDocument = ns.frame_document()
 	out.append(_r("sharp corner: its ring is never a scale colour, is flagged, has no figure, and says 'sharp: Kt not bounded'", sharp_never_pass(nview, ndoc), str((nview.map_block.body()["spots"] as Array).filter(func(sp): return str(sp["state"]) == "flagged").size())))
 	out.append(_r("sharp corner: the notched plate's rings and labels are all drawn (a ring per weak spot)", rings_named(nview)))
+	# Item 7d D: "Shape can be cut" is never a pass beside a flagged sharp corner on the same tab: a look-at that counts them; after rounding it passes.
+	var cut0 := cut_row(FrameTestReport.collect(ns, nt["cat"]))
+	out.append(_r("cut row: with two square sharp corners flagged, 'Shape can be cut' is never a pass", str(cut0.get("result", "")) == FrameTestReport.LOOK, str(cut0)))
+	# A shallow V notch: its one inside corner is obtuse, so the bit check raises nothing, yet the corner is sharp (radius 0) and flagged on the body rows.
+	var vs := DesignSession.default_for_class("five_inch")
+	var vdoc := AirframeDocument.from_dictionary(vs.frame_document().to_dictionary())
+	for i in vdoc.plates.size():
+		if str(vdoc.plates[i]["role"]) == AirframeDocument.ROLE_BOTTOM:
+			var vo := AirframeDocument.plate_outline(vdoc.plates[i])
+			var vb := Rect2(vo[0], Vector2.ZERO)
+			for q in vo:
+				vb = vb.expand(q)
+			var vx := vb.end.x
+			vdoc.plates[i]["outline"] = AirframeDocument.flatten(PackedVector2Array([vb.position, Vector2(vx, vb.position.y), Vector2(vx, -6), Vector2(vx - 2, 0), Vector2(vx, 6), vb.end, Vector2(vb.position.x, vb.end.y)]))
+	vs.adopt_frame_document(vdoc.to_dictionary(), true, "v notch")
+	var vrows := FrameTestReport.collect(vs, nt["cat"])
+	var n_v := FrameTestReport.sharp_count(vs.frame_document())
+	out.append(_r("cut row: a sharp obtuse corner flagged on the body rows is never a pass on 'Shape can be cut'", n_v == 1 and vrows.any(func(x): return str(x["value"]) == BodyPlates.SHARP)
+		and str(cut_row(vrows).get("result", "")) == FrameTestReport.LOOK, "%d %s" % [n_v, str(cut_row(vrows))]))
+	# And when the bit check has raised nothing (the reviewer's screen: "corners and gaps fit the bit" beside a flagged corner), the row still counts the
+	# flagged corners: the check rows built from a pool with no cut warning in it.
+	var cutv := cut_row(FrameTestReport._vibration_and_checks([], FrameTestReport.inputs_of(vs, nt["cat"])))
+	out.append(_r("cut row: with no bit warning but 1 flagged sharp corner, it says 'can be cut, but 1 sharp corner needs rounding' (look-at), never 'corners and gaps fit the bit'",
+		str(cutv.get("result", "")) == FrameTestReport.LOOK and str(cutv.get("value", "")) == "can be cut, but 1 sharp corner needs rounding", str(cutv)))
 	out.append(_r("button: on for the notched plate, counting two sharp corners", not nview.body_block.round_button.disabled and nview.body_block.sharp_count() == 2, nview.body_block.note_text()))
 	# Rounding: one undo step, named, undo restores, redo re-rounds; a flagged corner becomes a figure.
 	var before := undo_depth(ns)
@@ -226,9 +342,15 @@ static func run() -> Array:
 	out.append(_r("rounding: the two flagged corners now have a figure on the map (flagged -> a number)", flagged0.size() == 2 and flagged1.is_empty() and rounded_spots.size() == 2 and rounded_spots.all(func(sp): return str(sp["state"]) == BodyPlates.OK and is_finite(float(sp["times"]))), str(rounded_spots.map(func(sp): return sp["times"]))))
 	var rows := FrameTestReport.collect(ns, nt["cat"])
 	out.append(_r("rounding: the Tests rows move too (no 'sharp' row left)", rows.filter(func(x): return str(x["value"]) == BodyPlates.SHARP).is_empty()))
+	var cut1 := cut_row(rows)
+	out.append(_r("cut row: after rounding, 'Shape can be cut' passes (corners and gaps fit the bit)", str(cut1.get("result", "")) == FrameTestReport.PASS and str(cut1.get("value", "")) == "corners and gaps fit the bit", str(cut1)))
 	out.append(_r("rounding: the button goes off again with its reason", nview.body_block.round_button.disabled and nview.body_block.sharp_count() == 0))
 	ns.undo()
 	out.append(_r("rounding: undo brings the two sharp corners back", BodyPlates.sharp_corners(ns.frame_document(), int(bottom)).size() == 2))
+	# Item 7d H: the page redrawn on the undone drawing no longer says "Rounded ..." beside corners that are sharp again.
+	nview.select_case(PushCases.FULL)
+	nview.flush()
+	out.append(_r("status: after Undo the body block no longer says 'Rounded ...' (the corners are sharp again)", nview.body_block.sharp_count() == 2 and not nview.body_block.note_text().contains("Rounded"), nview.body_block.note_text()))
 	ns.redo()
 	out.append(_r("rounding: redo rounds them again", BodyPlates.sharp_corners(ns.frame_document(), int(bottom)).is_empty() and ns.last_step_name == BodyBlock.STEP_NAME))
 	# The margin moves the right way: a larger cutter radius (a 6.35 mm bit, 3.175 mm) gives the corners a larger margin than the default 0.79 mm.

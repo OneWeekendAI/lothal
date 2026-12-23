@@ -21,6 +21,9 @@ var round_button: Button
 var _lead: Label
 var _note: Label
 var _result := ""
+## The drawing `_result` was said for (a hash of its plates); RESULT_PENDING until the next `set_data` hands it over.
+var _result_sig := 0
+const RESULT_PENDING := -1
 var _plates: Array = []   ## the body plate index behind each picker item after "All body plates"
 var _sharp: Array = []    ## the sharp-corner count of each of those, same order
 var _radius_text := ""
@@ -76,6 +79,14 @@ func set_data(document: AirframeDocument, can_edit: bool) -> void:
 	round_button.tooltip_text = "Rounds each sharp inside corner to a radius of %s. One undo step; nothing changes until you press it." % _radius_text if _radius_text != "" else ""
 	_can_edit = can_edit
 	visible = document != null and not _plates.is_empty()
+	# Item 7d H: what the last press did holds only for the drawing it was done on. The first drawing after a press is that drawing; any other (an Undo,
+	# a Redo, the next edit) clears it, so "Rounded 1 sharp corner" never stays up beside a corner that is sharp again.
+	var sig := hash(document.plates) if document != null else 0
+	if _result != "":
+		if _result_sig == RESULT_PENDING:
+			_result_sig = sig
+		elif _result_sig != sig:
+			_result = ""
 	_refresh_button()
 
 
@@ -120,6 +131,7 @@ func _refresh_button() -> void:
 ## What the last press did, shown under the button until the next change of what is chosen.
 func set_result(text: String) -> void:
 	_result = text
+	_result_sig = RESULT_PENDING
 	_refresh_button()
 
 
