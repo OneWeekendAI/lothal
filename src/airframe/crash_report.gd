@@ -195,7 +195,7 @@ static func _after(out: Dictionary) -> void:
 
 ## The along-arm part of a nose or side hit, added to the arm's bending stress, against the compression strength.
 static func _compression(materials: FrameMaterials, document: AirframeDocument, model: Dictionary, res: Dictionary, axial_n: float, i: int, spares: Dictionary) -> Dictionary:
-	var name := "%s, along its length (compression with bending)" % arms_label(model)
+	var name := "%s, along %s length (compression with bending)" % [arms_label(model), "its" if int(model.get("count", 1)) == 1 else "their"]
 	if str(model.get("kind", "")) != "plate" or document == null:
 		return _grey("comp:%d" % i, name, "arm", "not calculated: only a plate arm's section is read here")
 	var beam: ArmBeam = model["beam"]
