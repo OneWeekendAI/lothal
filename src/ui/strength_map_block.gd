@@ -254,6 +254,11 @@ func _scale_button(text: String, tip: String) -> Button:
 
 ## Hands the block one answer of `PushCases.evaluate` and what it needs to draw it. Everything is worked out here, once; drawing
 ## and hovering only read it. `document` and `specs` are the frame's drawing and its catalogue specs; `arms` its arm models.
+## The answer the map is drawn from (a test seam).
+func shown_answer() -> Dictionary:
+	return _answer
+
+
 func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionary, arms: Array) -> void:
 	_answer = answer
 	_arms = arms

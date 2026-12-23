@@ -1159,7 +1159,13 @@ static func twist_decision(rows: Array, worst: int) -> String:
 ## `tube_arm`); an empty list (a moulded frame) still gives the case's forces.
 static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionary) -> Dictionary:
 	var models := arms if not arms.is_empty() else [{}]
-	var rec := case_of(id, ctx, models, inputs)
+	return evaluate_record(case_of(id, ctx, models, inputs), arms)
+
+
+## `evaluate` for a case record built elsewhere (a crash, `CrashCases`): the same arm-by-arm loop, so a crash reads every arm exactly as a push does.
+static func evaluate_record(rec: Dictionary, arms: Array) -> Dictionary:
+	var id := str(rec.get("id", ""))
+	var models := arms if not arms.is_empty() else [{}]
 	# A case that splits a model's arms (the ones that push and the ones that do not) hands back the models it worked on.
 	models = rec["models"] if rec.has("models") else models
 	var rows: Array = []

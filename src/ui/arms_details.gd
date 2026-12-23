@@ -99,6 +99,7 @@ var _frame_specs: Dictionary = {}
 ## tube and moulded frames alike.
 var _push: PushCasesView
 var _push_build: Build = null
+var _crash: CrashView
 var _push_tip_kg := 0.0
 ## The fitted frame's catalogue record (its published arm length and its source), kept for the "Catalogue arm length" row.
 var _frame_record: Dictionary = {}
@@ -197,6 +198,10 @@ func _build_footer(root: VBoxContainer) -> void:
 	_push = PushCasesView.new()
 	_left.add_child(_push)
 	_left.move_child(_push, 0)
+	_crash = CrashView.new()
+	_crash.map_block = _push.map_block
+	_left.add_child(_crash)
+	_left.move_child(_crash, 1)
 	_notes_box = VBoxContainer.new()
 	_right.add_child(_notes_box)
 	super(_right)
@@ -238,6 +243,11 @@ func _place_push() -> void:
 		_push.get_parent().remove_child(_push)
 		home.add_child(_push)
 	home.move_child(_push, 0)
+	if _crash != null:
+		if _crash.get_parent() != home:
+			_crash.get_parent().remove_child(_crash)
+			home.add_child(_crash)
+		home.move_child(_crash, 1)
 
 
 ## Which column "Push the arms" is in: "right" on a wide page, "left" (stacked at the top) on a narrow one.
@@ -758,6 +768,8 @@ func arm_count() -> int:
 func _update_push() -> void:
 	if _push != null:
 		_push.show_for(_push_context, _push_arms, _push_geometry)
+	if _crash != null:
+		_crash.show_for(_push_context, _push_arms, _push_geometry)
 
 
 ## The build's numbers for the block, worked out when it is drawn (the peak thrust is a sweep of throttles: not a refresh's cost).
@@ -786,6 +798,10 @@ func _push_geometry() -> Dictionary:
 
 func push_view() -> PushCasesView:
 	return _push
+
+
+func crash_view() -> CrashView:
+	return _crash
 
 
 ## The footer summary line and the warnings listed, as shown. Test seams.
