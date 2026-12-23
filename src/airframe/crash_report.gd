@@ -299,7 +299,7 @@ static func _sin_by_tip(document: AirframeDocument, answer: Dictionary) -> Dicti
 
 ## The spare for a broken arm: `{name, mass_g, tag, unibody, note?}`.
 ##   - A TUBE ARM (the answer's arms are tube models): the tube, its mass from its own section and density (`FittedFrame.tube_arm_figures`,
-##     derived), with the joint on it named in the note; the plan drawing's flat "arm plates" of a tube frame are a drawing aid, never priced.
+##     tagged the weakest of its inputs: an estimate on a built-in frame, whose tube sizes are assumed), with the joint on it named in the note; the plan drawing's flat "arm plates" of a tube frame are a drawing aid, never priced.
 ##     No tube figures: "tube arm", mass not known.
 ##   - A plate arm: a separate arm plate's mass (area x thickness x density), or the whole piece it is cut from when unibody.
 static func _arm_spares(document: AirframeDocument, materials: FrameMaterials, answer: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:
@@ -312,7 +312,8 @@ static func _arm_spares(document: AirframeDocument, materials: FrameMaterials, a
 		var fig: Dictionary = ctx.get("tube_arm", {})
 		if not fig.is_empty() and float(fig.get("each_g", 0.0)) > 0.0:
 			out["mass_g"] = float(fig["each_g"])
-			out["tag"] = SourceTag.DERIVED
+			# The weakest of the tube's inputs (its assumed sizes, its material), not "derived" (`FittedFrame.tube_mass_tag`).
+			out["tag"] = str(fig.get("mass_tag", SourceTag.NOT_SOURCED))
 			var kind := str(fig.get("joint_kind", ""))
 			var joint: String = {ArmJoint.KIND_FOLD: "fold hinge", ArmJoint.KIND_CLAMP: "arm clamp", ArmJoint.KIND_RIGID: "root joint"}.get(kind, "joint")
 			out["name"] = "tube arm (%s)" % str(fig.get("text", "")).split(",")[0]

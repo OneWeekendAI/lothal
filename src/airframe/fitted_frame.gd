@@ -349,9 +349,35 @@ static func tube_arm_figures(frame: Dictionary) -> Dictionary:
 	var each_g := ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0
 	var joint_g := ArmJoint.mass_per_arm_kg(model) * 1000.0
 	var hub: Dictionary = ArmHub.mass(model, FrameMaterials.load_default())
-	return {"count": count, "each_g": each_g, "joint_g": joint_g, # Summed from the figures as printed ("122 g each", "86 g on each") so a reader can check the total by hand.
+	return {"count": count, "each_g": each_g, "joint_g": joint_g, "mass_tag": tube_mass_tag(model, mat), # Summed from the figures as printed ("122 g each", "86 g on each") so a reader can check the total by hand.
 		"total_g": float(count) * (roundf(each_g) + roundf(joint_g)),
 		"hub_g": float(hub.get("mass_g", 0.0))}
+
+
+## The tag on a tube's mass (item 9c): the weakest of its inputs, never stronger than "derived". Its inputs are the tube's sizes
+## (outside diameter, wall: the model's own tier, "estimated" on a built-in frame whose tube nobody specified) and the material's
+## density (its row's tier). A mass worked out from an assumed tube is an estimate, not a derived figure.
+static func tube_mass_tag(model: Dictionary, mat: Dictionary) -> String:
+	var tags: Array = [SourceTag.DERIVED, _tier_tag(ArmSection.owner_tier(model)), _tier_tag(str(mat.get("provenance", "")))]
+	var weakest := SourceTag.MEASURED
+	for t in tags:
+		if SourceTag.STRENGTH.find(t) < SourceTag.STRENGTH.find(weakest):
+			weakest = t
+	return weakest
+
+
+## A size or material tier as a tag: the builder's own numbers ("yours") are the inputs as given, so they do not weaken the calculation.
+static func _tier_tag(tier: String) -> String:
+	match tier:
+		"measured":
+			return SourceTag.MEASURED
+		"published", "sourced":
+			return SourceTag.SOURCED
+		"yours", "derived":
+			return SourceTag.DERIVED
+		"estimated", "estimate":
+			return SourceTag.ESTIMATE
+	return SourceTag.NOT_SOURCED
 
 
 static func is_edited(frame: Dictionary) -> bool:

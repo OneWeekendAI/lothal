@@ -62,7 +62,7 @@ static func run() -> Array:
 	for t in [_nose_hand(), _side_hand(), _doubling_horizontal(), _doubling_landing(), _landing_is_arms_tab(), _no_stiffness_grey(),
 			_into_the_hit_grey(), _fail_and_replace(), _order(), _load_path(), _arm_agrees(), _motor_screws_full_push(), _strap_grey(),
 			_plate_first_no_decel(), _cage(), _body_first(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30(),
-			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_caps(), _x8_capped(5.0, 11569.705), _x8_capped(20.0, 46278.820), _five_not_capped(), _nose_order_20(), _tie_replace(), _x8_replace()]:
+			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_caps(), _x8_capped(5.0, 11569.705), _x8_capped(20.0, 46278.820), _five_not_capped(), _nose_order_20(), _tie_replace(), _x8_replace(), _tube_mass_tag_weakest()]:
 		out.append(t)
 	return out
 
@@ -321,9 +321,24 @@ static func _x8_replace() -> TestResult:
 	for e in rp:
 		if str(e["part"]).begins_with("tube arm"):
 			tube = e
-	ok = ok and not tube.is_empty() and _close(float(tube["spares_mass_g"]), float(fig["each_g"]), 1.0e-12) and str(tube["spares_tag"]) == SourceTag.DERIVED \
+	ok = ok and not tube.is_empty() and _close(float(tube["spares_mass_g"]), float(fig["each_g"]), 1.0e-12) and str(tube["spares_tag"]) == SourceTag.ESTIMATE and str(fig["mass_tag"]) == SourceTag.ESTIMATE \
 		and float(tube["spares_mass_g"]) < 300.0 and str(tube["what"]).contains("fold hinge")
 	return _r("X8 nose hit at 20 m/s: replace the tube arm, %s g each from its section (not an 868 g 'arm plate'); its hinge named" % str(roundi(float(fig.get("each_g", 0.0)))), ok, str(rp))
+
+
+## The tube's mass is tagged the weakest of its inputs (item 9c): assumed sizes make it an estimate; a published material on sizes the
+## builder typed is derived; an unknown material tier is not sourced. Never stronger than derived.
+static func _tube_mass_tag_weakest() -> TestResult:
+	var est := FittedFrame.tube_mass_tag({"tier": "estimated"}, {"provenance": "published"})
+	var yours := FittedFrame.tube_mass_tag({"tier": "yours"}, {"provenance": "published"})
+	var unknown := FittedFrame.tube_mass_tag({"tier": "yours"}, {"provenance": "unknown"})
+	var meas := FittedFrame.tube_mass_tag({"tier": "measured"}, {"provenance": "measured"})
+	var b := DesignSession.default_for_class("heavy_lift_x8").build(PartsCatalog.load_default())
+	var x8 := FittedFrame.tube_arm_figures(b.frame)
+	var ok := est == SourceTag.ESTIMATE and yours == SourceTag.DERIVED and unknown == SourceTag.NOT_SOURCED and meas == SourceTag.DERIVED \
+		and ArmSection.owner_tier(b.frame["arm_model"]) == "estimated" and str(x8.get("mass_tag", "")) == SourceTag.ESTIMATE
+	return _r("a tube's mass takes the weakest tag of its inputs: the X8's assumed 30 x 1.5 tube makes it an estimate, not derived", ok,
+		"%s %s %s %s %s" % [est, yours, unknown, meas, x8.get("mass_tag")])
 
 
 static func _order() -> TestResult:
