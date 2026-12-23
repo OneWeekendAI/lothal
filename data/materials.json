@@ -638,6 +638,18 @@
           "standard": "not stated on the page",
           "conditions": "Page prints 207 MPa (30000 psi) for the alloy. It does not name the temper or the product form; its tensile and yield rows read 310 and 276 MPa.",
           "product": "AZoM 6061 alloy table"
+        },
+        {
+          "property": "yield_strength",
+          "direction": "any",
+          "value": 276.0,
+          "unit": "MPa",
+          "source_url": "https://www.azom.com/article.aspx?ArticleID=6636",
+          "source": "AZoM, 'Aluminium / Aluminum 6061 Alloy (UNS A96061)' mechanical properties table (supplied by a metals stockist), reopened 2026-12-23. A page for the alloy; it names no mill, product or test.",
+          "tier": "handbook",
+          "standard": "not stated on the page",
+          "conditions": "Page prints yield strength 276 MPa (40000 psi), tensile 310 MPa (45000 psi), shear 207 MPa; no temper is printed beside the table (276 MPa is the usual typical T6 figure). Typical, not a guaranteed minimum: Wikipedia '6061 aluminium alloy' gives 240 MPa as the T6 minimum yield. Read by the standoff sway check (BodyPlates.post_check), which must not use the tensile 310 MPa for a post that yields first.",
+          "product": "AZoM 6061 alloy table"
         }
       ],
       "not_sourced": [

@@ -80,7 +80,25 @@ const TIE_HOLDS := "holds"
 const TIE_FAILS := "fails"
 const TIE_NONE := "none"
 const TIE_NOT_CALCULATED := "not_calculated"
-const BASIS_TEXT := {"tied": "plates tied by standoffs", "separate": "plates separate"}
+const TIE_LIMITED := "tie_limited"
+const BASIS_TEXT := {"tied": "plates tied by standoffs", "separate": "plates separate", "tie_limited": "plates tied until the standoff tie gives way"}
+## THE CAPACITY RULE (item 7e): a tie that gives way at k times the push still carried the push up to k. So where the standoff tie fails, the
+## figure is max(min(tied, tie), separate): the tied figure capped by the tie's own, or the separate plates where that is higher. Never the
+## separate figure alone, which would throw away a tie that holds up to k.
+const CAPACITY_RULE := "the figure used is the larger of (a) the tied figure capped at the tie's own figure (the tie carries the push up to the load it gives way at) and (b) the separate-plates figure"
+
+
+## The capacity rule (CAPACITY_RULE): `{times, basis}` from the tied figure, the tie's figure and the separate figure. Where the tie holds the
+## tied figure; where it fails, max(min(tied, tie), separate).
+static func capacity(tied_times: float, tie_times: float, sep_times: float, tie_holds: bool) -> Dictionary:
+	if tie_holds and not is_nan(tied_times):
+		return {"times": tied_times, "basis": TIED}
+	if is_nan(tied_times) or is_nan(tie_times):
+		return {"times": sep_times, "basis": SEPARATE}
+	var capped := minf(tied_times, tie_times)
+	if capped > sep_times:
+		return {"times": capped, "basis": TIE_LIMITED}
+	return {"times": sep_times, "basis": SEPARATE}
 const TOUCH_PLATE := "bottom plate"
 const TOUCH_TIPS := "arm tips"
 ## Heights closer than this are taken as level (the arm tips touch first).
@@ -379,6 +397,7 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		pr["tau_mpa"] = tau * 1.0e-6
 	out["tie"] = tie_check(doc, mats, out["plates"], tied, float(mo["m_nm"]), p0, u, float(mo["side"]))
 	var use_tied: bool = str(out["tie"]["state"]) == TIE_HOLDS
+	var tie_fails: bool = str(out["tie"]["state"]) == TIE_FAILS
 	out["basis"] = TIED if use_tied else SEPARATE
 	var worst := {SEPARATE: INF, TIED: INF}
 	var decided := {SEPARATE: ["", -1], TIED: ["", -1]}
@@ -390,9 +409,12 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 			pr["times_bend_sep"] = float(pr["strength_mpa"]) / float(pr["sigma_sep_mpa"]) if float(pr["sigma_sep_mpa"]) > 0.0 else INF
 			if not is_nan(float(pr["sigma_tied_mpa"])):
 				pr["times_bend_tied"] = float(pr["strength_mpa"]) / float(pr["sigma_tied_mpa"]) if float(pr["sigma_tied_mpa"]) > 0.0 else INF
+		# AN ARM ROOT HELD BETWEEN THE PLATES (item 7e) shares the cut's load (its stiffness is in every sum) but never decides a Body row: it is
+		# the arm's part. Its own figure is kept apart (`arm_root`) and named as its own place.
+		var held_arm := bool(pr.get("arm", false))
 		if is_finite(float(pr["shear_mpa"])):
 			pr["times_twist"] = float(pr["shear_mpa"]) / float(pr["tau_mpa"]) if float(pr["tau_mpa"]) > 0.0 else INF
-			if float(pr["times_twist"]) < float(tw["sep_times"]):
+			if not held_arm and float(pr["times_twist"]) < float(tw["sep_times"]):
 				tw["sep_times"] = float(pr["times_twist"])
 				tw["plate"] = int(pr["plate"])
 				tw["tau_mpa"] = float(pr["tau_mpa"])
@@ -401,12 +423,21 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		# BENDING ALONE decides the cut (TWIST_TEXT: the plates' tied twist is not modelled, so twisting has a lower limit only).
 		for basis in [SEPARATE, TIED]:
 			var tb := float(pr["times_bend_sep"] if basis == SEPARATE else pr["times_bend_tied"])
-			if not is_nan(tb) and tb < float(worst[basis]):
+			if not held_arm and not is_nan(tb) and tb < float(worst[basis]):
 				worst[basis] = tb
 				decided[basis] = ["bending", int(pr["plate"])]
+	# THE CAPACITY RULE for bending (CAPACITY_RULE): where the tie fails the cut keeps the tied figure up to the tie's own figure.
+	var tie_t := float(out["tie"].get("times", NAN))
+	if tie_fails and bool(tied["ok"]):
+		var cap := capacity(float(worst[TIED]), tie_t, float(worst[SEPARATE]), false)
+		out["basis"] = cap["basis"]
+	var bb: String = out["basis"]
 	for pr in out["plates"]:
-		pr["sigma_mpa"] = pr["sigma_tied_mpa"] if use_tied else pr["sigma_sep_mpa"]
-		pr["times_bend"] = pr["times_bend_tied"] if use_tied else pr["times_bend_sep"]
+		pr["sigma_mpa"] = pr["sigma_sep_mpa"] if bb == SEPARATE else pr["sigma_tied_mpa"]
+		if bb == TIE_LIMITED:
+			pr["times_bend"] = maxf(minf(float(pr["times_bend_tied"]), tie_t), float(pr["times_bend_sep"]))
+		else:
+			pr["times_bend"] = pr["times_bend_tied"] if bb == TIED else pr["times_bend_sep"]
 	out["twist"] = _twist_verdict(doc, mats, out, loads, tw)
 	if not any:
 		out["reason"] = "not calculated: no pulling strength is sourced for the body plates' material"
@@ -414,30 +445,67 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	out["sep_times"] = worst[SEPARATE]
 	out["tied_times"] = worst[TIED] if bool(tied["ok"]) else NAN
 	var b: String = out["basis"]
-	out["decided_by"] = decided[b][0]
-	out["decided_plate"] = decided[b][1]
+	var bk: String = SEPARATE if b == SEPARATE else TIED
+	var b_times := float(worst[bk])
+	if b == TIE_LIMITED:
+		b_times = minf(b_times, tie_t)
+	out["decided_by"] = decided[bk][0]
+	out["decided_plate"] = decided[bk][1]
+	if b == TIE_LIMITED and tie_t < float(worst[TIED]):
+		out["decided_by"] = "the standoff tie"
 	# ONE BOUND ONLY: plates at two or more heights whose tie could not be checked have only the separate (pessimistic) figure. At or above
 	# 1x that lower bound is an honest pass; below 1x it is not a figure for the frame, so the cut is not calculated (grey), never a Fail.
 	out["one_bound"] = str(out["tie"]["state"]) == TIE_NOT_CALCULATED and stacked(out["plates"])
-	if bool(out["one_bound"]) and float(worst[b]) < 1.0:
+	if bool(out["one_bound"]) and b_times < 1.0:
 		out["times"] = NAN
-		out["reason"] = one_bound_reason(float(worst[b]), str(out["tie"]["text"]))
+		out["reason"] = one_bound_reason(b_times, str(out["tie"]["text"]))
 		return out
 	out["state"] = OK
-	out["times"] = worst[b]
-	out["bend_times"] = worst[b]
+	out["times"] = b_times
+	out["bend_times"] = b_times
 	# TWISTING decides the cut when its figure (tied when the tie holds, else separate) is calculated and lower than bending.
 	var twv: Dictionary = out["twist"]
 	if str(twv["state"]) == OK and float(twv["times"]) < float(out["times"]):
 		out["times"] = float(twv["times"])
 		out["decided_by"] = "twisting"
 		out["decided_plate"] = int(twv["plate"])
+	out["arm_root"] = _arm_root(out)
 	out["fails_text"] = fails_text(doc, out)
+	if not (out["arm_root"] as Dictionary).is_empty():
+		out["fails_text"] += "; %s" % str(out["arm_root"]["text"]) if str(out["fails_text"]) != "" else str(out["arm_root"]["text"])
 	return out
 
 
+## The arm root held between the plates at a cut, on the cut's own basis: `{times, plate, by, name, text}` or {} when none is held there. Bending:
+## its plate figure on the cut's basis. Twisting: separate, tied, or tied capped by the tie (CAPACITY_RULE), as the cut's twist verdict.
+static func _arm_root(sec: Dictionary) -> Dictionary:
+	var best := {}
+	var tw: Dictionary = sec.get("twist", {})
+	var td: Dictionary = tw.get("tied", {})
+	for pr in sec["plates"]:
+		if not bool(pr.get("arm", false)):
+			continue
+		var cands: Array = [[float(pr["times_bend"]), "bending"]]
+		if str(tw.get("state", "")) == OK:
+			var tt := NAN
+			match str(tw.get("basis", "")):
+				TIED: tt = float(td.get("arm_times", NAN))
+				TIE_LIMITED: tt = maxf(minf(float(td.get("arm_times", NAN)), float(tw.get("tie_times", NAN))), float(pr["times_twist"]))
+				_: tt = float(pr["times_twist"])
+			cands.append([tt, "twisting"])
+		for c in cands:
+			if not is_nan(float(c[0])) and (best.is_empty() or float(c[0]) < float(best["times"])):
+				best = {"times": float(c[0]), "plate": int(pr["plate"]), "by": str(c[1])}
+	if best.is_empty() or is_inf(float(best["times"])):
+		return {}
+	best["name"] = "Arm root held between the body plates, %s" % str(sec["name"]).trim_prefix("Body ").get_slice(" (", 0)
+	best["text"] = "the arm root held between the plates here reads %s times (%s): it is the arm's part, so it never decides this Body row and is named as its own place (%s)" % [
+		PushCases.times_number(float(best["times"])), str(best["by"]), str(best["name"])]
+	return best
+
+
 const TWIST_SRC := "Vlasov mixed torsion of an open section as set out in AISC Design Guide 9, Torsional Analysis of Structural Steel Members (Seaburg and Carter, 2003): eq. 3.1 T = G J theta' - E Cw theta''', eq. 3.5 Cw = I_y h^2 / 4 (I_f h^2 / 2 for one flange pair), eq. 3.6 a = sqrt(E Cw / G J) (here lambda = 1 / a), warping normal stress E W_n theta'', warping shear E S_w theta''' / t, St Venant shear from G theta', and the stresses added at the flange tips by eqs. 4.8a and 4.9a (https://user.eng.umd.edu/~ccfu/ref/Design-Guide-9-torsion.pdf); the plates' G from the NCAMP in-plane shear modulus (data/materials.json)"
-const TWIST_MODEL := "Tied: the plates are the flanges of an open section and the standoffs its web (Vlasov mixed torsion, AISC Design Guide 9). Over the span between the two rows of arm roots the torque is taken as varying in a straight line between its values at the two root cuts (the aircraft's own turning inertia, spread along the body), and both root rows are taken as fully held against warping (the stiff bound: Design Guide 9, appendix C.2, says full warping restraint is harder to reach than it looks). The torque splits into each plate's own St Venant twist and the opposite in-plane bending of the plates (bimoment); bending and warping stresses are added at the plate edges. The standoffs must carry each plate's in-plane shear at each end and its change along the span, checked as the bending tie is (screw shear, standoff sway). Separate: each plate twists on its own (Roark's solid-rectangle series). The tied figure decides only where that tie holds; where it fails, or no standoff stands at or beyond a row of arm roots, the separate figure decides."
+const TWIST_MODEL := "Tied: the plates are the flanges of an open section and the standoffs its web (Vlasov mixed torsion, AISC Design Guide 9). Over the span between the two rows of arm roots the torque is taken as varying in a straight line between its values at the two root cuts (the aircraft's own turning inertia, spread along the body), and both root rows are taken as fully held against warping (the stiff bound: Design Guide 9, appendix C.2, says full warping restraint is harder to reach than it looks). The torque splits into each plate's own St Venant twist and the opposite in-plane bending of the plates (bimoment); bending and warping stresses are added at the plate edges. The standoffs must carry each plate's in-plane shear at each end and its change along the span, checked as the bending tie is (screw shear, standoff sway). Every standoff in each half of the span counts, inside the span too; the stretch from a root row to its nearest standoff has no web and the plates' own bending carries it. Each standoff is checked as a post with one end clamped and one pinned (M = F L; both ends clamped, F L / 2, is optimistic) against its yield strength. Separate: each plate twists on its own (Roark's solid-rectangle series). Where the tie holds the tied figure decides; where it gives way the figure is the larger of the tied figure capped at the tie's figure and the separate figure; where no standoff stands in a half of the span the separate figure decides."
 const TWIST_WHY := TWIST_MODEL
 const TWIST_EPS_NM := 1.0e-6
 
@@ -476,10 +544,22 @@ static func _twist_verdict(doc: AirframeDocument, mats: FrameMaterials, sec: Dic
 			tw["times"] = float(tied["times"])
 			tw["plate"] = int(tied["plate"])
 			tw["text"] = "%s (the standoff tie holds); %s" % [tied_txt, sep_txt]
-		TIE_FAILS, TIE_NONE:
+		TIE_FAILS:
+			# THE CAPACITY RULE (CAPACITY_RULE): the tie carries the twist up to the load it gives way at.
+			var tie_t := float(tied["tie"]["times"])
+			var cap := capacity(float(tw["tied_times"]), tie_t, float(tw["sep_times"]), false)
+			tw["state"] = OK
+			tw["basis"] = cap["basis"]
+			tw["times"] = float(cap["times"])
+			tw["tie_times"] = tie_t
+			if str(cap["basis"]) == TIE_LIMITED:
+				tw["plate"] = int(tied["plate"])
+			tw["text"] = "%s times: the standoff tie gives way at %s times; %s; %s. Rule: %s" % [
+				PushCases.times_number(float(cap["times"])), PushCases.times_number(tie_t), tied_txt, sep_txt, CAPACITY_RULE]
+		TIE_NONE:
 			tw["state"] = OK
 			tw["times"] = float(tw["sep_times"])
-			tw["text"] = "%s (%s); %s" % [sep_txt, "the standoff tie fails" if str(tied["tie"]["state"]) == TIE_FAILS else "nothing holds the plates against warping", tied_txt]
+			tw["text"] = "%s (nothing holds the plates against warping); %s" % [sep_txt, tied_txt]
 		_:
 			if stacked(sec["plates"]) and float(tw["sep_times"]) < 1.0:
 				tw["state"] = NOT_CALCULATED
@@ -634,14 +714,22 @@ static func tied_twist(doc: AirframeDocument, mats: FrameMaterials, plates: Arra
 		for sg in pr["segs"]:
 			var w := (float(sg[1]) - float(sg[0])) * 1.0e-3
 			tau_sv = maxf(tau_sv, ArmTwist.rect_tau_pa(w, float(f["t"]), absf(t_sv) * float(f["g"]) * torsion_k_m4(w, float(f["t"])) / gj) * 1.0e-6)
-		var sig := float(pr.get("sigma_mpa", 0.0)) + sig_w
+		# The plates are tied in this figure, so the bending added is the TIED bending stress (never the separate one beside a tied twist).
+		var sig_b := float(pr.get("sigma_tied_mpa", NAN))
+		if is_nan(sig_b):
+			sig_b = float(pr.get("sigma_mpa", 0.0))
+		var sig := sig_b + sig_w
 		var tau := tau_sv + tau_w
 		var ts := float(pr["strength_mpa"]) / sig if sig > 0.0 and float(pr["strength_mpa"]) > 0.0 else INF
 		var tt := float(pr["shear_mpa"]) / tau if tau > 0.0 and is_finite(float(pr["shear_mpa"])) else INF
 		var ti := minf(ts, tt)
-		(out["per_plate"] as Array).append({"plate": int(pr["plate"]), "sigma_w_mpa": sig_w, "sigma_bend_mpa": float(pr.get("sigma_mpa", 0.0)), "tau_w_mpa": tau_w,
+		(out["per_plate"] as Array).append({"plate": int(pr["plate"]), "sigma_w_mpa": sig_w, "sigma_bend_mpa": sig_b, "tau_w_mpa": tau_w,
 			"tau_sv_mpa": tau_sv, "times_normal": ts, "times_shear": tt, "times": ti, "d_mm": float(f["d"]) * 1.0e3, "i_f_mm4": float(f["i_f"]) * 1.0e12})
-		if ti < worst:
+		if bool(pr.get("arm", false)):
+			if ti < float(out.get("arm_times", INF)):
+				out["arm_times"] = ti
+				out["arm_plate"] = int(pr["plate"])
+		elif ti < worst:
 			worst = ti
 			out["plate"] = int(pr["plate"])
 	out["times"] = worst
@@ -685,26 +773,30 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 		var root := a0 if half == 0 else a1
 		var z_end := 0.0 if half == 0 else big_l
 		var f_half := float(v_at.call(z_end)) + absf(float(v_at.call(z_end)) - float(v_at.call(big_l * 0.5)))
+		# EVERY STANDOFF IN THE HALF COUNTS (item 7e): one inboard of the root row, inside the span, still carries the couple between the
+		# plates; only the stretch from the root to the nearest post has no web, and the plates' own bending carries it (said on the row).
 		var mine: Array = []
-		var beyond := 0
+		var gap := INF
 		for p in posts:
 			var pa := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1])).dot(axis)
 			if (half == 0 and pa <= mid + 0.5) or (half == 1 and pa >= mid - 0.5):
 				mine.append(p)
-			if (half == 0 and pa <= root + 0.5) or (half == 1 and pa >= root - 0.5):
-				beyond += 1
+				gap = minf(gap, maxf(0.0, (pa - root) if half == 0 else (root - pa)))
 		var word := _row_word(axis, root)
-		if beyond == 0 and f_half > 1.0e-9:
+		if mine.is_empty() and f_half > 1.0e-9:
 			out["state"] = TIE_NONE
-			out["text"] = "Twist tie: no standoff stands at or beyond the %s arm roots, so nothing holds the plates against warping there (%s N would have to cross); the plates twist apart and the separate figure is used." % [word, _n0(f_half)]
+			out["text"] = "Twist tie: no standoff stands in the %s half of the span, so nothing holds the plates against warping there (%s N would have to cross); the plates twist apart and the separate figure is used." % [word, _n0(f_half)]
 			return out
 		if mine.is_empty() or f_half <= 1.0e-9:
 			continue
 		var each := f_half / float(mine.size())
 		var ws := INF
 		var wp := INF
+		var wpc := INF
 		var pm := 0.0
-		var st := 0.0
+		var pmc := 0.0
+		var st_text := ""
+		var where: Array = []
 		for p in mine:
 			var pc := post_check(doc, mats, p, each)
 			if str(pc["err"]) != "":
@@ -712,12 +804,17 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 				return out
 			ws = minf(ws, float(pc["screw_times"]))
 			wp = minf(wp, float(pc["post_times"]))
+			wpc = minf(wpc, float(pc["post_times_clamped"]))
 			pm = maxf(pm, float(pc["post_mpa"]))
-			st = float(pc["strength"])
+			pmc = maxf(pmc, float(pc["post_mpa_clamped"]))
+			st_text = str(pc["strength_text"])
+			where.append("%s, %s" % [_n0(float(p["position_mm"][0])), _n0(float(p["position_mm"][1]))])
 		worst = minf(worst, minf(ws, wp))
-		(out["halves"] as Array).append({"root": word, "force_n": f_half, "n": mine.size(), "each_n": each, "screw_times": ws, "post_times": wp, "post_mpa": pm})
-		parts.append("%s half %s N over %d standoff%s, %s N each: screw shear %s times, standoff sway %s MPa against %s MPa (%s times)" % [word, _n0(f_half), mine.size(),
-			"" if mine.size() == 1 else "s", _n0(each), PushCases.times_number(ws), _n0(pm), _n0(st), PushCases.times_number(wp)])
+		(out["halves"] as Array).append({"root": word, "force_n": f_half, "n": mine.size(), "each_n": each, "screw_times": ws, "post_times": wp, "post_mpa": pm,
+			"post_mpa_clamped": pmc, "post_times_clamped": wpc, "gap_mm": gap, "at": where})
+		parts.append("%s half %s N over %d standoff%s (at %s mm; the nearest %s mm inboard of the root row), %s N each: screw shear %s times, standoff sway %s MPa (%s; both ends clamped %s MPa, %s times) against %s (%s times)" % [
+			word, _n0(f_half), mine.size(), "" if mine.size() == 1 else "s", "; ".join(where), _n0(gap), _n0(each), PushCases.times_number(ws), _n0(pm), POST_ENDS, _n0(pmc),
+			PushCases.times_number(wpc), st_text, PushCases.times_number(wp)])
 	if parts.is_empty():
 		out["state"] = TIE_HOLDS
 		out["times"] = INF
@@ -730,7 +827,7 @@ static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, e
 	var net := absf(float(v_at.call(big_l * 0.5)))
 	out["net_n"] = net
 	out["text"] = "Twist tie: %s: %s. Cautious bound: both arm-root rows held fully against warping (the stiff case), and each half's standoffs carry the plate's in-plane shear at its root row plus its change to mid-span, shared equally; the net shear a half must pass to the plate is %s N." % [
-		"; ".join(parts), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used", _n0(net)]
+		"; ".join(parts), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie gives way at %s times the push, and %s" % [PushCases.times_number(worst), CAPACITY_RULE], _n0(net)]
 	return out
 
 
@@ -758,8 +855,14 @@ static func fails_text(doc: AirframeDocument, sec: Dictionary) -> String:
 	var plate := ReadyToCut.plate_label(doc, int(pr["plate"])).to_lower() + (", the arm's root held between the plates" if bool(pr.get("arm", false)) else "")
 	if str(sec["decided_by"]) == "twisting":
 		var tw: Dictionary = sec["twist"]
-		return "twisting decides: %s N.m of twist at the cut, %s times over in %s (%s)" % [_n2(float(sec["t_nm"])), PushCases.times_number(float(tw["times"])), plate,
-			BASIS_TEXT[str(tw["basis"])]]
+		var held := ""
+		if str(tw["basis"]) == TIE_LIMITED:
+			held = ": the standoff tie gives way at %s times the push and the plates carry it tied up to there; rule: %s" % [PushCases.times_number(float(tw.get("tie_times", NAN))), CAPACITY_RULE]
+		return "twisting decides: %s N.m of twist at the cut, %s times over in %s (%s%s)" % [_n2(float(sec["t_nm"])), PushCases.times_number(float(tw["times"])), plate,
+			BASIS_TEXT[str(tw["basis"])], held]
+	if str(sec["decided_by"]) == "the standoff tie":
+		return "the standoff tie decides: %s N.m bending at the cut, the tie gives way at %s times the push (%s); rule: %s" % [_n2(float(sec["m_nm"])),
+			PushCases.times_number(float(sec["times"])), BASIS_TEXT[str(sec["basis"])], CAPACITY_RULE]
 	return "bending decides: %s N.m at the cut, %s MPa in %s against its %s MPa (%s)" % [_n2(float(sec["m_nm"])), _n0(float(pr["sigma_mpa"])), plate,
 		_n0(float(pr["strength_mpa"])), BASIS_TEXT[str(sec["basis"])]]
 
@@ -841,7 +944,6 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 	var worst := INF
 	var worst_screw := INF
 	var worst_post := INF
-	var strength := 0.0
 	for p in out_posts:
 		var pc := post_check(doc, mats, p, each)
 		if str(pc["err"]) != "":
@@ -849,26 +951,35 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 			return out
 		out["screw_n"] = pc["screw_n"]
 		out["post_mpa"] = pc["post_mpa"]
+		out["post_mpa_clamped"] = pc["post_mpa_clamped"]
+		out["post_times_clamped"] = minf(float(out.get("post_times_clamped", INF)), float(pc["post_times_clamped"]))
 		out["post_strength_mpa"] = pc["strength"]
+		out["post_strength_text"] = pc["strength_text"]
 		worst_screw = minf(worst_screw, float(pc["screw_times"]))
 		worst_post = minf(worst_post, float(pc["post_times"]))
-		strength = float(pc["strength"])
 	worst = minf(worst_screw, worst_post)
 	out["screw_times"] = worst_screw
 	out["post_times"] = worst_post
 	out["times"] = worst
 	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
-	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa against %s MPa (%s times over): %s." % [
-		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])),
-		_n0(strength), PushCases.times_number(worst_post), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa (%s; both ends clamped would be %s MPa) against %s (%s times over): %s." % [
+		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])), POST_ENDS,
+		_n0(float(out["post_mpa_clamped"])), str(out["post_strength_text"]), PushCases.times_number(worst_post),
+		"the tie holds, so the tied figure is used" if worst >= 1.0 else ("the tie FAILS at %s times the push; %s" % [PushCases.times_number(worst), CAPACITY_RULE])]
 	return out
 
 
 ## One standoff and its screw carrying `each` N of shear between the plates: the screw in shear (ISO 898-1 via JointStrength) and the post
-## swayed as a beam fixed at both plates, M = V L / 2, sigma = M / Z, Z = pi (D^4 - d^4) / (32 D) (a hex post as its across-flats circle).
-## `{err, screw_n, screw_times, post_mpa, strength, post_times}`; `err` names what is missing ("" when both are worked out).
+## swayed as a beam between the plates, sigma = M / Z, Z = pi (D^4 - d^4) / (32 D) (a hex post as its across-flats circle, the smaller).
+## THE END CONDITION (item 7e): two are worked out and the one that is not optimistic decides (POST_ENDS_TEXT):
+##   both ends clamped (fixed-guided, Roark table 8.1 case 1e): M = V L / 2;
+##   one end clamped, the other pinned (a 2 mm plate under one screw head is not a full clamp; Roark table 8.1 case 1a): M = V L.
+## Pinned at both ends carries no sway at all, so it is not a case. Against the post material's YIELD strength (a post that yields no
+## longer ties), read from the material's sourced `yield_strength` record; with none, the check is not calculated (never the tensile figure).
+## `{err, screw_n, screw_times, post_mpa, post_mpa_clamped, strength, strength_text, post_times, post_times_clamped, ends}`.
 static func post_check(doc: AirframeDocument, mats: FrameMaterials, p: Dictionary, each: float) -> Dictionary:
-	var out := {"err": "", "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN, "strength": NAN, "post_times": NAN}
+	var out := {"err": "", "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN, "post_mpa_clamped": NAN, "strength": NAN, "strength_text": "", "post_times": NAN,
+		"post_times_clamped": NAN, "ends": POST_ENDS}
 	var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
 	var screw := {}
 	for h in FrameHardware.items_of_kind(doc, "screw"):
@@ -886,16 +997,39 @@ static func post_check(doc: AirframeDocument, mats: FrameMaterials, p: Dictionar
 	out["screw_times"] = float(lim["n"]) / each if each > 0.0 else INF
 	var d_out := float(p.get("outer_d_mm", p.get("across_flats_mm", 0.0)))
 	var d_in := float(p.get("bore_d_mm", 0.0))
-	var strength := mats.strength_mpa(str(p.get("material_id", ""))) if mats != null else 0.0
-	if d_out <= d_in or strength <= 0.0:
-		out["err"] = "a standoff's size or material strength is not known"
+	if d_out <= d_in:
+		out["err"] = "a standoff's size is not known"
 		return out
+	var ys := post_yield(mats, str(p.get("material_id", "")))
+	if not is_finite(float(ys["mpa"])):
+		out["err"] = "no yield strength is sourced for the standoff's material (%s)" % str(p.get("material_id", ""))
+		return out
+	var strength := float(ys["mpa"])
 	var z := PI * (pow(d_out, 4.0) - pow(d_in, 4.0)) / (32.0 * d_out)
-	var sigma := each * float(p.get("length_mm", 0.0)) * 0.5 / z
+	var length := float(p.get("length_mm", 0.0))
+	var sigma := each * length / z
+	var sigma_c := each * length * 0.5 / z
 	out["post_mpa"] = sigma
+	out["post_mpa_clamped"] = sigma_c
 	out["strength"] = strength
+	out["strength_text"] = str(ys["text"])
 	out["post_times"] = strength / sigma if sigma > 0.0 else INF
+	out["post_times_clamped"] = strength / sigma_c if sigma_c > 0.0 else INF
 	return out
+
+
+const POST_ENDS := "one end clamped, one pinned"
+const POST_ENDS_TEXT := "standoff sway taken with one end clamped and one pinned, M = F L (Roark's Formulas, table 8.1 case 1a): a 2 mm plate held by one screw head is not a full clamp, so the both-ends-clamped M = F L / 2 (case 1e) is the optimistic one and is shown only beside it; against the post's yield strength"
+
+
+## The yield strength a standoff is checked against: `{mpa, text}` from the material's sourced `yield_strength` record (NAN when none).
+static func post_yield(mats: FrameMaterials, mat_id: String) -> Dictionary:
+	if mats == null:
+		return {"mpa": NAN, "text": ""}
+	var r := mats.strength(mat_id, "yield_strength")
+	if not is_finite(float(r.get("value", NAN))):
+		return {"mpa": NAN, "text": ""}
+	return {"mpa": float(r["value"]), "text": "%s MPa yield, %s (%s)" % [_n0(float(r["value"])), str(r.get("product", "")), str(r.get("source_url", ""))]}
 
 
 static func strength_of(tie: Dictionary) -> float:
@@ -1182,13 +1316,14 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 		var dp := int(sec.get("decided_plate", -1))
 		if (out["plates"] as Dictionary).has(dp):
 			_lower(out["plates"], dp, float(sec["times"]))
-		elif dp >= 0:
+		var ar: Dictionary = sec.get("arm_root", {})
+		if not ar.is_empty():
 			for pr in sec["plates"]:
 				if not bool(pr.get("arm", false)) and (out["plates"] as Dictionary).has(int(pr["plate"])):
 					var before := float(out["plates"][int(pr["plate"])]["times"])
-					_lower(out["plates"], int(pr["plate"]), float(sec["times"]))
+					_lower(out["plates"], int(pr["plate"]), float(ar["times"]))
 					if float(out["plates"][int(pr["plate"])]["times"]) != before or is_nan(before):
-						out["plates"][int(pr["plate"])]["via"] = "%s: the arm root held between the plates (%s), %s" % [str(sec["name"]), ReadyToCut.plate_label(doc, dp).to_lower(), str(sec["decided_by"])]
+						out["plates"][int(pr["plate"])]["via"] = "%s (%s), %s" % [str(ar["name"]), ReadyToCut.plate_label(doc, int(ar["plate"])).to_lower(), str(ar["by"])]
 	for sp in out["spots"]:
 		if str(sp["state"]) == OK or str(sp["state"]) == NO_LOAD:
 			_lower(out["plates"], int(sp["plate"]), float(sp["times"]))
@@ -1210,6 +1345,9 @@ static func weakest(result: Dictionary) -> Dictionary:
 	for sec in result.get("sections", []):
 		if str(sec["state"]) == OK and (best.is_empty() or float(sec["times"]) < float(best["times"])):
 			best = {"times": float(sec["times"]), "name": str(sec["name"]), "at": sec["p0"], "plate": int(sec.get("decided_plate", -1)), "spot": "", "fails_text": str(sec.get("fails_text", ""))}
+		var ar: Dictionary = sec.get("arm_root", {}) if str(sec["state"]) == OK else {}
+		if not ar.is_empty() and (best.is_empty() or float(ar["times"]) < float(best["times"])):
+			best = {"times": float(ar["times"]), "name": str(ar["name"]), "at": sec["p0"], "plate": int(ar["plate"]), "spot": "", "fails_text": str(ar["text"])}
 	for sp in result.get("spots", []):
 		if str(sp["state"]) == OK and (best.is_empty() or float(sp["times"]) < float(best["times"])):
 			best = {"times": float(sp["times"]), "name": str(sp["name"]), "at": sp["at"], "plate": int(sp["plate"]), "spot": str(sp["id"]),

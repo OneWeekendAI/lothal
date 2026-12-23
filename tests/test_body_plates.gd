@@ -349,23 +349,35 @@ static func _bounds() -> Array:
 
 
 # The tie, same cut. The top plate carries F = M Q_top / I = 1200 x (80 x 15) / 36,053.3 = 39.94 N, across the 2 standoffs on the side worked
-# (v > 0): 19.97 N each. Standoff sway: Z = pi (5.5^4 - 3^4) / (32 x 5.5) = 14.888 mm^3; M = 19.97 x 28 / 2 = 279.6 N.mm; sigma = 18.78 MPa;
-# 6061's 310 MPa gives 16.5 times. The screw: the M3 8.8 shear limit (JointStrength) over 19.97 N.
-# 20x the push (200 N at each end): sway 375.6 MPa, 0.825 times: the tie FAILS, so the separate 450 MPa (S / 450) is the margin.
+# (v > 0): 19.97 N each. Standoff sway (item 7e: one end clamped, one pinned, M = F L; both clamped, F L / 2, is the optimistic one):
+# Z = pi (5.5^4 - 3^4) / (32 x 5.5) = 14.888 mm^3; M = 19.97 x 28 = 559.2 N.mm; sigma = 37.56 MPa (both ends clamped: 18.78 MPa);
+# against 6061's YIELD 276 MPa (data/materials.json, AZoM; not the tensile 310) gives 7.349 times. The screw: the M3 8.8 shear limit over 19.97 N.
+# 20x the push (200 N at each end): sway 751.2 MPa, 0.3674 times: the tie FAILS at 0.3674x. Capacity rule: max(min(tied S / 10.65, 0.3674),
+# separate S / 450); with S = 600 the separate 1.333x is the larger, so the separate figure is the margin.
 static func _tie() -> Array:
 	var out: Array = []
 	var sec := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(), Vector2.ZERO, BodyPlates.ACROSS, "mid")
 	var tie: Dictionary = sec["tie"]
 	out.append(TestResult.new("tie: 39.94 N through 2 standoffs outboard, 19.97 N each", _near(float(tie["force_n"]), 39.941, 0.002) and int(tie["n"]) == 2 and _near(float(tie["each_n"]), 19.970, 0.002), str(tie)))
-	out.append(TestResult.new("tie: standoff sway 18.78 MPa, 16.5 times against 310 MPa", _near(float(tie["post_mpa"]), 18.779, 0.003) and _near(float(tie["post_times"]), 310.0 / 18.779, 0.003), "%s %s" % [tie["post_mpa"], tie["post_times"]]))
+	out.append(TestResult.new("tie: standoff sway 37.56 MPa (one end pinned, M = F L; both ends clamped 18.78 MPa), 7.35 times against the 276 MPa yield", _near(float(tie["post_mpa"]), 37.558, 0.003)
+		and _near(float(tie["post_mpa_clamped"]), 18.779, 0.003) and _near(float(tie["post_times"]), 276.0 / 37.558, 0.003) and _near(float(tie["post_strength_mpa"]), 276.0, 1.0e-9)
+		and str(tie["text"]).contains("one end clamped, one pinned") and str(tie["text"]).contains("276 MPa yield") and str(tie["text"]).contains("azom.com"), "%s %s %s" % [tie["post_mpa"], tie["post_times"], tie["text"]]))
 	var lim := float(JointStrength.shear_limit(3.0, JointStrength.DEFAULT_CLASS)["n"])
 	out.append(TestResult.new("tie: screw shear is the M3 limit over 19.97 N", _near(float(tie["screw_times"]), lim / 19.970, 0.003), "%s vs %s" % [tie["screw_times"], lim / 19.970]))
 	var s := _mats().strength_mpa(MAT)
 	out.append(TestResult.new("tie: it holds, so the tied figure is the margin and the row says so", str(tie["state"]) == BodyPlates.TIE_HOLDS and str(sec["basis"]) == BodyPlates.TIED and _near(float(sec["times"]), s / 0.53254, 0.002) and str(tie["text"]).contains("tied figure is used"), "%s %s %s" % [tie["state"], sec["basis"], sec["times"]]))
 	var big := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(200.0), Vector2.ZERO, BodyPlates.ACROSS, "mid")
 	var bt: Dictionary = big["tie"]
-	out.append(TestResult.new("tie: a push 20x larger fails the standoffs' sway (375.6 MPa, 0.825 times)", str(bt["state"]) == BodyPlates.TIE_FAILS and _near(float(bt["post_times"]), 310.0 / 375.58, 0.003), "%s %s" % [bt["state"], bt["post_times"]]))
-	out.append(TestResult.new("tie: a push 20x larger fails, so the separate figure is used (S / 450), the tied one kept beside it", str(big["basis"]) == BodyPlates.SEPARATE and _near(float(big["times"]), s / 450.0) and _near(float(big["tied_times"]), s / 10.6508, 0.002) and str(bt["text"]).contains("FAILS"), "%s %s %s" % [big["basis"], big["times"], big["tied_times"]]))
+	out.append(TestResult.new("tie: a push 20x larger fails the standoffs' sway (751.2 MPa, 0.367 times)", str(bt["state"]) == BodyPlates.TIE_FAILS and _near(float(bt["post_times"]), 276.0 / 751.17, 0.003), "%s %s" % [bt["state"], bt["post_times"]]))
+	out.append(TestResult.new("tie: a push 20x larger fails, so the separate figure is used (S / 450), the tied one kept beside it", str(big["basis"]) == BodyPlates.SEPARATE and _near(float(big["times"]), s / 450.0) and _near(float(big["tied_times"]), s / 10.6508, 0.002) and str(bt["text"]).contains("FAILS") and str(bt["text"]).contains(BodyPlates.CAPACITY_RULE), "%s %s %s" % [big["basis"], big["times"], big["tied_times"]]))
+	# THE CAPACITY RULE, worked by hand (item 7e): a tie that gives way at k still carried the push up to k.
+	var c1 := BodyPlates.capacity(2.6, 0.49, 0.12, false)
+	var c2 := BodyPlates.capacity(2.6, 0.10, 0.12, false)
+	var c3 := BodyPlates.capacity(0.30, 0.49, 0.12, false)
+	var c4 := BodyPlates.capacity(2.6, 0.49, 0.12, true)
+	out.append(TestResult.new("capacity rule: max(min(tied, tie), separate): (2.6, 0.49, 0.12) -> 0.49 tie-limited; (2.6, 0.10, 0.12) -> 0.12 separate; (0.30, 0.49, 0.12) -> 0.30; tie holds -> 2.6 tied",
+		_near(float(c1["times"]), 0.49, 1.0e-12) and str(c1["basis"]) == BodyPlates.TIE_LIMITED and _near(float(c2["times"]), 0.12, 1.0e-12) and str(c2["basis"]) == BodyPlates.SEPARATE
+		and _near(float(c3["times"]), 0.30, 1.0e-12) and str(c3["basis"]) == BodyPlates.TIE_LIMITED and _near(float(c4["times"]), 2.6, 1.0e-12) and str(c4["basis"]) == BodyPlates.TIED, "%s %s %s %s" % [c1, c2, c3, c4]))
 	# Off-centre cut at v = 30: the side worked is v > 30 (away from the centre); the standoffs stand at v = +-20, all inboard.
 	var off := BodyPlates.section(_tied_doc(POSTS), _mats(), [0, 1], _four(), Vector2(0, 30), BodyPlates.ACROSS, "off")
 	out.append(TestResult.new("tie: an off-centre cut with no standoff outboard is not tied (none), separate used", str(off["tie"]["state"]) == BodyPlates.TIE_NONE and str(off["basis"]) == BodyPlates.SEPARATE, "%s %s" % [off["tie"]["state"], off["basis"]]))
@@ -540,7 +552,10 @@ static func _stock_landing() -> Array:
 	out.append(TestResult.new("stock 5in landing: the arm row's push is k x 2 mm (%.1f N), not the arms-first 289 N" % (k * 0.002), _near(fl, k * 0.002, 0.0001) and fl < 200.0, "%s vs %s" % [fl, k * 0.002]))
 	out.append(TestResult.new("stock 5in landing: the arm's breaking load is unchanged (landing times x push = hovering times x push)", _near(float(lr["times"]) * fl, float(hr["times"]) * float(hov["arms"][0]["force_n"]), 0.001), "%s vs %s" % [float(lr["times"]) * fl, float(hr["times"]) * float(hov["arms"][0]["force_n"])]))
 	var fb := FirstBreak.for_answer(doc, inp["materials"], JointStrength.with_motor(ctx, inp["build"]), land)
-	out.append(TestResult.new("stock 5in landing: first break is the arm, holding (above 1), below the body's weakest place", str(fb.get("which", "")) == "arm" and float(fb["times"]) > 1.0 and float(fb["times"]) < float(fb["body_times"]), "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
+	# Item 7e: with the standoffs checked as posts with one end pinned against their 276 MPa yield, the landing's bending tie gives way at 0.72x, below
+	# the separate plates' 1.20x, so the separate bending decides the middle cut and the 10 x 34 mm slot's Kt takes the top plate under 1: 0.843x.
+	out.append(TestResult.new("stock 5in landing: first break is the top plate's 10 x 34 mm slot (0.843x, separate bending: the tie gives way at 0.72x), below the arm's %.2fx" % float(lr["times"]),
+		str(fb.get("which", "")) == "body" and str(fb.get("name", "")).contains("slot") and absf(float(fb["times"]) - 0.8434) < 0.001 and float(lr["times"]) > 1.0, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
 	var mid: Dictionary = {}
 	for sec in res["sections"]:
 		if str(sec["name"]).begins_with("Body across the middle"):
@@ -626,8 +641,11 @@ static func _twist_grey() -> Array:
 	#   E Cw = 70e9 x (11.837^2 + 11.663^2) x 234,155 e-18 + arms = 4.5495 N.m^4; G J = 2.788 N.m^2 (G 3.654 GPa, NCAMP); lambda = 0.783 /m
 	#   lambda L = 0.039: warping carries almost all of it, so at the root T_w = 31.79 N.m and the top plate's in-plane shear is
 	#   V = T_w E d I_f / E Cw = 31.79 x 70e9 x 0.011837 x 2.3416e-7 / 4.5495 = 1355.8 N; tau_w = 1.5 V / (b t) = 1.5 x 1355.8 / 224 = 9.079 MPa:
-	#   38.955 / 9.079 = 4.29x in shear, but no standoff stands beyond x = +-25 (they are at x = +-15.25 and +-16): nothing holds the plates
-	#   against warping, so the separate figure 0.32x decides.
+	#   38.955 / 9.079 = 4.29x in shear. Item 7e: the standoffs at x = +-15.25 and +-16 stand INSIDE the span and count, 4 to a half: the plate's
+	#   shear at the root plus its change to mid-span, 2712 N, 678 N each. Sway, both ends clamped: 678 x 21.5 / 2 / 12.243 = 595 MPa, which against
+	#   the 310 MPa tensile is the reviewer's 0.52x; one end pinned (M = F L, the case used): 1191 MPa, 0.232x against the 276 MPa yield.
+	#   Capacity: max(min(tied 4.29, tie 0.232), separate) where the body plates' separate figure is 0.467x: 0.467x, separate. The arm roots held
+	#   between the plates read 0.3245x: the arm's part, named as its own place, never deciding the Body row.
 	var top2 := {}
 	for pp in td2.get("per_plate", []):
 		if int(pp["plate"]) == 4:
@@ -635,9 +653,21 @@ static func _twist_grey() -> Array:
 	out.append(TestResult.new("tied twist: two arms, left roots: span 50 mm, root torques -31.79 / +31.79 N.m, E Cw 4.5495, top plate warping shear 9.079 MPa (hand-worked)",
 		bool(td2.get("ok", false)) and _near(float(td2["l_mm"]), 50.0, 0.001) and _near(float(td2["t0_nm"]), -31.79, 0.002) and _near(float(td2["t1_nm"]), 31.79, 0.002)
 		and _near(float(td2["ecw"]), 4.5495, 0.002) and _near(float(top2.get("tau_w_mpa", NAN)), 9.079, 0.003), "%s %s" % [td2.get("ecw"), top2]))
-	out.append(TestResult.new("tied twist: two arms, left roots: no standoff beyond the roots, tie 'none', the separate 0.32x decides the cut (twisting, a Fail figure)",
-		str(tw2.get("tie", {}).get("state", "")) == BodyPlates.TIE_NONE and str(tw2.get("basis", "")) == BodyPlates.SEPARATE and absf(float(tw2.get("times", NAN)) - 0.3245) < 0.002
-		and str(left.get("decided_by", "")) == "twisting" and _near(float(left["times"]), float(tw2["times"]), 1.0e-9) and float(left["bend_times"]) > 4.0, str(tw2.get("text"))))
+	var tie2: Dictionary = tw2.get("tie", {})
+	var h2: Array = tie2.get("halves", [])
+	var h2ok := h2.size() == 2
+	for h in h2:
+		h2ok = h2ok and int(h["n"]) == 4 and _near(float(h["each_n"]), 678.0, 0.005) and float(h["gap_mm"]) > 5.0 and float(h["gap_mm"]) < 12.0 \
+			and _near(float(h["post_times_clamped"]) * 310.0 / 276.0, 0.52, 0.01) and _near(float(h["post_times"]), float(h["post_times_clamped"]) * 0.5, 1.0e-9)
+	out.append(TestResult.new("tied twist: two arms, left roots: the in-span standoffs count (4 a half, 678 N each); clamped against 310 MPa is the reviewer's 0.52x, pinned (used) 0.232x against 276",
+		h2ok and str(tie2.get("state", "")) == BodyPlates.TIE_FAILS and absf(float(tw2.get("tie_times", NAN)) - 0.2318) < 0.001, "%s | %s" % [h2, tie2.get("text")]))
+	out.append(TestResult.new("tied twist: two arms, left roots: max(min(tied 4.29, tie 0.232), separate 0.467) = 0.467x separate decides the Body row, at a body plate, and the rule is stated",
+		str(tw2.get("basis", "")) == BodyPlates.SEPARATE and absf(float(tw2.get("times", NAN)) - 0.4675) < 0.001 and absf(float(tw2.get("tied_times", NAN)) - 4.29) < 0.01
+		and str(left.get("decided_by", "")) == "twisting" and _near(float(left["times"]), float(tw2["times"]), 1.0e-9) and float(left["bend_times"]) > 4.0
+		and not bool(st["doc"].plates[int(left["decided_plate"])].get("role", "") == AirframeDocument.ROLE_ARM) and str(tw2.get("text")).contains(BodyPlates.CAPACITY_RULE), str(tw2.get("text"))))
+	var ar2: Dictionary = left.get("arm_root", {})
+	out.append(TestResult.new("tied twist: two arms, left roots: the arm roots held between the plates read 0.3245x, kept apart as their own place and said on the row",
+		not ar2.is_empty() and absf(float(ar2["times"]) - 0.3245) < 0.001 and str(ar2["name"]).begins_with("Arm root held between the body plates") and str(left["fails_text"]).contains("never decides this Body row"), str(ar2)))
 	var one := PushCases.evaluate(PushCases.ONE_ARM, st["ctx"], st["arms"], PushCases.remembered())
 	var f1 := float(one["arms"][0]["force_n"])
 	var r1 := BodyPlates.for_answer(st["doc"], mats, one)
@@ -649,32 +679,36 @@ static func _twist_grey() -> Array:
 	# One arm, middle cut across (beam along y, rows at y = -25 and +25): root torques -F x 77.78 = -45.08 and 0 (no end beyond the back row);
 	# at the middle T = -22.54 N.m. The front half's standoffs (4: two at y = -15.25, two at y = -50, beyond the front roots) take the top plate's
 	# in-plane shear at the root plus its change to mid-span: 2878 N, 719 N each. Each standoff swayed: M = 719 x 21.5 / 2 = 7,734 N.mm,
-	# Z = pi (5.196^4 - 3^4) / (32 x 5.196) = 12.243 mm^3, sigma = 632 MPa against 6061's 310 MPa: 0.49x, the tie FAILS, so the plates
-	# twist apart and the separate figure 0.12x decides. (Tied it would be 2.6x.)
+	# Z = pi (5.196^4 - 3^4) / (32 x 5.196) = 12.243 mm^3, sigma = 632 MPa against 310 MPa: the reviewer's 0.49x. Item 7e: one end pinned
+	# (M = F L) gives 1263 MPa against the 276 MPa yield, 0.2184x: the tie gives way there. Capacity: max(min(tied 2.62, 0.2184), separate 0.1196)
+	# = 0.2184x, tied up to the tie's limit.
 	var half0: Dictionary = (tie1.get("halves", [{}]) as Array)[0] if not (tie1.get("halves", []) as Array).is_empty() else {}
 	var z_post := PI * (pow(5.196152, 4.0) - 81.0) / (32.0 * 5.196152)
-	out.append(TestResult.new("tied twist: one arm, middle: front-half standoffs 719 N each, sway 632 MPa against 310 MPa (0.49x): the tie fails, separate 0.12x decides",
-		_near(float(half0.get("each_n", NAN)), 719.5, 0.005) and _near(float(half0.get("post_mpa", NAN)), float(half0.get("each_n", NAN)) * 21.5 * 0.5 / z_post, 1.0e-6)
-		and str(tie1.get("state", "")) == BodyPlates.TIE_FAILS and str(tw1.get("basis", "")) == BodyPlates.SEPARATE and absf(float(tw1.get("times", NAN)) - 0.1196) < 0.001
+	out.append(TestResult.new("tied twist: one arm, middle: 719 N a standoff; clamped 632 MPa (0.49x against 310, the reviewer's), pinned 1263 MPa (0.218x against 276): max(min(2.62, 0.218), 0.12) = 0.218x",
+		_near(float(half0.get("each_n", NAN)), 719.5, 0.005) and _near(float(half0.get("post_mpa", NAN)), float(half0.get("each_n", NAN)) * 21.5 / z_post, 1.0e-6)
+		and _near(float(half0.get("post_mpa_clamped", NAN)), float(half0.get("each_n", NAN)) * 21.5 * 0.5 / z_post, 1.0e-6) and _near(float(half0.get("post_times_clamped", NAN)) * 310.0 / 276.0, 0.49, 0.01)
+		and str(tie1.get("state", "")) == BodyPlates.TIE_FAILS and str(tw1.get("basis", "")) == BodyPlates.TIE_LIMITED and absf(float(tw1.get("times", NAN)) - 0.2184) < 0.001
+		and absf(float(tw1.get("sep_times", NAN)) - 0.1196) < 0.001
 		and absf(float(tw1.get("tied_times", NAN)) - 2.62) < 0.02 and str(mid.get("decided_by", "")) == "twisting", "%s | %s" % [half0, tw1.get("text")]))
 	# First break: the body's twist is now calculated, and on the stock 5in it comes before the arm in both pushes.
 	var fb := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), one)
 	var arm_t := float(one["arms"][0]["result"]["times"])
-	out.append(TestResult.new("tied twist: one arm, the first break is the body (0.12x, twisting), below the arm's %.3fx" % arm_t,
-		str(fb.get("which", "")) == "body" and absf(float(fb["times"]) - 0.1196) < 0.001 and absf(arm_t - 0.367) < 0.005, "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
+	out.append(TestResult.new("tied twist: one arm, the first break is the body across the front arm roots (0.214x, tied up to the standoff tie), below the arm's %.3fx" % arm_t,
+		str(fb.get("which", "")) == "body" and str(fb.get("name", "")) == "Body across the front arm roots" and absf(float(fb["times"]) - 0.2139) < 0.001 and absf(arm_t - 0.367) < 0.005, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
 	var fb2 := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), two)
-	out.append(TestResult.new("tied twist: two arms, the first break is the body (0.32x, twisting at the arm roots), below the arm's 0.52x", str(fb2.get("which", "")) == "body"
-		and absf(float(fb2["times"]) - 0.3245) < 0.002, "%s %s" % [fb2.get("which"), fb2.get("times")]))
+	out.append(TestResult.new("tied twist: two arms, the first break is the arm root held between the body plates (0.3245x, separate twisting), named as that, below the arm's 0.52x",
+		str(fb2.get("which", "")) == "body" and str(fb2.get("name", "")).begins_with("Arm root held between the body plates") and absf(float(fb2["times"]) - 0.3245) < 0.002, "%s %s %s" % [fb2.get("which"), fb2.get("name"), fb2.get("times")]))
 	# The Tests tab: the twist row is rated (Fail, 0.12x) and names both bounds; the bending row is bending's own figure.
 	var rows := FrameTestReport.collect(st["s"], PartsCatalog.load_default())
 	var tw_rows := rows.filter(func(r): return str(r["id"]) == "body_twist")
 	var bend := rows.filter(func(r): return str(r["id"]) == "body_bend")
-	out.append(TestResult.new("tied twist: the Tests tab has one 'Body twisting' row, Fail, 'One arm hits first: Body across the middle ...: separate 0.12 times (the standoff tie fails); tied 2.6 times'",
+	out.append(TestResult.new("tied twist: the Tests tab has one 'Body twisting' row, Fail, 'One arm hits first: Body across the front arm roots: 0.21 times: the standoff tie gives way at 0.21 times; tied 1.3 times; separate 0.19 times. Rule: ...'",
 		tw_rows.size() == 1 and str(tw_rows[0]["result"]) == FrameTestReport.FAIL and bool(tw_rows[0].get("has_margin", false))
-		and str(tw_rows[0]["value"]) == "One arm hits first: Body across the middle (front half against back): separate 0.12 times (the standoff tie fails); tied 2.6 times",
+		and str(tw_rows[0]["value"]) == "One arm hits first: Body across the front arm roots: 0.21 times: the standoff tie gives way at 0.21 times; tied 1.3 times; separate 0.19 times. Rule: " + BodyPlates.CAPACITY_RULE,
 		str(tw_rows.map(func(r): return [r["result"], r["value"]]))))
-	out.append(TestResult.new("tied twist: the 'Body bending' row is bending's own figure (not the twist's 0.12x; above 1)", bend.size() == 1 and str(bend[0]["title"]) == "Body bending"
-		and str(bend[0]["result"]) != FrameTestReport.FAIL and float(bend[0]["margin"]) > 1.0, str(bend.map(func(r): return [r["result"], r["value"]]))))
+	# Item 7e: two arms, middle cut: the bending tie gives way at 0.466x (pinned posts against 276 MPa), below the separate 0.780x, so 0.780x decides.
+	out.append(TestResult.new("tied twist: the 'Body bending' row is bending's own figure (two arms, middle, separate 0.78x above the tie's 0.47x; not the twist's)", bend.size() == 1 and str(bend[0]["title"]) == "Body bending"
+		and str(bend[0]["result"]) == FrameTestReport.FAIL and absf(float(bend[0]["margin"]) - 0.7800) < 0.001, str(bend.map(func(r): return [r["result"], r["value"]]))))
 	# ONE BOUND: a two-plate stack whose tie is not calculated (no standoffs drawn) and whose separate figure is below 1 is grey, not a Fail.
 	var big := {"known": true, "reason": "", "upper": false, "centre": Vector2.ZERO, "points": [{"at": Vector2(-60, -60), "f": 400.0}, {"at": Vector2(60, -60), "f": 400.0}, {"at": Vector2(-60, 60), "f": 400.0}, {"at": Vector2(60, 60), "f": 400.0}]}
 	var ob := BodyPlates.section(_doc([], true), _mats(), [0, 1], big, Vector2.ZERO, BodyPlates.ACROSS, "mid")
