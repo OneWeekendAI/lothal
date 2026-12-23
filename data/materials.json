@@ -120,6 +120,19 @@
           "tier": "handbook"
         },
         {
+          "property": "shear_modulus",
+          "direction": "0/90",
+          "value": 3.654,
+          "value_high": 3.861,
+          "unit": "GPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-23 from the user's downloaded copy, section 2.3.5 In-Plane Shear Properties, page 35, row G12s. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
+          "standard": "ASTM D3518-94",
+          "conditions": "Room temperature, dry (RTD, 75 F); measured in-plane shear modulus G12 of the [+45/-45]2s coupon, linear fit from 2000 to 6000 micro-strain; minimum 0.53 Msi = 3.654 GPa, mean 0.56 Msi = 3.861 GPa (1 Msi = 6.894757 GPa); 26 specimens, 3 prepreg lots. Read by the body plates' tied-twist model (BodyPlates.tied_twist) for the plates' St Venant stiffness G J. Another material (aerospace prepreg).",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "tier": "handbook"
+        },
+        {
           "property": "shear_strength_hot_wet",
           "direction": "0/90",
           "value": 20.546,

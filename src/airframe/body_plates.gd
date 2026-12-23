@@ -256,6 +256,14 @@ static func intervals(poly: PackedVector2Array, p0: Vector2, u: Vector2) -> Arra
 ## The material strips of a plate along the cut (widths, mm): the outline's intervals minus every hole's.
 ## `skip` names one hole contour left IN (the gross section a weak spot's Kt is referred to), -1 for none.
 static func strips(plate: Dictionary, p0: Vector2, u: Vector2, skip: int = -1) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for seg in strip_intervals(plate, p0, u, skip):
+		out.append(float(seg[1]) - float(seg[0]))
+	return out
+
+
+## The same material strips as [t0, t1] intervals along the cut (mm from `p0`): where each strip sits, for the plate's in-plane bending.
+static func strip_intervals(plate: Dictionary, p0: Vector2, u: Vector2, skip: int = -1) -> Array:
 	var mat := intervals(AirframeDocument.plate_outline(plate), p0, u)
 	var holes := AirframeDocument.plate_holes(plate)
 	for hi in holes.size():
@@ -274,10 +282,10 @@ static func strips(plate: Dictionary, p0: Vector2, u: Vector2, skip: int = -1) -
 				if float(cut[1]) < b:
 					next.append([float(cut[1]), b])
 			mat = next
-	var out := PackedFloat64Array()
+	var out: Array = []
 	for seg in mat:
 		if float(seg[1]) - float(seg[0]) > 1.0e-9:
-			out.append(float(seg[1]) - float(seg[0]))
+			out.append(seg)
 	return out
 
 
@@ -331,7 +339,10 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 	for idx in body + held:
 		var plate: Dictionary = doc.plates[int(idx)]
 		var t_mm := AirframeDocument.plate_thickness_mm(plate)
-		var ws := strips(plate, p0, u, skip_hole if int(idx) == skip_plate else -1)
+		var segs := strip_intervals(plate, p0, u, skip_hole if int(idx) == skip_plate else -1)
+		var ws := PackedFloat64Array()
+		for sg in segs:
+			ws.append(float(sg[1]) - float(sg[0]))
 		if ws.is_empty():
 			continue
 		any_body = any_body or body.has(idx)
@@ -343,7 +354,8 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		var mat_id := doc.plate_material_id(plate)
 		var sh := shear_limit(mats, mat_id)
 		(out["plates"] as Array).append({"plate": int(idx), "t_mm": t_mm, "z_mm": AirframeDocument.plate_z_mm(plate) + t_mm * 0.5, "strips": ws, "w_mm": w,
-			"e_gpa": mats.modulus_gpa(mat_id) if mats != null else 0.0, "sigma_mpa": 0.0, "sigma_sep_mpa": 0.0, "sigma_tied_mpa": NAN, "tau_mpa": 0.0,
+			"segs": segs, "e_gpa": mats.modulus_gpa(mat_id) if mats != null else 0.0,
+				"g_gpa": shear_modulus(mats, mat_id), "sigma_mpa": 0.0, "sigma_sep_mpa": 0.0, "sigma_tied_mpa": NAN, "tau_mpa": 0.0,
 			"strength_mpa": mats.strength_mpa(mat_id) if mats != null else 0.0, "shear_mpa": sh["mpa"], "borrowed": sh["borrowed"], "times_bend": NAN,
 			"times_bend_sep": NAN, "times_bend_tied": NAN, "times_twist": NAN, "arm": held.has(idx)})
 	if not any_body:
@@ -392,10 +404,10 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 			if not is_nan(tb) and tb < float(worst[basis]):
 				worst[basis] = tb
 				decided[basis] = ["bending", int(pr["plate"])]
-	out["twist"] = _twist_verdict(tw)
 	for pr in out["plates"]:
 		pr["sigma_mpa"] = pr["sigma_tied_mpa"] if use_tied else pr["sigma_sep_mpa"]
 		pr["times_bend"] = pr["times_bend_tied"] if use_tied else pr["times_bend_sep"]
+	out["twist"] = _twist_verdict(doc, mats, out, loads, tw)
 	if not any:
 		out["reason"] = "not calculated: no pulling strength is sourced for the body plates' material"
 		return out
@@ -413,27 +425,308 @@ static func section(doc: AirframeDocument, mats: FrameMaterials, body: Array, lo
 		return out
 	out["state"] = OK
 	out["times"] = worst[b]
+	out["bend_times"] = worst[b]
+	# TWISTING decides the cut when its figure (tied when the tie holds, else separate) is calculated and lower than bending.
+	var twv: Dictionary = out["twist"]
+	if str(twv["state"]) == OK and float(twv["times"]) < float(out["times"]):
+		out["times"] = float(twv["times"])
+		out["decided_by"] = "twisting"
+		out["decided_plate"] = int(twv["plate"])
 	out["fails_text"] = fails_text(doc, out)
 	return out
 
 
-const TWIST_TEXT := "not calculated: tied twist not modelled; separate-plates limit %s times (a lower bound)"
-const TWIST_WHY := "Twisting is worked out only with each plate as a separate strip (Roark's solid-rectangle series). Plates tied by standoffs resist twist mostly by bending in opposite directions (a couple carried through the posts), which is not modelled, so the separate figure is only a lower limit: it is shown, but it is never a pass, never a Fail and never the first break."
+const TWIST_SRC := "Vlasov mixed torsion of an open section as set out in AISC Design Guide 9, Torsional Analysis of Structural Steel Members (Seaburg and Carter, 2003): eq. 3.1 T = G J theta' - E Cw theta''', eq. 3.5 Cw = I_y h^2 / 4 (I_f h^2 / 2 for one flange pair), eq. 3.6 a = sqrt(E Cw / G J) (here lambda = 1 / a), warping normal stress E W_n theta'', warping shear E S_w theta''' / t, St Venant shear from G theta', and the stresses added at the flange tips by eqs. 4.8a and 4.9a (https://user.eng.umd.edu/~ccfu/ref/Design-Guide-9-torsion.pdf); the plates' G from the NCAMP in-plane shear modulus (data/materials.json)"
+const TWIST_MODEL := "Tied: the plates are the flanges of an open section and the standoffs its web (Vlasov mixed torsion, AISC Design Guide 9). Over the span between the two rows of arm roots the torque is taken as varying in a straight line between its values at the two root cuts (the aircraft's own turning inertia, spread along the body), and both root rows are taken as fully held against warping (the stiff bound: Design Guide 9, appendix C.2, says full warping restraint is harder to reach than it looks). The torque splits into each plate's own St Venant twist and the opposite in-plane bending of the plates (bimoment); bending and warping stresses are added at the plate edges. The standoffs must carry each plate's in-plane shear at each end and its change along the span, checked as the bending tie is (screw shear, standoff sway). Separate: each plate twists on its own (Roark's solid-rectangle series). The tied figure decides only where that tie holds; where it fails, or no standoff stands at or beyond a row of arm roots, the separate figure decides."
+const TWIST_WHY := TWIST_MODEL
+const TWIST_EPS_NM := 1.0e-6
 
 
-## The twist verdict of a cut: always not calculated (grey) unless no twist reaches it; the separate-strip figure is kept as a lower limit.
-static func _twist_verdict(tw: Dictionary) -> Dictionary:
-	if float(tw["t_nm"]) == 0.0:
+## A cut's twist verdict: `{state, basis, times, sep_times, tied_times, plate, t_nm, tau_mpa, shear_mpa, borrowed, tied, tie, text}`. The tied
+## figure (`tied_twist`) decides where its standoff tie holds; where the tie fails or nothing stands beyond a root row the plates twist apart and
+## the separate figure decides; where the tie cannot be checked (generated heights, no sourced modulus) the separate figure is a lower bound only:
+## at or above 1x it passes, below it the twist is not calculated (grey), never a Fail, as bending's one-bound rule.
+static func _twist_verdict(doc: AirframeDocument, mats: FrameMaterials, sec: Dictionary, loads: Dictionary, tw: Dictionary) -> Dictionary:
+	tw["basis"] = SEPARATE
+	tw["times"] = NAN
+	tw["tied_times"] = NAN
+	tw["tied"] = {}
+	tw["tie"] = {"state": TIE_NOT_CALCULATED, "times": NAN, "text": ""}
+	# A twist of rounding size (the centre is a mean of motor ends: about 1e-5 mm off) is no twist.
+	if absf(float(tw["t_nm"])) <= TWIST_EPS_NM * (1.0 + absf(float(sec["m_nm"]))):
 		tw["state"] = NO_LOAD
 		tw["sep_times"] = INF
+		tw["times"] = INF
 		tw["text"] = "no twist reaches this cut"
 		return tw
 	if int(tw["plate"]) < 0:
 		tw["sep_times"] = NAN
-		tw["text"] = "not calculated: tied twist not modelled, and no shear strength is sourced for the plates"
+		tw["text"] = "not calculated: no shear strength is sourced for the plates"
 		return tw
-	tw["text"] = TWIST_TEXT % PushCases.times_number(float(tw["sep_times"]))
+	var tied := tied_twist(doc, mats, sec["plates"], loads, sec["p0"], sec["u"])
+	tw["tied"] = tied
+	tw["tie"] = tied["tie"]
+	tw["tied_times"] = float(tied["times"]) if bool(tied["ok"]) else NAN
+	var sep_txt := "separate %s times" % PushCases.times_number(float(tw["sep_times"]))
+	var tied_txt := "tied %s times" % PushCases.times_number(float(tw["tied_times"])) if bool(tied["ok"]) else "tied not calculated (%s)" % str(tied["reason"])
+	match str(tied["tie"]["state"]):
+		TIE_HOLDS:
+			tw["state"] = OK
+			tw["basis"] = TIED
+			tw["times"] = float(tied["times"])
+			tw["plate"] = int(tied["plate"])
+			tw["text"] = "%s (the standoff tie holds); %s" % [tied_txt, sep_txt]
+		TIE_FAILS, TIE_NONE:
+			tw["state"] = OK
+			tw["times"] = float(tw["sep_times"])
+			tw["text"] = "%s (%s); %s" % [sep_txt, "the standoff tie fails" if str(tied["tie"]["state"]) == TIE_FAILS else "nothing holds the plates against warping", tied_txt]
+		_:
+			if stacked(sec["plates"]) and float(tw["sep_times"]) < 1.0:
+				tw["state"] = NOT_CALCULATED
+				tw["text"] = "not calculated: only the separate-plates limit is known (%s, a lower bound) because %s" % [sep_txt, str(tied["reason"])]
+			else:
+				tw["state"] = OK
+				tw["times"] = float(tw["sep_times"])
+				tw["text"] = "%s (a lower bound; %s)" % [sep_txt, tied_txt]
 	return tw
+
+
+static func shear_modulus(mats: FrameMaterials, mat_id: String) -> float:
+	if mats == null:
+		return NAN
+	var g := mats.shear_modulus_gpa(mat_id)
+	if not is_finite(g):
+		g = mats.shear_modulus_gpa(mat_id, "0/90")
+	return g if is_finite(g) and g > 0.0 else NAN
+
+
+## Which row of arm roots a coordinate `a` along `axis` names, in words.
+static func _row_word(axis: Vector2, a: float) -> String:
+	var pt := axis * a
+	if absf(axis.y) > absf(axis.x):
+		return "front" if pt.y < 0.0 else "back"
+	return "left" if pt.x < 0.0 else "right"
+
+
+## The twisting moment (N.m, signed) at a root row: the moment about the body's length of the motor-end pushes beyond it. `out_side` -1 for the
+## row at the low end of the span (its outboard side is the low side), +1 at the high end, where the low-side moment is minus the outboard one
+## (the whole push, inertia included, is in balance).
+static func _row_torque(loads: Dictionary, at: Vector2, u: Vector2, out_side: float) -> float:
+	var nrm := Vector2(-u.y, u.x)
+	var t := 0.0
+	for pt in loads["points"]:
+		var r: Vector2 = pt["at"] - at
+		if r.dot(nrm) * out_side > 0.0:
+			t += float(pt["f"]) * r.dot(u) * 1.0e-3
+	return t if out_side < 0.0 else -t
+
+
+## THE TIED TWIST of a cut (Vlasov mixed torsion, TWIST_SRC / TWIST_MODEL). The body between its two rows of arm roots (span L along the cut's
+## normal) is an open section: the plates the flanges, the standoffs the web. Per plate i, from its strips along the cut: its in-plane second
+## moment I_f,i about its own middle, its edge distance c_i and the first moment of half of it Q_i; its height d_i from the shear centre
+## z_s = sum E I_f z / sum E I_f. Then
+##   G J = sum G_i K_i (Roark per strip),  E Cw = sum E_i d_i^2 I_f,i (two equal plates h apart: E I_f h^2 / 2),  lambda = sqrt(G J / E Cw)
+##   T(z) = T0 + (T1 - T0) z / L, both ends held against warping (theta' = 0):
+##   theta' = T / G J + A cosh(lambda z) + B sinh(lambda z), A = -T0 / G J, B = -(T1 / G J + A cosh(lambda L)) / sinh(lambda L)
+##   St Venant T_sv = G J theta';  warping T_w = T - T_sv;  sigma_w,i = E_i |d_i| c_i |theta''|;  tau_w,i = E_i |d_i| (Q_i / t_i) |theta'''|
+## and at the cut the plate's bending stress (its basis) is added to sigma_w, its St Venant shear (Roark, its share of T_sv) to tau_w.
+## `{ok, reason, times, plate, l_mm, z_mm, lambda_per_m, t0_nm, t1_nm, t_nm, t_sv_nm, t_w_nm, gj, ecw, per_plate: [...], tie}`.
+static func tied_twist(doc: AirframeDocument, mats: FrameMaterials, plates: Array, loads: Dictionary, p0: Vector2, u: Vector2) -> Dictionary:
+	var out := {"ok": false, "reason": "", "times": NAN, "plate": -1, "l_mm": NAN, "z_mm": NAN, "lambda_per_m": NAN, "t0_nm": NAN, "t1_nm": NAN, "t_nm": NAN,
+		"t_sv_nm": NAN, "t_w_nm": NAN, "gj": NAN, "ecw": NAN, "per_plate": [], "tie": {"state": TIE_NOT_CALCULATED, "times": NAN, "text": ""}}
+	var axis := Vector2(-u.y, u.x)
+	if heights_assumed(doc):
+		return _tt_none(out, "the plate heights and standoff length are generated, not drawn or published")
+	var rows: Array = []
+	for p in doc.plates:
+		if str(p.get("role", "")) != AirframeDocument.ROLE_ARM:
+			continue
+		var h := ArmClamp.hold(doc, p)
+		if not bool(h.get("ok", false)):
+			continue
+		var a: float = (h["clamp"] as Vector2).dot(axis)
+		if not rows.any(func(x): return absf(float(x) - a) < 1.0):
+			rows.append(a)
+	if rows.size() < 2:
+		return _tt_none(out, "fewer than two rows of arm roots along the body")
+	var a0: float = rows.min()
+	var a1: float = rows.max()
+	var l_mm := a1 - a0
+	var zc := p0.dot(axis) - a0
+	out["l_mm"] = l_mm
+	out["z_mm"] = zc
+	if zc < -0.01 or zc > l_mm + 0.01:
+		return _tt_none(out, "the cut lies outside the span between the arm roots")
+	var t0 := _row_torque(loads, p0 + axis * (a0 - p0.dot(axis) + NUDGE_MM), u, -1.0)
+	var t1 := _row_torque(loads, p0 + axis * (a1 - p0.dot(axis) - NUDGE_MM), u, 1.0)
+	out["t0_nm"] = t0
+	out["t1_nm"] = t1
+	# The section, plate by plate (SI).
+	var fl: Array = []
+	var sum_ei := 0.0
+	var sum_eiz := 0.0
+	var gj := 0.0
+	for pr in plates:
+		var e := float(pr["e_gpa"]) * 1.0e9
+		var g := float(pr.get("g_gpa", NAN)) * 1.0e9
+		if not (e > 0.0) or not is_finite(g):
+			return _tt_none(out, "no in-plane shear modulus is sourced for %s" % ReadyToCut.plate_label(doc, int(pr["plate"])).to_lower())
+		var t := float(pr["t_mm"]) * 1.0e-3
+		var w_sum := 0.0
+		var wx := 0.0
+		for sg in pr["segs"]:
+			var w := (float(sg[1]) - float(sg[0])) * 1.0e-3
+			w_sum += w
+			wx += w * (float(sg[0]) + float(sg[1])) * 0.5e-3
+		if w_sum <= 0.0:
+			continue
+		var xb := wx / w_sum
+		var i_f := 0.0
+		var c := 0.0
+		var q := 0.0
+		var k := 0.0
+		for sg in pr["segs"]:
+			var lo := float(sg[0]) * 1.0e-3 - xb
+			var hi := float(sg[1]) * 1.0e-3 - xb
+			var w := hi - lo
+			i_f += t * (w * w * w / 12.0 + w * pow((lo + hi) * 0.5, 2.0))
+			c = maxf(c, maxf(absf(lo), absf(hi)))
+			if hi > 0.0:
+				var l2 := maxf(lo, 0.0)
+				q += t * (hi * hi - l2 * l2) * 0.5
+			k += torsion_k_m4(w, t)
+		gj += g * k
+		sum_ei += e * i_f
+		sum_eiz += e * i_f * float(pr["z_mm"]) * 1.0e-3
+		fl.append({"pr": pr, "e": e, "g": g, "t": t, "i_f": i_f, "c": c, "q": q, "k": k, "z": float(pr["z_mm"]) * 1.0e-3})
+	if fl.is_empty() or sum_ei <= 0.0 or gj <= 0.0:
+		return _tt_none(out, "no material at the cut")
+	var zs := sum_eiz / sum_ei
+	var ecw := 0.0
+	for f in fl:
+		f["d"] = float(f["z"]) - zs
+		ecw += float(f["e"]) * pow(float(f["d"]), 2.0) * float(f["i_f"])
+	if ecw <= 0.0:
+		return _tt_none(out, "the plates sit at one height, so nothing resists warping")
+	out["gj"] = gj
+	out["ecw"] = ecw
+	var lam := sqrt(gj / ecw)
+	out["lambda_per_m"] = lam
+	var big_l := l_mm * 1.0e-3
+	var aa := -t0 / gj
+	var bb := -(t1 / gj + aa * cosh(lam * big_l)) / sinh(lam * big_l)
+	var t_at := func(zz: float) -> float: return t0 + (t1 - t0) * zz / big_l
+	var tsv_at := func(zz: float) -> float: return gj * (float(t_at.call(zz)) / gj + aa * cosh(lam * zz) + bb * sinh(lam * zz))
+	var z := clampf(zc, 0.0, l_mm) * 1.0e-3
+	var th2 := (t1 - t0) / (big_l * gj) + lam * (aa * sinh(lam * z) + bb * cosh(lam * z))
+	var th3 := lam * lam * (aa * cosh(lam * z) + bb * sinh(lam * z))
+	var t_here := float(t_at.call(z))
+	var t_sv := float(tsv_at.call(z))
+	out["t_nm"] = t_here
+	out["t_sv_nm"] = t_sv
+	out["t_w_nm"] = t_here - t_sv
+	var worst := INF
+	for f in fl:
+		var pr: Dictionary = f["pr"]
+		var sig_w := float(f["e"]) * absf(float(f["d"])) * float(f["c"]) * absf(th2) * 1.0e-6
+		var tau_w := float(f["e"]) * absf(float(f["d"])) * float(f["q"]) / float(f["t"]) * absf(th3) * 1.0e-6
+		var tau_sv := 0.0
+		for sg in pr["segs"]:
+			var w := (float(sg[1]) - float(sg[0])) * 1.0e-3
+			tau_sv = maxf(tau_sv, ArmTwist.rect_tau_pa(w, float(f["t"]), absf(t_sv) * float(f["g"]) * torsion_k_m4(w, float(f["t"])) / gj) * 1.0e-6)
+		var sig := float(pr.get("sigma_mpa", 0.0)) + sig_w
+		var tau := tau_sv + tau_w
+		var ts := float(pr["strength_mpa"]) / sig if sig > 0.0 and float(pr["strength_mpa"]) > 0.0 else INF
+		var tt := float(pr["shear_mpa"]) / tau if tau > 0.0 and is_finite(float(pr["shear_mpa"])) else INF
+		var ti := minf(ts, tt)
+		(out["per_plate"] as Array).append({"plate": int(pr["plate"]), "sigma_w_mpa": sig_w, "sigma_bend_mpa": float(pr.get("sigma_mpa", 0.0)), "tau_w_mpa": tau_w,
+			"tau_sv_mpa": tau_sv, "times_normal": ts, "times_shear": tt, "times": ti, "d_mm": float(f["d"]) * 1.0e3, "i_f_mm4": float(f["i_f"]) * 1.0e12})
+		if ti < worst:
+			worst = ti
+			out["plate"] = int(pr["plate"])
+	out["times"] = worst
+	out["ok"] = true
+	out["tie"] = _twist_tie(doc, mats, fl, ecw, axis, a0, a1, big_l, t_at, tsv_at)
+	return out
+
+
+static func _tt_none(out: Dictionary, why: String) -> Dictionary:
+	out["reason"] = why
+	out["tie"] = {"state": TIE_NOT_CALCULATED, "times": NAN, "text": "Twist tie: not calculated (%s)." % why}
+	return out
+
+
+## The standoffs' share of the tied twist. The plates above the standoffs carry an in-plane shear V(z) = T_w(z) sum (E d I_f) / E Cw (two equal
+## plates: T_w / h). Into each half of the span it has to come through that half's standoffs: its end value (at the root row, with nothing
+## else holding the plate there) plus its change to mid-span. A half with no standoff at or beyond its root row cannot hold the plates against
+## warping: "none", the plates twist apart. Each standoff is checked by `post_check` (screw shear, standoff sway).
+static func _twist_tie(doc: AirframeDocument, mats: FrameMaterials, fl: Array, ecw: float, axis: Vector2, a0: float, a1: float, big_l: float, t_at: Callable, tsv_at: Callable) -> Dictionary:
+	var out := {"state": TIE_NOT_CALCULATED, "times": NAN, "text": "", "halves": []}
+	var posts := FrameHardware.standoffs(doc)
+	if posts.is_empty():
+		out["text"] = "Twist tie: not calculated (no standoffs drawn)."
+		return out
+	var z_hi := -INF
+	for p in posts:
+		z_hi = maxf(z_hi, float(p.get("z_mm", 0.0)) + float(p.get("length_mm", 0.0)) * 0.5)
+	var share := 0.0
+	for f in fl:
+		if float(f["z"]) * 1.0e3 >= z_hi - 0.01:
+			share += float(f["e"]) * float(f["d"]) * float(f["i_f"])
+	share /= ecw
+	if share == 0.0:
+		out["text"] = "Twist tie: not calculated (no plate sits above the standoffs at this cut)."
+		return out
+	var v_at := func(zz: float) -> float: return absf((float(t_at.call(zz)) - float(tsv_at.call(zz))) * share)
+	var mid := (a0 + a1) * 0.5
+	var worst := INF
+	var parts: Array = []
+	for half in [0, 1]:
+		var root := a0 if half == 0 else a1
+		var z_end := 0.0 if half == 0 else big_l
+		var f_half := float(v_at.call(z_end)) + absf(float(v_at.call(z_end)) - float(v_at.call(big_l * 0.5)))
+		var mine: Array = []
+		var beyond := 0
+		for p in posts:
+			var pa := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1])).dot(axis)
+			if (half == 0 and pa <= mid + 0.5) or (half == 1 and pa >= mid - 0.5):
+				mine.append(p)
+			if (half == 0 and pa <= root + 0.5) or (half == 1 and pa >= root - 0.5):
+				beyond += 1
+		var word := _row_word(axis, root)
+		if beyond == 0 and f_half > 1.0e-9:
+			out["state"] = TIE_NONE
+			out["text"] = "Twist tie: no standoff stands at or beyond the %s arm roots, so nothing holds the plates against warping there (%s N would have to cross); the plates twist apart and the separate figure is used." % [word, _n0(f_half)]
+			return out
+		if mine.is_empty() or f_half <= 1.0e-9:
+			continue
+		var each := f_half / float(mine.size())
+		var ws := INF
+		var wp := INF
+		var pm := 0.0
+		var st := 0.0
+		for p in mine:
+			var pc := post_check(doc, mats, p, each)
+			if str(pc["err"]) != "":
+				out["text"] = "Twist tie: not calculated (%s)." % str(pc["err"])
+				return out
+			ws = minf(ws, float(pc["screw_times"]))
+			wp = minf(wp, float(pc["post_times"]))
+			pm = maxf(pm, float(pc["post_mpa"]))
+			st = float(pc["strength"])
+		worst = minf(worst, minf(ws, wp))
+		(out["halves"] as Array).append({"root": word, "force_n": f_half, "n": mine.size(), "each_n": each, "screw_times": ws, "post_times": wp, "post_mpa": pm})
+		parts.append("%s half %s N over %d standoff%s, %s N each: screw shear %s times, standoff sway %s MPa against %s MPa (%s times)" % [word, _n0(f_half), mine.size(),
+			"" if mine.size() == 1 else "s", _n0(each), PushCases.times_number(ws), _n0(pm), _n0(st), PushCases.times_number(wp)])
+	if parts.is_empty():
+		out["state"] = TIE_HOLDS
+		out["times"] = INF
+		out["text"] = "Twist tie: no in-plane shear reaches the standoffs."
+		return out
+	out["times"] = worst
+	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
+	out["text"] = "Twist tie: %s: %s." % ["; ".join(parts), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+	return out
 
 
 ## Whether a cut's plates sit at two or more heights (a stack the standoffs would tie); a single layer's separate figure is exact.
@@ -458,6 +751,10 @@ static func fails_text(doc: AirframeDocument, sec: Dictionary) -> String:
 	if pr.is_empty():
 		return ""
 	var plate := ReadyToCut.plate_label(doc, int(pr["plate"])).to_lower() + (", the arm's root held between the plates" if bool(pr.get("arm", false)) else "")
+	if str(sec["decided_by"]) == "twisting":
+		var tw: Dictionary = sec["twist"]
+		return "twisting decides: %s N.m of twist at the cut, %s times over in %s (%s)" % [_n2(float(sec["t_nm"])), PushCases.times_number(float(tw["times"])), plate,
+			BASIS_TEXT[str(tw["basis"])]]
 	return "bending decides: %s N.m at the cut, %s MPa in %s against its %s MPa (%s)" % [_n2(float(sec["m_nm"])), _n0(float(pr["sigma_mpa"])), plate,
 		_n0(float(pr["strength_mpa"])), BASIS_TEXT[str(sec["basis"])]]
 
@@ -539,33 +836,18 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 	var worst := INF
 	var worst_screw := INF
 	var worst_post := INF
+	var strength := 0.0
 	for p in out_posts:
-		var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
-		var screw := {}
-		for h in FrameHardware.items_of_kind(doc, "screw"):
-			if Vector2(float(h["position_mm"][0]), float(h["position_mm"][1])).distance_to(at) < 0.5:
-				screw = h
-				break
-		if screw.is_empty():
-			out["text"] = "Plates tied: not calculated (a standoff has no screw drawn into it)."
+		var pc := post_check(doc, mats, p, each)
+		if str(pc["err"]) != "":
+			out["text"] = "Plates tied: not calculated (%s)." % str(pc["err"])
 			return out
-		var lim := JointStrength.shear_limit(float(screw.get("thread_d_mm", 0.0)), JointStrength.DEFAULT_CLASS)
-		if not is_finite(float(lim["n"])):
-			out["text"] = "Plates tied: not calculated (no sourced shear strength for an M%s screw)." % _mm(float(screw.get("thread_d_mm", 0.0)))
-			return out
-		out["screw_n"] = float(lim["n"])
-		worst_screw = minf(worst_screw, float(lim["n"]) / each)
-		var d_out := float(p.get("outer_d_mm", p.get("across_flats_mm", 0.0)))
-		var d_in := float(p.get("bore_d_mm", 0.0))
-		var strength := mats.strength_mpa(str(p.get("material_id", ""))) if mats != null else 0.0
-		if d_out <= d_in or strength <= 0.0:
-			out["text"] = "Plates tied: not calculated (a standoff's size or material strength is not known)."
-			return out
-		var z := PI * (pow(d_out, 4.0) - pow(d_in, 4.0)) / (32.0 * d_out)
-		var sigma := each * float(p.get("length_mm", 0.0)) * 0.5 / z
-		out["post_mpa"] = sigma
-		out["post_strength_mpa"] = strength
-		worst_post = minf(worst_post, strength / sigma if sigma > 0.0 else INF)
+		out["screw_n"] = pc["screw_n"]
+		out["post_mpa"] = pc["post_mpa"]
+		out["post_strength_mpa"] = pc["strength"]
+		worst_screw = minf(worst_screw, float(pc["screw_times"]))
+		worst_post = minf(worst_post, float(pc["post_times"]))
+		strength = float(pc["strength"])
 	worst = minf(worst_screw, worst_post)
 	out["screw_times"] = worst_screw
 	out["post_times"] = worst_post
@@ -573,7 +855,41 @@ static func tie_check(doc: AirframeDocument, mats: FrameMaterials, plates: Array
 	out["state"] = TIE_HOLDS if worst >= 1.0 else TIE_FAILS
 	out["text"] = "Standoff tie: %s N crosses %d standoff%s outboard of the cut, %s N each; screw shear %s times over, standoff sway %s MPa against %s MPa (%s times over): %s." % [
 		_n0(force), out_posts.size(), "" if out_posts.size() == 1 else "s", _n0(each), PushCases.times_number(worst_screw), _n0(float(out["post_mpa"])),
-		_n0(strength_of(out)), PushCases.times_number(worst_post), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+		_n0(strength), PushCases.times_number(worst_post), "the tie holds, so the tied figure is used" if worst >= 1.0 else "the tie FAILS, so the separate figure is used"]
+	return out
+
+
+## One standoff and its screw carrying `each` N of shear between the plates: the screw in shear (ISO 898-1 via JointStrength) and the post
+## swayed as a beam fixed at both plates, M = V L / 2, sigma = M / Z, Z = pi (D^4 - d^4) / (32 D) (a hex post as its across-flats circle).
+## `{err, screw_n, screw_times, post_mpa, strength, post_times}`; `err` names what is missing ("" when both are worked out).
+static func post_check(doc: AirframeDocument, mats: FrameMaterials, p: Dictionary, each: float) -> Dictionary:
+	var out := {"err": "", "screw_n": NAN, "screw_times": NAN, "post_mpa": NAN, "strength": NAN, "post_times": NAN}
+	var at := Vector2(float(p["position_mm"][0]), float(p["position_mm"][1]))
+	var screw := {}
+	for h in FrameHardware.items_of_kind(doc, "screw"):
+		if Vector2(float(h["position_mm"][0]), float(h["position_mm"][1])).distance_to(at) < 0.5:
+			screw = h
+			break
+	if screw.is_empty():
+		out["err"] = "a standoff has no screw drawn into it"
+		return out
+	var lim := JointStrength.shear_limit(float(screw.get("thread_d_mm", 0.0)), JointStrength.DEFAULT_CLASS)
+	if not is_finite(float(lim["n"])):
+		out["err"] = "no sourced shear strength for an M%s screw" % _mm(float(screw.get("thread_d_mm", 0.0)))
+		return out
+	out["screw_n"] = float(lim["n"])
+	out["screw_times"] = float(lim["n"]) / each if each > 0.0 else INF
+	var d_out := float(p.get("outer_d_mm", p.get("across_flats_mm", 0.0)))
+	var d_in := float(p.get("bore_d_mm", 0.0))
+	var strength := mats.strength_mpa(str(p.get("material_id", ""))) if mats != null else 0.0
+	if d_out <= d_in or strength <= 0.0:
+		out["err"] = "a standoff's size or material strength is not known"
+		return out
+	var z := PI * (pow(d_out, 4.0) - pow(d_in, 4.0)) / (32.0 * d_out)
+	var sigma := each * float(p.get("length_mm", 0.0)) * 0.5 / z
+	out["post_mpa"] = sigma
+	out["strength"] = strength
+	out["post_times"] = strength / sigma if sigma > 0.0 else INF
 	return out
 
 
@@ -852,6 +1168,9 @@ static func _for_loads(doc: AirframeDocument, mats: FrameMaterials, loads: Dicti
 			if bool(pr.get("arm", false)) or is_nan(float(pr["times_bend"])):
 				continue
 			_lower(out["plates"], int(pr["plate"]), float(pr["times_bend"]))
+		var tw: Dictionary = sec.get("twist", {})
+		if str(tw.get("state", "")) == OK and int(tw.get("plate", -1)) >= 0 and (out["plates"] as Dictionary).has(int(tw["plate"])):
+			_lower(out["plates"], int(tw["plate"]), float(tw["times"]))
 	for sp in out["spots"]:
 		if str(sp["state"]) == OK or str(sp["state"]) == NO_LOAD:
 			_lower(out["plates"], int(sp["plate"]), float(sp["times"]))
@@ -884,6 +1203,7 @@ static func weakest(result: Dictionary) -> Dictionary:
 ## The worst of every push (your own push left out) per section name and per spot id, each with `case` and `case_label`.
 static func over_cases(doc: AirframeDocument, mats: FrameMaterials, ctx: Dictionary, arms: Array, inputs: Dictionary) -> Dictionary:
 	var secs := {}
+	var bends := {}
 	var spots := {}
 	var twists := {}
 	var reason := ""
@@ -899,9 +1219,10 @@ static func over_cases(doc: AirframeDocument, mats: FrameMaterials, ctx: Diction
 			sec["upper"] = res["upper"]
 			if not secs.has(sec["name"]) or _worse(sec, secs[sec["name"]]):
 				secs[sec["name"]] = sec
-			# The twist's lower limit is kept per cut over every push on its own (the push that bends a cut hardest need not twist it most).
-			var tl := float((sec.get("twist", {}) as Dictionary).get("sep_times", NAN))
-			if not is_nan(tl) and (not twists.has(sec["name"]) or tl < float(twists[sec["name"]]["twist"]["sep_times"])):
+			# Bending and twisting are each kept per cut over every push on their own (the push that bends a cut hardest need not twist it most).
+			if str(sec["state"]) == OK and (not bends.has(sec["name"]) or float(sec["bend_times"]) < float(bends[sec["name"]]["bend_times"])):
+				bends[sec["name"]] = sec
+			if _twist_rank(sec) < INF and (not twists.has(sec["name"]) or _twist_rank(sec) < _twist_rank(twists[sec["name"]])):
 				twists[sec["name"]] = sec
 		for sp in res["spots"]:
 			sp["case"] = str(id)
@@ -909,7 +1230,17 @@ static func over_cases(doc: AirframeDocument, mats: FrameMaterials, ctx: Diction
 			sp["upper"] = res["upper"]
 			if not spots.has(sp["id"]) or _worse(sp, spots[sp["id"]]):
 				spots[sp["id"]] = sp
-	return {"sections": secs.values(), "spots": spots.values(), "twists": twists.values(), "reason": reason}
+	return {"sections": secs.values(), "bends": bends.values(), "spots": spots.values(), "twists": twists.values(), "reason": reason}
+
+
+## A cut's twist, ranked for "worst": a calculated figure by itself; a grey one (lower bound only) after every calculated one, lowest first.
+static func _twist_rank(sec: Dictionary) -> float:
+	var tw: Dictionary = sec.get("twist", {})
+	match str(tw.get("state", "")):
+		OK: return float(tw["times"])
+		NOT_CALCULATED:
+			return 1.0e20 + float(tw["sep_times"]) if is_finite(float(tw.get("sep_times", NAN))) else INF
+	return INF
 
 
 static func _rank(r: Dictionary) -> float:

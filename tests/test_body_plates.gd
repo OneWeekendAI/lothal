@@ -596,41 +596,66 @@ static func _twist_grey() -> Array:
 	var f2 := float(two["arms"][0]["force_n"])
 	var r2 := BodyPlates.for_answer(st["doc"], mats, two)
 	var left := _sec_named(r2, "Body along the left arm roots")
-	out.append(TestResult.new("twist grey: two arms, the left-root cut takes T = F x 77.78 mm = 31.79 N.m (F = %.1f N)" % f2, not left.is_empty()
+	out.append(TestResult.new("tied twist: two arms, the left-root cut takes T = F x 77.78 mm = 31.79 N.m (F = %.1f N)" % f2, not left.is_empty()
 		and _near(float(left["t_nm"]), f2 * 0.07778, 0.001) and absf(float(left["t_nm"]) - 31.79) < 0.05, str(left.get("t_nm"))))
 	var tw2: Dictionary = left.get("twist", {})
-	out.append(TestResult.new("twist grey: two arms, its twist is NOT CALCULATED with the separate limit shown (about 0.32x, a lower bound)", str(tw2.get("state", "")) == BodyPlates.NOT_CALCULATED
-		and absf(float(tw2.get("sep_times", NAN)) - 0.32) < 0.02 and str(tw2.get("text", "")).begins_with("not calculated: tied twist not modelled; separate-plates limit 0.32 times"), str(tw2)))
-	out.append(TestResult.new("twist grey: two arms, the cut is decided by bending alone (ok, above 1x, not the 0.32x twist)", str(left.get("state", "")) == BodyPlates.OK
-		and str(left.get("decided_by", "")) == "bending" and float(left.get("times", 0.0)) > 1.0, "%s %s %s" % [left.get("state"), left.get("decided_by"), left.get("times")]))
+	var td2: Dictionary = tw2.get("tied", {})
+	# Hand-worked tied twist, two arms, left-root cut (beam along x, span L = 50 mm between the root rows at x = -25 and +25):
+	#   torque at the rows -31.79 and +31.79 N.m (the front pair: the pitch inertia turns it through zero at the middle);
+	#   plates: top 112 x 2 at z 22.5, bottom 112 x 2 at z -1, two arm roots (I_f 2499 mm^4 each) at z 2.5:
+	#   z_s = (234,155 x 22.5 + 234,155 x -1 + 4,998 x 2.5) / 473,308 = 10.663 mm, d_top = 11.837 mm
+	#   E Cw = 70e9 x (11.837^2 + 11.663^2) x 234,155 e-18 + arms = 4.5495 N.m^4; G J = 2.788 N.m^2 (G 3.654 GPa, NCAMP); lambda = 0.783 /m
+	#   lambda L = 0.039: warping carries almost all of it, so at the root T_w = 31.79 N.m and the top plate's in-plane shear is
+	#   V = T_w E d I_f / E Cw = 31.79 x 70e9 x 0.011837 x 2.3416e-7 / 4.5495 = 1355.8 N; tau_w = 1.5 V / (b t) = 1.5 x 1355.8 / 224 = 9.079 MPa:
+	#   38.955 / 9.079 = 4.29x in shear, but no standoff stands beyond x = +-25 (they are at x = +-15.25 and +-16): nothing holds the plates
+	#   against warping, so the separate figure 0.32x decides.
+	var top2 := {}
+	for pp in td2.get("per_plate", []):
+		if int(pp["plate"]) == 4:
+			top2 = pp
+	out.append(TestResult.new("tied twist: two arms, left roots: span 50 mm, root torques -31.79 / +31.79 N.m, E Cw 4.5495, top plate warping shear 9.079 MPa (hand-worked)",
+		bool(td2.get("ok", false)) and _near(float(td2["l_mm"]), 50.0, 0.001) and _near(float(td2["t0_nm"]), -31.79, 0.002) and _near(float(td2["t1_nm"]), 31.79, 0.002)
+		and _near(float(td2["ecw"]), 4.5495, 0.002) and _near(float(top2.get("tau_w_mpa", NAN)), 9.079, 0.003), "%s %s" % [td2.get("ecw"), top2]))
+	out.append(TestResult.new("tied twist: two arms, left roots: no standoff beyond the roots, tie 'none', the separate 0.32x decides the cut (twisting, a Fail figure)",
+		str(tw2.get("tie", {}).get("state", "")) == BodyPlates.TIE_NONE and str(tw2.get("basis", "")) == BodyPlates.SEPARATE and absf(float(tw2.get("times", NAN)) - 0.3245) < 0.002
+		and str(left.get("decided_by", "")) == "twisting" and _near(float(left["times"]), float(tw2["times"]), 1.0e-9) and float(left["bend_times"]) > 4.0, str(tw2.get("text"))))
 	var one := PushCases.evaluate(PushCases.ONE_ARM, st["ctx"], st["arms"], PushCases.remembered())
 	var f1 := float(one["arms"][0]["force_n"])
 	var r1 := BodyPlates.for_answer(st["doc"], mats, one)
 	var mid := _sec_named(r1, "Body across the middle")
-	out.append(TestResult.new("twist grey: one arm, the middle cut takes T = 0.5 x F x 77.78 mm = 22.54 N.m (F = %.1f N)" % f1, not mid.is_empty()
+	out.append(TestResult.new("tied twist: one arm, the middle cut takes T = 0.5 x F x 77.78 mm = 22.54 N.m (F = %.1f N)" % f1, not mid.is_empty()
 		and _near(float(mid["t_nm"]), 0.5 * f1 * 0.07778, 0.001) and absf(float(mid["t_nm"]) - 22.54) < 0.05, str(mid.get("t_nm"))))
 	var tw1: Dictionary = mid.get("twist", {})
-	out.append(TestResult.new("twist grey: one arm, its twist is grey with the separate limit 0.12x; the cut is the tied bending figure (about 35x, the tie holds)",
-		str(tw1.get("state", "")) == BodyPlates.NOT_CALCULATED and absf(float(tw1.get("sep_times", NAN)) - 0.12) < 0.01 and str(mid.get("state", "")) == BodyPlates.OK
-		and str(mid.get("basis", "")) == BodyPlates.TIED and float(mid.get("times", 0.0)) > 30.0, "%s %s %s" % [tw1, mid.get("basis"), mid.get("times")]))
-	out.append(TestResult.new("twist grey: no section of any push is decided by twisting", (r1["sections"] + r2["sections"]).all(func(x): return str(x["decided_by"]) in ["", "bending"]), ""))
-	# First break, one arm: the body's twist is out, so the arm decides (0.37x on this drawing), not "Body across the middle".
+	var tie1: Dictionary = tw1.get("tie", {})
+	# One arm, middle cut across (beam along y, rows at y = -25 and +25): root torques -F x 77.78 = -45.08 and 0 (no end beyond the back row);
+	# at the middle T = -22.54 N.m. The front half's standoffs (4: two at y = -15.25, two at y = -50, beyond the front roots) take the top plate's
+	# in-plane shear at the root plus its change to mid-span: 2878 N, 719 N each. Each standoff swayed: M = 719 x 21.5 / 2 = 7,734 N.mm,
+	# Z = pi (5.196^4 - 3^4) / (32 x 5.196) = 12.243 mm^3, sigma = 632 MPa against 6061's 310 MPa: 0.49x, the tie FAILS, so the plates
+	# twist apart and the separate figure 0.12x decides. (Tied it would be 2.6x.)
+	var half0: Dictionary = (tie1.get("halves", [{}]) as Array)[0] if not (tie1.get("halves", []) as Array).is_empty() else {}
+	var z_post := PI * (pow(5.196152, 4.0) - 81.0) / (32.0 * 5.196152)
+	out.append(TestResult.new("tied twist: one arm, middle: front-half standoffs 719 N each, sway 632 MPa against 310 MPa (0.49x): the tie fails, separate 0.12x decides",
+		_near(float(half0.get("each_n", NAN)), 719.5, 0.005) and _near(float(half0.get("post_mpa", NAN)), float(half0.get("each_n", NAN)) * 21.5 * 0.5 / z_post, 1.0e-6)
+		and str(tie1.get("state", "")) == BodyPlates.TIE_FAILS and str(tw1.get("basis", "")) == BodyPlates.SEPARATE and absf(float(tw1.get("times", NAN)) - 0.1196) < 0.001
+		and absf(float(tw1.get("tied_times", NAN)) - 2.62) < 0.02 and str(mid.get("decided_by", "")) == "twisting", "%s | %s" % [half0, tw1.get("text")]))
+	# First break: the body's twist is now calculated, and on the stock 5in it comes before the arm in both pushes.
 	var fb := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), one)
 	var arm_t := float(one["arms"][0]["result"]["times"])
-	out.append(TestResult.new("twist grey: one arm, the first break is the arm at its own figure (%.3fx), below every calculated body place" % arm_t,
-		str(fb.get("which", "")) == "arm" and _near(float(fb["times"]), arm_t, 1.0e-6) and absf(arm_t - 0.367) < 0.005 and float(fb["body_times"]) > arm_t, "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
+	out.append(TestResult.new("tied twist: one arm, the first break is the body (0.12x, twisting), below the arm's %.3fx" % arm_t,
+		str(fb.get("which", "")) == "body" and absf(float(fb["times"]) - 0.1196) < 0.001 and absf(arm_t - 0.367) < 0.005, "%s %s %s" % [fb.get("which"), fb.get("times"), fb.get("body_times")]))
 	var fb2 := FirstBreak.for_answer(st["doc"], mats, JointStrength.with_motor(st["ctx"], st["inp"]["build"]), two)
-	out.append(TestResult.new("twist grey: two arms, the first break is the arm (about 0.52x), not the body's 0.32x twist", str(fb2.get("which", "")) == "arm" and absf(float(fb2["times"]) - 0.52) < 0.01, "%s %s" % [fb2.get("which"), fb2.get("times")]))
-	# The Tests tab: one grey twist row with the lowest limit (one arm, 0.12x), never rated; the bending row is not a twist figure.
+	out.append(TestResult.new("tied twist: two arms, the first break is the body (0.32x, twisting at the arm roots), below the arm's 0.52x", str(fb2.get("which", "")) == "body"
+		and absf(float(fb2["times"]) - 0.3245) < 0.002, "%s %s" % [fb2.get("which"), fb2.get("times")]))
+	# The Tests tab: the twist row is rated (Fail, 0.12x) and names both bounds; the bending row is bending's own figure.
 	var rows := FrameTestReport.collect(st["s"], PartsCatalog.load_default())
 	var tw_rows := rows.filter(func(r): return str(r["id"]) == "body_twist")
 	var bend := rows.filter(func(r): return str(r["id"]) == "body_bend")
-	out.append(TestResult.new("twist grey: the Tests tab has one 'Body twisting' row, not predicted (grey), 'One arm hits first: Body across the middle: not calculated: tied twist not modelled; separate-plates limit 0.12 times'",
-		tw_rows.size() == 1 and str(tw_rows[0]["result"]) == FrameTestReport.NOT_PREDICTED and not bool(tw_rows[0].get("has_margin", false))
-		and str(tw_rows[0]["value"]) == "One arm hits first: Body across the middle (front half against back): not calculated: tied twist not modelled; separate-plates limit 0.12 times (a lower bound)",
+	out.append(TestResult.new("tied twist: the Tests tab has one 'Body twisting' row, Fail, 'One arm hits first: Body across the middle ...: separate 0.12 times (the standoff tie fails); tied 2.6 times'",
+		tw_rows.size() == 1 and str(tw_rows[0]["result"]) == FrameTestReport.FAIL and bool(tw_rows[0].get("has_margin", false))
+		and str(tw_rows[0]["value"]) == "One arm hits first: Body across the middle (front half against back): separate 0.12 times (the standoff tie fails); tied 2.6 times",
 		str(tw_rows.map(func(r): return [r["result"], r["value"]]))))
-	out.append(TestResult.new("twist grey: the 'Body bending' row passes on bending (not Fail, figure above 1)", bend.size() == 1 and str(bend[0]["title"]) == "Body bending" and str(bend[0]["result"]) != FrameTestReport.FAIL
-		and float(bend[0]["margin"]) > 1.0, str(bend.map(func(r): return [r["result"], r["value"]]))))
+	out.append(TestResult.new("tied twist: the 'Body bending' row is bending's own figure (not the twist's 0.12x; above 1)", bend.size() == 1 and str(bend[0]["title"]) == "Body bending"
+		and str(bend[0]["result"]) != FrameTestReport.FAIL and float(bend[0]["margin"]) > 1.0, str(bend.map(func(r): return [r["result"], r["value"]]))))
 	# ONE BOUND: a two-plate stack whose tie is not calculated (no standoffs drawn) and whose separate figure is below 1 is grey, not a Fail.
 	var big := {"known": true, "reason": "", "upper": false, "centre": Vector2.ZERO, "points": [{"at": Vector2(-60, -60), "f": 400.0}, {"at": Vector2(60, -60), "f": 400.0}, {"at": Vector2(-60, 60), "f": 400.0}, {"at": Vector2(60, 60), "f": 400.0}]}
 	var ob := BodyPlates.section(_doc([], true), _mats(), [0, 1], big, Vector2.ZERO, BodyPlates.ACROSS, "mid")
