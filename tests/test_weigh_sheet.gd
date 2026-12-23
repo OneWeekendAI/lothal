@@ -140,7 +140,44 @@ static func run() -> Array:
 	h.reset()
 	out.append(TestResult.new("resetting the harness leaves the scale readings", not (h.weigh_edits()["adjustments"] as Array).is_empty(), ""))
 
+	out.append_array(_motor_screws_out_of_auw(catalog))
 	out.append(TestResult.new(THE_END, true, ""))
+	return out
+
+
+# Item 8e: the XING2's 12.8 g motor-screw upper bound (a rule's figure: the heaviest listed head) is shown on its own labelled line and kept
+# OUT of the AUW; the AUW is the same build's with no listing. Weighing the screws puts the measured grams in.
+static func _motor_screws_out_of_auw(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var plain := DesignSession.default_for_class("five_inch").build(catalog)
+	var xb := DesignSession.default_for_class("five_inch").build(catalog)
+	var listed := xb.motor.duplicate()
+	listed["name"] = "iFlight XING2 2207 1800KV"
+	xb.motor = listed
+	var l := _line(WeighSheet.lines(xb), "hw_motor_screws")
+	out.append(TestResult.new("8e XING2 motor screws: a separate labelled line '+ 12.8 g motor screws (estimate: head type not listed)', 0 g in the total",
+		str(l.get("name", "")) == "+ 12.8 g motor screws (estimate: head type not listed)" and float(l.get("mass_g", -1.0)) == 0.0
+		and absf(float(l.get("estimate_g", 0.0)) - 12.8) < 1e-9 and str(l.get("source", "")) == "estimate" and not WeighSheet.in_total(l), str(l)))
+	out.append(TestResult.new("8e XING2: the AUW leaves the 12.8 g estimate out (equal to the same build with no listing, %.2f g)" % plain.all_up_weight_g(),
+		absf(xb.all_up_weight_g() - plain.all_up_weight_g()) < 1e-9 and absf(WeighSheet.total_g(xb) - xb.all_up_weight_g()) < 1e-6,
+		"%s vs %s (sheet %s)" % [xb.all_up_weight_g(), plain.all_up_weight_g(), WeighSheet.total_g(xb)]))
+	var rep := WeighSheet.report(xb)
+	var row := {}
+	for r in rep["lines"]:
+		if str(r["id"]) == "hw_motor_screws":
+			row = r
+	out.append(TestResult.new("8e XING2: the report carries the estimate beside the line, flagged not in the total",
+		absf(float(row.get("estimate_g", 0.0)) - 12.8) < 1e-9 and not bool(row.get("in_total", true)) and absf(float(rep["total_g"]) - plain.all_up_weight_g()) < 1e-6, str(row)))
+	var edits := xb.harness.weigh_edits()
+	WeighSheet.set_measured(edits, "hw_motor_screws", 11.0)
+	xb.harness.set_weigh_edits(edits)
+	xb.set_assembly(xb.assembly)
+	var ml := _line(WeighSheet.lines(xb), "hw_motor_screws")
+	out.append(TestResult.new("8e XING2: weighed motor screws (11 g) enter the total and the AUW, with no 'far from the model' warning against 0 g",
+		WeighSheet.in_total(ml) and absf(WeighSheet.total_g(xb) - plain.all_up_weight_g() - 11.0) < 1e-6 and absf(xb.all_up_weight_g() - plain.all_up_weight_g() - 11.0) < 1e-6
+		and WeighSheet.warnings(xb).is_empty(), "%s %s %s" % [WeighSheet.total_g(xb), xb.all_up_weight_g(), WeighSheet.warnings(xb)]))
+	WeighSheet.clear_measured(edits, "hw_motor_screws")
+	xb.harness.set_weigh_edits(edits)
 	return out
 
 

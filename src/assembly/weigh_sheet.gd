@@ -155,11 +155,15 @@ static func derived_lines(b: Build) -> Array:
 			break
 	var mg := HardwareStrength.motor_group(HardwareStrength.motor_screw_spec(b))
 	if is_finite(float(mg["g"])) and float(mg["g"]) > 0.0:
-		ml["name"] = "Motor screws"
-		ml["mass_g"] = float(mg["g"])
-		ml["model_g"] = float(mg["g"])
+		# Item 8e: that upper bound is a figure from a rule, not a listing, so it is KEPT OUT of the AUW: 0 g in the total (and in
+		# Build.mass_parts), the bound shown beside it on its own labelled line. Weighing the screws puts the measured grams in.
+		ml["name"] = motor_screw_estimate_text(float(mg["g"]))
+		ml["mass_g"] = 0.0
+		ml["model_g"] = 0.0
+		ml["estimate_g"] = float(mg["g"])
+		ml["in_total"] = false
 		ml["source"] = "estimate"
-		ml["basis"] = "the Hardware tab's figure: %d x %s g = %s g; %s" % [int(mg["count"]), str(mg["g_each"]), str(snappedf(float(mg["g"]), 0.01)), str(mg["source"])]
+		ml["basis"] = "not in the total: the Hardware tab's figure: %d x %s g = %s g; %s" % [int(mg["count"]), str(mg["g_each"]), str(snappedf(float(mg["g"]), 0.01)), str(mg["source"])]
 	ml["position"] = Vector3.ZERO
 	out.append(ml)
 	for id in hw["not_sourced"]:
@@ -168,6 +172,16 @@ static func derived_lines(b: Build) -> Array:
 		nl["position"] = Vector3.ZERO
 		out.append(nl)
 	return out
+
+
+## The motor screws' separate line (item 8e): "+ 12.8 g motor screws (estimate: head type not listed)". Never part of the total.
+static func motor_screw_estimate_text(grams: float) -> String:
+	return "+ %.1f g motor screws (estimate: head type not listed)" % grams
+
+
+## True when a line's grams are counted in the total (every line but an estimate held out of it, item 8e).
+static func in_total(l: Dictionary) -> bool:
+	return bool(l.get("in_total", true))
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +196,7 @@ static func lines(b: Build) -> Array:
 	for l in model_lines(b):
 		if measured.has(l["id"]):
 			l["mass_g"] = float(measured[l["id"]])
+			l["in_total"] = true
 			l["source"] = "measured"
 			l["basis"] = "your scale (model said %.2f g)" % float(l["model_g"])
 		out.append(l)
@@ -228,7 +243,7 @@ static func warnings(b: Build) -> Array[String]:
 		if not known.has(id):
 			out.append("measured value for '%s' matches no line on this build and is ignored" % id)
 			continue
-		var model := float(known[id]["model_g"])
+		var model := float(known[id].get("estimate_g", known[id]["model_g"]))
 		var got := float(edits["measured"][id])
 		if absf(got - model) > WARN_FRACTION * maxf(absf(model), 1e-9):
 			out.append("%s: your scale says %.2f g, the model says %.2f g (%+.0f%%): check the part, or the scale" % [
@@ -269,6 +284,9 @@ static func report(b: Build) -> Dictionary:
 	var rows: Array = []
 	var model_total := 0.0
 	for l in ls:
-		rows.append({"id": l["id"], "group": l["group"], "name": l["name"], "mass_g": l["mass_g"], "source": l["source"], "basis": l["basis"]})
+		var row := {"id": l["id"], "group": l["group"], "name": l["name"], "mass_g": l["mass_g"], "source": l["source"], "basis": l["basis"], "in_total": in_total(l)}
+		if l.has("estimate_g"):
+			row["estimate_g"] = l["estimate_g"]
+		rows.append(row)
 		model_total += float(l["model_g"])
 	return {"lines": rows, "total_g": total_g(b), "model_total_g": model_total, "warnings": warnings(b)}

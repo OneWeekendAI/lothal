@@ -87,7 +87,7 @@ func refresh() -> void:
 		var is_adjust := id.begins_with("adjustment_")
 		# The source tag beside the grams already says "not sourced"; the name must not say it a second time.
 		var row := EditableFactRow.new(id, str(l["name"]).trim_suffix(" (not sourced)"),
-			float(l["mass_g"]) if str(l["source"]) != "not sourced" else -1.0, str(l["source"]), str(l["basis"]), is_adjust)
+			float(l["mass_g"]) if str(l["source"]) != "not sourced" and WeighSheet.in_total(l) else -1.0, str(l["source"]), str(l["basis"]), is_adjust)
 		row.committed.connect(func(line_id: String, grams: float) -> void: set_measured(line_id, grams))
 		row.reset.connect(func(line_id: String) -> void: clear_measured(line_id))
 		_rows_box.add_child(row)

@@ -577,7 +577,7 @@ static func _item8d() -> Array:
 				line = l
 		var want_tag := SourceTag.ESTIMATE if tab_motor_g > 0.0 else "not sourced"
 		out.append(TestResult.new("8d one figure, %s: the weigh sheet's motor-screw line is the Hardware tab's %.2f g (%s)" % [n, tab_motor_g, want_tag],
-			not line.is_empty() and _near(float(line["mass_g"]), tab_motor_g, 1.0e-9) and str(line["source"]) == want_tag, str(line)))
+			not line.is_empty() and _near(float(line.get("estimate_g", line["mass_g"])), tab_motor_g, 1.0e-9) and str(line["source"]) == want_tag, str(line)))
 		var frame_only := FrameHardware.mass_g(doc, mats)
 		var pct := roundi(frame_only / 110.0 * 100.0)
 		out.append(TestResult.new("8d share, %s: the share of frame mass counts frame hardware only (%.2f g, %d%%), and says so" % [n, frame_only, pct],
@@ -601,3 +601,4 @@ static func _item8d() -> Array:
 	out.append(TestResult.new("8d no gap: the bending row is tagged not applicable, never 'not sourced': the check, the Hardware tab row, the Tests row",
 		str(cs[0]["tag"]) == SourceTag.ABSENT and str(f.get("tag", "")) == SourceTag.ABSENT and shown == "not applicable", "%s / %s / %s" % [cs[0]["tag"], f.get("tag", ""), shown]))
 	return out
+
