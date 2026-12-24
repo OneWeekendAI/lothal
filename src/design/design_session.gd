@@ -117,6 +117,40 @@ func set_target_margin(value: float) -> void:
 	revision += 1
 
 
+## The protection checklist's ticks (frame work item 13): item id -> true, kept in the mission block so they ride the project file and the
+## design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is nothing ticked.
+func protection_ticks() -> Dictionary:
+	var out := {}
+	for id in ((_project.mission.get("protection", {}) as Dictionary).get("ticked", []) as Array):
+		out[str(id)] = true
+	return out
+
+
+## Ticks or unticks checklist item `id`; an empty list is not stored.
+func set_protection_tick(id: String, ticked: bool) -> void:
+	var now := protection_ticks()
+	if bool(now.get(id, false)) == ticked:
+		return
+	if ticked:
+		now[id] = true
+	else:
+		now.erase(id)
+	set_protection_ticks(now)
+
+
+func set_protection_ticks(ticks: Dictionary) -> void:
+	var ids: Array = []
+	for k in ticks:
+		if bool(ticks[k]):
+			ids.append(str(k))
+	ids.sort()
+	if ids.is_empty():
+		_project.mission.erase("protection")
+	else:
+		_project.mission["protection"] = {"ticked": ids}
+	revision += 1
+
+
 ## The Vibration tab's problem band (a fraction), kept in the mission block beside the target margin so it rides the project file and
 ## the design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is VibrationMap.BAND_DEFAULT.
 func vibration_band() -> float:

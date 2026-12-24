@@ -4346,3 +4346,139 @@ func _on_chip_charged(id: String) -> void:
 	var ctx := OpCtx.for_session(session, _catalog, custom_parts_path)
 	ctx.charge_path = pack_charge_path
 	Ops.run("set_pack_charge", ctx, {"part_id": id, "used_mah": 0.0})
+
+
+# ---- Protecting electronics (frame work item 13): the checklist docked beside the 3D layout --------------------------------------
+
+var _prot_ui: ProtectionView
+var _prot_markers: Array = []
+var _prot_checks: Array = []
+var _prot_rebuilding := false
+
+
+func protection_panel() -> ProtectionView:
+	return _prot_ui
+
+
+func protection_markers() -> Array:
+	return _prot_markers
+
+
+## The report the panel shows, the layout read off the 3D model on screen.
+func protection_report() -> Dictionary:
+	return ElectronicsProtection.report(session, _catalog, _colour_root())
+
+
+## Closes the part sheet (it covers the window), docks the checklist at the right and marks every modelled spot on the 3D layout.
+## Answers `{ok, reason, shown}`.
+func show_protection() -> Dictionary:
+	if part_sheet != null and is_instance_valid(part_sheet):
+		part_sheet.close()
+	var root := _colour_root()
+	var rep := protection_report()
+	if root == null or not bool(rep.get("ok", false)):
+		clear_protection()
+		return {"ok": false, "reason": str(rep.get("reason", "")) if root != null else "There is no 3D picture to mark.", "shown": 0}
+	_free_prot_markers()
+	_prot_checks = []
+	for r in rep["rows"]:
+		if str(r["kind"]) == ElectronicsProtection.KIND_CHECK:
+			_prot_checks.append(r)
+	var ring_r := fit_ring_radius()
+	for i in _prot_checks.size():
+		var it: Dictionary = _prot_checks[i]
+		if (it["at_mm"] as Vector2) == Vector2.ZERO and float(it.get("z_mm", 0.0)) == 0.0:
+			continue   # a row with no place on the frame (bare pads, the VTX's heat): no ring
+		var ats: Array = [it["at_mm"]]
+		for extra in (it.get("values", {}) as Dictionary).get("more_at", []):
+			ats.append(extra)
+		for k in ats.size():
+			var ring := MeshInstance3D.new()
+			ring.name = "prot_spot_%d" % i if k == 0 else "prot_spot_%d_more_%d" % [i, k]
+			var torus := TorusMesh.new()
+			torus.outer_radius = ring_r
+			torus.inner_radius = ring_r * 0.7
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = ProtectionView.colour_of(str(it["state"]))
+			mat.no_depth_test = true
+			mat.render_priority = 9
+			torus.material = mat
+			ring.mesh = torus
+			ring.set_meta("colour", mat.albedo_color)
+			ring.set_meta("check", i)
+			root.add_child(ring)
+			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
+			_prot_markers.append(ring)
+	if _prot_ui == null or not is_instance_valid(_prot_ui):
+		_prot_ui = ProtectionView.new()
+		_prot_ui.check_picked.connect(focus_protection)
+		_prot_ui.tick_changed.connect(_on_protection_tick)
+		_prot_ui.closed.connect(clear_protection)
+		add_child(_prot_ui)
+		if not resized.is_connected(_dock_protection):
+			resized.connect(_dock_protection)
+	_prot_ui.max_height = size.y - 2.0 * SV_MARGIN if size.y > 0.0 else 600.0
+	_prot_ui.show_report(rep)
+	_dock_protection()
+	if not session.changed.is_connected(_on_protection_session_changed):
+		session.changed.connect(_on_protection_session_changed)
+	return {"ok": true, "reason": "", "shown": _prot_checks.size()}
+
+
+## The modelled row `i`'s spot: its ring grows and the camera looks at it. False when the row has no place on the frame.
+func focus_protection(i: int) -> bool:
+	var first: Array = []
+	for m in _prot_markers:
+		if int(m.get_meta("check")) == i:
+			first.append(m)
+	if first.is_empty():
+		return false
+	for m in _prot_markers:
+		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("check")) == i else 1.0)
+	rig.goal_target = PickRegistry._xform_to(first[0] as Node3D, _stage) * Vector3.ZERO
+	rig.goal_distance = maxf(FIT_FOCUS_DISTANCE_M, fit_frame_bounds().size.length() * 0.5)
+	return true
+
+
+## A tick is saved in the session (and so the design file); the counts line follows. The boxes are not rebuilt: this runs in a box's own signal.
+func _on_protection_tick(id: String, ticked: bool) -> void:
+	session.set_protection_tick(id, ticked)
+	if _prot_ui != null and is_instance_valid(_prot_ui) and _prot_ui.counts_label != null:
+		_prot_ui.counts_label.text = ProtectionView.counts_text(protection_report().get("counts", {}))
+
+
+func _dock_protection() -> void:
+	if _prot_ui == null or not is_instance_valid(_prot_ui):
+		return
+	var h := minf(_prot_ui.get_combined_minimum_size().y, size.y - 2.0 * SV_MARGIN)
+	_prot_ui.size = Vector2(ProtectionView.WIDTH, h)
+	_prot_ui.position = Vector2(size.x - ProtectionView.WIDTH - SV_MARGIN, SV_MARGIN)
+
+
+func _on_protection_session_changed() -> void:
+	if _prot_ui != null and is_instance_valid(_prot_ui) and not _prot_rebuilding:
+		_prot_rebuilding = true
+		show_protection()
+		_prot_rebuilding = false
+
+
+func clear_protection() -> void:
+	_free_prot_markers()
+	if _prot_ui != null and is_instance_valid(_prot_ui):
+		if _prot_ui.get_parent() != null:
+			_prot_ui.get_parent().remove_child(_prot_ui)
+		_prot_ui.queue_free()   # not free(): this runs from the panel's own button signal
+	_prot_ui = null
+	_prot_checks = []
+	if session != null and session.changed.is_connected(_on_protection_session_changed):
+		session.changed.disconnect(_on_protection_session_changed)
+
+
+func _free_prot_markers() -> void:
+	for m in _prot_markers:
+		if is_instance_valid(m):
+			if m.get_parent() != null:
+				m.get_parent().remove_child(m)
+			m.free()
+	_prot_markers = []

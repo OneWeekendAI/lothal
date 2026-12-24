@@ -1,0 +1,296 @@
+class_name TestElectronicsProtection
+extends RefCounted
+## Frame work item 13, protecting electronics: hand-worked cases on the stock 5" (default "five_inch", layout = its own class model), one
+## TestResult per case, and every planted error in `ElectronicsProtection.plant` / `ProtectionView.plant` must break at least one of the SAME
+## cases (the count of cases run is asserted, so a plant that stops the file from running cannot read as caught).
+##
+## Hand numbers, stock 5" (drawing mm; the class model's own coordinates):
+##   M4 (front left) motor at (-77.781767, -77.781722), 110.0000 mm out on the diagonal. The drawn stack board spans x -18..18, y -18..66,
+##   so the lead leaves it at the corner (-18, -18): 18 x 1.41421 = 25.456 mm out. Bell radius 22 x 1.27 / 2 = 13.97 mm, so the route
+##   ends at 110.000 - 13.970 = 96.030 mm. The arm (z 0, 5 thick: face 5.0) is the highest carbon face under it (the bottom plate's top is
+##   0.0). Pocket FL 1's inner end vertex is (-23.334529, -23.334518), ON the diagonal: 23.33452 x 1.41421 = 33.000 mm out (first touch);
+##   its outer end is at 55.000; pocket FL 2 runs 64.0 to 84.0. Four touches, all before 96.03. The bottom plate's outline (35.36 mm on the
+##   diagonal) is under the bridged pocket, 5 mm below the wire: not a touch.
+##   Antenna elements (heat-shrink surfaces of `antennas`): nearest point (-8.71, 87.31, 17.29); the top plate (z 21.5..23.5) ends at
+##   y 74 there, so plan 87.31 - 74 = 13.31, height 21.5 - 17.29 = 4.21, distance sqrt(13.31^2 + 4.21^2) = 13.96 mm; no element over a plate.
+##   O4 air unit 33.5 x 33.5 x 13 in the transmitter bay (0, 30.25): x -16.75..16.75, y 13.5..47.0, z 0..13. The nearest disc is BR's
+##   (77.78, 77.78), radius 63.5: corner (16.75, 47.0) is sqrt(61.03^2 + 30.78^2) = 68.36 from its axis, 4.86 outside; disc underside
+##   28.969 (PropHeight), 15.97 above the box; distance sqrt(4.86^2 + 15.97^2) = 16.69 mm > DJI's 10 mm.
+
+const CASES := 18
+const SCRATCH := "user://item13_scratch/"
+
+
+static func _near(a: float, b: float, tol := 0.01) -> bool:
+	return absf(a - b) <= tol
+
+
+static func _row(rep: Dictionary, id: String) -> Dictionary:
+	for r in rep.get("rows", []):
+		if str(r["id"]) == id:
+			return r
+	return {}
+
+
+static func _root() -> Node3D:
+	return (load("res://assets/models/classes/five_inch.glb") as PackedScene).instantiate() as Node3D
+
+
+static func _rep(s: DesignSession, catalog: PartsCatalog, root: Node3D, ticks := {}) -> Dictionary:
+	return ElectronicsProtection.report_of(FrameTestReport.inputs_of(s, catalog), ElectronicsProtection.layout_of(root), ticks)
+
+
+static func _plate_of(doc: AirframeDocument, owner: String) -> Dictionary:
+	for p in doc.plates:
+		if str(p.get("owner", "")) == owner:
+			return p
+	return {}
+
+
+## Each case {label, ok, got}. The same list runs for the real code and for every plant.
+static func cases(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var root := _root()
+	var s := DesignSession.default_for_class("five_inch")
+	var rep := _rep(s, catalog, root)
+	# 1. one wire-edge crossing, hand-worked: M4's first touch is pocket FL 1's inner end, 33.000 mm out
+	var m4 := _row(rep, "lead_M4")
+	var v: Dictionary = m4.get("values", {})
+	var first: Vector2 = m4.get("at_mm", Vector2.ZERO)
+	out.append({"label": "5\": M4 lead first touches a carbon edge at pocket FL 1's inner end, 33.00 mm out on the arm (face 5.0 mm)",
+		"ok": not m4.is_empty() and _near(first.length(), 33.0, 0.05) and _near(float(v.get("face_mm", 0.0)), 5.0) and str(m4["state"]) == ElectronicsProtection.STATE_LOOK
+			and str(m4["text"]).contains("pocket arm FL 1") and str(m4["tag"]) == SourceTag.DERIVED,
+		"got": "%s %s" % [first.length(), str(m4.get("title", ""))]})
+	# 2. the whole route: from the board's corner (25.456) to the bell edge (96.030), four touches (33, 55, 64, 84), the lower outline bridged
+	var to_r := (v.get("to", Vector2.ZERO) as Vector2).length()
+	var from_r := (v.get("from", Vector2.ZERO) as Vector2).length()
+	var radii: Array = [first.length()]
+	for p in v.get("more_at", []):
+		radii.append((p as Vector2).length())
+	out.append({"label": "5\": M4 lead runs 25.46 to 96.03 mm out and touches 4 edges at 33, 55, 64 and 84 mm (the bottom plate's edge under a pocket is bridged)",
+		"ok": int(v.get("touches", 0)) == 4 and _near(from_r, 25.456, 0.01) and _near(to_r, 96.030, 0.01) and radii.size() == 4
+			and _near(radii[1], 55.0, 0.05) and _near(radii[2], 64.0, 0.05) and _near(radii[3], 84.0, 0.05),
+		"got": "from %s to %s radii %s" % [from_r, to_r, radii]})
+	# 3. all four leads, the same (the frame is symmetric)
+	var all4 := true
+	for nm in ["M1", "M2", "M3", "M4"]:
+		var r := _row(rep, "lead_" + nm)
+		all4 = all4 and int((r.get("values", {}) as Dictionary).get("touches", -1)) == 4
+	out.append({"label": "5\": every motor lead touches 4 carbon edges", "ok": all4, "got": str(rep.get("counts", {}))})
+	# 4. the clash clears when the part changes: the FL arm drawn without its two pockets, M4's lead crosses nothing
+	var s2 := DesignSession.default_for_class("five_inch")
+	var inp2 := FrameTestReport.inputs_of(s2, catalog)
+	var arm: Dictionary = _plate_of(inp2["shape_doc"], "arm_FL")
+	var holes: Array = arm.get("holes", [])
+	var names: Array = arm.get("hole_names", [])
+	for k in range(names.size() - 1, -1, -1):
+		if str(names[k]).begins_with("pick_pocket_arm_FL"):
+			holes.remove_at(k)
+			names.remove_at(k)
+	var rep2 := ElectronicsProtection.report_of(inp2, ElectronicsProtection.layout_of(root), {})
+	var m4b := _row(rep2, "lead_M4")
+	out.append({"label": "5\": FL arm without its pockets: M4's lead crosses no carbon edge (pass); the other leads still 4",
+		"ok": str(m4b.get("state", "")) == ElectronicsProtection.STATE_PASS and int((m4b.get("values", {}) as Dictionary).get("touches", -1)) == 0
+			and int((_row(rep2, "lead_M1").get("values", {}) as Dictionary).get("touches", -1)) == 4,
+		"got": str(m4b.get("title", ""))})
+	# 5. antenna, hand-worked: 13.96 mm from the top plate, clear of every outline: PASS, distance shown and NOT judged (no clearance sourced)
+	var ant := _row(rep, "antenna_carbon")
+	var av: Dictionary = ant.get("values", {})
+	out.append({"label": "5\": antenna elements 13.96 mm from the top plate, clear of the outline: pass, tagged derived, distance not judged",
+		"ok": str(ant.get("state", "")) == ElectronicsProtection.STATE_PASS and _near(float(av.get("mm", 0.0)), 13.96, 0.02) and str(av.get("plate", "")) == "top plate"
+			and not bool(av.get("shadow", true)) and str(ant["text"]).contains("not judged") and str(ant["tag"]) == SourceTag.DERIVED and not av.has("need_mm"),
+		"got": "%s %s" % [str(ant.get("state", "")), str(av)]})
+	# 6. move the antenna 20 mm forward on the layout: its elements go over the top plate (look); back again: pass
+	var node := root.find_child("antennas", true, false) as Node3D
+	node.position.z -= 0.020
+	var moved := _row(_rep(s, catalog, root), "antenna_carbon")
+	node.position.z += 0.020
+	var back := _row(_rep(s, catalog, root), "antenna_carbon")
+	out.append({"label": "5\": antenna moved 20 mm forward is inside the carbon outline (look); moved back it is clear (pass)",
+		"ok": str(moved.get("state", "")) == ElectronicsProtection.STATE_LOOK and bool((moved.get("values", {}) as Dictionary).get("shadow", false))
+			and str(back.get("state", "")) == ElectronicsProtection.STATE_PASS,
+		"got": "%s / %s" % [str(moved.get("title", "")), str(back.get("title", ""))]})
+	# 7. DJI's own antenna: 5 cm from carbon is sourced, so 13.96 mm FAILS, cited to the manual's page 9
+	var o4 := DesignSession.from_selection(s, "antenna", "antenna_dji_o4_pro")
+	var o4a := _row(_rep(o4, catalog, root), "antenna_carbon")
+	out.append({"label": "5\" with the O4 antenna: 13.96 mm is inside DJI's 50 mm: fail, sourced, page 9",
+		"ok": str(o4a.get("state", "")) == ElectronicsProtection.STATE_FAIL and _near(float((o4a.get("values", {}) as Dictionary).get("need_mm", 0.0)), 50.0)
+			and str(o4a["tag"]) == SourceTag.SOURCED and str(o4a["text"]).contains("p. 9") and str(o4a["text"]).contains("5 cm"),
+		"got": str(o4a.get("title", ""))})
+	# 8. ... and moved 40 mm aft it clears 50 mm (plan 53.3 from the plate's rear edge): pass
+	node.position.z += 0.040
+	var o4b := _row(_rep(o4, catalog, root), "antenna_carbon")
+	node.position.z -= 0.040
+	out.append({"label": "5\" with the O4 antenna moved 40 mm aft: past DJI's 50 mm, pass",
+		"ok": str(o4b.get("state", "")) == ElectronicsProtection.STATE_PASS and float((o4b.get("values", {}) as Dictionary).get("mm", 0.0)) >= 50.0,
+		"got": str(o4b.get("title", ""))})
+	# 9. bare pads on carbon (CarbonContact): the stock 5" has four bare boards and no insulator: fail; with tape named: pass
+	var bp := _row(rep, "bare_pads")
+	var inp3 := FrameTestReport.inputs_of(s, catalog)
+	(inp3["build"] as Build).board_insulator = "tape"
+	var bp2 := _row(ElectronicsProtection.report_of(inp3, ElectronicsProtection.layout_of(root), {}), "bare_pads")
+	out.append({"label": "5\": four bare boards on carbon with no insulator: fail; with tape under them: pass",
+		"ok": str(bp.get("state", "")) == ElectronicsProtection.STATE_FAIL and ((bp.get("values", {}) as Dictionary).get("parts", []) as Array).size() == 4
+			and str(bp2.get("state", "")) == ElectronicsProtection.STATE_PASS,
+		"got": "%s / %s" % [str(bp.get("state", "")), str(bp2.get("state", ""))]})
+	# 10. VTX heat: no efficiency, input power or thermal model is published: grey, not sourced, and counted as grey (not pass)
+	var heat := _row(rep, "vtx_heat")
+	var counts: Dictionary = rep.get("counts", {})
+	out.append({"label": "5\": the VTX's heat is grey (no efficiency or thermal model sourced) and the counts say 1 grey, 1 pass, 5 look, 1 fail",
+		"ok": str(heat.get("state", "")) == ElectronicsProtection.STATE_GREY and str(heat.get("tag", "")) == SourceTag.NOT_SOURCED
+			and int(counts.get("grey", -1)) == 1 and int(counts.get("pass", -1)) == 1 and int(counts.get("look", -1)) == 4 and int(counts.get("fail", -1)) == 1,
+		"got": str(counts)})
+	# 11. the O4 air unit to the props, hand-worked 16.69 mm: further than DJI's 1 cm (look), estimate (prop heights), page 8
+	var o4v := DesignSession.from_selection(s, "vtx", "vtx_dji_o4_pro")
+	var o4rep := _rep(o4v, catalog, root)
+	var wash := _row(o4rep, "o4_props")
+	out.append({"label": "5\" with the O4 air unit: 16.69 mm from the nearest prop disc, further than DJI's 10 mm: look, estimate, page 8",
+		"ok": str(wash.get("state", "")) == ElectronicsProtection.STATE_LOOK and _near(float((wash.get("values", {}) as Dictionary).get("mm", 0.0)), 16.69, 0.02)
+			and str(wash.get("tag", "")) == SourceTag.ESTIMATE and str(wash.get("text", "")).contains("p. 8") and not _row(o4rep, "o4_enclosed").is_empty(),
+		"got": str(wash.get("title", ""))})
+	# 12. the checklist: sourced items cite a URL; dust, temperatures and (non-O4) VTX airflow are grey and say "Not sourced"
+	var sourced_ok := true
+	var grey_ids: Array = []
+	for r in rep["rows"]:
+		if str(r["kind"]) != ElectronicsProtection.KIND_ITEM:
+			continue
+		if str(r["state"]) == ElectronicsProtection.STATE_ITEM:
+			sourced_ok = sourced_ok and str(r["text"]).contains("https://")
+		else:
+			grey_ids.append(str(r["id"]))
+			sourced_ok = sourced_ok and str(r["text"]).contains("Not sourced") and str(r["tag"]) == SourceTag.NOT_SOURCED
+	grey_ids.sort()
+	out.append({"label": "5\": 10 checklist items; the sourced ones cite their page, dust / temperatures / VTX airflow are grey",
+		"ok": sourced_ok and grey_ids == ["dust_ports", "temps_after_flight", "vtx_airflow"] and int(counts.get("items", 0)) == 10,
+		"got": "%s %s" % [grey_ids, counts.get("items", 0)]})
+	# 13. ticks save and reopen: two ticks through a real design file on disk, read back ticked
+	var saved_dir := DesignFile.dir
+	DesignFile.dir = SCRATCH
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SCRATCH))
+	var st := DesignSession.default_for_class("five_inch")
+	st.set_protection_tick("coating", true)
+	st.set_protection_tick("dust_ports", true)
+	var path := str(DesignFile.save(st, "item13 ticks").get("path", ""))
+	var loaded := DesignFile.load_file(path, catalog)
+	DesignFile.dir = saved_dir
+	var back_s: DesignSession = loaded.get("session")
+	var trep := _rep(back_s, catalog, root, back_s.protection_ticks()) if back_s != null else {}
+	out.append({"label": "ticks on 'coating' and 'dust_ports' save in the design file and reopen ticked (2 of 10)",
+		"ok": back_s != null and back_s.protection_ticks().keys().size() == 2 and bool(_row(trep, "coating").get("ticked", false))
+			and bool(_row(trep, "dust_ports").get("ticked", false)) and int((trep.get("counts", {}) as Dictionary).get("ticked", 0)) == 2,
+		"got": str(back_s.protection_ticks() if back_s != null else loaded)})
+	# 14. unticking stores nothing (a file with no ticks has no protection block)
+	st.set_protection_tick("coating", false)
+	st.set_protection_tick("dust_ports", false)
+	out.append({"label": "unticking every item leaves no protection block in the design file",
+		"ok": st.protection_ticks().is_empty() and not DesignFile.to_dict(st, "x").has("protection"), "got": str(DesignFile.to_dict(st, "x").get("protection", {}))})
+	# 15. no layout: the antenna row is grey (nothing guessed), the leads start at the frame's centre and say so
+	var bare := ElectronicsProtection.report_of(FrameTestReport.inputs_of(s, catalog), {}, {})
+	out.append({"label": "no layout: antenna place grey, leads routed from the frame's centre (said)",
+		"ok": str(_row(bare, "antenna_carbon").get("state", "")) == ElectronicsProtection.STATE_GREY and str(_row(bare, "lead_M4").get("text", "")).contains("frame's centre"),
+		"got": str(_row(bare, "antenna_carbon").get("title", ""))})
+	# 16. a ceramic receiver: inside the stack under the top plate, look, ExpressLRS quoted
+	var cer := _row(_rep(DesignSession.from_selection(s, "receiver", "rx_elrs_2400_nano"), catalog, root), "rx_ceramic")
+	out.append({"label": "5\" with a ceramic-antenna receiver: buried under the top plate, look, ExpressLRS quoted",
+		"ok": str(cer.get("state", "")) == ElectronicsProtection.STATE_LOOK and str(cer.get("text", "")).contains("expresslrs.org"), "got": str(cer.get("title", ""))})
+	# 17. the screen: a modelled row shows its figure and tag in its state's colour; an unsourced item is grey, a sourced one is not
+	var view := ProtectionView.new()
+	view.show_report(rep)
+	var ant_btn: Button = null
+	for i in view.checks.size():
+		if str(view.checks[i]["id"]) == "antenna_carbon":
+			ant_btn = view.check_buttons[i]
+	var dust: CheckBox = null
+	var coat: CheckBox = null
+	for cb in view.item_boxes:
+		if str(cb.get_meta("item_id")) == "dust_ports":
+			dust = cb
+		elif str(cb.get_meta("item_id")) == "coating":
+			coat = cb
+	out.append({"label": "screen: the antenna row reads its 14.0 mm figure with [derived] in green; dust item grey, coating item not",
+		"ok": ant_btn != null and ant_btn.text.contains("14.0 mm") and ant_btn.text.contains("[derived]") and ant_btn.get_meta("colour") == ProtectionView.PASS_COL
+			and dust != null and dust.get_meta("colour") == ProtectionView.GREY_COL and coat != null and coat.get_meta("colour") != ProtectionView.GREY_COL
+			and view.check_buttons.size() == 7 and view.item_boxes.size() == 10,
+		"got": "%s | %s %s" % [ant_btn.text if ant_btn != null else "none", view.check_buttons.size(), view.item_boxes.size()]})
+	# 18. the screen: ticking a box says which item
+	var heard: Array = []
+	view.tick_changed.connect(func(id: String, on: bool) -> void: heard.append([id, on]))
+	if coat != null:
+		coat.button_pressed = true
+	out.append({"label": "screen: ticking 'coating' emits tick_changed(coating, true)", "ok": heard == [["coating", true]], "got": str(heard)})
+	view.free()
+	root.free()
+	return out
+
+
+const PLANTS := ["holes_ignored", "route_to_motor_centre", "bridging_ignored", "height_ignored", "shadow_ignored", "clearance_cm_as_mm",
+	"o4_rule_on_all", "grey_counted_as_pass", "carbon_contact_ignored", "wash_plan_only", "heat_claimed", "ticks_not_saved"]
+const VIEW_PLANTS := ["grey_item_coloured", "tag_dropped"]
+
+
+static func run() -> Array:
+	var results: Array = []
+	var catalog := PartsCatalog.load_default()
+	ElectronicsProtection.plant = ""
+	ProtectionView.plant = ""
+	var real := cases(catalog)
+	for c in real:
+		results.append(TestResult.new("protection: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	results.append(TestResult.new("protection: all %d hand-worked cases ran" % CASES, real.size() == CASES, str(real.size())))
+	for p in PLANTS + VIEW_PLANTS:
+		if p in VIEW_PLANTS:
+			ProtectionView.plant = p
+		else:
+			ElectronicsProtection.plant = p
+		var got := cases(catalog)
+		ElectronicsProtection.plant = ""
+		ProtectionView.plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		results.append(TestResult.new("protection: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	results.append_array(screen(catalog))
+	return results
+
+
+## The panel in the Design Space, beside the 3D layout: it reads the layout ON SCREEN, rings every modelled spot, a press looks at that spot,
+## and a tick goes into the session.
+static func screen(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	var shown := ds.show_protection()
+	var panel := ds.protection_panel()
+	out.append(TestResult.new("protection screen: the checklist opens docked at the right, beside the 3D layout",
+		bool(shown.get("ok", false)) and panel != null and is_equal_approx(panel.position.x + panel.size.x, 1280.0 - DesignSpace.SV_MARGIN) and panel.size.x < 640.0,
+		"%s %s %s" % [shown, str(panel.position) if panel != null else "", str(panel.size) if panel != null else ""]))
+	var ant := _row(ds.protection_report(), "antenna_carbon")
+	out.append(TestResult.new("protection screen: it measures the antenna on the layout on screen (13.96 mm, as on the class model)",
+		_near(float((ant.get("values", {}) as Dictionary).get("mm", 0.0)), 13.96, 0.02), str(ant.get("title", ""))))
+	# 4 leads x 4 touches + the antenna's one = 17 rings
+	out.append(TestResult.new("protection screen: 17 rings (16 lead touches, 1 antenna spot)", ds.protection_markers().size() == 17, str(ds.protection_markers().size())))
+	var idx := -1
+	if panel != null:
+		for i in panel.checks.size():
+			if str(panel.checks[i]["id"]) == "antenna_carbon":
+				idx = i
+	var focused := false
+	if idx >= 0:
+		panel.check_buttons[idx].pressed.emit()
+		for m in ds.protection_markers():
+			if int(m.get_meta("check")) == idx:
+				var at := PickRegistry._xform_to(m as Node3D, ds._stage) * Vector3.ZERO
+				focused = (m as Node3D).scale.x > 1.5 and ds.rig.goal_target.distance_to(at) < 1.0e-6
+	out.append(TestResult.new("protection screen: pressing the antenna row grows its ring and the camera looks at it", focused, str(idx)))
+	var ticked := false
+	if panel != null:
+		for cb in panel.item_boxes:
+			if str(cb.get_meta("item_id")) == "sleeve_leads":
+				cb.button_pressed = true
+		ticked = bool(ds.session.protection_ticks().get("sleeve_leads", false)) and panel.counts_label.text.contains("1 of 10")
+	out.append(TestResult.new("protection screen: ticking a box saves it in the session and the counts follow", ticked, panel.counts_label.text if panel != null else ""))
+	ds.clear_protection()
+	out.append(TestResult.new("protection screen: closing removes the rings", ds.protection_markers().is_empty(), ""))
+	ds.free()
+	return out

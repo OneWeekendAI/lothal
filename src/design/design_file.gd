@@ -15,6 +15,7 @@ extends RefCounted
 ## The crash block's typed crush distance ("crash": {"crush_mm": d}, sparse; absent, from any file written before it, is the derived
 ## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
 ## that read the file ignore it and older files need no migration step beyond that default.
+## The protection checklist's ticks ("protection": {"ticked": [item ids]}, sparse) ride it the same way: absent opens with nothing ticked.
 ## The Vibration tab's band ("vibration": {"band": fraction}, sparse) rides it the same way: absent opens at VibrationMap.BAND_DEFAULT.
 ## The soft mounts ("mounts": {"fc": id, "camera": id}, sparse) ride it too: absent, or a part no longer offered, opens as the hard mount.
 ## The authored harness ("harness"), the assembly tweaks ("assembly") and the Config decisions ("config"), the printing decisions and print records ("printing", "print_records") ride in the file when they are
@@ -47,6 +48,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["goals"] = session.goals()
 	if not session.crash_state().is_empty():
 		out["crash"] = session.crash_state()
+	if not session.protection_ticks().is_empty() and ElectronicsProtection.plant != "ticks_not_saved":
+		out["protection"] = {"ticked": (session.protection_ticks().keys() as Array)}
 	if not is_equal_approx(session.vibration_band(), VibrationMap.BAND_DEFAULT):
 		out["vibration"] = {"band": session.vibration_band()}
 	var mounts := {}
@@ -190,6 +193,12 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		(d.get("goals", []) as Array) if d.get("goals", []) is Array else [])
 	var crush := CrashCases.crush_of(d.get("crash", {}))
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
+	var prot: Variant = d.get("protection", {})
+	var ticks := {}
+	if prot is Dictionary and (prot as Dictionary).get("ticked", []) is Array:
+		for id in (prot as Dictionary).get("ticked", []):
+			ticks[str(id)] = true
+	session.set_protection_ticks(ticks)
 	var vib: Variant = d.get("vibration", {})
 	session.set_vibration_band(VibrationMap.normalise_band((vib as Dictionary).get("band", null) if vib is Dictionary else null))
 	var mts: Variant = d.get("mounts", {})
