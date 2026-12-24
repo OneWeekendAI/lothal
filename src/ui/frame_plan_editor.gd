@@ -743,10 +743,35 @@ func _draw() -> void:
 
 	for index in document.plates.size():
 		_draw_plate(index)
+	_draw_preview_cuts()
 	_draw_crossings()
 	_draw_motors()
 	_draw_bolts()
 	_draw_scale_bar()
+
+
+## A cutout the weight saver proposes, drawn over the plates and nowhere else: `{plate, points}` (plan mm). Never part of the document.
+var preview_cuts: Array = []
+
+
+func set_preview_cuts(cuts: Array) -> void:
+	preview_cuts = cuts
+	queue_redraw()
+
+
+func _draw_preview_cuts() -> void:
+	for c in preview_cuts:
+		var pts: PackedVector2Array = c["points"]
+		if pts.size() < 3:
+			continue
+		var screen := PackedVector2Array()
+		for p in pts:
+			screen.append(transform.to_pixels(p))
+		if is_drawable_polygon(screen):
+			draw_colored_polygon(screen, Color(LothalTheme.SUCCESS, 0.28))
+		var closed := _closed(screen)
+		for i in closed.size() - 1:
+			draw_dashed_line(closed[i], closed[i + 1], LothalTheme.SUCCESS, 1.5, 4.0)
 
 
 ## Where a plate's outline or holes cross, as `refresh_crossings` found them: `{plate, kind, at}` (plan mm), `kind` from `FrameGen.crossing_points`.

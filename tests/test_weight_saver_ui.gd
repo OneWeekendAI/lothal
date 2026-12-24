@@ -1,0 +1,196 @@
+class_name TestWeightSaverUi
+extends RefCounted
+## Frame work item 15 on screen: the "Weight saver" block under the controls of the frame editor (WeightSaverBlock). The rows must be the
+## backend's own figures (WeightSaver.suggest, called independently here); a Fail row is listed; preview draws and never writes;
+## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
+## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
+
+const CASES := 8
+const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm"]
+const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
+
+
+static func _json(doc: AirframeDocument) -> String:
+	return JSON.stringify(doc.to_dictionary())
+
+
+## A standalone workbench in the tree on `doc`, the block pointed at `build`.
+static func _bench(tree: SceneTree, catalog: PartsCatalog, doc: AirframeDocument, build: Build) -> FrameWorkbench:
+	var wb := FrameWorkbench.new(catalog)
+	wb.open_in_desktop = false
+	wb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wb.build_source = func() -> Build: return build
+	tree.root.add_child(wb)
+	wb.reopen_from_design(doc, "")
+	return wb
+
+
+static func _row_text(r: Dictionary, label: String) -> String:
+	for f in (r["table"] as FactTable).facts():
+		if str(f["label"]) == label:
+			return str(f["value"])
+	return ""
+
+
+static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	var session := DesignSession.default_for_class("five_inch")
+	var stock_doc := session.frame_document()
+	var stock_build := session.build(catalog)
+	PushCases.forget()
+	var wb := _bench(tree, catalog, AirframeDocument.from_dictionary(stock_doc.to_dictionary()), stock_build)
+	await tree.process_frame
+	var block := wb.weight_saver
+	# 1. the stock 5": exactly one row, Fail, listed, with the backend's figures
+	block.find_now()
+	await tree.process_frame
+	var want := WeightSaver.suggest(wb.editor.document, mats, stock_build, WeightSaver.DEFAULT_THRESHOLD)
+	var ok1 := block.rows.size() == 1 and (want["suggestions"] as Array).size() == 1
+	var got1 := "rows %d, backend %d" % [block.rows.size(), (want["suggestions"] as Array).size()]
+	if ok1:
+		var sg: Dictionary = want["suggestions"][0]
+		var r: Dictionary = block.rows[0]
+		var grams_ok := _row_text(r, "Weight saved") == "%.2f" % float(sg["grams"])
+		var arm_ok := _row_text(r, "Cut arm, worst margin") == PushCases.times_number(float(sg["arm_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(sg["arm_after"]))
+		var fr_ok := _row_text(r, "Frame, worst margin") == PushCases.times_number(float(sg["frame_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(sg["frame_after"]))
+		var first_ok := _row_text(r, "First to break after") == str(sg["first_after"])
+		var word := (r["verdict_label"] as Label).text
+		ok1 = str(sg["verdict"]) == WeightSaver.FAIL and word == WeightSaver.WORDS[WeightSaver.FAIL] and grams_ok and arm_ok and fr_ok and first_ok
+		got1 = "verdict %s/%s grams %s arm %s frame %s first %s" % [sg["verdict"], word, grams_ok, arm_ok, fr_ok, first_ok]
+	out.append({"label": "stock 5\": exactly one row, a Fail, listed, with the backend's grams, arm and frame margins and first break", "ok": ok1, "got": got1})
+	# 2. finding changes nothing, and a stale list says so
+	var before_json := _json(wb.editor.document)
+	block.find_now()
+	var unchanged := _json(wb.editor.document) == before_json
+	out.append({"label": "finding cutouts does not change the document", "ok": unchanged and wb.editor.history.can_undo() == false, "got": str(unchanged)})
+	# 3. preview draws, never writes
+	var id := int(block.shown[0]["id"]) if not block.shown.is_empty() else 1
+	block.set_preview(id)
+	await tree.process_frame
+	var drawn: bool = wb.editor.preview_cuts.size() >= 1
+	var same := _json(wb.editor.document) == before_json and not wb.editor.history.can_undo()
+	block.set_preview(0)
+	out.append({"label": "preview draws the cut on the plan and leaves the document and its history untouched; clearing removes it",
+		"ok": drawn and same and wb.editor.preview_cuts.is_empty(), "got": "drawn %s, same %s, cleared %s" % [drawn, same, wb.editor.preview_cuts.is_empty()]})
+	# 4. apply then undo restores exactly, pockets named pick_pocket_*
+	var applied := false
+	var pockets := 0
+	if not block.shown.is_empty():
+		applied = wb.apply_weight_saver(block.shown[0])
+		for p in wb.editor.document.plates:
+			for n in FrameTools.hole_names(p):
+				if str(n).begins_with("pick_pocket_"):
+					pockets += 1
+	var changed := _json(wb.editor.document) != before_json
+	var stale_now := block.stale
+	wb.undo_edit()
+	var restored := _json(wb.editor.document) == before_json
+	out.append({"label": "Apply adds pick_pocket_* pockets, marks the list stale, and Undo restores the document exactly",
+		"ok": applied and pockets >= 1 and changed and stale_now and restored,
+		"got": "applied %s pockets %d changed %s stale %s restored %s" % [applied, pockets, changed, stale_now, restored]})
+	# 5. the grey list is shown
+	var greys := 0
+	var body_grey := false
+	for c in block._notes.get_children():
+		if c is FactTable:
+			for f in (c as FactTable).facts():
+				if str(f["tag"]) == SourceTag.ABSENT or str(f["value"]) == "not calculable":
+					greys += 1
+					body_grey = body_grey or str(f["note"]) == WeightSaver.GREY_BODY
+	out.append({"label": "the grey list is shown as not-calculable facts, the body-plate one among them",
+		"ok": greys == (want["grey"] as Array).size() and greys >= 3 and body_grey, "got": "%d shown, %d backend" % [greys, (want["grey"] as Array).size()]})
+	wb.queue_free()
+	await tree.process_frame
+	# 6. the generated quad at 0.3: a Fail row (arm under 1x after) and the others, all listed
+	var quad := FrameLayouts.build("quad_x", {})
+	PushCases.forget()
+	var wq := _bench(tree, catalog, quad, stock_build)
+	await tree.process_frame
+	wq.weight_saver.set_threshold(0.3)
+	wq.weight_saver.find_now()
+	var wantq := WeightSaver.suggest(wq.editor.document, mats, stock_build, 0.3)
+	var verdicts_ui: Array = wq.weight_saver.rows.map(func(r: Dictionary) -> String: return (r["verdict_label"] as Label).text)
+	var verdicts_be: Array = (wantq["suggestions"] as Array).map(func(s: Dictionary) -> String: return str(WeightSaver.WORDS[s["verdict"]]))
+	var has_fail := verdicts_ui.has(WeightSaver.WORDS[WeightSaver.FAIL])
+	var arm_text := ""
+	var arm_text_want := "?"
+	var arm_nums := ""
+	for s in wantq["suggestions"]:
+		if str(s["verdict"]) == WeightSaver.FAIL:
+			arm_nums = "%.2f/%.2f" % [float(s["arm_before"]), float(s["arm_after"])]
+			arm_text_want = PushCases.times_number(float(s["arm_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(s["arm_after"]))
+	for r in wq.weight_saver.rows:
+		if (r["verdict_label"] as Label).text == WeightSaver.WORDS[WeightSaver.FAIL]:
+			arm_text = _row_text(r, "Cut arm, worst margin")
+	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail one included (arm 1.28x to 0.74x)",
+		"ok": wq.weight_saver.rows.size() == (wantq["suggestions"] as Array).size() and verdicts_ui == verdicts_be and has_fail and arm_text == arm_text_want and arm_nums == "1.28/0.74",
+		"got": "%s / %s, fail arm '%s'" % [verdicts_ui, verdicts_be, arm_text]})
+	wq.queue_free()
+	await tree.process_frame
+	# 7-8. fits at both sizes in the real room
+	for sz in SIZES:
+		out.append(await _fit(tree, sz, catalog))
+	return out
+
+
+static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictionary:
+	var saved := tree.root.size
+	tree.root.size = sz
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var wb: FrameWorkbench = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
+	var block := wb.weight_saver
+	PushCases.forget()
+	block.find_now()
+	await tree.process_frame
+	await tree.process_frame
+	var view := tree.root.get_visible_rect()
+	var scroll := wb.weight_saver_scroll
+	var col := scroll.get_global_rect().intersection(view)
+	var bad: Array = []
+	if col.size.y < 100.0:
+		bad.append("block column only %s tall" % col.size.y)
+	if wb.controls.get_global_rect().intersects(scroll.get_global_rect(), false):
+		bad.append("block overlaps the controls")
+	if not view.encloses(scroll.get_global_rect()):
+		bad.append("block column %s leaves the window %s" % [scroll.get_global_rect(), view])
+	var content_w := block.get_combined_minimum_size().x
+	if content_w > scroll.size.x + 0.5:
+		bad.append("content %s wider than column %s" % [content_w, scroll.size.x])
+	for r in block.rows:
+		var rr := (r["card"] as Control).get_global_rect()
+		if rr.end.x > scroll.get_global_rect().end.x + 0.5:
+			bad.append("row %s past the column" % rr)
+	var shown := block.is_visible_in_tree() and block.rows.size() == 1 and (block.rows[0]["table"] as FactTable).facts().size() >= 5
+	ds.queue_free()
+	await tree.process_frame
+	tree.root.size = saved
+	return {"label": "%dx%d: the weight saver block shows in the Shape tab beside the controls, rows inside the column, no overlap" % [sz.x, sz.y],
+		"ok": shown and bad.is_empty(), "got": "shown %s; %s" % [shown, "; ".join(PackedStringArray(bad))]}
+
+
+static func run(tree: SceneTree) -> Array:
+	var results: Array = []
+	var catalog := PartsCatalog.load_default()
+	WeightSaverBlock.plant = ""
+	var real: Array = await cases(tree, catalog)
+	for c in real:
+		results.append(TestResult.new("weight saver ui: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	results.append(TestResult.new("weight saver ui: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
+	for p in PLANTS:
+		WeightSaverBlock.plant = p
+		var got: Array = await cases(tree, catalog)
+		WeightSaverBlock.plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		results.append(TestResult.new("weight saver ui: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	return results
