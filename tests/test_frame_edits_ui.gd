@@ -34,7 +34,78 @@ static func run() -> Array:
 	results.append_array(_test_refusal(catalog))
 	results.append_array(_test_tool_row(catalog))
 	results.append_array(_test_sliders_and_pocket(catalog))
+	results.append_array(_test_controls_keep_stored_values())
 	return results
+
+
+## Opening the editor, or editing one field, must leave every other stored value bit-identical. A
+## SpinBox snaps to `min + k * step`: with min 0.1 and step 0.5 a stored 5.0 mm stock read back as
+## 5.1, so every layout edit silently thickened the frame (lothal-shots item15-retest2). Compared
+## with `==` on the saved dictionaries, never approximately.
+static func _test_controls_keep_stored_values() -> Array:
+	var out: Array = []
+	var docs := {}
+	# heavy_lift_x8 is a tube frame (frame_document() is null, no plate editor), so the eight-arm case is the generated Oct X.
+	for class_id in ["five_inch", "sub250_35"]:
+		var d := DesignSession.default_for_class(class_id).frame_document()
+		docs[class_id] = AirframeDocument.from_dictionary(d.to_dictionary()) if d != null else null
+	docs["generated quad_x"] = FrameLayouts.build("quad_x")
+	docs["generated X8 (oct_x)"] = FrameLayouts.build("oct_x")
+	for name in docs:
+		var doc: AirframeDocument = docs[name]
+		if doc == null:
+			out.append(TestResult.new("%s: has a frame document to edit" % name, false, "frame_document() is null"))
+			continue
+		var controls := FrameControls.new()
+		var before: Dictionary = doc.to_dictionary()
+		if FrameLayouts.layout_id_of(doc).is_empty():
+			var arm := -1
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_ARM:
+					arm = i
+					break
+			controls.show_document(doc, arm)
+			var opened: Dictionary = doc.to_dictionary()
+			# An unrelated edit: the top plate's height. Everything else must be bit-identical.
+			var top := -1
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_TOP:
+					top = i
+			controls.show_document(doc, top)
+			var z0 := AirframeDocument.plate_z_mm(doc.plates[top])
+			_type(controls, "z", z0 + 1.5)
+			var after: Dictionary = doc.to_dictionary()
+			var diff: Array = []
+			for i in after["plates"].size():
+				if i == top:
+					var a: Dictionary = after["plates"][i].duplicate(true)
+					var b: Dictionary = before["plates"][i].duplicate(true)
+					for k in b:
+						if a.get(k) != b[k] and not str(k).begins_with("z"):
+							diff.append("top.%s" % k)
+				elif after["plates"][i] != before["plates"][i]:
+					diff.append("plate %d" % i)
+			for k in before:
+				if k != "plates" and after.get(k) != before[k]:
+					diff.append(str(k))
+			out.append(TestResult.new("%s: opening the editor on an arm changes nothing; a top plate height edit leaves every other value bit-identical" % name,
+				top >= 0 and opened == before and diff.is_empty() and AirframeDocument.plate_z_mm(doc.plates[top]) != z0,
+				"changed: %s, z %s -> %s" % [", ".join(diff), z0, AirframeDocument.plate_z_mm(doc.plates[top])]))
+		else:
+			controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d))
+			controls.show_document(doc)
+			var opened: Dictionary = doc.to_dictionary()
+			var p0 := FrameLayouts.params_of(doc)
+			_type(controls, "standoff_len_mm", float(p0["standoff_len_mm"]) + 2.0)
+			var p1 := FrameLayouts.params_of(controls.document)
+			var diff: Array = []
+			for key in p0:
+				if key != "standoff_len_mm" and p1.get(key) != p0[key]:
+					diff.append("%s %s->%s" % [key, p0[key], p1.get(key)])
+			out.append(TestResult.new("%s: opening the editor changes nothing; a stack height edit leaves every other layout value bit-identical" % name,
+				opened == before and diff.is_empty() and p1["standoff_len_mm"] != p0["standoff_len_mm"], ", ".join(diff)))
+		controls.free()
+	return out
 
 
 static func _ds(catalog: PartsCatalog, class_id: String = CLASS_ID) -> DesignSpace:
@@ -370,3 +441,11 @@ static func _test_status_line_keeps_its_room() -> Array:
 		TestResult.new("the whole long message stays on hover", hover.contains("Added 8 arm bolts") and hover.length() > 300, "")]
 	wb.free()
 	return out
+
+
+## Out of the tree a SpinBox does not emit `value_changed` on its own, so the edit is fired by hand.
+static func _type(controls: FrameControls, key: String, value: float) -> void:
+	controls.set_field(key, value)
+	var box := controls.field_box(key)
+	if box != null and not box.is_inside_tree():
+		box.value_changed.emit(box.value)

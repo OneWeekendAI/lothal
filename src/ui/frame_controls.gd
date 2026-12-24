@@ -79,6 +79,10 @@ var _sections: Dictionary = {}
 ## Guards the write-back while values are being pushed IN. Setting a SpinBox's value fires the same
 ## signal a builder's typing does; without this, opening a frame would look like eleven edits.
 var _syncing := false
+## The exact number each box was last given, by the document or by the builder. A SpinBox snaps to
+## `min + k * step`, so reading a stored 5.0 back out of a box with min 0.1 and step 0.5 gave 5.1:
+## every layout edit silently thickened the stock. The model reads these, never the snapped box.
+var _exact: Dictionary = {}
 ## The aircraft the air block costs the drawing on (a fresh Build per call; the workbench hands its `build_source` in).
 var air_build_source := Callable()
 ## How long the canvas's open nudge run stays open, ms (FramePlanEditor.nudge_run_left_ms). The air block waits it out: its recompute
@@ -185,9 +189,9 @@ func _build_layout_section() -> void:
 			"step": 0.5},
 		{"key": "arm_tip_width_mm", "label": "Arm width, tip", "min": 1.0, "max": 60.0,
 			"step": 0.5},
-		{"key": "arm_thickness_mm", "label": "Arm stock", "min": 0.1, "max": 12.0, "step": 0.5},
+		{"key": "arm_thickness_mm", "label": "Arm stock", "min": 0.1, "max": 12.0, "step": 0.1},
 		{"key": "plate_thickness_mm", "label": "Plate stock", "min": 0.1, "max": 8.0,
-			"step": 0.5},
+			"step": 0.1},
 		{"key": "plate_side_mm", "label": "Centre plate", "min": 5.0, "max": 200.0,
 			"step": 1.0},
 		{"key": "standoff_len_mm", "label": "Stack height", "min": 1.0, "max": 80.0,
@@ -720,6 +724,7 @@ func _slider_row(
 		slider.set_value_no_signal(value)
 		if _syncing:
 			return
+		_exact[key] = value
 		on_change.call(value))
 
 	_fields[key] = box
@@ -742,6 +747,8 @@ static func _labelled(text: String, control: Control) -> Control:
 func _value(key: String) -> float:
 	if not _fields.has(key) or not _fields[key] is SpinBox:
 		return 0.0
+	if _exact.has(key):
+		return float(_exact[key])
 	return float((_fields[key] as SpinBox).value)
 
 
@@ -753,6 +760,7 @@ func _set_value(key: String, value: float) -> void:
 	var was := _syncing
 	_syncing = true
 	(_fields[key] as SpinBox).value = value
+	_exact[key] = value
 	if _fields.has("%s_slider" % key):
 		(_fields["%s_slider" % key] as HSlider).set_value_no_signal(
 			(_fields[key] as SpinBox).value)
