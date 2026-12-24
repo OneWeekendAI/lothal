@@ -7,7 +7,7 @@ extends RefCounted
 ## ## How a region is found
 ##
 ## The strength map (`StrengthMap.profile`, the stresses `PushCases` computes) gives the stress at every measured place of every
-## distinct plate arm. Over every push case but your own push, the WORST utilisation of a place is its highest stress over the
+## distinct plate arm. Over every push case, your own push included, the WORST utilisation of a place is its highest stress over the
 ## material's limit. A run of places all under `threshold` (a user setting; the default is the app's own choice, not a sourced
 ## figure) and not already cut is a candidate. Crash cases are not included (they would need a second load model here); the
 ## body plates are not mapped across their area (`BodyPlates` works them only at cuts and spots), so they are listed as not
@@ -28,15 +28,15 @@ extends RefCounted
 ## The cutout is applied to a copy of the frame, and every push case is evaluated again from the drawing (`PushCases.plate_arms`,
 ## `StrengthMap`, `FirstBreak.for_answer`: arms, joints, body plates and standoffs). Reported: the frame's worst margin and what
 ## breaks first, before and after; the cut arm's own worst margin before and after; the arm's first bending mode (`ArmBeam.
-## resonance_hz`, item 10) before and after; Kt at the slot's ends (Inglis' ellipse form, `BodyPlates.kt_ellipse`, an upper
-## estimate) and the arm's margin divided by it. A suggestion whose cutout leaves the arm, or the frame where the cut made it worse,
+## resonance_hz`, item 10) before and after; Kt by the slot's drawn end radius (`BodyPlates.kt`, `KT_TEXT`, an upper estimate) and
+## the margin at the slot itself divided by it. A suggestion whose cutout leaves the arm, or the frame where the cut made it worse,
 ## under 1x is a Fail and is listed, not hidden.
 
 const DEFAULT_THRESHOLD := 0.3
 const THRESHOLD_MIN := 0.05
 const THRESHOLD_MAX := 0.9
 const THRESHOLD_LABEL := "Low-load threshold (share of the material's limit, the app's choice, not sourced)"
-const THRESHOLD_NOTE := "A place counts as carrying little load when its highest stress over every push case is under this share of its material's limit. 0.3 is the app's own starting point, not a published rule: change it."
+const THRESHOLD_NOTE := "A place counts as carrying little load when its highest stress over every push case (your own push included, at the force you set on the Tests tab; crash cases are not) is under this share of its material's limit. 0.3 is the app's own starting point, not a published rule: change it."
 ## Shortest slot worth offering (between its end centres), mm. The app's choice.
 const MIN_LENGTH_MM := 3.0
 ## Width steps tried when the exact rule check refuses a cutout, mm.
@@ -55,6 +55,7 @@ const WORDS := {PASS: "Pass", LOOK: "Look at this", FAIL: "Fail"}
 const GREY_BODY := "Body plates: not calculable here. Their stress is worked only at cuts and spots, not as a map across the plate, so a low-load region cannot be found."
 const GREY_HELD := "The part of each arm held between the plates: not mapped by the strength map, so not offered."
 const GREY_CRASH := "Crash cases: not included in the low-load search or the margins below (push cases only)."
+const KT_TEXT := "Kt = 1 + 2 sqrt(a / rho), Inglis by the slot's drawn end radius: a = %.2f mm (half the width, across the bending stress), rho = %.2f mm. That is a round hole's 3. The slot lies along the stress, so the peak sits at its sides and the real factor is lower: an upper estimate, a pulling factor used for bending, and an isotropic factor on woven carbon."
 const GREY_TUBE := "Tube arms: a pocket in a tube is not modelled."
 
 ## A test seam: names one deliberately wrong step (tests/test_weight_saver.gd). Always "" in the app.
@@ -68,7 +69,7 @@ static func clamp_threshold(v: Variant) -> float:
 	return clampf(f, THRESHOLD_MIN, THRESHOLD_MAX)
 
 
-## Every push case but your own, evaluated on `doc`: `{known, reason, cases: [{id, answer, map, fb}], arms, worst, which, text, case,
+## Every push case (`variants`: your own push included, the side cases on every side), evaluated on `doc`: `{known, reason, cases: [{id, answer, map, fb}], arms, worst, which, text, case,
 ## arm_times: [per distinct arm], f1_hz: [per distinct arm], util: [per distinct arm: PackedFloat64Array over the profile's places]}`.
 static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> Dictionary:
 	var out := {"known": false, "reason": "", "cases": [], "arms": [], "worst": INF, "which": "", "text": "", "case": "", "arm_times": [], "f1_hz": [], "util": [], "s_mm": [], "cut": []}
@@ -92,13 +93,12 @@ static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) 
 		(out["util"] as Array).append(PackedFloat64Array())
 		(out["s_mm"] as Array).append(PackedFloat64Array())
 		(out["cut"] as Array).append([])
-	for id in PushCases.IDS:
-		if id == PushCases.OWN:
-			continue
-		var ans := PushCases.evaluate(str(id), ctx, arms, state)
+	for v in variants(state):
+		var id := str(v["id"])
+		var ans := PushCases.evaluate(id, ctx, arms, v["inputs"])
 		var map := StrengthMap.of_answer(ans)
 		var fb := FirstBreak.for_answer(doc, mats, jctx, ans)
-		(out["cases"] as Array).append({"id": str(id), "answer": ans, "map": map, "fb": fb})
+		(out["cases"] as Array).append({"id": id, "side": str(v["side"]), "answer": ans, "map": map, "fb": fb})
 		if not fb.is_empty() and float(fb["times"]) < float(out["worst"]):
 			out["worst"] = float(fb["times"])
 			out["which"] = str(fb["which"])
@@ -107,7 +107,12 @@ static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) 
 		if not bool(map.get("known", false)):
 			continue
 		for ai in (map["arms"] as Array).size():
-			if (map["unpushed"] as Array).has(ai) or (int(map["pushed_arm"]) >= 0 and ai != int(map["pushed_arm"])):
+			# One arm hits first: every distinct arm is worked with its own impact (PushCases gives each its own force); the map
+			# names only the weakest as "pushed", but after a partial cut that is often a different arm, and a real hit lands on
+			# any arm. So every arm here is the one that is hit, in turn (the planted error keeps the map's single arm).
+			if (map["unpushed"] as Array).has(ai):
+				continue
+			if plant == "pushed_arm_only" and int(map["pushed_arm"]) >= 0 and ai != int(map["pushed_arm"]):
 				continue
 			var prof: Dictionary = map["arms"][ai]["profile"]
 			# A case that splits the arms (one side, two arms) lists sub-models; each shares its distinct arm's beam.
@@ -133,6 +138,25 @@ static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) 
 				u[i] = maxf(u[i], st[i] / float(prof["strength_mpa"]))
 			out["util"][g] = u
 	out["known"] = not (out["cases"] as Array).is_empty()
+	return out
+
+
+## Every case the search reads, with the inputs it is read at: `[{id, side, inputs}]`. Your own push is included, at the force you set
+## on the Tests tab. The cases that push one side or a pair of arms (one-sided thrust, two arms hit first) are read on EVERY side, not
+## only the side you chose, so whichever arm a cut weakens is still the one hit in one of them. Crash cases are not included.
+static func variants(state: Dictionary) -> Array:
+	var out: Array = []
+	for id in PushCases.IDS:
+		if plant == "own_left_out" and id == PushCases.OWN:
+			continue
+		var key := "pair_side" if id == PushCases.TWO_ARM else ("one_side" if id == PushCases.ONE_SIDED else "")
+		if key == "" or plant == "chosen_side_only":
+			out.append({"id": str(id), "side": "", "inputs": state})
+			continue
+		for side in PushCases.SIDES:
+			var inp := state.duplicate()
+			inp[key] = side
+			out.append({"id": str(id), "side": str(side), "inputs": inp})
 	return out
 
 
@@ -293,7 +317,7 @@ static func _free_piece(doc: AirframeDocument, plate_index: int, a: float, b: fl
 ## rules, verdict}`. `target` is the user's own margin target (the Tests tab's), which decides Look against Pass.
 static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, threshold: float = DEFAULT_THRESHOLD, target: float = FrameTestReport.DEFAULT_TARGET) -> Dictionary:
 	threshold = clamp_threshold(threshold)
-	var out := {"known": false, "reason": "", "threshold": threshold, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH]}
+	var out := {"known": false, "reason": "", "threshold": threshold, "target": target, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH]}
 	var before := evaluate(doc, mats, build)
 	out["before"] = before
 	if not bool(before["known"]):
@@ -425,12 +449,52 @@ static func _costed(doc: AirframeDocument, mats: FrameMaterials, build: Build, b
 	sg["arm_after"] = float(after["arm_times"][ga]) if ga >= 0 else NAN
 	sg["f1_before"] = float(before["f1_hz"][ai])
 	sg["f1_after"] = float(after["f1_hz"][ga]) if ga >= 0 else NAN
-	# Kt at the slot's ends: the slot lies along the bending stress, half-width w/2 across it, half-length along it.
-	var kt := BodyPlates.kt_ellipse(w * 0.5, (s1 - s0 + w) * 0.5)
+	# Kt by the slot's real drawn end radius (the form item 7 uses for a slot across the stress): Inglis' tip-radius form 1 + 2 sqrt(a / rho), a = w/2 the
+	# half-width across the bending stress, rho = w/2 the end radius, so 3.0, the round hole's. The slot lies along the stress,
+	# which lowers the real factor (the peak is at the slot's sides), so 3.0 is an upper estimate; the ellipse of the slot's
+	# extents (1 + 2 a / b) would give less but is not a bound for a straight-sided slot.
+	var r_end := w * 0.5
+	var kt := BodyPlates.kt(w * 0.5, r_end) if plant != "kt_ellipse" else BodyPlates.kt_ellipse(w * 0.5, (s1 - s0 + w) * 0.5)
 	sg["kt"] = kt
-	sg["arm_after_kt"] = float(sg["arm_after"]) / kt if kt > 0.0 else NAN
+	sg["kt_text"] = KT_TEXT % [w * 0.5, r_end]
+	# The margin AT the slot (not the arm's worst, which is at the grip): the slot's own places after the cut, divided by Kt.
+	var slot_times := INF
+	if ga >= 0:
+		var ua: PackedFloat64Array = after["util"][ga]
+		var sa: PackedFloat64Array = after["s_mm"][ga]
+		for k in mini(ua.size(), sa.size()):
+			if sa[k] >= s0 - r_end and sa[k] <= s1 + r_end and ua[k] > 0.0:
+				slot_times = minf(slot_times, 1.0 / ua[k])
+	sg["slot_after"] = slot_times if slot_times < INF else NAN
+	sg["arm_after_kt"] = float(sg["slot_after"]) / kt if kt > 0.0 else NAN
 	sg["verdict"] = verdict(sg, target)
+	sg["verdict_why"] = verdict_why(sg, target)
 	return sg
+
+
+## The verdict's reason in one line, shown in the row beside the verdict (never only in a footnote).
+static func verdict_why(sg: Dictionary, target: float) -> String:
+	if plant == "why_hidden":
+		return ""
+	var ab := float(sg["arm_before"])
+	var aa := float(sg["arm_after"])
+	var fb := float(sg["frame_before"])
+	match str(sg["verdict"]):
+		FAIL:
+			if is_nan(aa):
+				return "the cut arm could not be worked out again"
+			if aa < 1.0 and ab < 1.0 and fb < 1.0:
+				return "frame already under 1x before this cut: %s" % str(sg["first_before"])
+			if aa < 1.0 and ab < 1.0:
+				return "this arm already under 1x before this cut (%sx)" % PushCases.times_number(ab)
+			if aa < 1.0:
+				return "this cut takes the arm under 1x"
+			return "this cut lowers a frame already under 1x: %s" % str(sg["first_after"])
+		LOOK:
+			if aa < target:
+				return "the arm ends under your target margin of %sx" % PushCases.times_number(target)
+			return "this cut lowers the frame's worst margin"
+	return "the arm keeps your target margin of %sx and the frame does not get weaker" % PushCases.times_number(target)
 
 
 ## Fail when the cut arm ends under 1x, or the frame does and the cut made it worse; Look when the arm ends under the target or
