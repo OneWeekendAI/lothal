@@ -403,4 +403,167 @@ static func fit(tree: SceneTree) -> Array:
 		tree.root.remove_child(ds)
 		ds.free()
 	tree.root.size = saved
+	out.append_array(await steps(tree))
+	return out
+
+
+const UI_PLANTS := {"rebuild_on_step": "view", "meshes_stay": "ds", "no_shift": "ds"}
+
+
+static func _set_ui_plant(p: String) -> void:
+	ProtectionView.plant = p if UI_PLANTS.get(p, "") == "view" else ""
+	DesignSpace.prot_plant = p if UI_PLANTS.get(p, "") == "ds" else ""
+
+
+static func _screen_of(ds: DesignSpace, w: Vector3) -> Vector2:
+	return ds.camera.unproject_position(w) * ds.size / Vector2(ds.viewport.size) + ds.get_global_rect().position
+
+
+static func _click(tree: SceneTree, at: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		ev.position = tree.root.get_final_transform() * at
+		ev.global_position = ev.position
+		tree.root.push_input(ev)
+		await tree.process_frame
+
+
+## The panel's steppers and the 3D picture in the TREE at 1024x600, for the real code and each planted error in UI_PLANTS: each
+## case {label, ok, got}.
+static func step_cases(tree: SceneTree) -> Array:
+	var out: Array = []
+	# the 5" with the O4 air unit: the one VTX the checks place, so the one drawn as a box that moves
+	var o4 := DesignSession.from_selection(DesignSession.default_for_class("five_inch"), "vtx", "vtx_dji_o4_pro")
+	var ds := DesignSpace.new(o4, PartsCatalog.load_default())
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.show_protection()
+	ds.rig.snap()
+	ds.apply_camera()
+	await tree.process_frame
+	await tree.process_frame
+	var panel := ds.protection_panel()
+	var pr := panel.get_global_rect()
+	# a. the picture is shifted into the strip left of the panel: the frame's centre projects at the strip's centre, not the view's
+	var cx := _screen_of(ds, ds._stage.global_transform * ds.rig.goal_target).x
+	var strip_mid := (pr.position.x - DesignSpace.SV_MARGIN) * 0.5
+	out.append({"label": "the frame's centre sits mid-strip left of the panel (the panel shift is applied), not mid-view",
+		"ok": absf(cx - strip_mid) < 40.0 and ds.protection_view_shift_m() > 0.0, "got": "x %.0f strip mid %.0f" % [cx, strip_mid]})
+	# b. a step keeps the panel: focus stays in the typed field, the list keeps its scroll, nothing is rebuilt
+	var up: DsStepper = panel.offset_steppers["antenna_up"]
+	panel.rows_scroll.scroll_vertical = 30
+	await tree.process_frame
+	var scroll0 := panel.rows_scroll.scroll_vertical
+	up.edit.grab_focus()
+	up.edit.text = "4"
+	up.edit.text_submitted.emit("4")
+	await tree.process_frame
+	await tree.process_frame
+	var focus := tree.root.gui_get_focus_owner()
+	out.append({"label": "typing 4 + Enter keeps keyboard focus in the field and the list's scroll (%d px)" % scroll0,
+		"ok": scroll0 > 0 and is_instance_valid(up) and focus == up.edit and panel.rows_scroll.scroll_vertical == scroll0 and panel.builds == 1,
+		"got": "focus %s scroll %d builds %d" % [focus, panel.rows_scroll.scroll_vertical, panel.builds]})
+	# c. 30 real clicks on "Antenna aft −", two frames apart, all land
+	panel.rows_scroll.scroll_vertical = 0
+	await tree.process_frame
+	for _k in 30:
+		var st: DsStepper = panel.offset_steppers["antenna_aft"]
+		await _click(tree, st.minus_button.get_global_rect().get_center())
+	var aft_now: DsStepper = panel.offset_steppers["antenna_aft"]
+	out.append({"label": "30 synthetic clicks on Antenna aft − take it to -30 (none lost)",
+		"ok": is_equal_approx(aft_now.value, -30.0) and is_equal_approx(float(ds.session.protection_offsets().get("antenna", Vector2.ZERO).x), -30.0),
+		"got": "%s %s" % [aft_now.value, ds.session.protection_offsets()]})
+	# d. the drawn antenna moved with the offset (-30 aft, 4 up), the drawn VTX box with its own; the antenna is measured once
+	(panel.offset_steppers["vtx_aft"] as DsStepper)._apply(5.0)
+	await tree.process_frame
+	(panel.offset_steppers["vtx_up"] as DsStepper)._apply(2.0)
+	await tree.process_frame
+	await tree.process_frame
+	var ant := ds._colour_root().find_child("antennas", true, false) as Node3D
+	var base: Transform3D = ant.get_meta(ElectronicsProtection.BASE_META, ant.transform)
+	var moved := (ant.transform.origin - base.origin) * 1000.0
+	var vtx := ds.protection_vtx_mesh()
+	var o4row := _row(ds.protection_report(), "o4_props")
+	var vb: Dictionary = o4row.get("values", {})
+	var fresh := _root()
+	var want := ElectronicsProtection.report_of(FrameTestReport.inputs_of(ds.session, ds._catalog), ElectronicsProtection.layout_of(fresh), {}, ds.session.protection_offsets())
+	fresh.free()
+	var ant_mm := float((_row(ds.protection_report(), "antenna_carbon").get("values", {}) as Dictionary).get("mm", -1.0))
+	var want_mm := float((_row(want, "antenna_carbon").get("values", {}) as Dictionary).get("mm", -2.0))
+	var vtx_ok := vtx != null and vb.has("box_centre_mm") and _near(vtx.position.z * 1000.0, (vb["box_centre_mm"] as Vector2).y, 0.01) \
+		and _near((vb["box_centre_mm"] as Vector2).y, 30.25 + 5.0, 0.01)
+	out.append({"label": "the drawn antenna slides 30 mm fore and 4 mm up, the drawn VTX box 5 mm aft; the antenna row still measures as on a fresh model",
+		"ok": moved.distance_to(Vector3(0.0, 4.0, -30.0)) < 0.01 and vtx_ok and _near(ant_mm, want_mm, 0.001),
+		"got": "ant %s vtx %s box %s mm %.2f/%.2f" % [moved, str(vtx.position * 1000.0) if vtx != null else "none", vb.get("box_centre_mm"), ant_mm, want_mm]})
+	# e. a row click zooms to the spot and keeps it, and every ring near it, in the strip left of the panel
+	var idx := -1
+	for i in panel.checks.size():
+		if str(panel.checks[i]["id"]) == "lead_M4":
+			idx = i
+	panel.check_buttons[idx].pressed.emit()
+	ds.rig.snap()
+	ds.apply_camera()
+	await tree.process_frame
+	await tree.process_frame
+	var fx := _screen_of(ds, ds._stage.global_transform * ds.rig.goal_target).x
+	var hidden: Array = [] if absf(fx - strip_mid) < 40.0 else ["focus point at x %.0f, strip mid %.0f" % [fx, strip_mid]]
+	for m in ds.protection_markers():
+		if int(m.get_meta("check")) != idx:
+			continue
+		var w := (m as Node3D).global_position
+		var p := _screen_of(ds, w)
+		if ds.camera.is_position_behind(w) or not tree.root.get_visible_rect().has_point(p) or pr.has_point(p):
+			hidden.append(str(m.name))
+	out.append({"label": "after a row click (lead M4) the spot is mid-strip and all of that row's rings are on screen, none under the panel", "ok": idx >= 0 and hidden.is_empty(), "got": str(hidden)})
+	ds.clear_protection()
+	out.append({"label": "closing puts the drawn antenna back and removes the VTX box",
+		"ok": ant.transform.origin.is_equal_approx(base.origin) and ds.protection_vtx_mesh() == null, "got": str(ant.transform.origin)})
+	tree.root.remove_child(ds)
+	ds.free()
+	return out
+
+
+static func steps(tree: SceneTree) -> Array:
+	var out: Array = []
+	var saved := tree.root.size
+	for _try in 5:
+		tree.root.size = Vector2i(1024, 600)
+		await tree.process_frame
+	_set_ui_plant("")
+	var real: Array = await step_cases(tree)
+	for c in real:
+		out.append(TestResult.new("protection steps 1024x600: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	for p in UI_PLANTS:
+		_set_ui_plant(p)
+		var got: Array = await step_cases(tree)
+		_set_ui_plant("")
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		out.append(TestResult.new("protection steps: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	# hold-repeat: holding + keeps stepping, letting go stops it
+	var st := DsStepper.new(-200.0, 200.0, 1.0)
+	st.hold_repeat = true
+	tree.root.add_child(st)
+	st.plus_button.button_down.emit()
+	for _k in 3:
+		st.hold_tick()
+	st.plus_button.button_up.emit()
+	st.hold_tick()
+	var held := st.value
+	var plain := DsStepper.new(-200.0, 200.0, 1.0)
+	tree.root.add_child(plain)
+	plain.plus_button.button_down.emit()
+	plain.hold_tick()
+	out.append(TestResult.new("protection steps: holding + repeats (3 ticks = 3), letting go stops; a stepper without hold_repeat does not repeat",
+		is_equal_approx(held, 3.0) and is_equal_approx(plain.value, 0.0), "%s %s" % [held, plain.value]))
+	st.free()
+	plain.free()
+	tree.root.size = saved
 	return out

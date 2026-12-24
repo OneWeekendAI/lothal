@@ -21,6 +21,14 @@ var value: float:
 		value = clampf(snappedf(v, step) if step >= 0.01 else v, min_value, top)
 		_show()
 var edit: LineEdit
+var minus_button: Button
+var plus_button: Button
+## Opt-in: holding − or + keeps stepping (first repeat after HOLD_DELAY_S, then every HOLD_EVERY_S), as Godot's SpinBox arrows do.
+var hold_repeat := false
+const HOLD_DELAY_S := 0.4
+const HOLD_EVERY_S := 0.06
+var _hold_dir := 0.0
+var _hold_timer: Timer
 
 
 func _init(lo := 0.0, hi := 100.0, p_step := 1.0) -> void:
@@ -31,7 +39,10 @@ func _init(lo := 0.0, hi := 100.0, p_step := 1.0) -> void:
 	var minus := DsUi.button("−")
 	minus.custom_minimum_size = Vector2(26, 0)
 	minus.pressed.connect(func() -> void: _nudge(-1.0))
+	minus.button_down.connect(func() -> void: _hold_start(-1.0))
+	minus.button_up.connect(_hold_stop)
 	add_child(minus)
+	minus_button = minus
 	edit = LineEdit.new()
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	edit.custom_minimum_size = Vector2(72, 0)
@@ -43,8 +54,39 @@ func _init(lo := 0.0, hi := 100.0, p_step := 1.0) -> void:
 	var plus := DsUi.button("+")
 	plus.custom_minimum_size = Vector2(26, 0)
 	plus.pressed.connect(func() -> void: _nudge(1.0))
+	plus.button_down.connect(func() -> void: _hold_start(1.0))
+	plus.button_up.connect(_hold_stop)
 	add_child(plus)
+	plus_button = plus
 	_show()
+
+
+func _hold_start(dir: float) -> void:
+	if not hold_repeat:
+		return
+	_hold_dir = dir
+	if _hold_timer == null:
+		_hold_timer = Timer.new()
+		_hold_timer.one_shot = false
+		_hold_timer.timeout.connect(hold_tick)
+		add_child(_hold_timer, false, Node.INTERNAL_MODE_BACK)
+	if _hold_timer.is_inside_tree():
+		_hold_timer.start(HOLD_DELAY_S)
+
+
+func _hold_stop() -> void:
+	_hold_dir = 0.0
+	if _hold_timer != null and _hold_timer.is_inside_tree():
+		_hold_timer.stop()
+
+
+## One repeat step while a button is held (the timer's call; tests call it). Nothing when no button is held.
+func hold_tick() -> void:
+	if _hold_dir == 0.0:
+		return
+	if _hold_timer != null and _hold_timer.is_inside_tree() and not is_equal_approx(_hold_timer.wait_time, HOLD_EVERY_S):
+		_hold_timer.start(HOLD_EVERY_S)
+	_nudge(_hold_dir)
 
 
 func set_value_no_signal(v: float) -> void:

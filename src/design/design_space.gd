@@ -1229,7 +1229,7 @@ func apply_camera() -> void:
 ## With the protection checklist docked at the right the picture slides left by half the panel's width (the camera moves right, in metres
 ## at the target's distance), so the frame centres in the strip the panel leaves and no ring sits under it. Zero with the panel shut.
 func protection_view_shift_m() -> float:
-	if _prot_ui == null or not is_instance_valid(_prot_ui) or size.y <= 0.0:
+	if _prot_ui == null or not is_instance_valid(_prot_ui) or size.y <= 0.0 or prot_plant == "no_shift":
 		return 0.0
 	var shift_px := (ProtectionView.WIDTH + 2.0 * SV_MARGIN) * 0.5
 	return shift_px * 2.0 * rig.distance * tan(deg_to_rad(CameraRig.FOV_DEG) * 0.5) / size.y
@@ -4395,6 +4395,10 @@ var _prot_ui: ProtectionView
 var _prot_markers: Array = []
 var _prot_checks: Array = []
 var _prot_rebuilding := false
+var _prot_vtx: MeshInstance3D
+## A test seam (tests/test_electronics_protection.gd): "meshes_stay" leaves the drawn antenna and VTX where the class model put them;
+## "no_shift" drops the docked panel's picture shift. Always "" in the app.
+static var prot_plant := ""
 
 
 func protection_panel() -> ProtectionView:
@@ -4416,6 +4420,7 @@ func show_protection() -> Dictionary:
 	if part_sheet != null and is_instance_valid(part_sheet):
 		part_sheet.close()
 	var root := _colour_root()
+	_mark_antenna_base(root)
 	var rep := protection_report()
 	if root == null or not bool(rep.get("ok", false)):
 		clear_protection()
@@ -4451,6 +4456,7 @@ func show_protection() -> Dictionary:
 			root.add_child(ring)
 			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
 			_prot_markers.append(ring)
+	_move_protection_meshes(root, rep)
 	if _prot_ui == null or not is_instance_valid(_prot_ui):
 		# The strip left of the panel is narrower than the view: back the camera off by the same ratio so the frame still fits in it.
 		var free_w := size.x - ProtectionView.WIDTH - 2.0 * SV_MARGIN
@@ -4483,8 +4489,68 @@ func focus_protection(i: int) -> bool:
 	for m in _prot_markers:
 		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("check")) == i else 1.0)
 	rig.goal_target = PickRegistry._xform_to(first[0] as Node3D, _stage) * Vector3.ZERO
+	# apply_camera's protection_view_shift_m puts the spot mid-strip left of the panel, at this distance too.
 	rig.goal_distance = maxf(FIT_FOCUS_DISTANCE_M, fit_frame_bounds().size.length() * 0.5)
 	return true
+
+
+## Remembers where the class model draws the antenna, once, so the offset slides it from there (layout_of measures from it too).
+func _mark_antenna_base(root: Node3D) -> void:
+	if root == null:
+		return
+	var ant := root.find_child("antennas", true, false) as Node3D
+	if ant != null and not ant.has_meta(ElectronicsProtection.BASE_META):
+		ant.set_meta(ElectronicsProtection.BASE_META, ant.transform)
+
+
+## The drawn antenna slides by the builder's offset (aft along +z, up along +y, mm), and the VTX's box (where the checks place it) is drawn
+## at its moved place, so the picture agrees with the rows.
+func _move_protection_meshes(root: Node3D, rep: Dictionary) -> void:
+	var offsets: Dictionary = rep.get("offsets", {})
+	var ant := root.find_child("antennas", true, false) as Node3D
+	if ant != null and ant.has_meta(ElectronicsProtection.BASE_META):
+		var a: Vector2 = offsets.get("antenna", Vector2.ZERO)
+		if prot_plant == "meshes_stay":
+			a = Vector2.ZERO
+		var base: Transform3D = ant.get_meta(ElectronicsProtection.BASE_META)
+		var to_parent := PickRegistry._xform_to(ant.get_parent(), root).basis.inverse()
+		ant.transform = Transform3D(base.basis, base.origin + to_parent * (Vector3(0.0, a.y, a.x) / 1000.0))
+	var box: Dictionary = {}
+	for r in rep.get("rows", []):
+		if str(r["id"]) == "o4_props" and (r.get("values", {}) as Dictionary).has("box_size_mm"):
+			box = r["values"]
+	if box.is_empty():
+		_free_prot_vtx()
+		return
+	if _prot_vtx == null or not is_instance_valid(_prot_vtx):
+		_prot_vtx = MeshInstance3D.new()
+		_prot_vtx.name = "prot_vtx"
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.25, 0.27, 0.3)
+		_prot_vtx.material_override = mat
+		root.add_child(_prot_vtx)
+	var sz: Vector3 = box["box_size_mm"]
+	var bm := BoxMesh.new()
+	bm.size = Vector3(sz.x, sz.z, sz.y) / 1000.0
+	_prot_vtx.mesh = bm
+	var c: Vector2 = box["box_centre_mm"]
+	if prot_plant == "meshes_stay":
+		c -= Vector2(0.0, (offsets.get("vtx", Vector2.ZERO) as Vector2).x)
+	var fl := float(box["box_floor_mm"]) - (float((offsets.get("vtx", Vector2.ZERO) as Vector2).y) if prot_plant == "meshes_stay" else 0.0)
+	_prot_vtx.position = AirframeDocument.world_m(c, fl + sz.z * 0.5)
+
+
+## The drawn VTX box, or null when the build has none to place.
+func protection_vtx_mesh() -> MeshInstance3D:
+	return _prot_vtx if _prot_vtx != null and is_instance_valid(_prot_vtx) else null
+
+
+func _free_prot_vtx() -> void:
+	if _prot_vtx != null and is_instance_valid(_prot_vtx):
+		if _prot_vtx.get_parent() != null:
+			_prot_vtx.get_parent().remove_child(_prot_vtx)
+		_prot_vtx.free()
+	_prot_vtx = null
 
 
 ## A tick is saved in the session (and so the design file); the counts line follows. The boxes are not rebuilt: this runs in a box's own signal.
@@ -4524,6 +4590,12 @@ func _on_protection_session_changed() -> void:
 
 func clear_protection() -> void:
 	_free_prot_markers()
+	_free_prot_vtx()
+	var root := _colour_root()
+	var ant := root.find_child("antennas", true, false) as Node3D if root != null else null
+	if ant != null and ant.has_meta(ElectronicsProtection.BASE_META):
+		ant.transform = ant.get_meta(ElectronicsProtection.BASE_META)
+		ant.remove_meta(ElectronicsProtection.BASE_META)
 	if _prot_ui != null and is_instance_valid(_prot_ui):
 		if _prot_ui.get_parent() != null:
 			_prot_ui.get_parent().remove_child(_prot_ui)

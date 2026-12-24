@@ -91,6 +91,9 @@ static func _cite(key: String, page_key := "") -> String:
 ## What the 3D layout under `root` (the class model in the drawing's axes, metres, y up) says about the parts: `{elements, board}` with
 ## `elements` the drawn antenna element points (Vector3(plan x, plan y, height), mm) and `board` the stack board's plan Rect2 (mm), each
 ## absent when the model does not draw it.
+const BASE_META := "prot_base_transform"
+
+
 static func layout_of(root: Node) -> Dictionary:
 	var out := {}
 	if root == null:
@@ -99,6 +102,10 @@ static func layout_of(root: Node) -> Dictionary:
 	if ant != null and ant.mesh != null:
 		var pts := PackedVector3Array()
 		var xf := PickRegistry._xform_to(ant, root)
+		if ant.has_meta(BASE_META) and ant.get_parent() != null:
+			# The Design Space slides the drawn antenna by the builder's offset: measure where the class model draws it, so
+			# moved_layout applies the offset once.
+			xf = (Transform3D() if ant.get_parent() == root else PickRegistry._xform_to(ant.get_parent(), root)) * (ant.get_meta(BASE_META) as Transform3D)
 		for s in ant.mesh.get_surface_count():
 			var mat := ant.mesh.surface_get_material(s)
 			if mat == null or not str(mat.resource_name).contains(ELEMENT_MATERIAL):
@@ -535,7 +542,7 @@ static func cooling_rows(doc: AirframeDocument, build: Build, vtx_move := Vector
 				"O4 air unit %s mm from the props: %s" % [_n(best), "within DJI's 1 cm" if ok else "further than DJI's 1 cm"],
 				"The air unit (%s x %s x %s mm, in the transmitter bay on the bottom plate, as the Fit checks place it%s) is %s mm from the nearest prop disc (prop heights are PropHeight's estimates). DJI asks for it within %s mm of the propellers so the downwash cools it: \"%s\" (%s)." % [
 					_n(size.x), _n(size.y), _n(size.z), ("" if vtx_move == Vector2.ZERO else ", moved %s mm aft and %s mm up" % [_n(vtx_move.x), _n(vtx_move.y)]), _n(best), _n(need), str(o4s.get("prop_quote", "")), _cite("dji_o4", "prop_page")],
-				SourceTag.ESTIMATE, centre, floor_z + size.z * 0.5, {"mm": best, "need_mm": need}))
+				SourceTag.ESTIMATE, centre, floor_z + size.z * 0.5, {"mm": best, "need_mm": need, "box_centre_mm": centre, "box_floor_mm": floor_z, "box_size_mm": size}))
 		out.append(_item("o4_enclosed", GROUP_COOLING, "O4 air unit not enclosed", "\"%s\"" % str(o4s.get("enclosed_quote", "")), "dji_o4", "enclosed_page"))
 	if not vtx.is_empty():
 		out.append(_item("vtx_airflow", GROUP_COOLING, "VTX gets airflow and is not boxed in",

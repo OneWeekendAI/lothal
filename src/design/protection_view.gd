@@ -19,7 +19,8 @@ const GREY_COL := Color(0.6, 0.62, 0.66)
 const STATE_WORDS := {"pass": "pass", "look": "look", "fail": "fail", "grey": "not calculable"}
 
 ## A test seam (tests/test_electronics_protection.gd): one deliberately wrong behaviour of the screen. Always "" in the app.
-##   "grey_item_coloured" draws an unsourced checklist item like a sourced one; "tag_dropped" leaves the tag off a modelled row.
+##   "grey_item_coloured" draws an unsourced checklist item like a sourced one; "tag_dropped" leaves the tag off a modelled row;
+##   "rebuild_on_step" rebuilds the whole panel on every report, as it did before frame-fix-13c.
 static var plant := ""
 
 var checks: Array = []          ## the modelled rows, in the order their buttons show
@@ -31,6 +32,10 @@ var counts_label: Label
 var close_button: Button
 var max_height := 600.0
 var rows_scroll: ScrollContainer
+## How many times the panel was built from scratch. A report with the same rows (a stepper step, a tick) updates them in place instead,
+## so keyboard focus, the list's scroll and a button under the pointer survive it.
+var builds := 0
+var _shape: Array = []
 
 
 static func colour_of(state: String) -> Color:
@@ -63,7 +68,20 @@ func _init() -> void:
 	custom_minimum_size = Vector2(WIDTH, 0)
 
 
+static func _shape_of(report: Dictionary) -> Array:
+	var out: Array = [str(report.get("reason", ""))]
+	for r in report.get("rows", []):
+		out.append(str(r["kind"]) + ":" + str(r["id"]))
+	return out
+
+
 func show_report(report: Dictionary) -> void:
+	var shape := _shape_of(report)
+	if shape == _shape and get_child_count() > 0 and plant != "rebuild_on_step":
+		_update_in_place(report)
+		return
+	_shape = shape
+	builds += 1
 	for c in get_children():
 		remove_child(c)
 		c.free()
@@ -143,6 +161,39 @@ func show_report(report: Dictionary) -> void:
 	box.add_child(close_button)
 
 
+## The same rows with new figures: each button's words, colour and state, each box's tick, the counts and the steppers, set on the nodes
+## already there.
+func _update_in_place(report: Dictionary) -> void:
+	counts_label.text = counts_text(report.get("counts", {}))
+	var ci := 0
+	var ii := 0
+	for r in report.get("rows", []):
+		if str(r["kind"]) == ElectronicsProtection.KIND_CHECK:
+			checks[ci] = r
+			var b := check_buttons[ci]
+			var col := colour_of(str(r["state"]))
+			b.text = check_text(r)
+			b.tooltip_text = Tpl.user_text(str(r["text"]))
+			b.set_meta("colour", col)
+			b.set_meta("state", str(r["state"]))
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(k, col)
+			ci += 1
+		else:
+			var cb := item_boxes[ii]
+			if cb.button_pressed != bool(r.get("ticked", false)):
+				cb.set_pressed_no_signal(bool(r.get("ticked", false)))
+			ii += 1
+	var offsets: Dictionary = report.get("offsets", {})
+	for part in DesignSession.PROTECTION_PARTS:
+		var at: Vector2 = offsets.get(part, Vector2.ZERO)
+		for axis in ["aft", "up"]:
+			var st: DsStepper = offset_steppers.get("%s_%s" % [part, axis])
+			var want := at.x if axis == "aft" else at.y
+			if st != null and not is_equal_approx(st.value, want):
+				st.set_value_no_signal(want)
+
+
 ## Fore/aft and height for the antenna and the VTX: the only parts these checks place, so the only ones moved here. Two steppers a part.
 func _add_offsets(list: VBoxContainer, offsets: Dictionary) -> void:
 	offset_steppers.clear()
@@ -161,6 +212,7 @@ func _add_offsets(list: VBoxContainer, offsets: Dictionary) -> void:
 			row.add_child(lab)
 			var st := DsStepper.new(-OFFSET_LIMIT_MM, OFFSET_LIMIT_MM, 1.0)
 			st.name = "%s_%s" % [part, axis]
+			st.hold_repeat = true
 			st.set_value_no_signal(at.x if axis == "aft" else at.y)
 			var p: String = part
 			st.value_changed.connect(func(_v: float) -> void: offset_changed.emit(p, offset_of(p)))
