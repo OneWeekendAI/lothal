@@ -271,7 +271,13 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 			if plant == "allowance_ignored" and state == STATE_CLOSE:
 				state = STATE_CLEAR
 			var verb := "meets" if state == STATE_CLASH else ("close to" if state == STATE_CLOSE else "clears")
-			var title := "prop %d %s the %s %s: %s mm" % [m + 1, verb, part, PUSH_WORDS[id], _n2(bent)]
+			var who := "prop %d" % (m + 1)
+			# A coaxial pair is one motor's two props: name them by level, never "prop 1 clears the prop 1".
+			if str(it["kind"]) == PropHeight.KIND_PROP and int(it["motor_b"]) - 1 == m and int(it["level"]) != int(it["level_b"]):
+				var up := int(it["level"]) == 0
+				who = "%s prop %d" % ["upper" if up else "lower", m + 1]
+				part = "%s prop %d" % ["lower" if up else "upper", m + 1]
+			var title := "%s %s the %s %s: %s mm" % [who, verb, part, PUSH_WORDS[id], _n2(bent)]
 			var move_m := float(moves[m]) if m < moves.size() else 0.0
 			var text := "%s gap (%s mm unloaded). The arm end moves %s mm %s and the disc tilts with it (tip slope %s rad, uniform-beam 1.5 x move / free length), which moves the blade point nearest the part a further %s mm, so the prop there moves %s mm%s. %s %s" % [
 				title, _n2(gap), _n2(absf(move_m)), "up" if move_m >= 0.0 else "down", _n_fine(float(bends[m]["slope"]) if m < bends.size() else 0.0),

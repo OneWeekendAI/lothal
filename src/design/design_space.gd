@@ -2660,6 +2660,8 @@ func show_fit_spots() -> Dictionary:
 	_fit_spots_ui.show_report(rep)
 	_dock_fit_panel()
 	_fit_selected = -1
+	if not _fit_rebuilding:
+		_fit_whole_frame()
 	if not session.changed.is_connected(_on_fit_session_changed):
 		session.changed.connect(_on_fit_session_changed)
 	return {"ok": true, "reason": "", "shown": _fit_spots.size()}
@@ -2737,6 +2739,32 @@ func focus_fit_spot(i: int) -> void:
 		while d < limit and not fit_view_holds(t, d, spot, box):
 			d *= 1.08
 		if d < best_d and fit_view_holds(t, d, spot, box):
+			best_d = d
+			best_t = t
+	rig.goal_target = best_t
+	rig.goal_distance = minf(best_d, limit)
+
+
+## The default view with the panel open: every frame corner on screen beside the panel (the X8 left one corner under it). Only ever pulls back
+## or re-aims when a corner is out; a frame that already shows whole is left as it is.
+func _fit_whole_frame() -> void:
+	if FitSpotsView.plant == "default_unframed":
+		return
+	var box := fit_frame_bounds()
+	if box.size == Vector3.ZERO:
+		return
+	var c := box.get_center()
+	if fit_view_holds(rig.goal_target, rig.goal_distance, c, box):
+		return
+	var limit := rig.max_distance()
+	var aims: Array = [rig.goal_target, c, c + _fit_screen_right() * box.size.length() * 0.15]
+	var best_t: Vector3 = rig.goal_target
+	var best_d := limit
+	for t in aims:
+		var d := maxf(rig.goal_distance, FIT_FOCUS_DISTANCE_M)
+		while d < limit and not fit_view_holds(t, d, c, box):
+			d *= 1.05
+		if d < best_d and fit_view_holds(t, d, c, box):
 			best_d = d
 			best_t = t
 	rig.goal_target = best_t
@@ -4223,6 +4251,9 @@ func callout_avoid_rects() -> Array:
 	out.append_array(file_bar.rects(size))
 	if side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible:
 		out.append(side_drawer.avoid_rect())
+	# The Fit and space panel docks over the top right: no callout may sit under it (the X8's "FC / ESC stack" was cut at 1024x600).
+	if FitSpotsView.plant != "callout_under_panel" and _fit_spots_ui != null and is_instance_valid(_fit_spots_ui) and _fit_spots_ui.visible:
+		out.append(Rect2(_fit_spots_ui.position, _fit_spots_ui.size))
 	if tool_row.visible:
 		var tm := tool_row.get_combined_minimum_size()
 		out.append(Rect2(tool_row.offset_left, tool_row.offset_top, maxf(tool_row.offset_right - tool_row.offset_left, tm.x),
@@ -4241,7 +4272,7 @@ func _update_callouts_if_moved() -> void:
 		drag_kind, _callout_version, shelf.visible, side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible,
 		file_bar.menu.visible,
 		shelf.open, shelf.size, file_bar.dialog_open(), tool_row.visible, tool_row.size, inspector.visible, inspector.size,
-		panel.size]
+		panel.size, _fit_spots_ui != null and is_instance_valid(_fit_spots_ui) and _fit_spots_ui.visible]
 	if inputs == _callout_inputs:
 		return
 	_callout_inputs = inputs

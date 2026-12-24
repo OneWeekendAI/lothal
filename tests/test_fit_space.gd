@@ -194,6 +194,17 @@ static func run() -> Array:
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("fit space: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	results.append_array(TestFitCarry.run())
+	# 12d: a coaxial pair's row names its two props by level, never "prop 1 clears the prop 1".
+	var self_rows := 0
+	var coax := 0
+	var re := RegEx.create_from_string("props? ([0-9, ]+?) \\w+(?: to)? the prop \\1\\b")
+	for it in FitSpace.report(DesignSession.default_for_class("heavy_lift_x8"), catalog)["items"]:
+		var t := str(it["title"])
+		if re.search(t) != null:
+			self_rows += 1
+		if t.begins_with("upper prop") and t.contains("the lower prop"):
+			coax += 1
+	results.append(TestResult.new("fit space: X8 coaxial rows read 'upper prop N ... the lower prop N', none names a prop against itself", self_rows == 0 and coax > 0, "%d self, %d coaxial" % [self_rows, coax]))
 	# The review's miss: hiding the panel's Back passed this suite. The report is only useful through the panel's way back to the sheet, so the
 	# panel built from this report must show Back; and the screen plant must fail it.
 	for p in ["", "back_hidden"]:

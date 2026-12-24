@@ -16,7 +16,8 @@ const ORDER := ["clash", "close", "grey"]
 
 ## A test seam (tests/test_fit_spots_view.gd): names one deliberately wrong behaviour of the screen. Always "" in the app.
 ##   "clip_text" rows clip their title; "back_hidden" hides the Back button; "panel_full_width" docks the panel across the whole window;
-##   "keep_sheet" leaves the frame sheet over the 3D view; "x8_spot_only" focuses on the spot alone, not keeping the frame in view.
+##   "keep_sheet" leaves the frame sheet over the 3D view; "x8_spot_only" focuses on the spot alone, not keeping the frame in view;
+##   "default_unframed" skips fitting the whole frame at the default view; "callout_under_panel" lets callouts sit under the panel.
 static var plant := ""
 
 var entries: Array[Button] = []

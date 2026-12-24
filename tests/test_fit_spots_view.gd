@@ -171,8 +171,8 @@ static func panel_figure_cases(catalog: PartsCatalog) -> Array:
 	return cs
 
 
-const SCREEN_CASES := 26
-const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only", "ring_fixed", "grey_not_grouped"]
+const SCREEN_CASES := 30
+const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only", "ring_fixed", "grey_not_grouped", "default_unframed", "callout_under_panel"]
 const SIZES := [Vector2(1280, 800), Vector2(1024, 600)]
 
 
@@ -370,6 +370,26 @@ static func screen_cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 			var c3 := PickRegistry._xform_to(m as Node3D, xs._stage) * Vector3.ZERO
 			var pc := _px(xs, c3)
 			smallest = minf(smallest, maxf(pc.distance_to(_px(xs, c3 + Vector3(r, 0, 0))), pc.distance_to(_px(xs, c3 + Vector3(0, 0, r)))))
+		# 12d: the default view, panel open, already shows every frame corner beside the panel (it left one under it).
+		var av0 := _covers(xs)
+		var bx0 := xs.fit_frame_bounds()
+		var off0 := 0
+		for c in 8:
+			if not _clear_of(xs, _px(xs, bx0.get_endpoint(c)), av0):
+				off0 += 1
+		cs.append({"label": tag8 + "default view: all 8 frame corners on screen beside the panel", "ok": bx0.size != Vector3.ZERO and off0 == 0, "got": "%d off" % off0})
+		# 12d: no callout sits under the panel; the "FC / ESC stack" label is shown whole, inside the window and clear of the panel.
+		xs.update_callouts()
+		var prect := xsp.get_global_rect() if xsp != null else Rect2()
+		var under := ""
+		var fc_ok := false
+		for it in xs.callouts.shown:
+			var rr: Rect2 = it["rect"]
+			if rr.intersects(prect):
+				under += str(it.get("name", "")) + " "
+			if str(it.get("name", "")) == "FC / ESC stack":
+				fc_ok = Rect2(Vector2.ZERO, xs.size).encloses(rr) and not rr.intersects(prect)
+		cs.append({"label": tag8 + "no callout under the panel, and the FC / ESC stack label fits whole", "ok": xsp != null and under == "" and fc_ok, "got": under if under != "" else ("FC / ESC stack not shown whole" if not fc_ok else "")})
 		cs.append({"label": tag8 + "every ring is at least 3 px in radius at the default view", "ok": not xs.fit_spot_markers().is_empty() and smallest >= 3.0, "got": "%.2f px (r %.4f m)" % [smallest, r]})
 		var held := xsp != null and xsp.entries.size() > 1
 		var got8 := ""
