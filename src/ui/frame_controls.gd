@@ -113,6 +113,7 @@ func _build() -> void:
 	_build_frame_section()
 	_build_layout_section()
 	_build_arm_section()
+	_build_drawn_air_slot()
 	_build_plate_section()
 	_build_motor_section()
 
@@ -197,7 +198,11 @@ func _build_layout_section() -> void:
 			float(spec["max"]), float(spec["step"]), func(_number: float) -> void:
 				_regenerate(FrameLayouts.layout_id_of(document))))
 		if key == "arm_tip_width_mm":
-			box.add_child(_build_air_block())
+			# Generated frames: the air block sits under the arm widths it answers. `_place_air_block` moves it.
+			var slot := VBoxContainer.new()
+			_fields["air_slot_layout"] = slot
+			slot.add_child(_build_air_block())
+			box.add_child(slot)
 
 	var alternate := Button.new()
 	alternate.text = "Alternate motor directions"
@@ -334,6 +339,26 @@ func _build_arm_section() -> void:
 	box.add_child(note)
 
 
+## Drawn frames (the stock 5" is one) have no Layout section; their arm widths are edited per arm in "Selected arm", just
+## above. The air block goes here for them, always shown, so the drawing's air cost does not wait on a selection.
+func _build_drawn_air_slot() -> void:
+	var slot := VBoxContainer.new()
+	_sections["air"] = slot
+	_fields["air_slot_drawn"] = slot
+	_content.add_child(slot)
+
+
+func _place_air_block(generated: bool) -> void:
+	if air_plant == "air_only_in_layout":
+		generated = true
+	var block := _fields["air_block"] as Control
+	var want := _fields["air_slot_layout" if generated else "air_slot_drawn"] as Control
+	(_fields["air_slot_drawn"] as Control).visible = not generated
+	if block.get_parent() != want:
+		block.get_parent().remove_child(block)
+		want.add_child(block)
+
+
 ## A plate's own properties: what it is for, how thick it is, how high it sits and how big it is.
 ##
 ## `z` is the one that turns a top view into an assembly — it is what stacks a top plate above a
@@ -447,6 +472,7 @@ func refresh() -> void:
 
 	var layout_id := FrameLayouts.layout_id_of(document)
 	_sections["layout"].visible = not layout_id.is_empty()
+	_place_air_block(not layout_id.is_empty())
 	if not layout_id.is_empty():
 		var template := _fields["template"] as OptionButton
 		for index in template.item_count:

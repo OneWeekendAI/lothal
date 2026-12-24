@@ -5,8 +5,8 @@ extends RefCounted
 ## every grey item must be listed, the cost must be quoted against the sim's flown drag, and the block must fit at 1280x800 and 1024x600.
 ## Planted errors (FrameControls.air_plant) must each break at least one case; the count of cases run is asserted.
 
-const CASES := 6
-const PLANTS := ["rows_from_zero_ref", "grey_dropped", "stale_on_width", "loss_as_fraction"]
+const CASES := 7
+const PLANTS := ["rows_from_zero_ref", "grey_dropped", "stale_on_width", "loss_as_fraction", "air_only_in_layout"]
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -78,7 +78,34 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	# 5-6. fits at both sizes, in the tree, inside the real room (DesignSpace > part sheet > Shape tab > workbench controls)
 	for sz in SIZES:
 		out.append(await _fit(tree, sz, catalog))
+	out.append(await _both_kinds(tree, catalog))
 	return out
+
+
+## The block shows on a drawn frame (the stock 5" as the class opens it, no Layout section) AND on a generated one.
+static func _both_kinds(tree: SceneTree, catalog: PartsCatalog) -> Dictionary:
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var controls: FrameControls = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.controls
+	var block := controls._fields["air_block"] as Control
+	var drawn_layout := controls.section_visible("layout")
+	controls.refresh_air_now()
+	await tree.process_frame
+	var drawn := block.is_visible_in_tree() and (controls._fields["air_table"] as FactTable).facts().size() >= 5
+	controls.show_document(_quad(16.0))
+	controls.refresh_air_now()
+	await tree.process_frame
+	var gen := block.is_visible_in_tree() and controls.section_visible("layout") and not controls.section_visible("air")
+	ds.queue_free()
+	await tree.process_frame
+	return {"label": "the air block shows on the stock 5\" (drawn, no Layout section) and on a generated quad (inside Layout)",
+		"ok": not drawn_layout and drawn and gen, "got": "stock layout shown %s, stock block %s, generated block %s" % [drawn_layout, drawn, gen]}
 
 
 static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictionary:
