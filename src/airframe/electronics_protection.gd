@@ -365,7 +365,7 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 		vals["more_at"] = more
 		vals["places"] = places
 		out.append(_check("lead_%s" % nm.replace(" ", "_"), GROUP_WIRES, STATE_LOOK, "%s lead: crosses %d carbon edge%s" % [nm, touches.size(), "" if touches.size() == 1 else "s"],
-			"%s touches a carbon edge %d time%s: %s. \"%s\" \"%s\" (%s). Edge finishing is item 17 (not stored yet). The real route is the builder's: not drawn." % [
+			"%s touches a carbon edge %d time%s: %s. \"%s\" \"%s\" (%s). The real route is the builder's: not drawn." % [
 				how, touches.size(), "" if touches.size() == 1 else "s", "; ".join(PackedStringArray(places)), quote, str(_src("carbon_edges").get("fix_quote", "")), src],
 			SourceTag.DERIVED, touches[0]["at"], face, vals))
 	# Bare pads on carbon: the existing build check (CarbonContact), shown here as its own row.
@@ -381,7 +381,7 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 		out.append(_check("bare_pads", GROUP_WIRES, STATE_FAIL, "Bare boards touch carbon", w.message + " (Sources: CarbonContact, https://oscarliang.com/fpv-drone-frame/ and the Flite Test forum.)", SourceTag.SOURCED, Vector2.ZERO, 0.0, w.values))
 	# Id kept from the first version so saved ticks still open; the sleeve advice it once named is not on the cited page and is gone.
 	out.append(_item("sleeve_leads", GROUP_WIRES, "Carbon edges under leads and straps filed or chamfered",
-		"\"%s\" \"%s\" (item 17, edge finishing)." % [quote, str(_src("carbon_edges").get("fix_quote", ""))], "carbon_edges"))
+		"\"%s\" \"%s\" (file or chamfer the edge)." % [quote, str(_src("carbon_edges").get("fix_quote", ""))], "carbon_edges"))
 	out.append(_item("signal_wires", GROUP_WIRES, "Signal wires and the battery lead clear of carbon edges",
 		"Their routes are not drawn, so they are not checked: look along each one for a carbon edge it rubs on.", "carbon_edges"))
 	return out
@@ -548,7 +548,7 @@ static func cooling_rows(doc: AirframeDocument, build: Build, vtx_move := Vector
 		out.append(_item("vtx_airflow", GROUP_COOLING, "VTX gets airflow and is not boxed in",
 			"Check by hand that air reaches the transmitter in flight and that nothing encloses it. DJI says so for its own air unit; no source says so for this part.", "dji_o4" if o4 else ""))
 	out.append(_item("temps_after_flight", GROUP_COOLING, "Motor and electronics temperature after a hard flight",
-		"Feel or measure the motors, ESC and VTX after a hard flight and write it down for the real tests (item 20). No limit is sourced.", ""))
+		"Feel or measure the motors, ESC and VTX after a hard flight and write it down. No limit is sourced.", ""))
 	return out
 
 
