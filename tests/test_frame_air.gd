@@ -12,11 +12,17 @@ extends RefCounted
 ##   Drag at 20 m/s level (lean 0), rho = 1.2249781: 0.5 x 1.2249781 x 400 x 0.00284124 = 0.69609 N.
 ##   One-plate drawing: a 12 x 300 mm strip through a 5" disc's centre (R 63.5), the stator radius 11 cut out:
 ##   outer 2(6 sqrt(63.5^2-36) + 63.5^2 asin(6/63.5)) = 1521.72; inner 2(6 sqrt(121-36) + 121 asin(6/11)) = 250.28;
-##   1271.44 / (pi 63.5^2 = 12667.69) = 0.100370 of the disc; thrust lost 0.8 x 0.100370 = 8.030%.
+##   1271.44 / (pi 63.5^2 = 12667.69) = 0.100370 of the disc; thrust lost 0.8 x 0.100370 = 8.030% to 1.04 x 0.100370 = 10.438%.
+##   Slope band (Fabris Sec. II-D): 45 deg = 12.5% blocked -> 90%: 10 / 12.5 = 0.8 (one point, through the origin); with 270 deg =
+##   75% -> 25%: (90 - 25) / (75 - 12.5) = 65 / 62.5 = 1.04. Stock 5" 0.1027 blocked: 8.21% to 10.68%.
+##   Coaxial: the same strip with a second rotor under it (z -30 < plate z 0): only the upper is charged, 0.100370 / 2 = 0.050185.
 
-const CASES := 15
+const CASES := 21
 const PLANTS := ["front_along_wrong_axis", "holes_kept", "high_uses_3d", "lean_ignored", "overlap_double_counted",
-	"past_data_not_grey", "slope_one", "loss_not_flown", "summed_not_union", "motor_counted", "coarse_rows", "cost_against_zero"]
+	"past_data_not_grey", "slope_one", "loss_not_flown", "summed_not_union", "motor_counted", "coarse_rows", "cost_against_zero",
+	"pushers_charged", "one_point_only", "limits_untagged", "tube_as_plate"]
+## FrameControls plants the air block's figures must also catch here (cases 20-21 drive FrameControls out of the tree).
+const UI_PLANTS := ["air_only_in_layout", "stale_on_width"]
 
 
 static func _near(a: float, b: float, tol: float) -> bool:
@@ -95,7 +101,7 @@ static func cases(catalog: PartsCatalog) -> Array:
 	out.append({"label": "5\": plan silhouette = grid point count (the pack covers the plate holes under it)", "ok": absf(top - grid_top) / grid_top < 0.005 and pack.x < 50.0, "got": "%.1f vs grid %.1f" % [top, grid_top]})
 	# 6. one strip through the disc, hand-worked
 	var one := FrameAir.blockage_of(_strip_doc(12.0), b)
-	out.append({"label": "12 mm strip under a 5\" disc: 0.100370 blocked, 8.030% thrust lost", "ok": _near(float(one["fraction"]), 0.100370, 0.00005) and _near(float(one["loss"]), 0.080296, 0.00005), "got": str(one["fraction"], " ", one["loss"])})
+	out.append({"label": "12 mm strip under a 5\" disc: 0.100370 blocked, 8.030% thrust lost", "ok": _near(float(one["fraction"]), 0.100370, 0.00005) and _near(float(one["loss"]), 0.080296, 0.00005) and _near(float(one.get("loss_high", 0)), 0.104385, 0.00005), "got": str(one["fraction"], " ", one["loss"], " ", one.get("loss_high"))})
 	# 7. two stacked copies block once
 	var two := FrameAir.blockage_of(_strip_doc(12.0, 2), b)
 	out.append({"label": "two stacked strips block the same 0.100370", "ok": _near(float(two["fraction"]), 0.100370, 0.00005), "got": str(two["fraction"])})
@@ -106,7 +112,11 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var f0 := float(blk["per_motor"][0]["fraction"]) if not (blk.get("per_motor", []) as Array).is_empty() else -1.0
 	out.append({"label": "5\": M%s blocked fraction = grid count (0.1027)" % str(m.get("name", "")), "ok": absf(f0 - g) / g < 0.01, "got": "%.5f vs grid %.5f" % [f0, g]})
 	# 9. the loss is the sourced slope, tagged
-	out.append({"label": "5\": thrust lost = 0.8 x fraction, tagged sourced", "ok": str(blk.get("tag")) == FrameAir.TAG_SOURCED and _near(float(blk.get("loss", 0)), 0.8 * float(blk.get("fraction", 0)), 1e-9) and _near(float(blk.get("loss", 0)), 0.08213, 0.0002), "got": str(blk.get("loss"))})
+	out.append({"label": "5\": thrust lost 0.8 to 1.04 x fraction (8.21% to 10.68%), tagged estimate: static, outside the tested range",
+		"ok": str(blk.get("tag")) == "estimate" and _near(float(blk.get("loss", 0)), 0.8 * float(blk.get("fraction", 0)), 1e-9) and _near(float(blk.get("loss", 0)), 0.08213, 0.0002)
+			and _near(float(blk.get("loss_high", 0)), 1.04 * float(blk.get("fraction", 0)), 1e-9) and _near(float(blk.get("loss_high", 0)), 0.10681, 0.0003)
+			and str(blk.get("limit", "")).contains("outside the tested range") and str(blk.get("limit", "")).contains("static"),
+		"got": str(blk.get("loss"), " ", blk.get("loss_high"), " ", blk.get("tag"))})
 	# 10. past the measured 75%: grey, no number
 	var big := FrameAir.blockage_of(_strip_doc(0.0, 1, 200.0), b)
 	out.append({"label": "a plate covering the disc: grey, no loss, reason names 75%", "ok": str(big["tag"]) == FrameAir.TAG_GREY and is_nan(float(big["loss"])) and str(big["reason"]).contains("75%"), "got": str(big["tag"], " ", big["reason"])})
@@ -141,7 +151,78 @@ static func cases(catalog: PartsCatalog) -> Array:
 			and float(rep["cost_zero_min"].x) > float(rep["cost_min"].x) + 1.0 and str(rep.get("condition", "")).contains("freestyle")
 			and str(rep.get("flown_note", "")).contains("0.002648"),
 		"got": "flown %s low %s cost %s zero-cost %s" % [fl, lo, rep.get("cost_min"), rep.get("cost_zero_min")]})
+	# 16. coaxial: a pusher under the arm is not charged (Fabris Sec. II-D)
+	var co := _strip_doc(12.0)
+	co.motors.append({"position_mm": [0.0, 0.0], "z_mm": -30.0, "spin": -1.0, "tilt_deg": 0.0, "name": "M1b", "coaxial": true})
+	var cb := FrameAir.blockage_of(co, b)
+	var pm: Array = cb["per_motor"]
+	out.append({"label": "coaxial strip: lower (pusher) rotor not charged, 0.050185 blocked mean, 4.015% lost",
+		"ok": pm.size() == 2 and bool(pm[0]["charged"]) and not bool(pm[1]["charged"]) and _near(float(cb["fraction"]), 0.050185, 0.00005) and _near(float(cb["loss"]), 0.040148, 0.00005),
+		"got": str(cb["fraction"], " ", pm)})
+	# 17. the stock X8 (coaxial, tube arms): its four lower rotors are not charged, the four upper are
+	var x8 := DesignSession.default_for_class("heavy_lift_x8")
+	var xr := FrameAir.report(x8, catalog)
+	var xpm: Array = xr.get("blockage", {}).get("per_motor", [])
+	var up := xpm.filter(func(e: Dictionary) -> bool: return bool(e["charged"])).size()
+	out.append({"label": "X8: 4 upper rotors charged, 4 lower (pushers) not", "ok": xpm.size() == 8 and up == 4, "got": "%d motors, %d charged" % [xpm.size(), up]})
+	# 18. Cd 1.246 applied below its tested Re: tagged estimate, the limit said
+	out.append({"label": "5\": flat-plate Cd tagged estimate, Re 3e4-6e4 tested vs arm 0.7-1.8e4 said",
+		"ok": str(drag.get("tag")) == "estimate" and str(drag.get("limit", "")).contains("outside the tested range") and str(drag.get("limit", "")).contains("Re 3e4-6e4") and str(drag.get("limit", "")).contains("0.7-1.8e4"),
+		"got": str(drag.get("tag"), " ", drag.get("limit"))})
+	# 19. tube arms are not flat plates: the X8's tube arms leave the drag silhouettes and are greyed; the 5"'s plate arms stay
+	var xd: Dictionary = xr.get("drag", {})
+	var xdoc: AirframeDocument = FrameTestReport.inputs_of(x8, catalog)["arms_doc"]
+	var bare_doc := AirframeDocument.new()
+	var arm_plates := 0
+	for p in xdoc.plates:
+		if str(p.get("role", "")) == AirframeDocument.ROLE_ARM:
+			arm_plates += 1
+		else:
+			bare_doc.plates.append(p)
+	var xb: Build = x8.build(catalog)
+	var no_arm := FrameAir.silhouettes_mm2(bare_doc, xb)
+	var xgrey := (xd.get("grey", []) as Array).map(func(e: Dictionary) -> String: return str(e["name"]))
+	out.append({"label": "X8 tube arms: not charged as flat plates (front = silhouette without the arms), listed grey; 5\" plate arms counted",
+		"ok": arm_plates > 0 and _near(float(xd.get("front_mm2", -1)), float(no_arm["front_mm2"]), 0.01) and xgrey.has("arm tubes") and not names_of(drag).has("arm tubes"),
+		"got": "front %s vs no-arm %s, grey %s" % [xd.get("front_mm2"), no_arm["front_mm2"], xgrey]})
+	# 20-21. the air block in FrameControls (out of the tree): on a drawn frame it sits in the drawn slot, shown; typed widths update it
+	var fc := FrameControls.new()
+	fc.air_build_source = make
+	fc.document_changed.connect(func(d: AirframeDocument) -> void: fc.show_document(d))
+	fc.show_document(doc)
+	fc.refresh_air_now()
+	var blk_c := fc._fields["air_block"] as Control
+	var slot := fc._fields["air_slot_drawn"] as Control
+	out.append({"label": "stock 5\" drawn: the air block sits in the shown drawn slot, filled",
+		"ok": blk_c.get_parent() == slot and slot.visible and (fc._fields["air_table"] as FactTable).facts().size() >= 5,
+		"got": "parent %s, slot shown %s" % [str(blk_c.get_parent().name) if blk_c.get_parent() else "none", slot.visible]})
+	fc.show_document(FrameLayouts.build("quad_x", {"arm_root_width_mm": 12.0, "arm_tip_width_mm": 12.0}))
+	fc.refresh_air_now()
+	var before := str(_fact_value(fc, "Thrust lost"))
+	for k in ["arm_root_width_mm", "arm_tip_width_mm"]:
+		fc.set_field(k, 24.0)
+		var box := fc.field_box(k)
+		if box != null:
+			box.value_changed.emit(box.value)
+	fc.refresh_air_now()
+	var r24 := FrameAir.report_of(fc.document, make)
+	var want24 := FrameControls._span(float(r24["blockage"]["loss"]) * 100.0, float(r24["blockage"]["loss_high"]) * 100.0, 1)
+	var after := str(_fact_value(fc, "Thrust lost"))
+	out.append({"label": "typing 24 mm arm widths updates the thrust row to the 24 mm figures",
+		"ok": after == want24 and after != before, "got": "%s -> %s (want %s)" % [before, after, want24]})
+	fc.free()
 	return out
+
+
+static func names_of(drag: Dictionary) -> Array:
+	return (drag.get("grey", []) as Array).map(func(e: Dictionary) -> String: return str(e["name"]))
+
+
+static func _fact_value(fc: FrameControls, label: String) -> Variant:
+	for f in (fc._fields["air_table"] as FactTable).facts():
+		if str(f["label"]).begins_with(label):
+			return f["value"]
+	return null
 
 
 static func run() -> Array:
@@ -162,4 +243,13 @@ static func run() -> Array:
 			if not bool(c["ok"]):
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("frame air: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	for p in UI_PLANTS:
+		FrameControls.air_plant = p
+		var got := cases(catalog)
+		FrameControls.air_plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		results.append(TestResult.new("frame air: planted screen error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	return results

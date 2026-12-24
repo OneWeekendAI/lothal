@@ -24,7 +24,7 @@ extends RefCounted
 ## https://arxiv.org/pdf/2003.03929, Sec. II-C/II-D and Fig. 3, p. 2): sectors of a 10 cm radius disc mounted under the motor of a 5"
 ## 3-blade prop; thrust falls LINEARLY with the occluded angle, "from almost 90% to 25%" of nominal at 45° and 270°. A 45° sector is
 ## 1/8 = 12.5% of the disc, so the slope there is 10% / 12.5% = 0.8 of the blocked disc fraction (1.0 at 270°). The arms' blocked
-## fraction is the drawn plan area inside each prop disc over the disc area, so loss = 0.8 x fraction. Zero blockage is zero loss by
+## fraction is the drawn plan area inside each prop disc over the disc area, so loss = 0.8-1.04 x fraction (one-point and two-point fits). Zero blockage is zero loss by
 ## definition, so a fraction under 12.5% is between two measured points, not past them; above 75% it is past the data and grey.
 ## The source's occlusion sat at the motor's height under the prop, as an arm does; a plate much closer to the prop is not tested.
 ##
@@ -47,7 +47,15 @@ const CD_SOURCE := "low: NACA Report 546 (Schubauer & Dryden 1935), p. 6, Fig. 4
 ## What the flight time is quoted over, and what the cost is measured against (FrameAir.report_of).
 const CONDITION := "flight time over the sim's freestyle mix (Build.FREESTYLE_FLIGHT_PROFILE: 15% hover at 2 m/s, 40% cruise 12 m/s, 25% fast 22 m/s, 15% turns 15 m/s at 2 g, 5% punch 10 m/s at 3 g; 80% of the pack), top speed level at full throttle; both calm air"
 const FLOWN_NOTE := "The sim flies the calibrated body Cd·A (Build.REFERENCE_DRAG_AREA_M2 0.002648 m2 front on the reference 5\", fitted with the rotors' H-force to 108.2 km/h at a 62 deg lean, physics.md section 8's 100-130 km/h band; tools/b1_drag_cal.gd): one fitted Cd of 0.51 (0.56 on top) against its projected areas, where the drawing takes the measured flat-plate 1.246. The plan areas are close, so the drawn top Cd·A is about 2.4x the flown one. The flown model is not changed."
+## The 45 deg point through the origin: 10% lost at 12.5% blocked. The two published points together, (12.5%, 90%) and (75%, 25%),
+## give (90 - 25) / (75 - 12.5) = 65 / 62.5 = 1.04. Neither fit is preferred by the source, so the loss is the band 0.8-1.04 x fraction.
 const BLOCK_SLOPE := 0.8
+const BLOCK_SLOPE_HIGH := 1.04
+## Tested-range limits (item 14b), said on the rows and tagged estimate: the source measured these, not the case they are applied to.
+const BLOCK_LIMIT := "outside the tested range: a static (hover) bench measurement, applied here at every leg up to 22 m/s, and a disc sector, not an arm strip"
+const CD_LIMIT := "outside the tested range: NACA 546 tested Re 3e4-6e4 at low turbulence; an FPV arm at 22 m/s is about Re 0.7-1.8e4 (5-12 mm, nu 1.5e-5 m2/s) in prop wash, so 1.246 is a lower figure"
+const TUBE_REASON := "round tube arms: a circular cylinder's Cd was not opened from a primary source (Hoerner, Fluid-Dynamic Drag, ch. 3, not available here), and a flat-plate Cd would overstate a tube"
+const TAG_ESTIMATE := "estimate"
 const BLOCK_MAX_FRACTION := 0.75
 const BLOCK_SOURCE := "Fabris et al., ICRA 2021, Sec. II-D, Fig. 3, p. 2: 45 deg sector (12.5% of the disc) under a 5\" 3-blade prop, almost 90% thrust (https://arxiv.org/pdf/2003.03929, opened 2026-12-24)"
 ## The reference build's body Cd·A: small enough to be no drag, positive so `drag_field_m2` takes it.
@@ -81,6 +89,19 @@ static func _rect(x0: float, y0: float, x1: float, y1: float) -> PackedVector2Ar
 	return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
 
 
+## True when the build's frame record gives its arms a round-tube section (ArmSection): those are cylinders, not flat plates.
+static func is_tube_arm(build: Build) -> bool:
+	if build == null or plant == "tube_as_plate":
+		return false
+	var model: Variant = build.frame.get("arm_model", {})
+	if not (model is Dictionary):
+		return false
+	for seg in ArmSection.segments_of(model):
+		if str(((seg as Dictionary).get("section", {}) as Dictionary).get("kind", "")) == ArmSection.KIND_ROUND:
+			return true
+	return false
+
+
 ## What is greyed (not counted), [{name, reason}].
 static func grey_of(doc: AirframeDocument, build: Build) -> Array:
 	var grey: Array = []
@@ -95,6 +116,8 @@ static func grey_of(doc: AirframeDocument, build: Build) -> Array:
 			standoffs += 1
 	if standoffs > 0:
 		grey.append({"name": "%d standoffs" % standoffs, "reason": "cylinders: no opened source for their Cd"})
+	if is_tube_arm(build):
+		grey.append({"name": "arm tubes", "reason": TUBE_REASON})
 	grey.append({"name": "motor bells", "reason": "cylinders: no opened source for their Cd"})
 	grey.append({"name": "camera", "reason": "no camera size in the build"})
 	return grey
@@ -108,7 +131,10 @@ static func silhouettes_mm2(doc: AirframeDocument, build: Build) -> Dictionary:
 	var plan: Array = []
 	var top_z := 0.0
 	var reach := 0.0
+	var tube := is_tube_arm(build)
 	for p in _flat_plates(doc):
+		if tube and str(p.get("role", "")) == AirframeDocument.ROLE_ARM:
+			continue
 		var o := AirframeDocument.plate_plan_outline(p)
 		var lo := INF
 		var hi := -INF
@@ -149,11 +175,12 @@ static func drag_of(doc: AirframeDocument, build: Build) -> Dictionary:
 	var edges := float(sil["front_edges_mm2"])
 	var rest := float(sil["front_mm2"]) - edges
 	var cd_high := CD_FLAT_3D if plant == "high_uses_3d" else CD_FLAT_2D
+	var cd := 1.10 if plant == "cd_1_10" else CD_FLAT_3D
 	return {"front_mm2": sil["front_mm2"], "front_edges_mm2": edges, "top_mm2": sil["top_mm2"],
-		"front_low_m2": CD_FLAT_3D * float(sil["front_mm2"]) * 1e-6,
-		"front_high_m2": (cd_high * edges + CD_FLAT_3D * rest) * 1e-6,
-		"top_m2": CD_FLAT_3D * float(sil["top_mm2"]) * 1e-6,
-		"grey": grey_of(doc, build), "tag": TAG_SOURCED, "source": CD_SOURCE}
+		"front_low_m2": cd * float(sil["front_mm2"]) * 1e-6,
+		"front_high_m2": (cd_high * edges + cd * rest) * 1e-6,
+		"top_m2": cd * float(sil["top_mm2"]) * 1e-6,
+		"grey": grey_of(doc, build), "tag": TAG_SOURCED if plant == "limits_untagged" else TAG_ESTIMATE, "limit": CD_LIMIT, "source": CD_SOURCE}
 
 
 ## Cd·A along the flow at a lean: the Build's own combination of its axes (front cos² + top sin²).
@@ -277,19 +304,38 @@ static func blockage_of(doc: AirframeDocument, build: Build) -> Dictionary:
 	out["prop_r_mm"] = r
 	var disc := PI * r * r
 	var plates := _flat_plates(doc)
+	# Fabris Sec. II-D: the loss is a TRACTOR rotor's, whose slipstream runs down onto the arm; a pusher (below the arm, e.g. the
+	# lower rotor of a coaxial pair) loses nothing, so it is not charged. A rotor is below when it sits under every flat plate.
+	var floor_z := INF
+	for p in plates:
+		floor_z = minf(floor_z, AirframeDocument.plate_z_mm(p))
 	var sum := 0.0
 	for m in doc.motors:
 		var c := AirframeDocument.point_of(m.get("position_mm", [0, 0]))
 		var f := blocked_mm2(plates, c, r, r_in) / disc
-		out["per_motor"].append({"name": str(m.get("name", "")), "fraction": f})
-		sum += f
-	var frac := sum / float(doc.motors.size())
+		var charged := plant == "pushers_charged" or float(m.get("z_mm", 0.0)) >= floor_z
+		out["per_motor"].append({"name": str(m.get("name", "")), "fraction": f, "charged": charged})
+		if charged:
+			sum += f
+	# A drawing that carries one point per tip on a coaxial frame (the catalogue's arm drawing) stands for a pair: the drawn point is
+	# the upper (tractor) rotor and each tip has a lower (pusher) partner under the arm, which is listed and not charged.
+	var stacked := doc.motors.any(func(m: Dictionary) -> bool: return float(m.get("z_mm", 0.0)) < floor_z)
+	if build.motors_per_arm() > 1 and not stacked:
+		for i in doc.motors.size():
+			var e: Dictionary = out["per_motor"][i]
+			for level in range(1, build.motors_per_arm()):
+				out["per_motor"].append({"name": "%s (lower)" % str(e["name"]), "fraction": e["fraction"], "charged": plant == "pushers_charged"})
+				if plant == "pushers_charged":
+					sum += float(e["fraction"])
+	var frac := sum / float((out["per_motor"] as Array).size())
 	out["fraction"] = frac
 	if frac > BLOCK_MAX_FRACTION and plant != "past_data_not_grey":
 		out["reason"] = "%.0f%% of the disc is blocked, past the largest measured blockage (75%%)" % (frac * 100.0)
 		return out
-	out["loss"] = (1.0 if plant == "slope_one" else BLOCK_SLOPE) * frac
-	out["tag"] = TAG_SOURCED
+	out["loss"] = (1.0 if plant == "slope_one" else 0.6 if plant == "slope_0_6" else BLOCK_SLOPE) * frac
+	out["loss_high"] = (BLOCK_SLOPE if plant == "one_point_only" else BLOCK_SLOPE_HIGH) * frac
+	out["tag"] = TAG_SOURCED if plant == "limits_untagged" else TAG_ESTIMATE
+	out["limit"] = BLOCK_LIMIT
 	return out
 
 
@@ -334,6 +380,7 @@ static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 		out["reason"] = "fit a %s" % " and a ".join(missing)
 		return out
 	var loss: float = 0.0 if block["tag"] == TAG_GREY else float(block["loss"])
+	var loss_high: float = 0.0 if block["tag"] == TAG_GREY else float(block["loss_high"])
 	var ref := costed_build(make, NO_DRAG_M2, NO_DRAG_M2, 0.0)
 	# The reference the cost is quoted against: the sim's own flown drag (calibrated body Cd·A, no blockage). The zero-drag
 	# figures stay as "ref", labelled, for comparison only: a frame with no drag does not exist.
@@ -341,7 +388,7 @@ static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 	if plant == "cost_against_zero":
 		flown_ref = ref
 	var low := costed_build(make, float(drag["top_m2"]), float(drag["front_low_m2"]), loss)
-	var high := costed_build(make, float(drag["top_m2"]), float(drag["front_high_m2"]), loss)
+	var high := costed_build(make, float(drag["top_m2"]), float(drag["front_high_m2"]), loss_high)
 	var figs := {}
 	for key in ["ref", "flown", "low", "high"]:
 		var b: Build = {"ref": ref, "flown": flown_ref, "low": low, "high": high}[key]
