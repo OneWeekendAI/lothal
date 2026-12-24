@@ -79,6 +79,20 @@ var _sections: Dictionary = {}
 ## Guards the write-back while values are being pushed IN. Setting a SpinBox's value fires the same
 ## signal a builder's typing does; without this, opening a frame would look like eleven edits.
 var _syncing := false
+## The aircraft the air block costs the drawing on (a fresh Build per call; the workbench hands its `build_source` in).
+var air_build_source := Callable()
+## The last FrameAir report shown in the air block ({} before the first).
+var air_report: Dictionary = {}
+var _air_key := 0
+## A test seam: names one deliberately wrong air-block step (tests/test_frame_air_ui.gd). Always "" in the app.
+static var air_plant := ""
+var _air_timer: Timer
+const AIR_LABEL_W := 118
+const AIR_VALUE_W := 84
+const AIR_UNIT_W := 36
+const AIR_TAG_W := 64
+const AIR_NOTES_W := 300.0
+const AIR_SETTLE_S := 0.4
 
 
 func _init() -> void:
@@ -182,6 +196,8 @@ func _build_layout_section() -> void:
 		box.add_child(_slider_row(key, str(spec["label"]), float(spec["min"]),
 			float(spec["max"]), float(spec["step"]), func(_number: float) -> void:
 				_regenerate(FrameLayouts.layout_id_of(document))))
+		if key == "arm_tip_width_mm":
+			box.add_child(_build_air_block())
 
 	var alternate := Button.new()
 	alternate.text = "Alternate motor directions"
@@ -198,6 +214,102 @@ func _build_layout_section() -> void:
 	balance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fields["balance"] = balance
 	box.add_child(balance)
+
+
+## Item 14, "Air around the frame", under the arm widths: what the drawn shape costs in the air (FrameAir). Built once; filled by
+## `refresh_air_now`, which `refresh` schedules (the report flies three throwaway Builds, about a second and a half).
+func _build_air_block() -> Control:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	block.add_child(Tpl.text("Air around the frame", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	var table := FactTable.new([], AIR_LABEL_W, AIR_VALUE_W, AIR_UNIT_W, AIR_TAG_W)
+	_fields["air_table"] = table
+	block.add_child(table)
+	var notes := Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.custom_minimum_size = Vector2(AIR_NOTES_W, 0)
+	_fields["air_notes"] = notes
+	block.add_child(notes)
+	_fields["air_block"] = block
+	_air_timer = Timer.new()
+	_air_timer.one_shot = true
+	_air_timer.wait_time = AIR_SETTLE_S
+	_air_timer.timeout.connect(refresh_air_now)
+	block.add_child(_air_timer)
+	return block
+
+
+## The air block's figures, as `FrameAir.report_of` gives them, for this drawing and `air_build_source`'s aircraft.
+## Recomputed only when the drawing or the aircraft changed (the last report is kept in `air_report`).
+func refresh_air_now() -> void:
+	var table := _fields.get("air_table") as FactTable
+	if table == null or document == null:
+		return
+	var b: Build = air_build_source.call() if air_build_source.is_valid() else null
+	var key := hash([var_to_str(document.plates), var_to_str(document.motors), b.fingerprint() if b != null else ""])
+	if (key == _air_key or air_plant == "stale_on_width") and not air_report.is_empty():
+		return
+	_air_key = key
+	air_report = FrameAir.report_of(document, air_build_source) if b != null else {"ok": false, "reason": "no aircraft"}
+	_fill_air(table, air_report)
+
+
+func _fill_air(table: FactTable, rep: Dictionary) -> void:
+	table.clear()
+	table.notes = []
+	var notes := _fields["air_notes"] as Label
+	var grey := PackedStringArray()
+	var drag: Dictionary = rep.get("drag", {})
+	var block: Dictionary = rep.get("blockage", {})
+	if not drag.is_empty() and rep.has("cda_lean_low_m2"):
+		table.add_fact("Drag area at top speed", _span(float(rep["cda_lean_low_m2"]) * 1e4, float(rep["cda_lean_high_m2"]) * 1e4, 1), "cm²",
+			SourceTag.DERIVED, "Cd·A of the drawn silhouettes at the top-speed lean of %.0f°, flat-plate Cd: %s" % [rad_to_deg(float(rep["lean_rad"])), str(drag.get("source", ""))])
+	if str(block.get("tag", "")) == FrameAir.TAG_GREY or block.is_empty():
+		table.add_fact("Thrust lost over the arms", "not calculable", "", SourceTag.ABSENT, str(block.get("reason", rep.get("reason", ""))))
+		grey.append("Thrust lost: %s." % str(block.get("reason", rep.get("reason", ""))))
+	else:
+		table.add_fact("Thrust lost over the arms", "%.1f" % (float(block["loss"]) * (1.0 if air_plant == "loss_as_fraction" else 100.0)), "%", SourceTag.DERIVED,
+			"%.1f%% of each prop disc is over the frame; %s" % [float(block["fraction"]) * 100.0, str(block.get("source", ""))])
+	if bool(rep.get("ok", false)):
+		var fl: Dictionary = rep["flown"]
+		var ck: Vector2 = rep["cost_zero_kmh" if air_plant == "rows_from_zero_ref" else "cost_kmh"]
+		var cm: Vector2 = rep["cost_zero_min" if air_plant == "rows_from_zero_ref" else "cost_min"]
+		var vs := "against the drag the sim flies (%.1f km/h, %.2f min). %s" % [float(fl["top_kmh"]), float(fl["flight_min"]), str(rep.get("condition", ""))]
+		table.add_fact("Top speed cost", _span(-ck.x, -ck.y, 1), "km/h", SourceTag.DERIVED, vs)
+		table.add_fact("Flight time cost", _span(-cm.x, -cm.y, 2), "min", SourceTag.DERIVED, vs)
+		var zero := "against a frame with no drag and no blockage (%.1f km/h, %.2f min): no such frame exists; for comparison only" % [float(rep["ref"]["top_kmh"]), float(rep["ref"]["flight_min"])]
+		table.add_fact("vs. no frame drag", "%s km/h, %s min" % [_span(-float(rep["cost_zero_kmh"].x), -float(rep["cost_zero_kmh"].y), 1), _span(-float(rep["cost_zero_min"].x), -float(rep["cost_zero_min"].y), 2)], "", SourceTag.DERIVED, zero)
+	else:
+		table.add_fact("Cost in speed and time", "not calculable", "", SourceTag.ABSENT, str(rep.get("reason", "")))
+		grey.append("Cost: %s." % str(rep.get("reason", "")))
+	for g in ([] if air_plant == "grey_dropped" else drag.get("grey", [])):
+		var n := str(g["name"])
+		table.add_fact("Drag of the %s" % n, "not calculable", "", SourceTag.ABSENT, str(g["reason"]))
+		grey.append("%s: %s." % [n.substr(0, 1).to_upper() + n.substr(1), str(g["reason"])])
+	var lines := PackedStringArray()
+	for i in table.notes.size():
+		lines.append("%s %s" % [Tpl.superscript(i + 1), str(table.notes[i])])
+	if not grey.is_empty():
+		lines.append("Not calculable, so not in the figures: " + " ".join(grey))
+	if bool(rep.get("ok", false)):
+		lines.append(str(rep.get("flown_note", "")))
+	notes.text = "\n".join(lines)
+
+
+## The air block recomputes once the drawing settles: not mid-drag, and not on every keystroke.
+func _queue_air() -> void:
+	if _air_timer == null or not _air_timer.is_inside_tree():
+		return
+	if _slider_dragging:
+		return
+	_air_timer.start()
+
+
+static func _span(a: float, b: float, places: int) -> String:
+	var fmt := "%." + str(places) + "f"
+	var x := fmt % a
+	var y := fmt % b
+	return x if x == y else "%s to %s" % [x, y]
 
 
 ## One arm's own geometry, for the arm that is selected. These act on THAT arm and nothing else,
@@ -383,6 +495,7 @@ func refresh() -> void:
 		_set_value("tilt", float(motor.get("tilt_deg", 0.0)))
 
 	_syncing = false
+	_queue_air()
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +644,9 @@ func _slider_row(
 	slider.drag_started.connect(func() -> void:
 		_slider_dragging = true
 		_slider_recorded = false)
-	slider.drag_ended.connect(func(_changed: bool) -> void: _slider_dragging = false)
+	slider.drag_ended.connect(func(_changed: bool) -> void:
+		_slider_dragging = false
+		_queue_air())
 	slider.value_changed.connect(func(value: float) -> void:
 		if _syncing:
 			return
