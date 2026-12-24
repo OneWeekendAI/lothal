@@ -53,7 +53,8 @@ static var plant := ""
 const PLANTS := ["fn_no_2pi", "k_one_grommet", "zeta_is_eta", "t_no_numerator", "r_inverted", "db_10log", "hard_not_one",
 	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning",
 	"mount_not_saved", "mount_not_loaded",
-	"damping_sourced", "stiffness_not_extrapolated", "t_tag_from_fn_only"]
+	"damping_sourced", "stiffness_not_extrapolated", "t_tag_from_fn_only",
+	"chart_no_headroom", "chart_key_on_line"]
 
 static var _cache: Dictionary = {}
 

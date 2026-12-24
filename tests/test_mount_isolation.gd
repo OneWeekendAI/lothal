@@ -43,6 +43,7 @@ static func run() -> Array:
 		"tags": _tags(b5, m5),
 		"saved": _saved(catalog),
 		"camera mass": _camera_mass(b5, m5),
+		"chart": _chart(b5, m5),
 	}
 	for k in sections:
 		out.append(TestResult.new("mount isolation: section '%s' ran" % k, not (sections[k] as Array).is_empty(), ""))
@@ -287,5 +288,40 @@ static func _camera_mass(b: Build, m: Dictionary) -> Array:
 	var figs := _text_of(p, MountIsolation.PLACE_CAMERA, "Figures")
 	out.append(TestResult.new("the camera's figure line says the camera alone, no bracket counted",
 		figs.contains(MountIsolation.CAMERA_MASS_NOTE) and not figs.contains("with its bracket"), figs))
+	p.free()
+	return out
+
+
+## 11b part 5: the 5" FC on J-17736-1 meets its own f_n inside the range, so the curve peaks at T(r = 1) = 10.05, +20.04 dB. The axis
+## must reach past it (it stopped at +20) and the hard-mount key must sit clear of the curves (it sat on the 0 dB line, under them).
+static func _chart(b: Build, m: Dictionary) -> Array:
+	var out: Array = []
+	var a := MountIsolation.against_map(b, m, MountIsolation.PLACE_FC, "lord_j17736_1")
+	var f: Dictionary = a["fit"]
+	var peak := MountIsolation.db(MountIsolation.transmissibility(1.0, float(f["zeta"])))
+	out.append(TestResult.new("the FC mount's resonance peak is +20.04 dB by hand", _near(peak, 20.043), "%.3f" % peak))
+	var sz := Vector2(640, MountIsolationPanel.CHART_H)
+	var lay := MountChart.layout(a["lines"], float(m["hover_throttle"]), sz, peak)
+	var plot: Rect2 = lay["plot"]
+	var py := float(lay["peak_y"])
+	out.append(TestResult.new("the resonance peak lies inside the plot rect, below its top edge (it clipped at +20 dB)",
+		py > plot.position.y + 1.0 and py < plot.end.y, "peak y %.1f, plot %s, range %s" % [py, plot, lay["range"]]))
+	var inside := true
+	var top := INF
+	for ln in lay["lines"]:
+		for pt in ln["points"]:
+			inside = inside and pt.y > plot.position.y and pt.y < plot.end.y
+			top = minf(top, pt.y)
+	out.append(TestResult.new("every drawn curve point lies inside the plot rect, none on its edge", inside, "highest point y %.1f, plot top %.1f" % [top, plot.position.y]))
+	var key: Rect2 = lay["hard_key"]
+	out.append(TestResult.new("the hard-mount key sits clear of the plot (no curve can run under it)", not key.intersects(plot) and key.position.y >= 0.0, "%s vs %s" % [key, plot]))
+	var c := MountChart.new()
+	c.set_lines(a["lines"], float(m["hover_throttle"]), peak)
+	out.append(TestResult.new("the chart is handed the peak by the panel's path", is_equal_approx(c.peak_db, peak), ""))
+	c.free()
+	var p := MountIsolationPanel.new()
+	p.set_build(b, m)
+	p.choose(MountIsolation.PLACE_FC, "lord_j17736_1")
+	out.append(TestResult.new("the panel hands its chart the mount's resonance peak", _near(float((p.charts[MountIsolation.PLACE_FC] as MountChart).peak_db), 20.043), ""))
 	p.free()
 	return out

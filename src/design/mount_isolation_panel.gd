@@ -133,7 +133,10 @@ func _show(place: String) -> void:
 	var a := MountIsolation.against_map(build, map, place, chosen(place))
 	results[place] = a
 	var f: Dictionary = a["fit"]
-	(charts[place] as MountChart).set_lines(a["lines"], float(map.get("hover_throttle", 0.0)))
+	var peak := NAN
+	if not bool(f["hard"]) and bool(f["known"]):
+		peak = MountIsolation.db(MountIsolation.transmissibility(1.0, float(f["zeta"])))
+	(charts[place] as MountChart).set_lines(a["lines"], float(map.get("hover_throttle", 0.0)), peak)
 	var sup: Dictionary = f["supported"]
 	if bool(f["hard"]):
 		box.add_child(_label("Hard mount: T = 1 (0 dB) at every frequency; the frame's vibration reaches the %s unchanged." % sup["what"], LothalTheme.TEXT_MUTED, "Head"))
