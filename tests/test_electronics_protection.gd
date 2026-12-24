@@ -391,6 +391,15 @@ static func fit(tree: SceneTree) -> Array:
 				hidden.append(str(m.name))
 		out.append(TestResult.new("protection fit %dx%d: all %d rings on screen, none under the panel" % [sz.x, sz.y, ds.protection_markers().size()],
 			ds.protection_markers().size() == 17 and hidden.is_empty() and outside.is_empty(), "under %s, off %s" % [hidden, outside]))
+		# the whole drawn frame (its bounds' eight corners, props included) stays in the strip left of the panel
+		var corners_under: Array = []
+		var bb: AABB = ds.fit_frame_bounds()
+		for k in 8:
+			var cw := ds._stage.global_transform * bb.get_endpoint(k)
+			var cp := ds.camera.unproject_position(cw) * ds.size / vs + ds.get_global_rect().position
+			if cp.x >= pr.position.x or not view.has_point(cp):
+				corners_under.append(cp.round())
+		out.append(TestResult.new("protection fit %dx%d: the whole frame is drawn left of the panel" % [sz.x, sz.y], corners_under.is_empty(), str(corners_under)))
 		tree.root.remove_child(ds)
 		ds.free()
 	tree.root.size = saved
