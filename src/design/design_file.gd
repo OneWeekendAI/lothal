@@ -16,6 +16,7 @@ extends RefCounted
 ## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
 ## that read the file ignore it and older files need no migration step beyond that default.
 ## The protection checklist's ticks ("protection": {"ticked": [item ids]}, sparse) ride it the same way: absent opens with nothing ticked.
+## Beside them "offsets": {"antenna"|"vtx": [aft mm, up mm]} (only moved parts): absent opens with each part where the class model draws it.
 ## The Vibration tab's band ("vibration": {"band": fraction}, sparse) rides it the same way: absent opens at VibrationMap.BAND_DEFAULT.
 ## The soft mounts ("mounts": {"fc": id, "camera": id}, sparse) ride it too: absent, or a part no longer offered, opens as the hard mount.
 ## The authored harness ("harness"), the assembly tweaks ("assembly") and the Config decisions ("config"), the printing decisions and print records ("printing", "print_records") ride in the file when they are
@@ -48,8 +49,17 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["goals"] = session.goals()
 	if not session.crash_state().is_empty():
 		out["crash"] = session.crash_state()
+	var prot_out := {}
 	if not session.protection_ticks().is_empty() and ElectronicsProtection.plant != "ticks_not_saved":
-		out["protection"] = {"ticked": (session.protection_ticks().keys() as Array)}
+		prot_out["ticked"] = (session.protection_ticks().keys() as Array)
+	var offs := session.protection_offsets()
+	if not offs.is_empty():
+		var o := {}
+		for k in offs:
+			o[k] = [(offs[k] as Vector2).x, (offs[k] as Vector2).y]
+		prot_out["offsets"] = o
+	if not prot_out.is_empty():
+		out["protection"] = prot_out
 	if not is_equal_approx(session.vibration_band(), VibrationMap.BAND_DEFAULT):
 		out["vibration"] = {"band": session.vibration_band()}
 	var mounts := {}
@@ -199,6 +209,11 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		for id in (prot as Dictionary).get("ticked", []):
 			ticks[str(id)] = true
 	session.set_protection_ticks(ticks)
+	for k in DesignSession.PROTECTION_PARTS:
+		session.set_protection_offset(k, Vector2.ZERO)
+		var ov: Variant = ((prot as Dictionary).get("offsets", {}) as Dictionary).get(k, null) if prot is Dictionary and (prot as Dictionary).get("offsets", {}) is Dictionary else null
+		if ov is Array and (ov as Array).size() == 2:
+			session.set_protection_offset(k, Vector2(float(ov[0]), float(ov[1])))
 	var vib: Variant = d.get("vibration", {})
 	session.set_vibration_band(VibrationMap.normalise_band((vib as Dictionary).get("band", null) if vib is Dictionary else null))
 	var mts: Variant = d.get("mounts", {})

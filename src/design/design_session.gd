@@ -144,10 +144,54 @@ func set_protection_ticks(ticks: Dictionary) -> void:
 		if bool(ticks[k]):
 			ids.append(str(k))
 	ids.sort()
-	if ids.is_empty():
+	_write_protection(ids, protection_offsets())
+
+
+## Where the builder has moved the antenna and the VTX on the layout (frame work item 13): part ("antenna" or "vtx") -> Vector2(aft mm,
+## up mm), aft along the drawing's v (world +Z, the nose is -Z), up in height. Only moved parts are listed; absent is where the class
+## model draws it. Kept in the mission block beside the ticks, so it rides the project file and the design file. Not a design change.
+const PROTECTION_PARTS := ["antenna", "vtx"]
+
+func protection_offsets() -> Dictionary:
+	var out := {}
+	var raw: Variant = (_project.mission.get("protection", {}) as Dictionary).get("offsets", {})
+	if raw is Dictionary:
+		for k in PROTECTION_PARTS:
+			var v: Variant = (raw as Dictionary).get(k, null)
+			if v is Array and (v as Array).size() == 2:
+				var o := Vector2(float(v[0]), float(v[1]))
+				if o != Vector2.ZERO and o.is_finite():
+					out[k] = o
+	return out
+
+
+## Moves `part` to `offset` (aft mm, up mm) from where the class model draws it; Vector2.ZERO puts it back.
+func set_protection_offset(part: String, offset: Vector2) -> void:
+	if not PROTECTION_PARTS.has(part):
+		return
+	var now := protection_offsets()
+	if offset == Vector2.ZERO or not offset.is_finite():
+		now.erase(part)
+	else:
+		now[part] = offset
+	var ids: Array = (protection_ticks().keys() as Array)
+	ids.sort()
+	_write_protection(ids, now)
+
+
+func _write_protection(ids: Array, offsets: Dictionary) -> void:
+	var block := {}
+	if not ids.is_empty():
+		block["ticked"] = ids
+	if not offsets.is_empty():
+		var o := {}
+		for k in offsets:
+			o[k] = [(offsets[k] as Vector2).x, (offsets[k] as Vector2).y]
+		block["offsets"] = o
+	if block.is_empty():
 		_project.mission.erase("protection")
 	else:
-		_project.mission["protection"] = {"ticked": ids}
+		_project.mission["protection"] = block
 	revision += 1
 
 
