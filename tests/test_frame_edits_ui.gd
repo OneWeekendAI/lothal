@@ -35,6 +35,7 @@ static func run() -> Array:
 	results.append_array(_test_tool_row(catalog))
 	results.append_array(_test_sliders_and_pocket(catalog))
 	results.append_array(_test_controls_keep_stored_values())
+	results.append_array(_test_narrow_tip_is_kept_and_explained())
 	return results
 
 
@@ -106,6 +107,24 @@ static func _test_controls_keep_stored_values() -> Array:
 				opened == before and diff.is_empty() and p1["standoff_len_mm"] != p0["standoff_len_mm"], ", ".join(diff)))
 		controls.free()
 	return out
+
+
+## A tip narrower than the motor pad used to snap back to the pad's width with nothing said. The
+## typed number is kept and the reason is shown.
+static func _test_narrow_tip_is_kept_and_explained() -> Array:
+	var controls := FrameControls.new()
+	controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d))
+	controls.show_document(FrameLayouts.build("quad_x"))
+	_type(controls, "arm_tip_width_mm", 8.0)
+	var shown := controls.field_value("arm_tip_width_mm")
+	var stored := float(FrameLayouts.params_of(controls.document)["arm_tip_width_mm"])
+	var note := controls._fields["tip_note"] as Label
+	_type(controls, "standoff_len_mm", 15.0)
+	var later := float(FrameLayouts.params_of(controls.document)["arm_tip_width_mm"])
+	var ok := shown == 8.0 and stored == 8.0 and later == 8.0 and note.visible and note.text.contains("motor pad")
+	var detail := "box %s stored %s later %s note %s '%s'" % [shown, stored, later, note.visible, note.text]
+	controls.free()
+	return [TestResult.new("a typed 8 mm tip stays 8 mm (box and document, after another edit) and the motor pad that covers it is named", ok, detail)]
 
 
 static func _ds(catalog: PartsCatalog, class_id: String = CLASS_ID) -> DesignSpace:

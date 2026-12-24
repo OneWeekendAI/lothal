@@ -206,6 +206,13 @@ func _build_layout_section() -> void:
 			float(spec["max"]), float(spec["step"]), func(_number: float) -> void:
 				_regenerate(FrameLayouts.layout_id_of(document))))
 		if key == "arm_tip_width_mm":
+			# Why a narrow tip makes no difference: shown, never clamped (the typed number is kept).
+			var tip_note := Label.new()
+			DsUi.quiet(tip_note)
+			tip_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tip_note.visible = false
+			_fields["tip_note"] = tip_note
+			box.add_child(tip_note)
 			# Generated frames: the air block sits under the arm widths it answers. `_place_air_block` moves it.
 			var slot := VBoxContainer.new()
 			_fields["air_slot_layout"] = slot
@@ -529,6 +536,11 @@ func refresh() -> void:
 		for key in p:
 			if _fields.has(key) and (p[key] is float or p[key] is int):
 				_set_value(key, float(p[key]))
+		var pad := FrameLayouts.pad_width_mm(p)
+		var tip_note := _fields["tip_note"] as Label
+		tip_note.visible = float(p["arm_tip_width_mm"]) < pad
+		tip_note.text = ("The motor pad is %.1f mm across (the motor's bolt pattern plus an edge margin), so the arm is that wide at the motor. A tip narrower than the pad changes nothing; your %s mm is kept." %
+			[pad, String.num(float(p["arm_tip_width_mm"]), 2)])
 		var balance := FrameEdits.spin_balance(document)
 		(_fields["balance"] as Label).text = ("Motors balanced — the layout can hold heading."
 			if absf(balance) < 0.001
