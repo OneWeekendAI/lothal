@@ -334,4 +334,31 @@ static func _tab(catalog: PartsCatalog) -> Array:
 	var wide := (t5.map["crossings"] as Array).size()
 	out.append(TestResult.new("5in: a wider band (30 %%) finds at least as many zones (%d -> %d) and says it is the user's setting" % [before, wide],
 		wide >= before and t5.computes == 2 and t5.band_note.text.begins_with("Your setting"), t5.band_note.text))
+	# The band rides the files: the mission block (project file) and the design file; absent (every older file) is 10 %.
+	var mb := ds5.session.mission_block()
+	out.append(TestResult.new("5in: the 30 % band is in the session and the mission block written to the project file",
+		_near(ds5.session.vibration_band(), 0.30) and _near(float((mb.get("vibration", {}) as Dictionary).get("band", 0.0)), 0.30), str(mb)))
+	var again := DesignSession.from_project(TestFrameTestsTab._project_with_mission(mb))
+	var ds6 := DesignSpace.new(again, catalog)
+	ds6.size = Vector2(1280, 800)
+	ds6.open_part_sheet("frame", "vibration")
+	var t6 := ds6.part_sheet.tab("vibration") as FrameVibrationTab
+	out.append(TestResult.new("reopened from that project, the tab is back at 30 % (box, map and summary)",
+		_near(t6.band, 0.30) and _near(float(t6.band_input.value), 30.0) and _near(float(t6.map.get("band", 0.0)), 0.30) and t6.summary_label.text.contains("plus or minus 30 %"),
+		"%s %s %s" % [t6.band, t6.band_input.value, t6.summary_label.text]))
+	var old_file := DesignSession.from_project(TestFrameTestsTab._project_with_mission({}))
+	var bad_file := DesignSession.from_project(TestFrameTestsTab._project_with_mission({"vibration": {"band": "wide"}}))
+	out.append(TestResult.new("a project with no band (every older file) opens at 10 %; a garbled one at 10 %; the default is not stored",
+		_near(old_file.vibration_band(), 0.10) and _near(bad_file.vibration_band(), 0.10) and not old_file.mission_block().has("vibration"), str(old_file.mission_block())))
+	var dd := DesignFile.to_dict(ds5.session, "band test")
+	var back: Dictionary = DesignFile.from_dict(JSON.parse_string(JSON.stringify(dd)), catalog)
+	var dd_old := dd.duplicate(true)
+	dd_old.erase("vibration")
+	var back_old: Dictionary = DesignFile.from_dict(dd_old, catalog)
+	out.append(TestResult.new("the design file carries the band (30 %) and reloads it; a design file without it opens at 10 %",
+		_near(float((dd.get("vibration", {}) as Dictionary).get("band", 0.0)), 0.30) and bool(back.get("ok", false)) and _near((back["session"] as DesignSession).vibration_band(), 0.30)
+		and bool(back_old.get("ok", false)) and _near((back_old["session"] as DesignSession).vibration_band(), 0.10),
+		"%s | %s" % [str(dd.get("vibration", "none")), str(back.get("reason", ""))]))
+	t5.set_band(0.10)
+	out.append(TestResult.new("set back to 10 %, the band leaves the mission block", not ds5.session.mission_block().has("vibration"), str(ds5.session.mission_block())))
 	return out

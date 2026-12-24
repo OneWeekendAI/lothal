@@ -15,6 +15,7 @@ extends RefCounted
 ## The crash block's typed crush distance ("crash": {"crush_mm": d}, sparse; absent, from any file written before it, is the derived
 ## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
 ## that read the file ignore it and older files need no migration step beyond that default.
+## The Vibration tab's band ("vibration": {"band": fraction}, sparse) rides it the same way: absent opens at VibrationMap.BAND_DEFAULT.
 ## The authored harness ("harness"), the assembly tweaks ("assembly") and the Config decisions ("config"), the printing decisions and print records ("printing", "print_records") ride in the file when they are
 ## not the as-built defaults; a file without them opens as built. Not covered yet: a project that flies a
 ## drawn `Project.airframe`.
@@ -45,6 +46,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["goals"] = session.goals()
 	if not session.crash_state().is_empty():
 		out["crash"] = session.crash_state()
+	if not is_equal_approx(session.vibration_band(), VibrationMap.BAND_DEFAULT):
+		out["vibration"] = {"band": session.vibration_band()}
 	if not session.print_records().is_empty():
 		out["print_records"] = session.print_records()
 	if not session.tweaks.is_default():
@@ -180,6 +183,8 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		(d.get("goals", []) as Array) if d.get("goals", []) is Array else [])
 	var crush := CrashCases.crush_of(d.get("crash", {}))
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
+	var vib: Variant = d.get("vibration", {})
+	session.set_vibration_band(VibrationMap.normalise_band((vib as Dictionary).get("band", null) if vib is Dictionary else null))
 	return {"ok": true, "reason": "", "session": session, "name": str(d.get("name", ""))}
 
 

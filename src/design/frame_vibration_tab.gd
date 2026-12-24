@@ -26,6 +26,7 @@ var _scroll: ScrollContainer
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	ds = p_ds
 	sheet = p_sheet
+	band = ds.session.vibration_band()
 	name = "FrameVibrationTab"
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -103,6 +104,7 @@ func set_band(fraction: float) -> void:
 	if is_equal_approx(b, band) and not _stale:
 		return
 	band = b
+	ds.session.set_vibration_band(band)
 	if not is_equal_approx(band_input.value, band * 100.0):
 		band_input.set_value_no_signal(band * 100.0)
 	_stale = true
@@ -113,6 +115,10 @@ func set_band(fraction: float) -> void:
 func refresh() -> void:
 	if not is_showing() or not _stale:
 		return
+	var saved := ds.session.vibration_band()
+	if not is_equal_approx(saved, band):
+		band = saved
+		band_input.set_value_no_signal(band * 100.0)
 	var build := ds.session.build(ds._catalog)
 	map = VibrationMap.for_build(build, ds.session.frame_document(), band)
 	computes += 1

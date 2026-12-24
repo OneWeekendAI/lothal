@@ -73,7 +73,15 @@ const CURVE_POINTS := 32
 static var plant := ""
 const PLANTS := ["twist_no_2pi", "twist_no_parallel_axis", "twist_g_from_e", "twist_arm_inertia_whole", "prop_full_spin_inertia", "plate_clamped",
 	"plate_shortest_span", "blade_order_one", "grey_crosses", "band_ignored", "throttle_linear", "bend_bare_arm",
-	"labels_not_lifted", "grey_not_listed", "formula_e", "corner_no_poisson", "corner_short_side", "corner_past_table", "range_centre_only", "close_pairs_off"]
+	"labels_not_lifted", "grey_not_listed", "formula_e", "corner_no_poisson", "corner_short_side", "corner_past_table", "range_centre_only", "close_pairs_off", "band_not_saved", "band_not_loaded"]
+
+
+## A saved band made safe: a number in BAND_MIN..BAND_MAX, else BAND_DEFAULT (a file written before the band was saved has none: the
+## migration is this default, so every older project and design opens at plus or minus 10 % as it did).
+static func normalise_band(value: Variant) -> float:
+	if not (value is float or value is int) or not is_finite(float(value)):
+		return BAND_DEFAULT
+	return clampf(float(value), BAND_MIN, BAND_MAX)
 
 
 ## The excitation orders, for a prop of `blades` blades: [{id, label, order}].
