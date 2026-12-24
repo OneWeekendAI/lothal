@@ -85,7 +85,10 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 		if VibrationMap.plant == "labels_not_lifted":
 			ly = y - 3.0
 		last_label_y = ly
-		out["modes"].append({"label": "%s %s Hz, %s" % [g["label"], hz_text(float(g["hz"])), g["tag"]], "y": y, "label_y": ly, "hz": g["hz"],
+		var fig := hz_text(float(g["hz"]))
+		if bool(g.get("range", false)):
+			fig = "%s to %s" % [hz_text(float(g["hz_lo"])), hz_text(float(g["hz_hi"]))]
+		out["modes"].append({"label": "%s %s Hz, %s" % [g["label"], fig, g["tag"]], "y": y, "label_y": ly, "hz": g["hz"],
 			"tag": g["tag"], "ids": g["ids"]})
 	for e in m.get("excitations", []):
 		var pts := PackedVector2Array()
@@ -100,8 +103,8 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 		var f := float(c["hz"])
 		var xa: float = x_of.call(clampf(float(c["zone_lo_throttle"]), t0, 1.0))
 		var xb: float = x_of.call(clampf(float(c["zone_hi_throttle"]), t0, 1.0))
-		var ya: float = y_of.call(f * (1.0 + band_f))
-		var yb: float = y_of.call(f * (1.0 - band_f))
+		var ya: float = y_of.call(float(c.get("hz_hi", f)) * (1.0 + band_f))
+		var yb: float = y_of.call(float(c.get("hz_lo", f)) * (1.0 - band_f))
 		out["zones"].append({"rect": Rect2(xa, ya, maxf(xb - xa, 2.0), maxf(yb - ya, 2.0)), "mode": c["mode_id"], "excitation": c["excitation_id"],
 			"point": Vector2(x_of.call(clampf(float(c["throttle"]), t0, 1.0)), y_of.call(f)), "in_range": c["in_range"]})
 	return out

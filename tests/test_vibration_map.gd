@@ -104,18 +104,50 @@ static func _tube() -> Array:
 	return [TestResult.new("round 30 x 1.5 mm tube: J = pi/32 (OD^4 - ID^4) = 2.73475e-8 m^4", _near(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 2.73475e-8), VibrationMap.sci(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 6))]
 
 
-## THE STOCK 5" TOP PLATE, by hand: the longest stretch between standoffs L = 100 mm, t = 2 mm, carbon E 70 GPa, rho 1525 kg/m^3.
-##   f = (pi / (2 L^2)) t sqrt(E / (12 rho)) = 157.080 x 0.002 x sqrt(70e9 / 18300) = 0.314159 x 1955.80 = 614.43 Hz.
+## THE STOCK 5" TOP PLATE, by hand. Its eight standoffs: four of the stack at +-15.25 mm and four of the body at (+-16, +-50) mm; the
+## hull is the body's rectangle, a = 100 mm by b = 32 mm, a/b = 3.125; t = 2 mm, carbon E 70 GPa, rho 1525 kg/m^3.
+##   Leissa SP-160 Table 4.89 (p. 130) covers a/b 1 to 3, so this plate is PAST the table: a range, support model not sourced.
+##   strip (pinned, L 100 mm): f = (pi / (2 L^2)) t sqrt(E / (12 rho)) = 157.080 x 0.002 x sqrt(70e9 / 18300) = 0.314159 x 1955.80 = 614.43 Hz.
+##   table's a/b 3 row, lambda 9.429, nu 0.3: f = (9.429 / (2 pi 0.01)) x 0.002 x sqrt(70e9 / (12 x 0.91 x 1525))
+##     = 150.069 x 0.002 x sqrt(70e9 / 16653) = 0.300138 x 2050.23 = 615.35 Hz.
+##   So 614.43 to 615.35 Hz. (A 100 mm SQUARE on four corners would be 7.117 / (2 pi 0.01) x 0.002 x 2050.23 = 464.4 Hz: the 445 Hz
+##   the item-10 test quoted took the plate as square and left nu out; the stock plate is long and narrow, close to the strip.)
 static func _plate(m: Dictionary) -> Array:
 	var out: Array = []
 	var top := {}
 	for md in m["modes"]:
 		if str(md["label"]) == "Top plate":
 			top = md
-	var hand := PI / (2.0 * 0.1 * 0.1) * 0.002 * sqrt(70.0e9 / (12.0 * 1525.0))
-	out.append(TestResult.new("5in top plate: the inputs are the drawing's (L 100 mm between standoffs, t 2 mm, E 70 GPa, rho 1525)",
-		_near(float(top.get("span_m", 0.0)), 0.1) and _near(float(top.get("t_m", 0.0)), 0.002) and _near(float(top.get("e_pa", 0.0)), 70.0e9) and _near(float(top.get("rho", 0.0)), 1525.0), str(top)))
-	out.append(TestResult.new("5in top plate: 614.43 Hz by hand", bool(top.get("computed", false)) and _near(float(top["hz"]), hand) and _near(hand, 614.43, 2.0e-4), "%.3f vs %.3f" % [float(top.get("hz", 0.0)), hand]))
+	var strip := PI / (2.0 * 0.1 * 0.1) * 0.002 * sqrt(70.0e9 / (12.0 * 1525.0))
+	var row3 := 9.429 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	out.append(TestResult.new("5in top plate: the inputs are the drawing's (hull 100 x 32 mm, L 100 mm, t 2 mm, E 70 GPa, rho 1525)",
+		_near(float(top.get("span_m", 0.0)), 0.1) and _near(float(top.get("a_m", 0.0)), 0.1) and _near(float(top.get("b_m", 0.0)), 0.032)
+		and _near(float(top.get("t_m", 0.0)), 0.002) and _near(float(top.get("e_pa", 0.0)), 70.0e9) and _near(float(top.get("rho", 0.0)), 1525.0), str(top)))
+	out.append(TestResult.new("5in top plate: the strip bound is 614.43 Hz by hand", _near(float(top.get("strip_hz", 0.0)), strip) and _near(strip, 614.43, 2.0e-4),
+		"%.3f vs %.3f" % [float(top.get("strip_hz", 0.0)), strip]))
+	out.append(TestResult.new("5in top plate: past the table (a/b 3.125), a range 614.43 to 615.35 Hz, support model not sourced",
+		bool(top.get("computed", false)) and bool(top.get("range", false)) and _near(float(top.get("hz_lo", 0.0)), strip) and _near(float(top.get("hz_hi", 0.0)), row3)
+		and _near(row3, 615.35, 2.0e-4) and str(top.get("formula", "")).contains("support model not sourced") and str(top.get("source", "")).contains("Table 4.89, p. 130"),
+		"%s to %s | %s" % [str(top.get("hz_lo", "")), str(top.get("hz_hi", "")), str(top.get("formula", ""))]))
+	# Inside the table: a 100 mm square, lambda 7.117, 464.4 Hz; a 100 x 80 mm (a/b 1.25) reads lambda halfway, (7.117 + 8.927) / 2 = 8.022.
+	var sq := 7.117 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	var r125 := 8.022 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	out.append(TestResult.new("corner-supported 100 mm square, 2 mm carbon: 464.4 Hz by hand (Leissa lambda 7.117, nu 0.3)",
+		_near(VibrationMap.corner_plate_hz(0.002, 0.1, 0.1, 70.0e9, 1525.0), sq) and _near(sq, 464.4, 3.0e-4), "%.3f vs %.3f" % [VibrationMap.corner_plate_hz(0.002, 0.1, 0.1, 70.0e9, 1525.0), sq]))
+	out.append(TestResult.new("corner-supported 100 x 80 mm: lambda 8.022 read halfway between the 1 and 1.5 rows, either side order",
+		_near(VibrationMap.corner_plate_hz(0.002, 0.08, 0.1, 70.0e9, 1525.0), r125) and _near(VibrationMap.corner_lambda(1.25), 8.022) and _near(VibrationMap.corner_lambda(3.0), 9.429),
+		"%.3f vs %.3f" % [VibrationMap.corner_plate_hz(0.002, 0.08, 0.1, 70.0e9, 1525.0), r125]))
+	out.append(TestResult.new("corner-supported: no figure past the table (a/b 3.125)", VibrationMap.corner_plate_hz(0.002, 0.1, 0.032, 70.0e9, 1525.0) == 0.0, ""))
+	# A square on four corners IS the table's: its figure is the corner one, the strip only a bound in the text.
+	var four := PackedVector2Array([Vector2(-50, -50), Vector2(50, -50), Vector2(50, 50), Vector2(-50, 50)])
+	var strip_sq := VibrationMap.plate_hz(0.002, 0.1, 70.0e9, 1525.0)
+	var fig: Dictionary = VibrationMap._corner_figure(four, 0.002, 70.0e9, 1525.0, strip_sq, "strip")
+	out.append(TestResult.new("four corners of a 100 mm square: the corner figure (464.4 Hz), the strip kept as a labelled bound",
+		str(fig.get("support", "")) == "corner" and not bool(fig.get("range", true)) and _near(float(fig.get("hz", 0.0)), sq) and str(fig.get("formula", "")).contains("bound, not the figure"), str(fig)))
+	var five := PackedVector2Array([Vector2(0, 50), Vector2(48, 15), Vector2(29, -40), Vector2(-29, -40), Vector2(-48, 15)])
+	var fig5: Dictionary = VibrationMap._corner_figure(five, 0.002, 70.0e9, 1525.0, 500.0, "strip")
+	out.append(TestResult.new("five standoffs round a pentagon: no corner table, the strip alone, said", str(fig5.get("support", "")) == "strip" and _near(float(fig5.get("hz", 0.0)), 500.0)
+		and str(fig5.get("formula", "")).contains(VibrationMap.WHY_CORNER_SHAPE), str(fig5)))
 	return out
 
 
@@ -144,7 +176,18 @@ static func _crossing(m: Dictionary, b5: Build) -> Array:
 	out.append(TestResult.new("5in arm twist meets once per turn at 60 f rpm", not hit.is_empty() and _near(float(hit["rpm"]), 60.0 * f) and bool(hit["in_range"]), str(hit.get("rpm", "none"))))
 	out.append(TestResult.new("5in arm twist crossing's throttle is the build's own for that rpm (not rpm over full)", not hit.is_empty() and _near(float(hit["throttle"]), b5.throttle_at_rpm(60.0 * f), 1.0e-6)
 		and not _near(float(hit["throttle"]), 60.0 * f / b5.rpm_at_throttle(1.0), 1.0e-3), "%s vs %.4f" % [str(hit.get("throttle", "")), b5.throttle_at_rpm(60.0 * f)]))
-	out.append(TestResult.new("5in top plate meets blade pass at 60 f / 3 = 12289 rpm", not plate_bp.is_empty() and _near(float(plate_bp["rpm"]), 60.0 * 614.43 / 3.0, 2.0e-4), str(plate_bp.get("rpm", "none"))))
+	# The plate is the range 614.43 to 615.35 Hz: its centre 614.89 meets blade pass at 60 x 614.89 / 3 = 12298 rpm; the zone runs from the
+	# range's low end less the band to its high end plus it, 60 x 614.43 x 0.9 / 3 = 11060 to 60 x 615.35 x 1.1 / 3 = 13538 rpm.
+	out.append(TestResult.new("5in top plate meets blade pass at 60 x 614.89 / 3 = 12298 rpm, zone 11060 to 13538 rpm, said as a range",
+		not plate_bp.is_empty() and _near(float(plate_bp["rpm"]), 60.0 * 614.89 / 3.0, 2.0e-4) and _near(float(plate_bp["zone_lo_rpm"]), 60.0 * 614.43 * 0.9 / 3.0, 2.0e-4)
+		and _near(float(plate_bp["zone_hi_rpm"]), 60.0 * 615.35 * 1.1 / 3.0, 2.0e-4) and str(plate_bp["text"]).contains("614 to 615 Hz: support model not sourced"),
+		"%s %s %s %s" % [str(plate_bp.get("rpm", "none")), str(plate_bp.get("zone_lo_rpm", "")), str(plate_bp.get("zone_hi_rpm", "")), str(plate_bp.get("text", ""))]))
+	# A range crosses where only its edge reaches: 500 to 700 Hz (centre 600), zero band, once per turn, hover 40000 to full 43000 rpm:
+	# 60 x 700 = 42000 rpm is inside, the centre's 36000 is not. A single 600 Hz figure would make no crossing.
+	var rng := [{"id": "r", "label": "Range", "computed": true, "hz": 600.0, "hz_lo": 500.0, "hz_hi": 700.0, "range": true, "tag": SourceTag.ESTIMATE}]
+	var rc := VibrationMap.crossings(rng, [{"id": "1x", "label": "once per turn", "order": 1.0}], 40000.0, 43000.0, 0.0, func(r: float) -> float: return r / 43000.0)
+	out.append(TestResult.new("a range crosses where only its edge reaches (500 to 700 Hz at 40000 to 43000 rpm: zone 40000 to 42000)",
+		rc.size() == 1 and _near(float(rc[0]["zone_lo_rpm"]), 40000.0) and _near(float(rc[0]["zone_hi_rpm"]), 42000.0), str(rc)))
 	out.append(TestResult.new("the crossing says it in words with a throttle", not hit.is_empty() and str(hit["text"]).begins_with("Arm twist meets once per turn at ") and str(hit["text"]).contains("% throttle"), str(hit.get("text", ""))))
 	return out
 

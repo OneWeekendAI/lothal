@@ -129,12 +129,14 @@ static func grouped_modes(modes: Array) -> Array:
 			continue
 		var hit := false
 		for g in out:
-			if absf(float(g["hz"]) - float(m["hz"])) <= 1.0e-6 * float(m["hz"]) and str(g["tag"]) == str(m["tag"]):
+			if absf(float(g["hz"]) - float(m["hz"])) <= 1.0e-6 * float(m["hz"]) and str(g["tag"]) == str(m["tag"]) \
+					and bool(g["range"]) == bool(m.get("range", false)):
 				g["labels"].append(m["label"])
 				g["ids"].append(m["id"])
 				hit = true
 		if not hit:
-			out.append({"labels": [m["label"]], "ids": [m["id"]], "hz": float(m["hz"]), "tag": str(m["tag"])})
+			out.append({"labels": [m["label"]], "ids": [m["id"]], "hz": float(m["hz"]), "tag": str(m["tag"]),
+				"hz_lo": float(m.get("hz_lo", m["hz"])), "hz_hi": float(m.get("hz_hi", m["hz"])), "range": bool(m.get("range", false))})
 	for g in out:
 		g["label"] = _join(g["labels"])
 	return out
