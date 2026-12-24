@@ -75,18 +75,77 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 	for t in TICKS:
 		if t >= float(fr[0]) and t <= float(fr[1]):
 			out["ticks"].append({"hz": t, "y": y_of.call(t)})
-	# Mode lines, lowest first; a label that would sit on the one below is lifted clear of it.
+	var font := LothalTheme.draw_font()
+	var fs := LothalTheme.FONT_SIZE_SMALL
+	var asc := font.get_ascent(fs)
+	var fh := font.get_height(fs)
+	out["labels"] = []
+	# Two modes within the band of each other can couple: said on the chart, top right inside the plot.
+	out["notes"] = []
+	var ny := plot.position.y + 4.0
+	for cp in m.get("close", []):
+		var t := str(cp["text"])
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var nr := Rect2(plot.end.x - w - 6.0, ny, w, fh)
+		out["notes"].append({"text": t, "rect": nr})
+		out["labels"].append({"kind": "note", "text": t, "rect": nr})
+		ny += fh + 2.0
+	var band_f := float(m.get("band", 0.0))
+	for c in m.get("crossings", []):
+		var f := float(c["hz"])
+		var xa: float = x_of.call(clampf(float(c["zone_lo_throttle"]), t0, 1.0))
+		var xb: float = x_of.call(clampf(float(c["zone_hi_throttle"]), t0, 1.0))
+		var ya: float = y_of.call(float(c.get("hz_hi", f)) * (1.0 + band_f))
+		var yb: float = y_of.call(float(c.get("hz_lo", f)) * (1.0 - band_f))
+		out["zones"].append({"rect": Rect2(xa, ya, maxf(xb - xa, 2.0), maxf(yb - ya, 2.0)), "mode": c["mode_id"], "excitation": c["excitation_id"],
+			"point": Vector2(x_of.call(clampf(float(c["throttle"]), t0, 1.0)), y_of.call(f)), "in_range": c["in_range"]})
+	# Mode labels, lowest first, each at least LABEL_GAP above the one below (so no two touch), at the left of its line or, where a zone
+	# or a note sits there, at the right; lifted at most two steps more to get clear. Every label's rectangle is in `labels`.
+	var blocked: Array = []
+	for z in out["zones"]:
+		blocked.append(z["rect"])
+	for nt in out["notes"]:
+		blocked.append(nt["rect"])
 	var groups := FrameVibrationTab.grouped_modes(m.get("modes", []))
 	groups.sort_custom(func(ga, gb): return float(ga["hz"]) < float(gb["hz"]))
 	var last_label_y := INF
 	for g in groups:
 		var y: float = y_of.call(float(g["hz"]))
-		var ly := minf(y - 3.0, last_label_y - LABEL_GAP)
+		var fig := hz_text(float(g["hz"]))
+		if bool(g.get("range", false)):
+			fig = "%s to %s" % [hz_text(float(g["hz_lo"])), hz_text(float(g["hz_hi"]))]
+		var text := "%s %s Hz, %s" % [g["label"], fig, g["tag"]]
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var ly0 := minf(y - 3.0, last_label_y - LABEL_GAP)
 		if VibrationMap.plant == "labels_not_lifted":
-			ly = y - 3.0
-		last_label_y = ly
-		out["modes"].append({"label": "%s %s Hz, %s" % [g["label"], hz_text(float(g["hz"])), g["tag"]], "y": y, "label_y": ly, "hz": g["hz"],
+			ly0 = y - 3.0
+		var xs: Array = [plot.position.x + 6.0]
+		if VibrationMap.plant != "labels_left_only":
+			xs.append(plot.end.x - w - 6.0)
+		var pick := Vector2(float(xs[0]), ly0)
+		var found := false
+		for k in (0 if VibrationMap.plant == "labels_not_lifted" else 3):
+			var ly := ly0 - float(k) * LABEL_GAP
+			if k > 0 and ly - asc < plot.position.y:
+				break
+			for x in xs:
+				var r := Rect2(float(x), ly - asc, w, fh)
+				var clear := true
+				for o in blocked:
+					clear = clear and not r.intersects(o)
+				if clear:
+					pick = Vector2(float(x), ly)
+					found = true
+					break
+			if found:
+				break
+		last_label_y = pick.y
+		var rect := Rect2(pick.x, pick.y - asc, w, fh)
+		blocked.append(rect)
+		out["labels"].append({"kind": "mode", "text": text, "rect": rect})
+		out["modes"].append({"label": text, "y": y, "label_y": pick.y, "label_x": pick.x, "rect": rect, "hz": g["hz"],
 			"tag": g["tag"], "ids": g["ids"]})
+	# Rising lines, named in the right margin at their end, each pushed down clear of the name above it.
 	for e in m.get("excitations", []):
 		var pts := PackedVector2Array()
 		for p in m.get("curve", []):
@@ -94,21 +153,21 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 		var short := str(EXCITATION_SHORT.get(e["id"], e["label"]))
 		if str(e["label"]).contains(" and "):
 			short = "%dx, blade pass" % roundi(float(e["order"]))
-		out["lines"].append({"id": e["id"], "label": short, "points": pts})
-	var band_f := float(m.get("band", 0.0))
-	for c in m.get("crossings", []):
-		var f := float(c["hz"])
-		var xa: float = x_of.call(clampf(float(c["zone_lo_throttle"]), t0, 1.0))
-		var xb: float = x_of.call(clampf(float(c["zone_hi_throttle"]), t0, 1.0))
-		var ya: float = y_of.call(f * (1.0 + band_f))
-		var yb: float = y_of.call(f * (1.0 - band_f))
-		out["zones"].append({"rect": Rect2(xa, ya, maxf(xb - xa, 2.0), maxf(yb - ya, 2.0)), "mode": c["mode_id"], "excitation": c["excitation_id"],
-			"point": Vector2(x_of.call(clampf(float(c["throttle"]), t0, 1.0)), y_of.call(f)), "in_range": c["in_range"]})
+		var entry := {"id": e["id"], "label": short, "points": pts}
+		if pts.size() >= 2 and pts[pts.size() - 1].y >= plot.position.y and pts[pts.size() - 1].y <= plot.end.y:
+			var ew := minf(font.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, PAD_R - 6.0)
+			var er := Rect2(plot.end.x + 4.0, pts[pts.size() - 1].y + 4.0 - asc, ew, fh)
+			for o in out["labels"]:
+				if str(o["kind"]) == "line" and er.intersects(o["rect"]):
+					er.position.y = (o["rect"] as Rect2).end.y + 1.0
+			entry["label_rect"] = er
+			out["labels"].append({"kind": "line", "text": short, "rect": er})
+		out["lines"].append(entry)
 	return out
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
+	var font := LothalTheme.draw_font()
 	var fs := LothalTheme.FONT_SIZE_SMALL
 	var lay := layout(map, size)
 	var plot: Rect2 = lay["plot"]
@@ -137,13 +196,16 @@ func _draw() -> void:
 		var pts: PackedVector2Array = ln["points"]
 		if pts.size() >= 2:
 			draw_polyline(pts, LINE_INK, 1.5, true)
-			var end := pts[pts.size() - 1]
-			if end.y >= plot.position.y and end.y <= plot.end.y:
-				draw_string(font, Vector2(plot.end.x + 4, end.y + 4), str(ln["label"]), HORIZONTAL_ALIGNMENT_LEFT, PAD_R - 6, fs, LothalTheme.TEXT_MUTED)
+			if ln.has("label_rect"):
+				var lr: Rect2 = ln["label_rect"]
+				draw_string(font, Vector2(lr.position.x, lr.position.y + font.get_ascent(fs)), str(ln["label"]), HORIZONTAL_ALIGNMENT_LEFT, PAD_R - 6, fs, LothalTheme.TEXT_MUTED)
 	for md in lay["modes"]:
 		var y := float(md["y"])
 		draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), MODE_INK, 2.0)
-		draw_string(font, Vector2(plot.position.x + 6, float(md["label_y"])), str(md["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.TEXT_MAIN)
+		draw_string(font, Vector2(float(md["label_x"]), float(md["label_y"])), str(md["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.TEXT_MAIN)
+	for nt in lay.get("notes", []):
+		var r: Rect2 = nt["rect"]
+		draw_string(font, Vector2(r.position.x, r.position.y + font.get_ascent(fs)), str(nt["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.WARNING)
 	for z in lay["zones"]:
 		if bool(z["in_range"]):
 			draw_circle(z["point"], 3.5, LothalTheme.DANGER)

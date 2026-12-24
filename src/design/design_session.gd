@@ -117,6 +117,26 @@ func set_target_margin(value: float) -> void:
 	revision += 1
 
 
+## The Vibration tab's problem band (a fraction), kept in the mission block beside the target margin so it rides the project file and
+## the design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is VibrationMap.BAND_DEFAULT.
+func vibration_band() -> float:
+	if VibrationMap.plant == "band_not_loaded":
+		return VibrationMap.BAND_DEFAULT
+	return VibrationMap.normalise_band((_project.mission.get("vibration", {}) as Dictionary).get("band", VibrationMap.BAND_DEFAULT))
+
+
+## Sets the band (made safe by VibrationMap.normalise_band); the default is not stored.
+func set_vibration_band(value: float) -> void:
+	var b := VibrationMap.normalise_band(value)
+	if VibrationMap.plant == "band_not_saved" or is_equal_approx(b, vibration_band()):
+		return
+	if is_equal_approx(b, VibrationMap.BAND_DEFAULT):
+		_project.mission.erase("vibration")
+	else:
+		_project.mission["vibration"] = {"band": b}
+	revision += 1
+
+
 ## A project the Design Space saved holds its edited frame document in `Project.airframe` (the shell's
 ## `_sync_design_space`). When that document is the class's own frame (same id) it is the session's
 ## editable document again, with the GLB's baseline; `_project.airframe` is cleared so `build` applies the

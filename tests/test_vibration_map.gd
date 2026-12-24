@@ -37,6 +37,8 @@ static func run() -> Array:
 		"grey": _grey(mx, s5),
 		"band": _band(),
 		"orders": _orders(),
+		"close": _close(m5),
+		"labels": _labels(catalog),
 		"tab": _tab(catalog),
 	}
 	for k in sections:
@@ -69,11 +71,19 @@ static func _twist(m: Dictionary) -> Array:
 		_near(float(tip.get("m_motor_kg", 0.0)), 0.032) and _near(float(tip.get("r_motor_m", 0.0)), 0.01397) and _near(float(tip.get("h_motor_m", 0.0)), 0.02128)
 		and _near(float(tip.get("z_motor_m", 0.0)), 0.01314) and _near(float(tip.get("m_prop_kg", 0.0)), 0.0045) and _near(float(tip.get("z_prop_m", 0.0)), 0.031204)
 		and _near(float(tip.get("j_prop", 0.0)), 5.0403195e-6) and _near(float(tor.get("g_pa", 0.0)), 3.654e9), str(tip) + " " + str(tor.get("g_pa", 0.0))))
-	out.append(TestResult.new("5in arm twist: the tip inertia is the hand-worked 15.196e-6 kg m^2", _near(float(tw.get("i_tip", 0.0)), i_tip), "%.6e vs %.6e" % [float(tw.get("i_tip", 0.0)), i_tip]))
+	out.append(TestResult.new("5in arm twist: the tip inertia is the hand-worked 15.196e-6 kg m^2", _near(float(tw.get("i_tip", 0.0)), i_tip), "%s vs %s" % [VibrationMap.sci(float(tw.get("i_tip", 0.0)), 6), VibrationMap.sci(i_tip, 6)]))
 	out.append(TestResult.new("5in arm twist: 206.87 Hz by hand", bool(tw.get("computed", false)) and _near(float(tw["hz"]), hand) and _near(hand, 206.87, 2.0e-4),
 		"%.3f vs hand %.3f" % [float(tw.get("hz", 0.0)), hand]))
 	out.append(TestResult.new("5in arm twist: k is 25.866 N m/rad (the drawn arm's width integral)",
 		_near(float(tor.get("k", 0.0)), 25.866, 2.0e-4), "%.4f" % float(tor.get("k", 0.0))))
+	# The formula text is readable: the figures written in, no raw template (GDScript's % has no %e; it printed an error on every refresh).
+	#   I_tip 15.196e-6 = 1.520 x 10^-5; I_arm 3.4377e-7 = 3.438 x 10^-7.
+	var ft := str(tw.get("formula", ""))
+	out.append(TestResult.new("5in arm twist: the formula text has its figures written in (k 25.866, I_tip 1.520 x 10^-5, I_arm 3.438 x 10^-7), no raw %",
+		ft.contains("k 25.866 N m/rad") and ft.contains("I_tip 1.520 x 10^-5 kg m2") and ft.contains("I_arm 3.438 x 10^-7 kg m2") and ft.contains("G 3.65 GPa") and not ft.contains("%"), ft))
+	out.append(TestResult.new("sci(): 1.5196e-5, 9.9996e-4 and -2.5e3 read 1.520 x 10^-5, 1.000 x 10^-3, -2.500 x 10^3",
+		VibrationMap.sci(1.5196e-5) == "1.520 x 10^-5" and VibrationMap.sci(9.9996e-4) == "1.000 x 10^-3" and VibrationMap.sci(-2.5e3) == "-2.500 x 10^3",
+		"%s | %s | %s" % [VibrationMap.sci(1.5196e-5), VibrationMap.sci(9.9996e-4), VibrationMap.sci(-2.5e3)]))
 	out.append(TestResult.new("5in arm twist is tagged an estimate and names its formula", str(tw.get("tag", "")) == SourceTag.ESTIMATE and str(tw.get("formula", "")).contains("I_tip"), str(tw.get("formula", ""))))
 	return out
 
@@ -93,21 +103,53 @@ static func _uniform(b5: Build) -> Array:
 
 ## A round 30 x 1.5 mm tube: J = pi/32 (30^4 - 27^4) mm^4 = pi/32 x 278559 = 27347.5 mm^4 = 2.73475e-8 m^4.
 static func _tube() -> Array:
-	return [TestResult.new("round 30 x 1.5 mm tube: J = pi/32 (OD^4 - ID^4) = 2.73475e-8 m^4", _near(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 2.73475e-8), "%.6e" % VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)))]
+	return [TestResult.new("round 30 x 1.5 mm tube: J = pi/32 (OD^4 - ID^4) = 2.73475e-8 m^4", _near(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 2.73475e-8), VibrationMap.sci(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 6))]
 
 
-## THE STOCK 5" TOP PLATE, by hand: the longest stretch between standoffs L = 100 mm, t = 2 mm, carbon E 70 GPa, rho 1525 kg/m^3.
-##   f = (pi / (2 L^2)) t sqrt(E / (12 rho)) = 157.080 x 0.002 x sqrt(70e9 / 18300) = 0.314159 x 1955.80 = 614.43 Hz.
+## THE STOCK 5" TOP PLATE, by hand. Its eight standoffs: four of the stack at +-15.25 mm and four of the body at (+-16, +-50) mm; the
+## hull is the body's rectangle, a = 100 mm by b = 32 mm, a/b = 3.125; t = 2 mm, carbon E 70 GPa, rho 1525 kg/m^3.
+##   Leissa SP-160 Table 4.89 (p. 130) covers a/b 1 to 3, so this plate is PAST the table: a range, support model not sourced.
+##   strip (pinned, L 100 mm): f = (pi / (2 L^2)) t sqrt(E / (12 rho)) = 157.080 x 0.002 x sqrt(70e9 / 18300) = 0.314159 x 1955.80 = 614.43 Hz.
+##   table's a/b 3 row, lambda 9.429, nu 0.3: f = (9.429 / (2 pi 0.01)) x 0.002 x sqrt(70e9 / (12 x 0.91 x 1525))
+##     = 150.069 x 0.002 x sqrt(70e9 / 16653) = 0.300138 x 2050.23 = 615.35 Hz.
+##   So 614.43 to 615.35 Hz. (A 100 mm SQUARE on four corners would be 7.117 / (2 pi 0.01) x 0.002 x 2050.23 = 464.4 Hz: the 445 Hz
+##   the item-10 test quoted took the plate as square and left nu out; the stock plate is long and narrow, close to the strip.)
 static func _plate(m: Dictionary) -> Array:
 	var out: Array = []
 	var top := {}
 	for md in m["modes"]:
 		if str(md["label"]) == "Top plate":
 			top = md
-	var hand := PI / (2.0 * 0.1 * 0.1) * 0.002 * sqrt(70.0e9 / (12.0 * 1525.0))
-	out.append(TestResult.new("5in top plate: the inputs are the drawing's (L 100 mm between standoffs, t 2 mm, E 70 GPa, rho 1525)",
-		_near(float(top.get("span_m", 0.0)), 0.1) and _near(float(top.get("t_m", 0.0)), 0.002) and _near(float(top.get("e_pa", 0.0)), 70.0e9) and _near(float(top.get("rho", 0.0)), 1525.0), str(top)))
-	out.append(TestResult.new("5in top plate: 614.43 Hz by hand", bool(top.get("computed", false)) and _near(float(top["hz"]), hand) and _near(hand, 614.43, 2.0e-4), "%.3f vs %.3f" % [float(top.get("hz", 0.0)), hand]))
+	var strip := PI / (2.0 * 0.1 * 0.1) * 0.002 * sqrt(70.0e9 / (12.0 * 1525.0))
+	var row3 := 9.429 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	out.append(TestResult.new("5in top plate: the inputs are the drawing's (hull 100 x 32 mm, L 100 mm, t 2 mm, E 70 GPa, rho 1525)",
+		_near(float(top.get("span_m", 0.0)), 0.1) and _near(float(top.get("a_m", 0.0)), 0.1) and _near(float(top.get("b_m", 0.0)), 0.032)
+		and _near(float(top.get("t_m", 0.0)), 0.002) and _near(float(top.get("e_pa", 0.0)), 70.0e9) and _near(float(top.get("rho", 0.0)), 1525.0), str(top)))
+	out.append(TestResult.new("5in top plate: the strip bound is 614.43 Hz by hand", _near(float(top.get("strip_hz", 0.0)), strip) and _near(strip, 614.43, 2.0e-4),
+		"%.3f vs %.3f" % [float(top.get("strip_hz", 0.0)), strip]))
+	out.append(TestResult.new("5in top plate: past the table (a/b 3.125), a range 614.43 to 615.35 Hz, support model not sourced",
+		bool(top.get("computed", false)) and bool(top.get("range", false)) and _near(float(top.get("hz_lo", 0.0)), strip) and _near(float(top.get("hz_hi", 0.0)), row3)
+		and _near(row3, 615.35, 2.0e-4) and str(top.get("formula", "")).contains("support model not sourced") and str(top.get("source", "")).contains("Table 4.89, p. 130"),
+		"%s to %s | %s" % [str(top.get("hz_lo", "")), str(top.get("hz_hi", "")), str(top.get("formula", ""))]))
+	# Inside the table: a 100 mm square, lambda 7.117, 464.4 Hz; a 100 x 80 mm (a/b 1.25) reads lambda halfway, (7.117 + 8.927) / 2 = 8.022.
+	var sq := 7.117 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	var r125 := 8.022 / (TAU * 0.01) * 0.002 * sqrt(70.0e9 / (12.0 * 0.91 * 1525.0))
+	out.append(TestResult.new("corner-supported 100 mm square, 2 mm carbon: 464.4 Hz by hand (Leissa lambda 7.117, nu 0.3)",
+		_near(VibrationMap.corner_plate_hz(0.002, 0.1, 0.1, 70.0e9, 1525.0), sq) and _near(sq, 464.4, 3.0e-4), "%.3f vs %.3f" % [VibrationMap.corner_plate_hz(0.002, 0.1, 0.1, 70.0e9, 1525.0), sq]))
+	out.append(TestResult.new("corner-supported 100 x 80 mm: lambda 8.022 read halfway between the 1 and 1.5 rows, either side order",
+		_near(VibrationMap.corner_plate_hz(0.002, 0.08, 0.1, 70.0e9, 1525.0), r125) and _near(VibrationMap.corner_lambda(1.25), 8.022) and _near(VibrationMap.corner_lambda(3.0), 9.429),
+		"%.3f vs %.3f" % [VibrationMap.corner_plate_hz(0.002, 0.08, 0.1, 70.0e9, 1525.0), r125]))
+	out.append(TestResult.new("corner-supported: no figure past the table (a/b 3.125)", VibrationMap.corner_plate_hz(0.002, 0.1, 0.032, 70.0e9, 1525.0) == 0.0, ""))
+	# A square on four corners IS the table's: its figure is the corner one, the strip only a bound in the text.
+	var four := PackedVector2Array([Vector2(-50, -50), Vector2(50, -50), Vector2(50, 50), Vector2(-50, 50)])
+	var strip_sq := VibrationMap.plate_hz(0.002, 0.1, 70.0e9, 1525.0)
+	var fig: Dictionary = VibrationMap._corner_figure(four, 0.002, 70.0e9, 1525.0, strip_sq, "strip")
+	out.append(TestResult.new("four corners of a 100 mm square: the corner figure (464.4 Hz), the strip kept as a labelled bound",
+		str(fig.get("support", "")) == "corner" and not bool(fig.get("range", true)) and _near(float(fig.get("hz", 0.0)), sq) and str(fig.get("formula", "")).contains("bound, not the figure"), str(fig)))
+	var five := PackedVector2Array([Vector2(0, 50), Vector2(48, 15), Vector2(29, -40), Vector2(-29, -40), Vector2(-48, 15)])
+	var fig5: Dictionary = VibrationMap._corner_figure(five, 0.002, 70.0e9, 1525.0, 500.0, "strip")
+	out.append(TestResult.new("five standoffs round a pentagon: no corner table, the strip alone, said", str(fig5.get("support", "")) == "strip" and _near(float(fig5.get("hz", 0.0)), 500.0)
+		and str(fig5.get("formula", "")).contains(VibrationMap.WHY_CORNER_SHAPE), str(fig5)))
 	return out
 
 
@@ -136,7 +178,18 @@ static func _crossing(m: Dictionary, b5: Build) -> Array:
 	out.append(TestResult.new("5in arm twist meets once per turn at 60 f rpm", not hit.is_empty() and _near(float(hit["rpm"]), 60.0 * f) and bool(hit["in_range"]), str(hit.get("rpm", "none"))))
 	out.append(TestResult.new("5in arm twist crossing's throttle is the build's own for that rpm (not rpm over full)", not hit.is_empty() and _near(float(hit["throttle"]), b5.throttle_at_rpm(60.0 * f), 1.0e-6)
 		and not _near(float(hit["throttle"]), 60.0 * f / b5.rpm_at_throttle(1.0), 1.0e-3), "%s vs %.4f" % [str(hit.get("throttle", "")), b5.throttle_at_rpm(60.0 * f)]))
-	out.append(TestResult.new("5in top plate meets blade pass at 60 f / 3 = 12289 rpm", not plate_bp.is_empty() and _near(float(plate_bp["rpm"]), 60.0 * 614.43 / 3.0, 2.0e-4), str(plate_bp.get("rpm", "none"))))
+	# The plate is the range 614.43 to 615.35 Hz: its centre 614.89 meets blade pass at 60 x 614.89 / 3 = 12298 rpm; the zone runs from the
+	# range's low end less the band to its high end plus it, 60 x 614.43 x 0.9 / 3 = 11060 to 60 x 615.35 x 1.1 / 3 = 13538 rpm.
+	out.append(TestResult.new("5in top plate meets blade pass at 60 x 614.89 / 3 = 12298 rpm, zone 11060 to 13538 rpm, said as a range",
+		not plate_bp.is_empty() and _near(float(plate_bp["rpm"]), 60.0 * 614.89 / 3.0, 2.0e-4) and _near(float(plate_bp["zone_lo_rpm"]), 60.0 * 614.43 * 0.9 / 3.0, 2.0e-4)
+		and _near(float(plate_bp["zone_hi_rpm"]), 60.0 * 615.35 * 1.1 / 3.0, 2.0e-4) and str(plate_bp["text"]).contains("614 to 615 Hz: support model not sourced"),
+		"%s %s %s %s" % [str(plate_bp.get("rpm", "none")), str(plate_bp.get("zone_lo_rpm", "")), str(plate_bp.get("zone_hi_rpm", "")), str(plate_bp.get("text", ""))]))
+	# A range crosses where only its edge reaches: 500 to 700 Hz (centre 600), zero band, once per turn, hover 40000 to full 43000 rpm:
+	# 60 x 700 = 42000 rpm is inside, the centre's 36000 is not. A single 600 Hz figure would make no crossing.
+	var rng := [{"id": "r", "label": "Range", "computed": true, "hz": 600.0, "hz_lo": 500.0, "hz_hi": 700.0, "range": true, "tag": SourceTag.ESTIMATE}]
+	var rc := VibrationMap.crossings(rng, [{"id": "1x", "label": "once per turn", "order": 1.0}], 40000.0, 43000.0, 0.0, func(r: float) -> float: return r / 43000.0)
+	out.append(TestResult.new("a range crosses where only its edge reaches (500 to 700 Hz at 40000 to 43000 rpm: zone 40000 to 42000)",
+		rc.size() == 1 and _near(float(rc[0]["zone_lo_rpm"]), 40000.0) and _near(float(rc[0]["zone_hi_rpm"]), 42000.0), str(rc)))
 	out.append(TestResult.new("the crossing says it in words with a throttle", not hit.is_empty() and str(hit["text"]).begins_with("Arm twist meets once per turn at ") and str(hit["text"]).contains("% throttle"), str(hit.get("text", ""))))
 	return out
 
@@ -176,6 +229,61 @@ static func _band() -> Array:
 	var c0 := VibrationMap.crossings(md, ex, 10000.0, 28000.0, 0.0, thr)
 	out.append(TestResult.new("within the band, past full throttle: one zone from 27000 to 28000 rpm, out of range", c10.size() == 1 and _near(float(c10[0]["zone_lo_rpm"]), 27000.0) and _near(float(c10[0]["zone_hi_rpm"]), 28000.0) and not bool(c10[0]["in_range"]), str(c10)))
 	out.append(TestResult.new("a zero band: no zone for a crossing past full throttle", c0.is_empty(), str(c0.size())))
+	return out
+
+
+## Two modes within the band of each other can couple: the 5" arm twist 206.87 Hz and bend 207.87 Hz differ by 1.0 Hz, 0.5 % of the higher,
+## inside plus or minus 10 %: said on the chart and in the list. 100 and 109 Hz at 10 % are close (9 <= 10.9); 100 and 115 are not (15 > 11.5);
+## two identical plates are one mode, not a pair.
+static func _close(m5: Dictionary) -> Array:
+	var out: Array = []
+	var cl: Array = m5.get("close", [])
+	out.append(TestResult.new("5in: arm twist and arm bend (1.0 Hz apart) are said to be close and able to couple",
+		cl.size() == 1 and str(cl[0]["text"]) == "arm twist and arm bend close (207 and 208 Hz): they can couple", str(cl)))
+	var mk := func(id: String, hz: float) -> Dictionary: return {"id": id, "label": id.capitalize(), "computed": true, "hz": hz, "tag": SourceTag.ESTIMATE}
+	var near: Array = VibrationMap.close_pairs([mk.call("a", 100.0), mk.call("b", 109.0)], 0.10)
+	var far: Array = VibrationMap.close_pairs([mk.call("a", 100.0), mk.call("b", 115.0)], 0.10)
+	var twin: Array = VibrationMap.close_pairs([mk.call("a", 600.0), mk.call("b", 600.0)], 0.10)
+	var grey: Array = VibrationMap.close_pairs([mk.call("a", 100.0), {"id": "g", "label": "G", "computed": false, "hz": 101.0}], 0.10)
+	out.append(TestResult.new("close pairs: 100 and 109 Hz at 10 % yes; 100 and 115 no; identical twins no; a grey mode never",
+		near.size() == 1 and far.is_empty() and twin.is_empty() and grey.is_empty(), "%d %d %d %d" % [near.size(), far.size(), twin.size(), grey.size()]))
+	var lay := VibrationChart.layout(m5, Vector2(1020, FrameVibrationTab.CHART_H))
+	var notes: Array = lay.get("notes", [])
+	var plot: Rect2 = lay["plot"]
+	out.append(TestResult.new("5in chart: the close note is drawn inside the plot",
+		notes.size() == 1 and str(notes[0]["text"]).contains("they can couple") and plot.encloses(notes[0]["rect"]), str(notes)))
+	return out
+
+
+## No label on the chart sits on another (mode names, rising-line names, the close note), and no mode name sits on a zone: the stock
+## 5", the 3.5" (where "Arm twist 325 Hz" and the plate names sat on their zones) and the X8, at 1280 and 1024, band 10 % and 20 %.
+static func _labels(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["five_inch", "sub250_35", "heavy_lift_x8"]:
+		var s := DesignSession.default_for_class(cls)
+		var b := s.build(catalog)
+		for band in [0.10, 0.20]:
+			var m := VibrationMap.for_build(b, s.frame_document(), band)
+			for w in [1280.0, 1024.0]:
+				var sz := Vector2(w - 260.0, FrameVibrationTab.CHART_H)
+				var lay := VibrationChart.layout(m, sz)
+				var labels: Array = lay.get("labels", [])
+				var hits: Array = []
+				for i in labels.size():
+					var ri: Rect2 = labels[i]["rect"]
+					if ri.position.x < 0.0 or ri.end.x > sz.x + 0.5:
+						hits.append("%s outside" % labels[i]["text"])
+					for j in range(i + 1, labels.size()):
+						if ri.intersects(labels[j]["rect"]):
+							hits.append("%s / %s" % [labels[i]["text"], labels[j]["text"]])
+					if str(labels[i]["kind"]) == "mode":
+						for z in lay["zones"]:
+							if ri.intersects(z["rect"]):
+								hits.append("%s on zone %s/%s" % [labels[i]["text"], z["mode"], z["excitation"]])
+				var n_modes := (lay["modes"] as Array).size()
+				var n_mode_labels := labels.filter(func(l): return str(l["kind"]) == "mode").size()
+				out.append(TestResult.new("%s at %d, band %d %%: %d labels, none on another or on a zone, every mode named" % [cls, int(w), roundi(band * 100.0), labels.size()],
+					hits.is_empty() and n_modes > 0 and n_mode_labels == n_modes, str(hits)))
 	return out
 
 
@@ -225,6 +333,11 @@ static func _tab(catalog: PartsCatalog) -> Array:
 			for t in texts:
 				below = below or str(t).begins_with("Arm bend (24.5 Hz) is below once per turn at hover")
 			out.append(TestResult.new("X8: the 24.5 Hz arm bend under hover's once per turn is said in words, not shaded", below and crossings.is_empty(), str(texts)))
+		if cls == "five_inch":
+			var said := false
+			for t in texts:
+				said = said or str(t).begins_with("Arm twist and arm bend close (207 and 208 Hz): they can couple.")
+			out.append(TestResult.new("5in: the list says arm twist and arm bend are close and can couple", said, str(texts)))
 		var bad := ""
 		for t in texts:
 			if Tpl.leaks_internals(str(t)) or str(t).contains("nan") or str(t).contains("inf "):
@@ -254,4 +367,31 @@ static func _tab(catalog: PartsCatalog) -> Array:
 	var wide := (t5.map["crossings"] as Array).size()
 	out.append(TestResult.new("5in: a wider band (30 %%) finds at least as many zones (%d -> %d) and says it is the user's setting" % [before, wide],
 		wide >= before and t5.computes == 2 and t5.band_note.text.begins_with("Your setting"), t5.band_note.text))
+	# The band rides the files: the mission block (project file) and the design file; absent (every older file) is 10 %.
+	var mb := ds5.session.mission_block()
+	out.append(TestResult.new("5in: the 30 % band is in the session and the mission block written to the project file",
+		_near(ds5.session.vibration_band(), 0.30) and _near(float((mb.get("vibration", {}) as Dictionary).get("band", 0.0)), 0.30), str(mb)))
+	var again := DesignSession.from_project(TestFrameTestsTab._project_with_mission(mb))
+	var ds6 := DesignSpace.new(again, catalog)
+	ds6.size = Vector2(1280, 800)
+	ds6.open_part_sheet("frame", "vibration")
+	var t6 := ds6.part_sheet.tab("vibration") as FrameVibrationTab
+	out.append(TestResult.new("reopened from that project, the tab is back at 30 % (box, map and summary)",
+		_near(t6.band, 0.30) and _near(float(t6.band_input.value), 30.0) and _near(float(t6.map.get("band", 0.0)), 0.30) and t6.summary_label.text.contains("plus or minus 30 %"),
+		"%s %s %s" % [t6.band, t6.band_input.value, t6.summary_label.text]))
+	var old_file := DesignSession.from_project(TestFrameTestsTab._project_with_mission({}))
+	var bad_file := DesignSession.from_project(TestFrameTestsTab._project_with_mission({"vibration": {"band": "wide"}}))
+	out.append(TestResult.new("a project with no band (every older file) opens at 10 %; a garbled one at 10 %; the default is not stored",
+		_near(old_file.vibration_band(), 0.10) and _near(bad_file.vibration_band(), 0.10) and not old_file.mission_block().has("vibration"), str(old_file.mission_block())))
+	var dd := DesignFile.to_dict(ds5.session, "band test")
+	var back: Dictionary = DesignFile.from_dict(JSON.parse_string(JSON.stringify(dd)), catalog)
+	var dd_old := dd.duplicate(true)
+	dd_old.erase("vibration")
+	var back_old: Dictionary = DesignFile.from_dict(dd_old, catalog)
+	out.append(TestResult.new("the design file carries the band (30 %) and reloads it; a design file without it opens at 10 %",
+		_near(float((dd.get("vibration", {}) as Dictionary).get("band", 0.0)), 0.30) and bool(back.get("ok", false)) and _near((back["session"] as DesignSession).vibration_band(), 0.30)
+		and bool(back_old.get("ok", false)) and _near((back_old["session"] as DesignSession).vibration_band(), 0.10),
+		"%s | %s" % [str(dd.get("vibration", "none")), str(back.get("reason", ""))]))
+	t5.set_band(0.10)
+	out.append(TestResult.new("set back to 10 %, the band leaves the mission block", not ds5.session.mission_block().has("vibration"), str(ds5.session.mission_block())))
 	return out

@@ -21,12 +21,16 @@ extends RefCounted
 ##               prop's spread (k^2) and stack are the app's estimates (MotorMesh, PropHeight, BladeGeometry), so the figure is an ESTIMATE.
 ##               Left out, and said on screen: the spinning prop's gyroscopic stiffening (the modes are drawn at rest), the soft mount,
 ##               and tube joints in twist (taken rigid). The root is the same ideal clamp as the bending figure.
-##   plate       each body plate's longest free span between two standoffs, as a strip of the plate pinned at both standoffs (Blevins,
-##               Formulas for Natural Frequency and Mode Shape, Table 8-1, pinned-pinned beam, lambda_1 = pi):
-##                   f = (pi / (2 L^2)) sqrt(E I / (rho A)) = (pi / (2 L^2)) t sqrt(E / (12 rho))
-##               The strip's width cancels. L is the longest edge of the convex hull of the standoffs on that plate (adjacent standoffs
-##               round its edge). Bare plate: nothing mounted on it (a stack or a pack on the plate lowers it). Pinned is the soft end of
-##               a screwed standoff, clamped would be (4.730 / pi)^2 = 2.27 times higher. ESTIMATE (the support is an assumption).
+##   plate       each body plate as a free rectangle point supported at its four corner standoffs (Leissa, Vibration of Plates,
+##               NASA SP-160, Table 4.89, p. 130; nu = 0.3, the table's own):
+##                   f = (lambda / (2 pi a^2)) t sqrt(E / (12 (1 - nu^2) rho)),  lambda 7.117 / 8.927 / 9.293 / 9.429 at a/b 1 / 1.5 / 2 / 3
+##               a x b is the rectangle the standoffs' convex hull makes (standoffs inside it, the stack's, are left out: more supports
+##               only raise the figure). Between table rows lambda is read off a straight line (said). The pinned strip on the hull's
+##               longest edge (Blevins, Table 8-1, lambda_1 = pi: f = (pi / (2 L^2)) t sqrt(E / (12 rho))) is kept as a labelled bound.
+##               Past the table (a/b over 3, the stock 5" and 3.5" plates are 3.13) the plate is drawn as a RANGE from the table's last
+##               row to the strip, "support model not sourced", and an excitation anywhere in the range (with the band) is a crossing.
+##               No rectangle (not four corners at right angles): the strip alone, said. Bare plate: nothing mounted on it (a stack or a
+##               pack lowers it). ESTIMATE.
 ##
 ## ## The excitations
 ##
@@ -46,8 +50,14 @@ const BAND_MAX := 0.5
 const BAND_SOURCE := "your setting: no source gives a band for a drone frame"
 const SRC_TWIST := "torsional spring with a tip inertia, Rayleigh's method: f = (1 / 2 pi) sqrt(k / (I_tip + I_arm / 3)), k = 1 / integral(ds / (G K)); K from Roark's Formulas for Stress and Strain, Table 10.1 (solid rectangle; round tube) and Table 10.7 (thin-walled closed tube); G from the NCAMP in-plane shear modulus (https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf)"
 const SRC_PLATE := "Blevins, Formulas for Natural Frequency and Mode Shape, Table 8-1, pinned-pinned beam (lambda_1 = pi): f = (pi / (2 L^2)) t sqrt(E / (12 rho)), the plate strip between two standoffs"
+const SRC_CORNER := "Leissa, Vibration of Plates, NASA SP-160 (1969), Table 4.89, p. 130 (Cox and Boxer, finite differences, extrapolated row): a free rectangular plate point supported at its four corners, nu = 0.3, lambda = omega a^2 sqrt(rho h / D) = 7.117, 8.927, 9.293, 9.429 for a/b = 1, 1.5, 2, 3 (a the long side). https://ntrs.nasa.gov/citations/19700009156"
+## Leissa Table 4.89, p. 130, extrapolated row: [a/b, lambda]. Between rows the figure is read off a straight line (an interpolation, said).
+const CORNER_TABLE := [[1.0, 7.117], [1.5, 8.927], [2.0, 9.293], [3.0, 9.429]]
+## The table's own Poisson's ratio: its lambda holds only at nu = 0.3 (the plate's own is not sourced in materials.json).
+const CORNER_NU := 0.3
+const WHY_CORNER_SHAPE := "its standoffs do not stand at the four corners of a rectangle, which is the only layout the sourced table covers"
 const SRC_BEND := "the arms' first bending mode with the motor and prop at the tip, the same figure the Arms tab's model and the sim use"
-const LEFT_OUT := "Modes drawn at rest: the spinning prop's gyroscopic stiffening is not included. Arm twist leaves out the soft mount and takes tube joints as rigid; plates are bare (nothing mounted on them) and pinned at the standoffs."
+const LEFT_OUT := "Modes drawn at rest: the spinning prop's gyroscopic stiffening is not included. Arm twist leaves out the soft mount and takes tube joints as rigid; plates are bare (nothing mounted on them), held at their corner standoffs only."
 const WHY_NO_G := "the arm material's shear modulus is not sourced"
 const WHY_NO_PROP_MASS := "the propeller's mass is not published"
 const WHY_NO_MOTOR := "the motor's mass or size is not known"
@@ -63,7 +73,15 @@ const CURVE_POINTS := 32
 static var plant := ""
 const PLANTS := ["twist_no_2pi", "twist_no_parallel_axis", "twist_g_from_e", "twist_arm_inertia_whole", "prop_full_spin_inertia", "plate_clamped",
 	"plate_shortest_span", "blade_order_one", "grey_crosses", "band_ignored", "throttle_linear", "bend_bare_arm",
-	"labels_not_lifted", "grey_not_listed"]
+	"labels_not_lifted", "grey_not_listed", "formula_e", "corner_no_poisson", "corner_short_side", "corner_past_table", "range_centre_only", "close_pairs_off", "band_not_saved", "band_not_loaded", "labels_left_only"]
+
+
+## A saved band made safe: a number in BAND_MIN..BAND_MAX, else BAND_DEFAULT (a file written before the band was saved has none: the
+## migration is this default, so every older project and design opens at plus or minus 10 % as it did).
+static func normalise_band(value: Variant) -> float:
+	if not (value is float or value is int) or not is_finite(float(value)):
+		return BAND_DEFAULT
+	return clampf(float(value), BAND_MIN, BAND_MAX)
 
 
 ## The excitation orders, for a prop of `blades` blades: [{id, label, order}].
@@ -108,6 +126,77 @@ static func plate_hz(t_m: float, span_m: float, e_pa: float, rho: float) -> floa
 		return 0.0
 	var lam := 4.730 if plant == "plate_clamped" else PI
 	return lam * lam / (TAU * span_m * span_m) * t_m * sqrt(e_pa / (12.0 * rho))
+
+
+## A number in scientific notation, "1.520 x 10^-5": GDScript's String % has no %e (it printed an error and left the template raw).
+static func sci(x: float, digits := 3) -> String:
+	if plant == "formula_e":
+		return "%.3e"
+	if x == 0.0 or not is_finite(x):
+		return ("%." + str(digits) + "f") % x
+	var ex := floori(log(absf(x)) / log(10.0))
+	var mant := x / pow(10.0, ex)
+	if absf(mant) >= 10.0 - 0.5 * pow(10.0, -digits):
+		mant /= 10.0
+		ex += 1
+	return ("%." + str(digits) + "f x 10^%d") % [mant, ex]
+
+
+## The first mode, Hz, of a rectangular plate a x b (m, either order) free on its edges and point supported at its four corners (Leissa
+## Table 4.89, p. 130): f = lambda / (2 pi a^2) sqrt(D / (rho t)), D = E t^3 / (12 (1 - nu^2)), nu = 0.3 (the table's), a the long side.
+## 0 when a/b is outside the table (1 to 3) or an input is not positive: the table says nothing there.
+static func corner_plate_hz(t_m: float, a_m: float, b_m: float, e_pa: float, rho: float) -> float:
+	var a := maxf(a_m, b_m)
+	var b := minf(a_m, b_m)
+	if t_m <= 0.0 or b <= 0.0 or e_pa <= 0.0 or rho <= 0.0:
+		return 0.0
+	var lam := corner_lambda(a / b)
+	if lam <= 0.0:
+		return 0.0
+	var nu := 0.0 if plant == "corner_no_poisson" else CORNER_NU
+	return lam / (TAU * a * a) * t_m * sqrt(e_pa / (12.0 * (1.0 - nu * nu) * rho))
+
+
+## Leissa Table 4.89's lambda at aspect `r` (a/b, 1 to 3), straight-line between its rows; 0 outside the table.
+static func corner_lambda(r: float) -> float:
+	var rows: Array = CORNER_TABLE
+	if r < float(rows[0][0]) - 1.0e-6 or r > float(rows[rows.size() - 1][0]) + 1.0e-6:
+		return 0.0
+	for k in rows.size() - 1:
+		var r0 := float(rows[k][0])
+		var r1 := float(rows[k + 1][0])
+		if r <= r1 + 1.0e-6:
+			var u := clampf((r - r0) / (r1 - r0), 0.0, 1.0)
+			if plant == "corner_short_side":
+				return float(rows[0][1])
+			return lerpf(float(rows[k][1]), float(rows[k + 1][1]), u)
+	return 0.0
+
+
+## The standoffs' convex hull as a rectangle: {ok, a_mm, b_mm} with a the long side; ok only for four corners at right angles (1 %).
+static func standoff_rectangle(pts: PackedVector2Array) -> Dictionary:
+	var out := {"ok": false, "a_mm": 0.0, "b_mm": 0.0}
+	if pts.size() < 4:
+		return out
+	var hull := Geometry2D.convex_hull(pts)
+	if hull.size() != 5:
+		return out
+	var e0 := hull[1] - hull[0]
+	var e1 := hull[2] - hull[1]
+	var e2 := hull[3] - hull[2]
+	var e3 := hull[0] - hull[3]
+	var l0 := e0.length()
+	var l1 := e1.length()
+	if l0 <= 1.0e-6 or l1 <= 1.0e-6:
+		return out
+	var square := absf(e0.dot(e1)) <= 0.01 * l0 * l1 and absf(e1.dot(e2)) <= 0.01 * l1 * e2.length()
+	var parallel := absf(e2.length() - l0) <= 0.01 * l0 and absf(e3.length() - l1) <= 0.01 * l1
+	if not (square and parallel):
+		return out
+	out["ok"] = true
+	out["a_mm"] = maxf(l0, l1)
+	out["b_mm"] = minf(l0, l1)
+	return out
 
 
 ## Torsion constant, m^4, of an arm section (ArmSection dictionary). 0 when it cannot be measured.
@@ -308,11 +397,60 @@ static func plate_modes(doc: AirframeDocument) -> Array:
 			m["reason"] = WHY_PLATE_MATERIAL
 		else:
 			var span := _span_mm(pts) * 1.0e-3
-			var hz := plate_hz(t, span, e, rho)
-			m.merge({"computed": hz > 0.0, "hz": hz, "span_m": span, "t_m": t, "e_pa": e, "rho": rho, "standoffs": pts.size(),
-				"formula": "f = (pi / (2 L^2)) t sqrt(E / (12 rho)), L %.1f mm, t %.1f mm, E %.0f GPa, rho %.0f kg/m3" % [span * 1000.0, t * 1000.0, e * 1.0e-9, rho]}, true)
+			var strip := plate_hz(t, span, e, rho)
+			var strip_text := "pinned strip f = (pi / (2 L^2)) t sqrt(E / (12 rho)), L %.1f mm, t %.1f mm, E %.0f GPa, rho %.0f kg/m3: %s Hz" % [
+				span * 1000.0, t * 1000.0, e * 1.0e-9, rho, _hz(strip)]
+			m.merge({"span_m": span, "t_m": t, "e_pa": e, "rho": rho, "standoffs": pts.size(), "strip_hz": strip}, true)
+			m.merge(_corner_figure(pts, t, e, rho, strip, strip_text), true)
 		out.append(m)
 	return out
+
+
+## The plate figure from its standoffs: Leissa's corner-supported plate when the table covers the layout (the strip kept as a labelled
+## bound); otherwise the range between the strip and the table's nearest row, said not sourced; and the strip alone when there is no
+## rectangle at all. {computed, hz, hz_lo, hz_hi, range, support, corner_hz, a_m, b_m, formula, source}.
+static func _corner_figure(pts: PackedVector2Array, t: float, e: float, rho: float, strip: float, strip_text: String) -> Dictionary:
+	var rect := standoff_rectangle(pts)
+	if not bool(rect["ok"]) or strip <= 0.0:
+		return {"computed": strip > 0.0, "hz": strip, "hz_lo": strip, "hz_hi": strip, "range": false, "support": "strip",
+			"source": SRC_PLATE, "formula": strip_text + "; the corner-support table not used: " + WHY_CORNER_SHAPE}
+	var a := float(rect["a_mm"]) * 1.0e-3
+	var b := float(rect["b_mm"]) * 1.0e-3
+	var r := a / b
+	var rows: Array = CORNER_TABLE
+	var r_top := float(rows[rows.size() - 1][0])
+	var r_low := float(rows[0][0])
+	var corner_text := "corner supported f = (lambda / (2 pi a^2)) t sqrt(E / (12 (1 - nu^2) rho)), a %.1f mm, b %.1f mm (a/b %.2f), nu 0.3 (the table's)" % [
+		a * 1000.0, b * 1000.0, r]
+	var base := {"a_m": a, "b_m": b, "aspect": r}
+	if r <= r_top + 1.0e-6 or plant == "corner_past_table":
+		var hz := corner_plate_hz(t, a, b, e, rho)
+		if plant == "corner_past_table":
+			hz = lambda_at_edge(r) / (TAU * a * a) * t * sqrt(e / (12.0 * (1.0 - CORNER_NU * CORNER_NU) * rho))
+		base.merge({"computed": hz > 0.0, "hz": hz, "hz_lo": hz, "hz_hi": hz, "range": false, "support": "corner", "corner_hz": hz,
+			"source": SRC_CORNER, "formula": "%s, lambda %.3f: %s Hz; bound, not the figure: %s" % [corner_text, corner_lambda(r), _hz(hz), strip_text]})
+		return base
+	# Past the table: the nearest row's figure and the strip, as a range; neither is the plate's sourced figure.
+	var edge := r_top if r > r_top else r_low
+	var lam := corner_lambda(edge)
+	var near_hz := lam / (TAU * a * a) * t * sqrt(e / (12.0 * (1.0 - CORNER_NU * CORNER_NU) * rho))
+	var lo := minf(near_hz, strip)
+	var hi := maxf(near_hz, strip)
+	base.merge({"computed": true, "hz": 0.5 * (lo + hi), "hz_lo": lo, "hz_hi": hi, "range": true, "support": "range", "corner_hz": near_hz,
+		"source": SRC_CORNER + "; " + SRC_PLATE,
+		"formula": "%s Hz to %s Hz (support model not sourced: the corner-support table stops at a/b %.0f, this plate is %.2f). %s, lambda %.3f at the table's a/b %.0f row: %s Hz; %s" % [
+			_hz(lo), _hz(hi), r_top, r, corner_text, lam, edge, _hz(near_hz), strip_text]})
+	return base
+
+
+## lambda read at the table's edge row for an aspect past it (the plant "corner_past_table" uses it as if it were sourced).
+static func lambda_at_edge(r: float) -> float:
+	var rows: Array = CORNER_TABLE
+	return float(rows[rows.size() - 1][1]) if r > float(rows[rows.size() - 1][0]) else corner_lambda(r)
+
+
+static func _hz(hz: float) -> String:
+	return "%.1f" % hz if hz < 100.0 else "%d" % roundi(hz)
 
 
 ## The longest edge of the convex hull of the standoff positions (mm): the longest stretch of plate edge between two standoffs.
@@ -357,8 +495,8 @@ static func modes(build: Build, doc: AirframeDocument) -> Array:
 			var hz := twist_hz(float(tor["k"]), float(tip["i_tip"]), float(tor["i_arm"]))
 			twist.merge({"computed": hz > 0.0, "hz": hz, "k": tor["k"], "i_tip": tip["i_tip"], "i_arm": tor["i_arm"], "g_pa": tor["g_pa"],
 				"torsion": tor, "tip": tip,
-				"formula": "f = (1 / 2 pi) sqrt(k / (I_tip + I_arm / 3)), k %.3f N m/rad, I_tip %.3e kg m2, I_arm %.3e kg m2, G %.2f GPa" % [
-					float(tor["k"]), float(tip["i_tip"]), float(tor["i_arm"]), float(tor["g_pa"]) * 1.0e-9]}, true)
+				"formula": "f = (1 / 2 pi) sqrt(k / (I_tip + I_arm / 3)), k %.3f N m/rad, I_tip %s kg m2, I_arm %s kg m2, G %.2f GPa" % [
+					float(tor["k"]), sci(float(tip["i_tip"])), sci(float(tor["i_arm"])), float(tor["g_pa"]) * 1.0e-9]}, true)
 	out.append(twist)
 	if doc == null:
 		out.append({"id": "plate", "label": "Plates", "computed": false, "hz": 0.0, "reason": WHY_NO_DRAWING, "tag": SourceTag.ESTIMATE, "source": SRC_PLATE})
@@ -385,11 +523,17 @@ static func crossings(mode_list: Array, excitation_list: Array, hover_rpm: float
 			continue
 		if f <= 0.0:
 			continue
+		# A plate drawn as a range (support model not sourced) crosses wherever the excitation comes within the band of any figure in it.
+		var f_lo := float(m.get("hz_lo", f))
+		var f_hi := float(m.get("hz_hi", f))
+		if plant == "range_centre_only":
+			f_lo = f
+			f_hi = f
 		for e in excitation_list:
 			var n := float(e["order"])
 			var rpm := 60.0 * f / n
-			var lo := 60.0 * f * (1.0 - b) / n
-			var hi := 60.0 * f * (1.0 + b) / n
+			var lo := 60.0 * f_lo * (1.0 - b) / n
+			var hi := 60.0 * f_hi * (1.0 + b) / n
 			if hi < hover_rpm or lo > full_rpm:
 				continue
 			var zl := maxf(lo, hover_rpm)
@@ -404,10 +548,40 @@ static func crossings(mode_list: Array, excitation_list: Array, hover_rpm: float
 			else:
 				where = "within the band from %d to %d %% throttle" % [roundi(float(throttle_of.call(zl)) * 100.0), roundi(float(throttle_of.call(zh)) * 100.0)]
 			out.append({"mode_id": m["id"], "mode": m["label"], "excitation_id": e["id"], "excitation": e["label"], "order": n, "hz": f,
+				"hz_lo": f_lo, "hz_hi": f_hi, "range": bool(m.get("range", false)),
 				"rpm": rpm, "throttle": thr, "in_range": inside, "zone_lo_rpm": zl, "zone_hi_rpm": zh,
 				"zone_lo_throttle": float(throttle_of.call(zl)), "zone_hi_throttle": float(throttle_of.call(zh)),
-				"text": "%s meets %s %s" % [m["label"], e["label"], where]})
+				"text": "%s meets %s %s%s" % [m["label"], e["label"], where,
+					" (the plate is %s to %s Hz: support model not sourced)" % [_hz(f_lo), _hz(f_hi)] if bool(m.get("range", false)) else ""]})
 	out.sort_custom(func(a, c): return float(a["zone_lo_rpm"]) < float(c["zone_lo_rpm"]))
+	return out
+
+
+## Pairs of computed modes within the band of each other (|f1 - f2| <= band x the higher): two modes that close can couple, which this
+## map does not model (each is worked out alone). Identical figures (two plates the same) are one mode on the chart, not a pair.
+## [{a, b, text}], lowest first.
+static func close_pairs(mode_list: Array, band: float) -> Array:
+	var out: Array = []
+	if plant == "close_pairs_off":
+		return out
+	var b := clampf(band, BAND_MIN, BAND_MAX)
+	var ms: Array = mode_list.filter(func(m): return bool(m.get("computed", false)) and float(m.get("hz", 0.0)) > 0.0)
+	ms.sort_custom(func(x, y): return float(x["hz"]) < float(y["hz"]))
+	var said := {}
+	for i in ms.size():
+		for j in range(i + 1, ms.size()):
+			var f1 := float(ms[i]["hz"])
+			var f2 := float(ms[j]["hz"])
+			if absf(f2 - f1) <= 1.0e-6 * f2 or absf(f2 - f1) > b * maxf(f1, f2):
+				continue
+			var la := str(ms[i]["label"])
+			var lb := str(ms[j]["label"])
+			var key := "%.6f|%.6f" % [f1, f2]
+			if said.has(key):
+				continue
+			said[key] = true
+			out.append({"a": ms[i]["id"], "b": ms[j]["id"],
+				"text": "%s and %s close (%s and %s Hz): they can couple" % [la.to_lower(), lb.to_lower(), _hz(f1), _hz(f2)]})
 	return out
 
 
@@ -431,6 +605,7 @@ static func for_build(build: Build, doc: AirframeDocument, band: float = BAND_DE
 	out["hover_rpm"] = hover_rpm
 	out["full_rpm"] = full
 	out["crossings"] = crossings(out["modes"], out["excitations"], hover_rpm, full, float(out["band"]), build.throttle_at_rpm)
+	out["close"] = close_pairs(out["modes"], float(out["band"]))
 	# The rpm curve the rising lines are drawn on, hover to full: [throttle, rpm] pairs.
 	var curve: Array = []
 	for i in CURVE_POINTS + 1:

@@ -28,6 +28,7 @@ var _scroll: ScrollContainer
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	ds = p_ds
 	sheet = p_sheet
+	band = ds.session.vibration_band()
 	name = "FrameVibrationTab"
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -107,6 +108,7 @@ func set_band(fraction: float) -> void:
 	if is_equal_approx(b, band) and not _stale:
 		return
 	band = b
+	ds.session.set_vibration_band(band)
 	if not is_equal_approx(band_input.value, band * 100.0):
 		band_input.set_value_no_signal(band * 100.0)
 	_stale = true
@@ -117,6 +119,10 @@ func set_band(fraction: float) -> void:
 func refresh() -> void:
 	if not is_showing() or not _stale:
 		return
+	var saved := ds.session.vibration_band()
+	if not is_equal_approx(saved, band):
+		band = saved
+		band_input.set_value_no_signal(band * 100.0)
 	var build := ds.session.build(ds._catalog)
 	map = VibrationMap.for_build(build, ds.session.frame_document(), band)
 	computes += 1
@@ -134,12 +140,14 @@ static func grouped_modes(modes: Array) -> Array:
 			continue
 		var hit := false
 		for g in out:
-			if absf(float(g["hz"]) - float(m["hz"])) <= 1.0e-6 * float(m["hz"]) and str(g["tag"]) == str(m["tag"]):
+			if absf(float(g["hz"]) - float(m["hz"])) <= 1.0e-6 * float(m["hz"]) and str(g["tag"]) == str(m["tag"]) \
+					and bool(g["range"]) == bool(m.get("range", false)):
 				g["labels"].append(m["label"])
 				g["ids"].append(m["id"])
 				hit = true
 		if not hit:
-			out.append({"labels": [m["label"]], "ids": [m["id"]], "hz": float(m["hz"]), "tag": str(m["tag"])})
+			out.append({"labels": [m["label"]], "ids": [m["id"]], "hz": float(m["hz"]), "tag": str(m["tag"]),
+				"hz_lo": float(m.get("hz_lo", m["hz"])), "hz_hi": float(m.get("hz_hi", m["hz"])), "range": bool(m.get("range", false))})
 	for g in out:
 		g["label"] = _join(g["labels"])
 	return out
@@ -192,6 +200,10 @@ func _show_list() -> void:
 		if float(g["hz"]) < hover_1x * (1.0 - float(map["band"])):
 			_line("%s (%s Hz) is below once per turn at hover (%s Hz): the props pass it only on the way up to hover." % [
 				g["label"], VibrationChart.hz_text(float(g["hz"])), VibrationChart.hz_text(hover_1x)], LothalTheme.TEXT_MUTED, "Below%s" % str(g["ids"][0]).replace("_", ""))
+	for i in (map.get("close", []) as Array).size():
+		var cp: Dictionary = map["close"][i]
+		var t := str(cp["text"])
+		_line(t.substr(0, 1).to_upper() + t.substr(1) + ". Each mode here is worked out alone; how they couple is not modelled.", LothalTheme.TEXT_MUTED, "Close%d" % i)
 	for md in map.get("modes", []):
 		if not bool(md.get("computed", false)) and VibrationMap.plant != "grey_not_listed":
 			_line("%s: not computed, %s." % [md["label"], md["reason"]], LothalTheme.TEXT_FAINT, "Grey_%s" % str(md["id"]).replace("_", ""))
