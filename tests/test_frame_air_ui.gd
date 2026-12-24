@@ -5,8 +5,10 @@ extends RefCounted
 ## every grey item must be listed, the cost must be quoted against the sim's flown drag, and the block must fit at 1280x800 and 1024x600.
 ## Planted errors (FrameControls.air_plant) must each break at least one case; the count of cases run is asserted.
 
-const CASES := 7
-const PLANTS := ["rows_from_zero_ref", "grey_dropped", "stale_on_width", "loss_as_fraction", "air_only_in_layout"]
+const CASES := 10
+## "air:" plants are FrameAir.plant (the backend constants the rows must still match by hand); the rest are FrameControls.air_plant.
+const PLANTS := ["rows_from_zero_ref", "grey_dropped", "stale_on_width", "loss_as_fraction", "air_only_in_layout", "empty_on_open",
+	"air:cd_1_10", "air:slope_0_6", "air:one_point_only", "air:limits_untagged"]
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -42,12 +44,12 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var loss := _fact(controls, "Thrust lost")
 	var top := _fact(controls, "Top speed cost")
 	var time := _fact(controls, "Flight time cost")
-	var want_loss := "%.1f" % (float(rep["blockage"]["loss"]) * 100.0)
+	var want_loss := FrameControls._span(float(rep["blockage"]["loss"]) * 100.0, float(rep["blockage"]["loss_high"]) * 100.0, 1)
 	var want_top := FrameControls._span(-float(rep["cost_kmh"].x), -float(rep["cost_kmh"].y), 1)
 	var want_time := FrameControls._span(-float(rep["cost_min"].x), -float(rep["cost_min"].y), 2)
 	out.append({"label": "12 mm quad X: thrust lost, top speed and flight time rows print the backend's figures",
 		"ok": str(loss.get("value")) == want_loss and str(top.get("value")) == want_top and str(time.get("value")) == want_time
-			and str(loss.get("unit")) == "%" and str(top.get("tag")) == SourceTag.DERIVED,
+			and str(loss.get("unit")) == "%" and str(top.get("tag")) == SourceTag.ESTIMATE,
 		"got": "%s/%s %s/%s %s/%s" % [loss.get("value"), want_loss, top.get("value"), want_top, time.get("value"), want_time]})
 	# 2. the reference is the flown drag, and the condition is said
 	var notes := str((controls._fields["air_notes"] as Label).text)
@@ -62,6 +64,21 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		"ok": names.size() >= 3 and str(names).contains("standoffs") and str(names).contains("motor bells") and str(names).contains("camera")
 			and notes.contains("Not calculable") and notes.contains("no opened source"),
 		"got": str(names)})
+	# 4a. hand figures, not the backend's constants: drag row = 1.246 x silhouettes at the lean; thrust row = 0.8 to 1.04 x fraction
+	var fr := float(rep["blockage"]["fraction"])
+	var want_band := "%.1f to %.1f" % [0.8 * fr * 100.0, 1.04 * fr * 100.0]
+	var th := float(rep["lean_rad"])
+	var sil := FrameAir.silhouettes_mm2(_quad(12.0), make.call())
+	var want_cda := 1.246 * (float(sil["front_mm2"]) * cos(th) * cos(th) + float(sil["top_mm2"]) * sin(th) * sin(th)) * 1e-2
+	var dr := _fact(controls, "Drag area")
+	out.append({"label": "12 mm quad X: thrust row 0.8 to 1.04 x blocked fraction; drag row low end 1.246 x silhouettes (cm2)",
+		"ok": str(loss.get("value")) == want_band and str(dr.get("value")).begins_with("%.1f" % want_cda),
+		"got": "%s/%s %s/%.1f" % [loss.get("value"), want_band, dr.get("value"), want_cda]})
+	# 4b. limits tagged on the rows: estimate, outside the tested range (static bench at 22 m/s; Cd below its Re)
+	out.append({"label": "thrust and drag rows tagged estimate and say outside the tested range (static, Re)",
+		"ok": str(loss.get("tag")) == SourceTag.ESTIMATE and str(dr.get("tag")) == SourceTag.ESTIMATE and str(loss.get("note")).contains("outside the tested range")
+			and str(loss.get("note")).contains("static") and str(dr.get("note")).contains("outside the tested range") and str(dr.get("note")).contains("Re 3e4-6e4"),
+		"got": "%s %s" % [loss.get("tag"), dr.get("tag")]})
 	# 4. wider arm (typed into the arm width boxes, the builder's path) => the rows show more cost
 	var t12 := float(rep["cost_min"].x)
 	_type(controls, "arm_root_width_mm", 24.0)
@@ -79,7 +96,29 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for sz in SIZES:
 		out.append(await _fit(tree, sz, catalog))
 	out.append(await _both_kinds(tree, catalog))
+	out.append(await _on_open(tree, catalog))
 	return out
+
+
+## Opening the Shape tab with NO manual refresh: the block fills by itself once the settle timer runs.
+static func _on_open(tree: SceneTree, catalog: PartsCatalog) -> Dictionary:
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var controls: FrameControls = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.controls
+	await tree.create_timer(FrameControls.AIR_SETTLE_S + 0.3).timeout
+	await tree.process_frame
+	var n := (controls._fields["air_table"] as FactTable).facts().size()
+	var filled := not controls.air_report.is_empty() and n >= 5
+	var got := "%d rows, report %s" % [n, not controls.air_report.is_empty()]
+	ds.queue_free()
+	await tree.process_frame
+	return {"label": "opening the Shape tab fills the air block with no manual refresh", "ok": filled, "got": got}
 
 
 ## The block shows on a drawn frame (the stock 5" as the class opens it, no Layout section) AND on a generated one.
@@ -156,9 +195,13 @@ static func run(tree: SceneTree) -> Array:
 		results.append(TestResult.new("frame air ui: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
 	results.append(TestResult.new("frame air ui: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
 	for p in PLANTS:
-		FrameControls.air_plant = p
+		if p.begins_with("air:"):
+			FrameAir.plant = p.substr(4)
+		else:
+			FrameControls.air_plant = p
 		var got: Array = await cases(tree, catalog)
 		FrameControls.air_plant = ""
+		FrameAir.plant = ""
 		var broken: Array = []
 		for c in got:
 			if not bool(c["ok"]):

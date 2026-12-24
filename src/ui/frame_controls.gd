@@ -240,6 +240,10 @@ func _build_air_block() -> Control:
 	_air_timer.one_shot = true
 	_air_timer.wait_time = AIR_SETTLE_S
 	_air_timer.timeout.connect(refresh_air_now)
+	# Opening the tab: `refresh` ran before the block was in the tree (`_queue_air` skipped it), so fill on entry.
+	_air_timer.ready.connect(func() -> void:
+		if air_plant != "empty_on_open":
+			_queue_air())
 	block.add_child(_air_timer)
 	return block
 
@@ -268,20 +272,24 @@ func _fill_air(table: FactTable, rep: Dictionary) -> void:
 	var block: Dictionary = rep.get("blockage", {})
 	if not drag.is_empty() and rep.has("cda_lean_low_m2"):
 		table.add_fact("Drag area at top speed", _span(float(rep["cda_lean_low_m2"]) * 1e4, float(rep["cda_lean_high_m2"]) * 1e4, 1), "cm²",
-			SourceTag.DERIVED, "Cd·A of the drawn silhouettes at the top-speed lean of %.0f°, flat-plate Cd: %s" % [rad_to_deg(float(rep["lean_rad"])), str(drag.get("source", ""))])
+			_air_tag(drag), "Cd·A of the drawn silhouettes at the top-speed lean of %.0f°, flat-plate Cd: %s; %s" % [rad_to_deg(float(rep["lean_rad"])), str(drag.get("source", "")), str(drag.get("limit", ""))])
 	if str(block.get("tag", "")) == FrameAir.TAG_GREY or block.is_empty():
 		table.add_fact("Thrust lost over the arms", "not calculable", "", SourceTag.ABSENT, str(block.get("reason", rep.get("reason", ""))))
 		grey.append("Thrust lost: %s." % str(block.get("reason", rep.get("reason", ""))))
 	else:
-		table.add_fact("Thrust lost over the arms", "%.1f" % (float(block["loss"]) * (1.0 if air_plant == "loss_as_fraction" else 100.0)), "%", SourceTag.DERIVED,
-			"%.1f%% of each prop disc is over the frame; %s" % [float(block["fraction"]) * 100.0, str(block.get("source", ""))])
+		var pct := 1.0 if air_plant == "loss_as_fraction" else 100.0
+		var pushers := (block.get("per_motor", []) as Array).filter(func(m: Dictionary) -> bool: return not bool(m.get("charged", true))).size()
+		table.add_fact("Thrust lost over the arms", _span(float(block["loss"]) * pct, float(block.get("loss_high", block["loss"])) * pct, 1), "%", _air_tag(block),
+			"%.1f%% of the prop discs is over the frame (mean over the motors%s), x 0.8 (one-point fit) to 1.04 (two-point fit); %s; %s" % [float(block["fraction"]) * 100.0,
+				"; %d pusher rotors below the arm not charged" % pushers if pushers > 0 else "", str(block.get("source", "")), str(block.get("limit", ""))])
 	if bool(rep.get("ok", false)):
 		var fl: Dictionary = rep["flown"]
 		var ck: Vector2 = rep["cost_zero_kmh" if air_plant == "rows_from_zero_ref" else "cost_kmh"]
 		var cm: Vector2 = rep["cost_zero_min" if air_plant == "rows_from_zero_ref" else "cost_min"]
 		var vs := "against the drag the sim flies (%.1f km/h, %.2f min). %s" % [float(fl["top_kmh"]), float(fl["flight_min"]), str(rep.get("condition", ""))]
-		table.add_fact("Top speed cost", _span(-ck.x, -ck.y, 1), "km/h", SourceTag.DERIVED, vs)
-		table.add_fact("Flight time cost", _span(-cm.x, -cm.y, 2), "min", SourceTag.DERIVED, vs)
+		var ctag := SourceTag.ESTIMATE if _air_tag(drag) == SourceTag.ESTIMATE or _air_tag(block) == SourceTag.ESTIMATE else SourceTag.DERIVED
+		table.add_fact("Top speed cost", _span(-ck.x, -ck.y, 1), "km/h", ctag, vs)
+		table.add_fact("Flight time cost", _span(-cm.x, -cm.y, 2), "min", ctag, vs)
 		var zero := "against a frame with no drag and no blockage (%.1f km/h, %.2f min): no such frame exists; for comparison only" % [float(rep["ref"]["top_kmh"]), float(rep["ref"]["flight_min"])]
 		table.add_fact("vs. no frame drag", "%s km/h, %s min" % [_span(-float(rep["cost_zero_kmh"].x), -float(rep["cost_zero_kmh"].y), 1), _span(-float(rep["cost_zero_min"].x), -float(rep["cost_zero_min"].y), 2)], "", SourceTag.DERIVED, zero)
 	else:
@@ -299,6 +307,11 @@ func _fill_air(table: FactTable, rep: Dictionary) -> void:
 	if bool(rep.get("ok", false)):
 		lines.append(str(rep.get("flown_note", "")))
 	notes.text = "\n".join(lines)
+
+
+## A backend part's tag on screen: its inputs are applied outside their tested range, so estimate; otherwise derived.
+static func _air_tag(part: Dictionary) -> String:
+	return SourceTag.ESTIMATE if str(part.get("tag", "")) == FrameAir.TAG_ESTIMATE else SourceTag.DERIVED
 
 
 ## The air block recomputes once the drawing settles: not mid-drag, and not on every keystroke.

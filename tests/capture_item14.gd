@@ -42,8 +42,7 @@ func _init() -> void:
 	for i in 10:
 		await process_frame
 	var wb: FrameWorkbench = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
-	# The stock 5" as the class opens it: no template, no typed widths.
-	wb.controls.refresh_air_now()
+	# The stock 5" as the class opens it: no template, no typed widths, and no manual refresh (the block must fill on open).
 	await _settle(wb.controls)
 	var rep: Dictionary = wb.controls.air_report
 	print("[air] flown %s km/h, cost %s min" % [rep.get("flown"), rep.get("cost_min")])
