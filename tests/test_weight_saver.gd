@@ -7,8 +7,8 @@ extends RefCounted
 ## frame exactly; a cut that drops an arm under 1x is a Fail and is listed. Each planted error (WeightSaver.plant) must break at
 ## least one case, and the number of cases run is asserted.
 
-const CASES := 16
-const PLANTS := ["no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm"]
+const CASES := 22
+const PLANTS := ["own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm"]
 
 
 static func run() -> Array:
@@ -46,17 +46,42 @@ static func _json(doc: AirframeDocument) -> String:
 	return JSON.stringify(doc.to_dictionary())
 
 
-## The frame's worst margin over every push but your own, worked here and not by WeightSaver.
-static func _worst_by_hand(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> float:
+## Every push case at its inputs, the side cases (one-sided thrust, two arms hit first) on all four sides, worked here and not by WeightSaver.
+static func _answers_by_hand(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> Array:
 	var ctx := PushCases.context_of_build(build)
 	var arms := PushCases.plate_arms(doc, mats)
-	var worst := INF
+	var out: Array = []
 	for id in PushCases.IDS:
-		if id == PushCases.OWN:
-			continue
-		var fb := FirstBreak.for_answer(doc, mats, JointStrength.with_motor(ctx, build), PushCases.evaluate(str(id), ctx, arms, PushCases.remembered()))
+		for side in ["left", "right", "front", "back"]:
+			var inp := PushCases.remembered()
+			inp["pair_side"] = side
+			inp["one_side"] = side
+			out.append(PushCases.evaluate(str(id), ctx, arms, inp))
+			if id != PushCases.TWO_ARM and id != PushCases.ONE_SIDED:
+				break
+	return out
+
+
+## The frame's worst margin over every push but your own, worked here and not by WeightSaver.
+static func _worst_by_hand(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> float:
+	var jctx := JointStrength.with_motor(PushCases.context_of_build(build), build)
+	var worst := INF
+	for ans in _answers_by_hand(doc, mats, build):
+		var fb := FirstBreak.for_answer(doc, mats, jctx, ans)
 		if not fb.is_empty():
 			worst = minf(worst, float(fb["times"]))
+	return worst
+
+
+## The worst margin of the arm that holds plate `plate_index`, over every case in which that arm itself is pushed: each arm in
+## turn is the one that hits (PushCases works every arm with its own impact force), read from the case rows, not from the map.
+static func _arm_worst_by_hand(doc: AirframeDocument, mats: FrameMaterials, build: Build, plate_index: int) -> float:
+	var worst := INF
+	for ans in _answers_by_hand(doc, mats, build):
+		for row in ans["arms"]:
+			var res: Dictionary = row["result"]
+			if ((row["arm"] as Dictionary).get("plates", []) as Array).has(plate_index) and bool(row["pushed"]) and bool(res.get("known", false)) and bool(res.get("strength_known", false)):
+				worst = minf(worst, float(res["times"]))
 	return worst
 
 
@@ -129,10 +154,43 @@ static func _cases(fx: Dictionary) -> Array:
 	# 5. arm already under 1x: the suggestion is a Fail and is listed
 	out.append(_r("stock 5\": the arm holds 0.367x before and 0.368x after (one arm hits first): verdict Fail, listed", not sg.is_empty() and str(sg["verdict"]) == WeightSaver.FAIL
 		and absf(float(sg["arm_before"]) - 0.3667) < 1.0e-3 and absf(float(sg["arm_after"]) - 0.3676) < 1.0e-3, "%s %.4f->%.4f" % [sg.get("verdict"), float(sg.get("arm_before", 0.0)), float(sg.get("arm_after", 0.0))]))
-	# 6. a cut that drops a passing arm under 1x is a Fail and is listed (generated quad X)
-	var drop := (rq["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["arm_before"]) >= 1.0 and float(x["arm_after"]) < 1.0)
-	out.append(_r("generated quad X at 0.3: the 22 mm slot takes the arm from 1.28x to 0.74x and is listed as Fail", drop.size() == 1 and str(drop[0]["verdict"]) == WeightSaver.FAIL
-		and absf(float(drop[0]["arm_before"]) - 1.2825) < 1.0e-3 and absf(float(drop[0]["arm_after"]) - 0.740) < 2.0e-3, str(drop.map(func(x: Dictionary) -> String: return "%s %.3f->%.3f" % [x["verdict"], x["arm_before"], x["arm_after"]]))))
+	# 6. a cut that drops a passing arm under 1x is a Fail (the rule itself; no stock arm passes the one-arm hit before a cut), and
+	# on the quad X at 0.6 the 20.7 mm slot takes the arm from 0.905x to 0.59x and is listed as Fail
+	var vf := WeightSaver.verdict({"arm_after": 0.74, "frame_before": 0.3, "frame_after": 0.3}, 1.5)
+	var drop := (rq6["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["arm_after"]) < float(x["arm_before"]) - 0.1)
+	out.append(_r("a passing arm cut under 1x is a Fail; quad X at 0.6: the 20.7 mm slot takes the arm 0.905x -> 0.59x, listed as Fail", vf == WeightSaver.FAIL and drop.size() == 2
+		and drop.all(func(x: Dictionary) -> bool: return str(x["verdict"]) == WeightSaver.FAIL and absf(float(x["arm_before"]) - 0.905) < 1.0e-3 and absf(float(x["arm_after"]) - 0.593) < 2.0e-3),
+		"%s %s" % [vf, str(drop.map(func(x: Dictionary) -> String: return "%s %.3f->%.3f" % [x["verdict"], x["arm_before"], x["arm_after"]]))]))
+	# 6b. a cut on SOME arms: the cut arm is still the one hit. Quad X back-left by hand: the one-arm hit on back-left itself gives
+	# 0.905x at the grip before; the 12.9 mm slot at s = 62.7-65.7 mm lies where that arm works under 0.3, so after the cut its
+	# worst is still the grip, 0.911x (lighter tip), never the 1.296x read when the hit moved to the uncut front-right arm.
+	var bl := (rq["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return str(x["arm"]) == "back left")
+	var bl_hand := INF
+	var bl_before := INF
+	if bl.size() == 1:
+		var qc := AirframeDocument.from_dictionary(quad.to_dictionary())
+		WeightSaver.apply(qc, bl[0])
+		bl_hand = _arm_worst_by_hand(qc, mats, build, int(bl[0]["plates"][0]))
+		bl_before = _arm_worst_by_hand(quad, mats, build, int(bl[0]["plates"][0]))
+	out.append(_r("quad X back-left slot: arm 0.905x -> 0.911x = the worst with that arm itself hit, by hand (not 1.296x), still Fail", bl.size() == 1
+		and absf(float(bl[0]["arm_before"]) - bl_before) < 1.0e-9 and absf(float(bl[0]["arm_after"]) - bl_hand) < 1.0e-9 and absf(bl_hand - 0.911) < 2.0e-3
+		and absf(bl_before - 0.905) < 1.0e-3 and str(bl[0]["verdict"]) == WeightSaver.FAIL,
+		"%s vs hand %.4f->%.4f" % [str(bl.map(func(x: Dictionary) -> String: return "%.4f->%.4f %s" % [x["arm_before"], x["arm_after"], x["verdict"]])), bl_before, bl_hand]))
+	# 6c. stock 5" with a 3 mm hole drilled at s = 57 mm on plate 0: the slot goes on the other three arms; by hand the cut arms
+	# still take the one-arm hit at the grip, 0.367x -> 0.368x, Fail (not 0.52x or 1.6x Look).
+	var holed := AirframeDocument.from_dictionary(stock.to_dictionary())
+	var hold0 := ArmClamp.hold(holed, holed.plates[0])
+	var gp: Vector2 = hold0["clamp"]
+	FrameTools.drill(holed, 0, gp + ((hold0["tip"] as Vector2) - gp).normalized() * 57.0, 3.0)
+	var hsg: Array = (WeightSaver.suggest(holed, mats, build)["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return not (x["plates"] as Array).has(0))
+	var h_hand := INF
+	if hsg.size() == 1:
+		var hc := AirframeDocument.from_dictionary(holed.to_dictionary())
+		WeightSaver.apply(hc, hsg[0])
+		h_hand = _arm_worst_by_hand(hc, mats, build, int(hsg[0]["plates"][0]))
+	out.append(_r("stock 5\" with a hole on plate 0: the 3-arm slot gives 0.367x -> 0.368x = the hand worst with a cut arm hit, Fail", hsg.size() == 1 and int(hsg[0]["count"]) == 3
+		and absf(float(hsg[0]["arm_after"]) - h_hand) < 1.0e-9 and absf(h_hand - 0.368) < 1.0e-3 and str(hsg[0]["verdict"]) == WeightSaver.FAIL,
+		"%s hand %.4f" % [str(hsg.map(func(x: Dictionary) -> String: return "x%d %.4f->%.4f %s" % [x["count"], x["arm_before"], x["arm_after"], x["verdict"]])), h_hand]))
 	# 7. no suggestion breaks a rule (every plate, every suggestion, stock and quad at two thresholds)
 	var bad: Array = []
 	var n_checked := 0
@@ -231,6 +289,32 @@ static func _cases(fx: Dictionary) -> Array:
 	# 16. what cannot be calculated is said: body plates, the held part, crash cases
 	var grey: Array = rs["grey"]
 	out.append(_r("grey list names the body plates, the held part of the arms and the crash cases", grey.has(WeightSaver.GREY_BODY) and grey.has(WeightSaver.GREY_HELD) and grey.has(WeightSaver.GREY_CRASH), str(grey.size())))
+	# 17. the cases read: your own push included at your inputs, and the two side cases on every side (so a cut arm is still hit)
+	var st := PushCases.remembered()
+	var vs := WeightSaver.variants(st)
+	var own: Array = vs.filter(func(v: Dictionary) -> bool: return str(v["id"]) == PushCases.OWN)
+	var pairs: Array = vs.filter(func(v: Dictionary) -> bool: return str(v["id"]) == PushCases.TWO_ARM).map(func(v: Dictionary) -> String: return str(v["inputs"]["pair_side"]))
+	var ones: Array = vs.filter(func(v: Dictionary) -> bool: return str(v["id"]) == PushCases.ONE_SIDED).map(func(v: Dictionary) -> String: return str(v["inputs"]["one_side"]))
+	pairs.sort()
+	ones.sort()
+	out.append(_r("cases read: your own push at your inputs, two arms hit first and one-sided thrust on all four sides, crash cases not", own.size() == 1
+		and float(own[0]["inputs"]["own_n"]) == float(st["own_n"]) and pairs == ["back", "front", "left", "right"] and ones == pairs
+		and vs.size() == PushCases.IDS.size() + 6 and WeightSaver.THRESHOLD_NOTE.contains("your own push included"), "own %d, pairs %s, ones %s, %d" % [own.size(), pairs, ones, vs.size()]))
+	# 18. the verdict's reason is in the row's data, worded: the stock 5" frame is already under 1x before the cut
+	out.append(_r("stock 5\": the Fail says why in one line: \"frame already under 1x before this cut: <first break>\"", not sg.is_empty()
+		and str(sg.get("verdict_why", "")) == "frame already under 1x before this cut: %s" % str(sg["first_before"]) and str(sg["first_before"]) != "", str(sg.get("verdict_why", ""))))
+	# 19. Kt by the slot's real end radius: a = w/2 across the stress, rho = w/2 drawn, 1 + 2 sqrt(4.48 / 4.48) = 3.00, and the
+	# figure divided by it is the margin AT the slot (its own places after the cut), not the arm's worst at the grip
+	var ok19 := (not sg.is_empty() and absf(float(sg["kt"]) - (1.0 + 2.0 * sqrt((w * 0.5) / float(sg["end_radius_mm"])))) < 1.0e-9 and absf(float(sg["kt"]) - 3.0) < 1.0e-9
+		and str(sg["kt_text"]).contains("rho = %.2f mm" % float(sg["end_radius_mm"])) and str(sg["kt_text"]).contains("drawn end radius")
+		and float(sg["slot_after"]) > float(sg["arm_after"]) and absf(float(sg["arm_after_kt"]) - float(sg["slot_after"]) / 3.0) < 1.0e-9)
+	out.append(_r("stock 5\": Kt = 1 + 2 sqrt(a / rho) by the drawn end radius = 3.00 (said so), and the Kt margin is the slot's own", ok19,
+		"kt %.3f slot %.3f arm %.3f kt-margin %.3f" % [float(sg.get("kt", 0.0)), float(sg.get("slot_after", 0.0)), float(sg.get("arm_after", 0.0)), float(sg.get("arm_after_kt", 0.0))]))
+	# 20. the user's target decides Look against Pass: carried through, and the same arm margin is Pass at 1.5x but Look at 2.0x
+	var rt := WeightSaver.suggest(stock, mats, build, 0.3, 2.0)
+	var one := {"arm_after": 1.6, "frame_before": 1.2, "frame_after": 1.2}
+	out.append(_r("the target margin is the caller's: carried into the answer; arm 1.6x is Pass at a 1.5x target and Look at 2.0x", float(rt["target"]) == 2.0
+		and WeightSaver.verdict(one, 1.5) == WeightSaver.PASS and WeightSaver.verdict(one, 2.0) == WeightSaver.LOOK, str(rt["target"])))
 	return out
 
 

@@ -5,8 +5,8 @@ extends RefCounted
 ## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
 ## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
 
-const CASES := 8
-const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm"]
+const CASES := 9
+const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped"]
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -56,9 +56,20 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		var fr_ok := _row_text(r, "Frame, worst margin") == WeightSaverBlock.margin_pair(float(sg["frame_before"]), float(sg["frame_after"]))
 		var first_ok := _row_text(r, "First to break after") == str(sg["first_after"])
 		var word := (r["verdict_label"] as Label).text
-		ok1 = str(sg["verdict"]) == WeightSaver.FAIL and word == WeightSaver.WORDS[WeightSaver.FAIL] and grams_ok and arm_ok and fr_ok and first_ok
-		got1 = "verdict %s/%s grams %s arm %s frame %s first %s" % [sg["verdict"], word, grams_ok, arm_ok, fr_ok, first_ok]
-	out.append({"label": "stock 5\": exactly one row, a Fail, listed, with the backend's grams, arm and frame margins and first break", "ok": ok1, "got": got1})
+		# The Fail's reason is in the row, right under the verdict (not only in the footnote).
+		var why_l := r["why_label"] as Label
+		var why_ok := why_l.text == str(sg["verdict_why"]) and why_l.text.begins_with("frame already under 1x before this cut: ") and why_l.get_parent() == (r["verdict_label"] as Label).get_parent().get_parent()
+		ok1 = str(sg["verdict"]) == WeightSaver.FAIL and word == WeightSaver.WORDS[WeightSaver.FAIL] and grams_ok and arm_ok and fr_ok and first_ok and why_ok
+		got1 = "verdict %s/%s grams %s arm %s frame %s first %s why '%s'" % [sg["verdict"], word, grams_ok, arm_ok, fr_ok, first_ok, why_l.text]
+	out.append({"label": "stock 5\": exactly one row, a Fail with its reason in the row, the backend's grams, arm and frame margins and first break", "ok": ok1, "got": got1})
+	# 1b. the Tests tab's target reaches the search (Look against Pass)
+	block.target_source = func() -> float: return 2.5
+	block.find_now()
+	var tgt := float(block.result.get("target", NAN))
+	block.target_source = Callable()
+	block.find_now()
+	out.append({"label": "the search is judged against the target margin the room hands in (2.5x here), else the default", "ok": tgt == 2.5 and float(block.result.get("target", NAN)) == FrameTestReport.DEFAULT_TARGET,
+		"got": "%s then %s" % [tgt, block.result.get("target", NAN)]})
 	# 2. finding changes nothing, and a stale list says so
 	var before_json := _json(wb.editor.document)
 	block.find_now()
@@ -123,8 +134,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for r in wq.weight_saver.rows:
 		if (r["verdict_label"] as Label).text == WeightSaver.WORDS[WeightSaver.FAIL]:
 			arm_text = _row_text(r, "Cut arm, worst margin")
-	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail one included (arm 1.28x to 0.74x)",
-		"ok": wq.weight_saver.rows.size() == (wantq["suggestions"] as Array).size() and verdicts_ui == verdicts_be and has_fail and arm_text == arm_text_want and arm_nums == "1.28/0.74",
+	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail ones included (back-left arm 0.91x to 0.91x)",
+		"ok": wq.weight_saver.rows.size() == (wantq["suggestions"] as Array).size() and verdicts_ui == verdicts_be and has_fail and arm_text == arm_text_want and arm_nums == "0.91/0.91",
 		"got": "%s / %s, fail arm '%s'" % [verdicts_ui, verdicts_be, arm_text]})
 	wq.queue_free()
 	await tree.process_frame
@@ -169,6 +180,17 @@ static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictio
 		var rr := (r["card"] as Control).get_global_rect()
 		if rr.end.x > scroll.get_global_rect().end.x + 0.5:
 			bad.append("row %s past the column" % rr)
+	# Fit: the control line and status take under 30% of the column, and the first row's verdict and its reason show without scrolling.
+	if block.rows.size() >= 1:
+		var top := (block.rows[0]["card"] as Control).get_global_rect().position.y - sr.position.y
+		if top > 0.3 * sr.size.y:
+			bad.append("the list starts %.0f px down a %.0f px column" % [top, sr.size.y])
+		for key in ["verdict_label", "why_label"]:
+			var lr := (block.rows[0][key] as Control).get_global_rect()
+			if not sr.encloses(lr) or not view.encloses(lr):
+				bad.append("%s %s not in the column %s" % [key, lr, sr])
+	if (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver.target_source.is_valid() == false or not is_equal_approx(block.target_margin(), ds.session.target_margin()):
+		bad.append("the Tests tab's target does not reach the block")
 	var shown := block.is_visible_in_tree() and block.rows.size() == 1 and (block.rows[0]["table"] as FactTable).facts().size() >= 5
 	ds.queue_free()
 	await tree.process_frame
