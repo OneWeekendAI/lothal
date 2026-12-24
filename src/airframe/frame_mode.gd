@@ -140,6 +140,8 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	out["second_moment_m4"] = beam.second_moment_at(0.0)
 	out["youngs_modulus_pa"] = beam.youngs_modulus_pa()
 	out["strength_mpa"] = float(capacity["strength_mpa"])
+	# The beam whose mode this is, for the vibration map's twist of the same arm (VibrationMap.arm_torsion).
+	out["beam"] = modal_beam
 	return out
 
 
