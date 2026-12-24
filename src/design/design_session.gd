@@ -397,6 +397,9 @@ func build(catalog: PartsCatalog) -> Build:
 		# mass (found choosing a capacitor: the part changed, the weight did not).
 		if reweigh:
 			b.set_assembly(b.assembly)
+	# A test seam (tests/test_frame_goals.gd, goals never change physics): a payload goal adding a gram. Never on in the app.
+	if b != null and FrameGoals.plant == "goal_adds_mass" and frame_targets().has(FrameGoals.PAYLOAD):
+		b.payload_mass_g += 1.0
 	return b
 
 

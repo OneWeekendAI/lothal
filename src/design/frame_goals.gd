@@ -76,7 +76,10 @@ const TAB_GOALS := {
 	"crash": [CRASH],
 }
 
-const NO_ARMS := "This frame has no arms to model (a tube or moulded frame), so the crash goal cannot be worked out."
+const NO_ARMS := "The crash cases cannot model the arms of a tube or moulded frame, so the crash goal cannot be worked out here (the Arms tab's push test still models the arm)."
+## The speed and flight goals compare against the Build readouts, which fly the sim's calibrated drag, not the drawn shape's.
+const AS_FLOWN := "as the sim flies it"
+const NO_PAYLOAD := "no payload fitted"
 const NO_CAPACITY := "The app has no rule for how much a build can lift, so this compares the payload fitted now with your figure."
 
 ## A test seam: names one deliberately wrong calculation (tests/test_frame_goals.gd). Always "" in the app.
@@ -185,6 +188,8 @@ static func _auw(row: Dictionary, session: DesignSession, catalog: PartsCatalog,
 static func _payload(row: Dictionary, build: Build) -> void:
 	var fitted := carried_g(build)
 	_settle(row, fitted, SourceTag.ESTIMATE if fitted > 0.0 else SourceTag.ABSENT)
+	# Nothing fitted is not a shortfall in what the drone can carry (there is no lift rule): said plainly, neither met nor short.
+	row["neutral"] = is_zero_approx(fitted) and plant != "payload_none_short"
 	var with_target := build.all_up_weight_g() - fitted + float(row["target"])
 	if plant == "payload_not_swapped":
 		with_target = build.all_up_weight_g() + float(row["target"])
@@ -232,7 +237,7 @@ static func crash_at(session: DesignSession, catalog: PartsCatalog, speed_ms: fl
 	# A tube or moulded frame has no drawn arms for the crash cases to break: the goal cannot be measured, and says why.
 	if (bool(inp["tube"]) or bool(inp["moulded"])) and plant != "tube_crash_tried":
 		out["no_arms"] = true
-		out["reason"] = NO_ARMS
+		out["reason"] = NO_ARMS if plant != "no_arms_old_text" else "This frame has no arms to model (a tube or moulded frame), so the crash goal cannot be worked out."
 		return out
 	if build == null or doc == null:
 		out["reason"] = "No frame drawing to work the crashes out on."
@@ -247,6 +252,8 @@ static func crash_at(session: DesignSession, catalog: PartsCatalog, speed_ms: fl
 	var ids: Array = CrashCases.IDS
 	if plant == "crash_nose_only":
 		ids = [CrashCases.NOSE]
+	if plant == "crash_two_arm_only":
+		ids = [PushCases.TWO_ARM]
 	for id in ids:
 		var answer := CrashCases.evaluate(id, ctx, arms, doc, speed_ms, "front", crush)
 		var rep := CrashReport.of(doc, inp["materials"], ctx, answer)
@@ -290,9 +297,37 @@ static func line(row: Dictionary) -> String:
 	if not bool(row["known"]):
 		return "%s: not worked out. %s" % [head, str(row["reason"])]
 	var now := "%sx" % _num(float(row["current"])) if unit == "x" else "%s %s" % [_num(float(row["current"])), unit]
+	if bool(row.get("neutral", false)):
+		return "%s: %s" % [head, NO_PAYLOAD]
 	if row["key"] == PAYLOAD and is_zero_approx(float(row["current"])):
 		now = "none fitted"
-	return "%s: %s%s, %s" % [head, now, "" if now == "none fitted" else " now", distance_text(row)]
+	var flown := " " + AS_FLOWN if (row["key"] == TOP_SPEED or row["key"] == FLIGHT) and plant != "no_flown_label" else ""
+	return "%s: %s%s%s, %s" % [head, now, "" if now == "none fitted" else " now", flown, distance_text(row)]
+
+
+## The second line under a speed or flight goal where the air block is on show: the drawn frame's figure (the air block's low-high
+## span, `FrameAir.report_of`'s "low"/"high") and its distance from the target. "" for any other goal, or with no air report.
+static func drawn_line(row: Dictionary, air: Dictionary) -> String:
+	var k := str(row["key"])
+	if (k != TOP_SPEED and k != FLIGHT) or not bool(air.get("ok", false)) or not air.has("low") or not air.has("high"):
+		return ""
+	var f := "top_kmh" if k == TOP_SPEED else "flight_min"
+	var a := float((air["low"] as Dictionary)[f])
+	var b := float((air["high"] as Dictionary)[f])
+	var lo := minf(a, b)
+	var hi := maxf(a, b)
+	var t := float(row["target"])
+	var unit := str(FIELDS[k]["unit"])
+	var span := _num(lo) if is_equal_approx(_num(lo).to_float(), _num(hi).to_float()) else "%s-%s" % [_num(lo), _num(hi)]
+	var dist: String
+	if lo >= t:
+		dist = "meets the target"
+	elif hi < t:
+		var ds := _num(t - hi) if is_equal_approx(_num(t - hi).to_float(), _num(t - lo).to_float()) else "%s-%s" % [_num(t - hi), _num(t - lo)]
+		dist = "%s %s short" % [ds, unit]
+	else:
+		dist = "on either side of the target"
+	return "Drawn frame (the air block's figure): %s %s, %s" % [span, unit, dist]
 
 
 static func _num(v: float) -> String:
