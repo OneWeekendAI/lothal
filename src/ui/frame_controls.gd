@@ -268,6 +268,8 @@ func refresh_air_now() -> void:
 	_air_key = key
 	air_report = FrameAir.report_of(document, air_build_source) if b != null else {"ok": false, "reason": "no aircraft"}
 	_fill_air(table, air_report)
+	if air_goal_strip != null:
+		air_goal_strip.set_air(air_report)
 
 
 func _fill_air(table: FactTable, rep: Dictionary) -> void:

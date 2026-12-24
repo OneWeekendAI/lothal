@@ -14,9 +14,13 @@ extends RefCounted
 ##   Payload: drop hook 35 g fitted. Mass readout 542.48 g (507.48 + 35). Target payload 100 g: 65 g short; with 100 g on instead of the
 ##   hook: 542.48 - 35 + 100 = 607.48 g.
 
-const CASES := 19
+const CASES := 23
 const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_tag_sourced", "auw_without_payload", "payload_not_swapped",
-	"crash_against_target", "crash_meets_inverted", "crash_nose_only", "targets_not_saved", "goals_wipe_targets"]
+	"crash_against_target", "crash_meets_inverted", "crash_nose_only", "targets_not_saved", "goals_wipe_targets",
+	"goal_adds_mass", "crash_two_arm_only", "payload_none_short", "no_flown_label"]
+## Cinewhoop 3 at 5 m/s, default crush (read 2026-12-25): the weakest crash is "One arm lands first" at 0.5017x, two arms 0.710x;
+## the stock 5"'s weakest is two arms at every speed, so only this fixture can tell "the lowest of all six" from "the two-arm case".
+const WHOOP_CRASH_5 := 0.50165693232183
 const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
 const TOP := 145.25112825036
@@ -144,6 +148,67 @@ static func cases(catalog: PartsCatalog) -> Array:
 	m.selection["motor"] = ""
 	r = _row(FrameGoals.compare(m, catalog, {"top_speed_kmh": 150.0}), FrameGoals.TOP_SPEED)
 	out.append(_c("no motor: not worked out, says to fit one", not bool(r["known"]) and str(r["reason"]).contains("a motor") and is_nan(float(r["current"])), str(r["reason"])))
+	# 20: setting, then clearing, each goal in turn leaves every physics output as it was: the mass (and what is carried), the margins,
+	# the speed, the flight time and every crash case's first-break figure.
+	var v := DesignSession.default_for_class("five_inch")
+	var base := _physics(v, catalog)
+	var drift: Array = []
+	for k in FrameGoals.KEYS:
+		v.set_frame_targets({k: rec[k]})
+		if _physics(v, catalog) != base:
+			drift.append("set " + k)
+		v.set_frame_targets({})
+		if _physics(v, catalog) != base:
+			drift.append("cleared " + k)
+	v.set_frame_targets(rec)
+	if _physics(v, catalog) != base:
+		drift.append("all set")
+	out.append(_c("setting or clearing every goal leaves mass, margins, speed, time and crash identical", drift.is_empty() and base.size() > 5,
+		", ".join(PackedStringArray(drift))))
+	# 21: the crash figure is the minimum over all six cases, on a fixture whose weakest case is not two arms.
+	var w := DesignSession.default_for_class("cinewhoop_3")
+	var winp := FrameTestReport.inputs_of(w, catalog)
+	var wctx := CrashCases.context(winp["build"])
+	var warms := FrameTestReport.push_arms(winp, {})
+	var wlow := INF
+	var wid := ""
+	for id in CrashCases.IDS:
+		var rep := CrashReport.of(winp["arms_doc"], winp["materials"], wctx, CrashCases.evaluate(id, wctx, warms, winp["arms_doc"], 5.0, "front", CrashCases.crush_of(w.crash_state())))
+		var t := float(rep["rows"][0]["times"])
+		if t < wlow:
+			wlow = t
+			wid = id
+	r = _row(FrameGoals.compare(w, catalog, {"crash_speed_ms": 5.0}), FrameGoals.CRASH)
+	out.append(_c("cinewhoop 3 crash at 5 m/s: the weakest of all six is one arm, 0.5017x (not the two-arm case)",
+		wid == PushCases.ONE_ARM and _near(wlow, WHOOP_CRASH_5) and _near(float(r.get("current", NAN)), wlow) and str(r.get("crash_id", "")) == wid,
+		"%s %s vs %s %s" % [r.get("crash_id", ""), r.get("current", NAN), wid, wlow]))
+	# 22: no payload fitted is said plainly: neither met nor short.
+	r = _row(FrameGoals.compare(s, catalog, {"payload_g": 100.0}), FrameGoals.PAYLOAD)
+	var pl := FrameGoals.line(r)
+	out.append(_c("no payload fitted: says so, neutral, never short", bool(r.get("neutral", false)) and pl.contains(FrameGoals.NO_PAYLOAD) and not pl.contains("short"), pl))
+	# 23: speed and flight say they are the flown figure; the drawn-frame line reads the air block's span.
+	var rs := _row(FrameGoals.compare(s, catalog, {"top_speed_kmh": 150.0, "flight_time_min": 5.0}), FrameGoals.TOP_SPEED)
+	var air := {"ok": true, "low": {"top_kmh": 121.7, "flight_min": 6.08}, "high": {"top_kmh": 122.8, "flight_min": 6.4}}
+	var dl := FrameGoals.drawn_line(rs, air)
+	out.append(_c("speed goal says 'as the sim flies it'; drawn line 122-123 km/h, 27.2-28.3 km/h short",
+		FrameGoals.line(rs).contains(FrameGoals.AS_FLOWN) and dl.contains("122-123 km/h") and dl.contains("27.2-28.3 km/h short")
+			and FrameGoals.drawn_line(rs, {}) == "", "%s | %s" % [FrameGoals.line(rs), dl]))
+	return out
+
+
+## Every physics output a goal must never touch, as one comparable record.
+static func _physics(sess: DesignSession, catalog: PartsCatalog) -> Dictionary:
+	var b := sess.build(catalog)
+	var out := DesignSession.readouts_of(b)
+	out["payload_mass_g"] = b.payload_mass_g
+	out["payload_part_g"] = b.payload_part_mass_g()
+	var inp := FrameTestReport.inputs_of(sess, catalog)
+	var ctx := CrashCases.context(inp["build"])
+	var arms := FrameTestReport.push_arms(inp, {})
+	out["arms"] = var_to_str(arms)
+	for id in CrashCases.IDS:
+		var rep := CrashReport.of(inp["arms_doc"], inp["materials"], ctx, CrashCases.evaluate(id, ctx, arms, inp["arms_doc"], 3.0, "front", CrashCases.crush_of(sess.crash_state())))
+		out[id] = var_to_str(rep.get("rows", []))
 	return out
 
 

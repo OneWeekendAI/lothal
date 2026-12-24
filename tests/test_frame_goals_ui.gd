@@ -8,10 +8,11 @@ extends RefCounted
 ## Hand expectations of the tab table (`FrameGoals.TAB_GOALS`, written out again here so a changed table is caught):
 ##   Sheet: all five. Tests: mass, crash (rows always in FrameGoals.KEYS order). Bench: top speed, flight time. Vibration: mass only.
 
-const CASES := 21
+const CASES := 23
 const PLANTS := ["ui:strip_all_tabs", "ui:strip_stale", "ui:shown_when_empty", "ui:bad_box_blocks", "ui:no_start_form",
 	"goals:distance_flipped", "goals:crash_meets_inverted",
-	"ui:blocks_unfilled", "ui:no_new_frame_form", "ui:grey_not_shown", "goals:tube_crash_tried", "ws:goal_ignores_saving", "ws:goal_sign_flipped"]
+	"ui:blocks_unfilled", "ui:no_new_frame_form", "ui:grey_not_shown", "goals:tube_crash_tried", "ws:goal_ignores_saving", "ws:goal_sign_flipped",
+	"ui:drawn_not_shown", "goals:no_flown_label", "goals:payload_none_short", "goals:no_arms_old_text", "ui:strip_one_column"]
 ## Every frame tab's goals with all five set, written out by hand (rows in FrameGoals.KEYS order: mass, payload, speed, flight, crash).
 const TAB_WANT := {
 	"sheet": ["auw_g", "payload_g", "top_speed_kmh", "flight_time_min", "crash_speed_ms"],
@@ -70,16 +71,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var sev_ok := true
 	for i in mini(shown.size(), want.size()):
 		lines_ok = lines_ok and str(shown[i]["text"]) == FrameGoals.line(want[i])
-		var expect := Notice.Severity.SUCCESS if bool(want[i]["meets"]) else Notice.Severity.WARNING
+		var expect := Notice.Severity.INFO if bool(want[i].get("neutral", false)) else (Notice.Severity.SUCCESS if bool(want[i]["meets"]) else Notice.Severity.WARNING)
 		sev_ok = sev_ok and int(shown[i]["severity"]) == expect
 	out.append({"label": "Sheet tab: five goal lines, each the backend's target, current and distance",
 		"ok": strip.visible and lines_ok and _line(strip, FrameGoals.AUW).ends_with("507 g now, 7.48 g over"), "got": str(shown.map(func(e: Dictionary) -> String: return str(e["text"]).left(60)))})
 	var sev := {}
 	for e in shown:
 		sev[e["key"]] = e["severity"]
-	out.append({"label": "mass, payload and top speed short (triangle); flight time and the 1 m/s crash meet (check)",
+	out.append({"label": "mass and top speed short (triangle); no payload fitted neutral, says so; flight time and the 1 m/s crash meet (check)",
 		"ok": sev_ok and sev.get(FrameGoals.AUW) == Notice.Severity.WARNING and sev.get(FrameGoals.TOP_SPEED) == Notice.Severity.WARNING
-			and sev.get(FrameGoals.PAYLOAD) == Notice.Severity.WARNING and sev.get(FrameGoals.FLIGHT) == Notice.Severity.SUCCESS
+			and sev.get(FrameGoals.PAYLOAD) == Notice.Severity.INFO and _line(strip, FrameGoals.PAYLOAD).ends_with(FrameGoals.NO_PAYLOAD)
+			and not _line(strip, FrameGoals.PAYLOAD).contains("short") and sev.get(FrameGoals.FLIGHT) == Notice.Severity.SUCCESS
 			and sev.get(FrameGoals.CRASH) == Notice.Severity.SUCCESS and strip.heading.text.contains("freestyle"), "got": str(sev)})
 	# 4. each tab shows its own goals
 	var per := {}
@@ -122,7 +124,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	ds.session.set_frame_targets({"purpose": "carrying", "payload_g": 200.0})
 	sheet.show_tab("vibration")
 	out.append({"label": "a tab with none of the goals set says so", "ok": strip.visible and strip.shown().is_empty() and _faint(strip).contains("No goal for this tab"), "got": _faint(strip)})
-	out.append_array(_more(tree, catalog, ds))
+	out.append_array(await _more(tree, catalog, ds))
 	ds.free()
 	# 10-11. the form goes up once a NEW drone's class is chosen, and not when an existing drone changes class
 	var shell := DesignApp.new()
@@ -174,6 +176,17 @@ static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Ar
 		"ok": ws.visible and _keys(ws) == [FrameGoals.AUW] and _line(ws, FrameGoals.AUW) == auw_line and air.visible
 			and _keys(air) == [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT] and air.shown().map(func(e: Dictionary) -> String: return str(e["text"])) == air_lines,
 		"got": "%s / %s" % [str(_keys(ws)), str(_keys(air))]})
+	# b2. the air block on show: speed and flight say they are the flown figure, and add the drawn frame's figure as a second line
+	var ctl := shape.workbench.controls
+	ctl.refresh_air_now()
+	var dr := air.drawn_lines()
+	var air_rows := FrameGoals.compare(ds.session, catalog, RECORD, [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT])
+	var dr_ok := bool(ctl.air_report.get("ok", false)) and dr.size() == 2
+	for r in air_rows:
+		dr_ok = dr_ok and str(dr.get(r["key"], "")) == FrameGoals.drawn_line(r, ctl.air_report) and str(dr.get(r["key"], "")).contains("Drawn frame")
+	out.append({"label": "air block: speed and flight read 'as the sim flies it', with the drawn-frame figure as a second line",
+		"ok": dr_ok and _line(air, FrameGoals.TOP_SPEED).contains(FrameGoals.AS_FLOWN) and _line(strip, FrameGoals.FLIGHT).contains(FrameGoals.AS_FLOWN)
+			and strip.drawn_lines().is_empty(), "got": "%s | %s" % [str(dr), _line(air, FrameGoals.TOP_SPEED)]})
 	# c. Arms tab: the crash view's strip is the crash goal (1 m/s holds on the stock 5")
 	sheet.show_tab("arms")
 	var arms_tab := sheet.tab("arms") as FrameFiguresTab
@@ -229,10 +242,31 @@ static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Ar
 			crash_e = e
 		if e["key"] == FrameGoals.AUW:
 			auw_e = e
-	out.append({"label": "tube frame: the crash goal is grey and says the frame has no arms to model",
-		"ok": not crash_e.is_empty() and bool(crash_e["grey"]) and str(crash_e["text"]).contains(FrameGoals.NO_ARMS) and not auw_e.is_empty() and not bool(auw_e["grey"]),
+	out.append({"label": "tube frame: the crash goal is grey and says the crash cases cannot model its arms (the push test still does)",
+		"ok": not crash_e.is_empty() and bool(crash_e["grey"]) and str(crash_e["text"]).contains(FrameGoals.NO_ARMS) and not auw_e.is_empty() and not bool(auw_e["grey"])
+			and str(crash_e["text"]).contains("crash cases cannot model") and not str(crash_e["text"]).contains("no arms to model"),
 		"got": str(crash_e)})
 	x8.free()
+	# i. 1024x600: the strip on the Arms tab (four goals) fits under the header: inside the window, two goals a line, at most 100 px.
+	var old_size := tree.root.size
+	tree.root.size = Vector2i(1024, 600)
+	var small := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	small.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(small)
+	small.session.set_frame_targets(RECORD)
+	small.open_part_sheet("frame", "arms")
+	for i in 4:
+		await tree.process_frame
+	var ss := small.part_sheet.goal_strip
+	var view := tree.root.get_visible_rect()
+	var sr := ss.get_global_rect()
+	var cells_in := ss.shown().size() == 4
+	for c in ss.body.get_children():
+		cells_in = cells_in and view.encloses((c as Control).get_global_rect())
+	out.append({"label": "1024x600, Arms tab, four goals: the strip and every goal line lie inside the window, at most 100 px tall",
+		"ok": view.encloses(sr) and sr.size.y <= 100.0 and cells_in, "got": "view %s strip %s" % [view, sr]})
+	small.free()
+	tree.root.size = old_size
 	return out
 
 
