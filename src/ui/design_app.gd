@@ -844,6 +844,7 @@ func _close_class_picker() -> void:
 ## path cannot autosave — so a new drone that waited for a save would be the one document in the
 ## app whose work is lost by default, which is exactly what the save button used to prevent.
 func adopt(project: Project) -> Array:
+	_leave_open_build()
 	ProjectLibrary.ensure_dir()
 	container = ProjectContainer.make(project)
 	container.write(ProjectLibrary.path_for(project))
@@ -852,6 +853,17 @@ func adopt(project: Project) -> Array:
 	_remember(container.path)
 	_refresh_status()
 	return missing
+
+
+## The Design Space on screen holds a COPY of the open build's session (harness, tune, pack plug ...). Left up when another build
+## is adopted or opened, the next `_sync_design_space` (choose_class runs one first) copied the old build into the new file: a 5"
+## made after an X8 came out with the X8's AS150 battery plug. So the build being left is written as it stands and its Design
+## Space is closed; the new build's Design Space is made from the new build's own data.
+func _leave_open_build() -> void:
+	if design_space == null:
+		return
+	_on_autosave_tick()
+	_close_design_space()
 
 
 ## Opens a container from anywhere on disk. Returns the categories that could not be fitted.
@@ -866,6 +878,7 @@ func open_project(path: String) -> Array:
 	if opened == null:
 		push_warning("%s would not open" % path)
 		return [{"category": "", "part_id": path}]
+	_leave_open_build()
 	container = opened
 	var missing := apply_project(opened.project)
 	_show_project()

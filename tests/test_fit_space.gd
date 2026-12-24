@@ -193,4 +193,5 @@ static func run() -> Array:
 			if not bool(c["ok"]):
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("fit space: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	results.append_array(TestFitCarry.run())
 	return results
