@@ -99,7 +99,7 @@ static func purpose_label(id: String) -> String:
 	return str(PURPOSE_LABELS.get(id, ""))
 
 
-## The goals a tab shows, in its order, that the record sets.
+## The goals a tab shows that the record sets (`compare` lists them in KEYS order).
 static func for_tab(record: Dictionary, tab_id: String) -> Array:
 	var out: Array = []
 	for k in (TAB_GOALS.get(tab_id, KEYS) as Array):
@@ -255,7 +255,7 @@ static func distance_text(row: Dictionary) -> String:
 	var d := float(row["distance"])
 	var more: bool = FIELDS[row["key"]]["more"]
 	if row["key"] == CRASH:
-		return "holds at 1x or more (%sx over 1x)" % _num(d) if bool(row["meets"]) else "%sx short of 1x: something breaks" % _num(-d)
+		return "nothing breaks (%sx over 1x)" % _num(d) if bool(row["meets"]) else "%sx short of 1x: something breaks" % _num(-d)
 	var unit := str(row["unit"])
 	if is_zero_approx(d):
 		return "on target"
@@ -271,7 +271,10 @@ static func line(row: Dictionary) -> String:
 	var head := "%s, target %s %s" % [str(row["label"]), _num(float(row["target"])), target_unit]
 	if not bool(row["known"]):
 		return "%s: not worked out. %s" % [head, str(row["reason"])]
-	return "%s: %s %s now, %s" % [head, _num(float(row["current"])), unit, distance_text(row)]
+	var now := "%sx" % _num(float(row["current"])) if unit == "x" else "%s %s" % [_num(float(row["current"])), unit]
+	if row["key"] == PAYLOAD and is_zero_approx(float(row["current"])):
+		now = "none fitted"
+	return "%s: %s%s, %s" % [head, now, "" if now == "none fitted" else " now", distance_text(row)]
 
 
 static func _num(v: float) -> String:

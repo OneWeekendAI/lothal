@@ -606,6 +606,8 @@ func choose_class(class_id: String) -> bool:
 			return false
 	if container == null:
 		return false
+	# A NEW drone (from New): once its class is chosen the short goals form goes up over its Design Space (frame work item 16).
+	var starting := _picker_new_path != "" and container.path == _picker_new_path
 	var old_name := container.project.name
 	var old_suffix := " (%s)" % _class_name(container.project.drone_class)
 	if not Ops.run("set_drone_class", OpCtx.for_project(container.project, rooms.catalog_for_lab()), {"drone_class": class_id})["ok"]:
@@ -630,6 +632,8 @@ func choose_class(class_id: String) -> bool:
 	_picker_new_path = ""
 	_close_class_picker()
 	show_design_space()
+	if starting and design_space != null and GoalStrip.plant != "no_start_form":
+		design_space.open_goals_form()
 	return true
 
 

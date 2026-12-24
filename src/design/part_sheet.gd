@@ -30,6 +30,11 @@ var tab_row: HBoxContainer
 var tab_buttons := {}
 var current_tab := ""
 var _built := {}
+## The frame's goal strip under the header (frame work item 16; null on other sheets), its Goals button, and the form while open.
+var goal_strip: GoalStrip
+var goals_button: Button
+var goals_form: GoalsForm
+var _goals_queued := false
 
 
 func _init(p_ds: DesignSpace, p_category: String) -> void:
@@ -75,6 +80,16 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	tab_row.name = "TabRow"
 	tab_row.visible = false
 	root.add_child(tab_row)
+	if category == "frame":
+		goal_strip = GoalStrip.new()
+		goal_strip.edit_button.pressed.connect(open_goals)
+		root.add_child(goal_strip)
+		goals_button = DsUi.button("Goals")
+		goals_button.name = "Goals"
+		goals_button.pressed.connect(open_goals)
+		header.add_child(goals_button)
+		if ds != null and ds.session != null:
+			ds.session.changed.connect(_queue_goals)
 	# FIT AT ANY ZOOM. At 1.5x UI zoom a 1280x800 window is 853x533 points, and the sheet used to be as wide as its widest row (the bar
 	# with ten tabs, 1013) and its body a bare Control that ignored its tab's size, so the tabs, the canvas and the Arms columns ran off
 	# the window. The body is now a scroll (up and down) around a stack that takes the shown tab's minimum size: a tab taller than the
@@ -194,7 +209,44 @@ func show_tab(tab_id: String) -> bool:
 	# A tab that works its figures out only while it is on screen is told when it is brought to the front.
 	if _built[tab_id].has_method("on_shown"):
 		_built[tab_id].on_shown()
+	refresh_goals()
 	return true
+
+
+## The goal strip worked out again for the tab on show (the app's own figures; nothing here changes the design).
+func refresh_goals() -> void:
+	_goals_queued = false
+	if goal_strip == null or ds == null or ds.session == null:
+		return
+	goal_strip.refresh(ds.session, ds._catalog, ds.session.frame_targets(), current_tab)
+
+
+func _queue_goals() -> void:
+	if _goals_queued or goal_strip == null or GoalStrip.plant == "strip_stale":
+		return
+	_goals_queued = true
+	refresh_goals.call_deferred()
+
+
+## The goals form over the sheet, filled with the goals set now. Save stores them (no undo step: they are your numbers, not the
+## design) and redraws the strip; Skip closes it unchanged.
+func open_goals() -> GoalsForm:
+	close_goals()
+	goals_form = GoalsForm.new(ds.session.frame_targets())
+	goals_form.saved.connect(func(record: Dictionary) -> void:
+		ds.session.set_frame_targets(record)
+		close_goals()
+		refresh_goals())
+	goals_form.skipped.connect(close_goals)
+	add_child(goals_form)
+	return goals_form
+
+
+func close_goals() -> void:
+	if goals_form != null and is_instance_valid(goals_form):
+		goals_form.queue_free()
+		remove_child(goals_form)
+	goals_form = null
 
 
 ## The control of a tab already built (null if it has not been shown).
@@ -216,4 +268,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
+		if goals_form != null:
+			close_goals()   # Esc on the goals form is Skip, the sheet stays
+			return
 		close()

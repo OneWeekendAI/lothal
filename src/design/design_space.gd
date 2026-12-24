@@ -3551,6 +3551,28 @@ func open_part_sheet(category: String, tab := "") -> bool:
 	return true
 
 
+## The goals form over the Design Space (frame work item 16), while it is open: shown when a new drone starts, skippable.
+var goals_form: GoalsForm
+
+
+func open_goals_form() -> GoalsForm:
+	if goals_form != null and is_instance_valid(goals_form):
+		goals_form.queue_free()
+	var form := GoalsForm.new(session.frame_targets())
+	goals_form = form
+	form.theme = LothalTheme.get_theme()
+	var done := func() -> void:
+		if goals_form == form:
+			goals_form = null
+		form.queue_free()
+	form.saved.connect(func(record: Dictionary) -> void:
+		session.set_frame_targets(record)
+		done.call())
+	form.skipped.connect(done)
+	add_child(form)
+	return form
+
+
 ## The Flights drawer, while it is open (null otherwise): Studio over the Design Space.
 var flights_sheet: FlightsSheet
 
