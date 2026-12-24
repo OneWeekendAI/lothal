@@ -5,10 +5,10 @@ extends RefCounted
 ## every grey item must be listed, the cost must be quoted against the sim's flown drag, and the block must fit at 1280x800 and 1024x600.
 ## Planted errors (FrameControls.air_plant) must each break at least one case; the count of cases run is asserted.
 
-const CASES := 10
+const CASES := 11
 ## "air:" plants are FrameAir.plant (the backend constants the rows must still match by hand); the rest are FrameControls.air_plant.
 const PLANTS := ["rows_from_zero_ref", "grey_dropped", "stale_on_width", "loss_as_fraction", "air_only_in_layout", "empty_on_open",
-	"air:cd_1_10", "air:slope_0_6", "air:one_point_only", "air:limits_untagged"]
+	"air:cd_1_10", "air:slope_0_6", "air:one_point_only", "air:limits_untagged", "air:pushers_charged", "cost_sign_flipped"]
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -45,11 +45,12 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var top := _fact(controls, "Top speed cost")
 	var time := _fact(controls, "Flight time cost")
 	var want_loss := FrameControls._span(float(rep["blockage"]["loss"]) * 100.0, float(rep["blockage"]["loss_high"]) * 100.0, 1)
-	var want_top := FrameControls._span(-float(rep["cost_kmh"].x), -float(rep["cost_kmh"].y), 1)
-	var want_time := FrameControls._span(-float(rep["cost_min"].x), -float(rep["cost_min"].y), 2)
+	# A cost prints positive (the drawn frame is slower than the flown one): the backend's cost_kmh = flown - drawn.
+	var want_top := FrameControls._span(float(rep["cost_kmh"].x), float(rep["cost_kmh"].y), 1)
+	var want_time := FrameControls._span(float(rep["cost_min"].x), float(rep["cost_min"].y), 2)
 	out.append({"label": "12 mm quad X: thrust lost, top speed and flight time rows print the backend's figures",
 		"ok": str(loss.get("value")) == want_loss and str(top.get("value")) == want_top and str(time.get("value")) == want_time
-			and str(loss.get("unit")) == "%" and str(top.get("tag")) == SourceTag.ESTIMATE,
+			and str(loss.get("unit")) == "%" and str(top.get("tag")) == SourceTag.ESTIMATE and float(str(top.get("value", "0"))) > 0.0,
 		"got": "%s/%s %s/%s %s/%s" % [loss.get("value"), want_loss, top.get("value"), want_top, time.get("value"), want_time]})
 	# 2. the reference is the flown drag, and the condition is said
 	var notes := str((controls._fields["air_notes"] as Label).text)
@@ -89,7 +90,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var loss24 := _fact(controls, "Thrust lost")
 	out.append({"label": "typing 24 mm arm widths: more thrust lost and more flight time cost, rows = the backend's 24 mm figures",
 		"ok": float(rep24["cost_min"].x) > t12 and float(str(loss24.get("value", "0"))) > float(want_loss)
-			and str(time24.get("value")) == FrameControls._span(-float(rep24["cost_min"].x), -float(rep24["cost_min"].y), 2),
+			and str(time24.get("value")) == FrameControls._span(float(rep24["cost_min"].x), float(rep24["cost_min"].y), 2),
 		"got": "12 mm %s, 24 mm %s (backend %s)" % [want_time, time24.get("value"), rep24.get("cost_min")]})
 	controls.free()
 	# 5-6. fits at both sizes, in the tree, inside the real room (DesignSpace > part sheet > Shape tab > workbench controls)
@@ -97,7 +98,42 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		out.append(await _fit(tree, sz, catalog))
 	out.append(await _both_kinds(tree, catalog))
 	out.append(await _on_open(tree, catalog))
+	out.append(await _x8_pushers(tree, catalog))
 	return out
+
+
+## The stock X8 opened in the real room: the thrust row charges only the 4 upper (tractor) rotors, by hand from the per-motor
+## fractions the block holds (the "(lower)" rotors left out of the sum, all 8 in the mean); the note says 4 pushers; the cost is positive.
+static func _x8_pushers(tree: SceneTree, catalog: PartsCatalog) -> Dictionary:
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var controls: FrameControls = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.controls
+	await tree.create_timer(FrameControls.AIR_SETTLE_S + 0.3).timeout
+	await tree.process_frame
+	var pm: Array = controls.air_report.get("blockage", {}).get("per_motor", [])
+	var sum := 0.0
+	var lower := 0
+	for m in pm:
+		if str(m["name"]).ends_with("(lower)"):
+			lower += 1
+		else:
+			sum += float(m["fraction"])
+	var mean := sum / maxf(float(pm.size()), 1.0)
+	var want := "%.1f to %.1f" % [0.8 * mean * 100.0, 1.04 * mean * 100.0]
+	var loss := _fact(controls, "Thrust lost")
+	var top := _fact(controls, "Top speed cost")
+	var ok := pm.size() == 8 and lower == 4 and str(loss.get("value")) == want and str(loss.get("note")).contains("4 pusher rotors below the arm not charged") \
+		and float(str(top.get("value", "0")).split(" ")[0]) > 0.0
+	var got := "%d motors, %d lower, row %s want %s, top %s" % [pm.size(), lower, loss.get("value"), want, top.get("value")]
+	ds.queue_free()
+	await tree.process_frame
+	return {"label": "stock X8 on screen: the 4 lower (pusher) rotors are not charged in the thrust row; top speed cost positive", "ok": ok, "got": got}
 
 
 ## Opening the Shape tab with NO manual refresh: the block fills by itself once the settle timer runs.

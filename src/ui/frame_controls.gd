@@ -288,10 +288,15 @@ func _fill_air(table: FactTable, rep: Dictionary) -> void:
 		var cm: Vector2 = rep["cost_zero_min" if air_plant == "rows_from_zero_ref" else "cost_min"]
 		var vs := "against the drag the sim flies (%.1f km/h, %.2f min). %s" % [float(fl["top_kmh"]), float(fl["flight_min"]), str(rep.get("condition", ""))]
 		var ctag := SourceTag.ESTIMATE if _air_tag(drag) == SourceTag.ESTIMATE or _air_tag(block) == SourceTag.ESTIMATE else SourceTag.DERIVED
-		table.add_fact("Top speed cost", _span(-ck.x, -ck.y, 1), "km/h", ctag, vs)
-		table.add_fact("Flight time cost", _span(-cm.x, -cm.y, 2), "min", ctag, vs)
+		# A cost is what the drawn frame LOSES against the flown one, so it prints positive when the drawing is slower. A negative end
+		# is a gain: the drawing has less drag than the sim's calibrated body, and the row says so.
+		var cost_sign := -1.0 if air_plant == "cost_sign_flipped" else 1.0
+		if minf(ck.x, ck.y) < 0.0 or minf(cm.x, cm.y) < 0.0:
+			vs = GAIN_NOTE + " " + vs
+		table.add_fact("Top speed cost", _span(cost_sign * ck.x, cost_sign * ck.y, 1), "km/h", ctag, vs)
+		table.add_fact("Flight time cost", _span(cost_sign * cm.x, cost_sign * cm.y, 2), "min", ctag, vs)
 		var zero := "against a frame with no drag and no blockage (%.1f km/h, %.2f min): no such frame exists; for comparison only" % [float(rep["ref"]["top_kmh"]), float(rep["ref"]["flight_min"])]
-		table.add_fact("vs. no frame drag", "%s km/h, %s min" % [_span(-float(rep["cost_zero_kmh"].x), -float(rep["cost_zero_kmh"].y), 1), _span(-float(rep["cost_zero_min"].x), -float(rep["cost_zero_min"].y), 2)], "", SourceTag.DERIVED, zero)
+		table.add_fact("vs. no frame drag", "%s km/h, %s min" % [_span(float(rep["cost_zero_kmh"].x), float(rep["cost_zero_kmh"].y), 1), _span(float(rep["cost_zero_min"].x), float(rep["cost_zero_min"].y), 2)], "", SourceTag.DERIVED, zero)
 	else:
 		table.add_fact("Cost in speed and time", "not calculable", "", SourceTag.ABSENT, str(rep.get("reason", "")))
 		grey.append("Cost: %s." % str(rep.get("reason", "")))
@@ -321,6 +326,9 @@ func _queue_air() -> void:
 	if _slider_dragging:
 		return
 	_air_timer.start()
+
+
+const GAIN_NOTE := "A negative figure is a gain: the drawn frame has less drag than the calibrated body the sim flies, which covers the whole aircraft."
 
 
 static func _span(a: float, b: float, places: int) -> String:
