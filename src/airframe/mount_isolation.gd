@@ -22,8 +22,15 @@ extends RefCounted
 ##
 ## ## What the supported mass is
 ## The FC: the board alone (its catalogue mass), on the four holes of its mount pattern, loading the grommets axially (vertical
-## shake along the screws). The camera: the camera with its bracket (catalogue mass) on its two side screws, loading the grommets
-## radially (vertical shake across the screws). Every figure carries the weakest tag of its inputs (SourceTag.truth).
+## shake along the screws). The camera: the camera alone (its catalogue mass; no bracket is counted, none has a sourced mass) on its
+## two side screws, loading the grommets radially (vertical shake across the screws).
+##
+## ## Tags
+## Every figure carries the weakest tag of its inputs (SourceTag.truth):
+##   damping    estimate: Masterson's loss factor is a generic, approximate value for the neoprene class, not LORD's compound
+##   stiffness  estimate, "extrapolated": LORD prints a static rate near the rated load; here each grommet carries ~1 % of it
+##   f_n        derived from stiffness and mass, so never stronger than either
+##   T, dB      derived from f_n and the damping, so never stronger than either
 
 const PATH := "res://data/isolation_mounts.json"
 const HARD := "hard"
@@ -37,12 +44,16 @@ const SRC_MODEL := "single-degree-of-freedom base isolation, T = sqrt((1 + (2 ze
 const WHY_NO_FC := "no flight controller is fitted"
 const WHY_NO_CAMERA := "no camera is fitted"
 const WHY_NO_MASS := "its mass is not known"
+const DAMPING_NOTE := "generic neoprene loss factor, Masterson p.3, called approximate there; not LORD's own compound"
+const STIFFNESS_NOTE := "extrapolated: catalogue rate at rated load, used far below it"
+const CAMERA_MASS_NOTE := "the camera alone; no bracket mass is counted"
 
 ## Planted errors for the mutation run (tests/mutate_mount_isolation.gd): "" in the app.
 static var plant := ""
 const PLANTS := ["fn_no_2pi", "k_one_grommet", "zeta_is_eta", "t_no_numerator", "r_inverted", "db_10log", "hard_not_one",
 	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning",
-	"mount_not_saved", "mount_not_loaded"]
+	"mount_not_saved", "mount_not_loaded",
+	"damping_sourced", "stiffness_not_extrapolated", "t_tag_from_fn_only"]
 
 static var _cache: Dictionary = {}
 
@@ -173,6 +184,13 @@ static func supported(build: Build, place: String) -> Dictionary:
 	return out
 
 
+## The tags of the two figures: f_n from the stiffness and the mass, T (and dB) from f_n and the damping; each the weakest input.
+static func figure_tags(stiffness_tag: String, mass_tag: String, damping_tag: String) -> Dictionary:
+	var fn_tag := SourceTag.truth(SourceTag.DERIVED, {}, [stiffness_tag, mass_tag])
+	var t_tag := fn_tag if plant == "t_tag_from_fn_only" else SourceTag.truth(SourceTag.DERIVED, {}, [fn_tag, damping_tag])
+	return {"fn": fn_tag, "t": t_tag}
+
+
 ## The mount `mount_id` under `place`: {known, hard, offered, reason, name, f_n, k_total, k_each, zeta, eta, tag, warnings, ...}.
 static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
 	var sup := supported(build, place)
@@ -201,19 +219,31 @@ static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
 	var k_total := k_each * float(n)
 	var eta := float(m.get("loss_factor", 0.0))
 	var f_n := natural_hz(k_total, float(sup["mass_kg"]))
+	var per := float(sup["mass_kg"]) * G / float(int(sup["count"]))
+	var cap := float(m.get("max_axial_load_n", 0.0))
+	# The damping: as the data file tags it (generic class value: estimate). The stiffness: LORD's rate is printed for loads near the
+	# rating, so used below it the rate is extrapolated, an estimate.
+	var damping_tag := SourceTag.normalize(str(m.get("damping_tag", SourceTag.SOURCED)))
+	if plant == "damping_sourced":
+		damping_tag = SourceTag.SOURCED
+	var extrapolated := cap > 0.0 and per < cap and plant != "stiffness_not_extrapolated"
+	var stiffness_tag := SourceTag.ESTIMATE if extrapolated else SourceTag.SOURCED
+	var tags := figure_tags(stiffness_tag, str(sup["tag"]), damping_tag)
+	var fn_tag := str(tags["fn"])
+	var t_tag := str(tags["t"])
 	out.merge({"known": f_n > 0.0, "k_each": k_each, "k_total": k_total, "eta": eta, "zeta": zeta_of(eta), "f_n": f_n,
-		"tag": SourceTag.truth(SourceTag.DERIVED, {}, [SourceTag.SOURCED, str(sup["tag"])]),
+		"tag": fn_tag, "fn_tag": fn_tag, "t_tag": t_tag, "damping_tag": damping_tag, "stiffness_tag": stiffness_tag,
+		"damping_note": DAMPING_NOTE if damping_tag != SourceTag.SOURCED else "", "stiffness_note": STIFFNESS_NOTE if extrapolated else "",
+		"load_fraction": per / cap if cap > 0.0 else 0.0,
 		"elastomer": str(m.get("elastomer", "")), "stiffness_source": source_text(str(m.get("stiffness_source", ""))),
 		"damping_source": source_text(str(m.get("damping_source", ""))),
 		"formula": "fn = (1 / 2 pi) sqrt(%d x %.1f N/mm / %.1f g) = %.1f Hz, zeta = %.2f / 2 = %.3f" % [n, k_each * 1.0e-3,
 			float(sup["mass_g"]), f_n, eta, zeta_of(eta)]}, true)
 	var warn: Array = out["warnings"]
-	var per := float(sup["mass_kg"]) * G / float(int(sup["count"]))
-	var cap := float(m.get("max_axial_load_n", 0.0))
 	if cap > 0.0 and per > cap:
 		warn.append("Each grommet carries %.2f N, over LORD's %.1f N maximum." % [per, cap])
 	elif cap > 0.0:
-		warn.append("Each grommet carries %.3f N at rest, %.1f %% of its %.1f N rating: the catalogue rate is taken as printed at this light load." % [per, 100.0 * per / cap, cap])
+		warn.append("Each grommet carries %.3f N at rest, %.1f %% of its %.1f N rating: the catalogue rate is taken as printed at this light load (%s)." % [per, 100.0 * per / cap, cap, STIFFNESS_NOTE])
 	if dir == "radial" and not bool(m.get("radial_static_ok", true)):
 		warn.append("LORD: not recommended for a radial static load, which a side-mounted camera puts on it.")
 	if float(m.get("plate_hole_mm", 0.0)) > 0.0:
@@ -253,7 +283,7 @@ static func against_map(build: Build, map: Dictionary, place: String, mount_id: 
 		out["lines"].append({"id": e["id"], "label": e["label"], "order": n, "points": pts})
 		if str(e["id"]) == "bp":
 			var hz_bp := n * float(map["hover_rpm"]) / 60.0
-			out["hover_bp"] = at_hz(f, hz_bp).merged({"hz": hz_bp})
+			out["hover_bp"] = at_hz(f, hz_bp).merged({"hz": hz_bp, "tag": f.get("t_tag", SourceTag.DERIVED)})
 		if not bool(f["hard"]):
 			var rpm := 60.0 * float(f["f_n"]) / n
 			if rpm >= float(map["hover_rpm"]) and rpm <= float(map["full_rpm"]):
@@ -284,5 +314,6 @@ static func against_map(build: Build, map: Dictionary, place: String, mount_id: 
 			hz_c = float(c["rpm"]) / 60.0
 		var a2 := at_hz(f, hz_c)
 		out["crossings"].append({"text": c["text"], "mode_id": c["mode_id"], "excitation_id": c["excitation_id"], "hz": hz_c,
-			"before_db": 0.0, "after_t": a2["t"], "after_db": a2["db"], "verdict": a2["verdict"], "r": a2["r"]})
+			"before_db": 0.0, "after_t": a2["t"], "after_db": a2["db"], "verdict": a2["verdict"], "r": a2["r"],
+			"tag": f.get("t_tag", SourceTag.DERIVED)})
 	return out

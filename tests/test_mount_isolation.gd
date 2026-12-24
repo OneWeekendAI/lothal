@@ -40,6 +40,9 @@ static func run() -> Array:
 		"warnings": _warnings(b5, m5),
 		"data": _data(),
 		"panel": _panel(catalog),
+		"tags": _tags(b5, m5),
+		"saved": _saved(catalog),
+		"camera mass": _camera_mass(b5, m5),
 	}
 	for k in sections:
 		out.append(TestResult.new("mount isolation: section '%s' ran" % k, not (sections[k] as Array).is_empty(), ""))
@@ -206,5 +209,83 @@ static func _panel(catalog: PartsCatalog) -> Array:
 	for t in p.shown_texts():
 		leak = leak or Tpl.leaks_internals(str(t))
 	out.append(TestResult.new("panel: no shown text leaks internal names", not leak, ""))
+	p.free()
+	return out
+
+
+## 11b: the damping is Masterson's generic neoprene value (estimate, not sourced); the stiffness is LORD's rate at rated load used at
+## ~1 % of it (estimate, "extrapolated"); f_n and T inherit the weakest. Shown on the row (Head) and the figure line (Figures).
+static func _tags(b: Build, m: Dictionary) -> Array:
+	var out: Array = []
+	var f := MountIsolation.fit(b, MountIsolation.PLACE_FC, "lord_j17736_1")
+	out.append(TestResult.new("damping is tagged estimate (generic neoprene, Masterson calls it approximate), not sourced",
+		str(f["damping_tag"]) == SourceTag.ESTIMATE and str(f["damping_note"]).contains("generic neoprene"), str(f["damping_tag"])))
+	out.append(TestResult.new("the FC grommet carries 0.5 % of its rating (0.0196 N of 4 N)", _near(float(f["load_fraction"]), 0.0049033), "%.5f" % float(f["load_fraction"])))
+	out.append(TestResult.new("stiffness used at 0.5 % of rated load is tagged estimate, extrapolated",
+		str(f["stiffness_tag"]) == SourceTag.ESTIMATE and str(f["stiffness_note"]) == MountIsolation.STIFFNESS_NOTE, "%s %s" % [f["stiffness_tag"], f["stiffness_note"]]))
+	var a := MountIsolation.against_map(b, m, MountIsolation.PLACE_FC, "lord_j17736_1")
+	out.append(TestResult.new("T at hover blade pass carries the weakest tag (estimate)", str(a["hover_bp"].get("tag", "")) == SourceTag.ESTIMATE, str(a["hover_bp"].get("tag", ""))))
+	var cr_ok := not (a["crossings"] as Array).is_empty()
+	for c in a["crossings"]:
+		cr_ok = cr_ok and str(c.get("tag", "")) == SourceTag.ESTIMATE
+	out.append(TestResult.new("every crossing's dB carries the weakest tag (estimate)", cr_ok, ""))
+	var t1 := MountIsolation.figure_tags(SourceTag.SOURCED, SourceTag.SOURCED, SourceTag.ESTIMATE)
+	out.append(TestResult.new("sourced stiffness and mass with estimated damping: f_n derived, T estimate",
+		str(t1["fn"]) == SourceTag.DERIVED and str(t1["t"]) == SourceTag.ESTIMATE, str(t1)))
+	var t2 := MountIsolation.figure_tags(SourceTag.ESTIMATE, SourceTag.SOURCED, SourceTag.SOURCED)
+	out.append(TestResult.new("an extrapolated stiffness alone makes f_n and T estimates", str(t2["fn"]) == SourceTag.ESTIMATE and str(t2["t"]) == SourceTag.ESTIMATE, str(t2)))
+	var p := MountIsolationPanel.new()
+	p.set_build(b, m)
+	p.choose(MountIsolation.PLACE_FC, "lord_j17736_1")
+	var head := _text_of(p, MountIsolation.PLACE_FC, "Head")
+	var figs := _text_of(p, MountIsolation.PLACE_FC, "Figures")
+	out.append(TestResult.new("panel row: the damping says estimate with the reason, never (sourced)",
+		head.contains("damping ratio 0.050 (estimate; generic neoprene") and not head.contains("(sourced)"), head))
+	out.append(TestResult.new("panel row: the stiffness says extrapolated", head.contains("(estimate; " + MountIsolation.STIFFNESS_NOTE + ")"), head))
+	out.append(TestResult.new("panel figure line: the stiffness says extrapolated", figs.contains(MountIsolation.STIFFNESS_NOTE), figs))
+	out.append(TestResult.new("panel row: the hover blade pass dB is tagged estimate", head.contains("dB, isolates (estimate)"), head))
+	p.free()
+	return out
+
+
+static func _text_of(p: MountIsolationPanel, place: String, node: String) -> String:
+	var box: Node = p.boxes[place]
+	var n := box.get_node_or_null(node)
+	return (n as Label).text if n is Label else ""
+
+
+## 11b part 1: the choice is saved in the session (and so the project and design files); absent or unoffered is hard.
+static func _saved(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var s := DesignSession.default_for_class("five_inch")
+	out.append(TestResult.new("a fresh design opens both mounts hard", s.mount_choices() == {"fc": MountIsolation.HARD, "camera": MountIsolation.HARD}, str(s.mount_choices())))
+	var p := MountIsolationPanel.new()
+	p.session = s
+	p.set_build(s.build(catalog), {})
+	p.choose(MountIsolation.PLACE_FC, "lord_j17736_8")
+	out.append(TestResult.new("choosing a mount in the panel saves it in the session", s.mount_choice(MountIsolation.PLACE_FC) == "lord_j17736_8", str(s.mount_choices())))
+	p.free()
+	var q := MountIsolationPanel.new()
+	q.session = s
+	q.set_build(s.build(catalog), {})
+	out.append(TestResult.new("a new panel on the session opens on the saved mount", q.chosen(MountIsolation.PLACE_FC) == "lord_j17736_8", q.chosen(MountIsolation.PLACE_FC)))
+	q.free()
+	out.append(TestResult.new("an unoffered id normalises to hard", MountIsolation.normalise_mount("fpv_silicone_m3") == MountIsolation.HARD and MountIsolation.normalise_mount(null) == MountIsolation.HARD, ""))
+	return out
+
+
+## 11b part 4: the camera mass is the camera alone (data), and the text says so; no bracket is claimed.
+static func _camera_mass(b: Build, m: Dictionary) -> Array:
+	var out: Array = []
+	var sup := MountIsolation.supported(b, MountIsolation.PLACE_CAMERA)
+	var cam: Dictionary = b.components.get("camera", {})
+	out.append(TestResult.new("the camera's supported mass is the camera record's own mass, nothing added",
+		float(sup["mass_g"]) == float(cam.get("mass_g", -1.0)), "%.1f vs %.1f" % [float(sup["mass_g"]), float(cam.get("mass_g", -1.0))]))
+	var p := MountIsolationPanel.new()
+	p.set_build(b, m)
+	p.choose(MountIsolation.PLACE_CAMERA, "lord_j17736_1")
+	var figs := _text_of(p, MountIsolation.PLACE_CAMERA, "Figures")
+	out.append(TestResult.new("the camera's figure line says the camera alone, no bracket counted",
+		figs.contains(MountIsolation.CAMERA_MASS_NOTE) and not figs.contains("with its bracket"), figs))
 	p.free()
 	return out

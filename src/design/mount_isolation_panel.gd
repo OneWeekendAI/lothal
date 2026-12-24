@@ -142,12 +142,16 @@ func _show(place: String) -> void:
 	if not bool(f["known"]):
 		box.add_child(_label("%s: not computed, %s." % [f["name"], f["reason"]], LothalTheme.TEXT_FAINT, "Head"))
 		return
-	box.add_child(_label("%s on %d x %s, %s: natural frequency %s Hz (%s), damping ratio %.3f (sourced). %s at hover blade pass (%s Hz): %s, %s." % [
-		PLACE_LABEL[place], int(f["count"]), f["name"], f["direction"], VibrationChart.hz_text(float(f["f_n"])), f["tag"], float(f["zeta"]),
+	box.add_child(_label("%s on %d x %s, %s: spring rate %.1f N/mm each (%s), natural frequency %s Hz (%s), damping ratio %.3f (%s). %s at hover blade pass (%s Hz): %s, %s (%s)." % [
+		PLACE_LABEL[place], int(f["count"]), f["name"], f["direction"], float(f["k_each"]) * 1.0e-3, _tag_text(f["stiffness_tag"], f["stiffness_note"]),
+		VibrationChart.hz_text(float(f["f_n"])), f["fn_tag"], float(f["zeta"]), _tag_text(f["damping_tag"], f["damping_note"]),
 		"T %.3f" % float(a["hover_bp"].get("t", 0.0)), VibrationChart.hz_text(float(a["hover_bp"].get("hz", 0.0))),
-		_db_text(float(a["hover_bp"].get("db", 0.0))), a["hover_bp"].get("verdict", "")], LothalTheme.TEXT_MAIN, "Head"))
-	box.add_child(_label("Supported: %s, %.1f g (%s). %s" % [sup.get("name", sup["what"]), float(sup["mass_g"]), sup["tag"], f.get("formula", "")],
-		LothalTheme.TEXT_MUTED, "Figures", LothalTheme.FONT_SIZE_SMALL))
+		_db_text(float(a["hover_bp"].get("db", 0.0))), a["hover_bp"].get("verdict", ""), a["hover_bp"].get("tag", f["t_tag"])], LothalTheme.TEXT_MAIN, "Head"))
+	var what := str(sup.get("name", sup["what"]))
+	if place == MountIsolation.PLACE_CAMERA:
+		what += ", " + MountIsolation.CAMERA_MASS_NOTE
+	box.add_child(_label("Supported: %s, %.1f g (%s). Spring rate (%s). %s" % [what, float(sup["mass_g"]), sup["tag"],
+		_tag_text(f["stiffness_tag"], f["stiffness_note"]), f.get("formula", "")], LothalTheme.TEXT_MUTED, "Figures", LothalTheme.FONT_SIZE_SMALL))
 	var warns: Array = a["warnings"]
 	for i in warns.size():
 		box.add_child(_label(str(warns[i]), LothalTheme.WARNING, "Warn%d" % i, LothalTheme.FONT_SIZE_SMALL))
@@ -155,10 +159,15 @@ func _show(place: String) -> void:
 	for i in crs.size():
 		var c: Dictionary = crs[i]
 		var t := str(c["text"])
-		box.add_child(_label("%s (%s Hz): hard 0 dB, now %s, %s." % [t.substr(0, 1).to_upper() + t.substr(1), VibrationChart.hz_text(float(c["hz"])),
-			_db_text(float(c["after_db"])), c["verdict"]], LothalTheme.SUCCESS if str(c["verdict"]) == "isolates" else LothalTheme.DANGER, "Crossing%d" % i))
+		box.add_child(_label("%s (%s Hz): hard 0 dB, now %s, %s (%s)." % [t.substr(0, 1).to_upper() + t.substr(1), VibrationChart.hz_text(float(c["hz"])),
+			_db_text(float(c["after_db"])), c["verdict"], c.get("tag", f["t_tag"])], LothalTheme.SUCCESS if str(c["verdict"]) == "isolates" else LothalTheme.DANGER, "Crossing%d" % i))
 	box.add_child(_label("Spring rate: %s. Damping: %s. Model: %s." % [f["stiffness_source"], f["damping_source"], MountIsolation.SRC_MODEL],
 		LothalTheme.TEXT_FAINT, "Sources", LothalTheme.FONT_SIZE_SMALL))
+
+
+## "estimate: why" or the bare tag.
+static func _tag_text(tag: Variant, note: Variant) -> String:
+	return str(tag) if str(note) == "" else "%s; %s" % [tag, note]
 
 
 static func _db_text(d: float) -> String:
