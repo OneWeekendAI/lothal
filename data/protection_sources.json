@@ -1,0 +1,53 @@
+{
+	"_schema": "Frame work item 13 (protecting electronics). Every figure and every piece of advice here is read from the page named beside it, on the date given. A check whose figure is not listed here is grey. Lengths in mm.",
+	"carbon_edges": {
+		"quote": "Sharp edges can cut through wires, LiPo straps, etc if they are rubbing against it over time",
+		"fix_quote": "If the carbon fibre in your new frame don't come with chamfered edges, then you could consider filing those rough and sharp edges yourself.",
+		"source": "Oscar Liang, FPV drone frames guide",
+		"source_url": "https://oscarliang.com/fpv-drone-frames/",
+		"opened": "2026-12-24"
+	},
+	"carbon_rf": {
+		"quote": "carbon fibre is conductive and can block, attenuate and potentially detune RF signals.",
+		"advice": "ideally the active element should extend away from the carbon and electronics into free air.",
+		"clearance": "no distance given: \"keep the ends of the antenna as far away from the carbon as practical\"",
+		"source": "Oscar Liang, antenna positioning",
+		"source_url": "https://oscarliang.com/antenna-positioning/",
+		"opened": "2026-12-24"
+	},
+	"ceramic_buried": {
+		"quote": "remember that tucking a tiny receiver's ceramic antenna deep inside a stack behind carbon reduces its performance",
+		"source": "ExpressLRS, hardware selection",
+		"source_url": "https://expresslrs.org/hardware/hardware-selection/",
+		"opened": "2026-12-24"
+	},
+	"dji_o4": {
+		"parts": {"vtx": ["vtx_dji_o4_pro"], "antenna": ["antenna_dji_o4_pro"]},
+		"antenna_clearance_mm": 50.0,
+		"antenna_quote": "The antenna should maintain a distance of at least 5 cm from the video transmission module, camera module, metal structural parts, and carbon fiber structural parts.",
+		"antenna_page": "9",
+		"prop_gap_mm": 10.0,
+		"prop_quote": "Mount the air unit in a position close to the propellers (distance between the air unit module and the propellers within 1 cm) so that the downwash can be effectively utilized.",
+		"enclosed_quote": "DO NOT install the air unit in an enclosed area.",
+		"prop_page": "8",
+		"enclosed_page": "9",
+		"source": "DJI O4 Air Unit User Manual v1.0 (2025.01), section 2.2 Installation Guidelines; DJI's own manual, read from a dealer's copy of the PDF",
+		"source_url": "https://hobbydrone.cz/user/related_files/dji_o4_air_unit_series_user_manual_v1_en.pdf",
+		"maker_page": "https://www.dji.com/downloads/products/o4-air-unit",
+		"opened": "2026-12-24"
+	},
+	"coating": {
+		"quote": "conformal coating makes your drone water-resistant, not completely waterproof.",
+		"keep_clear": "Flight controller: USB port, boot button, barometer opening, SD card slot and connectors. ESC: connector contacts and heat transfer surfaces. Video transmitter: buttons, antenna connectors and heatsink contact surfaces. Camera: lens, image sensor and connector contacts.",
+		"motors": "Don't apply conformal coating inside the motors or onto their bearings.",
+		"source": "Oscar Liang, How to Waterproof FPV Drones with Conformal Coating",
+		"source_url": "https://oscarliang.com/waterproofing-drone-electronics",
+		"opened": "2026-12-24"
+	},
+	"not_found": [
+		"a clearance from carbon for antennas other than DJI's own O4 (blog figures of 10, 20 and 30 mm disagree; none from a maker of the parts in the catalogue)",
+		"a thermal model, an efficiency or an input power for any video transmitter in the catalogue (so its heat is not calculated)",
+		"advice on dust, sand or grass for FPV electronics",
+		"a motor or electronics temperature limit after a hard flight"
+	]
+}

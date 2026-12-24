@@ -34,6 +34,14 @@ func _init(p_ds: DesignSpace) -> void:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
+	# Item 13: the protection checklist docks beside the 3D layout (the sheet closes so the layout shows).
+	var protect := Button.new()
+	protect.name = "ShowProtection"
+	protect.text = "Protection checklist beside the layout"
+	protect.tooltip_text = "Wire rubbing, antennas near carbon, cooling, water and dust: modelled checks marked on the 3D layout, and a checklist you tick."
+	protect.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	protect.pressed.connect(func() -> void: ds.show_protection())
+	column.add_child(protect)
 	room = PowerWorkbench.new()
 	room.custom_minimum_size = Vector2(0, ROOM_MIN_H)
 	room.clip_contents = true

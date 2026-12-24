@@ -175,6 +175,7 @@ static func check(doc: AirframeDocument, build: Build) -> Dictionary:
 	out["diameter_mm"] = diameter
 	out["min_plan_gap_mm"] = min_plan
 	out["band"] = {"lo": props[0]["lo"], "hi": props[0]["hi"], "seat": props[0]["seat"]}
+	out["props"] = props   # each disc {motor, level, centre, lo, hi, seat}: read by ElectronicsProtection (item 13)
 	if not items.is_empty():
 		out["best"] = items[0]
 		out["result"] = str(items[0]["verdict"])
