@@ -81,6 +81,9 @@ var _sections: Dictionary = {}
 var _syncing := false
 ## The aircraft the air block costs the drawing on (a fresh Build per call; the workbench hands its `build_source` in).
 var air_build_source := Callable()
+## How long the canvas's open nudge run stays open, ms (FramePlanEditor.nudge_run_left_ms). The air block waits it out: its recompute
+## stalls the app long enough that the next tap of the run lands past the pause and becomes an undo step of its own.
+var air_hold_ms := Callable()
 ## The last FrameAir report shown in the air block ({} before the first).
 var air_report: Dictionary = {}
 var _air_key := 0
@@ -239,7 +242,7 @@ func _build_air_block() -> Control:
 	_air_timer = Timer.new()
 	_air_timer.one_shot = true
 	_air_timer.wait_time = AIR_SETTLE_S
-	_air_timer.timeout.connect(refresh_air_now)
+	_air_timer.timeout.connect(_on_air_timer)
 	# Opening the tab: `refresh` ran before the block was in the tree (`_queue_air` skipped it), so fill on entry.
 	_air_timer.ready.connect(func() -> void:
 		if air_plant != "empty_on_open":
@@ -319,13 +322,22 @@ static func _air_tag(part: Dictionary) -> String:
 	return SourceTag.ESTIMATE if str(part.get("tag", "")) == FrameAir.TAG_ESTIMATE else SourceTag.DERIVED
 
 
+func _on_air_timer() -> void:
+	var left := int(air_hold_ms.call()) if air_hold_ms.is_valid() and air_plant != "air_ignores_nudge_run" else 0
+	if left > 0 and _air_timer.is_inside_tree():
+		_air_timer.start(left / 1000.0)
+		return
+	_air_timer.wait_time = AIR_SETTLE_S
+	refresh_air_now()
+
+
 ## The air block recomputes once the drawing settles: not mid-drag, and not on every keystroke.
 func _queue_air() -> void:
 	if _air_timer == null or not _air_timer.is_inside_tree():
 		return
 	if _slider_dragging:
 		return
-	_air_timer.start()
+	_air_timer.start(AIR_SETTLE_S)
 
 
 const GAIN_NOTE := "A negative figure is a gain: the drawn frame has less drag than the calibrated body the sim flies, which covers the whole aircraft."

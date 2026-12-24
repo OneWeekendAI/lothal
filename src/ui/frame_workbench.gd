@@ -213,6 +213,7 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	controls = FrameControls.new()
 	# Item 14: the air block costs the drawing on the aircraft the room flies (build_source is set after construction).
 	controls.air_build_source = func() -> Build: return build_source.call() if build_source.is_valid() else null
+	controls.air_hold_ms = func() -> int: return editor.nudge_run_left_ms() if editor != null else 0
 	controls.document_changed.connect(_on_document_edited)
 	controls.edit_began.connect(func() -> void: editor.history.record(editor.document, "change a dimension"))
 	editor.notice.connect(func(text: String) -> void:
