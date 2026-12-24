@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal spot_picked(index: int)
 signal closed
+signal back_pressed
 
 const WIDTH := 320.0
 const CLASH_COL := Color(0.92, 0.22, 0.22)
@@ -13,10 +14,16 @@ const CLOSE_COL := Color(0.96, 0.66, 0.18)
 const GREY_COL := Color(0.6, 0.62, 0.66)
 const ORDER := ["clash", "close", "grey"]
 
+## A test seam (tests/test_fit_spots_view.gd): names one deliberately wrong behaviour of the screen. Always "" in the app.
+##   "clip_text" rows clip their title; "back_hidden" hides the Back button; "panel_full_width" docks the panel across the whole window;
+##   "keep_sheet" leaves the frame sheet over the 3D view; "x8_spot_only" focuses on the spot alone, not keeping the frame in view.
+static var plant := ""
+
 var entries: Array[Button] = []
 var items: Array = []   ## the non-clear rows, in the order the entries show them
 var counts_label: Label
 var close_button: Button
+var back_button: Button
 
 
 static func colour_of(state: String) -> Color:
@@ -65,11 +72,12 @@ func show_report(report: Dictionary) -> void:
 	box.add_child(Tpl.text("Fit and space", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
 	counts_label = Tpl.text(counts_text(report.get("counts", {})), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	counts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	counts_label.custom_minimum_size = Vector2(WIDTH - 28.0, 0)
 	box.add_child(counts_label)
 	box.add_child(HSeparator.new())
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(WIDTH - 28.0, minf(24.0 * maxf(items.size(), 1.0), 300.0))
+	scroll.custom_minimum_size = Vector2(WIDTH - 28.0, minf(40.0 * maxf(items.size(), 1.0), 240.0))
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -84,7 +92,8 @@ func show_report(report: Dictionary) -> void:
 		b.name = "Spot%d" % i
 		b.flat = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.clip_text = true
+		b.clip_text = plant == "clip_text"
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.text = "\u25CF  " + Tpl.user_text(str(it["title"]))
 		b.tooltip_text = Tpl.user_text(str(it["text"]))
 		b.custom_minimum_size = Vector2(WIDTH - 44.0, 0)
@@ -94,6 +103,12 @@ func show_report(report: Dictionary) -> void:
 		b.pressed.connect(func() -> void: spot_picked.emit(i))
 		list.add_child(b)
 		entries.append(b)
+	back_button = Button.new()
+	back_button.name = "BackToFit"
+	back_button.text = "Back to Fit sheet"
+	back_button.visible = plant != "back_hidden"
+	back_button.pressed.connect(func() -> void: back_pressed.emit())
+	box.add_child(back_button)
 	close_button = Button.new()
 	close_button.name = "Close"
 	close_button.text = "Close"

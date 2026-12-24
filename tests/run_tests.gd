@@ -461,7 +461,7 @@ func _run_suite(suite_name: String) -> Array:
 		"tube ui": return TestTubeUi.run()
 		"tube arms tab": return TestTubeArmsTab.run()
 		"frame tests tab": return TestFrameTestsTab.run()
-		"fit spots view": return TestFitSpotsView.run()
+		"fit spots view": return await TestFitSpotsView.run(self)
 		"fit space": return TestFitSpace.run()
 		"vibration map": return TestVibrationMap.run()
 		"mount isolation": return TestMountIsolation.run()

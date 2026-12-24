@@ -49,7 +49,7 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		spots_button.name = "ShowSpots"
 		spots_button.text = "Show blocked spots in 3D"
 		spots_button.tooltip_text = "Marks every blocked, close and not-calculable spot on the 3D frame, with a list that takes the camera to each."
-		spots_button.pressed.connect(func() -> void: ds.show_fit_spots())
+		spots_button.pressed.connect(func() -> void: ds.show_fit_spots_from_sheet())
 		left.add_child(spots_button)
 		row.add_child(left)
 		_view_box = VBoxContainer.new()

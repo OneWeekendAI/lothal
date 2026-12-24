@@ -24,7 +24,7 @@ static func _marker_total(items: Array) -> int:
 	return n
 
 
-static func run() -> Array:
+static func run(tree: SceneTree) -> Array:
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
@@ -84,11 +84,210 @@ static func run() -> Array:
 			target_marker = m
 			break
 	var expect_pos := PickRegistry._xform_to(target_marker, ds._stage) * Vector3.ZERO
-	out.append(TestResult.new("pressing the last entry sends the camera to its marker", ds.rig.goal_target.is_equal_approx(expect_pos) and absf(ds.rig.goal_distance - 0.18) < 1e-6,
-		"%s vs %s" % [ds.rig.goal_target, expect_pos]))
+	var ndc := _ndc(ds, expect_pos)
+	out.append(TestResult.new("pressing the last entry moves the camera and brings its marker into view", not ds.rig.goal_target.is_equal_approx(Vector3(9, 9, 9)) and absf(ndc.x) < 1.0 and absf(ndc.y) < 1.0,
+		"%s ndc %s" % [ds.rig.goal_target, ndc]))
 	out.append(TestResult.new("the chosen marker is drawn 1.6 times larger", is_equal_approx(target_marker.scale.x, 1.6), str(target_marker.scale)))
 	ds.clear_fit_spots()
 	out.append(TestResult.new("clearing removes every marker and the panel", ds.fit_spot_markers().is_empty() and ds.fit_spots_panel() == null
 		and ds._colour_root().find_children("fit_spot_*", "MeshInstance3D", true, false).is_empty(), ""))
 	ds.free()
+	await tree.process_frame
+	# The screen: where the panel sits, whether the frame and rings are beside it, the rows, the Back click, the X8 focus.
+	FitSpotsView.plant = ""
+	var real := await screen_cases(tree, catalog)
+	for c in real:
+		out.append(TestResult.new("fit spots screen: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	out.append(TestResult.new("fit spots screen: all %d screen cases ran" % SCREEN_CASES, real.size() == SCREEN_CASES, str(real.size())))
+	for p in PLANTS:
+		FitSpotsView.plant = p
+		var got := await screen_cases(tree, catalog)
+		FitSpotsView.plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		out.append(TestResult.new("fit spots screen: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	return out
+
+
+const SCREEN_CASES := 20
+const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only"]
+const SIZES := [Vector2(1280, 800), Vector2(1024, 600)]
+
+
+static func _ndc(ds: DesignSpace, p: Vector3) -> Vector2:
+	var cam := CameraRig.new()
+	cam.yaw = ds.rig.goal_yaw
+	cam.pitch = ds.rig.goal_pitch
+	cam.target = ds.rig.goal_target
+	cam.distance = ds.rig.goal_distance
+	cam.aspect = ds.rig.aspect
+	return cam.project(p)
+
+
+static func _px(ds: DesignSpace, p: Vector3) -> Vector2:
+	var cam := CameraRig.new()
+	cam.yaw = ds.rig.goal_yaw
+	cam.pitch = ds.rig.goal_pitch
+	cam.target = ds.rig.goal_target
+	cam.distance = ds.rig.goal_distance
+	cam.aspect = ds.rig.aspect
+	var ndc := cam.project(p)
+	return Vector2((ndc.x + 1.0) * 0.5 * ds.size.x, (1.0 - ndc.y) * 0.5 * ds.size.y)
+
+
+static func _clear_of(ds: DesignSpace, px: Vector2, avoid: Array) -> bool:
+	if px.x < 0.0 or px.y < 0.0 or px.x > ds.size.x or px.y > ds.size.y:
+		return false
+	for r in avoid:
+		if (r as Rect2).has_point(px):
+			return false
+	return true
+
+
+static func _click(tree: SceneTree, at: Vector2) -> void:
+	var root := tree.root
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	root.push_input(mv, false)
+	await tree.process_frame
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = at
+		ev.global_position = at
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		root.push_input(ev, false)
+		await tree.process_frame
+
+
+## What is on the screen that the panel must keep clear: the panel itself and, if the plant leaves it up, the sheet.
+static func _covers(ds: DesignSpace) -> Array:
+	var out: Array = []
+	if ds.fit_spots_panel() != null:
+		out.append(ds.fit_spots_panel().get_global_rect())
+	if ds.part_sheet != null and is_instance_valid(ds.part_sheet) and ds.part_sheet.visible:
+		out.append(Rect2(Vector2.ZERO, ds.size))
+	return out
+
+
+static func _open(tree: SceneTree, catalog: PartsCatalog, cls: String, size: Vector2) -> DesignSpace:
+	var root := tree.root
+	root.size = Vector2i(SIZES[0])   # a headless root is 64x64, and the gui hit-tests inside it (the largest size, kept for every case)
+	var ds := DesignSpace.new(DesignSession.default_for_class(cls), catalog)
+	ds.size = size
+	root.add_child(ds)
+	ds.size = size
+	return ds
+
+
+static func _drop(ds: DesignSpace) -> void:
+	ds.get_parent().remove_child(ds)
+	ds.free()
+
+
+## Each case {label, ok, got}; the same list runs for the real code and for every plant.
+static func screen_cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
+	var cs: Array = []
+	var root_size := tree.root.size
+	for size in SIZES:
+		var tag := "%dx%d " % [int(size.x), int(size.y)]
+		var ds := _open(tree, catalog, "five_inch", size)
+		ds.open_part_sheet("frame", "fit")
+		var fit := ds.part_sheet.tab("fit") if ds.part_sheet != null else null
+		var btn: Button = fit.spots_button if fit != null else null
+		var had_btn := btn != null
+		if btn != null:
+			btn.pressed.emit()
+		await tree.process_frame
+		await tree.process_frame
+		var panel := ds.fit_spots_panel()
+		cs.append({"label": tag + "the button shows the panel", "ok": panel != null and had_btn, "got": str(panel)})
+		if panel == null:
+			for k in 6:
+				cs.append({"label": tag + "skipped %d" % k, "ok": false, "got": "no panel"})
+			_drop(ds)
+			continue
+		var rect := panel.get_global_rect()
+		cs.append({"label": tag + "the frame sheet is gone from over the 3D view", "ok": ds.part_sheet == null or not ds.part_sheet.visible, "got": str(ds.part_sheet)})
+		cs.append({"label": tag + "the panel lies inside the window", "ok": Rect2(Vector2.ZERO, size).encloses(rect), "got": str(rect)})
+		var sheet_back := Rect2()
+		if ds.part_sheet != null and is_instance_valid(ds.part_sheet) and ds.part_sheet.visible:
+			sheet_back = ds.part_sheet.header.back_button.get_global_rect()
+		cs.append({"label": tag + "the panel does not cover the sheet's Back", "ok": not rect.intersects(sheet_back) and (ds.part_sheet == null or not ds.part_sheet.visible), "got": "%s vs %s" % [rect, sheet_back]})
+		var covers := _covers(ds)
+		var rings_ok := not ds.fit_spot_markers().is_empty()
+		for m in ds.fit_spot_markers():
+			var pos := PickRegistry._xform_to(m as Node3D, ds._stage) * Vector3.ZERO
+			if not _clear_of(ds, _px(ds, pos), covers):
+				rings_ok = false
+		cs.append({"label": tag + "every ring is on screen and not under the panel or the sheet", "ok": rings_ok, "got": ""})
+		var bounds := ds.fit_frame_bounds()
+		cs.append({"label": tag + "the frame's centre is on screen beside the panel", "ok": _clear_of(ds, _px(ds, bounds.get_center()), covers), "got": str(_px(ds, bounds.get_center()))})
+		var rows_ok := panel.entries.size() > 0
+		var got_rows := ""
+		for k in panel.entries.size():
+			var b := panel.entries[k]
+			if b.clip_text or b.autowrap_mode == TextServer.AUTOWRAP_OFF or not b.text.ends_with(Tpl.user_text(str(panel.items[k]["title"]))):
+				rows_ok = false
+				got_rows = b.text
+		cs.append({"label": tag + "every row shows its whole title (wrapped, not clipped)", "ok": rows_ok, "got": got_rows})
+		var bb := panel.back_button
+		var brect := bb.get_global_rect()
+		var dbg := ""
+		var click_ok := bb.is_visible_in_tree() and rect.encloses(brect) and Rect2(Vector2.ZERO, size).encloses(brect)
+		await _click(tree, brect.get_center())
+		dbg = "hover=%s rootsize=%s" % [str(tree.root.gui_get_hovered_control()), str(tree.root.size)]
+		cs.append({"label": tag + "a real click on Back returns to the Fit sheet and clears the panel", "ok": click_ok and ds.fit_spots_panel() == null and ds.fit_spot_markers().is_empty()
+			and ds.part_sheet != null and ds.part_sheet.visible and ds.part_sheet.current_tab == "fit", "got": "ok=%s back=%s sheet=%s panel=%s markers=%d %s" % [click_ok, brect, str(ds.part_sheet), str(ds.fit_spots_panel()), ds.fit_spot_markers().size(), dbg]})
+		_drop(ds)
+	# X8: the focus keeps the frame in view, whichever entry is pressed.
+	var x8 := _open(tree, catalog, "heavy_lift_x8", SIZES[0])
+	var shown := x8.show_fit_spots()
+	var xp := x8.fit_spots_panel()
+	cs.append({"label": "X8 shows spots", "ok": bool(shown["ok"]) and xp != null and xp.entries.size() > 1, "got": str(shown)})
+	var all_ok := xp != null
+	var worst := ""
+	if xp != null:
+		var avoid := _covers(x8)
+		var mk := x8.fit_spot_markers()
+		for k in xp.entries.size():
+			xp.entries[k].pressed.emit()
+			var spot_pos := Vector3.ZERO
+			for m in mk:
+				if int(m.get_meta("spot")) == k:
+					spot_pos = PickRegistry._xform_to(m as Node3D, x8._stage) * Vector3.ZERO
+					break
+			var b3 := x8.fit_frame_bounds()
+			var ok_k := _clear_of(x8, _px(x8, spot_pos), avoid) and _clear_of(x8, _px(x8, b3.get_center()), avoid)
+			for c in 8:
+				if not _clear_of(x8, _px(x8, b3.get_endpoint(c)), avoid):
+					ok_k = false
+			if not ok_k:
+				all_ok = false
+				worst = "entry %d" % k
+	cs.append({"label": "X8 focus on every entry keeps the spot, the frame centre and the frame's corners on screen beside the panel", "ok": all_ok, "got": worst})
+	# The 5-inch: pressing an entry still lands on its ring.
+	var fv := _open(tree, catalog, "five_inch", SIZES[0])
+	fv.show_fit_spots()
+	var fp := fv.fit_spots_panel()
+	var ring_ok := fp != null
+	if fp != null:
+		fp.entries[fp.entries.size() - 1].pressed.emit()
+		for m in fv.fit_spot_markers():
+			if int(m.get_meta("spot")) == fp.entries.size() - 1:
+				ring_ok = _clear_of(fv, _px(fv, PickRegistry._xform_to(m as Node3D, fv._stage) * Vector3.ZERO), _covers(fv))
+	cs.append({"label": "5 inch focus keeps the ring on screen beside the panel", "ok": ring_ok, "got": ""})
+	var wording := true
+	if fp != null:
+		for t in [fp.back_button.text, fp.close_button.text, fp.counts_label.text]:
+			if str(t).contains("Esc plug"):
+				wording = false
+	cs.append({"label": "no 'Esc plugs' in the screen's text (it is ESC)", "ok": wording, "got": ""})
+	_drop(fv)
+	_drop(x8)
+	tree.root.size = root_size
+	return cs

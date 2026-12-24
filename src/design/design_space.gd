@@ -2648,15 +2648,41 @@ func show_fit_spots() -> Dictionary:
 			_fit_markers.append(ring)
 	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
 		_fit_spots_ui = FitSpotsView.new()
-		_fit_spots_ui.position = Vector2(SV_MARGIN, SV_MARGIN)
 		_fit_spots_ui.spot_picked.connect(focus_fit_spot)
 		_fit_spots_ui.closed.connect(clear_fit_spots)
+		_fit_spots_ui.back_pressed.connect(back_to_fit_sheet)
 		add_child(_fit_spots_ui)
+		if not resized.is_connected(_dock_fit_panel):
+			resized.connect(_dock_fit_panel)
 	_fit_spots_ui.show_report(rep)
+	_dock_fit_panel()
 	_fit_selected = -1
 	if not session.changed.is_connected(_on_fit_session_changed):
 		session.changed.connect(_on_fit_session_changed)
 	return {"ok": true, "reason": "", "shown": _fit_spots.size()}
+
+
+## The Fit tab's button: the sheet covers the whole window, so it closes and the panel docks at the right with the 3D frame and its rings beside it.
+func show_fit_spots_from_sheet() -> Dictionary:
+	if FitSpotsView.plant != "keep_sheet" and part_sheet != null and is_instance_valid(part_sheet):
+		part_sheet.close()
+	return show_fit_spots()
+
+
+## The panel's own Back: the marks go and the frame sheet opens again on its Fit tab.
+func back_to_fit_sheet() -> void:
+	clear_fit_spots()
+	open_part_sheet("frame", "fit")
+
+
+## The panel sits in the window's top right corner, its height cut to the window; the 3D frame stays in the rest.
+func _dock_fit_panel() -> void:
+	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
+		return
+	var w := size.x - 2.0 * SV_MARGIN if FitSpotsView.plant == "panel_full_width" else FitSpotsView.WIDTH
+	var h := minf(_fit_spots_ui.get_combined_minimum_size().y, size.y - 2.0 * SV_MARGIN)
+	_fit_spots_ui.size = Vector2(w, h)
+	_fit_spots_ui.position = Vector2(size.x - w - SV_MARGIN, SV_MARGIN)
 
 
 func _on_fit_session_changed() -> void:
@@ -2677,9 +2703,64 @@ func focus_fit_spot(i: int) -> void:
 	for m in _fit_markers:
 		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("spot")) == i else 1.0)
 	_fit_selected = i
-	var m0 := first[0] as Node3D
-	rig.goal_target = PickRegistry._xform_to(m0, _stage) * Vector3.ZERO
+	var spot := PickRegistry._xform_to(first[0] as Node3D, _stage) * Vector3.ZERO
+	rig.goal_target = spot
 	rig.goal_distance = FIT_FOCUS_DISTANCE_M
+	if FitSpotsView.plant == "x8_spot_only":
+		return
+	# The spot alone is not enough where the ring floats away from the frame (a tube frame, a coaxial one): keep the frame in view too.
+	var box := fit_frame_bounds()
+	if box.size == Vector3.ZERO or fit_view_holds(rig.goal_target, rig.goal_distance, spot, box):
+		return
+	var t := (spot + box.get_center()) * 0.5
+	var d := FIT_FOCUS_DISTANCE_M
+	var limit := rig.max_distance()
+	while d < limit and not fit_view_holds(t, d, spot, box):
+		d *= 1.15
+	rig.goal_target = t
+	rig.goal_distance = minf(d, limit)
+
+
+## The frame's bounds in the stage's space, without the spot rings.
+func fit_frame_bounds() -> AABB:
+	var root := _colour_root()
+	var box := AABB()
+	var first := true
+	if root == null:
+		return box
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or str(mi.name).begins_with("fit_spot"):
+			continue
+		var x := PickRegistry._xform_to(mi, _stage)
+		var a := mi.mesh.get_aabb()
+		for k in 8:
+			var p := x * a.get_endpoint(k)
+			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+			first = false
+	return box
+
+
+## Does a camera aimed at `target` from `dist` (the goal angles) show the spot and every corner of `box`, clear of the panel docked at the right?
+func fit_view_holds(target: Vector3, dist: float, spot: Vector3, box: AABB) -> bool:
+	var cam := CameraRig.new()
+	cam.yaw = rig.goal_yaw
+	cam.pitch = rig.goal_pitch
+	cam.target = target
+	cam.distance = dist
+	cam.aspect = rig.aspect
+	var right := size.x - 8.0
+	if _fit_spots_ui != null and is_instance_valid(_fit_spots_ui):
+		right = _fit_spots_ui.position.x - 8.0
+	var pts: Array = [spot]
+	for k in 8:
+		pts.append(box.get_endpoint(k))
+	for p in pts:
+		var ndc := cam.project(p)
+		var px := Vector2((ndc.x + 1.0) * 0.5 * size.x, (1.0 - ndc.y) * 0.5 * size.y)
+		if px.x < 8.0 or px.x > right or px.y < 8.0 or px.y > size.y - 8.0:
+			return false
+	return true
 
 
 func _free_fit_markers() -> void:
@@ -2698,7 +2779,7 @@ func clear_fit_spots() -> void:
 	if _fit_spots_ui != null and is_instance_valid(_fit_spots_ui):
 		if _fit_spots_ui.get_parent() != null:
 			_fit_spots_ui.get_parent().remove_child(_fit_spots_ui)
-		_fit_spots_ui.free()
+		_fit_spots_ui.queue_free()   # not free(): this runs from the panel's own button signal
 	_fit_spots_ui = null
 	_fit_spots = []
 	_fit_selected = -1
