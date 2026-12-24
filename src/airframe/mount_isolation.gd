@@ -45,7 +45,12 @@ const WHY_NO_FC := "no flight controller is fitted"
 const WHY_NO_CAMERA := "no camera is fitted"
 const WHY_NO_MASS := "its mass is not known"
 const DAMPING_NOTE := "generic neoprene loss factor, Masterson p.3, called approximate there; not LORD's own compound"
-const STIFFNESS_NOTE := "extrapolated: catalogue rate at rated load, used far below it"
+## No load range in the data: the catalogue states its rate at rated load only, so any other load is an extrapolation.
+const STIFFNESS_NOTE := "extrapolated: the catalogue states its rate at rated load only"
+## A load range in the data (`load_range_n` [lo, hi]) and this load outside it.
+const STIFFNESS_NOTE_RANGE := "extrapolated: this load is outside the catalogue's stated load range"
+## The panel's intro: true of every offered part (each has a sourced spring rate and a damping value, tagged as it is).
+const INTRO := "Choose rubber grommets under the flight controller or the camera. Before is the hard mount (0 dB, everything passes); after is what the grommets pass on, from the maker's spring rate and the rubber's damping. A part is offered when its spring rate is sourced and a damping value exists; each figure carries its own tag (estimate where the damping is a generic value or the rate is used away from its stated load)."
 const CAMERA_MASS_NOTE := "the camera alone; no bracket mass is counted"
 
 ## Planted errors for the mutation run (tests/mutate_mount_isolation.gd): "" in the app.
@@ -54,7 +59,8 @@ const PLANTS := ["fn_no_2pi", "k_one_grommet", "zeta_is_eta", "t_no_numerator", 
 	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning",
 	"mount_not_saved", "mount_not_loaded",
 	"damping_sourced", "stiffness_not_extrapolated", "t_tag_from_fn_only",
-	"chart_no_headroom", "chart_key_on_line"]
+	"chart_no_headroom", "chart_key_on_line",
+	"damping_default_sourced", "extrapolated_below_cap", "chart_labels_overlap", "intro_both_sourced"]
 
 static var _cache: Dictionary = {}
 
@@ -193,7 +199,9 @@ static func figure_tags(stiffness_tag: String, mass_tag: String, damping_tag: St
 
 
 ## The mount `mount_id` under `place`: {known, hard, offered, reason, name, f_n, k_total, k_each, zeta, eta, tag, warnings, ...}.
-static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
+## `entry`, when given, is used in place of the data file's row, and `mass_tag`, when given, in place of the supported mass's tag
+## (tests isolate one input's tag; every stock mass is an estimate).
+static func fit(build: Build, place: String, mount_id: String, entry := {}, mass_tag := "") -> Dictionary:
 	var sup := supported(build, place)
 	var out := {"known": false, "hard": mount_id == HARD, "offered": true, "reason": "", "place": place, "mount_id": mount_id,
 		"name": "Hard mount", "f_n": 0.0, "k_total": 0.0, "k_each": 0.0, "zeta": 0.0, "eta": 0.0, "tag": SourceTag.DERIVED,
@@ -201,7 +209,7 @@ static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
 	if mount_id == HARD:
 		out["known"] = true
 		return out
-	var m := by_id(mount_id)
+	var m := entry if not entry.is_empty() else by_id(mount_id)
 	if m.is_empty():
 		out.merge({"offered": false, "reason": "no such mount"}, true)
 		return out
@@ -224,17 +232,28 @@ static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
 	var cap := float(m.get("max_axial_load_n", 0.0))
 	# The damping: as the data file tags it (generic class value: estimate). The stiffness: LORD's rate is printed for loads near the
 	# rating, so used below it the rate is extrapolated, an estimate.
-	var damping_tag := SourceTag.normalize(str(m.get("damping_tag", SourceTag.SOURCED)))
+	# A row with no damping_tag is NOT taken as sourced (fail closed): only an explicit "sourced" is.
+	var damping_tag := SourceTag.normalize(str(m.get("damping_tag", SourceTag.SOURCED if plant == "damping_default_sourced" else SourceTag.ESTIMATE)))
 	if plant == "damping_sourced":
 		damping_tag = SourceTag.SOURCED
-	var extrapolated := cap > 0.0 and per < cap and plant != "stiffness_not_extrapolated"
+	var rng: Variant = m.get("load_range_n", [])
+	var has_range := rng is Array and (rng as Array).size() == 2 and plant != "extrapolated_below_cap"
+	var extrapolated := false
+	if has_range:
+		extrapolated = per < float(rng[0]) or per > float(rng[1])
+	elif plant == "extrapolated_below_cap":
+		extrapolated = cap > 0.0 and per < cap
+	else:
+		extrapolated = cap > 0.0
+	extrapolated = extrapolated and plant != "stiffness_not_extrapolated"
+	var stiffness_note := (STIFFNESS_NOTE_RANGE if has_range else STIFFNESS_NOTE) if extrapolated else ""
 	var stiffness_tag := SourceTag.ESTIMATE if extrapolated else SourceTag.SOURCED
-	var tags := figure_tags(stiffness_tag, str(sup["tag"]), damping_tag)
+	var tags := figure_tags(stiffness_tag, mass_tag if mass_tag != "" else str(sup["tag"]), damping_tag)
 	var fn_tag := str(tags["fn"])
 	var t_tag := str(tags["t"])
 	out.merge({"known": f_n > 0.0, "k_each": k_each, "k_total": k_total, "eta": eta, "zeta": zeta_of(eta), "f_n": f_n,
 		"tag": fn_tag, "fn_tag": fn_tag, "t_tag": t_tag, "damping_tag": damping_tag, "stiffness_tag": stiffness_tag,
-		"damping_note": DAMPING_NOTE if damping_tag != SourceTag.SOURCED else "", "stiffness_note": STIFFNESS_NOTE if extrapolated else "",
+		"damping_note": DAMPING_NOTE if damping_tag != SourceTag.SOURCED else "", "stiffness_note": stiffness_note,
 		"load_fraction": per / cap if cap > 0.0 else 0.0,
 		"elastomer": str(m.get("elastomer", "")), "stiffness_source": source_text(str(m.get("stiffness_source", ""))),
 		"damping_source": source_text(str(m.get("damping_source", ""))),
@@ -243,8 +262,8 @@ static func fit(build: Build, place: String, mount_id: String) -> Dictionary:
 	var warn: Array = out["warnings"]
 	if cap > 0.0 and per > cap:
 		warn.append("Each grommet carries %.2f N, over LORD's %.1f N maximum." % [per, cap])
-	elif cap > 0.0:
-		warn.append("Each grommet carries %.3f N at rest, %.1f %% of its %.1f N rating: the catalogue rate is taken as printed at this light load (%s)." % [per, 100.0 * per / cap, cap, STIFFNESS_NOTE])
+	elif cap > 0.0 and extrapolated:
+		warn.append("Each grommet carries %.3f N at rest, %.1f %% of its %.1f N rating: the catalogue rate is taken as printed at this load (%s)." % [per, 100.0 * per / cap, cap, stiffness_note])
 	if dir == "radial" and not bool(m.get("radial_static_ok", true)):
 		warn.append("LORD: not recommended for a radial static load, which a side-mounted camera puts on it.")
 	if float(m.get("plate_hole_mm", 0.0)) > 0.0:

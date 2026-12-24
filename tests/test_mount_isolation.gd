@@ -44,6 +44,7 @@ static func run() -> Array:
 		"saved": _saved(catalog),
 		"camera mass": _camera_mass(b5, m5),
 		"chart": _chart(b5, m5),
+		"11c": _leftovers(b5, m5),
 	}
 	for k in sections:
 		out.append(TestResult.new("mount isolation: section '%s' ran" % k, not (sections[k] as Array).is_empty(), ""))
@@ -324,4 +325,76 @@ static func _chart(b: Build, m: Dictionary) -> Array:
 	p.choose(MountIsolation.PLACE_FC, "lord_j17736_1")
 	out.append(TestResult.new("the panel hands its chart the mount's resonance peak", _near(float((p.charts[MountIsolation.PLACE_FC] as MountChart).peak_db), 20.043), ""))
 	p.free()
+	return out
+
+
+## 11c: the leftovers of the 11b retest. A row is built from J-17736-1's and passed to fit(), so each rule is tested on its own.
+static func _row(changes: Dictionary, drop := []) -> Dictionary:
+	var r: Dictionary = MountIsolation.by_id("lord_j17736_1").duplicate()
+	r.merge(changes, true)
+	for k in drop:
+		r.erase(k)
+	return r
+
+
+static func _leftovers(b: Build, m: Dictionary) -> Array:
+	var out: Array = []
+	var fc := MountIsolation.PLACE_FC
+	# The intro and the data schema no longer claim "both sourced" (every offered part has estimate damping).
+	var p := MountIsolationPanel.new()
+	p.set_build(b, m)
+	var intro := ""
+	for t in p.shown_texts():
+		if str(t).begins_with("Choose rubber grommets") or str(t).contains("offered"):
+			intro += str(t)
+	out.append(TestResult.new("panel intro does not claim both figures are sourced", intro != "" and not intro.contains("both sourced"), intro))
+	out.append(TestResult.new("panel intro says the figures carry their own tag", intro.contains("own tag"), intro))
+	p.free()
+	var schema := str(MountIsolation.data().get("_schema", ""))
+	out.append(TestResult.new("data schema does not say a part is offered only when both are sourced", not schema.contains("only when both"), ""))
+	# A missing damping_tag is read as estimate, never sourced (fail closed).
+	var nodt := MountIsolation.fit(b, fc, "test_row", _row({}, ["damping_tag"]))
+	out.append(TestResult.new("a row with no damping_tag gives damping estimate, not sourced", str(nodt["damping_tag"]) == SourceTag.ESTIMATE, str(nodt["damping_tag"])))
+	var expl := MountIsolation.fit(b, fc, "test_row", _row({"damping_tag": "sourced"}))
+	out.append(TestResult.new("a row that says damping_tag sourced gives sourced", str(expl["damping_tag"]) == SourceTag.SOURCED, str(expl["damping_tag"])))
+	# Extrapolated only outside the stated load range. The FC grommet carries 0.0196 N.
+	var inr := MountIsolation.fit(b, fc, "test_row", _row({"load_range_n": [0.01, 0.05]}))
+	out.append(TestResult.new("load inside the stated range (0.01-0.05 N): stiffness sourced, no extrapolated note",
+		str(inr["stiffness_tag"]) == SourceTag.SOURCED and str(inr["stiffness_note"]) == "", "%s '%s'" % [inr["stiffness_tag"], inr["stiffness_note"]]))
+	var lw := false
+	for w in inr["warnings"]:
+		lw = lw or str(w).contains("extrapolated")
+	out.append(TestResult.new("load inside the stated range: no extrapolated warning", not lw, str(inr["warnings"])))
+	var outr := MountIsolation.fit(b, fc, "test_row", _row({"load_range_n": [1.0, 4.0]}))
+	out.append(TestResult.new("load below the stated range (1-4 N): stiffness estimate, outside-range note",
+		str(outr["stiffness_tag"]) == SourceTag.ESTIMATE and str(outr["stiffness_note"]) == MountIsolation.STIFFNESS_NOTE_RANGE, "%s '%s'" % [outr["stiffness_tag"], outr["stiffness_note"]]))
+	var over := MountIsolation.fit(b, fc, "test_row", _row({"load_range_n": [0.001, 0.01]}))
+	out.append(TestResult.new("load above the stated range (0.001-0.01 N): stiffness estimate", str(over["stiffness_tag"]) == SourceTag.ESTIMATE, str(over["stiffness_tag"])))
+	var norange := MountIsolation.fit(b, fc, "lord_j17736_1")
+	out.append(TestResult.new("no stated range (LORD's table): still extrapolated, and says rated load only",
+		str(norange["stiffness_tag"]) == SourceTag.ESTIMATE and str(norange["stiffness_note"]).contains("rated load only"), str(norange["stiffness_note"])))
+	# T fails on damping alone: stiffness in range (sourced), mass given as sourced (every stock mass is an estimate), damping estimate.
+	var only_d := MountIsolation.fit(b, fc, "test_row", _row({"load_range_n": [0.01, 0.05], "damping_tag": "estimate"}), SourceTag.SOURCED)
+	out.append(TestResult.new("only damping is an estimate: f_n not estimate, T estimate",
+		str(only_d["stiffness_tag"]) == SourceTag.SOURCED and str(only_d["fn_tag"]) != SourceTag.ESTIMATE and str(only_d["t_tag"]) == SourceTag.ESTIMATE,
+		"k %s fn %s t %s" % [only_d["stiffness_tag"], only_d["fn_tag"], only_d["t_tag"]]))
+	var all_s := MountIsolation.fit(b, fc, "test_row", _row({"load_range_n": [0.01, 0.05], "damping_tag": "sourced"}), SourceTag.SOURCED)
+	out.append(TestResult.new("control: damping sourced too, T not estimate", str(all_s["t_tag"]) != SourceTag.ESTIMATE, str(all_s["t_tag"])))
+	# Hard-mount line labels all end at 0 dB: laid out so no two rects intersect.
+	var a := MountIsolation.against_map(b, m, fc, MountIsolation.HARD)
+	var lay := MountChart.layout(a["lines"], float(m["hover_throttle"]), Vector2(640, MountIsolationPanel.CHART_H), NAN)
+	var rects: Array = []
+	for r in lay["labels"]:
+		if (r as Rect2).has_area():
+			rects.append(r)
+	var clash := ""
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			if (rects[i] as Rect2).intersects(rects[j]):
+				clash = "%s x %s" % [rects[i], rects[j]]
+	out.append(TestResult.new("hard mount chart: %d line labels laid out, none overlapping" % rects.size(), rects.size() >= 2 and clash == "", clash))
+	var inside := true
+	for r in rects:
+		inside = inside and (r as Rect2).position.y >= 0.0 and (r as Rect2).end.y <= float(MountIsolationPanel.CHART_H)
+	out.append(TestResult.new("hard mount chart: every line label is inside the chart", inside, str(rects)))
 	return out

@@ -81,7 +81,43 @@ static func layout(p_lines: Array, t0: float, sz: Vector2, peak := NAN) -> Dicti
 		if str(l["label"]).contains(" and "):
 			label = "%dx, blade pass" % roundi(float(l["order"]))
 		out["lines"].append({"id": l["id"], "label": label, "points": pts, "ink": INKS[i % INKS.size()]})
+	out["labels"] = _label_rects(out["lines"], plot, fs)
 	return out
+
+
+## The line-end labels in the right margin, one Rect2 per drawn line (Rect2() for a line too short to draw), laid out so no two
+## overlap: each sits at its line's end, then any that would touch the one above is pushed down a row, and the stack is lifted
+## back inside the plot if it runs off the bottom. (Hard-mount lines all end at 0 dB and printed on top of each other.)
+static func _label_rects(p_lines: Array, plot: Rect2, fs: float) -> Array:
+	var h := fs + 2.0
+	var rects: Array = []
+	var order: Array = []
+	for i in p_lines.size():
+		var pts: PackedVector2Array = p_lines[i]["points"]
+		if pts.size() < 2:
+			rects.append(Rect2())
+			continue
+		var y := clampf(pts[pts.size() - 1].y - h * 0.5, plot.position.y, plot.end.y - h)
+		rects.append(Rect2(plot.end.x + 4.0, y, float(PAD_R - 6), h))
+		order.append(i)
+	if MountIsolation.plant == "chart_labels_overlap":
+		return rects
+	order.sort_custom(func(a: int, b: int) -> bool: return (rects[a] as Rect2).position.y < (rects[b] as Rect2).position.y or \
+		((rects[a] as Rect2).position.y == (rects[b] as Rect2).position.y and a < b))
+	for k in range(1, order.size()):
+		var prev: Rect2 = rects[order[k - 1]]
+		var cur: Rect2 = rects[order[k]]
+		if cur.position.y < prev.end.y + 1.0:
+			cur.position.y = prev.end.y + 1.0
+			rects[order[k]] = cur
+	if not order.is_empty():
+		var over := (rects[order[order.size() - 1]] as Rect2).end.y - plot.end.y
+		if over > 0.0:
+			for i in order:
+				var r: Rect2 = rects[i]
+				r.position.y = maxf(r.position.y - over, 0.0)
+				rects[i] = r
+	return rects
 
 
 func _draw() -> void:
@@ -106,9 +142,11 @@ func _draw() -> void:
 		var x := plot.position.x + float(k) / 4.0 * plot.size.x
 		var s := "%d %%" % roundi(thr * 100.0) + (" hover" if k == 0 else "")
 		draw_string(font, Vector2(x - (0.0 if k == 0 else 18.0), plot.end.y + 16), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.TEXT_FAINT)
-	for ln in lay["lines"]:
+	var rects: Array = lay["labels"]
+	for i in lay["lines"].size():
+		var ln: Dictionary = lay["lines"][i]
 		var pts: PackedVector2Array = ln["points"]
 		if pts.size() >= 2:
 			draw_polyline(pts, ln["ink"], 1.5, true)
-			var end := pts[pts.size() - 1]
-			draw_string(font, Vector2(plot.end.x + 4, clampf(end.y + 4, plot.position.y + 8, plot.end.y)), str(ln["label"]), HORIZONTAL_ALIGNMENT_LEFT, PAD_R - 6, fs, ln["ink"])
+			var r: Rect2 = rects[i]
+			draw_string(font, Vector2(r.position.x, r.end.y - 2.0), str(ln["label"]), HORIZONTAL_ALIGNMENT_LEFT, PAD_R - 6, fs, ln["ink"])

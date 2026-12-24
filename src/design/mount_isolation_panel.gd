@@ -26,7 +26,7 @@ func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	add_child(Tpl.text("Soft mounts", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
-	var intro := _label("Choose rubber grommets under the flight controller or the camera. Before is the hard mount (0 dB, everything passes); after is what the grommets pass on, from the maker's spring rate and the rubber's damping. Only parts with both sourced are offered.", LothalTheme.TEXT_MUTED, "Intro", LothalTheme.FONT_SIZE_SMALL)
+	var intro := _label("Only parts with both sourced are offered." if MountIsolation.plant == "intro_both_sourced" else MountIsolation.INTRO, LothalTheme.TEXT_MUTED, "Intro", LothalTheme.FONT_SIZE_SMALL)
 	add_child(intro)
 	for place in PLACES:
 		var row := HBoxContainer.new()
