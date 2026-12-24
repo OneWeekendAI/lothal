@@ -117,6 +117,26 @@ func set_target_margin(value: float) -> void:
 	revision += 1
 
 
+## The frame goals (frame work item 16, `FrameGoals`): the builder's own targets and the frame's purpose, kept in the mission block
+## beside the target margin so they ride the project file and the design file. Not a design change: no undo step, no rebuild, and
+## nothing the Build reads. `{}` (every file before it) is no goals.
+func frame_targets() -> Dictionary:
+	return FrameGoals.normalise(_project.mission.get("targets", {}))
+
+
+## Sets the goals (made clean by `FrameGoals.normalise`); an empty record is not stored. False when nothing changes.
+func set_frame_targets(record: Dictionary) -> bool:
+	var clean := FrameGoals.normalise(record)
+	if clean == frame_targets():
+		return false
+	if clean.is_empty():
+		_project.mission.erase("targets")
+	else:
+		_project.mission["targets"] = clean
+	revision += 1
+	return true
+
+
 ## The protection checklist's ticks (frame work item 13): item id -> true, kept in the mission block so they ride the project file and the
 ## design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is nothing ticked.
 func protection_ticks() -> Dictionary:
@@ -742,6 +762,8 @@ func _keep_push(mission: Dictionary) -> Dictionary:
 		mission["tests"] = (_project.mission["tests"] as Dictionary).duplicate(true)
 	if _project.mission.has("crash"):
 		mission["crash"] = (_project.mission["crash"] as Dictionary).duplicate(true)
+	if _project.mission.has("targets") and FrameGoals.plant != "goals_wipe_targets":
+		mission["targets"] = (_project.mission["targets"] as Dictionary).duplicate(true)
 	return mission
 
 
