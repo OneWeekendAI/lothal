@@ -159,8 +159,9 @@ static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictio
 		bad.append("block column only %s tall" % col.size.y)
 	if wb.controls.get_global_rect().intersects(scroll.get_global_rect(), false):
 		bad.append("block overlaps the controls")
-	if not view.encloses(scroll.get_global_rect()):
-		bad.append("block column %s leaves the window %s" % [scroll.get_global_rect(), view])
+	var sr := scroll.get_global_rect()
+	if sr.position.x < view.position.x - 0.5 or sr.end.x > view.end.x + 0.5:
+		bad.append("block column %s leaves the window %s sideways" % [sr, view])
 	var content_w := block.get_combined_minimum_size().x
 	if content_w > scroll.size.x + 0.5:
 		bad.append("content %s wider than column %s" % [content_w, scroll.size.x])

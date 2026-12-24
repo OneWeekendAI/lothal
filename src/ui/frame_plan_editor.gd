@@ -768,10 +768,10 @@ func _draw_preview_cuts() -> void:
 		for p in pts:
 			screen.append(transform.to_pixels(p))
 		if is_drawable_polygon(screen):
-			draw_colored_polygon(screen, Color(LothalTheme.SUCCESS, 0.28))
+			draw_colored_polygon(screen, Color(LothalTheme.SUCCESS, 0.5))
 		var closed := _closed(screen)
 		for i in closed.size() - 1:
-			draw_dashed_line(closed[i], closed[i + 1], LothalTheme.SUCCESS, 1.5, 4.0)
+			draw_dashed_line(closed[i], closed[i + 1], LothalTheme.SUCCESS, 2.0, 4.0)
 
 
 ## Where a plate's outline or holes cross, as `refresh_crossings` found them: `{plate, kind, at}` (plan mm), `kind` from `FrameGen.crossing_points`.

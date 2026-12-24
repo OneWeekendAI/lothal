@@ -224,7 +224,7 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	controls.size_flags_stretch_ratio = 1.4
+	controls.custom_minimum_size.y = 120
 	side.add_child(controls)
 	weight_saver = WeightSaverBlock.new()
 	weight_saver.document_source = func() -> AirframeDocument: return editor.document
@@ -235,6 +235,7 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	weight_saver_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	weight_saver_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	weight_saver_scroll.custom_minimum_size = Vector2(FrameControls.COLUMN_WIDTH, 150)
+	weight_saver_scroll.size_flags_stretch_ratio = 2.0
 	weight_saver_scroll.add_child(weight_saver)
 	side.add_child(weight_saver_scroll)
 	body.add_child(side)
