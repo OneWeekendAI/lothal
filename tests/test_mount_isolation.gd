@@ -158,6 +158,13 @@ static func _warnings(b: Build, m: Dictionary) -> Array:
 	for w in a["warnings"]:
 		light = light or str(w).contains("% of its 4.0 N rating")
 	out.append(TestResult.new("the light load per grommet is said, not hidden", light, ""))
+	# The camera on two J-17736-1 (137.832 Hz): once per turn at hover is 9132.54 / 60 = 152.209 Hz, r = 1.10431, already past f_n, so
+	# not "inside"; T = sqrt(1.012195 / (0.048180 + 0.012195)) = 4.0945, +12.24 dB; it amplifies until 1x = sqrt 2 f_n = 194.92 Hz.
+	var cam := MountIsolation.against_map(b, m, MountIsolation.PLACE_CAMERA, "lord_j17736_1")
+	var hover_amp := false
+	for w in cam["warnings"]:
+		hover_amp = hover_amp or (str(w).contains("just under once per turn at hover") and str(w).contains("+12.2 dB"))
+	out.append(TestResult.new("camera mount just under 1x at hover: warned it amplifies from hover up (+12.2 dB)", hover_amp, str(cam["warnings"])))
 	return out
 
 

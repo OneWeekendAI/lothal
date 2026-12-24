@@ -41,7 +41,7 @@ const WHY_NO_MASS := "its mass is not known"
 ## Planted errors for the mutation run (tests/mutate_mount_isolation.gd): "" in the app.
 static var plant := ""
 const PLANTS := ["fn_no_2pi", "k_one_grommet", "zeta_is_eta", "t_no_numerator", "r_inverted", "db_10log", "hard_not_one",
-	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz"]
+	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning"]
 
 static var _cache: Dictionary = {}
 
@@ -251,6 +251,21 @@ static func against_map(build: Build, map: Dictionary, place: String, mount_id: 
 			out["warnings"].append("The mount's own natural frequency, %s Hz, meets %s at %d %% throttle: it amplifies there (T %.1f, %.1f dB, at resonance)." % [
 				VibrationChart.hz_text(float(f["f_n"])), i["label"], roundi(float(i["throttle"]) * 100.0),
 				transmissibility(1.0, float(f["zeta"])), db(transmissibility(1.0, float(f["zeta"])))])
+	# An excitation already past f_n at hover but still under sqrt 2 f_n is amplified from hover up: the props crossed f_n on the way
+	# up to hover, so it is not "inside" the range, and is still a warning.
+	if not bool(f["hard"]):
+		for l in out["lines"]:
+			var inside_here := false
+			for i in out["inside"]:
+				inside_here = inside_here or str(i["id"]) == str(l["id"])
+			var p0: Array = l["points"][0] if not (l["points"] as Array).is_empty() else []
+			if inside_here or p0.is_empty() or float(p0[2]) <= 1.0 or plant == "no_hover_amplify_warning":
+				continue
+			var rpm_x := 60.0 * sqrt(2.0) * float(f["f_n"]) / float(l["order"])
+			var thr_x := build.throttle_at_rpm(rpm_x)
+			var upto := "full throttle" if thr_x >= 1.0 else "%d %% throttle" % roundi(thr_x * 100.0)
+			out["warnings"].append("The mount's natural frequency, %s Hz, is just under %s at hover (%s Hz): it amplifies %s from hover to %s (%+.1f dB at hover)." % [
+				VibrationChart.hz_text(float(f["f_n"])), l["label"], VibrationChart.hz_text(float(p0[1])), l["label"], upto, float(p0[3])])
 	for c in map.get("crossings", []):
 		var hz_c := float(c["hz"])
 		if plant == "crossing_hard_hz":

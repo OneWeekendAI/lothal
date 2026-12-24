@@ -20,6 +20,8 @@ var summary_label: Label
 var list_box: VBoxContainer
 var computes := 0
 var _stale := true
+## Soft mounts under the FC and camera (item 11), fed the same map.
+var mounts: MountIsolationPanel
 var _scroll: ScrollContainer
 
 
@@ -74,6 +76,8 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	list_box.name = "Crossings"
 	list_box.add_theme_constant_override("separation", 2)
 	body.add_child(list_box)
+	mounts = MountIsolationPanel.new()
+	body.add_child(mounts)
 	ds.session.changed.connect(_on_design_changed)
 
 
@@ -119,6 +123,7 @@ func refresh() -> void:
 	_stale = false
 	chart.set_map(map)
 	_show_list()
+	mounts.set_build(build, map)
 
 
 ## The modes that share one frequency exactly (two identical plates) as one entry: [{label, hz, tag, ids}].
