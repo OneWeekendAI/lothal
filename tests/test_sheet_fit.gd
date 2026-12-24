@@ -41,6 +41,10 @@ static func run(tree: SceneTree) -> Array:
 	for cat in CATEGORIES:
 		want += (PartSheetTabs.for_category(cat).size() + 1) * SIZES.size() * ZOOMS.size()
 	out.append(TestResult.new("sheet fit: every configuration and tab was checked (%d of %d)" % [counted, want], counted == want, ""))
+	for sz in SIZES:
+		out.append(await _x8_push_line(tree, sz))
+	tree.root.content_scale_factor = saved_zoom
+	tree.root.size = saved_size
 	return out
 
 
@@ -124,3 +128,75 @@ static func _mains(tab: Control, node: Node) -> Array:
 		if not (c is ScrollContainer):
 			out.append_array(_mains(tab, c))
 	return out
+
+
+## The X8's capped nose hit at 20 m/s (retest 2 of item 9c: at 1280 the long "capped" push line ran off the panel, its tag cut to
+## "estima"): the push line wraps, so the whole line fits its box (every wrapped line is inside the label's height) and the line and its
+## tag lie inside the sheet's scroll area. MUTATION: the label not wrapping (autowrap off) fails both sizes.
+static func _x8_push_line(tree: SceneTree, sz: Vector2i) -> TestResult:
+	tree.root.size = sz
+	tree.root.content_scale_factor = 1.0
+	var ds := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), PartsCatalog.load_default())
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	var ps := ds.part_sheet
+	var cv: CrashView = null
+	for t in ps.tab_ids():
+		ps.show_tab(t)
+		await tree.create_timer(0.2).timeout
+		await tree.process_frame
+		var found := ps.tab(t).find_children("*", "CrashView", true, false)
+		if not found.is_empty() and (found[0] as CrashView).is_visible_in_tree():
+			cv = found[0]
+			break
+	var detail := "no crash view on the frame sheet"
+	var ok := false
+	if cv != null:
+		cv.select_crash(CrashCases.NOSE)
+		cv.set_speed(20.0)
+		cv.flush()
+		await tree.create_timer(0.2).timeout
+		await tree.process_frame
+		var lab := cv.force_label
+		if lab != null and is_instance_valid(lab) and cv.force_tag != null:
+			# The Arms tab scrolls in a scroll of its own: bring the line into it, then into the sheet's.
+			var sc: Node = lab.get_parent()
+			while sc != null and not (sc is ScrollContainer):
+				sc = sc.get_parent()
+			if sc != null:
+				(sc as ScrollContainer).ensure_control_visible(lab)
+				await tree.process_frame
+			ps.body_scroll.ensure_control_visible(lab)
+			await tree.process_frame
+			await tree.process_frame
+			var area := ps.body_scroll.get_global_rect().intersection(tree.root.get_visible_rect())
+			if sc != null:
+				area = area.intersection((sc as Control).get_global_rect())
+			var font := lab.get_theme_font("font")
+			var px := lab.get_theme_font_size("font_size")
+			var one_line := font.get_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			var lines := lab.get_line_count()
+			var need_h := lines * lab.get_line_height() - 1.0
+			var lr := lab.get_global_rect()
+			var tag_r := cv.force_tag.get_global_rect()
+			var fits_box := lab.text.contains("capped") and (one_line <= lr.size.x + EPS or (lab.autowrap_mode != TextServer.AUTOWRAP_OFF and lines > 1)) \
+				and lab.size.y >= need_h and lab.get_visible_line_count() >= lines
+			ok = fits_box and _inside(lr, area) and _inside(tag_r, area) and tag_r.position.x >= lr.end.x - EPS
+			detail = "root %s visible %s; text %d px wide, label %s, %d lines (%d visible), tag %s, area %s" % [tree.root.size, tree.root.get_visible_rect().size, one_line, lr, lines, lab.get_visible_line_count(), tag_r, area]
+		else:
+			detail = "no push line shown (in tree %s, known %s): %s" % [cv.is_visible_in_tree(), cv.report().get("known"), _hidden_chain(cv)]
+	ds.get_parent().remove_child(ds)
+	ds.free()
+	return TestResult.new("sheet fit: %dx%d: the X8's capped nose-hit push line fits its box and lies, with its tag, inside the sheet" % [sz.x, sz.y], ok, detail)
+
+
+static func _hidden_chain(n: Node) -> String:
+	var out: Array = []
+	while n != null:
+		if n is CanvasItem and not (n as CanvasItem).visible:
+			out.append("%s(%s)" % [n.name, n.get_class()])
+		n = n.get_parent()
+	return "hidden: " + str(out)

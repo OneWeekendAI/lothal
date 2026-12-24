@@ -61,7 +61,7 @@ static func run() -> Array:
 	var out: Array = []
 	for t in [_nose_hand(), _side_hand(), _doubling_horizontal(), _doubling_landing(), _landing_is_arms_tab(), _no_stiffness_grey(),
 			_into_the_hit_grey(), _fail_and_replace(), _order(), _load_path(), _arm_agrees(), _motor_screws_full_push(), _strap_grey(),
-			_plate_first_no_decel(), _cage(), _body_first(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30(),
+			_plate_first_no_decel(), _cage(), _body_first(), _body_first_capped(), _never_clamped(), _prop_hit_hand(), _first_agrees_landing(), _spring_30(),
 			_upper_bound_not_deciding(), _crush_default_derived(), _crush_user(), _crush_past_bound_caps(), _x8_capped(5.0, 11569.705), _x8_capped(20.0, 46278.820), _five_not_capped(), _nose_order_20(), _tie_replace(), _x8_replace(), _tube_mass_tag_weakest()]:
 		out.append(t)
 	return out
@@ -479,6 +479,30 @@ static func _body_first() -> TestResult:
 	var ok := str(rec["touch"]) == CrashCases.TOUCH_BODY and gap > 0.0 and _close(_pushed_force(ans), hand, 1.0e-6) and _close(float(rec["slowing_mps2"]), 4.0 / d_m, 1.0e-9) \
 		and _close(float(rec["total_n"]), m * 4.0 / d_m, 1.0e-9) and float(rec["upper_bound_n"]) >= minf(2.0 * sqrt(k45 * m_tip), k45 * gap) * (1.0 - 1.0e-6)
 	return _r("a body plate ahead of the props touches first: the body stops over the crush, each arm end bends its arm, min(m_tip v^2 / d, k g) x sin 45", ok, "%s vs %s, %s" % [_pushed_force(ans), hand, rec.get("touch_text")])
+
+
+## A capped body-first hit says the uncapped figure, m_tip v^2 / d, never "would be more N" (retest 2 of item 9c).
+static func _body_first_capped() -> TestResult:
+	var f := _five()
+	var doc := FittedFrame.arm_document((f["build"] as Build).frame)
+	for p in doc.plates:
+		if str(p.get("role", "")) == AirframeDocument.ROLE_TOP:
+			var flat := PackedFloat64Array()
+			for q in AirframeDocument.plate_outline(p):
+				flat.append(q.x * 3.0)
+				flat.append(q.y * 3.0)
+			p["outline"] = flat
+	var crush := 0.05
+	var ans := CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], doc, 5.0, "front", crush)
+	var rec: Dictionary = ans["case"]
+	var unc := float(f["ctx"]["tip_mass_kg"]) * 25.0 / (crush * 1.0e-3)
+	var note := ""
+	for w in rec["warnings"]:
+		if str(w).contains("would be"):
+			note = str(w)
+	var ok := str(rec["touch"]) == CrashCases.TOUCH_BODY and bool(rec["capped"]) and not note.contains("would be more") \
+		and note.contains("would be %s N" % str(roundi(unc))) and note.contains("(%s N)" % str(roundi(float(rec["upper_bound_n"]))))
+	return _r("a capped body-first hit: the note gives m_tip v^2 / d (%d N), the bound, and the push at an arm end" % roundi(unc), ok, "%s capped=%s: %s" % [rec.get("touch"), rec.get("capped"), note])
 
 
 static func _never_clamped() -> TestResult:

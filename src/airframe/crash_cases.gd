@@ -395,7 +395,12 @@ static func horizontal(id: String, ctx: Dictionary, arms: Array, document: Airfr
 			PushCases._input("Upper bound at an arm end %s" % UPPER_LABEL, f_upper, "N", "v sqrt(k m_tip), no more than k x gap; the push at an arm end can never pass it")]
 		rec["assumptions"] = ["The %s touches first and stops the body over the crush distance." % body_part,
 			"Each arm end (its motor and prop) is slowed with the body through its arm, bending it, until it reaches the wall too."]
-		_cap_note(rec)
+		# Capped here means at an arm end: say m_tip v^2 / d, the bound and the push at an arm end (the body's own push is not capped).
+		rec["tip_uncapped_n"] = crush_force(m_tip, speed_ms, crush)
+		rec["tip_push_n"] = f_max
+		if bool(rec["capped"]):
+			(rec["warnings"] as Array).append("Push at an arm end %s: m_tip v^2 / d over your %s mm would be %s N, more than the arm alone allows (%s N), so the push at an arm end is %s N. Your crush distance is kept as entered." % [
+				CAPPED, PushCases._mm1(crush), str(roundi(float(rec["tip_uncapped_n"]))), str(roundi(f_upper)), str(roundi(f_max))])
 	var models := PushCases.split_models(arms, members)
 	var forces: Array = []
 	var axial: Array = []

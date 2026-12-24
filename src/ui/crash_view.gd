@@ -16,6 +16,11 @@ var speed_box: SpinBox
 var crush_box: SpinBox
 var preset_buttons: Array[Button] = []
 var map_button: Button
+## The decided push line and its tag (null until a push is shown): the sheet-fit test reads them.
+var force_label: Label
+## Width kept for the tag beside the push line, out of the text column.
+const FORCE_TAG_ROOM := 110.0
+var force_tag: Control
 var all_button: Button
 ## The push block's map, set by the Arms tab: the crash is shown on it by `show_on_map`.
 var map_block: StrengthMapBlock
@@ -303,8 +308,13 @@ func _force_line(rec: Dictionary) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	if is_finite(total) and is_finite(crush):
-		head.add_child(Tpl.text(force_text(rec), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
-		head.add_child(SourceTag.new(SourceTag.ESTIMATE))
+		# The capped line is long (the X8 at 1280 ran it off the panel, cutting the tag): it wraps beside its tag.
+		# A fixed wrap width (an expanding wrapped label in this box relayouts forever), leaving the tag its room in the text column.
+		force_label = _text(force_text(rec), LothalTheme.TEXT_MAIN, LothalTheme.FONT_SIZE_BODY, Tpl.TEXT_MAX_W - FORCE_TAG_ROOM)
+		head.add_child(force_label)
+		force_tag = SourceTag.new(SourceTag.ESTIMATE)
+		force_tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		head.add_child(force_tag)
 	elif is_finite(total):
 		head.add_child(Tpl.text("Push: %s N (the Arms tab's drop model)" % str(roundi(total)), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
 	else:
