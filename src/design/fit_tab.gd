@@ -20,6 +20,7 @@ var panel: Control
 var tweaks: AssemblyTweaks
 var _view_box: VBoxContainer
 var _pack_view: PackView
+var spots_button: Button
 
 
 func _init(p_ds: DesignSpace, p_kind: String) -> void:
@@ -40,7 +41,17 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		add_child(row)
 		var host := ConfigTab.host(panel)
 		host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(host)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left.add_child(host)
+		spots_button = Button.new()
+		spots_button.name = "ShowSpots"
+		spots_button.text = "Show blocked spots in 3D"
+		spots_button.tooltip_text = "Marks every blocked, close and not-calculable spot on the 3D frame, with a list that takes the camera to each."
+		spots_button.pressed.connect(func() -> void: ds.show_fit_spots())
+		left.add_child(spots_button)
+		row.add_child(left)
 		_view_box = VBoxContainer.new()
 		_view_box.name = "FitView"
 		_view_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
