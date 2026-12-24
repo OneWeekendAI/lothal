@@ -42,6 +42,8 @@ const MIN_LENGTH_MM := 3.0
 ## Width steps tried when the exact rule check refuses a cutout, mm.
 const WIDTH_STEP_MM := 0.5
 const MAX_TRIES := 60
+## Half-millimetre trims tried from each end when the exact check refuses the analytic piece.
+const TRIM_STEPS := 16
 ## Where the slot may start: this far past the grip (the held part of the arm is not mapped by the strength map).
 const GRIP_CLEAR_MM := 0.0
 
@@ -151,7 +153,7 @@ static func keep_outs(plate: Dictionary) -> Array:
 		var nm := str(names[hi])
 		var c := FrameTools.centre_of(pts)
 		var d := FrameTools._diameter(pts)
-		var is_round := _is_round(pts) and not FrameTools.is_pocket(plate, hi)
+		var is_round := _is_round(pts) and not FrameTools.is_webbed(plate, hi)
 		var kind := "round" if is_round else "web"
 		if slots.has(hi):
 			kind = "strap"
@@ -200,7 +202,8 @@ static func rules(doc: AirframeDocument, plate_index: int, cut: PackedVector2Arr
 		closed = closed and Geometry2D.is_point_in_polygon(p, outline)
 	out.append({"rule": "closed", "name": "inside the plate", "ok": closed, "value_mm": NAN, "need_mm": NAN})
 	var web := FrameTools._polygon_gap(cut, outline) if closed else 0.0
-	out.append({"rule": "web", "name": "web to the plate's edge", "ok": web >= FrameTools.MIN_WEB_MM - 1.0e-6, "value_mm": web, "need_mm": FrameTools.MIN_WEB_MM})
+	var web_need := 0.0 if plant == "no_web_rule" else FrameTools.MIN_WEB_MM
+	out.append({"rule": "web", "name": "web to the plate's edge", "ok": web >= web_need - 1.0e-6, "value_mm": web, "need_mm": FrameTools.MIN_WEB_MM})
 	for k in keep_outs(plate):
 		var pts: PackedVector2Array = k["points"]
 		var crosses := not Geometry2D.intersect_polygons(PlateLayers.ccw(cut), PlateLayers.ccw(pts)).is_empty()
@@ -220,7 +223,7 @@ static func rules(doc: AirframeDocument, plate_index: int, cut: PackedVector2Arr
 		out.append({"rule": rule, "name": label, "ok": not crosses and value >= need - 1.0e-6, "value_mm": value, "need_mm": need})
 	var bit_r := float(doc.cutting_bit_mm) * 0.5
 	out.append({"rule": "corner", "name": "corner radius vs the cutting bit", "ok": end_radius_mm >= bit_r - 1.0e-9, "value_mm": end_radius_mm, "need_mm": bit_r})
-	var v := FrameTools.pocket_verdict(doc, plate_index, cut)
+	var v := FrameTools.pocket_verdict(doc, plate_index, cut) if plant != "no_web_rule" else FrameTools.ok()
 	out.append({"rule": "pocket", "name": "a closed pocket the editor accepts", "ok": bool(v["ok"]), "value_mm": NAN, "need_mm": NAN, "why": str(v["reason"])})
 	return out
 
@@ -340,12 +343,22 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 				var r := w * 0.5
 				var piece := _free_piece(doc, p0, a + r, b - r, r)
 				var area := (piece.y - piece.x) * w + PI * r * r
-				if piece.y - piece.x >= MIN_LENGTH_MM and area > best_area:
+				# The analytic piece counts a cut's outline by its points; the exact check may still refuse it near a long edge
+				# (the motor pattern's hull), so the slot is shortened from either end, half a millimetre at a time, until it passes.
+				var trim := 0
+				while piece.y - piece.x >= MIN_LENGTH_MM and area > best_area and trim < 2 * TRIM_STEPS:
 					var c := slot_on(doc, p0, piece.x, piece.y, w)
 					var rl := rules(doc, p0, c, r)
 					if rules_ok(rl) or plant == "skip_rules":
 						found = {"s0": piece.x, "s1": piece.y, "w": w, "rules": rl}
 						best_area = area
+						break
+					if trim < TRIM_STEPS:
+						piece.y -= WIDTH_STEP_MM
+					else:
+						piece = Vector2(piece.x + WIDTH_STEP_MM, piece.y + WIDTH_STEP_MM * float(TRIM_STEPS)) if trim == TRIM_STEPS else Vector2(piece.x + WIDTH_STEP_MM, piece.y)
+					area = (piece.y - piece.x) * w + PI * r * r
+					trim += 1
 				w -= WIDTH_STEP_MM
 			if found.is_empty():
 				continue
