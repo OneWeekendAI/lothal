@@ -14,12 +14,19 @@ extends RefCounted
 ##   bent gap = gap + (prop's movement - part's movement) on the side the prop passes
 ## A bent gap under 0 CLOSES (red), one inside PropHeight's estimate allowance is CLOSE (amber), the rest clear. The heights rest on
 ## PropHeight's estimates (the motor's boss, bell and adapter, the prop's thickness): the gap's tag is theirs, the bend's is derived.
-## Not included: the motor tilting with the bent arm (the disc's slope at the tip) and blade bending; said on every row.
+## The disc tilts with the bent arm: the same beam gives the tip slope (1.5 x move / free length for the uniform end-loaded beam), and a
+## blade point x mm outward along the arm from the motor's axis rises a further slope x x. Over the body the point that meets the plate is
+## the inboard blade tip (x = -prop radius), so on a landing (arm end down) the tilt LIFTS that tip and on full throttle it lowers it.
+## Not included: blade bending (no blade stiffness is published); said on every row. The amber allowance is PropHeight's own 25 % of its
+## estimated mount height, the app's figure and not a sourced one; every row says so.
 ##
 ## ## 2. Plug, wire and tool space
 ##
-## Plugs: no part file (flight controllers, ESCs, transmitters, cameras, receivers, connectors) publishes its plug type, the mated
-## plug's size or a cable bend radius, so every plug is GREY, named at its part. Nothing is guessed.
+## Plugs: a plug is checked only where the part's own data names it (`connector`); every board part in the catalogue names none, so those
+## are GREY, named at their part. A named JST SH 1.0 / GH 1.25 is checked as a top-entry board plug (mated height + the wire's turn); the
+## battery plug (the pack's connector, XT60 / XT30) as a plug on its lead out past the rearmost standoffs (face vs the plate gap and the
+## standoff gap, then its length plus the lead's turn behind them). Sizes from the maker drawings, the turn from NASA-STD-8739.4A's 3 x OD
+## minimum bend radius (`fit_sources.json`); a family with no opened drawing is grey with the reason.
 ## Tools: every screw the drawing stores (`hardware`, kind screw, with its head) is checked for a hex key: the key size from the head's
 ## standard (ISO 4762 socket, ISO 7380-1 button, `fit_sources.json`), the key's short leg l2 from ISO 2936. The key goes in along the
 ## screw's axis from the head; the column it needs is the short leg's length, as wide as the key's corners. A plate over that column
@@ -48,7 +55,7 @@ const GROUP_CAMERA := "camera"
 const PUSHES := [PushCases.FULL, PushCases.PULL, PushCases.LANDING]
 const PUSH_WORDS := {PushCases.FULL: "at full throttle", PushCases.PULL: "in a hard turn", PushCases.LANDING: "on a flat landing"}
 const SOURCES_PATH := "res://data/fit_sources.json"
-const NOT_INCLUDED := "Not included: the motor tilting with the bent arm and the blade bending."
+const NOT_INCLUDED := "Not included: the blades bending (no blade stiffness is published)."
 const PLUG_PARTS := ["flight_controller", "esc", "vtx", "camera", "receiver"]
 const PLUG_NAMES := {"flight_controller": "flight controller", "esc": "ESC", "vtx": "video transmitter", "camera": "camera", "receiver": "receiver"}
 
@@ -85,7 +92,10 @@ static func report_of(inp: Dictionary) -> Dictionary:
 	items.append_array(camera_fit(doc, build))
 	var counts := {STATE_CLASH: 0, STATE_CLOSE: 0, STATE_CLEAR: 0, STATE_GREY: 0}
 	for it in items:
-		counts[str(it["state"])] = int(counts[str(it["state"])]) + 1
+		var st := str(it["state"])
+		if plant == "grey_counted_as_clash" and st == STATE_GREY:
+			st = STATE_CLASH
+		counts[st] = int(counts[st]) + 1
 	out["ok"] = true
 	out["items"] = items
 	out["counts"] = counts
@@ -106,10 +116,40 @@ static func _n(v: float) -> String:
 	return PropHeight._n(v)
 
 
+static func _n_signed(v: float) -> String:
+	return ("+" if v >= 0.0 else "-") + _n2(absf(v))
+
+
+static func _n2(v: float) -> String:
+	return "%.2f" % v
+
+
+static func _n_fine(v: float) -> String:
+	return "%.4f" % v
+
+
+## The amber allowance's own words: it is PropHeight's 25 % of its estimated mount height, the app's figure, not a sourced one.
+static func allowance_text(u_mm: float) -> String:
+	if plant == "allowance_unlabelled":
+		return "The estimate could hide %s mm." % _n(u_mm)
+	return "Amber inside %s mm: the app's own allowance (PropHeight's %d %% of the %s mm estimated mount height), not a sourced figure." % [
+		_n2(u_mm), roundi(PropHeight.SPREAD * 100.0), _n2(u_mm / PropHeight.SPREAD)]
+
+
 # ---- 1. prop gaps with the arm bent ----------------------------------------------------------------------------------------------
 
 ## The tip movement of each motor's arm under push `id`, mm, signed (+ up): one per motor of `doc`. Empty when the push is not known.
 static func tip_moves_mm(doc: AirframeDocument, build: Build, arms: Array, id: String) -> Array:
+	var out: Array = []
+	for r in tip_bends(doc, build, arms, id):
+		out.append(float(r["move_mm"]))
+	return out
+
+
+## Each motor's arm-end bend under push `id`: `{move_mm, slope, free_mm}` (move signed, + up; slope = the arm's tip slope, rad, + rising
+## outward), one per motor of `doc`. The slope is the uniform end-loaded beam's 1.5 x move / free length (PushCases' own small-bend
+## relation): the arm's section varies, so it is that beam's slope, said so. Empty when the push is not known.
+static func tip_bends(doc: AirframeDocument, build: Build, arms: Array, id: String) -> Array:
 	var ctx := PushCases.context_of_build(build)
 	if not bool(ctx["known"]) or arms.is_empty():
 		return []
@@ -124,6 +164,7 @@ static func tip_moves_mm(doc: AirframeDocument, build: Build, arms: Array, id: S
 		var c := AirframeDocument.point_of(m["position_mm"])
 		var best := INF
 		var move := 0.0
+		var free_mm := 0.0
 		for row in ans["arms"]:
 			var res: Dictionary = row["result"]
 			if not bool(res.get("known", false)):
@@ -133,10 +174,25 @@ static func tip_moves_mm(doc: AirframeDocument, build: Build, arms: Array, id: S
 				if d < best:
 					best = d
 					move = float(res["tip_m"]) * 1000.0
+					free_mm = float(res.get("free_length_m", 0.0)) * 1000.0
 		if plant == "tip_in_metres":
 			move *= 0.001
-		out.append(dir_sign * move)
+		var mv := dir_sign * move
+		var slope := 1.5 * mv / free_mm if free_mm > 0.0 else 0.0
+		if plant == "tilt_left_out":
+			slope = 0.0
+		out.append({"move_mm": mv, "slope": slope, "free_mm": free_mm})
 	return out
+
+
+## How far the blade point at `p` (mm, plan) rises when motor `c`'s arm bends by `bend`: the axis moves with the arm end, and the disc
+## tilts with the arm's tip slope, so a point `x` mm outward along the arm (from the motor's axis) rises a further slope x x.
+static func point_rise_mm(bend: Dictionary, c: Vector2, p: Vector2) -> float:
+	var out_dir := c.normalized() if c.length() > 1.0e-6 else Vector2.ZERO
+	var x := (p - c).dot(out_dir)
+	if plant == "tilt_sign_flipped":
+		x = -x
+	return float(bend["move_mm"]) + float(bend["slope"]) * x
 
 
 static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array:
@@ -147,7 +203,8 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 	var d := float(ph["diameter_mm"])
 	var merged := {}
 	for id in PUSHES:
-		var moves := tip_moves_mm(doc, build, arms, str(id))
+		var bends := tip_bends(doc, build, arms, str(id))
+		var moves: Array = bends.map(func(b: Dictionary) -> float: return float(b["move_mm"]))
 		if moves.is_empty():
 			out.append(_spot("bent_%s" % id, GROUP_PROP, STATE_GREY, "Prop gap %s: not calculated" % PUSH_WORDS[id],
 				"The arm's bend under this push is not known (needs a complete build and an arm beam), so the bent gap is not calculated.",
@@ -159,6 +216,9 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 		for it in ph["items"]:
 			var m := int(it["motor"]) - 1
 			var own := float(moves[m]) if m < moves.size() else 0.0
+			var cm := AirframeDocument.point_of(doc.motors[m]["position_mm"])
+			var r_blade := d * 0.5
+			var tilt_mm := 0.0   # what the disc's tilt adds at the blade point nearest the part (slope x its distance along the arm)
 			var gap := float(it["gap_mm"])
 			var change := 0.0
 			var bound := false
@@ -173,8 +233,11 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 					others.append(_arm_move(doc, int(it.get("part_index", -1)), moves))
 					bound = true
 				change = INF
+				# The blade point nearest the body is the inboard tip: prop radius from the axis, toward the frame's centre.
+				var own_pt := point_rise_mm(bends[m], cm, _toward_centre(cm, r_blade)) if m < bends.size() else own
+				tilt_mm = own_pt - own
 				for o in others:
-					var rel := own - float(o)
+					var rel := own_pt - float(o)
 					var c := rel if bool(it["above"]) else -rel
 					if plant == "sign_flipped":
 						c = -c
@@ -183,7 +246,13 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 				z = float(it["part_hi"]) if bool(it["above"]) else float(it["part_lo"])
 			else:
 				var mb := int(it["motor_b"]) - 1
-				var other := float(moves[mb]) if mb < moves.size() else 0.0
+				var ca := AirframeDocument.point_of(doc.motors[m]["position_mm"])
+				var cb := AirframeDocument.point_of(doc.motors[mb]["position_mm"])
+				# Each disc tilts with its own arm; the points that meet are the blade tips facing each other.
+				var own_pt := point_rise_mm(bends[m], ca, ca + (cb - ca).normalized() * r_blade) if m < bends.size() else own
+				var other := point_rise_mm(bends[mb], cb, cb + (ca - cb).normalized() * r_blade) if mb < bends.size() else 0.0
+				tilt_mm = own_pt - own
+				own = own_pt
 				part = "prop %d" % (mb + 1)
 				# Two props on the same level overlap in plan by design of the check and pass or not by their height difference: the
 				# same band at rest, so the bent gap is |own - other| minus one prop thickness. On two levels the upper (level 0) closes
@@ -192,8 +261,6 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 					change = absf(own - other)
 				else:
 					change = (own - other) if int(it["level"]) == 0 else (other - own)
-				var ca := AirframeDocument.point_of(doc.motors[m]["position_mm"])
-				var cb := AirframeDocument.point_of(doc.motors[mb]["position_mm"])
 				at = (ca + cb) * 0.5
 				z = float(ph["band"]["hi"])
 			var bent := gap + change
@@ -203,11 +270,13 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 			var state := STATE_CLASH if bent < 0.0 else (STATE_CLOSE if bent < u else STATE_CLEAR)
 			if plant == "allowance_ignored" and state == STATE_CLOSE:
 				state = STATE_CLEAR
-			var title := "prop %d meets the %s %s" % [m + 1, part, PUSH_WORDS[id]] if state == STATE_CLASH else \
-				("prop %d close to the %s %s" % [m + 1, part, PUSH_WORDS[id]] if state == STATE_CLOSE else "prop %d clears the %s %s" % [m + 1, part, PUSH_WORDS[id]])
-			var text := "%s: arm bends %s mm %s, gap %s mm, %s mm unloaded%s. The gap rests on estimated heights (the estimate could hide %s mm); the bend is derived (push cases). %s" % [
-				title, _n(absf(own)), "up" if own >= 0.0 else "down", _n(bent), _n(gap),
-				" (another arm under it bends too; the worse end is taken, an upper bound)" if bound else "", _n(u), NOT_INCLUDED]
+			var verb := "meets" if state == STATE_CLASH else ("close to" if state == STATE_CLOSE else "clears")
+			var title := "prop %d %s the %s %s: %s mm" % [m + 1, verb, part, PUSH_WORDS[id], _n2(bent)]
+			var move_m := float(moves[m]) if m < moves.size() else 0.0
+			var text := "%s gap (%s mm unloaded). The arm end moves %s mm %s and the disc tilts with it (tip slope %s rad, uniform-beam 1.5 x move / free length), which moves the blade point nearest the part a further %s mm, so the prop there moves %s mm%s. %s %s" % [
+				title, _n2(gap), _n2(absf(move_m)), "up" if move_m >= 0.0 else "down", _n_fine(float(bends[m]["slope"]) if m < bends.size() else 0.0),
+				_n_signed(tilt_mm), _n_signed(move_m + tilt_mm),
+				" (another arm under it bends too; the worse end is taken, an upper bound)" if bound else "", allowance_text(u), NOT_INCLUDED]
 			# Props that read the same (same push, same part, same bent gap to 0.05 mm) are one row naming them all, with a mark at each.
 			var same := "%s|%s|%s|%d" % [id, part, state, roundi(bent * 20.0)]
 			if merged.has(same) and str(it["kind"]) == PropHeight.KIND_PART:
@@ -216,15 +285,15 @@ static func bent_gaps(doc: AirframeDocument, build: Build, arms: Array) -> Array
 				(row["values"]["more_at"] as Array).append(at)
 				continue
 			var spot := _spot("bent_%s_m%d_%s" % [id, m + 1, part.replace(" ", "_")], GROUP_PROP, state, title, text, at, z, SourceTag.ESTIMATE,
-				{"push": id, "move_mm": own, "gap_mm": gap, "bent_mm": bent, "u_mm": u, "upper_bound": bound, "max_move_mm": max_move, "motors": [m + 1], "more_at": []})
+				{"push": id, "move_mm": float(moves[m]) if m < moves.size() else 0.0, "tilt_mm": tilt_mm, "gap_mm": gap, "bent_mm": bent, "u_mm": u, "upper_bound": bound, "max_move_mm": max_move, "motors": [m + 1], "more_at": []})
 			merged[same] = spot
 			out.append(spot)
 	for spot in out:
 		var ms: Array = (spot["values"] as Dictionary).get("motors", [])
 		if ms.size() > 1:
 			var names := "props %s" % ", ".join(PackedStringArray(ms.map(func(x: int) -> String: return str(x))))
-			spot["title"] = str(spot["title"]).replace("prop %d" % int(ms[0]), names)
-			spot["text"] = str(spot["text"]).replace("prop %d" % int(ms[0]), names)
+			for t in ["title", "text"]:
+				spot[t] = str(spot[t]).replace("prop %d" % int(ms[0]), names).replace(" meets the ", " meet the ").replace(" clears the ", " clear the ")
 	return out
 
 
@@ -249,7 +318,7 @@ static func _toward_centre(c: Vector2, by: float) -> Vector2:
 static func plug_spots(doc: AirframeDocument, build: Build) -> Array:
 	var out: Array = []
 	var mounts := build.mount_points()
-	var floor_z := _floor_ceiling(doc)
+	var fc := _floor_ceiling(doc)
 	for key in PLUG_PARTS:
 		var part: Dictionary = build.components.get(key, {}) if key in ["camera", "vtx", "receiver"] else (build.fc if key == "flight_controller" else build.esc)
 		if part.is_empty():
@@ -257,14 +326,153 @@ static func plug_spots(doc: AirframeDocument, build: Build) -> Array:
 		var bay := "camera_bay" if key == "camera" else ("vtx_bay" if key == "vtx" else ("rx_bay" if key == "receiver" else "stack"))
 		var mp := MountLayout.by_id(mounts, bay)
 		var at := Vector2(mp.position.x, mp.position.z) * 1000.0 if mp != null else Vector2.ZERO
-		out.append(_spot("plug_%s" % key, GROUP_PLUG, STATE_GREY, "%s plugs: not sourced" % PLUG_NAMES[key].capitalize(),
-			"The %s (%s) publishes no plug type, mated plug size or cable bend radius, so the space its plugs and wires need is not calculated." % [
-				PLUG_NAMES[key], str(part.get("name", part.get("part_id", "")))], at, (floor_z.x + floor_z.y) * 0.5, SourceTag.NOT_SOURCED))
+		out.append(board_plug(key, str(part.get("name", part.get("part_id", ""))), part_connector(part), at, fc))
 	var conn: Dictionary = build.harness.connector_row(build) if build.harness != null else {}
-	out.append(_spot("plug_battery", GROUP_PLUG, STATE_GREY, "Battery plug: not sourced",
-		"The battery connector%s has no published body or mated size in the part data, and no cable bend radius, so its space is not calculated." % (
-			" (%s)" % str(conn.get("name", "")) if not conn.is_empty() else ""), Vector2.ZERO, floor_z.y + 4.0, SourceTag.NOT_SOURCED))
+	var fam := str((conn.get("catalog", {}) as Dictionary).get("family", ""))
+	var awg := int(build.harness.value(Harness.MAIN_LEAD_AWG, build)) if build.harness != null else 0
+	out.append(battery_plug(doc, fam, awg, fc))
 	return out
+
+
+## The plug family a part names in its own data (`specs.connector` or `catalog.connector`), "" when it names none.
+static func part_connector(part: Dictionary) -> String:
+	for block in ["specs", "catalog"]:
+		var v: Variant = (part.get(block, {}) as Dictionary).get("connector", "")
+		if str(v) != "":
+			return str(v)
+	return ""
+
+
+static func _plug_row(fam: String) -> Dictionary:
+	return ((sources().get("plugs", {}) as Dictionary).get("families", {}) as Dictionary).get(fam, {})
+
+
+static func _bend() -> Dictionary:
+	var b: Dictionary = sources().get("bend_radius", {})
+	if plant == "bend_left_out":
+		b = b.duplicate()
+		b["rule_x_od"] = 0.0
+	return b
+
+
+static func _src_text(row: Dictionary) -> String:
+	return "%s (%s, page %s, opened %s)" % [str(row.get("source", "")), str(row.get("source_url", "")), str(row.get("page", "")), str(row.get("opened", ""))]
+
+
+## A board plug (top entry): the mated housing stands `mated_height` on the board and the wire leaves upward, so the room it takes above the
+## board is the mated height plus the wire's 90 degree turn (bend radius rule x OD, plus one OD). Checked against the clear height between
+## the plates; the board's own height and the boards stacked over it are not counted (no stack heights are stored), so the free figure is
+## the most there can be, said so. A part naming no connector is grey.
+static func board_plug(key: String, part_name: String, fam: String, at: Vector2, fc: Vector2) -> Dictionary:
+	var label := str(PLUG_NAMES[key])
+	var z := (fc.x + fc.y) * 0.5
+	if fam == "":
+		return _spot("plug_%s" % key, GROUP_PLUG, STATE_GREY, "%s plug: part names no connector" % _cap(label),
+			"The %s (%s) does not say which plug it uses, so the space its plug and wires need is not calculated." % [label, part_name], at, z, SourceTag.NOT_SOURCED)
+	var row := _plug_row(fam)
+	if row.is_empty() or str(row.get("kind", "")) != "board":
+		return _spot("plug_%s" % key, GROUP_PLUG, STATE_GREY, "%s plug (%s): size not sourced" % [_cap(label), fam],
+			"The %s names a %s plug, but no maker drawing of its mated size was opened, so its space is not calculated." % [label, fam], at, z, SourceTag.NOT_SOURCED)
+	var od := float(row["wire_od_max_mm"])
+	var k := float(_bend().get("rule_x_od", 0.0))
+	var bend := k * od + od
+	var need := float(row["mated_height_mm"]) + bend
+	var gap := fc.y - fc.x
+	var free := gap - need
+	var state := STATE_CLASH if free < 0.0 else STATE_CLEAR
+	var title := "%s plug (%s): %s mm %s" % [_cap(label), fam, _n(absf(free)), "short" if free < 0.0 else "free at most"]
+	var text := "%s. The mated plug stands %s mm on the board (%s) and its wire (up to %s mm OD) turns over in %s mm (bend radius %s x OD, %s): %s mm needed in %s mm between the plates. The board's own height and any board above it are not counted, so this is the most room there can be." % [
+		title, _n(float(row["mated_height_mm"])), _src_text(row), _n(od), _n(bend), _n(k), _src_text(_bend()), _n(need), _n(gap)]
+	return _spot("plug_%s" % key, GROUP_PLUG, state, title, text, at, fc.x + need * 0.5, SourceTag.SOURCED, {"free_mm": free, "need_mm": need, "gap_mm": gap, "family": fam})
+
+
+## The battery plug on its lead out of the back of the stack, between the plates: the mated plug's face (both ways round) against the plate
+## gap and the clear width between the rearmost standoffs, then the plug's least length and the lead's turn up to the pack (bend radius rule
+## x the lead's OD, plus one OD) behind them, against any plate in that run. The lead's OD is WireGauge's class-typical silicone jacket, an
+## estimate, so the row is tagged an estimate.
+static func battery_plug(doc: AirframeDocument, fam: String, awg: int, fc: Vector2) -> Dictionary:
+	var rear := _rear_opening(doc)
+	var at := Vector2(0.0, float(rear["y"]))
+	var z := (fc.x + fc.y) * 0.5
+	var row := _plug_row(fam)
+	if fam == "" or row.is_empty():
+		var why := str(((sources().get("plugs", {}) as Dictionary).get("not_sourced", {}) as Dictionary).get(fam, "no maker drawing of its mated size was opened"))
+		return _spot("plug_battery", GROUP_PLUG, STATE_GREY, "Battery plug%s: not sourced" % (" (%s)" % fam if fam != "" else ""),
+			"The battery plug%s: %s, so its space is not calculated." % [" (%s)" % fam if fam != "" else "", why], at, z, SourceTag.NOT_SOURCED)
+	var face: Array = row["face_mm"]
+	var w := float(face[0])
+	var h := float(face[1]) if face.size() > 1 else float(face[0])
+	var gap := fc.y - fc.x
+	# Laid flat (thin side up) unless only the other way fits; with one published side it is tried both ways (a square of that side).
+	var free_flat := minf(gap - minf(w, h), float(rear["width"]) - maxf(w, h))
+	var free_edge := minf(gap - maxf(w, h), float(rear["width"]) - minf(w, h))
+	var free := maxf(free_flat, free_edge)
+	var od := float(WireGauge._row(awg)[2]) if awg > 0 else 0.0
+	var k := float(_bend().get("rule_x_od", 0.0))
+	var run := float(row["length_min_mm"]) + k * od + od
+	var blocker := _blocker_behind(doc, rear, run, maxf(w, h), fc)
+	var state := STATE_CLASH if free < 0.0 or blocker != "" else STATE_CLEAR
+	var title := "Battery plug (%s): %s mm %s" % [fam, _n(absf(free)), "short" if free < 0.0 else "free"] if blocker == "" else "Battery plug (%s): blocked by the %s" % [fam, blocker]
+	var text := "%s. The mated plug's face is %s mm (%s); it leaves the stack between the plates (%s mm apart) past the rearmost standoffs (%s mm clear between them): %s mm to spare. Behind them it needs %s mm of run: its least length %s mm plus the %s AWG lead's turn up to the pack, %s x %s mm OD + one OD (%s; the OD is a class-typical silicone jacket, an estimate)%s." % [
+		title, " x ".join(PackedStringArray(face.map(func(x: Variant) -> String: return _n(float(x))))), _src_text(row), _n(gap), _n(float(rear["width"])), _n(free),
+		_n(run), _n(float(row["length_min_mm"])), str(awg), _n(k), _n(od), _src_text(_bend()), ", and the %s is in it" % blocker if blocker != "" else ", open"]
+	return _spot("plug_battery", GROUP_PLUG, state, title, text, at, z, SourceTag.ESTIMATE,
+		{"free_mm": free, "gap_mm": gap, "width_mm": float(rear["width"]), "run_mm": run, "od_mm": od, "family": fam, "blocker": blocker})
+
+
+static func _cap(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1) if t != "ESC" else t
+
+
+## The rearmost standoff row: `{y, width}` (y the row's rear face, mm; width the clear gap between the pair, INF with nothing beside).
+static func _rear_opening(doc: AirframeDocument) -> Dictionary:
+	var ymax := -INF
+	var pts: Array = []
+	for hw in doc.hardware:
+		if not str(hw.get("kind", "")).begins_with("standoff") or not (hw as Dictionary).has("position_mm"):
+			continue
+		var c := AirframeDocument.point_of(hw["position_mm"])
+		var r := float(hw.get("across_flats_mm", hw.get("outer_d_mm", 0.0))) * (1.0 / cos(PI / 6.0) if (hw as Dictionary).has("across_flats_mm") else 1.0) * 0.5
+		pts.append([c, r])
+		ymax = maxf(ymax, c.y)
+	var right := INF
+	var left := -INF
+	var y_face := 0.0
+	for pr in pts:
+		var c: Vector2 = pr[0]
+		if absf(c.y - ymax) > 1.0:
+			continue
+		y_face = maxf(y_face, c.y + float(pr[1]))
+		if c.x >= 0.0:
+			right = minf(right, c.x - float(pr[1]))
+		else:
+			left = maxf(left, c.x + float(pr[1]))
+	for p in doc.plates:
+		if AirframeDocument.is_upright(p):
+			var x := AirframeDocument.plate_x_mm(p)
+			if x >= 0.0:
+				right = minf(right, x - AirframeDocument.plate_thickness_mm(p) * 0.5)
+			else:
+				left = maxf(left, x + AirframeDocument.plate_thickness_mm(p) * 0.5)
+	return {"y": y_face if is_finite(ymax) else 0.0, "width": right - left}
+
+
+## A flat plate (not the top or bottom plate the plug runs between) standing in the run behind the rear opening, `width` wide on the
+## centreline, at the plug's height between the plates; "" when the run is open.
+static func _blocker_behind(doc: AirframeDocument, rear: Dictionary, run: float, width: float, fc: Vector2) -> String:
+	var y0 := float(rear["y"])
+	var box := PackedVector2Array([Vector2(-width * 0.5, y0), Vector2(width * 0.5, y0), Vector2(width * 0.5, y0 + run), Vector2(-width * 0.5, y0 + run)])
+	for p in doc.plates:
+		var role := str(p.get("role", ""))
+		if role == AirframeDocument.ROLE_TOP or role == AirframeDocument.ROLE_BOTTOM or AirframeDocument.is_upright(p):
+			continue
+		var lo := AirframeDocument.plate_z_mm(p)
+		var hi := lo + AirframeDocument.plate_thickness_mm(p)
+		if hi <= fc.x or lo >= fc.y:
+			continue
+		if not Geometry2D.intersect_polygons(box, AirframeDocument.plate_plan_outline(p)).is_empty():
+			return FrameHardware.arm_name(doc, p)
+	return ""
 
 
 ## The bottom plate's upper face and the top plate's underside in the drawing, mm (x floor, y ceiling).
@@ -438,6 +646,8 @@ static func _box_text(box: Array) -> String:
 static func _fit_one(doc: AirframeDocument, w: float, h: float, l: float, tilt_deg: float, front: float, gap: float) -> Dictionary:
 	var t := deg_to_rad(tilt_deg if plant != "tilt_ignored" else 0.0)
 	var standing := l * sin(t) + h * cos(t)
+	if plant == "tilt_cos_sin_swapped":
+		standing = l * cos(t) + h * sin(t)
 	var depth := l * cos(t) + h * sin(t)
 	var y0 := front
 	var y1 := front + depth

@@ -6,28 +6,139 @@
     "opened": "2026-12-24",
     "_note": "s = width across flats, e_max = across corners, l1 = long leg (standard series), l2 = short leg.",
     "sizes": {
-      "1.5": {"s_mm": 1.5, "e_max_mm": 1.68, "l1_mm": 46.5, "l2_mm": 15.5},
-      "2": {"s_mm": 2.0, "e_max_mm": 2.25, "l1_mm": 52.0, "l2_mm": 18.0},
-      "2.5": {"s_mm": 2.5, "e_max_mm": 2.82, "l1_mm": 58.5, "l2_mm": 20.5},
-      "3": {"s_mm": 3.0, "e_max_mm": 3.39, "l1_mm": 66.0, "l2_mm": 23.0}
+      "1.5": {
+        "s_mm": 1.5,
+        "e_max_mm": 1.68,
+        "l1_mm": 46.5,
+        "l2_mm": 15.5
+      },
+      "2": {
+        "s_mm": 2.0,
+        "e_max_mm": 2.25,
+        "l1_mm": 52.0,
+        "l2_mm": 18.0
+      },
+      "2.5": {
+        "s_mm": 2.5,
+        "e_max_mm": 2.82,
+        "l1_mm": 58.5,
+        "l2_mm": 20.5
+      },
+      "3": {
+        "s_mm": 3.0,
+        "e_max_mm": 3.39,
+        "l1_mm": 66.0,
+        "l2_mm": 23.0
+      }
     }
   },
   "socket_sizes": {
     "_note": "The hex key a screw head takes (s nom), by the head the drawing stores and the thread.",
     "socket": {
-      "standard": "ISO 4762", "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-24",
-      "s_mm": {"2": 1.5, "2.5": 2.0, "3": 2.5}
+      "standard": "ISO 4762",
+      "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762",
+      "opened": "2026-12-24",
+      "s_mm": {
+        "2": 1.5,
+        "2.5": 2.0,
+        "3": 2.5
+      }
     },
     "button": {
-      "standard": "ISO 7380-1", "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%207380-1", "opened": "2026-12-24",
+      "standard": "ISO 7380-1",
+      "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%207380-1",
+      "opened": "2026-12-24",
       "_note": "ISO 7380-1 starts at M3; M2 and M2.5 button heads have no row there.",
-      "s_mm": {"3": 2.0, "4": 2.5}
+      "s_mm": {
+        "3": 2.0,
+        "4": 2.5
+      }
     }
   },
   "cameras": {
     "_note": "Published boxes, as the maker prints them (three numbers). Which number is the width, the height or the depth is NOT published; the check tries every order and says grey when the orders disagree.",
-    "nano": {"box_mm": [14.0, 14.0, 20.0], "source": "RunCam Racer Nano 4, Dimensions 14mm*14mm*20mm", "source_url": "https://shop.runcam.com/products/runcam-racer-nano-4", "opened": "2026-12-18"},
-    "micro": {"box_mm": [19.0, 19.0, 19.0], "source": "RunCam Phoenix 2, Dimensions 19mm*19mm*19mm", "source_url": "https://shop.runcam.com/products/runcam-phoenix-2", "opened": "2026-12-18"},
-    "full": {"box_mm": [], "source": "not sourced: no full-size camera page could be opened on 2026-12-24 (foxeer.com 522, getfpv.com and hobbyking.com 403, runcam.com 404/429)"}
+    "nano": {
+      "box_mm": [
+        14.0,
+        14.0,
+        20.0
+      ],
+      "source": "RunCam Racer Nano 4, Dimensions 14mm*14mm*20mm",
+      "source_url": "https://shop.runcam.com/products/runcam-racer-nano-4",
+      "opened": "2026-12-18"
+    },
+    "micro": {
+      "box_mm": [
+        19.0,
+        19.0,
+        19.0
+      ],
+      "source": "RunCam Phoenix 2, Dimensions 19mm*19mm*19mm",
+      "source_url": "https://shop.runcam.com/products/runcam-phoenix-2",
+      "opened": "2026-12-18"
+    },
+    "full": {
+      "box_mm": [],
+      "source": "not sourced: a full-size camera is 28 mm wide (not 19, which is micro), but no maker page opened on 2026-12-24 prints its full width x height x depth (runcam.com product pages 404; foxeer.com 522; the 28 mm figures found are a webcam and a mounting bracket), so its depth is unknown"
+    }
+  },
+  "plugs": {
+    "_note": "Mated plug boxes as the maker draws them. A plug the part data does not name is grey. Board plugs are top-entry: the wire leaves upward from the mated housing.",
+    "families": {
+      "SH1.0": {
+        "kind": "board",
+        "mated_height_mm": 6.3,
+        "mated_depth_mm": 2.9,
+        "wire_od_max_mm": 0.8,
+        "source": "JST SH connector catalogue: Assembly layout, top entry, mated height (6.3) and depth 2.9 (reference values); applicable insulation O.D. 0.4 to 0.8 mm",
+        "source_url": "https://www.jst-mfg.com/product/pdf/eng/eSH.pdf",
+        "page": "1",
+        "opened": "2026-12-24"
+      },
+      "GH1.25": {
+        "kind": "board",
+        "mated_height_mm": 7.3,
+        "mated_depth_mm": 4.25,
+        "wire_od_max_mm": 1.0,
+        "source": "JST GH connector catalogue: Assembly layout, top entry, mated height (7.3) and depth 4.25 (reference values); applicable insulation O.D. 0.76 to 1.0 mm (page 1)",
+        "source_url": "https://www.jst-mfg.com/product/pdf/eng/eGH.pdf",
+        "page": "2",
+        "opened": "2026-12-24"
+      },
+      "XT60": {
+        "kind": "lead",
+        "face_mm": [
+          15.5,
+          8.1
+        ],
+        "length_min_mm": 20.5,
+        "source": "AMASS XT60-M and XT60-F spec sheets V1.2: both faces 15.50 x 8.10, bodies 20.50 (M) and 20.20 (F) long; the mated length is not printed, so the longer body is the least it can be",
+        "source_url": "https://mrsdprojects.ri.cmu.edu/2025teamb/wp-content/uploads/sites/84/2025/05/xt60.pdf",
+        "page": "1-2",
+        "opened": "2026-12-24"
+      },
+      "XT30": {
+        "kind": "lead",
+        "face_mm": [
+          10.2
+        ],
+        "length_min_mm": 20.1,
+        "source": "AMASS XT30U-M + XT30U-F mated pair, from the manufacturer's drawing as reproduced in the importer's manual: length 20.1 +-0.5, height 10.2 +-0.3; the third side is not printed, so 10.2 is tried both ways (the face's larger side)",
+        "source_url": "https://www.rotorama.com/assets/docs/b44c1efac18d74bc06d6cbcc02bbcd47/45426-1/manual-xt30u-en.pdf",
+        "page": "3",
+        "opened": "2026-12-24"
+      }
+    },
+    "not_sourced": {
+      "XT60H": "only the male half's sheet (XT60H-M, 16.40 x 9.20 x 23.80, https://cdn.eicom.ru/media/PDF/XT60H-M.pdf p1) opened; the female half's sheath (XT60H-F) did not, so the mated box is not known"
+    }
+  },
+  "bend_radius": {
+    "rule_x_od": 3.0,
+    "source": "NASA-STD-8739.4A (2016), Table 7-1, minimum bend radius for an overall harness of AWG 10 or smaller without coaxial cable: 3 x OD",
+    "source_url": "https://nepp.nasa.gov/files/27631/nstd87394a.pdf",
+    "page": "25 of 101",
+    "opened": "2026-12-24",
+    "_note": "A 90 degree turn of inside radius R takes R + OD of room past the point the wire leaves the plug."
   }
 }
