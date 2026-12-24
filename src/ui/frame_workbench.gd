@@ -735,6 +735,12 @@ func round_tight_corners() -> int:
 
 ## Writes one weight-saver suggestion into the document, as the editor's own pockets, after the user pressed Apply. One undo step,
 ## recorded exactly as `round_tight_corners` records its own. False (and nothing changed) when any plate refused it.
+## The status after Apply: the plates the slot went into, by the arm group's own name (never "every front left arm").
+static func weight_saver_applied_text(sg: Dictionary) -> String:
+	var n := int(sg["count"])
+	return "Cut the same slot into %d arm plate%s (the %s arm and the arms like it), saving %.2f g. Undo takes it back." % [n, "" if n == 1 else "s", str(sg["arm"]), float(sg["grams"])]
+
+
 func apply_weight_saver(sg: Dictionary) -> bool:
 	if editor.document == null:
 		return false
@@ -747,7 +753,7 @@ func apply_weight_saver(sg: Dictionary) -> bool:
 	if weight_saver != null:
 		weight_saver.set_preview(0)
 	_on_document_edited(editor.document)
-	_set_status("Cut a slot on every %s arm (%d plates), saving %.2f g. Undo takes it back." % [str(sg["arm"]), int(sg["count"]), float(sg["grams"])])
+	_set_status(weight_saver_applied_text(sg))
 	return true
 
 

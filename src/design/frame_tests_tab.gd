@@ -198,6 +198,9 @@ func set_target(value: float, rewrite_field := true) -> void:
 		target_input.text = _target_text(target)
 		target_message.visible = false
 	ds.session.set_target_margin(target)
+	# Item 15: the weight saver on the Shape tab judges its rows by this target; it re-judges them now.
+	if ds.part_sheet != null and ds.part_sheet.tab("shape") is FrameShapeTab:
+		(ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver.note_document_changed()
 	_key = _design_key()
 	if _base.is_empty():
 		_stale = true

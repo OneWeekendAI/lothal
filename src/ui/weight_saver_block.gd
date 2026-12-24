@@ -110,6 +110,7 @@ func find_now() -> void:
 	else:
 		result = WeightSaver.suggest(doc, materials, build, threshold, target_margin())
 	_key = _fingerprint(doc)
+	_judged_target = target_margin()
 	_rebuild()
 	_set_stale(false)
 
@@ -122,7 +123,17 @@ func target_margin() -> float:
 
 
 func _fingerprint(doc: AirframeDocument) -> String:
-	return "" if doc == null else str(JSON.stringify(doc.to_dictionary()).hash()) + "|" + str(threshold) + "|" + str(target_margin())
+	return "" if doc == null else str(JSON.stringify(doc.to_dictionary()).hash()) + "|" + str(threshold)
+
+
+## The Tests tab's target the shown verdicts were judged against.
+var _judged_target := NAN
+
+
+func _notification(what: int) -> void:
+	# The target is set on the Tests tab, another tab: coming back to this one re-judges against it.
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
+		note_document_changed()
 
 
 ## The room calls this after every edit: the list is marked stale (and its Apply buttons off) once the drawing is not the one searched.
@@ -133,6 +144,12 @@ func note_document_changed() -> void:
 	var changed := _fingerprint(doc) != _key
 	if changed:
 		set_preview(0)
+	elif bool(result.get("known", false)) and not is_equal_approx(target_margin(), _judged_target) and plant != "target_change_ignored":
+		# Only the target moved: the margins do not depend on it, so every row is judged again against it (no new search).
+		_judged_target = target_margin()
+		WeightSaver.rejudge(result, _judged_target)
+		set_preview(0)
+		_rebuild()
 	_set_stale(changed)
 
 
@@ -148,6 +165,8 @@ func _set_stale(on: bool) -> void:
 		_status.text = "The frame or the threshold changed since the search: press Find cutouts again."
 	elif not bool(result.get("known", false)):
 		_status.text = "Not calculated: %s." % str(result.get("reason", ""))
+	elif shown.is_empty() and not (result.get("no_room", []) as Array).is_empty():
+		_status.text = "No cutout found. %s." % "; ".join(PackedStringArray(result["no_room"]))
 	elif shown.is_empty():
 		_status.text = "No cutout found: no run of arm is under the threshold with room for a slot that keeps the rules."
 	else:
