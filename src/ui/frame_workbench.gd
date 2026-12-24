@@ -82,6 +82,9 @@ var editor: FramePlanEditor
 var view_3d: Frame3DView
 var shelf: FrameLayoutShelf
 var controls: FrameControls
+## Item 15: the weight saver block under the controls, and the scroll that holds it.
+var weight_saver: WeightSaverBlock
+var weight_saver_scroll: ScrollContainer
 var numbers: FrameNumbersDrawer
 var catalog: PartsCatalog
 
@@ -217,7 +220,25 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 		_status_special = true)
 	editor.undo_hook = undo_edit
 	editor.redo_hook = redo_edit
-	body.add_child(controls)
+	# Item 15: the weight saver sits under the controls, in its own scroll, so neither column squeezes the other out of reach.
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	controls.custom_minimum_size.y = 120
+	side.add_child(controls)
+	weight_saver = WeightSaverBlock.new()
+	weight_saver.document_source = func() -> AirframeDocument: return editor.document
+	weight_saver.build_source = func() -> Build: return build_source.call() if build_source.is_valid() else null
+	weight_saver.preview_changed.connect(editor.set_preview_cuts)
+	weight_saver.apply_requested.connect(apply_weight_saver)
+	weight_saver_scroll = ScrollContainer.new()
+	weight_saver_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	weight_saver_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	weight_saver_scroll.custom_minimum_size = Vector2(FrameControls.COLUMN_WIDTH, 150)
+	weight_saver_scroll.size_flags_stretch_ratio = 2.0
+	weight_saver_scroll.add_child(weight_saver)
+	side.add_child(weight_saver_scroll)
+	body.add_child(side)
 
 
 # ---------------------------------------------------------------------------
@@ -711,6 +732,24 @@ func round_tight_corners() -> int:
 	return rounded
 
 
+## Writes one weight-saver suggestion into the document, as the editor's own pockets, after the user pressed Apply. One undo step,
+## recorded exactly as `round_tight_corners` records its own. False (and nothing changed) when any plate refused it.
+func apply_weight_saver(sg: Dictionary) -> bool:
+	if editor.document == null:
+		return false
+	var before := editor.document.to_dictionary()
+	if not WeightSaver.apply(editor.document, sg):
+		_set_status("The cutout could not be added; the frame is as it was.")
+		return false
+	if WeightSaverBlock.plant != "apply_no_history":
+		editor.history.record(AirframeDocument.from_dictionary(before), "add a weight-saver cutout")
+	if weight_saver != null:
+		weight_saver.set_preview(0)
+	_on_document_edited(editor.document)
+	_set_status("Cut a slot on every %s arm (%d plates), saving %.2f g. Undo takes it back." % [str(sg["arm"]), int(sg["count"]), float(sg["grams"])])
+	return true
+
+
 ## Countersinks the selected plate's round screw holes, or clears them if any already are. Returns how
 ## many holes changed.
 func toggle_countersinks() -> int:
@@ -1133,6 +1172,8 @@ func _on_document_edited(document: AirframeDocument) -> void:
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
 	refresh_history_buttons()
+	if weight_saver != null:
+		weight_saver.note_document_changed()
 	document_changed.emit(document)
 
 

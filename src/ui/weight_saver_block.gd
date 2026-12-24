@@ -1,0 +1,276 @@
+class_name WeightSaverBlock
+extends VBoxContainer
+## Frame work item 15 on screen: the "Weight saver" block under the controls column of the frame editor. A threshold, a "Find
+## cutouts" button (the search takes about a second, so it runs only on that click, never on an edit), then one row per suggestion
+## (`WeightSaver.suggest`): grams saved, the cut arm's and the frame's margins before and after, Kt, the arm's first mode and the
+## verdict. A Fail row is listed like any other. "Preview" only draws the cut on the plan (`preview_changed`); "Apply" asks the
+## room to write it (`apply_requested`). Nothing here writes to the document.
+
+signal preview_changed(cuts: Array)
+signal apply_requested(sg: Dictionary)
+
+const LABEL_W := 118
+const VALUE_W := 84
+const UNIT_W := 36
+const TAG_W := 64
+const NOTES_W := 300.0
+const ARROW := " → "
+
+## A test seam: names one deliberately wrong step (tests/test_weight_saver_ui.gd). Always "" in the app.
+static var plant := ""
+
+## `func() -> AirframeDocument` and `func() -> Build`, set by the room.
+var document_source := Callable()
+var build_source := Callable()
+var materials := FrameMaterials.load_default()
+## The last answer of `WeightSaver.suggest` ({} before the first search) and the suggestions shown from it.
+var result: Dictionary = {}
+var shown: Array = []
+var stale := false
+var threshold := WeightSaver.DEFAULT_THRESHOLD
+## One entry per row drawn: {sg, card, table, preview_button, apply_button, verdict_label}. A test seam.
+var rows: Array = []
+## Which suggestion (its id) is drawn on the plan, 0 for none.
+var previewing := 0
+
+var _key := ""
+var _spin: SpinBox
+var _find: Button
+var _status: Label
+var _list: VBoxContainer
+var _notes: VBoxContainer
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	add_child(Tpl.text("Weight saver", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	var label := Tpl.text(WeightSaver.THRESHOLD_LABEL, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(NOTES_W, 0)
+	add_child(label)
+	_spin = SpinBox.new()
+	_spin.min_value = WeightSaver.THRESHOLD_MIN
+	_spin.max_value = WeightSaver.THRESHOLD_MAX
+	_spin.step = 0.05
+	_spin.value = WeightSaver.DEFAULT_THRESHOLD
+	_spin.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_spin.value_changed.connect(func(v: float) -> void:
+		threshold = v
+		if not result.is_empty():
+			_set_stale(true))
+	add_child(_spin)
+	var note := Tpl.text(WeightSaver.THRESHOLD_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(NOTES_W, 0)
+	add_child(note)
+	_find = Button.new()
+	_find.text = "Find cutouts"
+	_find.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_find.pressed.connect(find_now)
+	add_child(_find)
+	_status = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(NOTES_W, 0)
+	add_child(_status)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	add_child(_list)
+	_notes = VBoxContainer.new()
+	_notes.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	add_child(_notes)
+
+
+func set_threshold(v: float) -> void:
+	_spin.value = v
+	threshold = _spin.value
+
+
+## The search, on the click only: every push case evaluated again for the suggestions and each one costed on a copy (about a second).
+func find_now() -> void:
+	var doc: AirframeDocument = document_source.call() if document_source.is_valid() else null
+	var build: Build = build_source.call() if build_source.is_valid() else null
+	set_preview(0)
+	if doc == null:
+		result = {"known": false, "reason": "no frame is open", "suggestions": [], "grey": []}
+	else:
+		result = WeightSaver.suggest(doc, materials, build, threshold)
+	_key = _fingerprint(doc)
+	_rebuild()
+	_set_stale(false)
+
+
+func _fingerprint(doc: AirframeDocument) -> String:
+	return "" if doc == null else str(JSON.stringify(doc.to_dictionary()).hash()) + "|" + str(threshold)
+
+
+## The room calls this after every edit: the list is marked stale (and its Apply buttons off) once the drawing is not the one searched.
+func note_document_changed() -> void:
+	if result.is_empty():
+		return
+	var doc: AirframeDocument = document_source.call() if document_source.is_valid() else null
+	var changed := _fingerprint(doc) != _key
+	if changed:
+		set_preview(0)
+	_set_stale(changed)
+
+
+func _set_stale(on: bool) -> void:
+	stale = on
+	for r in rows:
+		(r["apply_button"] as Button).disabled = on
+		(r["preview_button"] as Button).disabled = on
+		(r["card"] as Control).modulate = Color(1, 1, 1, 0.5 if on else 1.0)
+	if result.is_empty():
+		_status.text = ""
+	elif on:
+		_status.text = "The frame or the threshold changed since the search: press Find cutouts again."
+	elif not bool(result.get("known", false)):
+		_status.text = "Not calculated: %s." % str(result.get("reason", ""))
+	elif shown.is_empty():
+		_status.text = "No cutout found: no run of arm is under the threshold with room for a slot that keeps the rules."
+	else:
+		_status.text = "%d suggestion%s. Nothing is cut until you press Apply." % [shown.size(), "" if shown.size() == 1 else "s"]
+
+
+func _rebuild() -> void:
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	for c in _notes.get_children():
+		_notes.remove_child(c)
+		c.queue_free()
+	rows = []
+	shown = []
+	if bool(result.get("known", false)):
+		for sg in result["suggestions"]:
+			# A Fail row is shown, never hidden (the plant proves a test notices if it were).
+			if plant == "fail_hidden" and str(sg["verdict"]) == WeightSaver.FAIL:
+				continue
+			shown.append(sg)
+			_list.add_child(_row(sg))
+	for g in result.get("grey", []):
+		var t := FactTable.new([], LABEL_W, VALUE_W, UNIT_W, TAG_W)
+		t.add_fact("Not offered", "not calculable", "", SourceTag.ABSENT, str(g))
+		_notes.add_child(t)
+	if not bool(result.get("known", false)) and str(result.get("reason", "")) != "":
+		var why := Tpl.text(str(result["reason"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.custom_minimum_size = Vector2(NOTES_W, 0)
+		_notes.add_child(why)
+
+
+## "before → after" in the app's margin spelling; a third digit when two figures that differ would print alike.
+static func margin_pair(a: float, b: float) -> String:
+	var x := PushCases.times_number(a)
+	var y := PushCases.times_number(b)
+	if x == y and not is_equal_approx(a, b):
+		x = "%.3f" % a
+		y = "%.3f" % b
+	return x + ARROW + y
+
+
+func _arm_title(sg: Dictionary) -> String:
+	var total := 0
+	for a in (result.get("before", {}) as Dictionary).get("arms", []):
+		total += (a["plates"] as Array).size()
+	if int(sg["count"]) == total:
+		return "Slot on all %d arms" % total
+	return "Slot on the %s arms (%d)" % [str(sg["arm"]), int(sg["count"])]
+
+
+func _row(sg: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var title := Tpl.text(_arm_title(sg), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(190, 0)
+	head.add_child(title)
+	var verdict := str(sg["verdict"])
+	var vl := Tpl.text(str(WeightSaver.WORDS[verdict]), LothalTheme.FONT_SIZE_BODY, FrameTestsTab._ink(verdict))
+	head.add_child(vl)
+	box.add_child(head)
+
+	var notes: Array = []
+	var table := FactTable.new(notes, LABEL_W, VALUE_W, UNIT_W, TAG_W)
+	table.value_fits_chars = 14
+	var grams := float(sg["grams"])
+	if plant == "grams_one_arm":
+		grams /= float(maxi(1, int(sg["count"])))
+	table.add_fact("Weight saved", "%.2f" % grams, "g", SourceTag.DERIVED,
+		"Slot area x plate thickness x density (%.0f kg/m³, %s), over %d arm%s." % [float(sg["density"]), str(sg["density_source"]), int(sg["count"]), "" if int(sg["count"]) == 1 else "s"])
+	var ab := float(sg["arm_before"])
+	table.add_fact("Cut arm, worst margin", margin_pair(ab, float(sg["arm_after"])), "x", SourceTag.DERIVED,
+		"Lowest margin of this arm over every push case but your own push; worked out again with the slot drawn.")
+	table.add_fact("Frame, worst margin", margin_pair(float(sg["frame_before"]), float(sg["frame_after"])), "x", SourceTag.DERIVED,
+		"The weakest place of the whole frame, over the same cases, with the slot drawn.")
+	table.add_fact("First to break after", str(sg["first_after"]), "", SourceTag.DERIVED, "", true)
+	table.add_fact("Kt at the slot ends", "%.2f" % float(sg["kt"]), "", SourceTag.ESTIMATE, BodyPlates.KT_CAVEAT)
+	table.add_fact("Arm first mode", "%.0f%s%.0f" % [float(sg["f1_before"]), ARROW, float(sg["f1_after"])], "Hz", SourceTag.DERIVED,
+		"The arm's first bending mode before and after the cut (the arm's beam model).")
+	box.add_child(table)
+	var foot := PackedStringArray()
+	if ab < 1.0:
+		foot.append("This arm was already under 1x before the cut.")
+	for i in notes.size():
+		foot.append("%s %s" % [Tpl.superscript(i + 1), str(notes[i])])
+	var fl := Tpl.text("\n".join(foot), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fl.custom_minimum_size = Vector2(NOTES_W, 0)
+	box.add_child(fl)
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var pv := Button.new()
+	pv.text = "Preview"
+	pv.toggle_mode = true
+	var ap := Button.new()
+	ap.text = "Apply"
+	btns.add_child(pv)
+	btns.add_child(ap)
+	box.add_child(btns)
+	var id := int(sg["id"])
+	pv.toggled.connect(func(on: bool) -> void:
+		set_preview(id if on else 0))
+	ap.pressed.connect(func() -> void:
+		apply_requested.emit(sg))
+	card.mouse_entered.connect(func() -> void:
+		_draw_preview(sg))
+	card.mouse_exited.connect(func() -> void:
+		_draw_preview(_by_id(previewing)))
+	rows.append({"sg": sg, "card": card, "table": table, "preview_button": pv, "apply_button": ap, "verdict_label": vl, "footer": fl})
+	return card
+
+
+func _by_id(id: int) -> Dictionary:
+	for sg in shown:
+		if int(sg["id"]) == id:
+			return sg
+	return {}
+
+
+## Toggles the cut on the plan (drawing only); 0 clears. Never touches the document, except the planted error.
+func set_preview(id: int) -> void:
+	previewing = id
+	var sg := _by_id(id)
+	for r in rows:
+		var pv := r["preview_button"] as Button
+		var want := int((r["sg"] as Dictionary)["id"]) == id
+		if pv.button_pressed != want:
+			pv.set_pressed_no_signal(want)
+	_draw_preview(sg)
+	if plant == "preview_writes" and not sg.is_empty() and document_source.is_valid():
+		var doc: AirframeDocument = document_source.call()
+		for k in (sg["plates"] as Array).size():
+			FrameTools.pocket(doc, int(sg["plates"][k]), sg["cuts"][k])
+
+
+func _draw_preview(sg: Dictionary) -> void:
+	var cuts: Array = []
+	if not sg.is_empty():
+		for k in (sg["plates"] as Array).size():
+			cuts.append({"plate": int(sg["plates"][k]), "points": sg["cuts"][k]})
+	preview_changed.emit(cuts)
