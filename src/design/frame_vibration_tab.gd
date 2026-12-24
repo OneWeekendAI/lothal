@@ -205,6 +205,11 @@ func _show_list() -> void:
 		var cp: Dictionary = map["close"][i]
 		var t := str(cp["text"])
 		_line(t.substr(0, 1).to_upper() + t.substr(1) + ". Each mode here is worked out alone; how they couple is not modelled.", LothalTheme.TEXT_MUTED, "Close%d" % i)
+	# A plate drawn as a range: why its support model is not sourced, on screen (it lived only in the code's comment).
+	for md in map.get("modes", []):
+		if bool(md.get("range", false)) and str(md.get("why_range", "")) != "" and VibrationMap.plant != "range_reason_hidden":
+			_line("%s (%s to %s Hz): support model not sourced, %s." % [md["label"], VibrationChart.hz_text(float(md["hz_lo"])), VibrationChart.hz_text(float(md["hz_hi"])),
+				md["why_range"]], LothalTheme.TEXT_MUTED, "Range%s" % str(md["id"]).replace("_", ""))
 	for md in map.get("modes", []):
 		if not bool(md.get("computed", false)) and VibrationMap.plant != "grey_not_listed":
 			_line("%s: not computed, %s." % [md["label"], md["reason"]], LothalTheme.TEXT_FAINT, "Grey_%s" % str(md["id"]).replace("_", ""))

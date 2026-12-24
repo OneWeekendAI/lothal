@@ -338,6 +338,10 @@ static func _tab(catalog: PartsCatalog) -> Array:
 			for t in texts:
 				said = said or str(t).begins_with("Arm twist and arm bend close (207 and 208 Hz): they can couple.")
 			out.append(TestResult.new("5in: the list says arm twist and arm bend are close and can couple", said, str(texts)))
+			var why := false
+			for t in texts:
+				why = why or (str(t).contains("support model not sourced, support table covers a/b up to 3; this plate is 3.125") and str(t).begins_with("Top plate ("))
+			out.append(TestResult.new("5in: the tab says why the top plate is a range (support table covers a/b up to 3; this plate is past it)", why, str(texts)))
 		var bad := ""
 		for t in texts:
 			if Tpl.leaks_internals(str(t)) or str(t).contains("nan") or str(t).contains("inf "):

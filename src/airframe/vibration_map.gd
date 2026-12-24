@@ -438,6 +438,7 @@ static func _corner_figure(pts: PackedVector2Array, t: float, e: float, rho: flo
 	var hi := maxf(near_hz, strip)
 	base.merge({"computed": true, "hz": 0.5 * (lo + hi), "hz_lo": lo, "hz_hi": hi, "range": true, "support": "range", "corner_hz": near_hz,
 		"source": SRC_CORNER + "; " + SRC_PLATE,
+		"why_range": "support table covers a/b up to %.0f; this plate is %.3f" % [r_top, r] if r > r_top else "support table covers a/b from %.0f; this plate is %.3f" % [r_low, r],
 		"formula": "%s Hz to %s Hz (support model not sourced: the corner-support table stops at a/b %.0f, this plate is %.2f). %s, lambda %.3f at the table's a/b %.0f row: %s Hz; %s" % [
 			_hz(lo), _hz(hi), r_top, r, corner_text, lam, edge, _hz(near_hz), strip_text]})
 	return base
