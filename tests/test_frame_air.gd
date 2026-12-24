@@ -8,15 +8,15 @@ extends RefCounted
 ##   Front silhouette, looking along the nose (x across, z up): bottom plate x -25..25, z -2..0 = 100; arms z 0..5, FL and BL both
 ##   x -91.25713..-12.72792 (one band, they hide each other), FR and BR the mirror: 2 x 78.52921 x 5 = 785.29; top plate x -25..25,
 ##   z 21.5..23.5 = 100; edges 985.29. Pack 35 x 37 on top of the top plate = 1295. Front 2280.29.
-##   Cd·A front LOW 1.28 x 2280.29 = 2918.77 mm2; HIGH 1.98 x 985.29 + 1.28 x 1295 = 1950.88 + 1657.60 = 3608.48 mm2.
-##   Drag at 20 m/s level (lean 0), rho = 1.2249781: 0.5 x 1.2249781 x 400 x 0.00291877 = 0.71509 N.
+##   Cd·A front LOW 1.246 x 2280.29 = 2841.24 mm2; HIGH 1.98 x 985.29 + 1.246 x 1295 = 1950.88 + 1613.57 = 3564.45 mm2.
+##   Drag at 20 m/s level (lean 0), rho = 1.2249781: 0.5 x 1.2249781 x 400 x 0.00284124 = 0.69609 N.
 ##   One-plate drawing: a 12 x 300 mm strip through a 5" disc's centre (R 63.5), the stator radius 11 cut out:
 ##   outer 2(6 sqrt(63.5^2-36) + 63.5^2 asin(6/63.5)) = 1521.72; inner 2(6 sqrt(121-36) + 121 asin(6/11)) = 250.28;
 ##   1271.44 / (pi 63.5^2 = 12667.69) = 0.100370 of the disc; thrust lost 0.8 x 0.100370 = 8.030%.
 
-const CASES := 14
+const CASES := 15
 const PLANTS := ["front_along_wrong_axis", "holes_kept", "high_uses_3d", "lean_ignored", "overlap_double_counted",
-	"past_data_not_grey", "slope_one", "loss_not_flown", "summed_not_union", "motor_counted", "coarse_rows"]
+	"past_data_not_grey", "slope_one", "loss_not_flown", "summed_not_union", "motor_counted", "coarse_rows", "cost_against_zero"]
 
 
 static func _near(a: float, b: float, tol: float) -> bool:
@@ -78,10 +78,10 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var blk: Dictionary = rep.get("blockage", {})
 	# 1-2. front silhouette and its Cd·A ends
 	out.append({"label": "5\": front silhouette 2280.29 mm2 (edges 985.29, pack 1295)", "ok": _near(float(drag.get("front_mm2", 0)), 2280.29, 0.02) and _near(float(drag.get("front_edges_mm2", 0)), 985.29, 0.02), "got": str(drag.get("front_mm2"), " ", drag.get("front_edges_mm2"))})
-	out.append({"label": "5\": front Cd·A low 2918.77 / high 3608.48 mm2", "ok": _near(float(drag.get("front_low_m2", 0)) * 1e6, 2918.77, 0.05) and _near(float(drag.get("front_high_m2", 0)) * 1e6, 3608.48, 0.05), "got": str(drag.get("front_low_m2"), " ", drag.get("front_high_m2"))})
+	out.append({"label": "5\": front Cd·A low 2841.24 / high 3564.45 mm2", "ok": _near(float(drag.get("front_low_m2", 0)) * 1e6, 2841.24, 0.05) and _near(float(drag.get("front_high_m2", 0)) * 1e6, 3564.45, 0.05), "got": str(drag.get("front_low_m2"), " ", drag.get("front_high_m2"))})
 	# 3. drag at one speed, level
 	var d20 := 0.5 * b.air.kgm3() * 400.0 * FrameAir.cda_at_lean_m2(float(drag.get("front_low_m2", 0)), float(drag.get("top_m2", 0)), 0.0)
-	out.append({"label": "5\": drag at 20 m/s level, low end, 0.7151 N", "ok": _near(d20, 0.71509, 0.0005), "got": str(d20)})
+	out.append({"label": "5\": drag at 20 m/s level, low end, 0.6961 N", "ok": _near(d20, 0.69609, 0.0005), "got": str(d20)})
 	# 4. the lean mixes front and top as the Build does: cos^2 / sin^2 at 30 degrees
 	var c30 := FrameAir.cda_at_lean_m2(0.004, 0.012, deg_to_rad(30.0))
 	out.append({"label": "lean 30 deg: Cd·A 0.004 x 0.75 + 0.012 x 0.25 = 0.006", "ok": _near(c30, 0.006, 1e-9), "got": str(c30)})
@@ -129,6 +129,18 @@ static func cases(catalog: PartsCatalog) -> Array:
 	# 14. the flown model is untouched; standoffs, bells and camera are grey
 	var names := (drag.get("grey", []) as Array).map(func(e: Dictionary) -> String: return str(e["name"]))
 	out.append({"label": "the sim still flies 0.002648 m2 frontal; standoffs, bells, camera listed grey", "ok": _near(s.build(catalog).drag_cda_m2.z, 0.002648, 1e-6) and _near(float(rep.get("flown_front_m2", 0)), 0.002648, 1e-6) and names.has("8 standoffs") and names.has("motor bells") and names.has("camera"), "got": str(names)})
+	# 15. the cost is quoted against the sim's OWN flown drag (calibrated body Cd·A, full thrust), not against zero drag. Stock 5"
+	#     (probe 2026-12-24): flown 145.25 km/h / 9.116 min; zero drag 171.70 / 11.407; so the zero-drag cost is the larger.
+	var flown_b: Build = s.build(catalog)
+	var fl: Dictionary = rep.get("flown", {})
+	var lo: Dictionary = rep.get("low", {})
+	out.append({"label": "5\": cost against the flown model (%.2f km/h, %.3f min), condition named, zero-drag cost labelled and larger" % [float(fl.get("top_kmh", 0)), float(fl.get("flight_min", 0))],
+		"ok": _near(float(fl.get("top_kmh", 0)), flown_b.top_speed_kmh(), 0.01) and _near(float(fl.get("flight_min", 0)), flown_b.flight_time_min(), 0.001)
+			and _near(float(fl.get("flight_min", 0)), 9.116, 0.01) and _near(float(rep["cost_min"].x), float(fl["flight_min"]) - float(lo["flight_min"]), 1e-4)
+			and _near(float(rep["cost_kmh"].x), float(fl["top_kmh"]) - float(lo["top_kmh"]), 1e-3)
+			and float(rep["cost_zero_min"].x) > float(rep["cost_min"].x) + 1.0 and str(rep.get("condition", "")).contains("freestyle")
+			and str(rep.get("flown_note", "")).contains("0.002648"),
+		"got": "flown %s low %s cost %s zero-cost %s" % [fl, lo, rep.get("cost_min"), rep.get("cost_zero_min")]})
 	return out
 
 

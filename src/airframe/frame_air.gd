@@ -5,11 +5,11 @@ extends RefCounted
 ##
 ## ## Drag from the drawn shape
 ##
-## Every flat face of the drawing that meets the air is a flat plate normal to the flow, Cd from the "Drag coefficient" article's
-## General table (opened 2026-12-24): a flat plate perpendicular to the flow is 1.28 in 3D and 1.98-2.05 as a long (2D) plate. A plate's
+## Every flat face of the drawing that meets the air is a flat plate normal to the flow: 1.246 for a finite plate (NACA Report 546,
+## primary, an aspect-ratio-6 plate) and 1.98-2.05 for a long (2D) plate (Wikipedia's "Drag coefficient" table: a secondary source). A plate's
 ## or arm's EDGE seen from the front is a long thin plate, so its Cd lies between those two published ends and no opened source places
-## it between them: the edges are charged 1.28 for the LOW figure and 1.98 for the HIGH one, and the screen shows both. The plan
-## silhouette and the pack's face take 1.28 in both. The areas are SILHOUETTES, the projected area a Cd is quoted against: the union
+## it between them: the edges are charged 1.246 for the LOW figure and 1.98 for the HIGH one, and the screen shows both. The plan
+## silhouette and the pack's face take 1.246 in both. The areas are SILHOUETTES, the projected area a Cd is quoted against: the union
 ## of the parts seen along the nose (plates and arms edge-on, the pack's box on top of the top plate) and seen from above (outlines
 ## less holes, the pack centred in plan). A part hidden behind another adds nothing; interference drag is not modelled (no source).
 ## Not counted, and said so (grey): standoffs and motor bells (cylinders: no opened source for their Cd), the camera (no size in the
@@ -32,14 +32,21 @@ extends RefCounted
 ##
 ## NOTHING HERE CHANGES THE FLOWN MODEL. The sim keeps `Build.drag_cda_m2` (the calibrated body Cd·A, ESTIMATED) and full thrust.
 ## The cost is computed on throwaway Builds: the drawn drag put in `drag_field_m2` and k_t scaled by (1 - loss), against a reference
-## with (almost) no body drag and no blockage. The rotors' own H-force is in both, so the difference is the frame's.
+## with the sim's own flown (calibrated) body drag and no blockage; a zero-drag reference is also given, labelled. The rotors' own
+## H-force is in all of them.
 
 ## A test seam: names one deliberately wrong calculation (tests/test_frame_air.gd). Always "" in the app.
 static var plant := ""
 
-const CD_FLAT_3D := 1.28
+## PRIMARY: Schubauer & Dryden, "The Effect of Turbulence on the Drag of Flat Plates", NACA Report 546 (1935), p. 6, Fig. 4: a 2 x 12 in
+## (aspect ratio 6) flat plate normal to the wind, Cd 1.246 extrapolated to zero turbulence (about 4% spread between tunnels).
+const CD_FLAT_3D := 1.246
+## SECONDARY SOURCE: no primary 2D (infinitely long) plate figure was opened; Wikipedia's "Drag coefficient" General table gives 1.98-2.05.
 const CD_FLAT_2D := 1.98
-const CD_SOURCE := "Drag coefficient, General table: flat plate perpendicular to flow 1.28 (3D), long flat plate 1.98-2.05 (2D) (https://en.wikipedia.org/wiki/Drag_coefficient, opened 2026-12-24)"
+const CD_SOURCE := "low: NACA Report 546 (Schubauer & Dryden 1935), p. 6, Fig. 4, 2 x 12 in plate normal to the wind, Cd 1.246 (https://ntrs.nasa.gov/citations/19930091621, opened 2026-12-24); high edges: long (2D) flat plate 1.98, Wikipedia \"Drag coefficient\" General table, secondary source (opened 2026-12-24)"
+## What the flight time is quoted over, and what the cost is measured against (FrameAir.report_of).
+const CONDITION := "flight time over the sim's freestyle mix (Build.FREESTYLE_FLIGHT_PROFILE: 15% hover at 2 m/s, 40% cruise 12 m/s, 25% fast 22 m/s, 15% turns 15 m/s at 2 g, 5% punch 10 m/s at 3 g; 80% of the pack), top speed level at full throttle; both calm air"
+const FLOWN_NOTE := "The sim flies the calibrated body Cd·A (Build.REFERENCE_DRAG_AREA_M2 0.002648 m2 front on the reference 5\", fitted with the rotors' H-force to 108.2 km/h at a 62 deg lean, physics.md section 8's 100-130 km/h band; tools/b1_drag_cal.gd): one fitted Cd of 0.51 (0.56 on top) against its projected areas, where the drawing takes the measured flat-plate 1.246. The plan areas are close, so the drawn top Cd·A is about 2.4x the flown one. The flown model is not changed."
 const BLOCK_SLOPE := 0.8
 const BLOCK_MAX_FRACTION := 0.75
 const BLOCK_SOURCE := "Fabris et al., ICRA 2021, Sec. II-D, Fig. 3, p. 2: 45 deg sector (12.5% of the disc) under a 5\" 3-blade prop, almost 90% thrust (https://arxiv.org/pdf/2003.03929, opened 2026-12-24)"
@@ -136,7 +143,7 @@ static func silhouettes_mm2(doc: AirframeDocument, build: Build) -> Dictionary:
 	return {"front_edges_mm2": edge_a, "front_mm2": all_a, "top_mm2": plan_a}
 
 
-## Cd·A per axis, m², LOW and HIGH ends (the plates' edges at 1.28 and at 1.98), plus the silhouettes, mm².
+## Cd·A per axis, m², LOW and HIGH ends (the plates' edges at 1.246 and at 1.98), plus the silhouettes, mm².
 static func drag_of(doc: AirframeDocument, build: Build) -> Dictionary:
 	var sil := silhouettes_mm2(doc, build)
 	var edges := float(sil["front_edges_mm2"])
@@ -304,7 +311,8 @@ static func costed_build(make: Callable, top_m2: float, front_m2: float, loss: f
 
 
 ## The whole item: {ok, reason, drag, blockage, lean_rad, cda_lean_low_m2, cda_lean_high_m2, flown_front_m2, flown_top_m2,
-## ref/low/high: {top_kmh, flight_min}, cost_kmh: Vector2(low, high), cost_min: Vector2(low, high)}.
+## ref (zero body drag, no loss) / flown (the sim's calibrated drag, no loss) / low / high: {top_kmh, flight_min},
+## cost_kmh, cost_min: Vector2(low, high) AGAINST FLOWN; cost_zero_kmh, cost_zero_min: the same against zero drag; condition, flown_note}.
 ## `make` returns a fresh Build of the aircraft each call (DesignSession.build).
 static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 	var out := {"ok": false, "reason": ""}
@@ -327,18 +335,26 @@ static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 		return out
 	var loss: float = 0.0 if block["tag"] == TAG_GREY else float(block["loss"])
 	var ref := costed_build(make, NO_DRAG_M2, NO_DRAG_M2, 0.0)
+	# The reference the cost is quoted against: the sim's own flown drag (calibrated body Cd·A, no blockage). The zero-drag
+	# figures stay as "ref", labelled, for comparison only: a frame with no drag does not exist.
+	var flown_ref := costed_build(make, flown.drag_cda_m2.y, flown.drag_cda_m2.z, 0.0)
+	if plant == "cost_against_zero":
+		flown_ref = ref
 	var low := costed_build(make, float(drag["top_m2"]), float(drag["front_low_m2"]), loss)
 	var high := costed_build(make, float(drag["top_m2"]), float(drag["front_high_m2"]), loss)
 	var figs := {}
-	for key in ["ref", "low", "high"]:
-		var b: Build = {"ref": ref, "low": low, "high": high}[key]
+	for key in ["ref", "flown", "low", "high"]:
+		var b: Build = {"ref": ref, "flown": flown_ref, "low": low, "high": high}[key]
 		figs[key] = {"top_kmh": b.top_speed_kmh(), "flight_min": b.flight_time_min()}
 	out.merge(figs)
 	out["lean_rad"] = float(low.top_speed_point()["lean_rad"])
 	out["cda_lean_low_m2"] = cda_at_lean_m2(float(drag["front_low_m2"]), float(drag["top_m2"]), out["lean_rad"])
 	out["cda_lean_high_m2"] = cda_at_lean_m2(float(drag["front_high_m2"]), float(drag["top_m2"]), out["lean_rad"])
-	out["cost_kmh"] = Vector2(float(figs["ref"]["top_kmh"]) - float(figs["low"]["top_kmh"]), float(figs["ref"]["top_kmh"]) - float(figs["high"]["top_kmh"]))
-	out["cost_min"] = Vector2(float(figs["ref"]["flight_min"]) - float(figs["low"]["flight_min"]), float(figs["ref"]["flight_min"]) - float(figs["high"]["flight_min"]))
+	for pair in [["cost_kmh", "flown", "top_kmh"], ["cost_min", "flown", "flight_min"], ["cost_zero_kmh", "ref", "top_kmh"], ["cost_zero_min", "ref", "flight_min"]]:
+		var base := float(figs[pair[1]][pair[2]])
+		out[pair[0]] = Vector2(base - float(figs["low"][pair[2]]), base - float(figs["high"][pair[2]]))
+	out["condition"] = CONDITION
+	out["flown_note"] = FLOWN_NOTE
 	out["blockage_counted"] = block["tag"] != TAG_GREY
 	out["ok"] = true
 	return out
