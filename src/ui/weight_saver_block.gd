@@ -15,6 +15,8 @@ const UNIT_W := 36
 const TAG_W := 64
 const NOTES_W := 300.0
 const ARROW := " → "
+## The threshold's label on the control line; the full label and its note sit under the results.
+const SHORT_LABEL := "Low-load threshold (app's choice)"
 
 ## A test seam: names one deliberately wrong step (tests/test_weight_saver_ui.gd). Always "" in the app.
 static var plant := ""
@@ -22,6 +24,8 @@ static var plant := ""
 ## `func() -> AirframeDocument` and `func() -> Build`, set by the room.
 var document_source := Callable()
 var build_source := Callable()
+## `func() -> float`: the Tests tab's target margin, which decides Look against Pass. Unset: the app's default target.
+var target_source := Callable()
 var materials := FrameMaterials.load_default()
 ## The last answer of `WeightSaver.suggest` ({} before the first search) and the suggestions shown from it.
 var result: Dictionary = {}
@@ -43,11 +47,18 @@ var _notes: VBoxContainer
 
 func _init() -> void:
 	add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	# One line of controls first, so the list starts high enough to read at 1024x600 in the column's own scroll; the threshold's
+	# long label and note follow the results (still on screen, never only in a tooltip).
 	add_child(Tpl.text("Weight saver", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
-	var label := Tpl.text(WeightSaver.THRESHOLD_LABEL, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(NOTES_W, 0)
-	add_child(label)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var short := Tpl.text(SHORT_LABEL, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	short.tooltip_text = WeightSaver.THRESHOLD_LABEL
+	short.mouse_filter = Control.MOUSE_FILTER_PASS
+	short.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	short.custom_minimum_size = Vector2(130, 0)
+	short.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(short)
 	_spin = SpinBox.new()
 	_spin.min_value = WeightSaver.THRESHOLD_MIN
 	_spin.max_value = WeightSaver.THRESHOLD_MAX
@@ -58,16 +69,15 @@ func _init() -> void:
 		threshold = v
 		if not result.is_empty():
 			_set_stale(true))
-	add_child(_spin)
-	var note := Tpl.text(WeightSaver.THRESHOLD_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(NOTES_W, 0)
-	add_child(note)
+	line.add_child(_spin)
 	_find = Button.new()
 	_find.text = "Find cutouts"
 	_find.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_find.pressed.connect(find_now)
-	add_child(_find)
+	line.add_child(_find)
+	if plant == "cramped":
+		line.custom_minimum_size.y = 220
+	add_child(line)
 	_status = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size = Vector2(NOTES_W, 0)
@@ -78,6 +88,11 @@ func _init() -> void:
 	_notes = VBoxContainer.new()
 	_notes.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(_notes)
+	for t in [WeightSaver.THRESHOLD_LABEL + ".", WeightSaver.THRESHOLD_NOTE]:
+		var l := Tpl.text(t, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(NOTES_W, 0)
+		add_child(l)
 
 
 func set_threshold(v: float) -> void:
@@ -93,14 +108,21 @@ func find_now() -> void:
 	if doc == null:
 		result = {"known": false, "reason": "no frame is open", "suggestions": [], "grey": []}
 	else:
-		result = WeightSaver.suggest(doc, materials, build, threshold)
+		result = WeightSaver.suggest(doc, materials, build, threshold, target_margin())
 	_key = _fingerprint(doc)
 	_rebuild()
 	_set_stale(false)
 
 
+## The target the suggestions are judged against: the Tests tab's own, else the app's default.
+func target_margin() -> float:
+	if plant == "target_ignored" or not target_source.is_valid():
+		return FrameTestReport.DEFAULT_TARGET
+	return FrameTestReport.normalise_target(target_source.call())
+
+
 func _fingerprint(doc: AirframeDocument) -> String:
-	return "" if doc == null else str(JSON.stringify(doc.to_dictionary()).hash()) + "|" + str(threshold)
+	return "" if doc == null else str(JSON.stringify(doc.to_dictionary()).hash()) + "|" + str(threshold) + "|" + str(target_margin())
 
 
 ## The room calls this after every edit: the list is marked stale (and its Apply buttons off) once the drawing is not the one searched.
@@ -193,6 +215,12 @@ func _row(sg: Dictionary) -> Control:
 	var vl := Tpl.text(str(WeightSaver.WORDS[verdict]), LothalTheme.FONT_SIZE_BODY, FrameTestsTab._ink(verdict))
 	head.add_child(vl)
 	box.add_child(head)
+	# The verdict's reason sits in the row, right under the verdict, in the verdict's own ink: a red Fail beside a rising margin
+	# must say why at once (the frame or the arm was already under 1x), not in a footnote further down.
+	var why := Tpl.text("" if plant == "why_hidden" else str(sg.get("verdict_why", "")), LothalTheme.FONT_SIZE_SMALL, FrameTestsTab._ink(verdict))
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	why.custom_minimum_size = Vector2(NOTES_W, 0)
+	box.add_child(why)
 
 	var notes: Array = []
 	var table := FactTable.new(notes, LABEL_W, VALUE_W, UNIT_W, TAG_W)
@@ -204,17 +232,15 @@ func _row(sg: Dictionary) -> Control:
 		"Slot area x plate thickness x density (%.0f kg/m³, %s), over %d arm%s." % [float(sg["density"]), str(sg["density_source"]), int(sg["count"]), "" if int(sg["count"]) == 1 else "s"])
 	var ab := float(sg["arm_before"])
 	table.add_fact("Cut arm, worst margin", margin_pair(ab, float(sg["arm_after"])), "x", SourceTag.DERIVED,
-		"Lowest margin of this arm over every push case but your own push; worked out again with the slot drawn.")
+		"Lowest margin of this arm over every push case, your own push included, each arm in turn the one that hits; worked out again with the slot drawn.")
 	table.add_fact("Frame, worst margin", margin_pair(float(sg["frame_before"]), float(sg["frame_after"])), "x", SourceTag.DERIVED,
 		"The weakest place of the whole frame, over the same cases, with the slot drawn.")
 	table.add_fact("First to break after", str(sg["first_after"]), "", SourceTag.DERIVED, "", true)
-	table.add_fact("Kt at the slot ends", "%.2f" % float(sg["kt"]), "", SourceTag.ESTIMATE, BodyPlates.KT_CAVEAT)
+	table.add_fact("Kt at the slot sides", "%.2f" % float(sg["kt"]), "", SourceTag.ESTIMATE, str(sg.get("kt_text", "")))
 	table.add_fact("Arm first mode", "%.0f%s%.0f" % [float(sg["f1_before"]), ARROW, float(sg["f1_after"])], "Hz", SourceTag.DERIVED,
 		"The arm's first bending mode before and after the cut (the arm's beam model).")
 	box.add_child(table)
 	var foot := PackedStringArray()
-	if ab < 1.0:
-		foot.append("This arm was already under 1x before the cut.")
 	for i in notes.size():
 		foot.append("%s %s" % [Tpl.superscript(i + 1), str(notes[i])])
 	var fl := Tpl.text("\n".join(foot), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
@@ -241,7 +267,7 @@ func _row(sg: Dictionary) -> Control:
 		_draw_preview(sg))
 	card.mouse_exited.connect(func() -> void:
 		_draw_preview(_by_id(previewing)))
-	rows.append({"sg": sg, "card": card, "table": table, "preview_button": pv, "apply_button": ap, "verdict_label": vl, "footer": fl})
+	rows.append({"sg": sg, "card": card, "table": table, "preview_button": pv, "apply_button": ap, "verdict_label": vl, "why_label": why, "footer": fl})
 	return card
 
 

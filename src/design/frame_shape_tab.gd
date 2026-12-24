@@ -50,6 +50,8 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.numbers.arms_document = _arms_document
 	workbench.numbers.flown_frame = _flown_frame
 	workbench.build_source = func() -> Build: return ds.session.build(ds._catalog)
+	# Item 15: the weight saver judges Look against Pass by the Tests tab's own target margin.
+	workbench.weight_saver.target_source = func() -> float: return ds.session.target_margin()
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S
