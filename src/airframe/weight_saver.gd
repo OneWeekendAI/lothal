@@ -52,7 +52,7 @@ const LOOK := "look"
 const FAIL := "fail"
 const WORDS := {PASS: "Pass", LOOK: "Look at this", FAIL: "Fail"}
 
-const GREY_BODY := "Body plates: not calculable here. Their stress is worked only at cuts and spots (item 7), not as a map across the plate, so a low-load region cannot be found."
+const GREY_BODY := "Body plates: not calculable here. Their stress is worked only at cuts and spots, not as a map across the plate, so a low-load region cannot be found."
 const GREY_HELD := "The part of each arm held between the plates: not mapped by the strength map, so not offered."
 const GREY_CRASH := "Crash cases: not included in the low-load search or the margins below (push cases only)."
 const GREY_TUBE := "Tube arms: a pocket in a tube is not modelled."
