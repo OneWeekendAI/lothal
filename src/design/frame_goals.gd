@@ -57,15 +57,26 @@ const TAB_GOALS := {
 	"shape": [AUW, TOP_SPEED, FLIGHT, CRASH],
 	"numbers": [AUW, TOP_SPEED, FLIGHT],
 	"arms": [AUW, CRASH, TOP_SPEED, FLIGHT],
-	"tests": [CRASH, AUW],
+	"tests": [AUW, PAYLOAD, TOP_SPEED, FLIGHT, CRASH],
 	"vibration": [AUW],
 	"hardware": [AUW, CRASH],
 	"layout": [AUW, PAYLOAD],
 	"fit": [AUW, PAYLOAD],
 	"print": [AUW],
 	"bench": [TOP_SPEED, FLIGHT],
+	# Other parts' sheets: the goals the part moves.
+	"spin": [TOP_SPEED, FLIGHT],
+	"blade": [TOP_SPEED, FLIGHT],
+	"harness": [AUW, FLIGHT],
+	"payload": [AUW, PAYLOAD],
+	"uptilt": [TOP_SPEED],
+	# Blocks inside a tab (GoalStrip.block_id).
+	"weight_saver": [AUW],
+	"air": [TOP_SPEED, FLIGHT],
+	"crash": [CRASH],
 }
 
+const NO_ARMS := "This frame has no arms to model (a tube or moulded frame), so the crash goal cannot be worked out."
 const NO_CAPACITY := "The app has no rule for how much a build can lift, so this compares the payload fitted now with your figure."
 
 ## A test seam: names one deliberately wrong calculation (tests/test_frame_goals.gd). Always "" in the app.
@@ -196,6 +207,7 @@ static func _crash(row: Dictionary, session: DesignSession, catalog: PartsCatalo
 	var r := crash_at(session, catalog, float(row["target"]))
 	if not bool(r["known"]):
 		row["reason"] = str(r["reason"])
+		row["grey"] = bool(r.get("no_arms", false))
 		return
 	_settle(row, float(r["times"]), str(r["tag"]))
 	# The crash figure is times over, compared with 1x: the distance is times - 1.
@@ -213,15 +225,21 @@ static func _crash(row: Dictionary, session: DesignSession, catalog: PartsCatalo
 
 ## `{known, reason, times, tag, crash_id, part, not_worked: [crash ids]}`: the lowest calculated first-break figure over every crash.
 static func crash_at(session: DesignSession, catalog: PartsCatalog, speed_ms: float) -> Dictionary:
-	var out := {"known": false, "reason": "", "times": NAN, "tag": SourceTag.NOT_SOURCED, "crash_id": "", "part": "", "not_worked": []}
+	var out := {"known": false, "reason": "", "times": NAN, "tag": SourceTag.NOT_SOURCED, "crash_id": "", "part": "", "not_worked": [], "no_arms": false}
 	var inp := FrameTestReport.inputs_of(session, catalog)
 	var build: Build = inp["build"]
 	var doc: AirframeDocument = inp["arms_doc"]
+	# A tube or moulded frame has no drawn arms for the crash cases to break: the goal cannot be measured, and says why.
+	if (bool(inp["tube"]) or bool(inp["moulded"])) and plant != "tube_crash_tried":
+		out["no_arms"] = true
+		out["reason"] = NO_ARMS
+		return out
 	if build == null or doc == null:
 		out["reason"] = "No frame drawing to work the crashes out on."
 		return out
 	var arms := FrameTestReport.push_arms(inp, {})
 	if arms.is_empty():
+		out["no_arms"] = true
 		out["reason"] = "The arms of this frame cannot be modelled, so a crash cannot be worked out."
 		return out
 	var ctx := CrashCases.context(build)

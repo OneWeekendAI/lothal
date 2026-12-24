@@ -86,6 +86,7 @@ var air_build_source := Callable()
 var air_hold_ms := Callable()
 ## The last FrameAir report shown in the air block ({} before the first).
 var air_report: Dictionary = {}
+var air_goal_strip: GoalStrip
 var _air_key := 0
 ## A test seam: names one deliberately wrong air-block step (tests/test_frame_air_ui.gd). Always "" in the app.
 static var air_plant := ""
@@ -230,6 +231,9 @@ func _build_air_block() -> Control:
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	block.add_child(Tpl.text("Air around the frame", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	# Item 16: the top-speed and flight-time goals, filled by the sheet the room sits in.
+	air_goal_strip = GoalStrip.new("air")
+	block.add_child(air_goal_strip)
 	var table := FactTable.new([], AIR_LABEL_W, AIR_VALUE_W, AIR_UNIT_W, AIR_TAG_W)
 	_fields["air_table"] = table
 	block.add_child(table)

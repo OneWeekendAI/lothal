@@ -80,16 +80,16 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	tab_row.name = "TabRow"
 	tab_row.visible = false
 	root.add_child(tab_row)
-	if category == "frame":
-		goal_strip = GoalStrip.new()
-		goal_strip.edit_button.pressed.connect(open_goals)
-		root.add_child(goal_strip)
-		goals_button = DsUi.button("Goals")
-		goals_button.name = "Goals"
-		goals_button.pressed.connect(open_goals)
-		header.add_child(goals_button)
-		if ds != null and ds.session != null:
-			ds.session.changed.connect(_queue_goals)
+	# Item 16: every sheet carries the goal strip (the goals each tab moves) and the Goals button.
+	goal_strip = GoalStrip.new()
+	goal_strip.edit_button.pressed.connect(open_goals)
+	root.add_child(goal_strip)
+	goals_button = DsUi.button("Goals")
+	goals_button.name = "Goals"
+	goals_button.pressed.connect(open_goals)
+	header.add_child(goals_button)
+	if ds != null and ds.session != null:
+		ds.session.changed.connect(_queue_goals)
 	# FIT AT ANY ZOOM. At 1.5x UI zoom a 1280x800 window is 853x533 points, and the sheet used to be as wide as its widest row (the bar
 	# with ten tabs, 1013) and its body a bare Control that ignored its tab's size, so the tabs, the canvas and the Arms columns ran off
 	# the window. The body is now a scroll (up and down) around a stack that takes the shown tab's minimum size: a tab taller than the
@@ -219,6 +219,10 @@ func refresh_goals() -> void:
 	if goal_strip == null or ds == null or ds.session == null:
 		return
 	goal_strip.refresh(ds.session, ds._catalog, ds.session.frame_targets(), current_tab)
+	# The strips inside the tab's own blocks (weight saver, air block, crash view) are filled from the same session.
+	if GoalStrip.plant != "blocks_unfilled":
+		for s in GoalStrip.blocks_under(_built.get(current_tab)):
+			(s as GoalStrip).refresh(ds.session, ds._catalog, ds.session.frame_targets(), current_tab)
 
 
 func _queue_goals() -> void:

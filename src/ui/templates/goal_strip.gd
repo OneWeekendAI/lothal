@@ -1,6 +1,7 @@
 class_name GoalStrip
 extends VBoxContainer
-## Frame work item 16: the small goal strip under the frame sheet's header. It shows the goals relevant to the tab on show
+## Frame work item 16: the small goal strip under every part sheet's header, and inside the blocks that answer one goal (weight
+## saver, air block, crash view). It shows the goals relevant to the tab on show
 ## (`FrameGoals.TAB_GOALS`), each as a Notice (target, current, distance; a check mark when it meets the target, a triangle when it is
 ## short: a warning, never a block) with the figure's own SourceTag. No goals set: hidden. Goals set but none for this tab: one line
 ## saying so. The figures are the app's own (`FrameGoals.compare`), worked out when the strip is refreshed.
@@ -11,13 +12,17 @@ var edit_button: Button
 ## The rows on show, as `FrameGoals.compare` gave them (for tests).
 var rows: Array = []
 var tab_id := ""
+## A strip inside one block of a tab (the weight saver, the air block, the crash view) names that block here: it then shows that
+## block's goals (`FrameGoals.TAB_GOALS`), not the sheet tab's. "" for the strip under a sheet's header.
+var block_id := ""
 ## A test seam (tests/test_frame_goals_ui.gd) naming one deliberately wrong screen behaviour; also read by PartSheet, GoalsForm and
 ## DesignApp for theirs. Always "" in the app.
 static var plant := ""
 
 
-func _init() -> void:
-	name = "GoalStrip"
+func _init(p_block_id := "") -> void:
+	block_id = p_block_id
+	name = "GoalStrip" if block_id == "" else "GoalStrip_" + block_id
 	add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", LothalTheme.SPACE_3)
@@ -30,12 +35,14 @@ func _init() -> void:
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(body)
+	# A block's strip is the goals line only: the form is opened from the sheet's own Goals button.
+	edit_button.visible = block_id == ""
 	visible = false
 
 
 ## Shows `record`'s goals for `p_tab` on `session`.
 func refresh(session: DesignSession, catalog: PartsCatalog, record: Dictionary, p_tab: String) -> void:
-	tab_id = p_tab
+	tab_id = block_id if block_id != "" else p_tab
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
@@ -46,7 +53,7 @@ func refresh(session: DesignSession, catalog: PartsCatalog, record: Dictionary, 
 		return
 	var purpose := FrameGoals.purpose_label(str(clean.get("purpose", "")))
 	heading.text = "Goals" + (" · for %s" % purpose.to_lower() if purpose != "" else "")
-	var keys := FrameGoals.for_tab(clean, "sheet" if plant == "strip_all_tabs" else p_tab)
+	var keys := FrameGoals.for_tab(clean, "sheet" if plant == "strip_all_tabs" else tab_id)
 	if keys.is_empty():
 		body.add_child(Tpl.text("No goal for this tab." if FrameGoals.has_targets(clean) else "No target set.", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT))
 		return
@@ -61,6 +68,7 @@ func _row(r: Dictionary) -> Control:
 	var sev := Notice.Severity.INFO
 	if bool(r["known"]):
 		sev = Notice.Severity.SUCCESS if bool(r["meets"]) else Notice.Severity.WARNING
+	var grey := bool(r.get("grey", false)) and plant != "grey_not_shown"
 	var parts := PackedStringArray()
 	for s in [str(r["detail"]), str(r["note"])]:
 		if s != "":
@@ -68,10 +76,26 @@ func _row(r: Dictionary) -> Control:
 	var why := " ".join(parts)
 	var n := Notice.new(sev, FrameGoals.line(r), why)
 	n.name = "Goal_" + str(r["key"])
+	# A goal this design cannot be measured against (a crash on a frame with no arms): shown grey, with the reason in the line.
+	if grey:
+		n.modulate = LothalTheme.TEXT_FAINT
+		n.set_meta("grey", true)
 	line.add_child(n)
 	if bool(r["known"]) and str(r["tag"]) != SourceTag.ABSENT:
 		line.add_child(SourceTag.new(str(r["tag"])))
 	return line
+
+
+## Every block strip (a `GoalStrip` with a `block_id`) under `root`, in tree order.
+static func blocks_under(root: Node) -> Array:
+	var out: Array = []
+	if root == null:
+		return out
+	for c in root.get_children():
+		if c is GoalStrip and (c as GoalStrip).block_id != "":
+			out.append(c)
+		out.append_array(blocks_under(c))
+	return out
 
 
 ## The lines on show, for tests: [{key, text, severity}].
@@ -80,5 +104,5 @@ func shown() -> Array:
 	for line in body.get_children():
 		for c in line.get_children():
 			if c is Notice:
-				out.append({"key": str(c.name).trim_prefix("Goal_"), "text": (c as Notice).summary, "severity": (c as Notice).severity})
+				out.append({"key": str(c.name).trim_prefix("Goal_"), "text": (c as Notice).summary, "severity": (c as Notice).severity, "grey": bool(c.get_meta("grey", false))})
 	return out

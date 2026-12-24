@@ -8,9 +8,24 @@ extends RefCounted
 ## Hand expectations of the tab table (`FrameGoals.TAB_GOALS`, written out again here so a changed table is caught):
 ##   Sheet: all five. Tests: mass, crash (rows always in FrameGoals.KEYS order). Bench: top speed, flight time. Vibration: mass only.
 
-const CASES := 12
+const CASES := 21
 const PLANTS := ["ui:strip_all_tabs", "ui:strip_stale", "ui:shown_when_empty", "ui:bad_box_blocks", "ui:no_start_form",
-	"goals:distance_flipped", "goals:crash_meets_inverted"]
+	"goals:distance_flipped", "goals:crash_meets_inverted",
+	"ui:blocks_unfilled", "ui:no_new_frame_form", "ui:grey_not_shown", "goals:tube_crash_tried", "ws:goal_ignores_saving", "ws:goal_sign_flipped"]
+## Every frame tab's goals with all five set, written out by hand (rows in FrameGoals.KEYS order: mass, payload, speed, flight, crash).
+const TAB_WANT := {
+	"sheet": ["auw_g", "payload_g", "top_speed_kmh", "flight_time_min", "crash_speed_ms"],
+	"shape": ["auw_g", "top_speed_kmh", "flight_time_min", "crash_speed_ms"],
+	"numbers": ["auw_g", "top_speed_kmh", "flight_time_min"],
+	"arms": ["auw_g", "top_speed_kmh", "flight_time_min", "crash_speed_ms"],
+	"tests": ["auw_g", "payload_g", "top_speed_kmh", "flight_time_min", "crash_speed_ms"],
+	"vibration": ["auw_g"],
+	"hardware": ["auw_g", "crash_speed_ms"],
+	"layout": ["auw_g", "payload_g"],
+	"fit": ["auw_g", "payload_g"],
+	"print": ["auw_g"],
+	"bench": ["top_speed_kmh", "flight_time_min"],
+}
 ## Five targets on the stock 5": mass 500 g (short), payload 100 g (short), top speed 150 km/h (short), flight 5 min (meets),
 ## crash 1 m/s (holds).
 const RECORD := {"purpose": "freestyle", "auw_g": 500.0, "payload_g": 100.0, "top_speed_kmh": 150.0, "flight_time_min": 5.0, "crash_speed_ms": 1.0}
@@ -71,8 +86,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for tab in ["tests", "bench", "vibration"]:
 		sheet.show_tab(tab)
 		per[tab] = _keys(strip)
-	out.append({"label": "Tests shows crash and mass, Bench top speed and flight time, Vibration mass",
-		"ok": per["tests"] == [FrameGoals.AUW, FrameGoals.CRASH] and per["bench"] == [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT]
+	out.append({"label": "Tests shows all five, Bench top speed and flight time, Vibration mass",
+		"ok": per["tests"] == FrameGoals.KEYS and per["bench"] == [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT]
 			and per["vibration"] == [FrameGoals.AUW], "got": str(per)})
 	# 5. every frame tab has the strip, visible with goals set
 	var missing: Array = []
@@ -107,6 +122,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	ds.session.set_frame_targets({"purpose": "carrying", "payload_g": 200.0})
 	sheet.show_tab("vibration")
 	out.append({"label": "a tab with none of the goals set says so", "ok": strip.visible and strip.shown().is_empty() and _faint(strip).contains("No goal for this tab"), "got": _faint(strip)})
+	out.append_array(_more(tree, catalog, ds))
 	ds.free()
 	# 10-11. the form goes up once a NEW drone's class is chosen, and not when an existing drone changes class
 	var shell := DesignApp.new()
@@ -128,6 +144,103 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	shell.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	return out
+
+
+## Item 16 part 2: every tab's strip and the block strips inside tabs, other parts' sheets, a new frame's form, the tube frame's grey
+## crash goal, and the weight saver's grams against the mass goal. Nine cases.
+static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Array:
+	var out: Array = []
+	ds.session.set_payload({})
+	ds.session.set_frame_targets(RECORD)
+	var sheet := ds.part_sheet
+	var strip := sheet.goal_strip
+	# a. every frame tab: its own goals, each line the backend's
+	var wrong: Array = []
+	for tab in TAB_WANT:
+		sheet.show_tab(tab)
+		var want_lines: Array = FrameGoals.compare(ds.session, catalog, RECORD, TAB_WANT[tab]).map(func(r: Dictionary) -> String: return FrameGoals.line(r))
+		var got_lines: Array = strip.shown().map(func(e: Dictionary) -> String: return str(e["text"]))
+		if _keys(strip) != TAB_WANT[tab] or got_lines != want_lines or not strip.visible:
+			wrong.append("%s=%s" % [tab, str(_keys(strip))])
+	out.append({"label": "every frame tab shows exactly its goals, with the backend's figures (hand table)", "ok": wrong.is_empty() and TAB_WANT.size() == PartSheetTabs.for_category("frame").size(), "got": str(wrong)})
+	# b. Shape tab: the weight saver shows mass, the air block speed and flight time
+	sheet.show_tab("shape")
+	var shape := sheet.tab("shape") as FrameShapeTab
+	var ws := shape.workbench.weight_saver.goal_strip
+	var air := shape.workbench.controls.air_goal_strip
+	var auw_line := FrameGoals.line(FrameGoals.compare(ds.session, catalog, RECORD, [FrameGoals.AUW])[0])
+	var air_lines: Array = FrameGoals.compare(ds.session, catalog, RECORD, [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT]).map(func(r: Dictionary) -> String: return FrameGoals.line(r))
+	out.append({"label": "Shape tab: the weight saver's strip is the mass goal, the air block's top speed and flight time",
+		"ok": ws.visible and _keys(ws) == [FrameGoals.AUW] and _line(ws, FrameGoals.AUW) == auw_line and air.visible
+			and _keys(air) == [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT] and air.shown().map(func(e: Dictionary) -> String: return str(e["text"])) == air_lines,
+		"got": "%s / %s" % [str(_keys(ws)), str(_keys(air))]})
+	# c. Arms tab: the crash view's strip is the crash goal (1 m/s holds on the stock 5")
+	sheet.show_tab("arms")
+	var arms_tab := sheet.tab("arms") as FrameFiguresTab
+	var crash_strip := (arms_tab.panels["arms"] as ArmsDetails).crash_view().goal_strip
+	var crash_shown := crash_strip.shown()
+	out.append({"label": "Arms tab: the crash view's strip shows the crash goal, met at 1 m/s",
+		"ok": crash_strip.visible and _keys(crash_strip) == [FrameGoals.CRASH] and crash_shown.size() == 1 and int(crash_shown[0]["severity"]) == Notice.Severity.SUCCESS,
+		"got": str(crash_shown)})
+	# d. no goals: the block strips hide too
+	ds.session.set_frame_targets({})
+	sheet.show_tab("shape")
+	sheet.refresh_goals()
+	out.append({"label": "no goals: the weight saver's and air block's strips are hidden", "ok": not ws.visible and not air.visible and not strip.visible, "got": "%s %s" % [ws.visible, air.visible]})
+	# e. the weight saver: each suggestion's grams against the mass goal (507.48 g now, goal 500 g: over by 7.48 - saved)
+	ds.session.set_frame_targets({"auw_g": 500.0})
+	var block := shape.workbench.weight_saver
+	block.find_now()
+	var ws_ok := not block.rows.is_empty()
+	var ws_got: Array = []
+	var cur := float(FrameGoals.compare(ds.session, catalog, {"auw_g": 500.0})[0]["current"])
+	for r in block.rows:
+		var d := cur - float((r["sg"] as Dictionary)["grams"]) - 500.0
+		var want := "%s g %s the goal" % [str(snappedf(absf(d), 0.01)), "over" if d > 0.0 else "under"]
+		var got := _fact(r, "Against your mass goal")
+		ws_got.append(got)
+		ws_ok = ws_ok and got == want
+	out.append({"label": "weight saver: each suggestion says the grams still over or under the mass goal once applied", "ok": ws_ok and absf(cur - 507.48) < 0.01, "got": str(ws_got)})
+	ds.session.set_frame_targets({})
+	block.find_now()
+	out.append({"label": "weight saver: no mass goal, no goal line on a suggestion", "ok": not block.rows.is_empty() and _fact(block.rows[0], "Against your mass goal") == "", "got": str(block.rows.size())})
+	# f. a new frame made in the room puts the goals form up
+	sheet.close_goals()
+	shape.workbench._on_new()
+	out.append({"label": "New in the frame room puts the goals form up over the sheet", "ok": sheet.goals_form != null and sheet.goals_form.get_parent() == sheet, "got": str(sheet.goals_form)})
+	sheet.close_goals()
+	# g. other parts' sheets: the motor's Bench shows top speed and flight time
+	ds.session.set_frame_targets(RECORD)
+	ds.open_part_sheet("motor", "bench")
+	var ms := ds.part_sheet.goal_strip
+	out.append({"label": "motor sheet, Bench tab: the strip shows top speed and flight time", "ok": ms != null and ms.visible and _keys(ms) == [FrameGoals.TOP_SPEED, FrameGoals.FLIGHT], "got": str(_keys(ms)) if ms != null else "none"})
+	# h. a tube frame: the crash goal is grey with the reason; the other goals are still worked out
+	var x8 := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	x8.size = Vector2(1280, 800)
+	tree.root.add_child(x8)
+	x8.session.set_part("frame", "heavy_lift_frame_x8_1200_tube")
+	x8.session.set_frame_targets(RECORD)
+	x8.open_part_sheet("frame", "tests")
+	var xs := x8.part_sheet.goal_strip
+	var crash_e: Dictionary = {}
+	var auw_e: Dictionary = {}
+	for e in xs.shown():
+		if e["key"] == FrameGoals.CRASH:
+			crash_e = e
+		if e["key"] == FrameGoals.AUW:
+			auw_e = e
+	out.append({"label": "tube frame: the crash goal is grey and says the frame has no arms to model",
+		"ok": not crash_e.is_empty() and bool(crash_e["grey"]) and str(crash_e["text"]).contains(FrameGoals.NO_ARMS) and not auw_e.is_empty() and not bool(auw_e["grey"]),
+		"got": str(crash_e)})
+	x8.free()
+	return out
+
+
+static func _fact(r: Dictionary, label: String) -> String:
+	for f in (r["table"] as FactTable).facts():
+		if str(f["label"]) == label:
+			return str(f["value"])
+	return ""
 
 
 static func _line(strip: GoalStrip, key: String) -> String:
@@ -157,11 +270,14 @@ static func run(tree: SceneTree) -> Array:
 	for p in PLANTS:
 		if p.begins_with("goals:"):
 			FrameGoals.plant = p.substr(6)
+		elif p.begins_with("ws:"):
+			WeightSaverBlock.plant = p.substr(3)
 		else:
 			GoalStrip.plant = p.substr(3)
 		var got: Array = await cases(tree, catalog)
 		GoalStrip.plant = ""
 		FrameGoals.plant = ""
+		WeightSaverBlock.plant = ""
 		var broken: Array = []
 		for c in got:
 			if not bool(c["ok"]):

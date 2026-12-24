@@ -11,6 +11,7 @@ const SHOWN_PARTS := 8
 const NOTE_MAX := 110
 
 var picker: OptionButton
+var goal_strip: GoalStrip
 var speed_box: SpinBox
 ## The crush distance, mm (nose, side and prop hits): the derived default until the user types one.
 var crush_box: SpinBox
@@ -47,6 +48,9 @@ var _how_open := false
 func _init() -> void:
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	add_child(SectionHeading.new("Crashes", "Pick a crash and a speed to see which part breaks first, and what to replace."))
+	# Item 16: the crash-speed goal, filled by the sheet the view sits in (hidden with no goal, or outside a design).
+	goal_strip = GoalStrip.new("crash")
+	add_child(goal_strip)
 	picker = OptionButton.new()
 	for id in CrashCases.IDS:
 		picker.add_item(str(CrashCases.LABELS[id]))
