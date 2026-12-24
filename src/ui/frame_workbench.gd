@@ -75,6 +75,9 @@ const BIT_MENU_ID := 100
 const ROUND_CORNERS_MENU_ID := 110
 const COUNTERSINK_MENU_ID := 111
 
+## A new frame was made from New (frame work item 16: the room hosting it puts the goals form up).
+signal new_frame_made()
+
 var editor: FramePlanEditor
 ## The same document, extruded. Airframe is a STACK, and a top view cannot show a stack — plate
 ## roles, standoff height and which plate an arm is sandwiched between are numbers in the plan view
@@ -547,6 +550,7 @@ func _new_document(args: Dictionary) -> AirframeDocument:
 func _on_new() -> void:
 	_replace_frame(_new_document({}),
 		"New frame. Pick a layout on the left, or add a plate. Undo brings the previous one back.")
+	new_frame_made.emit()
 
 
 func _on_layout_chosen(layout_id: String) -> void:

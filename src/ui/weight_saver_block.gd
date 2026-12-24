@@ -26,6 +26,10 @@ var document_source := Callable()
 var build_source := Callable()
 ## `func() -> float`: the Tests tab's target margin, which decides Look against Pass. Unset: the app's default target.
 var target_source := Callable()
+## `func() -> Dictionary`: the mass goal's row (`FrameGoals.compare` for AUW: target and current all-up weight), {} with no mass goal.
+## Set by the design's Shape tab; each suggestion then says how far the build would be from the goal with it applied.
+var mass_goal_source := Callable()
+var goal_strip: GoalStrip
 var materials := FrameMaterials.load_default()
 ## The last answer of `WeightSaver.suggest` ({} before the first search) and the suggestions shown from it.
 var result: Dictionary = {}
@@ -50,6 +54,9 @@ func _init() -> void:
 	# One line of controls first, so the list starts high enough to read at 1024x600 in the column's own scroll; the threshold's
 	# long label and note follow the results (still on screen, never only in a tooltip).
 	add_child(Tpl.text("Weight saver", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	# Item 16: the mass goal, filled by the sheet the room sits in.
+	goal_strip = GoalStrip.new("weight_saver")
+	add_child(goal_strip)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	var short := Tpl.text(SHORT_LABEL, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
@@ -231,6 +238,10 @@ func _row(sg: Dictionary) -> Control:
 	table.add_fact("Weight saved", "%.2f" % grams, "g", SourceTag.DERIVED,
 		"Slot area x plate thickness x density (%.0f kg/m³, %s), over %d arm%s." % [float(sg["density"]), str(sg["density_source"]), int(sg["count"]), "" if int(sg["count"]) == 1 else "s"])
 	var ab := float(sg["arm_before"])
+	var goal_text := goal_words(grams)
+	if goal_text != "":
+		table.add_fact("Against your mass goal", goal_text, "", SourceTag.DERIVED,
+			"All-up weight now less the grams this cut saves, against your mass goal.")
 	table.add_fact("Cut arm, worst margin", margin_pair(ab, float(sg["arm_after"])), "x", SourceTag.DERIVED,
 		"Lowest margin of this arm over every push case, your own push included, each arm in turn the one that hits; worked out again with the slot drawn.")
 	table.add_fact("Frame, worst margin", margin_pair(float(sg["frame_before"]), float(sg["frame_after"])), "x", SourceTag.DERIVED,
@@ -269,6 +280,22 @@ func _row(sg: Dictionary) -> Control:
 		_draw_preview(_by_id(previewing)))
 	rows.append({"sg": sg, "card": card, "table": table, "preview_button": pv, "apply_button": ap, "verdict_label": vl, "why_label": why, "footer": fl})
 	return card
+
+
+## "12.3 g over the goal" / "4.0 g under the goal" with `grams` taken off the all-up weight; "" with no mass goal set.
+func goal_words(grams: float) -> String:
+	var g: Dictionary = mass_goal_source.call() if mass_goal_source.is_valid() else {}
+	if g.is_empty() or not bool(g.get("known", false)):
+		return ""
+	var after := float(g["current"]) - grams
+	if plant == "goal_ignores_saving":
+		after = float(g["current"])
+	var d := after - float(g["target"])
+	if plant == "goal_sign_flipped":
+		d = -d
+	if absf(d) < 0.005:
+		return "on the goal (%s g)" % str(snappedf(after, 0.01))
+	return "%s g %s the goal" % [str(snappedf(absf(d), 0.01)), "over" if d > 0.0 else "under"]
 
 
 func _by_id(id: int) -> Dictionary:

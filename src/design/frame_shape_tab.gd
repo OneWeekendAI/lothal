@@ -52,6 +52,15 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.build_source = func() -> Build: return ds.session.build(ds._catalog)
 	# Item 15: the weight saver judges Look against Pass by the Tests tab's own target margin.
 	workbench.weight_saver.target_source = func() -> float: return ds.session.target_margin()
+	# Item 16: each suggestion against the mass goal; and a frame made new here gets the goals form, as a new drone does.
+	workbench.weight_saver.mass_goal_source = func() -> Dictionary:
+		var t := ds.session.frame_targets()
+		if not t.has(FrameGoals.AUW):
+			return {}
+		return FrameGoals.compare(ds.session, ds._catalog, t, [FrameGoals.AUW])[0]
+	workbench.new_frame_made.connect(func() -> void:
+		if sheet != null and GoalStrip.plant != "no_new_frame_form":
+			sheet.open_goals())
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = SETTLE_S
