@@ -71,12 +71,24 @@ static func excitations(blades: float) -> Array:
 	var b := maxf(blades, 1.0)
 	if plant == "blade_order_one":
 		b = 1.0
-	return [
+	var out: Array = [
 		{"id": "1x", "label": "once per turn", "order": 1.0},
 		{"id": "2x", "label": "twice per turn", "order": 2.0},
 		{"id": "bp", "label": "blade pass", "order": b},
 		{"id": "2bp", "label": "2 x blade pass", "order": 2.0 * b},
 	]
+	# One line per order: a two-blade prop's blade pass IS twice per turn (and a one-blade's is once), so the two are one line, named both ways.
+	var merged: Array = []
+	for e in out:
+		var same := false
+		for kept in merged:
+			if is_equal_approx(float(kept["order"]), float(e["order"])):
+				kept["label"] = "%s and %s" % [kept["label"], e["label"]]
+				kept["id"] = e["id"] if str(e["id"]) == "bp" else kept["id"]
+				same = true
+		if not same:
+			merged.append(e.duplicate())
+	return merged
 
 
 ## The torsional mode, Hz, of a spring `k_nm_per_rad` with tip inertia `i_tip` and the arm's own `i_arm` (kg m^2). 0 when either is not positive.
