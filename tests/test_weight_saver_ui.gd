@@ -52,8 +52,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		var sg: Dictionary = want["suggestions"][0]
 		var r: Dictionary = block.rows[0]
 		var grams_ok := _row_text(r, "Weight saved") == "%.2f" % float(sg["grams"])
-		var arm_ok := _row_text(r, "Cut arm, worst margin") == PushCases.times_number(float(sg["arm_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(sg["arm_after"]))
-		var fr_ok := _row_text(r, "Frame, worst margin") == PushCases.times_number(float(sg["frame_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(sg["frame_after"]))
+		var arm_ok := _row_text(r, "Cut arm, worst margin") == WeightSaverBlock.margin_pair(float(sg["arm_before"]), float(sg["arm_after"]))
+		var fr_ok := _row_text(r, "Frame, worst margin") == WeightSaverBlock.margin_pair(float(sg["frame_before"]), float(sg["frame_after"]))
 		var first_ok := _row_text(r, "First to break after") == str(sg["first_after"])
 		var word := (r["verdict_label"] as Label).text
 		ok1 = str(sg["verdict"]) == WeightSaver.FAIL and word == WeightSaver.WORDS[WeightSaver.FAIL] and grams_ok and arm_ok and fr_ok and first_ok
@@ -119,7 +119,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for s in wantq["suggestions"]:
 		if str(s["verdict"]) == WeightSaver.FAIL:
 			arm_nums = "%.2f/%.2f" % [float(s["arm_before"]), float(s["arm_after"])]
-			arm_text_want = PushCases.times_number(float(s["arm_before"])) + WeightSaverBlock.ARROW + PushCases.times_number(float(s["arm_after"]))
+			arm_text_want = WeightSaverBlock.margin_pair(float(s["arm_before"]), float(s["arm_after"]))
 	for r in wq.weight_saver.rows:
 		if (r["verdict_label"] as Label).text == WeightSaver.WORDS[WeightSaver.FAIL]:
 			arm_text = _row_text(r, "Cut arm, worst margin")

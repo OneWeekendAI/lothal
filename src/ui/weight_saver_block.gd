@@ -159,6 +159,25 @@ func _rebuild() -> void:
 		_notes.add_child(why)
 
 
+## "before → after" in the app's margin spelling; a third digit when two figures that differ would print alike.
+static func margin_pair(a: float, b: float) -> String:
+	var x := PushCases.times_number(a)
+	var y := PushCases.times_number(b)
+	if x == y and not is_equal_approx(a, b):
+		x = "%.3f" % a
+		y = "%.3f" % b
+	return x + ARROW + y
+
+
+func _arm_title(sg: Dictionary) -> String:
+	var total := 0
+	for a in (result.get("before", {}) as Dictionary).get("arms", []):
+		total += (a["plates"] as Array).size()
+	if int(sg["count"]) == total:
+		return "Slot on all %d arms" % total
+	return "Slot on the %s arms (%d)" % [str(sg["arm"]), int(sg["count"])]
+
+
 func _row(sg: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	var box := VBoxContainer.new()
@@ -166,7 +185,7 @@ func _row(sg: Dictionary) -> Control:
 	card.add_child(box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", LothalTheme.SPACE_2)
-	var title := Tpl.text("Slot on every %s arm (%d)" % [str(sg["arm"]), int(sg["count"])], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	var title := Tpl.text(_arm_title(sg), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(190, 0)
 	head.add_child(title)
@@ -184,9 +203,9 @@ func _row(sg: Dictionary) -> Control:
 	table.add_fact("Weight saved", "%.2f" % grams, "g", SourceTag.DERIVED,
 		"Slot area x plate thickness x density (%.0f kg/m³, %s), over %d arm%s." % [float(sg["density"]), str(sg["density_source"]), int(sg["count"]), "" if int(sg["count"]) == 1 else "s"])
 	var ab := float(sg["arm_before"])
-	table.add_fact("Cut arm, worst margin", PushCases.times_number(ab) + ARROW + PushCases.times_number(float(sg["arm_after"])), "x", SourceTag.DERIVED,
+	table.add_fact("Cut arm, worst margin", margin_pair(ab, float(sg["arm_after"])), "x", SourceTag.DERIVED,
 		"Lowest margin of this arm over every push case but your own push; worked out again with the slot drawn.")
-	table.add_fact("Frame, worst margin", PushCases.times_number(float(sg["frame_before"])) + ARROW + PushCases.times_number(float(sg["frame_after"])), "x", SourceTag.DERIVED,
+	table.add_fact("Frame, worst margin", margin_pair(float(sg["frame_before"]), float(sg["frame_after"])), "x", SourceTag.DERIVED,
 		"The weakest place of the whole frame, over the same cases, with the slot drawn.")
 	table.add_fact("First to break after", str(sg["first_after"]), "", SourceTag.DERIVED, "", true)
 	table.add_fact("Kt at the slot ends", "%.2f" % float(sg["kt"]), "", SourceTag.ESTIMATE, BodyPlates.KT_CAVEAT)
