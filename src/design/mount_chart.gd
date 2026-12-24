@@ -45,9 +45,10 @@ static func db_range(p_lines: Array, peak := NAN) -> Array:
 			if is_finite(d):
 				lo = minf(lo, d)
 				hi = maxf(hi, d)
-	if is_finite(peak):
+	if is_finite(peak) and MountIsolation.plant != "chart_no_headroom":
 		hi = maxf(hi, peak)
 	if MountIsolation.plant == "chart_no_headroom":
+		# the old range: the sampled points only, no headroom (the peak between samples went past the top)
 		return [floorf(lo / 10.0) * 10.0 - (10.0 if lo == 0.0 else 0.0), ceilf(hi / 10.0) * 10.0 + (10.0 if hi == 0.0 else 0.0)]
 	return [floorf((lo - HEAD_DB) / 10.0) * 10.0, ceilf((hi + HEAD_DB) / 10.0) * 10.0]
 
