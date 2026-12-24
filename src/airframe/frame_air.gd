@@ -54,7 +54,15 @@ const BLOCK_SLOPE_HIGH := 1.04
 ## Tested-range limits (item 14b), said on the rows and tagged estimate: the source measured these, not the case they are applied to.
 const BLOCK_LIMIT := "outside the tested range: a static (hover) bench measurement, applied here at every leg up to 22 m/s, and a disc sector, not an arm strip"
 const CD_LIMIT := "outside the tested range: NACA 546 tested Re 3e4-6e4 at low turbulence; an FPV arm at 22 m/s is about Re 0.7-1.8e4 (5-12 mm, nu 1.5e-5 m2/s) in prop wash, so 1.246 is a lower figure"
-const TUBE_REASON := "round tube arms: a circular cylinder's Cd was not opened from a primary source (Hoerner, Fluid-Dynamic Drag, ch. 3, not available here), and a flat-plate Cd would overstate a tube"
+## PRIMARY: Delany & Sorensen, "Low-Speed Drag of Cylinders of Various Shapes", NACA TN 3038 (1953), p. 5 (Results) and Fig. 5:
+## 4 and 12 in circular cylinders, subcritical R = 1.3e4-2.5e5, Cd about 1.0 (end leakage through the tunnel-wall gaps), against the
+## 1.2 of the earlier investigations it cites (its refs. 5, 6). The tube arms take 1.0 (low) to 1.2 (high) on their exposed silhouette.
+const CD_TUBE_LOW := 1.0
+const CD_TUBE_HIGH := 1.2
+const TUBE_RE_LO := 1.3e4
+const TUBE_RE_HI := 2.5e5
+const NU_AIR := 1.5e-5
+const TUBE_SOURCE := "round tube arms: circular cylinder Cd 1.0 (low) to 1.2 (high), NACA TN 3038 (Delany & Sorensen 1953), p. 5 and Fig. 5, R 1.3e4-2.5e5 (https://ntrs.nasa.gov/citations/19930083675, opened 2026-12-24)"
 const TAG_ESTIMATE := "estimate"
 const BLOCK_MAX_FRACTION := 0.75
 const BLOCK_SOURCE := "Fabris et al., ICRA 2021, Sec. II-D, Fig. 3, p. 2: 45 deg sector (12.5% of the disc) under a 5\" 3-blade prop, almost 90% thrust (https://arxiv.org/pdf/2003.03929, opened 2026-12-24)"
@@ -90,6 +98,25 @@ static func _rect(x0: float, y0: float, x1: float, y1: float) -> PackedVector2Ar
 
 
 ## True when the build's frame record gives its arms a round-tube section (ArmSection): those are cylinders, not flat plates.
+## The tube arms' outer diameter, mm (the largest round section of the arm model; 0 when not tubes).
+static func tube_od_mm(build: Build) -> float:
+	var od := 0.0
+	if build == null:
+		return od
+	var model: Variant = build.frame.get("arm_model", {})
+	if model is Dictionary:
+		for seg in ArmSection.segments_of(model):
+			var sec := (seg as Dictionary).get("section", {}) as Dictionary
+			if str(sec.get("kind", "")) == ArmSection.KIND_ROUND:
+				od = maxf(od, float(sec.get("od_mm", 0.0)))
+	return od
+
+
+## The tube arms' Reynolds number at `speed_ms` (od / nu).
+static func tube_re(build: Build, speed_ms: float) -> float:
+	return speed_ms * tube_od_mm(build) * 1e-3 / NU_AIR
+
+
 static func is_tube_arm(build: Build) -> bool:
 	if build == null or plant == "tube_as_plate":
 		return false
@@ -116,8 +143,6 @@ static func grey_of(doc: AirframeDocument, build: Build) -> Array:
 			standoffs += 1
 	if standoffs > 0:
 		grey.append({"name": "%d standoffs" % standoffs, "reason": "cylinders: no opened source for their Cd"})
-	if is_tube_arm(build):
-		grey.append({"name": "arm tubes", "reason": TUBE_REASON})
 	grey.append({"name": "motor bells", "reason": "cylinders: no opened source for their Cd"})
 	grey.append({"name": "camera", "reason": "no camera size in the build"})
 	return grey
@@ -132,10 +157,23 @@ static func silhouettes_mm2(doc: AirframeDocument, build: Build) -> Dictionary:
 	var top_z := 0.0
 	var reach := 0.0
 	var tube := is_tube_arm(build)
+	var od := tube_od_mm(build)
+	var tube_edge: Array = []
+	var tube_plan: Array = []
 	for p in _flat_plates(doc):
-		if tube and str(p.get("role", "")) == AirframeDocument.ROLE_ARM:
-			continue
 		var o := AirframeDocument.plate_plan_outline(p)
+		if tube and str(p.get("role", "")) == AirframeDocument.ROLE_ARM:
+			# A tube: its front is the arm's span across the nose by the tube's diameter, centred on the arm plate's mid-depth.
+			var tlo := INF
+			var thi := -INF
+			for q in o:
+				tlo = minf(tlo, q.x)
+				thi = maxf(thi, q.x)
+				reach = maxf(reach, q.length())
+			var zc := AirframeDocument.plate_z_mm(p) + AirframeDocument.plate_thickness_mm(p) * 0.5
+			tube_edge.append([_rect(tlo, zc - od * 0.5, thi, zc + od * 0.5)])
+			tube_plan.append([o])
+			continue
 		var lo := INF
 		var hi := -INF
 		for q in o:
@@ -161,12 +199,18 @@ static func silhouettes_mm2(doc: AirframeDocument, build: Build) -> Dictionary:
 	var edge_a := union_mm2(edge, Vector2.ZERO, big, 0.0)
 	var all_a := union_mm2(everything, Vector2.ZERO, big, 0.0)
 	var plan_a := union_mm2(plan, Vector2.ZERO, big, 0.0)
+	# The tubes' EXPOSED silhouette: what they add to the union of everything else (a tube hidden behind a plate adds nothing).
+	var tube_front := 0.0
+	var tube_top := 0.0
+	if not tube_edge.is_empty():
+		tube_front = union_mm2(everything + tube_edge, Vector2.ZERO, big, 0.0) - all_a
+		tube_top = union_mm2(plan + tube_plan, Vector2.ZERO, big, 0.0) - plan_a
 	if plant == "summed_not_union":
 		edge_a = 0.0
 		for e in edge:
 			edge_a += union_mm2([e], Vector2.ZERO, big, 0.0)
 		all_a = edge_a + (all_a - union_mm2(edge, Vector2.ZERO, big, 0.0))
-	return {"front_edges_mm2": edge_a, "front_mm2": all_a, "top_mm2": plan_a}
+	return {"front_edges_mm2": edge_a, "front_mm2": all_a, "top_mm2": plan_a, "tube_front_mm2": tube_front, "tube_top_mm2": tube_top}
 
 
 ## Cd·A per axis, m², LOW and HIGH ends (the plates' edges at 1.246 and at 1.98), plus the silhouettes, mm².
@@ -176,11 +220,25 @@ static func drag_of(doc: AirframeDocument, build: Build) -> Dictionary:
 	var rest := float(sil["front_mm2"]) - edges
 	var cd_high := CD_FLAT_3D if plant == "high_uses_3d" else CD_FLAT_2D
 	var cd := 1.10 if plant == "cd_1_10" else CD_FLAT_3D
+	var tf := float(sil["tube_front_mm2"])
+	var tt := float(sil["tube_top_mm2"])
+	var t_lo := CD_FLAT_3D if plant == "tube_flat_cd" else CD_TUBE_LOW
+	var t_hi := CD_FLAT_2D if plant == "tube_flat_cd" else CD_TUBE_HIGH
+	var limit := CD_LIMIT
+	var source := CD_SOURCE
+	if is_tube_arm(build):
+		source += "; " + TUBE_SOURCE
+		var re_hi := tube_re(build, 22.0)
+		var re_lo := tube_re(build, 2.0)
+		if re_lo < TUBE_RE_LO or re_hi > TUBE_RE_HI:
+			limit += "; tubes outside the tested range: NACA TN 3038 tested R 1.3e4-2.5e5, the %.0f mm tube flies R %.0f-%.0f (2-22 m/s)" % [tube_od_mm(build), re_lo, re_hi]
 	return {"front_mm2": sil["front_mm2"], "front_edges_mm2": edges, "top_mm2": sil["top_mm2"],
-		"front_low_m2": cd * float(sil["front_mm2"]) * 1e-6,
-		"front_high_m2": (cd_high * edges + cd * rest) * 1e-6,
-		"top_m2": cd * float(sil["top_mm2"]) * 1e-6,
-		"grey": grey_of(doc, build), "tag": TAG_SOURCED if plant == "limits_untagged" else TAG_ESTIMATE, "limit": CD_LIMIT, "source": CD_SOURCE}
+		"tube_front_mm2": tf, "tube_top_mm2": tt,
+		"front_low_m2": (cd * float(sil["front_mm2"]) + t_lo * tf) * 1e-6,
+		"front_high_m2": (cd_high * edges + cd * rest + t_hi * tf) * 1e-6,
+		"top_m2": (cd * float(sil["top_mm2"]) + t_lo * tt) * 1e-6,
+		"top_high_m2": (cd * float(sil["top_mm2"]) + t_hi * tt) * 1e-6,
+		"grey": grey_of(doc, build), "tag": TAG_SOURCED if plant == "limits_untagged" else TAG_ESTIMATE, "limit": limit, "source": source}
 
 
 ## Cd·A along the flow at a lean: the Build's own combination of its axes (front cos² + top sin²).
@@ -388,7 +446,7 @@ static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 	if plant == "cost_against_zero":
 		flown_ref = ref
 	var low := costed_build(make, float(drag["top_m2"]), float(drag["front_low_m2"]), loss)
-	var high := costed_build(make, float(drag["top_m2"]), float(drag["front_high_m2"]), loss_high)
+	var high := costed_build(make, float(drag.get("top_high_m2", drag["top_m2"])), float(drag["front_high_m2"]), loss_high)
 	var figs := {}
 	for key in ["ref", "flown", "low", "high"]:
 		var b: Build = {"ref": ref, "flown": flown_ref, "low": low, "high": high}[key]
@@ -396,7 +454,7 @@ static func report_of(doc: AirframeDocument, make: Callable) -> Dictionary:
 	out.merge(figs)
 	out["lean_rad"] = float(low.top_speed_point()["lean_rad"])
 	out["cda_lean_low_m2"] = cda_at_lean_m2(float(drag["front_low_m2"]), float(drag["top_m2"]), out["lean_rad"])
-	out["cda_lean_high_m2"] = cda_at_lean_m2(float(drag["front_high_m2"]), float(drag["top_m2"]), out["lean_rad"])
+	out["cda_lean_high_m2"] = cda_at_lean_m2(float(drag["front_high_m2"]), float(drag.get("top_high_m2", drag["top_m2"])), out["lean_rad"])
 	for pair in [["cost_kmh", "flown", "top_kmh"], ["cost_min", "flown", "flight_min"], ["cost_zero_kmh", "ref", "top_kmh"], ["cost_zero_min", "ref", "flight_min"]]:
 		var base := float(figs[pair[1]][pair[2]])
 		out[pair[0]] = Vector2(base - float(figs["low"][pair[2]]), base - float(figs["high"][pair[2]]))

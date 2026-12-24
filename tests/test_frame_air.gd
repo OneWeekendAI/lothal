@@ -20,7 +20,7 @@ extends RefCounted
 const CASES := 21
 const PLANTS := ["front_along_wrong_axis", "holes_kept", "high_uses_3d", "lean_ignored", "overlap_double_counted",
 	"past_data_not_grey", "slope_one", "loss_not_flown", "summed_not_union", "motor_counted", "coarse_rows", "cost_against_zero",
-	"pushers_charged", "one_point_only", "limits_untagged", "tube_as_plate"]
+	"pushers_charged", "one_point_only", "limits_untagged", "tube_as_plate", "tube_flat_cd"]
 ## FrameControls plants the air block's figures must also catch here (cases 20-21 drive FrameControls out of the tree).
 const UI_PLANTS := ["air_only_in_layout", "stale_on_width"]
 
@@ -169,7 +169,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 	out.append({"label": "5\": flat-plate Cd tagged estimate, Re 3e4-6e4 tested vs arm 0.7-1.8e4 said",
 		"ok": str(drag.get("tag")) == "estimate" and str(drag.get("limit", "")).contains("outside the tested range") and str(drag.get("limit", "")).contains("Re 3e4-6e4") and str(drag.get("limit", "")).contains("0.7-1.8e4"),
 		"got": str(drag.get("tag"), " ", drag.get("limit"))})
-	# 19. tube arms are not flat plates: the X8's tube arms leave the drag silhouettes and are greyed; the 5"'s plate arms stay
+	# 19. tube arms are circular cylinders (NACA TN 3038 p. 5, Fig. 5: Cd 1.0, 1.2 accepted): not flat plates, not greyed. The X8's
+	# plates without the arms keep the flat-plate silhouette; the tubes add their EXPOSED front (span x 30 mm OD, less what plates hide)
+	# and plan area at 1.0 (low) and 1.2 (high). By hand (probe 2026-12-24, stock X8): plates front 18310 mm2, edges 2160; tubes add
+	# 27630.4 front and 150973.4 plan; front low 1.246 x 18310 + 1.0 x 27630.4 = 50444.7 mm2; high 1.98 x 2160 + 1.246 x 16150 + 1.2 x
+	# 27630.4 = 4276.8 + 20122.9 + 33156.5 = 57556.2 mm2; top low 1.246 x 53200 + 150973.4 = 217260.6. Re at 22 m/s = 22 x 0.030 / 1.5e-5
+	# = 44000 (inside 1.3e4-2.5e5), at 2 m/s 4000 (below): the limit says so. The drawn X8 is slower than the flown one (cost > 0).
 	var xd: Dictionary = xr.get("drag", {})
 	var xdoc: AirframeDocument = FrameTestReport.inputs_of(x8, catalog)["arms_doc"]
 	var bare_doc := AirframeDocument.new()
@@ -182,9 +187,19 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var xb: Build = x8.build(catalog)
 	var no_arm := FrameAir.silhouettes_mm2(bare_doc, xb)
 	var xgrey := (xd.get("grey", []) as Array).map(func(e: Dictionary) -> String: return str(e["name"]))
-	out.append({"label": "X8 tube arms: not charged as flat plates (front = silhouette without the arms), listed grey; 5\" plate arms counted",
-		"ok": arm_plates > 0 and _near(float(xd.get("front_mm2", -1)), float(no_arm["front_mm2"]), 0.01) and xgrey.has("arm tubes") and not names_of(drag).has("arm tubes"),
-		"got": "front %s vs no-arm %s, grey %s" % [xd.get("front_mm2"), no_arm["front_mm2"], xgrey]})
+	var nf := float(no_arm["front_mm2"])
+	var ne := float(no_arm["front_edges_mm2"])
+	var tf := float(xd.get("tube_front_mm2", 0.0))
+	var want_lo := 1.246 * nf + 1.0 * tf
+	var want_hi := 1.98 * ne + 1.246 * (nf - ne) + 1.2 * tf
+	out.append({"label": "X8 tube arms: Cd 1.0-1.2 (NACA TN 3038) on the exposed tube silhouette, plates flat-plate; not grey; Re limit said; cost > 0",
+		"ok": arm_plates > 0 and _near(float(xd.get("front_mm2", -1)), nf, 0.01) and _near(nf, 18310.0, 1.0) and _near(tf, 27630.4, 1.0)
+			and _near(float(xd.get("tube_top_mm2", 0.0)), 150973.4, 1.0)
+			and _near(float(xd.get("front_low_m2", 0.0)) * 1e6, want_lo, 0.5) and _near(want_lo, 50444.7, 1.0)
+			and _near(float(xd.get("front_high_m2", 0.0)) * 1e6, want_hi, 0.5) and _near(want_hi, 57556.2, 1.0)
+			and not xgrey.has("arm tubes") and str(xd.get("source", "")).contains("NACA TN 3038") and str(xd.get("limit", "")).contains("R 4000-44000")
+			and float(xr["cost_kmh"].x) > 0.0 and float(xr["cost_kmh"].y) >= float(xr["cost_kmh"].x),
+		"got": "front %s tube %s/%s lo %s hi %s, grey %s, cost %s" % [xd.get("front_mm2"), tf, xd.get("tube_top_mm2"), float(xd.get("front_low_m2", 0.0)) * 1e6, float(xd.get("front_high_m2", 0.0)) * 1e6, xgrey, xr.get("cost_kmh")]})
 	# 20-21. the air block in FrameControls (out of the tree): on a drawn frame it sits in the drawn slot, shown; typed widths update it
 	var fc := FrameControls.new()
 	fc.air_build_source = make
