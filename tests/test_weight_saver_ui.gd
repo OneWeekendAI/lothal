@@ -5,7 +5,7 @@ extends RefCounted
 ## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
 ## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
 
-const CASES := 14
+const CASES := 15
 const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped", "target_change_ignored", "redo_broken", "verdict_no_frame", "no_room_hidden"]  # verdict_no_kt is caught by the backend suite (the 8 mm rows fail by the frame)
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
@@ -200,10 +200,61 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		"ok": wk.weight_saver.rows.is_empty() and st.begins_with("No cutout found.") and st.contains("no room: blocked by the stack mount"), "got": st})
 	wk.queue_free()
 	await tree.process_frame
+	# 6e. a re-judge the builder can SEE: a frame whose row sits above 1x, so the Tests tab's target decides Pass or Look
+	out.append(await _target_flips_a_row(tree, catalog))
 	# 7-8. fits at both sizes in the real room
 	for sz in SIZES:
 		out.append(await _fit(tree, sz, catalog))
 	return out
+
+
+## The 3.5" room with a stiffer generated quad (16 mm arms, 3 mm plates, 10 mm standoffs): one slot row's worst margin is about
+## 1.3x, between targets 1.0x and 1.5x. The target is typed into the Tests tab's own field (no `target_source` stand-in), and
+## that row's verdict on screen goes Pass -> Look -> Pass with no new search.
+static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dictionary:
+	var ds := DesignSpace.new(DesignSession.default_for_class("sub250_35"), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	var doc := FrameLayouts.build("quad_x", {"standoff_len_mm": 15.0, "arm_thickness_mm": 5.0, "plate_thickness_mm": 3.0,
+		"arm_root_width_mm": 16.0, "arm_tip_width_mm": 16.0})
+	for h in doc.hardware:
+		if str(h.get("kind", "")).begins_with("standoff"):
+			h["outer_d_mm"] = 10.0
+	doc.id = ds.session.frame_document().id
+	var adopted := ds.session.adopt_frame_document(doc.to_dictionary(), false)
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("tests")
+	await tree.process_frame
+	var tests := ds.part_sheet.tab("tests") as FrameTestsTab
+	tests.set_target(1.0)
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var block := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver
+	PushCases.forget()
+	block.set_threshold(0.5)
+	block.find_now()
+	await tree.process_frame
+	var pick := -1
+	for k in block.shown.size():
+		var w := float((block.shown[k] as Dictionary).get("worst_after", NAN))
+		if w > 1.0 and w < 1.5:
+			pick = k
+	var seen: Array = []
+	for t in [1.0, 1.5, 1.0]:
+		ds.part_sheet.show_tab("tests")
+		await tree.process_frame
+		tests.set_target(t)
+		ds.part_sheet.show_tab("shape")
+		await tree.process_frame
+		seen.append((block.rows[pick]["verdict_label"] as Label).text if pick >= 0 and pick < block.rows.size() else "?")
+	var want := [WeightSaver.WORDS[WeightSaver.PASS], WeightSaver.WORDS[WeightSaver.LOOK], WeightSaver.WORDS[WeightSaver.PASS]]
+	var stale := block.stale
+	ds.queue_free()
+	await tree.process_frame
+	return {"label": "3.5\" room, stiffer quad: a row at about 1.3x reads Pass at target 1.0x, Look at 1.5x, Pass again, typed in the Tests tab",
+		"ok": adopted and seen == want and not stale, "got": "adopted %s, row %d, seen %s" % [adopted, pick, seen]}
 
 
 static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictionary:
