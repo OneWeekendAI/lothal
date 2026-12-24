@@ -39,6 +39,7 @@
 	"coating": {
 		"quote": "conformal coating makes your drone water-resistant, not completely waterproof.",
 		"keep_clear": "Flight controller: USB port, boot button, barometer opening, SD card slot and connectors. ESC: connector contacts and heat transfer surfaces. Video transmitter: buttons, antenna connectors and heatsink contact surfaces. Camera: lens, image sensor and connector contacts.",
+		"keep_clear_air_unit": "Digital air unit (the keep-clear table's row for it, same page): cooling openings, connectors, camera and thermal interfaces.",
 		"motors": "Don't apply conformal coating inside the motors or onto their bearings.",
 		"source": "Oscar Liang, How to Waterproof FPV Drones with Conformal Coating",
 		"source_url": "https://oscarliang.com/waterproofing-drone-electronics",

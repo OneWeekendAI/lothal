@@ -7,6 +7,8 @@ extends PanelContainer
 
 signal check_picked(index: int)
 signal tick_changed(id: String, ticked: bool)
+## The builder moved `part` ("antenna" or "vtx") to `offset` (aft mm, up mm) from where the class model draws it.
+signal offset_changed(part: String, offset: Vector2)
 signal closed
 
 const WIDTH := 380.0
@@ -23,9 +25,12 @@ static var plant := ""
 var checks: Array = []          ## the modelled rows, in the order their buttons show
 var check_buttons: Array[Button] = []
 var item_boxes: Array[CheckBox] = []
+var offset_steppers := {}       ## "antenna_aft", "antenna_up", "vtx_aft", "vtx_up" -> DsStepper
+const OFFSET_LIMIT_MM := 200.0
 var counts_label: Label
 var close_button: Button
 var max_height := 600.0
+var rows_scroll: ScrollContainer
 
 
 static func colour_of(state: String) -> Color:
@@ -79,6 +84,7 @@ func show_report(report: Dictionary) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(WIDTH - 28.0, maxf(160.0, max_height - 150.0))
 	box.add_child(scroll)
+	rows_scroll = scroll
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 2)
@@ -86,6 +92,7 @@ func show_report(report: Dictionary) -> void:
 	var rows: Array = report.get("rows", [])
 	if rows.is_empty():
 		list.add_child(Tpl.text(Tpl.user_text(str(report.get("reason", "Nothing to check."))), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	_add_offsets(list, report.get("offsets", {}))
 	for group in ElectronicsProtection.GROUPS:
 		var heading := Tpl.text(str(group).capitalize(), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
 		list.add_child(heading)
@@ -134,3 +141,45 @@ func show_report(report: Dictionary) -> void:
 	close_button.text = "Close"
 	close_button.pressed.connect(func() -> void: closed.emit())
 	box.add_child(close_button)
+
+
+## Fore/aft and height for the antenna and the VTX: the only parts these checks place, so the only ones moved here. Two steppers a part.
+func _add_offsets(list: VBoxContainer, offsets: Dictionary) -> void:
+	offset_steppers.clear()
+	var head := Tpl.text("Move parts (mm from where they are drawn; + is aft, + is up)", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size = Vector2(WIDTH - 44.0, 0)
+	list.add_child(head)
+	for part in DesignSession.PROTECTION_PARTS:
+		var at: Vector2 = offsets.get(part, Vector2.ZERO)
+		for axis in ["aft", "up"]:
+			var row := HBoxContainer.new()
+			row.name = "Move_%s_%s" % [part, axis]
+			row.add_theme_constant_override("separation", 6)
+			var lab := Tpl.text("%s %s" % ["Antenna" if part == "antenna" else "VTX", axis], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+			lab.custom_minimum_size = Vector2(110, 0)
+			row.add_child(lab)
+			var st := DsStepper.new(-OFFSET_LIMIT_MM, OFFSET_LIMIT_MM, 1.0)
+			st.name = "%s_%s" % [part, axis]
+			st.set_value_no_signal(at.x if axis == "aft" else at.y)
+			var p: String = part
+			st.value_changed.connect(func(_v: float) -> void: offset_changed.emit(p, offset_of(p)))
+			row.add_child(st)
+			offset_steppers["%s_%s" % [part, axis]] = st
+			list.add_child(row)
+
+
+## The offset the steppers show for `part`.
+func offset_of(part: String) -> Vector2:
+	var a: DsStepper = offset_steppers.get(part + "_aft")
+	var u: DsStepper = offset_steppers.get(part + "_up")
+	return Vector2(a.value if a != null else 0.0, u.value if u != null else 0.0)
+
+
+## Sizes the rows' scroll so the whole panel is `h` tall (never under 80 px of rows): the header, counts and Close keep their own height.
+func fit_to(h: float) -> void:
+	if rows_scroll == null:
+		return
+	rows_scroll.custom_minimum_size.y = 0.0
+	var rest := get_combined_minimum_size().y
+	rows_scroll.custom_minimum_size.y = maxf(80.0, h - rest)

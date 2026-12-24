@@ -17,7 +17,8 @@ extends RefCounted
 ## its route (the arm's top on a sandwiched frame, the bottom plate on a unibody) and is straight, so it bridges any pocket or slot in that face
 ## and any lower face, and it touches every edge of that face it crosses: the outline where the face ends and each pocket's two edges. Each
 ## touch is a place where a carbon edge sits under the wire. Sharp carbon edges cut wires that rub on them (Oscar Liang, frames guide). A touch
-## is LOOK (amber): the fix is a sleeve or grommet there, or a finished edge (item 17, edge finishing); neither is stored yet. Not included:
+## is LOOK (amber): the guide's fix is to file or chamfer the edge (item 17, edge finishing; not stored yet). It says nothing of sleeves
+## or grommets, so neither is advised here. Not included:
 ## the lead's real route (it is not drawn; a builder ties it where they like), the battery lead and the signal wires (no route is stored).
 ##
 ## ## 2. Antennas near carbon
@@ -127,12 +128,27 @@ static func layout_of(root: Node) -> Dictionary:
 
 ## The report for a session, with the layout read off `root` (null: no layout).
 static func report(session: DesignSession, catalog: PartsCatalog, root: Node = null) -> Dictionary:
-	return report_of(FrameTestReport.inputs_of(session, catalog), layout_of(root), session.protection_ticks() if session != null else {})
+	return report_of(FrameTestReport.inputs_of(session, catalog), layout_of(root), session.protection_ticks() if session != null else {},
+		session.protection_offsets() if session != null else {})
+
+
+## The layout with the builder's moves applied (`offsets`: part -> Vector2(aft mm, up mm), DesignSession.protection_offsets): the antenna
+## elements slide aft along plan y and up in height. The VTX's move is applied where its box is placed (cooling_rows).
+static func moved_layout(layout: Dictionary, offsets: Dictionary) -> Dictionary:
+	var out := layout.duplicate()
+	var a: Vector2 = offsets.get("antenna", Vector2.ZERO)
+	if out.has("elements") and a != Vector2.ZERO:
+		var pts := PackedVector3Array()
+		for p in (out["elements"] as PackedVector3Array):
+			pts.append(p + Vector3(0.0, a.x, a.y))
+		out["elements"] = pts
+	return out
 
 
 ## Every row: `{ok, reason, rows, counts}`. Rows are `{id, group, kind, state, title, text, tag, at_mm, z_mm, values}`; `counts` how many
 ## modelled checks are in each state and how many checklist items are ticked.
-static func report_of(inp: Dictionary, layout: Dictionary, ticks := {}) -> Dictionary:
+static func report_of(inp: Dictionary, layout_in: Dictionary, ticks := {}, offsets := {}) -> Dictionary:
+	var layout := moved_layout(layout_in, offsets)
 	var out := {"ok": false, "reason": "", "rows": [], "counts": {}}
 	var doc: AirframeDocument = inp.get("shape_doc")
 	var build: Build = inp.get("build")
@@ -142,7 +158,7 @@ static func report_of(inp: Dictionary, layout: Dictionary, ticks := {}) -> Dicti
 	var rows: Array = []
 	rows.append_array(wire_rows(doc, build, layout))
 	rows.append_array(antenna_rows(doc, build, layout))
-	rows.append_array(cooling_rows(doc, build))
+	rows.append_array(cooling_rows(doc, build, offsets.get("vtx", Vector2.ZERO)))
 	rows.append_array(water_rows())
 	var counts := {STATE_PASS: 0, STATE_LOOK: 0, STATE_FAIL: 0, STATE_GREY: 0, "items": 0, "ticked": 0}
 	for r in rows:
@@ -157,6 +173,7 @@ static func report_of(inp: Dictionary, layout: Dictionary, ticks := {}) -> Dicti
 			st = STATE_PASS
 		counts[st] = int(counts[st]) + 1
 	out["ok"] = true
+	out["offsets"] = offsets
 	out["rows"] = rows
 	out["counts"] = counts
 	return out
@@ -306,10 +323,20 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 	var start_text := "from the drawn stack board's edge" if board.size != Vector2.ZERO else "from the frame's centre (no stack board is drawn)"
 	var bell_text := ("to the motor's bell edge (%s mm out from its axis: stator %s mm x bell ratio %s, motors.json)" % [_n(bell),
 		_n(float(build.motor.get("specs", {}).get("stator_diameter_mm", 0.0))), str(build.motor.get("specs", {}).get("bell_diameter_ratio", ""))]) if not is_nan(bell) else "to the motor's axis (no bell size in the motor's data)"
+	# One lead per motor. A coaxial drawing (an X8, a Y6) draws one motor per arm and the build counts both (levels_per_position):
+	# the lower motor's lead runs the same arm in plan, so it gets its own row on the same route, named "<motor> lower".
+	var leads: Array = []
 	for i in doc.motors.size():
 		var m: Dictionary = doc.motors[i]
-		var c := AirframeDocument.point_of(m["position_mm"])
-		var nm := str(m.get("name", "M%d" % (i + 1)))
+		leads.append([AirframeDocument.point_of(m["position_mm"]), str(m.get("name", "M%d" % (i + 1)))])
+	var levels := build.geometry.levels_per_position if build.geometry != null else 1
+	if levels > 1 and doc.motors.size() < build.motor_count():
+		for i in doc.motors.size():
+			for lv in range(1, levels):
+				leads.append([leads[i][0], "%s lower" % leads[i][1] if levels == 2 else "%s level %d" % [leads[i][1], lv + 1]])
+	for lead in leads:
+		var c: Vector2 = lead[0]
+		var nm: String = lead[1]
 		var from := _leave_rect(Vector2.ZERO, c, board)
 		var lt := lead_touches(doc, from, c, bell)
 		var touches: Array = lt["touches"]
@@ -318,7 +345,7 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 		var vals := {"motor": nm, "touches": touches.size(), "face_mm": face, "from": route[0], "to": route[1], "bell_mm": bell}
 		var how := "The %s lead's route (a straight line in plan %s %s, resting on the highest carbon face under it, %s mm up, and bridging anything lower)" % [nm, start_text, bell_text, _n(face) if is_finite(face) else "none"]
 		if touches.is_empty():
-			out.append(_check("lead_%s" % nm, GROUP_WIRES, STATE_PASS, "%s lead: crosses no carbon edge" % nm,
+			out.append(_check("lead_%s" % nm.replace(" ", "_"), GROUP_WIRES, STATE_PASS, "%s lead: crosses no carbon edge" % nm,
 				"%s crosses no carbon edge. The real route is the builder's: not drawn." % how, SourceTag.DERIVED, (route[0] as Vector2).lerp(route[1], 0.5), face if is_finite(face) else 0.0, vals))
 			continue
 		var places: Array[String] = []
@@ -330,9 +357,9 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 				more.append(t["at"])
 		vals["more_at"] = more
 		vals["places"] = places
-		out.append(_check("lead_%s" % nm, GROUP_WIRES, STATE_LOOK, "%s lead: crosses %d carbon edge%s" % [nm, touches.size(), "" if touches.size() == 1 else "s"],
-			"%s touches a carbon edge %d time%s: %s. \"%s\" (%s). Sleeve or grommet the lead there, or finish the edge (item 17, edge finishing; not stored yet). The real route is the builder's: not drawn." % [
-				how, touches.size(), "" if touches.size() == 1 else "s", "; ".join(PackedStringArray(places)), quote, src],
+		out.append(_check("lead_%s" % nm.replace(" ", "_"), GROUP_WIRES, STATE_LOOK, "%s lead: crosses %d carbon edge%s" % [nm, touches.size(), "" if touches.size() == 1 else "s"],
+			"%s touches a carbon edge %d time%s: %s. \"%s\" \"%s\" (%s). Edge finishing is item 17 (not stored yet). The real route is the builder's: not drawn." % [
+				how, touches.size(), "" if touches.size() == 1 else "s", "; ".join(PackedStringArray(places)), quote, str(_src("carbon_edges").get("fix_quote", "")), src],
 			SourceTag.DERIVED, touches[0]["at"], face, vals))
 	# Bare pads on carbon: the existing build check (CarbonContact), shown here as its own row.
 	var cc := CarbonContact.warnings_for(build)
@@ -345,8 +372,9 @@ static func wire_rows(doc: AirframeDocument, build: Build, layout: Dictionary) -
 	else:
 		var w: BuildWarning = cc[0]
 		out.append(_check("bare_pads", GROUP_WIRES, STATE_FAIL, "Bare boards touch carbon", w.message + " (Sources: CarbonContact, https://oscarliang.com/fpv-drone-frame/ and the Flite Test forum.)", SourceTag.SOURCED, Vector2.ZERO, 0.0, w.values))
-	out.append(_item("sleeve_leads", GROUP_WIRES, "Leads sleeved or grommeted where they cross a carbon edge",
-		"Where a lead or strap passes over a plate edge or a slot edge, put a sleeve or grommet on it, or file the edge (item 17).", "carbon_edges"))
+	# Id kept from the first version so saved ticks still open; the sleeve advice it once named is not on the cited page and is gone.
+	out.append(_item("sleeve_leads", GROUP_WIRES, "Carbon edges under leads and straps filed or chamfered",
+		"\"%s\" \"%s\" (item 17, edge finishing)." % [quote, str(_src("carbon_edges").get("fix_quote", ""))], "carbon_edges"))
 	out.append(_item("signal_wires", GROUP_WIRES, "Signal wires and the battery lead clear of carbon edges",
 		"Their routes are not drawn, so they are not checked: look along each one for a carbon edge it rubs on.", "carbon_edges"))
 	return out
@@ -475,7 +503,7 @@ static func box_to_disc_mm(r: Rect2, lo: float, hi: float, c: Vector2, rad: floa
 	return sqrt(planar * planar + dz * dz)
 
 
-static func cooling_rows(doc: AirframeDocument, build: Build) -> Array:
+static func cooling_rows(doc: AirframeDocument, build: Build, vtx_move := Vector2.ZERO) -> Array:
 	var out: Array = []
 	var vtx: Dictionary = build.components.get("vtx", {})
 	var o4 := _is_part(build, "vtx", "vtx")
@@ -494,8 +522,8 @@ static func cooling_rows(doc: AirframeDocument, build: Build) -> Array:
 		if bay == null or size.x <= 0.0 or not bool(ph.get("ok", false)):
 			out.append(_check("o4_props", GROUP_COOLING, STATE_GREY, "O4 air unit to the props: not calculable", "The air unit's place, size or the prop heights are not known.", SourceTag.NOT_SOURCED, Vector2.ZERO, 0.0))
 		else:
-			var centre := Vector2(bay.position.x, bay.position.z) * 1000.0
-			var floor_z := FitSpace._floor_ceiling(doc).x
+			var centre := Vector2(bay.position.x, bay.position.z) * 1000.0 + Vector2(0.0, vtx_move.x)
+			var floor_z := FitSpace._floor_ceiling(doc).x + vtx_move.y
 			var rect := Rect2(centre - Vector2(size.x, size.y) * 0.5, Vector2(size.x, size.y))
 			var best := INF
 			var rad := float(ph.get("diameter_mm", 0.0)) * 0.5
@@ -505,8 +533,8 @@ static func cooling_rows(doc: AirframeDocument, build: Build) -> Array:
 			var ok := best <= need
 			out.append(_check("o4_props", GROUP_COOLING, STATE_PASS if ok else STATE_LOOK,
 				"O4 air unit %s mm from the props: %s" % [_n(best), "within DJI's 1 cm" if ok else "further than DJI's 1 cm"],
-				"The air unit (%s x %s x %s mm, in the transmitter bay on the bottom plate, as the Fit checks place it) is %s mm from the nearest prop disc (prop heights are PropHeight's estimates). DJI asks for it within %s mm of the propellers so the downwash cools it: \"%s\" (%s)." % [
-					_n(size.x), _n(size.y), _n(size.z), _n(best), _n(need), str(o4s.get("prop_quote", "")), _cite("dji_o4", "prop_page")],
+				"The air unit (%s x %s x %s mm, in the transmitter bay on the bottom plate, as the Fit checks place it%s) is %s mm from the nearest prop disc (prop heights are PropHeight's estimates). DJI asks for it within %s mm of the propellers so the downwash cools it: \"%s\" (%s)." % [
+					_n(size.x), _n(size.y), _n(size.z), ("" if vtx_move == Vector2.ZERO else ", moved %s mm aft and %s mm up" % [_n(vtx_move.x), _n(vtx_move.y)]), _n(best), _n(need), str(o4s.get("prop_quote", "")), _cite("dji_o4", "prop_page")],
 				SourceTag.ESTIMATE, centre, floor_z + size.z * 0.5, {"mm": best, "need_mm": need}))
 		out.append(_item("o4_enclosed", GROUP_COOLING, "O4 air unit not enclosed", "\"%s\"" % str(o4s.get("enclosed_quote", "")), "dji_o4", "enclosed_page"))
 	if not vtx.is_empty():
@@ -523,7 +551,7 @@ static func water_rows() -> Array:
 	var c := _src("coating")
 	return [
 		_item("coating", GROUP_WATER, "Boards conformal coated", "\"%s\"" % str(c.get("quote", "")), "coating"),
-		_item("coating_clear", GROUP_WATER, "Ports, buttons, lens and contacts kept clear of the coating", str(c.get("keep_clear", "")) + " Mask them with tape first.", "coating"),
+		_item("coating_clear", GROUP_WATER, "Ports, buttons, lens and contacts kept clear of the coating", str(c.get("keep_clear", "")) + " " + str(c.get("keep_clear_air_unit", "")) + " Mask them with tape first.", "coating"),
 		_item("motors_uncoated", GROUP_WATER, "No coating inside the motors", "\"%s\"" % str(c.get("motors", "")), "coating"),
 		_item("dust_ports", GROUP_WATER, "Open ports covered against dust and grit", "Cover the USB port and other open sockets, and keep grit out of the motors.", ""),
 	]
