@@ -3,13 +3,15 @@ extends VBoxContainer
 ## Soft mounts in the Vibration tab (frame work item 11): choose a mount for the flight controller and one for the camera from the
 ## sourced list (MountIsolation), or the hard mount, and see before/after: the transmissibility over the throttle range (MountChart)
 ## and the vibration map's crossings, each with the hard mount's 0 dB beside the mount's figure. Parts without sourced data are in
-## the list, greyed and unpickable, and named again below with the reason. The choice lives in the panel (not yet saved with the design).
+## the list, greyed and unpickable, and named again below with the reason. The choice is saved with the design (DesignSession.mount_choice: the project file and the design file); a file without it opens hard.
 
 const CHART_H := 170
 const PLACES := [MountIsolation.PLACE_FC, MountIsolation.PLACE_CAMERA]
 const PLACE_LABEL := {MountIsolation.PLACE_FC: "Flight controller", MountIsolation.PLACE_CAMERA: "Camera"}
 
 var build: Build
+## The session the choice is saved in (the Vibration tab binds it); null keeps the choice in the panel only.
+var session: DesignSession
 var map: Dictionary = {}
 var _chosen := {MountIsolation.PLACE_FC: MountIsolation.HARD, MountIsolation.PLACE_CAMERA: MountIsolation.HARD}
 var pickers := {}
@@ -97,6 +99,8 @@ func choose(place: String, mount_id: String) -> void:
 		_select(place)
 		return
 	_chosen[place] = mount_id
+	if session != null:
+		session.set_mount_choice(place, mount_id)
 	_select(place)
 	_show(place)
 
@@ -113,6 +117,9 @@ func set_build(p_build: Build, p_map: Dictionary) -> void:
 	build = p_build
 	map = p_map
 	for place in PLACES:
+		if session != null:
+			_chosen[place] = session.mount_choice(place)
+			_select(place)
 		_show(place)
 
 

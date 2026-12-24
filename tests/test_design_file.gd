@@ -93,6 +93,7 @@ static func run() -> Array:
 	out.append(TestResult.new("a name with path characters stays in the dir", DesignFile.path_for("../x/y").get_base_dir() == SCRATCH, DesignFile.path_for("../x/y")))
 	out.append(TestResult.new("an empty name still gets a file name", DesignFile.path_for("  ").get_file() == "design." + DesignFile.EXTENSION, DesignFile.path_for("  ")))
 	out.append_array(_section7(catalog))
+	out.append_array(_mounts_round_trip(catalog))
 	_wipe()
 	DesignFile.dir = saved_dir
 	return out
@@ -141,6 +142,35 @@ static func _section7(catalog: PartsCatalog) -> Array:
 
 
 ## The crash block's typed crush distance rides the file (item 9c), and a file written before it opens on the derived default.
+## Item 11: the FC and camera soft mounts ride the design file; absent (an older file) or a part no longer offered opens hard.
+static func _mounts_round_trip(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var s := _edited(catalog)
+	s.set_mount_choice(MountIsolation.PLACE_FC, "lord_j17736_8")
+	s.set_mount_choice(MountIsolation.PLACE_CAMERA, "lord_j17736_1")
+	var path := String(DesignFile.save(s, "mount drone")["path"])
+	var on_disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var r := DesignFile.load_file(path, catalog)
+	var l: DesignSession = r["session"]
+	var disk_m: Variant = (on_disk as Dictionary).get("mounts", null) if on_disk is Dictionary else null
+	out.append(TestResult.new("the FC and camera mounts are written into the design file",
+		disk_m is Dictionary and (disk_m as Dictionary).get("fc", "") == "lord_j17736_8" and (disk_m as Dictionary).get("camera", "") == "lord_j17736_1", str(disk_m)))
+	out.append(TestResult.new("the FC mount reads back as chosen (J-17736-8)", l != null and l.mount_choice(MountIsolation.PLACE_FC) == "lord_j17736_8", str(l.mount_choices() if l != null else {})))
+	out.append(TestResult.new("the camera mount reads back as chosen (J-17736-1)", l != null and l.mount_choice(MountIsolation.PLACE_CAMERA) == "lord_j17736_1", str(l.mount_choices() if l != null else {})))
+	var old := DesignFile.to_dict(s, "old")
+	old.erase("mounts")
+	var lo: DesignSession = DesignFile.from_dict(old, catalog)["session"]
+	out.append(TestResult.new("a design file written before the mounts opens both on the hard mount (the migration default)",
+		lo != null and lo.mount_choice(MountIsolation.PLACE_FC) == MountIsolation.HARD and lo.mount_choice(MountIsolation.PLACE_CAMERA) == MountIsolation.HARD
+		and not DesignFile.to_dict(lo, "o").has("mounts"), str(lo.mount_choices() if lo != null else {})))
+	var bd := DesignFile.to_dict(s, "b")
+	bd["mounts"] = {"fc": "fpv_silicone_m3", "camera": 7}
+	var bad := DesignFile.from_dict(bd, catalog)
+	out.append(TestResult.new("a saved mount that is not offered (or not an id) loads hard, never refused",
+		bool(bad["ok"]) and (bad["session"] as DesignSession).mount_choices() == {"fc": MountIsolation.HARD, "camera": MountIsolation.HARD}, str(bad["reason"])))
+	return out
+
+
 static func _crush_round_trip(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var s := _edited(catalog)

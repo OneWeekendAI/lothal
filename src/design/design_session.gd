@@ -137,6 +137,36 @@ func set_vibration_band(value: float) -> void:
 	revision += 1
 
 
+## The soft mount chosen under the flight controller and the camera (Vibration tab, item 11), kept in the mission block so it rides
+## the project file and the design file: {"fc": id, "camera": id}, sparse. Absent (every file before it), or an id that is not an
+## offered mount, opens as the hard mount (MountIsolation.normalise_mount). Not a design change: no undo step, no rebuild.
+func mount_choice(place: String) -> String:
+	if MountIsolation.plant == "mount_not_loaded":
+		return MountIsolation.HARD
+	return MountIsolation.normalise_mount((_project.mission.get("mounts", {}) as Dictionary).get(place, null))
+
+
+func mount_choices() -> Dictionary:
+	return {MountIsolation.PLACE_FC: mount_choice(MountIsolation.PLACE_FC), MountIsolation.PLACE_CAMERA: mount_choice(MountIsolation.PLACE_CAMERA)}
+
+
+## Sets the mount under `place` (made safe by MountIsolation.normalise_mount); the hard mount is not stored.
+func set_mount_choice(place: String, mount_id: String) -> void:
+	var id := MountIsolation.normalise_mount(mount_id)
+	if MountIsolation.plant == "mount_not_saved" or id == mount_choice(place):
+		return
+	var m: Dictionary = (_project.mission.get("mounts", {}) as Dictionary).duplicate()
+	if id == MountIsolation.HARD:
+		m.erase(place)
+	else:
+		m[place] = id
+	if m.is_empty():
+		_project.mission.erase("mounts")
+	else:
+		_project.mission["mounts"] = m
+	revision += 1
+
+
 ## A project the Design Space saved holds its edited frame document in `Project.airframe` (the shell's
 ## `_sync_design_space`). When that document is the class's own frame (same id) it is the session's
 ## editable document again, with the GLB's baseline; `_project.airframe` is cleared so `build` applies the

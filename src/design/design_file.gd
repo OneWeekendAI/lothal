@@ -16,6 +16,7 @@ extends RefCounted
 ## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
 ## that read the file ignore it and older files need no migration step beyond that default.
 ## The Vibration tab's band ("vibration": {"band": fraction}, sparse) rides it the same way: absent opens at VibrationMap.BAND_DEFAULT.
+## The soft mounts ("mounts": {"fc": id, "camera": id}, sparse) ride it too: absent, or a part no longer offered, opens as the hard mount.
 ## The authored harness ("harness"), the assembly tweaks ("assembly") and the Config decisions ("config"), the printing decisions and print records ("printing", "print_records") ride in the file when they are
 ## not the as-built defaults; a file without them opens as built. Not covered yet: a project that flies a
 ## drawn `Project.airframe`.
@@ -48,6 +49,12 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["crash"] = session.crash_state()
 	if not is_equal_approx(session.vibration_band(), VibrationMap.BAND_DEFAULT):
 		out["vibration"] = {"band": session.vibration_band()}
+	var mounts := {}
+	for place in [MountIsolation.PLACE_FC, MountIsolation.PLACE_CAMERA]:
+		if session.mount_choice(place) != MountIsolation.HARD:
+			mounts[place] = session.mount_choice(place)
+	if not mounts.is_empty():
+		out["mounts"] = mounts
 	if not session.print_records().is_empty():
 		out["print_records"] = session.print_records()
 	if not session.tweaks.is_default():
@@ -185,6 +192,9 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
 	var vib: Variant = d.get("vibration", {})
 	session.set_vibration_band(VibrationMap.normalise_band((vib as Dictionary).get("band", null) if vib is Dictionary else null))
+	var mts: Variant = d.get("mounts", {})
+	for place in [MountIsolation.PLACE_FC, MountIsolation.PLACE_CAMERA]:
+		session.set_mount_choice(place, MountIsolation.normalise_mount((mts as Dictionary).get(place, null) if mts is Dictionary else null))
 	return {"ok": true, "reason": "", "session": session, "name": str(d.get("name", ""))}
 
 

@@ -41,7 +41,8 @@ const WHY_NO_MASS := "its mass is not known"
 ## Planted errors for the mutation run (tests/mutate_mount_isolation.gd): "" in the app.
 static var plant := ""
 const PLANTS := ["fn_no_2pi", "k_one_grommet", "zeta_is_eta", "t_no_numerator", "r_inverted", "db_10log", "hard_not_one",
-	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning"]
+	"grey_offered", "camera_axial", "mass_in_grams", "no_inside_warning", "isolate_above_one", "crossing_hard_hz", "no_hover_amplify_warning",
+	"mount_not_saved", "mount_not_loaded"]
 
 static var _cache: Dictionary = {}
 
@@ -69,6 +70,17 @@ static func by_id(id: String) -> Dictionary:
 		if str(m["id"]) == id:
 			return m
 	return {}
+
+
+## A saved mount id made safe: an offered mount's id, else HARD (a file written before the choice was saved has none: the migration is
+## this default, so every older project and design opens on the hard mount as it did).
+static func normalise_mount(value: Variant) -> String:
+	if not (value is String or value is StringName):
+		return HARD
+	var id := str(value)
+	if id == HARD or not bool(by_id(id).get("offered", false)):
+		return HARD
+	return id
 
 
 ## Offered: both the spring rate and the damping come from a source.

@@ -78,6 +78,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	list_box.add_theme_constant_override("separation", 2)
 	body.add_child(list_box)
 	mounts = MountIsolationPanel.new()
+	mounts.session = ds.session
 	body.add_child(mounts)
 	ds.session.changed.connect(_on_design_changed)
 

@@ -107,6 +107,9 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("the chosen push case and drop height reached the session's project", s1.push_state().get("case", "") == PushCases.LANDING and absf(float(s1.push_state().get("drop_cm", 0.0)) - 33.0) < 1e-9, str(s1.push_state())))
 	s1.set_vibration_band(0.25)   # the Vibration tab's problem band rides the file too (it reset to 10 % on reopen)
 	out.append(TestResult.new("the vibration band reached the session's project", absf(s1.vibration_band() - 0.25) < 1e-9 and (s1.mission_block().get("vibration", {}) as Dictionary).has("band"), str(s1.mission_block())))
+	s1.set_mount_choice(MountIsolation.PLACE_FC, "lord_j17736_8")   # the soft mounts (item 11) ride the file too (they reopened hard)
+	s1.set_mount_choice(MountIsolation.PLACE_CAMERA, "lord_j17736_1")
+	out.append(TestResult.new("the FC and camera mounts reached the session's project", s1.mission_block().get("mounts", {}) == {"fc": "lord_j17736_8", "camera": "lord_j17736_1"}, str(s1.mission_block())))
 	s1.set_target_margin(3.5)   # the Tests tab's own target margin rides the file too
 	out.append(TestResult.new("the target margin reached the session's project", absf(s1.target_margin() - 3.5) < 1e-9 and (s1.mission_block().get("tests", {}) as Dictionary).has("target_margin"), str(s1.mission_block())))
 	CrashCases.remember_crush(12.5)   # a crush distance typed in the crash block (bound by the same Design Space)
@@ -154,6 +157,16 @@ static func run(tree: SceneTree) -> Array:
 		"%s %s" % [s2.crash_state(), CrashCases.saved_crush_mm]))
 	crash_after.free()
 	out.append(TestResult.new("the Vibration tab's band survives close and reopen (25 %)", absf(s2.vibration_band() - 0.25) < 1e-9, str(s2.vibration_band())))
+	out.append(TestResult.new("the FC mount survives close and reopen (J-17736-8)", s2.mount_choice(MountIsolation.PLACE_FC) == "lord_j17736_8", str(s2.mount_choices())))
+	out.append(TestResult.new("the camera mount survives close and reopen (J-17736-1)", s2.mount_choice(MountIsolation.PLACE_CAMERA) == "lord_j17736_1", str(s2.mount_choices())))
+	var mp := MountIsolationPanel.new()
+	mp.session = s2
+	mp.set_build(s2.build(catalog), {})
+	out.append(TestResult.new("a fresh mount panel on the reopened design shows both choices in its pickers",
+		mp.chosen(MountIsolation.PLACE_FC) == "lord_j17736_8" and mp.chosen(MountIsolation.PLACE_CAMERA) == "lord_j17736_1"
+		and str((mp.pickers[MountIsolation.PLACE_FC] as OptionButton).get_selected_metadata()) == "lord_j17736_8"
+		and str((mp.pickers[MountIsolation.PLACE_CAMERA] as OptionButton).get_selected_metadata()) == "lord_j17736_1", "%s %s" % [mp.chosen("fc"), mp.chosen("camera")]))
+	mp.free()
 	out.append(TestResult.new("the Tests tab's target margin survives close and reopen (3.5 times)", absf(s2.target_margin() - 3.5) < 1e-9, str(s2.target_margin())))
 	out.append(TestResult.new("the goal survives close and reopen", s2.goals() == want_goals and not want_goals.is_empty(), str(s2.goals())))
 	out.append(TestResult.new("the payload is DRAWN on the reopened drone, before any click",
