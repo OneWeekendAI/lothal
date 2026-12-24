@@ -38,6 +38,7 @@ static func run() -> Array:
 		"band": _band(),
 		"orders": _orders(),
 		"close": _close(m5),
+		"labels": _labels(catalog),
 		"tab": _tab(catalog),
 	}
 	for k in sections:
@@ -251,6 +252,38 @@ static func _close(m5: Dictionary) -> Array:
 	var plot: Rect2 = lay["plot"]
 	out.append(TestResult.new("5in chart: the close note is drawn inside the plot",
 		notes.size() == 1 and str(notes[0]["text"]).contains("they can couple") and plot.encloses(notes[0]["rect"]), str(notes)))
+	return out
+
+
+## No label on the chart sits on another (mode names, rising-line names, the close note), and no mode name sits on a zone: the stock
+## 5", the 3.5" (where "Arm twist 325 Hz" and the plate names sat on their zones) and the X8, at 1280 and 1024, band 10 % and 20 %.
+static func _labels(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["five_inch", "sub250_35", "heavy_lift_x8"]:
+		var s := DesignSession.default_for_class(cls)
+		var b := s.build(catalog)
+		for band in [0.10, 0.20]:
+			var m := VibrationMap.for_build(b, s.frame_document(), band)
+			for w in [1280.0, 1024.0]:
+				var sz := Vector2(w - 260.0, FrameVibrationTab.CHART_H)
+				var lay := VibrationChart.layout(m, sz)
+				var labels: Array = lay.get("labels", [])
+				var hits: Array = []
+				for i in labels.size():
+					var ri: Rect2 = labels[i]["rect"]
+					if ri.position.x < 0.0 or ri.end.x > sz.x + 0.5:
+						hits.append("%s outside" % labels[i]["text"])
+					for j in range(i + 1, labels.size()):
+						if ri.intersects(labels[j]["rect"]):
+							hits.append("%s / %s" % [labels[i]["text"], labels[j]["text"]])
+					if str(labels[i]["kind"]) == "mode":
+						for z in lay["zones"]:
+							if ri.intersects(z["rect"]):
+								hits.append("%s on zone %s/%s" % [labels[i]["text"], z["mode"], z["excitation"]])
+				var n_modes := (lay["modes"] as Array).size()
+				var n_mode_labels := labels.filter(func(l): return str(l["kind"]) == "mode").size()
+				out.append(TestResult.new("%s at %d, band %d %%: %d labels, none on another or on a zone, every mode named" % [cls, int(w), roundi(band * 100.0), labels.size()],
+					hits.is_empty() and n_modes > 0 and n_mode_labels == n_modes, str(hits)))
 	return out
 
 
