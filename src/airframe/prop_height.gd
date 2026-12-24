@@ -150,7 +150,7 @@ static func check(doc: AirframeDocument, build: Build) -> Dictionary:
 			var pass_above := above >= below
 			var u := float(fig["u_lo"]) if pass_above else float(fig["u_hi"])
 			items.append({"kind": KIND_PART, "motor": p["motor"], "level": p["level"], "part": o["name"], "reach_mm": reach,
-				"gap_mm": gap, "above": pass_above, "u_mm": u, "prop_lo": p["lo"], "prop_hi": p["hi"], "part_lo": o["lo"], "part_hi": o["hi"],
+				"gap_mm": gap, "above": pass_above, "u_mm": u, "prop_lo": p["lo"], "prop_hi": p["hi"], "part_lo": o["lo"], "part_hi": o["hi"], "is_arm": bool(o["is_arm"]), "part_index": int(o["index"]),
 				"verdict": "strike" if gap < -u else "look"})
 	# Props against props.
 	for i in props.size():

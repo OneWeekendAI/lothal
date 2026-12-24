@@ -2595,6 +2595,114 @@ func _place_joint_rings(root: Node3D) -> void:
 
 const SPOT_RING_R_M := 0.004
 
+# Frame work item 12: the blocked / close / not-calculable spots of FitSpace marked on the 3D frame, with a list that takes the camera to each.
+var _fit_markers: Array = []
+var _fit_spots_ui: FitSpotsView
+var _fit_spots: Array = []
+var _fit_selected := -1
+var _fit_rebuilding := false
+const FIT_RING_R_M := 0.004
+const FIT_FOCUS_DISTANCE_M := 0.18
+
+
+func fit_spot_markers() -> Array:
+	return _fit_markers
+
+
+func fit_spots_panel() -> FitSpotsView:
+	return _fit_spots_ui
+
+
+## Marks every spot that is not clear on the 3D frame and lists them. Answers `{ok, reason, shown}`.
+func show_fit_spots() -> Dictionary:
+	var root := _colour_root()
+	var rep := FitSpace.report(session, _catalog)
+	if root == null or not bool(rep.get("ok", false)):
+		clear_fit_spots()
+		return {"ok": false, "reason": str(rep.get("reason", "")) if root != null else "There is no 3D picture to mark.", "shown": 0}
+	_free_fit_markers()
+	_fit_spots = FitSpotsView.spots_of(rep)
+	for i in _fit_spots.size():
+		var it: Dictionary = _fit_spots[i]
+		var col := FitSpotsView.colour_of(str(it["state"]))
+		var ats: Array = [it["at_mm"]]
+		for extra in (it.get("values", {}) as Dictionary).get("more_at", []):
+			ats.append(extra)
+		for k in ats.size():
+			var ring := MeshInstance3D.new()
+			ring.name = "fit_spot_%d" % i if k == 0 else "fit_spot_%d_more_%d" % [i, k]
+			var torus := TorusMesh.new()
+			torus.outer_radius = FIT_RING_R_M
+			torus.inner_radius = FIT_RING_R_M * 0.7
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = col
+			mat.no_depth_test = true
+			mat.render_priority = 9
+			torus.material = mat
+			ring.mesh = torus
+			ring.set_meta("colour", col)
+			ring.set_meta("spot", i)
+			root.add_child(ring)
+			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
+			_fit_markers.append(ring)
+	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
+		_fit_spots_ui = FitSpotsView.new()
+		_fit_spots_ui.position = Vector2(SV_MARGIN, SV_MARGIN)
+		_fit_spots_ui.spot_picked.connect(focus_fit_spot)
+		_fit_spots_ui.closed.connect(clear_fit_spots)
+		add_child(_fit_spots_ui)
+	_fit_spots_ui.show_report(rep)
+	_fit_selected = -1
+	if not session.changed.is_connected(_on_fit_session_changed):
+		session.changed.connect(_on_fit_session_changed)
+	return {"ok": true, "reason": "", "shown": _fit_spots.size()}
+
+
+func _on_fit_session_changed() -> void:
+	if _fit_spots_ui != null and not _fit_rebuilding:
+		_fit_rebuilding = true
+		show_fit_spots()
+		_fit_rebuilding = false
+
+
+## The camera looks at spot `i` and its ring grows.
+func focus_fit_spot(i: int) -> void:
+	var first: Array = []
+	for m in _fit_markers:
+		if int(m.get_meta("spot")) == i:
+			first.append(m)
+	if first.is_empty():
+		return
+	for m in _fit_markers:
+		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("spot")) == i else 1.0)
+	_fit_selected = i
+	var m0 := first[0] as Node3D
+	rig.goal_target = PickRegistry._xform_to(m0, _stage) * Vector3.ZERO
+	rig.goal_distance = FIT_FOCUS_DISTANCE_M
+
+
+func _free_fit_markers() -> void:
+	for m in _fit_markers:
+		if is_instance_valid(m):
+			if m.get_parent() != null:
+				m.get_parent().remove_child(m)
+			m.free()
+	_fit_markers = []
+
+
+func clear_fit_spots() -> void:
+	if session.changed.is_connected(_on_fit_session_changed):
+		session.changed.disconnect(_on_fit_session_changed)
+	_free_fit_markers()
+	if _fit_spots_ui != null and is_instance_valid(_fit_spots_ui):
+		if _fit_spots_ui.get_parent() != null:
+			_fit_spots_ui.get_parent().remove_child(_fit_spots_ui)
+		_fit_spots_ui.free()
+	_fit_spots_ui = null
+	_fit_spots = []
+	_fit_selected = -1
+
 
 ## A small ring on each weak spot of the body plates (item 7): the stored spot rows' colours (`BodyRings`), over the plates like the joint rings. A sharp corner's
 ## ring is the violet that is no scale colour, and a little larger.

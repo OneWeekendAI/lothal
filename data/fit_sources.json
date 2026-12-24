@@ -1,0 +1,33 @@
+{
+  "_schema": "Frame work item 12 (fit and space). Every figure here is read from the page named beside it, on the date given. A figure not listed is not sourced and the check that needs it is grey. Lengths in mm.",
+  "hex_keys": {
+    "_standard": "ISO 2936:2001 hexagon socket screw keys, Table 1 (standard series)",
+    "source_url": "https://amesweb.info/Tools/Hexagon-Socket-Screw-Key-Chart.aspx",
+    "opened": "2026-12-24",
+    "_note": "s = width across flats, e_max = across corners, l1 = long leg (standard series), l2 = short leg.",
+    "sizes": {
+      "1.5": {"s_mm": 1.5, "e_max_mm": 1.68, "l1_mm": 46.5, "l2_mm": 15.5},
+      "2": {"s_mm": 2.0, "e_max_mm": 2.25, "l1_mm": 52.0, "l2_mm": 18.0},
+      "2.5": {"s_mm": 2.5, "e_max_mm": 2.82, "l1_mm": 58.5, "l2_mm": 20.5},
+      "3": {"s_mm": 3.0, "e_max_mm": 3.39, "l1_mm": 66.0, "l2_mm": 23.0}
+    }
+  },
+  "socket_sizes": {
+    "_note": "The hex key a screw head takes (s nom), by the head the drawing stores and the thread.",
+    "socket": {
+      "standard": "ISO 4762", "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762", "opened": "2026-12-24",
+      "s_mm": {"2": 1.5, "2.5": 2.0, "3": 2.5}
+    },
+    "button": {
+      "standard": "ISO 7380-1", "source_url": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%207380-1", "opened": "2026-12-24",
+      "_note": "ISO 7380-1 starts at M3; M2 and M2.5 button heads have no row there.",
+      "s_mm": {"3": 2.0, "4": 2.5}
+    }
+  },
+  "cameras": {
+    "_note": "Published boxes, as the maker prints them (three numbers). Which number is the width, the height or the depth is NOT published; the check tries every order and says grey when the orders disagree.",
+    "nano": {"box_mm": [14.0, 14.0, 20.0], "source": "RunCam Racer Nano 4, Dimensions 14mm*14mm*20mm", "source_url": "https://shop.runcam.com/products/runcam-racer-nano-4", "opened": "2026-12-18"},
+    "micro": {"box_mm": [19.0, 19.0, 19.0], "source": "RunCam Phoenix 2, Dimensions 19mm*19mm*19mm", "source_url": "https://shop.runcam.com/products/runcam-phoenix-2", "opened": "2026-12-18"},
+    "full": {"box_mm": [], "source": "not sourced: no full-size camera page could be opened on 2026-12-24 (foxeer.com 522, getfpv.com and hobbyking.com 403, runcam.com 404/429)"}
+  }
+}
