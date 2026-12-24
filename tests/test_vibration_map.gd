@@ -37,6 +37,7 @@ static func run() -> Array:
 		"grey": _grey(mx, s5),
 		"band": _band(),
 		"orders": _orders(),
+		"close": _close(m5),
 		"tab": _tab(catalog),
 	}
 	for k in sections:
@@ -230,6 +231,29 @@ static func _band() -> Array:
 	return out
 
 
+## Two modes within the band of each other can couple: the 5" arm twist 206.87 Hz and bend 207.87 Hz differ by 1.0 Hz, 0.5 % of the higher,
+## inside plus or minus 10 %: said on the chart and in the list. 100 and 109 Hz at 10 % are close (9 <= 10.9); 100 and 115 are not (15 > 11.5);
+## two identical plates are one mode, not a pair.
+static func _close(m5: Dictionary) -> Array:
+	var out: Array = []
+	var cl: Array = m5.get("close", [])
+	out.append(TestResult.new("5in: arm twist and arm bend (1.0 Hz apart) are said to be close and able to couple",
+		cl.size() == 1 and str(cl[0]["text"]) == "arm twist and arm bend close (207 and 208 Hz): they can couple", str(cl)))
+	var mk := func(id: String, hz: float) -> Dictionary: return {"id": id, "label": id.capitalize(), "computed": true, "hz": hz, "tag": SourceTag.ESTIMATE}
+	var near: Array = VibrationMap.close_pairs([mk.call("a", 100.0), mk.call("b", 109.0)], 0.10)
+	var far: Array = VibrationMap.close_pairs([mk.call("a", 100.0), mk.call("b", 115.0)], 0.10)
+	var twin: Array = VibrationMap.close_pairs([mk.call("a", 600.0), mk.call("b", 600.0)], 0.10)
+	var grey: Array = VibrationMap.close_pairs([mk.call("a", 100.0), {"id": "g", "label": "G", "computed": false, "hz": 101.0}], 0.10)
+	out.append(TestResult.new("close pairs: 100 and 109 Hz at 10 % yes; 100 and 115 no; identical twins no; a grey mode never",
+		near.size() == 1 and far.is_empty() and twin.is_empty() and grey.is_empty(), "%d %d %d %d" % [near.size(), far.size(), twin.size(), grey.size()]))
+	var lay := VibrationChart.layout(m5, Vector2(1020, FrameVibrationTab.CHART_H))
+	var notes: Array = lay.get("notes", [])
+	var plot: Rect2 = lay["plot"]
+	out.append(TestResult.new("5in chart: the close note is drawn inside the plot",
+		notes.size() == 1 and str(notes[0]["text"]).contains("they can couple") and plot.encloses(notes[0]["rect"]), str(notes)))
+	return out
+
+
 ## A two-blade prop's blade pass is twice per turn: one line named both ways, not two lines on top of each other (the X8's props).
 static func _orders() -> Array:
 	var e2 := VibrationMap.excitations(2.0)
@@ -276,6 +300,11 @@ static func _tab(catalog: PartsCatalog) -> Array:
 			for t in texts:
 				below = below or str(t).begins_with("Arm bend (24.5 Hz) is below once per turn at hover")
 			out.append(TestResult.new("X8: the 24.5 Hz arm bend under hover's once per turn is said in words, not shaded", below and crossings.is_empty(), str(texts)))
+		if cls == "five_inch":
+			var said := false
+			for t in texts:
+				said = said or str(t).begins_with("Arm twist and arm bend close (207 and 208 Hz): they can couple.")
+			out.append(TestResult.new("5in: the list says arm twist and arm bend are close and can couple", said, str(texts)))
 		var bad := ""
 		for t in texts:
 			if Tpl.leaks_internals(str(t)) or str(t).contains("nan") or str(t).contains("inf "):

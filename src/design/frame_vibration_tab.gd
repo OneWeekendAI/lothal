@@ -189,6 +189,10 @@ func _show_list() -> void:
 		if float(g["hz"]) < hover_1x * (1.0 - float(map["band"])):
 			_line("%s (%s Hz) is below once per turn at hover (%s Hz): the props pass it only on the way up to hover." % [
 				g["label"], VibrationChart.hz_text(float(g["hz"])), VibrationChart.hz_text(hover_1x)], LothalTheme.TEXT_MUTED, "Below%s" % str(g["ids"][0]).replace("_", ""))
+	for i in (map.get("close", []) as Array).size():
+		var cp: Dictionary = map["close"][i]
+		var t := str(cp["text"])
+		_line(t.substr(0, 1).to_upper() + t.substr(1) + ". Each mode here is worked out alone; how they couple is not modelled.", LothalTheme.TEXT_MUTED, "Close%d" % i)
 	for md in map.get("modes", []):
 		if not bool(md.get("computed", false)) and VibrationMap.plant != "grey_not_listed":
 			_line("%s: not computed, %s." % [md["label"], md["reason"]], LothalTheme.TEXT_FAINT, "Grey_%s" % str(md["id"]).replace("_", ""))

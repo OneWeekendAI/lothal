@@ -90,6 +90,15 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 			fig = "%s to %s" % [hz_text(float(g["hz_lo"])), hz_text(float(g["hz_hi"]))]
 		out["modes"].append({"label": "%s %s Hz, %s" % [g["label"], fig, g["tag"]], "y": y, "label_y": ly, "hz": g["hz"],
 			"tag": g["tag"], "ids": g["ids"]})
+	# Two modes within the band of each other can couple: said on the chart, top right inside the plot.
+	out["notes"] = []
+	var font := LothalTheme.draw_font()
+	var ny := plot.position.y + 4.0
+	for cp in m.get("close", []):
+		var t := str(cp["text"])
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, LothalTheme.FONT_SIZE_SMALL).x
+		out["notes"].append({"text": t, "rect": Rect2(plot.end.x - w - 6.0, ny, w, LABEL_GAP - 2.0)})
+		ny += LABEL_GAP
 	for e in m.get("excitations", []):
 		var pts := PackedVector2Array()
 		for p in m.get("curve", []):
@@ -111,7 +120,7 @@ static func layout(m: Dictionary, sz: Vector2) -> Dictionary:
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
+	var font := LothalTheme.draw_font()
 	var fs := LothalTheme.FONT_SIZE_SMALL
 	var lay := layout(map, size)
 	var plot: Rect2 = lay["plot"]
@@ -147,6 +156,9 @@ func _draw() -> void:
 		var y := float(md["y"])
 		draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), MODE_INK, 2.0)
 		draw_string(font, Vector2(plot.position.x + 6, float(md["label_y"])), str(md["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.TEXT_MAIN)
+	for nt in lay.get("notes", []):
+		var r: Rect2 = nt["rect"]
+		draw_string(font, Vector2(r.position.x, r.end.y - 3.0), str(nt["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LothalTheme.WARNING)
 	for z in lay["zones"]:
 		if bool(z["in_range"]):
 			draw_circle(z["point"], 3.5, LothalTheme.DANGER)

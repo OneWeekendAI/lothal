@@ -73,7 +73,7 @@ const CURVE_POINTS := 32
 static var plant := ""
 const PLANTS := ["twist_no_2pi", "twist_no_parallel_axis", "twist_g_from_e", "twist_arm_inertia_whole", "prop_full_spin_inertia", "plate_clamped",
 	"plate_shortest_span", "blade_order_one", "grey_crosses", "band_ignored", "throttle_linear", "bend_bare_arm",
-	"labels_not_lifted", "grey_not_listed", "formula_e", "corner_no_poisson", "corner_short_side", "corner_past_table", "range_centre_only"]
+	"labels_not_lifted", "grey_not_listed", "formula_e", "corner_no_poisson", "corner_short_side", "corner_past_table", "range_centre_only", "close_pairs_off"]
 
 
 ## The excitation orders, for a prop of `blades` blades: [{id, label, order}].
@@ -549,6 +549,34 @@ static func crossings(mode_list: Array, excitation_list: Array, hover_rpm: float
 	return out
 
 
+## Pairs of computed modes within the band of each other (|f1 - f2| <= band x the higher): two modes that close can couple, which this
+## map does not model (each is worked out alone). Identical figures (two plates the same) are one mode on the chart, not a pair.
+## [{a, b, text}], lowest first.
+static func close_pairs(mode_list: Array, band: float) -> Array:
+	var out: Array = []
+	if plant == "close_pairs_off":
+		return out
+	var b := clampf(band, BAND_MIN, BAND_MAX)
+	var ms: Array = mode_list.filter(func(m): return bool(m.get("computed", false)) and float(m.get("hz", 0.0)) > 0.0)
+	ms.sort_custom(func(x, y): return float(x["hz"]) < float(y["hz"]))
+	var said := {}
+	for i in ms.size():
+		for j in range(i + 1, ms.size()):
+			var f1 := float(ms[i]["hz"])
+			var f2 := float(ms[j]["hz"])
+			if absf(f2 - f1) <= 1.0e-6 * f2 or absf(f2 - f1) > b * maxf(f1, f2):
+				continue
+			var la := str(ms[i]["label"])
+			var lb := str(ms[j]["label"])
+			var key := "%.6f|%.6f" % [f1, f2]
+			if said.has(key):
+				continue
+			said[key] = true
+			out.append({"a": ms[i]["id"], "b": ms[j]["id"],
+				"text": "%s and %s close (%s and %s Hz): they can couple" % [la.to_lower(), lb.to_lower(), _hz(f1), _hz(f2)]})
+	return out
+
+
 ## The whole map for a build: {known, reason, modes, excitations, hover_throttle, hover_rpm, full_rpm, band, band_source, crossings, left_out}.
 static func for_build(build: Build, doc: AirframeDocument, band: float = BAND_DEFAULT) -> Dictionary:
 	var out := {"known": false, "reason": "", "modes": [], "excitations": [], "crossings": [], "band": clampf(band, BAND_MIN, BAND_MAX),
@@ -569,6 +597,7 @@ static func for_build(build: Build, doc: AirframeDocument, band: float = BAND_DE
 	out["hover_rpm"] = hover_rpm
 	out["full_rpm"] = full
 	out["crossings"] = crossings(out["modes"], out["excitations"], hover_rpm, full, float(out["band"]), build.throttle_at_rpm)
+	out["close"] = close_pairs(out["modes"], float(out["band"]))
 	# The rpm curve the rising lines are drawn on, hover to full: [throttle, rpm] pairs.
 	var curve: Array = []
 	for i in CURVE_POINTS + 1:
