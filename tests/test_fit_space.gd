@@ -173,7 +173,7 @@ static func cases(catalog: PartsCatalog) -> Array:
 
 const CASES := 20
 const PLANTS := ["direction_ignored", "tip_in_metres", "sign_flipped", "move_added_twice", "allowance_ignored", "long_leg_used", "side_flipped", "tilt_ignored", "width_halved",
-	"tilt_cos_sin_swapped", "grey_counted_as_clash", "tilt_left_out", "tilt_sign_flipped", "allowance_unlabelled", "bend_left_out"]
+	"tilt_cos_sin_swapped", "grey_counted_as_clash", "tilt_left_out", "tilt_sign_flipped", "allowance_unlabelled", "bend_left_out", "xt60_face_shrunk"]
 
 
 static func run() -> Array:
@@ -194,4 +194,17 @@ static func run() -> Array:
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("fit space: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	results.append_array(TestFitCarry.run())
+	# The review's miss: hiding the panel's Back passed this suite. The report is only useful through the panel's way back to the sheet, so the
+	# panel built from this report must show Back; and the screen plant must fail it.
+	for p in ["", "back_hidden"]:
+		FitSpotsView.plant = p
+		var view := FitSpotsView.new()
+		view.show_report(FitSpace.report(_session(), catalog))
+		var shown := view.back_button != null and view.back_button.visible and view.back_button.text != ""
+		view.free()
+		FitSpotsView.plant = ""
+		if p == "":
+			results.append(TestResult.new("fit space: the panel built from the report shows its Back button", shown, ""))
+		else:
+			results.append(TestResult.new("fit space: planted error 'back_hidden' is caught", not shown, ""))
 	return results

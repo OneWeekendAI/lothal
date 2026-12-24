@@ -108,7 +108,67 @@ static func run(tree: SceneTree) -> Array:
 			if not bool(c["ok"]):
 				broken.append(str(c["label"]).left(40))
 		out.append(TestResult.new("fit spots screen: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	# 12c: the panel's own figures, so a wrong sum in the report shows on the screen too (the review's misses: tilt dropped, the camera maths on a
+	# non-cube box, grey counted as clash, the XT60's size).
+	var fig := panel_figure_cases(catalog)
+	for c in fig:
+		out.append(TestResult.new("fit spots figures: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	out.append(TestResult.new("fit spots figures: all %d cases ran" % FIGURE_CASES, fig.size() == FIGURE_CASES, str(fig.size())))
+	for p in FIGURE_PLANTS:
+		FitSpace.plant = p
+		var got := panel_figure_cases(catalog)
+		FitSpace.plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(40))
+		out.append(TestResult.new("fit spots figures: planted error '%s' is caught (all %d cases ran)" % [p, fig.size()], got.size() == fig.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	return out
+
+
+const FIGURE_CASES := 4
+const FIGURE_PLANTS := ["tilt_left_out", "tilt_cos_sin_swapped", "grey_counted_as_clash", "xt60_face_shrunk"]
+
+
+## The 5" panel read against hand figures. A fixture source table (restored after) gives the micro camera a non-cube 19 x 16 x 22 box, and the
+## XT60 a 26.5 mm wide face so its row is on the panel (a clear row is not listed):
+##   camera, 25 deg: first orientation 19 wide, 16 high, 22 long stands 22 sin 25 + 16 cos 25 = 23.80 mm in 21.5: blocked, "stands 23.8 mm".
+##   XT60 26.5 x 8.1 past the 26.0 mm between the rear standoffs: laid flat min(21.5 - 8.1, 26.0 - 26.5) = -0.5: "0.5 mm short".
+##   props at full throttle with the disc tilt: 5.43 mm (fit space's own hand case; 5.47 unloaded less 0.035).
+##   the counts line's blocked count is the number of red rows on the panel.
+static func panel_figure_cases(catalog: PartsCatalog) -> Array:
+	var cs: Array = []
+	var real_src := FitSpace.sources()
+	var fixture := real_src.duplicate(true)
+	fixture["cameras"]["micro"]["box_mm"] = [19.0, 16.0, 22.0]
+	fixture["plugs"]["families"]["XT60"]["face_mm"] = [26.5, 8.1]
+	FitSpace._sources = fixture
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.show_fit_spots()
+	var panel := ds.fit_spots_panel()
+	var titles: Array = []
+	var tips: Array = []
+	var red := 0
+	if panel != null:
+		for k in panel.items.size():
+			titles.append(str(panel.items[k]["title"]))
+			tips.append(panel.entries[k].tooltip_text)
+			if str(panel.items[k]["state"]) == "clash":
+				red += 1
+	var cam_tip := ""
+	for k in titles.size():
+		if str(titles[k]).begins_with("Micro camera"):
+			cam_tip = str(tips[k])
+	cs.append({"label": "non-cube micro camera row says it stands 23.8 mm (22 sin 25 + 16 cos 25)", "ok": cam_tip.contains("stands 23.8 mm"), "got": cam_tip.left(160)})
+	cs.append({"label": "XT60 row (26.5 mm face) is on the panel, 0.5 mm short", "ok": titles.has("Battery plug (XT60): 0.5 mm short"), "got": str(titles.filter(func(t): return str(t).begins_with("Battery")))})
+	cs.append({"label": "a prop row carries the full-throttle 5.43 mm", "ok": titles.any(func(t): return str(t).ends_with(": 5.43 mm")), "got": str(titles.filter(func(t): return str(t).begins_with("props")))})
+	var counts_txt := panel.counts_label.text if panel != null else ""
+	cs.append({"label": "the counts line's blocked number is the panel's red rows", "ok": panel != null and red > 0 and counts_txt.begins_with("%d blocked" % red), "got": "%s / %d red" % [counts_txt, red]})
+	ds.clear_fit_spots()
+	ds.free()
+	FitSpace._sources = real_src
+	return cs
 
 
 const SCREEN_CASES := 26

@@ -344,7 +344,11 @@ static func part_connector(part: Dictionary) -> String:
 
 
 static func _plug_row(fam: String) -> Dictionary:
-	return ((sources().get("plugs", {}) as Dictionary).get("families", {}) as Dictionary).get(fam, {})
+	var row: Dictionary = ((sources().get("plugs", {}) as Dictionary).get("families", {}) as Dictionary).get(fam, {})
+	if plant == "xt60_face_shrunk" and fam == "XT60" and row.has("face_mm"):
+		row = row.duplicate(true)
+		row["face_mm"][0] = float(row["face_mm"][0]) - 1.0   # the review's plant: 15.5 read as 14.5
+	return row
 
 
 static func _bend() -> Dictionary:
