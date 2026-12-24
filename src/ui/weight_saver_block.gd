@@ -210,7 +210,7 @@ func _row(sg: Dictionary) -> Control:
 	table.add_fact("First to break after", str(sg["first_after"]), "", SourceTag.DERIVED, "", true)
 	table.add_fact("Kt at the slot ends", "%.2f" % float(sg["kt"]), "", SourceTag.ESTIMATE, BodyPlates.KT_CAVEAT)
 	table.add_fact("Arm first mode", "%.0f%s%.0f" % [float(sg["f1_before"]), ARROW, float(sg["f1_after"])], "Hz", SourceTag.DERIVED,
-		"The arm's first bending mode before and after the cut (item 10's beam).")
+		"The arm's first bending mode before and after the cut (the arm's beam model).")
 	box.add_child(table)
 	var foot := PackedStringArray()
 	if ab < 1.0:
