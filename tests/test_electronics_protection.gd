@@ -17,7 +17,7 @@ extends RefCounted
 ##   (77.78, 77.78), radius 63.5: corner (16.75, 47.0) is sqrt(61.03^2 + 30.78^2) = 68.36 from its axis, 4.86 outside; disc underside
 ##   28.969 (PropHeight), 15.97 above the box; distance sqrt(4.86^2 + 15.97^2) = 16.69 mm > DJI's 10 mm.
 
-const CASES := 18
+const CASES := 23
 const SCRATCH := "user://item13_scratch/"
 
 
@@ -193,6 +193,63 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var cer := _row(_rep(DesignSession.from_selection(s, "receiver", "rx_elrs_2400_nano"), catalog, root), "rx_ceramic")
 	out.append({"label": "5\" with a ceramic-antenna receiver: buried under the top plate, look, ExpressLRS quoted",
 		"ok": str(cer.get("state", "")) == ElectronicsProtection.STATE_LOOK and str(cer.get("text", "")).contains("expresslrs.org"), "got": str(cer.get("title", ""))})
+	# 19. moving the antenna (item 13b): 30 mm fore puts the elements (nearest y 87.31) at y 57.3, under the top plate (it ends at y 74):
+	# in carbon's shadow, so the row turns from pass to look; the move saves in the design file and reopens moved, the row still look
+	var mv := DesignSession.default_for_class("five_inch")
+	mv.set_protection_offset("antenna", Vector2(-30.0, 0.0))
+	var mrep := ElectronicsProtection.report(mv, catalog, root)
+	DesignFile.dir = SCRATCH
+	var mpath := str(DesignFile.save(mv, "item13 moved").get("path", ""))
+	var mload := DesignFile.load_file(mpath, catalog)
+	DesignFile.dir = saved_dir
+	var mback: DesignSession = mload.get("session")
+	var mrep2 := ElectronicsProtection.report(mback, catalog, root) if mback != null else {}
+	out.append({"label": "antenna moved 30 mm fore: pass -> look (under the top plate); saved, reopened 30 mm fore and still look",
+		"ok": str(_row(rep, "antenna_carbon").get("state", "")) == ElectronicsProtection.STATE_PASS
+			and str(_row(mrep, "antenna_carbon").get("state", "")) == ElectronicsProtection.STATE_LOOK
+			and mback != null and (mback.protection_offsets().get("antenna", Vector2.ZERO) as Vector2).is_equal_approx(Vector2(-30.0, 0.0))
+			and str(_row(mrep2, "antenna_carbon").get("state", "")) == ElectronicsProtection.STATE_LOOK,
+		"got": "%s / %s / %s" % [_row(mrep, "antenna_carbon").get("title", ""), mback.protection_offsets() if mback != null else mload, _row(mrep2, "antenna_carbon").get("state", "")]})
+	# 20. moving the O4 air unit 10 mm up: its box top rises from 13 to 23 mm, 10 mm nearer BR's disc underside (28.97): sqrt(4.86^2 + 5.97^2)
+	# = 7.70 mm, inside DJI's 10 mm, so look -> pass; and it reopens moved
+	var vx := DesignSession.from_selection(s, "vtx", "vtx_dji_o4_pro")
+	var v0 := _row(ElectronicsProtection.report(vx, catalog, root), "o4_props")
+	vx.set_protection_offset("vtx", Vector2(0.0, 10.0))
+	var v1 := _row(ElectronicsProtection.report(vx, catalog, root), "o4_props")
+	out.append({"label": "O4 air unit moved 10 mm up: 16.69 -> 7.70 mm from the props, look -> pass",
+		"ok": str(v0.get("state", "")) == ElectronicsProtection.STATE_LOOK and str(v1.get("state", "")) == ElectronicsProtection.STATE_PASS
+			and _near(float((v1.get("values", {}) as Dictionary).get("mm", 0.0)), 7.70, 0.02) and str(v1.get("text", "")).contains("10.0 mm up"),
+		"got": "%s / %s" % [v0.get("title", ""), v1.get("title", "")]})
+	# 21. one lead row per motor: 4 on the 5", 8 on both coaxial X8s (the cinelifter and the heavy lifter), named apart
+	var lead_counts := {}
+	var lead_ok := true
+	for cid in ["five_inch", "cinelifter", "heavy_lift_x8"]:
+		var cs := DesignSession.default_for_class(cid)
+		var cinp := FrameTestReport.inputs_of(cs, catalog)
+		var crep := ElectronicsProtection.report_of(cinp, {}, {})
+		var ids := {}
+		for r in crep.get("rows", []):
+			if str(r["id"]).begins_with("lead_"):
+				ids[str(r["id"])] = true
+		lead_counts[cid] = "%d of %d" % [ids.size(), (cinp["build"] as Build).motor_count()]
+		lead_ok = lead_ok and ids.size() == (cinp["build"] as Build).motor_count()
+	out.append({"label": "one lead row per motor: 5\" 4 of 4, cinelifter 8 of 8, heavy lift X8 8 of 8",
+		"ok": lead_ok and str(lead_counts.get("heavy_lift_x8", "")) == "8 of 8" and str(lead_counts.get("cinelifter", "")) == "8 of 8" and str(lead_counts.get("five_inch", "")) == "4 of 4",
+		"got": str(lead_counts)})
+	# 22. the frames guide says file or chamfer, never sleeve or grommet: no row advises either
+	var sleeve := []
+	for r in rep["rows"]:
+		if not (str(r["id"]).begins_with("lead_") or str(r["id"]) == "sleeve_leads"):
+			continue   # bare_pads quotes CarbonContact's own sources, not the frames guide
+		var t := (str(r["title"]) + " " + str(r["text"])).to_lower()
+		if t.contains("sleeve") or t.contains("grommet"):
+			sleeve.append(str(r["id"]))
+	out.append({"label": "no lead or edge row advises a sleeve or grommet (not on the cited page); the edge item quotes the filing advice",
+		"ok": sleeve.is_empty() and str(_row(rep, "sleeve_leads").get("text", "")).contains("filing those rough and sharp edges"), "got": str(sleeve)})
+	# 23. the coating keep-clear item carries the guide's air-unit row, with the page
+	var cc := str(_row(rep, "coating_clear").get("text", ""))
+	out.append({"label": "coating keep-clear item names the air unit's cooling openings and thermal interfaces, citing the coating page",
+		"ok": cc.contains("cooling openings, connectors, camera and thermal interfaces") and cc.contains("oscarliang.com/waterproofing-drone-electronics"), "got": cc.left(80)})
 	# 17. the screen: a modelled row shows its figure and tag in its state's colour; an unsourced item is grey, a sourced one is not
 	var view := ProtectionView.new()
 	view.show_report(rep)
@@ -293,4 +350,48 @@ static func screen(catalog: PartsCatalog) -> Array:
 	ds.clear_protection()
 	out.append(TestResult.new("protection screen: closing removes the rings", ds.protection_markers().is_empty(), ""))
 	ds.free()
+	return out
+
+
+## In the TREE at 1280x800 and 1024x600 (the root's size set here): the docked panel fits inside the window, and every ring, projected
+## through the camera on screen, is inside the view and outside the panel's rect.
+static func fit(tree: SceneTree) -> Array:
+	var out: Array = []
+	var saved := tree.root.size
+	for sz in [Vector2i(1280, 800), Vector2i(1024, 600)]:
+		for _try in 5:
+			tree.root.size = sz
+			await tree.process_frame
+			if tree.root.size == sz:
+				break
+		var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+		ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tree.root.add_child(ds)
+		await tree.process_frame
+		ds.show_protection()
+		ds.rig.snap()
+		ds.apply_camera()
+		await tree.process_frame
+		await tree.process_frame
+		var view := tree.root.get_visible_rect()
+		var panel := ds.protection_panel()
+		var pr := panel.get_global_rect() if panel != null else Rect2()
+		out.append(TestResult.new("protection fit %dx%d: the window is that size and the panel lies inside it" % [sz.x, sz.y],
+			tree.root.size == sz and panel != null and view.encloses(pr) and pr.size.x <= ProtectionView.WIDTH + 0.5,
+			"%s panel %s" % [view, pr]))
+		var hidden: Array = []
+		var outside: Array = []
+		var vs := Vector2(ds.viewport.size)
+		for m in ds.protection_markers():
+			var w := (m as Node3D).global_position
+			var p := ds.camera.unproject_position(w) * ds.size / vs + ds.get_global_rect().position
+			if ds.camera.is_position_behind(w) or not view.has_point(p):
+				outside.append(str(m.name))
+			elif pr.has_point(p):
+				hidden.append(str(m.name))
+		out.append(TestResult.new("protection fit %dx%d: all %d rings on screen, none under the panel" % [sz.x, sz.y, ds.protection_markers().size()],
+			ds.protection_markers().size() == 17 and hidden.is_empty() and outside.is_empty(), "under %s, off %s" % [hidden, outside]))
+		tree.root.remove_child(ds)
+		ds.free()
+	tree.root.size = saved
 	return out

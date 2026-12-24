@@ -1223,6 +1223,16 @@ func apply_camera() -> void:
 	camera.near = rig.near()
 	camera.far = rig.far()
 	camera.global_transform = Transform3D(rig.basis(), rig.position())
+	camera.h_offset = protection_view_shift_m()
+
+
+## With the protection checklist docked at the right the picture slides left by half the panel's width (the camera moves right, in metres
+## at the target's distance), so the frame centres in the strip the panel leaves and no ring sits under it. Zero with the panel shut.
+func protection_view_shift_m() -> float:
+	if _prot_ui == null or not is_instance_valid(_prot_ui) or size.y <= 0.0:
+		return 0.0
+	var shift_px := (ProtectionView.WIDTH + 2.0 * SV_MARGIN) * 0.5
+	return shift_px * 2.0 * rig.distance * tan(deg_to_rad(CameraRig.FOV_DEG) * 0.5) / size.y
 
 
 # ---------------------------------------------------------------------------
@@ -4442,9 +4452,14 @@ func show_protection() -> Dictionary:
 			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
 			_prot_markers.append(ring)
 	if _prot_ui == null or not is_instance_valid(_prot_ui):
+		# The strip left of the panel is narrower than the view: back the camera off by the same ratio so the frame still fits in it.
+		var free_w := size.x - ProtectionView.WIDTH - 2.0 * SV_MARGIN
+		if size.x > 0.0 and free_w > 0.0:
+			rig.goal_distance = minf(rig.goal_distance * size.x / free_w, rig.max_distance())
 		_prot_ui = ProtectionView.new()
 		_prot_ui.check_picked.connect(focus_protection)
 		_prot_ui.tick_changed.connect(_on_protection_tick)
+		_prot_ui.offset_changed.connect(_on_protection_offset)
 		_prot_ui.closed.connect(clear_protection)
 		add_child(_prot_ui)
 		if not resized.is_connected(_dock_protection):
@@ -4479,9 +4494,22 @@ func _on_protection_tick(id: String, ticked: bool) -> void:
 		_prot_ui.counts_label.text = ProtectionView.counts_text(protection_report().get("counts", {}))
 
 
+## A part moved in the panel: saved in the session (and so the design file), then the rows and rings follow. Deferred: this runs in a
+## stepper's own signal, and showing the report again rebuilds the panel that holds it.
+func _on_protection_offset(part: String, offset: Vector2) -> void:
+	session.set_protection_offset(part, offset)
+	call_deferred("_reshow_protection")
+
+
+func _reshow_protection() -> void:
+	if _prot_ui != null and is_instance_valid(_prot_ui):
+		show_protection()
+
+
 func _dock_protection() -> void:
 	if _prot_ui == null or not is_instance_valid(_prot_ui):
 		return
+	_prot_ui.fit_to(size.y - 2.0 * SV_MARGIN)
 	var h := minf(_prot_ui.get_combined_minimum_size().y, size.y - 2.0 * SV_MARGIN)
 	_prot_ui.size = Vector2(ProtectionView.WIDTH, h)
 	_prot_ui.position = Vector2(size.x - ProtectionView.WIDTH - SV_MARGIN, SV_MARGIN)
