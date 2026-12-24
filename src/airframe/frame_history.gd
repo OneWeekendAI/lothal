@@ -99,8 +99,12 @@ func can_redo() -> bool:
 
 ## The document as it was before the most recent undo. Like `undo`, a new object, and `current` comes
 ## back unchanged when there is nothing to redo.
+## A planted error for the weight saver UI suite ("redo_broken": redo hands back the current frame). Never set outside a test.
+static var plant := ""
+
+
 func redo(current: AirframeDocument) -> AirframeDocument:
-	if _redo.is_empty():
+	if _redo.is_empty() or plant == "redo_broken":
 		return current
 	_snapshots.append(current.to_dictionary())
 	last_step_name = String(_redo_names.pop_back()) if not _redo_names.is_empty() else "frame edit"

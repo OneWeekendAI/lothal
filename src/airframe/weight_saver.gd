@@ -317,7 +317,7 @@ static func _free_piece(doc: AirframeDocument, plate_index: int, a: float, b: fl
 ## rules, verdict}`. `target` is the user's own margin target (the Tests tab's), which decides Look against Pass.
 static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, threshold: float = DEFAULT_THRESHOLD, target: float = FrameTestReport.DEFAULT_TARGET) -> Dictionary:
 	threshold = clamp_threshold(threshold)
-	var out := {"known": false, "reason": "", "threshold": threshold, "target": target, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH]}
+	var out := {"known": false, "reason": "", "threshold": threshold, "target": target, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH], "no_room": []}
 	var before := evaluate(doc, mats, build)
 	out["before"] = before
 	if not bool(before["known"]):
@@ -360,6 +360,7 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 			var w := gross_min - 2.0 * FrameTools.MIN_WEB_MM 
 			# Every width from the widest the webs allow down to the cutting bit; the largest slot that keeps every rule is offered.
 			var found := {}
+			var blocked: Array = []   # the keep-outs that refused a slot on this run (names), for "no room: blocked by ..."
 			var best_area := 0.0
 			for _try in MAX_TRIES:
 				if w < float(doc.cutting_bit_mm):
@@ -377,6 +378,9 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 						found = {"s0": piece.x, "s1": piece.y, "w": w, "rules": rl}
 						best_area = area
 						break
+					for x in rl:
+						if not bool(x["ok"]) and str(x["rule"]) == "keep_out" and not blocked.has(str(x["name"])):
+							blocked.append(str(x["name"]))
 					if trim < TRIM_STEPS:
 						piece.y -= WIDTH_STEP_MM
 					else:
@@ -385,6 +389,9 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 					trim += 1
 				w -= WIDTH_STEP_MM
 			if found.is_empty():
+				var said := "%s: no room: blocked by %s" % [str(arm["name"]).capitalize(), ", ".join(PackedStringArray(blocked))]
+				if not blocked.is_empty() and plant != "no_room_hidden" and not (out["no_room"] as Array).has(said):
+					(out["no_room"] as Array).append(said)
 				continue
 			(out["suggestions"] as Array).append(_costed(doc, mats, build, before, ai, found, t_mm, target, u, s))
 	var n := 1
@@ -472,45 +479,81 @@ static func _costed(doc: AirframeDocument, mats: FrameMaterials, build: Build, b
 	return sg
 
 
-## The verdict's reason in one line, shown in the row beside the verdict (never only in a footnote).
+## The verdict's reason in one line, shown in the row beside the verdict (never only in a footnote). It names the figure that
+## decided the verdict (`worst_by`): the frame's worst margin after the cut, the cut arm's, or the slot's own margin over its Kt.
 static func verdict_why(sg: Dictionary, target: float) -> String:
 	if plant == "why_hidden":
 		return ""
-	var ab := float(sg["arm_before"])
+	var ab := float(sg.get("arm_before", NAN))
 	var aa := float(sg["arm_after"])
 	var fb := float(sg["frame_before"])
+	var by := str(sg.get("worst_by", "arm"))
+	var m := PushCases.times_number(float(sg.get("worst_after", aa)))
 	match str(sg["verdict"]):
 		FAIL:
 			if is_nan(aa):
 				return "the cut arm could not be worked out again"
-			if aa < 1.0 and ab < 1.0 and fb < 1.0:
-				return "frame already under 1x before this cut: %s" % str(sg["first_before"])
-			if aa < 1.0 and ab < 1.0:
+			if by == "slot":
+				return "the slot itself, at its Kt of %.2f, holds only %sx" % [float(sg.get("kt", NAN)), m]
+			if by == "frame" and fb < 1.0:
+				return "frame already under 1x before this cut: %s" % str(sg.get("first_before", ""))
+			if by == "frame":
+				return "this cut takes the frame under 1x: %s" % str(sg.get("first_after", ""))
+			if ab < 1.0:
 				return "this arm already under 1x before this cut (%sx)" % PushCases.times_number(ab)
-			if aa < 1.0:
-				return "this cut takes the arm under 1x"
-			return "this cut lowers a frame already under 1x: %s" % str(sg["first_after"])
+			return "this cut takes the arm under 1x"
 		LOOK:
-			if aa < target:
-				return "the arm ends under your target margin of %sx" % PushCases.times_number(target)
+			if float(sg.get("worst_after", aa)) < target:
+				var what := {"frame": "the frame", "arm": "the arm", "slot": "the slot (at its Kt)"}
+				return "%s ends at %sx, under your target margin of %sx" % [what.get(by, "the arm"), m, PushCases.times_number(target)]
 			return "this cut lowers the frame's worst margin"
-	return "the arm keeps your target margin of %sx and the frame does not get weaker" % PushCases.times_number(target)
+	return "the frame, the arm and the slot (at its Kt) all keep your target margin of %sx, and the frame does not get weaker" % PushCases.times_number(target)
 
 
-## Fail when the cut arm ends under 1x, or the frame does and the cut made it worse; Look when the arm ends under the target or
-## the cut lowered the frame's worst margin; else Pass.
+## The figure a suggestion is judged by: the worst of the frame's worst margin after the cut (every push case, your own included,
+## the hit on the cut arm among them), the cut arm's worst margin after, and the slot's own margin over its Kt. `[value, by]`.
+static func worst_after(sg: Dictionary) -> Array:
+	var cands := [["arm", float(sg["arm_after"])]]
+	if plant != "verdict_no_frame":
+		cands.append(["frame", float(sg["frame_after"])])
+	if plant != "verdict_no_kt":
+		cands.append(["slot", float(sg.get("arm_after_kt", NAN))])
+	var best := [INF, "arm"]
+	for c in cands:
+		var v := float(c[1])
+		if is_nan(v):
+			continue
+		if v < float(best[0]):
+			best = [v, str(c[0])]
+	return best
+
+
+## Fail when the worst figure (`worst_after`) is under 1x or the cut arm cannot be worked out; Look when it is under the Tests
+## tab's target or the cut lowered the frame's worst margin; else Pass.
 static func verdict(sg: Dictionary, target: float) -> String:
 	var arm_after := float(sg["arm_after"])
 	var fb := float(sg["frame_before"])
 	var fa := float(sg["frame_after"])
 	var worse := fa < fb * (1.0 - 1.0e-9)
+	var w := worst_after(sg)
+	sg["worst_after"] = float(w[0])
+	sg["worst_by"] = str(w[1])
 	if plant == "fail_hidden":
 		return PASS
-	if is_nan(arm_after) or arm_after < 1.0 or (worse and fa < 1.0):
+	if is_nan(arm_after) or float(w[0]) < 1.0:
 		return FAIL
-	if arm_after < target or worse:
+	if float(w[0]) < target or worse:
 		return LOOK
 	return PASS
+
+
+## Re-judges every suggestion of a `suggest` result against a new target (nothing is worked out again: the margins do not depend
+## on it). The Tests tab's target can change after a search.
+static func rejudge(result: Dictionary, target: float) -> void:
+	result["target"] = target
+	for sg in result.get("suggestions", []):
+		sg["verdict"] = verdict(sg, target)
+		sg["verdict_why"] = verdict_why(sg, target)
 
 
 ## Writes the suggestion's cutout onto every arm plate it names, as normal pockets (`FrameTools.pocket`, the editor's own pocket

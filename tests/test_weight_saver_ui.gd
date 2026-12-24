@@ -5,8 +5,8 @@ extends RefCounted
 ## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
 ## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
 
-const CASES := 9
-const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped"]
+const CASES := 14
+const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped", "target_change_ignored", "redo_broken", "verdict_no_frame", "no_room_hidden"]  # verdict_no_kt is caught by the backend suite (the 8 mm rows fail by the frame)
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -95,11 +95,23 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 					pockets += 1
 	var changed := _json(wb.editor.document) != before_json
 	var stale_now := block.stale
+	var applied_json := _json(wb.editor.document)
+	var said := wb._status.text
 	wb.undo_edit()
 	var restored := _json(wb.editor.document) == before_json
 	out.append({"label": "Apply adds pick_pocket_* pockets, marks the list stale, and Undo restores the document exactly",
 		"ok": applied and pockets >= 1 and changed and stale_now and restored,
 		"got": "applied %s pockets %d changed %s stale %s restored %s" % [applied, pockets, changed, stale_now, restored]})
+	# 4b. Redo after the Undo gives back the applied cut exactly (and the list is stale again)
+	var redone := wb.redo_edit()
+	var redo_same := _json(wb.editor.document) == applied_json
+	out.append({"label": "after Apply and Undo, Redo restores the cut exactly (the document equals the applied one) and the list is stale",
+		"ok": applied and redone and redo_same and block.stale, "got": "redo %s same %s stale %s" % [redone, redo_same, block.stale]})
+	wb.undo_edit()
+	# 4c. the status after Apply names plates, never "every front left arm"
+	var want_said := "Cut the same slot into 4 arm plates (the %s arm and the arms like it), saving %.2f g. Undo takes it back." % [str(block.shown[0]["arm"]) if not block.shown.is_empty() else "?", float(block.shown[0]["grams"]) if not block.shown.is_empty() else 0.0]
+	out.append({"label": "the status after Apply: \"Cut the same slot into 4 arm plates (the <arm> arm and the arms like it), saving <g> g\", no \"every\"",
+		"ok": said == want_said and not said.contains("every"), "got": said})
 	# 5. the grey list is shown
 	var greys := 0
 	var body_grey := false
@@ -137,7 +149,56 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail ones included (back-left arm 0.91x to 0.91x)",
 		"ok": wq.weight_saver.rows.size() == (wantq["suggestions"] as Array).size() and verdicts_ui == verdicts_be and has_fail and arm_text == arm_text_want and arm_nums == "0.91/0.91",
 		"got": "%s / %s, fail arm '%s'" % [verdicts_ui, verdicts_be, arm_text]})
+	# 6b. item 15c: the 8 mm quad through the user's own path (the Arm width root and tip boxes on the controls), target 1.0x:
+	# the 20.5 mm slot rows are Fail by the frame's worst margin (0.245x on the stock build), never a Pass
+	wq.weight_saver.target_source = func() -> float: return 1.0
+	(wq.controls._fields["arm_root_width_mm"] as SpinBox).value = 8.0
+	(wq.controls._fields["arm_tip_width_mm"] as SpinBox).value = 8.0
+	await tree.process_frame
+	PushCases.forget()
+	wq.weight_saver.find_now()
+	var w8 := WeightSaver.suggest(wq.editor.document, mats, stock_build, 0.3, 1.0)
+	var row8 := ""
+	var be8 := ""
+	for k in wq.weight_saver.rows.size():
+		var sgk: Dictionary = wq.weight_saver.shown[k]
+		if float(sgk["grams"]) > 4.0:
+			row8 = (wq.weight_saver.rows[k]["verdict_label"] as Label).text + " / " + _row_text(wq.weight_saver.rows[k], "Frame, worst margin")
+	for x in w8["suggestions"]:
+		if float(x["grams"]) > 4.0:
+			be8 = "%s %.4f %.4f %.1f" % [x["verdict"], x["frame_after"], x["arm_after_kt"], x["length_mm"]]
+	# (the drawn root reads back 8 mm; the tip reads back the motor pad's width, 32 mm, so only the root is read back)
+	var p8 := FrameLayouts.params_of(wq.editor.document)
+	var drawn8 := absf(float(p8.get("arm_root_width_mm", 0.0)) - 8.0) < 0.01
+	out.append({"label": "8 mm arms set in the controls, target 1.0x: the 20.5 mm slot rows are Fail (frame about 0.24x after), the backend's own verdict",
+		"ok": drawn8 and row8.begins_with(WeightSaver.WORDS[WeightSaver.FAIL]) and be8.begins_with(WeightSaver.FAIL), "got": "drawn %s (%s/%s) row '%s' backend '%s'" % [drawn8, p8.get("arm_root_width_mm"), p8.get("arm_tip_width_mm"), row8, be8]})
+	# 6c. the target moves after the search: the rows are judged again (not left on the old target), with no new search
+	var searched := wq.weight_saver.result
+	wq.weight_saver.target_source = func() -> float: return 6.0
+	wq.weight_saver.note_document_changed()
+	var again := WeightSaver.suggest(wq.editor.document, mats, stock_build, 0.3, 6.0)
+	var whys_ui: Array = wq.weight_saver.rows.map(func(r: Dictionary) -> String: return (r["why_label"] as Label).text)
+	var whys_be: Array = (again["suggestions"] as Array).map(func(x: Dictionary) -> String: return str(x["verdict_why"]))
+	out.append({"label": "changing the target after a search re-judges every row against it (6.0x here: the backend's reasons at 6.0x), same search",
+		"ok": float(wq.weight_saver.result.get("target", NAN)) == 6.0 and wq.weight_saver.result == searched and whys_ui == whys_be and not wq.weight_saver.stale,
+		"got": "target %s, %s vs %s" % [wq.weight_saver.result.get("target"), whys_ui, whys_be]})
 	wq.queue_free()
+	await tree.process_frame
+	# 6d. keep-outs that block every slot: the status says which ("no room: blocked by the stack mount")
+	var ko := FrameLayouts.build("quad_x", {})
+	var rko0 := WeightSaver.suggest(ko, mats, stock_build, 0.3)
+	for x in rko0["suggestions"]:
+		for k in (x["plates"] as Array).size():
+			TestWeightSaver._add_stack_across(ko, int(x["plates"][k]), x["cuts"][k], float(x["width_mm"]))
+	PushCases.forget()
+	var wk := _bench(tree, catalog, ko, stock_build)
+	await tree.process_frame
+	wk.weight_saver.set_threshold(0.3)
+	wk.weight_saver.find_now()
+	var st := wk.weight_saver._status.text
+	out.append({"label": "keep-outs on every slot: no rows, and the status says \"no room: blocked by the stack mount\"",
+		"ok": wk.weight_saver.rows.is_empty() and st.begins_with("No cutout found.") and st.contains("no room: blocked by the stack mount"), "got": st})
+	wk.queue_free()
 	await tree.process_frame
 	# 7-8. fits at both sizes in the real room
 	for sz in SIZES:
@@ -191,6 +252,14 @@ static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictio
 				bad.append("%s %s not in the column %s" % [key, lr, sr])
 	if (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver.target_source.is_valid() == false or not is_equal_approx(block.target_margin(), ds.session.target_margin()):
 		bad.append("the Tests tab's target does not reach the block")
+	# The Tests tab's own field: setting 3.0 there re-judges the block's rows (seen on coming back to the Shape tab).
+	ds.part_sheet.show_tab("tests")
+	await tree.process_frame
+	(ds.part_sheet.tab("tests") as FrameTestsTab).set_target(3.0)
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	if float(block.result.get("target", NAN)) != 3.0 or block.stale:
+		bad.append("the Tests tab's target 3.0 did not re-judge the rows (target %s, stale %s)" % [block.result.get("target"), block.stale])
 	var shown := block.is_visible_in_tree() and block.rows.size() == 1 and (block.rows[0]["table"] as FactTable).facts().size() >= 5
 	ds.queue_free()
 	await tree.process_frame
@@ -208,9 +277,17 @@ static func run(tree: SceneTree) -> Array:
 		results.append(TestResult.new("weight saver ui: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
 	results.append(TestResult.new("weight saver ui: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
 	for p in PLANTS:
-		WeightSaverBlock.plant = p
+		# The backend's and the history's own planted errors are set on their classes; the rest on the block.
+		if p in ["verdict_no_frame", "no_room_hidden"]:
+			WeightSaver.plant = p
+		elif p == "redo_broken":
+			FrameHistory.plant = p
+		else:
+			WeightSaverBlock.plant = p
 		var got: Array = await cases(tree, catalog)
 		WeightSaverBlock.plant = ""
+		WeightSaver.plant = ""
+		FrameHistory.plant = ""
 		var broken: Array = []
 		for c in got:
 			if not bool(c["ok"]):

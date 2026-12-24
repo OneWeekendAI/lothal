@@ -7,8 +7,8 @@ extends RefCounted
 ## frame exactly; a cut that drops an arm under 1x is a Fail and is listed. Each planted error (WeightSaver.plant) must break at
 ## least one case, and the number of cases run is asserted.
 
-const CASES := 22
-const PLANTS := ["own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm"]
+const CASES := 27
+const PLANTS := ["own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm", "verdict_no_frame", "verdict_no_kt", "no_room_hidden"]
 
 
 static func run() -> Array:
@@ -35,7 +35,7 @@ static func _fixtures() -> Dictionary:
 	PushCases.forget()
 	var cat := PartsCatalog.load_default()
 	var s := DesignSession.default_for_class("five_inch")
-	return {"stock": s.frame_document(), "quad": FrameLayouts.build("quad_x", {}), "build": s.build(cat), "mats": ArmStrength.shared_materials()}
+	return {"stock": s.frame_document(), "quad": FrameLayouts.build("quad_x", {}), "q8": FrameLayouts.build("quad_x", {"arm_root_width_mm": 8.0, "arm_tip_width_mm": 8.0}), "build": s.build(cat), "mats": ArmStrength.shared_materials()}
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -312,10 +312,104 @@ static func _cases(fx: Dictionary) -> Array:
 		"kt %.3f slot %.3f arm %.3f kt-margin %.3f" % [float(sg.get("kt", 0.0)), float(sg.get("slot_after", 0.0)), float(sg.get("arm_after", 0.0)), float(sg.get("arm_after_kt", 0.0))]))
 	# 20. the user's target decides Look against Pass: carried through, and the same arm margin is Pass at 1.5x but Look at 2.0x
 	var rt := WeightSaver.suggest(stock, mats, build, 0.3, 2.0)
-	var one := {"arm_after": 1.6, "frame_before": 1.2, "frame_after": 1.2}
+	# (item 15c: the frame and the slot over its Kt are judged too, so both sit above 1.6x here and the arm decides)
+	var one := {"arm_after": 1.6, "frame_before": 1.8, "frame_after": 1.8, "arm_after_kt": 1.7}
 	out.append(_r("the target margin is the caller's: carried into the answer; arm 1.6x is Pass at a 1.5x target and Look at 2.0x", float(rt["target"]) == 2.0
 		and WeightSaver.verdict(one, 1.5) == WeightSaver.PASS and WeightSaver.verdict(one, 2.0) == WeightSaver.LOOK, str(rt["target"])))
+	# 21. item 15c, the quad X with 8 mm arms (root and tip, the generator's own parameters, as the controls set them), on the stock
+	# 5" build, hand-worked. The largest slot (20.5 mm long, 17.1 mm wide at the arm's root fillet, 4.38 g over two plates): the
+	# frame's worst margin after it is an independent recompute (FirstBreak over every case, here) of 0.245x (standoff bending);
+	# Kt = 1 + 2 sqrt(a / rho), a = rho = w/2, = 3.00, so the slot holds slot_after / 3 = 1.806 / 3 = 0.602x; the arm 0.732x. The
+	# verdict is the worst of the three, 0.245x by the frame: Fail at a 1.0x target (before 15c only "did the cut make the frame
+	# worse" was asked of the frame, and the slot's own Kt figure was never judged).
+	var q8: AirframeDocument = fx["q8"]
+	var r8 := WeightSaver.suggest(q8, mats, build, 0.3, 1.0)
+	var big8: Array = (r8["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["grams"]) > 4.0)
+	var ok21 := big8.size() >= 1
+	var got21 := "none over 4 g: %s" % str((r8["suggestions"] as Array).map(func(x: Dictionary) -> String: return "%s %.1f mm %.2f g fr %.3f arm %.3f kt %.3f %s" % [x["arm"], x["length_mm"], x["grams"], x["frame_after"], x["arm_after"], x["arm_after_kt"], x["verdict"]]))
+	if ok21:
+		var g8: Dictionary = big8[0]
+		var c8 := AirframeDocument.from_dictionary(q8.to_dictionary())
+		for k in (g8["plates"] as Array).size():
+			FrameTools.pocket(c8, int(g8["plates"][k]), g8["cuts"][k])
+		var f_hand := _worst_by_hand(c8, mats, build)
+		var a_hand := _arm_worst_by_hand(c8, mats, build, int(g8["plates"][0]))
+		var kt_hand := 1.0 + 2.0 * sqrt((float(g8["width_mm"]) * 0.5) / (float(g8["width_mm"]) * 0.5))
+		var s_hand := float(g8["slot_after"]) / kt_hand
+		var w_hand := minf(f_hand, minf(a_hand, s_hand))
+		ok21 = (absf(float(g8["frame_after"]) - f_hand) < 1.0e-9 and absf(f_hand - 0.245) < 2.0e-3 and absf(s_hand - 0.602) < 2.0e-3 and absf(kt_hand - 3.0) < 1.0e-9
+			and absf(float(g8["worst_after"]) - w_hand) < 1.0e-9 and str(g8["worst_by"]) == "frame" and str(g8["verdict"]) == WeightSaver.FAIL
+			and absf(float(g8["length_mm"]) - 20.5) < 0.1 and absf(float(g8["grams"]) - 4.38) < 0.01 and absf(float(g8["arm_after_kt"]) - s_hand) < 1.0e-9 and str(g8["verdict_why"]).contains("frame"))
+		got21 = "%.1f mm %.2f g: frame %.4f (hand %.4f) arm %.4f (hand %.4f) slot/Kt %.4f (hand %.4f) -> %s by %s, '%s'" % [float(g8["length_mm"]), float(g8["grams"]),
+			float(g8["frame_after"]), f_hand, float(g8["arm_after"]), a_hand, float(g8["arm_after_kt"]), s_hand, g8["verdict"], g8.get("worst_by"), g8["verdict_why"]]
+	out.append(_r("quad X, 8 mm arms, target 1.0x: the 20.5 mm slot is a Fail by the frame's worst 0.245x (hand), slot/Kt 0.602x (hand), arm 0.73x", ok21, got21))
+	# 22. the slot's own Kt margin decides when it is the worst: arm and frame fine, slot/Kt 0.97x is a Fail; 1.4x is Look at 1.5x
+	var sk := {"arm_after": 1.9, "frame_before": 2.5, "frame_after": 2.5, "arm_after_kt": 0.97, "kt": 3.0}
+	var sk2 := {"arm_after": 1.9, "frame_before": 2.5, "frame_after": 2.5, "arm_after_kt": 1.4, "kt": 3.0}
+	var v22 := WeightSaver.verdict(sk, 1.5)
+	var v22b := WeightSaver.verdict(sk2, 1.5)
+	sk["verdict"] = v22
+	out.append(_r("the slot's own margin over Kt is judged: 0.97x is a Fail, 1.4x is Look at a 1.5x target (arm 1.9x, frame 2.5x)", v22 == WeightSaver.FAIL and v22b == WeightSaver.LOOK
+		and str(sk["worst_by"]) == "slot" and WeightSaver.verdict_why(sk, 1.5).contains("Kt"), "%s %s '%s'" % [v22, v22b, WeightSaver.verdict_why(sk, 1.5)]))
+	# 23. the frame's worst margin decides when it is the worst, even when the cut did not lower it: frame 0.8x both sides is a Fail,
+	# frame 1.2x both sides is Look at a 1.5x target and Pass at 1.0x
+	var fk := {"arm_after": 1.9, "frame_before": 0.8, "frame_after": 0.8, "arm_after_kt": 1.9, "kt": 3.0, "first_before": "x", "first_after": "x"}
+	var fk2 := {"arm_after": 1.9, "frame_before": 1.2, "frame_after": 1.2, "arm_after_kt": 1.9, "kt": 3.0}
+	out.append(_r("the frame's worst margin is judged even when the cut does not lower it: 0.8x Fail; 1.2x Look at 1.5x, Pass at 1.0x",
+		WeightSaver.verdict(fk, 1.5) == WeightSaver.FAIL and WeightSaver.verdict(fk2, 1.5) == WeightSaver.LOOK and WeightSaver.verdict(fk2, 1.0) == WeightSaver.PASS,
+		"%s %s %s" % [WeightSaver.verdict(fk, 1.5), WeightSaver.verdict(fk2, 1.5), WeightSaver.verdict(fk2, 1.0)]))
+	# 24. keep-outs that block every slot are named: the quad X at 0.3 with a stack keep-out laid across each suggested slot (three
+	# 0.6 mm holes named stack_*, off the slot's sides so their own bolt rule does not shorten it) leaves no suggestion on those arms, and says why
+	var ko := AirframeDocument.from_dictionary(quad.to_dictionary())
+	for x in rq["suggestions"]:
+		for k in (x["plates"] as Array).size():
+			_add_stack_across(ko, int(x["plates"][k]), x["cuts"][k], float(x["width_mm"]))
+	var rko := WeightSaver.suggest(ko, mats, build, 0.3)
+	var nr: Array = rko["no_room"]
+	var arms_cut := {}
+	for x in rq["suggestions"]:
+		arms_cut[str(x["arm"])] = true
+	out.append(_r("keep-outs blocking every slot are named: \"no room: blocked by the stack mount\" for each arm, no suggestion left",
+		(rko["suggestions"] as Array).is_empty() and nr.size() == arms_cut.size() and nr.size() >= 1 and nr.all(func(t: String) -> bool: return t.contains("no room: blocked by the stack mount")),
+		"%d suggestions, %s" % [(rko["suggestions"] as Array).size(), str(nr)]))
+	# 25. a new target re-judges a finished search without searching again (the margins do not depend on it)
+	var rj := WeightSaver.suggest(q8, mats, build, 0.3, 1.0)
+	var before_v: Array = (rj["suggestions"] as Array).map(func(x: Dictionary) -> String: return str(x["verdict"]))
+	var fake := {"target": 1.0, "suggestions": [fk2.duplicate()]}
+	WeightSaver.rejudge(fake, 1.0)
+	var at1 := str(fake["suggestions"][0]["verdict"])
+	WeightSaver.rejudge(fake, 1.5)
+	out.append(_r("rejudge: frame 1.2x is Pass at 1.0x and Look after the target moves to 1.5x; the 8 mm quad has a Fail row",
+		at1 == WeightSaver.PASS and str(fake["suggestions"][0]["verdict"]) == WeightSaver.LOOK and float(fake["target"]) == 1.5 and before_v.has(WeightSaver.FAIL),
+		"%s -> %s; q8 %s" % [at1, fake["suggestions"][0]["verdict"], before_v]))
 	return out
+
+
+## Three 0.6 mm holes named stack_* around a slot `cut` of width `w` on `plate_index`: two beyond one side at its ends, one beyond the other
+## side at its middle, so their hull (the stack keep-out) lies across the slot while each hole is 1.5 d + clear of the slot's edge.
+static func _add_stack_across(doc: AirframeDocument, plate_index: int, cut: PackedVector2Array, w: float) -> void:
+	var c := FrameTools.centre_of(cut)
+	var far := c
+	for p in cut:
+		if p.distance_to(c) > far.distance_to(c):
+			far = p
+	var u := (far - c).normalized()
+	var n := Vector2(-u.y, u.x)
+	var half := far.distance_to(c)
+	var off := w * 0.5 + 1.2
+	var plate: Dictionary = doc.plates[plate_index]
+	var holes: Array = plate.get("holes", [])
+	var names := FrameTools.hole_names(plate)
+	var k := 0
+	for at in [c + u * half * 0.8 + n * off, c - u * half * 0.8 + n * off, c - n * off]:
+		var pts := PackedVector2Array()
+		for i in 16:
+			pts.append(at + Vector2.from_angle(TAU * i / 16.0) * 0.3)
+		holes.append(AirframeDocument.flatten(PlateLayers.cw(pts)))
+		names.append("stack_ko_%d" % k)
+		k += 1
+	plate["holes"] = holes
+	plate[FrameTools.NAMES_KEY] = names
 
 
 static func _failed(doc: AirframeDocument, plate_index: int, cut: PackedVector2Array, r: float) -> Array:
