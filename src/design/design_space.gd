@@ -2603,6 +2603,7 @@ var _fit_selected := -1
 var _fit_rebuilding := false
 const FIT_RING_R_M := 0.004
 const FIT_FOCUS_DISTANCE_M := 0.18
+const FIT_RING_SHARE := 0.015
 
 
 func fit_spot_markers() -> Array:
@@ -2622,6 +2623,7 @@ func show_fit_spots() -> Dictionary:
 		return {"ok": false, "reason": str(rep.get("reason", "")) if root != null else "There is no 3D picture to mark.", "shown": 0}
 	_free_fit_markers()
 	_fit_spots = FitSpotsView.spots_of(rep)
+	var ring_r := fit_ring_radius()
 	for i in _fit_spots.size():
 		var it: Dictionary = _fit_spots[i]
 		var col := FitSpotsView.colour_of(str(it["state"]))
@@ -2632,8 +2634,8 @@ func show_fit_spots() -> Dictionary:
 			var ring := MeshInstance3D.new()
 			ring.name = "fit_spot_%d" % i if k == 0 else "fit_spot_%d_more_%d" % [i, k]
 			var torus := TorusMesh.new()
-			torus.outer_radius = FIT_RING_R_M
-			torus.inner_radius = FIT_RING_R_M * 0.7
+			torus.outer_radius = ring_r
+			torus.inner_radius = ring_r * 0.7
 			var mat := StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.albedo_color = col
@@ -2692,6 +2694,15 @@ func _on_fit_session_changed() -> void:
 		_fit_rebuilding = false
 
 
+## The ring's radius, sized on the frame: 4 mm on a 5" (where it sits beside the parts it names), but a fixed 4 mm ring on a 1.5 m X8 seen from
+## 3.5 m was under a pixel. Taken as a share of the frame's diagonal, so the ring is about the same size on screen whatever the build.
+func fit_ring_radius() -> float:
+	if FitSpotsView.plant == "ring_fixed":
+		return FIT_RING_R_M
+	var box := fit_frame_bounds()
+	return maxf(FIT_RING_R_M, box.size.length() * FIT_RING_SHARE)
+
+
 ## The camera looks at spot `i` and its ring grows.
 func focus_fit_spot(i: int) -> void:
 	var first: Array = []
@@ -2712,13 +2723,28 @@ func focus_fit_spot(i: int) -> void:
 	var box := fit_frame_bounds()
 	if box.size == Vector3.ZERO or fit_view_holds(rig.goal_target, rig.goal_distance, spot, box):
 		return
-	var t := (spot + box.get_center()) * 0.5
-	var d := FIT_FOCUS_DISTANCE_M
+	# Framed on the build's size: the search starts where the frame's own half-diagonal fills the view, not at the 5"-sized 0.18 m, and the aim
+	# slides from the spot toward the frame's centre (then a little left of it, away from the panel) until the spot and every corner show.
 	var limit := rig.max_distance()
-	while d < limit and not fit_view_holds(t, d, spot, box):
-		d *= 1.15
-	rig.goal_target = t
-	rig.goal_distance = minf(d, limit)
+	var start := maxf(FIT_FOCUS_DISTANCE_M, box.size.length() * 0.5)
+	var c := box.get_center()
+	var aims: Array = [(spot + c) * 0.5, c, c + _fit_screen_right() * box.size.length() * 0.15]
+	var best_t: Vector3 = aims[0]
+	var best_d := limit
+	for t in aims:
+		var d := start
+		while d < limit and not fit_view_holds(t, d, spot, box):
+			d *= 1.08
+		if d < best_d and fit_view_holds(t, d, spot, box):
+			best_d = d
+			best_t = t
+	rig.goal_target = best_t
+	rig.goal_distance = minf(best_d, limit)
+
+
+## The camera's right in the stage's space at the goal angles (the panel docks on that side).
+func _fit_screen_right() -> Vector3:
+	return rig.right_of(rig.goal_yaw)
 
 
 ## The frame's bounds in the stage's space, without the spot rings.

@@ -111,8 +111,8 @@ static func run(tree: SceneTree) -> Array:
 	return out
 
 
-const SCREEN_CASES := 20
-const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only"]
+const SCREEN_CASES := 24
+const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only", "ring_fixed"]
 const SIZES := [Vector2(1280, 800), Vector2(1024, 600)]
 
 
@@ -270,6 +270,40 @@ static func screen_cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 				all_ok = false
 				worst = "entry %d" % k
 	cs.append({"label": "X8 focus on every entry keeps the spot, the frame centre and the frame's corners on screen beside the panel", "ok": all_ok, "got": worst})
+	# 12c: the X8 framed on its size, at both window sizes. Rings readable at the default view (at least 3 px across the radius), and focus on the
+	# first, second and last entries ends with the spot and the frame's bounds inside the viewport clear of the panel, short of the rig's limit.
+	for size in SIZES:
+		var tag8 := "X8 %dx%d " % [int(size.x), int(size.y)]
+		var xs := _open(tree, catalog, "heavy_lift_x8", size)
+		xs.show_fit_spots()
+		var xsp := xs.fit_spots_panel()
+		var r := xs.fit_ring_radius()
+		var smallest := INF
+		for m in xs.fit_spot_markers():
+			var c3 := PickRegistry._xform_to(m as Node3D, xs._stage) * Vector3.ZERO
+			var pc := _px(xs, c3)
+			smallest = minf(smallest, maxf(pc.distance_to(_px(xs, c3 + Vector3(r, 0, 0))), pc.distance_to(_px(xs, c3 + Vector3(0, 0, r)))))
+		cs.append({"label": tag8 + "every ring is at least 3 px in radius at the default view", "ok": not xs.fit_spot_markers().is_empty() and smallest >= 3.0, "got": "%.2f px (r %.4f m)" % [smallest, r]})
+		var held := xsp != null and xsp.entries.size() > 1
+		var got8 := ""
+		if xsp != null:
+			var avoid8 := _covers(xs)
+			for k in [0, 1, xsp.entries.size() - 1]:
+				xsp.entries[k].pressed.emit()
+				var sp := Vector3.ZERO
+				for m in xs.fit_spot_markers():
+					if int(m.get_meta("spot")) == k:
+						sp = PickRegistry._xform_to(m as Node3D, xs._stage) * Vector3.ZERO
+						break
+				var bx := xs.fit_frame_bounds()
+				var ok8 := xs.rig.goal_distance < xs.rig.max_distance() * 0.99 and _clear_of(xs, _px(xs, sp), avoid8)
+				for c in 8:
+					ok8 = ok8 and _clear_of(xs, _px(xs, bx.get_endpoint(c)), avoid8)
+				if not ok8:
+					held = false
+					got8 = "entry %d d=%.2f limit=%.2f" % [k, xs.rig.goal_distance, xs.rig.max_distance()]
+		cs.append({"label": tag8 + "focus on entries 0, 1 and last: the spot and the frame's corners project inside the viewport, beside the panel, short of the limit", "ok": held, "got": got8})
+		_drop(xs)
 	# The 5-inch: pressing an entry still lands on its ring.
 	var fv := _open(tree, catalog, "five_inch", SIZES[0])
 	fv.show_fit_spots()
