@@ -58,10 +58,18 @@ static func cnc_hole_tolerance_mm() -> float:
 	return float(v) if v is float or v is int else NAN
 
 
-## Text for the cut sheet: a CNC statement that is a number only when a source gave one.
-static func cnc_text() -> String:
+## Text for the cut sheet: a CNC statement that is a number only when a source gave one. With a document whose cutter is chosen
+## (`AirframeDocument.cut_supplier_id`, frame item 17), the figures are that supplier's (`CutSuppliers`, each read on its page);
+## without one, the generic `cnc_carbon` entry, which has none.
+static func cnc_text(document: AirframeDocument = null) -> String:
 	var kerf := cnc_kerf_mm()
 	var tol := cnc_hole_tolerance_mm()
+	if document != null and not document.cut_supplier_id.is_empty() and not CutSuppliers.supplier(document.cut_supplier_id).is_empty():
+		var sid := document.cut_supplier_id
+		kerf = CutSuppliers.figure_mm(document, sid, "kerf_mm")
+		tol = CutSuppliers.figure_mm(document, sid, "hole_tolerance_mm")
+		return "%s CNC cut width: %s; hole tolerance: %s" % [str(CutSuppliers.supplier(sid)["name"]),
+			"not published" if is_nan(kerf) else "%.3f mm" % kerf, "not published" if is_nan(tol) else "+/-%.2f mm" % tol]
 	return "CNC cut width: %s; hole tolerance: %s" % [
 		"not sourced" if is_nan(kerf) else "%.2f mm" % kerf, "not sourced" if is_nan(tol) else "+/-%.2f mm" % tol]
 
@@ -143,6 +151,11 @@ static func sheet_lines(document: AirframeDocument, printing: Dictionary = {}) -
 		for g in groups[kind]:
 			# Diameter, what it is for, and how many on one plate: "M3 clearance 3.2 mm x4". All are diameters.
 			sizes.append("%s %.1f mm x%d" % [g["role"], float(g["d"]), int(g["count"])])
-		lines.append("%s holes (diameters, per plate): %s. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text()])
+		lines.append("%s holes (diameters, per plate): %s. %s." % [kind.capitalize(), ", ".join(sizes), cnc_text(document)])
+	if not document.cut_supplier_id.is_empty():
+		var rows := CutSuppliers.checks(document, document.cut_supplier_id)
+		for r in rows:
+			if str(r["state"]) == CutSuppliers.FAIL:
+				lines.append("Breaks a %s rule: %s." % [str(CutSuppliers.supplier(document.cut_supplier_id).get("name", "")), str(r["text"]).trim_suffix(".")])
 	lines.append("If printed instead of cut: %s." % print_hole(float((holes["motor"] + holes["stack"]).max()) if not (holes["motor"] + holes["stack"]).is_empty() else 3.0, printing)["text"])
 	return lines

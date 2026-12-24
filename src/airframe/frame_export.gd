@@ -96,6 +96,9 @@ static func to_svg(
 	var base_span := span
 	var note_lines := _svg_note_lines(document, notes)
 	span.y += SVG_NOTE_LINE_MM * float(note_lines.size() + 1)
+	var arrow := weave_arrow(document, Vector2(origin.x + 6.0, origin.y + span.y + 4.0))
+	if not arrow.is_empty():
+		span.y += 10.0
 
 	var out := PackedStringArray()
 	out.append('<?xml version="1.0" encoding="UTF-8"?>')
@@ -124,6 +127,16 @@ static func to_svg(
 	if include_dimensions:
 		out.append(_dimension_block(document, origin, base_span, bounds))
 	out.append(_notes_block(note_lines, origin, base_span))
+	if not arrow.is_empty():
+		# Blue like the countersink ring: black on this sheet means "cut here", and the arrow is not a cut.
+		var heads := _arrow_heads(arrow[0], arrow[1])
+		out.append('<g id="weave" stroke="%s" stroke-width="0.4" fill="none">' % COUNTERSINK_COLOUR)
+		out.append('<line x1="%.3f" y1="%.3f" x2="%.3f" y2="%.3f"/>' % [arrow[0].x, arrow[0].y, arrow[1].x, arrow[1].y])
+		for h in heads:
+			out.append('<line x1="%.3f" y1="%.3f" x2="%.3f" y2="%.3f"/>' % [h[0].x, h[0].y, h[1].x, h[1].y])
+		out.append('</g>')
+		out.append('<text x="%.3f" y="%.3f" font-family="sans-serif" font-size="3.2" fill="%s">WEAVE (0/90) runs along this arrow</text>' % [
+			arrow[1].x + 4.0, arrow[0].y + 1.2, COUNTERSINK_COLOUR])
 	out.append('</svg>')
 	return "\n".join(out)
 
@@ -136,6 +149,7 @@ static func plate_to_svg(document: AirframeDocument, plate_index: int) -> String
 	single.name = "%s — plate %d" % [document.name, plate_index + 1]
 	single.material_id = document.material_id
 	single.cutting_bit_mm = document.cutting_bit_mm
+	single.cut_supplier_id = document.cut_supplier_id
 	single.plates = [document.plates[plate_index]]
 	return to_svg(single, LAYOUT_NEST, true)
 
@@ -222,6 +236,12 @@ static func to_dxf(document: AirframeDocument, layout: String = LAYOUT_NEST) -> 
 	for line in _sheet_header_lines(document, notes, any_countersunk):
 		out.append(_dxf_text(line, header_at, DXF_NOTE_HEIGHT_MM))
 		header_at.y -= DXF_NOTE_HEIGHT_MM * 1.6
+	var arrow := weave_arrow(document, header_at - Vector2(0.0, DXF_NOTE_HEIGHT_MM * 2.0))
+	if not arrow.is_empty():
+		out.append(_dxf_line(arrow[0], arrow[1]))
+		for h in _arrow_heads(arrow[0], arrow[1]):
+			out.append(_dxf_line(h[0], h[1]))
+		out.append(_dxf_text("WEAVE (0/90) runs along this arrow", (arrow[1] as Vector2) + Vector2(4.0, 0.0), DXF_NOTE_HEIGHT_MM))
 	out.append("0\nENDSEC\n0\nEOF")
 	return "\n".join(out) + "\n"
 
@@ -239,6 +259,11 @@ static func _dxf_polyline(points: PackedVector2Array, offset: Vector2, layer: St
 		out.append("0\nVERTEX\n8\n%s\n10\n%.5f\n20\n%.5f\n30\n0.0" % [layer, moved.x, moved.y])
 	out.append("0\nSEQEND\n8\n%s" % layer)
 	return "\n".join(out)
+
+
+## R12 LINE on the notes layer (the weave arrow): not a cut.
+static func _dxf_line(a: Vector2, b: Vector2) -> String:
+	return "0\nLINE\n8\n%s\n10\n%.5f\n20\n%.5f\n30\n0.0\n11\n%.5f\n21\n%.5f\n31\n0.0" % [DXF_NOTES_LAYER, a.x, a.y, b.x, b.y]
 
 
 ## R12 TEXT on the notes layer. ASCII only: an R12 file is read in the machine's ANSI code page, and a
@@ -354,7 +379,44 @@ static func _sheet_header_lines(document: AirframeDocument, notes: Array,
 	if any_countersunk:
 		lines.append("Holes on *%s layers: cut through, then countersink 90 deg for flat-head screws."
 			% DXF_COUNTERSINK_SUFFIX)
+	lines.append_array(weave_and_finish_lines(document))
 	return lines
+
+
+## Frame item 17: the weave and the edge finishing, as sheet lines. The weave line names the arrow drawn on the sheet and its
+## source; the warning says when arms run at 45 degrees to it; every finishing note carries its source address.
+static func weave_and_finish_lines(document: AirframeDocument) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if document == null:
+		return lines
+	var wv := CutSuppliers.weave(document)
+	if bool(wv["has_weave"]):
+		lines.append("WEAVE: lay the sheet so its weave runs along the arrow (%.0f deg). %s (%s)" % [float(wv["angle_deg"]),
+			str(CutSuppliers.data().get("weave", {}).get("rule", "")), str(wv["source_url"])])
+		var warn := CutSuppliers.weave_warning(document)
+		if not warn.is_empty():
+			lines.append("WEAVE WARNING: " + warn)
+	else:
+		lines.append("Weave: " + str(wv["text"]))
+	for f in CutSuppliers.finishing():
+		lines.append("Edge finish: %s (%s)" % [str(f["text"]), str(f["source_url"])])
+	return lines
+
+
+## The weave arrow's end points on a sheet, plan mm: `[from, to]`, `WEAVE_ARROW_MM` long from `at`, along the weave angle. Empty when
+## the material has no weave. Plan +v is down on the sheet and in the DXF alike (no flip: FrameImport), so one pair serves both.
+const WEAVE_ARROW_MM := 30.0
+static func weave_arrow(document: AirframeDocument, at: Vector2) -> Array:
+	var wv := CutSuppliers.weave(document)
+	if not bool(wv["has_weave"]):
+		return []
+	var a := deg_to_rad(float(wv["angle_deg"]))
+	return [at, at + Vector2(cos(a), sin(a)) * WEAVE_ARROW_MM]
+
+
+static func _arrow_heads(from: Vector2, to: Vector2) -> Array:
+	var back := (from - to).normalized() * 4.0
+	return [[to, to + back.rotated(0.45)], [to, to + back.rotated(-0.45)]]
 
 
 ## "1/16 in, typical shop value" for the default; the inch fraction for the other common bits.
@@ -817,6 +879,7 @@ static func write(document: AirframeDocument, path: String, layout: String = LAY
 		"svg": text = to_svg(document, layout)
 		"dxf": text = to_dxf(document, layout)
 		"stl": text = to_stl(document)
+		"step", "stp": text = StepWriter.to_step(document, path.get_file())
 		"html": text = BuildSheet.to_html(document, {}, motor)
 		_: return false
 	var file := FileAccess.open(path, FileAccess.WRITE)
