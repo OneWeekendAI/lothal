@@ -69,11 +69,19 @@ static func _twist(m: Dictionary) -> Array:
 		_near(float(tip.get("m_motor_kg", 0.0)), 0.032) and _near(float(tip.get("r_motor_m", 0.0)), 0.01397) and _near(float(tip.get("h_motor_m", 0.0)), 0.02128)
 		and _near(float(tip.get("z_motor_m", 0.0)), 0.01314) and _near(float(tip.get("m_prop_kg", 0.0)), 0.0045) and _near(float(tip.get("z_prop_m", 0.0)), 0.031204)
 		and _near(float(tip.get("j_prop", 0.0)), 5.0403195e-6) and _near(float(tor.get("g_pa", 0.0)), 3.654e9), str(tip) + " " + str(tor.get("g_pa", 0.0))))
-	out.append(TestResult.new("5in arm twist: the tip inertia is the hand-worked 15.196e-6 kg m^2", _near(float(tw.get("i_tip", 0.0)), i_tip), "%.6e vs %.6e" % [float(tw.get("i_tip", 0.0)), i_tip]))
+	out.append(TestResult.new("5in arm twist: the tip inertia is the hand-worked 15.196e-6 kg m^2", _near(float(tw.get("i_tip", 0.0)), i_tip), "%s vs %s" % [VibrationMap.sci(float(tw.get("i_tip", 0.0)), 6), VibrationMap.sci(i_tip, 6)]))
 	out.append(TestResult.new("5in arm twist: 206.87 Hz by hand", bool(tw.get("computed", false)) and _near(float(tw["hz"]), hand) and _near(hand, 206.87, 2.0e-4),
 		"%.3f vs hand %.3f" % [float(tw.get("hz", 0.0)), hand]))
 	out.append(TestResult.new("5in arm twist: k is 25.866 N m/rad (the drawn arm's width integral)",
 		_near(float(tor.get("k", 0.0)), 25.866, 2.0e-4), "%.4f" % float(tor.get("k", 0.0))))
+	# The formula text is readable: the figures written in, no raw template (GDScript's % has no %e; it printed an error on every refresh).
+	#   I_tip 15.196e-6 = 1.520 x 10^-5; I_arm 3.4377e-7 = 3.438 x 10^-7.
+	var ft := str(tw.get("formula", ""))
+	out.append(TestResult.new("5in arm twist: the formula text has its figures written in (k 25.866, I_tip 1.520 x 10^-5, I_arm 3.438 x 10^-7), no raw %",
+		ft.contains("k 25.866 N m/rad") and ft.contains("I_tip 1.520 x 10^-5 kg m2") and ft.contains("I_arm 3.438 x 10^-7 kg m2") and ft.contains("G 3.65 GPa") and not ft.contains("%"), ft))
+	out.append(TestResult.new("sci(): 1.5196e-5, 9.9996e-4 and -2.5e3 read 1.520 x 10^-5, 1.000 x 10^-3, -2.500 x 10^3",
+		VibrationMap.sci(1.5196e-5) == "1.520 x 10^-5" and VibrationMap.sci(9.9996e-4) == "1.000 x 10^-3" and VibrationMap.sci(-2.5e3) == "-2.500 x 10^3",
+		"%s | %s | %s" % [VibrationMap.sci(1.5196e-5), VibrationMap.sci(9.9996e-4), VibrationMap.sci(-2.5e3)]))
 	out.append(TestResult.new("5in arm twist is tagged an estimate and names its formula", str(tw.get("tag", "")) == SourceTag.ESTIMATE and str(tw.get("formula", "")).contains("I_tip"), str(tw.get("formula", ""))))
 	return out
 
@@ -93,7 +101,7 @@ static func _uniform(b5: Build) -> Array:
 
 ## A round 30 x 1.5 mm tube: J = pi/32 (30^4 - 27^4) mm^4 = pi/32 x 278559 = 27347.5 mm^4 = 2.73475e-8 m^4.
 static func _tube() -> Array:
-	return [TestResult.new("round 30 x 1.5 mm tube: J = pi/32 (OD^4 - ID^4) = 2.73475e-8 m^4", _near(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 2.73475e-8), "%.6e" % VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)))]
+	return [TestResult.new("round 30 x 1.5 mm tube: J = pi/32 (OD^4 - ID^4) = 2.73475e-8 m^4", _near(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 2.73475e-8), VibrationMap.sci(VibrationMap.torsion_k_m4(ArmSection.round_section(30.0, 1.5)), 6))]
 
 
 ## THE STOCK 5" TOP PLATE, by hand: the longest stretch between standoffs L = 100 mm, t = 2 mm, carbon E 70 GPa, rho 1525 kg/m^3.

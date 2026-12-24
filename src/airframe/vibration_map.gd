@@ -63,7 +63,7 @@ const CURVE_POINTS := 32
 static var plant := ""
 const PLANTS := ["twist_no_2pi", "twist_no_parallel_axis", "twist_g_from_e", "twist_arm_inertia_whole", "prop_full_spin_inertia", "plate_clamped",
 	"plate_shortest_span", "blade_order_one", "grey_crosses", "band_ignored", "throttle_linear", "bend_bare_arm",
-	"labels_not_lifted", "grey_not_listed"]
+	"labels_not_lifted", "grey_not_listed", "formula_e"]
 
 
 ## The excitation orders, for a prop of `blades` blades: [{id, label, order}].
@@ -108,6 +108,20 @@ static func plate_hz(t_m: float, span_m: float, e_pa: float, rho: float) -> floa
 		return 0.0
 	var lam := 4.730 if plant == "plate_clamped" else PI
 	return lam * lam / (TAU * span_m * span_m) * t_m * sqrt(e_pa / (12.0 * rho))
+
+
+## A number in scientific notation, "1.520 x 10^-5": GDScript's String % has no %e (it printed an error and left the template raw).
+static func sci(x: float, digits := 3) -> String:
+	if plant == "formula_e":
+		return "%.3e"
+	if x == 0.0 or not is_finite(x):
+		return ("%." + str(digits) + "f") % x
+	var ex := floori(log(absf(x)) / log(10.0))
+	var mant := x / pow(10.0, ex)
+	if absf(mant) >= 10.0 - 0.5 * pow(10.0, -digits):
+		mant /= 10.0
+		ex += 1
+	return ("%." + str(digits) + "f x 10^%d") % [mant, ex]
 
 
 ## Torsion constant, m^4, of an arm section (ArmSection dictionary). 0 when it cannot be measured.
@@ -357,8 +371,8 @@ static func modes(build: Build, doc: AirframeDocument) -> Array:
 			var hz := twist_hz(float(tor["k"]), float(tip["i_tip"]), float(tor["i_arm"]))
 			twist.merge({"computed": hz > 0.0, "hz": hz, "k": tor["k"], "i_tip": tip["i_tip"], "i_arm": tor["i_arm"], "g_pa": tor["g_pa"],
 				"torsion": tor, "tip": tip,
-				"formula": "f = (1 / 2 pi) sqrt(k / (I_tip + I_arm / 3)), k %.3f N m/rad, I_tip %.3e kg m2, I_arm %.3e kg m2, G %.2f GPa" % [
-					float(tor["k"]), float(tip["i_tip"]), float(tor["i_arm"]), float(tor["g_pa"]) * 1.0e-9]}, true)
+				"formula": "f = (1 / 2 pi) sqrt(k / (I_tip + I_arm / 3)), k %.3f N m/rad, I_tip %s kg m2, I_arm %s kg m2, G %.2f GPa" % [
+					float(tor["k"]), sci(float(tip["i_tip"])), sci(float(tor["i_arm"])), float(tor["g_pa"]) * 1.0e-9]}, true)
 	out.append(twist)
 	if doc == null:
 		out.append({"id": "plate", "label": "Plates", "computed": false, "hz": 0.0, "reason": WHY_NO_DRAWING, "tag": SourceTag.ESTIMATE, "source": SRC_PLATE})
