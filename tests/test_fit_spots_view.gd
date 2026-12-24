@@ -111,8 +111,8 @@ static func run(tree: SceneTree) -> Array:
 	return out
 
 
-const SCREEN_CASES := 24
-const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only", "ring_fixed"]
+const SCREEN_CASES := 26
+const PLANTS := ["clip_text", "back_hidden", "panel_full_width", "keep_sheet", "x8_spot_only", "ring_fixed", "grey_not_grouped"]
 const SIZES := [Vector2(1280, 800), Vector2(1024, 600)]
 
 
@@ -249,6 +249,33 @@ static func screen_cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var shown := x8.show_fit_spots()
 	var xp := x8.fit_spots_panel()
 	cs.append({"label": "X8 shows spots", "ok": bool(shown["ok"]) and xp != null and xp.entries.size() > 1, "got": str(shown)})
+	# 12c: identical grey rows are one row. The X8 drawing's 24 unknown-head screws give one "24 screws: not sourced — ..." row, no two rows share a
+	# title, and every place still has its ring (raw non-clear rows plus their extra places).
+	if xp != null:
+		var raw := FitSpace.report(x8.session, catalog)
+		var raw_rings := 0
+		var screws := 0
+		for it in raw["items"]:
+			if str(it["state"]) != "clear":
+				raw_rings += 1 + ((it.get("values", {}) as Dictionary).get("more_at", []) as Array).size()
+				if str(it["state"]) == "grey" and str(it["title"]).begins_with("screw (M3 unknown head)"):
+					screws += 1
+		var titles := {}
+		var dup := ""
+		var n24 := 0
+		for it in xp.items:
+			var t := str(it["title"])
+			if titles.has(t):
+				dup = t
+			titles[t] = true
+			if t.begins_with("%d screws: not sourced — M3 unknown head" % screws):
+				n24 += 1
+		cs.append({"label": "X8: the 24 identical grey screw rows are one row, no title repeats", "ok": screws == 24 and n24 == 1 and dup == "" and xp.entries.size() == xp.items.size(),
+			"got": "screws %d, grouped rows %d, dup '%s', entries %d" % [screws, n24, dup, xp.entries.size()]})
+		cs.append({"label": "X8: every blocked place still has its ring after grouping", "ok": x8.fit_spot_markers().size() == raw_rings, "got": "%d vs %d" % [x8.fit_spot_markers().size(), raw_rings]})
+	else:
+		cs.append({"label": "X8 grouping skipped", "ok": false, "got": ""})
+		cs.append({"label": "X8 rings skipped", "ok": false, "got": ""})
 	var all_ok := xp != null
 	var worst := ""
 	if xp != null:

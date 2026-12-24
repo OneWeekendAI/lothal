@@ -2646,7 +2646,8 @@ func show_fit_spots() -> Dictionary:
 			ring.set_meta("colour", col)
 			ring.set_meta("spot", i)
 			root.add_child(ring)
-			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
+			var mz: Array = (it.get("values", {}) as Dictionary).get("more_z", [])
+			ring.position = AirframeDocument.world_m(ats[k], float(mz[k - 1]) if k > 0 and k - 1 < mz.size() else float(it.get("z_mm", 0.0)))
 			_fit_markers.append(ring)
 	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
 		_fit_spots_ui = FitSpotsView.new()

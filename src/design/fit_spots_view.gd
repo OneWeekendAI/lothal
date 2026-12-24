@@ -36,13 +36,67 @@ static func colour_of(state: String) -> Color:
 
 
 ## The rows a panel (and the markers) show: everything not clear, ordered clash, close, grey; the report's own order inside a state.
+##
+## Grey rows that say exactly the same thing (same title and text: the X8's 24 "screw (M3 unknown head): key size not sourced") are one row,
+## "24 screws: not sourced — M3 unknown head, key size not sourced", whose other places ride in `more_at` (and their heights in `more_z`), so
+## every ring is still drawn. Red and amber rows are never merged: each carries its own figure.
 static func spots_of(report: Dictionary) -> Array:
 	var out: Array = []
 	for state in ORDER:
+		var groups := {}
 		for it in report.get("items", []):
-			if str(it["state"]) == state:
-				out.append(it)
+			if str(it["state"]) != state:
+				continue
+			var key := "%s\n%s" % [str(it["title"]), str(it["text"])]
+			if state == "grey" and plant != "grey_not_grouped" and groups.has(key):
+				(groups[key] as Array).append(it)
+				continue
+			groups[key] = [it]
+			out.append(it)
+		for k in out.size():
+			var first: Dictionary = out[k]
+			var key := "%s\n%s" % [str(first["title"]), str(first["text"])]
+			if str(first["state"]) == state and groups.has(key) and (groups[key] as Array).size() > 1 and (groups[key] as Array)[0] == first:
+				out[k] = _grouped(groups[key])
 	return out
+
+
+static func _grouped(rows: Array) -> Dictionary:
+	var first: Dictionary = rows[0]
+	var g := first.duplicate(true)
+	var vals: Dictionary = (g.get("values", {}) as Dictionary).duplicate(true)
+	var more: Array = (vals.get("more_at", []) as Array).duplicate()
+	var more_z: Array = []
+	for _m in more:
+		more_z.append(float(first.get("z_mm", 0.0)))
+	for i in range(1, rows.size()):
+		var r: Dictionary = rows[i]
+		more.append(r["at_mm"])
+		more_z.append(float(r.get("z_mm", 0.0)))
+		for extra in (r.get("values", {}) as Dictionary).get("more_at", []):
+			more.append(extra)
+			more_z.append(float(r.get("z_mm", 0.0)))
+	vals["more_at"] = more
+	vals["more_z"] = more_z
+	vals["count"] = rows.size()
+	g["values"] = vals
+	g["id"] = "%s_x%d" % [str(first["id"]), rows.size()]
+	g["title"] = group_title(str(first["title"]), rows.size())
+	return g
+
+
+## "screw (M3 unknown head): key size not sourced" x 24 -> "24 screws: not sourced — M3 unknown head, key size not sourced".
+static func group_title(title: String, n: int) -> String:
+	var head := title.get_slice(":", 0).strip_edges()
+	var reason := title.substr(head.length() + 1).strip_edges() if title.contains(":") else ""
+	var noun := head
+	var detail := ""
+	var open := head.find(" (")
+	if open >= 0 and head.ends_with(")"):
+		noun = head.left(open)
+		detail = head.substr(open + 2, head.length() - open - 3)
+	var why := ", ".join(PackedStringArray([detail, reason].filter(func(x: String) -> bool: return x != "")))
+	return "%d %ss: not sourced%s" % [n, noun, " — " + why if why != "" else ""]
 
 
 static func counts_text(counts: Dictionary) -> String:
