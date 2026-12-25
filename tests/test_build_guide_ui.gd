@@ -5,8 +5,8 @@ extends RefCounted
 ## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
 ## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
 
-const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved", "guide:no_retighten", "tab:notice_squeezed", "guide:skip_check_standoff"]
-const CASES := 15
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved", "guide:no_retighten", "tab:notice_squeezed", "guide:skip_check_standoff", "tab:rows_2400", "ds:keep_doubled"]
+const CASES := 16
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -26,8 +26,43 @@ static func _texts(n: Node) -> String:
 	return " ".join(out)
 
 
+## Item 18d: the first sheet a run opens, sized to a window before it enters the tree, laid out at 2460 px in a 1280
+## window. Measured against the window (and the root viewport), never against the tab, which was itself 2460 wide.
+static func _first_open_fit(tree: SceneTree, catalog: PartsCatalog) -> Array:
+	var bad: Array = []
+	for win in [Vector2(1280, 800), Vector2(1024, 600)]:
+		for tab_id in ["build", "cut", "tests"]:
+			var d := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+			d.size = win
+			tree.root.add_child(d)
+			d.open_part_sheet("frame", "sheet")
+			d.part_sheet.show_tab(tab_id)
+			for i in 3:
+				await tree.process_frame
+			# The window is the size the DesignSpace was given (the headless root viewport is not the window).
+			var limit: float = win.x + 0.5
+			var t := d.part_sheet._built.get(tab_id) as Control
+			if t == null:
+				bad.append("%d %s: no tab" % [win.x, tab_id])
+			else:
+				if d.size.x > limit:
+					bad.append("%d %s: design space %d" % [win.x, tab_id, d.size.x])
+				if t.get_global_rect().end.x > limit:
+					bad.append("%d %s: tab ends at %d" % [win.x, tab_id, t.get_global_rect().end.x])
+				var rows: Array = (t as FrameBuildTab).step_box.get_children() if t is FrameBuildTab else t.get_children()
+				for r in rows:
+					if r is Control and (r as Control).is_visible_in_tree() and (r as Control).get_global_rect().end.x > limit:
+						bad.append("%d %s: %s ends at %d" % [win.x, tab_id, r.name, (r as Control).get_global_rect().end.x])
+			d.queue_free()
+			await tree.process_frame
+	return bad
+
+
 static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var out: Array = []
+	var first_bad: Array = await _first_open_fit(tree, catalog)
+	out.append(_r("first sheet opened in the run (X8 Build, Cut, Tests at 1280x800 and 1024x600): the tab and every row fit the window",
+		first_bad.is_empty(), "; ".join(PackedStringArray(first_bad.slice(0, 4)))))
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
 	ds.size = Vector2(1280, 800)
 	tree.root.add_child(ds)
@@ -185,11 +220,14 @@ static func run(tree: SceneTree) -> Array:
 	for p in PLANTS:
 		if p.begins_with("tab:"):
 			FrameBuildTab.plant = p.substr(4)
+		elif p.begins_with("ds:"):
+			DesignSpace.size_plant = p.substr(3)
 		else:
 			BuildGuide.plant = p.substr(6)
 		var got: Array = await cases(tree, catalog)
 		FrameBuildTab.plant = ""
 		BuildGuide.plant = ""
+		DesignSpace.size_plant = ""
 		var broken: Array = []
 		for c in got:
 			if not bool(c["ok"]):
