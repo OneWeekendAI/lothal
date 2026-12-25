@@ -71,7 +71,39 @@ static func clamp_threshold(v: Variant) -> float:
 
 ## Every push case (`variants`: your own push included, the side cases on every side), evaluated on `doc`: `{known, reason, cases: [{id, answer, map, fb}], arms, worst, which, text, case,
 ## arm_times: [per distinct arm], f1_hz: [per distinct arm], util: [per distinct arm: PackedFloat64Array over the profile's places]}`.
+## `evaluate` is pure in its inputs (the drawing, the materials, the build's push context, the remembered push choices and the planted
+## errors), and one search calls it once for the frame and once per costed cut, each a fraction of a second. Its answers are kept by
+## those inputs, so pressing Find again on an unchanged design, or re-costing a cut already costed, reads the figures already worked
+## instead of working every push case again. Any edit changes the drawing and so the key; nothing stale can be read back.
+const _MEMO_MAX := 64
+static var _memo := {}
+
+
+static func forget() -> void:
+	_memo.clear()
+
+
+static func _memo_key(doc: AirframeDocument, mats: FrameMaterials, ctx: Dictionary, build: Build) -> String:
+	var parts := [JSON.stringify(doc.to_dictionary()), var_to_str(mats.by_id).hash(), var_to_str(ctx), var_to_str(JointStrength.with_motor(ctx, build)),
+		var_to_str(PushCases.remembered()), plant, ArmBeam.plant]
+	return var_to_str(parts).sha256_text()
+
+
 static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> Dictionary:
+	if doc == null or build == null or mats == null:
+		return _evaluate(doc, mats, build)
+	var ctx := PushCases.context_of_build(build)
+	var key := _memo_key(doc, mats, ctx, build)
+	if _memo.has(key):
+		return _memo[key]
+	var out := _evaluate(doc, mats, build)
+	if _memo.size() >= _MEMO_MAX:
+		_memo.clear()
+	_memo[key] = out
+	return out
+
+
+static func _evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) -> Dictionary:
 	var out := {"known": false, "reason": "", "cases": [], "arms": [], "worst": INF, "which": "", "text": "", "case": "", "arm_times": [], "f1_hz": [], "util": [], "s_mm": [], "cut": []}
 	if doc == null or build == null:
 		out["reason"] = "not computed: needs a drawn frame and a complete build (its weight and thrust)"

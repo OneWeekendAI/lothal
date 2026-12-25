@@ -7,7 +7,7 @@ extends RefCounted
 ## frame exactly; a cut that drops an arm under 1x is a Fail and is listed. Each planted error (WeightSaver.plant) must break at
 ## least one case, and the number of cases run is asserted.
 
-const CASES := 28
+const CASES := 29
 const PLANTS := ["why_none_hidden", "own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm", "verdict_no_frame", "verdict_no_kt", "no_room_hidden"]
 
 
@@ -35,7 +35,8 @@ static func _fixtures() -> Dictionary:
 	PushCases.forget()
 	var cat := PartsCatalog.load_default()
 	var s := DesignSession.default_for_class("five_inch")
-	return {"stock": s.frame_document(), "quad": FrameLayouts.build("quad_x", {}), "q8": FrameLayouts.build("quad_x", {"arm_root_width_mm": 8.0, "arm_tip_width_mm": 8.0}), "build": s.build(cat), "mats": ArmStrength.shared_materials()}
+	return {"stock": s.frame_document(), "quad": FrameLayouts.build("quad_x", {}), "q8": FrameLayouts.build("quad_x", {"arm_root_width_mm": 8.0, "arm_tip_width_mm": 8.0}),
+		"plus": FrameLayouts.build("quad_plus", {}), "p8": FrameLayouts.build("quad_plus", {"arm_root_width_mm": 8.0, "arm_tip_width_mm": 8.0}), "build": s.build(cat), "mats": ArmStrength.shared_materials()}
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -128,6 +129,13 @@ static func _cases(fx: Dictionary) -> Array:
 	var rq := WeightSaver.suggest(quad, mats, build, 0.3)
 	var rq6 := WeightSaver.suggest(quad, mats, build, 0.6)
 	var ss: Array = rs["suggestions"]
+	# 45 deg weave fix: the stock 5" (no suggestion, check 1) and the quad X (arms at 45 deg to the weave, slivers only) no longer
+	# carry the slot checks below; the Quad I (quad_plus) lays its arms along the 0/90 weave (weave_off_deg 0), rated against 600 MPa,
+	# so its slots still exist and the same rules are proved on it.
+	var plus: AirframeDocument = fx["plus"]
+	var plus_before := _json(plus)
+	var rp := WeightSaver.suggest(plus, mats, build, 0.3)
+	var rp6 := WeightSaver.suggest(plus, mats, build, 0.6)
 	# 1. stock 5": no suggestion, and the reason is said. 45 deg weave fix: the stock arms lie at 45 deg to the 0/90 weave, so each
 	# place is rated against 137.758 MPa (2 x 9.99 ksi, NCAMP p35), not 600; the uncut arm then works above 0.3 of that from the
 	# grip out to s = 66 mm (2.3x at 24.6 mm, 0.31 at 65.3 mm), and the only places under 0.3 (66.1 mm, 69.3-70.1 mm) are shorter
@@ -137,71 +145,89 @@ static func _cases(fx: Dictionary) -> Array:
 	# 1b. a frame where suggestions still appear: the quad X at 0.3 has runs under the threshold, so why_none stays empty.
 	out.append(_r("quad X at the default 0.3: at least one suggestion, and no why_none", not (rq["suggestions"] as Array).is_empty() and str(rq.get("why_none", "x")) == "",
 		"%d '%s'" % [(rq["suggestions"] as Array).size(), rq.get("why_none", "")]))
-	var sg: Dictionary = ss[0] if ss.size() >= 1 else {}
+	var sg: Dictionary = (rp["suggestions"] as Array)[0] if (rp["suggestions"] as Array).size() >= 1 else {}
 	var w := float(sg.get("width_mm", 0.0))
 	var l := float(sg.get("s1", 0.0)) - float(sg.get("s0", 0.0))
 	var r := w * 0.5
 	# 2. area, by the slot's formula: w x (distance between end centres) + pi r^2 (tessellated, within 0.5%)
 	var hand_area := w * l + PI * r * r
-	out.append(_r("stock 5\": area = w x L + pi r^2 = 8.97 x 4.4 + pi 4.49^2 = 102.7 mm2, within 0.5%", not sg.is_empty() and absf(float(sg["area_mm2"]) - hand_area) <= 0.005 * hand_area and absf(hand_area - 102.7) < 0.6,
+	# 45 deg weave fix: moved to the Quad I front slot (the stock 5" offers none).
+	out.append(_r("Quad I front: area = w x L + pi r^2 = 20.27 x 3.0 + pi 10.14^2 = 383.6 mm2, within 0.5%", not sg.is_empty() and absf(float(sg["area_mm2"]) - hand_area) <= 0.005 * hand_area and absf(hand_area - 383.6) < 0.6,
 		"%.2f vs %.2f" % [float(sg.get("area_mm2", 0.0)), hand_area]))
-	# 3. grams = area x 5 mm x 1525 kg/m3 (materials.json, carbon 3K twill) x 4 arms
-	var hand_g := float(sg.get("area_mm2", 0.0)) * 5.0 * 1.0e-9 * 1525.0 * 1000.0 * 4.0
-	out.append(_r("stock 5\": grams = 102.4 mm2 x 5 mm x 1525 kg/m3 x 4 arms = 3.12 g", not sg.is_empty() and absf(float(sg["grams"]) - hand_g) < 1.0e-9 and absf(hand_g - 3.12) < 0.02 and float(sg["density"]) == 1525.0,
+	# 3. grams = area x 5 mm x 1525 kg/m3 (materials.json, carbon 3K twill) x the arms cut (45 deg weave fix: the Quad I front slot,
+	# two arms, front and back, mirrored)
+	var hand_g := float(sg.get("area_mm2", 0.0)) * 5.0 * 1.0e-9 * 1525.0 * 1000.0 * 2.0
+	out.append(_r("Quad I front: grams = area x 5 mm x 1525 kg/m3 x 2 arms = 382.8 mm2 -> 5.84 g", not sg.is_empty() and int(sg["count"]) == 2 and absf(float(sg["grams"]) - hand_g) < 1.0e-9 and absf(hand_g - 5.84) < 0.02 and float(sg["density"]) == 1525.0,
 		"%.4f vs %.4f" % [float(sg.get("grams", 0.0)), hand_g]))
 	# 4. margins after: an independent recompute (FrameTools.pocket on every plate, FirstBreak over every case, here)
-	var copy := AirframeDocument.from_dictionary(stock.to_dictionary())
+	var copy := AirframeDocument.from_dictionary(plus.to_dictionary())
 	for k in (sg.get("plates", []) as Array).size():
 		FrameTools.pocket(copy, int(sg["plates"][k]), sg["cuts"][k])
 	var hand_after := _worst_by_hand(copy, mats, build)
-	var hand_before := _worst_by_hand(stock, mats, build)
-	out.append(_r("stock 5\": frame worst before 0.325x (standoffs, two arms landing) and after = an independent recompute with the cut",
-		not sg.is_empty() and absf(float(sg["frame_before"]) - hand_before) < 1.0e-9 and absf(float(sg["frame_after"]) - hand_after) < 1.0e-9 and absf(hand_before - 0.3254) < 1.0e-3
+	var hand_before := _worst_by_hand(plus, mats, build)
+	# 45 deg weave fix: moved to the Quad I front slot; its standoffs bend first at 0.561x before the cut.
+	out.append(_r("Quad I front: frame worst before 0.561x (standoff bending) and after = an independent recompute with the cut",
+		not sg.is_empty() and absf(float(sg["frame_before"]) - hand_before) < 1.0e-9 and absf(float(sg["frame_after"]) - hand_after) < 1.0e-9 and absf(hand_before - 0.5611) < 1.0e-3
 			and str(sg["first_after"]).contains("standoffs"), "%.4f->%.4f vs %.4f->%.4f" % [float(sg.get("frame_before", 0.0)), float(sg.get("frame_after", 0.0)), hand_before, hand_after]))
 	# 5. arm already under 1x: the suggestion is a Fail and is listed
-	out.append(_r("stock 5\": the arm holds 0.367x before and 0.368x after (one arm hits first): verdict Fail, listed", not sg.is_empty() and str(sg["verdict"]) == WeightSaver.FAIL
-		and absf(float(sg["arm_before"]) - 0.3667) < 1.0e-3 and absf(float(sg["arm_after"]) - 0.3676) < 1.0e-3, "%s %.4f->%.4f" % [sg.get("verdict"), float(sg.get("arm_before", 0.0)), float(sg.get("arm_after", 0.0))]))
+	# 45 deg weave fix: moved to the Quad I front slot (arms along the weave): 0.911x before, 0.938x after (lighter tip).
+	out.append(_r("Quad I front: the arm holds 0.911x before and 0.938x after (one arm hits first): verdict Fail, listed", not sg.is_empty() and str(sg["verdict"]) == WeightSaver.FAIL
+		and absf(float(sg["arm_before"]) - 0.9106) < 1.0e-3 and absf(float(sg["arm_after"]) - 0.9377) < 1.0e-3, "%s %.4f->%.4f" % [sg.get("verdict"), float(sg.get("arm_before", 0.0)), float(sg.get("arm_after", 0.0))]))
 	# 6. a cut that drops a passing arm under 1x is a Fail (the rule itself; no stock arm passes the one-arm hit before a cut), and
 	# on the quad X at 0.6 the 20.7 mm slot takes the arm from 0.905x to 0.59x and is listed as Fail
 	var vf := WeightSaver.verdict({"arm_after": 0.74, "frame_before": 0.3, "frame_after": 0.3}, 1.5)
-	var drop := (rq6["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["arm_after"]) < float(x["arm_before"]) - 0.1)
-	out.append(_r("a passing arm cut under 1x is a Fail; quad X at 0.6: the 20.7 mm slot takes the arm 0.905x -> 0.59x, listed as Fail", vf == WeightSaver.FAIL and drop.size() == 2
-		and drop.all(func(x: Dictionary) -> bool: return str(x["verdict"]) == WeightSaver.FAIL and absf(float(x["arm_before"]) - 0.905) < 1.0e-3 and absf(float(x["arm_after"]) - 0.593) < 2.0e-3),
+	var drop := (rp6["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["arm_after"]) < float(x["arm_before"]) - 0.1)
+	# 45 deg weave fix: the quad X arms now sit at 45 deg (slivers only); on the Quad I at 0.6 the 45.8 mm slots (front pair, right,
+	# left) take the arm 0.911x -> 0.608x.
+	out.append(_r("a passing arm cut under 1x is a Fail; Quad I at 0.6: the 45.8 mm slots take the arm 0.911x -> 0.608x, listed as Fail", vf == WeightSaver.FAIL and drop.size() == 3
+		and drop.all(func(x: Dictionary) -> bool: return str(x["verdict"]) == WeightSaver.FAIL and absf(float(x["arm_before"]) - 0.9106) < 1.0e-3 and absf(float(x["arm_after"]) - 0.608) < 2.0e-3),
 		"%s %s" % [vf, str(drop.map(func(x: Dictionary) -> String: return "%s %.3f->%.3f" % [x["verdict"], x["arm_before"], x["arm_after"]]))]))
 	# 6b. a cut on SOME arms: the cut arm is still the one hit. Quad X back-left by hand: the one-arm hit on back-left itself gives
 	# 0.905x at the grip before; the 12.9 mm slot at s = 62.7-65.7 mm lies where that arm works under 0.3, so after the cut its
 	# worst is still the grip, 0.911x (lighter tip), never the 1.296x read when the hit moved to the uncut front-right arm.
-	var bl := (rq["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return str(x["arm"]) == "back left")
+	# 45 deg weave fix: moved to the Quad I right arm (cut alone, count 1): 0.9105x before, 0.9376x after, the arm itself hit.
+	var bl := (rp["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return str(x["arm"]) == "right")
 	var bl_hand := INF
 	var bl_before := INF
 	if bl.size() == 1:
-		var qc := AirframeDocument.from_dictionary(quad.to_dictionary())
+		var qc := AirframeDocument.from_dictionary(plus.to_dictionary())
 		WeightSaver.apply(qc, bl[0])
 		bl_hand = _arm_worst_by_hand(qc, mats, build, int(bl[0]["plates"][0]))
-		bl_before = _arm_worst_by_hand(quad, mats, build, int(bl[0]["plates"][0]))
-	out.append(_r("quad X back-left slot: arm 0.905x -> 0.911x = the worst with that arm itself hit, by hand (not 1.296x), still Fail", bl.size() == 1
-		and absf(float(bl[0]["arm_before"]) - bl_before) < 1.0e-9 and absf(float(bl[0]["arm_after"]) - bl_hand) < 1.0e-9 and absf(bl_hand - 0.911) < 2.0e-3
-		and absf(bl_before - 0.905) < 1.0e-3 and str(bl[0]["verdict"]) == WeightSaver.FAIL,
+		bl_before = _arm_worst_by_hand(plus, mats, build, int(bl[0]["plates"][0]))
+	out.append(_r("Quad I right slot: arm 0.911x -> 0.938x = the worst with that arm itself hit, by hand, still Fail", bl.size() == 1
+		and absf(float(bl[0]["arm_before"]) - bl_before) < 1.0e-9 and absf(float(bl[0]["arm_after"]) - bl_hand) < 1.0e-9 and absf(bl_hand - 0.9376) < 2.0e-3
+		and absf(bl_before - 0.9105) < 1.0e-3 and str(bl[0]["verdict"]) == WeightSaver.FAIL,
 		"%s vs hand %.4f->%.4f" % [str(bl.map(func(x: Dictionary) -> String: return "%.4f->%.4f %s" % [x["arm_before"], x["arm_after"], x["verdict"]])), bl_before, bl_hand]))
+	# 6b'. 45 deg weave fix: the quad X keeps one sliver at 0.3 (front right, 6.0 mm); its arm figure must be the worst with THAT arm
+	# itself hit, by hand. Hand: the old 0.905x along the weave x (137.758 / 600) / sqrt(70 / 49) (the one-arm impact force falls
+	# with sqrt k, E45 49 vs 70 GPa) = 0.905 x 0.2296 / 1.195 = 0.248x, not the 0.352x read off the map's single pushed arm.
+	var fr := (rq["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return str(x["arm"]) == "front right")
+	var fr_hand := INF
+	if fr.size() == 1:
+		fr_hand = _arm_worst_by_hand(quad, mats, build, int(fr[0]["plates"][0]))
+	out.append(_r("quad X front-right sliver: arm 0.248x before = the worst with that arm itself hit, by hand (not 0.352x)", fr.size() == 1
+		and absf(float(fr[0]["arm_before"]) - fr_hand) < 1.0e-9 and absf(fr_hand - 0.2481) < 1.0e-3,
+		"%s vs hand %.4f" % [str(fr.map(func(x: Dictionary) -> String: return "%.4f->%.4f" % [x["arm_before"], x["arm_after"]])), fr_hand]))
 	# 6c. stock 5" with a 3 mm hole drilled at s = 57 mm on plate 0: the slot goes on the other three arms; by hand the cut arms
 	# still take the one-arm hit at the grip, 0.367x -> 0.368x, Fail (not 0.52x or 1.6x Look).
-	var holed := AirframeDocument.from_dictionary(stock.to_dictionary())
+	# 45 deg weave fix: moved to the Quad I; a 3 mm hole at s = 67 mm on plate 0 (inside its slot) leaves the slot on the arms not on plate 0.
+	var holed := AirframeDocument.from_dictionary(plus.to_dictionary())
 	var hold0 := ArmClamp.hold(holed, holed.plates[0])
 	var gp: Vector2 = hold0["clamp"]
-	FrameTools.drill(holed, 0, gp + ((hold0["tip"] as Vector2) - gp).normalized() * 57.0, 3.0)
-	var hsg: Array = (WeightSaver.suggest(holed, mats, build)["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return not (x["plates"] as Array).has(0))
+	FrameTools.drill(holed, 0, gp + ((hold0["tip"] as Vector2) - gp).normalized() * 67.0, 3.0)
+	var hsg: Array = (WeightSaver.suggest(holed, mats, build)["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return not (x["plates"] as Array).has(0) and float(x["length_mm"]) > 10.0)
 	var h_hand := INF
-	if hsg.size() == 1:
+	if hsg.size() >= 1:
 		var hc := AirframeDocument.from_dictionary(holed.to_dictionary())
 		WeightSaver.apply(hc, hsg[0])
 		h_hand = _arm_worst_by_hand(hc, mats, build, int(hsg[0]["plates"][0]))
-	out.append(_r("stock 5\" with a hole on plate 0: the 3-arm slot gives 0.367x -> 0.368x = the hand worst with a cut arm hit, Fail", hsg.size() == 1 and int(hsg[0]["count"]) == 3
-		and absf(float(hsg[0]["arm_after"]) - h_hand) < 1.0e-9 and absf(h_hand - 0.368) < 1.0e-3 and str(hsg[0]["verdict"]) == WeightSaver.FAIL,
+	out.append(_r("Quad I with a hole on plate 0: the slot elsewhere three one-arm slots (the front pair split), the first 0.9105x -> 0.9376x = the hand worst with a cut arm hit, Fail", hsg.size() == 3 and hsg.all(func(x: Dictionary) -> bool: return int(x["count"]) == 1)
+		and absf(float(hsg[0]["arm_after"]) - h_hand) < 1.0e-9 and absf(h_hand - 0.9376) < 1.0e-3 and str(hsg[0]["verdict"]) == WeightSaver.FAIL,
 		"%s hand %.4f" % [str(hsg.map(func(x: Dictionary) -> String: return "x%d %.4f->%.4f %s" % [x["count"], x["arm_before"], x["arm_after"], x["verdict"]])), h_hand]))
 	# 7. no suggestion breaks a rule (every plate, every suggestion, stock and quad at two thresholds)
 	var bad: Array = []
 	var n_checked := 0
-	for fset in [[stock, rs], [quad, rq], [quad, rq6]]:
+	for fset in [[plus, rp], [plus, rp6], [quad, rq], [quad, rq6]]:
 		for x in fset[1]["suggestions"]:
 			for k in (x["plates"] as Array).size():
 				n_checked += 1
@@ -211,15 +237,15 @@ static func _cases(fx: Dictionary) -> Array:
 	out.append(_r("no suggestion breaks a rule (web, 1.5 d bolt edge, motor keep-out, bit radius, closed pocket) on any plate", bad.is_empty() and n_checked >= 12, "%d checked, %s" % [n_checked, str(bad.slice(0, 3))]))
 	# 8. every suggested slot sits where every push leaves the material under the threshold
 	var over: Array = []
-	for fset in [[rs, 0.3], [rq, 0.3], [rq6, 0.6]]:
+	for fset in [[rs, 0.3], [rp, 0.3], [rp6, 0.6], [rq, 0.3], [rq6, 0.6]]:
 		for x in fset[0]["suggestions"]:
 			if float(x["util_before"]) >= float(fset[1]):
 				over.append(float(x["util_before"]))
 	out.append(_r("every slot lies where the worst push works the material under the threshold", over.is_empty(), str(over)))
 	# 9. suggesting writes nothing
-	out.append(_r("finding suggestions leaves the frame exactly as it was", _json(stock) == stock_before))
+	out.append(_r("finding suggestions leaves the frame exactly as it was", _json(stock) == stock_before and _json(plus) == plus_before))
 	# 10. apply, then undo through the editor's history: exactly the frame before; apply adds four normal pockets
-	var live := AirframeDocument.from_dictionary(stock.to_dictionary())
+	var live := AirframeDocument.from_dictionary(plus.to_dictionary())
 	var hist := FrameHistory.new()
 	var pre := _json(live)
 	var holes_pre := 0
@@ -237,7 +263,8 @@ static func _cases(fx: Dictionary) -> Array:
 		if FrameTools.is_pocket(pl, last) and bool(FrameTools.fill_verdict(live, int(sg["plates"][k]), last)["ok"]):
 			named += 1
 	var undone := hist.undo(live)
-	out.append(_r("apply adds one normal pocket per arm (fillable), and undo restores the frame exactly", applied and holes_post - holes_pre == 4 and named == 4 and undone != null and _json(undone) == pre,
+	# 45 deg weave fix: on the Quad I front slot (two arms), not the stock 5" (four).
+	out.append(_r("apply adds one normal pocket per arm (fillable), and undo restores the frame exactly", applied and holes_post - holes_pre == 2 and named == 2 and undone != null and _json(undone) == pre,
 		"applied %s, +%d holes, %d pockets, undo equal %s" % [applied, holes_post - holes_pre, named, undone != null and _json(undone) == pre]))
 	# 11-14. each rule refuses its own breach (and nothing else) on the stock front-left arm
 	var fl := 0
@@ -275,17 +302,21 @@ static func _cases(fx: Dictionary) -> Array:
 	var c12 := FrameTools.slot_pocket(mid, mid + u * 0.01, 1.6)
 	out.append(_r("rules: a cut inside the motor pattern (1 mm screw holes), clear of every hole by its own rule, breaks only the motor keep-out", _failed(small, fl, c12, 0.8) == ["keep_out"], str(_failed(small, fl, c12, 0.8))))
 	# 13. web: the stock suggestion moved sideways until 1 mm of web is left to the outline
+	# 45 deg weave fix: on the Quad I front slot's own plate (the stock 5" offers no slot to move).
 	var c13 := PackedVector2Array()
+	var pl13 := int(sg["plates"][0]) if not sg.is_empty() else 0
 	if not sg.is_empty():
-		var n := Vector2(-u.y, u.x)
+		var h13 := ArmClamp.hold(plus, plus.plates[pl13])
+		var u13: Vector2 = ((h13["tip"] as Vector2) - (h13["clamp"] as Vector2)).normalized()
+		var n := Vector2(-u13.y, u13.x)
 		var base: PackedVector2Array = sg["cuts"][0]
-		var gap := FrameTools._polygon_gap(base, AirframeDocument.plate_outline(plate))
+		var gap := FrameTools._polygon_gap(base, AirframeDocument.plate_outline(plus.plates[pl13]))
 		for p in base:
 			c13.append(p + n * (gap - 1.0))
-	var f13 := _failed(stock, fl, c13, r)
+	var f13 := _failed(plus, pl13, c13, r)
 	out.append(_r("rules: the same slot with 1 mm of web to the edge is refused by the web rule", f13.has("web"), str(f13)))
 	# 14. corner: a 1.0 mm wide slot (0.5 mm ends) under the 1/16\" bit's 0.79 mm radius
-	var cen := (hold["clamp"] as Vector2) + u * (float(sg.get("s0", 55.0)) + 1.0)
+	var cen := (hold["clamp"] as Vector2) + u * 56.0
 	var c14 := FrameTools.slot_pocket(cen, cen + u * 2.0, 1.0)
 	out.append(_r("rules: a slot with 0.5 mm ends is refused by the cutting bit's 0.79 mm radius", _failed(stock, fl, c14, 0.5) == ["corner"], str(_failed(stock, fl, c14, 0.5))))
 	# 15. the threshold is the user's: clamped, NAN gives the default, and a stricter one finds nothing on the stock 5"
@@ -308,14 +339,18 @@ static func _cases(fx: Dictionary) -> Array:
 		and float(own[0]["inputs"]["own_n"]) == float(st["own_n"]) and pairs == ["back", "front", "left", "right"] and ones == pairs
 		and vs.size() == PushCases.IDS.size() + 6 and WeightSaver.THRESHOLD_NOTE.contains("your own push included"), "own %d, pairs %s, ones %s, %d" % [own.size(), pairs, ones, vs.size()]))
 	# 18. the verdict's reason is in the row's data, worded: the stock 5" frame is already under 1x before the cut
-	out.append(_r("stock 5\": the Fail says why in one line: \"frame already under 1x before this cut: <first break>\"", not sg.is_empty()
-		and str(sg.get("verdict_why", "")) == "frame already under 1x before this cut: %s" % str(sg["first_before"]) and str(sg["first_before"]) != "", str(sg.get("verdict_why", ""))))
+	# 45 deg weave fix: moved to the Quad I tip slot on the left arm (5.6 mm, worst by the frame's 0.561x; the stock 5" offers none).
+	var fw: Array = (rp["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return str(x["worst_by"]) == "frame")
+	var sf: Dictionary = fw[0] if fw.size() == 1 else {}
+	out.append(_r("Quad I left tip slot: the Fail says why in one line: \"frame already under 1x before this cut: <first break>\"", not sf.is_empty()
+		and str(sf.get("verdict_why", "")) == "frame already under 1x before this cut: %s" % str(sf["first_before"]) and str(sf["first_before"]) != "", "%d %s" % [fw.size(), str(sf.get("verdict_why", ""))]))
 	# 19. Kt by the slot's real end radius: a = w/2 across the stress, rho = w/2 drawn, 1 + 2 sqrt(4.48 / 4.48) = 3.00, and the
 	# figure divided by it is the margin AT the slot (its own places after the cut), not the arm's worst at the grip
 	var ok19 := (not sg.is_empty() and absf(float(sg["kt"]) - (1.0 + 2.0 * sqrt((w * 0.5) / float(sg["end_radius_mm"])))) < 1.0e-9 and absf(float(sg["kt"]) - 3.0) < 1.0e-9
 		and str(sg["kt_text"]).contains("rho = %.2f mm" % float(sg["end_radius_mm"])) and str(sg["kt_text"]).contains("drawn end radius")
 		and float(sg["slot_after"]) > float(sg["arm_after"]) and absf(float(sg["arm_after_kt"]) - float(sg["slot_after"]) / 3.0) < 1.0e-9)
-	out.append(_r("stock 5\": Kt = 1 + 2 sqrt(a / rho) by the drawn end radius = 3.00 (said so), and the Kt margin is the slot's own", ok19,
+	# 45 deg weave fix: on the Quad I front slot.
+	out.append(_r("Quad I front: Kt = 1 + 2 sqrt(a / rho) by the drawn end radius = 3.00 (said so), and the Kt margin is the slot's own", ok19,
 		"kt %.3f slot %.3f arm %.3f kt-margin %.3f" % [float(sg.get("kt", 0.0)), float(sg.get("slot_after", 0.0)), float(sg.get("arm_after", 0.0)), float(sg.get("arm_after_kt", 0.0))]))
 	# 20. the user's target decides Look against Pass: carried through, and the same arm margin is Pass at 1.5x but Look at 2.0x
 	var rt := WeightSaver.suggest(stock, mats, build, 0.3, 2.0)
@@ -329,7 +364,11 @@ static func _cases(fx: Dictionary) -> Array:
 	# Kt = 1 + 2 sqrt(a / rho), a = rho = w/2, = 3.00, so the slot holds slot_after / 3 = 1.806 / 3 = 0.602x; the arm 0.732x. The
 	# verdict is the worst of the three, 0.245x by the frame: Fail at a 1.0x target (before 15c only "did the cut make the frame
 	# worse" was asked of the frame, and the slot's own Kt figure was never judged).
-	var q8: AirframeDocument = fx["q8"]
+	# 45 deg weave fix: the quad X arms now lie at 45 deg (8 mm quad X offers only 0.24 g slivers); moved to the Quad I with 8 mm
+	# arms, along the weave. Its 23.3 mm front slot (two arms, 5.76 g): frame after 0.6375x (standoff bending, recomputed here),
+	# arm 0.704x, slot 1.412 / Kt 3.00 = 0.471x: the slot's own Kt figure is the worst, so it decides the Fail (before 15c it was
+	# never judged).
+	var q8: AirframeDocument = fx["p8"]
 	var r8 := WeightSaver.suggest(q8, mats, build, 0.3, 1.0)
 	var big8: Array = (r8["suggestions"] as Array).filter(func(x: Dictionary) -> bool: return float(x["grams"]) > 4.0)
 	var ok21 := big8.size() >= 1
@@ -344,12 +383,12 @@ static func _cases(fx: Dictionary) -> Array:
 		var kt_hand := 1.0 + 2.0 * sqrt((float(g8["width_mm"]) * 0.5) / (float(g8["width_mm"]) * 0.5))
 		var s_hand := float(g8["slot_after"]) / kt_hand
 		var w_hand := minf(f_hand, minf(a_hand, s_hand))
-		ok21 = (absf(float(g8["frame_after"]) - f_hand) < 1.0e-9 and absf(f_hand - 0.245) < 2.0e-3 and absf(s_hand - 0.602) < 2.0e-3 and absf(kt_hand - 3.0) < 1.0e-9
-			and absf(float(g8["worst_after"]) - w_hand) < 1.0e-9 and str(g8["worst_by"]) == "frame" and str(g8["verdict"]) == WeightSaver.FAIL
-			and absf(float(g8["length_mm"]) - 20.5) < 0.1 and absf(float(g8["grams"]) - 4.38) < 0.01 and absf(float(g8["arm_after_kt"]) - s_hand) < 1.0e-9 and str(g8["verdict_why"]).contains("frame"))
+		ok21 = (absf(float(g8["frame_after"]) - f_hand) < 1.0e-9 and absf(f_hand - 0.6375) < 2.0e-3 and absf(s_hand - 0.4706) < 2.0e-3 and absf(kt_hand - 3.0) < 1.0e-9
+			and absf(a_hand - 0.7042) < 2.0e-3 and absf(float(g8["worst_after"]) - w_hand) < 1.0e-9 and str(g8["worst_by"]) == "slot" and str(g8["verdict"]) == WeightSaver.FAIL
+			and absf(float(g8["length_mm"]) - 23.3) < 0.1 and absf(float(g8["grams"]) - 5.76) < 0.01 and absf(float(g8["arm_after_kt"]) - s_hand) < 1.0e-9 and str(g8["verdict_why"]).contains("Kt"))
 		got21 = "%.1f mm %.2f g: frame %.4f (hand %.4f) arm %.4f (hand %.4f) slot/Kt %.4f (hand %.4f) -> %s by %s, '%s'" % [float(g8["length_mm"]), float(g8["grams"]),
 			float(g8["frame_after"]), f_hand, float(g8["arm_after"]), a_hand, float(g8["arm_after_kt"]), s_hand, g8["verdict"], g8.get("worst_by"), g8["verdict_why"]]
-	out.append(_r("quad X, 8 mm arms, target 1.0x: the 20.5 mm slot is a Fail by the frame's worst 0.245x (hand), slot/Kt 0.602x (hand), arm 0.73x", ok21, got21))
+	out.append(_r("Quad I, 8 mm arms, target 1.0x: the 23.3 mm slot is a Fail by its own slot/Kt 0.471x (hand), frame 0.638x (hand), arm 0.704x", ok21, got21))
 	# 22. the slot's own Kt margin decides when it is the worst: arm and frame fine, slot/Kt 0.97x is a Fail; 1.4x is Look at 1.5x
 	var sk := {"arm_after": 1.9, "frame_before": 2.5, "frame_after": 2.5, "arm_after_kt": 0.97, "kt": 3.0}
 	var sk2 := {"arm_after": 1.9, "frame_before": 2.5, "frame_after": 2.5, "arm_after_kt": 1.4, "kt": 3.0}
@@ -367,14 +406,15 @@ static func _cases(fx: Dictionary) -> Array:
 		"%s %s %s" % [WeightSaver.verdict(fk, 1.5), WeightSaver.verdict(fk2, 1.5), WeightSaver.verdict(fk2, 1.0)]))
 	# 24. keep-outs that block every slot are named: the quad X at 0.3 with a stack keep-out laid across each suggested slot (three
 	# 0.6 mm holes named stack_*, off the slot's sides so their own bolt rule does not shorten it) leaves no suggestion on those arms, and says why
-	var ko := AirframeDocument.from_dictionary(quad.to_dictionary())
-	for x in rq["suggestions"]:
+	# 45 deg weave fix: on the Quad I (the quad X keeps only a 2.9 mm sliver now).
+	var ko := AirframeDocument.from_dictionary(plus.to_dictionary())
+	for x in rp["suggestions"]:
 		for k in (x["plates"] as Array).size():
 			_add_stack_across(ko, int(x["plates"][k]), x["cuts"][k], float(x["width_mm"]))
 	var rko := WeightSaver.suggest(ko, mats, build, 0.3)
 	var nr: Array = rko["no_room"]
 	var arms_cut := {}
-	for x in rq["suggestions"]:
+	for x in rp["suggestions"]:
 		arms_cut[str(x["arm"])] = true
 	out.append(_r("keep-outs blocking every slot are named: \"no room: blocked by the stack mount\" for each arm, no suggestion left",
 		(rko["suggestions"] as Array).is_empty() and nr.size() == arms_cut.size() and nr.size() >= 1 and nr.all(func(t: String) -> bool: return t.contains("no room: blocked by the stack mount")),

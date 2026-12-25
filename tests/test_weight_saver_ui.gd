@@ -5,7 +5,7 @@ extends RefCounted
 ## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
 ## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
 
-const CASES := 19
+const CASES := 20
 const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped", "target_change_ignored", "redo_broken", "verdict_no_frame", "no_room_hidden", "tube_offer"]  # verdict_no_kt is caught by the backend suite (the 8 mm rows fail by the frame)
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
@@ -39,19 +39,43 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var stock_doc := session.frame_document()
 	var stock_build := session.build(catalog)
 	PushCases.forget()
-	var wb := _bench(tree, catalog, AirframeDocument.from_dictionary(stock_doc.to_dictionary()), stock_build)
+	var ws := _bench(tree, catalog, AirframeDocument.from_dictionary(stock_doc.to_dictionary()), stock_build)
+	await tree.process_frame
+	# 1a. 45 deg weave fix: the stock 5" arms lie at 45 deg to the weave (137.758 MPa, not 600), so no material sits under 30 % of
+	# its limit for 3 mm: no rows, and the panel says why (the backend's why_none).
+	ws.weight_saver.find_now()
+	await tree.process_frame
+	var st0 := ws.weight_saver._status.text
+	out.append({"label": "stock 5\": no rows, and the panel says \"No cutout found: no material below 30 % of its limit in every push.\"",
+		"ok": ws.weight_saver.rows.is_empty() and st0 == "No cutout found: no material below 30 % of its limit in every push.", "got": st0})
+	ws.queue_free()
+	await tree.process_frame
+	# 45 deg weave fix: checks 1-5 moved from the stock 5" to the Quad I (arms along the 0/90 weave), which still offers slots.
+	var plus := FrameLayouts.build("quad_plus", {})
+	PushCases.forget()
+	var wb := _bench(tree, catalog, plus, stock_build)
 	await tree.process_frame
 	var block := wb.weight_saver
-	# 1. the stock 5": exactly one row, Fail, listed, with the backend's figures
+	# 1. the Quad I: every backend row, and the one decided by the frame is a Fail with its reason in the row and the backend's figures
 	block.find_now()
 	await tree.process_frame
 	var want := WeightSaver.suggest(wb.editor.document, mats, stock_build, WeightSaver.DEFAULT_THRESHOLD)
-	var ok1 := block.rows.size() == 1 and (want["suggestions"] as Array).size() == 1
-	var got1 := "rows %d, backend %d" % [block.rows.size(), (want["suggestions"] as Array).size()]
+	var fi := -1
+	for k in (want["suggestions"] as Array).size():
+		if str(want["suggestions"][k]["worst_by"]) == "frame":
+			fi = k
+	var ok1 := block.rows.size() == 4 and (want["suggestions"] as Array).size() == 4 and fi >= 0
+	var got1 := "rows %d, backend %d, frame row %d" % [block.rows.size(), (want["suggestions"] as Array).size(), fi]
 	if ok1:
-		var sg: Dictionary = want["suggestions"][0]
-		var r: Dictionary = block.rows[0]
+		var sg: Dictionary = want["suggestions"][fi]
+		var r: Dictionary = block.rows[fi]
 		var grams_ok := _row_text(r, "Weight saved") == "%.2f" % float(sg["grams"])
+		# every row's grams, so a slot cut into several arms (count above 1) is checked too, not only the frame row's
+		var multi := false
+		for k in block.rows.size():
+			grams_ok = grams_ok and _row_text(block.rows[k], "Weight saved") == "%.2f" % float(want["suggestions"][k]["grams"])
+			multi = multi or int(want["suggestions"][k]["count"]) > 1
+		grams_ok = grams_ok and multi
 		var arm_ok := _row_text(r, "Cut arm, worst margin") == WeightSaverBlock.margin_pair(float(sg["arm_before"]), float(sg["arm_after"]))
 		var fr_ok := _row_text(r, "Frame, worst margin") == WeightSaverBlock.margin_pair(float(sg["frame_before"]), float(sg["frame_after"]))
 		var first_ok := _row_text(r, "First to break after") == str(sg["first_after"])
@@ -61,7 +85,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		var why_ok := why_l.text == str(sg["verdict_why"]) and why_l.text.begins_with("frame already under 1x before this cut: ") and why_l.get_parent() == (r["verdict_label"] as Label).get_parent().get_parent()
 		ok1 = str(sg["verdict"]) == WeightSaver.FAIL and word == WeightSaver.WORDS[WeightSaver.FAIL] and grams_ok and arm_ok and fr_ok and first_ok and why_ok
 		got1 = "verdict %s/%s grams %s arm %s frame %s first %s why '%s'" % [sg["verdict"], word, grams_ok, arm_ok, fr_ok, first_ok, why_l.text]
-	out.append({"label": "stock 5\": exactly one row, a Fail with its reason in the row, the backend's grams, arm and frame margins and first break", "ok": ok1, "got": got1})
+	out.append({"label": "Quad I: every backend row; the frame-decided one a Fail with its reason in the row, the backend's grams, arm and frame margins and first break", "ok": ok1, "got": got1})
 	# 1b. the Tests tab's target reaches the search (Look against Pass)
 	block.target_source = func() -> float: return 2.5
 	block.find_now()
@@ -109,8 +133,9 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		"ok": applied and redone and redo_same and block.stale, "got": "redo %s same %s stale %s" % [redone, redo_same, block.stale]})
 	wb.undo_edit()
 	# 4c. the status after Apply names plates, never "every front left arm"
-	var want_said := "Cut the same slot into 4 arm plates (the %s arm and the arms like it), saving %.2f g. Undo takes it back." % [str(block.shown[0]["arm"]) if not block.shown.is_empty() else "?", float(block.shown[0]["grams"]) if not block.shown.is_empty() else 0.0]
-	out.append({"label": "the status after Apply: \"Cut the same slot into 4 arm plates (the <arm> arm and the arms like it), saving <g> g\", no \"every\"",
+	# 45 deg weave fix: the Quad I front slot cuts 2 plates (front and back), not the stock 5"'s 4.
+	var want_said := "Cut the same slot into 2 arm plates (the %s arm and the arms like it), saving %.2f g. Undo takes it back." % [str(block.shown[0]["arm"]) if not block.shown.is_empty() else "?", float(block.shown[0]["grams"]) if not block.shown.is_empty() else 0.0]
+	out.append({"label": "the status after Apply: \"Cut the same slot into 2 arm plates (the <arm> arm and the arms like it), saving <g> g\", no \"every\"",
 		"ok": said == want_said and not said.contains("every"), "got": said})
 	# 5. the grey list is shown
 	var greys := 0
@@ -125,8 +150,9 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		"ok": greys == (want["grey"] as Array).size() and greys >= 3 and body_grey, "got": "%d shown, %d backend" % [greys, (want["grey"] as Array).size()]})
 	wb.queue_free()
 	await tree.process_frame
-	# 6. the generated quad at 0.3: a Fail row (arm under 1x after) and the others, all listed
-	var quad := FrameLayouts.build("quad_x", {})
+	# 6. the generated quad at 0.3: a Fail row (arm under 1x after) and the others, all listed. 45 deg weave fix: the Quad I (arms
+	# along the weave), whose last Fail row is the left tip slot, 0.91x to 0.91x; the quad X arms are now rated at 45 deg.
+	var quad := FrameLayouts.build("quad_plus", {})
 	PushCases.forget()
 	var wq := _bench(tree, catalog, quad, stock_build)
 	await tree.process_frame
@@ -146,11 +172,12 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for r in wq.weight_saver.rows:
 		if (r["verdict_label"] as Label).text == WeightSaver.WORDS[WeightSaver.FAIL]:
 			arm_text = _row_text(r, "Cut arm, worst margin")
-	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail ones included (back-left arm 0.91x to 0.91x)",
+	out.append({"label": "generated quad at 0.3: every backend suggestion is a row, the Fail ones included (Quad I left tip slot 0.91x to 0.91x)",
 		"ok": wq.weight_saver.rows.size() == (wantq["suggestions"] as Array).size() and verdicts_ui == verdicts_be and has_fail and arm_text == arm_text_want and arm_nums == "0.91/0.91",
 		"got": "%s / %s, fail arm '%s'" % [verdicts_ui, verdicts_be, arm_text]})
 	# 6b. item 15c: the 8 mm quad through the user's own path (the Arm width root and tip boxes on the controls), target 1.0x:
-	# the 20.5 mm slot rows are Fail by the frame's worst margin (0.245x on the stock build), never a Pass
+	# the slot rows over 4 g are Fail, never a Pass. 45 deg weave fix: on the Quad I the 23.3 mm front slot is Fail by its own
+	# slot/Kt 0.471x (frame 0.638x after), not the quad X's frame 0.245x.
 	wq.weight_saver.target_source = func() -> float: return 1.0
 	(wq.controls._fields["arm_root_width_mm"] as SpinBox).value = 8.0
 	(wq.controls._fields["arm_tip_width_mm"] as SpinBox).value = 8.0
@@ -170,7 +197,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	# (the drawn root reads back 8 mm; the tip reads back the motor pad's width, 32 mm, so only the root is read back)
 	var p8 := FrameLayouts.params_of(wq.editor.document)
 	var drawn8 := absf(float(p8.get("arm_root_width_mm", 0.0)) - 8.0) < 0.01
-	out.append({"label": "8 mm arms set in the controls, target 1.0x: the 20.5 mm slot rows are Fail (frame about 0.24x after), the backend's own verdict",
+	out.append({"label": "8 mm arms set in the controls, target 1.0x: the Quad I's 23.3 mm slot rows are Fail (slot/Kt about 0.47x), the backend's own verdict",
 		"ok": drawn8 and row8.begins_with(WeightSaver.WORDS[WeightSaver.FAIL]) and be8.begins_with(WeightSaver.FAIL), "got": "drawn %s (%s/%s) row '%s' backend '%s'" % [drawn8, p8.get("arm_root_width_mm"), p8.get("arm_tip_width_mm"), row8, be8]})
 	# 6c. the target moves after the search: the rows are judged again (not left on the old target), with no new search
 	var searched := wq.weight_saver.result
@@ -185,7 +212,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	wq.queue_free()
 	await tree.process_frame
 	# 6d. keep-outs that block every slot: the status says which ("no room: blocked by the stack mount")
-	var ko := FrameLayouts.build("quad_x", {})
+	# 45 deg weave fix: on the Quad I (the quad X keeps only a sliver).
+	var ko := FrameLayouts.build("quad_plus", {})
 	var rko0 := WeightSaver.suggest(ko, mats, stock_build, 0.3)
 	for x in rko0["suggestions"]:
 		for k in (x["plates"] as Array).size():
@@ -230,11 +258,12 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 	tests.set_target(1.0)
 	ds.part_sheet.show_tab("shape")
 	await tree.process_frame
-	# The stiff quad is made the way a builder makes it: a click on the Quad X chip, then each number typed into its box.
+	# The stiff quad is made the way a builder makes it: a click on the Quad I chip, then each number typed into its box. 45 deg
+	# weave fix: the Quad I (arms along the 0/90 weave), since the quad X arms are now rated at 45 deg and offer no slot.
 	var wb := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
 	var chip: Button = null
 	for b in wb.shelf.find_children("*", "Button", true, false):
-		if (b as Button).get_meta("layout_id", "") == "quad_x":
+		if (b as Button).get_meta("layout_id", "") == "quad_plus":
 			chip = b
 	var made := false
 	if chip != null and chip.is_visible_in_tree():
@@ -253,7 +282,7 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 			var box := wb.controls.field_box(key)
 			if box != null and box.is_visible_in_tree():
 				await TestFrameEditsUi._type_keys(tree, box, float(typed[key]), true)
-		var p := FrameLayouts.params_of(wb.editor.document) if FrameLayouts.layout_id_of(wb.editor.document) == "quad_x" else {}
+		var p := FrameLayouts.params_of(wb.editor.document) if FrameLayouts.layout_id_of(wb.editor.document) == "quad_plus" else {}
 		made = not p.is_empty()
 		for key in typed:
 			made = made and float(p.get(key, NAN)) == float(typed[key])
@@ -267,6 +296,7 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 		var w := float((block.shown[k] as Dictionary).get("worst_after", NAN))
 		if w > 1.0 and w < 1.5:
 			pick = k
+	var worsts: Array = block.shown.map(func(x: Dictionary) -> String: return "%.3f" % float(x.get("worst_after", NAN)))
 	var seen: Array = []
 	for t in [1.0, 1.5, 1.0]:
 		ds.part_sheet.show_tab("tests")
@@ -281,7 +311,7 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 	await tree.process_frame
 	tree.root.size = saved_size
 	return {"label": "3.5\" room, stiffer quad: a row at about 1.3x reads Pass at target 1.0x, Look at 1.5x, Pass again, typed in the Tests tab",
-		"ok": made and seen == want and not stale, "got": "made through the controls %s, row %d, seen %s" % [made, pick, seen]}
+		"ok": made and seen == want and not stale, "got": "made through the controls %s, row %d, seen %s, worst after %s" % [made, pick, seen, worsts]}
 
 
 static func _tube_or_plate(tree: SceneTree, catalog: PartsCatalog, class_id: String, frame_id: String, tube: bool) -> Dictionary:
@@ -296,6 +326,11 @@ static func _tube_or_plate(tree: SceneTree, catalog: PartsCatalog, class_id: Str
 	ds.part_sheet.show_tab("shape")
 	await tree.process_frame
 	var block := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver
+	if not tube and class_id == "five_inch":
+		# 45 deg weave fix: the stock 5" drawing offers no slot (arms at 45 deg to the weave), so the plate frame here is the
+		# Quad I chosen on its canvas (arms along the weave).
+		(ds.part_sheet.tab("shape") as FrameShapeTab).workbench._on_layout_chosen("quad_plus")
+		await tree.process_frame
 	PushCases.forget()
 	block.find_now()
 	await tree.process_frame
@@ -338,6 +373,9 @@ static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictio
 	await tree.process_frame
 	var wb: FrameWorkbench = (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
 	var block := wb.weight_saver
+	# 45 deg weave fix: the stock 5" offers no slot, so the block is fitted with the Quad I's rows (chosen on the canvas).
+	wb._on_layout_chosen("quad_plus")
+	await tree.process_frame
 	PushCases.forget()
 	block.find_now()
 	await tree.process_frame
@@ -379,7 +417,7 @@ static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictio
 	await tree.process_frame
 	if float(block.result.get("target", NAN)) != 3.0 or block.stale:
 		bad.append("the Tests tab's target 3.0 did not re-judge the rows (target %s, stale %s)" % [block.result.get("target"), block.stale])
-	var shown := block.is_visible_in_tree() and block.rows.size() == 1 and (block.rows[0]["table"] as FactTable).facts().size() >= 5
+	var shown := block.is_visible_in_tree() and block.rows.size() >= 1 and (block.rows[0]["table"] as FactTable).facts().size() >= 5
 	ds.queue_free()
 	await tree.process_frame
 	tree.root.size = saved
