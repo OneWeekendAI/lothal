@@ -9,7 +9,7 @@ const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orien
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
 const TABS := ["numbers", "arms", "hardware", "layout", "tests", "vibration", "cut"]
-const CASES := 82
+const CASES := 83
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
