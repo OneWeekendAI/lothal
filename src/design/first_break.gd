@@ -62,7 +62,9 @@ static func _hardware_candidate(hardware: Dictionary) -> Dictionary:
 	# as two checks, not one figure contradicting another.
 	var named := standoff_checks_text(hardware)
 	if named != "":
-		text += " (%s)" % named
+		# The checks list already names the worst check, so the headline drops its own copy ("standoff bending" said twice).
+		text = (("Weakest place: the standoffs, holds %s times over" % PushCases.times_number(t)) if word == PushCases.VERDICT_HOLDS
+			else ("Breaks first: the standoffs, %s" % word)) + " (%s)" % named
 	return {"which": HARDWARE, "times": t, "word": word, "name": "standoffs (%s)" % name, "tied": 1, "inst": -1, "arm": -1, "s_mm": 0.0, "joint": "",
 		"at": w.get("at", Vector2.ZERO), "tag": str(w["tag"]), "check": str(w["id"]), "text": text}
 

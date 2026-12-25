@@ -223,7 +223,8 @@ func _arm_title(sg: Dictionary) -> String:
 		total += (a["plates"] as Array).size()
 	if int(sg["count"]) == total:
 		return "Slot on all %d arms" % total
-	return "Slot on the %s arms (%d)" % [str(sg["arm"]), int(sg["count"])]
+	# The count says how many arms get the slot, out of how many: a bare "(2)" read as nothing.
+	return "Slot on %d of %d arms: the %s arms" % [int(sg["count"]), total, str(sg["arm"])]
 
 
 func _row(sg: Dictionary) -> Control:
