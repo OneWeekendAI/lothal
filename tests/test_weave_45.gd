@@ -122,6 +122,18 @@ static func checks(stock: Dictionary) -> Array:
 	var row := FrameTestReport.weave_text(one, one["arms"][int(one["worst"])]["result"])
 	out.append(_r("the push row says 'not given by the maker', both figures worse first, and the first-damage line",
 		row.contains("Weave direction not given by the maker") and row.find("at 45 deg to the weave") < row.find("along the weave (0/90)") and row.contains("First damage at 45 deg"), row))
+	# 6d. The screen says why there are two figures: the Strength map shows the one-line reason for the maker's frame, and not for the same
+	# drawing made here (weave known).
+	var smb := StrengthMapBlock.new()
+	smb.set_answer(one, stock["maker"], {}, marms)
+	var shown_unknown := smb.weave_note_text()
+	smb.set_answer(o45, doc, {}, arms)
+	var shown_known := smb.weave_note_text()
+	smb.free()
+	out.append(_r("strength map: the maker's frame says '%s'; the frame drawn here (weave known) does not" % FrameTestReport.WEAVE_UNKNOWN_NOTE,
+		shown_unknown == FrameTestReport.WEAVE_UNKNOWN_NOTE and shown_known == "", "%s | %s" % [shown_unknown, shown_known]))
+	out.append(_r("tests tab rows: a push row worked both ways is marked weave-unknown, one drawn here is not",
+		FrameTestReport.weave_unknown_rows([{"weave_unknown": false}, {"weave_unknown": true}]) and not FrameTestReport.weave_unknown_rows([{"weave_unknown": false}, {}]), ""))
 	# 7. The weight saver's use of each place is stress over the same 45-deg limit: its worst use is 1 / the arm's lowest times-over.
 	var ws := WeightSaver.evaluate(doc, mats, stock["build"])
 	var umax := 0.0

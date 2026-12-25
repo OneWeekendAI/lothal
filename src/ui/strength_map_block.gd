@@ -62,6 +62,8 @@ var hold_3d := false
 var case_view: Control
 var _why3d: Label
 var _push_note: Label
+## Item 22: why the arms carry two figures (the weave direction is not given).
+var _weave_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
 ## Shapes are kept between pages of one frame: they depend on the drawing and the stations, never on the push.
@@ -166,6 +168,13 @@ func _init() -> void:
 	_push_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_push_note.visible = false
 	add_child(_push_note)
+	_weave_note = Tpl.text(FrameTestReport.WEAVE_UNKNOWN_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_weave_note.name = "WeaveNote"
+	_weave_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_weave_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_weave_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_weave_note.visible = false
+	add_child(_weave_note)
 	_first_row = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
 	_first_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_first_row.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
@@ -301,6 +310,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		_first = {}
 		_fill_first()
 		_push_note.visible = false
+		_weave_note.visible = false
 		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		canvas.set_body({})
@@ -309,6 +319,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		changed.emit()
 		return
 	_push_note.visible = bool(_map.get("show_push", false))
+	_weave_note.visible = PushCases.weave_unknown(arms)
 	_push_note.text = PUSH_LINE_NOTE
 	var mode := effective_scale()
 	limit_button.disabled = not bool(_map["limit_available"])
@@ -867,3 +878,8 @@ static func _sum(list: Array) -> float:
 	for v in list:
 		t += float(v)
 	return t
+
+
+## The weave line as shown (item 22): its text when visible, else empty.
+func weave_note_text() -> String:
+	return _weave_note.text if _weave_note.visible else ""

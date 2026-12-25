@@ -998,7 +998,19 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 			str(fb["name"]), PushCases.times_over_text(times, upper), arm_txt, why]
 		tag = PushCases.weakest_tag([tag, str(fb["tag"])])
 		rough = false
-	return _rated(_row(rid, group, title, result, value, limit, why, fix, tag, times), upper, rough)
+	var row := _rated(_row(rid, group, title, result, value, limit, why, fix, tag, times), upper, rough)
+	row["weave_unknown"] = answer.has("weave_both")
+	return row
+
+
+## The one-line reason a screen gives when an arm's weave direction is not known and so two figures are worked (item 22): shown on the
+## Strength map and the Tests tab whenever the frame's source does not say which way its arms lay on the sheet.
+const WEAVE_UNKNOWN_NOTE := "Weave direction not given: worst of along and 45 deg shown."
+
+
+## True when any row was worked both ways because the weave direction is not given.
+static func weave_unknown_rows(rows: Array) -> bool:
+	return rows.any(func(r): return bool((r as Dictionary).get("weave_unknown", false)))
 
 
 ## The weave lines under a push (item 22): where the frame's source does not give the weave direction, both directions' arm figures,
