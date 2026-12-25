@@ -5,8 +5,8 @@ extends RefCounted
 ## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
 ## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
 
-const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius"]
-const CASES := 8
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label"]
+const CASES := 10
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -57,7 +57,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		grey != null and grey.severity == Notice.Severity.INFO and grey.summary == "Torque: " + BuildGuide.NO_TORQUE and grey.why.contains("thread material")
 		and (grey.get_parent().get_child(1) as SourceTag).word == SourceTag.NOT_SOURCED, grey.summary if grey != null else "none"))
 	var sq: Node = tab.check_box.get_node_or_null("Step_check_square")
-	out.append(_r("the square check expects both diagonals at 220 mm", sq != null and _texts(sq).contains("expect M4 to M1 220 mm, M2 to M3 220 mm"), _texts(sq).left(120) if sq != null else ""))
+	out.append(_r("the square check expects both diagonals at 220 mm", sq != null and _texts(sq).contains("Expect M4 to M1 220 mm, M2 to M3 220 mm"), _texts(sq).left(120) if sq != null else ""))
+	var sq_note: Notice = sq.get_node_or_null("Check").get_child(0) as Notice if sq != null and sq.get_node_or_null("Check") != null else null
+	out.append(_r("the square tolerance is labelled on screen as hobby guidance, not a standard", sq_note != null and sq_note.summary.contains("+/-1 mm (hobby guidance, not a standard)"), sq_note.summary if sq_note != null else "none"))
+	var repeats := PackedStringArray()
+	for c in tab.check_box.get_children():
+		var row: Node = c.get_node_or_null("Check")
+		var n: Notice = row.get_child(0) as Notice if row != null else null
+		var title := (c.get_node("Tick") as CheckBox).text.split(". ", true, 1)[1]
+		if n == null or n.summary.is_empty() or n.summary.begins_with(title) or n.summary == title:
+			repeats.append(c.name)
+	out.append(_r("no check's notice summary repeats its title (the tick box carries it)", repeats.is_empty() and tab.check_box.get_child_count() == 5, ", ".join(repeats)))
 	# Thread lock on a printed plate: never. Set the frame's top plate to PA12 through the session, then read the screen.
 	var d := ds.session.frame_document().to_dictionary()
 	for p in d["plates"]:

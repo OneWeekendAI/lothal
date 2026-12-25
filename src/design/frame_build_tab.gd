@@ -106,6 +106,10 @@ func _step_block(s: Dictionary, number: int) -> Control:
 	var tick := CheckBox.new()
 	tick.name = "Tick"
 	tick.text = "%d. %s" % [number, str(s["title"])]
+	# A step's title is its whole sentence: wrap it, or one long step widens the tab past a narrow sheet.
+	tick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tick.custom_minimum_size = Vector2(80, 0)
+	tick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tick.button_pressed = ticked(id)
 	tick.toggled.connect(func(on: bool) -> void: set_tick(id, on))
 	block.add_child(tick)
@@ -115,16 +119,25 @@ func _step_block(s: Dictionary, number: int) -> Control:
 			BuildGuide.PASS: sev = Notice.Severity.SUCCESS
 			BuildGuide.FAIL: sev = Notice.Severity.DANGER
 			BuildGuide.LOOK: sev = Notice.Severity.WARNING
-		var head := str(s["title"])
+		# The tick box already carries the title: the notice leads with what to do or expect, not the title again.
+		var head := str(s["text"])
+		var why := ""
 		if not str(s["expected"]).is_empty():
-			head += ": expect " + str(s["expected"])
-		var why := str(s["text"])
+			head = "Expect " + str(s["expected"])
+			if not str(s.get("tolerance", "")).is_empty() and plant != "no_hobby_label":
+				head += ", " + str(s["tolerance"])
+			head += "."
+			why = str(s["text"])
+		if plant == "summary_repeats_title":
+			head = str(s["title"]) + ": " + head
 		if not str(s["source"]).is_empty():
-			why += " Source: %s, read 2026-12-25." % str(s["source"])
+			why = (why + " " if not why.is_empty() else "") + "Source: %s, read 2026-12-25." % str(s["source"])
 		var row := HBoxContainer.new()
 		row.name = "Check"
 		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 		var note := Notice.new(sev, head, why)
+		# Notice's summary keeps a reading-width floor; here it must fit beside its tag on a narrow sheet.
+		note.summary_label.custom_minimum_size = Vector2(80, 0)
 		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(note)
 		row.add_child(SourceTag.new(str(s["tag"])))

@@ -295,6 +295,7 @@ static func checks(session: DesignSession, catalog: PartsCatalog, doc: AirframeD
 			names.append("%s to %s %s mm" % [str(p["a"]), str(p["b"]), _n(float(p["mm"]), 1)])
 		out.append(_check("square", "Square", "Measure motor shaft to motor shaft across the frame: %s, each within +/-%s mm and equal to each other (%s). Loosen the arm screws, push the arms true, tighten again." % [
 			"; ".join(names), _n(tol, 1), str(sq.get("source", ""))], LOOK, SourceTag.DERIVED, str(sq.get("source_url", "")), ", ".join(names)))
+		out[-1]["tolerance"] = "each within +/-%s mm (%s)" % [_n(tol, 1), str(sq.get("standing", ""))] if str(sq.get("standing", "")) != "" else "each within +/-%s mm" % _n(tol, 1)
 	else:
 		out.append(_check("square", "Square", "Fewer than four motors: no diagonals to compare.", GREY, SourceTag.NOT_SOURCED, ""))
 	var fl: Dictionary = c.get("flat", {})

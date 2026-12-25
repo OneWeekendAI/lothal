@@ -42,6 +42,7 @@
   "checks": {
     "square": {
       "tolerance_mm": 1.0,
+      "standing": "hobby guidance, not a standard",
       "source": "UAVModel blog, 'FPV Drone Frame Repair Guide', Frame Alignment Check: 'Measure diagonal motor-to-motor distances - they should be equal (+/-1mm)' (a retailer's hobby guide, not a standard)",
       "source_url": "https://blog.uavmodel.com/fpv-drone-frame-repair-guide-arm-replacement-carbon-splinter-fix-and-structural-integrity/",
       "opened": "2026-12-25"
