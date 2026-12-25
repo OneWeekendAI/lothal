@@ -71,7 +71,7 @@ static func of(doc: AirframeDocument, mats: FrameMaterials) -> Dictionary:
 static func cut_text(proc: String) -> String:
 	match proc:
 		FrameMaterials.PROCESS_PRINTED:
-			return "This frame is printed, so nothing is cut. Its print files come from the Printed room." if plant != "cut_for_printed" else ""
+			return "This frame is printed, so nothing is cut. Its print files come from the Print tab." if plant != "cut_for_printed" else ""
 		FrameMaterials.PROCESS_MOULDED:
 			return "This frame is moulded, so nothing is cut. A moulded frame is made in the maker's tool; there are no cutting files."
 		FrameMaterials.PROCESS_UNKNOWN:
