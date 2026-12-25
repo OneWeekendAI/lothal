@@ -218,8 +218,17 @@ static func _cage_section(document: AirframeDocument) -> Dictionary:
 ## arms → standoffs → stack → top plate → camera cage → strap. Empty for a document with nothing in it.
 static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 	var steps := PackedStringArray()
+	for s in assembly_steps(document):
+		steps.append(str(s["text"]))
+	return steps
+
+
+## The same order as `assembly_order`, each step with a stable id (frame item 18's build guide keys its ticks on these):
+## bottom, arms, mid, standoffs, stack, top, camera, strap. `[{id, text}]`.
+static func assembly_steps(document: AirframeDocument) -> Array:
+	var steps := _StepList.new()
 	if document == null:
-		return steps
+		return steps.list
 	var by_role := {}
 	for index in document.plates.size():
 		var plate: Dictionary = document.plates[index]
@@ -229,14 +238,14 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 		by_role[role] = numbers  # A packed array is a value: write it back.
 
 	if by_role.has(AirframeDocument.ROLE_BOTTOM):
-		steps.append("Lay the bottom plate (%s) face down." % _plates_text(by_role[AirframeDocument.ROLE_BOTTOM]))
+		steps.add("bottom", "Lay the bottom plate (%s) face down." % _plates_text(by_role[AirframeDocument.ROLE_BOTTOM]))
 	if by_role.has(AirframeDocument.ROLE_ARM):
 		var arms: PackedStringArray = by_role[AirframeDocument.ROLE_ARM]
-		steps.append("Seat the %d arm%s (%s) on %s." % [arms.size(), "" if arms.size() == 1 else "s",
+		steps.add("arms", "Seat the %d arm%s (%s) on %s." % [arms.size(), "" if arms.size() == 1 else "s",
 			_plates_text(arms), "the bottom plate" if by_role.has(AirframeDocument.ROLE_BOTTOM)
 				else "the frame"])
 	if by_role.has(AirframeDocument.ROLE_MID):
-		steps.append("Fit the mid plate (%s)." % _plates_text(by_role[AirframeDocument.ROLE_MID]))
+		steps.add("mid", "Fit the mid plate (%s)." % _plates_text(by_role[AirframeDocument.ROLE_MID]))
 	var standoffs := FrameHardware.standoffs(document)
 	if not standoffs.is_empty():
 		var lengths := PackedStringArray()
@@ -244,14 +253,14 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 			var text := "%s mm" % _trim(float(item.get("length_mm", 0.0)))
 			if not lengths.has(text):
 				lengths.append(text)
-		steps.append("Screw in the %d standoff%s (%s), clamping the arms." % [standoffs.size(),
+		steps.add("standoffs", "Screw in the %d standoff%s (%s), clamping the arms." % [standoffs.size(),
 			"" if standoffs.size() == 1 else "s", ", ".join(lengths)])
 	if _has_stack(document):
-		steps.append("Mount the flight stack on its holes, soft-mount grommets in.")
+		steps.add("stack", "Mount the flight stack on its holes, soft-mount grommets in.")
 	if by_role.has(AirframeDocument.ROLE_TOP):
-		steps.append("Close with the top plate (%s) and its screws." % _plates_text(by_role[AirframeDocument.ROLE_TOP]))
+		steps.add("top", "Close with the top plate (%s) and its screws." % _plates_text(by_role[AirframeDocument.ROLE_TOP]))
 	if by_role.has("upright"):
-		steps.append("Fit the camera between the side plates (%s): pivot screw first, then the screw in the tilt slot; set the tilt and tighten." % _plates_text(by_role["upright"]))
+		steps.add("camera", "Fit the camera between the side plates (%s): pivot screw first, then the screw in the tilt slot; set the tilt and tighten." % _plates_text(by_role["upright"]))
 	var strap := _strap_section(document)
 	if not strap.is_empty() or not document.pads.is_empty():
 		var what := "Thread the battery strap through the strap slots"
@@ -261,8 +270,15 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 			what = "Fit the battery strap"
 		if not document.pads.is_empty():
 			what += ", with the pad under the pack"
-		steps.append(what + ".")
-	return steps
+		steps.add("strap", what + ".")
+	return steps.list
+
+
+class _StepList:
+	var list: Array = []
+
+	func add(id: String, text: String) -> void:
+		list.append({"id": id, "text": text})
 
 
 ## Whether the document carries a stack: a "stack" payload mount, or four bolt holes on one flat
