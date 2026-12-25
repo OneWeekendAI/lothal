@@ -143,14 +143,14 @@ func _build_controls(doc: AirframeDocument, data: Dictionary) -> void:
 		pick.select(maxi(ArmBeam.ORIENTATIONS.find(str(o["orientation"])), 0))
 		var idx := int(o["plate_index"])
 		pick.item_selected.connect(func(i: int) -> void: set_orientation(idx, str(pick.get_item_metadata(i))))
-		pick.tooltip_text = str(ArmBeam.ORIENT_NOTE[str(o["orientation"])]) if ArmBeam.ORIENT_NOTE.has(str(o["orientation"])) else ""
+		pick.tooltip_text = ArmBeam.orient_note(str(o["orientation"]))
 		orientation_pickers.append(pick)
 		cell.add_child(pick)
 		flow.add_child(cell)
 	for o in data["orientations"]:
 		var key := str(o["orientation"])
 		if ArmBeam.ORIENT_NOTE.has(key) and plant != "orient_note_missing":
-			var n := _say(_controls_box, "%s: %s" % [str(o["name"]), str(ArmBeam.ORIENT_NOTE[key])], LothalTheme.TEXT_MUTED)
+			var n := _say(_controls_box, "%s: %s" % [str(o["name"]), ArmBeam.orient_note(key)], LothalTheme.TEXT_MUTED)
 			n.name = "OrientationNote_%d" % int(o["plate_index"])
 			orientation_notes.append(n)
 	# Item 19d: which way each arm runs to the layers, one row per arm, so the edge on the bed is never a guess.

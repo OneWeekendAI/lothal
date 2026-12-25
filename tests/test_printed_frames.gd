@@ -24,7 +24,7 @@ const PAHT := "paht_cf_bambu"
 const PLANTS := ["z_along_layers", "xy_across_layers", "unknown_as_carbon", "infill_ignored", "ribbed_rated",
 	"printed_reads_strength_mpa", "z_modulus_ignored", "grey_missing", "caveat_lost", "cut_for_printed", "edge_angle_ignored",
 	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing", "edge_90_as_0",
-	"plan_angle_folded", "tolerance_10", "upright_note_lost", "arm_dir_folded"]
+	"plan_angle_folded", "tolerance_10", "upright_note_lost", "arm_dir_folded", "orient_notes_swapped"]
 
 
 static func run() -> Array:
@@ -192,6 +192,19 @@ static func _item_19d(mats: FrameMaterials) -> Array:
 	out.append(TestResult.new("printed frames 19d: both standing notes and the grey rule are said",
 		(nf["notes"] as Array).has(ArmBeam.ON_EDGE_NOTE) and (nf["notes"] as Array).has(ArmBeam.UPRIGHT_NOTE) and (nf["notes"] as Array).has(ArmBeam.TOLERANCE_NOTE)
 			and ArmBeam.UPRIGHT_NOTE.contains("front-back edge"), str(nf["notes"])))
+	# The per-plate note and tooltip (ArmBeam.orient_note, the one text the block shows), per choice, against the maths: the edge it
+	# names must be the label's, and the arms it says run across the layers (Z) must be the ones whose beam reads Z.
+	for o in [ArmBeam.ORIENT_ON_EDGE, ArmBeam.ORIENT_UPRIGHT]:
+		var note := ArmBeam.orient_note(o)
+		var z_axis := "left-right" if _beam(PAHT, o, 100.0, ArmBeam.SHAPE_PLATE, 0.0).strength_answer()["direction"] == ArmBeam.DIR_Z else "front-back"
+		var xy_axis := "front-back" if z_axis == "left-right" else "left-right"
+		var edge := "left-right" if str(ArmBeam.ORIENT_LABEL[o]).contains("left-right") else "front-back"
+		out.append(TestResult.new("printed frames 19d: the %s note names the %s edge and says %s arms run across the layers (Z)" % [o, edge, z_axis],
+			note.contains("on its %s edge" % edge) and note.contains("%s arms run up across them (Z)" % z_axis)
+				and note.contains("%s arms lie along the layers (X-Y)" % xy_axis), note))
+	var fnote := ArmBeam.orient_note(ArmBeam.ORIENT_FLAT)
+	out.append(TestResult.new("printed frames 19d: the flat note says every arm lies in the layers, none across",
+		fnote.contains("every arm lies in the layers (X-Y)") and not fnote.contains("(Z)"), fnote))
 	var up := _beam("paht_cf_bambu", ArmBeam.ORIENT_UPRIGHT).strength_answer()
 	out.append(TestResult.new("printed frames 19d: an upright arm's answer carries the upright note", str(up["note"]) == ArmBeam.UPRIGHT_NOTE, str(up["note"])))
 	var tol := _beam("paht_cf_bambu", ArmBeam.ORIENT_ON_EDGE, 100.0, ArmBeam.SHAPE_PLATE, 5.0).strength_answer()

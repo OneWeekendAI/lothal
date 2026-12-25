@@ -187,6 +187,14 @@ const ORIENT_NOTE := {
 	ORIENT_FLAT: "Flat: the plate's face is on the bed, so every arm lies in the layers (X-Y).",
 	ORIENT_ON_EDGE: "Standing on its left-right edge: left-right arms lie along the layers (X-Y); front-back arms run up across them (Z).",
 	ORIENT_UPRIGHT: "Standing on its front-back edge: front-back arms lie along the layers (X-Y); left-right arms run up across them (Z)."}
+## The per-plate note and tooltip text for a choice (one reader, so a test reads what the screen shows).
+static func orient_note(orientation: String) -> String:
+	var o := orientation
+	if FrameMaterials.plant == "orient_notes_swapped":
+		o = ORIENT_UPRIGHT if o == ORIENT_ON_EDGE else (ORIENT_ON_EDGE if o == ORIENT_UPRIGHT else o)
+	return str(ORIENT_NOTE[o]) if ORIENT_NOTE.has(o) else ""
+
+
 const ON_EDGE_NOTE := "printed standing on its left-right edge: a left-right arm is rated along the layers (X-Y), a front-back arm across them (Z); an arm at any other angle crosses the layers at that angle, and no bar is published for it, so it is not rated"
 const UPRIGHT_NOTE := "printed standing on its front-back edge: a front-back arm is rated along the layers (X-Y), a left-right arm across them (Z); an arm at any other angle crosses the layers at that angle, and no bar is published for it, so it is not rated"
 ## The grey rule, said on screen. No source gives a tolerance (the maker publishes bars at 0 and 90 deg only), so none is taken:
