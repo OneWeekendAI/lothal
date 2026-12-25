@@ -177,7 +177,21 @@ func _screw_block(r: Dictionary) -> Control:
 		var extra := ""
 		if not lim.is_empty():
 			extra = " (%s %s %s)" % [str(lim["text"]), str(lim["strip"]["text"]), str(lim["crush"]["text"])]
-		box.add_child(_line("Torque", str(t["text"]), str(t["tag"]), str(t["source"]) + extra))
+		if bool(t.get("unsafe", false)) and plant != "unsafe_hidden":
+			# The sourced figure would break the app's own limit: say so in red, and give the limit as a derived figure only.
+			var warn := Notice.new(Notice.Severity.DANGER, "Torque: " + str(t["warning"]), str(t["source"]) + extra)
+			warn.name = "TorqueUnsafe"
+			warn.summary_label.custom_minimum_size = Vector2(80, 0)
+			warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var wrow := HBoxContainer.new()
+			wrow.name = "Torque"
+			wrow.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+			wrow.add_child(warn)
+			wrow.add_child(SourceTag.new(SourceTag.DERIVED))
+			box.add_child(wrow)
+			box.add_child(_line("Limit", str(t["limit_text"]), SourceTag.DERIVED, str(lim.get("text", ""))))
+		else:
+			box.add_child(_line("Torque", str(t["text"]) if not bool(t.get("unsafe", false)) else "%.1f N m" % float(t["nm"]), SourceTag.SOURCED if bool(t.get("unsafe", false)) else str(t["tag"]), str(t["source"]) + extra))
 		if not lim.is_empty():
 			var bad := str(lim["strip"]["state"]) == BuildGuide.FAIL or str(lim["crush"]["state"]) == BuildGuide.FAIL
 			var p := _line("Preload", "about %d N; the standoff thread strips at %s, the plate under the head %s" % [roundi(float(lim["preload_n"])),

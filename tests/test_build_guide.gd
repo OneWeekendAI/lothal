@@ -10,8 +10,8 @@ extends RefCounted
 ## One result per case; every planted error must turn at least one case red (and every case must still run).
 
 const PLANTS := ["torque_doubled", "preload_no_k", "crush_area_full", "diagonal_radius", "lock_on_plastic", "plastic_thread_torque",
-	"motor_torque_given", "key_from_thread", "tick_dropped"]
-const CASES := 14
+	"motor_torque_given", "key_from_thread", "tick_dropped", "unsafe_advised", "limit_no_k"]
+const CASES := 17
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -100,6 +100,32 @@ static func cases(catalog: PartsCatalog) -> Array:
 	out.append(_r("steps follow the build sheet's order (motors after the top plate), then square, flat, pinched, props, screw length",
 		steps_only == sheet_ids and ids.find("motors") == ids.find("top") + 1
 		and ids.slice(ids.size() - 5) == ["check_square", "check_flat", "check_pinched", "check_props", "check_screw_length"], ids))
+	# Safety: a sourced torque whose own preload breaks a limit is not advised. The X8's top plate: 1.0 N m gives 1642 N against
+	# a thread that strips at 1160 N; the limit is 1160 x 0.203 x 3 mm = 0.71 N m, derived, not a recommendation.
+	var gx := BuildGuide.guide(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	var xt: Dictionary = {}
+	for r in _step(gx, "top").get("screws", []):
+		if bool(r["joint"]["torque"].get("unsafe", false)):
+			xt = r["joint"]["torque"]
+	out.append(_r("X8 top plate: 1.0 N m is not advised: 'would strip this thread (1642 N vs 1160 N); no safe sourced torque'",
+		not xt.is_empty() and str(xt["warning"]) == "the sourced 1.0 N m would strip this thread (1642 N vs 1160 N); no safe sourced torque"
+		and str(xt["text"]) != "1.0 N m" and str(xt["tag"]) == SourceTag.DERIVED, xt.get("warning", xt)))
+	out.append(_r("X8 limit: 0.71 N m (1160 N x 0.203 x 3 mm), labelled a limit and not a recommendation",
+		not xt.is_empty() and absf(float(xt["limit_nm"]) - 1160.0 * 0.203 * 3.0 / 1000.0) < 0.01 and str(xt["limit_text"]).contains("not a recommendation")
+		and str(xt["limit_text"]).contains("No safety factor is sourced"), xt.get("limit_text", "")))
+	# Near the limit, both sides: 1642 N against 1640 N is refused; against 1650 N the sourced figure stands.
+	var base := {"known": true, "nm": 1.0, "text": "1.0 N m", "tag": SourceTag.SOURCED, "source": ""}
+	var mk := func(limit: float) -> Dictionary:
+		var b: Dictionary = base.duplicate(true)
+		b["limits"] = {"preload_n": 1642.0, "k": 0.203, "text": "",
+			"strip": {"state": BuildGuide.PASS if 1642.0 < limit else BuildGuide.FAIL, "limit_n": limit, "text": ""},
+			"crush": {"state": BuildGuide.GREY, "pressure_mpa": NAN, "limit_mpa": NAN, "text": ""}}
+		return BuildGuide.safe_advice(b, 3.0)
+	var over: Dictionary = mk.call(1640.0)
+	var under: Dictionary = mk.call(1650.0)
+	out.append(_r("near the limit: 1642 N vs 1640 N refused (limit 1.00 N m); vs 1650 N, 1.0 N m stands",
+		bool(over["unsafe"]) and str(over["warning"]).contains("(1642 N vs 1640 N)") and absf(float(over["limit_nm"]) - 0.99892) < 0.001
+		and not bool(under["unsafe"]) and str(under["text"]) == "1.0 N m", "%s / %s" % [over.get("warning", ""), under.get("text", "")]))
 	return out
 
 

@@ -5,8 +5,8 @@ extends RefCounted
 ## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
 ## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
 
-const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label"]
-const CASES := 10
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden"]
+const CASES := 11
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -94,6 +94,28 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	await tree.process_frame
 	out.append(_r("unticking clears it from the frame", ds.session.frame_document() != null and not ds.session.frame_document().build_ticks.has("standoffs"), ds.session.frame_document().build_ticks))
 	ds.queue_free()
+	await tree.process_frame
+	# The X8: its top plate's sourced 1.0 N m would strip the standoff thread. The screen must refuse it in red, with the limit.
+	var dx := DesignSpace.new(DesignSession.default_for_class("heavy_lift_x8"), catalog)
+	dx.size = Vector2(1280, 800)
+	tree.root.add_child(dx)
+	dx.open_part_sheet("frame", "sheet")
+	dx.part_sheet.show_tab("build")
+	await tree.process_frame
+	await tree.process_frame
+	var tx := dx.part_sheet._built.get("build") as FrameBuildTab
+	var xtop: Node = tx.step_box.get_node_or_null("Step_top") if tx != null else null
+	var warn: Notice = null
+	if xtop != null:
+		for sc in xtop.get_children():
+			var w := sc.get_node_or_null("Torque/TorqueUnsafe") as Notice
+			if w != null:
+				warn = w
+	var xtext := _texts(xtop) if xtop != null else ""
+	out.append(_r("X8 top plate: red 'the sourced 1.0 N m would strip this thread (1642 N vs 1160 N); no safe sourced torque', a derived limit, no 'Torque: 1.0 N m'",
+		warn != null and warn.severity == Notice.Severity.DANGER and warn.summary == "Torque: the sourced 1.0 N m would strip this thread (1642 N vs 1160 N); no safe sourced torque"
+		and xtext.contains("Limit: not a recommendation") and not xtext.contains("Torque: 1.0 N m"), warn.summary if warn != null else xtext.left(200)))
+	dx.queue_free()
 	await tree.process_frame
 	return out
 

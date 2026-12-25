@@ -104,6 +104,7 @@ static func joint(doc: AirframeDocument, mats: FrameMaterials, screw: Dictionary
 	out["torque"] = torque_for(out, mats)
 	if bool(out["torque"]["known"]):
 		out["torque"]["limits"] = preload_limits(doc, mats, out, plate, post, screw, at)
+		out["torque"] = safe_advice(out["torque"], d)
 	out["lock"] = threadlock_for(out)
 	out["tool"] = tool_for(str(screw.get("head", "")), d)
 	return out
@@ -155,6 +156,53 @@ static func torque_for(j: Dictionary, mats: FrameMaterials) -> Dictionary:
 		"text": "%.1f N m" % nm, "url": str(t.get("source_url", "")),
 		"source": "%s, M%s, clamped %s: %s N m. %s %s Opened %s." % [str(t.get("source", "")), _n(float(j["thread_d_mm"]), 2), str(col[1]), _n(nm, 2),
 			str(t.get("covers", "")), str(t.get("assumptions", "")), str(t.get("opened", ""))]}
+
+
+## A sourced torque whose own preload breaks a limit is not advised (never advise a torque the app's figures say would strip or
+## crush). `t` gains `{unsafe, warning, limit_nm, limit_text}`: the warning names the sourced figure and the limit it breaks; the
+## limit is the largest torque the checked limits allow, T = F_limit x K x d, a DERIVED figure and not a recommendation (no safety
+## factor is sourced, so none is applied and no torque is advised).
+static func safe_advice(t: Dictionary, d: float) -> Dictionary:
+	var out := t.duplicate(true)
+	out["unsafe"] = false
+	var lim: Dictionary = out.get("limits", {})
+	if lim.is_empty() or plant == "unsafe_advised":
+		return out
+	var k := float(lim["k"])
+	var f := float(lim["preload_n"])
+	var broken: Array = []
+	var allow := INF
+	var which := ""
+	var st: Dictionary = lim["strip"]
+	if str(st["state"]) != GREY:
+		var fl := float(st["limit_n"])
+		if fl < allow:
+			allow = fl
+			which = "the standoff thread strips"
+		if str(st["state"]) == FAIL:
+			broken.append("strip this thread (%s N vs %s N)" % [_n(f, 0), _n(fl, 0)])
+	var cr: Dictionary = lim["crush"]
+	if str(cr["state"]) != GREY:
+		var area := f / float(cr["pressure_mpa"])
+		var fl := float(cr["limit_mpa"]) * area
+		if fl < allow:
+			allow = fl
+			which = "the plate under the head reaches its bearing strength"
+		if str(cr["state"]) == FAIL:
+			broken.append("crush the plate under the head (%s MPa vs %s MPa)" % [_n(float(cr["pressure_mpa"]), 0), _n(float(cr["limit_mpa"]), 0)])
+	if broken.is_empty():
+		return out
+	var lnm := allow * k * d / 1000.0
+	if plant == "limit_no_k":
+		lnm = allow * d / 1000.0
+	out["unsafe"] = true
+	out["tag"] = SourceTag.DERIVED
+	out["warning"] = "the sourced %s would %s; no safe sourced torque" % [str(t["text"]), " and ".join(PackedStringArray(broken))]
+	out["limit_nm"] = lnm
+	out["limit_text"] = "not a recommendation: %s at about %s N m (T = F x K x d = %s N x %s x %s mm). No safety factor is sourced, so none is applied and no torque is advised: tighten by hand-feel, well under this." % [
+		which, _n(lnm, 2), _n(allow, 0), _n(k, 3), _n(d, 2)]
+	out["text"] = "not advised"
+	return out
 
 
 ## The preload at the torque, and the two limits it must stay under: the standoff's thread stripping and the plate under the head.
