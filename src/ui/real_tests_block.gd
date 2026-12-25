@@ -31,6 +31,11 @@ var sources: Label
 ## The record Notices as shown, newest first: [{id, notice}].
 var record_rows: Array = []
 var _verdict_box: VBoxContainer
+## After a Remove: "Removed ... Undo", which puts the list back exactly as it was. Hidden until something is removed.
+var undo_bar: HBoxContainer
+var undo_label: Label
+var undo_button: Button
+var _before_remove: Array = []
 
 
 func _init(p_ds: DesignSpace = null) -> void:
@@ -53,7 +58,8 @@ func _init(p_ds: DesignSpace = null) -> void:
 	form.name = "Form"
 	add_child(form)
 	var save_button := form.set_primary("Save result")
-	save_button.pressed.connect(func() -> void: save())
+	if plant != "save_unbound":
+		save_button.pressed.connect(func() -> void: save())
 	message = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.WARNING)
 	message.name = "Message"
 	message.visible = false
@@ -71,6 +77,16 @@ func _init(p_ds: DesignSpace = null) -> void:
 	_verdict_box = VBoxContainer.new()
 	add_child(_verdict_box)
 	add_child(SectionHeading.new("Results", "Every result saved with this design, newest first."))
+	undo_bar = HBoxContainer.new()
+	undo_bar.name = "UndoRemove"
+	undo_bar.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	undo_label = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	undo_bar.add_child(undo_label)
+	undo_button = Tpl.link_button("Undo")
+	undo_button.pressed.connect(func() -> void: undo_remove())
+	undo_bar.add_child(undo_button)
+	undo_bar.visible = false
+	add_child(undo_bar)
 	empty_label = Tpl.text("No results yet.", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	add_child(empty_label)
 	records_box = VBoxContainer.new()
@@ -218,10 +234,11 @@ func update_preview() -> Dictionary:
 		facts.add_fact("Difference", "inside the range" if off == 0.0 else RealTests.pct_text(off) + " from the nearer end", "")
 	else:
 		facts.add_fact("Difference", RealTests.pct_text(float(c["diff"])), "")
-	facts.add_fact("Measurement good to", ("±" + RealTests._num(float(c["band"]) * 100.0)) if is_finite(float(c["band"])) else "—", "%",
+	var tool_bound := kind == RealTests.KIND_TAP_FREQUENCY and method_id() == "tap_tool"
+	facts.add_fact("Tool's stated bound" if tool_bound else "Resolution band", ("±" + RealTests._num(float(c["band"]) * 100.0)) if is_finite(float(c["band"])) else "—", "%",
 		SourceTag.DERIVED if bool(meas["ok"]) else "")
 	sources.text = "Prediction: %s\nBand: %s" % [str(pred["source"]) if bool(pred["known"]) else str(pred["reason"]),
-		str(meas["band_source"]) if bool(meas["ok"]) else "worked once the readings are in."]
+		(str(meas["band_source"]) + " " + str(meas["band_covers"])) if bool(meas["ok"]) else "worked once the readings are in."]
 	for ch in _verdict_box.get_children():
 		_verdict_box.remove_child(ch)
 		ch.queue_free()
@@ -259,6 +276,8 @@ func save() -> bool:
 		message.visible = true
 		return false
 	message.visible = false
+	undo_bar.visible = false
+	_before_remove = []
 	if plant != "save_dropped":
 		ds.session.add_real_test(rec)
 	render()
@@ -292,7 +311,7 @@ func render() -> void:
 		var why := PackedStringArray()
 		if str(r["conditions"]) != "":
 			why.append("Conditions: %s." % r["conditions"])
-		why.append("Band: " + str(c["measured"]["band_source"]))
+		why.append("Band: " + str(c["measured"]["band_source"]) + " " + str(c["measured"].get("band_covers", "")))
 		if bool(c["predicted"]["known"]):
 			why.append("Prediction: " + str(c["predicted"]["source"]))
 		for w in c["warnings"]:
@@ -312,6 +331,22 @@ func render() -> void:
 	empty_label.visible = record_rows.is_empty()
 
 
+## Removes a result, and offers Undo for it (the whole list as it was, so the order comes back too).
 func remove_record(id: String) -> void:
-	ds.session.remove_real_test(id)
+	var before: Array = ds.session.real_tests()
+	var gone := before.filter(func(r: Dictionary) -> bool: return str(r["id"]) == id)
+	if gone.is_empty() or not ds.session.remove_real_test(id):
+		return
+	_before_remove = before
+	undo_label.text = "Removed the %s result of %s." % [str(RealTests.kind_of(str(gone[0]["kind"])).get("title", "")).to_lower(), gone[0]["date"]]
+	undo_bar.visible = plant != "no_undo"
+	render()
+
+
+func undo_remove() -> void:
+	if _before_remove.is_empty():
+		return
+	ds.session.set_real_tests(_before_remove)
+	_before_remove = []
+	undo_bar.visible = false
 	render()

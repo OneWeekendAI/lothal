@@ -202,7 +202,7 @@ static func _value(inputs: Dictionary, key: String) -> float:
 static func measured(record: Dictionary) -> Dictionary:
 	var kind := str(record.get("kind", ""))
 	var spec := kind_of(kind)
-	var out := {"ok": false, "value": NAN, "unit": str(spec.get("unit", "")), "band": NAN, "band_source": "", "warnings": []}
+	var out := {"ok": false, "value": NAN, "unit": str(spec.get("unit", "")), "band": NAN, "band_source": "", "band_covers": "", "warnings": []}
 	if spec.is_empty():
 		out["warnings"].append("Unknown test.")
 		return out
@@ -272,7 +272,29 @@ static func measured(record: Dictionary) -> Dictionary:
 	out["value"] = value
 	out["band"] = band
 	out["band_source"] = source
+	out["band_covers"] = band_covers(kind, str(record.get("method", "")))
 	return out
+
+
+## What the band covers and what it does not, said on screen beside it. The band is the instruments' resolution (or, for the tap-test
+## analysis, its own stated bound); calibration and mounting are not in it, and no figure is guessed for them.
+static func band_covers(kind: String, method: String) -> String:
+	if plant == "covers_unsaid":
+		return ""
+	match kind:
+		KIND_FRAME_MASS:
+			return "It covers the scale's step only, not the scale's calibration."
+		KIND_TIP_STIFFNESS:
+			return "It covers the scale's and the gauge's steps only. It does not cover the scale's calibration, how the gauge is mounted (square to the arm, on the motor's centre), or where the mass hangs."
+		KIND_TAP_FREQUENCY:
+			if method == "spectrum":
+				return "It covers the spectrum's frequency step only, not how the frame is held or which peak is taken."
+			return "It is the analysis's own stated bound; nothing is added to it."
+		KIND_STATIC_THRUST:
+			return "It covers the stand's step only, not the load cell's calibration or how the motor is mounted."
+		KIND_HOVER_CURRENT:
+			return "It covers the reading step only, not the current sensor's calibration."
+	return ""
 
 
 ## A record checked against `build`: {verdict, predicted (prediction), measured, diff (fraction of the predicted figure), band, text,
@@ -312,6 +334,9 @@ static func compare(record: Dictionary, build: Build, revision := "") -> Diction
 				_range_text(t, str(pred["unit"])), _range_text(pred, str(pred["unit"])),
 				"" if moved else " The design was edited since, so the same figure may not be the same arm."]
 			return out
+	var hint := unit_hint(m, p, str(pred["unit"]))
+	if hint != "":
+		out["warnings"].append(hint)
 	if kind == KIND_TIP_STIFFNESS:
 		var arm_mm := _free_length_mm(build)
 		var d := _value(inputs, "deflection")
@@ -321,6 +346,8 @@ static func compare(record: Dictionary, build: Build, revision := "") -> Diction
 	if b >= 1.0 and plant != "coarse_gauge_judged":
 		out["text"] = "Not comparable: the measurement is only good to ±%s %%, so it cannot tell this from zero. %s" % [_num(b * 100.0),
 			"Hang more mass or use a finer gauge." if kind == KIND_TIP_STIFFNESS else "Use a finer instrument."]
+		if hint != "":
+			out["text"] += " " + hint
 		return out
 	var lo := m * (1.0 - b)
 	var hi := m * (1.0 + b)
@@ -344,7 +371,34 @@ static func compare(record: Dictionary, build: Build, revision := "") -> Diction
 		out["text"] = "Disagrees by %s %%: measured %s %s is %s the %s %s %s; the measurement is good to ±%s %%." % [
 			_num(absf(float(out["off_by"])) * 100.0), _num(m), pred["unit"], side, _num(end), pred["unit"],
 			("predicted at the range's " + ("top" if end == hi_p else "bottom")) if ranged else "predicted", _num(b * 100.0)]
+	if hint != "":
+		out["text"] += " " + hint
 	return out
+
+
+## A measured figure a thousand times off the prediction (or more) was most likely written in the wrong unit: 0.118 typed into a
+## gram field for a 110 g frame. A hint only, worded as a question; the figure is NEVER converted.
+const UNIT_SLIP_RATIO := 500.0
+const BIGGER_UNIT := {"g": "kg", "mm": "m", "Hz": "kHz", "A": "kA"}
+const SMALLER_UNIT := {"g": "mg", "mm": "um", "Hz": "mHz", "A": "mA", "N/mm": "N/m"}
+
+
+static func unit_hint(measured_value: float, predicted_value: float, unit: String) -> String:
+	if plant == "no_unit_hint" or not (measured_value > 0.0) or not (predicted_value > 0.0):
+		return ""
+	var r := measured_value / predicted_value
+	var u := ""
+	var how := ""
+	if r <= 1.0 / UNIT_SLIP_RATIO:
+		u = str(BIGGER_UNIT.get(unit, ""))
+		how = "about %s times smaller" % _num(roundf(1.0 / r))
+	elif r >= UNIT_SLIP_RATIO:
+		u = str(SMALLER_UNIT.get(unit, ""))
+		how = "about %s times larger" % _num(roundf(r))
+	else:
+		return ""
+	var ask := ("Was it written in %s, not %s?" % [u, unit]) if u != "" else "Is a reading in the wrong unit?"
+	return "This is %s than predicted. %s Lothal does not convert it." % [how, ask]
 
 
 static func _same(a: float, b: float) -> bool:

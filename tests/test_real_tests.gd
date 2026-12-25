@@ -16,11 +16,11 @@ extends RefCounted
 ##
 ## Planted errors (RealTests.plant): each must break at least one case, and the count of cases run is asserted.
 
-const CASES := 26
+const CASES := 27
 const PLANTS := ["measured_overwrites", "stiffness_in_n_per_m", "deflection_as_m", "band_from_nowhere", "record_not_kept",
 	"records_not_saved", "tap_links_stiffness", "units_unchecked", "verdict_ignores_band", "design_change_ignored", "coarse_gauge_judged",
 	"tap_band_peak_term", "off_by_from_point",
-	"stale_value_only", "revision_ignored", "unstamped_judged"]
+	"stale_value_only", "revision_ignored", "unstamped_judged", "no_unit_hint"]
 const DATE := "2026-12-25"
 
 
@@ -117,6 +117,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var cbad := RealTests.compare(bad, b)
 	out.append({"label": "a tip drop saved in um is not comparable, says the unit, and is not converted", "ok": str(cbad["verdict"]) == RealTests.NOT_COMPARABLE
 		and str(cbad["text"]).contains("um") and not is_finite(float(cbad["measured"]["value"])), "got": str(cbad["text"])})
+	# 16b. a kilogram slip: 0.118 typed in the g field for the 110 g frame. 110 / 0.118 = 932x, past the 500x line: a hint naming kg,
+	# and the figure stays 0.118 g (never converted). 118 g itself gets no hint.
+	var slip := RealTests.compare(_mass(b, 0.118), b)
+	out.append({"label": "0.118 in the g field for a 110 g frame: a hint asks about kg, the figure stays 0.118 g; 118 g gets none",
+		"ok": str(slip["text"]).contains("kg") and str(slip["text"]).contains("932") and _near(float(slip["measured"]["value"]), 0.118)
+			and str(slip["verdict"]) != RealTests.AGREES and not str(c118["text"]).contains("kg"), "got": str(slip["text"])})
 	# 17. a bad number warns, never clamps
 	var neg := _mass(b, -5.0)
 	var cneg := RealTests.compare(neg, b)
