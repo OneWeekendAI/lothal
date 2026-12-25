@@ -77,9 +77,6 @@ const COUNTERSINK_MENU_ID := 111
 
 ## A new frame was made from New (frame work item 16: the room hosting it puts the goals form up).
 signal new_frame_made()
-## A layout picked on the shelf (Quad X, Quad I, ...): the id, emitted after the canvas holds it. The Shape tab makes it the
-## frame that flies (`FrameShapeTab._on_layout_picked`), so one pick reaches the sim and the design's own save.
-signal layout_picked(layout_id: String)
 
 var editor: FramePlanEditor
 ## The same document, extruded. Airframe is a STACK, and a top view cannot show a stack — plate
@@ -569,7 +566,6 @@ func _on_layout_chosen(layout_id: String) -> void:
 		"%s — %d arms, %d motors. A new drawing: your frame on the drone is not changed. Undo brings the previous one back." % [
 			str(entry.get("name", layout_id)), (entry.get("arms", []) as Array).size(),
 			(entry.get("arms", []) as Array).size() * int(entry.get("motors_per_arm", 1))])
-	layout_picked.emit(layout_id)
 
 
 func _on_saved_frame_chosen(path: String) -> void:

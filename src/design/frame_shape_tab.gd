@@ -86,7 +86,6 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_opening = false
 	_fitted_at_open = seam_live
 	workbench.document_changed.connect(_on_changed)
-	workbench.layout_picked.connect(_on_layout_picked)
 	workbench.editor.history.about_to_record.connect(_on_step_begins)
 	workbench.outside_owns = func() -> bool: return seam_live
 	workbench.outside_undo = _undo_design
@@ -167,25 +166,6 @@ func _on_changed(document: AirframeDocument) -> void:
 	var problem := workbench.editor.problem_text()
 	_status(problem if problem != "" else fly_status(document))
 	_timer.start(SETTLE_S)
-
-
-## A layout picked on the shelf IS the frame that flies, when the design holds an editable frame: the canvas's new drawing takes the
-## fitted frame's id (so `FittedFrame.edit_of` flies its mass, arm and arm layout) and is handed to the design at once, as one undo
-## step, so the design's own save keeps it. It used to stay a workbench copy that only the room's Save kept, and the sim flew the old frame.
-func _on_layout_picked(_layout_id: String) -> void:
-	var fitted := ds.session.frame_document()
-	var doc := workbench.editor.document
-	if fitted == null or doc == null or not ds.session.frame_editable():
-		return
-	doc.id = fitted.id
-	seam_live = true
-	_dirty = true
-	_undo_pushed = false
-	_timer.stop()
-	flush()
-	var note := fly_status(doc)
-	_status(note)
-	workbench.say("%s is now the frame on the drone. %s Undo brings the previous one back." % [RowFacts.display_name(doc.name), note])
 
 
 ## The settle timer ran out. A nudge run still open waits out its pause first (`FramePlanEditor.nudge_run_left_ms`): handing it over

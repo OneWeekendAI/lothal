@@ -178,8 +178,7 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 		return {}
 	var delta_g := float(now["mass_g"]) - float(p_baseline["mass_g"])
 	var delta_arm := float(now["arm_mm"]) - float(p_baseline["arm_mm"])
-	var angles := arm_angles_of(document)
-	if absf(delta_g) < MASS_EPSILON_G and absf(delta_arm) < ARM_EPSILON_MM and angles.is_empty():
+	if absf(delta_g) < MASS_EPSILON_G and absf(delta_arm) < ARM_EPSILON_MM:
 		return {}
 	var published := float(frame.get("mass_g", 0.0))
 	var specs: Dictionary = frame.get("specs", {})
@@ -193,9 +192,6 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	if drawn_t > 0.0 and absf(drawn_t - base_t) > 1.0e-9:
 		edit_specs["plate_thickness_mm"] = drawn_t
 	edit_specs.merge(arm_edit_specs(document))
-	if not angles.is_empty():
-		edit_specs["arm_count"] = QUAD_MOTORS
-		edit_specs["arm_angles_deg"] = angles
 	var out := {
 		"part_id": str(frame.get("part_id", "")),
 		"mass_g": maxf(mass, MIN_FLOWN_MASS_G),
@@ -210,37 +206,6 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	if not added.is_empty():
 		out["added_parts"] = added
 	return out
-
-
-## The arm layout the drawing's four flown motors make, as the sim's angles (degrees clockwise from the nose, `MotorGeometry`),
-## or [] when it is the standard X (45/135/225/315), which every frame without angles already flies. Plan space has the nose at
-## -v and measures from +u toward +v (`FrameLayouts`), so a sim angle is the plan angle + 90. A Quad I picked in the Shape tab
-## used to fly as the X it replaced: only its mass and mean arm reached the build.
-## How far a motor may sit from the X's diagonal and still fly as the X: wide, so a stretched or squashed X (the shipped drawings
-## are not exact diagonals) keeps flying exactly as before, and only a different layout (a Quad I is 45 degrees off) carries angles.
-const X_LAYOUT_TOLERANCE_DEG := 20.0
-
-
-static func arm_angles_of(document: AirframeDocument) -> Array:
-	if document == null or document.motors.size() != QUAD_MOTORS:
-		return []
-	var angles: Array = []
-	for m in document.motors:
-		var p := AirframeDocument.point_of((m as Dictionary).get("position_mm", [0.0, 0.0]))
-		if p.length() < 1.0e-6:
-			return []
-		angles.append(snappedf(fposmod(rad_to_deg(atan2(p.y, p.x)) + 90.0, 360.0), 0.001))
-	angles.sort()
-	var x := [45.0, 135.0, 225.0, 315.0]
-	for i in QUAD_MOTORS:
-		if absf(float(angles[i]) - x[i]) > X_LAYOUT_TOLERANCE_DEG:
-			return angles
-	return []
-
-
-static func _angle_specs(document: AirframeDocument) -> Dictionary:
-	var angles := arm_angles_of(document)
-	return {} if angles.is_empty() else {"arm_count": QUAD_MOTORS, "arm_angles_deg": angles}
 
 
 ## The plates drawn on top of the frame as fitted (every plate past the ones the drawing opened with), as the mass parts
@@ -498,7 +463,7 @@ static func _replacement_edit(frame: Dictionary, document: AirframeDocument,
 			# 0 when the drawing has no centre plate: stated as "nothing", so the fitted catalogue
 			# frame's thickness is not inherited by a frame it does not describe.
 			"plate_thickness_mm": centre_plate_thickness_mm(document),
-		}.merged(arm_edit_specs(document)).merged(_angle_specs(document)),
+		}.merged(arm_edit_specs(document)),
 		# And its own browsing block. Left as the fitted frame's, a 3" PA12 drawing was described as
 		# "5\"" and "carbon fibre 3K" by the Frame and Arms rows and drawn in carbon. The material is
 		# the drawing's; the size class is a published label nobody published for a drawing, so it is
