@@ -10,8 +10,8 @@ extends RefCounted
 ## One result per case; every planted error must turn at least one case red (and every case must still run).
 
 const PLANTS := ["torque_doubled", "preload_no_k", "crush_area_full", "diagonal_radius", "lock_on_plastic", "plastic_thread_torque",
-	"motor_torque_given", "key_from_thread", "tick_dropped", "unsafe_advised", "limit_no_k", "lock_243", "lock_no_why", "no_retighten"]
-const CASES := 18
+	"motor_torque_given", "key_from_thread", "tick_dropped", "unsafe_advised", "limit_no_k", "lock_243", "lock_no_why", "no_retighten", "no_activator"]
+const CASES := 19
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -135,6 +135,9 @@ static func cases(catalog: PartsCatalog) -> Array:
 	out.append(_r("near the limit: 1642 N vs 1640 N refused (limit 1.00 N m); vs 1650 N, 1.0 N m stands",
 		bool(over["unsafe"]) and str(over["warning"]).contains("(1642 N vs 1640 N)") and absf(float(over["limit_nm"]) - 0.99892) < 0.001
 		and not bool(under["unsafe"]) and str(under["text"]) == "1.0 N m", "%s / %s" % [over.get("warning", ""), under.get("text", "")]))
+	# Loctite 222 into the 6061 standoff: Henkel's inactive-metal activator step, with its TDS page.
+	out.append(_r("into the 6061 standoff: thread lock names Activator SF 7471 / SF 7649 for inactive metal, sourced to TDS p.2",
+		str(lock.get("text", "")).contains("Activator SF 7471 or SF 7649") and str(lock.get("source", "")).contains("page 2, Directions for use"), lock.get("text", "")))
 	return out
 
 

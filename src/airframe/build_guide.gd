@@ -293,8 +293,12 @@ static func threadlock_for(j: Dictionary) -> Dictionary:
 			"text": "Never: a plastic part is in this joint. Henkel: \"%s\"" % str(tl.get("plastics", ""))}
 	match str(j["into"]):
 		INTO_STANDOFF:
-			return {"use": true, "never": false, "tag": SourceTag.SOURCED, "source": "%s %s" % [str(tl.get("where", "")), src],
-				"text": "%s (%s), one drop on the thread: steel into a metal standoff.%s" % [product, grade, why]}
+			# Anodised aluminium is usually an inactive surface: Henkel's own activator step (TDS p.2) goes with it.
+			var act := ""
+			if str(j["into_id"]).begins_with("aluminium") and plant != "no_activator":
+				act = " Into an anodised aluminium standoff it may cure slowly: Henkel's TDS (p.2) says to spray inactive metal threads with Activator SF 7471 or SF 7649 and let them dry."
+			return {"use": true, "never": false, "tag": SourceTag.SOURCED, "source": "%s %s %s" % [str(tl.get("where", "")), src, str(tl.get("activator", ""))],
+				"text": "%s (%s), one drop on the thread: steel into a metal standoff.%s%s" % [product, grade, act, why]}
 		INTO_MOTOR:
 			return {"use": true, "never": false, "tag": SourceTag.SOURCED, "source": "%s %s" % [str(tl.get("motor", "")), src],
 				"text": "%s (%s), one drop: the motor maker recommends thread lock on motor screws. Not on a plastic motor base.%s" % [product, grade, why]}

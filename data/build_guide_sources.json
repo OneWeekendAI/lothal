@@ -47,7 +47,8 @@
     "motor_url": "https://scorpionsystem.com/files/Scorpion-2024-Manual-L1d.pdf",
     "opened": "2026-12-25",
     "why": "Freefly's standard thread lock (their torque page: Loctite 222 by default), and Henkel make it for small screws that must come out without shearing. Not Loctite 243: medium strength (Henkel TDS LOCTITE 243, April 2025, p.1), more than a small M2-M3 screw needs to undo.",
-    "alt_url": "https://datasheets.tdx.henkel.com/LOCTITE-243-en_GL.pdf"
+    "alt_url": "https://datasheets.tdx.henkel.com/LOCTITE-243-en_GL.pdf",
+    "activator": "Henkel TDS LOCTITE 222 (May 2022), page 2, Directions for use, For Assembly, step 2: \"If the material is an inactive metal or the cure speed is too slow, spray all threads with Activator SF 7471 or SF 7649 and allow to dry.\" The TDS does not name aluminium; that anodised aluminium is inactive is a general rule, not from this page."
   },
   "motor_torque": {
     "status": "not sourced",
