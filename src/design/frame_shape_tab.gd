@@ -50,6 +50,13 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.numbers.arms_document = _arms_document
 	workbench.numbers.flown_frame = _flown_frame
 	workbench.build_source = func() -> Build: return ds.session.build(ds._catalog)
+	# The weight saver works on the frame being edited: a tube-armed fitted frame drawn here as a plate copy gets the tube line.
+	workbench.weight_saver.copy_source = func() -> String:
+		var fitted: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
+		var canvas := workbench.editor.document
+		if seam_live or fitted.is_empty() or canvas == null or not canvas.name.begins_with(str(fitted.get("name", ""))):
+			return ""
+		return "tube" if FittedFrame.tube_arm_text(fitted) != "" else "copy"
 	# Item 15: the weight saver judges Look against Pass by the Tests tab's own target margin.
 	workbench.weight_saver.target_source = func() -> float: return ds.session.target_margin()
 	# Item 16: each suggestion against the mass goal; and a frame made new here gets the goals form, as a new drone does.

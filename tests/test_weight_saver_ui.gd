@@ -5,8 +5,8 @@ extends RefCounted
 ## Apply writes pockets as one undo step that restores the document exactly; finding changes nothing; the grey list is shown;
 ## the block fits at 1280x800 and 1024x600 in the real room. Planted errors (WeightSaverBlock.plant) must each break a case.
 
-const CASES := 15
-const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped", "target_change_ignored", "redo_broken", "verdict_no_frame", "no_room_hidden"]  # verdict_no_kt is caught by the backend suite (the 8 mm rows fail by the frame)
+const CASES := 19
+const PLANTS := ["fail_hidden", "preview_writes", "apply_no_history", "grams_one_arm", "why_hidden", "target_ignored", "cramped", "target_change_ignored", "redo_broken", "verdict_no_frame", "no_room_hidden", "tube_offer"]  # verdict_no_kt is caught by the backend suite (the 8 mm rows fail by the frame)
 const SIZES := [Vector2i(1280, 800), Vector2i(1024, 600)]
 
 
@@ -202,6 +202,9 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	await tree.process_frame
 	# 6e. a re-judge the builder can SEE: a frame whose row sits above 1x, so the Tests tab's target decides Pass or Look
 	out.append(await _target_flips_a_row(tree, catalog))
+	# 6f. the frame actually edited: tube builds get the tube line and no plate cut; a plate build still gets its rows
+	for c in [["heavy_lift_x4", "heavy_lift_frame_x4_1200_tube", true], ["heavy_lift_x8", "heavy_lift_frame_x8_1200_tube", true], ["cinelifter", "", false], ["five_inch", "", false]]:
+		out.append(await _tube_or_plate(tree, catalog, str(c[0]), str(c[1]), bool(c[2])))
 	# 7-8. fits at both sizes in the real room
 	for sz in SIZES:
 		out.append(await _fit(tree, sz, catalog))
@@ -255,6 +258,47 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 	await tree.process_frame
 	return {"label": "3.5\" room, stiffer quad: a row at about 1.3x reads Pass at target 1.0x, Look at 1.5x, Pass again, typed in the Tests tab",
 		"ok": adopted and seen == want and not stale, "got": "adopted %s, row %d, seen %s" % [adopted, pick, seen]}
+
+
+static func _tube_or_plate(tree: SceneTree, catalog: PartsCatalog, class_id: String, frame_id: String, tube: bool) -> Dictionary:
+	var ds := DesignSpace.new(DesignSession.default_for_class(class_id), catalog)
+	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if frame_id != "":
+		ds.session.set_part("frame", frame_id)
+	tree.root.add_child(ds)
+	await tree.process_frame
+	ds.open_part_sheet("frame", "sheet")
+	await tree.process_frame
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var block := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver
+	PushCases.forget()
+	block.find_now()
+	await tree.process_frame
+	var tube_line := false
+	for c in block._notes.get_children():
+		if c is FactTable:
+			for f in (c as FactTable).facts():
+				tube_line = tube_line or str(f["note"]) == WeightSaver.GREY_TUBE
+	var copy_line := false
+	for c in block._notes.get_children():
+		if c is FactTable:
+			for f in (c as FactTable).facts():
+				copy_line = copy_line or str(f["note"]) == WeightSaverBlock.GREY_COPY
+	var no_cut := block.shown.is_empty() and block.rows.is_empty()
+	var ok := false
+	if tube:
+		ok = no_cut and tube_line and block._status.text.contains("tube arms")
+	elif class_id == "cinelifter":
+		# No tube arms and no drawing: the canvas is a catalogue copy, so no cut, the copy line, and no tube line.
+		ok = no_cut and copy_line and not tube_line
+	else:
+		ok = not block.shown.is_empty() and not tube_line and not copy_line
+	var got := "%d rows, tube line %s, status '%s'" % [block.rows.size(), tube_line, block._status.text]
+	ds.queue_free()
+	await tree.process_frame
+	return {"label": ("%s%s: no plate cut on the drawn copy, the grey tube line is shown" if tube else ("%s%s: no cut on the catalogue copy, the grey copy line is shown" if class_id == "cinelifter" else "%s%s: a plate frame still gets its rows, no tube line")) % [class_id, (" + " + frame_id) if frame_id != "" else ""],
+		"ok": ok, "got": got}
 
 
 static func _fit(tree: SceneTree, sz: Vector2i, catalog: PartsCatalog) -> Dictionary:

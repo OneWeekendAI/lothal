@@ -23,6 +23,13 @@ static var plant := ""
 
 ## `func() -> AirframeDocument` and `func() -> Build`, set by the room.
 var document_source := Callable()
+## What the canvas is, when it is not the frame that flies: "tube" (the fitted frame has tube arms and the canvas is a drawn copy),
+## "copy" (the fitted frame has no drawing; the canvas is a copy made from its catalogue figures), "" otherwise. On either copy no
+## plate cut is offered (item15-retest3: a 399 g slot was offered on a 6-plate document the tube aircraft never uses).
+var copy_source := Callable()
+const TUBE_REASON := "this build flies tube arms, and the drawing here is a copy that does not fly, so no cut is offered on it"
+const COPY_REASON := "the frame that flies has no drawing here, and the drawing is a copy made from its catalogue figures, so no cut is offered on it"
+const GREY_COPY := "Drawn copy: not the frame that flies, so the weight saver does not cut it."
 var build_source := Callable()
 ## `func() -> float`: the Tests tab's target margin, which decides Look against Pass. Unset: the app's default target.
 var target_source := Callable()
@@ -114,7 +121,12 @@ func find_now() -> void:
 	var doc: AirframeDocument = document_source.call() if document_source.is_valid() else null
 	var build: Build = build_source.call() if build_source.is_valid() else null
 	set_preview(0)
-	if doc == null:
+	var copy_kind := str(copy_source.call()) if copy_source.is_valid() and plant != "tube_offer" else ""
+	if copy_kind == "tube":
+		result = {"known": false, "reason": TUBE_REASON, "suggestions": [], "grey": [WeightSaver.GREY_TUBE]}
+	elif copy_kind == "copy":
+		result = {"known": false, "reason": COPY_REASON, "suggestions": [], "grey": [GREY_COPY]}
+	elif doc == null:
 		result = {"known": false, "reason": "no frame is open", "suggestions": [], "grey": []}
 	else:
 		result = WeightSaver.suggest(doc, materials, build, threshold, target_margin())
