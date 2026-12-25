@@ -7,8 +7,8 @@ extends RefCounted
 ## A bad frame (arm plates cut to 1 mm) must read "break first" at the same hit. Planted errors must each turn a case red.
 
 const PLANTS := ["first_by_last", "speed_ignored", "crash_not_saved", "unknown_speed_guessed", "spares_unranked", "fatigue_count",
-	"interval_invented", "check_no_source", "spares_count_one", "speed_clamped", "file_drops_care"]
-const CASES := 17
+	"interval_invented", "check_no_source", "spares_count_one", "speed_clamped", "file_drops_care", "tap_on_solid", "scope_dropped", "repair_invented", "frame_screws_motor_margin", "times_rounded"]
+const CASES := 20
 
 
 static func _near(a: float, b: float, rel := 1.0e-6) -> bool:
@@ -55,8 +55,8 @@ static func cases(catalog: PartsCatalog) -> Array:
 	# 3. the figure pinned (read once from the crash report, 2026-12-25: the front arms at a slot 4 mm beyond the grip, 1.142 x; the
 	# same figure test_crash_cases' _fail_and_replace comment states; that test only asserts a Pass). A moved model is a changed
 	# hand sheet, not a silent pass.
-	out.append({"label": "the 5 m/s margin is pinned: front arms, 1.142 x, nothing breaks", "ok": absf(float(p["times"]) - 1.142) < 0.0005 and str(p["part"]).begins_with("front left and front right arms")
-		and CareLog.prediction_text(p).contains("nothing to break"), "got": str(p["times"])})
+	out.append({"label": "the 5 m/s margin is pinned: front arms, 1.142 x, nothing breaks, and the record says 1.142 (not 1.1)", "ok": absf(float(p["times"]) - 1.142) < 0.0005 and str(p["part"]).begins_with("front left and front right arms")
+		and CareLog.prediction_text(p).contains("nothing to break") and CareLog.prediction_text(p).contains("1.142 times over"), "got": str(p["times"])})
 	# 4. 20 m/s: 16 times the push, the first part breaks
 	var p20 := CareLog.prediction(s, catalog, CrashCases.NOSE, 20.0)
 	var rep20 := _model(s, catalog, CrashCases.NOSE, 20.0)
@@ -109,17 +109,23 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var ins := CareLog.inspection(s, catalog)
 	var unsourced := ins.filter(func(x: Dictionary) -> bool: return str(x["source"]) == "" or not str(x["source"]).contains("http") or str(x["tag"]) != SourceTag.SOURCED)
 	var ids := ins.map(func(x: Dictionary) -> String: return str(x["id"]))
-	out.append({"label": "inspection: %d checks, each with its source and URL; arms, tap, screws, standoffs, props, motors" % ins.size(), "ok": unsourced.is_empty()
-		and ids.has("arm_visual") and ids.has("arm_tap") and ids.has("screws") and ids.has("standoffs") and ids.has("props") and ids.has("motors"), "got": str(ids)})
+	var motors: Array = ins.filter(func(x: Dictionary) -> bool: return str(x["id"]) == "motors")
+	out.append({"label": "inspection: %d checks, each with its source and URL; arms, screws, standoffs, props, the general 107.15 check; no tap test on solid arms" % ins.size(), "ok": unsourced.is_empty()
+		and ids.has("arm_visual") and not ids.has("arm_tap") and not motors.is_empty() and not str(motors[0]["text"]).to_lower().contains("motors are secure")
+		and str(motors[0]["caveat"]).contains("does not mention motors") and ids.has("screws") and ids.has("standoffs") and ids.has("props") and ids.has("motors"), "got": str(ids)})
 	# 12. schedule: before each flight (107.15) and after every crash sourced; the flight interval grey
 	var sch := CareLog.schedule()
 	var nflights: Dictionary = sch.filter(func(x: Dictionary) -> bool: return str(x["id"]) == "every_n_flights")[0]
 	var bf: Dictionary = sch.filter(func(x: Dictionary) -> bool: return str(x["id"]) == "before_flight")[0]
-	out.append({"label": "schedule: before each flight sourced to 14 CFR 107.15; no interval in flights (grey)", "ok": str(nflights["grey"]).begins_with("not calculated") and str(nflights["source"]) == ""
+	var ff: Dictionary = sch.filter(func(x: Dictionary) -> bool: return str(x["id"]) == "after_first_flights")[0]
+	out.append({"label": "schedule: before each flight sourced to 14 CFR 107.15; no interval in flights (grey); relaxation is over time, not flights", "ok": str(nflights["grey"]).begins_with("not calculated") and str(nflights["source"]) == ""
+		and str(ff["text"]).contains("periodically") and str(ff["caveat"]).contains("not over a number of flights")
 		and str(bf["source"]).contains("107.15") and str(bf["grey"]) == "", "got": str(sch)})
 	# 13. replace rule: sourced criteria, no field repair of carbon, fatigue grey
 	var ra := CareLog.replace_arm()
-	out.append({"label": "replace an arm on sourced visible damage; AC 43.13-1B par. 3-2 no carbon repair; no fatigue count", "ok": str(ra["criteria_source"]).contains("10.1.1")
+	out.append({"label": "replace an arm on AC 43-214A's visible damage; par. 3-2 read as it is (bars fiberglass methods on carbon only); carbon repair grey; no fatigue count",
+		"ok": str(ra["criteria_source"]).contains("10.1.1") and not str(ra["rule"]).to_lower().contains("do not repair") and not str(ra["rule"]).contains("tap")
+		and str(ra["no_repair_meaning"]).contains("does not say carbon must not be repaired") and str(ra["repair"]).begins_with("not covered")
 		and str(ra["no_repair"]).contains("carbon fiber") and str(ra["no_repair"]).contains("page 3-1") and bool(ra["fatigue_grey"]) and str(ra["fatigue"]).begins_with("not calculated")
 		and not str(ra["fatigue"]).contains("10"), "got": str(ra)})
 	# 14. spares: counts are the build sheet's
@@ -145,24 +151,50 @@ static func cases(catalog: PartsCatalog) -> Array:
 	for id in CrashCases.IDS:
 		var rr := _model(s, catalog, id, 5.0)
 		for r in rr["rows"]:
-			if str(r["state"]) == "ok" and (not low.has(str(r["kind"])) or float(r["times"]) < float(low[str(r["kind"])])):
-				low[str(r["kind"])] = float(r["times"])
+			var mk := "joint:motor" if str(r["kind"]) == "joint" and str(r.get("joint_kind", "")) == "motor" else ("joint:frame" if str(r["kind"]) == "joint" else str(r["kind"]))
+			if str(r["state"]) == "ok" and (not low.has(mk) or float(r["times"]) < float(low[mk])):
+				low[mk] = float(r["times"])
 	var wrong: Array = []
 	var last := -INF
 	var seen_grey := false
 	for r in sp["rows"]:
 		var t := float(r["times"])
+		var rk := str(r["kind"]) if str(r["kind"]) != "joint" else ("joint:motor" if str(r["part"]) == "motor screws" else "joint:frame")
 		if is_nan(t):
 			seen_grey = true
-			if low.has(str(r["kind"])):
+			if low.has(rk):
 				wrong.append("grey but modelled: %s" % r["part"])
 			continue
-		if seen_grey or t < last or not _near(t, float(low.get(str(r["kind"]), NAN))):
+		if seen_grey or t < last or not _near(t, float(low.get(rk, NAN))):
 			wrong.append("%s %s" % [r["part"], t])
 		last = t
 	var first_spare: Dictionary = sp["rows"][0]
 	out.append({"label": "spares rank: lowest crash margin first (%s, %s x), each the lowest over every crash case; props grey" % [first_spare["part"], PushCases.times_number(float(first_spare["times"]))],
 		"ok": wrong.is_empty() and seen_grey, "got": str(wrong)})
+	# 18. frame screws carry the frame joints' own margin, never the motor screw's (worked here from the crash rows, by joint kind)
+	var fs: Array = sp["rows"].filter(func(r: Dictionary) -> bool: return str(r["part"]) == "screws")
+	var ms: Array = sp["rows"].filter(func(r: Dictionary) -> bool: return str(r["part"]) == "motor screws")
+	# On the stock 5" the crash model checks no arm-bolt joint, so the frame screws are grey ("not calculated"), never the motor's 12.2 x.
+	var fs_ok := not fs.is_empty() and not ms.is_empty() and low.has("joint:motor")
+	for r in fs:
+		var own := float(low.get("joint:frame", NAN))
+		fs_ok = fs_ok and ((is_nan(own) and is_nan(float(r["times"])) and str(r["note"]) == CareLog.NOT_MODELLED) or _near(float(r["times"]), own)) and not str(r["weakest"]).to_lower().begins_with("motor")
+	for r in ms:
+		fs_ok = fs_ok and _near(float(r["times"]), float(low["joint:motor"]))
+	out.append({"label": "spares: frame screws show the frame joints' margin (%s x), motor screws the motor mount's (%s x)" % [PushCases.times_number(float(low.get("joint:frame", NAN))), PushCases.times_number(float(low.get("joint:motor", NAN)))],
+		"ok": fs_ok, "got": "%s | %s" % [fs, ms]})
+	# 19. one scope note: manned-aircraft circulars and Part 107, information not certification
+	var sn := CareLog.scope_note()
+	out.append({"label": "scope note: manned-aircraft sources and US Part 107 applied to a hobby quad, information not certification", "ok": sn.contains("manned aircraft")
+		and sn.contains("Part 107") and sn.contains("hobby") and sn.contains("not certification"), "got": sn})
+	# 20. the tap test is described for honeycomb: it comes back when the frame has a honeycomb plate, with the honeycomb caveat
+	var hc := DesignSession.default_for_class("five_inch")
+	var hd := (hc.frame_document() if hc.frame_document() != null else FittedFrame.arm_document(hc.build(catalog).frame)).to_dictionary()
+	(hd["plates"][0] as Dictionary)["material"] = "carbon honeycomb"
+	hc.adopt_frame_document(hd, false)
+	var hins: Array = CareLog.inspection(hc, catalog).filter(func(x: Dictionary) -> bool: return str(x["id"]) == "arm_tap")
+	out.append({"label": "a honeycomb plate brings the tap test back, saying it is a honeycomb test", "ok": hins.size() == 1 and str(hins[0]["caveat"]).contains("honeycomb")
+		and str(hins[0]["text"]).begins_with("Honeycomb parts only"), "got": str(hins)})
 	# 16. the rank speed: the hardest recorded crash, else the preset
 	var rs0 := CareLog.rank_speed({"crashes": []})
 	var rs1 := CareLog.rank_speed(CareLog.normalise({"crashes": [{"date": "2026-12-01", "speed_ms": 7.0}, {"date": "2026-12-02", "speed_ms": -1}, {"date": "2026-12-03", "speed_ms": 3.0}]}))

@@ -93,7 +93,9 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 			continue
 		var title := JointRings.title_of(jr)
 		if str(jr["state"]) != "ok" or is_nan(float(jr["times"])):
-			rows.append(_grey("joint:%s" % str(jr["joint"]), title, "joint", "not calculated: %s" % str(jr.get("reason", "")).trim_prefix("not calculated: ")))
+			var gj := _grey("joint:%s" % str(jr["joint"]), title, "joint", "not calculated: %s" % str(jr.get("reason", "")).trim_prefix("not calculated: "))
+			gj["joint_kind"] = str(jr["kind"])
+			rows.append(gj)
 			continue
 		var t := float(jr["times"])
 		var note := str((jr["worst"] as Dictionary).get("label", ""))
@@ -107,6 +109,7 @@ static func of(document: AirframeDocument, materials: FrameMaterials, ctx: Dicti
 		var r := _row("joint:%s" % str(jr["joint"]), title, "joint", 1, t, str((jr["worst"] as Dictionary).get("tag", SourceTag.ESTIMATE)), note)
 		r["replace_name"] = "%d x M%s screw%s" % [int(jr.get("bolts", 0)), FrameHardware._trim(float(jr.get("thread_d_mm", 0.0))), "s" if int(jr.get("bolts", 0)) != 1 else ""]
 		r["replace_count"] = int(jr.get("bolts", 0))
+		r["joint_kind"] = str(jr["kind"])
 		rows.append(r)
 	# Body plates and standoffs.
 	var body := BodyPlates.for_answer(document, materials, answer) if document != null and materials != null else {}

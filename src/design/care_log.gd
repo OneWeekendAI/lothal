@@ -31,6 +31,8 @@ const NO_SPEED := "not calculated: the impact speed is not known, and the crash 
 const NO_CASE := "not calculated: which way it hit is not known; the crash model needs the direction (nose, side, prop or a landing)"
 const PRESET_NOTE := "at the Crash screen's 5 m/s preset (a round number, not a measured speed)"
 const CHANGED := "the prediction has changed since this crash was recorded (the design was edited)"
+const JOINT_MOTOR := "joint:motor"
+const JOINT_FRAME := "joint:frame"
 const NOT_MODELLED := "not calculated: the crash model does not check this part"
 ## Test hook ("" in the app): a named way of being wrong, so the suite can prove each check catches it.
 static var plant := ""
@@ -225,10 +227,18 @@ static func crash_view(session: DesignSession, catalog: PartsCatalog, rec: Dicti
 	return p
 
 
+## A recorded crash's margin as the crash report's model gives it: three decimals under 2 (1.142, so a margin near 1 is not rounded to
+## "1.1"), else the app's times number.
+static func times_text(t: float) -> String:
+	if plant == "times_rounded":
+		return PushCases.times_number(t)
+	return ("%.3f" % t) if is_finite(t) and t < 2.0 else PushCases.times_number(t)
+
+
 static func prediction_text(p: Dictionary) -> String:
 	if not bool(p["known"]):
 		return str(p["reason"])
-	var t := PushCases.times_number(float(p["times"]))
+	var t := times_text(float(p["times"]))
 	if bool(p["breaks"]):
 		return "The model expected %s to break first: it is at %s of this hit's push." % [p["part"], t]
 	return "The model expected nothing to break; the weakest part, %s, holds %s times over." % [p["part"], t]
@@ -246,9 +256,17 @@ static func inspection(session: DesignSession, catalog: PartsCatalog, guide := {
 	var g: Dictionary = guide if not guide.is_empty() else BuildGuide.guide(session, catalog)
 	for s in g.get("steps", []):
 		carbon = carbon or str(s["id"]) == "retighten"
+	# The tap test is described for thin face sheet honeycomb (AC 43-214A 10.1.2), so it is listed only when the frame has a honeycomb plate.
+	var honeycomb := false
+	var fd := session.frame_document()
+	if fd != null:
+		for pl in fd.to_dictionary().get("plates", []):
+			honeycomb = honeycomb or str((pl as Dictionary).get("material", "")).to_lower().contains("honeycomb")
 	var out: Array = []
 	for c in data().get("checks", []):
 		if bool(c.get("needs_carbon", false)) and not carbon:
+			continue
+		if bool(c.get("honeycomb_only", false)) and not honeycomb and plant != "tap_on_solid":
 			continue
 		var when: Array = []
 		for w in c["when"]:
@@ -271,16 +289,24 @@ static func schedule() -> Array:
 		if k == "every_n_flights" and plant == "interval_invented":
 			grey = ""
 			w = {"text": "Every 10 flights"}
-		out.append({"id": k, "text": str(w.get("text", "")), "grey": grey,
+		out.append({"id": k, "text": str(w.get("text", "")), "grey": grey, "caveat": str(w.get("caveat", "")),
 			"source": "" if grey != "" or not w.has("source") else source_text(str(w["source"]), str(w["where"])), "quote": str(w.get("quote", ""))})
 	return out
 
 
-## When to replace an arm: {rule, criteria_source, no_repair, maker, fatigue (grey text, or a count), not_in_sources}.
+## The one scope line: manned-aircraft circulars and US Part 107 applied to a hobby quad, information not certification.
+static func scope_note() -> String:
+	return "" if plant == "scope_dropped" else str(data().get("scope", ""))
+
+
+## When to replace an arm: {rule, criteria_source, no_repair (quote), no_repair_meaning (what that note does and does not say), repair
+## (grey: no repair method for carbon in these sources), maker, fatigue (grey text, or a count), not_in_sources}.
 static func replace_arm() -> Dictionary:
 	var r: Dictionary = data().get("replace_arm", {})
 	return {
-		"rule": str(r.get("rule", "")),
+		"rule": "Replace, do not repair, a damaged arm." if plant == "repair_invented" else str(r.get("rule", "")),
+		"no_repair_meaning": str(r.get("no_repair_meaning", "")),
+		"repair": str(r.get("repair_grey", "")),
 		"criteria_source": source_text(str(r.get("criteria_source", "")), str(r.get("criteria_where", ""))),
 		"no_repair": "\"%s\" %s" % [str(r.get("no_repair_quote", "")), source_text(str(r.get("no_repair_source", "")), str(r.get("no_repair_where", "")))],
 		"maker": "\"%s\" %s" % [str(r.get("maker_quote", "")), source_text(str(r.get("no_repair_source", "")), str(r.get("maker_where", "")))],
@@ -322,7 +348,7 @@ static func spares(session: DesignSession, catalog: PartsCatalog, speed_ms: floa
 		for r in rep["rows"]:
 			if str(r["state"]) != "ok":
 				continue
-			var k := str(r["kind"])
+			var k := margin_key(r)
 			if not low.has(k) or float(r["times"]) < float(low[k]["times"]):
 				low[k] = {"times": float(r["times"]), "case": str(CrashCases.LABELS.get(id, id)), "part": str(r["part"]), "tag": str(r["tag"])}
 	var rows: Array = []
@@ -331,7 +357,9 @@ static func spares(session: DesignSession, catalog: PartsCatalog, speed_ms: floa
 		var kind := "arm" if role.begins_with(AirframeDocument.ROLE_ARM) else "body"
 		rows.append(_spare("%s plate" % role, "%s mm %s" % [PushCases.times_number(float(p["thickness_mm"])), str(p["material"])], int(p["quantity"]), kind, low))
 	for s in sheet["screws"]:
-		rows.append(_spare("motor screws" if bool(s.get("motor", false)) else "screws", BuildSheet.screw_label(s), int(s["count"]), "joint", low))
+		var motor_screw := bool(s.get("motor", false))
+		var key := JOINT_MOTOR if motor_screw or plant == "frame_screws_motor_margin" else JOINT_FRAME
+		rows.append(_spare("motor screws" if motor_screw else "screws", BuildSheet.screw_label(s), int(s["count"]), "joint", low, key))
 	for s in sheet["standoffs"]:
 		rows.append(_spare("standoffs", BuildSheet.standoff_label(s), int(s["count"]), "hardware", low))
 	if doc.motors.size() > 0:
@@ -350,8 +378,16 @@ static func spares(session: DesignSession, catalog: PartsCatalog, speed_ms: floa
 	return out
 
 
-static func _spare(part: String, size: String, count: int, kind: String, low: Dictionary) -> Dictionary:
-	var m: Dictionary = low.get(kind, {})
+## Which margin a crash row sets for the spares: its kind, with a screwed joint split into the motor mount and the frame's own joints,
+## so a frame screw is never shown the motor screw's margin.
+static func margin_key(r: Dictionary) -> String:
+	if str(r["kind"]) != "joint":
+		return str(r["kind"])
+	return JOINT_MOTOR if str(r.get("joint_kind", "")) == JointStrength.KIND_MOTOR else JOINT_FRAME
+
+
+static func _spare(part: String, size: String, count: int, kind: String, low: Dictionary, key := "") -> Dictionary:
+	var m: Dictionary = low.get(kind if key == "" else key, {})
 	return {"part": part, "size": size, "count": count, "kind": kind, "times": float(m.get("times", NAN)), "case": str(m.get("case", "")),
 		"weakest": str(m.get("part", "")), "tag": str(m.get("tag", SourceTag.NOT_SOURCED)),
 		"note": NOT_MODELLED if m.is_empty() else ("weakest: %s, %s times over in the %s" % [m["part"], PushCases.times_number(float(m["times"])), str(m["case"]).to_lower()])}
