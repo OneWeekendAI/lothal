@@ -719,7 +719,7 @@ func _run_suite(suite_name: String) -> Array:
 		"callout look": return TestCalloutLook.run()
 		"label toggle": return TestLabelToggle.run()
 		"frame look": return TestFrameLook.run()
-		"frame edits ui": return TestFrameEditsUi.run()
+		"frame edits ui": return await TestFrameEditsUi.run(self)
 		"part sheet": return TestPartSheet.run()
 		"open projects": return await TestOpenProjects.run(self)
 		"flights sheet": return await TestFlightsSheet.run(self)

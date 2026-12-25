@@ -83,6 +83,10 @@ var _syncing := false
 ## `min + k * step`, so reading a stored 5.0 back out of a box with min 0.1 and step 0.5 gave 5.1:
 ## every layout edit silently thickened the stock. The model reads these, never the snapped box.
 var _exact: Dictionary = {}
+## The finest resolution a typed value is held to (mm, or the row's own unit).
+const TYPED_STEP_MM := 0.01
+## Planted error for the typed-value test: "snap_typed" puts the box back on the row's arrow step.
+static var plant := ""
 ## The aircraft the air block costs the drawing on (a fresh Build per call; the workbench hands its `build_source` in).
 var air_build_source := Callable()
 ## How long the canvas's open nudge run stays open, ms (FramePlanEditor.nudge_run_left_ms). The air block waits it out: its recompute
@@ -704,7 +708,12 @@ func _slider_row(
 	var box := SpinBox.new()
 	box.min_value = minimum
 	SoftRange.soften(box, maximum)
-	box.step = step
+	# A typed number is kept exactly: the box resolves to 0.01 (TYPED_STEP_MM), the arrows still move by the row's step.
+	# A box stepped at `step` rounded a typed 5.03 to 5.0 and a 7.3 tip to 7.5 (lothal-shots item15-retest3).
+	box.step = TYPED_STEP_MM if plant != "snap_typed" else step
+	box.custom_arrow_step = step
+	# Focus leaving the box keeps what was typed: Godot 4.7's SpinBox put the old number back when a click went elsewhere.
+	box.get_line_edit().focus_exited.connect(box.apply)
 	box.suffix = suffix
 	box.custom_minimum_size = Vector2(104, 0)
 	box.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
@@ -733,6 +742,9 @@ func _slider_row(
 			return
 		box.value = value)
 	box.value_changed.connect(func(value: float) -> void:
+		# The box's `min + k * step` leaves float noise (0.37 comes back 0.3699999999999974): the decimal it shows is the value.
+		if box.step == TYPED_STEP_MM:
+			value = String.num(value, 2).to_float()
 		slider.set_value_no_signal(value)
 		if _syncing:
 			return

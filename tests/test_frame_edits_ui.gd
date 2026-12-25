@@ -24,8 +24,21 @@ const ALONG_MM := 91.0
 const ROUND_TRIP_TOL_MM := 0.01
 
 
-static func run() -> Array:
+static func run(tree: SceneTree = null) -> Array:
 	var results: Array = []
+	if tree != null:
+		var typed: Array = await _test_typed_values_are_kept(tree)
+		results.append_array(typed)
+		# The planted snap (the box back on its arrow step) must turn those checks red.
+		FrameControls.plant = "snap_typed"
+		var planted: Array = await _test_typed_values_are_kept(tree)
+		FrameControls.plant = ""
+		var red := 0
+		for r in planted:
+			if not (r as TestResult).passed:
+				red += 1
+		results.append(TestResult.new("planted error 'snap_typed' (box rounds to its arrow step) is caught", red > 0 and planted.size() == typed.size(),
+			"%d of %d checks red" % [red, planted.size()]))
 	var catalog := PartsCatalog.load_default()
 	results.append_array(_test_round_trip(catalog))
 	results.append_array(_test_status_line_keeps_its_room())
@@ -106,6 +119,103 @@ static func _test_controls_keep_stored_values() -> Array:
 			out.append(TestResult.new("%s: opening the editor changes nothing; a stack height edit leaves every other layout value bit-identical" % name,
 				opened == before and diff.is_empty() and p1["standoff_len_mm"] != p0["standoff_len_mm"], ", ".join(diff)))
 		controls.free()
+	return out
+
+
+## Every number box in the frame panel keeps a typed value exactly. Typed with real key events into the box's own LineEdit,
+## committed by Enter or by focus leaving, then read back from the saved document (a JSON round trip opened in a fresh panel).
+## The values sit off every plausible grid (0.5, 0.25, 0.1, 0.05): a box stepped at any of them rounds them (item15-retest3).
+const _SKIP_TYPED := ["scale", "rotate"]  # relative actions (resize %, rotate by), not stored values
+
+
+static func _typed_odd(now: float, minimum: float) -> float:
+	var v := floorf(maxf(now, minimum + 1.0)) + 0.37
+	return float(String.num(v, 2))
+
+
+static func _type_keys(tree: SceneTree, box: SpinBox, value: float, by_enter: bool) -> void:
+	var edit := box.get_line_edit()
+	edit.grab_focus()
+	edit.select_all()
+	for ch in String.num(value, 2):
+		var e := InputEventKey.new()
+		e.pressed = true
+		e.unicode = ch.unicode_at(0)
+		e.keycode = (KEY_PERIOD if ch == "." else (KEY_MINUS if ch == "-" else KEY_0 + int(ch))) as Key
+		tree.root.push_input(e)
+		var up := e.duplicate() as InputEventKey
+		up.pressed = false
+		tree.root.push_input(up)
+	if by_enter:
+		var enter := InputEventKey.new()
+		enter.pressed = true
+		enter.keycode = KEY_ENTER
+		tree.root.push_input(enter)
+	else:
+		# Focus leaving the box, as a click on another field does.
+		var other := Button.new()
+		other.focus_mode = Control.FOCUS_ALL
+		tree.root.add_child(other)
+		other.grab_focus()
+		await tree.process_frame
+		other.queue_free()
+	await tree.process_frame
+
+
+static func _test_typed_values_are_kept(tree: SceneTree) -> Array:
+	var out: Array = []
+	var docs := {}
+	for class_id in ["five_inch", "sub250_35"]:
+		var d := DesignSession.default_for_class(class_id).frame_document()
+		docs[class_id] = AirframeDocument.from_dictionary(d.to_dictionary())
+	docs["generated quad_x"] = FrameLayouts.build("quad_x")
+	docs["generated X8 (oct_x)"] = FrameLayouts.build("oct_x")
+	for name in docs:
+		var doc: AirframeDocument = docs[name]
+		var selections: Array = []
+		if FrameLayouts.layout_id_of(doc).is_empty():
+			for i in doc.plates.size():
+				var role := str(doc.plates[i].get("role", ""))
+				if role == AirframeDocument.ROLE_ARM and not selections.has([i, -1]):
+					selections.append([i, -1])
+					break
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_TOP:
+					selections.append([i, -1])
+					break
+			selections.append([-1, 0])
+		else:
+			selections.append([-1, -1])
+		var typed_count := 0
+		var wrong: Array = []
+		for sel in selections:
+			var controls := FrameControls.new()
+			controls.size = Vector2(FrameControls.COLUMN_WIDTH, 2000)
+			tree.root.add_child(controls)
+			controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d, controls.selected_plate, controls.selected_motor))
+			controls.show_document(doc, int(sel[0]), int(sel[1]))
+			await tree.process_frame
+			var keys: Array = []
+			for key in controls._fields:
+				if controls._fields[key] is SpinBox and not (key in _SKIP_TYPED) and (controls._fields[key] as SpinBox).is_visible_in_tree():
+					keys.append(key)
+			for k in keys.size():
+				var key: String = keys[k]
+				var box := controls.field_box(key)
+				var want := _typed_odd(controls.field_value(key), box.min_value)
+				await _type_keys(tree, box, want, k % 2 == 0)
+				typed_count += 1
+				var reopened := AirframeDocument.from_dictionary(JSON.parse_string(JSON.stringify(controls.document.to_dictionary())))
+				var fresh := FrameControls.new()
+				fresh.show_document(reopened, int(sel[0]), int(sel[1]))
+				var stored := fresh.field_value(key)
+				fresh.free()
+				if stored != want:
+					wrong.append("%s typed %s stored %s" % [key, String.num(want, 2), stored])
+			controls.queue_free()
+			await tree.process_frame
+		out.append(TestResult.new("%s: every number box keeps an odd typed value exactly after save and reopen (%d typed by key, Enter or focus out)" % [name, typed_count],
+			typed_count >= 3 and wrong.is_empty(), "; ".join(PackedStringArray(wrong))))
 	return out
 
 

@@ -883,6 +883,12 @@ static func set_arm_geometry(
 		var position := AirframeDocument.point_of(motor.get("position_mm", [0.0, 0.0]))
 		if position.distance_to(old_tip) < 0.001:
 			motor["position_mm"] = [tip.x, tip.y]
+	# The four numbers as typed, beside what the cut measured right after: `arm_geometry` reports the typed ones for as long as
+	# the outline still measures the same (a 7.3 tip under a wider motor pad measures the pad; Vector2 is single precision).
+	plate.erase("arm_typed")
+	var measured := arm_geometry(document, plate_index)
+	plate["arm_typed"] = {"angle_deg": angle_deg, "length_mm": length_mm, "root_width_mm": root_width_mm, "tip_width_mm": tip_width_mm,
+		"measured": [float(measured["angle_deg"]), float(measured["length_mm"]), float(measured["root_width_mm"]), float(measured["tip_width_mm"])]}
 	return true
 
 
@@ -903,13 +909,24 @@ static func arm_geometry(document: AirframeDocument, plate_index: int) -> Dictio
 	# reports what it now is. `ArmProfile` does the same thing for the beam maths; this is the
 	# cheap version of it — the extent across the axis at each end — because a controls field needs
 	# a number to put in a box rather than a profile.
-	return {
+	var out := {
 		"angle_deg": rad_to_deg(axis.angle()),
 		"length_mm": axis.length(),
 		"root_width_mm": _extent_across(points, root, across),
 		"tip_width_mm": _extent_across(points, tip, across),
 		"thickness_mm": AirframeDocument.plate_thickness_mm(plate),
 	}
+	var typed: Dictionary = plate.get("arm_typed", {})
+	var then: Array = typed.get("measured", [])
+	if then.size() == 4:
+		var keys := ["angle_deg", "length_mm", "root_width_mm", "tip_width_mm"]
+		var same := true
+		for i in 4:
+			same = same and absf(float(out[keys[i]]) - float(then[i])) < 1e-4
+		if same:
+			for k in keys:
+				out[k] = float(typed[k])
+	return out
 
 
 ## Scales a plate about its own centroid. The one control that changes a plate's SIZE without

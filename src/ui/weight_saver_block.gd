@@ -69,7 +69,9 @@ func _init() -> void:
 	_spin = SpinBox.new()
 	_spin.min_value = WeightSaver.THRESHOLD_MIN
 	_spin.max_value = WeightSaver.THRESHOLD_MAX
-	_spin.step = 0.05
+	_spin.step = 0.01
+	_spin.custom_arrow_step = 0.05
+	_spin.get_line_edit().focus_exited.connect(_spin.apply)
 	_spin.value = WeightSaver.DEFAULT_THRESHOLD
 	_spin.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_spin.value_changed.connect(func(v: float) -> void:
