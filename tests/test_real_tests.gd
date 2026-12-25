@@ -16,10 +16,10 @@ extends RefCounted
 ##
 ## Planted errors (RealTests.plant): each must break at least one case, and the count of cases run is asserted.
 
-const CASES := 20
+const CASES := 21
 const PLANTS := ["measured_overwrites", "stiffness_in_n_per_m", "deflection_as_m", "band_from_nowhere", "record_not_kept",
 	"records_not_saved", "tap_links_stiffness", "units_unchecked", "verdict_ignores_band", "design_change_ignored", "coarse_gauge_judged",
-	"tap_band_peak_term"]
+	"tap_band_peak_term", "off_by_from_point"]
 const DATE := "2026-12-25"
 
 
@@ -67,6 +67,13 @@ static func cases(catalog: PartsCatalog) -> Array:
 	out.append({"label": "0.020 mm: 49.033 N/mm, band 50.5 %, agrees (+5.60 %)",
 		"ok": str(c20["verdict"]) == RealTests.AGREES and _near(float(c20["measured"]["value"]), 49.03325) and _near(float(c20["band"]), 0.505)
 			and _near(float(c20["diff"]), 49.03325 / 46.432357 - 1.0), "got": "%s %s %s" % [c20["verdict"], c20["measured"]["value"], c20["band"]]})
+	# Above the range: 100 g on a 0.0001 mm gauge, drop 0.0098066 mm, k = 0.1 x 9.80665 / 0.0098066 = 100.0 N/mm; band 0.5 % + 1.02 %;
+	# 98.5..101.5 misses 46.43..66.33 from above, so it is off by (100.0 - 66.332) / 66.332 = 50.76 % from the NEARER end (the
+	# along-weave top), not 115.4 % from the 45 deg figure.
+	var cup := RealTests.compare(_stiff(b, 0.0098066, 0.0001), b)
+	out.append({"label": "100 N/mm measured, above the range: disagrees by 50.8 % from its 66.3 N/mm top, not 115 % from 46.4",
+		"ok": str(cup["verdict"]) == RealTests.DISAGREES and _near(float(cup["off_by"]), 100.0 / 66.332 - 1.0, 1.0e-3)
+			and str(cup["text"]).begins_with("Disagrees by 50.8 %") and str(cup["text"]).contains("66.3"), "got": "%s %s" % [cup["off_by"], cup["text"]]})
 	var crule := RealTests.compare(_stiff(b, 0.5, 0.5, "ruler"), b)
 	out.append({"label": "steel rule, 0.5 mm read with a 0.5 mm step: band 100.5 %, not comparable", "ok": str(crule["verdict"]) == RealTests.NOT_COMPARABLE
 		and _near(float(crule["band"]), 1.005) and str(crule["text"]).contains("finer"), "got": "%s %s" % [crule["verdict"], crule["band"]]})

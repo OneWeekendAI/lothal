@@ -208,7 +208,12 @@ func update_preview() -> Dictionary:
 	if plant == "measured_shows_prediction" and bool(pred["known"]):
 		mshow = float(pred["value"])
 	facts.add_fact("Measured", RealTests._num(mshow) if bool(meas["ok"]) else "—", unit, SourceTag.MEASURED if bool(meas["ok"]) else SourceTag.NOT_SOURCED)
-	facts.add_fact("Difference", RealTests.pct_text(float(c["diff"])), "")
+	# A ranged prediction is missed from its nearer end; inside the range is no difference to state.
+	var off := float(c["off_by"])
+	if ranged and is_finite(off):
+		facts.add_fact("Difference", "inside the range" if off == 0.0 else RealTests.pct_text(off) + " from the nearer end", "")
+	else:
+		facts.add_fact("Difference", RealTests.pct_text(float(c["diff"])), "")
 	facts.add_fact("Measurement good to", ("±" + RealTests._num(float(c["band"]) * 100.0)) if is_finite(float(c["band"])) else "—", "%",
 		SourceTag.DERIVED if bool(meas["ok"]) else "")
 	sources.text = "Prediction: %s\nBand: %s" % [str(pred["source"]) if bool(pred["known"]) else str(pred["reason"]),

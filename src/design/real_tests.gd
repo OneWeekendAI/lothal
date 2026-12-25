@@ -282,7 +282,7 @@ static func compare(record: Dictionary, build: Build) -> Dictionary:
 	var inputs: Dictionary = record.get("inputs", {}) if record.get("inputs", {}) is Dictionary else {}
 	var pred := prediction(kind, build, inputs)
 	var meas := measured(record)
-	var out := {"verdict": NOT_COMPARABLE, "predicted": pred, "measured": meas, "diff": NAN, "band": float(meas["band"]), "text": "",
+	var out := {"verdict": NOT_COMPARABLE, "predicted": pred, "measured": meas, "diff": NAN, "off_by": NAN, "band": float(meas["band"]), "text": "",
 		"warnings": (meas["warnings"] as Array).duplicate(), "then": {}}
 	if not bool(meas["ok"]):
 		out["text"] = "Not comparable: " + " ".join(PackedStringArray(out["warnings"]))
@@ -317,13 +317,22 @@ static func compare(record: Dictionary, build: Build) -> Dictionary:
 	if plant == "verdict_ignores_band":
 		touches = absf(m - p) <= 1.0e-12 * p
 	out["verdict"] = AGREES if touches else DISAGREES
-	var side := "above" if m > p else "below"
+	# How far it misses, from the NEARER end of the predicted range: inside the range is no miss at all.
+	var lo_p := float(pred["low"])
+	var hi_p := float(pred["high"])
+	var end := hi_p if m > hi_p else lo_p
+	if plant == "off_by_from_point":
+		end = p
+	out["off_by"] = 0.0 if (m >= lo_p and m <= hi_p) else (m - end) / end
+	var side := "above" if m > end else "below"
 	if touches:
 		out["text"] = "Agrees: measured %s %s against %s %s predicted (%s), inside the measurement's ±%s %%." % [
 			_num(m), pred["unit"], _num(p), pred["unit"], pct_text(float(out["diff"])), _num(b * 100.0)]
 	else:
-		out["text"] = "Disagrees by %s %%: measured %s %s is %s the %s %s predicted; the measurement is good to ±%s %%." % [
-			_num(absf(float(out["diff"])) * 100.0), _num(m), pred["unit"], side, _num(p), pred["unit"], _num(b * 100.0)]
+		var ranged := hi_p > lo_p * (1.0 + SAME_PREDICTION)
+		out["text"] = "Disagrees by %s %%: measured %s %s is %s the %s %s %s; the measurement is good to ±%s %%." % [
+			_num(absf(float(out["off_by"])) * 100.0), _num(m), pred["unit"], side, _num(end), pred["unit"],
+			("predicted at the range's " + ("top" if end == hi_p else "bottom")) if ranged else "predicted", _num(b * 100.0)]
 	return out
 
 
