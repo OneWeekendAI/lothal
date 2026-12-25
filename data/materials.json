@@ -123,7 +123,7 @@
           "property": "tensile_strength",
           "direction": "45",
           "value": 137.758,
-          "value_high": 148.517,
+          "value_high": 148.513,
           "unit": "MPa",
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
           "source": "NCAMP qualification test report NCP-RP-2008-003 Rev D (2 May 2013), ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-25 from the user's downloaded copy, section 2.3.5 In-Plane Shear Properties table, page 35 (same figures in Table 2-1 Lamina Level Test Summary, page 29), row F12s5%strain, RTD column. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy. NOT a bending or compression figure.",
