@@ -311,26 +311,29 @@ static func _test_a_frame_name_cannot_break_the_file() -> TestResult:
 
 
 ## The extension chooses the format, and an unknown one is refused rather than written as
-## something else. A `.step` that silently contained an STL would be a file somebody sends to a
-## machinist.
+## something else. An `.iges` that silently contained an STL would be a file somebody sends to a
+## machinist. (`.step` was the unknown one until frame item 17 made it a real format: it must now be ISO 10303-21.)
 static func _test_writing_lands_on_disk() -> TestResult:
 	var document := _frame()
 	var directory := "user://test_exports"
 	DirAccess.make_dir_recursive_absolute(directory)
 	var wrote_svg := FrameExport.write(document, "%s/frame.svg" % directory)
 	var wrote_dxf := FrameExport.write(document, "%s/frame.dxf" % directory)
-	var refused := FrameExport.write(document, "%s/frame.step" % directory)
+	var wrote_step := FrameExport.write(document, "%s/frame.step" % directory)
+	var refused := FrameExport.write(document, "%s/frame.iges" % directory)
 	var svg_text := FileAccess.get_file_as_string("%s/frame.svg" % directory)
 	var dxf_text := FileAccess.get_file_as_string("%s/frame.dxf" % directory)
-	for name in ["frame.svg", "frame.dxf"]:
+	var step_text := FileAccess.get_file_as_string("%s/frame.step" % directory)
+	for name in ["frame.svg", "frame.dxf", "frame.step"]:
 		DirAccess.remove_absolute("%s/%s" % [directory, name])
 	return TestResult.new(
 		"the extension picks the format, and an unknown one is refused rather than mis-written",
-		wrote_svg and wrote_dxf and not refused
+		wrote_svg and wrote_dxf and wrote_step and not refused
 			and svg_text.begins_with("<?xml") and dxf_text.contains("POLYLINE")
-			and not FileAccess.file_exists("%s/frame.step" % directory),
-		"svg %d bytes, dxf %d bytes, .step refused: %s" % [
-			svg_text.length(), dxf_text.length(), not refused])
+			and step_text.begins_with("ISO-10303-21;") and step_text.contains("MANIFOLD_SOLID_BREP")
+			and not FileAccess.file_exists("%s/frame.iges" % directory),
+		"svg %d bytes, dxf %d bytes, step %d bytes, .iges refused: %s" % [
+			svg_text.length(), dxf_text.length(), step_text.length(), not refused])
 
 
 # ---------------------------------------------------------------------------

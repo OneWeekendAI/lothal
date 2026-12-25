@@ -1,0 +1,122 @@
+{
+  "_schema": "Carbon plate cutting suppliers read by CutSuppliers (frame item 17). A figure is here only when it was read on the cited page on the date given, or is DERIVED from one in the way 'derived' says (a routed slot is as wide as its bit; a round bit leaves its own radius in an inside corner). null = the page gives no figure, and the screen shows it grey with the reason. No price is estimated: 'price' is null unless a page publishes one.",
+  "checked_on": "2026-12-25",
+  "suppliers": [
+    {
+      "id": "dragonplate",
+      "name": "DragonPlate",
+      "process": "CNC router, 1/8 in carbide downcut bit",
+      "bit_mm": 3.175,
+      "bit_source": "DragonPlate, 'How to cut carbon fiber': \"1/8\\\" Burr Style Solid Carbide Downcut Bit\", spindle 10,000 RPM, 60 in/min on 1/16 in sheet",
+      "bit_url": "https://dragonplate.com/how-to-cut-carbon-fiber",
+      "kerf_mm": 3.175,
+      "kerf_derived": "a routed slot is as wide as the bit that cuts it, so the cut width is the 1/8 in (3.175 mm) bit",
+      "min_inside_radius_mm": 1.5875,
+      "min_inside_radius_derived": "a round bit cannot cut an inside corner tighter than its own radius, half of 3.175 mm",
+      "min_routed_hole_mm": 3.175,
+      "min_routed_hole_derived": "a hole smaller than the bit cannot be routed; the same page has interior cuts start from a drilled pilot hole, so a smaller hole is a drilling job",
+      "hole_tolerance_mm": null,
+      "hole_tolerance_reason": "the cutting service page and the how-to page give no tolerance",
+      "min_web_mm": null,
+      "min_web_reason": "no minimum web or bridge is published",
+      "price": null,
+      "price_text": "quote from supplier: \"Pricing for CNC cutting is based on the product type, size, thickness\" (no figure published)",
+      "price_url": "https://dragonplate.com/cnc-cutting-service",
+      "read_on": "2026-12-25"
+    },
+    {
+      "id": "rapid_protos",
+      "name": "Rapid Protos",
+      "process": "CNC routing and drilling of carbon fibre (CFRP)",
+      "bit_mm": null,
+      "bit_reason": "no end mill size is published",
+      "kerf_mm": null,
+      "kerf_reason": "no cut width is published (only 'kerf width variation' as a waterjet error)",
+      "min_inside_radius_mm": null,
+      "min_inside_radius_reason": "no corner radius is published",
+      "min_routed_hole_mm": null,
+      "min_routed_hole_reason": "no minimum hole is published",
+      "hole_tolerance_mm": 0.1,
+      "hole_tolerance_text": "CNC routing +/-0.050-0.100 mm (the larger end is used); CNC drilling of holes +/-0.020-0.050 mm diameter",
+      "hole_tolerance_source": "Rapid Protos, 'Machining carbon fiber': \"CNC routing: +/-0.050-0.100 mm\"; \"CNC drilling of holes +/-0.020-0.050 mm diameter and +/-0.030-0.050 mm true position\"",
+      "hole_tolerance_url": "https://www.rapid-protos.com/machining-carbon-fiber/",
+      "min_web_mm": null,
+      "min_web_reason": "no minimum web or bridge is published",
+      "price": null,
+      "price_text": "quote from supplier (the page prices only end mills, not cutting)",
+      "price_url": "https://www.rapid-protos.com/machining-carbon-fiber/",
+      "read_on": "2026-12-25"
+    },
+    {
+      "id": "own_router",
+      "name": "Your own desktop CNC",
+      "process": "desktop CNC router, the bit set in Export (Cutting bit)",
+      "bit_mm": "document",
+      "bit_source": "the cutting bit set on this frame (Export, Cutting bit)",
+      "kerf_mm": "document",
+      "kerf_derived": "a routed slot is as wide as the bit that cuts it",
+      "min_inside_radius_mm": "document",
+      "min_inside_radius_derived": "a round bit cannot cut an inside corner tighter than its own radius",
+      "min_routed_hole_mm": "document",
+      "min_routed_hole_derived": "a hole smaller than the bit cannot be routed; drill it",
+      "hole_tolerance_mm": 0.1,
+      "hole_tolerance_text": "about +/-0.1 mm: asked whether better than +/-0.1 is usual, Easy Composites answer \"most desktop CNCs will be operating around that accuracy\"",
+      "hole_tolerance_source": "Easy Composites, 'Cutting carbon fibre sheet on a desktop CNC', Q&A",
+      "hole_tolerance_url": "https://easycomposites.co.uk/learning/cutting-carbon-fibre-sheet-on-a-desktop-cnc",
+      "min_web_mm": null,
+      "min_web_reason": "no minimum web or bridge is published",
+      "price": null,
+      "price_text": "your own machine: no shop price",
+      "read_on": "2026-12-25"
+    },
+    {
+      "id": "sendcutsend",
+      "name": "SendCutSend",
+      "process": "waterjet (their carbon fibre page), not read",
+      "status": "not read",
+      "tried": "2026-12-25: sendcutsend.com/materials/carbon-fiber/, /CNC-guidelines, /guidelines/ and the guidelines PDF all answered HTTP 403 to both a fetch tool and curl (also refused on 2026-12-18). No figure is taken from a search-engine summary of those pages.",
+      "bit_mm": null, "bit_reason": "page refused (HTTP 403)",
+      "kerf_mm": null, "kerf_reason": "page refused (HTTP 403)",
+      "min_inside_radius_mm": null, "min_inside_radius_reason": "page refused (HTTP 403)",
+      "min_routed_hole_mm": null, "min_routed_hole_reason": "page refused (HTTP 403)",
+      "hole_tolerance_mm": null, "hole_tolerance_reason": "page refused (HTTP 403)",
+      "min_web_mm": null, "min_web_reason": "page refused (HTTP 403)",
+      "price": null,
+      "price_text": "quote from supplier (page refused)",
+      "read_on": "2026-12-25"
+    }
+  ],
+  "also_tried": "2026-12-25: Xometry sheet cutting (HTTP 403); PCBWay sheet cutting (no carbon on its material list; its +/-0.1 mm and 0.5 x t hole rule are for metals and PMMA); JLCCNC design guideline (carbon not covered).",
+  "weave": {
+    "rule": "Carbon plate is stronger cut along the weave and weaker cut at 45 degrees to it.",
+    "quote": "\"The carbon fibre plates are stronger when cut along the weaves and weaker when it's cut at 45-degrees to the weaves.\"",
+    "source_url": "https://oscarliang.com/fpv-drone-frames/",
+    "read_on": "2026-12-25"
+  },
+  "edge_finishing": [
+    {
+      "text": "Round (chamfer) the cut edges, then seal them with CA glue: it helps stop the layers splitting in a hard crash.",
+      "quote": "\"Chamfered the edges, and then applying Cyanoacrylate glue (CA) can prevent the carbon fibre from delamination in a hard crash\"",
+      "source_url": "https://oscarliang.com/fpv-drone-frames/",
+      "read_on": "2026-12-25"
+    },
+    {
+      "text": "Sharp edges cut wires and battery straps that rub on them: file them smooth, most of all where a wire crosses an edge.",
+      "quote": "\"Sharp edges can cut through wires, LiPo straps, etc if they are rubbing against it over time\"",
+      "source_url": "https://oscarliang.com/fpv-drone-frames/",
+      "read_on": "2026-12-25"
+    },
+    {
+      "text": "File under running water: carbon dust is harmful to breathe.",
+      "quote": "\"It's best to do this under running water to avoid breathing in CF dust, the ultra fine particles are harmful to your lungs.\"",
+      "source_url": "https://oscarliang.com/fpv-drone-frames/",
+      "read_on": "2026-12-25"
+    },
+    {
+      "text": "Sand coarse first, then 200 grit; roll 120 grit wet/dry paper for inside corners; do not over-sand.",
+      "quote": "\"move to 200-grit sandpaper to smooth the edges\"; \"rolling up 120-grit wet/dry sandpaper\"; \"Over-sanding can damage the laminate; proceed carefully.\"",
+      "source_url": "https://dragonplate.com/how-to-cut-carbon-fiber",
+      "read_on": "2026-12-25"
+    }
+  ]
+}

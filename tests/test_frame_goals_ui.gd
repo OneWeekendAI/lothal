@@ -25,6 +25,7 @@ const TAB_WANT := {
 	"layout": ["auw_g", "payload_g"],
 	"fit": ["auw_g", "payload_g"],
 	"print": ["auw_g"],
+	"cut": ["auw_g", "crash_speed_ms"],
 	"bench": ["top_speed_kmh", "flight_time_min"],
 }
 ## Five targets on the stock 5": mass 500 g (short), payload 100 g (short), top speed 150 km/h (short), flight 5 min (meets),
