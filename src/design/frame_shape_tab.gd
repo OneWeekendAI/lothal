@@ -130,6 +130,14 @@ static func fly_status(document: AirframeDocument) -> String:
 const QUAD := FittedFrame.QUAD_MOTORS
 
 
+## What the header says once a layout, New or Open put another frame on the canvas (the A11 editability decision: that frame is a
+## draft, not the frame that flies). Said plainly, because a tester picked Quad I, flew, and found the old frame: what does not
+## fly, what does, and which Save keeps the draft.
+static func draft_status(draft_name: String, flown_name: String) -> String:
+	return "Not flown: %s is a draft drawing. The drone still flies %s. The design's Save does not keep it; Save here keeps it in Your frames." % [
+		RowFacts.display_name(draft_name) if draft_name != "" else "this frame", RowFacts.display_name(flown_name)]
+
+
 func _status(text: String) -> void:
 	if sheet != null:
 		sheet.set_status(text)
@@ -152,7 +160,7 @@ func _on_changed(document: AirframeDocument) -> void:
 	if seam_live and (fitted == null or document.id != fitted.id):
 		seam_live = false
 		_dirty = false
-		_status("A different frame from the fitted one: export or save it; it does not fly.")
+		_status(draft_status(document.name, str(ds._catalog.get_part(String(ds.session.selection.get("frame", ""))).get("name", "its fitted frame"))))
 	if not seam_live and _fitted_at_open and fitted != null and document.id == fitted.id and ds.session.frame_editable():
 		# Undo took the canvas back to the fitted frame (after a layout, New or Open replaced it): the design already holds
 		# exactly that frame, so there is nothing to hand over, and the next edit flies again.

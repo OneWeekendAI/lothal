@@ -563,7 +563,7 @@ func _on_new() -> void:
 func _on_layout_chosen(layout_id: String) -> void:
 	var entry := FrameLayouts.template(layout_id)
 	_replace_frame(_new_document({"layout": layout_id}),
-		"%s — %d arms, %d motors. A new drawing: your frame on the drone is not changed. Undo brings the previous one back." % [
+		"%s — %d arms, %d motors. A draft: not flown, the drone keeps its frame. Save here keeps it; Undo brings the previous one back." % [
 			str(entry.get("name", layout_id)), (entry.get("arms", []) as Array).size(),
 			(entry.get("arms", []) as Array).size() * int(entry.get("motors_per_arm", 1))])
 
