@@ -124,11 +124,23 @@ static func arm_document(frame: Dictionary) -> AirframeDocument:
 	return AirframeDocument.from_catalog_frame(frame)
 
 
+## An edit's carried arm beam, or `{}` when it was rated by an older model (item 19 review): a profile written before the plan angle
+## was carried (no `print_angle_deg`) folded a 90-deg arm onto 0 deg, so it is never trusted; readers then rate the drawing afresh.
+static func carried_profile(specs: Dictionary) -> Dictionary:
+	var p: Variant = specs.get("arm_profile", {})
+	if not (p is Dictionary) or (p as Dictionary).is_empty():
+		return {}
+	if not (p as Dictionary).has("print_angle_deg") and plant != "stale_profile_trusted":
+		return {}
+	return p
+
+
 ## Whether the frame ships a drawing of its own (so its arm figures are the drawing's, not a generated estimate).
 static func has_drawing(frame: Dictionary) -> bool:
 	return DesignSession.frame_document_path(str(frame.get("part_id", ""))) != ""
 
 
+static var plant := ""
 static var _drawing_cache: Dictionary = {}
 static var _profile_cache: Dictionary = {}
 
@@ -299,7 +311,7 @@ static func apply(frame: Dictionary, edit: Dictionary) -> Dictionary:
 ## The catalogue's `arm_width_mm` is the width at the ROOT and its thickness is the generator's input; the drawing is what is cut.
 static func drawn_arm_section(frame: Dictionary) -> Dictionary:
 	var specs: Dictionary = frame.get("specs", {})
-	var profile: Dictionary = specs.get("arm_profile", {}) if specs.get("arm_profile") is Dictionary else {}
+	var profile: Dictionary = carried_profile(specs)
 	if profile.is_empty() and has_drawing(frame):
 		profile = arm_profile(frame)
 	if profile.is_empty():

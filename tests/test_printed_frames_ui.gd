@@ -157,6 +157,10 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 				n_xy += 1 if (l as Label).text.contains(Tpl.user_text(PrintedFrame.direction_words(ArmBeam.DIR_XY))) else 0
 			out.append(_r("printed 19d: plate 1 stood on its front-back edge: its 45-deg arm row is grey, the three flat arms X-Y", ub.arm_direction_rows.size() == 4 and n_grey == 1 and n_xy == 3, " | ".join(PackedStringArray(up_seen))))
 			out.append(_r("printed 19d: plate 1's note names the front-back edge on the bed", ub.orientation_notes.size() > 0 and (ub.orientation_notes[0] as Label).text.contains("Standing on its front-back edge"), ""))
+			var across := "front-back arms lie along the layers (X-Y); left-right arms run up across them (Z)"
+			out.append(_r("printed 19d: plate 1's note and picker tooltip say left-right arms run across the layers (Z)",
+				ub.orientation_notes.size() > 0 and (ub.orientation_notes[0] as Label).text.contains(across) and ub.orientation_pickers[0].tooltip_text.contains("front-back edge")
+					and ub.orientation_pickers[0].tooltip_text.contains(across), ub.orientation_pickers[0].tooltip_text))
 			out.append(_r("printed 19d: the grey rule is stated on the tab", _text_of(arms).contains(Tpl.user_text(ArmBeam.TOLERANCE_NOTE).left(60)), ""))
 			var atext := _text_of(arms)
 			out.append(_r("printed: the breaking load row names its direction", atext.contains("at an angle to the layers") or atext.contains("crosses the layers"), ""))

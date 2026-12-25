@@ -72,8 +72,9 @@ static func for_frame(frame: Dictionary, arm_m: float, tip_mass_kg: float) -> Di
 	# taken uniform from the generated plate's grip, and says so.
 	var materials := ArmStrength.shared_materials()
 	var profile: Dictionary = {}
-	if specs.has("arm_profile"):
-		profile = specs["arm_profile"]
+	profile = FittedFrame.carried_profile(specs)
+	if not profile.is_empty():
+		pass
 	elif FittedFrame.has_drawing(frame):
 		profile = FittedFrame.arm_profile(frame)
 	var beam: ArmBeam = null

@@ -7,8 +7,8 @@ extends RefCounted
 ## A bad frame (arm plates cut to 1 mm) must read "break first" at the same hit. Planted errors must each turn a case red.
 
 const PLANTS := ["first_by_last", "speed_ignored", "crash_not_saved", "unknown_speed_guessed", "spares_unranked", "fatigue_count",
-	"interval_invented", "check_no_source", "spares_count_one", "speed_clamped", "file_drops_care", "tap_on_solid", "scope_dropped", "repair_invented", "frame_screws_motor_margin", "times_rounded"]
-const CASES := 20
+	"interval_invented", "check_no_source", "spares_count_one", "speed_clamped", "file_drops_care", "tap_on_solid", "scope_dropped", "repair_invented", "frame_screws_motor_margin", "times_rounded", "rule_attributed"]
+const CASES := 21
 
 
 static func _near(a: float, b: float, rel := 1.0e-6) -> bool:
@@ -123,6 +123,8 @@ static func cases(catalog: PartsCatalog) -> Array:
 		and str(bf["source"]).contains("107.15") and str(bf["grey"]) == "", "got": str(sch)})
 	# 13. replace rule: sourced criteria, no field repair of carbon, fatigue grey
 	var ra := CareLog.replace_arm()
+	out.append({"label": "the replace rule is labelled as Lothal's, based on AC 43-214A's inspection list, not as the source's own",
+		"ok": str(ra["rule"]).begins_with("Lothal's rule, based on AC 43-214A's inspection list") and str(ra["rule"]).contains("does not itself say to replace"), "got": str(ra["rule"])})
 	out.append({"label": "replace an arm on AC 43-214A's visible damage; par. 3-2 read as it is (bars fiberglass methods on carbon only); carbon repair grey; no fatigue count",
 		"ok": str(ra["criteria_source"]).contains("10.1.1") and not str(ra["rule"]).to_lower().contains("do not repair") and not str(ra["rule"]).contains("tap")
 		and str(ra["no_repair_meaning"]).contains("does not say carbon must not be repaired") and str(ra["repair"]).begins_with("not covered")

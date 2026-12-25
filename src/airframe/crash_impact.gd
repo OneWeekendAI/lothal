@@ -166,7 +166,7 @@ static func for_build(build: Build) -> Dictionary:
 	var whole := build.mass_properties.total_mass_kg if build.mass_properties != null else 0.0
 	var tip := VibrationModel.tip_mass_kg_for(build)
 	# An edited frame carries the beam of the drawing it was edited into; the document only supplies the parts that break after the arm.
-	var carried: Dictionary = (build.frame.get("specs", {}) as Dictionary).get("arm_profile", {})
+	var carried: Dictionary = FittedFrame.carried_profile(build.frame.get("specs", {}))
 	var result := for_document(document, ArmStrength.shared_materials(), whole, tip,
 		ArmStrength.beam_from_profile(carried, ArmStrength.shared_materials()))
 	for plate in document.plates:
