@@ -357,6 +357,20 @@ const PINNED := [
 	["glass_filled_nylon", "hdt_1p8_c", "any", 210.0, 210.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
 	["glass_filled_nylon", "hdt_0p45_c", "any", 220.0, 220.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
 	["glass_filled_nylon", "bending_strength", "any", 180.0, 270.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
+	# Item 19, typed from the Bambu Lab V2.0 data sheets (page 2) and BASF B3EG6 (page 1), opened 2026-12-25.
+	["pla_bambu_basic", "tensile_strength", "X-Y", 39.0, 39.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["pla_bambu_basic", "tensile_strength", "Z", 35.0, 35.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["pla_bambu_basic", "bending_strength", "X-Y", 76.0, 76.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["pla_bambu_basic", "bending_strength", "Z", 68.0, 68.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["petg_bambu_basic", "tensile_strength", "X-Y", 48.0, 48.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPETG%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["petg_bambu_basic", "tensile_strength", "Z", 39.0, 39.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPETG%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["petg_bambu_basic", "bending_strength", "X-Y", 81.0, 81.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPETG%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["petg_bambu_basic", "bending_strength", "Z", 64.0, 64.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPETG%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["paht_cf_bambu", "tensile_strength", "X-Y", 88.0, 88.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPAHT-CF%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["paht_cf_bambu", "tensile_strength", "Z", 64.0, 64.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPAHT-CF%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["paht_cf_bambu", "bending_strength", "X-Y", 140.0, 140.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPAHT-CF%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["paht_cf_bambu", "bending_strength", "Z", 68.0, 68.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPAHT-CF%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
+	["glass_filled_nylon", "tensile_strength", "any", 115.0, 185.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
 	["carbon_filled_nylon", "hdt_1p8_c", "any", 173.0, 173.0, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
 	["carbon_filled_nylon", "hdt_0p45_c", "any", 215.0, 215.0, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
 	["carbon_filled_nylon", "glass_transition_c", "any", 74.2, 74.2, "handbook", "https://fiberon.polymaker.com/wp-content/uploads/TDS_FIBERON-PA6-CF20_V1.1_EN.pdf", -1.0, -1.0],
@@ -747,7 +761,7 @@ static func _not_sourced_notes_are_real() -> TestResult:
 		for g in m.get("not_sourced", []):
 			n += 1
 			var id := str(m["material_id"])
-			if str(g.get("searched", "")).length() < 30 or not str(g["searched"]).contains("Searched 2026-12-20"):
+			if str(g.get("searched", "")).length() < 30 or not str(g["searched"]).contains("Searched 2026-12-"):
 				bad.append("%s/%s says nothing about what was searched" % [id, g.get("property", "?")])
 			if not is_nan(table.strength_value(id, str(g["property"]), str(g.get("direction", "any")))):
 				bad.append("%s/%s is noted not sourced but has a record" % [id, g["property"]])

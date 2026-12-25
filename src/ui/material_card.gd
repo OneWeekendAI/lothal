@@ -6,7 +6,8 @@ extends VBoxContainer
 ## Built only from templates (FactTable, DocSection, SourceTag); the table's rows carry no ids, only words.
 
 const DIRECTION_WORDS := {"any": "", "0/90": " (along the weave)", "45": " (across the weave, 45°)", "not stated": " (fibre direction not stated)",
-	"along fibres": " (along the fibres)", "across fibres": " (across the fibres)"}
+	"along fibres": " (along the fibres)", "across fibres": " (across the fibres)",
+	"X-Y": " (printed flat, along the layers)", "Z": " (across the layers)"}
 const UNIT_WORDS := {"degC": "°C"}
 const TIER_WORDS := {"published": "Measured on this product.", "handbook": "A published value for this class of material, not this product."}
 ## The value column of a card table is wider than a page table's, so a printed range ("840.5 to 882") sits in the value column
@@ -14,7 +15,8 @@ const TIER_WORDS := {"published": "Measured on this product.", "handbook": "A pu
 const VALUE_W := 124
 const VALUE_FITS := 15
 const DIRECTION_HEADS := {"any": "Any direction", "0/90": "Along the weave (0/90)", "45": "Across the weave (45°)", "not stated": "Fibre direction not stated by the source",
-	"along fibres": "Along the fibres", "across fibres": "Across the fibres"}
+	"along fibres": "Along the fibres", "across fibres": "Across the fibres",
+	"X-Y": "Along the layers (X-Y, bars printed flat)", "Z": "Across the layers (Z, bars printed upright)"}
 ## The four things a builder asks of a material, one row each in every direction: bending, squashing, twisting (in-plane shear) and a bolt hole.
 const MAIN_PROPERTIES := ["bending_strength", "compression_strength", "shear_strength", "bearing_strength_offset"]
 const HEAT_PROPERTIES := ["glass_transition_c", "hdt_1p8_c", "hdt_0p45_c", "vicat_c"]
@@ -271,6 +273,8 @@ static func directions_for(materials: FrameMaterials, id: String) -> Array:
 	var out: Array = []
 	if (m.get("specs", {}) as Dictionary).has("youngs_modulus_45_gpa"):
 		out = ["0/90", "45"]
+	elif materials.process(id) == FrameMaterials.PROCESS_PRINTED and materials.directions_of(id, "tensile_strength").has("X-Y"):
+		out = ["X-Y", "Z"]
 	elif id.begins_with("carbon") and str((m.get("catalog", {}) as Dictionary).get("form", "")) == "tube":
 		out = ["along fibres", "across fibres"]
 	else:

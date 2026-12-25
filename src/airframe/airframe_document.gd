@@ -70,6 +70,7 @@ const KNOWN_KEYS := [
 	"schema", "id", "name", "author", "revision", "material_id",
 	"plates", "arms", "motors", "hardware", "straps", "pads", "payload_mounts",
 	"published_mass_g", "cutting_bit_mm", "cut_supplier_id", "weave_given", "build_ticks",
+	"print_infill_pct",
 ]
 
 ## The plate keys whose VALUE SHAPE this version rewrites on load (mm-doubles ⇄ PackedFloat64Array).
@@ -171,6 +172,10 @@ var cut_supplier_id := ""
 ## drawing on the sheet at 0 deg, item 17); false for a maker's frame whose source does not say how its plates were cut (a catalogue
 ## frame, a shipped drawing without "weave_given"): its arms are then judged both ways, the worse first (item 22).
 var weave_given := true
+
+## Item 19: the infill a printed frame's plates are printed at, percent (default 100, the infill the makers' test bars were printed
+## at). Saved only when it is not 100. Read only when the frame's material is printed.
+var print_infill_pct := 100.0
 ## The build guide's ticks (frame item 18): step id (`BuildGuide.steps`) -> true for each step the builder has ticked. Saved only
 ## when something is ticked, so a frame never built saves exactly as before.
 var build_ticks: Dictionary = {}
@@ -349,6 +354,16 @@ static func plate_plan_outline(plate: Dictionary) -> PackedVector2Array:
 		Vector2(x + half_t, rear), Vector2(x - half_t, rear)])
 
 
+## How a printed plate lay on the bed (item 19), saved on the plate as "print_orientation"; flat when not saved.
+static func plate_print_orientation(plate: Dictionary) -> String:
+	var o := str(plate.get("print_orientation", ArmBeam.ORIENT_FLAT))
+	return o if o in ArmBeam.ORIENTATIONS else ArmBeam.ORIENT_FLAT
+
+## The print settings a plate's beam is rated at: {orientation, infill_pct, shape}.
+func plate_printing(plate: Dictionary) -> Dictionary:
+	return {"orientation": plate_print_orientation(plate), "infill_pct": print_infill_pct,
+		"shape": str(plate.get("print_shape", ArmBeam.SHAPE_PLATE))}
+
 ## The material a plate is cut from: its own override, else the document's. Two levels and no more —
 ## a per-hole material is not a thing that exists.
 func plate_material_id(plate: Dictionary) -> String:
@@ -386,6 +401,7 @@ static func from_dictionary(document: Dictionary) -> AirframeDocument:
 	doc.cutting_bit_mm = bit if bit > 0.0 else DEFAULT_CUTTING_BIT_MM
 	doc.cut_supplier_id = str(document.get("cut_supplier_id", ""))
 	doc.weave_given = bool(document.get("weave_given", true))
+	doc.print_infill_pct = float(document.get("print_infill_pct", 100.0))
 	var ticks: Variant = document.get("build_ticks", {})
 	if ticks is Dictionary:
 		for k in ticks:
@@ -426,6 +442,8 @@ func to_dictionary() -> Dictionary:
 		out["cut_supplier_id"] = cut_supplier_id
 	if not weave_given:
 		out["weave_given"] = false
+	if absf(print_infill_pct - 100.0) > 1.0e-9:
+		out["print_infill_pct"] = print_infill_pct
 	if not build_ticks.is_empty():
 		out["build_ticks"] = build_ticks.duplicate()
 
