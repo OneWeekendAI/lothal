@@ -153,10 +153,17 @@ const WEAVE_UNKNOWN := "weave direction unknown"
 ##             separate X from Y, so the raster direction inside the layer cannot be told apart and is not modelled.
 ##   on edge / upright: the plate stands, so its plane is vertical and an arm at angle a to the edge it stands on rises at a to
 ##             the bed. Its stress crosses the layers at a. Only a = 0 (along the layers, X-Y) and a = 90 (across them, Z) have
-##             bars. Which edge the plate stands on is not saved, so the convention is the one the picker has always meant: on edge
-##             = an arm along a plan axis lies level (X-Y), upright = an arm along a plan axis stands vertical (Z). An arm off the
-##             plan axes (an X frame's 45 deg arm) crosses the layers at an angle no bar covers, so its strength is GREY, never
-##             the X-Y or Z figure and never a blend.
+##             bars. Which edge the plate stands on is fixed by the orientation (item 19c): ON EDGE stands the plate on its edge
+##             along the plan's 0-degree axis, so that axis lies on the bed; UPRIGHT stands it on its edge along the 90-degree axis.
+##             The two plan axes are 90 deg apart, so when one lies level the other STANDS VERTICAL: the old rule (`off_axis_deg`,
+##             a mod 90) read 0 and 90 as the same, rating an on-edge plus frame's 90-deg arm X-Y (PAHT-CF 140 MPa) when its
+##             stress runs straight across the layers (Z, 68 MPa), twice too strong. Per in-plate arm angle a (mod 180), with the
+##             edge on the bed at angle e (0 on edge, 90 upright) and d = the arm's angle to that edge, 0..90:
+##               d = 0  -> arm lies along the bed edge, in the layers:            X-Y
+##               d = 90 -> arm perpendicular to the bed edge, runs up through Z:  Z
+##               else   -> crosses the layers at d; no bar covers it:             GREY (never a blend, never X-Y or Z)
+##             Hand check, PAHT-CF on edge, L 60 b 12 t 5 (F = sigma x 0.8333 mm^2): 0-deg arm 140 MPa -> 116.67 N; 90-deg arm
+##             68 MPa -> 56.67 N. An off-axis arm (an X frame's 45 deg arm) is grey at either standing orientation.
 ## THE BENDING FIGURE. Where the maker's sheet gives a flexural strength (ISO 178, a bar broken in bending) it is the figure for
 ## an arm in bending, and it is read; the tensile record is read only where no flexural one is sourced, and the answer says so.
 ## A pull (a bolt splitting a plate) passes `load` "tension" and always reads the tensile record.
@@ -288,7 +295,7 @@ func youngs_modulus_pa() -> float:
 	# An arm whose direction is unknown takes the stiffness of the worse direction (45 degrees, the low point of E(theta)).
 	if materials.process(material_id) == FrameMaterials.PROCESS_PRINTED:
 		var ez := materials.modulus_z_gpa(material_id)
-		if print_direction(print_orientation) == DIR_Z and FrameMaterials.plant != "z_modulus_ignored":
+		if print_direction(print_orientation, cut_angle_deg) == DIR_Z and FrameMaterials.plant != "z_modulus_ignored":
 			return ez * 1.0e9 if is_finite(ez) else 0.0
 		return materials.modulus_gpa(material_id) * 1.0e9
 	var ang := cut_angle_deg if weave_known or plant == "unknown_not_worst" else 45.0
@@ -300,18 +307,32 @@ func youngs_modulus_pa() -> float:
 ## Which way the arm is rated: DIR_ANY (no weave), DIR_ALONG, DIR_45 or DIR_UNKNOWN (judged both ways, the worse kept).
 func weave_direction() -> String:
 	if materials != null and materials.process(material_id) == FrameMaterials.PROCESS_PRINTED:
-		return print_direction(print_orientation)
+		return print_direction(print_orientation, cut_angle_deg)
 	return direction_of(materials, material_id, cut_angle_deg, weave_known)
 
 
 ## Which printed-bar record an arm printed `orientation` reads for bending along its axis: X-Y flat or on edge, Z upright.
-static func print_direction(orientation: String) -> String:
-	var along_layers := orientation != ORIENT_UPRIGHT
+static func print_direction(orientation: String, angle_deg := 0.0) -> String:
+	var along_layers := true
+	if orientation != ORIENT_FLAT:
+		along_layers = edge_angle_deg(orientation, angle_deg) < 45.0
+	if FrameMaterials.plant == "edge_90_as_0":
+		along_layers = orientation != ORIENT_UPRIGHT
 	if FrameMaterials.plant == "z_along_layers":
 		along_layers = not along_layers if orientation == ORIENT_FLAT else along_layers
 	if FrameMaterials.plant == "xy_across_layers":
 		along_layers = true
 	return DIR_XY if along_layers else DIR_Z
+
+
+## Degrees, 0..90: the angle between an arm at in-plate `angle_deg` and the edge a standing plate rests on (0-deg plan axis on
+## edge, 90-deg plan axis upright). 0 = in the layers, 90 = straight across them. Flat plates return 0.
+static func edge_angle_deg(orientation: String, angle_deg: float) -> float:
+	if orientation == ORIENT_FLAT:
+		return 0.0
+	var e := 90.0 if orientation == ORIENT_UPRIGHT else 0.0
+	var a := fposmod(angle_deg - e, 180.0)
+	return minf(a, 180.0 - a)
 
 
 ## Degrees, 0..45: how far an in-plane direction is from the nearer plan axis.
@@ -407,7 +428,7 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 ## false, with the reason) where the part is not the shape or the infill the maker's bars were.
 static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dictionary, out: Dictionary, angle_deg := 0.0) -> Dictionary:
 	var orientation := str(printing.get("orientation", ORIENT_FLAT))
-	var dir := print_direction(orientation)
+	var dir := print_direction(orientation, angle_deg)
 	out["direction"] = dir
 	if orientation == ORIENT_ON_EDGE:
 		out["note"] = ON_EDGE_NOTE
@@ -415,8 +436,8 @@ static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dicti
 		out["reason"] = RIBBED_REASON
 		return out
 	# A standing plate: an arm off the plan axes crosses the layers at its angle (see the header), and no bar covers that.
-	var off := off_axis_deg(angle_deg)
-	if orientation != ORIENT_FLAT and off > ON_AXIS_DEG and FrameMaterials.plant != "edge_angle_ignored":
+	var off := edge_angle_deg(orientation, angle_deg)
+	if orientation != ORIENT_FLAT and off > ON_AXIS_DEG and off < 90.0 - ON_AXIS_DEG and FrameMaterials.plant != "edge_angle_ignored":
 		out["direction"] = DIR_LAYER_ANGLE
 		out["reason"] = "not calculated: printed %s, this arm runs %d deg off the edge the plate stands on, so its bending stress crosses the layers at that angle; the maker publishes bars only along the layers (X-Y) and across them (Z)" % [orientation, roundi(off)]
 		return out

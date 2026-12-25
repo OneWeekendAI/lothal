@@ -43,6 +43,7 @@ static func run() -> Array:
 	out.append(_unknown_only_filter_fails())
 	out.append(_shear_conditions_not_swapped())
 	out.append(_hot_wet_shear_row_on_the_card())
+	out.append(_printed_and_moulded_cite_page_2())
 	return out
 
 
@@ -922,3 +923,25 @@ static func _hot_wet_shear_row_on_the_card() -> TestResult:
 	var text := card.shown_text()
 	card.free()
 	return TestResult.new("the card shows the hot-wet shear as its own row: 20.5 to 22.4 MPa (minimum 2.98 ksi, mean 3.25 ksi)", text.contains("hot and wet") and text.contains("20.5") and shown == "20.5 to 22.4", shown)
+
+
+# Item 19c: the tensile and flexural tables are on PAGE 2 of each sheet (Bambu Lab PLA/PETG/PAHT-CF TDS V2.0, 'Mechanical
+# Properties'; BASF Ultramid B3EG6, 'Mechanical properties dry / cond.'), checked against the PDFs on 2026-12-25. Every such
+# record must cite page 2 and no other page for its table; a wrong page sends a reader to the wrong table.
+static func _printed_and_moulded_cite_page_2() -> TestResult:
+	var table := FrameMaterials.load_default()
+	var bad: Array[String] = []
+	var checked := 0
+	for id in ["pla_bambu_basic", "petg_bambu_basic", "paht_cf_bambu", "glass_filled_nylon"]:
+		for rec in table.get_material(id).get("strengths", []):
+			var prop := str(rec.get("property", ""))
+			if prop != "tensile_strength" and prop != "bending_strength":
+				continue
+			checked += 1
+			var src := str(rec.get("source", ""))
+			var rx := RegEx.create_from_string("page (\\d+)( table|,? 'Mechanical)")
+			var m := rx.search(src)
+			if m == null or m.get_string(1) != "2":
+				bad.append("%s %s %s" % [id, prop, str(rec.get("direction", ""))])
+	return TestResult.new("printed and moulded strength records cite page 2 of their sheet for the mechanical table (B3EG6, Bambu TDS)",
+		checked >= 10 and bad.is_empty(), "%d checked; wrong or missing page: %s" % [checked, bad])

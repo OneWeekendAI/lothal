@@ -5,11 +5,11 @@ extends RefCounted
 ## cut and shows no cutting files, cutter or weave; a printed arm's strength shows its direction; the orientation and infill
 ## controls save on the drawing. A carbon frame shows no block at all. Planted screen errors must each turn a case red.
 
-const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing", "pf:grey_missing", "pf:basis_missing"]
+const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing", "pf:grey_missing", "pf:basis_missing", "pf:moisture_grey_missing", "pf:annealed_grey_missing"]
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
 const TABS := ["numbers", "arms", "hardware", "layout", "tests", "vibration", "cut"]
-const CASES := 68
+const CASES := 76
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -142,6 +142,16 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 			out.append(_r("printed: setting infill to 60 saves print_infill_pct", is_equal_approx(ds.session.frame_document().print_infill_pct, 60.0), ds.session.frame_document().print_infill_pct))
 			out.append(_r("printed: the infill that differs from the maker's bars is greyed on the tab", _text_of(arms).contains("Strength at this infill"), ""))
 		ds.queue_free()
+		await tree.process_frame
+	# Item 19c: the moisture and as-printed (not annealed) greys, named on their own on the screen, not read from the drawn list.
+	for pair in [["paht_cf_bambu", true], ["petg_bambu_basic", false]]:
+		var mds := _open(tree, catalog, pair[0])
+		for id in ["arms", "tests"]:
+			var mt := _text_of(await _show(tree, mds, id))
+			var has_moist := mt.contains(PrintedFrame.FIG_MOISTURE) and mt.contains(Tpl.user_text(PrintedFrame.MOISTURE_REASON).left(50))
+			out.append(_r("%s: the %s tab greys %s" % [pair[0], id, PrintedFrame.FIG_AS_PRINTED], mt.contains(PrintedFrame.FIG_AS_PRINTED) and mt.contains("before testing"), ""))
+			out.append(_r("%s: the %s tab %s the moisture grey" % [pair[0], id, "shows" if pair[1] else "has no"], has_moist == pair[1], ""))
+		mds.queue_free()
 		await tree.process_frame
 	# A carbon frame shows no block anywhere.
 	var carbon := _open(tree, catalog, "")

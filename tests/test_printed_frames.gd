@@ -20,9 +20,10 @@ const T_M := 0.005
 const K := B_M * T_M * T_M / (6.0 * L_M)
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
+const PAHT := "paht_cf_bambu"
 const PLANTS := ["z_along_layers", "xy_across_layers", "unknown_as_carbon", "infill_ignored", "ribbed_rated",
 	"printed_reads_strength_mpa", "z_modulus_ignored", "grey_missing", "caveat_lost", "cut_for_printed", "edge_angle_ignored",
-	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing"]
+	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing", "edge_90_as_0"]
 
 
 static func run() -> Array:
@@ -85,6 +86,17 @@ static func _checks() -> Array:
 		var xa := _beam(PLA, o, 100.0, ArmBeam.SHAPE_PLATE, 45.0).strength_answer()
 		out.append(TestResult.new("printed frames: an X arm at 45 deg printed %s crosses the layers at 45 deg: grey, with the reason" % o,
 			not bool(xa["known"]) and str(xa["reason"]).contains("45 deg") and str(xa["reason"]).contains("crosses the layers"), str(xa["reason"])))
+	# Item 19c: a standing plate's two plan axes are 90 deg apart, so one lies in the layers and the other runs across them.
+	# PAHT-CF on edge (stands on the 0-deg axis): 0-deg arm X-Y 140 MPa -> 116.67 N; 90-deg arm Z 68 MPa -> 56.67 N, never 140.
+	var pa0 := _beam(PAHT, ArmBeam.ORIENT_ON_EDGE, 100.0, ArmBeam.SHAPE_PLATE, 0.0)
+	var pa90 := _beam(PAHT, ArmBeam.ORIENT_ON_EDGE, 100.0, ArmBeam.SHAPE_PLATE, 90.0)
+	out.append(TestResult.new("printed frames: PAHT-CF on edge, 0-deg arm along the bed edge reads X-Y 140 MPa = 116.67 N",
+		_near(_break_n(pa0), 140.0e6 * K) and pa0.strength_answer()["direction"] == ArmBeam.DIR_XY, "%.3f N" % _break_n(pa0)))
+	out.append(TestResult.new("printed frames: PAHT-CF on edge, 90-deg arm runs across the layers: Z 68 MPa = 56.67 N, not 140",
+		_near(_break_n(pa90), 68.0e6 * K) and pa90.strength_answer()["direction"] == ArmBeam.DIR_Z, "%.3f N" % _break_n(pa90)))
+	var pu90 := _beam(PAHT, ArmBeam.ORIENT_UPRIGHT, 100.0, ArmBeam.SHAPE_PLATE, 90.0)
+	out.append(TestResult.new("printed frames: PAHT-CF upright (stands on the 90-deg axis), 90-deg arm lies in the layers: X-Y 116.67 N",
+		_near(_break_n(pu90), 140.0e6 * K) and pu90.strength_answer()["direction"] == ArmBeam.DIR_XY, "%.3f N" % _break_n(pu90)))
 	var pull := ArmBeam.strength_at(mats, PLA, 0.0, true, {"orientation": ArmBeam.ORIENT_FLAT, "infill_pct": 100.0, "shape": ArmBeam.SHAPE_PLATE, "load": ArmBeam.LOAD_TENSION})
 	out.append(TestResult.new("printed frames: a pull (plate splitting) still reads the tensile bar, X-Y 39 MPa",
 		is_equal_approx(float(pull["mpa"]), 39.0) and bool(pull["known"]), str(pull["mpa"])))
