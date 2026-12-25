@@ -69,7 +69,7 @@ const ROLE_MID := "mid"
 const KNOWN_KEYS := [
 	"schema", "id", "name", "author", "revision", "material_id",
 	"plates", "arms", "motors", "hardware", "straps", "pads", "payload_mounts",
-	"published_mass_g", "cutting_bit_mm", "cut_supplier_id", "weave_given",
+	"published_mass_g", "cutting_bit_mm", "cut_supplier_id", "weave_given", "build_ticks",
 ]
 
 ## The plate keys whose VALUE SHAPE this version rewrites on load (mm-doubles ⇄ PackedFloat64Array).
@@ -171,6 +171,9 @@ var cut_supplier_id := ""
 ## drawing on the sheet at 0 deg, item 17); false for a maker's frame whose source does not say how its plates were cut (a catalogue
 ## frame, a shipped drawing without "weave_given"): its arms are then judged both ways, the worse first (item 22).
 var weave_given := true
+## The build guide's ticks (frame item 18): step id (`BuildGuide.steps`) -> true for each step the builder has ticked. Saved only
+## when something is ticked, so a frame never built saves exactly as before.
+var build_ticks: Dictionary = {}
 
 ## Fields from a file this version does not understand, kept for the save path. See class docs.
 var _unknown_top: Dictionary = {}
@@ -383,6 +386,11 @@ static func from_dictionary(document: Dictionary) -> AirframeDocument:
 	doc.cutting_bit_mm = bit if bit > 0.0 else DEFAULT_CUTTING_BIT_MM
 	doc.cut_supplier_id = str(document.get("cut_supplier_id", ""))
 	doc.weave_given = bool(document.get("weave_given", true))
+	var ticks: Variant = document.get("build_ticks", {})
+	if ticks is Dictionary:
+		for k in ticks:
+			if bool(ticks[k]):
+				doc.build_ticks[str(k)] = true
 
 	for entry in document.get("plates", []):
 		if entry is Dictionary:
@@ -418,6 +426,8 @@ func to_dictionary() -> Dictionary:
 		out["cut_supplier_id"] = cut_supplier_id
 	if not weave_given:
 		out["weave_given"] = false
+	if not build_ticks.is_empty():
+		out["build_ticks"] = build_ticks.duplicate()
 
 	var plate_json: Array = []
 	for plate in plates:
