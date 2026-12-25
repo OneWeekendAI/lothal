@@ -10,8 +10,8 @@ extends RefCounted
 ## One result per case; every planted error must turn at least one case red (and every case must still run).
 
 const PLANTS := ["torque_doubled", "preload_no_k", "crush_area_full", "diagonal_radius", "lock_on_plastic", "plastic_thread_torque",
-	"motor_torque_given", "key_from_thread", "tick_dropped", "unsafe_advised", "limit_no_k"]
-const CASES := 17
+	"motor_torque_given", "key_from_thread", "tick_dropped", "unsafe_advised", "limit_no_k", "lock_243", "lock_no_why", "no_retighten"]
+const CASES := 18
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -64,7 +64,9 @@ static func cases(catalog: PartsCatalog) -> Array:
 			tz = float(s.get("z_mm", 0.0))
 			top_screw = s
 	var pj := BuildGuide.joint(doc, mats, top_screw)
-	out.append(_r("thread lock: Loctite 243 into the aluminium standoff", bool(lock.get("use", false)) and str(lock.get("text", "")).contains("Loctite 243"), lock.get("text", "")))
+	out.append(_r("thread lock: Loctite 222 (low strength, Freefly's standard) into the aluminium standoff, saying why not 243",
+		bool(lock.get("use", false)) and str(lock.get("text", "")).begins_with("Loctite 222 (low strength") and str(lock.get("text", "")).contains("Freefly's standard thread lock")
+		and str(lock.get("text", "")).contains("Not Loctite 243: medium strength") and str(lock.get("source", "")).contains("LOCTITE 222, May 2022, page 1"), lock.get("text", "")))
 	out.append(_r("thread lock: never with a printed (PA12) top plate in the joint, citing Henkel's plastics warning",
 		not bool(pj["lock"]["use"]) and bool(pj["lock"].get("never", false)) and str(pj["lock"]["text"]).contains("not normally recommended for use on plastics"), pj["lock"]["text"]))
 	out.append(_r("a printed top plate takes Freefly's plastic column, 0.8 N m", bool(pj["torque"]["known"]) and absf(float(pj["torque"]["nm"]) - 0.8) < 1e-6, pj["torque"]["text"]))
@@ -96,10 +98,17 @@ static func cases(catalog: PartsCatalog) -> Array:
 	# Steps follow the build sheet's order; five checks after.
 	var ids: Array = g["steps"].map(func(s): return str(s["id"]))
 	var sheet_ids: Array = BuildSheet.assembly_steps(session.frame_document()).map(func(s): return str(s["id"]))
-	var steps_only := ids.filter(func(i): return not str(i).begins_with("check_") and i != "motors")
+	var steps_only := ids.filter(func(i): return not str(i).begins_with("check_") and i != "motors" and i != "retighten")
 	out.append(_r("steps follow the build sheet's order (motors after the top plate), then square, flat, pinched, props, screw length",
 		steps_only == sheet_ids and ids.find("motors") == ids.find("top") + 1
+		and ids.find("retighten") == ids.size() - 6
 		and ids.slice(ids.size() - 5) == ["check_square", "check_flat", "check_pinched", "check_props", "check_screw_length"], ids))
+	# Carbon creep: the 5" clamps carbon, so a re-check after the first flights, citing NASA's laminate relaxation figures.
+	var rt := _step(g, "retighten")
+	var rl: Dictionary = rt["lines"][0] if not rt.is_empty() and not (rt["lines"] as Array).is_empty() else {}
+	out.append(_r("carbon clamped: a 're-check tightness after the first flights' step, why (resin creeps, preload drops), sourced to NASA NTRS 19820011446",
+		str(rt.get("title", "")).begins_with("After the first flights, re-check the tightness") and str(rl.get("text", "")).contains("preload drops over time")
+		and str(rl.get("source", "")).contains("ntrs.nasa.gov/citations/19820011446") and str(rl.get("source", "")).contains("8, 13, 20, and 30 percent"), rt.get("title", "none")))
 	# Safety: a sourced torque whose own preload breaks a limit is not advised. The X8's top plate: 1.0 N m gives 1642 N against
 	# a thread that strips at 1160 N; the limit is 1160 x 0.203 x 3 mm = 0.71 N m, derived, not a recommendation.
 	var gx := BuildGuide.guide(DesignSession.default_for_class("heavy_lift_x8"), catalog)

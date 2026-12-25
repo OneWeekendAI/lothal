@@ -8,9 +8,21 @@
     "assumptions": "The table states no friction coefficient, no preload and no screw class.",
     "_rows_note": "N m by thread, then by clamped material. Freefly leave the M2 and M2.5 carbon cells blank, so they are absent here.",
     "rows": {
-      "3": {"carbon": 1.0, "plastic": 0.8, "aluminium_socket": 1.5, "aluminium_button": 1.1},
-      "2.5": {"aluminium_button": 0.4, "plastic": 0.2},
-      "2": {"aluminium_button": 0.3, "aluminium_socket": 0.3, "plastic": 0.3}
+      "3": {
+        "carbon": 1.0,
+        "plastic": 0.8,
+        "aluminium_socket": 1.5,
+        "aluminium_button": 1.1
+      },
+      "2.5": {
+        "aluminium_button": 0.4,
+        "plastic": 0.2
+      },
+      "2": {
+        "aluminium_button": 0.3,
+        "aluminium_socket": 0.3,
+        "plastic": 0.3
+      }
     }
   },
   "nut_factor": {
@@ -22,18 +34,20 @@
     "note": "Freefly print no friction, so the preload at their torque is worked with TR Fastenings' own torque-to-preload ratio at friction 0.14 (the highest friction they list, the lowest preload). An estimate: real friction is not measured."
   },
   "threadlock": {
-    "product": "Loctite 243",
-    "grade": "medium strength; for fasteners which require normal disassembly with standard hand tools",
-    "source": "Henkel, Technical Data Sheet LOCTITE 243, April 2025, page 1: 'Strength Medium'; 'designed for the locking and sealing of threaded fasteners which require normal disassembly with standard hand tools'",
-    "source_url": "https://datasheets.tdx.henkel.com/LOCTITE-243-en_GL.pdf",
+    "product": "Loctite 222",
+    "grade": "low strength; for small-diameter fasteners where easy disassembly is required without shearing the screw",
+    "source": "Henkel, Technical Data Sheet LOCTITE 222, May 2022, page 1: 'Strength Low'; 'designed for the locking and sealing of threaded fasteners which require easy disassembly with standard hand tools'; 'Particularly suitable for ... small diameter or long engagement length fasteners, where easy disassembly is required without shearing the screw'",
+    "source_url": "https://datasheets.tdx.henkel.com/LOCTITE-222-en_GL.pdf",
     "plastics": "This product is not normally recommended for use on plastics (particularly thermoplastic materials where stress cracking of the plastic could result).",
-    "plastics_page": "page 3, General information",
+    "plastics_page": "page 2, General information",
     "polycarbonate": "Henkel/Loctite Global Threadlocking Manual (2020), printed p.124, 'Compatibility of commercial plastics with Loctite anaerobic products': Polycarbonate (PC) and Acrylic (PMMA) '-' = 'Often not suitable, sealant adhesive may attack plastic.'",
     "polycarbonate_url": "https://dm.henkel-dam.com/is/content/henkel/Global_Threadlocking-Manual_LowRes",
     "where": "Freefly torque standard: 'Thread-locking fluid should be used on metal-metal or composite-metal joints that do not require constant adjustment' (Freefly use Loctite 222 by default) and 'should not be used with plastic joints, or when fastening polycarbonate plastic.'",
     "motor": "Scorpion Power Systems motor manual (2024, L1d), PDF p.7, 'Mechanical Installation Procedure': 'Be sure to properly tighten all bolts and it is recommended to use thread locking glue.'",
     "motor_url": "https://scorpionsystem.com/files/Scorpion-2024-Manual-L1d.pdf",
-    "opened": "2026-12-25"
+    "opened": "2026-12-25",
+    "why": "Freefly's standard thread lock (their torque page: Loctite 222 by default), and Henkel make it for small screws that must come out without shearing. Not Loctite 243: medium strength (Henkel TDS LOCTITE 243, April 2025, p.1), more than a small M2-M3 screw needs to undo.",
+    "alt_url": "https://datasheets.tdx.henkel.com/LOCTITE-243-en_GL.pdf"
   },
   "motor_torque": {
     "status": "not sourced",
@@ -60,5 +74,12 @@
       "source_url": "https://public.hobbydrone.cz/Pilotix/5409/Manual/Pilotix%201405%203200KV%20%28SKU%205409%29%20manual%20EN.pdf",
       "opened": "2026-12-25"
     }
+  },
+  "creep": {
+    "step": "After the first flights, re-check the tightness of every screw that clamps carbon, and tighten again any that have eased.",
+    "why": "Clamped carbon relaxes: the resin under the screw head creeps, so the preload drops over time. Freefly's torque table is silent on this.",
+    "source": "Shivakumar, K. N. and Crews, J. H., Jr., 'Bolt clampup relaxation in a graphite/epoxy laminate', NASA (NTRS 19820011446), abstract: a viscoelastic analysis of a steel bolt in a T300/5208 double-lap joint found 'clampup forces relax even for the room-temperature-dry condition. The relaxations were 8, 13, 20, and 30 percent for exposure durations of 1 day, 1 month, 1 year, and 20 years'. A bolted laminate, not this M3 joint: no figure is given for this frame.",
+    "source_url": "https://ntrs.nasa.gov/citations/19820011446",
+    "opened": "2026-12-25"
   }
 }

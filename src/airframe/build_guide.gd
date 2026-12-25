@@ -8,7 +8,8 @@ extends RefCounted
 ## CLAMPED material). A joint that table does not cover gets no number: "tighten by hand-feel; no sourced torque", with the reason.
 ## Where a torque is given, its preload F = T / (K d) (K from TR Fastenings' own torque and preload at friction 0.14) is held against
 ## the standoff's thread stripping (item 8's method) and the plate's bearing under the head (item 6's bearing strength).
-## Thread lock (Loctite 243) only on metal threads; never where a printed or moulded part is in the joint (Henkel TDS p.3).
+## Thread lock (Loctite 222, Freefly's standard; low strength for small screws) only on metal threads; never where a printed or
+## moulded part is in the joint (Henkel TDS p.2). Clamped carbon creeps, so a re-check step follows the first flights.
 
 const DATA_PATH := "res://data/build_guide_sources.json"
 const PASS := "pass"
@@ -254,6 +255,12 @@ static func preload_limits(doc: AirframeDocument, mats: FrameMaterials, j: Dicti
 static func threadlock_for(j: Dictionary) -> Dictionary:
 	var tl: Dictionary = data().get("threadlock", {})
 	var src := "%s; %s (%s). %s" % [str(tl.get("source", "")), str(tl.get("plastics", "")), str(tl.get("plastics_page", "")), str(tl.get("polycarbonate", ""))]
+	var product := str(tl.get("product", ""))
+	var grade := str(tl.get("grade", ""))
+	if plant == "lock_243":
+		product = "Loctite 243"
+		grade = "medium strength"
+	var why := " Why %s: %s" % [product, str(tl.get("why", ""))] if plant != "lock_no_why" else ""
 	var plastic := bool(j["clamped_plastic"]) or bool(j["into_plastic"])
 	if plant == "lock_on_plastic":
 		plastic = false
@@ -263,10 +270,10 @@ static func threadlock_for(j: Dictionary) -> Dictionary:
 	match str(j["into"]):
 		INTO_STANDOFF:
 			return {"use": true, "never": false, "tag": SourceTag.SOURCED, "source": "%s %s" % [str(tl.get("where", "")), src],
-				"text": "%s (%s), one drop on the thread: steel into a metal standoff." % [str(tl.get("product", "")), str(tl.get("grade", ""))]}
+				"text": "%s (%s), one drop on the thread: steel into a metal standoff.%s" % [product, grade, why]}
 		INTO_MOTOR:
 			return {"use": true, "never": false, "tag": SourceTag.SOURCED, "source": "%s %s" % [str(tl.get("motor", "")), src],
-				"text": "%s (%s), one drop: the motor maker recommends thread lock on motor screws. Not on a plastic motor base." % [str(tl.get("product", "")), str(tl.get("grade", ""))]}
+				"text": "%s (%s), one drop: the motor maker recommends thread lock on motor screws. Not on a plastic motor base.%s" % [product, grade, why]}
 	return {"use": false, "never": false, "tag": SourceTag.NOT_SOURCED, "source": "", "text": "Not known: nothing drawn for this screw to thread into."}
 
 
@@ -430,6 +437,17 @@ static func guide(session: DesignSession, catalog: PartsCatalog) -> Dictionary:
 			steps.append(_step("motors", "Mount the motors on the arms. %s" % str((data().get("checks", {}) as Dictionary).get("motor_order", {}).get("text", "")), doc, mats, by_step["motors"], motor))
 	if by_step.has("motors") and not steps.any(func(s): return s["id"] == "motors"):
 		steps.append(_step("motors", "Mount the motors on the arms.", doc, mats, by_step["motors"], motor))
+	# Clamped carbon creeps: when any screw clamps carbon, a re-check after the first flights (sourced to NASA's laminate analysis).
+	var carbon := false
+	for st in steps:
+		for r in st["screws"]:
+			carbon = carbon or str(r["joint"]["clamped_id"]).begins_with("carbon")
+	if carbon and plant != "no_retighten":
+		var cr: Dictionary = data().get("creep", {})
+		var rs := _step("retighten", str(cr.get("step", "")), doc, mats, [], motor)
+		rs["lines"] = [{"what": "Why", "text": str(cr.get("why", "")), "tag": SourceTag.SOURCED,
+			"source": "%s %s Opened %s." % [str(cr.get("source", "")), str(cr.get("source_url", "")), str(cr.get("opened", ""))]}]
+		steps.append(rs)
 	steps.append_array(checks(session, catalog, doc))
 	for s in steps:
 		s["ticked"] = bool(doc.build_ticks.get(s["id"], false))

@@ -151,7 +151,7 @@ func _step_block(s: Dictionary, number: int) -> Control:
 	for r in s["screws"]:
 		block.add_child(_screw_block(r))
 	for l in s["lines"]:
-		block.add_child(_line("Tool", str(l["text"]), str(l["tag"]), ""))
+		block.add_child(_line(str(l.get("what", "Tool")), str(l["text"]), str(l["tag"]), str(l.get("source", ""))))
 	return block
 
 
@@ -219,6 +219,6 @@ func _screw_block(r: Dictionary) -> Control:
 	var lock: Dictionary = j["lock"]
 	var lock_text := str(lock["text"])
 	if plant == "lock_shown_on_plastic" and bool(lock.get("never", false)):
-		lock_text = "Loctite 243, one drop."
+		lock_text = "Loctite 222, one drop."
 	box.add_child(_line("Thread lock", lock_text, str(lock["tag"]), str(lock.get("source", ""))))
 	return box

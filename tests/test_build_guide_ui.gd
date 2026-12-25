@@ -1,12 +1,12 @@
 class_name TestBuildGuideUi
 extends RefCounted
 ## Frame item 18, the screen: the frame sheet's Build tab on the stock 5", through the real Part sheet in the tree. One block per
-## step with a tick box; the top plate's screws show the 2 mm key, 1.0 N m tagged sourced, the preload line and Loctite 243; the
+## step with a tick box; the top plate's screws show the 2 mm key, 1.0 N m tagged sourced, the preload line and Loctite 222; the
 ## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
 ## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
 
-const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved"]
-const CASES := 12
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved", "guide:no_retighten"]
+const CASES := 13
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -44,18 +44,22 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		return out
 	var top: Node = tab.step_box.get_node_or_null("Step_top")
 	var top_text := _texts(top) if top != null else ""
-	out.append(_r("each assembly step is a block with a tick box (7 steps, 5 checks)",
-		tab.step_box.get_child_count() == 7 and tab.check_box.get_child_count() == 5 and top != null and top.get_node_or_null("Tick") is CheckBox,
+	out.append(_r("each assembly step is a block with a tick box (8 steps, 5 checks)",
+		tab.step_box.get_child_count() == 8 and tab.check_box.get_child_count() == 5 and top != null and top.get_node_or_null("Tick") is CheckBox,
 		"%d %d" % [tab.step_box.get_child_count(), tab.check_box.get_child_count()]))
 	var tq: Node = top.get_node_or_null("Screw/Torque") if top != null else null
-	out.append(_r("top plate: 8 x M3 x 8, 2 mm key, 1.0 N m tagged sourced, preload 1642 N, Loctite 243",
+	out.append(_r("top plate: 8 x M3 x 8, 2 mm key, 1.0 N m tagged sourced, preload 1642 N, Loctite 222",
 		top_text.contains("8 x M3 x 8 mm screw") and top_text.contains("Tool: 2 mm hex key") and top_text.contains("Torque: 1.0 N m")
-		and tq != null and (tq.get_child(1) as SourceTag).word == SourceTag.SOURCED and top_text.contains("about 1642 N") and top_text.contains("Thread lock: Loctite 243"), top_text.left(300)))
+		and tq != null and (tq.get_child(1) as SourceTag).word == SourceTag.SOURCED and top_text.contains("about 1642 N") and top_text.contains("Thread lock: Loctite 222"), top_text.left(300)))
 	var mot: Node = tab.step_box.get_node_or_null("Step_motors")
 	var grey: Notice = mot.get_node_or_null("Screw/Torque/TorqueGrey") as Notice if mot != null else null
 	out.append(_r("motor screws: grey notice 'tighten by hand-feel; no sourced torque' with the reason, tagged not sourced",
 		grey != null and grey.severity == Notice.Severity.INFO and grey.summary == "Torque: " + BuildGuide.NO_TORQUE and grey.why.contains("thread material")
 		and (grey.get_parent().get_child(1) as SourceTag).word == SourceTag.NOT_SOURCED, grey.summary if grey != null else "none"))
+	var rt: Node = tab.step_box.get_node_or_null("Step_retighten")
+	var rtext := _texts(rt) if rt != null else ""
+	out.append(_r("carbon creep: a tickable 're-check tightness after the first flights' step with its why on screen",
+		rt != null and rt.get_node_or_null("Tick") is CheckBox and rtext.contains("re-check the tightness") and rtext.contains("Why: Clamped carbon relaxes"), rtext.left(200)))
 	var sq: Node = tab.check_box.get_node_or_null("Step_check_square")
 	out.append(_r("the square check expects both diagonals at 220 mm", sq != null and _texts(sq).contains("Expect M4 to M1 220 mm, M2 to M3 220 mm"), _texts(sq).left(120) if sq != null else ""))
 	var sq_note: Notice = sq.get_node_or_null("Check").get_child(0) as Notice if sq != null and sq.get_node_or_null("Check") != null else null
@@ -76,7 +80,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	ds.session.adopt_frame_document(d, true, "test: printed top plate")
 	tab.refresh()
 	var ptext := _texts(tab.step_box.get_node("Step_top"))
-	out.append(_r("with a printed top plate the screen says never use thread lock", ptext.contains("Thread lock: Never") and not ptext.contains("Loctite 243 (medium"), ptext.left(200)))
+	out.append(_r("with a printed top plate the screen says never use thread lock", ptext.contains("Thread lock: Never") and not ptext.contains("Loctite 222 (low"), ptext.left(200)))
 	ds.session.undo()
 	tab.refresh()
 	# Tick the standoffs step with a synthetic toggle.
@@ -88,7 +92,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var re_doc: AirframeDocument = reopened.frame_document() if reopened != null else null
 	out.append(_r("a tick is saved on the frame and survives the design file's save and reopen",
 		saved != null and bool(saved.build_ticks.get("standoffs", false)) and re_doc != null and bool(re_doc.build_ticks.get("standoffs", false))
-		and tab.summary.text.begins_with("1 of 12"), "%s / %s" % [str(saved.build_ticks) if saved else "", str(re_doc.build_ticks) if re_doc else "no reopen"]))
+		and tab.summary.text.begins_with("1 of 13"), "%s / %s" % [str(saved.build_ticks) if saved else "", str(re_doc.build_ticks) if re_doc else "no reopen"]))
 	var t2: CheckBox = tab.step_box.get_node("Step_standoffs/Tick") as CheckBox
 	t2.button_pressed = false
 	await tree.process_frame
@@ -136,7 +140,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		dy.part_sheet.show_tab("build")
 		await tree.process_frame
 		var ty := dy.part_sheet._built.get("build") as FrameBuildTab
-		reticked = ty != null and (ty.step_box.get_node("Step_top/Tick") as CheckBox).button_pressed and ty.summary.text.begins_with("1 of 12")
+		reticked = ty != null and (ty.step_box.get_node("Step_top/Tick") as CheckBox).button_pressed and ty.summary.text.begins_with("1 of 13")
 		dy.queue_free()
 	out.append(_r("X8 (no frame drawing): a tick survives the design file's save and reopen, and shows ticked",
 		not dx.session.frame_editable() and x_clicked and reticked, "editable %s, reopened ticked %s, %s" % [dx.session.frame_editable(), reticked, str(xre.build_ticks()) if xre != null else "no reopen"]))
