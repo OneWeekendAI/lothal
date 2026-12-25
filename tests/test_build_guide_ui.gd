@@ -1,0 +1,114 @@
+class_name TestBuildGuideUi
+extends RefCounted
+## Frame item 18, the screen: the frame sheet's Build tab on the stock 5", through the real Part sheet in the tree. One block per
+## step with a tick box; the top plate's screws show the 2 mm key, 1.0 N m tagged sourced, the preload line and Loctite 243; the
+## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
+## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
+
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius"]
+const CASES := 8
+
+
+static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
+	return {"label": label, "ok": ok, "got": str(got)}
+
+
+static func _texts(n: Node) -> String:
+	var out := PackedStringArray()
+	if n is Label:
+		out.append((n as Label).text)
+	if n is Button:
+		out.append((n as Button).text)
+	if n is Notice:
+		out.append((n as Notice).summary + " " + (n as Notice).why)
+	for c in n.get_children():
+		out.append(_texts(c))
+	return " ".join(out)
+
+
+static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 800)
+	tree.root.add_child(ds)
+	ds.open_part_sheet("frame", "sheet")
+	var sheet := ds.part_sheet
+	sheet.show_tab("build")
+	await tree.process_frame
+	await tree.process_frame
+	var tab := sheet._built.get("build") as FrameBuildTab
+	var ids: Array = PartSheetTabs.for_category("frame").map(func(t): return t["id"])
+	out.append(_r("the frame sheet has a Build tab after Cut that builds a FrameBuildTab", tab != null and ids.find("build") == ids.find("cut") + 1, ids))
+	if tab == null:
+		ds.queue_free()
+		return out
+	var top: Node = tab.step_box.get_node_or_null("Step_top")
+	var top_text := _texts(top) if top != null else ""
+	out.append(_r("each assembly step is a block with a tick box (7 steps, 5 checks)",
+		tab.step_box.get_child_count() == 7 and tab.check_box.get_child_count() == 5 and top != null and top.get_node_or_null("Tick") is CheckBox,
+		"%d %d" % [tab.step_box.get_child_count(), tab.check_box.get_child_count()]))
+	var tq: Node = top.get_node_or_null("Screw/Torque") if top != null else null
+	out.append(_r("top plate: 8 x M3 x 8, 2 mm key, 1.0 N m tagged sourced, preload 1642 N, Loctite 243",
+		top_text.contains("8 x M3 x 8 mm screw") and top_text.contains("Tool: 2 mm hex key") and top_text.contains("Torque: 1.0 N m")
+		and tq != null and (tq.get_child(1) as SourceTag).word == SourceTag.SOURCED and top_text.contains("about 1642 N") and top_text.contains("Thread lock: Loctite 243"), top_text.left(300)))
+	var mot: Node = tab.step_box.get_node_or_null("Step_motors")
+	var grey: Notice = mot.get_node_or_null("Screw/Torque/TorqueGrey") as Notice if mot != null else null
+	out.append(_r("motor screws: grey notice 'tighten by hand-feel; no sourced torque' with the reason, tagged not sourced",
+		grey != null and grey.severity == Notice.Severity.INFO and grey.summary == "Torque: " + BuildGuide.NO_TORQUE and grey.why.contains("thread material")
+		and (grey.get_parent().get_child(1) as SourceTag).word == SourceTag.NOT_SOURCED, grey.summary if grey != null else "none"))
+	var sq: Node = tab.check_box.get_node_or_null("Step_check_square")
+	out.append(_r("the square check expects both diagonals at 220 mm", sq != null and _texts(sq).contains("expect M4 to M1 220 mm, M2 to M3 220 mm"), _texts(sq).left(120) if sq != null else ""))
+	# Thread lock on a printed plate: never. Set the frame's top plate to PA12 through the session, then read the screen.
+	var d := ds.session.frame_document().to_dictionary()
+	for p in d["plates"]:
+		if str(p.get("role", "")) == AirframeDocument.ROLE_TOP:
+			p["material_id"] = "pa12_sls"
+	ds.session.adopt_frame_document(d, true, "test: printed top plate")
+	tab.refresh()
+	var ptext := _texts(tab.step_box.get_node("Step_top"))
+	out.append(_r("with a printed top plate the screen says never use thread lock", ptext.contains("Thread lock: Never") and not ptext.contains("Loctite 243 (medium"), ptext.left(200)))
+	ds.session.undo()
+	tab.refresh()
+	# Tick the standoffs step with a synthetic toggle.
+	var tick: CheckBox = tab.step_box.get_node("Step_standoffs/Tick") as CheckBox
+	tick.button_pressed = true  # emits toggled
+	await tree.process_frame
+	var saved: AirframeDocument = ds.session.frame_document()
+	var reopened: DesignSession = DesignFile.from_dict(JSON.parse_string(JSON.stringify(DesignFile.to_dict(ds.session, "build guide test"))), catalog).get("session")
+	var re_doc: AirframeDocument = reopened.frame_document() if reopened != null else null
+	out.append(_r("a tick is saved on the frame and survives the design file's save and reopen",
+		saved != null and bool(saved.build_ticks.get("standoffs", false)) and re_doc != null and bool(re_doc.build_ticks.get("standoffs", false))
+		and tab.summary.text.begins_with("1 of 12"), "%s / %s" % [str(saved.build_ticks) if saved else "", str(re_doc.build_ticks) if re_doc else "no reopen"]))
+	var t2: CheckBox = tab.step_box.get_node("Step_standoffs/Tick") as CheckBox
+	t2.button_pressed = false
+	await tree.process_frame
+	out.append(_r("unticking clears it from the frame", ds.session.frame_document() != null and not ds.session.frame_document().build_ticks.has("standoffs"), ds.session.frame_document().build_ticks))
+	ds.queue_free()
+	await tree.process_frame
+	return out
+
+
+static func run(tree: SceneTree) -> Array:
+	var results: Array = []
+	var catalog := PartsCatalog.load_default()
+	FrameBuildTab.plant = ""
+	BuildGuide.plant = ""
+	var real: Array = await cases(tree, catalog)
+	for c in real:
+		results.append(TestResult.new("build guide ui: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
+	results.append(TestResult.new("build guide ui: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
+	for p in PLANTS:
+		if p.begins_with("tab:"):
+			FrameBuildTab.plant = p.substr(4)
+		else:
+			BuildGuide.plant = p.substr(6)
+		var got: Array = await cases(tree, catalog)
+		FrameBuildTab.plant = ""
+		BuildGuide.plant = ""
+		var broken: Array = []
+		for c in got:
+			if not bool(c["ok"]):
+				broken.append(str(c["label"]).left(50))
+		results.append(TestResult.new("build guide ui: planted error '%s' is caught (all %d cases ran)" % [p, real.size()],
+			got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	return results

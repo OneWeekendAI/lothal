@@ -1,0 +1,192 @@
+class_name FrameBuildTab
+extends VBoxContainer
+## The frame sheet's Build tab, "Build guide" (frame item 18): the build sheet's assembly order as steps with a tick box each.
+## A step lists its screws (count, size, length), the tool that fits, how tight (or grey: no sourced torque, with the reason) and
+## whether to use thread lock; then the build checks (square with the drawn diagonals, flat, nothing pinched, props clear, screws
+## long enough) as steps of their own. Every figure is `BuildGuide`'s; ticks are saved on the frame (one undo step each).
+
+var ds: DesignSpace
+var sheet: PartSheet
+var summary: Label
+var step_box: VBoxContainer
+var check_box: VBoxContainer
+var steps: Array = []
+## Ticks kept on this tab when the frame is not drawn (so they cannot be saved on it).
+var _local_ticks := {}
+## Test hook ("" in the app): a named way of being wrong, so the UI suite can prove each check catches it.
+static var plant := ""
+
+
+func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
+	ds = p_ds
+	sheet = p_sheet
+	name = "FrameBuildTab"
+	add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var body := VBoxContainer.new()
+	body.name = "Body"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	scroll.add_child(body)
+	body.add_child(SectionHeading.new("Build guide", "Step by step, in the build sheet's order. Tick each step as you finish it.", false))
+	summary = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED))
+	summary.name = "Summary"
+	body.add_child(summary)
+	step_box = VBoxContainer.new()
+	step_box.name = "Steps"
+	step_box.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	body.add_child(step_box)
+	body.add_child(SectionHeading.new("Build checks", "Make these before the first flight."))
+	check_box = VBoxContainer.new()
+	check_box.name = "Checks"
+	check_box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	body.add_child(check_box)
+	refresh()
+
+
+static func _wrap(l: Label) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size = Vector2(80, 0)
+	return l
+
+
+func ticked(id: String) -> bool:
+	var d: AirframeDocument = ds.session.frame_document() if ds != null and ds.session != null else null
+	if d != null and ds.session.frame_editable():
+		return bool(d.build_ticks.get(id, false))
+	return bool(_local_ticks.get(id, false))
+
+
+## Ticks or unticks a step: saved on the frame (one undo step) when the frame is drawn; otherwise kept on this tab only.
+func set_tick(id: String, on: bool) -> void:
+	var d: AirframeDocument = ds.session.frame_document() if ds != null and ds.session != null else null
+	if on:
+		_local_ticks[id] = true
+	else:
+		_local_ticks.erase(id)
+	if d != null and ds.session.frame_editable() and plant != "tick_not_saved":
+		ds.session.adopt_frame_document(BuildGuide.with_tick(d.to_dictionary(), id, on), true, "tick a build step" if on else "untick a build step")
+	refresh()
+
+
+func refresh() -> void:
+	for box in [step_box, check_box]:
+		for c in (box as Node).get_children():
+			(box as Node).remove_child(c)
+			c.queue_free()
+	var g: Dictionary = BuildGuide.guide(ds.session, ds._catalog) if ds != null and ds.session != null else {"ok": false, "steps": []}
+	steps = g.get("steps", [])
+	if not bool(g.get("ok", false)):
+		summary.text = "No frame drawing to build."
+		return
+	var n := 0
+	var done := 0
+	var number := 0
+	for s in steps:
+		n += 1
+		if ticked(str(s["id"])):
+			done += 1
+		number += 1
+		var block := _step_block(s, number)
+		(step_box if str(s["group"]) == BuildGuide.GROUP_STEP else check_box).add_child(block)
+	summary.text = "%d of %d ticked." % [done, n]
+
+
+func _step_block(s: Dictionary, number: int) -> Control:
+	var id := str(s["id"])
+	var block := VBoxContainer.new()
+	block.name = "Step_%s" % id
+	block.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	var tick := CheckBox.new()
+	tick.name = "Tick"
+	tick.text = "%d. %s" % [number, str(s["title"])]
+	tick.button_pressed = ticked(id)
+	tick.toggled.connect(func(on: bool) -> void: set_tick(id, on))
+	block.add_child(tick)
+	if str(s["group"]) == BuildGuide.GROUP_CHECK:
+		var sev := Notice.Severity.INFO
+		match str(s["state"]):
+			BuildGuide.PASS: sev = Notice.Severity.SUCCESS
+			BuildGuide.FAIL: sev = Notice.Severity.DANGER
+			BuildGuide.LOOK: sev = Notice.Severity.WARNING
+		var head := str(s["title"])
+		if not str(s["expected"]).is_empty():
+			head += ": expect " + str(s["expected"])
+		var why := str(s["text"])
+		if not str(s["source"]).is_empty():
+			why += " Source: %s, read 2026-12-25." % str(s["source"])
+		var row := HBoxContainer.new()
+		row.name = "Check"
+		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+		var note := Notice.new(sev, head, why)
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(note)
+		row.add_child(SourceTag.new(str(s["tag"])))
+		block.add_child(row)
+		return block
+	for r in s["screws"]:
+		block.add_child(_screw_block(r))
+	for l in s["lines"]:
+		block.add_child(_line("Tool", str(l["text"]), str(l["tag"]), ""))
+	return block
+
+
+func _line(what: String, text: String, tag: String, tip: String) -> Control:
+	var row := HBoxContainer.new()
+	row.name = what.replace(" ", "")
+	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	var l := _wrap(Tpl.text("%s: %s" % [what, text], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	l.name = "Text"
+	l.tooltip_text = tip
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(l)
+	row.add_child(SourceTag.new(tag))
+	return row
+
+
+func _screw_block(r: Dictionary) -> Control:
+	var j: Dictionary = r["joint"]
+	var box := VBoxContainer.new()
+	box.name = "Screw"
+	box.add_theme_constant_override("separation", 0)
+	box.add_child(_wrap(Tpl.text("%d x %s" % [int(r["count"]), str(r["label"])], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)))
+	var tool: Dictionary = j["tool"]
+	box.add_child(_line("Tool", str(tool["text"]), str(tool["tag"]), str(tool.get("source", ""))))
+	var t: Dictionary = j["torque"]
+	if bool(t["known"]):
+		var lim: Dictionary = t.get("limits", {})
+		var extra := ""
+		if not lim.is_empty():
+			extra = " (%s %s %s)" % [str(lim["text"]), str(lim["strip"]["text"]), str(lim["crush"]["text"])]
+		box.add_child(_line("Torque", str(t["text"]), str(t["tag"]), str(t["source"]) + extra))
+		if not lim.is_empty():
+			var bad := str(lim["strip"]["state"]) == BuildGuide.FAIL or str(lim["crush"]["state"]) == BuildGuide.FAIL
+			var p := _line("Preload", "about %d N; the standoff thread strips at %s, the plate under the head %s" % [roundi(float(lim["preload_n"])),
+				("%d N" % roundi(float(lim["strip"]["limit_n"]))) if is_finite(float(lim["strip"]["limit_n"])) else "(not checked)",
+				("%d MPa against %d MPa" % [roundi(float(lim["crush"]["pressure_mpa"])), roundi(float(lim["crush"]["limit_mpa"]))]) if is_finite(float(lim["crush"]["pressure_mpa"])) else "(not checked)"],
+				SourceTag.ESTIMATE, str(lim["text"]) + " " + str(lim["strip"]["text"]) + " " + str(lim["crush"]["text"]))
+			if bad:
+				(p.get_node("Text") as Label).add_theme_color_override("font_color", LothalTheme.DANGER)
+			box.add_child(p)
+	else:
+		var grey := Notice.new(Notice.Severity.INFO, "Torque: " + (str(t["text"]) if plant != "grey_shows_number" else "1.0 N m"), str(t["reason"]))
+		grey.name = "TorqueGrey"
+		var row := HBoxContainer.new()
+		row.name = "Torque"
+		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+		grey.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(grey)
+		row.add_child(SourceTag.new(SourceTag.NOT_SOURCED))
+		box.add_child(row)
+	var lock: Dictionary = j["lock"]
+	var lock_text := str(lock["text"])
+	if plant == "lock_shown_on_plastic" and bool(lock.get("never", false)):
+		lock_text = "Loctite 243, one drop."
+	box.add_child(_line("Thread lock", lock_text, str(lock["tag"]), str(lock.get("source", ""))))
+	return box

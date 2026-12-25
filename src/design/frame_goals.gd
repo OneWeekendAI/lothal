@@ -64,6 +64,7 @@ const TAB_GOALS := {
 	"fit": [AUW, PAYLOAD],
 	"print": [AUW],
 	"cut": [AUW, CRASH],
+	"build": [AUW],
 	"bench": [TOP_SPEED, FLIGHT],
 	# Other parts' sheets: the goals the part moves.
 	"spin": [TOP_SPEED, FLIGHT],
