@@ -338,11 +338,11 @@ func clear_ticks() -> void:
 	render()
 
 
-func render() -> void:
+func render(guide := {}) -> void:
 	if ds == null:
 		return
 	_render_schedule()
-	_render_checklist()
+	_render_checklist(guide)
 	_render_replace()
 	update_preview()
 	_render_crashes()
@@ -360,20 +360,20 @@ func _render_schedule() -> void:
 			schedule_box.add_child(_para("  " + str(r["source"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 
 
-func _cached_inspection() -> Array:
+func _cached_inspection(guide := {}) -> Array:
 	var rev := DesignFile.design_revision(ds.session)
 	if rev != _cache_rev:
 		_cache_rev = rev
-		_inspection = CareLog.inspection(ds.session, ds._catalog)
+		_inspection = CareLog.inspection(ds.session, ds._catalog, guide)
 		_spares_key = ""
 	return _inspection
 
 
-func _render_checklist() -> void:
+func _render_checklist(guide := {}) -> void:
 	_clear(checklist_box)
 	ticks.clear()
 	var saved: Dictionary = ds.session.care()["ticks"]
-	for c in _cached_inspection():
+	for c in _cached_inspection(guide):
 		var id := str(c["id"])
 		var item := VBoxContainer.new()
 		item.name = "Check_" + id

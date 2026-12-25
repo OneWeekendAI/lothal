@@ -240,10 +240,10 @@ static func prediction_text(p: Dictionary) -> String:
 
 ## The checks, each {id, part, text, when (texts), source, quote, caveat}. The screw re-check only when a screw clamps carbon (the build
 ## guide's own re-check step, item 18).
-static func inspection(session: DesignSession, catalog: PartsCatalog) -> Array:
+static func inspection(session: DesignSession, catalog: PartsCatalog, guide := {}) -> Array:
 	var whens: Dictionary = data().get("when", {})
 	var carbon := false
-	var g := BuildGuide.guide(session, catalog)
+	var g: Dictionary = guide if not guide.is_empty() else BuildGuide.guide(session, catalog)
 	for s in g.get("steps", []):
 		carbon = carbon or str(s["id"]) == "retighten"
 	var out: Array = []

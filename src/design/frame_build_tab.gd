@@ -124,7 +124,7 @@ func refresh() -> void:
 		(step_box if str(s["group"]) == BuildGuide.GROUP_STEP else check_box).add_child(block)
 	summary.text = "%d of %d ticked." % [done, n]
 	if care_block != null:
-		care_block.render()
+		care_block.render(g)
 
 
 func _step_block(s: Dictionary, number: int) -> Control:
