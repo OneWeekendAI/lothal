@@ -35,7 +35,10 @@ var undo_bar: HBoxContainer
 var undo_label: Label
 var undo_button: Button
 var rank_note: Label
+var scope_label: Label
 var spares_box: VBoxContainer
+## The spares table (the standard FactTable) and its footnote book.
+var spares_table: FactTable
 ## The spares as shown: [{part, size, count, note}].
 var spare_rows: Array = []
 var flight_form: FormSection
@@ -63,6 +66,9 @@ func _init(p_ds: DesignSpace = null) -> void:
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(SectionHeading.new("Care and repair", "What to check, when to replace a part, and the record of what this frame has been through."))
+	scope_label = _para("", LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL)
+	scope_label.name = "Scope"
+	add_child(scope_label)
 	add_child(SectionHeading.new("When to inspect"))
 	schedule_box = _box("Schedule")
 	add_child(SectionHeading.new("Inspection checklist", "Tick each as you check it. Ticks are saved with the design."))
@@ -211,7 +217,9 @@ func _build_flight_form() -> void:
 	f_where.name = "FlightWhere"
 	f_where.custom_minimum_size = Vector2(240, 0)
 	flight_form.add_row(FormRow.new("Where", f_where))
-	flight_form.set_primary("Save flight").pressed.connect(func() -> void: save_flight())
+	var fsave := flight_form.set_primary("Save flight")
+	if plant != "flight_unbound":
+		fsave.pressed.connect(func() -> void: save_flight())
 	f_message = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.WARNING)
 	f_message.name = "FlightMessage"
 	f_message.visible = false
@@ -315,6 +323,9 @@ func save_flight() -> bool:
 		return false
 	f_message.visible = false
 	ds.session.add_care_record("flights", CareLog.make_flight(date, t.to_float() if t != "" else -1.0, f_where.text.strip_edges()))
+	# A saved flight clears its duration and place, so the form says it took the entry (the date stays: flights come in runs).
+	f_minutes.text = ""
+	f_where.text = ""
 	render()
 	return true
 
@@ -341,6 +352,7 @@ func clear_ticks() -> void:
 func render(guide := {}) -> void:
 	if ds == null:
 		return
+	scope_label.text = CareLog.scope_note()
 	_render_schedule()
 	_render_checklist(guide)
 	_render_replace()
@@ -358,6 +370,8 @@ func _render_schedule() -> void:
 			schedule_box.add_child(_para("  " + str(r["grey"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 		elif str(r["source"]) != "":
 			schedule_box.add_child(_para("  " + str(r["source"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
+		if str(r.get("caveat", "")) != "":
+			schedule_box.add_child(_para("  " + str(r["caveat"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 
 
 func _cached_inspection(guide := {}) -> Array:
@@ -385,6 +399,11 @@ func _render_checklist(guide := {}) -> void:
 		cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		cb.button_pressed = bool(saved.get(id, false))
 		cb.toggled.connect(func(on: bool) -> void: set_tick(id, on))
+		if plant != "tick_unstyled":
+			# The theme gives a pressed button the pressed-button look and leaves hover-pressed to the engine (no card, no padding): a
+			# ticked check keeps the same card as an unticked one; the tick glyph is what says it is done.
+			# Read once the box is in the tree, where the theme's card is what it inherits.
+			cb.tree_entered.connect(_keep_card.bind(cb))
 		item.add_child(cb)
 		var src := str(c["source"])
 		if str(c["quote"]) != "":
@@ -396,12 +415,23 @@ func _render_checklist(guide := {}) -> void:
 		ticks[id] = cb
 
 
+static func _keep_card(cb: CheckBox) -> void:
+	cb.add_theme_stylebox_override("pressed", cb.get_theme_stylebox("normal"))
+	cb.add_theme_stylebox_override("hover_pressed", cb.get_theme_stylebox("hover"))
+	cb.add_theme_color_override("font_pressed_color", cb.get_theme_color("font_color"))
+	cb.add_theme_color_override("font_hover_pressed_color", cb.get_theme_color("font_hover_color"))
+
+
 func _render_replace() -> void:
 	_clear(replace_box)
 	var r := CareLog.replace_arm()
 	replace_box.add_child(_para(str(r["rule"]), LothalTheme.TEXT_MAIN))
 	replace_box.add_child(_para(str(r["criteria_source"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 	replace_box.add_child(_para(str(r["no_repair"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
+	replace_box.add_child(_para(str(r["no_repair_meaning"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
+	var rp := _para(str(r["repair"]), LothalTheme.TEXT_MUTED)
+	rp.name = "Repair"
+	replace_box.add_child(rp)
 	replace_box.add_child(_para(str(r["maker"]), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 	var f := _para(str(r["fatigue"]), LothalTheme.TEXT_MUTED if bool(r["fatigue_grey"]) else LothalTheme.TEXT_MAIN)
 	f.name = "Fatigue"
@@ -492,14 +522,22 @@ func _render_spares() -> void:
 	if plant == "spares_reordered":
 		rows = rows.duplicate()
 		rows.reverse()
+	var book: Array = []
+	spares_table = FactTable.new(book)
+	spares_table.name = "SparesTable"
+	if plant != "spares_plain":
+		spares_box.add_child(spares_table)
 	for r in rows:
-		var row := VBoxContainer.new()
-		var head := "%d x %s%s" % [int(r["count"]), str(r["part"]), "  " + str(r["size"]) if str(r["size"]) != "" else ""]
-		row.add_child(_para(head, LothalTheme.TEXT_MAIN))
+		var label := "%d x %s%s" % [int(r["count"]), str(r["part"]), " " + str(r["size"]) if str(r["size"]) != "" else ""]
+		var t := float(r["times"])
 		var grey := str(r["note"]) == CareLog.NOT_MODELLED
-		row.add_child(_para(str(r["note"]), LothalTheme.TEXT_MUTED if grey else LothalTheme.TEXT_MAIN, LothalTheme.FONT_SIZE_SMALL))
-		spares_box.add_child(row)
+		if plant == "spares_plain":
+			spares_box.add_child(_para(label + "  " + str(r["note"]), LothalTheme.TEXT_MUTED if grey else LothalTheme.TEXT_MAIN))
+		else:
+			spares_table.add_fact(label, "—" if grey else PushCases.times_number(t), "" if grey else "x", "" if grey else str(r["tag"]), str(r["note"]))
 		spare_rows.append({"part": str(r["part"]), "size": str(r["size"]), "count": int(r["count"]), "note": str(r["note"])})
+	for para in FactTable.footnote_paragraphs(book):
+		spares_box.add_child(_para(para, LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 
 
 func _render_flights() -> void:

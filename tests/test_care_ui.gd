@@ -4,8 +4,33 @@ extends RefCounted
 ## crash model expected, the spares in CareLog's order, the flight log. Figures are CareLog's (tests/test_care.gd hand-checks them); this
 ## checks the screen shows them and keeps them. One case per claim; planted errors must each break one; the count is asserted.
 
-const CASES := 18
-const PLANTS := ["tick_not_saved", "save_unbound", "preview_hidden", "spares_reordered", "speed_clamped_ui"]
+const CASES := 22
+const PLANTS := ["tick_not_saved", "save_unbound", "preview_hidden", "spares_reordered", "speed_clamped_ui", "tick_unstyled", "spares_plain", "flight_unbound"]
+
+
+## A real left click at `c`'s centre, sent to the window in WINDOW pixels: the control's canvas point through the root's final transform
+## (the content scale, 0.8 at 1024x600), after scrolling it into view. Returns the window point clicked.
+static func _click(tree: SceneTree, c: Control) -> Vector2:
+	var n: Node = c.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(c)
+		n = n.get_parent()
+	for i in 3:
+		await tree.process_frame
+	var at: Vector2 = tree.root.get_final_transform() * (c.get_global_transform_with_canvas() * (c.size * 0.5))
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	tree.root.push_input(mv)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		tree.root.push_input(e)
+		await tree.process_frame
+	return at
 
 
 static func _tab(tree: SceneTree, ds: DesignSpace) -> FrameBuildTab:
@@ -78,16 +103,29 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var back := DesignFile.from_dict(JSON.parse_string(JSON.stringify(DesignFile.to_dict(ds.session, "item 21"))), catalog)
 	var back_ticks: Dictionary = (back["session"] as DesignSession).care()["ticks"]
 	out.append({"label": "ticking a check saves it in the design, and it survives the design file", "ok": saved_ticks.has(ids[0]) and back_ticks.has(ids[0]), "got": str(saved_ticks) + str(back_ticks)})
+	var tcb := b.ticks[ids[0]] as CheckBox
+	var same := true
+	for pair in [["pressed", "normal"], ["hover_pressed", "hover"]]:
+		var sb := tcb.get_theme_stylebox(pair[0])
+		var sn := tcb.get_theme_stylebox(pair[1])
+		same = same and sb is StyleBoxFlat and sn is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a > 0.0 and is_equal_approx((sb as StyleBoxFlat).bg_color.a, (sn as StyleBoxFlat).bg_color.a)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			same = same and sb != null and is_equal_approx(sb.get_content_margin(side), sn.get_content_margin(side))
+	out.append({"label": "a ticked check keeps the card: its pressed and hover-pressed styles have the unticked card's fill and padding", "ok": tcb.button_pressed and same, "got": "%s %s %s" % [tcb.get_theme_stylebox("normal"), tcb.get_theme_stylebox("pressed"), tcb.get_theme_stylebox("hover_pressed")]})
 	b.clear_ticks()
 	out.append({"label": "Clear ticks empties the saved ticks and the boxes", "ok": ds.session.care()["ticks"].is_empty() and not (b.ticks[ids[0]] as CheckBox).button_pressed, "got": str(ds.session.care()["ticks"])})
 	var fat := b.replace_box.get_node_or_null("Fatigue") as Label
 	var rep := CareLog.replace_arm()
+	var rpl := b.replace_box.get_node_or_null("Repair") as Label
+	var rtxt := " ".join(PackedStringArray(b.replace_box.get_children().map(func(l: Label) -> String: return l.text)))
+	out.append({"label": "the replace rule reads the sources as they are: no 'do not repair'; carbon repair methods grey; scope note shown", "ok": rpl != null and rpl.text == str(rep["repair"]) and rpl.get_theme_color("font_color") == LothalTheme.TEXT_MUTED
+		and not rtxt.to_lower().contains("do not repair") and rtxt.contains(str(rep["no_repair_meaning"])) and b.scope_label.visible and b.scope_label.text == CareLog.scope_note() and b.scope_label.text.contains("not certification"), "got": rtxt.left(160)})
 	out.append({"label": "the fatigue line is the grey text, in muted ink", "ok": fat != null and fat.text == str(rep["fatigue"]) and fat.get_theme_color("font_color") == LothalTheme.TEXT_MUTED, "got": fat.text if fat != null else "none"})
 	b.select_case(CrashCases.NOSE)
 	b.set_speed("5")
 	var pred := CareLog.prediction(ds.session, catalog, CrashCases.NOSE, 5.0)
 	var ptxt: String = b.preview_notice.summary if b.preview_notice != null and b.preview_box.get_child_count() > 0 else ""
-	out.append({"label": "a 5 m/s nose crash previews the first part to go (front left and front right arms) at 1.1 times over", "ok": ptxt.contains(str(pred["part"])) and ptxt.contains("front left") and ptxt.contains("front right") and ptxt.contains("1.1"), "got": ptxt})
+	out.append({"label": "a 5 m/s nose crash previews the first part to go (front left and front right arms) at 1.142 times over, the crash report's figure", "ok": ptxt.contains(str(pred["part"])) and ptxt.contains("front left") and ptxt.contains("front right") and ptxt.contains("1.142 times over"), "got": ptxt})
 	b.hit_input.text = "a tree"
 	b.damaged_input.text = "front left arm, prop"
 	b.crash_form.primary.pressed.emit()
@@ -122,12 +160,14 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var want: Array = (sp["rows"] as Array).map(func(r: Dictionary) -> String: return "%d|%s|%s" % [int(r["count"]), r["part"], r["size"]])
 	var got_rows: Array = b.spare_rows.map(func(r: Dictionary) -> String: return "%d|%s|%s" % [r["count"], r["part"], r["size"]])
 	out.append({"label": "the spares are listed in CareLog's order, with count and size", "ok": not want.is_empty() and want == got_rows and b.rank_note.text.contains(str(CareLog.rank_speed(ds.session.care())["note"])), "got": str(got_rows)})
-	var not_modelled_grey := true
-	for i in b.spare_rows.size():
+	var facts: Array = b.spares_table.facts() if b.spares_table != null and b.spares_table.is_inside_tree() else []
+	var not_modelled_grey := facts.size() == b.spare_rows.size()
+	for i in mini(facts.size(), b.spare_rows.size()):
 		if str(b.spare_rows[i]["note"]) == CareLog.NOT_MODELLED:
-			var lab := b.spares_box.get_child(i).get_child(1) as Label
-			not_modelled_grey = not_modelled_grey and lab.get_theme_color("font_color") == LothalTheme.TEXT_MUTED
-	out.append({"label": "a part the model does not check is listed with 'not calculated' in grey", "ok": not_modelled_grey and b.spare_rows.any(func(r: Dictionary) -> bool: return str(r["note"]) == CareLog.NOT_MODELLED), "got": str(b.spare_rows.map(func(r: Dictionary) -> String: return str(r["note"]).left(24)))})
+			not_modelled_grey = not_modelled_grey and str(facts[i]["value"]) == "—" and str(facts[i]["tag"]) == SourceTag.NOT_SOURCED
+	out.append({"label": "the spares are the standard table (FactTable), one row each, with the times figure", "ok": not facts.is_empty() and facts.size() == b.spare_rows.size() and b.spares_table.get_parent() == b.spares_box
+		and facts.any(func(f: Dictionary) -> bool: return str(f["value"]) != "—"), "got": str(facts.size())})
+	out.append({"label": "a part the model does not check is listed as not calculated (the table's not-sourced dash)", "ok": not_modelled_grey and b.spare_rows.any(func(r: Dictionary) -> bool: return str(r["note"]) == CareLog.NOT_MODELLED), "got": str(b.spare_rows.map(func(r: Dictionary) -> String: return str(r["note"]).left(24)))})
 	b.f_date.text = "2026-12-20"
 	b.f_minutes.text = "0"
 	var bad_min := not b.save_flight()
@@ -136,6 +176,20 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var f_ok := b.save_flight()
 	out.append({"label": "a flight of 0 minutes is not saved; 12.5 minutes at the park is saved, listed and totalled",
 		"ok": bad_min and f_ok and b.flight_rows.size() == 1 and (b.flight_rows[0]["label"] as Label).text.contains("12.5 min") and b.totals_label.text.contains("1 flight") and b.totals_label.text.contains("12.5"), "got": b.totals_label.text})
+	# A REAL click on Save flight at the 1024x600 content scale (0.8): the press goes to the window pixel the button is drawn at.
+	var old_scale := tree.root.content_scale_factor
+	var s0 := tree.root.get_final_transform().get_scale().x
+	tree.root.content_scale_factor = old_scale * 0.8
+	b.f_date.text = "2026-12-24"
+	b.f_minutes.text = "7"
+	b.f_where.text = "the field"
+	var n_before: int = ds.session.care()["flights"].size()
+	var at: Vector2 = await _click(tree, b.flight_form.primary)
+	var scale_x := tree.root.get_final_transform().get_scale().x / s0
+	var n_after: int = ds.session.care()["flights"].size()
+	tree.root.content_scale_factor = old_scale
+	out.append({"label": "a real click on Save flight at the 0.8 content scale saves the flight (7 min at the field) and clears the fields",
+		"ok": is_equal_approx(scale_x, 0.8) and n_after == n_before + 1 and b.f_minutes.text == "" and b.totals_label.text.contains("2 flights"), "got": "scale %s at %v, %d -> %d, minutes '%s'" % [scale_x, at, n_before, n_after, b.f_minutes.text]})
 	var sim_text := " ".join(PackedStringArray(b.sim_box.get_children().map(func(l: Label) -> String: return l.text)))
 	out.append({"label": "the sim flights list says the sim's logs record no impact speed", "ok": sim_text.contains("no impact speed"), "got": sim_text})
 	var fit_bad: Array = await _fit(tree, catalog)
