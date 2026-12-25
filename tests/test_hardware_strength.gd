@@ -200,24 +200,29 @@ static func _one_source() -> Array:
 	var st := BodyPlates.standoff_tie(body)
 	var gt := BodyPlates.governing_tie(body)
 	var z := PI * (pow(5.196152, 4.0) - 81.0) / (32.0 * 5.196152)
-	var hand_bend := 276.0 / (966.09 * 21.5 * 0.5 / z)
-	var hand_twist := 276.0 / (677.97 * 21.5 * 0.5 / z)
-	out.append(TestResult.new("one source: hand-worked 966.09 N x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x; 678 N gives 0.4636x", absf(hand_bend - 0.3254) < 0.0005 and absf(hand_twist - 0.4636) < 0.0005, "%s %s" % [hand_bend, hand_twist]))
-	out.append(TestResult.new("one source: the 5\" two-arm standoff tie is 0.3254x, across the front arm roots (bending tie), 966 N a post", not st.is_empty()
-		and absf(float(st["times"]) - 0.3254) < 0.0005 and str(st["name"]).contains("front arm roots") and str(st["kind"]) == "bending" and absf(float(st["each_n"]) - 966.09) < 0.05, str(st)))
-	out.append(TestResult.new("one source: the Hardware 'Standoff bending' row, the body's governing tie and the record are the SAME figure (0.3254x)", not bend.is_empty()
+	# Item 22: the 45-deg arms are softer (E 49 not 70), so the two-arm push falls x 0.83764 (F 408.77 -> 342.4 N): 966.09 -> 809.24 N a post,
+	# 677.97 -> 567.9 N.
+	var hand_bend := 276.0 / (809.24 * 21.5 * 0.5 / z)
+	var hand_twist := 276.0 / (567.9 * 21.5 * 0.5 / z)
+	out.append(TestResult.new("one source: hand-worked 809.24 N x 21.5 / 2 / 12.243 = 710.6 MPa, 276 / 710.6 = 0.3884x; 568 N gives 0.5535x", absf(hand_bend - 0.3884) < 0.0005 and absf(hand_twist - 0.5535) < 0.0005, "%s %s" % [hand_bend, hand_twist]))
+	out.append(TestResult.new("one source: the 5\" two-arm standoff tie is 0.3884x, across the front arm roots (bending tie), 809 N a post", not st.is_empty()
+		and absf(float(st["times"]) - hand_bend) < 0.0005 and str(st["name"]).contains("front arm roots") and str(st["kind"]) == "bending" and absf(float(st["each_n"]) - 809.24) < 0.5, str(st)))
+	out.append(TestResult.new("one source: the Hardware 'Standoff bending' row, the body's governing tie and the record are the SAME figure (0.3884x)", not bend.is_empty()
 		and str(bend["state"]) == HardwareStrength.OK and float(bend["times"]) == float(st["times"]) and float(gt.get("times", NAN)) == float(st["times"]), "%s %s %s" % [bend.get("times"), gt.get("times"), st.get("times")]))
 	var tw_min := INF
 	for sec in body["sections"]:
 		var tt: Dictionary = (sec.get("twist", {}) as Dictionary).get("tie", {})
 		if str(tt.get("state", "")) == BodyPlates.TIE_FAILS:
 			tw_min = minf(tw_min, float(tt["times"]))
-	out.append(TestResult.new("one source: the twist tie's 0.4636x is weaker than nothing below it: the record takes the lower 0.3254x, never the twist's", absf(tw_min - 0.4636) < 0.0005 and float(st["times"]) < tw_min, str(tw_min)))
+	out.append(TestResult.new("one source: the twist tie's 0.5535x is weaker than nothing below it: the record takes the lower 0.3884x, never the twist's", absf(tw_min - hand_twist) < 0.0005 and float(st["times"]) < tw_min, str(tw_min)))
 	var txt := FrameTestReport.push_body_text(inp, two)
-	out.append(TestResult.new("one source: the body text under the two-arm push names the same tie, 'gives way at 0.33 times'", txt.contains("front arm roots: it gives way at 0.33 times"), txt))
+	# Item 22: 0.3884x rounds to 0.39.
+	out.append(TestResult.new("one source: the body text under the two-arm push names the same tie, 'gives way at 0.39 times'", txt.contains("front arm roots: it gives way at 0.39 times"), txt))
 	var fb := FirstBreak.for_answer(doc, mats, JointStrength.with_motor(ctx, inp["build"]), two)
-	out.append(TestResult.new("one source: the 5\" two-arm first break is the standoffs' bending, 0.3254x (below 1x: a Fail joins first break)", str(fb.get("which", "")) == FirstBreak.HARDWARE
-		and str(fb.get("check", "")) == HardwareStrength.ID_BEND and absf(float(fb["times"]) - 0.3254) < 0.0005, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
+	# Item 22: the arm's two-arm figure, 0.520 x (137.758 / 600) / 0.83764 = 0.1425x, is now below the tie's 0.3884x: the arm goes first.
+	var arm2_t := float(two["arms"][0]["result"]["times"])
+	out.append(TestResult.new("one source: the 5\" two-arm first break is the arm, 0.1425x, below the standoffs' bending 0.3884x", str(fb.get("which", "")) == "arm"
+		and absf(float(fb["times"]) - arm2_t) < 1.0e-9 and absf(arm2_t - 0.1425) < 0.002 and float(st["times"]) > arm2_t, "%s %s %s" % [fb.get("which"), fb.get("name"), fb.get("times")]))
 	# EVERY PUSH: the Hardware row, the body's governing tie and the record agree. One arm hits first is where the twist tie governs: its front
 	# arm-root half puts 734.93 N on each post: 734.93 x 21.5 / 2 / 12.243 = 645.3 MPa, 276 / 645.3 = 0.4277x (the bending ties there: 0.459x).
 	var disagree: Array = []
@@ -242,8 +247,9 @@ static func _one_source() -> Array:
 		if str(pid) == PushCases.ONE_ARM:
 			one_t = float(rec.get("times", NAN))
 	out.append(TestResult.new("one source: on every push the Hardware row, the body's governing tie and the record are one figure", disagree.is_empty(), str(disagree)))
-	var hand_one := 276.0 / (734.93 * 21.5 * 0.5 / z)
-	out.append(TestResult.new("one source: one arm first, the twist tie governs at the hand-worked %.4fx (734.93 N a post), not the bending ties' 0.459x" % hand_one, absf(one_t - hand_one) < 0.0005 and absf(hand_one - 0.4277) < 0.0005, str(one_t)))
+	# Item 22: the one-arm push falls x 0.83806 (F 579.55 -> 485.7 N): 734.93 -> 615.92 N a post, 540.8 MPa, 0.5103x (bending ties 0.459 -> 0.548x).
+	var hand_one := 276.0 / (615.92 * 21.5 * 0.5 / z)
+	out.append(TestResult.new("one source: one arm first, the twist tie governs at the hand-worked %.4fx (615.92 N a post), not the bending ties' 0.548x" % hand_one, absf(one_t - hand_one) < 0.0005 and absf(hand_one - 0.5103) < 0.0005, str(one_t)))
 	var marks := StrengthMapBlock.standoff_marks(doc, hw)
 	var lo := INF
 	var n_fig := 0
