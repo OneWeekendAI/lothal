@@ -18,7 +18,8 @@ extends RefCounted
 
 const CASES := 20
 const PLANTS := ["measured_overwrites", "stiffness_in_n_per_m", "deflection_as_m", "band_from_nowhere", "record_not_kept",
-	"records_not_saved", "tap_links_stiffness", "units_unchecked", "verdict_ignores_band", "design_change_ignored", "coarse_gauge_judged"]
+	"records_not_saved", "tap_links_stiffness", "units_unchecked", "verdict_ignores_band", "design_change_ignored", "coarse_gauge_judged",
+	"tap_band_peak_term"]
 const DATE := "2026-12-25"
 
 
@@ -127,12 +128,15 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var cthin := RealTests.compare(thin.real_tests()[0] if not thin.real_tests().is_empty() else {}, thin.build(catalog))
 	out.append({"label": "arm made thinner after the test: not comparable, then and now both shown", "ok": arm_plate >= 0 and str(cthin["verdict"]) == RealTests.NOT_COMPARABLE
 		and str(cthin["text"]).contains("changed") and str(cthin["text"]).contains("46.4"), "got": str(cthin["text"])})
-	# 19. tap test with the Lothal analysis: band is its stated 1.5 %; a spectrum app's is half its step
+	# 19. tap test with the Lothal analysis: band is its stated 20 % (tools/impact_analysis.py section 1; NOT the 1.5 % peak-picking
+	# term); a spectrum app's is half its step. 150 Hz x 1.2 = 180 Hz reaches the 173.9 Hz prediction, so the tool's reading agrees;
+	# the spectrum's 148.5..151.5 Hz does not.
 	var tap := RealTests.make(RealTests.KIND_TAP_FREQUENCY, DATE, "props on", "tap_tool", {"frequency": 150.0}, b)
 	var spec := RealTests.make(RealTests.KIND_TAP_FREQUENCY, DATE, "props on", "spectrum", {"frequency": 150.0, "frequency_step": 3.0}, b)
 	var ctap := RealTests.compare(tap, b)
-	out.append({"label": "tap 150 Hz: tool band 1.5 %, spectrum (3 Hz step) band 1.0 %, both disagree below 173.9 Hz",
-		"ok": _near(float(ctap["band"]), 0.015) and _near(float(RealTests.compare(spec, b)["band"]), 0.01) and str(ctap["verdict"]) == RealTests.DISAGREES,
+	out.append({"label": "tap 150 Hz: tool band 20 % (its stated bound) agrees with 173.9 Hz; spectrum (3 Hz step) band 1.0 % disagrees",
+		"ok": _near(float(ctap["band"]), 0.20) and _near(float(RealTests.compare(spec, b)["band"]), 0.01) and str(ctap["verdict"]) == RealTests.AGREES
+			and str(RealTests.compare(spec, b)["verdict"]) == RealTests.DISAGREES and str(ctap["measured"]["band_source"]).contains("20 %"),
 		"got": "%s %s" % [ctap["band"], ctap["verdict"]]})
 	# 20. no internal words in any text the screen shows
 	var leaks: Array = []

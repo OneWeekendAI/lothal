@@ -31,8 +31,9 @@ const GRAVITY_MPS2 := 9.80665
 const LARGE_DEFLECTION_FRACTION := 0.1
 ## Two predictions are the same one when they agree to this relative amount (JSON keeps about fourteen digits).
 const SAME_PREDICTION := 1.0e-9
-## The Lothal tap-test analysis's stated peak-picking bound (phase slope of the analytic signal; the instrument's pre-registration).
-const TAP_TOOL_BAND := 0.015
+## The Lothal tap-test analysis's stated agreement bound: tools/impact_analysis.py section 1, "THE BOUND: 20%, DERIVED FROM ITS OWN
+## TERMS" (root fixity +-10 % the largest term). Its +-1.5 % peak-picking term is only one part of that bound and is NOT the band.
+const TAP_TOOL_BAND := 0.20
 
 ## Mutation hook for the checks: "" in the app.
 static var plant := ""
@@ -252,7 +253,9 @@ static func measured(record: Dictionary) -> Dictionary:
 				source = "A spectrum app's peak, good to half its %s Hz step." % _num(st)
 			else:
 				band = TAP_TOOL_BAND
-				source = "Lothal's tap-test analysis reads the peak from the ringing's phase slope, stated good to 1.5 %."
+				if plant == "tap_band_peak_term":
+					band = 0.015
+				source = "Lothal's tap-test analysis states its own agreement bound as 20 % (its section 1, the bound): the clamp's root fixity alone is ±10 %, and reading the peak is only ±1.5 % of it."
 		KIND_STATIC_THRUST:
 			var t := _value(inputs, "thrust")
 			var st := _value(inputs, "thrust_step")
