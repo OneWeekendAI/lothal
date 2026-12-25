@@ -981,6 +981,7 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 		value += ", bottom plate touches first"
 		why += " " + str(rec.get("touch_text", ""))
 	why += push_body_text(inp, answer)
+	why += weave_text(answer, res)
 	var rough := bool(res.get("large_move", false))
 	if rough:
 		why += " The arm bends past what the small-bend formula can tell, so this figure is rough."
@@ -998,6 +999,24 @@ static func _push_row(rid: String, group: String, title: String, answer: Diction
 		tag = PushCases.weakest_tag([tag, str(fb["tag"])])
 		rough = false
 	return _rated(_row(rid, group, title, result, value, limit, why, fix, tag, times), upper, rough)
+
+
+## The weave lines under a push (item 22): where the frame's source does not give the weave direction, both directions' arm figures,
+## the worse first; and the 45-degree FIRST DAMAGE figure (0.2 % offset) as its own line, which decides nothing.
+static func weave_text(answer: Dictionary, res: Dictionary) -> String:
+	var out := ""
+	var fd := float(res.get("first_damage_times", NAN))
+	if answer.has("weave_both"):
+		var parts: PackedStringArray = []
+		for w in answer["weave_both"]:
+			var label := "at 45 deg to the weave" if str(w["direction"]) == ArmBeam.DIR_45 else "along the weave (0/90)"
+			parts.append("arm %s: %s" % [label, PushCases.times_over_text(float(w["times"]), false)])
+			if str(w["direction"]) == ArmBeam.DIR_45:
+				fd = float(w.get("first_damage_times", fd))
+		out += " Weave direction not given by the maker, so both are shown, the worse first: %s." % "; ".join(parts)
+	if is_finite(fd):
+		out += " First damage at 45 deg: %s times (the resin starts to yield; not a break)." % PushCases.times_number(fd)
+	return out
 
 
 static func _weakest_row(answer: Dictionary, inp: Dictionary, target: float, _ctx: Dictionary) -> Dictionary:

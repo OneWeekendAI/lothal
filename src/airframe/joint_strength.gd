@@ -833,7 +833,7 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 	# The plate is pulled along the bolt's force, so its tensile limit is the one for that direction on the sheet (0/90 weave along
 	# the plan's x axis): at 45 deg it is the 45-degree record, never the 0/90 figure (ArmBeam.strength_at).
 	var pull_deg := ArmStrength.weave_off_deg(Vector2.ZERO, dir)
-	var pull := ArmBeam.strength_at(materials, mat, pull_deg, true)
+	var pull := ArmBeam.strength_at(materials, mat, pull_deg, document.weave_given)
 	var tensile := float(pull["mpa"])
 	if open:
 		out.append(_missing("splitting", "Plate splitting", why_open, pname))

@@ -137,6 +137,7 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 				materials, 0.0, plate.get("holes", []))
 			if beam != null:
 				beam.cut_angle_deg = off
+				beam.weave_known = document.weave_given
 			var cap := capacity(beam, materials)
 			entry = {"shape": shape, "beam": beam, "off": off,
 				"break_n": float(cap["break_load_n"]) if bool(cap["known"]) else INF,

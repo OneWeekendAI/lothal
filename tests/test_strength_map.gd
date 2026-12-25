@@ -393,6 +393,8 @@ static func _named_standoff_checks() -> Array:
 	var aset := ArmStrength.arm_set(inp["arms_doc"], inp["materials"])
 	for a in aset["arms"]:
 		(a["beam"] as ArmBeam).cut_angle_deg = 0.0
+		# The maker does not give the weave direction (item 22), so it is set here, known, along the weave.
+		(a["beam"] as ArmBeam).weave_known = true
 	var arms := FrameTestReport.push_arms(inp, aset)
 	var ctx := PushCases.context_of_build(inp["build"])
 	var land := PushCases.evaluate(PushCases.LANDING, ctx, arms, PushCases.remembered())

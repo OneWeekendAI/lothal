@@ -297,7 +297,7 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 		out["tier"] = sheet_tier
 		out["reason"] = "" if along > 0.0 else "no strength figure"
 		return out
-	var rec := mats.strength(mid, "tensile_strength", DIR_45)
+	var rec := mats.strength(mid, "tensile_strength" if plant != "offset_as_limit" else "tensile_first_damage", DIR_45)
 	var at45 := float(rec["value"])
 	if plant == "borrow_0_90" and is_nan(at45):
 		at45 = along
@@ -314,6 +314,29 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 	out["known"] = true
 	out["reason"] = WEAVE_UNKNOWN if dir == DIR_UNKNOWN else ""
 	return out
+
+
+## MPa where the arm is rated at 45 degrees (or its direction is unknown) and the sheet has a 45-degree FIRST-DAMAGE record (the 0.2 %
+## offset, `tensile_first_damage`); NAN otherwise. Its own labelled row beside the margin ("first damage at 45 deg"); it decides nothing,
+## because the 0/90 figure it would be compared with is an ultimate.
+func first_damage_mpa() -> float:
+	var dir := weave_direction()
+	if materials == null or not (dir == DIR_45 or dir == DIR_UNKNOWN):
+		return NAN
+	var v := float(materials.strength(material_id, "tensile_first_damage", DIR_45)["value"])
+	return v if is_finite(v) and v > 0.0 else NAN
+
+
+## A copy of this beam rated at `angle_deg` to the weave, the direction now known: how a frame whose weave is not given is judged both ways.
+func at_angle(angle_deg: float) -> ArmBeam:
+	var b := ArmBeam.make(length_m, profile_s_m, profile_b_m, thickness_m, material_id, materials, tip_mass_kg)
+	for p in get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			b.set(str(p["name"]), get(str(p["name"])))
+	b.cut_angle_deg = angle_deg
+	b.weave_known = true
+	b.validate()
+	return b
 
 
 ## Pa, 0.0 when not sourced for this arm's direction (callers already read 0.0 as "not answerable here").

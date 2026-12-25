@@ -597,14 +597,16 @@ static func _unchanged() -> Array:
 	var out: Array = []
 	PushCases.forget()
 	var panel := _panel_for("five_inch")
-	# Item 22: the stock X arms run 45 deg to the weave, so E(45) 49 GPa and the 45-deg 77.911 MPa replace 70 GPa and 600 MPa:
-	# k 74431 x 49/70 = 52102 N/m, mode 782 x sqrt(49/70) = 654 Hz, break 486.4 x 77.911/600 = 63 N; stress per newton does not move.
-	var golden := {"k_tip": "52102 N/m", "mode_bare": "654 Hz", "stress_root": "1.2 MPa/N", "break_load": "63 N"}
+	# Item 22: the stock X arms run 45 deg to the drawing's x and the maker does not give the weave, so the worse direction (45) is
+	# shown: E(45) 49 GPa and the 45-deg ultimate 137.758 MPa (2 x tau12 at 5 % strain) replace 70 GPa and 600 MPa:
+	# k 74431 x 49/70 = 52102 N/m, mode 782 x sqrt(49/70) = 654 Hz, break 486.4 x 137.758/600 = 112 N; stress per newton does not move.
+	var golden := {"k_tip": "52102 N/m", "mode_bare": "654 Hz", "stress_root": "1.2 MPa/N", "break_load": "112 N"}
 	for key in golden:
 		var f := panel.fact(key)
 		out.append(_r("unchanged: the 5\" %s row still reads %s" % [key, golden[key]], "%s %s" % [f["value"], f["unit"]] == golden[key], "%s %s" % [f["value"], f["unit"]]))
-	# Item 22: the 45-deg arm breaks at 63 N, not 486, so the whole-aircraft crash speed falls from 2.5 m/s (32 cm) to 0.4 m/s (1 cm).
-	out.append(_r("unchanged: the 5\" crash-speed row reads 0.4 m/s (1 cm drop) at the 45-deg figures", str(panel.fact("crash_speed")["value"]).begins_with("about 0.4 m/s (1 cm drop)"), str(panel.fact("crash_speed")["value"])))
+	# Item 22: the 45-deg arm breaks at 112 N, not 486, so the whole-aircraft crash speed (linear in the break load) falls from 2.5 m/s
+	# (32 cm) to 2.5 x 112/486 = 0.7 m/s (2 cm).
+	out.append(_r("unchanged: the 5\" crash-speed row reads 0.7 m/s (2 cm drop) at the 45-deg figures", str(panel.fact("crash_speed")["value"]).begins_with("about 0.7 m/s (2 cm drop)"), str(panel.fact("crash_speed")["value"])))
 	# The assumed sentence is said once.
 	panel.free()
 	var wide := _panel_for("cinelifter")

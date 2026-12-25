@@ -1,12 +1,15 @@
 extends RefCounted
-## Item 22: arms rated in their direction on the sheet. The four stock X arms run 45 deg to the 0/90 twill, so their bending is
-## governed by the 45-deg figures: the sourced 45-deg tensile record (NCAMP MTM45-1 report p35, the [+45/-45]2s coupon's pulled
-## stress, 2 x 5.65 ksi = 77.911 MPa) and E(45) 49 GPa, never the 0/90 600 MPa / 70 GPa. With no 45-deg record the arm is grey; with
-## the direction unknown it is judged both ways, the worse kept. Six planted errors, each must be caught. Run from the strength map suite.
+## Item 22: arms rated in their direction on the sheet. The four stock X arms run 45 deg to the drawing's x axis. Drawn here (the Cut
+## tab lays x along the 0/90 weave) they are rated at the 45-deg figures: the 45-deg tensile record (NCAMP MTM45-1 report p35, the
+## [+45/-45]2s coupon's pulled stress at 5 % shear strain, the D3518 ultimate: 2 x 9.99 ksi = 137.758 MPa, like-for-like with the
+## 600 MPa ultimate along the weave) and E(45) 49 GPa. The 0.2 % offset figure (2 x 5.65 ksi = 77.911 MPa) is first damage, its own
+## line, never the limit. The stock frame's maker does not give the weave direction, so it is judged both ways, the worse first.
+## With no 45-deg record the arm is grey. Seven planted errors, each must be caught. Run from the strength map suite.
 
 const T3K := "carbon_3k_twill_0_90"
-const S45 := 77.911
-const PLANTS := ["direction_ignored", "borrow_0_90", "modulus_not_swapped", "unknown_not_worst", "tag_lost", "ws:old_figure"]
+const S45 := 137.758
+const FD45 := 77.911
+const PLANTS := ["direction_ignored", "borrow_0_90", "modulus_not_swapped", "unknown_not_worst", "tag_lost", "ws:old_figure", "offset_as_limit"]
 
 
 static func _r(name: String, ok: bool, detail: String = "") -> TestResult:
@@ -30,7 +33,11 @@ static func _without_45() -> FrameMaterials:
 
 static func _stock() -> Dictionary:
 	var b := DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default())
-	return {"build": b, "doc": FittedFrame.arm_document(b.frame)}
+	var maker := FittedFrame.arm_document(b.frame)
+	# The same drawing as a frame drawn here: the weave lies along x, so the arms are known to be at 45.
+	var drawn := AirframeDocument.from_dictionary(maker.to_dictionary())
+	drawn.weave_given = true
+	return {"build": b, "doc": drawn, "maker": maker}
 
 
 ## Every check; the planted runs count how many fail.
@@ -45,17 +52,17 @@ static func checks(stock: Dictionary) -> Array:
 	for a in aset["arms"]:
 		var bm: ArmBeam = a["beam"]
 		all45 = all45 and absf(bm.cut_angle_deg - 45.0) < 0.01 and bm.weave_direction() == ArmBeam.DIR_45
-	out.append(_r("stock 5\": all four arms read 45 deg to the weave and are rated at 45", all45, str(beam.cut_angle_deg)))
+	out.append(_r("stock 5\" drawn here: all four arms read 45 deg to the weave and are rated at 45", all45, str(beam.cut_angle_deg)))
 	# 2. Hand: the strength is the 45-deg record, the stiffness E(45).
 	var ans := beam.strength_answer()
-	out.append(_r("stock 5\": arm strength is the 45-deg record 77.911 MPa (2 x 5.65 ksi), not 600", _close(float(ans["mpa"]), S45) and bool(ans["known"]), str(ans)))
+	out.append(_r("stock 5\" drawn here: arm strength is the 45-deg ultimate 137.758 MPa (2 x 9.99 ksi at 5 % strain), not 600, not the 77.911 offset", _close(float(ans["mpa"]), S45) and bool(ans["known"]), str(ans)))
 	out.append(_r("stock 5\": arm stiffness is E(45) 49 GPa, not 70", _close(beam.youngs_modulus_pa(), 49.0e9), str(beam.youngs_modulus_pa())))
 	# 3. Hand-worked: the same arm turned onto the weave holds 600/77.911 = 7.701 times the load and rings sqrt(70/49) = 1.195 times faster.
 	var along := ArmStrength.beam_from_profile(ArmStrength._profile_of_beam(beam, false), mats)
 	along.cut_angle_deg = 0.0
 	var c45 := ArmStrength.capacity(beam, mats)
 	var c0 := ArmStrength.capacity(along, mats)
-	out.append(_r("hand: break load at 45 = break load along x 77.911/600", _close(float(c45["break_load_n"]), float(c0["break_load_n"]) * S45 / 600.0, 1.0e-6),
+	out.append(_r("hand: break load at 45 = break load along x 137.758/600", _close(float(c45["break_load_n"]), float(c0["break_load_n"]) * S45 / 600.0, 1.0e-6),
 		"%s vs %s" % [c45["break_load_n"], c0["break_load_n"]]))
 	out.append(_r("hand: first bend mode at 45 = along x sqrt(49/70)", _close(beam.resonance_hz(), along.resonance_hz() * sqrt(49.0 / 70.0), 1.0e-6),
 		"%s vs %s" % [beam.resonance_hz(), along.resonance_hz()]))
@@ -65,7 +72,7 @@ static func checks(stock: Dictionary) -> Array:
 	var full := PushCases.evaluate(PushCases.FULL, ctx, arms, PushCases.default_inputs())
 	var res: Dictionary = full["arms"][int(full["worst"])]["result"]
 	var prof := StrengthMap.profile(arms[0], 10.0, PushCases.UP)
-	out.append(_r("push case and strength map rate the arm at 77.911 MPa", _close(float(res["strength_mpa"]), S45) and _close(float(prof["strength_mpa"]), S45),
+	out.append(_r("push case and strength map rate the arm at 137.758 MPa", _close(float(res["strength_mpa"]), S45) and _close(float(prof["strength_mpa"]), S45),
 		"%s %s" % [res["strength_mpa"], prof["strength_mpa"]]))
 	out.append(_r("the 45-deg figure keeps its tier: characteristic (an estimate) on the push, the capacity and the map",
 		str(res["tier"]) == "characteristic" and str(c45["strength_tier"]) == "characteristic" and str(prof["strength_tier"]) == "characteristic"
@@ -89,11 +96,32 @@ static func checks(stock: Dictionary) -> Array:
 	p.erase("weave_known")
 	var unk := ArmStrength.beam_from_profile(p, mats)
 	var ua := unk.strength_answer()
-	out.append(_r("direction unknown: 'weave direction unknown', rated at the worse 77.911 MPa and E(45) 49 GPa",
+	out.append(_r("direction unknown: 'weave direction unknown', rated at the worse 137.758 MPa and E(45) 49 GPa",
 		unk.weave_direction() == ArmBeam.DIR_UNKNOWN and _close(float(ua["mpa"]), S45) and str(ua["reason"]) == ArmBeam.WEAVE_UNKNOWN
 			and _close(unk.youngs_modulus_pa(), 49.0e9), "%s %s" % [ua, unk.youngs_modulus_pa()]))
 	var unk2 := ArmStrength.beam_from_profile(p, bare)
 	out.append(_r("direction unknown and no 45-deg record: grey, never the 0/90 figure", not bool(unk2.strength_answer()["known"]), str(unk2.strength_answer())))
+	# 6b. First damage: its own line at 77.911 MPa, so first-damage times = times x 77.911 / 137.758 at the same stress; never the margin.
+	out.append(_r("first damage at 45 deg = times x 77.911/137.758 (the offset figure, its own line)", _close(float(res.get("first_damage_times", NAN)), float(res["times"]) * FD45 / S45, 1.0e-9),
+		"%s %s" % [res.get("first_damage_times"), res["times"]]))
+	# 6c. The maker's stock 5" (weave not given): direction unknown, both ways worked and kept, the worse first.
+	var maset := ArmStrength.arm_set(stock["maker"], mats)
+	var mbeam: ArmBeam = maset["weakest_beam"]
+	var marms := PushCases.plate_arms(stock["maker"], mats, maset)
+	var one := PushCases.evaluate(PushCases.ONE_ARM, ctx, marms, PushCases.default_inputs())
+	var both: Array = one.get("weave_both", [])
+	var o45 := PushCases.evaluate(PushCases.ONE_ARM, ctx, arms, PushCases.default_inputs())
+	var t45 := float(o45["arms"][int(o45["worst"])]["result"]["times"])
+	var uns := float(one["arms"][int(one["worst"])]["result"]["times"])
+	out.append(_r("maker's stock 5\": weave not given, direction unknown", not (stock["maker"] as AirframeDocument).weave_given and mbeam.weave_direction() == ArmBeam.DIR_UNKNOWN,
+		mbeam.weave_direction()))
+	out.append(_r("maker's stock 5\" one arm: both directions kept, 45 first (worse), its figure the drawn-at-45 one, and the headline no kinder",
+		both.size() == 2 and str(both[0]["direction"]) == ArmBeam.DIR_45 and str(both[1]["direction"]) == ArmBeam.DIR_ALONG
+			and float(both[0]["times"]) < float(both[1]["times"]) and _close(float(both[0]["times"]), t45, 1.0e-9) and uns <= float(both[0]["times"]) * (1.0 + 1.0e-9),
+		"%s headline %s drawn45 %s" % [both, uns, t45]))
+	var row := FrameTestReport.weave_text(one, one["arms"][int(one["worst"])]["result"])
+	out.append(_r("the push row says 'not given by the maker', both figures worse first, and the first-damage line",
+		row.contains("Weave direction not given by the maker") and row.find("at 45 deg to the weave") < row.find("along the weave (0/90)") and row.contains("First damage at 45 deg"), row))
 	# 7. The weight saver's use of each place is stress over the same 45-deg limit: its worst use is 1 / the arm's lowest times-over.
 	var ws := WeightSaver.evaluate(doc, mats, stock["build"])
 	var umax := 0.0

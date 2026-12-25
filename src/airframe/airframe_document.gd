@@ -69,7 +69,7 @@ const ROLE_MID := "mid"
 const KNOWN_KEYS := [
 	"schema", "id", "name", "author", "revision", "material_id",
 	"plates", "arms", "motors", "hardware", "straps", "pads", "payload_mounts",
-	"published_mass_g", "cutting_bit_mm", "cut_supplier_id",
+	"published_mass_g", "cutting_bit_mm", "cut_supplier_id", "weave_given",
 ]
 
 ## The plate keys whose VALUE SHAPE this version rewrites on load (mm-doubles ⇄ PackedFloat64Array).
@@ -167,6 +167,10 @@ var cutting_bit_mm := DEFAULT_CUTTING_BIT_MM
 ## Who will cut the plates (frame item 17): an id in `data/cut_suppliers.json` (`CutSuppliers`), or "" for none chosen. A setting
 ## for the cut like the bit; saved only when set, so a frame that never chose one saves exactly as before.
 var cut_supplier_id := ""
+## Whether the sheet's 0/90 weave is known to lie along this drawing's x axis. true for a frame drawn here (the Cut tab lays the
+## drawing on the sheet at 0 deg, item 17); false for a maker's frame whose source does not say how its plates were cut (a catalogue
+## frame, a shipped drawing without "weave_given"): its arms are then judged both ways, the worse first (item 22).
+var weave_given := true
 
 ## Fields from a file this version does not understand, kept for the save path. See class docs.
 var _unknown_top: Dictionary = {}
@@ -378,6 +382,7 @@ static func from_dictionary(document: Dictionary) -> AirframeDocument:
 	var bit := float(document.get("cutting_bit_mm", DEFAULT_CUTTING_BIT_MM))
 	doc.cutting_bit_mm = bit if bit > 0.0 else DEFAULT_CUTTING_BIT_MM
 	doc.cut_supplier_id = str(document.get("cut_supplier_id", ""))
+	doc.weave_given = bool(document.get("weave_given", true))
 
 	for entry in document.get("plates", []):
 		if entry is Dictionary:
@@ -411,6 +416,8 @@ func to_dictionary() -> Dictionary:
 	out["cutting_bit_mm"] = cutting_bit_mm
 	if not cut_supplier_id.is_empty():
 		out["cut_supplier_id"] = cut_supplier_id
+	if not weave_given:
+		out["weave_given"] = false
 
 	var plate_json: Array = []
 	for plate in plates:
@@ -591,6 +598,8 @@ static func _add_motors(doc: AirframeDocument, arm_mm: float, z_mm: float) -> vo
 ## and is not read out of it.
 static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var doc := AirframeDocument.new()
+	# A catalogue entry never says which way the maker laid the weave.
+	doc.weave_given = bool(frame.get("weave_given", false))
 	var specs: Dictionary = frame.get("specs", {})
 	var arm_mm := float(specs.get("arm_mm", 0.0))
 	var motor_pitch := _pattern_pitch_mm(str(specs.get("motor_mount", "16x16")))
