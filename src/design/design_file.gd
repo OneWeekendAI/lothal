@@ -53,6 +53,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 	if not session.frame_targets().is_empty() and FrameGoals.plant != "targets_not_saved":
 		out["targets"] = session.frame_targets()
 	var prot_out := {}
+	if not session.build_ticks().is_empty() and FrameBuildTab.plant != "session_ticks_not_saved":
+		out["build_ticks"] = (session.build_ticks().keys() as Array)
 	if not session.protection_ticks().is_empty() and ElectronicsProtection.plant != "ticks_not_saved":
 		prot_out["ticked"] = (session.protection_ticks().keys() as Array)
 	var offs := session.protection_offsets()
@@ -208,6 +210,12 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	session.set_frame_targets(FrameGoals.normalise(d.get("targets", {})))
 	var crush := CrashCases.crush_of(d.get("crash", {}))
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
+	# The build guide's ticks on a frame with no drawing (item 18): absent is nothing ticked.
+	var bt := {}
+	if d.get("build_ticks", []) is Array:
+		for id in d.get("build_ticks", []):
+			bt[str(id)] = true
+	session.set_build_ticks(bt)
 	var prot: Variant = d.get("protection", {})
 	var ticks := {}
 	if prot is Dictionary and (prot as Dictionary).get("ticked", []) is Array:

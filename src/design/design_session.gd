@@ -137,6 +137,30 @@ func set_frame_targets(record: Dictionary) -> bool:
 	return true
 
 
+## The build guide's ticks for a frame with no editable drawing (a catalogue frame such as the X8; frame item 18): step id -> true,
+## kept in the mission block so they ride the project file and the design file. A drawn frame keeps its ticks on its document instead.
+func build_ticks() -> Dictionary:
+	var out := {}
+	var raw: Variant = _project.mission.get("build_ticks", [])
+	if raw is Array:
+		for id in raw:
+			out[str(id)] = true
+	return out
+
+
+func set_build_ticks(ticks: Dictionary) -> void:
+	var ids: Array = []
+	for k in ticks:
+		if bool(ticks[k]):
+			ids.append(str(k))
+	ids.sort()
+	if ids.is_empty():
+		_project.mission.erase("build_ticks")
+	else:
+		_project.mission["build_ticks"] = ids
+	revision += 1
+
+
 ## The protection checklist's ticks (frame work item 13): item id -> true, kept in the mission block so they ride the project file and the
 ## design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is nothing ticked.
 func protection_ticks() -> Dictionary:

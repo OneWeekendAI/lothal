@@ -11,8 +11,6 @@ var summary: Label
 var step_box: VBoxContainer
 var check_box: VBoxContainer
 var steps: Array = []
-## Ticks kept on this tab when the frame is not drawn (so they cannot be saved on it).
-var _local_ticks := {}
 ## Test hook ("" in the app): a named way of being wrong, so the UI suite can prove each check catches it.
 static var plant := ""
 
@@ -60,18 +58,25 @@ func ticked(id: String) -> bool:
 	var d: AirframeDocument = ds.session.frame_document() if ds != null and ds.session != null else null
 	if d != null and ds.session.frame_editable():
 		return bool(d.build_ticks.get(id, false))
-	return bool(_local_ticks.get(id, false))
+	return bool(ds.session.build_ticks().get(id, false)) if ds != null and ds.session != null else false
 
 
-## Ticks or unticks a step: saved on the frame (one undo step) when the frame is drawn; otherwise kept on this tab only.
+## Ticks or unticks a step: saved on the frame (one undo step) when the frame is drawn; otherwise on the design (a catalogue frame
+## such as the X8 has no drawing to hold them), which rides the project and design files the same way.
 func set_tick(id: String, on: bool) -> void:
-	var d: AirframeDocument = ds.session.frame_document() if ds != null and ds.session != null else null
-	if on:
-		_local_ticks[id] = true
+	if ds == null or ds.session == null:
+		return
+	var d: AirframeDocument = ds.session.frame_document()
+	if d != null and ds.session.frame_editable():
+		if plant != "tick_not_saved":
+			ds.session.adopt_frame_document(BuildGuide.with_tick(d.to_dictionary(), id, on), true, "tick a build step" if on else "untick a build step")
 	else:
-		_local_ticks.erase(id)
-	if d != null and ds.session.frame_editable() and plant != "tick_not_saved":
-		ds.session.adopt_frame_document(BuildGuide.with_tick(d.to_dictionary(), id, on), true, "tick a build step" if on else "untick a build step")
+		var t := ds.session.build_ticks()
+		if on:
+			t[id] = true
+		else:
+			t.erase(id)
+		ds.session.set_build_ticks(t)
 	refresh()
 
 
