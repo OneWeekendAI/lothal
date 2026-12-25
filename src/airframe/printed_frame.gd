@@ -97,7 +97,8 @@ static func direction_words(direction: String) -> String:
 ## The direction line for a set of beams: one phrase when they agree, each plate's phrase when not; "" for a carbon or unknown frame.
 static func direction_line(beams: Array) -> String:
 	var seen: Array = []
-	for b in beams:
+	for m in beams:
+		var b = (m as Dictionary).get("beam", null) if m is Dictionary else m
 		if not (b is ArmBeam):
 			continue
 		var beam := b as ArmBeam

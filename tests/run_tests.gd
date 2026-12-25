@@ -23,7 +23,7 @@ const SUITES := ["trust tools", "material strengths", "any part core", "top spee
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
 	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "arm clamp", "arm all", "push cases", "push more", "crash cases", "crash screen", "joint strength", "joints screen", "body plates", "body screen", "body live", "arm free length", "strength map", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
-	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances", "cut ready", "cut ready ui", "build guide", "build guide ui", "printed frames"]
+	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances", "cut ready", "cut ready ui", "build guide", "build guide ui", "printed frames", "printed frames ui"]
 
 const NO_SUITE_SENTINEL := "__none__"
 const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
@@ -758,6 +758,7 @@ func _run_suite(suite_name: String) -> Array:
 		"f100 d3 tolerances": return TestF100D3Tolerances.run()
 		"cut ready": return TestCutReady.run()
 		"cut ready ui": return await TestCutReadyUi.run(self)
+		"printed frames ui": return await TestPrintedFramesUi.run(self)
 		"build guide": return TestBuildGuide.run()
 		"build guide ui": return await TestBuildGuideUi.run(self)
 		"video link": return TestVideoLink.run()
