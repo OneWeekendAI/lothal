@@ -134,7 +134,7 @@
     }
   ],
   "replace_arm": {
-    "rule": "Replace an arm that shows any of the visible damage AC 43-214A lists: a crack, crazing, a blister, a dent, or discoloration.",
+    "rule": "Lothal's rule, based on AC 43-214A's inspection list (which names damage to look for, and does not itself say to replace): replace an arm that shows a crack, crazing, a blister, a dent, or discoloration.",
     "criteria_source": "ac43_214a",
     "criteria_where": "sections 10.1.1 and 10.1.2, page 20",
     "no_repair_source": "ac43_13",

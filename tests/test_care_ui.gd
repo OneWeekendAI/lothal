@@ -4,8 +4,8 @@ extends RefCounted
 ## crash model expected, the spares in CareLog's order, the flight log. Figures are CareLog's (tests/test_care.gd hand-checks them); this
 ## checks the screen shows them and keeps them. One case per claim; planted errors must each break one; the count is asserted.
 
-const CASES := 22
-const PLANTS := ["tick_not_saved", "save_unbound", "preview_hidden", "spares_reordered", "speed_clamped_ui", "tick_unstyled", "spares_plain", "flight_unbound"]
+const CASES := 25
+const PLANTS := ["tick_not_saved", "save_unbound", "preview_hidden", "spares_reordered", "speed_clamped_ui", "tick_unstyled", "spares_plain", "flight_unbound", "flight_place_dropped", "flight_minutes_dropped", "spares_times_short"]
 
 
 ## A real left click at `c`'s centre, sent to the window in WINDOW pixels: the control's canvas point through the root's final transform
@@ -120,6 +120,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var rtxt := " ".join(PackedStringArray(b.replace_box.get_children().map(func(l: Label) -> String: return l.text)))
 	out.append({"label": "the replace rule reads the sources as they are: no 'do not repair'; carbon repair methods grey; scope note shown", "ok": rpl != null and rpl.text == str(rep["repair"]) and rpl.get_theme_color("font_color") == LothalTheme.TEXT_MUTED
 		and not rtxt.to_lower().contains("do not repair") and rtxt.contains(str(rep["no_repair_meaning"])) and b.scope_label.visible and b.scope_label.text == CareLog.scope_note() and b.scope_label.text.contains("not certification"), "got": rtxt.left(160)})
+	out.append({"label": "on screen the replace rule is labelled Lothal's, based on AC 43-214A's inspection list", "ok": rtxt.contains("Lothal's rule, based on AC 43-214A's inspection list"), "got": rtxt.left(160)})
 	out.append({"label": "the fatigue line is the grey text, in muted ink", "ok": fat != null and fat.text == str(rep["fatigue"]) and fat.get_theme_color("font_color") == LothalTheme.TEXT_MUTED, "got": fat.text if fat != null else "none"})
 	b.select_case(CrashCases.NOSE)
 	b.set_speed("5")
@@ -165,6 +166,18 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	for i in mini(facts.size(), b.spare_rows.size()):
 		if str(b.spare_rows[i]["note"]) == CareLog.NOT_MODELLED:
 			not_modelled_grey = not_modelled_grey and str(facts[i]["value"]) == "—" and str(facts[i]["tag"]) == SourceTag.NOT_SOURCED
+	# One figure, one precision: the spares table says each margin as the crash record does (CareLog.times_text, 1.142 not 1.1).
+	var same_fig := not facts.is_empty()
+	var short_seen := 0
+	for i in mini(facts.size(), b.spare_rows.size()):
+		var tv := float(b.spare_rows[i]["times"])
+		if str(b.spare_rows[i]["note"]) != CareLog.NOT_MODELLED:
+			same_fig = same_fig and str(facts[i]["value"]) == CareLog.times_text(tv)
+			if tv < 2.0:
+				short_seen += 1
+				same_fig = same_fig and str(facts[i]["value"]) == "%.3f" % tv
+	out.append({"label": "the spares table says each margin with the crash record's formatter (3 decimals under 2 times)", "ok": same_fig and short_seen > 0,
+		"got": "%d under 2; %s" % [short_seen, str(facts.map(func(f: Dictionary) -> String: return str(f["value"])))]})
 	out.append({"label": "the spares are the standard table (FactTable), one row each, with the times figure", "ok": not facts.is_empty() and facts.size() == b.spare_rows.size() and b.spares_table.get_parent() == b.spares_box
 		and facts.any(func(f: Dictionary) -> bool: return str(f["value"]) != "—"), "got": str(facts.size())})
 	out.append({"label": "a part the model does not check is listed as not calculated (the table's not-sourced dash)", "ok": not_modelled_grey and b.spare_rows.any(func(r: Dictionary) -> bool: return str(r["note"]) == CareLog.NOT_MODELLED), "got": str(b.spare_rows.map(func(r: Dictionary) -> String: return str(r["note"]).left(24)))})
@@ -191,6 +204,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	out.append({"label": "a real click on Save flight at the 0.8 content scale saves the flight (7 min at the field) and clears the fields",
 		"ok": is_equal_approx(scale_x, 0.8) and n_after == n_before + 1 and b.f_minutes.text == "" and b.totals_label.text.contains("2 flights"), "got": "scale %s at %v, %d -> %d, minutes '%s'" % [scale_x, at, n_before, n_after, b.f_minutes.text]})
 	var sim_text := " ".join(PackedStringArray(b.sim_box.get_children().map(func(l: Label) -> String: return l.text)))
+	# The saved records' contents, every field, after the design file is written and reopened (not just that the count went up).
+	var rd: Dictionary = JSON.parse_string(JSON.stringify(DesignFile.to_dict(ds.session, "care ui flights")))
+	var ro := DesignFile.from_dict(rd, catalog)
+	var rf: Array = (ro["session"] as DesignSession).care()["flights"] if bool(ro["ok"]) else []
+	var want_f := [["2026-12-20", 12.5, "the park"], ["2026-12-24", 7.0, "the field"]]
+	var fields_ok := rf.size() == 2
+	for i in mini(rf.size(), 2):
+		var fr: Dictionary = rf[i]
+		fields_ok = (fields_ok and fr.keys().size() == 4 and str(fr.get("id", "")).begins_with("flight-") and str(fr.get("date", "")) == want_f[i][0]
+			and is_equal_approx(float(fr.get("duration_min", NAN)), want_f[i][1]) and str(fr.get("where", "")) == want_f[i][2])
+	out.append({"label": "both saved flights reopen from the design file with id, date, minutes and place as entered", "ok": fields_ok, "got": str(rf)})
 	out.append({"label": "the sim flights list says the sim's logs record no impact speed", "ok": sim_text.contains("no impact speed"), "got": sim_text})
 	var fit_bad: Array = await _fit(tree, catalog)
 	out.append({"label": "at 1280x800 and 1024x600 nothing in the care block runs past the window", "ok": fit_bad.is_empty(), "got": "; ".join(PackedStringArray(fit_bad.slice(0, 4)))})

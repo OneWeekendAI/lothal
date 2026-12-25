@@ -304,7 +304,7 @@ static func scope_note() -> String:
 static func replace_arm() -> Dictionary:
 	var r: Dictionary = data().get("replace_arm", {})
 	return {
-		"rule": "Replace, do not repair, a damaged arm." if plant == "repair_invented" else str(r.get("rule", "")),
+		"rule": "Replace, do not repair, a damaged arm." if plant == "repair_invented" else ("Replace an arm that shows any of the visible damage AC 43-214A lists." if plant == "rule_attributed" else str(r.get("rule", ""))),
 		"no_repair_meaning": str(r.get("no_repair_meaning", "")),
 		"repair": str(r.get("repair_grey", "")),
 		"criteria_source": source_text(str(r.get("criteria_source", "")), str(r.get("criteria_where", ""))),

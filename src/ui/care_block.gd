@@ -322,6 +322,10 @@ func save_flight() -> bool:
 		f_message.visible = true
 		return false
 	f_message.visible = false
+	if plant == "flight_place_dropped":
+		f_where.text = ""
+	if plant == "flight_minutes_dropped":
+		t = ""
 	ds.session.add_care_record("flights", CareLog.make_flight(date, t.to_float() if t != "" else -1.0, f_where.text.strip_edges()))
 	# A saved flight clears its duration and place, so the form says it took the entry (the date stays: flights come in runs).
 	f_minutes.text = ""
@@ -534,8 +538,8 @@ func _render_spares() -> void:
 		if plant == "spares_plain":
 			spares_box.add_child(_para(label + "  " + str(r["note"]), LothalTheme.TEXT_MUTED if grey else LothalTheme.TEXT_MAIN))
 		else:
-			spares_table.add_fact(label, "—" if grey else PushCases.times_number(t), "" if grey else "x", "" if grey else str(r["tag"]), str(r["note"]))
-		spare_rows.append({"part": str(r["part"]), "size": str(r["size"]), "count": int(r["count"]), "note": str(r["note"])})
+			spares_table.add_fact(label, "—" if grey else (PushCases.times_number(t) if plant == "spares_times_short" else CareLog.times_text(t)), "" if grey else "x", "" if grey else str(r["tag"]), str(r["note"]))
+		spare_rows.append({"part": str(r["part"]), "size": str(r["size"]), "count": int(r["count"]), "note": str(r["note"]), "times": float(r["times"])})
 	for para in FactTable.footnote_paragraphs(book):
 		spares_box.add_child(_para(para, LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL))
 
