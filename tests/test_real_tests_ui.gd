@@ -49,8 +49,10 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	_fill(block, {"hang_mass": 100, "mass_step": 1, "deflection": 0.03, "deflection_step": 0.01})
 	var f := _facts(block)
 	out.append({"label": "100 g, 0.030 mm: predicted 46.4 to 66.3 N/mm (derived) beside measured 32.7 N/mm (measured), -29.6 %, good to 33.8 %",
-		"ok": str(f.get("Predicted", "")).begins_with("46.4 to 66.3 N/mm") and str(f.get("Measured", "")).begins_with("32.7 N/mm")
-			and str(f.get("Measured", "")).contains(SourceTag.MEASURED) and str(f.get("Predicted", "")).contains(SourceTag.DERIVED)
+		"ok": str(f.get("Predicted, 45 deg to weave", "")).begins_with("46.4 N/mm") and str(f.get("Predicted, along weave", "")).begins_with("66.3 N/mm")
+			and str(f.get("Measured", "")).begins_with("32.7 N/mm")
+			and str(f.get("Measured", "")).contains(SourceTag.MEASURED) and str(f.get("Predicted, 45 deg to weave", "")).contains(SourceTag.DERIVED)
+			and block.sources.text.contains("Prediction: Lothal's arm model") and block.sources.text.contains("one 0.01 mm step")
 			and str(f.get("Difference", "")).begins_with("−29.6") and str(f.get("Measurement good to", "")).begins_with("±33.8"), "got": str(f)})
 	out.append({"label": "the verdict is a warning saying it disagrees by 29.6 %", "ok": block.verdict_notice.severity == Notice.Severity.WARNING
 		and block.verdict_notice.summary.contains("Disagrees by 29.6"), "got": block.verdict_notice.summary})

@@ -26,6 +26,8 @@ var verdict_notice: Notice
 var records_box: VBoxContainer
 var empty_label: Label
 var message: Label
+## Where the prediction and the band come from, under the table.
+var sources: Label
 ## The record Notices as shown, newest first: [{id, notice}].
 var record_rows: Array = []
 var _verdict_box: VBoxContainer
@@ -60,6 +62,12 @@ func _init(p_ds: DesignSpace = null) -> void:
 	facts = FactTable.new()
 	facts.name = "Compare"
 	add_child(facts)
+	sources = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	sources.name = "Sources"
+	sources.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sources.custom_minimum_size = Vector2(Tpl.TABLE_MAX_W, 0)
+	sources.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(sources)
 	_verdict_box = VBoxContainer.new()
 	add_child(_verdict_box)
 	add_child(SectionHeading.new("Results", "Every result saved with this design, newest first."))
@@ -159,6 +167,8 @@ func _write_guide() -> void:
 	for step in spec["setup"] + spec["read"]:
 		guide.add_paragraph("%d. %s" % [n, step])
 		n += 1
+	if spec.has("note"):
+		guide.add_paragraph(str(spec["note"]))
 	var b := _build()
 	if kind == RealTests.KIND_TIP_STIFFNESS:
 		var g := RealTests.hang_needed_g(b, 0.01)
@@ -187,20 +197,22 @@ func update_preview() -> Dictionary:
 	var pred: Dictionary = c["predicted"]
 	var meas: Dictionary = c["measured"]
 	var unit := str(pred["unit"])
+	var ranged := bool(pred["known"]) and float(pred["high"]) > float(pred["low"]) * (1.0 + RealTests.SAME_PREDICTION)
 	if bool(pred["known"]):
-		var ptext := RealTests._num(float(pred["value"]))
-		if float(pred["high"]) > float(pred["low"]) * (1.0 + RealTests.SAME_PREDICTION):
-			ptext = "%s to %s" % [RealTests._num(float(pred["low"])), RealTests._num(float(pred["high"]))]
-		facts.add_fact("Predicted", ptext, unit, SourceTag.DERIVED, str(pred["source"]))
+		facts.add_fact("Predicted, 45 deg to weave" if ranged else "Predicted", RealTests._num(float(pred["value"])), unit, SourceTag.DERIVED)
+		if ranged:
+			facts.add_fact("Predicted, along weave", RealTests._num(float(pred["high"])), unit, SourceTag.DERIVED)
 	else:
-		facts.add_fact("Predicted", "—", unit, SourceTag.NOT_SOURCED, str(pred["reason"]))
+		facts.add_fact("Predicted", "—", unit, SourceTag.NOT_SOURCED)
 	var mshow := float(meas["value"])
 	if plant == "measured_shows_prediction" and bool(pred["known"]):
 		mshow = float(pred["value"])
 	facts.add_fact("Measured", RealTests._num(mshow) if bool(meas["ok"]) else "—", unit, SourceTag.MEASURED if bool(meas["ok"]) else SourceTag.NOT_SOURCED)
 	facts.add_fact("Difference", RealTests.pct_text(float(c["diff"])), "")
 	facts.add_fact("Measurement good to", ("±" + RealTests._num(float(c["band"]) * 100.0)) if is_finite(float(c["band"])) else "—", "%",
-		SourceTag.DERIVED if bool(meas["ok"]) else "", str(meas["band_source"]))
+		SourceTag.DERIVED if bool(meas["ok"]) else "")
+	sources.text = "Prediction: %s\nBand: %s" % [str(pred["source"]) if bool(pred["known"]) else str(pred["reason"]),
+		str(meas["band_source"]) if bool(meas["ok"]) else "worked once the readings are in."]
 	for ch in _verdict_box.get_children():
 		_verdict_box.remove_child(ch)
 		ch.queue_free()
@@ -278,7 +290,8 @@ func render() -> void:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 		var notice := Notice.new(_severity(str(c["verdict"])), "%s  ·  %s  ·  %s" % [r["date"], spec["title"], c["text"]], " ".join(why))
-		notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		notice.custom_minimum_size = Vector2(Tpl.TABLE_MAX_W, 0)
+		notice.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		line.add_child(notice)
 		var remove := Tpl.link_button("Remove")
 		var rid := str(r["id"])

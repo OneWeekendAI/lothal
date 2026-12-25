@@ -51,7 +51,7 @@ const KINDS := {
 		"read": ["Put the frame on the scale and read the mass once it settles."],
 	},
 	KIND_TIP_STIFFNESS: {
-		"title": "Arm tip stiffness (hang a mass)", "where": "bench", "predicts": "Arm tip stiffness", "unit": "N/mm",
+		"title": "Arm tip stiffness, hung mass", "where": "bench", "predicts": "Arm tip stiffness", "unit": "N/mm",
 		"inputs": [
 			{"key": "hang_mass", "label": "Hung mass", "unit": "g", "help": "The mass hung at the motor's centre, weighed on a scale."},
 			{"key": "mass_step", "label": "Scale step", "unit": "g", "help": "The step of the scale the mass was weighed on."},
@@ -62,10 +62,11 @@ const KINDS := {
 		"setup": ["Clamp the body plates flat on the bench edge so one arm sticks out free.",
 			"Hang nothing yet; set the gauge on the motor's centre and read it.", "Weigh the mass and hang it from the motor's centre."],
 		"read": ["Read the gauge again once it is still. The tip drop is the difference of the two readings.",
-			"The model holds the root rigidly, so a real clamp that gives a little reads less stiff."],
+			],
+		"note": "The model holds the root rigidly, so a real clamp that gives a little reads less stiff than predicted.",
 	},
 	KIND_TAP_FREQUENCY: {
-		"title": "Arm tap test (ring frequency)", "where": "bench", "predicts": "First arm bending frequency", "unit": "Hz",
+		"title": "Arm tap test, ring frequency", "where": "bench", "predicts": "First arm bending frequency", "unit": "Hz",
 		"inputs": [
 			{"key": "frequency", "label": "Ring frequency", "unit": "Hz", "help": "The first bending frequency the analysis names."},
 			{"key": "frequency_step", "label": "Frequency step", "unit": "Hz", "help": "Spectrum app only: its frequency step (one over the recording length)."}],
@@ -359,7 +360,10 @@ static func _num(x: float) -> String:
 		dp = 2
 	elif a < 100.0:
 		dp = 1
-	return String.num(x, dp)
+	var t := String.num(x, dp)
+	if t.contains("."):
+		t = t.rstrip("0").rstrip(".")
+	return t
 
 
 ## A new record of `kind`, with the prediction it is taken against stamped in. `inputs` is {key: number} in the kind's own units.
