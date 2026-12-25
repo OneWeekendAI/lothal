@@ -134,8 +134,13 @@ static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) 
 				u.fill(0.0)
 				out["s_mm"][g] = (prof["s_mm"] as PackedFloat64Array).duplicate()
 				out["cut"][g] = (prof["cut"] as Array).duplicate()
+			# The map's own limit for this arm's direction on the sheet (45 deg to the weave reads the 45-degree record).
+			var lim := float(prof["strength_mpa"])
+			if plant == "old_figure" and (map["arms"][ai]["arm"] as Dictionary).has("beam"):
+				var b0: ArmBeam = map["arms"][ai]["arm"]["beam"]
+				lim = b0.materials.strength_mpa(b0.material_id)
 			for i in st.size():
-				u[i] = maxf(u[i], st[i] / float(prof["strength_mpa"]))
+				u[i] = maxf(u[i], st[i] / lim)
 			out["util"][g] = u
 	out["known"] = not (out["cases"] as Array).is_empty()
 	return out

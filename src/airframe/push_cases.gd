@@ -992,7 +992,11 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	var beam: ArmBeam = arm["beam"]
 	var f: float = out["force_n"]
 	var side := str(out["direction"]) == SIDE
-	var strength_pa := beam.materials.strength_mpa(beam.material_id) * 1.0e6 if beam.materials != null else 0.0
+	# The limit for the arm's direction on the sheet (ArmBeam.strength_answer), the same one the strength map reads.
+	var answer := beam.strength_answer()
+	var strength_pa := float(answer["mpa"]) * 1.0e6
+	out["strength_reason"] = str(answer["reason"])
+	out["weave_direction"] = str(answer["direction"])
 	var inertia: PackedFloat64Array = (arm["side"] as Dictionary)["i_m4"]
 	if side and inertia.size() != beam.profile_s_m.size():
 		out["reason"] = "not computed: the arm's sideways section could not be measured"
@@ -1034,8 +1038,8 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	out["strength_mpa"] = strength_pa * 1.0e-6
 	out["strength_known"] = strength_pa > 0.0
 	out["times"] = INF if stress_pa <= 0.0 else (strength_pa / stress_pa if strength_pa > 0.0 else 0.0)
-	out["breaks_first"] = "the arm at its weakest section" if strength_pa > 0.0 else "not computed: no strength figure for this material"
-	out["tier"] = ArmStrength.strength_tier_of(beam.materials, beam.material_id)
+	out["breaks_first"] = "the arm at its weakest section" if strength_pa > 0.0 else "not computed: %s" % (str(answer["reason"]) if str(answer["reason"]) != "" else "no strength figure for this material")
+	out["tier"] = ArmStrength.beam_strength_tier(beam, beam.materials)
 	return out
 
 
