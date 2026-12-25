@@ -7,7 +7,7 @@ extends VBoxContainer
 ## A carbon (cut) frame shows nothing: the block is hidden and has no rows.
 
 const NOT_CALCULATED := "not calculated"
-const ORIENT_LABEL := {ArmBeam.ORIENT_FLAT: "Flat", ArmBeam.ORIENT_ON_EDGE: "On edge", ArmBeam.ORIENT_UPRIGHT: "Upright"}
+const ORIENT_LABEL := ArmBeam.ORIENT_LABEL
 
 ## Mutation hook for the UI checks: "" in the app.
 static var plant := ""
@@ -19,6 +19,9 @@ var tab_id := ""
 var info: Dictionary = {}
 var table: FactTable
 var orientation_pickers: Array = []
+## Item 19d: one Label per arm, "<arm>: <direction to the layers>", and one note Label per plate saying what touches the bed.
+var arm_direction_rows: Array = []
+var orientation_notes: Array = []
 var infill_spin: SpinBox
 var _notes_box: VBoxContainer
 var _controls_box: VBoxContainer
@@ -71,6 +74,8 @@ func render(doc: AirframeDocument, mats: FrameMaterials = null) -> void:
 			(box as Node).remove_child(c)
 			c.queue_free()
 	orientation_pickers = []
+	arm_direction_rows = []
+	orientation_notes = []
 	infill_spin = null
 	info = {}
 	if not applies(doc, mats):
@@ -133,14 +138,33 @@ func _build_controls(doc: AirframeDocument, data: Dictionary) -> void:
 		var pick := OptionButton.new()
 		pick.name = "Orientation_%d" % int(o["plate_index"])
 		for i in ArmBeam.ORIENTATIONS.size():
-			pick.add_item(str(ORIENT_LABEL[ArmBeam.ORIENTATIONS[i]]))
+			pick.add_item(str(ORIENT_LABEL[ArmBeam.ORIENTATIONS[i]]) if plant != "labels_old" else str(ArmBeam.ORIENTATIONS[i]).capitalize())
 			pick.set_item_metadata(i, ArmBeam.ORIENTATIONS[i])
 		pick.select(maxi(ArmBeam.ORIENTATIONS.find(str(o["orientation"])), 0))
 		var idx := int(o["plate_index"])
 		pick.item_selected.connect(func(i: int) -> void: set_orientation(idx, str(pick.get_item_metadata(i))))
+		pick.tooltip_text = str(ArmBeam.ORIENT_NOTE[str(o["orientation"])]) if ArmBeam.ORIENT_NOTE.has(str(o["orientation"])) else ""
 		orientation_pickers.append(pick)
 		cell.add_child(pick)
 		flow.add_child(cell)
+	for o in data["orientations"]:
+		var key := str(o["orientation"])
+		if ArmBeam.ORIENT_NOTE.has(key) and plant != "orient_note_missing":
+			var n := _say(_controls_box, "%s: %s" % [str(o["name"]), str(ArmBeam.ORIENT_NOTE[key])], LothalTheme.TEXT_MUTED)
+			n.name = "OrientationNote_%d" % int(o["plate_index"])
+			orientation_notes.append(n)
+	# Item 19d: which way each arm runs to the layers, one row per arm, so the edge on the bed is never a guess.
+	var rows: Array = PrintedFrame.arm_directions(doc, AirframePanel.materials())
+	if not rows.is_empty():
+		_controls_box.add_child(Tpl.text("Each arm's bending stress to the layers", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+		for r in rows:
+			if plant == "arm_row_missing" and r == rows[0]:
+				continue
+			var grey := str(r["direction"]) == ArmBeam.DIR_LAYER_ANGLE
+			var l := _say(_controls_box, "%s (%d deg): %s" % [str(r["name"]), roundi(float(r["angle_deg"])), str(r["words"])],
+				LothalTheme.TEXT_FAINT if grey else LothalTheme.TEXT_MAIN)
+			l.name = "ArmDirection"
+			arm_direction_rows.append(l)
 	infill_spin = SpinBox.new()
 	infill_spin.name = "Infill"
 	infill_spin.min_value = 5.0

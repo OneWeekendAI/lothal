@@ -68,8 +68,12 @@ static func of(doc: AirframeDocument, mats: FrameMaterials) -> Dictionary:
 		any_ribbed = any_ribbed or str(plate.get("print_shape", ArmBeam.SHAPE_PLATE)) != ArmBeam.SHAPE_PLATE
 		if o == ArmBeam.ORIENT_ON_EDGE and not (out["notes"] as Array).has(ArmBeam.ON_EDGE_NOTE):
 			out["notes"].append(ArmBeam.ON_EDGE_NOTE)
+		if o == ArmBeam.ORIENT_UPRIGHT and not (out["notes"] as Array).has(ArmBeam.UPRIGHT_NOTE) and plant != "upright_note_lost":
+			out["notes"].append(ArmBeam.UPRIGHT_NOTE)
+	if any_edge_of(doc):
+		out["notes"].append(ArmBeam.TOLERANCE_NOTE)
 	if any_edge:
-		nc.append({"figure": FIG_SPLIT_EDGE, "reason": "a plate printed on edge or upright: a bolt's pull crosses the layers at an angle no X-Y or Z figure covers"})
+		nc.append({"figure": FIG_SPLIT_EDGE, "reason": "a plate printed standing on an edge: a bolt's pull crosses the layers at an angle no X-Y or Z figure covers"})
 	if any_ribbed:
 		nc.append({"figure": FIG_RIBBED, "reason": ArmBeam.RIBBED_REASON.trim_prefix("not calculated: ")})
 	if plant == "grey_missing" and not nc.is_empty():
@@ -85,6 +89,27 @@ const FIG_INSERT_TORQUE := "Screw torque into a heat-set insert"
 const FIG_PLASTIC_THREAD := "Screw torque into a printed or moulded thread"
 const FIG_INSERT_FIT := "Heat-set insert hole and setting heat"
 const FIG_CARBON_STEPS := "Carbon cutting, sanding and edge sealing"
+
+
+static func any_edge_of(doc: AirframeDocument) -> bool:
+	for plate in doc.plates:
+		if AirframeDocument.plate_print_orientation(plate) != ArmBeam.ORIENT_FLAT:
+			return true
+	return false
+
+
+## `[{name, plate_index, angle_deg, direction, words}]`, one per measurable arm: the direction its bending stress runs to the layers
+## (X-Y along, Z across, or at an angle and not rated), read from the arm's own beam as the strength figures are.
+static func arm_directions(doc: AirframeDocument, mats: FrameMaterials) -> Array:
+	var rows: Array = []
+	for a in ArmStrength.arm_set(doc, mats)["arms"]:
+		var beam := a["beam"] as ArmBeam
+		var dir := str(beam.strength_answer().get("direction", ""))
+		if plant == "arm_dir_folded":
+			dir = ArmBeam.print_direction(beam.print_orientation, beam.cut_angle_deg)
+		rows.append({"name": str(a["name"]), "plate_index": int(a["plate_index"]), "angle_deg": beam.plan_angle_deg(),
+			"direction": dir, "words": direction_words(dir)})
+	return rows
 
 
 static func build_covers(proc: String) -> String:
