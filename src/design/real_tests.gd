@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## A record (saved in the design file as "real_tests", a list, sparse):
 ##   {"id", "kind", "date" (YYYY-MM-DD), "conditions" (free text), "method", "inputs": {key: {"value", "unit"}},
-##    "predicted_at_entry": {"value", "unit", "low", "high"}}
+##    "predicted_at_entry": {"value", "unit", "low", "high"}, "design_revision" (DesignFile.design_revision when saved)}
 ## `predicted_at_entry` is the prediction the test was taken against. When the design moves on, the record is "not comparable" and says
 ## both figures, so an old measurement is never quietly judged against a different frame.
 ##
@@ -277,7 +277,7 @@ static func measured(record: Dictionary) -> Dictionary:
 
 ## A record checked against `build`: {verdict, predicted (prediction), measured, diff (fraction of the predicted figure), band, text,
 ## warnings, then (the prediction at entry when the design has moved since)}.
-static func compare(record: Dictionary, build: Build) -> Dictionary:
+static func compare(record: Dictionary, build: Build, revision := "") -> Dictionary:
 	var kind := str(record.get("kind", ""))
 	var inputs: Dictionary = record.get("inputs", {}) if record.get("inputs", {}) is Dictionary else {}
 	var pred := prediction(kind, build, inputs)
@@ -294,12 +294,23 @@ static func compare(record: Dictionary, build: Build) -> Dictionary:
 	var m := float(meas["value"])
 	out["diff"] = (m - p) / p
 	var then: Variant = record.get("predicted_at_entry", {})
+	if not (then is Dictionary and (then as Dictionary).has("value")) and plant != "unstamped_judged":
+		out["text"] = "Not comparable: no prediction. Lothal had none for this design when the test was saved; it predicts %s %s now." % [
+			_num(p), pred["unit"]]
+		return out
 	if then is Dictionary and (then as Dictionary).has("value") and plant != "design_change_ignored":
-		var tv := float((then as Dictionary)["value"])
-		if absf(tv - p) > SAME_PREDICTION * absf(p):
-			out["then"] = (then as Dictionary).duplicate()
-			out["text"] = "Not comparable: the design has changed since this test. Predicted then %s %s, now %s %s." % [
-				_num(tv), pred["unit"], _num(p), pred["unit"]]
+		var t := then as Dictionary
+		var tv := float(t["value"])
+		var moved := not _same(tv, p)
+		if plant != "stale_value_only":
+			moved = moved or not _same(float(t.get("low", tv)), float(pred["low"])) or not _same(float(t.get("high", tv)), float(pred["high"]))
+		var rev_then := str(record.get("design_revision", ""))
+		var edited := revision != "" and rev_then != "" and rev_then != revision and plant != "revision_ignored"
+		if moved or edited:
+			out["then"] = t.duplicate()
+			out["text"] = "Not comparable: prediction changed since this test. Predicted then %s, now %s.%s" % [
+				_range_text(t, str(pred["unit"])), _range_text(pred, str(pred["unit"])),
+				"" if moved else " The design was edited since, so the same figure may not be the same arm."]
 			return out
 	if kind == KIND_TIP_STIFFNESS:
 		var arm_mm := _free_length_mm(build)
@@ -334,6 +345,19 @@ static func compare(record: Dictionary, build: Build) -> Dictionary:
 			_num(absf(float(out["off_by"])) * 100.0), _num(m), pred["unit"], side, _num(end), pred["unit"],
 			("predicted at the range's " + ("top" if end == hi_p else "bottom")) if ranged else "predicted", _num(b * 100.0)]
 	return out
+
+
+static func _same(a: float, b: float) -> bool:
+	return absf(a - b) <= SAME_PREDICTION * maxf(absf(b), 1.0e-12)
+
+
+## "46.4 N/mm", or "46.4 to 66.3 N/mm" for a range.
+static func _range_text(p: Dictionary, unit: String) -> String:
+	var lo := float(p.get("low", p["value"]))
+	var hi := float(p.get("high", p["value"]))
+	if hi > lo * (1.0 + SAME_PREDICTION):
+		return "%s to %s %s" % [_num(lo), _num(hi), unit]
+	return "%s %s" % [_num(float(p["value"])), unit]
 
 
 ## The tip stiffness guide's own figure: the mass to hang so the drop is ten gauge steps (the drop then good to 10 %), worked at the
@@ -379,7 +403,7 @@ static func _num(x: float) -> String:
 
 
 ## A new record of `kind`, with the prediction it is taken against stamped in. `inputs` is {key: number} in the kind's own units.
-static func make(kind: String, date: String, conditions: String, method: String, inputs: Dictionary, build: Build, id := "") -> Dictionary:
+static func make(kind: String, date: String, conditions: String, method: String, inputs: Dictionary, build: Build, id := "", revision := "") -> Dictionary:
 	var spec := kind_of(kind)
 	var ins := {}
 	for inp in spec.get("inputs", []):
@@ -388,6 +412,8 @@ static func make(kind: String, date: String, conditions: String, method: String,
 			ins[key] = {"value": float(inputs[key]), "unit": str(inp["unit"])}
 	var rec := {"id": id if id != "" else "%s-%d" % [kind, Time.get_ticks_usec()], "kind": kind, "date": date, "conditions": conditions,
 		"method": method, "inputs": ins}
+	if revision != "":
+		rec["design_revision"] = revision
 	var pred := prediction(kind, build, ins)
 	if bool(pred["known"]):
 		rec["predicted_at_entry"] = {"value": pred["value"], "unit": pred["unit"], "low": pred["low"], "high": pred["high"]}
@@ -411,6 +437,8 @@ static func normalise_record(raw: Variant) -> Dictionary:
 				ins[str(k)] = {"value": float(e["value"]), "unit": str((e as Dictionary).get("unit", ""))}
 	var out := {"id": str(r.get("id", "")), "kind": kind, "date": str(r.get("date", "")), "conditions": str(r.get("conditions", "")),
 		"method": str(r.get("method", "")), "inputs": ins}
+	if str(r.get("design_revision", "")) != "":
+		out["design_revision"] = str(r["design_revision"])
 	var then: Variant = r.get("predicted_at_entry", null)
 	if then is Dictionary and (then as Dictionary).has("value"):
 		out["predicted_at_entry"] = {"value": float(then["value"]), "unit": str((then as Dictionary).get("unit", "")),

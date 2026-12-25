@@ -185,14 +185,18 @@ func draft() -> Dictionary:
 		var t := (inputs[key] as LineEdit).text.strip_edges()
 		if t.is_valid_float():
 			vals[key] = t.to_float()
-	return RealTests.make(kind, date_input.text.strip_edges(), conditions_input.text.strip_edges(), method_id(), vals, _build())
+	return RealTests.make(kind, date_input.text.strip_edges(), conditions_input.text.strip_edges(), method_id(), vals, _build(), "", _revision())
+
+
+func _revision() -> String:
+	return DesignFile.design_revision(ds.session) if ds != null else ""
 
 
 ## Fills the predicted / measured table and the verdict for the form as it stands. Returns the comparison.
 func update_preview() -> Dictionary:
 	if facts == null or date_input == null:
 		return {}
-	var c := RealTests.compare(draft(), _build())
+	var c := RealTests.compare(draft(), _build(), _revision())
 	facts.clear()
 	var pred: Dictionary = c["predicted"]
 	var meas: Dictionary = c["measured"]
@@ -280,9 +284,10 @@ func render() -> void:
 		var dy := str(list[y]["date"])
 		return dx > dy if dx != dy else x > y)
 	var b := _build()
+	var rev := _revision()
 	for i in order:
 		var r: Dictionary = list[i]
-		var c := RealTests.compare(r, b)
+		var c := RealTests.compare(r, b, rev)
 		var spec := RealTests.kind_of(str(r["kind"]))
 		var why := PackedStringArray()
 		if str(r["conditions"]) != "":

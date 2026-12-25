@@ -83,6 +83,23 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 	return out
 
 
+## The design revision a real test is stamped with (frame item 20): a short fingerprint of what the aircraft IS (class, parts, frame
+## drawing, harness, config, payload, mounts, assembly), not of the notes kept beside it (results, ticks, goals). Worked from the
+## file's own text so a saved and reopened design keeps the same revision.
+const REVISION_KEYS := ["class", "parts", "frame_document", "harness", "config", "payload", "mounts", "assembly"]
+
+
+static func design_revision(session: DesignSession) -> String:
+	if session == null:
+		return ""
+	var d := to_dict(session)
+	var keep := {}
+	for k in REVISION_KEYS:
+		if d.has(k):
+			keep[k] = d[k]
+	return JSON.stringify(JSON.parse_string(JSON.stringify(keep)), "", true).md5_text().left(12)
+
+
 ## Writes the design to `path` (default: dir/<name>.lothaldesign), atomically. {ok, reason, path}.
 static func save(session: DesignSession, design_name: String, path: String = "") -> Dictionary:
 	if path == "":

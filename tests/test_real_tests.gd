@@ -16,10 +16,11 @@ extends RefCounted
 ##
 ## Planted errors (RealTests.plant): each must break at least one case, and the count of cases run is asserted.
 
-const CASES := 21
+const CASES := 26
 const PLANTS := ["measured_overwrites", "stiffness_in_n_per_m", "deflection_as_m", "band_from_nowhere", "record_not_kept",
 	"records_not_saved", "tap_links_stiffness", "units_unchecked", "verdict_ignores_band", "design_change_ignored", "coarse_gauge_judged",
-	"tap_band_peak_term", "off_by_from_point"]
+	"tap_band_peak_term", "off_by_from_point",
+	"stale_value_only", "revision_ignored", "unstamped_judged"]
 const DATE := "2026-12-25"
 
 
@@ -135,6 +136,36 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var cthin := RealTests.compare(thin.real_tests()[0] if not thin.real_tests().is_empty() else {}, thin.build(catalog))
 	out.append({"label": "arm made thinner after the test: not comparable, then and now both shown", "ok": arm_plate >= 0 and str(cthin["verdict"]) == RealTests.NOT_COMPARABLE
 		and str(cthin["text"]).contains("changed") and str(cthin["text"]).contains("46.4"), "got": str(cthin["text"])})
+	# 18b-f. the record keeps the design revision and the prediction; either moving flags it, and an unstamped record is never judged
+	var s0 := DesignSession.default_for_class("five_inch")
+	var rev0 := DesignFile.design_revision(s0)
+	var rt := DesignFile.from_dict(JSON.parse_string(JSON.stringify(DesignFile.to_dict(s0, "rev"))), catalog)
+	var thin_rev := DesignFile.design_revision(thin)
+	out.append({"label": "the design revision survives save and reopen, and moves when the arm is made thinner",
+		"ok": rev0.length() == 12 and bool(rt["ok"]) and DesignFile.design_revision(rt["session"] as DesignSession) == rev0 and thin_rev != rev0,
+		"got": "%s %s" % [rev0, thin_rev]})
+	var fresh := RealTests.make(RealTests.KIND_TIP_STIFFNESS, DATE, "", "dial_gauge",
+		{"hang_mass": 100.0, "mass_step": 1.0, "deflection": 0.030, "deflection_step": 0.01}, b, "fresh", rev0)
+	var cfresh := RealTests.compare(RealTests.normalise_record(fresh), b, rev0)
+	out.append({"label": "same revision, same prediction: judged as usual (disagrees), the revision kept through normalise",
+		"ok": str(cfresh["verdict"]) == RealTests.DISAGREES and str(RealTests.normalise_record(fresh).get("design_revision", "")) == rev0, "got": str(cfresh["text"])})
+	var ranged := fresh.duplicate(true)
+	ranged["predicted_at_entry"]["high"] = float(ranged["predicted_at_entry"]["high"]) * 1.1
+	var cr := RealTests.compare(ranged, b, rev0)
+	out.append({"label": "only the predicted RANGE moved (same 45 deg figure): flagged 'prediction changed since this test'",
+		"ok": str(cr["verdict"]) == RealTests.NOT_COMPARABLE and str(cr["text"]).contains("prediction changed since this test") and str(cr["text"]).contains("66.3"),
+		"got": str(cr["text"])})
+	var edited := fresh.duplicate(true)
+	edited["design_revision"] = "0123456789ab"
+	var ce := RealTests.compare(edited, b, rev0)
+	out.append({"label": "same prediction but a different design revision: flagged, saying the design was edited",
+		"ok": str(ce["verdict"]) == RealTests.NOT_COMPARABLE and str(ce["text"]).contains("prediction changed since this test") and str(ce["text"]).contains("edited"),
+		"got": str(ce["text"])})
+	var bare := fresh.duplicate(true)
+	bare.erase("predicted_at_entry")
+	var cb := RealTests.compare(bare, b, rev0)
+	out.append({"label": "a record saved with no prediction is 'not comparable: no prediction', never judged against today's",
+		"ok": str(cb["verdict"]) == RealTests.NOT_COMPARABLE and str(cb["text"]).begins_with("Not comparable: no prediction"), "got": str(cb["text"])})
 	# 19. tap test with the Lothal analysis: band is its stated 20 % (tools/impact_analysis.py section 1; NOT the 1.5 % peak-picking
 	# term); a spectrum app's is half its step. 150 Hz x 1.2 = 180 Hz reaches the 173.9 Hz prediction, so the tool's reading agrees;
 	# the spectrum's 148.5..151.5 Hz does not.
