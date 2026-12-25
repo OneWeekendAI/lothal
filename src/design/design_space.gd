@@ -415,6 +415,32 @@ func _follow_in_shape_tab() -> void:
 ## Everything a changed selection moves: readouts, the drawn parts, pick shapes, picker, inspector.
 ## The session changed (by any path): re-read everything it feeds. A no-op when `_after_change` already ran
 ## for this revision, so a change through our own methods does not redraw twice.
+## Frame item 22: the last edit that changed the take-off mass or fitted/removed the camera ({before_g, after_g, cam_before, cam_after},
+## {} until one does), read by the Rules tab; and the note it gave for the saved jurisdiction ("" when it crossed no line).
+var weight_last_edit: Dictionary = {}
+var weight_note := ""
+var _weight_seen: Dictionary = {}
+
+
+## Watches every rebuild for an edit that moves the drone across a weight line where the builder flies, and says so on the file bar's
+## toast (warns, never blocks). The first build of a session sets the baseline and says nothing.
+func _watch_weight(b: Build) -> void:
+	if b == null:
+		return
+	var now := {"g": float(WeightRules.take_off(b, _catalog)["mass_g"]), "cam": str(session.selection.get("camera", "")) != ""}
+	if _weight_seen.is_empty():
+		_weight_seen = now
+		return
+	if is_equal_approx(float(now["g"]), float(_weight_seen["g"])) and bool(now["cam"]) == bool(_weight_seen["cam"]):
+		return
+	weight_last_edit = {"before_g": _weight_seen["g"], "after_g": now["g"], "cam_before": _weight_seen["cam"], "cam_after": now["cam"]}
+	_weight_seen = now
+	weight_note = WeightRules.crossing(WeightRules.saved_jurisdiction(), float(weight_last_edit["before_g"]), float(weight_last_edit["after_g"]),
+		bool(weight_last_edit["cam_before"]), bool(weight_last_edit["cam_after"]))
+	if weight_note != "" and file_bar != null and file_bar.toast != null and FrameRulesTab.plant != "toast_not_shown":
+		file_bar.toast.say(WeightRules.short_note(WeightRules.saved_jurisdiction(), float(weight_last_edit["after_g"]), bool(weight_last_edit["cam_after"])), true, 8.0)
+
+
 func _sync() -> void:
 	if session.revision != _synced_revision:
 		_after_change()
@@ -513,6 +539,7 @@ func refresh() -> void:
 	var entry := DroneClass.by_id(session.drone_class)
 	title_label.text = String(entry.get("name", "Drone"))
 	var b := session.build(_catalog)
+	_watch_weight(b)
 	# Whether peak thrust beats the weight. hover_throttle() is the peak-thrust throttle when it does not, and a
 	# bare number cannot say which it is; kept out of `readouts()`, whose five keys other callers count.
 	if b != null:

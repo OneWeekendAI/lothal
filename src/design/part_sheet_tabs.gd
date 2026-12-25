@@ -34,10 +34,11 @@ const CONFIGSHEET := {"id": "configsheet", "label": "Config sheet"}
 const BLADE := {"id": "blade", "label": "Blade"}
 const CUT := {"id": "cut", "label": "Cut"}
 const BUILD := {"id": "build", "label": "Build"}
+const RULES := {"id": "rules", "label": "Rules"}
 
 ## Category -> tab list, in tab order. Frame is a category of the sheet though not of the shelf.
 const TABS := {
-	"frame": [SHEET, SHAPE, NUMBERS, ARMS, TESTS, VIBRATION, HARDWARE, LAYOUT, FIT, PRINT, CUT, BUILD, BENCH],
+	"frame": [SHEET, SHAPE, NUMBERS, ARMS, TESTS, VIBRATION, HARDWARE, LAYOUT, FIT, PRINT, CUT, BUILD, RULES, BENCH],
 	"battery": [SHEET, PRINT],
 	"motor": [SHEET, BENCH, SPIN],
 	"propeller": [SHEET, BLADE],
@@ -117,6 +118,8 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 			return FrameCutTab.new(ds, sheet)
 		"build":
 			return FrameBuildTab.new(ds, sheet)
+		"rules":
+			return FrameRulesTab.new(ds, sheet)
 	return null
 
 

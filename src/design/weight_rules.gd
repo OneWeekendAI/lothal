@@ -182,6 +182,12 @@ static func crossing(id: String, before_g: float, after_g: float, camera_before:
 		str(a["label"]), ("It needs: " + "; ".join(_texts(z["needs"]))) if not (z["needs"] as Array).is_empty() else "What applies here was not checked."]
 
 
+## The one-line form of a crossing for the file bar's toast (the full note is on the frame sheet's Rules tab).
+static func short_note(id: String, after_g: float, camera: bool) -> String:
+	var z := classify(id, after_g, camera)
+	return "Weight rules (%s): now %s at %s g. See the frame's Rules tab." % [id, str(z.get("label", "")), _g(after_g)]
+
+
 static func _texts(needs: Array) -> PackedStringArray:
 	return PackedStringArray(needs.map(func(n: Dictionary) -> String: return str(n["text"])))
 

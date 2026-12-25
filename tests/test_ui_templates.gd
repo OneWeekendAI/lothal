@@ -212,7 +212,7 @@ static func run() -> Array:
 		and PowerWorkbench.status_text(25.5, 3).ends_with("3 warnings on the current path"), ""))
 	var page_ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), parts)
 	var pages := [["frame", "sheet"], ["frame", "numbers"], ["frame", "arms"], ["frame", "hardware"], ["frame", "layout"],
-		["frame", "fit"], ["frame", "print"], ["esc", "harness"]]
+		["frame", "fit"], ["frame", "print"], ["frame", "rules"], ["esc", "harness"]]
 	var pages_read := 0
 	var leaks: Array[String] = []
 	for pg in pages:
