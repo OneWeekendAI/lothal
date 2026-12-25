@@ -53,6 +53,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["crash"] = session.crash_state()
 	if not session.real_tests().is_empty() and RealTests.plant != "records_not_saved":
 		out["real_tests"] = session.real_tests()
+	if not CareLog.is_empty(session.care()) and CareLog.plant != "file_drops_care":
+		out["care"] = session.care()
 	if not session.frame_targets().is_empty() and FrameGoals.plant != "targets_not_saved":
 		out["targets"] = session.frame_targets()
 	var prot_out := {}
@@ -230,6 +232,8 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	session.set_frame_targets(FrameGoals.normalise(d.get("targets", {})))
 	# The real tests (item 20): absent is no records; an unknown kind or malformed entry is dropped, a wrong unit is kept and warned about.
 	session.set_real_tests(RealTests.normalise_list(d.get("real_tests", [])))
+	# Care and repair (item 21): absent is no history; malformed entries are dropped.
+	session.set_care(CareLog.normalise(d.get("care", {})))
 	var crush := CrashCases.crush_of(d.get("crash", {}))
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
 	# The build guide's ticks on a frame with no drawing (item 18): absent is nothing ticked.
