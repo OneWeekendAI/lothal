@@ -257,7 +257,7 @@ static func _into_the_hit_grey() -> TestResult:
 
 
 static func _fail_and_replace() -> TestResult:
-	# At 5 m/s with the default crush nothing breaks (the arm is about 3.6 times over); at 20 m/s (16 x the push, 9312 N) the front arms do.
+	# At 5 m/s with the default crush nothing breaks (the front arms, at the slot 4 mm beyond the grip, are 1.142 times over, as pinned in tests/test_care.gd case 3); at 20 m/s (16 x the push, 9312 N) the front arms do.
 	var f := _five()
 	var rep5 := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0))
 	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 20.0))

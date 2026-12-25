@@ -53,7 +53,7 @@ static func cases(catalog: PartsCatalog) -> Array:
 		"ok": bool(p["known"]) and str(p["part"]) == str(row0["part"]) and _near(float(p["times"]), float(row0["times"])) and not bool(p["breaks"])
 			and str(rec.get("predicted_at_entry", {}).get("part", "")) == str(row0["part"]), "got": "%s %s %s" % [p["part"], p["times"], rec.get("predicted_at_entry")]})
 	# 3. the figure pinned (read once from the crash report, 2026-12-25: the front arms at a slot 4 mm beyond the grip, 1.142 x; the
-	# "about 3.6 times" in test_crash_cases' _fail_and_replace comment is stale, that test only asserts a Pass). A moved model is a changed
+	# same figure test_crash_cases' _fail_and_replace comment states; that test only asserts a Pass). A moved model is a changed
 	# hand sheet, not a silent pass.
 	out.append({"label": "the 5 m/s margin is pinned: front arms, 1.142 x, nothing breaks", "ok": absf(float(p["times"]) - 1.142) < 0.0005 and str(p["part"]).begins_with("front left and front right arms")
 		and CareLog.prediction_text(p).contains("nothing to break"), "got": str(p["times"])})
