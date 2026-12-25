@@ -1,5 +1,5 @@
 extends RefCounted
-## Item 22: arms rated in their direction on the sheet. The four stock X arms run 45 deg to the drawing's x axis. Drawn here (the Cut
+## 45 deg weave fix: arms rated in their direction on the sheet. The four stock X arms run 45 deg to the drawing's x axis. Drawn here (the Cut
 ## tab lays x along the 0/90 weave) they are rated at the 45-deg figures: the 45-deg tensile record (NCAMP MTM45-1 report p35, the
 ## [+45/-45]2s coupon's pulled stress at 5 % shear strain, the D3518 ultimate: 2 x 9.99 ksi = 137.758 MPa, like-for-like with the
 ## 600 MPa ultimate along the weave) and E(45) 49 GPa. The 0.2 % offset figure (2 x 5.65 ksi = 77.911 MPa) is first damage, its own

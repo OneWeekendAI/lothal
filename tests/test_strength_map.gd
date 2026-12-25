@@ -372,7 +372,7 @@ static func _planted() -> Array:
 	var sp := StrengthMap.profile(step, 20.0, PushCases.UP)
 	var rows_only := float(TubeBeam.strength(step["model"], FrameMaterials.load_default(), 20.0)[0]["stress_mpa"])
 	out.append(_r("planted 12: reading only the case's rows would put the stepped tube's highest stress at the root and miss the step", rows_only < float(sp["peak_mpa"]) - 1.0 and bool(sp["beyond_rows"])))
-	# A scale that cannot tell. (Item 22: the limit was 0.017 against 600 MPa; the arms are now rated at the 45-deg 77.911 MPa, so 0.13.)
+	# A scale that cannot tell. (45 deg weave fix: the limit was 0.017 against 600 MPa; the arms are now rated at the 45-deg 77.911 MPa, so 0.13.)
 	var a0: Dictionary = map["arms"][0]["profile"]
 	out.append(_r("planted 13: the two scales differ (places 1.0 at the peak, limit 0.13) so one cannot stand for the other",
 		_close(StrengthMap.value_at(a0, 0, StrengthMap.COMPARE_PLACES, float(map["frame_peak_mpa"])), 1.0, 1.0e-9) and StrengthMap.value_at(a0, 0, StrengthMap.COMPARE_LIMIT, float(map["frame_peak_mpa"])) < 0.2))
@@ -388,7 +388,7 @@ static func _named_standoff_checks() -> Array:
 	var s := DesignSession.default_for_class("five_inch")
 	var inp := FrameTestReport.inputs_of(s, PartsCatalog.load_default())
 	var doc: AirframeDocument = inp["shape_doc"]
-	# Item 22: the stock arms run 45 deg to the weave and now break before the standoffs, so the line would name the arm. This check is
+	# 45 deg weave fix: the stock arms run 45 deg to the weave and now break before the standoffs, so the line would name the arm. This check is
 	# about the standoff wording, so the arms are nested along the weave (0 deg, the Cut tab's advice), where the standoffs go first again.
 	var aset := ArmStrength.arm_set(inp["arms_doc"], inp["materials"])
 	for a in aset["arms"]:

@@ -419,7 +419,7 @@ static func _ui() -> Array:
 	var forces: Array = view.answer()["case"]["forces"]
 	var want := PushCases.impact_force_n(float(ctx["mass_kg"]), PushCases.total_stiffness(PushCases.plate_arms(AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame), FrameMaterials.load_default()), 4), 0.8) / 4.0
 	out.append(_r("ui: typing 80 cm in the drop spin box changes the push on the arm to the energy-method force", _close(float(forces[0]), want, 1.0e-6), "%s vs %s" % [forces[0], want]))
-	# Item 22: at 80 cm the 45-deg arm breaks, so the headline may read "This push, weakest place" instead of "Holds this push".
+	# 45 deg weave fix: at 80 cm the 45-deg arm breaks, so the headline may read "This push, weakest place" instead of "Holds this push".
 	out.append(_r("ui: each distinct arm shows force, moment, highest stress, where, tip movement, holds N times over and what breaks first",
 		_has_all(view.rendered_text(), ["Push on this arm", "Bending moment", "Highest stress", "Where", "Motor end moves", "What breaks first"])
 			and (view.rendered_text().contains("Holds this push") or view.rendered_text().contains("This push, weakest place")), view.rendered_text()))
@@ -503,7 +503,7 @@ static func _around() -> Array:
 	# 150 cm on the catalogue 5in (generated heights: the arm tips taken): the arm breaks, so the ONE headline names that arm and carries the one
 	# verdict; never "holds" beside it, never a body place (its exact figure is hand-worked in _landing_exact).
 	var first150: Dictionary = view.map_block.first_break()
-	# Item 22: the weaker 45-deg arm puts "- outside the beam formula's range" between the name and the verdict, so the name is counted alone.
+	# 45 deg weave fix: the weaker 45-deg arm puts "- outside the beam formula's range" between the name and the verdict, so the name is counted alone.
 	out.append(_r("duplicates: on a 150 cm landing the headline names the arm once ('This push, weakest place (%s)') with one 'could break' and no 'Holds this push'" % str(first150.get("name", "?")),
 		str(first150.get("which", "")) == "arm" and landing_again.count("This push, weakest place (%s)" % str(first150.get("name", "?"))) == 1 and landing_again.count("could break") == 1
 		and not landing_again.contains("Holds this push"), landing_again))
@@ -597,14 +597,14 @@ static func _unchanged() -> Array:
 	var out: Array = []
 	PushCases.forget()
 	var panel := _panel_for("five_inch")
-	# Item 22: the stock X arms run 45 deg to the drawing's x and the maker does not give the weave, so the worse direction (45) is
+	# 45 deg weave fix: the stock X arms run 45 deg to the drawing's x and the maker does not give the weave, so the worse direction (45) is
 	# shown: E(45) 49 GPa and the 45-deg ultimate 137.758 MPa (2 x tau12 at 5 % strain) replace 70 GPa and 600 MPa:
 	# k 74431 x 49/70 = 52102 N/m, mode 782 x sqrt(49/70) = 654 Hz, break 486.4 x 137.758/600 = 112 N; stress per newton does not move.
 	var golden := {"k_tip": "52102 N/m", "mode_bare": "654 Hz", "stress_root": "1.2 MPa/N", "break_load": "112 N"}
 	for key in golden:
 		var f := panel.fact(key)
 		out.append(_r("unchanged: the 5\" %s row still reads %s" % [key, golden[key]], "%s %s" % [f["value"], f["unit"]] == golden[key], "%s %s" % [f["value"], f["unit"]]))
-	# Item 22: the 45-deg arm breaks at 112 N, not 486, so the whole-aircraft crash speed (linear in the break load) falls from 2.5 m/s
+	# 45 deg weave fix: the 45-deg arm breaks at 112 N, not 486, so the whole-aircraft crash speed (linear in the break load) falls from 2.5 m/s
 	# (32 cm) to 2.5 x 112/486 = 0.7 m/s (2 cm).
 	out.append(_r("unchanged: the 5\" crash-speed row reads 0.7 m/s (2 cm drop) at the 45-deg figures", str(panel.fact("crash_speed")["value"]).begins_with("about 0.7 m/s (2 cm drop)"), str(panel.fact("crash_speed")["value"])))
 	# The assumed sentence is said once.
@@ -976,7 +976,7 @@ static func _landing_exact() -> Array:
 			var first: Dictionary = view.map_block.first_break()
 			var t_hand := f_break / f_hand
 			var text := view.rendered_text()
-			# Item 22: the drawn arms are 45 deg to the weave (E 49 GPa: k x 2 mm = 92.86 N, was 132.66 = x 70/49; arm 0.297x), so the drawn
+			# 45 deg weave fix: the drawn arms are 45 deg to the weave (E 49 GPa: k x 2 mm = 92.86 N, was 132.66 = x 70/49; arm 0.297x), so the drawn
 			# landing's first break is now the arm itself, below the standoffs' bending tie. History of the old pin:
 			# The arm's own figure is break load / push; with the standoffs clamped at both ends (user decision 2026-12-23) the drawn 5in's bending
 			# tie holds at 1.0025x (313.5 N a post, 275.3 MPa against 276; see TestBodyPlates), and since item 8's fix that one standoff figure joins

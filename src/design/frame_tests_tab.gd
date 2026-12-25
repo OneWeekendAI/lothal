@@ -23,7 +23,7 @@ var target := FrameTestReport.DEFAULT_TARGET
 var summary_label: Label
 var target_input: LineEdit
 var target_note: Label
-## Item 22: why some push rows carry two arm figures (the weave direction is not given).
+## 45 deg weave fix: why some push rows carry two arm figures (the weave direction is not given).
 var weave_note: Label
 var target_message: Label
 var banner: Label

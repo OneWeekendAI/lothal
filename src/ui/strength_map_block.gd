@@ -62,7 +62,7 @@ var hold_3d := false
 var case_view: Control
 var _why3d: Label
 var _push_note: Label
-## Item 22: why the arms carry two figures (the weave direction is not given).
+## 45 deg weave fix: why the arms carry two figures (the weave direction is not given).
 var _weave_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)

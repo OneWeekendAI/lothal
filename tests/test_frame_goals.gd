@@ -20,7 +20,7 @@ const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_
 	"goal_adds_mass", "crash_two_arm_only", "payload_none_short", "no_flown_label"]
 ## Cinewhoop 3 at 5 m/s, default crush (read 2026-12-25): the weakest crash is "One arm lands first" at 0.5017x, two arms 0.710x;
 ## the stock 5"'s weakest is two arms at every speed, so only this fixture can tell "the lowest of all six" from "the two-arm case".
-## Item 22: its arms are now rated at 45 deg (weave not given: the worse), break load x 137.758 / 600 = 0.2296 and the crash push
+## 45 deg weave fix: its arms are now rated at 45 deg (weave not given: the worse), break load x 137.758 / 600 = 0.2296 and the crash push
 ## x sqrt(49 / 70) = 0.8367 (softer arm), so 0.50166 x 0.2296 / 0.8367 = 0.1377 by hand; the model's 0.13760 is within 0.05 % (the arm's
 ## stiffness sits in series with the rest, as the push cases' 0.8376 shows). Still one arm first.
 const WHOOP_CRASH_5 := 0.13759988536817

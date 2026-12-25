@@ -281,7 +281,7 @@ static func _nose_order_20() -> TestResult:
 	var f := _five()
 	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 20.0))
 	var rows: Array = rep["rows"]
-	# Item 22: the arm's bending is rated at the 45-deg 137.758 MPa (maker gives no weave, worse direction), so bending (0.071x) now goes
+	# 45 deg weave fix: the arm's bending is rated at the 45-deg 137.758 MPa (maker gives no weave, worse direction), so bending (0.071x) now goes
 	# before compression with bending (0.27x, its compression figure has no 45-deg record and is unchanged); only the first row is the break.
 	var ok := rows.size() > 3 and str(rows[0]["id"]).begins_with("arm:") and str(rows[1]["id"]).begins_with("comp:") and bool(rows[0]["breaks"]) and not bool(rows[1]["breaks"])
 	return _r("nose hit, 5in, 20 m/s: bending breaks first, then compression with bending; the rest after", ok, "%s %s / %s %s" % [rows[0]["id"], rows[0]["times"], rows[1]["id"], rows[1]["times"]])
@@ -529,7 +529,7 @@ static func _prop_hit_hand() -> TestResult:
 	var ans := CrashCases.evaluate(CrashCases.PROP_HIT, f["ctx"], f["arms"], f["doc"], 5.0)
 	return _r("prop or arm-end hit, 5in, 5 m/s: m v^2 / d = %.1f N on the one arm (bound v sqrt(k_s m) = %.1f N)" % [m * 25.0 / d_m, 5.0 * sqrt(ks * m)],
 		_close(_pushed_force(ans), m * 25.0 / d_m, 1.0e-12) and _close(float(ans["case"]["upper_bound_n"]), 5.0 * sqrt(ks * m), 1.0e-12) and _close(5.0 * sqrt(ks * m), 2846.3, 1.0e-4))
-		# Item 22: k_s is the arm's 45-deg stiffness now (E 49 not 70 GPa, maker gives no weave), so the bound is 3401.93 x sqrt(0.7) = 2846.3 N.
+		# 45 deg weave fix: k_s is the arm's 45-deg stiffness now (E 49 not 70 GPa, maker gives no weave), so the bound is 3401.93 x sqrt(0.7) = 2846.3 N.
 
 
 static func _first_agrees_landing() -> TestResult:

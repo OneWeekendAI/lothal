@@ -237,7 +237,7 @@ static func _band() -> Array:
 ## two identical plates are one mode, not a pair.
 static func _close(m5: Dictionary) -> Array:
 	var out: Array = []
-	# Item 22: the maker gives no weave direction, so the stock arm bends at its 45-deg stiffness, 207.87 x sqrt(49/70) = 173.9 Hz, 33 Hz
+	# 45 deg weave fix: the maker gives no weave direction, so the stock arm bends at its 45-deg stiffness, 207.87 x sqrt(49/70) = 173.9 Hz, 33 Hz
 	# (16 %) below the 206.87 Hz twist: outside plus or minus 10 %, no pair. The pair is the same arms along the weave: put back to 207.87.
 	out.append(TestResult.new("5in (weave not given, 45-deg bend 173.9 Hz vs twist 206.9 Hz, 16 % apart): no close pair", (m5.get("close", []) as Array).is_empty(), str(m5.get("close"))))
 	m5 = m5.duplicate(true)
@@ -342,7 +342,7 @@ static func _tab(catalog: PartsCatalog) -> Array:
 				below = below or str(t).begins_with("Arm bend (24.5 Hz) is below once per turn at hover")
 			out.append(TestResult.new("X8: the 24.5 Hz arm bend under hover's once per turn is said in words, not shaded", below and crossings.is_empty(), str(texts)))
 		if cls == "five_inch":
-			# Item 22: the 45-deg bend (173.9 Hz) is 16 % from the twist, so the stock list has no couple line (the wording is checked along the weave).
+			# 45 deg weave fix: the 45-deg bend (173.9 Hz) is 16 % from the twist, so the stock list has no couple line (the wording is checked along the weave).
 			var said := false
 			for t in texts:
 				said = said or str(t).contains("they can couple")
