@@ -20,7 +20,9 @@ const MARGIN_NARROW := 8
 var category := ""
 var ds: DesignSpace
 var window: PanelContainer
-var tab_bar: HBoxContainer
+## A flow, not a box: on a row of its own the tabs wrap onto a second line when even that row is narrower than them (item 22's Rules tab
+## made the frame's 14 tabs wider than a 1.5x 1024x600 window).
+var tab_bar: HFlowContainer
 var header: PageHeader
 var title_label: Label
 var status_label: Label
@@ -64,9 +66,10 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	root.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	window.add_child(root)
 	# T1: Back, one title, the tab strip, a right-aligned one-line status.
-	tab_bar = HBoxContainer.new()
+	tab_bar = HFlowContainer.new()
 	tab_bar.name = "Tabs"
-	tab_bar.add_theme_constant_override("separation", 4)
+	tab_bar.add_theme_constant_override("h_separation", 4)
+	tab_bar.add_theme_constant_override("v_separation", 4)
 	header = PageHeader.new(_title(), true, tab_bar)
 	header.back_pressed.connect(close)
 	root.add_child(header)
@@ -143,9 +146,22 @@ func _reflow() -> void:
 	if style != null:
 		room -= style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT)
 	var on_bar := tab_bar.get_parent() == header
-	var tabs_w := tab_bar.get_combined_minimum_size().x
-	var bar_w := header.get_combined_minimum_size().x
-	var bar_without := bar_w - (tabs_w + header.get_theme_constant("separation") if on_bar else 0.0)
+	# The flow's own minimum is its widest tab; the width the tabs need on one line is all of them plus the gaps.
+	var tabs_w := 0.0
+	var shown := 0
+	for c in tab_bar.get_children():
+		if c is Control and (c as Control).visible:
+			tabs_w += (c as Control).get_combined_minimum_size().x
+			shown += 1
+	tabs_w += maxf(0.0, shown - 1) * tab_bar.get_theme_constant("h_separation")
+	# The bar without the tabs, summed from its other children: the header's cached minimum lags the flow's changing one.
+	var bar_without := 0.0
+	var others := 0
+	for c in header.get_children():
+		if c != tab_bar and c is Control and (c as Control).visible:
+			bar_without += (c as Control).get_combined_minimum_size().x
+			others += 1
+	bar_without += maxf(0.0, others - 1) * header.get_theme_constant("separation")
 	var fits := bar_without + header.get_theme_constant("separation") + tabs_w <= room
 	if fits and not on_bar:
 		tab_row.remove_child(tab_bar)
@@ -154,6 +170,10 @@ func _reflow() -> void:
 	elif not fits and on_bar:
 		header.remove_child(tab_bar)
 		tab_row.add_child(tab_bar)
+	# On the bar the flow keeps one line (its minimum is every tab, as the old box's was); on its own row it may wrap.
+	var own := tab_bar.get_parent() == tab_row
+	tab_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL if own else Control.SIZE_FILL
+	tab_bar.custom_minimum_size.x = 0.0 if own else tabs_w
 	tab_row.visible = tab_bar.get_parent() == tab_row
 
 
