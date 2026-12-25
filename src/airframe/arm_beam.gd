@@ -145,20 +145,39 @@ const DIR_45 := "45"
 const DIR_UNKNOWN := "unknown"
 const NOT_SOURCED_45 := "strength at 45 deg not sourced"
 const WEAVE_UNKNOWN := "weave direction unknown"
-## PRINTED AND MOULDED ARMS (item 19). How the part lay on the printer bed, saved per plate ("print_orientation"), default flat:
-## flat (layers in the plate's plane) and on edge (plate standing on its long edge, the arm's axis still level) both put the arm's
-## bending stress along the layers, so both read the X-Y record; upright (the arm's axis vertical) puts it across the layers, Z.
+## PRINTED AND MOULDED ARMS (item 19). How the part lay on the printer bed, saved per plate ("print_orientation"), default flat.
+## WHICH WAY THE BENDING STRESS RUNS TO THE LAYERS (item 19b). An arm bent by a vertical push carries its bending stress along its
+## own axis (sigma = M y / I acts along the beam), so the question is only the angle between the ARM'S AXIS and the bed plane:
+##   flat:     the plate lies on the bed, so every arm's axis lies in the bed plane at ANY in-plane angle (an X frame's +-45 deg
+##             arms included). The stress runs along the layers: the X-Y record. Bambu prints one "X-Y" bar figure and does not
+##             separate X from Y, so the raster direction inside the layer cannot be told apart and is not modelled.
+##   on edge / upright: the plate stands, so its plane is vertical and an arm at angle a to the edge it stands on rises at a to
+##             the bed. Its stress crosses the layers at a. Only a = 0 (along the layers, X-Y) and a = 90 (across them, Z) have
+##             bars. Which edge the plate stands on is not saved, so the convention is the one the picker has always meant: on edge
+##             = an arm along a plan axis lies level (X-Y), upright = an arm along a plan axis stands vertical (Z). An arm off the
+##             plan axes (an X frame's 45 deg arm) crosses the layers at an angle no bar covers, so its strength is GREY, never
+##             the X-Y or Z figure and never a blend.
+## THE BENDING FIGURE. Where the maker's sheet gives a flexural strength (ISO 178, a bar broken in bending) it is the figure for
+## an arm in bending, and it is read; the tensile record is read only where no flexural one is sourced, and the answer says so.
+## A pull (a bolt splitting a plate) passes `load` "tension" and always reads the tensile record.
 const ORIENT_FLAT := "flat"
 const ORIENT_ON_EDGE := "on edge"
 const ORIENT_UPRIGHT := "upright"
 const ORIENTATIONS := [ORIENT_FLAT, ORIENT_ON_EDGE, ORIENT_UPRIGHT]
 const DIR_XY := "X-Y"
 const DIR_Z := "Z"
+const DIR_LAYER_ANGLE := "at an angle to the layers"
 ## The plate model draws one flat plate at one thickness. A printed part with ribs, bosses or a solid body is not that shape.
 const SHAPE_PLATE := "flat plate"
 const SHAPE_RIBBED := "ribbed or solid"
 const RIBBED_REASON := "not calculated: a ribbed or solid printed shape, and the plate model draws only a flat plate of one thickness"
-const ON_EDGE_NOTE := "printed on edge: the bending stress still runs along the layers, so the X-Y figure is read; the maker's bars were printed flat, and on-edge bars are not published"
+const ON_EDGE_NOTE := "printed on edge: an arm along the edge the plate stands on is rated along the layers (X-Y); an arm at an angle to that edge crosses the layers at that angle, and no bar is published for it, so it is not rated"
+## Degrees. An arm within this of a plan axis is taken as along it (the plan's own rounding), anything more is off-axis.
+const ON_AXIS_DEG := 1.0
+const LOAD_BENDING := "bending"
+const LOAD_TENSION := "tension"
+const BASIS_FLEX := "flexural strength (ISO 178, a bar broken in bending)"
+const BASIS_TENSILE := "tensile strength, because no flexural figure is sourced"
 var print_orientation := ORIENT_FLAT
 ## Percent. The maker's bars were printed at the infill its `print_specimen` states; a part printed at any other infill is not rated.
 var print_infill_pct := 100.0
@@ -295,6 +314,12 @@ static func print_direction(orientation: String) -> String:
 	return DIR_XY if along_layers else DIR_Z
 
 
+## Degrees, 0..45: how far an in-plane direction is from the nearer plan axis.
+static func off_axis_deg(angle_deg: float) -> float:
+	var a := fposmod(angle_deg, 90.0)
+	return minf(a, 90.0 - a)
+
+
 ## The print settings this beam was printed at, for `strength_at`.
 func print_settings() -> Dictionary:
 	return {"orientation": print_orientation, "infill_pct": print_infill_pct, "shape": print_shape}
@@ -325,7 +350,7 @@ func strength_answer() -> Dictionary:
 ## `strength_answer` for any part cut from `material_id` at `cut_angle_deg` to the weave. `printing` ({orientation, infill_pct,
 ## shape}) is read only for a printed material; it defaults to a flat plate printed flat at 100 % infill.
 static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, known_dir: bool, printing: Dictionary = {}) -> Dictionary:
-	var out := {"mpa": 0.0, "known": false, "tier": "", "direction": DIR_ANY, "reason": "", "process": "", "note": ""}
+	var out := {"mpa": 0.0, "known": false, "tier": "", "direction": DIR_ANY, "reason": "", "process": "", "note": "", "basis": ""}
 	if mats == null:
 		out["reason"] = "no material"
 		return out
@@ -335,9 +360,20 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 		out["reason"] = "not calculated: %s is not in the materials table, so it has no strength (never read as carbon)" % mid
 		return out
 	if proc == FrameMaterials.PROCESS_PRINTED:
-		return _printed_strength(mats, mid, printing, out)
+		return _printed_strength(mats, mid, printing, out, angle_deg)
 	if proc == FrameMaterials.PROCESS_MOULDED:
 		out["note"] = mats.moulded_caveat(mid)
+		# Bending reads the moulded bar's flexural record where one is sourced (BASF B3EG6: 180 MPa conditioned, ISO 178).
+		var mflex := mats.strength(mid, "bending_strength", DIR_ANY)
+		if str(printing.get("load", LOAD_BENDING)) != LOAD_TENSION and is_finite(float(mflex["value"])) and float(mflex["value"]) > 0.0 \
+				and FrameMaterials.plant != "flex_ignored":
+			out["mpa"] = float(mflex["value"])
+			out["known"] = true
+			out["tier"] = str(mflex.get("tier", ""))
+			out["basis"] = BASIS_FLEX
+			out["source_url"] = str(mflex.get("source_url", ""))
+			return out
+		out["basis"] = BASIS_TENSILE
 	var dir := direction_of(mats, mid, angle_deg, known_dir)
 	out["direction"] = dir
 	var sheet_tier := str((mats.get_material(mid).get("catalog", {}) as Dictionary).get("strength_tier", ""))
@@ -369,7 +405,7 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 
 ## The printed path of `strength_at`: the tensile record for the direction the layers lie in, never `strength_mpa`, and grey (known
 ## false, with the reason) where the part is not the shape or the infill the maker's bars were.
-static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dictionary, out: Dictionary) -> Dictionary:
+static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dictionary, out: Dictionary, angle_deg := 0.0) -> Dictionary:
 	var orientation := str(printing.get("orientation", ORIENT_FLAT))
 	var dir := print_direction(orientation)
 	out["direction"] = dir
@@ -378,7 +414,22 @@ static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dicti
 	if str(printing.get("shape", SHAPE_PLATE)) != SHAPE_PLATE and FrameMaterials.plant != "ribbed_rated":
 		out["reason"] = RIBBED_REASON
 		return out
+	# A standing plate: an arm off the plan axes crosses the layers at its angle (see the header), and no bar covers that.
+	var off := off_axis_deg(angle_deg)
+	if orientation != ORIENT_FLAT and off > ON_AXIS_DEG and FrameMaterials.plant != "edge_angle_ignored":
+		out["direction"] = DIR_LAYER_ANGLE
+		out["reason"] = "not calculated: printed %s, this arm runs %d deg off the edge the plate stands on, so its bending stress crosses the layers at that angle; the maker publishes bars only along the layers (X-Y) and across them (Z)" % [orientation, roundi(off)]
+		return out
+	var tension := str(printing.get("load", LOAD_BENDING)) == LOAD_TENSION
 	var rec := mats.strength(mid, "tensile_strength", dir)
+	out["basis"] = BASIS_TENSILE
+	if not tension and FrameMaterials.plant != "flex_ignored":
+		var flex := mats.strength(mid, "bending_strength", dir)
+		if is_finite(float(flex["value"])) and float(flex["value"]) > 0.0:
+			rec = flex
+			out["basis"] = BASIS_FLEX
+	if tension:
+		out["basis"] = "tensile strength (a pull)"
 	if FrameMaterials.plant == "printed_reads_strength_mpa" and mats.strength_mpa(mid) > 0.0:
 		rec = {"value": mats.strength_mpa(mid), "tier": "engineering"}
 	var v := float(rec["value"])
