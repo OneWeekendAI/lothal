@@ -457,6 +457,12 @@ func build(catalog: PartsCatalog) -> Build:
 	# A test seam (tests/test_frame_goals.gd, goals never change physics): a payload goal adding a gram. Never on in the app.
 	if b != null and FrameGoals.plant == "goal_adds_mass" and frame_targets().has(FrameGoals.PAYLOAD):
 		b.payload_mass_g += 1.0
+	# A test seam (tests/test_real_tests.gd, a measurement never replaces a prediction): a frame mass record overwriting the model's.
+	if b != null and RealTests.plant == "measured_overwrites":
+		for r in real_tests():
+			if str(r["kind"]) == RealTests.KIND_FRAME_MASS:
+				b.frame = b.frame.duplicate(true)
+				b.frame["mass_g"] = float(r["inputs"]["mass"]["value"])
 	return b
 
 
