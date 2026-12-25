@@ -44,18 +44,21 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	scroll.add_child(body)
 	body.add_child(SectionHeading.new("Weight rules", "The weight classes where you fly, from the regulator's own pages.", false))
-	body.add_child(_wrap(Tpl.text(WeightRules.disclaimer(), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)))
+	body.add_child(_wrap(Tpl.text(WeightRules.disclaimer(), _note_size(), LothalTheme.TEXT_MUTED)))
 	pick = OptionButton.new()
 	pick.name = "Jurisdiction"
-	for id in WeightRules.ORDER:
-		pick.add_item(WeightRules.name_of(id))
+	var names: Array = WeightRules.ORDER.map(func(id: String) -> String: return WeightRules.name_of(id))
+	if plant == "popup_order":
+		names = [names[0], names[1], names[3], names[2]]
+	for n in names:
+		pick.add_item(str(n))
 	pick.select(WeightRules.ORDER.find(WeightRules.saved_jurisdiction()))
 	pick.item_selected.connect(_on_pick)
 	body.add_child(FormRow.new("Where you fly", pick))
 	mass_label = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
 	mass_label.name = "Mass"
 	body.add_child(mass_label)
-	basis_label = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	basis_label = _wrap(Tpl.text("", _note_size(), LothalTheme.TEXT_MUTED))
 	body.add_child(basis_label)
 	uncertain_box = VBoxContainer.new()
 	body.add_child(uncertain_box)
@@ -66,7 +69,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	class_label = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_TITLE, LothalTheme.TEXT_MAIN))
 	class_label.name = "Class"
 	body.add_child(class_label)
-	class_source = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	class_source = _wrap(Tpl.text("", _note_size(), LothalTheme.TEXT_MUTED))
 	body.add_child(class_source)
 	next_label = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
 	next_label.name = "Next"
@@ -126,6 +129,12 @@ func _notice(sev: Notice.Severity, summary: String, why := "") -> Notice:
 	n.summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return n
+
+
+## The grey and source lines are body size, the templates' own reading size (Notice and SectionHeading text): at the 0.8 content
+## scale of a 1024x600 window, the small size drew them about 9 px tall.
+static func _note_size() -> int:
+	return LothalTheme.FONT_SIZE_SMALL if plant == "small_text" else LothalTheme.FONT_SIZE_BODY
 
 
 func _grey(text: String) -> Label:
@@ -189,7 +198,7 @@ func refresh() -> void:
 		row.add_theme_constant_override("separation", 0)
 		row.add_child(_wrap(Tpl.text(str(e["name"]), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)))
 		var stale := bool(e["stale"])
-		var dl := _wrap(Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.WARNING if stale else LothalTheme.TEXT_MUTED))
+		var dl := _wrap(Tpl.text("", _note_size(), LothalTheme.WARNING if stale else LothalTheme.TEXT_MUTED))
 		if plant != "date_hidden":
 			dl.text = "Opened %s%s. The page's own date: %s." % [str(e["opened"]), ", over a year ago: check it again" if stale else "", str(e.get("page_updated", "none shown"))]
 		row.add_child(dl)

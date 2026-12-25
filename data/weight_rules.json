@@ -6,7 +6,7 @@
     "IN": {
       "name": "India (DGCA)",
       "sources": {
-        "in_rules": {"name": "Drone Rules, 2021 (G.S.R. 589(E), 25 August 2021), Gazette of India", "url": "https://egazette.gov.in/WriteReadData/2021/229221.pdf", "opened": "2026-12-25", "page_updated": "none shown (notified 25 Aug 2021)"},
+        "in_rules": {"name": "Drone Rules, 2021 (G.S.R. 589(E), 25 August 2021), Gazette of India", "url": "https://egazette.gov.in/WriteReadData/2021/229221.pdf", "opened": "2026-12-25", "page_updated": "none shown (notified 25 Aug 2021); rechecked 2026-12-26 with the TLS certificate verified, linked from the Ministry of Civil Aviation page; rule 5(a)-(c) read in it"},
         "in_amend": {"name": "Drone (Amendment) Rules, 2022 (11 February 2022)", "url": "https://www.civilaviation.gov.in/sites/default/files/2025-11/drone-amendment-rules-2022-dated-11-feb-2022.pdf", "opened": "2026-12-25", "page_updated": "none shown"},
         "in_index": {"name": "Ministry of Civil Aviation, Drone Rules 2021 page", "url": "http://www.civilaviation.gov.in/ministry-documents/rules/drones-rules-2021-dated-25-august-2021", "opened": "2026-12-25", "page_updated": "site footer: Last Updated 22/12/2026"}
       },
@@ -79,7 +79,7 @@
     "EU": {
       "name": "European Union (EASA)",
       "sources": {
-        "eu947": {"name": "Commission Implementing Regulation (EU) 2019/947 (EUR-Lex)", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019R0947", "opened": "2026-12-25", "page_updated": "none shown"},
+        "eu947": {"name": "Commission Implementing Regulation (EU) 2019/947 (EUR-Lex)", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019R0947", "opened": "2026-12-25", "page_updated": "current consolidated version 01/05/2025 (seen again 2026-12-26)"},
         "eu945": {"name": "Commission Delegated Regulation (EU) 2019/945 (EUR-Lex)", "url": "https://eur-lex.europa.eu/eli/reg_del/2019/945/oj", "opened": "2026-12-25", "page_updated": "none shown"}
       },
       "mass_basis": {"text": "MTOM: the maximum mass you declare for it, including payload. Lothal shows its take-off mass: if you will fly heavier, use that.", "source": "eu947", "where": "Article 2", "quote": "'maximum take-off mass' ('MTOM') means the maximum Unmanned Aircraft mass, including payload and fuel,"},

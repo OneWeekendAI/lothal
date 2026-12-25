@@ -5,8 +5,8 @@ extends RefCounted
 ## crosses a line (the 3" cinewhoop given the 8 g camera; a 249 g build made 251 g). Figures are WeightRules' (tests/test_weight_rules.gd
 ## hand-checks them). One case per claim; planted errors must each break one; the count is asserted.
 
-const CASES := 12
-const PLANTS := ["note_not_shown", "toast_not_shown", "date_hidden", "pick_not_saved"]
+const CASES := 14
+const PLANTS := ["note_not_shown", "toast_not_shown", "date_hidden", "pick_not_saved", "popup_order", "small_text"]
 const SETTINGS := "user://test_weight_rules_ui_settings.json"
 
 
@@ -44,6 +44,65 @@ static func _note(tab: FrameRulesTab) -> String:
 		if c is Notice:
 			return (c as Notice).summary
 	return ""
+
+
+static func _press(tree: SceneTree, at: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	tree.root.push_input(mv)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		tree.root.push_input(e)
+		await tree.process_frame
+
+
+## A REAL pick: a press on the picker where it is drawn, then a press on the row whose text is the jurisdiction's name (PopupMenu
+## gives no row rect, so rows share its height inside the panel's margins). Returns what the popup showed, for the failure text.
+static func _real_pick(tree: SceneTree, tab: FrameRulesTab, id: String) -> String:
+	var n: Node = tab.pick.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(tab.pick)
+		n = n.get_parent()
+	for i in 3:
+		await tree.process_frame
+	await _press(tree, tree.root.get_final_transform() * (tab.pick.get_global_transform_with_canvas() * (tab.pick.size * 0.5)))
+	await tree.process_frame
+	var pop := tab.pick.get_popup()
+	if not pop.visible:
+		return "popup did not open"
+	var row := -1
+	for i in pop.item_count:
+		if pop.get_item_text(i) == WeightRules.name_of(id):
+			row = i
+	var panel := pop.get_theme_stylebox("panel")
+	var top := panel.get_margin(SIDE_TOP) if panel != null else 0.0
+	var row_h := (pop.size.y - top - (panel.get_margin(SIDE_BOTTOM) if panel != null else 0.0)) / maxf(1.0, pop.item_count)
+	await _press(tree, tree.root.get_final_transform() * (Vector2(pop.position) + Vector2(pop.size.x * 0.5, top + (row + 0.5) * row_h)))
+	await tree.process_frame
+	return "row %d of %d" % [row, pop.item_count]
+
+
+## Every Label in the tab that is reading text (not a Notice's one-glyph mark) and the size it draws at.
+static func _small_labels(root: Node, least: int) -> Array:
+	var bad: Array = []
+	var marks: Array = Notice.MARKS.values()
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for c in nd.get_children():
+			stack.append(c)
+			if c is Label and (c as Label).is_visible_in_tree() and not marks.has((c as Label).text):
+				var fs := (c as Label).get_theme_font_size("font_size")
+				if fs < least:
+					bad.append("%s %d" % [(c as Label).text.left(24), fs])
+	return bad
 
 
 static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
@@ -112,6 +171,32 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		d.queue_free()
 		await tree.process_frame
 	out.append({"label": "at 1280x800 and 1024x600 nothing in the Rules tab or the note runs past the window", "ok": fit_bad.is_empty(), "got": "; ".join(PackedStringArray(fit_bad.slice(0, 4)))})
+	# Real clicks: each of the four picked from the popup at 1280x800 (scale 1) and 1024x600 (content scale 0.8), then a fresh
+	# Design Space reads the saved choice back.
+	var old_scale := tree.root.content_scale_factor
+	var pick_bad: Array = []
+	var small_bad: Array = []
+	for size in [[Vector2(1280, 800), 1.0], [Vector2(1024, 600), 0.8]]:
+		tree.root.content_scale_factor = old_scale * float(size[1])
+		for id in WeightRules.ORDER:
+			WeightRules.save_jurisdiction("US" if id == "IN" else "IN")
+			var pd: DesignSpace = await _space(tree, catalog, "five_inch", size[0])
+			var pt: FrameRulesTab = await _open(tree, pd)
+			var how := await _real_pick(tree, pt, id)
+			var saved_id := WeightRules.saved_jurisdiction()
+			small_bad.append_array(_small_labels(pt, LothalTheme.FONT_SIZE_BODY).map(func(m: String) -> String: return "%s %s: %s" % [id, size[1], m]))
+			pd.queue_free()
+			await tree.process_frame
+			var rd: DesignSpace = await _space(tree, catalog, "five_inch", size[0])
+			var rt: FrameRulesTab = await _open(tree, rd)
+			if saved_id != id or rt.jurisdiction() != id or rt.pick.get_item_text(rt.pick.selected) != WeightRules.name_of(id):
+				pick_bad.append("%dx%d %s: saved %s, reopened %s (%s)" % [size[0].x, size[0].y, id, saved_id, rt.jurisdiction(), how])
+			rd.queue_free()
+			await tree.process_frame
+	tree.root.content_scale_factor = old_scale
+	WeightRules.save_jurisdiction("IN")
+	out.append({"label": "real clicks pick India, US, EU and UK from the popup at 1280x800 and 1024x600 (0.8); each is the choice after reopen", "ok": pick_bad.is_empty(), "got": "; ".join(PackedStringArray(pick_bad.slice(0, 4)))})
+	out.append({"label": "every reading line in the Rules tab, grey and page dates included, is at least body size (%d)" % LothalTheme.FONT_SIZE_BODY, "ok": small_bad.is_empty(), "got": "; ".join(PackedStringArray(small_bad.slice(0, 3)))})
 	await tree.process_frame
 	return out
 
