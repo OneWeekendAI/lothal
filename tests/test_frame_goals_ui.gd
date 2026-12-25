@@ -28,6 +28,7 @@ const TAB_WANT := {
 	"cut": ["auw_g", "crash_speed_ms"],
 	"build": ["auw_g"],
 	"bench": ["top_speed_kmh", "flight_time_min"],
+	"rules": ["auw_g"],
 }
 ## Five targets on the stock 5": mass 500 g (short), payload 100 g (short), top speed 150 km/h (short), flight 5 min (meets),
 ## crash 1 m/s (short: 45 deg weave fix, the stock 5" arms are rated at 45 deg, 0.3078x, tests/test_frame_goals.gd CRASH_1).

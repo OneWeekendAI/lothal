@@ -1,0 +1,154 @@
+{
+  "_schema": "Weight classes and marking rules (frame item 22). Every limit and every requirement quotes an official page (regulator or government legal text) with its section and the date it was opened. A rule whose page could not be opened is listed under not_checked and shown grey, never recalled. A limit is {value, unit, op}: a mass is in the band while 'mass op limit' holds (op '<=' or '<'). Read by WeightRules. Information, not legal advice.",
+  "checked": "2026-12-25",
+  "not_legal_advice": "This is information to help you check, not legal advice. Rules change: read the linked pages before you fly.",
+  "jurisdictions": {
+    "IN": {
+      "name": "India (DGCA)",
+      "sources": {
+        "in_rules": {"name": "Drone Rules, 2021 (G.S.R. 589(E), 25 August 2021), Gazette of India", "url": "https://egazette.gov.in/WriteReadData/2021/229221.pdf", "opened": "2026-12-25", "page_updated": "none shown (notified 25 Aug 2021)"},
+        "in_amend": {"name": "Drone (Amendment) Rules, 2022 (11 February 2022)", "url": "https://www.civilaviation.gov.in/sites/default/files/2025-11/drone-amendment-rules-2022-dated-11-feb-2022.pdf", "opened": "2026-12-25", "page_updated": "none shown"},
+        "in_index": {"name": "Ministry of Civil Aviation, Drone Rules 2021 page", "url": "http://www.civilaviation.gov.in/ministry-documents/rules/drones-rules-2021-dated-25-august-2021", "opened": "2026-12-25", "page_updated": "site footer: Last Updated 22/12/2026"}
+      },
+      "mass_basis": {"text": "Classed by maximum all-up weight including payload: the heaviest you will fly it, battery and payload on.", "source": "in_rules", "where": "rule 5", "quote": "based on the maximum all-up weight including payload, be classified as follows"},
+      "bands": [
+        {"id": "nano", "label": "Nano", "limit": {"value": 250, "unit": "g", "op": "<="}, "source": "in_rules", "where": "rule 5(a)", "quote": "Nano unmanned aircraft system: weighing less than or equal to 250 grams;",
+          "needs": [
+            {"text": "Register on the Digital Sky platform and get a UIN (the rule text has no nano exemption)", "source": "in_rules", "where": "rule 14(1)", "quote": "No person shall operate an unmanned aircraft system without first registering it on the digital sky platform and obtaining a unique identification number"},
+            {"text": "No remote pilot certificate needed", "source": "in_rules", "where": "rule 36(a); 'licence' became 'certificate' in the 2022 amendment", "quote": "No remote pilot licence shall be required for –– (a) operating a nano unmanned aircraft system"}
+          ]},
+        {"id": "micro", "label": "Micro", "limit": {"value": 2, "unit": "kg", "op": "<="}, "source": "in_rules", "where": "rule 5(b)", "quote": "Micro unmanned aircraft system: weighing more than 250 grams, but less than or equal to 2 kilograms;",
+          "needs": [
+            {"text": "Register on the Digital Sky platform and get a UIN", "source": "in_rules", "where": "rule 14(1)", "quote": "No person shall operate an unmanned aircraft system without first registering it on the digital sky platform and obtaining a unique identification number"},
+            {"text": "Remote pilot certificate needed unless flown for non-commercial purposes", "source": "in_rules", "where": "rule 36(b)", "quote": "No remote pilot licence shall be required for –– (a) operating a nano unmanned aircraft system; and (b) operating a micro unmanned aircraft system for non-commercial purposes"}
+          ]},
+        {"id": "small", "label": "Small", "limit": {"value": 25, "unit": "kg", "op": "<="}, "source": "in_rules", "where": "rule 5(c)", "quote": "Small unmanned aircraft system: weighing more than 2 kilograms, but less than or equal to 25 kilograms;",
+          "needs": [
+            {"text": "Register on the Digital Sky platform and get a UIN", "source": "in_rules", "where": "rule 14(1)", "quote": "No person shall operate an unmanned aircraft system without first registering it on the digital sky platform and obtaining a unique identification number"},
+            {"text": "Remote pilot certificate needed (rule 36 exempts only nano, and micro flown non-commercially)", "source": "in_rules", "where": "rule 36", "quote": "No remote pilot licence shall be required for –– (a) operating a nano unmanned aircraft system; and (b) operating a micro unmanned aircraft system for non-commercial purposes"}
+          ]},
+        {"id": "medium", "label": "Medium", "limit": {"value": 150, "unit": "kg", "op": "<="}, "source": "in_rules", "where": "rule 5(d)", "quote": "Medium unmanned aircraft system: weighing more than 25 kilograms, but less than or equal to 150 kilograms",
+          "needs": [
+            {"text": "Register on the Digital Sky platform and get a UIN", "source": "in_rules", "where": "rule 14(1)", "quote": "No person shall operate an unmanned aircraft system without first registering it on the digital sky platform and obtaining a unique identification number"},
+            {"text": "Remote pilot certificate needed", "source": "in_rules", "where": "rule 36", "quote": "No remote pilot licence shall be required for –– (a) operating a nano unmanned aircraft system; and (b) operating a micro unmanned aircraft system for non-commercial purposes"}
+          ]},
+        {"id": "large", "label": "Large", "source": "in_rules", "where": "rule 5(e)", "quote": "Large unmanned aircraft system: weighing more than 150 kilograms.",
+          "needs": [
+            {"text": "Register on the Digital Sky platform and get a UIN", "source": "in_rules", "where": "rule 14(1)", "quote": "No person shall operate an unmanned aircraft system without first registering it on the digital sky platform and obtaining a unique identification number"}
+          ]}
+      ],
+      "marking": {"text": "", "source": "", "where": "", "quote": ""},
+      "not_checked": [
+        "Where the UIN must be shown on the drone: no rule in the Drone Rules 2021 or the 2022 amendment says, and no DGCA page on it was opened",
+        "Any later order exempting nano drones from the UIN",
+        "Digital Sky platform pages (digitalsky.dgca.gov.in) were not opened"
+      ]
+    },
+    "US": {
+      "name": "United States (FAA)",
+      "sources": {
+        "cfr48_15": {"name": "14 CFR 48.15, Requirement to register (eCFR)", "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-20/title-14.xml?part=48&section=48.15", "opened": "2026-12-25", "page_updated": "eCFR title 14 amended to 2026-12-11; section last amended 2021-04-21"},
+        "cfr48_205": {"name": "14 CFR 48.205, Display and location of unique identifier (eCFR)", "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-20/title-14.xml?part=48&section=48.205", "opened": "2026-12-25", "page_updated": "eCFR title 14 amended to 2026-12-11"},
+        "cfr89": {"name": "14 CFR part 89, Remote identification (eCFR)", "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-20/title-14.xml?part=89", "opened": "2026-12-25", "page_updated": "eCFR title 14 amended to 2026-12-11"},
+        "cfr107_3": {"name": "14 CFR 107.3, Definitions (eCFR)", "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-20/title-14.xml?part=107&section=107.3", "opened": "2026-12-25", "page_updated": "eCFR title 14 amended to 2026-12-11"}
+      },
+      "mass_basis": {"text": "Weight on take-off, including everything on board or attached: battery, camera and payload.", "source": "cfr48_15", "where": "48.15(b)", "quote": "weighs 0.55 pounds or less on takeoff, including everything that is on board or otherwise attached to the aircraft"},
+      "bands": [
+        {"id": "under_055", "label": "0.55 lb or less", "limit": {"value": 0.55, "unit": "lb", "op": "<="}, "source": "cfr48_15", "where": "48.15(b)", "quote": "operated exclusively in compliance with 49 U.S.C. 44809 and weighs 0.55 pounds or less on takeoff, including everything that is on board or otherwise attached to the aircraft",
+          "needs": [
+            {"text": "Flown only for recreation (49 U.S.C. 44809): no registration; flown any other way (Part 107): register at any weight", "source": "cfr48_15", "where": "48.15(b)", "quote": "operated exclusively in compliance with 49 U.S.C. 44809 and weighs 0.55 pounds or less on takeoff"},
+            {"text": "The Remote ID production rules do not apply at this weight", "source": "cfr89", "where": "89.501(c)(3)", "quote": "Unmanned aircraft that weigh 0.55 pounds or less on takeoff, including everything that is on board or otherwise attached to the aircraft."}
+          ]},
+        {"id": "small_ua", "label": "Over 0.55 lb, under 55 lb", "limit": {"value": 55, "unit": "lb", "op": "<"}, "source": "cfr107_3", "where": "107.3", "quote": "Small unmanned aircraft means an unmanned aircraft weighing less than 55 pounds on takeoff, including everything that is on board or otherwise attached to the aircraft",
+          "needs": [
+            {"text": "Register it with the FAA", "source": "cfr48_15", "where": "48.15", "quote": "operated exclusively in compliance with 49 U.S.C. 44809 and weighs 0.55 pounds or less on takeoff"},
+            {"text": "Remote ID: it must meet part 89 to fly", "source": "cfr89", "where": "89.101(a)(1)", "quote": "Persons operating unmanned aircraft registered or required to be registered under part 47 or 48 of this chapter."},
+            {"text": "Show the registration number on the drone", "source": "cfr48_205", "where": "48.205(c)", "quote": "The unique identifier must be legibly displayed on an external surface of the small unmanned aircraft."}
+          ]},
+        {"id": "over_55lb", "label": "55 lb or more", "source": "cfr107_3", "where": "107.3", "quote": "Small unmanned aircraft means an unmanned aircraft weighing less than 55 pounds on takeoff",
+          "needs": [
+            {"text": "Not a small unmanned aircraft: Part 107 does not cover it", "source": "cfr107_3", "where": "107.3", "quote": "Small unmanned aircraft means an unmanned aircraft weighing less than 55 pounds on takeoff"}
+          ]}
+      ],
+      "marking": {"text": "Registration number on an external surface of the drone, legible", "source": "cfr48_205", "where": "48.205(c)", "quote": "The unique identifier must be legibly displayed on an external surface of the small unmanned aircraft."},
+      "not_checked": [
+        "The recreational conditions of 49 U.S.C. 44809 and the TRUST test: faa.gov refused the automated reader",
+        "faa.gov page dates"
+      ]
+    },
+    "EU": {
+      "name": "European Union (EASA)",
+      "sources": {
+        "eu947": {"name": "Commission Implementing Regulation (EU) 2019/947 (EUR-Lex)", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019R0947", "opened": "2026-12-25", "page_updated": "none shown"},
+        "eu945": {"name": "Commission Delegated Regulation (EU) 2019/945 (EUR-Lex)", "url": "https://eur-lex.europa.eu/eli/reg_del/2019/945/oj", "opened": "2026-12-25", "page_updated": "none shown"}
+      },
+      "mass_basis": {"text": "MTOM: the maximum mass you declare for it, including payload. Lothal shows its take-off mass: if you will fly heavier, use that.", "source": "eu947", "where": "Article 2", "quote": "'maximum take-off mass' ('MTOM') means the maximum Unmanned Aircraft mass, including payload and fuel,"},
+      "bands": [
+        {"id": "a1_built", "label": "Under 250 g (A1, privately built)", "limit": {"value": 250, "unit": "g", "op": "<"}, "source": "eu947", "where": "Annex, UAS.OPEN.020(5)(a)", "quote": "has an MTOM, including payload, of less than 250 g and a maximum operating speed of less than 19 m/s,",
+          "needs": [
+            {"text": "Also needs a top speed under 19 m/s to fly in A1", "source": "eu947", "where": "Annex, UAS.OPEN.020(5)(a)", "quote": "has an MTOM, including payload, of less than 250 g and a maximum operating speed of less than 19 m/s,"}
+          ],
+          "needs_if_camera": [
+            {"text": "It has a camera: register as an operator and show the number on the drone", "source": "eu947", "where": "Article 14(5)(a)(ii)", "quote": "that is equipped with a sensor able to capture personal data, unless it complies with Directive 2009/48/EC."}
+          ]},
+        {"id": "a3_built", "label": "250 g to under 25 kg (A3, privately built)", "limit": {"value": 25, "unit": "kg", "op": "<"}, "source": "eu947", "where": "Annex, UAS.OPEN.040(4)(a)", "quote": "has an MTOM, including payload, of less than 25 kg, in the case of a privately built UAS, or",
+          "needs": [
+            {"text": "Register as an operator", "source": "eu947", "where": "Article 14(5)(a)(i)", "quote": "with a MTOM of 250 g or more, or, which in the case of an impact can transfer to a human kinetic energy above 80 Joules;"},
+            {"text": "Show the operator registration number on the drone", "source": "eu947", "where": "Article 14(8)", "quote": "The UAS operators shall display their registration number on every unmanned aircraft"},
+            {"text": "Pilot: online training course and online exam", "source": "eu947", "where": "Annex, UAS.OPEN.040(3)", "quote": "be performed by a remote pilot who has completed an online training course and passed an online theoretical knowledge examination"}
+          ]},
+        {"id": "over_25kg", "label": "25 kg or more", "source": "eu947", "where": "Annex, UAS.OPEN.040(4)(a)", "quote": "has an MTOM, including payload, of less than 25 kg, in the case of a privately built UAS, or",
+          "needs": [
+            {"text": "Outside the open category for a privately built drone", "source": "eu947", "where": "Annex, UAS.OPEN.040(4)(a)", "quote": "has an MTOM, including payload, of less than 25 kg, in the case of a privately built UAS, or"}
+          ]}
+      ],
+      "class_marks": [
+        {"text": "C0: MTOM less than 250 g, including payload", "source": "eu945", "where": "Annex, Part 1", "quote": "have an MTOM of less than 250 g, including payload;"},
+        {"text": "C1: MTOM less than 900 g, including payload", "source": "eu945", "where": "Annex, Part 2, 1", "quote": "shall have an MTOM of less than 900 g, including payload"},
+        {"text": "C2: MTOM less than 4 kg, including payload", "source": "eu945", "where": "Annex, Part 3, 1", "quote": "have an MTOM of less than 4 kg, including payload"},
+        {"text": "Class marks are for drones sold with one; a drone you build yourself carries none and uses the privately built limits above", "source": "eu947", "where": "Annex, UAS.OPEN.020(5)(a), UAS.OPEN.040(4)(a)", "quote": "in the case of a privately built UAS"}
+      ],
+      "marking": {"text": "Operator registration number on every drone that needs registering", "source": "eu947", "where": "Article 14(8)", "quote": "The UAS operators shall display their registration number on every unmanned aircraft"},
+      "not_checked": [
+        "The 80 joule impact rule of Article 14(5)(a)(i): Lothal does not work it out",
+        "EASA's own pages (easa.europa.eu) and the consolidated text date were not opened",
+        "Where on the drone the number must sit, beyond 'display'"
+      ]
+    },
+    "UK": {
+      "name": "United Kingdom (CAA)",
+      "sources": {
+        "caa_reg": {"name": "CAA, Registering to fly drones and model aircraft", "url": "https://www.caa.co.uk/drones/open-category/getting-started-with-drones-and-model-aircraft/registering-to-fly-drones-and-model-aircraft/", "opened": "2026-12-25", "page_updated": "none shown"},
+        "caa_legal": {"name": "CAA, Getting what you need to fly legally", "url": "https://www.caa.co.uk/drones/getting-started-with-drones-and-model-aircraft/drone-code/getting-what-you-need-to-fly-legally/", "opened": "2026-12-25", "page_updated": "none shown"},
+        "caa_code": {"name": "CAA, The Drone and Model Aircraft Code (March 2026)", "url": "https://www.caa.co.uk/media/csmfqbs1/the-drone-code-march-2026.pdf", "opened": "2026-12-25", "page_updated": "March 2026 edition"}
+      },
+      "mass_basis": {"text": "The CAA pages say 'weighs' and do not name a mass; add-ons count. Lothal uses the take-off mass, battery and payload on.", "source": "caa_code", "where": "registration table", "quote": "The weight of the green flashing light add-on is included in the overall weight of the drone or model aircraft"},
+      "bands": [
+        {"id": "under_100", "label": "Under 100 g", "limit": {"value": 100, "unit": "g", "op": "<"}, "source": "caa_code", "where": "registration table", "quote": "Less than 100g",
+          "needs": [
+            {"text": "No Flyer ID needed", "source": "caa_legal", "where": "Flyer ID", "quote": "You must get a Flyer ID if you want to fly a drone or model aircraft that weighs 100g or above."}
+          ]},
+        {"id": "under_250", "label": "100 g to under 250 g", "limit": {"value": 250, "unit": "g", "op": "<"}, "source": "caa_reg", "where": "who needs to register", "quote": "If your drone or model aircraft weighs 100g to less than 250g and has a camera, you must also get an Operator ID.",
+          "needs": [
+            {"text": "Flyer ID", "source": "caa_legal", "where": "Flyer ID", "quote": "You must get a Flyer ID if you want to fly a drone or model aircraft that weighs 100g or above."}
+          ],
+          "needs_if_camera": [
+            {"text": "It has a camera: Operator ID too, labelled on the drone", "source": "caa_reg", "where": "who needs to register", "quote": "If your drone or model aircraft weighs 100g to less than 250g and has a camera, you must also get an Operator ID."}
+          ]},
+        {"id": "under_25kg", "label": "250 g to under 25 kg", "limit": {"value": 25, "unit": "kg", "op": "<"}, "source": "caa_reg", "where": "who needs to register", "quote": "If your drone or model aircraft weighs from 250g to less than 25kg, you must get a Flyer ID and Operator ID.",
+          "needs": [
+            {"text": "Flyer ID and Operator ID", "source": "caa_reg", "where": "who needs to register", "quote": "If your drone or model aircraft weighs from 250g to less than 25kg, you must get a Flyer ID and Operator ID."},
+            {"text": "Label the Operator ID on the drone", "source": "caa_code", "where": "Rule 31", "quote": "You must label your Operator ID on every drone or model aircraft you’re responsible for."}
+          ]},
+        {"id": "over_25kg", "label": "25 kg or more", "source": "caa_reg", "where": "who needs to register", "quote": "If your drone or model aircraft weighs from 250g to less than 25kg, you must get a Flyer ID and Operator ID.",
+          "needs": []}
+      ],
+      "marking": {"text": "Operator ID on every drone: on the main body, visible from outside or in a compartment easy to open, block capitals taller than 3 mm", "source": "caa_code", "where": "Rule 31", "quote": "You must label your Operator ID on every drone or model aircraft you’re responsible for."},
+      "not_checked": [
+        "What applies at 25 kg or more: no page on it was opened",
+        "Remote ID (Drone Code rule 32) is for UK1, UK2 and UK3 class drones; whether a home build needs it was not checked",
+        "The UK0 to UK6 class marks, and the law itself on legislation.gov.uk, were not opened"
+      ]
+    }
+  }
+}
