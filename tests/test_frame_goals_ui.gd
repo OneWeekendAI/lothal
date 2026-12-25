@@ -29,7 +29,7 @@ const TAB_WANT := {
 	"bench": ["top_speed_kmh", "flight_time_min"],
 }
 ## Five targets on the stock 5": mass 500 g (short), payload 100 g (short), top speed 150 km/h (short), flight 5 min (meets),
-## crash 1 m/s (holds).
+## crash 1 m/s (short: 45 deg weave fix, the stock 5" arms are rated at 45 deg, 0.3078x, tests/test_frame_goals.gd CRASH_1).
 const RECORD := {"purpose": "freestyle", "auw_g": 500.0, "payload_g": 100.0, "top_speed_kmh": 150.0, "flight_time_min": 5.0, "crash_speed_ms": 1.0}
 
 
@@ -79,11 +79,11 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var sev := {}
 	for e in shown:
 		sev[e["key"]] = e["severity"]
-	out.append({"label": "mass and top speed short (triangle); no payload fitted neutral, says so; flight time and the 1 m/s crash meet (check)",
+	out.append({"label": "mass and top speed short (triangle); no payload fitted neutral, says so; flight time meets (check); the 1 m/s crash short (0.31x, 45 deg weave)",
 		"ok": sev_ok and sev.get(FrameGoals.AUW) == Notice.Severity.WARNING and sev.get(FrameGoals.TOP_SPEED) == Notice.Severity.WARNING
 			and sev.get(FrameGoals.PAYLOAD) == Notice.Severity.INFO and _line(strip, FrameGoals.PAYLOAD).ends_with(FrameGoals.NO_PAYLOAD)
 			and not _line(strip, FrameGoals.PAYLOAD).contains("short") and sev.get(FrameGoals.FLIGHT) == Notice.Severity.SUCCESS
-			and sev.get(FrameGoals.CRASH) == Notice.Severity.SUCCESS and strip.heading.text.contains("freestyle"), "got": str(sev)})
+			and sev.get(FrameGoals.CRASH) == Notice.Severity.WARNING and _line(strip, FrameGoals.CRASH).contains("0.31x now") and strip.heading.text.contains("freestyle"), "got": str(sev)})
 	# 4. each tab shows its own goals
 	var per := {}
 	for tab in ["tests", "bench", "vibration"]:
@@ -188,13 +188,13 @@ static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Ar
 	out.append({"label": "air block: speed and flight read 'as the sim flies it', with the drawn-frame figure as a second line",
 		"ok": dr_ok and _line(air, FrameGoals.TOP_SPEED).contains(FrameGoals.AS_FLOWN) and _line(strip, FrameGoals.FLIGHT).contains(FrameGoals.AS_FLOWN)
 			and strip.drawn_lines().is_empty(), "got": "%s | %s" % [str(dr), _line(air, FrameGoals.TOP_SPEED)]})
-	# c. Arms tab: the crash view's strip is the crash goal (1 m/s holds on the stock 5")
+	# c. Arms tab: the crash view's strip is the crash goal (45 deg weave fix: 1 m/s is short on the stock 5", 0.3078x)
 	sheet.show_tab("arms")
 	var arms_tab := sheet.tab("arms") as FrameFiguresTab
 	var crash_strip := (arms_tab.panels["arms"] as ArmsDetails).crash_view().goal_strip
 	var crash_shown := crash_strip.shown()
-	out.append({"label": "Arms tab: the crash view's strip shows the crash goal, met at 1 m/s",
-		"ok": crash_strip.visible and _keys(crash_strip) == [FrameGoals.CRASH] and crash_shown.size() == 1 and int(crash_shown[0]["severity"]) == Notice.Severity.SUCCESS,
+	out.append({"label": "Arms tab: the crash view's strip shows the crash goal, short at 1 m/s (0.31x)",
+		"ok": crash_strip.visible and _keys(crash_strip) == [FrameGoals.CRASH] and crash_shown.size() == 1 and int(crash_shown[0]["severity"]) == Notice.Severity.WARNING and str(crash_shown[0]["text"]).contains("0.31x now"),
 		"got": str(crash_shown)})
 	# d. no goals: the block strips hide too
 	ds.session.set_frame_targets({})
@@ -204,6 +204,10 @@ static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Ar
 	# e. the weight saver: each suggestion's grams against the mass goal (507.48 g now, goal 500 g: over by 7.48 - saved)
 	ds.session.set_frame_targets({"auw_g": 500.0})
 	var block := shape.workbench.weight_saver
+	# 45 deg weave fix: the stock 5" drawing offers no slot (arms at 45 deg to the weave), so the suggestions come from the
+	# Quad I chosen on the canvas (arms along the weave). The canvas pick is not adopted, so the design (and its 507.48 g) stays.
+	var rev_before := ds.session.revision
+	shape.workbench._on_layout_chosen("quad_plus")
 	block.find_now()
 	var ws_ok := not block.rows.is_empty()
 	var ws_got: Array = []
@@ -214,7 +218,7 @@ static func _more(tree: SceneTree, catalog: PartsCatalog, ds: DesignSpace) -> Ar
 		var got := _fact(r, "Against your mass goal")
 		ws_got.append(got)
 		ws_ok = ws_ok and got == want
-	out.append({"label": "weight saver: each suggestion says the grams still over or under the mass goal once applied", "ok": ws_ok and absf(cur - 507.48) < 0.01, "got": str(ws_got)})
+	out.append({"label": "weight saver: each suggestion says the grams still over or under the mass goal once applied", "ok": ws_ok and absf(cur - 507.48) < 0.01 and ds.session.revision == rev_before, "got": "cur %.2f rev %d->%d %s" % [cur, rev_before, ds.session.revision, str(ws_got)]})
 	ds.session.set_frame_targets({})
 	block.find_now()
 	out.append({"label": "weight saver: no mass goal, no goal line on a suggestion", "ok": not block.rows.is_empty() and _fact(block.rows[0], "Against your mass goal") == "", "got": str(block.rows.size())})
