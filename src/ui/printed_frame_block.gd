@@ -112,7 +112,15 @@ func _say(into: Node, text: String, ink: Color) -> Label:
 
 
 func _build_controls(doc: AirframeDocument, data: Dictionary) -> void:
+	_controls_box.add_child(Tpl.text("How each plate lies on the print bed", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
+	flow.add_theme_constant_override("v_separation", LothalTheme.SPACE_1)
+	_controls_box.add_child(flow)
 	for o in data["orientations"]:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+		cell.add_child(Tpl.text(str(o["name"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN))
 		var pick := OptionButton.new()
 		pick.name = "Orientation_%d" % int(o["plate_index"])
 		for i in ArmBeam.ORIENTATIONS.size():
@@ -122,7 +130,8 @@ func _build_controls(doc: AirframeDocument, data: Dictionary) -> void:
 		var idx := int(o["plate_index"])
 		pick.item_selected.connect(func(i: int) -> void: set_orientation(idx, str(pick.get_item_metadata(i))))
 		orientation_pickers.append(pick)
-		_controls_box.add_child(FormRow.new("Printed %s" % str(o["name"]), pick, ""))
+		cell.add_child(pick)
+		flow.add_child(cell)
 	infill_spin = SpinBox.new()
 	infill_spin.name = "Infill"
 	infill_spin.min_value = 5.0
