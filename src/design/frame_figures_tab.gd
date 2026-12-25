@@ -19,6 +19,8 @@ var kind := ""
 ## panel kind -> the panel node.
 var panels := {}
 var renders := 0
+## Item 19: the grey "not calculated" block of a printed, moulded or unknown-material frame, on the first panel of this tab.
+var printed_block: PrintedFrameBlock
 const MIN_W := 380.0
 const MAX_W := 820.0
 ## The widest a two-column Arms page is drawn.
@@ -53,6 +55,9 @@ func _init(p_ds: DesignSpace, p_kind: String) -> void:
 		# A panel taller than the sheet scrolls, and the theme draws no bar, so the last rows were simply cut off with
 		# nothing to say there was more: give THIS scroll a thin visible bar.
 		panel.show_scroll_bar()
+	printed_block = PrintedFrameBlock.new(ds, kind == "arms")
+	printed_block.tab_id = kind
+	(panels[panels.keys()[0]] as SpecPanel).insert_block(printed_block)
 	ds.session.changed.connect(refresh)
 	# The sheet's width changes with the window and the UI zoom: side by side or stacked is decided again each time.
 	resized.connect(func() -> void: _fit_widths.call_deferred())
@@ -171,6 +176,7 @@ func refresh() -> void:
 			if k == "arms":
 				var fitted: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
 				(panels[k] as ArmsDetails).render_tube(fitted, ds.session.build(ds._catalog))
+	printed_block.render(doc)
 	renders += 1
 	# The rows are measured after they are drawn: ask again next frame, so a long value is not clipped.
 	_fit_widths.call_deferred()

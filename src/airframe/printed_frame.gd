@@ -82,3 +82,28 @@ static func cut_text(proc: String) -> String:
 static func _not_sourced_reason(mats: FrameMaterials, mid: String, property: String, fallback: String) -> String:
 	var note := mats.not_sourced_note(mid, property, "any")
 	return "not sourced: " + (note if note != "" else fallback)
+
+
+## "X-Y, along the layers" / "Z, across the layers": the direction a printed arm's figure was read in, in words.
+static func direction_words(direction: String) -> String:
+	match direction:
+		ArmBeam.DIR_XY:
+			return "X-Y, along the layers"
+		ArmBeam.DIR_Z:
+			return "Z, across the layers"
+	return ""
+
+
+## The direction line for a set of beams: one phrase when they agree, each plate's phrase when not; "" for a carbon or unknown frame.
+static func direction_line(beams: Array) -> String:
+	var seen: Array = []
+	for b in beams:
+		if not (b is ArmBeam):
+			continue
+		var beam := b as ArmBeam
+		if beam.materials == null or beam.materials.process(beam.material_id) != FrameMaterials.PROCESS_PRINTED:
+			continue
+		var w := direction_words(str(beam.strength_answer().get("direction", "")))
+		if w != "" and not seen.has(w):
+			seen.append(w)
+	return "" if seen.is_empty() else "Printed arms are rated " + " and ".join(seen) + "."

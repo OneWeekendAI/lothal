@@ -18,6 +18,11 @@ var preview: CutPreview
 var picker: OptionButton
 var summary: Label
 var weave_notice_box: VBoxContainer
+## Item 19: a printed, moulded or unknown-material frame has nothing to cut. The grey block says what is not calculated, `cut_text_label` says
+## why there are no cutting files, and `cut_page` (everything a cut frame shows) is hidden.
+var printed_block: PrintedFrameBlock
+var cut_text_label: Label
+var cut_page: VBoxContainer
 var rule_box: VBoxContainer
 var finish_box: VBoxContainer
 var wire_box: VBoxContainer
@@ -114,12 +119,26 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	scroll.add_child(body)
 
-	body.add_child(SectionHeading.new("Ready to cut", "The plates as the cut sheet lays them out, checked against the cutter you pick.", false))
+	printed_block = PrintedFrameBlock.new(ds)
+	printed_block.tab_id = "cut"
+	body.add_child(printed_block)
+	cut_text_label = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	cut_text_label.name = "CutText"
+	cut_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cut_text_label.custom_minimum_size = Vector2(80, 0)
+	cut_text_label.visible = false
+	body.add_child(cut_text_label)
+	cut_page = VBoxContainer.new()
+	cut_page.name = "CutPage"
+	cut_page.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	body.add_child(cut_page)
+
+	cut_page.add_child(SectionHeading.new("Ready to cut", "The plates as the cut sheet lays them out, checked against the cutter you pick.", false))
 	# A flow, not a row: in a narrow window (1.5x zoom) the cutter column drops under the preview instead of forcing a sideways scroll.
 	var top := HFlowContainer.new()
 	top.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
 	top.add_theme_constant_override("v_separation", LothalTheme.SPACE_2)
-	body.add_child(top)
+	cut_page.add_child(top)
 	preview = CutPreview.new()
 	top.add_child(preview)
 	var side := VBoxContainer.new()
@@ -143,24 +162,24 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	weave_notice_box.name = "Weave"
 	side.add_child(weave_notice_box)
 
-	body.add_child(SectionHeading.new("Cutter's rules", "Grey: the cutter's page gives no figure, so nothing is checked."))
+	cut_page.add_child(SectionHeading.new("Cutter's rules", "Grey: the cutter's page gives no figure, so nothing is checked."))
 	rule_box = VBoxContainer.new()
 	rule_box.name = "Rules"
 	rule_box.add_theme_constant_override("separation", LothalTheme.SPACE_1)
-	body.add_child(rule_box)
+	cut_page.add_child(rule_box)
 
-	body.add_child(SectionHeading.new("Edge finishing"))
+	cut_page.add_child(SectionHeading.new("Edge finishing"))
 	finish_box = VBoxContainer.new()
 	finish_box.name = "Finishing"
-	body.add_child(finish_box)
+	cut_page.add_child(finish_box)
 	wire_box = VBoxContainer.new()
 	wire_box.name = "Wires"
-	body.add_child(wire_box)
+	cut_page.add_child(wire_box)
 
-	body.add_child(SectionHeading.new("Files", "Written to the exports folder; the folder is not opened."))
+	cut_page.add_child(SectionHeading.new("Files", "Written to the exports folder; the folder is not opened."))
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", LothalTheme.SPACE_2)
-	body.add_child(buttons)
+	cut_page.add_child(buttons)
 	for e in EXPORTS:
 		var b := Button.new()
 		b.text = str(e[1])
@@ -173,7 +192,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	export_status.name = "ExportStatus"
 	export_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	export_status.custom_minimum_size = Vector2(80, 0)
-	body.add_child(export_status)
+	cut_page.add_child(export_status)
 	refresh()
 
 
@@ -208,6 +227,14 @@ func choose_supplier(id: String) -> void:
 
 func refresh() -> void:
 	var d := document()
+	var info := PrintedFrame.of(d, AirframePanel.materials()) if d != null else {}
+	var not_cut: bool = not info.is_empty() and str(info["process"]) != FrameMaterials.PROCESS_CUT and plant != "cut_files_for_printed"
+	printed_block.render(d)
+	cut_text_label.text = str(info["cut_text"]) if not_cut else ""
+	cut_text_label.visible = not_cut and cut_text_label.text != ""
+	cut_page.visible = not not_cut
+	if not_cut:
+		return
 	preview.set_document(d)
 	var sid := supplier_id()
 	for i in picker.item_count:
@@ -303,6 +330,9 @@ func export_file(ext: String) -> String:
 	var d := document()
 	if d == null:
 		export_status.text = "No frame drawing to export."
+		return ""
+	if PrintedFrame.of(d, AirframePanel.materials())["process"] != FrameMaterials.PROCESS_CUT and plant != "cut_files_for_printed":
+		export_status.text = "Nothing is cut for this frame."
 		return ""
 	DirAccess.make_dir_recursive_absolute(export_directory)
 	var safe := d.name.validate_filename().replace(" ", "_")

@@ -37,6 +37,7 @@ var target_source := Callable()
 ## Set by the design's Shape tab; each suggestion then says how far the build would be from the goal with it applied.
 var mass_goal_source := Callable()
 var goal_strip: GoalStrip
+var printed_block: PrintedFrameBlock
 var materials := FrameMaterials.load_default()
 ## The last answer of `WeightSaver.suggest` ({} before the first search) and the suggestions shown from it.
 var result: Dictionary = {}
@@ -61,6 +62,10 @@ func _init() -> void:
 	# One line of controls first, so the list starts high enough to read at 1024x600 in the column's own scroll; the threshold's
 	# long label and note follow the results (still on screen, never only in a tooltip).
 	add_child(Tpl.text("Weight saver", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN))
+	# Item 19: what is not calculated for a printed, moulded or unknown-material frame.
+	printed_block = PrintedFrameBlock.new()
+	printed_block.tab_id = "weight_saver"
+	add_child(printed_block)
 	# Item 16: the mass goal, filled by the sheet the room sits in.
 	goal_strip = GoalStrip.new("weight_saver")
 	add_child(goal_strip)
@@ -159,6 +164,7 @@ func _notification(what: int) -> void:
 
 ## The room calls this after every edit: the list is marked stale (and its Apply buttons off) once the drawing is not the one searched.
 func note_document_changed() -> void:
+	printed_block.render(document_source.call() if document_source.is_valid() else null)
 	if result.is_empty():
 		return
 	var doc: AirframeDocument = document_source.call() if document_source.is_valid() else null

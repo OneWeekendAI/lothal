@@ -666,6 +666,9 @@ func _fact_parts(key: String) -> Dictionary:
 			var what := "A steady load at the motor; the weakest section is at %s" % where
 			if bool(rating["weakest_in_cut"]):
 				what += ", where a slot or hole leaves %.1f of %.1f mm of arm" % [float(rating["weakest_net_mm"]), float(rating["weakest_gross_mm"])]
+			var dir_line := PrintedFrame.direction_line([arm_beam()])
+			if dir_line != "":
+				what += ". " + dir_line.trim_suffix(".")
 			var break_fact := _f("%.0f" % float(rating["break_load_n"]), "N", _beam_tag(str(rating["strength_tier"])),
 				(_with_width("%s. No stress-concentration factor is included at slot ends or holes." % what) + " " + _unmeasured_note()).strip_edges())
 			break_fact["arm"] = _arm_line(false)
