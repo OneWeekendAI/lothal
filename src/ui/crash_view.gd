@@ -348,7 +348,7 @@ func _row(r: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	var figure := str(r["verdict"])
 	if calc:
-		figure += ", %s times" % PushCases.times_number(float(r["times"]))
+		figure += ", %s times" % CareLog.times_text(float(r["times"]))
 	var f := Tpl.text(figure, LothalTheme.FONT_SIZE_BODY, ink)
 	f.custom_minimum_size = Vector2(150, 0)
 	f.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

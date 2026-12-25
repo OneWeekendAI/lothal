@@ -56,7 +56,10 @@ static func run() -> Array:
 		if l.begins_with("Fail, "):
 			first_row_text = l
 			break
-	out.append(_r("a row's figure is PushCases.times_number of its times", first_row_text == "Fail, %s times" % PushCases.times_number(float(rows5[0]["times"])), first_row_text))
+	# Item 21: one figure, one precision. The crash screen says a margin as the care record does (CareLog.times_text: 3 decimals under 2).
+	out.append(_r("a row's figure is CareLog.times_text of its times (the care record's precision, 3 decimals under 2)",
+		float(rows5[0]["times"]) < 2.0 and first_row_text == "Fail, %s times" % CareLog.times_text(float(rows5[0]["times"]))
+			and first_row_text == "Fail, %.3f times" % float(rows5[0]["times"]), first_row_text))
 	# Greyed rows.
 	var props_row := {}
 	for r in rows5:
@@ -141,8 +144,8 @@ static func _crush_and_force(view: CrashView) -> Array:
 	var rec: Dictionary = view.answer()["case"]
 	out.append(_r("the crush field shows the derived default, 21.8 mm, with its note", is_equal_approx(view.crush_box.value, 21.8) and t.contains(CrashCases.CRUSH_NOTE)
 		and t.contains("derived from a ducted DJI Avata, not a bare carbon frame"), str(view.crush_box.value)))
-	out.append(_r("the nose row shows the deciding push (582 N) and the upper bound (6763 N), labelled, the cap",
-		t.contains("Push: 582 N, deciding") and t.contains("Upper bound if nothing gives but the arm: 6763 N. The push can never pass it."), str(rec.get("total_n"))))
+	out.append(_r("the nose row shows the deciding push (582 N) and the upper bound (5659 N: item 22's 45-deg arm stiffness, 6763.2 x sqrt(49/70), as tests/test_crash_cases.gd works it), labelled, the cap",
+		t.contains("Push: 582 N, deciding") and t.contains("Upper bound if nothing gives but the arm: 5659 N. The push can never pass it."), CrashView.upper_text(rec) + " / " + CrashView.force_text(rec)))
 	var f_def := float(view.answer()["case"]["total_n"])
 	view.crush_box.value_changed.emit(10.9)
 	var by_box := float(view.answer()["case"]["total_n"])
