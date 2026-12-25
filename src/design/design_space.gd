@@ -3594,7 +3594,8 @@ func open_part_sheet(category: String, tab := "") -> bool:
 		sheet.queue_free()
 		part_sheet = null
 		return false
-	sheet.grab_focus()
+	if sheet.is_inside_tree():
+		sheet.grab_focus()
 	return true
 
 
