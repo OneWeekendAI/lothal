@@ -145,6 +145,25 @@ const DIR_45 := "45"
 const DIR_UNKNOWN := "unknown"
 const NOT_SOURCED_45 := "strength at 45 deg not sourced"
 const WEAVE_UNKNOWN := "weave direction unknown"
+## PRINTED AND MOULDED ARMS (item 19). How the part lay on the printer bed, saved per plate ("print_orientation"), default flat:
+## flat (layers in the plate's plane) and on edge (plate standing on its long edge, the arm's axis still level) both put the arm's
+## bending stress along the layers, so both read the X-Y record; upright (the arm's axis vertical) puts it across the layers, Z.
+const ORIENT_FLAT := "flat"
+const ORIENT_ON_EDGE := "on edge"
+const ORIENT_UPRIGHT := "upright"
+const ORIENTATIONS := [ORIENT_FLAT, ORIENT_ON_EDGE, ORIENT_UPRIGHT]
+const DIR_XY := "X-Y"
+const DIR_Z := "Z"
+## The plate model draws one flat plate at one thickness. A printed part with ribs, bosses or a solid body is not that shape.
+const SHAPE_PLATE := "flat plate"
+const SHAPE_RIBBED := "ribbed or solid"
+const RIBBED_REASON := "not calculated: a ribbed or solid printed shape, and the plate model draws only a flat plate of one thickness"
+const ON_EDGE_NOTE := "printed on edge: the bending stress still runs along the layers, so the X-Y figure is read; the maker's bars were printed flat, and on-edge bars are not published"
+var print_orientation := ORIENT_FLAT
+## Percent. The maker's bars were printed at the infill its `print_specimen` states; a part printed at any other infill is not rated.
+var print_infill_pct := 100.0
+var print_shape := SHAPE_PLATE
+
 ## Mutation hook for the 45-degree tests (item 22): "" in the app. Each name plants one known error so a test can prove it is caught.
 static var plant := ""
 
@@ -248,6 +267,11 @@ func youngs_modulus_pa() -> float:
 	if materials == null:
 		return 0.0
 	# An arm whose direction is unknown takes the stiffness of the worse direction (45 degrees, the low point of E(theta)).
+	if materials.process(material_id) == FrameMaterials.PROCESS_PRINTED:
+		var ez := materials.modulus_z_gpa(material_id)
+		if print_direction(print_orientation) == DIR_Z and FrameMaterials.plant != "z_modulus_ignored":
+			return ez * 1.0e9 if is_finite(ez) else 0.0
+		return materials.modulus_gpa(material_id) * 1.0e9
 	var ang := cut_angle_deg if weave_known or plant == "unknown_not_worst" else 45.0
 	if plant.contains("modulus_not_swapped"):
 		ang = 0.0
@@ -256,7 +280,24 @@ func youngs_modulus_pa() -> float:
 
 ## Which way the arm is rated: DIR_ANY (no weave), DIR_ALONG, DIR_45 or DIR_UNKNOWN (judged both ways, the worse kept).
 func weave_direction() -> String:
+	if materials != null and materials.process(material_id) == FrameMaterials.PROCESS_PRINTED:
+		return print_direction(print_orientation)
 	return direction_of(materials, material_id, cut_angle_deg, weave_known)
+
+
+## Which printed-bar record an arm printed `orientation` reads for bending along its axis: X-Y flat or on edge, Z upright.
+static func print_direction(orientation: String) -> String:
+	var along_layers := orientation != ORIENT_UPRIGHT
+	if FrameMaterials.plant == "z_along_layers":
+		along_layers = not along_layers if orientation == ORIENT_FLAT else along_layers
+	if FrameMaterials.plant == "xy_across_layers":
+		along_layers = true
+	return DIR_XY if along_layers else DIR_Z
+
+
+## The print settings this beam was printed at, for `strength_at`.
+func print_settings() -> Dictionary:
+	return {"orientation": print_orientation, "infill_pct": print_infill_pct, "shape": print_shape}
 
 
 ## The same, for any part cut from `mid` at `angle_deg` to the weave (a joint's arm plate as much as a beam).
@@ -278,15 +319,25 @@ static func direction_of(mats: FrameMaterials, mid: String, angle_deg: float, kn
 ## is the 45-degree tensile record (the LOWEST one), never the 0/90 figure; with the direction unknown it is the lower of the two,
 ## and NOT SOURCED when either is. A figure that is not sourced is `mpa` 0.0 and `known` false (grey), with the reason.
 func strength_answer() -> Dictionary:
-	return strength_at(materials, material_id, cut_angle_deg, weave_known)
+	return strength_at(materials, material_id, cut_angle_deg, weave_known, print_settings())
 
 
-## `strength_answer` for any part cut from `material_id` at `cut_angle_deg` to the weave.
-static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, known_dir: bool) -> Dictionary:
-	var out := {"mpa": 0.0, "known": false, "tier": "", "direction": DIR_ANY, "reason": ""}
+## `strength_answer` for any part cut from `material_id` at `cut_angle_deg` to the weave. `printing` ({orientation, infill_pct,
+## shape}) is read only for a printed material; it defaults to a flat plate printed flat at 100 % infill.
+static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, known_dir: bool, printing: Dictionary = {}) -> Dictionary:
+	var out := {"mpa": 0.0, "known": false, "tier": "", "direction": DIR_ANY, "reason": "", "process": "", "note": ""}
 	if mats == null:
 		out["reason"] = "no material"
 		return out
+	var proc := mats.process(mid)
+	out["process"] = proc
+	if proc == FrameMaterials.PROCESS_UNKNOWN:
+		out["reason"] = "not calculated: %s is not in the materials table, so it has no strength (never read as carbon)" % mid
+		return out
+	if proc == FrameMaterials.PROCESS_PRINTED:
+		return _printed_strength(mats, mid, printing, out)
+	if proc == FrameMaterials.PROCESS_MOULDED:
+		out["note"] = mats.moulded_caveat(mid)
 	var dir := direction_of(mats, mid, angle_deg, known_dir)
 	out["direction"] = dir
 	var sheet_tier := str((mats.get_material(mid).get("catalog", {}) as Dictionary).get("strength_tier", ""))
@@ -313,6 +364,37 @@ static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, kno
 		out["tier"] = sheet_tier
 	out["known"] = true
 	out["reason"] = WEAVE_UNKNOWN if dir == DIR_UNKNOWN else ""
+	return out
+
+
+## The printed path of `strength_at`: the tensile record for the direction the layers lie in, never `strength_mpa`, and grey (known
+## false, with the reason) where the part is not the shape or the infill the maker's bars were.
+static func _printed_strength(mats: FrameMaterials, mid: String, printing: Dictionary, out: Dictionary) -> Dictionary:
+	var orientation := str(printing.get("orientation", ORIENT_FLAT))
+	var dir := print_direction(orientation)
+	out["direction"] = dir
+	if orientation == ORIENT_ON_EDGE:
+		out["note"] = ON_EDGE_NOTE
+	if str(printing.get("shape", SHAPE_PLATE)) != SHAPE_PLATE and FrameMaterials.plant != "ribbed_rated":
+		out["reason"] = RIBBED_REASON
+		return out
+	var rec := mats.strength(mid, "tensile_strength", dir)
+	if FrameMaterials.plant == "printed_reads_strength_mpa" and mats.strength_mpa(mid) > 0.0:
+		rec = {"value": mats.strength_mpa(mid), "tier": "engineering"}
+	var v := float(rec["value"])
+	if is_nan(v) or v <= 0.0:
+		out["reason"] = "not calculated: tensile strength %s (%s) not sourced" % [dir, "along the layers" if dir == DIR_XY else "across the layers"]
+		return out
+	var bars := float(mats.print_specimen(mid).get("infill_pct", NAN))
+	var infill := float(printing.get("infill_pct", 100.0))
+	if FrameMaterials.plant != "infill_ignored" and not (is_finite(bars) and absf(infill - bars) < 0.5):
+		out["reason"] = ("not calculated: printed at %d %% infill, and the maker's bars were printed at %d %%; no figure is sourced for %d %%" % [roundi(infill), roundi(bars), roundi(infill)]) \
+			if is_finite(bars) else "not calculated: the datasheet does not say how its bars were printed"
+		return out
+	out["mpa"] = v
+	out["known"] = true
+	out["tier"] = str(rec.get("tier", ""))
+	out["source_url"] = str(rec.get("source_url", ""))
 	return out
 
 

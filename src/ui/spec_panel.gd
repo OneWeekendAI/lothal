@@ -91,6 +91,12 @@ func _init(p_spec_rows: Array) -> void:
 	_build_footer(root)
 
 
+## Puts a block (the printed-frame block) at the top of the page, under the rule.
+func insert_block(block: Control) -> void:
+	_content.add_child(block)
+	_content.move_child(block, mini(2, _content.get_child_count() - 1))
+
+
 ## Re-skins this panel in the Design Space language (R1): the drawer's box (or no box at all, `boxed` false, when it
 ## stands inside a drawer), a small-caps quiet title, a hairline rule, quiet captions and full-ink values. Opt-in, so
 ## the Lab's own panels are untouched until their rooms are ported.

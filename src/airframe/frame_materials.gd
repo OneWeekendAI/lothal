@@ -150,6 +150,36 @@ func modulus_gpa(material_id: String) -> float:
 func strength_mpa(material_id: String) -> float:
 	return float(get_material(material_id).get("specs", {}).get("strength_mpa", 0.0))
 
+## How a part of this material is made (item 19): "printed" (FDM or SLS: strength by print direction), "moulded" (injection
+## moulded: isotropic at the moulded-bar figure, with a caveat), "cut" (sheet, tube or bar: everything before item 19), or
+## "unknown" for an id the table does not hold. An unknown material is NEVER "cut": it is not carbon, it is nothing.
+const PROCESS_PRINTED := "printed"
+const PROCESS_MOULDED := "moulded"
+const PROCESS_CUT := "cut"
+const PROCESS_UNKNOWN := "unknown"
+## Mutation hook for the item 19 checks: "" in the app.
+static var plant := ""
+
+func process(material_id: String) -> String:
+	var row := get_material(material_id)
+	if row.is_empty():
+		return PROCESS_CUT if plant == "unknown_as_carbon" else PROCESS_UNKNOWN
+	var p := str((row.get("catalog", {}) as Dictionary).get("process", ""))
+	return p if p in [PROCESS_PRINTED, PROCESS_MOULDED] else PROCESS_CUT
+
+## GPa across the layers (a bar printed upright), or NAN where the table has no Z modulus for this material.
+func modulus_z_gpa(material_id: String) -> float:
+	var specs: Dictionary = get_material(material_id).get("specs", {})
+	return float(specs["youngs_modulus_z_gpa"]) if specs.has("youngs_modulus_z_gpa") else NAN
+
+## Why a moulded figure is the test bar's and not the part's ("" for anything not moulded).
+func moulded_caveat(material_id: String) -> String:
+	return str((get_material(material_id).get("catalog", {}) as Dictionary).get("moulded_caveat", ""))
+
+## How the bars behind a printed row's figures were printed ({} where the row is not printed or does not say).
+func print_specimen(material_id: String) -> Dictionary:
+	return get_material(material_id).get("print_specimen", {})
+
 ## Whether this material's stiffness depends on which way the part was cut out of the sheet.
 func is_anisotropic(material_id: String) -> bool:
 	return get_material(material_id).get("specs", {}).has("youngs_modulus_45_gpa")
@@ -195,6 +225,8 @@ const STRENGTH_PROPERTIES := [
 	{"property": "tensile_first_damage", "label": "Tensile, first damage (0.2 % offset)"},
 	{"property": "yield_strength", "label": "Yield strength"},
 	{"property": "shear_modulus", "label": "Shear modulus"},
+	{"property": "fatigue_strength", "label": "Fatigue strength"},
+	{"property": "weld_line_strength", "label": "Strength at a weld line (moulded)"},
 	{"property": "glass_transition_c", "label": "Glass transition"},
 	{"property": "hdt_1p8_c", "label": "Softens under 1.8 MPa load"},
 	{"property": "hdt_0p45_c", "label": "Softens under 0.45 MPa load"},
@@ -202,7 +234,7 @@ const STRENGTH_PROPERTIES := [
 ]
 ## "not stated" is a direction in its own right: a datasheet that does not say how its coupons were cut is not a "0/90" figure, and
 ## never falls back to or from one.
-const DIRECTIONS := ["any", "0/90", "45", "not stated", "along fibres", "across fibres"]
+const DIRECTIONS := ["any", "0/90", "45", "not stated", "along fibres", "across fibres", "X-Y", "Z"]
 ## Bolt-hole bearing depends on how far the hole is from the plate edge (e/D) and how wide the plate is (w/D), so a bearing record
 ## carries the condition it was tested at and there is no single headline number. Read them with `bearing()`.
 const BEARING_PROPERTIES := ["bearing_strength_offset", "bearing_strength_ultimate"]

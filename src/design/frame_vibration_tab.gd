@@ -19,6 +19,8 @@ var band_note: Label
 var summary_label: Label
 var list_box: VBoxContainer
 var computes := 0
+## Item 19: the grey block of a printed, moulded or unknown-material frame.
+var printed_block: PrintedFrameBlock
 var _stale := true
 ## Soft mounts under the FC and camera (item 11), fed the same map.
 var mounts: MountIsolationPanel
@@ -47,6 +49,9 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	summary_label.name = "Summary"
 	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary_label.custom_minimum_size = Vector2(80, 0)
+	printed_block = PrintedFrameBlock.new(ds)
+	printed_block.tab_id = "vibration"
+	body.add_child(printed_block)
 	body.add_child(summary_label)
 	chart = VibrationChart.new()
 	chart.name = "Chart"
@@ -118,7 +123,10 @@ func set_band(fraction: float) -> void:
 
 ## Works the map out again when stale, only while shown.
 func refresh() -> void:
-	if not is_showing() or not _stale:
+	if not is_showing():
+		return
+	printed_block.render(PrintedFrameBlock.doc_of(ds))
+	if not _stale:
 		return
 	var saved := ds.session.vibration_band()
 	if not is_equal_approx(saved, band):

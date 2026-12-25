@@ -64,6 +64,8 @@ var _why3d: Label
 var _push_note: Label
 ## 45 deg weave fix: why the arms carry two figures (the weave direction is not given).
 var _weave_note: Label
+## Item 19: the direction a printed arm's figures were read in ("X-Y, along the layers"), where a carbon frame shows its weave.
+var _print_note: Label
 var _grid: VBoxContainer
 var _rows: Array = []   # the list's row controls, one per listed place (kept and reused)
 ## Shapes are kept between pages of one frame: they depend on the drawing and the stations, never on the push.
@@ -175,6 +177,13 @@ func _init() -> void:
 	_weave_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_weave_note.visible = false
 	add_child(_weave_note)
+	_print_note = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	_print_note.name = "PrintNote"
+	_print_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_print_note.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	_print_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_print_note.visible = false
+	add_child(_print_note)
 	_first_row = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MAIN)
 	_first_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_first_row.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
@@ -311,6 +320,7 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		_fill_first()
 		_push_note.visible = false
 		_weave_note.visible = false
+		_print_note.visible = false
 		turn_off_3d()
 		canvas.set_data(_map, {}, StrengthMap.COMPARE_PLACES)
 		canvas.set_body({})
@@ -320,6 +330,8 @@ func set_answer(answer: Dictionary, document: AirframeDocument, specs: Dictionar
 		return
 	_push_note.visible = bool(_map.get("show_push", false))
 	_weave_note.visible = PushCases.weave_unknown(arms)
+	_print_note.text = PrintedFrame.direction_line(arms) if PrintedFrameBlock.plant != "no_direction" else ""
+	_print_note.visible = _print_note.text != ""
 	_push_note.text = PUSH_LINE_NOTE
 	var mode := effective_scale()
 	limit_button.disabled = not bool(_map["limit_available"])
@@ -878,6 +890,11 @@ static func _sum(list: Array) -> float:
 	for v in list:
 		t += float(v)
 	return t
+
+
+## The printed-arm direction line as shown (item 19): its text when visible, else empty.
+func print_note_text() -> String:
+	return _print_note.text if _print_note.visible else ""
 
 
 ## The weave line as shown (item 22): its text when visible, else empty.

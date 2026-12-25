@@ -146,11 +146,12 @@ static func _capacity() -> Array:
 		"narrow %s / wide %s" % [_show(narrow), _show(wide)]))
 
 	var carbon := _rating(_drawn(14.0, 5.0, T3K))
-	var nylon := _rating(_drawn(14.0, 5.0, "pa12_sls"))
+	# A printed arm (item 19): PLA printed flat reads its X-Y tensile record, 39 MPa (Bambu PLA Basic data sheet).
+	var nylon := _rating(_drawn(14.0, 5.0, "pla_bambu_basic"))
 	# MUTATION: use a fixed 600 MPa instead of the beam material's strength and this fails.
 	out.append(TestResult.new(
 		"arm strength: a weaker material lowers the rating, by the strength ratio and in rank",
-		_close(float(nylon["break_load_n"]) / float(carbon["break_load_n"]), 48.0 / 600.0)
+		_close(float(nylon["break_load_n"]) / float(carbon["break_load_n"]), 39.0 / 600.0)
 			and int(nylon["stronger_than"]) < int(carbon["stronger_than"])
 			and str(nylon["phrase"]).begins_with("weaker than all ("),
 		"carbon %s / nylon %s" % [_show(carbon), _show(nylon)]))
@@ -172,10 +173,10 @@ static func _capacity() -> Array:
 
 	# The label: the strength figure's tier is read from materials.json, not asserted by the code.
 	# MUTATION: return a fixed "engineering" from strength_tier_of and the carbon side fails; return
-	# a fixed "characteristic" and the nylon side does.
+	# a fixed "characteristic" and the printed side does (item 19: a printed arm carries its direction record's tier, handbook).
 	out.append(TestResult.new(
-		"arm strength: the strength figure's tier comes from materials.json (carbon characteristic, PA12 engineering)",
-		str(carbon["strength_tier"]) == "characteristic" and str(nylon["strength_tier"]) == "engineering",
+		"arm strength: the strength figure's tier comes from materials.json (carbon characteristic, printed PLA handbook)",
+		str(carbon["strength_tier"]) == "characteristic" and str(nylon["strength_tier"]) == "handbook",
 		"carbon %s / nylon %s" % [carbon["strength_tier"], nylon["strength_tier"]]))
 	return out
 

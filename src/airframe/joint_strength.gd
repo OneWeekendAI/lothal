@@ -833,10 +833,18 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 	# The plate is pulled along the bolt's force, so its tensile limit is the one for that direction on the sheet (0/90 weave along
 	# the plan's x axis): at 45 deg it is the 45-degree record, never the 0/90 figure (ArmBeam.strength_at).
 	var pull_deg := ArmStrength.weave_off_deg(Vector2.ZERO, dir)
-	var pull := ArmBeam.strength_at(materials, mat, pull_deg, document.weave_given)
+	var printing := document.plate_printing(plate)
+	var pull := ArmBeam.strength_at(materials, mat, pull_deg, document.weave_given, printing)
 	var tensile := float(pull["mpa"])
+	var printed := materials.process(mat) == FrameMaterials.PROCESS_PRINTED
 	if open:
 		out.append(_missing("splitting", "Plate splitting", why_open, pname))
+	elif printed and str(printing["orientation"]) != ArmBeam.ORIENT_FLAT:
+		# Only a plate printed flat has every in-plane pull along its layers; on edge or upright a bolt pull crosses some of them at an
+		# angle no record covers (the makers print X-Y and Z bars only).
+		out.append(_missing("splitting", "Plate splitting", "not calculated: printed %s, so the bolt's pull crosses the layers at an angle no X-Y or Z figure covers" % str(printing["orientation"]), pname))
+	elif not bool(pull["known"]) and str(pull["reason"]).begins_with("not calculated"):
+		out.append(_missing("splitting", "Plate splitting", str(pull["reason"]), pname))
 	elif not bool(pull["known"]) and str(pull["reason"]) == ArmBeam.NOT_SOURCED_45:
 		out.append(_missing("splitting", "Plate splitting", "%s (pulled %.0f deg to the weave)" % [ArmBeam.NOT_SOURCED_45, pull_deg], pname))
 	elif tensile > 0.0:

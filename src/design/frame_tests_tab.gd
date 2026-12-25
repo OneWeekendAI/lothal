@@ -42,6 +42,10 @@ var _row_nodes := {}
 var _open := {}
 
 
+## Item 19: the grey block of a printed, moulded or unknown-material frame.
+var printed_block: PrintedFrameBlock
+
+
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	ds = p_ds
 	sheet = p_sheet
@@ -119,11 +123,18 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(SCROLL_BAR_W, 0.0)
 	add_child(_scroll)
+	var page := VBoxContainer.new()
+	page.name = "Page"
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(page)
+	printed_block = PrintedFrameBlock.new(ds)
+	printed_block.tab_id = "tests"
+	page.add_child(printed_block)
 	_list = VBoxContainer.new()
 	_list.name = "Rows"
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 2)
-	_scroll.add_child(_list)
+	page.add_child(_list)
 	ds.session.changed.connect(_on_design_changed)
 
 
@@ -158,6 +169,7 @@ func _design_key() -> String:
 func refresh() -> void:
 	if not is_showing():
 		return
+	printed_block.render(PrintedFrameBlock.doc_of(ds))
 	var key := _design_key()
 	if not _stale and key == _key:
 		return

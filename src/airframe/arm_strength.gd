@@ -125,7 +125,8 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 		var off := weave_off_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)
 		var entry: Dictionary = {}
 		for seen in measured:
-			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01:
+			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01 \
+					and seen.get("printing", {}) == document.plate_printing(plate):
 				entry = seen
 				break
 		if entry.is_empty():
@@ -138,8 +139,12 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 			if beam != null:
 				beam.cut_angle_deg = off
 				beam.weave_known = document.weave_given
+				var printing := document.plate_printing(plate)
+				beam.print_orientation = str(printing["orientation"])
+				beam.print_infill_pct = float(printing["infill_pct"])
+				beam.print_shape = str(printing["shape"])
 			var cap := capacity(beam, materials)
-			entry = {"shape": shape, "beam": beam, "off": off,
+			entry = {"shape": shape, "beam": beam, "off": off, "printing": document.plate_printing(plate),
 				"break_n": float(cap["break_load_n"]) if bool(cap["known"]) else INF,
 				"hz": beam.resonance_hz() if beam != null else INF}
 			measured.append(entry)
@@ -383,7 +388,8 @@ static func _profile_of_beam(beam: ArmBeam, assumed: bool) -> Dictionary:
 		b_m.append(beam.profile_b_m[i])
 		gross.append(beam.profile_gross_b_m[i] if i < beam.profile_gross_b_m.size() else beam.profile_b_m[i])
 	return {"s_m": s_m, "b_m": b_m, "gross_b_m": gross, "length_m": beam.length_m, "thickness_m": beam.thickness_m,
-		"material_id": beam.material_id, "assumed": assumed, "cut_angle_deg": beam.cut_angle_deg, "weave_known": beam.weave_known}
+		"material_id": beam.material_id, "assumed": assumed, "cut_angle_deg": beam.cut_angle_deg, "weave_known": beam.weave_known,
+		"print_orientation": beam.print_orientation, "print_infill_pct": beam.print_infill_pct, "print_shape": beam.print_shape}
 
 
 ## The beam `profile_of` described, with a motor and prop on its tip. Null when the profile is empty or invalid.
@@ -396,6 +402,9 @@ static func beam_from_profile(profile: Dictionary, materials: FrameMaterials, ti
 	# A profile that does not say which way its arm lay on the sheet is judged both ways (ArmBeam.weave_known).
 	beam.cut_angle_deg = float(profile.get("cut_angle_deg", 0.0))
 	beam.weave_known = bool(profile.get("weave_known", false)) and profile.has("cut_angle_deg")
+	beam.print_orientation = str(profile.get("print_orientation", ArmBeam.ORIENT_FLAT))
+	beam.print_infill_pct = float(profile.get("print_infill_pct", 100.0))
+	beam.print_shape = str(profile.get("print_shape", ArmBeam.SHAPE_PLATE))
 	return beam if beam.is_valid() else null
 
 
