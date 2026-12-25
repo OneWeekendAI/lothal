@@ -120,8 +120,10 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var in_mark := tab.marking_box.get_child(0) is Label and (tab.marking_box.get_child(0) as Label).text.begins_with("Not checked")
 	out.append({"label": "one row per requirement, each with Why; India's marking rule is grey 'Not checked'", "ok": needs_ok and in_mark and tab.grey_box.get_child_count() == 3, "got": "%s %s" % [needs_ok, in_mark]})
 	var dates_ok: bool = tab.source_rows.size() == WeightRules.sources("IN").size()
-	for r in tab.source_rows:
-		dates_ok = dates_ok and (r["date_label"] as Label).text.begins_with("Opened 2026-12-25") and str(r["url"]).begins_with("http") and (r["link"] as Button).text == "Open page"
+	var in_srcs: Array = WeightRules.sources("IN")
+	for i in tab.source_rows.size():
+		var r: Dictionary = tab.source_rows[i]
+		dates_ok = dates_ok and i < in_srcs.size() and (r["date_label"] as Label).text.begins_with("Opened " + str(in_srcs[i]["opened"])) and str(r["url"]).begins_with("http") and (r["link"] as Button).text == "Open page"
 	out.append({"label": "every page is listed with the date it was opened and a link", "ok": dates_ok, "got": str(tab.source_rows.map(func(r: Dictionary) -> String: return (r["date_label"] as Label).text.left(30)))})
 	# Synthetic pick: the OptionButton's own signal, as a click on an item sends it.
 	tab.pick.select(WeightRules.ORDER.find("UK"))

@@ -67,12 +67,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 		if float(p["mass_g"]) > 0.0:
 			lightest = minf(lightest, float(p["mass_g"]))
 	out.append({"label": "5\" with no battery: class uncertain, by at least the lightest catalogue pack", "ok": bool(st["uncertain"]) and _near(float(st["take_off"]["min_missing_g"]), lightest) and str(st["uncertain_text"]).contains("at least"), "got": str(st["uncertain_text"]).left(90)})
-	WeightRules.today_override = "2026-12-25"
+	WeightRules.today_override = "2026-12-26"
 	var fresh := WeightRules.ORDER.all(func(j: String) -> bool: return WeightRules.sources(j).all(func(e: Dictionary) -> bool: return not bool(e["stale"])))
 	WeightRules.today_override = "2028-01-02"
 	var old := WeightRules.ORDER.all(func(j: String) -> bool: return WeightRules.sources(j).all(func(e: Dictionary) -> bool: return bool(e["stale"])))
 	WeightRules.today_override = ""
-	out.append({"label": "every page opened 2026-12-25: fresh today, due a fresh check on 2028-01-02", "ok": fresh and old, "got": "%s %s" % [fresh, old]})
+	out.append({"label": "every page opened 2026-12-25 or 26: fresh on 2026-12-26, due a fresh check on 2028-01-02", "ok": fresh and old, "got": "%s %s" % [fresh, old]})
 	WeightRules.settings_path = SETTINGS
 	var saved_uk := WeightRules.save_jurisdiction("UK") and WeightRules.saved_jurisdiction() == "UK"
 	var saved_us := WeightRules.save_jurisdiction("US") and WeightRules.saved_jurisdiction() == "US"
@@ -85,13 +85,13 @@ static func cases(catalog: PartsCatalog) -> Array:
 		var srcs: Dictionary = WeightRules.jurisdiction(j)["sources"]
 		for k in srcs:
 			var e: Dictionary = srcs[k]
-			if str(e["opened"]) != str(d["checked"]) or not OFFICIAL.any(func(o: String) -> bool: return str(e["url"]).begins_with(o)):
+			if not (str(e["opened"]) in ["2026-12-25", "2026-12-26"]) or str(e["opened"]) < str(d["checked"]) or not OFFICIAL.any(func(o: String) -> bool: return str(e["url"]).begins_with(o)):
 				bad.append("%s/%s" % [j, k])
 		for band in WeightRules.jurisdiction(j)["bands"]:
 			for r in [band] + (band.get("needs", []) as Array) + (band.get("needs_if_camera", []) as Array):
 				if not srcs.has(str(r.get("source", ""))) or str(r.get("where", "")) == "" or str(r.get("quote", "")) == "":
 					bad.append("%s/%s" % [j, str(band["id"])])
-	out.append({"label": "every band and requirement names an official source, a section and a quote; every page dated 2026-12-25", "ok": bad.is_empty(), "got": str(bad)})
+	out.append({"label": "every band and requirement names an official source, a section and a quote; every page dated on or after the data check (2026-12-25), on the day it was really opened", "ok": bad.is_empty(), "got": str(bad)})
 	return out
 
 
@@ -103,6 +103,8 @@ static func run() -> Array:
 	for c in real:
 		results.append(TestResult.new("weight rules: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
 	results.append(TestResult.new("weight rules: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
+	for c in india_opened_date():
+		results.append(TestResult.new("weight rules: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
 	for p in PLANTS:
 		WeightRules.plant = p
 		var got := cases(catalog)
@@ -113,3 +115,10 @@ static func run() -> Array:
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("weight rules: planted error '%s' is caught" % p, got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
 	return results
+
+
+## The India rules PDF was first tried on 2026-12-25 and failed its certificate check; it was really opened on 2026-12-26.
+## The date shown must be the day it was opened, not the day the data file was written.
+static func india_opened_date() -> Array:
+	var e: Dictionary = WeightRules.jurisdiction("IN")["sources"]["in_rules"]
+	return [{"label": "India's Drone Rules PDF shows the day it was really opened (2026-12-26)", "ok": str(e["opened"]) == "2026-12-26", "got": str(e["opened"])}]

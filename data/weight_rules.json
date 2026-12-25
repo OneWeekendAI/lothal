@@ -6,7 +6,7 @@
     "IN": {
       "name": "India (DGCA)",
       "sources": {
-        "in_rules": {"name": "Drone Rules, 2021 (G.S.R. 589(E), 25 August 2021), Gazette of India", "url": "https://egazette.gov.in/WriteReadData/2021/229221.pdf", "opened": "2026-12-25", "page_updated": "none shown (notified 25 Aug 2021); rechecked 2026-12-26 with the TLS certificate verified, linked from the Ministry of Civil Aviation page; rule 5(a)-(c) read in it"},
+        "in_rules": {"name": "Drone Rules, 2021 (G.S.R. 589(E), 25 August 2021), Gazette of India", "url": "https://egazette.gov.in/WriteReadData/2021/229221.pdf", "opened": "2026-12-26", "page_updated": "none shown (notified 25 Aug 2021)", "note": "Opened with the TLS certificate verified, linked from the Ministry of Civil Aviation page; rule 5(a)-(c) read in it. An attempt on 2026-12-25 failed its certificate check and was not used."},
         "in_amend": {"name": "Drone (Amendment) Rules, 2022 (11 February 2022)", "url": "https://www.civilaviation.gov.in/sites/default/files/2025-11/drone-amendment-rules-2022-dated-11-feb-2022.pdf", "opened": "2026-12-25", "page_updated": "none shown"},
         "in_index": {"name": "Ministry of Civil Aviation, Drone Rules 2021 page", "url": "http://www.civilaviation.gov.in/ministry-documents/rules/drones-rules-2021-dated-25-august-2021", "opened": "2026-12-25", "page_updated": "site footer: Last Updated 22/12/2026"}
       },
