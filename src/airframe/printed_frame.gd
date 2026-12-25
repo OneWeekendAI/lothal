@@ -19,6 +19,9 @@ const FIG_SPLIT_EDGE := "Plate splitting at bolts"
 const FIG_RIBBED := "Strength of a ribbed or solid part"
 const FIG_INFILL := "Strength at this infill"
 const FIG_MATERIAL := "Every strength figure"
+const FIG_AS_PRINTED := "Strength of a part that is not annealed"
+const FIG_MOISTURE := "Strength after the part takes up moisture"
+const MOISTURE_REASON := "dry bars; real parts absorb moisture and are weaker: not sourced how much. The figure shown is the dry bar's"
 
 
 ## `{process, material_id, material_name, infill_pct, bars, orientations: [{plate_index, name, orientation}], notes: [String],
@@ -41,9 +44,16 @@ static func of(doc: AirframeDocument, mats: FrameMaterials) -> Dictionary:
 		var caveat := mats.moulded_caveat(mid)
 		if caveat != "" and plant != "caveat_lost":
 			out["notes"].append(caveat)
+		out["notes"].append(basis_note(mats, mid))
 		nc.append({"figure": FIG_WELD, "reason": _not_sourced_reason(mats, mid, "weld_line_strength", "no weld-line figure is sourced, and where the weld lines fall is not published")})
 		return out
 	# Printed.
+	var spec: Dictionary = out["bars"]
+	if bool(spec.get("annealed", false)) and plant != "annealed_grey_missing":
+		nc.append({"figure": FIG_AS_PRINTED, "reason": "not sourced: the maker's bars were %s before testing, and a part straight off the printer is not; how much weaker it is is not published. The figure shown is the annealed bar's" % str(spec.get("settings", "annealed")).get_slice("; ", 1).trim_prefix(" ")})
+	if str(spec.get("tested_dry", "")) != "" and plant != "moisture_grey_missing":
+		nc.append({"figure": FIG_MOISTURE, "reason": MOISTURE_REASON})
+	out["notes"].append(basis_note(mats, mid))
 	nc.append({"figure": FIG_LAYERS, "reason": "not predicted: the layer-to-layer bond of a part is not the maker's Z bar, and no peel figure is sourced"})
 	var bars := float((out["bars"] as Dictionary).get("infill_pct", NAN))
 	if not (is_finite(bars) and absf(doc.print_infill_pct - bars) < 0.5):
@@ -107,6 +117,16 @@ static func cut_text(proc: String) -> String:
 	return ""
 
 
+## The line that says which figure a bending arm is rated on: the flexural bar where the sheet gives one, else the tensile bar.
+static func basis_note(mats: FrameMaterials, mid: String) -> String:
+	var a := ArmBeam.strength_at(mats, mid, 0.0, true)
+	if plant == "basis_missing":
+		return ""
+	if str(a["basis"]) == ArmBeam.BASIS_FLEX:
+		return "Arm bending is rated on the maker's flexural strength (ISO 178, a bar broken in bending), not the tensile figure."
+	return "Arm bending is rated on the maker's tensile strength: no flexural strength (ISO 178) is sourced for this material."
+
+
 static func _not_sourced_reason(mats: FrameMaterials, mid: String, property: String, fallback: String) -> String:
 	var note := mats.not_sourced_note(mid, property, "any")
 	return "not sourced: " + (note if note != "" else fallback)
@@ -119,6 +139,8 @@ static func direction_words(direction: String) -> String:
 			return "X-Y, along the layers"
 		ArmBeam.DIR_Z:
 			return "Z, across the layers"
+		ArmBeam.DIR_LAYER_ANGLE:
+			return "at an angle to the layers, not rated"
 	return ""
 
 

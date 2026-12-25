@@ -5,11 +5,11 @@ extends RefCounted
 ## cut and shows no cutting files, cutter or weave; a printed arm's strength shows its direction; the orientation and infill
 ## controls save on the drawing. A carbon frame shows no block at all. Planted screen errors must each turn a case red.
 
-const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing"]
+const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing", "pf:grey_missing", "pf:basis_missing"]
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
 const TABS := ["numbers", "arms", "hardware", "layout", "tests", "vibration", "cut"]
-const CASES := 53
+const CASES := 68
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -79,6 +79,9 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 				if not (text.contains(str(item["figure"])) and text.contains(Tpl.user_text(str(item["reason"])).left(60))):
 					missing.append(str(item["figure"]))
 			out.append(_r("%s: the %s tab shows every grey item with its reason" % [kind, id], missing.is_empty(), "missing " + str(missing)))
+			# Item 19b: named on its own, not read from the same list the tab drew (a grey dropped from that list hid from the check above).
+			if kind != "unknown":
+				out.append(_r("%s: the %s tab greys %s by name" % [kind, id, PrintedFrame.FIG_FATIGUE], text.contains(PrintedFrame.FIG_FATIGUE), ""))
 			if kind == "moulded":
 				var note_ok := true
 				for n in info["notes"]:
@@ -119,6 +122,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 				block.orientation_pickers.size() == doc.plates.size() and block.infill_spin != null and block.orientation_pickers[0].selected == 0 and is_equal_approx(block.infill_spin.value, 100.0), block.orientation_pickers.size()))
 			var map_block := (arms.panels["arms"] as ArmsDetails).push_view().map_block
 			await tree.process_frame
+			out.append(_r("printed: the Arms tab says bending is rated on the flexural bar", _text_of(arms).contains("rated on the maker's flexural strength (ISO 178"), ""))
 			out.append(_r("printed: the strength map says X-Y, along the layers for a flat arm", map_block.print_note_text().contains("X-Y, along the layers"), "%s | known %s %s arms %d vis %s" % [map_block.print_note_text(), map_block._map.get("known"), map_block._map.get("reason", ""), map_block._arms.size(), map_block.is_visible_in_tree()]))
 			block.orientation_pickers[0].select(2)
 			block.orientation_pickers[0].item_selected.emit(2)
@@ -129,9 +133,10 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 			out.append(_r("printed: the picker shows the saved choice after the tab redraws", arms.printed_block.orientation_pickers[0].selected == 2, arms.printed_block.orientation_pickers[0].selected))
 			await tree.process_frame
 			var map2 := (arms.panels["arms"] as ArmsDetails).push_view().map_block
-			out.append(_r("printed: an upright arm reads Z, across the layers", map2.print_note_text().contains("Z, across the layers"), map2.print_note_text()))
+			# Item 19b: the five-inch frame is an X; stood upright its 45 deg arms cross the layers at 45 deg, which no bar covers (it read Z).
+			out.append(_r("printed: an upright X arm at 45 deg is not rated: at an angle to the layers", map2.print_note_text().contains("at an angle to the layers, not rated"), map2.print_note_text()))
 			var atext := _text_of(arms)
-			out.append(_r("printed: the breaking load row names its direction", atext.contains("Z, across the layers") or atext.contains("across the layers"), ""))
+			out.append(_r("printed: the breaking load row names its direction", atext.contains("at an angle to the layers") or atext.contains("crosses the layers"), ""))
 			arms.printed_block.infill_spin.value = 60.0
 			await tree.process_frame
 			out.append(_r("printed: setting infill to 60 saves print_infill_pct", is_equal_approx(ds.session.frame_document().print_infill_pct, 60.0), ds.session.frame_document().print_infill_pct))
@@ -169,11 +174,14 @@ static func run(tree: SceneTree) -> Array:
 	for p in PLANTS:
 		if p.begins_with("block:"):
 			PrintedFrameBlock.plant = p.substr(6)
+		elif p.begins_with("pf:"):
+			PrintedFrame.plant = p.substr(3)
 		else:
 			FrameCutTab.plant = p.substr(4)
 		var got: Array = await cases(tree, catalog)
 		PrintedFrameBlock.plant = ""
 		FrameCutTab.plant = ""
+		PrintedFrame.plant = ""
 		var broken: Array = []
 		for c in got:
 			if not bool(c["ok"]):
