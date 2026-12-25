@@ -118,6 +118,8 @@ func _step_block(s: Dictionary, number: int) -> Control:
 	var block := VBoxContainer.new()
 	block.name = "Step_%s" % id
 	block.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	if plant == "rows_2400":
+		block.custom_minimum_size = Vector2(2400, 0)
 	var tick := CheckBox.new()
 	tick.name = "Tick"
 	tick.text = "%d. %s" % [number, str(s["title"])]

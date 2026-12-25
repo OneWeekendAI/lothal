@@ -3311,7 +3311,27 @@ func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:
 	_made_proxies[plate_owner] = made
 
 
+## Test seam for the frame-fix-18d plant: "keep_doubled" skips the fix below.
+static var size_plant := ""
+
+
+## A `size` set before the DesignSpace is in the tree (every caller that sizes it to a window first) is stored, under
+## the full-rect anchors, as right/bottom offsets against a zero parent rect; once parented they ADD to the parent's
+## size, so a 1280 window got a 2560 px DesignSpace and its first sheet laid out at 2460 (frame item 18d). Turn those
+## offsets back into the size that was asked for, clamped to the parent so it can never be wider than its window.
+func _keep_pre_tree_size() -> void:
+	if size_plant == "keep_doubled" or anchor_right != 1.0 or anchor_bottom != 1.0:
+		return
+	if offset_left != 0.0 or offset_top != 0.0 or (offset_right <= 0.0 and offset_bottom <= 0.0):
+		return
+	var parent := get_parent_area_size()
+	offset_right = minf(offset_right, parent.x) - parent.x if offset_right > 0.0 else offset_right
+	offset_bottom = minf(offset_bottom, parent.y) - parent.y if offset_bottom > 0.0 else offset_bottom
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE:
+		_keep_pre_tree_size()
 	if what == NOTIFICATION_EXIT_TREE:
 		_clear_strength()
 	if what == NOTIFICATION_PREDELETE:
