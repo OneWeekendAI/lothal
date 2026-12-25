@@ -114,6 +114,9 @@ var _selected_plate := -1
 ## other edit, and without this flag every open would immediately mark the frame it just opened as
 ## hand-drawn — which would hide the layout sliders on a layout the builder had only just chosen.
 var _opening := false
+## True while Undo or Redo puts a recorded document back: that document carries its own revision (a generated layout stays generated),
+## so the step is not a hand edit of the canvas.
+var _stepping := false
 ## What Undo / Redo do when the canvas itself has nothing to step: the design's own history (an edit made on another tab, such as
 ## "Add arm bolts" on Arms). Each returns whether it did anything. Unset where the room stands alone.
 var outside_undo := Callable()
@@ -503,7 +506,9 @@ func undo_edit() -> bool:
 	if _design_owns() and outside_undo.is_valid() and bool(outside_undo.call()):
 		return true
 	if editor.history.can_undo():
+		_stepping = true
 		editor.undo()
+		_stepping = false
 		say("Undid: %s" % editor.history.last_step_name)
 		return true
 	_say_nothing("undo")
@@ -515,7 +520,9 @@ func redo_edit() -> bool:
 	if _design_owns() and outside_redo.is_valid() and bool(outside_redo.call()):
 		return true
 	if editor.history.can_redo():
+		_stepping = true
 		editor.redo()
+		_stepping = false
 		say("Redid: %s" % editor.history.last_step_name)
 		return true
 	_say_nothing("redo")
@@ -1199,7 +1206,7 @@ func mark_hand_edited() -> void:
 ## An edit that arrived from the canvas: the same publication as any other, plus the note that this
 ## frame is now a drawing rather than a set of layout parameters.
 func _on_canvas_edited(document: AirframeDocument) -> void:
-	if not _opening:
+	if not _opening and not _stepping:
 		mark_hand_edited()
 	_on_document_edited(document)
 
