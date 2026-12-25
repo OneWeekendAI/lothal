@@ -212,6 +212,13 @@ func _build(document: AirframeDocument, file_name: String) -> String:
 		var holes: Array = s["holes"]
 		if plant == "holes_dropped":
 			holes = []
+		elif plant == "hole_moved_1mm" and not holes.is_empty() and items.size() == 1:
+			# Item 17's planted error: the first solid's first hole 1 mm along +x, outline untouched.
+			holes = holes.duplicate()
+			var moved := PackedVector2Array()
+			for q in holes[0] as PackedVector2Array:
+				moved.append(q + Vector2(1.0, 0.0))
+			holes[0] = moved
 		var thickness := float(s["thickness_mm"]) if plant != "thickness_halved" else float(s["thickness_mm"]) * 0.5
 		items.append("#%d" % _solid(str(s["name"]), s["outline"], holes, float(s["z_mm"]), thickness))
 	var rep := _add("ADVANCED_BREP_SHAPE_REPRESENTATION('%s',(%s),#%d)" % [title, ",".join(items), ctx])

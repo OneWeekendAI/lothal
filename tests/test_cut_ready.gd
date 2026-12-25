@@ -17,7 +17,7 @@ extends RefCounted
 const FREECAD := "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
 const HAND_VOLUME_MM3 := 58718.1
 const CUT_PLANTS := ["corners_use_frame_bit", "hole_limit_radius", "tolerance_added", "grey_web_passes", "weave_45", "weave_warn_at_45_only", "note_claims_45"]
-const STEP_PLANTS := ["holes_dropped", "thickness_halved", "units_metre", "wall_normal_inward"]
+const STEP_PLANTS := ["hole_moved_1mm", "holes_dropped", "thickness_halved", "units_metre", "wall_normal_inward"]
 
 static var cad_note := ""
 
@@ -211,6 +211,9 @@ static func _cases() -> Array:
 	out.append(_r("STEP structure: AP214 header, millimetres, 6 solids, every #ref defined", bool(st["header"]) and bool(st["mm"]) and int(st["solids"]) == 6 and int(st["dangling"]) == 0, st))
 	out.append(_r("STEP structure: every edge used exactly twice, once each way (closed shells)", int(st["edges"]) > 0 and int(st["bad_edges"]) == 0, [st["edges"], st["bad_edges"]]))
 	out.append(_r("STEP structure: every wall's plane normal points out of the material", int(st["walls"]) > 0 and int(st["inward_walls"]) == 0, [st["walls"], st["inward_walls"]]))
+	var hc := _hole_check(stock, step)
+	out.append(_r("STEP holes: every drilled hole of the drawing is in the file at its centre and diameter (top and bottom face, 0.01 mm), none extra",
+		int(hc["want"]) > 0 and int(hc["missing"]) == 0 and int(hc["got"]) == int(hc["want"]), hc))
 	var cad := _cad_read(step)
 	if cad.is_empty():
 		cad_note = "skipped: no FreeCAD at %s (structural checks only, not verified by a CAD reader)" % FREECAD
@@ -241,6 +244,78 @@ static func _dxf_arrow_angle(dxf: String) -> Vector2:
 			var d := Vector2(float(lines[i + 11]) - float(lines[i + 5]), float(lines[i + 13]) - float(lines[i + 7]))
 			return Vector2(rad_to_deg(atan2(d.y, d.x)), d.length())
 	return Vector2(NAN, NAN)
+
+
+## Item 17: the hole centres and diameters the STEP file carries, read back from its entities (every inner FACE_BOUND loop's
+## vertices: centroid, and twice the mean radius), against the drawing's own holes (each solid plate's hole polygons, at the plate's
+## bottom and top z). A hole moved 1 mm used to pass the whole suite: volume, validity and structure do not see where a hole is.
+static func _hole_check(document: AirframeDocument, step: String) -> Dictionary:
+	var ents := {}
+	var rx := RegEx.new()
+	rx.compile("^#(\\d+)=(.*);$")
+	for line in step.substr(step.find("DATA;")).split("\n"):
+		var m := rx.search(line)
+		if m != null:
+			ents[int(m.get_string(1))] = m.get_string(2)
+	var ref := RegEx.new()
+	ref.compile("#(\\d+)")
+	var num := RegEx.new()
+	num.compile("[-0-9.eE+]+")
+	var got: Array = []
+	for id in ents:
+		var body: String = ents[id]
+		if not body.begins_with("FACE_BOUND("):
+			continue
+		var loop: String = ents[int(ref.search(body).get_string(1))]
+		var pts: Array = []
+		for o in ref.search_all(loop):
+			var edge: String = ents[int(ents[int(o.get_string(1))].split("#")[1].to_int())]
+			var vertex: String = ents[int(ref.search(edge).get_string(1))]
+			var point: String = ents[int(ref.search(vertex).get_string(1))]
+			var xyz: Array = num.search_all(point.substr(point.find("(", point.find(",")))).map(func(mm): return float(mm.get_string()))
+			pts.append(Vector3(xyz[0], xyz[1], xyz[2]))
+		got.append(_circle_of(pts))
+	var want: Array = []
+	for plate in document.plates:
+		if not PlateLayers.solid_plate(plate):
+			continue
+		var z0 := AirframeDocument.plate_z_mm(plate)
+		for h in AirframeDocument.plate_holes(plate):
+			var hole: PackedVector2Array = h
+			if hole.size() < 3:
+				continue
+			for z in [z0, z0 + AirframeDocument.plate_thickness_mm(plate)]:
+				var pts: Array = []
+				for q in hole:
+					pts.append(Vector3(q.x, q.y, z))
+				want.append(_circle_of(pts))
+	var left := got.duplicate()
+	var missing := 0
+	var worst := ""
+	for w in want:
+		var hit := -1
+		for i in left.size():
+			if (left[i]["c"] as Vector3).distance_to(w["c"]) <= 0.01 and absf(float(left[i]["d"]) - float(w["d"])) <= 0.01:
+				hit = i
+				break
+		if hit < 0:
+			missing += 1
+			if worst == "":
+				worst = "no hole at %s d %.3f" % [w["c"], w["d"]]
+		else:
+			left.remove_at(hit)
+	return {"want": want.size(), "got": got.size(), "missing": missing, "first_missing": worst}
+
+
+static func _circle_of(pts: Array) -> Dictionary:
+	var c := Vector3.ZERO
+	for p in pts:
+		c += p
+	c /= maxf(1.0, pts.size())
+	var r := 0.0
+	for p in pts:
+		r += Vector2(p.x - c.x, p.y - c.y).length()
+	return {"c": c, "d": 2.0 * r / maxf(1.0, pts.size())}
 
 
 ## A small ISO 10303-21 reader: entities by id, then the checks a reader would trip on.
