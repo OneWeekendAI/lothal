@@ -170,6 +170,42 @@ func remove_real_test(id: String) -> bool:
 	return set_real_tests(real_tests().filter(func(r: Dictionary) -> bool: return str(r["id"]) != id))
 
 
+## Care and repair (frame item 21, `CareLog`): the frame's flights, crashes and inspection ticks, kept in the mission block so they
+## ride the project file and the design file. Nothing the Build reads.
+func care() -> Dictionary:
+	return CareLog.normalise(_project.mission.get("care", {}))
+
+
+## Sets the care block (made clean by `CareLog.normalise`); an empty one is not stored. False when nothing changes.
+func set_care(c: Dictionary) -> bool:
+	var clean := CareLog.normalise(c)
+	if CareLog.plant == "crash_not_saved":
+		clean["crashes"] = care()["crashes"]
+	if clean == care():
+		return false
+	if CareLog.is_empty(clean):
+		_project.mission.erase("care")
+	else:
+		_project.mission["care"] = clean
+	revision += 1
+	return true
+
+
+## Adds a flight or crash record to `list` ("flights" or "crashes"), replacing one with the same id.
+func add_care_record(list: String, record: Dictionary) -> bool:
+	var c := care()
+	var kept := (c[list] as Array).filter(func(r: Dictionary) -> bool: return str(r["id"]) != str(record.get("id", "")))
+	kept.append(record)
+	c[list] = kept
+	return set_care(c)
+
+
+func remove_care_record(list: String, id: String) -> bool:
+	var c := care()
+	c[list] = (c[list] as Array).filter(func(r: Dictionary) -> bool: return str(r["id"]) != id)
+	return set_care(c)
+
+
 ## The build guide's ticks for a frame with no editable drawing (a catalogue frame such as the X8; frame item 18): step id -> true,
 ## kept in the mission block so they ride the project file and the design file. A drawn frame keeps its ticks on its document instead.
 func build_ticks() -> Dictionary:
@@ -830,6 +866,8 @@ func _keep_push(mission: Dictionary) -> Dictionary:
 		mission["crash"] = (_project.mission["crash"] as Dictionary).duplicate(true)
 	if _project.mission.has("real_tests"):
 		mission["real_tests"] = (_project.mission["real_tests"] as Array).duplicate(true)
+	if _project.mission.has("care"):
+		mission["care"] = (_project.mission["care"] as Dictionary).duplicate(true)
 	if _project.mission.has("targets") and FrameGoals.plant != "goals_wipe_targets":
 		mission["targets"] = (_project.mission["targets"] as Dictionary).duplicate(true)
 	return mission

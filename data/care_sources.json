@@ -1,0 +1,36 @@
+{
+  "_schema": "Care and repair (frame item 21). Every check and every replace criterion quotes its source, with the page. Nothing here is a Lothal estimate. Read by CareLog.",
+  "sources": {
+    "ac43_13": {"name": "FAA AC 43.13-1B (with change 1), Acceptable Methods, Techniques, and Practices: Aircraft Inspection and Repair", "url": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf", "opened": "2026-12-25"},
+    "ac43_214a": {"name": "FAA AC 43-214A, Repairs and Alterations to Composite and Bonded Aircraft Structure (7/23/16, editorial change 2)", "url": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43-214A.pdf", "opened": "2026-12-25"},
+    "cfr107_15": {"name": "14 CFR 107.15, Condition for safe operation", "url": "https://www.law.cornell.edu/cfr/text/14/107.15", "opened": "2026-12-25"},
+    "nasa_relax": {"name": "Shivakumar and Crews, 'Bolt clampup relaxation in a graphite/epoxy laminate', NASA NTRS 19820011446", "url": "https://ntrs.nasa.gov/citations/19820011446", "opened": "2026-12-25"}
+  },
+  "when": {
+    "before_flight": {"text": "Before each flight", "source": "cfr107_15", "where": "(a)", "quote": "Prior to each flight, the remote pilot in command must check the small unmanned aircraft system to determine whether it is in a condition for safe operation."},
+    "after_crash": {"text": "After every crash", "source": "ac43_13", "where": "par. 5-5e(2), page 5-5", "quote": "Overstress cracks can occur when a part is stressed beyond the level for which it was designed. Such overstressing can occur as the result of a hard landing, turbulence, accident, or related damage."},
+    "after_first_flights": {"text": "After the first flights", "source": "nasa_relax", "where": "abstract", "quote": "clampup forces relax even for the room-temperature-dry condition. The relaxations were 8, 13, 20, and 30 percent for exposure durations of 1 day, 1 month, 1 year, and 20 years"},
+    "every_n_flights": {"text": "Every so many flights", "grey": "not calculated: no source found gives an inspection interval in flights for a hobby carbon frame, so none is set; check before each flight and after every crash"}
+  },
+  "checks": [
+    {"id": "arm_visual", "part": "arms", "when": ["before_flight", "after_crash"], "text": "Look over every arm and plate in reflected light for cracks, crazing, blisters, dents, scratches and discoloration.", "source": "ac43_214a", "where": "section 10.1.1, page 20", "quote": "Discrepancies that the MO can usually observe include: discoloration (due to overheating), foreign matter, crazing, cracks, scratches, blisters, dents, orange peeling, pitting, air bubbles, porosity, resin-rich and resin-poor areas, and surface wrinkles. Reflected light is used for observing surface irregularities"},
+    {"id": "arm_tap", "part": "arms", "when": ["after_crash"], "text": "Tap each arm lightly with a coin and compare the sound with an arm you know is sound: a dull or dead sound means a void or delamination.", "source": "ac43_214a", "where": "section 10.1.2, page 20", "quote": "a clear, sharp ringing sound is indicative of a well-bonded solid structure, while a dull sound or thud indicates a void or delamination ... The tap test may not be reliable for composite layups over three plies", "caveat": "The same section says the tap test may not be reliable on layups over three plies; a sound ring does not prove a thick arm is undamaged."},
+    {"id": "hidden_damage", "part": "arms", "when": ["after_crash"], "text": "A clean look and a clean tap do not prove a carbon part is sound after a hit: composites spring back and hide impact damage.", "source": "ac43_214a", "where": "section 9.1, page 16", "quote": "Due to the tendency of composites to rebound and mask any impact damage, the MO should supplement a visual inspection or coin tap test for determination of the extent of any composite damage with additional NDI techniques"},
+    {"id": "screws", "part": "screws", "when": ["after_first_flights", "after_crash"], "text": "Re-check the tightness of every screw that clamps carbon, and tighten any that have eased.", "source": "nasa_relax", "where": "abstract", "quote": "clampup forces relax even for the room-temperature-dry condition", "needs_carbon": true},
+    {"id": "standoffs", "part": "standoffs", "when": ["after_crash"], "text": "Check each standoff for cracks and bends, and that it still sits square between the plates.", "source": "ac43_13", "where": "par. 5-5e(2), page 5-5", "quote": "Overstress cracks can occur when a part is stressed beyond the level for which it was designed ... as the result of a hard landing, turbulence, accident"},
+    {"id": "props", "part": "props", "when": ["before_flight", "after_crash"], "text": "Check every prop for looseness, nicks, cracks, scratches and bruises; a prop that has struck anything is inspected before it flies again.", "source": "ac43_13", "where": "par. 8-91, page 8-37", "quote": "Any doubtful condition, such as looseness of parts, nicks, cracks, scratches, bruises, or loss of finish should be carefully investigated ... Any propeller that has struck a foreign object during service should be promptly inspected for possible damage"},
+    {"id": "motors", "part": "motors", "when": ["before_flight"], "text": "Check the motors are secure on the arms.", "source": "cfr107_15", "where": "(a)", "quote": "Prior to each flight, the remote pilot in command must check the small unmanned aircraft system to determine whether it is in a condition for safe operation.", "caveat": "No source found names a motor bearing or bell check for hobby motors: only the general before-flight check is sourced."}
+  ],
+  "replace_arm": {
+    "rule": "Replace an arm (do not repair it) that shows any of: a crack, crazing, a blister, a dent, discoloration, or a dull sound in the tap test.",
+    "criteria_source": "ac43_214a",
+    "criteria_where": "sections 10.1.1 and 10.1.2, page 20",
+    "no_repair_source": "ac43_13",
+    "no_repair_where": "par. 3-2 NOTE, page 3-1",
+    "no_repair_quote": "These repairs are not to be used on radomes or advanced composite components, such as graphite (carbon fiber) or Kevlar.",
+    "maker_where": "par. 3-1, page 3-1",
+    "maker_quote": "it is important that the aircraft or component manufacturer's repair data be reviewed when determining what specific type of repair is permissible",
+    "fatigue_grey": "not calculated: no sourced fatigue (S-N) life for this laminate in these arms, so no flight or crash count is set; replace on visible damage",
+    "not_in_sources": "Crushed edges and whitening are not named in the sources found; they are not listed as criteria."
+  }
+}

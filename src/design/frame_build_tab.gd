@@ -12,6 +12,7 @@ var step_box: VBoxContainer
 var check_box: VBoxContainer
 var steps: Array = []
 var printed_block: PrintedFrameBlock
+var care_block: CareBlock
 ## Test hook ("" in the app): a named way of being wrong, so the UI suite can prove each check catches it.
 static var plant := ""
 
@@ -49,6 +50,8 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	check_box.name = "Checks"
 	check_box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	body.add_child(check_box)
+	care_block = CareBlock.new(ds)
+	body.add_child(care_block)
 	refresh()
 
 
@@ -106,6 +109,8 @@ func refresh() -> void:
 	steps = g.get("steps", [])
 	if not bool(g.get("ok", false)):
 		summary.text = "No frame drawing to build."
+		if care_block != null:
+			care_block.render()
 		return
 	var n := 0
 	var done := 0
@@ -118,6 +123,8 @@ func refresh() -> void:
 		var block := _step_block(s, number)
 		(step_box if str(s["group"]) == BuildGuide.GROUP_STEP else check_box).add_child(block)
 	summary.text = "%d of %d ticked." % [done, n]
+	if care_block != null:
+		care_block.render(g)
 
 
 func _step_block(s: Dictionary, number: int) -> Control:
