@@ -138,6 +138,35 @@ static func cases(catalog: PartsCatalog) -> Array:
 	return out
 
 
+## Every stock frame x every joint (slow: run once, and once under its plant, not under every plant).
+static func scan(catalog: PartsCatalog) -> Dictionary:
+	# Every stock frame, every joint: a torque advised has both limits worked out and its preload under both.
+	var bad: Array = []
+	var advised := 0
+	var refused: Array = []
+	for cls in DroneClass.CLASSES:
+		var cg := BuildGuide.guide(DesignSession.default_for_class(str(cls["id"])), catalog)
+		for st in cg["steps"]:
+			for r in st.get("screws", []):
+				var tq: Dictionary = r["joint"]["torque"]
+				if not bool(tq["known"]):
+					continue
+				if not bool(tq.get("advised", false)):
+					if bool(tq.get("uncomputable", false)) or bool(tq.get("unsafe", false)):
+						refused.append("%s/%s" % [cls["id"], st["id"]])
+					continue
+				advised += 1
+				var lm: Dictionary = tq.get("limits", {})
+				var ok := not lm.is_empty() and bool(tq.get("unsafe", true)) == false
+				if ok:
+					ok = str(lm["strip"]["state"]) == BuildGuide.PASS and str(lm["crush"]["state"]) == BuildGuide.PASS \
+						and float(lm["preload_n"]) < float(lm["strip"]["limit_n"]) and float(lm["crush"]["pressure_mpa"]) < float(lm["crush"]["limit_mpa"])
+				if not ok:
+					bad.append("%s/%s %s" % [cls["id"], st["id"], r["label"]])
+	return _r("every stock frame x every joint: no advised torque over a limit or with an unknown limit (%d advised)" % advised,
+		bad.is_empty() and advised > 0, "bad: %s; refused: %s" % [bad, refused])
+
+
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
@@ -146,6 +175,12 @@ static func run() -> Array:
 	for c in real:
 		results.append(TestResult.new("build guide: " + str(c["label"]), bool(c["ok"]), str(c["got"])))
 	results.append(TestResult.new("build guide: all %d cases ran" % CASES, real.size() == CASES, str(real.size())))
+	var sc := scan(catalog)
+	results.append(TestResult.new("build guide: " + str(sc["label"]), bool(sc["ok"]), str(sc["got"])))
+	BuildGuide.plant = "skip_check_standoff"
+	var sp := scan(catalog)
+	BuildGuide.plant = ""
+	results.append(TestResult.new("build guide: planted error 'skip_check_standoff' is caught by the all-frames scan", not bool(sp["ok"]), str(sp["got"]).left(300)))
 	for p in PLANTS:
 		BuildGuide.plant = p
 		var got := cases(catalog)

@@ -104,8 +104,14 @@ static func joint(doc: AirframeDocument, mats: FrameMaterials, screw: Dictionary
 	out["into_plastic"] = is_plastic(mats, str(out["into_id"]))
 	out["torque"] = torque_for(out, mats)
 	if bool(out["torque"]["known"]):
+		# The one path a torque reaches the screen by: every known torque gets its limits checked here, and only safe_advice may
+		# set `advised` (the build tab shows a number as advice on `advised` alone).
 		out["torque"]["limits"] = preload_limits(doc, mats, out, plate, post, screw, at)
-		out["torque"] = safe_advice(out["torque"], d)
+		if plant == "skip_check_standoff" and str(out["into"]) == INTO_STANDOFF:
+			out["torque"]["advised"] = true
+			out["torque"]["unsafe"] = false
+		else:
+			out["torque"] = safe_advice(out["torque"], d)
 	out["lock"] = threadlock_for(out)
 	out["tool"] = tool_for(str(screw.get("head", "")), d)
 	return out
@@ -166,8 +172,15 @@ static func torque_for(j: Dictionary, mats: FrameMaterials) -> Dictionary:
 static func safe_advice(t: Dictionary, d: float) -> Dictionary:
 	var out := t.duplicate(true)
 	out["unsafe"] = false
+	out["advised"] = false
+	out["uncomputable"] = false
 	var lim: Dictionary = out.get("limits", {})
-	if lim.is_empty() or plant == "unsafe_advised":
+	if plant == "unsafe_advised":
+		out["advised"] = true
+		return out
+	if lim.is_empty():
+		out["uncomputable"] = true
+		out["limit_text"] = "limit not computable: no limits were worked for this joint"
 		return out
 	var k := float(lim["k"])
 	var f := float(lim["preload_n"])
@@ -192,6 +205,17 @@ static func safe_advice(t: Dictionary, d: float) -> Dictionary:
 		if str(cr["state"]) == FAIL:
 			broken.append("crush the plate under the head (%s MPa vs %s MPa)" % [_n(float(cr["pressure_mpa"]), 0), _n(float(cr["limit_mpa"]), 0)])
 	if broken.is_empty():
+		# A limit that cannot be worked out is not a pass: the sourced figure is shown greyed, never as advice.
+		var unknown: Array = []
+		if str(st["state"]) == GREY:
+			unknown.append("thread stripping (%s)" % str(st["text"]))
+		if str(cr["state"]) == GREY:
+			unknown.append("under the head (%s)" % str(cr["text"]))
+		if not unknown.is_empty():
+			out["uncomputable"] = true
+			out["limit_text"] = "limit not computable: %s" % "; ".join(PackedStringArray(unknown))
+			return out
+		out["advised"] = true
 		return out
 	var lnm := allow * k * d / 1000.0
 	if plant == "limit_no_k":

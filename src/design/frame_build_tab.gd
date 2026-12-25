@@ -195,6 +195,12 @@ func _screw_block(r: Dictionary) -> Control:
 			wrow.add_child(SourceTag.new(SourceTag.DERIVED))
 			box.add_child(wrow)
 			box.add_child(_line("Limit", str(t["limit_text"]), SourceTag.DERIVED, str(lim.get("text", ""))))
+		elif not bool(t.get("advised", false)):
+			# No checked limit: the sourced figure only, greyed, and never as advice.
+			var g := _line("Torque", "%s from the table, not advised: %s" % [str(t["text"]), str(t.get("limit_text", "limit not computable"))], SourceTag.NOT_SOURCED, str(t["source"]) + extra)
+			g.name = "TorqueNotComputable"
+			(g.get_node("Text") as Label).add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
+			box.add_child(g)
 		else:
 			box.add_child(_line("Torque", str(t["text"]) if not bool(t.get("unsafe", false)) else "%.1f N m" % float(t["nm"]), SourceTag.SOURCED if bool(t.get("unsafe", false)) else str(t["tag"]), str(t["source"]) + extra))
 		if not lim.is_empty():
