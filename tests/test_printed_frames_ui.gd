@@ -5,11 +5,11 @@ extends RefCounted
 ## cut and shows no cutting files, cutter or weave; a printed arm's strength shows its direction; the orientation and infill
 ## controls save on the drawing. A carbon frame shows no block at all. Planted screen errors must each turn a case red.
 
-const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction"]
+const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing"]
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
 const TABS := ["numbers", "arms", "hardware", "layout", "tests", "vibration", "cut"]
-const CASES := 46
+const CASES := 53
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -84,6 +84,15 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 				for n in info["notes"]:
 					note_ok = note_ok and text.contains(str(n).left(60))
 				out.append(_r("moulded: the %s tab carries the weld-line caveat" % id, note_ok and not (info["notes"] as Array).is_empty(), ""))
+		# The Build tab: what the guide covers, and every item it does not cover (torque into inserts or printed threads) greyed.
+		var build := await _show(tree, ds, "build")
+		var btext := _text_of(build) if build != null else ""
+		out.append(_r("%s: the Build tab says what the guide covers" % kind, build != null and btext.contains(PrintedFrame.build_covers(str(info["process"])).left(60)), btext.left(120)))
+		var bmiss: Array = []
+		for item in PrintedFrame.build_not_covered(str(info["process"])) + (info["not_calculated"] as Array):
+			if not (btext.contains(str(item["figure"]) + "") and btext.contains(Tpl.user_text(str(item["reason"])).left(60))):
+				bmiss.append(str(item["figure"]))
+		out.append(_r("%s: the Build tab greys each thing the guide does not cover, with its reason" % kind, build != null and bmiss.is_empty() and (build as FrameBuildTab).printed_block.visible, "missing " + str(bmiss)))
 		var cut := ds.part_sheet._built.get("cut") as FrameCutTab
 		await _show(tree, ds, "cut")
 		var ctext := _text_of(cut)
@@ -139,6 +148,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 		if blk != null and (blk as Control).visible:
 			clean = false
 			seen += id + " "
+	var cbuild := await _show(tree, carbon, "build") as FrameBuildTab
+	out.append(_r("carbon: the Build tab shows no printed block and no insert greys", cbuild != null and not cbuild.printed_block.visible and not _text_of(cbuild).contains(PrintedFrame.FIG_INSERT_TORQUE), ""))
 	var ct := carbon.part_sheet._built.get("cut") as FrameCutTab
 	out.append(_r("carbon: no tab shows the printed block, and the Cut tab still shows its cutting page", clean and ct.cut_page.visible and not ct.cut_text_label.visible, seen))
 	carbon.queue_free()

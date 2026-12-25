@@ -67,6 +67,34 @@ static func of(doc: AirframeDocument, mats: FrameMaterials) -> Dictionary:
 	return out
 
 
+## The Build tab for a printed, moulded or unknown-material frame: what the build guide covers (`covers`, one sentence), and what it
+## does not, as grey items `[{figure, reason}]`. Freefly's table is standard bolts into METALLIC threads by the clamped material, so
+## a screw into a heat-set insert or straight into a printed or moulded hole gets no torque: no insert maker or printer maker opened
+## gives one. Nothing here is a figure; an empty array for a cut frame.
+const FIG_INSERT_TORQUE := "Screw torque into a heat-set insert"
+const FIG_PLASTIC_THREAD := "Screw torque into a printed or moulded thread"
+const FIG_INSERT_FIT := "Heat-set insert hole and setting heat"
+const FIG_CARBON_STEPS := "Carbon cutting, sanding and edge sealing"
+
+
+static func build_covers(proc: String) -> String:
+	if proc == FrameMaterials.PROCESS_CUT:
+		return ""
+	return "The guide covers the assembly order, each screw's count, size, length and tool, the build checks, and a torque only where a screw threads into metal (Freefly's table). It gives no thread lock on a joint with a printed or moulded part."
+
+
+static func build_not_covered(proc: String) -> Array:
+	if proc == FrameMaterials.PROCESS_CUT:
+		return []
+	var out: Array = [
+		{"figure": FIG_INSERT_TORQUE, "reason": "no sourced torque: Freefly's table covers metallic threads only, and no insert maker opened publishes a screw torque for an insert set in plastic"},
+		{"figure": FIG_PLASTIC_THREAD, "reason": "no sourced torque: a screw cutting its own thread in a printed or moulded hole is not in any table opened; tighten by hand-feel"},
+		{"figure": FIG_INSERT_FIT, "reason": "not given: the hole size and iron temperature depend on the insert and the plastic, and none is sourced here"},
+		{"figure": FIG_CARBON_STEPS, "reason": "not part of this frame: nothing is cut, so the carbon steps do not apply"},
+	]
+	return out
+
+
 ## What the Cut tab says for a frame of this process ("" for a cut frame: the Cut tab is its own page).
 static func cut_text(proc: String) -> String:
 	match proc:

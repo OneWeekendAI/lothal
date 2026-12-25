@@ -11,6 +11,7 @@ var summary: Label
 var step_box: VBoxContainer
 var check_box: VBoxContainer
 var steps: Array = []
+var printed_block: PrintedFrameBlock
 ## Test hook ("" in the app): a named way of being wrong, so the UI suite can prove each check catches it.
 static var plant := ""
 
@@ -32,6 +33,10 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	scroll.add_child(body)
 	body.add_child(SectionHeading.new("Build guide", "Step by step, in the build sheet's order. Tick each step as you finish it.", false))
+	# Frame item 19: a printed, moulded or unknown-material frame says what this guide covers and greys what it does not.
+	printed_block = PrintedFrameBlock.new(ds)
+	printed_block.tab_id = "build"
+	body.add_child(printed_block)
 	summary = _wrap(Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED))
 	summary.name = "Summary"
 	body.add_child(summary)
@@ -95,6 +100,8 @@ func refresh() -> void:
 		for c in (box as Node).get_children():
 			(box as Node).remove_child(c)
 			c.queue_free()
+	if printed_block != null and ds != null and ds.session != null:
+		printed_block.render(PrintedFrameBlock.doc_of(ds))
 	var g: Dictionary = BuildGuide.guide(ds.session, ds._catalog) if ds != null and ds.session != null else {"ok": false, "steps": []}
 	steps = g.get("steps", [])
 	if not bool(g.get("ok", false)):

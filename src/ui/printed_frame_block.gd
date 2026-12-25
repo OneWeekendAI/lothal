@@ -86,10 +86,19 @@ func render(doc: AirframeDocument, mats: FrameMaterials = null) -> void:
 		_say(_notes_box, str(n), LothalTheme.TEXT_MUTED)
 	if with_controls and proc == FrameMaterials.PROCESS_PRINTED:
 		_build_controls(doc, info)
+	var items: Array = (info["not_calculated"] as Array).duplicate()
+	if tab_id == "build":
+		# The Build tab: what the guide covers in a line, and what it does not as grey rows beside the strength greys.
+		if plant != "build_covers_missing":
+			_say(_notes_box, PrintedFrame.build_covers(proc), LothalTheme.TEXT_MUTED)
+		var extra: Array = PrintedFrame.build_not_covered(proc)
+		if plant == "build_grey_missing" and not extra.is_empty():
+			extra.remove_at(0)
+		items.append_array(extra)
 	table = FactTable.new()
 	_table_box.add_child(table)
 	var first := true
-	for item in info["not_calculated"]:
+	for item in items:
 		if plant == "grey_missing" and tab_id == "vibration" and first:
 			first = false
 			continue
