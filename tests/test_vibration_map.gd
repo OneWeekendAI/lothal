@@ -237,8 +237,16 @@ static func _band() -> Array:
 ## two identical plates are one mode, not a pair.
 static func _close(m5: Dictionary) -> Array:
 	var out: Array = []
+	# Item 22: the maker gives no weave direction, so the stock arm bends at its 45-deg stiffness, 207.87 x sqrt(49/70) = 173.9 Hz, 33 Hz
+	# (16 %) below the 206.87 Hz twist: outside plus or minus 10 %, no pair. The pair is the same arms along the weave: put back to 207.87.
+	out.append(TestResult.new("5in (weave not given, 45-deg bend 173.9 Hz vs twist 206.9 Hz, 16 % apart): no close pair", (m5.get("close", []) as Array).is_empty(), str(m5.get("close"))))
+	m5 = m5.duplicate(true)
+	for md in m5["modes"]:
+		if str(md["id"]) == VibrationMap.ID_BEND:
+			md["hz"] = float(md["hz"]) * sqrt(70.0 / 49.0)
+	m5["close"] = VibrationMap.close_pairs(m5["modes"], float(m5["band"]))
 	var cl: Array = m5.get("close", [])
-	out.append(TestResult.new("5in: arm twist and arm bend (1.0 Hz apart) are said to be close and able to couple",
+	out.append(TestResult.new("5in along the weave: arm twist and arm bend (1.0 Hz apart) are said to be close and able to couple",
 		cl.size() == 1 and str(cl[0]["text"]) == "arm twist and arm bend close (207 and 208 Hz): they can couple", str(cl)))
 	var mk := func(id: String, hz: float) -> Dictionary: return {"id": id, "label": id.capitalize(), "computed": true, "hz": hz, "tag": SourceTag.ESTIMATE}
 	var near: Array = VibrationMap.close_pairs([mk.call("a", 100.0), mk.call("b", 109.0)], 0.10)
@@ -250,7 +258,7 @@ static func _close(m5: Dictionary) -> Array:
 	var lay := VibrationChart.layout(m5, Vector2(1020, FrameVibrationTab.CHART_H))
 	var notes: Array = lay.get("notes", [])
 	var plot: Rect2 = lay["plot"]
-	out.append(TestResult.new("5in chart: the close note is drawn inside the plot",
+	out.append(TestResult.new("5in chart (along the weave): the close note is drawn inside the plot",
 		notes.size() == 1 and str(notes[0]["text"]).contains("they can couple") and plot.encloses(notes[0]["rect"]), str(notes)))
 	return out
 
@@ -334,10 +342,11 @@ static func _tab(catalog: PartsCatalog) -> Array:
 				below = below or str(t).begins_with("Arm bend (24.5 Hz) is below once per turn at hover")
 			out.append(TestResult.new("X8: the 24.5 Hz arm bend under hover's once per turn is said in words, not shaded", below and crossings.is_empty(), str(texts)))
 		if cls == "five_inch":
+			# Item 22: the 45-deg bend (173.9 Hz) is 16 % from the twist, so the stock list has no couple line (the wording is checked along the weave).
 			var said := false
 			for t in texts:
-				said = said or str(t).begins_with("Arm twist and arm bend close (207 and 208 Hz): they can couple.")
-			out.append(TestResult.new("5in: the list says arm twist and arm bend are close and can couple", said, str(texts)))
+				said = said or str(t).contains("they can couple")
+			out.append(TestResult.new("5in: the list has no close-pair line (45-deg bend 173.9 Hz, twist 206.9 Hz)", not said, str(texts)))
 			var why := false
 			for t in texts:
 				why = why or (str(t).contains("support model not sourced, support table covers a/b up to 3; this plate is 3.125") and str(t).begins_with("Top plate ("))
