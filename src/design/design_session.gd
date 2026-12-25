@@ -137,6 +137,39 @@ func set_frame_targets(record: Dictionary) -> bool:
 	return true
 
 
+## The real tests (frame item 20, `RealTests`): the builder's bench and flight records, kept in the mission block so they ride the
+## project file and the design file. Nothing the Build reads: a measurement never replaces a prediction. `[]` is no records.
+func real_tests() -> Array:
+	return RealTests.normalise_list(_project.mission.get("real_tests", []))
+
+
+## Sets the records (made clean by `RealTests.normalise_list`); an empty list is not stored. False when nothing changes.
+func set_real_tests(records: Array) -> bool:
+	var clean := RealTests.normalise_list(records)
+	if clean == real_tests():
+		return false
+	if clean.is_empty():
+		_project.mission.erase("real_tests")
+	elif RealTests.plant != "record_not_kept":
+		_project.mission["real_tests"] = clean
+	revision += 1
+	return true
+
+
+## Adds one record (replacing one with the same id). False when it is not a record.
+func add_real_test(record: Dictionary) -> bool:
+	var clean := RealTests.normalise_record(record)
+	if clean.is_empty():
+		return false
+	var list := real_tests().filter(func(r: Dictionary) -> bool: return str(r["id"]) != str(clean["id"]))
+	list.append(clean)
+	return set_real_tests(list)
+
+
+func remove_real_test(id: String) -> bool:
+	return set_real_tests(real_tests().filter(func(r: Dictionary) -> bool: return str(r["id"]) != id))
+
+
 ## The build guide's ticks for a frame with no editable drawing (a catalogue frame such as the X8; frame item 18): step id -> true,
 ## kept in the mission block so they ride the project file and the design file. A drawn frame keeps its ticks on its document instead.
 func build_ticks() -> Dictionary:
@@ -789,6 +822,8 @@ func _keep_push(mission: Dictionary) -> Dictionary:
 		mission["tests"] = (_project.mission["tests"] as Dictionary).duplicate(true)
 	if _project.mission.has("crash"):
 		mission["crash"] = (_project.mission["crash"] as Dictionary).duplicate(true)
+	if _project.mission.has("real_tests"):
+		mission["real_tests"] = (_project.mission["real_tests"] as Array).duplicate(true)
 	if _project.mission.has("targets") and FrameGoals.plant != "goals_wipe_targets":
 		mission["targets"] = (_project.mission["targets"] as Dictionary).duplicate(true)
 	return mission

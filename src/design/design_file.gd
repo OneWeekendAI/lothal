@@ -12,6 +12,7 @@ extends RefCounted
 ##
 ## The payload part ("payload", sparse: absent is none, so every file written before it reopens unloaded) rides in the file too.
 ## The goals ("goals", sparse: MissionGoals ids; absent is none) ride in the file the same way.
+## The real tests ("real_tests", sparse: `RealTests` records, measured figures beside the prediction they check) ride it the same way.
 ## The frame goals ("targets", sparse: `FrameGoals`, the builder's purpose and target figures; absent is no goals) ride it the same way.
 ## The crash block's typed crush distance ("crash": {"crush_mm": d}, sparse; absent, from any file written before it, is the derived
 ## default 21.8 mm, `CrashCases.default_crush_mm`) rides it too. The format VERSION is unchanged: the key is optional, so older Lothals
@@ -50,6 +51,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["goals"] = session.goals()
 	if not session.crash_state().is_empty():
 		out["crash"] = session.crash_state()
+	if not session.real_tests().is_empty() and RealTests.plant != "records_not_saved":
+		out["real_tests"] = session.real_tests()
 	if not session.frame_targets().is_empty() and FrameGoals.plant != "targets_not_saved":
 		out["targets"] = session.frame_targets()
 	var prot_out := {}
@@ -208,6 +211,8 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		(d.get("goals", []) as Array) if d.get("goals", []) is Array else [])
 	# The frame goals (item 16): absent, from any file written before them, is no goals; a bad entry is dropped, never guessed.
 	session.set_frame_targets(FrameGoals.normalise(d.get("targets", {})))
+	# The real tests (item 20): absent is no records; an unknown kind or malformed entry is dropped, a wrong unit is kept and warned about.
+	session.set_real_tests(RealTests.normalise_list(d.get("real_tests", [])))
 	var crush := CrashCases.crush_of(d.get("crash", {}))
 	session.set_crash_state({} if is_nan(crush) else {"crush_mm": crush})
 	# The build guide's ticks on a frame with no drawing (item 18): absent is nothing ticked.
