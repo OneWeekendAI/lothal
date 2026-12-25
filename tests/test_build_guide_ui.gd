@@ -5,8 +5,8 @@ extends RefCounted
 ## motor screws show a grey "no sourced torque" notice; the square check expects 220 mm; a synthetic tick toggle is saved on the
 ## frame, survives the design file's save and reopen, and an undo removes it. Planted errors must each turn a case red.
 
-const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved", "guide:no_retighten"]
-const CASES := 13
+const PLANTS := ["tab:tick_not_saved", "tab:grey_shows_number", "tab:lock_shown_on_plastic", "guide:diagonal_radius", "tab:summary_repeats_title", "tab:no_hobby_label", "tab:unsafe_hidden", "tab:session_ticks_not_saved", "guide:no_retighten", "tab:notice_squeezed", "guide:skip_check_standoff"]
+const CASES := 15
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -119,6 +119,30 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	out.append(_r("X8 top plate: red 'the sourced 1.0 N m would strip this thread (1642 N vs 1160 N); no safe sourced torque', a derived limit, no 'Torque: 1.0 N m'",
 		warn != null and warn.severity == Notice.Severity.DANGER and warn.summary == "Torque: the sourced 1.0 N m would strip this thread (1642 N vs 1160 N); no safe sourced torque"
 		and xtext.contains("Limit: not a recommendation") and not xtext.contains("Torque: 1.0 N m"), warn.summary if warn != null else xtext.left(200)))
+	# The X8's bottom standoff screws: no thread engaged and no hole drawn, so no limit can be worked: greyed, never advised.
+	var xso: Node = tx.step_box.get_node_or_null("Step_standoffs") if tx != null else null
+	var nc: Node = xso.get_node_or_null("Screw/TorqueNotComputable") if xso != null else null
+	var sotext := _texts(xso) if xso != null else ""
+	out.append(_r("X8 bottom standoffs: 'not advised: limit not computable', tagged not sourced, no 'Torque: 1.0 N m'",
+		nc != null and sotext.contains("not advised: limit not computable") and not sotext.contains("Torque: 1.0 N m\n") and not sotext.ends_with("Torque: 1.0 N m")
+		and (nc.get_child(1) as SourceTag).word == SourceTag.NOT_SOURCED, sotext.left(300)))
+	# Layout, at 1280 and 1024: the red warning's text takes most of its row (it was squeezed to 80 px), and no row is wider than the tab.
+	var fit_bad: Array = []
+	for w in [1280.0, 1024.0]:
+		dx.size = Vector2(w, 800)
+		await tree.process_frame
+		await tree.process_frame
+		if warn == null or not is_instance_valid(warn):
+			fit_bad.append("no warning")
+			break
+		var row_w := (warn.get_parent() as Control).size.x
+		if warn.summary_label.size.x < 0.5 * row_w:
+			fit_bad.append("%d: warning text %d of %d" % [w, warn.summary_label.size.x, row_w])
+		for b in tx.step_box.get_children():
+			if (b as Control).size.x > tx.size.x + 0.5:
+				fit_bad.append("%d: %s %d wide in %d" % [w, b.name, (b as Control).size.x, tx.size.x])
+	dx.size = Vector2(1280, 800)
+	out.append(_r("X8 at 1280 and 1024: the red torque warning wraps across its row; no step is wider than the tab", fit_bad.is_empty(), fit_bad))
 	# The X8 has no frame drawing (frame_editable false): a tick must still survive the design file's save and reopen.
 	var xt: CheckBox = null
 	var x_clicked := false

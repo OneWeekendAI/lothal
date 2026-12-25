@@ -47,6 +47,16 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	refresh()
 
 
+## A notice in a row beside its tag: its summary takes the row's width (it wraps there), so the Why link cannot squeeze it to a
+## one-word column (retest of item 18b: the X8's red torque warning at 80 px).
+static func _fit_notice(n: Notice) -> Notice:
+	n.summary_label.custom_minimum_size = Vector2(80, 0)
+	if plant != "notice_squeezed":
+		n.summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return n
+
+
 static func _wrap(l: Label) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -140,10 +150,8 @@ func _step_block(s: Dictionary, number: int) -> Control:
 		var row := HBoxContainer.new()
 		row.name = "Check"
 		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
-		var note := Notice.new(sev, head, why)
 		# Notice's summary keeps a reading-width floor; here it must fit beside its tag on a narrow sheet.
-		note.summary_label.custom_minimum_size = Vector2(80, 0)
-		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var note := _fit_notice(Notice.new(sev, head, why))
 		row.add_child(note)
 		row.add_child(SourceTag.new(str(s["tag"])))
 		block.add_child(row)
@@ -186,8 +194,7 @@ func _screw_block(r: Dictionary) -> Control:
 			# The sourced figure would break the app's own limit: say so in red, and give the limit as a derived figure only.
 			var warn := Notice.new(Notice.Severity.DANGER, "Torque: " + str(t["warning"]), str(t["source"]) + extra)
 			warn.name = "TorqueUnsafe"
-			warn.summary_label.custom_minimum_size = Vector2(80, 0)
-			warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_fit_notice(warn)
 			var wrow := HBoxContainer.new()
 			wrow.name = "Torque"
 			wrow.add_theme_constant_override("separation", LothalTheme.SPACE_2)
@@ -215,6 +222,7 @@ func _screw_block(r: Dictionary) -> Control:
 	else:
 		var grey := Notice.new(Notice.Severity.INFO, "Torque: " + (str(t["text"]) if plant != "grey_shows_number" else "1.0 N m"), str(t["reason"]))
 		grey.name = "TorqueGrey"
+		_fit_notice(grey)
 		var row := HBoxContainer.new()
 		row.name = "Torque"
 		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
