@@ -14,6 +14,7 @@ static func run() -> Array:
 	out.append(_known_values(table))
 	out.append(_reference_not_stock(table))
 	out.append(_card_text(table))
+	out.append(_card_shows_45(table))
 	out.append(_sheet_opens_card())
 	out.append(_ranges_keep_every_record(table))
 	out.append(_lowest_wins_in_any_order())
@@ -153,6 +154,19 @@ static func _card_text(table: FrameMaterials) -> TestResult:
 	twill.free()
 	return TestResult.new("material card: every material renders, not-sourced rows say so, the twill shows 840 along the weave, no zero/nan/internal words", ok,
 		"\n".join(problems) + " dashes=%d" % dashes)
+
+
+# Item 22: the twill's 45-deg figures (NCAMP NCP-RP-2008-003 Rev D p35: the 5 % strain ultimate 2 x 9.99 ksi = 137.758 MPa that the
+# margins use, and the 0.2 % offset first damage 2 x 5.65 ksi = 77.911 MPa) are on the card, under the across-the-weave heading, with the page.
+static func _card_shows_45(table: FrameMaterials) -> TestResult:
+	var twill := MaterialCard.new("carbon_3k_twill_0_90", table)
+	var tw := twill.shown_text()
+	twill.free()
+	var at := tw.find("Across the weave (45°)")
+	var after := tw.substr(at) if at >= 0 else ""
+	var ok := at >= 0 and after.contains("137.8") and after.contains("77.9") and after.contains("first damage") and after.contains("page 35")
+	return TestResult.new("material card: the twill shows its 45-deg figures (137.8 MPa ultimate, 77.9 MPa first damage) with NCAMP page 35", ok,
+		after.substr(0, 600).replace("\n", " | "))
 
 
 static func _sheet_opens_card() -> TestResult:
@@ -313,6 +327,10 @@ const PINNED := [
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	# RTD 0.2 % offset: minimum 5.65 ksi x 6.894757 = 38.955 MPa, mean 6.12 ksi = 42.196 MPa (the figure the app uses). ETW2 (hot, wet): minimum 2.98 ksi = 20.546, mean 3.25 ksi = 22.408.
 	["carbon_3k_twill_0_90", "shear_strength", "0/90", 38.955, 42.196, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	# Item 22, NCAMP NCP-RP-2008-003 Rev D p35, [+45/-45]2s D3518 coupon, pulled stress = 2 x tau12, RTD: F12s5%strain min 9.99 / mean 10.77 ksi
+	# x 2 x 6.894757 = 137.757 / 148.513 MPa (the 45-deg ultimate; the file has 148.517, see the commit); F12s0.2% min 5.65 / mean 6.12 ksi x 2 = 77.911 / 84.392 MPa (first damage).
+	["carbon_3k_twill_0_90", "tensile_strength", "45", 137.757, 148.513, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "tensile_first_damage", "45", 77.911, 84.392, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_hot_wet", "0/90", 20.546, 22.408, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 39.1, 39.1, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 68.7, 70.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
