@@ -6,7 +6,7 @@ extends RefCounted
 const SAVE_PATH := "user://app_settings.json"
 const SCHEMA_VERSION := 1
 
-const TOP_KEYS := ["schema", "ui_scale", "recent_projects", "lab_list_collapsed"]
+const TOP_KEYS := ["schema", "ui_scale", "recent_projects", "lab_list_collapsed", "rules_jurisdiction"]
 
 ## How many recent drones the menu remembers. A list long enough to scroll is a list nobody reads,
 ## and the ones past the eighth are found through Open… anyway.
@@ -25,6 +25,9 @@ var recent_projects: Array = []
 ## likes to look at the drone, not a decision about the drone — a shared drone file must not
 ## carry it.
 var lab_list_collapsed: Dictionary = {}
+## Where the builder flies, for the frame sheet's Rules tab (WeightRules.ORDER id; "" = not chosen). A person's place, not the drone's,
+## so it lives here and not in the drone file.
+var rules_jurisdiction := ""
 var _unknown: Dictionary = {}
 
 static func load_from(path: String = SAVE_PATH) -> AppSettings:
@@ -47,6 +50,7 @@ static func load_from(path: String = SAVE_PATH) -> AppSettings:
 		for key in (collapsed as Dictionary):
 			settings.lab_list_collapsed[str(key)] = bool((collapsed as Dictionary)[key])
 
+	settings.rules_jurisdiction = str(doc.get("rules_jurisdiction", ""))
 	settings._unknown = JsonStore.unknown_fields(doc, TOP_KEYS)
 	return settings
 
@@ -98,4 +102,6 @@ func save(path: String = SAVE_PATH) -> bool:
 	doc["ui_scale"] = ui_scale
 	doc["recent_projects"] = recent_projects.duplicate()
 	doc["lab_list_collapsed"] = lab_list_collapsed.duplicate()
+	if rules_jurisdiction != "":
+		doc["rules_jurisdiction"] = rules_jurisdiction
 	return JsonStore.write_document(path, doc)
