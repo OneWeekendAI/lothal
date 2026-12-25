@@ -7,7 +7,7 @@ extends RefCounted
 ## tab's export function, headless only, into a temporary folder that is removed.
 ## Planted errors (FrameCutTab.plant, CutSuppliers.plant) must each turn a case red.
 
-const PLANTS := ["tab:fail_shown_as_pass", "tab:choice_not_saved", "cut:weave_45", "cut:grey_web_passes"]
+const PLANTS := ["tab:fail_shown_as_pass", "tab:choice_not_saved", "cut:weave_45", "cut:grey_web_passes", "cut:note_claims_45"]
 const CASES := 9
 
 
@@ -57,7 +57,8 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	out.append(_r("picking Rapid Protos saves it on the frame and its tolerance row passes",
 		saved == "rapid_protos" and tab.supplier_id() == "rapid_protos" and clear != null and (clear.get_child(0) as Notice).severity == Notice.Severity.SUCCESS, saved))
 	var wn: Notice = tab.weave_notice_box.get_child(0) as Notice if tab.weave_notice_box.get_child_count() > 0 else null
-	out.append(_r("the weave notice warns that the arms run 45 deg to the weave", wn != null and wn.severity == Notice.Severity.WARNING and wn.why.contains("4 of 4 arms"), wn.why if wn != null else ""))
+	out.append(_r("the weave notice warns that the arms run 45 deg to the weave", wn != null and wn.severity == Notice.Severity.WARNING and wn.why.contains("4 of 4 arms")
+		and wn.why.contains("The strength map does NOT use 45-deg figures for these arms"), wn.why if wn != null else ""))
 	var fin := tab.finish_box.get_children()
 	var fin_ok := fin.size() == 4
 	for f in fin:

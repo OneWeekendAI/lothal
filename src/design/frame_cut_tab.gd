@@ -115,8 +115,10 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	scroll.add_child(body)
 
 	body.add_child(SectionHeading.new("Ready to cut", "The plates as the cut sheet lays them out, checked against the cutter you pick.", false))
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", LothalTheme.SPACE_4)
+	# A flow, not a row: in a narrow window (1.5x zoom) the cutter column drops under the preview instead of forcing a sideways scroll.
+	var top := HFlowContainer.new()
+	top.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
+	top.add_theme_constant_override("v_separation", LothalTheme.SPACE_2)
 	body.add_child(top)
 	preview = CutPreview.new()
 	top.add_child(preview)
@@ -230,7 +232,7 @@ func refresh() -> void:
 	if bool(wv["has_weave"]):
 		weave_notice_box.add_child(Notice.new(Notice.Severity.WARNING if not warn.is_empty() else Notice.Severity.SUCCESS,
 			("Arms at 45 deg to the weave" if not warn.is_empty() else "Arms run along the weave"),
-			("%s %s Source: %s" % [warn, str(wv["text"]), str(wv["source_url"])]).strip_edges()))
+			("%s %s %s Source: %s" % [warn, CutSuppliers.weave_strength_note(d), str(wv["text"]), str(wv["source_url"])]).strip_edges()))
 	else:
 		weave_notice_box.add_child(Notice.new(Notice.Severity.INFO, "No weave", str(wv["text"])))
 	for f in CutSuppliers.finishing():

@@ -16,7 +16,7 @@ extends RefCounted
 
 const FREECAD := "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
 const HAND_VOLUME_MM3 := 58718.1
-const CUT_PLANTS := ["corners_use_frame_bit", "hole_limit_radius", "tolerance_added", "grey_web_passes", "weave_45", "weave_warn_at_45_only"]
+const CUT_PLANTS := ["corners_use_frame_bit", "hole_limit_radius", "tolerance_added", "grey_web_passes", "weave_45", "weave_warn_at_45_only", "note_claims_45"]
 const STEP_PLANTS := ["holes_dropped", "thickness_halved", "units_metre", "wall_normal_inward"]
 
 static var cad_note := ""
@@ -157,6 +157,12 @@ static func _cases() -> Array:
 	for a in arms:
 		all45 = all45 and absf(float(a["off_deg"]) - 45.0) < 0.01 and bool(a["warn"]) and absf(float(a["modulus_gpa"]) - 49.0) < 0.01
 	out.append(_r("stock 5\": all four X arms run 45 deg to the weave, E 49 GPa vs 70, each warns", all45, arms))
+	# Hand: 3K twill 0/90 carries strength_mpa 600 and E 70 GPa, and no 45-deg bending record (data/materials.json), so the note
+	# must say the map rates the arms along the weave and that no 45-deg strength is applied.
+	var note := CutSuppliers.weave_strength_note(stock, mats)
+	out.append(_r("stock 5\": the weave note says the strength map rates the 45-deg arms as if along the weave (600 MPa, 70 GPa), no 45-deg strength sourced",
+		note == "The strength map does NOT use 45-deg figures for these arms: it rates them as if cut along the weave (600 MPa and 70 GPa). No 45-deg strength is sourced for this sheet, so none is applied."
+			and is_nan(mats.strength_value(stock.material_id, "bending_strength", "45")), note))
 	var turned := _copy(stock)
 	var a0: Dictionary = turned.plates[0]
 	var root := AirframeDocument.point_of(a0["root_point"])

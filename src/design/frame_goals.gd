@@ -85,6 +85,20 @@ const NO_CAPACITY := "The app has no rule for how much a build can lift, so this
 
 ## A test seam: names one deliberately wrong calculation (tests/test_frame_goals.gd). Always "" in the app.
 static var plant := ""
+## The slow figures (top speed, flight time, the crash cases) keyed on the session's revision, so a goal strip redrawn on
+## every tab show does not rerun the physics. Any change through the session bumps `revision`, which drops the entry.
+static var _memo := {}
+
+
+static func _memo_key(session: DesignSession, catalog: PartsCatalog, what: String) -> String:
+	return "%d:%d:%d:%s:%s" % [session.get_instance_id(), session.revision, catalog.get_instance_id() if catalog != null else 0, what, plant]
+
+
+static func _remember(key: String, value: Variant) -> Variant:
+	if _memo.size() > 256:
+		_memo.clear()
+	_memo[key] = value
+	return value
 
 
 ## `data` as a clean record: a known purpose, and targets that are finite numbers above zero. Everything else is dropped.
@@ -145,8 +159,8 @@ static func compare(session: DesignSession, catalog: PartsCatalog, record: Dicti
 			match k:
 				AUW: _auw(row, session, catalog, build)
 				PAYLOAD: _payload(row, build)
-				TOP_SPEED: _figure(row, build.top_speed_kmh())
-				FLIGHT: _figure(row, build.flight_time_min())
+				TOP_SPEED: _figure(row, _cached(session, catalog, "top_speed", func() -> float: return build.top_speed_kmh()))
+				FLIGHT: _figure(row, _cached(session, catalog, "flight", func() -> float: return build.flight_time_min()))
 				CRASH: _crash(row, session, catalog)
 		rows.append(row)
 	return rows
@@ -230,7 +244,19 @@ static func _crash(row: Dictionary, session: DesignSession, catalog: PartsCatalo
 
 
 ## `{known, reason, times, tag, crash_id, part, not_worked: [crash ids]}`: the lowest calculated first-break figure over every crash.
+static func _cached(session: DesignSession, catalog: PartsCatalog, what: String, f: Callable) -> float:
+	var k := _memo_key(session, catalog, what)
+	return float(_memo[k]) if _memo.has(k) else float(_remember(k, f.call()))
+
+
 static func crash_at(session: DesignSession, catalog: PartsCatalog, speed_ms: float) -> Dictionary:
+	var k := _memo_key(session, catalog, "crash:%s" % str(speed_ms))
+	if not _memo.has(k):
+		_remember(k, _crash_at(session, catalog, speed_ms))
+	return (_memo[k] as Dictionary).duplicate(true)
+
+
+static func _crash_at(session: DesignSession, catalog: PartsCatalog, speed_ms: float) -> Dictionary:
 	var out := {"known": false, "reason": "", "times": NAN, "tag": SourceTag.NOT_SOURCED, "crash_id": "", "part": "", "not_worked": [], "no_arms": false}
 	var inp := FrameTestReport.inputs_of(session, catalog)
 	var build: Build = inp["build"]
