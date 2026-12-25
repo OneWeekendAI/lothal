@@ -833,7 +833,8 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 	# The plate is pulled along the bolt's force, so its tensile limit is the one for that direction on the sheet (0/90 weave along
 	# the plan's x axis): at 45 deg it is the 45-degree record, never the 0/90 figure (ArmBeam.strength_at).
 	var pull_deg := ArmStrength.weave_off_deg(Vector2.ZERO, dir)
-	var printing := document.plate_printing(plate)
+	var printing := document.plate_printing(plate).duplicate()
+	printing["load"] = ArmBeam.LOAD_TENSION
 	var pull := ArmBeam.strength_at(materials, mat, pull_deg, document.weave_given, printing)
 	var tensile := float(pull["mpa"])
 	var printed := materials.process(mat) == FrameMaterials.PROCESS_PRINTED

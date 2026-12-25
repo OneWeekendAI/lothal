@@ -357,7 +357,7 @@ const PINNED := [
 	["glass_filled_nylon", "hdt_1p8_c", "any", 210.0, 210.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
 	["glass_filled_nylon", "hdt_0p45_c", "any", 220.0, 220.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
 	["glass_filled_nylon", "bending_strength", "any", 180.0, 270.0, "handbook", "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6", -1.0, -1.0],
-	# Item 19, typed from the Bambu Lab V2.0 data sheets (page 2) and BASF B3EG6 (page 1), opened 2026-12-25.
+	# Item 19, typed from the Bambu Lab V2.0 data sheets (page 2) and BASF B3EG6 (page 2), opened 2026-12-25.
 	["pla_bambu_basic", "tensile_strength", "X-Y", 39.0, 39.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
 	["pla_bambu_basic", "tensile_strength", "Z", 35.0, 35.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],
 	["pla_bambu_basic", "bending_strength", "X-Y", 76.0, 76.0, "handbook", "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu%5FPLA%5FBasic%5FTechnical%5FData%5FSheet.pdf", -1.0, -1.0],

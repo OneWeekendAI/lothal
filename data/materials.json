@@ -826,7 +826,8 @@
         "walls": "not stated on the page",
         "orientation": "X-Y bars flat on the bed, Z bars upright",
         "settings": "Nozzle 290 C, bed 100 C, 100 mm/s; annealed and dried at 80 C for 12 h",
-        "annealed": true
+        "annealed": true,
+        "tested_dry": "Page 2's table is headed 'Mechanical Properties (Dry state)' and prints no conditioned figure; page 1 asks for printing and storage below 20 % RH, sealed with desiccant (sheet opened 2026-12-25). A polyamide takes up water from the air and loses strength: BASF's Ultramid B3EG6 sheet prints 185 MPa dry against 115 MPa conditioned for PA6-GF30. How much this filament loses is not published."
       },
       "strengths": [
         {
@@ -1290,7 +1291,7 @@
         "process": "moulded",
         "moulded_caveat": "Figures are for ISO test bars moulded with the glass lying along the bar. In a moulded frame the glass lies wherever the melt flowed, and where two flow fronts meet (a weld line, often beside a hole) the part is weaker; neither knockdown is published, so the figure is the bar's and not the part's."
       },
-      "source": "Published PA6-GF30 datasheet density ~1.36-1.42 g/cm3, rounded to 1400. Modulus and stress at break from BASF Ultramid B3WG6 (PA6-GF30, ISO 527), the CONDITIONED column, 6200 MPa and 115 MPa, because a prop lives in humid air; dry reads 9500 and 185. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1).",
+      "source": "Published PA6-GF30 datasheet density ~1.36-1.42 g/cm3, rounded to 1400. Modulus and stress at break from BASF Ultramid B3EG6 (PA6-GF30, ISO 527; product information sheet page 2, 'Mechanical properties'), the CONDITIONED column, 6200 MPa and 115 MPa, because a prop lives in humid air; dry reads 9500 and 185. Characteristic: the fill fraction of a specific prop is not published. Flex stays a figure and does not reach the aero (propulsion.md §2.1).",
       "strengths": [
         {
           "property": "hdt_1p8_c",
@@ -1300,7 +1301,7 @@
           "standard": "ISO 75-1/-2",
           "conditions": "HDT A, 1.8 MPa; \"typical values for uncoloured product at 23 C\"; dry as moulded. A 3D-printed glass-filled nylon filament prints about 82 to 87 C, so the process matters (not read by this record).",
           "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
-          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), page 2 table, opened 2026-12-20. A moulding compound, not the frame maker's grade.",
           "product": "BASF Ultramid B3EG6 (PA6-GF30)",
           "tier": "handbook"
         },
@@ -1312,7 +1313,7 @@
           "standard": "ISO 75-1/-2",
           "conditions": "HDT B, 0.45 MPa; typical value.",
           "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
-          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), page 2 table, opened 2026-12-20. A moulding compound, not the frame maker's grade.",
           "product": "BASF Ultramid B3EG6 (PA6-GF30)",
           "tier": "handbook"
         },
@@ -1325,7 +1326,7 @@
           "standard": "ISO 178",
           "conditions": "Flexural strength: 270 MPa dry, 180 MPa conditioned (23 C, 50% humidity); the range is dry against conditioned. Typical values.",
           "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
-          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), opened 2026-12-20. A moulding compound, not the frame maker's grade.",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade; page dated 09/2026), page 2 table, opened 2026-12-20. A moulding compound, not the frame maker's grade.",
           "product": "BASF Ultramid B3EG6 (PA6-GF30)",
           "tier": "handbook"
         },
@@ -1338,7 +1339,7 @@
           "standard": "ISO 527-1/-2",
           "conditions": "Stress at break, 115 MPa conditioned (23 C, 50 % r.h.), 185 MPa dry as moulded; typical values. Tensile modulus 6200 / 9500 MPa on the same sheet. Moulded ISO bars, fibres along the bar.",
           "source_url": "https://download.basf.com/p1/8a8081c57fd4b609017fd640cfa907fa/en/ULTRAMID%25C2%25AE_B3EG6",
-          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade), page 1 'Mechanical properties' table, opened 2026-12-25. A moulding compound, not a frame maker's grade.",
+          "source": "BASF Ultramid B3EG6 product information sheet (PA6-GF30, injection moulding grade), page 2 'Mechanical properties' table, opened 2026-12-25. A moulding compound, not a frame maker's grade.",
           "product": "BASF Ultramid B3EG6 (PA6-GF30)",
           "tier": "handbook"
         }
