@@ -5,11 +5,11 @@ extends RefCounted
 ## cut and shows no cutting files, cutter or weave; a printed arm's strength shows its direction; the orientation and infill
 ## controls save on the drawing. A carbon frame shows no block at all. Planted screen errors must each turn a case red.
 
-const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing", "pf:grey_missing", "pf:basis_missing", "pf:moisture_grey_missing", "pf:annealed_grey_missing"]
+const PLANTS := ["block:grey_missing", "cut:cut_files_for_printed", "block:orientation_not_saved", "block:no_direction", "block:build_covers_missing", "block:build_grey_missing", "pf:grey_missing", "pf:basis_missing", "pf:moisture_grey_missing", "pf:annealed_grey_missing", "block:labels_old", "block:orient_note_missing", "block:arm_row_missing", "pf:arm_dir_folded"]
 const PLA := "pla_bambu_basic"
 const GF := "glass_filled_nylon"
 const TABS := ["numbers", "arms", "hardware", "layout", "tests", "vibration", "cut"]
-const CASES := 76
+const CASES := 82
 
 
 static func _r(label: String, ok: bool, got: Variant = "") -> Dictionary:
@@ -124,6 +124,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 			await tree.process_frame
 			out.append(_r("printed: the Arms tab says bending is rated on the flexural bar", _text_of(arms).contains("rated on the maker's flexural strength (ISO 178"), ""))
 			out.append(_r("printed: the strength map says X-Y, along the layers for a flat arm", map_block.print_note_text().contains("X-Y, along the layers"), "%s | known %s %s arms %d vis %s" % [map_block.print_note_text(), map_block._map.get("known"), map_block._map.get("reason", ""), map_block._arms.size(), map_block.is_visible_in_tree()]))
+			# Item 19d: the choices say what touches the bed; each arm says its direction; a flat X reads X-Y on every arm.
+			var labels: Array = []
+			for i in block.orientation_pickers[0].item_count:
+				labels.append(block.orientation_pickers[0].get_item_text(i))
+			out.append(_r("printed 19d: the picker says what touches the bed", labels == ["Flat (face on bed)", "Standing, left-right edge on bed", "Standing, front-back edge on bed"], str(labels)))
+			var n_arms: int = (ArmStrength.arm_set(doc, mats)["arms"] as Array).size()
+			var flat_ok := block.arm_direction_rows.size() == n_arms and n_arms == 4
+			for l in block.arm_direction_rows:
+				flat_ok = flat_ok and (l as Label).is_visible_in_tree() and (l as Label).text.contains(Tpl.user_text(PrintedFrame.direction_words(ArmBeam.DIR_XY)))
+			out.append(_r("printed 19d: a flat X frame shows one direction row per arm, each X-Y", flat_ok, "%d rows, %d arms" % [block.arm_direction_rows.size(), n_arms]))
+			out.append(_r("printed 19d: the flat plate's note says its face is on the bed", block.orientation_notes.size() == doc.plates.size() and (block.orientation_notes[0] as Label).text.contains("face is on the bed"), str(block.orientation_notes.size())))
 			block.orientation_pickers[0].select(2)
 			block.orientation_pickers[0].item_selected.emit(2)
 			await tree.process_frame
@@ -135,6 +146,18 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 			var map2 := (arms.panels["arms"] as ArmsDetails).push_view().map_block
 			# Item 19b: the five-inch frame is an X; stood upright its 45 deg arms cross the layers at 45 deg, which no bar covers (it read Z).
 			out.append(_r("printed: an upright X arm at 45 deg is not rated: at an angle to the layers", map2.print_note_text().contains("at an angle to the layers, not rated"), map2.print_note_text()))
+			var ub := arms.printed_block
+			# Only plate 1 was stood up: its 45-deg arm reads at an angle (grey); the three arms still printed flat read X-Y.
+			var up_seen: Array = []
+			var n_grey := 0
+			var n_xy := 0
+			for l in ub.arm_direction_rows:
+				up_seen.append((l as Label).text)
+				n_grey += 1 if (l as Label).text.contains(Tpl.user_text(PrintedFrame.direction_words(ArmBeam.DIR_LAYER_ANGLE))) else 0
+				n_xy += 1 if (l as Label).text.contains(Tpl.user_text(PrintedFrame.direction_words(ArmBeam.DIR_XY))) else 0
+			out.append(_r("printed 19d: plate 1 stood on its front-back edge: its 45-deg arm row is grey, the three flat arms X-Y", ub.arm_direction_rows.size() == 4 and n_grey == 1 and n_xy == 3, " | ".join(PackedStringArray(up_seen))))
+			out.append(_r("printed 19d: plate 1's note names the front-back edge on the bed", ub.orientation_notes.size() > 0 and (ub.orientation_notes[0] as Label).text.contains("Standing on its front-back edge"), ""))
+			out.append(_r("printed 19d: the grey rule is stated on the tab", _text_of(arms).contains(Tpl.user_text(ArmBeam.TOLERANCE_NOTE).left(60)), ""))
 			var atext := _text_of(arms)
 			out.append(_r("printed: the breaking load row names its direction", atext.contains("at an angle to the layers") or atext.contains("crosses the layers"), ""))
 			arms.printed_block.infill_spin.value = 60.0

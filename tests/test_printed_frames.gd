@@ -23,7 +23,8 @@ const GF := "glass_filled_nylon"
 const PAHT := "paht_cf_bambu"
 const PLANTS := ["z_along_layers", "xy_across_layers", "unknown_as_carbon", "infill_ignored", "ribbed_rated",
 	"printed_reads_strength_mpa", "z_modulus_ignored", "grey_missing", "caveat_lost", "cut_for_printed", "edge_angle_ignored",
-	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing", "edge_90_as_0"]
+	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing", "edge_90_as_0",
+	"plan_angle_folded", "tolerance_10", "upright_note_lost", "arm_dir_folded"]
 
 
 static func run() -> Array:
@@ -168,4 +169,56 @@ static func _checks() -> Array:
 	out.append(TestResult.new("printed frames: orientation and infill are saved and read back",
 		AirframeDocument.plate_print_orientation(saved.plates[0]) == ArmBeam.ORIENT_ON_EDGE and is_equal_approx(saved60.print_infill_pct, 60.0),
 		"%s / %.0f" % [AirframeDocument.plate_print_orientation(saved.plates[0]), saved60.print_infill_pct]))
+	out.append_array(_item_19d(mats))
+	return out
+
+
+## Item 19d: the choices say what touches the bed; old files keep their meaning; every arm gets a direction row, through the app's
+## own path (ArmStrength.arm_set on a drawn Quad I), where a 90-deg arm used to fold onto 0 deg and share the 0-deg arm's beam.
+static func _item_19d(mats: FrameMaterials) -> Array:
+	var out: Array = []
+	out.append(TestResult.new("printed frames 19d: the labels name the edge on the bed",
+		ArmBeam.ORIENT_LABEL[ArmBeam.ORIENT_FLAT] == "Flat (face on bed)" and ArmBeam.ORIENT_LABEL[ArmBeam.ORIENT_ON_EDGE] == "Standing, left-right edge on bed"
+			and ArmBeam.ORIENT_LABEL[ArmBeam.ORIENT_UPRIGHT] == "Standing, front-back edge on bed", str(ArmBeam.ORIENT_LABEL)))
+	# An old file, written before 19d, as raw JSON-shaped text: "on edge" and "upright" load to the same plate on the bed.
+	var old: Dictionary = JSON.parse_string('{"material_id": "paht_cf_bambu", "plates": [{"outline": [0, 0, 10, 0, 10, 10], "print_orientation": "on edge"}, {"outline": [0, 0, 10, 0, 10, 10], "print_orientation": "upright"}]}')
+	var od := AirframeDocument.from_dictionary(old)
+	var o0 := AirframeDocument.plate_print_orientation(od.plates[0])
+	var o1 := AirframeDocument.plate_print_orientation(od.plates[1])
+	out.append(TestResult.new("printed frames 19d: an old file's on edge / upright load as left-right / front-back edge on the bed",
+		o0 == ArmBeam.ORIENT_ON_EDGE and o1 == ArmBeam.ORIENT_UPRIGHT and ArmBeam.edge_angle_deg(o0, 0.0) == 0.0 and ArmBeam.edge_angle_deg(o1, 90.0) == 0.0
+			and str(ArmBeam.ORIENT_LABEL[o1]).contains("front-back"), "%s / %s" % [o0, o1]))
+	var nf := PrintedFrame.of(od, mats)
+	out.append(TestResult.new("printed frames 19d: both standing notes and the grey rule are said",
+		(nf["notes"] as Array).has(ArmBeam.ON_EDGE_NOTE) and (nf["notes"] as Array).has(ArmBeam.UPRIGHT_NOTE) and (nf["notes"] as Array).has(ArmBeam.TOLERANCE_NOTE)
+			and ArmBeam.UPRIGHT_NOTE.contains("front-back edge"), str(nf["notes"])))
+	var up := _beam("paht_cf_bambu", ArmBeam.ORIENT_UPRIGHT).strength_answer()
+	out.append(TestResult.new("printed frames 19d: an upright arm's answer carries the upright note", str(up["note"]) == ArmBeam.UPRIGHT_NOTE, str(up["note"])))
+	var tol := _beam("paht_cf_bambu", ArmBeam.ORIENT_ON_EDGE, 100.0, ArmBeam.SHAPE_PLATE, 5.0).strength_answer()
+	out.append(TestResult.new("printed frames 19d: an arm 5 deg off the standing edge is grey (only along or across is rated)",
+		not bool(tol["known"]) and str(tol["direction"]) == ArmBeam.DIR_LAYER_ANGLE, str(tol["direction"])))
+	# A drawn Quad I in PAHT-CF: arms at 0/90/180/270 deg.
+	for o in [ArmBeam.ORIENT_ON_EDGE, ArmBeam.ORIENT_UPRIGHT]:
+		var d := FrameLayouts.build("quad_plus", {})
+		d.material_id = "paht_cf_bambu"
+		for p in d.plates:
+			(p as Dictionary)["print_orientation"] = o
+		var rows: Array = PrintedFrame.arm_directions(d, mats)
+		var xy := 0
+		var z := 0
+		var ok := rows.size() == 4
+		for r in rows:
+			var lr: bool = absf(fposmod(float(r["angle_deg"]), 180.0)) < 1.0 or absf(float(r["angle_deg"]) - 180.0) < 1.0
+			var want := ArmBeam.DIR_XY if lr == (o == ArmBeam.ORIENT_ON_EDGE) else ArmBeam.DIR_Z
+			ok = ok and str(r["direction"]) == want and str(r["words"]) != ""
+			xy += 1 if str(r["direction"]) == ArmBeam.DIR_XY else 0
+			z += 1 if str(r["direction"]) == ArmBeam.DIR_Z else 0
+		var aset := ArmStrength.arm_set(d, mats)
+		var loads: Array = []
+		for a in aset["arms"]:
+			loads.append(snappedf(float(a["break_n"]), 0.01))
+		out.append(TestResult.new("printed frames 19d: Quad I %s: one direction row per arm, left-right arms %s, front-back %s (2 X-Y, 2 Z)" % [o, "X-Y" if o == ArmBeam.ORIENT_ON_EDGE else "Z", "Z" if o == ArmBeam.ORIENT_ON_EDGE else "X-Y"],
+			ok and xy == 2 and z == 2, str(rows)))
+		out.append(TestResult.new("printed frames 19d: Quad I %s: the Z arms break lower than the X-Y arms (not one shared beam)" % o,
+			loads.size() == 4 and loads.min() < loads.max() * 0.6, str(loads)))
 	return out

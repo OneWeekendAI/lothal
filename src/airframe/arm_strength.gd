@@ -126,6 +126,7 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 		var entry: Dictionary = {}
 		for seen in measured:
 			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01 \
+					and absf(float(seen.get("plan", 0.0)) - plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)) < 0.01 \
 					and seen.get("printing", {}) == document.plate_printing(plate):
 				entry = seen
 				break
@@ -138,13 +139,14 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 				materials, 0.0, plate.get("holes", []))
 			if beam != null:
 				beam.cut_angle_deg = off
+				beam.print_angle_deg = plan_deg(grip, tip)
 				beam.weave_known = document.weave_given
 				var printing := document.plate_printing(plate)
 				beam.print_orientation = str(printing["orientation"])
 				beam.print_infill_pct = float(printing["infill_pct"])
 				beam.print_shape = str(printing["shape"])
 			var cap := capacity(beam, materials)
-			entry = {"shape": shape, "beam": beam, "off": off, "printing": document.plate_printing(plate),
+			entry = {"shape": shape, "beam": beam, "off": off, "plan": plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2), "printing": document.plate_printing(plate),
 				"break_n": float(cap["break_load_n"]) if bool(cap["known"]) else INF,
 				"hz": beam.resonance_hz() if beam != null else INF}
 			measured.append(entry)
@@ -195,6 +197,15 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 	out["weakest_label"] = _tied_names(arms, "break_n")
 	out["modal_label"] = _tied_names(arms, "hz")
 	return out
+
+
+## Degrees, 0..180: the line grip -> tip measured from the plan's x axis (left-right), folded only by half a turn (a line).
+static func plan_deg(grip: Vector2, tip: Vector2) -> float:
+	var d := tip - grip
+	if d.length() < 1.0e-9:
+		return 0.0
+	var a := fposmod(rad_to_deg(atan2(d.y, d.x)), 180.0)
+	return 0.0 if a > 180.0 - 1.0e-6 else a
 
 
 ## Degrees (0..45) between the line grip -> tip and the nearest axis of a 0/90 weave laid along the plan's x axis. The cut sheet
@@ -389,7 +400,7 @@ static func _profile_of_beam(beam: ArmBeam, assumed: bool) -> Dictionary:
 		gross.append(beam.profile_gross_b_m[i] if i < beam.profile_gross_b_m.size() else beam.profile_b_m[i])
 	return {"s_m": s_m, "b_m": b_m, "gross_b_m": gross, "length_m": beam.length_m, "thickness_m": beam.thickness_m,
 		"material_id": beam.material_id, "assumed": assumed, "cut_angle_deg": beam.cut_angle_deg, "weave_known": beam.weave_known,
-		"print_orientation": beam.print_orientation, "print_infill_pct": beam.print_infill_pct, "print_shape": beam.print_shape}
+		"print_orientation": beam.print_orientation, "print_angle_deg": beam.print_angle_deg, "print_infill_pct": beam.print_infill_pct, "print_shape": beam.print_shape}
 
 
 ## The beam `profile_of` described, with a motor and prop on its tip. Null when the profile is empty or invalid.
@@ -403,6 +414,7 @@ static func beam_from_profile(profile: Dictionary, materials: FrameMaterials, ti
 	beam.cut_angle_deg = float(profile.get("cut_angle_deg", 0.0))
 	beam.weave_known = bool(profile.get("weave_known", false)) and profile.has("cut_angle_deg")
 	beam.print_orientation = str(profile.get("print_orientation", ArmBeam.ORIENT_FLAT))
+	beam.print_angle_deg = float(profile.get("print_angle_deg", NAN))
 	beam.print_infill_pct = float(profile.get("print_infill_pct", 100.0))
 	beam.print_shape = str(profile.get("print_shape", ArmBeam.SHAPE_PLATE))
 	return beam if beam.is_valid() else null
