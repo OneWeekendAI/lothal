@@ -93,6 +93,7 @@ func _chip(entry: Dictionary) -> Control:
 		(entry["arms"] as Array).size(),
 		(entry["arms"] as Array).size() * int(entry.get("motors_per_arm", 1))]
 	var layout_id := str(entry["id"])
+	button.set_meta("layout_id", layout_id)
 	button.pressed.connect(func() -> void: layout_chosen.emit(layout_id))
 
 	var diagram := LayoutDiagram.new(entry)

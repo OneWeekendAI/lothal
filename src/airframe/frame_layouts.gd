@@ -96,6 +96,7 @@ const DEFAULTS := {
 	"plate_thickness_mm": 2.0,
 	"plate_side_mm": 40.0,
 	"standoff_len_mm": 25.0,
+	"standoff_od_mm": 5.5,
 	"motor_pitch_mm": 16.0,
 	"stack_pitch_mm": 30.5,
 	"material_id": "carbon_3k_twill_0_90",
@@ -251,7 +252,7 @@ static func apply_layout(document: AirframeDocument, entry: Dictionary, p: Dicti
 	for corner in bolt_pattern(Vector2.ZERO, stack_pitch, 0.0):
 		document.hardware.append({
 			"kind": "standoff_round", "material_id": "aluminium_6061",
-			"outer_d_mm": 5.5, "bore_d_mm": 3.0, "length_mm": standoff,
+			"outer_d_mm": float(p["standoff_od_mm"]), "bore_d_mm": 3.0, "length_mm": standoff,
 			"position_mm": [corner.x, corner.y], "z_mm": t_plate + standoff * 0.5,
 		})
 		for z in [0.0, top_z]:
@@ -349,6 +350,7 @@ static func _measured_params_of(document: AirframeDocument) -> Dictionary:
 	for item in document.hardware:
 		if str(item.get("kind", "")).begins_with("standoff"):
 			out["standoff_len_mm"] = float(item.get("length_mm", out["standoff_len_mm"]))
+			out["standoff_od_mm"] = float(item.get("outer_d_mm", out["standoff_od_mm"]))
 			break
 
 	# The two coaxial motors of a Y6 or an X8, as the vertical gap the controls show.

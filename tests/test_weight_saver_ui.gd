@@ -211,21 +211,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	return out
 
 
-## The 3.5" room with a stiffer generated quad (16 mm arms, 3 mm plates, 10 mm standoffs): one slot row's worst margin is about
+## The 3.5" room with a stiffer generated quad (16 mm arms, 3 mm plates, 10 mm standoffs, made by a chip click and typed boxes): one slot row's worst margin is about
 ## 1.3x, between targets 1.0x and 1.5x. The target is typed into the Tests tab's own field (no `target_source` stand-in), and
 ## that row's verdict on screen goes Pass -> Look -> Pass with no new search.
 static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dictionary:
+	# A real window size, so the click lands on the chip (the headless root is 64 px square).
+	var saved_size := tree.root.size
+	tree.root.size = Vector2i(1280, 720)
 	var ds := DesignSpace.new(DesignSession.default_for_class("sub250_35"), catalog)
 	ds.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tree.root.add_child(ds)
 	await tree.process_frame
-	var doc := FrameLayouts.build("quad_x", {"standoff_len_mm": 15.0, "arm_thickness_mm": 5.0, "plate_thickness_mm": 3.0,
-		"arm_root_width_mm": 16.0, "arm_tip_width_mm": 16.0})
-	for h in doc.hardware:
-		if str(h.get("kind", "")).begins_with("standoff"):
-			h["outer_d_mm"] = 10.0
-	doc.id = ds.session.frame_document().id
-	var adopted := ds.session.adopt_frame_document(doc.to_dictionary(), false)
 	ds.open_part_sheet("frame", "sheet")
 	await tree.process_frame
 	ds.part_sheet.show_tab("tests")
@@ -234,7 +230,34 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 	tests.set_target(1.0)
 	ds.part_sheet.show_tab("shape")
 	await tree.process_frame
-	var block := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.weight_saver
+	# The stiff quad is made the way a builder makes it: a click on the Quad X chip, then each number typed into its box.
+	var wb := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench
+	var chip: Button = null
+	for b in wb.shelf.find_children("*", "Button", true, false):
+		if (b as Button).get_meta("layout_id", "") == "quad_x":
+			chip = b
+	var made := false
+	if chip != null and chip.is_visible_in_tree():
+		var at := chip.get_global_rect().get_center()
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = at
+			click.global_position = at
+			tree.root.push_input(click)
+		await tree.process_frame
+		var typed := {"standoff_len_mm": 15.0, "arm_thickness_mm": 5.0, "plate_thickness_mm": 3.0, "arm_root_width_mm": 16.0,
+			"arm_tip_width_mm": 16.0, "standoff_od_mm": 10.0}
+		for key in typed:
+			var box := wb.controls.field_box(key)
+			if box != null and box.is_visible_in_tree():
+				await TestFrameEditsUi._type_keys(tree, box, float(typed[key]), true)
+		var p := FrameLayouts.params_of(wb.editor.document) if FrameLayouts.layout_id_of(wb.editor.document) == "quad_x" else {}
+		made = not p.is_empty()
+		for key in typed:
+			made = made and float(p.get(key, NAN)) == float(typed[key])
+	var block := wb.weight_saver
 	PushCases.forget()
 	block.set_threshold(0.5)
 	block.find_now()
@@ -256,8 +279,9 @@ static func _target_flips_a_row(tree: SceneTree, catalog: PartsCatalog) -> Dicti
 	var stale := block.stale
 	ds.queue_free()
 	await tree.process_frame
+	tree.root.size = saved_size
 	return {"label": "3.5\" room, stiffer quad: a row at about 1.3x reads Pass at target 1.0x, Look at 1.5x, Pass again, typed in the Tests tab",
-		"ok": adopted and seen == want and not stale, "got": "adopted %s, row %d, seen %s" % [adopted, pick, seen]}
+		"ok": made and seen == want and not stale, "got": "made through the controls %s, row %d, seen %s" % [made, pick, seen]}
 
 
 static func _tube_or_plate(tree: SceneTree, catalog: PartsCatalog, class_id: String, frame_id: String, tube: bool) -> Dictionary:

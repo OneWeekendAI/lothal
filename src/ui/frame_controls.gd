@@ -200,6 +200,8 @@ func _build_layout_section() -> void:
 			"step": 1.0},
 		{"key": "standoff_len_mm", "label": "Stack height", "min": 1.0, "max": 80.0,
 			"step": 1.0},
+		{"key": "standoff_od_mm", "label": "Standoff OD", "min": 3.5, "max": 16.0,
+			"step": 0.5},
 		{"key": "motor_pitch_mm", "label": "Motor pattern", "min": 1.0, "max": 30.0,
 			"step": 0.5},
 		{"key": "stack_pitch_mm", "label": "Stack pattern", "min": 1.0, "max": 45.0,
