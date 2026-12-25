@@ -44,6 +44,8 @@ var _open := {}
 
 ## Item 19: the grey block of a printed, moulded or unknown-material frame.
 var printed_block: PrintedFrameBlock
+## Item 20: the bench and flight test records, predicted against measured.
+var real_block: RealTestsBlock
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -135,6 +137,9 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 2)
 	page.add_child(_list)
+	# Item 20: the real tests, under the predicted checks they measure.
+	real_block = RealTestsBlock.new(ds)
+	page.add_child(real_block)
 	ds.session.changed.connect(_on_design_changed)
 
 
@@ -170,6 +175,7 @@ func refresh() -> void:
 	if not is_showing():
 		return
 	printed_block.render(PrintedFrameBlock.doc_of(ds))
+	real_block.render()
 	var key := _design_key()
 	if not _stale and key == _key:
 		return
