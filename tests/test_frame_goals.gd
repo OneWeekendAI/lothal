@@ -20,13 +20,20 @@ const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_
 	"goal_adds_mass", "crash_two_arm_only", "payload_none_short", "no_flown_label"]
 ## Cinewhoop 3 at 5 m/s, default crush (read 2026-12-25): the weakest crash is "One arm lands first" at 0.5017x, two arms 0.710x;
 ## the stock 5"'s weakest is two arms at every speed, so only this fixture can tell "the lowest of all six" from "the two-arm case".
-const WHOOP_CRASH_5 := 0.50165693232183
+## 45 deg weave fix: its arms are now rated at 45 deg (weave not given: the worse), break load x 137.758 / 600 = 0.2296 and the crash push
+## x sqrt(49 / 70) = 0.8367 (softer arm), so 0.50166 x 0.2296 / 0.8367 = 0.1377 by hand; the model's 0.13760 is within 0.05 % (the arm's
+## stiffness sits in series with the rest, as the push cases' 0.8376 shows). Still one arm first.
+const WHOOP_CRASH_5 := 0.13759988536817
 const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
 const TOP := 145.25112825036
 const FLIGHT := 9.11599911525748
-const CRASH_5 := 0.20424997978464
-const CRASH_1 := 1.00570042633759
+## 45 deg weave fix: the stock 5" arms are rated at 45 deg (137.758 MPa, E45), so the weakest crash moves from two arms (standoffs,
+## 0.2042x / 1.0057x) to one arm landing first, the front left arm, at every speed. By hand on the Arms tab's drop model,
+## F = m g + sqrt((m g)^2 + k m v^2), m = 0.5075 kg, k = 52102 N/m: F(5) = 818.0 N, F(1) = 167.7 N, a ratio of 4.879; the model's
+## 0.30775 / 0.06317 = 4.872 (within 0.15 %: the arm's stiffness sits in series with the rest). Break load 0.06317 x 818 = 51.7 N.
+const CRASH_5 := 0.06316771309789
+const CRASH_1 := 0.30775389569564
 const HOOK_G := 35.0
 
 
@@ -71,12 +78,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 
 	# 6-8: crash.
 	r = _row(FrameGoals.compare(s, catalog, {"crash_speed_ms": 5.0}), FrameGoals.CRASH)
-	out.append(_c("crash at 5 m/s: two arms land first, standoffs, 0.2042x, 0.796x short of 1x, does not survive",
+	out.append(_c("crash at 5 m/s: one arm lands first, the front left arm, 0.0632x, 0.937x short of 1x, does not survive",
 		_near(float(r["current"]), CRASH_5) and _near(float(r["distance"]), CRASH_5 - 1.0) and not bool(r["meets"])
-			and str(r.get("crash_id", "")) == PushCases.TWO_ARM and str(r.get("part", "")).begins_with("standoffs"),
+			and str(r.get("crash_id", "")) == PushCases.ONE_ARM and str(r.get("part", "")).begins_with("front left arm"),
 		"%s %s %s %s %s" % [r["current"], r["distance"], r["meets"], r.get("crash_id", ""), r.get("part", "")]))
 	r = _row(FrameGoals.compare(s, catalog, {"crash_speed_ms": 1.0}), FrameGoals.CRASH)
-	out.append(_c("crash at 1 m/s: 1.0057x, survives", _near(float(r["current"]), CRASH_1) and bool(r["meets"]) and _near(float(r["distance"]), CRASH_1 - 1.0),
+	out.append(_c("crash at 1 m/s: 0.3078x, does not survive", _near(float(r["current"]), CRASH_1) and not bool(r["meets"]) and _near(float(r["distance"]), CRASH_1 - 1.0),
 		"%s %s %s" % [r["current"], r["distance"], r["meets"]]))
 	# The figure is the weakest of EVERY crash case, worked out here case by case from the Crash block's own calls.
 	var inp := FrameTestReport.inputs_of(s, catalog)
@@ -179,7 +186,7 @@ static func cases(catalog: PartsCatalog) -> Array:
 			wlow = t
 			wid = id
 	r = _row(FrameGoals.compare(w, catalog, {"crash_speed_ms": 5.0}), FrameGoals.CRASH)
-	out.append(_c("cinewhoop 3 crash at 5 m/s: the weakest of all six is one arm, 0.5017x (not the two-arm case)",
+	out.append(_c("cinewhoop 3 crash at 5 m/s: the weakest of all six is one arm, 0.1376x (not the two-arm case)",
 		wid == PushCases.ONE_ARM and _near(wlow, WHOOP_CRASH_5) and _near(float(r.get("current", NAN)), wlow) and str(r.get("crash_id", "")) == wid,
 		"%s %s vs %s %s" % [r.get("crash_id", ""), r.get("current", NAN), wid, wlow]))
 	# 22: no payload fitted is said plainly: neither met nor short.

@@ -157,11 +157,12 @@ static func _cases() -> Array:
 	for a in arms:
 		all45 = all45 and absf(float(a["off_deg"]) - 45.0) < 0.01 and bool(a["warn"]) and absf(float(a["modulus_gpa"]) - 49.0) < 0.01
 	out.append(_r("stock 5\": all four X arms run 45 deg to the weave, E 49 GPa vs 70, each warns", all45, arms))
-	# Hand: 3K twill 0/90 carries strength_mpa 600 and E 70 GPa, and no 45-deg bending record (data/materials.json), so the note
-	# must say the map rates the arms along the weave and that no 45-deg strength is applied.
+	# Item 22 (the note was pinned to "does NOT use 45-deg figures"; the map now does): 3K twill 0/90 carries a 45-deg tensile record of
+	# 137.758 MPa (2 x 9.99 ksi at 5 % strain, NCAMP p35; item 22 session 2 moved the margin limit from the 77.911 offset to this ultimate) and
+	# E(45) 49 GPa, against 600 MPa and 70 GPa along it, so the note quotes 138 MPa and 49 GPa.
 	var note := CutSuppliers.weave_strength_note(stock, mats)
-	out.append(_r("stock 5\": the weave note says the strength map rates the 45-deg arms as if along the weave (600 MPa, 70 GPa), no 45-deg strength sourced",
-		note == "The strength map does NOT use 45-deg figures for these arms: it rates them as if cut along the weave (600 MPa and 70 GPa). No 45-deg strength is sourced for this sheet, so none is applied."
+	out.append(_r("stock 5\": the weave note says the strength map rates the 45-deg arms at the 45-deg figures (138 MPa, 49 GPa vs 600, 70)",
+		note == "The strength map rates these arms at the 45-deg figures: 138 MPa (a +-45 coupon pulled along its length) and 49 GPa, against 600 MPa and 70 GPa along it."
 			and is_nan(mats.strength_value(stock.material_id, "bending_strength", "45")), note))
 	var turned := _copy(stock)
 	var a0: Dictionary = turned.plates[0]

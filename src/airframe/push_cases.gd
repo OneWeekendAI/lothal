@@ -992,7 +992,11 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	var beam: ArmBeam = arm["beam"]
 	var f: float = out["force_n"]
 	var side := str(out["direction"]) == SIDE
-	var strength_pa := beam.materials.strength_mpa(beam.material_id) * 1.0e6 if beam.materials != null else 0.0
+	# The limit for the arm's direction on the sheet (ArmBeam.strength_answer), the same one the strength map reads.
+	var answer := beam.strength_answer()
+	var strength_pa := float(answer["mpa"]) * 1.0e6
+	out["strength_reason"] = str(answer["reason"])
+	out["weave_direction"] = str(answer["direction"])
 	var inertia: PackedFloat64Array = (arm["side"] as Dictionary)["i_m4"]
 	if side and inertia.size() != beam.profile_s_m.size():
 		out["reason"] = "not computed: the arm's sideways section could not be measured"
@@ -1034,8 +1038,11 @@ static func _apply_plate(arm: Dictionary, out: Dictionary, extra_nm: float = 0.0
 	out["strength_mpa"] = strength_pa * 1.0e-6
 	out["strength_known"] = strength_pa > 0.0
 	out["times"] = INF if stress_pa <= 0.0 else (strength_pa / stress_pa if strength_pa > 0.0 else 0.0)
-	out["breaks_first"] = "the arm at its weakest section" if strength_pa > 0.0 else "not computed: no strength figure for this material"
-	out["tier"] = ArmStrength.strength_tier_of(beam.materials, beam.material_id)
+	# First damage at 45 deg (the 0.2 % offset record): its own figure, never the margin (ArmBeam.first_damage_mpa).
+	var fd := beam.first_damage_mpa()
+	out["first_damage_times"] = fd * 1.0e6 / stress_pa if is_finite(fd) and stress_pa > 0.0 else NAN
+	out["breaks_first"] = "the arm at its weakest section" if strength_pa > 0.0 else "not computed: %s" % (str(answer["reason"]) if str(answer["reason"]) != "" else "no strength figure for this material")
+	out["tier"] = ArmStrength.beam_strength_tier(beam, beam.materials)
 	return out
 
 
@@ -1159,7 +1166,46 @@ static func twist_decision(rows: Array, worst: int) -> String:
 ## `tube_arm`); an empty list (a moulded frame) still gives the case's forces.
 static func evaluate(id: String, ctx: Dictionary, arms: Array, inputs: Dictionary) -> Dictionary:
 	var models := arms if not arms.is_empty() else [{}]
-	return evaluate_record(case_of(id, ctx, models, inputs), arms)
+	var answer := evaluate_record(case_of(id, ctx, models, inputs), arms)
+	if weave_unknown(arms):
+		# The weave direction is not given by the frame's source: the push is worked both ways (arms along the weave, and at 45 deg,
+		# each with its own stiffness, so a landing's force moves too) and both kept, the WORSE first. The answer itself stays the
+		# unknown-direction one (lower strength, 45-deg stiffness), which is never kinder than either.
+		var both: Array = []
+		for pair in [[ArmBeam.DIR_45, 45.0], [ArmBeam.DIR_ALONG, 0.0]]:
+			var turned := arms_at_angle(arms, float(pair[1]))
+			var r := evaluate_record(case_of(id, ctx, turned, inputs), turned)
+			var w := int(r["worst"])
+			var res: Dictionary = r["arms"][w]["result"] if w >= 0 else {}
+			both.append({"direction": pair[0], "times": float(res.get("times", NAN)), "force_n": float(res.get("force_n", NAN)),
+				"first_damage_times": float(res.get("first_damage_times", NAN)), "arm": str((r["arms"][w]["arm"] as Dictionary).get("name", "")) if w >= 0 else ""})
+		both.sort_custom(func(x, y): return float(x["times"]) < float(y["times"]))
+		answer["weave_both"] = both
+	return answer
+
+
+## true when any arm is cut from a sheet with a weave and nothing says which way it lay (ArmBeam.weave_known false).
+static func weave_unknown(arms: Array) -> bool:
+	for m in arms:
+		var beam = (m as Dictionary).get("beam", null)
+		if beam is ArmBeam and not (beam as ArmBeam).weave_known and beam.materials != null and beam.materials.is_anisotropic(beam.material_id):
+			return true
+	return false
+
+
+## The arm models with every plate arm turned to `angle_deg` to the weave (direction known), stiffness worked again for it.
+static func arms_at_angle(arms: Array, angle_deg: float) -> Array:
+	var out: Array = []
+	for m in arms:
+		var c: Dictionary = (m as Dictionary).duplicate()
+		var beam = c.get("beam", null)
+		if beam is ArmBeam and str(c.get("kind", "")) == "plate":
+			var b := (beam as ArmBeam).at_angle(angle_deg)
+			c["beam"] = b
+			c["k_up"] = b.k_tip_n_per_m()
+			c["k_side"] = _side_stiffness(b, c["side"])
+		out.append(c)
+	return out
 
 
 ## `evaluate` for a case record built elsewhere (a crash, `CrashCases`): the same arm-by-arm loop, so a crash reads every arm exactly as a push does.

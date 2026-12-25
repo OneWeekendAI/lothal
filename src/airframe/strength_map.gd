@@ -82,7 +82,12 @@ static func _plate_profile(arm: Dictionary, out: Dictionary, force_n: float, sid
 	if peak < 0:
 		out["reason"] = "not computed: no section of this arm could be measured"
 		return out
-	var strength_pa := beam.materials.strength_mpa(beam.material_id) * 1.0e6 if beam.materials != null else 0.0
+	# The limit for the arm's direction on the sheet: 45 deg to a 0/90 weave reads the 45-degree record, never the 0/90 one.
+	var answer := beam.strength_answer()
+	var strength_pa := float(answer["mpa"]) * 1.0e6
+	out["strength_tier"] = str(answer["tier"])
+	out["strength_reason"] = str(answer["reason"])
+	out["weave_direction"] = str(answer["direction"])
 	var s_mm := PackedFloat64Array()
 	var stress := PackedFloat64Array()
 	var width := PackedFloat64Array()

@@ -14,6 +14,7 @@ static func run() -> Array:
 	out.append(_known_values(table))
 	out.append(_reference_not_stock(table))
 	out.append(_card_text(table))
+	out.append(_card_shows_45(table))
 	out.append(_sheet_opens_card())
 	out.append(_ranges_keep_every_record(table))
 	out.append(_lowest_wins_in_any_order())
@@ -130,6 +131,13 @@ static func _reference_not_stock(table: FrameMaterials) -> TestResult:
 	return TestResult.new("aerospace prepreg is its own labelled material and is never offered as frame stock", ok, "")
 
 
+## A shown "nan" as its own word (any case); 45 deg weave fix: a bare substring test matched the "nan" inside "St Venant".
+static func _shows_nan(text: String) -> bool:
+	var re := RegEx.new()
+	re.compile("(?i)\\bnan\\b")
+	return re.search(text) != null
+
+
 static func _card_text(table: FrameMaterials) -> TestResult:
 	var problems: Array[String] = []
 	for id in table.ids():
@@ -139,7 +147,7 @@ static func _card_text(table: FrameMaterials) -> TestResult:
 			problems.append("%s leaks an internal word" % id)
 		if not text.contains("Layers splitting") or not text.contains("not predicted"):
 			problems.append("%s lacks layers-splitting line" % id)
-		if text.contains(" 0 MPa") or text.contains("\n0\n") or text.contains("nan"):
+		if text.contains(" 0 MPa") or text.contains("\n0\n") or _shows_nan(text):
 			problems.append("%s shows a zero or nan" % id)
 		card.free()
 	var tpu := MaterialCard.new("tpu_95a", table)
@@ -153,6 +161,19 @@ static func _card_text(table: FrameMaterials) -> TestResult:
 	twill.free()
 	return TestResult.new("material card: every material renders, not-sourced rows say so, the twill shows 840 along the weave, no zero/nan/internal words", ok,
 		"\n".join(problems) + " dashes=%d" % dashes)
+
+
+# 45 deg weave fix: the twill's 45-deg figures (NCAMP NCP-RP-2008-003 Rev D p35: the 5 % strain ultimate 2 x 9.99 ksi = 137.758 MPa that the
+# margins use, and the 0.2 % offset first damage 2 x 5.65 ksi = 77.911 MPa) are on the card, under the across-the-weave heading, with the page.
+static func _card_shows_45(table: FrameMaterials) -> TestResult:
+	var twill := MaterialCard.new("carbon_3k_twill_0_90", table)
+	var tw := twill.shown_text()
+	twill.free()
+	var at := tw.find("Across the weave (45°)")
+	var after := tw.substr(at) if at >= 0 else ""
+	var ok := at >= 0 and after.contains("137.8") and after.contains("77.9") and after.contains("first damage") and after.contains("page 35")
+	return TestResult.new("material card: the twill shows its 45-deg figures (137.8 MPa ultimate, 77.9 MPa first damage) with NCAMP page 35", ok,
+		after.substr(0, 600).replace("\n", " | "))
 
 
 static func _sheet_opens_card() -> TestResult:
@@ -313,12 +334,18 @@ const PINNED := [
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 68.9, 74.3, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	# RTD 0.2 % offset: minimum 5.65 ksi x 6.894757 = 38.955 MPa, mean 6.12 ksi = 42.196 MPa (the figure the app uses). ETW2 (hot, wet): minimum 2.98 ksi = 20.546, mean 3.25 ksi = 22.408.
 	["carbon_3k_twill_0_90", "shear_strength", "0/90", 38.955, 42.196, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	# Item 22, NCAMP NCP-RP-2008-003 Rev D p35, [+45/-45]2s D3518 coupon, pulled stress = 2 x tau12, RTD: F12s5%strain min 9.99 / mean 10.77 ksi
+	# x 2 x 6.894757 = 137.757 / 148.513 MPa (the 45-deg ultimate; 45 deg weave fix: the file had 148.517, corrected to 148.513 = 10.77 ksi mean, NCAMP p35, x 2 x 6.894757); F12s0.2% min 5.65 / mean 6.12 ksi x 2 = 77.911 / 84.392 MPa (first damage).
+	["carbon_3k_twill_0_90", "tensile_strength", "45", 137.757, 148.513, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
+	["carbon_3k_twill_0_90", "tensile_first_damage", "45", 77.911, 84.392, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_hot_wet", "0/90", 20.546, 22.408, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "shear_strength_5pct_strain", "0/90", 39.1, 39.1, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 68.7, 70.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "compression_strength", "0/90", 883.0, 883.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "interlaminar_shear_strength", "0/90", 84.0, 84.0, "handbook", "https://energy.ornl.gov/CFCrush/materials/uou/8552_eu.pdf", -1.0, -1.0],
 	["carbon_3k_twill_0_90", "glass_transition_c", "any", 121.1, 121.1, "handbook", "https://dragonplate.com/quasi-isotropic-carbon-fiber-twill_uni-sheet-1_8-x-12-x-24", -1.0, -1.0],
+	# 45 deg weave fix: NCAMP p35 row G12s, min 0.53 / mean 0.56 Msi x 6.894757 = 3.654 / 3.861 GPa; the record had no pin.
+	["carbon_3k_twill_0_90", "shear_modulus", "0/90", 3.654, 3.861, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_quasi_isotropic", "compression_strength", "any", 455.6, 510.6, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_quasi_isotropic", "interlaminar_shear_strength", "any", 65.7, 68.9, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", -1.0, -1.0],
 	["carbon_quasi_isotropic", "bearing_strength_offset", "any", 547.0, 547.0, "handbook", "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf", 3.0, 6.0],
@@ -359,6 +386,8 @@ const PINNED := [
 	["tpu_95a", "hdt_0p45_c", "any", 50.3, 50.3, "handbook", U_ULTIMAKER, -1.0, -1.0],
 	["tpu_95a", "vicat_c", "any", 115.7, 115.7, "handbook", U_ULTIMAKER, -1.0, -1.0],
 	["aluminium_6061", "shear_strength", "any", 207.0, 207.0, "handbook", U_AZOM_6061, -1.0, -1.0],
+	# 45 deg weave fix: AZoM 6061 table prints yield 276 MPa (40000 psi); the record had no pin.
+	["aluminium_6061", "yield_strength", "any", 276.0, 276.0, "handbook", U_AZOM_6061, -1.0, -1.0],
 	["aluminium_7075", "bearing_strength_ultimate", "any", 786.0, 786.0, "handbook", U_NASA, 1.5, -1.0],
 	["aluminium_7075", "bearing_strength_ultimate", "any", 799.8, 799.8, "handbook", U_NASA, 1.5, -1.0],
 	["aluminium_7075", "bearing_strength_ultimate", "any", 992.8, 992.8, "handbook", U_NASA, 2.0, -1.0],

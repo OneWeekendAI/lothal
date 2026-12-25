@@ -7,8 +7,8 @@ extends RefCounted
 ## frame exactly; a cut that drops an arm under 1x is a Fail and is listed. Each planted error (WeightSaver.plant) must break at
 ## least one case, and the number of cases run is asserted.
 
-const CASES := 27
-const PLANTS := ["own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm", "verdict_no_frame", "verdict_no_kt", "no_room_hidden"]
+const CASES := 28
+const PLANTS := ["why_none_hidden", "own_left_out", "why_hidden", "kt_ellipse", "pushed_arm_only", "chosen_side_only", "no_bolt_rule", "no_motor_keepout", "no_web_rule", "threshold_doubled", "skip_rules", "grams_one_arm", "no_recompute", "fail_hidden", "apply_one_arm", "verdict_no_frame", "verdict_no_kt", "no_room_hidden"]
 
 
 static func run() -> Array:
@@ -128,8 +128,15 @@ static func _cases(fx: Dictionary) -> Array:
 	var rq := WeightSaver.suggest(quad, mats, build, 0.3)
 	var rq6 := WeightSaver.suggest(quad, mats, build, 0.6)
 	var ss: Array = rs["suggestions"]
-	# 1. stock 5": one suggestion
-	out.append(_r("stock 5\" at the default 0.3: exactly one suggestion, a slot on all four arms", ss.size() == 1 and (ss[0]["plates"] as Array).size() == 4 if ss.size() == 1 else false, ss.size()))
+	# 1. stock 5": no suggestion, and the reason is said. 45 deg weave fix: the stock arms lie at 45 deg to the 0/90 weave, so each
+	# place is rated against 137.758 MPa (2 x 9.99 ksi, NCAMP p35), not 600; the uncut arm then works above 0.3 of that from the
+	# grip out to s = 66 mm (2.3x at 24.6 mm, 0.31 at 65.3 mm), and the only places under 0.3 (66.1 mm, 69.3-70.1 mm) are shorter
+	# than the 3 mm slot minimum. Physics, not a broken input: the panel says why.
+	out.append(_r("stock 5\" at the default 0.3: no suggestion, and why_none says 'no material below 30 % of its limit in every push'",
+		ss.is_empty() and str(rs.get("why_none", "")) == "no material below 30 % of its limit in every push", "%d %s" % [ss.size(), rs.get("why_none", "")]))
+	# 1b. a frame where suggestions still appear: the quad X at 0.3 has runs under the threshold, so why_none stays empty.
+	out.append(_r("quad X at the default 0.3: at least one suggestion, and no why_none", not (rq["suggestions"] as Array).is_empty() and str(rq.get("why_none", "x")) == "",
+		"%d '%s'" % [(rq["suggestions"] as Array).size(), rq.get("why_none", "")]))
 	var sg: Dictionary = ss[0] if ss.size() >= 1 else {}
 	var w := float(sg.get("width_mm", 0.0))
 	var l := float(sg.get("s1", 0.0)) - float(sg.get("s0", 0.0))

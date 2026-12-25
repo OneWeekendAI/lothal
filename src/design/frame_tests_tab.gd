@@ -23,6 +23,8 @@ var target := FrameTestReport.DEFAULT_TARGET
 var summary_label: Label
 var target_input: LineEdit
 var target_note: Label
+## 45 deg weave fix: why some push rows carry two arm figures (the weave direction is not given).
+var weave_note: Label
 var target_message: Label
 var banner: Label
 var banner_go: Button
@@ -69,6 +71,12 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	var counts_note := Tpl.text("This counts every check on the whole aircraft. The Shape tab's warning count covers only the drawn shape, so it is a shorter list.", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
 	counts_note.name = "CountsNote"
 	add_child(counts_note)
+	weave_note = Tpl.text(FrameTestReport.WEAVE_UNKNOWN_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+	weave_note.name = "WeaveNote"
+	weave_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	weave_note.custom_minimum_size = Vector2(80, 0)
+	weave_note.visible = false
+	add_child(weave_note)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	add_child(line)
@@ -229,6 +237,7 @@ func other_drawing_text() -> String:
 func _show_rows() -> void:
 	rows = FrameTestReport.sorted(FrameTestReport.rerate(_base, target))
 	summary_label.text = FrameTestReport.summary_text(rows)
+	weave_note.visible = FrameTestReport.weave_unknown_rows(rows)
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()

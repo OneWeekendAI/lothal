@@ -121,9 +121,11 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 			unmeasured.append(_unmeasured_name(plate, k))
 			continue
 		var shape := shape_of(document, plate, hold)
+		# The arm's angle to the sheet's 0/90 weave (laid along the plan's x axis, as the Cut tab draws it): grip to motor end.
+		var off := weave_off_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)
 		var entry: Dictionary = {}
 		for seen in measured:
-			if same_shape(seen["shape"], shape):
+			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01:
 				entry = seen
 				break
 		if entry.is_empty():
@@ -133,8 +135,11 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 				plate.get("outline", PackedFloat64Array()), grip.x, grip.y, tip.x, tip.y,
 				AirframeDocument.plate_thickness_mm(plate), document.plate_material_id(plate),
 				materials, 0.0, plate.get("holes", []))
+			if beam != null:
+				beam.cut_angle_deg = off
+				beam.weave_known = document.weave_given
 			var cap := capacity(beam, materials)
-			entry = {"shape": shape, "beam": beam,
+			entry = {"shape": shape, "beam": beam, "off": off,
 				"break_n": float(cap["break_load_n"]) if bool(cap["known"]) else INF,
 				"hz": beam.resonance_hz() if beam != null else INF}
 			measured.append(entry)
@@ -185,6 +190,16 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 	out["weakest_label"] = _tied_names(arms, "break_n")
 	out["modal_label"] = _tied_names(arms, "hz")
 	return out
+
+
+## Degrees (0..45) between the line grip -> tip and the nearest axis of a 0/90 weave laid along the plan's x axis. The cut sheet
+## keeps the drawn rotation (CutSuppliers.weave), so the drawing IS the layout.
+static func weave_off_deg(grip: Vector2, tip: Vector2) -> float:
+	var d := tip - grip
+	if d.length() < 1.0e-9:
+		return 0.0
+	var a := fposmod(rad_to_deg(atan2(d.y, d.x)), 90.0)
+	return minf(a, 90.0 - a)
 
 
 ## Where along an arm a place is, in the ONE wording every page uses (the Arms tab's "Breaks first" and the push block's "Where"):
@@ -368,7 +383,7 @@ static func _profile_of_beam(beam: ArmBeam, assumed: bool) -> Dictionary:
 		b_m.append(beam.profile_b_m[i])
 		gross.append(beam.profile_gross_b_m[i] if i < beam.profile_gross_b_m.size() else beam.profile_b_m[i])
 	return {"s_m": s_m, "b_m": b_m, "gross_b_m": gross, "length_m": beam.length_m, "thickness_m": beam.thickness_m,
-		"material_id": beam.material_id, "assumed": assumed}
+		"material_id": beam.material_id, "assumed": assumed, "cut_angle_deg": beam.cut_angle_deg, "weave_known": beam.weave_known}
 
 
 ## The beam `profile_of` described, with a motor and prop on its tip. Null when the profile is empty or invalid.
@@ -378,6 +393,9 @@ static func beam_from_profile(profile: Dictionary, materials: FrameMaterials, ti
 	var beam := ArmBeam.make(float(profile["length_m"]), PackedFloat64Array(profile["s_m"]),
 		PackedFloat64Array(profile["b_m"]), float(profile["thickness_m"]), str(profile["material_id"]), materials, tip_mass_kg)
 	beam.profile_gross_b_m = PackedFloat64Array(profile.get("gross_b_m", []))
+	# A profile that does not say which way its arm lay on the sheet is judged both ways (ArmBeam.weave_known).
+	beam.cut_angle_deg = float(profile.get("cut_angle_deg", 0.0))
+	beam.weave_known = bool(profile.get("weave_known", false)) and profile.has("cut_angle_deg")
 	return beam if beam.is_valid() else null
 
 
@@ -391,10 +409,14 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 	}
 	if beam == null or not beam.is_valid() or materials == null:
 		return out
-	var strength_mpa := materials.strength_mpa(beam.material_id)
+	# The limit for this arm's direction on the sheet (ArmBeam.strength_answer): 45 deg to a 0/90 weave reads the 45-degree record.
+	var answer := beam.strength_answer()
+	var strength_mpa := float(answer["mpa"])
 	out["length_m"] = beam.length_m
 	out["strength_mpa"] = strength_mpa
-	out["strength_tier"] = strength_tier_of(materials, beam.material_id)
+	out["strength_tier"] = beam_strength_tier(beam, materials)
+	out["strength_reason"] = str(answer["reason"])
+	out["weave_direction"] = str(answer["direction"])
 	if strength_mpa <= 0.0:
 		return out
 	var strength_pa := strength_mpa * 1.0e6
@@ -429,6 +451,14 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 		out["weakest_in_cut"] = beam.profile_gross_b_m[best_i] - beam.profile_b_m[best_i] > 1.0e-9
 	out["root_moment_nm"] = strength_pa * root_b * beam.thickness_m * beam.thickness_m / 6.0
 	return out
+
+
+## The tier of the strength an arm is rated at: its direction's figure's (ArmBeam.strength_answer), or UNSTATED_TIER.
+static func beam_strength_tier(beam: ArmBeam, materials: FrameMaterials) -> String:
+	if beam == null:
+		return UNSTATED_TIER
+	var t := str(beam.strength_answer()["tier"])
+	return t if t != "" else strength_tier_of(materials, beam.material_id)
 
 
 ## materials.json's `catalog.strength_tier` for a material, or UNSTATED_TIER.

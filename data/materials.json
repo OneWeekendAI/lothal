@@ -120,6 +120,34 @@
           "tier": "handbook"
         },
         {
+          "property": "tensile_strength",
+          "direction": "45",
+          "value": 137.758,
+          "value_high": 148.513,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report NCP-RP-2008-003 Rev D (2 May 2013), ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-25 from the user's downloaded copy, section 2.3.5 In-Plane Shear Properties table, page 35 (same figures in Table 2-1 Lamina Level Test Summary, page 29), row F12s5%strain, RTD column. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy. NOT a bending or compression figure.",
+          "standard": "ASTM D3518-94, [+45/-45]2s 8-ply tension coupon pulled along its length. The standard defines the coupon's shear stress as half the pulled stress (D3518 section 13: tau12 = P / 2A; laminate theory gives the same, a uniaxial sigma_x on a [+45/-45] laminate puts tau12 = sigma_x / 2 on each ply); this record is the pulled stress P / A itself, 2 x the printed figure, nothing else changed",
+          "conditions": "Room temperature, dry (RTD, 75 F); stress at 5 % shear strain, the ultimate figure D3518 reports (the test stops at 5 % strain; a coupon that has not broken by then is reported there, so it is a LOWER bound on the break); lowest of 26 specimens, 3 prepreg lots: 2 x 9.99 ksi = 19.98 ksi = 137.758 MPa, mean 2 x 10.77 ksi = 148.517 MPa (1 ksi = 6.894757 MPa). WHY THIS ONE: the 0/90 figure it is compared with (strength_mpa, 600 MPa class) is an ULTIMATE tensile strength, so the 45-deg limit the margins use must be an ultimate too; the 0.2 % offset figure is kept as tensile_first_damage. WHAT IT IS: the stress along a strip whose fibres run at +45 and -45 to its length, which is exactly an arm cut at 45 deg across a 0/90 sheet. Read by ArmBeam for every arm that runs 45 deg to the weave (bending, push and crash cases, the strength map, the weight saver). Another material (aerospace prepreg); not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "note": "Source page: NCAMP NCP-RP-2008-003 Rev D, section 2.3.5 In-Plane Shear Properties table, page 35 (also Table 2-1, page 29), row F12s5%strain, RTD.",
+          "tier": "handbook"
+        },
+        {
+          "property": "tensile_first_damage",
+          "direction": "45",
+          "value": 77.911,
+          "value_high": 84.392,
+          "unit": "MPa",
+          "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
+          "source": "NCAMP qualification test report NCP-RP-2008-003 Rev D (2 May 2013), ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-25 from the user's downloaded copy, section 2.3.5 In-Plane Shear Properties table, page 35 (same figures in Table 2-1 Lamina Level Test Summary, page 29), row F12s0.2%, RTD column. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy. NOT a bending or compression figure.",
+          "standard": "ASTM D3518-94, [+45/-45]2s 8-ply tension coupon pulled along its length. The standard defines the coupon's shear stress as half the pulled stress (D3518 section 13: tau12 = P / 2A; laminate theory gives the same, a uniaxial sigma_x on a [+45/-45] laminate puts tau12 = sigma_x / 2 on each ply); this record is the pulled stress P / A itself, 2 x the printed figure, nothing else changed",
+          "conditions": "Room temperature, dry (RTD, 75 F); 0.2 % offset, where the response leaves the straight line and the resin starts to yield permanently: FIRST DAMAGE, not a break; lowest of 26 specimens, 3 prepreg lots: 2 x 5.65 ksi = 11.30 ksi = 77.911 MPa, mean 2 x 6.12 ksi = 84.392 MPa. Shown as its own row ('first damage at 45 deg') beside the margin; no margin is decided by it, because the 0/90 figure has no first-damage counterpart. Another material (aerospace prepreg); not a guaranteed minimum.",
+          "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
+          "note": "Source page: NCAMP NCP-RP-2008-003 Rev D, section 2.3.5 In-Plane Shear Properties table, page 35 (also Table 2-1, page 29), row F12s0.2%, RTD.",
+          "tier": "handbook"
+        },
+        {
           "property": "shear_modulus",
           "direction": "0/90",
           "value": 3.654,
@@ -154,7 +182,7 @@
           "source_url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/cytec-mtm45-1/3K-PW-G30-500-Fabric-2.pdf",
           "source": "NCAMP qualification test report, Rev D (2 May 2013), qualification data for ACG MTM45-1 / CF0526A 3K plain weave G30-500 fabric prepreg, 193 gsm, opened 2026-12-20, figures read from its summary tables. AEROSPACE PREPREG made by Advanced Composites Group: a different product from a hobby drone sheet; it is a real 3K plain-weave carbon/epoxy.",
           "standard": "ASTM D3518-94",
-          "conditions": "In-plane shear at 5% shear strain from a [+45/-45]2s 8-ply tension coupon (the fibres lie 0/90 to the shear). Table prints 9.99 to 10.77 ksi (measured minimum to mean). DEFINITION: the stress when the coupon has sheared 5 %, long after the resin has yielded. It is a test cut-off, not a failure point, so the app does not use it as a limit. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
+          "conditions": "In-plane shear at 5% shear strain from a [+45/-45]2s 8-ply tension coupon (the fibres lie 0/90 to the shear). Table prints 9.99 to 10.77 ksi (measured minimum to mean). DEFINITION: the stress when the coupon has sheared 5 %, long after the resin has yielded. It is the figure D3518 reports as the strength when a coupon has not broken by 5 % strain (a lower bound on the break); doubled, it is the 45-deg tensile_strength record of this sheet. Room temperature (75 F), dry. Low end is the weakest specimen printed in the table, high end the mean; the report also prints B-basis in other sections, not read here. Typical values, not a guaranteed minimum.",
           "product": "NCAMP/NIAR qualification report, ACG MTM45-1 3K plain weave G30-500 prepreg laminate",
           "tier": "handbook"
         },
@@ -372,11 +400,6 @@
         },
         {
           "property": "shear_strength",
-          "direction": "45",
-          "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
-        },
-        {
-          "property": "tensile_strength",
           "direction": "45",
           "searched": "Searched 2026-12-20, nothing opened that prints it: NCAMP/NIAR 3K plain weave report (its only 45 degree figure is the shear stress of a +-45 tension coupon, stored as in-plane shear), DragonPlate twill and quasi-isotropic sheet pages (no strengths printed), Hexcel 8552 data sheet (0 degree and 90 degree only)."
         },

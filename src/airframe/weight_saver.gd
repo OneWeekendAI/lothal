@@ -134,8 +134,13 @@ static func evaluate(doc: AirframeDocument, mats: FrameMaterials, build: Build) 
 				u.fill(0.0)
 				out["s_mm"][g] = (prof["s_mm"] as PackedFloat64Array).duplicate()
 				out["cut"][g] = (prof["cut"] as Array).duplicate()
+			# The map's own limit for this arm's direction on the sheet (45 deg to the weave reads the 45-degree record).
+			var lim := float(prof["strength_mpa"])
+			if plant == "old_figure" and (map["arms"][ai]["arm"] as Dictionary).has("beam"):
+				var b0: ArmBeam = map["arms"][ai]["arm"]["beam"]
+				lim = b0.materials.strength_mpa(b0.material_id)
 			for i in st.size():
-				u[i] = maxf(u[i], st[i] / float(prof["strength_mpa"]))
+				u[i] = maxf(u[i], st[i] / lim)
 			out["util"][g] = u
 	out["known"] = not (out["cases"] as Array).is_empty()
 	return out
@@ -317,7 +322,7 @@ static func _free_piece(doc: AirframeDocument, plate_index: int, a: float, b: fl
 ## rules, verdict}`. `target` is the user's own margin target (the Tests tab's), which decides Look against Pass.
 static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, threshold: float = DEFAULT_THRESHOLD, target: float = FrameTestReport.DEFAULT_TARGET) -> Dictionary:
 	threshold = clamp_threshold(threshold)
-	var out := {"known": false, "reason": "", "threshold": threshold, "target": target, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH], "no_room": []}
+	var out := {"known": false, "reason": "", "threshold": threshold, "target": target, "before": {}, "suggestions": [], "grey": [GREY_HELD, GREY_BODY, GREY_CRASH], "no_room": [], "why_none": ""}
 	var before := evaluate(doc, mats, build)
 	out["before"] = before
 	if not bool(before["known"]):
@@ -325,6 +330,7 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 		return out
 	out["known"] = true
 	var arms: Array = before["arms"]
+	var any_run := false
 	for ai in arms.size():
 		var arm: Dictionary = arms[ai]
 		if str(arm.get("kind", "")) != "plate":
@@ -353,6 +359,8 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 			else:
 				i += 1
 		for run in runs:
+			if s[run.y] - s[run.x] >= MIN_LENGTH_MM:
+				any_run = true
 			var a := s[run.x]
 			var b := s[run.y]
 			# The narrowest width the profile measured along the run (the arm as drawn, nothing cut there).
@@ -394,11 +402,20 @@ static func suggest(doc: AirframeDocument, mats: FrameMaterials, build: Build, t
 					(out["no_room"] as Array).append(said)
 				continue
 			(out["suggestions"] as Array).append(_costed(doc, mats, build, before, ai, found, t_mm, target, u, s))
+	# Nothing offered and no run long enough for a slot anywhere: the physics, not a fault (item 22: a 45-deg arm on the 0/90 sheet
+	# is rated at its 45-deg strength, so a stock 5" arm works above the threshold almost everywhere). Said, so the panel can say why.
+	if (out["suggestions"] as Array).is_empty() and not any_run and plant != "why_none_hidden":
+		out["why_none"] = why_none_text(threshold)
 	var n := 1
 	for sg in out["suggestions"]:
 		sg["id"] = n
 		n += 1
 	return out
+
+
+## Why nothing is offered when no place is lightly loaded: the share in whole percent.
+static func why_none_text(threshold: float) -> String:
+	return "no material below %d %% of its limit in every push" % roundi(threshold * 100.0)
 
 
 ## The narrowest width the strength map measured across a run of places, mm.

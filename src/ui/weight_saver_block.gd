@@ -188,6 +188,8 @@ func _set_stale(on: bool) -> void:
 		_status.text = "Not calculated: %s." % str(result.get("reason", ""))
 	elif shown.is_empty() and not (result.get("no_room", []) as Array).is_empty():
 		_status.text = "No cutout found. %s." % "; ".join(PackedStringArray(result["no_room"]))
+	elif shown.is_empty() and str(result.get("why_none", "")) != "":
+		_status.text = "No cutout found: %s." % str(result["why_none"])
 	elif shown.is_empty():
 		_status.text = "No cutout found: no run of arm is under the threshold with room for a slot that keeps the rules."
 	else:

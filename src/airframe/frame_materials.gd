@@ -192,6 +192,7 @@ const STRENGTH_PROPERTIES := [
 	{"property": "bearing_strength_offset", "label": "Bolt-hole bearing, 2% offset"},
 	{"property": "bearing_strength_ultimate", "label": "Bolt-hole bearing, ultimate"},
 	{"property": "tensile_strength", "label": "Tensile strength"},
+	{"property": "tensile_first_damage", "label": "Tensile, first damage (0.2 % offset)"},
 	{"property": "yield_strength", "label": "Yield strength"},
 	{"property": "shear_modulus", "label": "Shear modulus"},
 	{"property": "glass_transition_c", "label": "Glass transition"},

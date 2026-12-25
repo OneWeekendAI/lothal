@@ -113,9 +113,13 @@ static func arm_document(frame: Dictionary) -> AirframeDocument:
 	var path := DesignSession.frame_document_path(str(frame.get("part_id", "")))
 	if path != "":
 		if not _drawing_cache.has(path):
-			_drawing_cache[path] = AirframeDocument.load_from(path).to_dictionary()
+			var d := AirframeDocument.load_from(path).to_dictionary()
+			var raw = JSON.parse_string(FileAccess.get_file_as_string(path))
+			d["weave_given"] = raw is Dictionary and bool((raw as Dictionary).get("weave_given", false))
+			_drawing_cache[path] = d
 		var shipped := AirframeDocument.from_dictionary(_drawing_cache[path])
 		if not shipped.plates.is_empty():
+			# A shipped drawing of a maker's frame: the weave is known only if the file says so.
 			return shipped
 	return AirframeDocument.from_catalog_frame(frame)
 

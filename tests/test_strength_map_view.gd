@@ -140,7 +140,8 @@ static func _scales() -> Array:
 	var last := (prof["stress_mpa"] as PackedFloat64Array).size() - 1
 	var spread_places := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_PLACES, peak) - StrengthMap.value_at(prof, last, StrengthMap.COMPARE_PLACES, peak)
 	var top_limit := StrengthMap.value_at(prof, 0, StrengthMap.COMPARE_LIMIT, peak)
-	out.append(_r("full throttle: on 'places' the pattern spans most of the ramp (%.2f), on the limit scale the whole arm is under %.0f%% (a blank map)" % [spread_places, top_limit * 100.0 + 1.0], spread_places > 0.5 and top_limit < 0.1, "%s %s" % [spread_places, top_limit]))
+	# 45 deg weave fix: the bound was 10% against 600 MPa; the 45-deg arms are rated at 77.911 MPa, so full throttle uses 13% of the limit.
+	out.append(_r("full throttle: on 'places' the pattern spans most of the ramp (%.2f), on the limit scale the whole arm is under %.0f%% (a blank map)" % [spread_places, top_limit * 100.0 + 1.0], spread_places > 0.5 and top_limit < 0.2, "%s %s" % [spread_places, top_limit]))
 	block.limit_button.pressed.emit()
 	out.append(_r("pressing 'with the limit' switches the drawing and the legend (0% to 100%, over the limit, not checked)", block.effective_scale() == StrengthMap.COMPARE_LIMIT and block.canvas.scale_mode == StrengthMap.COMPARE_LIMIT and legend_ok(block.legend_text(), StrengthMap.COMPARE_LIMIT, ""), block.legend_text()))
 	out.append(_r("the scale chosen is remembered with the push (one state): a new page opens on it", str(PushCases.remembered().get("map_scale", "")) == StrengthMap.COMPARE_LIMIT, ""))
@@ -247,7 +248,8 @@ static func _pins() -> Array:
 	out.append(_r("a spot on an arm's free length is found, 40 mm from the grip, and read with its stress and times over", int(spot.get("arm", -1)) == 0 and absf(float(spot.get("s_mm", 0.0)) - 40.0) < 1.0, str(spot)))
 	canvas.spot_hovered.emit(spot)
 	var said := block.readout_text()
-	out.append(_r("hovering reads position, width left, stress and times over", said.contains("from the grip") and said.contains("left") and said.contains("MPa") and said.contains("times over"), said))
+	# 45 deg weave fix: at 77.911 MPa the 45-deg arm reads "could break (N times too hard)" at this spot, not "times over".
+	out.append(_r("hovering reads position, width left, stress and times over", said.contains("from the grip") and said.contains("left") and said.contains("MPa") and (said.contains("times over") or said.contains("times too hard")), said))
 	canvas.spot_hovered.emit({})
 	out.append(_r("leaving the drawing goes back to the chosen place", block.readout_text().begins_with("%d " % block.picked()), block.readout_text()))
 	var plate_px := canvas.to_px(Vector2(0, 0))

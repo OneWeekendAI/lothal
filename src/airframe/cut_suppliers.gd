@@ -292,21 +292,22 @@ static func weave_warning(document: AirframeDocument, materials: FrameMaterials 
 		bad.size(), arms.size(), float(a0["off_deg"]), float(a0["modulus_gpa"]), float(a0["modulus_along_gpa"]), float(a0["off_deg"])]
 
 
-## What the strength map does with arms that run off the weave, in words. ArmStrength rates every arm at the sheet's one
-## `strength_mpa` (no direction) and ArmBeam takes its stiffness at `cut_angle_deg`, which the frame never sets (0 deg). So an arm
-## 45 deg to the weave is rated as if cut along it; the note says so, and quotes the sourced 45-deg bending strength if there is one.
-## Empty when no arm warns.
+## What the strength map does with arms that run off the weave, in words. Each arm is rated in its own direction on the sheet
+## (ArmBeam.strength_at): an arm 45 deg to the weave reads the sourced 45-deg tensile record and E(45), never the 0/90 figures; with no
+## 45-deg record it is grey ("strength at 45 deg not sourced"). The note says which, with the figures. Empty when no arm warns.
 static func weave_strength_note(document: AirframeDocument, materials: FrameMaterials = null) -> String:
 	if weave_warning(document, materials).is_empty():
 		return ""
 	var mats := materials if materials != null else FrameMaterials.load_default()
 	var mid := document.material_id
-	var b45 := mats.strength_value(mid, "bending_strength", "45")
-	var along := "%.0f MPa and %.0f GPa" % [mats.strength_mpa(mid), mats.modulus_gpa(mid)]
+	var t45 := mats.strength_value(mid, "tensile_strength", "45")
 	if plant == "note_claims_45":
-		return "The strength map already rates these arms at the 45-deg figures."
-	var tail := ("The sourced 45-deg bending strength is %.0f MPa." % b45) if not is_nan(b45) else "No 45-deg strength is sourced for this sheet, so none is applied."
-	return "The strength map does NOT use 45-deg figures for these arms: it rates them as if cut along the weave (%s). %s" % [along, tail]
+		return "The strength map rates these arms as if cut along the weave."
+	var along := "%.0f MPa and %.0f GPa along it" % [mats.strength_mpa(mid), mats.modulus_gpa(mid)]
+	if is_nan(t45):
+		return "No 45-deg strength is sourced for this sheet, so the strength map shows these arms grey (%s; %s)." % [ArmBeam.NOT_SOURCED_45, along]
+	return "The strength map rates these arms at the 45-deg figures: %.0f MPa (a +-45 coupon pulled along its length) and %.0f GPa, against %s." % [
+		t45, mats.modulus_at_angle_gpa(mid, 45.0), along]
 
 
 ## The edge-finishing notes, each `{text, quote, source_url, read_on}`.

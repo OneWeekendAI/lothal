@@ -100,8 +100,8 @@ static func _upper_bound_not_deciding() -> TestResult:
 	var labelled := false
 	for i in rec["inputs"]:
 		labelled = labelled or (str(i["label"]).contains(CrashCases.UPPER_LABEL) and str(i["source"]).contains("can never pass it") and _close(float(i["value"]), upper, 1.0e-6))
-	var ok := _close(float(rec["upper_bound_n"]), upper, 1.0e-6) and _close(upper, 6763.24, 1.0e-4) and labelled and _close(arm_force, float(rec["total_n"]) / 2.0 * sqrt(0.5), 1.0e-6)
-	return _r("nose hit, 5 m/s: the rigid-contact 6763.2 N is kept as the labelled upper bound ('if nothing gives but the arm'), above the 582 N push so not applied", ok,
+	var ok := _close(float(rec["upper_bound_n"]), upper, 1.0e-6) and _close(upper, 5658.53, 1.0e-4) and labelled and _close(arm_force, float(rec["total_n"]) / 2.0 * sqrt(0.5), 1.0e-6)
+	return _r("nose hit, 5 m/s: the rigid-contact 5658.5 N (item 22: 6763.2 x sqrt(49/70), the 45-deg arm stiffness) is kept as the labelled upper bound ('if nothing gives but the arm'), above the 582 N push so not applied", ok,
 		"%s %s %s" % [rec.get("upper_bound_n"), arm_force, rec.get("total_n")])
 
 
@@ -140,12 +140,12 @@ static func _crush_past_bound_caps() -> TestResult:
 	var said := false
 	for w in rec["warnings"]:
 		said = said or str(w).contains(CrashCases.CAPPED)
-	var ok := said and bool(rec["capped"]) and _close(float(rec["total_n"]), 6763.24, 1.0e-4) and _close(float(rec["uncapped_n"]), float(f["ctx"]["mass_kg"]) * 25.0 / 0.0005, 1.0e-9) \
+	var ok := said and bool(rec["capped"]) and _close(float(rec["total_n"]), 5658.53, 1.0e-4) and _close(float(rec["uncapped_n"]), float(f["ctx"]["mass_kg"]) * 25.0 / 0.0005, 1.0e-9) \
 		and float(rec["crush_mm"]) == 0.5 and CrashView.force_text(rec).contains(CrashCases.CAPPED)
 	var quiet: Dictionary = CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 5.0)["case"]
 	for w in quiet["warnings"]:
 		ok = ok and not str(w).contains(CrashCases.CAPPED)
-	return _r("a 0.5 mm crush: m v^2 / d would be 25374 N, capped at the 6763 N bound and said; the 0.5 mm is kept as entered", ok and not bool(quiet["capped"]), str(rec["warnings"]))
+	return _r("a 0.5 mm crush: m v^2 / d would be 25374 N, capped at the 5659 N bound (item 22: 45-deg stiffness) and said; the 0.5 mm is kept as entered", ok and not bool(quiet["capped"]), str(rec["warnings"]))
 
 
 static func _x8() -> Dictionary:
@@ -281,8 +281,10 @@ static func _nose_order_20() -> TestResult:
 	var f := _five()
 	var rep := CrashReport.of(f["doc"], f["mats"], f["ctx"], CrashCases.evaluate(CrashCases.NOSE, f["ctx"], f["arms"], f["doc"], 20.0))
 	var rows: Array = rep["rows"]
-	var ok := rows.size() > 3 and str(rows[0]["id"]).begins_with("comp:") and str(rows[1]["id"]).begins_with("arm:") and bool(rows[0]["breaks"]) and not bool(rows[1]["breaks"])
-	return _r("nose hit, 5in, 20 m/s: compression with bending breaks first, then bending; the rest after", ok, "%s %s / %s %s" % [rows[0]["id"], rows[0]["times"], rows[1]["id"], rows[1]["times"]])
+	# 45 deg weave fix: the arm's bending is rated at the 45-deg 137.758 MPa (maker gives no weave, worse direction), so bending (0.071x) now goes
+	# before compression with bending (0.27x, its compression figure has no 45-deg record and is unchanged); only the first row is the break.
+	var ok := rows.size() > 3 and str(rows[0]["id"]).begins_with("arm:") and str(rows[1]["id"]).begins_with("comp:") and bool(rows[0]["breaks"]) and not bool(rows[1]["breaks"])
+	return _r("nose hit, 5in, 20 m/s: bending breaks first, then compression with bending; the rest after", ok, "%s %s / %s %s" % [rows[0]["id"], rows[0]["times"], rows[1]["id"], rows[1]["times"]])
 
 
 ## PLANTED-ERROR GUARD for the replace list: two DIFFERENT parts tied for first both appear; two checks on the same part are one line.
@@ -526,7 +528,8 @@ static func _prop_hit_hand() -> TestResult:
 	var d_m := 0.410 * 3.5 * 3.5 / 230.4
 	var ans := CrashCases.evaluate(CrashCases.PROP_HIT, f["ctx"], f["arms"], f["doc"], 5.0)
 	return _r("prop or arm-end hit, 5in, 5 m/s: m v^2 / d = %.1f N on the one arm (bound v sqrt(k_s m) = %.1f N)" % [m * 25.0 / d_m, 5.0 * sqrt(ks * m)],
-		_close(_pushed_force(ans), m * 25.0 / d_m, 1.0e-12) and _close(float(ans["case"]["upper_bound_n"]), 5.0 * sqrt(ks * m), 1.0e-12) and _close(5.0 * sqrt(ks * m), 3401.93, 1.0e-4))
+		_close(_pushed_force(ans), m * 25.0 / d_m, 1.0e-12) and _close(float(ans["case"]["upper_bound_n"]), 5.0 * sqrt(ks * m), 1.0e-12) and _close(5.0 * sqrt(ks * m), 2846.3, 1.0e-4))
+		# 45 deg weave fix: k_s is the arm's 45-deg stiffness now (E 49 not 70 GPa, maker gives no weave), so the bound is 3401.93 x sqrt(0.7) = 2846.3 N.
 
 
 static func _first_agrees_landing() -> TestResult:

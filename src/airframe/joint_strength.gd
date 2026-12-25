@@ -830,14 +830,20 @@ static func plate_checks(document: AirframeDocument, materials: FrameMaterials, 
 	else:
 		out.append(_missing("tear_out", "Tear-out to the edge", "no in-plane shear strength is sourced for %s" % str(materials.get_material(mat).get("name", mat)), pname))
 	# Splitting.
-	var tensile := materials.strength_mpa(mat)
+	# The plate is pulled along the bolt's force, so its tensile limit is the one for that direction on the sheet (0/90 weave along
+	# the plan's x axis): at 45 deg it is the 45-degree record, never the 0/90 figure (ArmBeam.strength_at).
+	var pull_deg := ArmStrength.weave_off_deg(Vector2.ZERO, dir)
+	var pull := ArmBeam.strength_at(materials, mat, pull_deg, document.weave_given)
+	var tensile := float(pull["mpa"])
 	if open:
 		out.append(_missing("splitting", "Plate splitting", why_open, pname))
+	elif not bool(pull["known"]) and str(pull["reason"]) == ArmBeam.NOT_SOURCED_45:
+		out.append(_missing("splitting", "Plate splitting", "%s (pulled %.0f deg to the weave)" % [ArmBeam.NOT_SOURCED_45, pull_deg], pname))
 	elif tensile > 0.0:
-		var tier := ArmStrength.strength_tier_of(materials, mat)
+		var tier := str(pull["tier"]) if str(pull["tier"]) != "" else ArmStrength.strength_tier_of(materials, mat)
 		var tag := SourceTag.ESTIMATE if tier.contains("character") or tier.contains("estimat") else SourceTag.DERIVED
 		var section := maxf(l1 + l2, 0.0)
-		out.append(_check("splitting", "Plate splitting", f / maxf(section * t, 1.0e-9), tensile, "MPa", "the material's tensile strength (materials.json, %s tier), no notch factor" % tier, tag, pname))
+		out.append(_check("splitting", "Plate splitting", f / maxf(section * t, 1.0e-9), tensile, "MPa", "the material's tensile strength%s (materials.json, %s tier), no notch factor" % [" at 45 deg to the weave" if str(pull["direction"]) == ArmBeam.DIR_45 else "", tier], tag, pname))
 	else:
 		out.append(_missing("splitting", "Plate splitting", "no tensile strength is stated for this material", pname))
 	return out

@@ -132,6 +132,22 @@ var materials: FrameMaterials = null
 ## an arm cut along the weave, which is what a sane CNC nest does.
 var cut_angle_deg := 0.0
 
+## false when nothing says which way this arm lies on the sheet (a stored profile from before the angle was kept). The beam
+## then judges both directions and answers the WORSE: the lower strength and the 45-degree stiffness.
+var weave_known := true
+
+## Below this many degrees off the nearest weave axis an arm is rated along the weave (the 0/90 figure); at or above it, at
+## 45 degrees. The nearer of the two sourced directions, never a blend: the Cut tab warns from the same angle.
+const OFF_WEAVE_DEG := 22.5
+const DIR_ANY := "any"
+const DIR_ALONG := "0/90"
+const DIR_45 := "45"
+const DIR_UNKNOWN := "unknown"
+const NOT_SOURCED_45 := "strength at 45 deg not sourced"
+const WEAVE_UNKNOWN := "weave direction unknown"
+## Mutation hook for the 45-degree tests (item 22): "" in the app. Each name plants one known error so a test can prove it is caught.
+static var plant := ""
+
 ## true when the arm is cut from the same sheet as the centre plate. Selects between the two root
 ## fixity values above and nothing else.
 var unibody := false
@@ -231,7 +247,108 @@ func second_moment_at(s: float) -> float:
 func youngs_modulus_pa() -> float:
 	if materials == null:
 		return 0.0
-	return materials.modulus_at_angle_gpa(material_id, cut_angle_deg) * 1.0e9
+	# An arm whose direction is unknown takes the stiffness of the worse direction (45 degrees, the low point of E(theta)).
+	var ang := cut_angle_deg if weave_known or plant == "unknown_not_worst" else 45.0
+	if plant.contains("modulus_not_swapped"):
+		ang = 0.0
+	return materials.modulus_at_angle_gpa(material_id, ang) * 1.0e9
+
+
+## Which way the arm is rated: DIR_ANY (no weave), DIR_ALONG, DIR_45 or DIR_UNKNOWN (judged both ways, the worse kept).
+func weave_direction() -> String:
+	return direction_of(materials, material_id, cut_angle_deg, weave_known)
+
+
+## The same, for any part cut from `mid` at `angle_deg` to the weave (a joint's arm plate as much as a beam).
+static func direction_of(mats: FrameMaterials, mid: String, angle_deg: float, known_dir: bool) -> String:
+	if mats == null or not mats.is_anisotropic(mid):
+		return DIR_ANY
+	if plant.contains("direction_ignored"):
+		return DIR_ALONG
+	if not known_dir and plant != "unknown_not_worst":
+		return DIR_UNKNOWN
+	if not known_dir:
+		return DIR_ALONG
+	var a := fposmod(angle_deg, 90.0)
+	return DIR_45 if minf(a, 90.0 - a) >= OFF_WEAVE_DEG - 1.0e-6 else DIR_ALONG
+
+
+## The bending limit for this arm's direction on the sheet: `{mpa, known, tier, direction, reason}`. Along the weave (and for a
+## material with no weave) it is the sheet's `strength_mpa` at the material's `strength_tier`, exactly as before; at 45 degrees it
+## is the 45-degree tensile record (the LOWEST one), never the 0/90 figure; with the direction unknown it is the lower of the two,
+## and NOT SOURCED when either is. A figure that is not sourced is `mpa` 0.0 and `known` false (grey), with the reason.
+func strength_answer() -> Dictionary:
+	return strength_at(materials, material_id, cut_angle_deg, weave_known)
+
+
+## `strength_answer` for any part cut from `material_id` at `cut_angle_deg` to the weave.
+static func strength_at(mats: FrameMaterials, mid: String, angle_deg: float, known_dir: bool) -> Dictionary:
+	var out := {"mpa": 0.0, "known": false, "tier": "", "direction": DIR_ANY, "reason": ""}
+	if mats == null:
+		out["reason"] = "no material"
+		return out
+	var dir := direction_of(mats, mid, angle_deg, known_dir)
+	out["direction"] = dir
+	var sheet_tier := str((mats.get_material(mid).get("catalog", {}) as Dictionary).get("strength_tier", ""))
+	var along := mats.strength_mpa(mid)
+	if dir == DIR_ANY or dir == DIR_ALONG:
+		out["mpa"] = along
+		out["known"] = along > 0.0
+		out["tier"] = sheet_tier
+		out["reason"] = "" if along > 0.0 else "no strength figure"
+		return out
+	var rec := mats.strength(mid, "tensile_strength" if plant != "offset_as_limit" else "tensile_first_damage", DIR_45)
+	var at45 := float(rec["value"])
+	if plant == "borrow_0_90" and is_nan(at45):
+		at45 = along
+	if is_nan(at45) or at45 <= 0.0:
+		out["reason"] = NOT_SOURCED_45 if dir == DIR_45 else "%s, and the %s" % [WEAVE_UNKNOWN, NOT_SOURCED_45]
+		return out
+	# The 45-degree figure is a record of its own; whatever uses it carries the weaker of its tier and the sheet's.
+	out["tier"] = _weaker_tier(str(rec.get("tier", "")), sheet_tier) if plant != "tag_lost" else str(rec.get("tier", ""))
+	if dir == DIR_45 or along <= 0.0 or at45 <= along:
+		out["mpa"] = at45
+	else:
+		out["mpa"] = along
+		out["tier"] = sheet_tier
+	out["known"] = true
+	out["reason"] = WEAVE_UNKNOWN if dir == DIR_UNKNOWN else ""
+	return out
+
+
+## MPa where the arm is rated at 45 degrees (or its direction is unknown) and the sheet has a 45-degree FIRST-DAMAGE record (the 0.2 %
+## offset, `tensile_first_damage`); NAN otherwise. Its own labelled row beside the margin ("first damage at 45 deg"); it decides nothing,
+## because the 0/90 figure it would be compared with is an ultimate.
+func first_damage_mpa() -> float:
+	var dir := weave_direction()
+	if materials == null or not (dir == DIR_45 or dir == DIR_UNKNOWN):
+		return NAN
+	var v := float(materials.strength(material_id, "tensile_first_damage", DIR_45)["value"])
+	return v if is_finite(v) and v > 0.0 else NAN
+
+
+## A copy of this beam rated at `angle_deg` to the weave, the direction now known: how a frame whose weave is not given is judged both ways.
+func at_angle(angle_deg: float) -> ArmBeam:
+	var b := ArmBeam.make(length_m, profile_s_m, profile_b_m, thickness_m, material_id, materials, tip_mass_kg)
+	for p in get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			b.set(str(p["name"]), get(str(p["name"])))
+	b.cut_angle_deg = angle_deg
+	b.weave_known = true
+	b.validate()
+	return b
+
+
+## Pa, 0.0 when not sourced for this arm's direction (callers already read 0.0 as "not answerable here").
+func rated_strength_pa() -> float:
+	return float(strength_answer()["mpa"]) * 1.0e6
+
+
+static func _weaker_tier(a: String, b: String) -> String:
+	for t in [a, b]:
+		if t.to_lower().contains("character") or t.to_lower().contains("estimat"):
+			return t
+	return b if b != "" else a
 
 
 func root_fixity() -> float:
@@ -451,9 +568,8 @@ func bearing_stress_pa(force_n: float, hole_d_m: float) -> float:
 ## A material whose table declines to quote a strength (TPU) yields fractions of 0.0 and
 ## `strength_known` false — "not answerable here", never "fine".
 func strength_report(force_n: float, hole_d_m: float = 0.0, s: float = 0.0) -> Dictionary:
-	var strength_pa := 0.0
-	if materials != null:
-		strength_pa = materials.strength_mpa(material_id) * 1.0e6
+	var answer := strength_answer()
+	var strength_pa := float(answer["mpa"]) * 1.0e6
 	var bending := bending_stress_pa(force_n, s)
 	var net := net_section_stress_pa(force_n, s, hole_d_m) if hole_d_m > 0.0 else bending
 	var bearing := bearing_stress_pa(force_n, hole_d_m) if hole_d_m > 0.0 else 0.0
@@ -468,6 +584,9 @@ func strength_report(force_n: float, hole_d_m: float = 0.0, s: float = 0.0) -> D
 		"net_section_fraction": net / strength_pa if known else 0.0,
 		"bearing_fraction": bearing / strength_pa if known else 0.0,
 		"tier": "engineering-grade",
+		"strength_tier": str(answer["tier"]),
+		"strength_reason": str(answer["reason"]),
+		"weave_direction": str(answer["direction"]),
 	}
 
 
