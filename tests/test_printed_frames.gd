@@ -24,7 +24,7 @@ const PAHT := "paht_cf_bambu"
 const PLANTS := ["z_along_layers", "xy_across_layers", "unknown_as_carbon", "infill_ignored", "ribbed_rated",
 	"printed_reads_strength_mpa", "z_modulus_ignored", "grey_missing", "caveat_lost", "cut_for_printed", "edge_angle_ignored",
 	"flex_ignored", "annealed_grey_missing", "moisture_grey_missing", "basis_missing", "edge_90_as_0",
-	"plan_angle_folded", "tolerance_10", "upright_note_lost", "arm_dir_folded", "orient_notes_swapped"]
+	"plan_angle_folded", "tolerance_10", "upright_note_lost", "arm_dir_folded", "orient_notes_swapped", "stale_profile_trusted"]
 
 
 static func run() -> Array:
@@ -43,6 +43,7 @@ static func run() -> Array:
 static func _set_plant(p: String) -> void:
 	FrameMaterials.plant = p
 	PrintedFrame.plant = p
+	FittedFrame.plant = p
 
 
 static func _beam(mid: String, orientation := ArmBeam.ORIENT_FLAT, infill := 100.0, shape := ArmBeam.SHAPE_PLATE, angle := 0.0) -> ArmBeam:
@@ -210,6 +211,21 @@ static func _item_19d(mats: FrameMaterials) -> Array:
 	var tol := _beam("paht_cf_bambu", ArmBeam.ORIENT_ON_EDGE, 100.0, ArmBeam.SHAPE_PLATE, 5.0).strength_answer()
 	out.append(TestResult.new("printed frames 19d: an arm 5 deg off the standing edge is grey (only along or across is rated)",
 		not bool(tol["known"]) and str(tol["direction"]) == ArmBeam.DIR_LAYER_ANGLE, str(tol["direction"])))
+	# A pre-fix save: an edit whose carried arm beam has no plan angle (written before 19d) is never trusted; the reader rates the
+	# drawing afresh by the current model, where the 90-deg arm of a plate on edge reads Z (68 MPa), not the folded X-Y.
+	var sd := FrameLayouts.build("quad_plus", {})
+	sd.material_id = PAHT
+	for p in sd.plates:
+		(p as Dictionary)["print_orientation"] = ArmBeam.ORIENT_ON_EDGE
+	var fresh := ArmStrength.profile_of(sd, mats)
+	var old_p: Dictionary = JSON.parse_string(JSON.stringify(fresh))
+	old_p.erase("print_angle_deg")
+	old_p["cut_angle_deg"] = 0.0
+	var used := FittedFrame.carried_profile({"arm_profile": old_p})
+	var rated := ArmStrength.beam_from_profile(fresh if used.is_empty() else used, mats)
+	out.append(TestResult.new("printed frames: a pre-fix edit's carried beam (no plan angle) is re-rated from the drawing: the weakest arm reads Z",
+		used.is_empty() and FittedFrame.carried_profile({"arm_profile": fresh}) == fresh and rated != null and rated.strength_answer()["direction"] == ArmBeam.DIR_Z,
+		"stale used: %s; direction %s" % [not used.is_empty(), rated.strength_answer()["direction"] if rated != null else "-"]))
 	# A drawn Quad I in PAHT-CF: arms at 0/90/180/270 deg.
 	for o in [ArmBeam.ORIENT_ON_EDGE, ArmBeam.ORIENT_UPRIGHT]:
 		var d := FrameLayouts.build("quad_plus", {})
