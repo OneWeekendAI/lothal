@@ -28,8 +28,12 @@ const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
 const TOP := 145.25112825036
 const FLIGHT := 9.11599911525748
-const CRASH_5 := 0.20424997978464
-const CRASH_1 := 1.00570042633759
+## 45 deg weave fix: the stock 5" arms are rated at 45 deg (137.758 MPa, E45), so the weakest crash moves from two arms (standoffs,
+## 0.2042x / 1.0057x) to one arm landing first, the front left arm, at every speed. By hand on the Arms tab's drop model,
+## F = m g + sqrt((m g)^2 + k m v^2), m = 0.5075 kg, k = 52102 N/m: F(5) = 818.0 N, F(1) = 167.7 N, a ratio of 4.879; the model's
+## 0.30775 / 0.06317 = 4.872 (within 0.15 %: the arm's stiffness sits in series with the rest). Break load 0.06317 x 818 = 51.7 N.
+const CRASH_5 := 0.06316771309789
+const CRASH_1 := 0.30775389569564
 const HOOK_G := 35.0
 
 
@@ -74,12 +78,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 
 	# 6-8: crash.
 	r = _row(FrameGoals.compare(s, catalog, {"crash_speed_ms": 5.0}), FrameGoals.CRASH)
-	out.append(_c("crash at 5 m/s: two arms land first, standoffs, 0.2042x, 0.796x short of 1x, does not survive",
+	out.append(_c("crash at 5 m/s: one arm lands first, the front left arm, 0.0632x, 0.937x short of 1x, does not survive",
 		_near(float(r["current"]), CRASH_5) and _near(float(r["distance"]), CRASH_5 - 1.0) and not bool(r["meets"])
-			and str(r.get("crash_id", "")) == PushCases.TWO_ARM and str(r.get("part", "")).begins_with("standoffs"),
+			and str(r.get("crash_id", "")) == PushCases.ONE_ARM and str(r.get("part", "")).begins_with("front left arm"),
 		"%s %s %s %s %s" % [r["current"], r["distance"], r["meets"], r.get("crash_id", ""), r.get("part", "")]))
 	r = _row(FrameGoals.compare(s, catalog, {"crash_speed_ms": 1.0}), FrameGoals.CRASH)
-	out.append(_c("crash at 1 m/s: 1.0057x, survives", _near(float(r["current"]), CRASH_1) and bool(r["meets"]) and _near(float(r["distance"]), CRASH_1 - 1.0),
+	out.append(_c("crash at 1 m/s: 0.3078x, does not survive", _near(float(r["current"]), CRASH_1) and not bool(r["meets"]) and _near(float(r["distance"]), CRASH_1 - 1.0),
 		"%s %s %s" % [r["current"], r["distance"], r["meets"]]))
 	# The figure is the weakest of EVERY crash case, worked out here case by case from the Crash block's own calls.
 	var inp := FrameTestReport.inputs_of(s, catalog)
