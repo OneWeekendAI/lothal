@@ -419,8 +419,10 @@ static func _ui() -> Array:
 	var forces: Array = view.answer()["case"]["forces"]
 	var want := PushCases.impact_force_n(float(ctx["mass_kg"]), PushCases.total_stiffness(PushCases.plate_arms(AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame), FrameMaterials.load_default()), 4), 0.8) / 4.0
 	out.append(_r("ui: typing 80 cm in the drop spin box changes the push on the arm to the energy-method force", _close(float(forces[0]), want, 1.0e-6), "%s vs %s" % [forces[0], want]))
+	# Item 22: at 80 cm the 45-deg arm breaks, so the headline may read "This push, weakest place" instead of "Holds this push".
 	out.append(_r("ui: each distinct arm shows force, moment, highest stress, where, tip movement, holds N times over and what breaks first",
-		_has_all(view.rendered_text(), ["Push on this arm", "Bending moment", "Highest stress", "Where", "Motor end moves", "Holds this push", "What breaks first"]), view.rendered_text()))
+		_has_all(view.rendered_text(), ["Push on this arm", "Bending moment", "Highest stress", "Where", "Motor end moves", "What breaks first"])
+			and (view.rendered_text().contains("Holds this push") or view.rendered_text().contains("This push, weakest place")), view.rendered_text()))
 	# The fold.
 	var closed := not view.is_folded_open()
 	view.fold_button.pressed.emit()
@@ -501,8 +503,9 @@ static func _around() -> Array:
 	# 150 cm on the catalogue 5in (generated heights: the arm tips taken): the arm breaks, so the ONE headline names that arm and carries the one
 	# verdict; never "holds" beside it, never a body place (its exact figure is hand-worked in _landing_exact).
 	var first150: Dictionary = view.map_block.first_break()
+	# Item 22: the weaker 45-deg arm puts "- outside the beam formula's range" between the name and the verdict, so the name is counted alone.
 	out.append(_r("duplicates: on a 150 cm landing the headline names the arm once ('This push, weakest place (%s)') with one 'could break' and no 'Holds this push'" % str(first150.get("name", "?")),
-		str(first150.get("which", "")) == "arm" and landing_again.count("This push, weakest place (%s) could break" % str(first150.get("name", "?"))) == 1 and landing_again.count("could break") == 1
+		str(first150.get("which", "")) == "arm" and landing_again.count("This push, weakest place (%s)" % str(first150.get("name", "?"))) == 1 and landing_again.count("could break") == 1
 		and not landing_again.contains("Holds this push"), landing_again))
 	out.append(_r("duplicates: the landing arm rows all wear 'estimate', so the chip is drawn once, not on every row (and every row still records it)",
 		view.chips_drawn() == 1 and view.row_tag("Bending moment") == SourceTag.ESTIMATE and view.row_tag("Push on this arm") == SourceTag.ESTIMATE, str(view.chips_drawn())))
@@ -594,11 +597,14 @@ static func _unchanged() -> Array:
 	var out: Array = []
 	PushCases.forget()
 	var panel := _panel_for("five_inch")
-	var golden := {"k_tip": "74431 N/m", "mode_bare": "782 Hz", "stress_root": "1.2 MPa/N", "break_load": "486 N"}
+	# Item 22: the stock X arms run 45 deg to the weave, so E(45) 49 GPa and the 45-deg 77.911 MPa replace 70 GPa and 600 MPa:
+	# k 74431 x 49/70 = 52102 N/m, mode 782 x sqrt(49/70) = 654 Hz, break 486.4 x 77.911/600 = 63 N; stress per newton does not move.
+	var golden := {"k_tip": "52102 N/m", "mode_bare": "654 Hz", "stress_root": "1.2 MPa/N", "break_load": "63 N"}
 	for key in golden:
 		var f := panel.fact(key)
 		out.append(_r("unchanged: the 5\" %s row still reads %s" % [key, golden[key]], "%s %s" % [f["value"], f["unit"]] == golden[key], "%s %s" % [f["value"], f["unit"]]))
-	out.append(_r("unchanged: the 5\" crash-speed row still reads 2.5 m/s (32 cm drop)", str(panel.fact("crash_speed")["value"]).begins_with("about 2.5 m/s (32 cm drop)"), str(panel.fact("crash_speed")["value"])))
+	# Item 22: the 45-deg arm breaks at 63 N, not 486, so the whole-aircraft crash speed falls from 2.5 m/s (32 cm) to 0.4 m/s (1 cm).
+	out.append(_r("unchanged: the 5\" crash-speed row reads 0.4 m/s (1 cm drop) at the 45-deg figures", str(panel.fact("crash_speed")["value"]).begins_with("about 0.4 m/s (1 cm drop)"), str(panel.fact("crash_speed")["value"])))
 	# The assumed sentence is said once.
 	panel.free()
 	var wide := _panel_for("cinelifter")
@@ -964,10 +970,12 @@ static func _landing_exact() -> Array:
 				f_hand = (m * g + sqrt(pow(m * g, 2.0) + 2.0 * 4.0 * k * m * g * h)) / 4.0
 			var f := float(view.answer()["arms"][0]["force_n"])
 			out.append(_r("landing exact (%s, %d cm): each arm end takes the hand-worked %.2f N%s" % [which, int(h_cm), f_hand, " (k x 2 mm)" if drawn else " (tips taken: heights generated)"],
-				_close(f, f_hand, 1.0e-6) and (not drawn or _close(f, 132.66, 1.0e-3)), "%s vs %s" % [f, f_hand]))
+				_close(f, f_hand, 1.0e-6) and (not drawn or _close(f, 92.86, 1.0e-3)), "%s vs %s" % [f, f_hand]))
 			var first: Dictionary = view.map_block.first_break()
 			var t_hand := f_break / f_hand
 			var text := view.rendered_text()
+			# Item 22: the drawn arms are 45 deg to the weave (E 49 GPa: k x 2 mm = 92.86 N, was 132.66 = x 70/49; arm 0.297x), so the drawn
+			# landing's first break is now the arm itself, below the standoffs' bending tie. History of the old pin:
 			# The arm's own figure is break load / push; with the standoffs clamped at both ends (user decision 2026-12-23) the drawn 5in's bending
 			# tie holds at 1.0025x (313.5 N a post, 275.3 MPa against 276; see TestBodyPlates), and since item 8's fix that one standoff figure joins
 			# the first break: on the drawing it is below the arm's 1.602x, so the standoffs are named, at 1.0025x.
@@ -976,7 +984,7 @@ static func _landing_exact() -> Array:
 			# The label follows the first break's own word: 1.0025x is within 0.5 % of 1, "at its limit", so it is "This push, weakest place".
 			var flabel := ("Holds this push (%s)" if str(first.get("word", "")) == PushCases.VERDICT_HOLDS else "This push, weakest place (%s)") % str(first.get("name", "?"))
 			out.append(_r("landing exact (%s, %d cm): the arm is at break load / push = %.3fx; the headline names the first break (%s) with its figure" % [which, int(h_cm), t_hand, str(first.get("name", ""))],
-				_close(arm_t, t_hand, 1.0e-4) and (str(first.get("which", "")) == "arm" or ft < arm_t) and (not drawn or (str(first.get("which", "")) == FirstBreak.HARDWARE and absf(ft - 1.0025) < 0.0002))
+				_close(arm_t, t_hand, 1.0e-4) and (str(first.get("which", "")) == "arm" or ft < arm_t) and (not drawn or (str(first.get("which", "")) == FirstBreak.ARM and _close(ft, arm_t, 1.0e-4)))
 				and text.contains(flabel) and text.contains(str(PushCases.times_figure(ft, true)["value"])) and not text.contains("pocket"),
 				"%s %s | %s" % [first.get("which"), first.get("times"), text.substr(0, 300)]))
 			# Item 7d C: on the catalogue document what touches first is not known (generated heights), and the page SAYS so beside the worst case.
