@@ -58,6 +58,8 @@ static func run() -> Array:
 	out.append(TestResult.new("the added structure is one mass part, inside the frame total (%.1f g of %.1f drawn)" % [total, drawn_delta],
 		total > 0.0 and total <= drawn_delta + 0.01, ""))
 
+	# 5da3d51: the 3D frame is redrawn when the sheet leaves the Shape tab (PartSheet.show_tab calls draw_pending_frame), not on every edit.
+	ds.draw_pending_frame()
 	var extras := ds._doc_root.find_children("frame_extra_*", "MeshInstance3D", true, false)
 	out.append(TestResult.new("the 3D view draws every added plate (%d of %d)" % [extras.size(), doc.plates.size() - plates_before],
 		extras.size() == doc.plates.size() - plates_before and extras.size() == 2, ""))
@@ -67,9 +69,12 @@ static func run() -> Array:
 	_press(wb, "Undo")
 	_press(wb, "Undo")
 	shape.flush()
-	out.append(TestResult.new("Undo takes the drawn plates away and the header is plain again",
+	ds.draw_pending_frame()
+	# fd96326: an Undo names its step on the header ("Undid: add a plate (Shape)"); what the drawing flies is then the plain line.
+	out.append(TestResult.new("Undo takes the drawn plates away, the header names the step undone, and the drawing flies plain again",
 		ds._doc_root.find_children("frame_extra_*", "MeshInstance3D", true, false).is_empty()
-			and ds.part_sheet.header.status_label.text == "Your edits fly: this is the fitted frame.",
+			and ds.part_sheet.header.status_label.text == "Undid: add a plate (Shape)"
+			and FrameShapeTab.fly_status(wb.editor.document) == "Your edits fly: this is the fitted frame.",
 		ds.part_sheet.header.status_label.text))
 	ds.free()
 	out.append_array(_delete_then_add(catalog))
