@@ -367,7 +367,7 @@ func _row(r: Dictionary) -> Control:
 		nl.tooltip_text = note
 		col.add_child(nl)
 	if calc and bool(r.get("breaks", false)) == false and not is_nan(float(r.get("after_times", NAN))) and str(r["verdict"]) == CrashReport.PASS and float(r["after_times"]) != float(r["times"]):
-		col.add_child(_text("%s times over once the first part has broken" % PushCases.times_number(float(r["after_times"])), LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL, 330.0))
+		col.add_child(_text("%s times over once the first part has broken" % CareLog.times_text(float(r["after_times"])), LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL, 330.0))
 	row.add_child(col)
 	if calc:
 		var tag := SourceTag.new(str(r.get("tag", SourceTag.ESTIMATE)))
@@ -399,7 +399,7 @@ func _how_section(rec: Dictionary) -> DocSection:
 	var d := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
 	d.add_paragraph(str(rec.get("formula", "")))
 	for i in rec.get("inputs", []):
-		d.add_paragraph("%s: %s %s (%s)" % [str(i["label"]), PushCases.times_number(float(i["value"])) if float(i["value"]) >= 1.0 else str(snappedf(float(i["value"]), 0.001)), str(i["unit"]), str(i["source"])], LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
+		d.add_paragraph("%s: %s %s (%s)" % [str(i["label"]), CareLog.times_text(float(i["value"])) if float(i["value"]) >= 1.0 else str(snappedf(float(i["value"]), 0.001)), str(i["unit"]), str(i["source"])], LothalTheme.TEXT_FAINT, LothalTheme.FONT_SIZE_SMALL)
 	for a in rec.get("assumptions", []):
 		d.add_paragraph(str(a), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL)
 	d.add_paragraph(str(rec.get("worst_case", "")), LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL)

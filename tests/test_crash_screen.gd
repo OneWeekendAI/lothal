@@ -127,6 +127,7 @@ static func run() -> Array:
 			cage_row = r
 	out.append(_r("the stock 5in says it has no cage; with a cage drawn the side hit lists its screws with a figure", no_cage and cage_t.contains("camera cage screws (")
 		and str(cage_row.get("state", "")) == "ok" and is_finite(float(cage_row.get("times", NAN))), "no_cage %s; %s" % [no_cage, cage_t.substr(cage_t.find("camera cage") - 40, 200)]))
+	out.append_array(_one_precision(view))
 	panel.free()
 	PushCases.forget()
 	CrashCases.forget_crash()
@@ -224,3 +225,24 @@ static func _ink_of(n: Node, part: String) -> Color:
 		if got != Color(0, 0, 0, 0):
 			return got
 	return Color(0, 0, 0, 0)
+
+
+## Fix-leftovers 1: the "times over once the first part has broken" line and the How-worked inputs say a figure as the care record and the
+## spares table do (CareLog.times_text: 3 decimals under 2), not PushCases.times_number's one decimal ("1.1" for 1.142). Each fails on it.
+static func _one_precision(view: CrashView) -> Array:
+	var out: Array = []
+	# The reference build never puts a passing after-break margin between 1.1 and 2 (a sweep of every crash, 1-40 m/s, found none: the margin
+	# after a break is many times the first), so the screen's own row drawer is handed one: 1.142 after, 3 before.
+	var row := view._row({"state": "ok", "verdict": CrashReport.PASS, "times": 3.0, "after_times": 1.142, "breaks": false, "part": "test arm",
+		"tag": SourceTag.ESTIMATE})
+	var words: Array[String] = []
+	view._collect(row, words)
+	row.free()
+	out.append(_r("an after-break margin of 1.142 is said 1.142, as the care record says it, not 1.1",
+		words.has("1.142 times over once the first part has broken"), str(words)))
+	view.select_crash(CrashCases.NOSE)
+	view._how_open = true
+	view.set_speed(1.25)
+	var t := view.rendered_text()
+	out.append(_r("a How-worked input of 1.25 m/s is said 1.250, not 1.2", t.contains("Speed: 1.250 m/s"), t.substr(t.find("Speed:"), 40)))
+	return out
