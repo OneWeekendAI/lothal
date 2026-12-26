@@ -87,7 +87,7 @@ func set_tick(id: String, on: bool) -> void:
 	var d: AirframeDocument = ds.session.frame_document()
 	if d != null and ds.session.frame_editable():
 		if plant != "tick_not_saved":
-			ds.session.adopt_frame_document(BuildGuide.with_tick(d.to_dictionary(), id, on), true, "tick a build step" if on else "untick a build step")
+			Ops.run("adopt_frame_document", OpCtx.for_session(ds.session, ds._catalog), {"frame": BuildGuide.with_tick(d.to_dictionary(), id, on), "push_undo": true, "step": "tick a build step" if on else "untick a build step"})
 	else:
 		var t := ds.session.build_ticks()
 		if on:

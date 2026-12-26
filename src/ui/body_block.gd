@@ -174,6 +174,6 @@ static func round_on(session: DesignSession, plates: Array) -> Dictionary:
 	if n == 0:
 		return {"ok": false, "rounded": 0, "reason": "No sharp inside corner could be rounded (a slot's end or an edge too short for the radius stays as it is, and stays flagged)."}
 	JointStrength.sync_arm_bolt_screws(copy)
-	if not session.adopt_frame_document(copy.to_dictionary(), true, STEP_NAME):
+	if not Ops.run("adopt_frame_document", OpCtx.for_session(session), {"frame": copy.to_dictionary(), "push_undo": true, "step": STEP_NAME})["ok"]:
 		return {"ok": false, "rounded": 0, "reason": NOT_EDITABLE}
 	return {"ok": true, "rounded": n, "reason": ""}
