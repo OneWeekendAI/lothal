@@ -45,9 +45,11 @@ static func run() -> Array:
 
 	var sheet := ds.part_sheet
 	sheet.set_status("A long status line\nwith a break")
-	out.append(TestResult.new("the sheet's top is the T1 PageHeader: one title, tabs inside it, a one-line status",
+	# 724253c: a long header status WRAPS (never cut with "...", which hid words); the break in the text is still joined into one sentence.
+	out.append(TestResult.new("the sheet's top is the T1 PageHeader: one title, tabs inside it, a status with no hard break that wraps, never ellipsised",
 		sheet.header != null and sheet.header.title_label == sheet.title_label and sheet.tab_bar.get_parent() == sheet.header
-		and not sheet.status_label.text.contains("\n") and sheet.status_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS,
+		and not sheet.status_label.text.contains("\n") and sheet.status_label.text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS
+		and sheet.status_label.autowrap_mode != TextServer.AUTOWRAP_OFF,
 		sheet.status_label.text))
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
