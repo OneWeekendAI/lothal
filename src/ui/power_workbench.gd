@@ -345,6 +345,9 @@ func refresh_pack() -> void:
 	# draws in the Airframe room.
 	_com_label.text = "Centre of mass %.1f mm %s of the frame datum, %.1f mm above it." % [
 		absf(com.z) * 1000.0, "aft" if com.z > 0.0 else "forward", com.y * 1000.0]
+	var warning := pack_view.balance_warning()
+	if warning != "":
+		_com_label.text += "\n" + warning + "."
 
 
 ## What the room's offset row reads. Named accessor rather than a test reaching into the label, and

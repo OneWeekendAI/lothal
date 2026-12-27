@@ -78,6 +78,7 @@ static func run() -> Array:
 	results.append(_test_sliding_the_pack_aft_moves_the_marker_by_the_computed_amount())
 	results.append(_test_the_marker_reads_airframe_properties_and_not_a_second_derivation())
 	results.append(_test_the_marker_agrees_with_the_flight_centre_of_mass())
+	results.append(_test_missing_published_frame_mass_is_warned_with_its_worst_case())
 	results.append(_test_a_centred_pack_puts_the_marker_at_the_frames_own_centre())
 	results.append(_test_the_drawn_pack_matches_battery_size_in_all_three_dimensions())
 	results.append(_test_the_room_and_the_fit_panel_show_one_offset())
@@ -557,6 +558,37 @@ static func _test_the_marker_agrees_with_the_flight_centre_of_mass() -> TestResu
 			marker.z * 1000.0, flying.z * 1000.0, gap_mm])
 
 
+## THE DRAWING WEIGHS LESS THAN THE MAKER'S PUBLISHED FRAME, so the shortfall is carried at the frame
+## centre (where the flight model's stand-in sits) and the room says so, bounding the error: that mass
+## moved to the frame's farthest drawn point shifts the balance point by m * r / M.
+##
+## Hand-checked for the reference build (5" frame, published 110 g): HAND_MISSING_G and HAND_BOUND_MM below,
+## from the figures this test prints. MUTATION: drop `_missing_frame_part` from `_extra_parts` and the
+## agreement test above goes red (0.2693 mm); return "" from `balance_warning` and this one does.
+const HAND_MISSING_G := 13.8
+## 13.789 g (110 published - 96.211 drawn) x 125.135 mm (farthest drawn plate point) / 507.481 g = 3.400 mm.
+const HAND_BOUND_MM := 3.4
+static func _test_missing_published_frame_mass_is_warned_with_its_worst_case() -> TestResult:
+	var tweaks := AssemblyTweaks.new()
+	tweaks.set_mm(AssemblyTweaks.BATTERY_OFFSET, -25.0)
+	var room := _room(ReferenceBuild.build(), tweaks)
+	room.refresh_pack()
+	var view := room.pack_view
+	var missing_g := view.missing_frame_mass_kg() * 1000.0
+	var extent_mm := view.frame_extent_m() * 1000.0
+	var total_g := MassProperties.compute(room.build.mass_parts()).total_mass_kg * 1000.0
+	var bound_mm := missing_g * extent_mm / total_g
+	var shown: String = room._com_label.text
+	var expected := "%.1f g of the maker's published mass is not in the drawing; its position is unknown, so the balance point may be off by up to %.1f mm" % [
+		HAND_MISSING_G, HAND_BOUND_MM]
+	room.free()
+	return TestResult.new(
+		"published frame mass missing from the drawing is warned, with its worst-case balance error",
+		absf(missing_g - HAND_MISSING_G) < 0.05 and absf(bound_mm - HAND_BOUND_MM) < 0.05 and shown.contains(expected),
+		"missing %.3f g, extent %.3f mm, aircraft %.3f g, bound %.4f mm; label: %s" % [
+			missing_g, extent_mm, total_g, bound_mm, shown])
+
+
 ## A SYMMETRIC AIRCRAFT WITH A CENTRED PACK PUTS THE MARKER AT THE FRAME'S OWN CENTRE — in pixels,
 ## against the plates as drawn, because that is where an origin error lives. The metre-space figures
 ## would be zero either way.
@@ -667,8 +699,15 @@ static func _test_the_room_and_the_fit_panel_show_one_offset() -> TestResult:
 ## figure and compared it to itself would be the tautology this suite's header refuses.
 static func _expected_cg_m(build: Build, frame: AirframeDocument) -> Vector3:
 	var extras: Array = []
+	var stand_in: PartMass = null
 	for part in build.mass_parts():
 		if part.label != "Frame":
 			extras.append(part)
+		else:
+			stand_in = part
+	# The published frame mass the drawing does not carry rides at the stand-in's position, as it does in flight.
+	var drawn_kg := AirframeProperties.compute(frame, PackView.materials(), []).total_mass_kg
+	if stand_in != null and stand_in.mass_kg > drawn_kg:
+		extras.append(PartMass.new(stand_in.mass_kg - drawn_kg, stand_in.position_m, Vector3.ZERO, "missing"))
 	return AirframeProperties.compute(frame, PackView.materials(), extras).cg_m
 
