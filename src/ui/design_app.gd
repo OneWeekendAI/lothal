@@ -463,10 +463,13 @@ func _on_design_named(new_name: String, save_as := true) -> void:
 				_save_container(true)
 		return
 	_on_autosave_tick()   # the project being left is on disk as it stands, under its own name
-	var copy := ProjectLibrary.duplicate_of(container.project)
-	copy.name = new_name
+	var done := Ops.run("duplicate_project", OpCtx.for_project(container.project), {"name": new_name})
+	if not done["ok"]:
+		_refresh_status()
+		return
+	var copy: Project = done["_project"]
 	container = ProjectContainer.make(copy)
-	container.write(ProjectLibrary.path_for(copy))
+	container.write(String(done["path"]))
 	if lab != null:
 		lab.drone_name = new_name
 	_remember(container.path)

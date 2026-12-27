@@ -338,7 +338,11 @@ func export_file(ext: String) -> String:
 	var safe := d.name.validate_filename().replace(" ", "_")
 	var path := "%s/%s%s.%s" % [export_directory, safe, "-cut" if ext == "svg" else "", ext]
 	var layout := FrameExport.LAYOUT_ASSEMBLY if ext == "stl" else FrameExport.LAYOUT_NEST
-	if not FrameExport.write(d, path, layout):
+	# Through the command layer's export_frame, the same write the agent's tool makes (no build: motor screws unpriced, as before).
+	var ctx := OpCtx.for_session(null)
+	ctx.frame_doc = d
+	ctx.frame_persist = false
+	if not Ops.run("export_frame", ctx, {"path": path, "layout": layout})["ok"]:
 		export_status.text = "Could not write %s." % path
 		return ""
 	export_status.text = "Wrote %s" % ProjectSettings.globalize_path(path)

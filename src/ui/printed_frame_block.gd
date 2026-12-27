@@ -186,7 +186,7 @@ func set_orientation(plate_index: int, orientation: String) -> bool:
 	var dict: Dictionary = d.to_dictionary()
 	if plant != "orientation_not_saved":
 		(dict["plates"][plate_index] as Dictionary)["print_orientation"] = orientation
-	return ds.session.adopt_frame_document(dict, true, "print orientation")
+	return Ops.run("adopt_frame_document", OpCtx.for_session(ds.session, ds._catalog), {"frame": dict, "push_undo": true, "step": "print orientation"})["ok"]
 
 
 ## Saves the frame's infill (one undo step).
@@ -198,7 +198,7 @@ func set_infill(pct: float) -> bool:
 		return false
 	var dict: Dictionary = d.to_dictionary()
 	dict["print_infill_pct"] = clampf(pct, 5.0, 100.0)
-	return ds.session.adopt_frame_document(dict, true, "print infill")
+	return Ops.run("adopt_frame_document", OpCtx.for_session(ds.session, ds._catalog), {"frame": dict, "push_undo": true, "step": "print infill"})["ok"]
 
 
 ## Every line the block shows, for the tests.
