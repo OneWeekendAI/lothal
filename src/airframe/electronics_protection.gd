@@ -134,9 +134,38 @@ static func layout_of(root: Node) -> Dictionary:
 
 
 ## The report for a session, with the layout read off `root` (null: no layout).
+## Cached per design revision: the Hardware and Cut tabs ask for it on every show (~570 ms uncached). The key is the
+## session and catalog OBJECTS (held weakly, so a freed one is never mistaken for a new one at the same id), the
+## session's `revision`, and its ticks and offsets. A caller gets its own deep copy, so it cannot edit the cache.
+static var _cache: Array = []
+## A few entries, not one: the Cut tab asks without a layout and the Design Space with one, alternately.
+const CACHE_SIZE := 8
+
+
 static func report(session: DesignSession, catalog: PartsCatalog, root: Node = null) -> Dictionary:
-	return report_of(FrameTestReport.inputs_of(session, catalog), layout_of(root), session.protection_ticks() if session != null else {},
-		session.protection_offsets() if session != null else {})
+	var layout := layout_of(root)
+	if session == null:
+		return report_of(FrameTestReport.inputs_of(session, catalog), layout, {}, {})
+	var ticks := session.protection_ticks()
+	var offsets := session.protection_offsets()
+	# The layout is read off the live meshes every call (cheap) and is part of the key: a root redrawn at the same
+	# revision is a different layout.
+	var key := [session.revision, var_to_str(ticks), var_to_str(offsets), var_to_str(layout)]
+	for entry in _cache:
+		if (entry["session"] as WeakRef).get_ref() == session and _same(entry["catalog"], catalog) and entry["key"] == key:
+			return (entry["report"] as Dictionary).duplicate(true)
+	var rep := report_of(FrameTestReport.inputs_of(session, catalog), layout, ticks, offsets)
+	_cache.push_front({"session": weakref(session), "catalog": weakref(catalog) if catalog != null else null, "key": key,
+		"report": rep.duplicate(true)})
+	if _cache.size() > CACHE_SIZE:
+		_cache.pop_back()
+	return rep
+
+
+static func _same(ref: Variant, obj: Object) -> bool:
+	if obj == null:
+		return ref == null
+	return ref != null and (ref as WeakRef).get_ref() == obj
 
 
 ## The layout with the builder's moves applied (`offsets`: part -> Vector2(aft mm, up mm), DesignSession.protection_offsets): the antenna

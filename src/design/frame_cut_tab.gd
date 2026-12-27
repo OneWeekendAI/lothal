@@ -221,7 +221,7 @@ func choose_supplier(id: String) -> void:
 	if d != null and ds.session.frame_editable() and plant != "choice_not_saved":
 		var dict: Dictionary = d.to_dictionary()
 		dict["cut_supplier_id"] = id
-		ds.session.adopt_frame_document(dict, true, "choose the cutter")
+		Ops.run("adopt_frame_document", OpCtx.for_session(ds.session, ds._catalog), {"frame": dict, "push_undo": true, "step": "choose the cutter"})
 	refresh()
 
 
