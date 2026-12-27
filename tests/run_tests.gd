@@ -498,7 +498,7 @@ func _run_suite(suite_name: String) -> Array:
 		"polygon props": return TestPolygonProps.run()
 		"control effectiveness": return TestControlEffectiveness.run()
 		"frame materials": return TestFrameMaterials.run()
-		"material strengths": return TestMaterialStrengths.run()
+		"material strengths": return await TestMaterialStrengths.run(self)
 		"hardware mass": return TestHardwareMass.run()
 		"hardware strength": return TestHardwareStrength.run()
 		"fitted frame": return TestFittedFrame.run()

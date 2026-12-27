@@ -321,16 +321,21 @@ static func _fit_card_height(window) -> void:
 
 
 static func _refit(w) -> void:
-	if is_instance_valid(w):
+	# Only a resize the card did not cause lays it out again: the card's own height change resizes the clipping body, and
+	# answering that with another layout fed itself until the message queue ran out of memory.
+	if is_instance_valid(w) and not w.get_meta("fit_busy", false) and absf(_limit_y(w) - float(w.get_meta("fit_limit_y", -1.0))) > 0.5:
 		_lay_out(w)
 
 
 static func _lay_out(w: ScrollContainer) -> void:
+	w.set_meta("fit_busy", true)
 	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD))
 	# The card's rows are laid out a frame later; then end the window on a row edge.
 	await w.get_tree().process_frame
 	await w.get_tree().process_frame
 	if not is_instance_valid(w) or not w.is_inside_tree() or w.get_child_count() == 0:
+		if is_instance_valid(w):
+			w.set_meta("fit_busy", false)
 		return
 	var card := w.get_child(0) as Control
 	var room := card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD)
@@ -344,6 +349,10 @@ static func _lay_out(w: ScrollContainer) -> void:
 		if c is SectionHeading:
 			bottoms.append((c as Control).global_position.y + (c as Control).size.y - w.global_position.y)
 	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
+	await w.get_tree().process_frame
+	if is_instance_valid(w):
+		w.set_meta("fit_limit_y", _limit_y(w))
+		w.set_meta("fit_busy", false)
 
 
 ## The tube a frame's arm record names at the root: {label, value} ("Arm tube, outer diameter × wall", "30.0 × 1.5"), or {} when

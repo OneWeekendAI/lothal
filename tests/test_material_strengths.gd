@@ -3,7 +3,7 @@ extends RefCounted
 ## Sourced material strengths (frame item 2). The failure this guards is a number with no provenance, or a missing number that
 ## shows as zero or as the pull strength. Each check below was run against a deliberate break (see the mutation list in the commit).
 
-static func run() -> Array:
+static func run(tree: SceneTree = null) -> Array:
 	var out: Array = []
 	var table := FrameMaterials.load_default()
 	out.append(TestResult.new("materials load clean with strengths", table.is_valid(), str(table.load_errors)))
@@ -16,6 +16,8 @@ static func run() -> Array:
 	out.append(_card_text(table))
 	out.append(_card_shows_45(table))
 	out.append(_sheet_opens_card())
+	if tree != null:
+		out.append(await _card_settles_in_tree(tree))
 	out.append(_ranges_keep_every_record(table))
 	out.append(_lowest_wins_in_any_order())
 	out.append(_card_ranges_and_tags(table))
@@ -945,3 +947,30 @@ static func _printed_and_moulded_cite_page_2() -> TestResult:
 				bad.append("%s %s %s" % [id, prop, str(rec.get("direction", ""))])
 	return TestResult.new("printed and moulded strength records cite page 2 of their sheet for the mechanical table (B3EG6, Bambu TDS)",
 		checked >= 10 and bad.is_empty(), "%d checked; wrong or missing page: %s" % [checked, bad])
+
+
+## The card opened in the tree, as a builder opens it: its window must settle. It used to refit on every resize of the clipping
+## body, and each refit resized that body again, until the message queue ran out of memory (capture A2, 2026-12-27).
+static func _card_settles_in_tree(tree: SceneTree) -> TestResult:
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), PartsCatalog.load_default())
+	ds.size = Vector2(1280, 800)
+	tree.root.add_child(ds)
+	ds.open_part_sheet("frame", "sheet")
+	for i in 3:
+		await tree.process_frame
+	var link := ds.part_sheet.find_child("MaterialCardLink", true, false) as Button
+	var got := "no link"
+	var ok := false
+	if link != null:
+		link.pressed.emit()
+		var heights: Array = []
+		for i in 40:
+			await tree.process_frame
+			var w := ds.part_sheet.find_child("MaterialWindow", true, false) as Control
+			heights.append(w.custom_minimum_size.y if w != null else -1.0)
+		var tail: Array = heights.slice(30)
+		ok = heights[-1] > 0.0 and tail.min() == tail.max()
+		got = "heights %s" % [heights.slice(0, 8) + ["..."] + tail]
+	ds.queue_free()
+	await tree.process_frame
+	return TestResult.new("material card opened in the tree settles: window height fixed over the last 10 frames (no refit loop)", ok, got)
