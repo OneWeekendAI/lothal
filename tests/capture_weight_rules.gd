@@ -1,7 +1,8 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the frame sheet's Rules tab (item 22) in the REAL app window at 1024x600: the stock 5" in India,
 ## its page list, the UK, and the 3" cinewhoop crossing 250 g when the 8 g camera is fitted (the tab's note and the file bar's).
-##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_weight_rules.gd -- <dir>
+##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_weight_rules.gd -- <dir> [WxH, default 1024x600]
 ## Needs a real window, never --headless. Choices are the tab's own setters; no link is opened, no export or file dialog is touched.
 
 func _shot(path: String) -> void:
@@ -33,9 +34,9 @@ func _open(shell: DesignApp, cls: String) -> FrameRulesTab:
 
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
-	var size := Vector2i(1024, 600)
-	DisplayServer.window_set_size(size)
-	root.size = size
+	var wh := String(OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "1024x600").split("x")
+	var size := Vector2i(int(wh[0]), int(wh[1]))
+	CaptureScale.apply(root, size)
 	DirAccess.make_dir_recursive_absolute(out)
 	WeightRules.save_jurisdiction("IN")
 	var shell := DesignApp.new()

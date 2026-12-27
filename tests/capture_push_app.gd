@@ -1,4 +1,5 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the Arms tab's "Push the arms" block in the REAL app window (header, tabs, the lot).
 ##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_push_app.gd -- <png> <five_inch|tiny_whoop|tube|weak> <case id> [WxH] [scroll]
 ## `scroll` scrolls the page after the first look: a number is pixels from the top (saved as <png>_end.png), anything else the end. Needs a real window, never --headless.
@@ -12,8 +13,7 @@ func _init() -> void:
 	var case_id: String = args[2] if args.size() > 2 else "full"
 	var wh := String(args[3] if args.size() > 3 else "1280x800").split("x")
 	var size := Vector2i(int(wh[0]), int(wh[1]))
-	DisplayServer.window_set_size(size)
-	root.size = size
+	CaptureScale.apply(root, size)
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	PushCases.forget()
 	var class_id := kind

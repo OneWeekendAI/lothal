@@ -1,4 +1,5 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the Tests tab's real tests block (item 20) in the REAL app window, with two results saved on the
 ## stock 5" (a 100 g tip hang read 0.030 mm on a dial gauge, and the frame weighed 118 g), then the form showing the tip stiffness guide.
 ##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_real_tests.gd -- <dir>
@@ -22,8 +23,7 @@ func _scroll_to(tab: FrameTestsTab, node: Control) -> void:
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	var size := Vector2i(1280, 800)
-	DisplayServer.window_set_size(size)
-	root.size = size
+	CaptureScale.apply(root, size)
 	DirAccess.make_dir_recursive_absolute(out)
 	PushCases.forget()
 	var shell := DesignApp.new()

@@ -1,4 +1,5 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the frame Sheet tab with the material card open, through the production path.
 ##   HOME=/tmp/scratch XDG_DATA_HOME=/tmp/scratch godot --path . --script res://tests/capture_material_card.gd -- <out dir> [WxH] [frame part id] [resize: WxH,WxH,...]
 ## With a resize list the card stays open and the window is resized through each size in turn, a shot at each.
@@ -18,8 +19,7 @@ func _init() -> void:
 	if args.size() > 1 and args[1] != "":
 		var p := args[1].split("x")
 		size = Vector2i(int(p[0]), int(p[1]))
-	DisplayServer.window_set_size(size)
-	root.size = size
+	CaptureScale.apply(root, size)
 	DirAccess.make_dir_recursive_absolute(dir)
 	var shell := DesignApp.new()
 	root.add_child(shell)

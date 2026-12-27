@@ -1,7 +1,8 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: item 9 crash screen shots in the REAL window (never --headless).
 ##   HOME=<scratch> godot --path . --script res://tests/capture_item9b.gd -- <png dir>
-## Stock 5in nose hit at 5 m/s: the crush field, the deciding push and its upper bound, the rows; then a typed crush; then the X8 replace list.
+## Stock 5in nose hit at 5 m/s: the crush field, the deciding push and its upper bound, the rows; then a typed crush; 20 m/s with and without a typed 8.5 mm crush; then the X8 replace list.
 ## Synthetic input only; never exports, opens a folder or reveals a file.
 
 func _settle(n := 12) -> void:
@@ -67,9 +68,8 @@ func _shot(path: String) -> void:
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var base: String = args[0]
-	var size := Vector2i(1280, 900)
-	DisplayServer.window_set_size(size)
-	root.size = size
+	var size := Vector2i(1280, 800)
+	CaptureScale.apply(root, size)
 	PushCases.forget()
 	var shell := DesignApp.new()
 	root.add_child(shell)
@@ -96,6 +96,14 @@ func _init() -> void:
 	if rh != null:
 		await _scroll_to(rh)
 	_shot(base + "/nose20_replace.png")
+	cv.crush_box.value_changed.emit(8.5)
+	await _settle(10)
+	rh = _find_text(cv, "What to replace")
+	if rh != null:
+		await _scroll_to(rh)
+	_shot(base + "/nose20_d85_replace.png")
+	print("NOSE20 d8.5 ", cv.report()["replace"])
+	cv.reset_crush()
 	PushCases.forget()
 	cv = await _crash_view(shell, "heavy_lift_x8")
 	cv.select_crash(CrashCases.NOSE)

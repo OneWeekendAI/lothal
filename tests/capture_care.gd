@@ -1,7 +1,8 @@
 extends SceneTree
+const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the Build tab's care block (item 21) in the REAL app window at 1024x600, on the stock 5" with a
 ## 5 m/s nose crash and one flight entered.
-##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_care.gd -- <dir>
+##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_care.gd -- <dir> [WxH, default 1024x600]
 ## Writes <dir>/care_inspection.png, <dir>/care_crash.png and <dir>/care_spares.png.
 ## Needs a real window, never --headless. Typing is synthetic (the block's own setters), no export or file dialog is touched.
 
@@ -21,9 +22,9 @@ func _scroll_to(tab: FrameBuildTab, node: Control) -> void:
 
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
-	var size := Vector2i(1024, 600)
-	DisplayServer.window_set_size(size)
-	root.size = size
+	var wh := String(OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "1024x600").split("x")
+	var size := Vector2i(int(wh[0]), int(wh[1]))
+	CaptureScale.apply(root, size)
 	DirAccess.make_dir_recursive_absolute(out)
 	PushCases.forget()
 	var shell := DesignApp.new()
