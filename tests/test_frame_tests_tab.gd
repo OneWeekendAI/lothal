@@ -904,6 +904,50 @@ static func _brute_gap(points: PackedVector2Array, orient: float, limit: float) 
 	return best
 
 
+## The search as it was before 0618c0a, kept only as the yardstick for the opening-time check below: it filled a box per long edge.
+static func _box_fill_gap(points: PackedVector2Array, orient: float, limit_mm: float) -> Dictionary:
+	var n := points.size()
+	if n < 4 or limit_mm <= 0.0:
+		return {}
+	# Edges bucketed into a grid one limit wide, so only walls that could be within `limit_mm` of
+	# each other are ever compared — an imported outline can carry thousands of vertices.
+	var cell := maxf(limit_mm, 0.5)
+	var grid: Dictionary = {}
+	for i in n:
+		var a := points[i]
+		var b := points[(i + 1) % n]
+		var lo := Vector2i(floori((minf(a.x, b.x) - limit_mm) / cell),
+			floori((minf(a.y, b.y) - limit_mm) / cell))
+		var hi := Vector2i(floori((maxf(a.x, b.x) + limit_mm) / cell),
+			floori((maxf(a.y, b.y) + limit_mm) / cell))
+		for gx in range(lo.x, hi.x + 1):
+			for gy in range(lo.y, hi.y + 1):
+				var key := Vector2i(gx, gy)
+				if not grid.has(key):
+					grid[key] = []
+				(grid[key] as Array).append(i)
+	var best := {}
+	var seen: Dictionary = {}
+	for key in grid:
+		var bucket: Array = grid[key]
+		for x in bucket.size():
+			for y in range(x + 1, bucket.size()):
+				var i: int = bucket[x]
+				var j: int = bucket[y]
+				if i == j or (i + 1) % n == j or (j + 1) % n == i:
+					continue
+				var pair := mini(i, j) * n + maxi(i, j)
+				if seen.has(pair):
+					continue
+				seen[pair] = true
+				var found := ReadyToCut._facing_gap(points, orient, i, j, limit_mm)
+				if found.is_empty():
+					continue
+				if best.is_empty() or float(found["width_mm"]) < float(best["width_mm"]):
+					best = found
+	return best
+
+
 static func _opening_time(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var xs := DesignSession.default_for_class("heavy_lift_x8")
@@ -935,10 +979,24 @@ static func _opening_time(catalog: PartsCatalog) -> Array:
 		if not slow2.is_empty():
 			found_width = float(slow2["width_mm"])
 	out.append(TestResult.new("a 1 mm slot turned 45 degrees is found at its own width by the grid and by brute force (%.3f mm)" % found_width, agree and absf(found_width - 1.0) < 1e-3, str(found_width)))
-	var t0 := Time.get_ticks_usec()
-	var rows := FrameTestReport.collect(xs, catalog, 2.0)
-	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	out.append(TestResult.new("the X8 tube frame's Tests list works out in under 250 ms (%.0f ms; it was 450)" % ms, ms < 250.0 and rows.size() > 20, "%.0f ms" % ms))
+	# The bound is measured, not declared (as in test_studio.gd). A fixed 250 ms failed on slow CI machines (188 to 315 ms for the same
+	# code). The whole list must cost less than the old box-filling search alone, on the same plates in the same run: bring that
+	# search back and the list costs more than it by construction, while a slow machine slows both sides. Best of 3 of each: the first run
+	# also loads files.
+	var list_ms := INF
+	var old_ms := INF
+	var rows: Array = []
+	for go in 3:
+		var t0 := Time.get_ticks_usec()
+		rows = FrameTestReport.collect(xs, catalog, 2.0)
+		list_ms = minf(list_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
+		t0 = Time.get_ticks_usec()
+		for plate in doc.plates:
+			for contour in ReadyToCut.contours(plate):
+				_box_fill_gap(contour["points"], ReadyToCut.orientation(plate), bit)
+		old_ms = minf(old_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
+	out.append(TestResult.new("the X8 tube frame's Tests list works out faster than the old cutting-gap search alone did",
+		list_ms < old_ms and rows.size() > 20, "list %.0f ms, old search %.0f ms, ratio %.2f" % [list_ms, old_ms, list_ms / old_ms]))
 	return out
 
 
