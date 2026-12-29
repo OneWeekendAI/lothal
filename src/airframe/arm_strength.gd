@@ -123,10 +123,12 @@ static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Di
 		var shape := shape_of(document, plate, hold)
 		# The arm's angle to the sheet's 0/90 weave (laid along the plan's x axis, as the Cut tab draws it): grip to motor end.
 		var off := weave_off_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)
+		# Only a printed arm is rated by its plan angle (which way it crosses the layers): four alike cut arms are measured once.
+		var printed := materials != null and materials.process(document.plate_material_id(plate)) == FrameMaterials.PROCESS_PRINTED
 		var entry: Dictionary = {}
 		for seen in measured:
 			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01 \
-					and absf(float(seen.get("plan", 0.0)) - plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)) < 0.01 \
+					and (not printed or absf(float(seen.get("plan", 0.0)) - plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)) < 0.01) \
 					and seen.get("printing", {}) == document.plate_printing(plate):
 				entry = seen
 				break
