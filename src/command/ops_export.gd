@@ -35,13 +35,13 @@ static func register() -> void:
 		"description": "Write the configurator sheet (motors, ports, failsafe, rates, tune, arming; markdown) to `path`.",
 		"args": {"path": path_arg["path"], "name": _a("string", "the drone's name on the sheet (default: the project's)")}, "apply": OpsExport._config_sheet, "parity": {"fixture": "quad", "args": {"path": "$OUT/config.md"}}})
 	Ops.register({"name": "export_frame", "area": "export", "kind": "export", "target": "none",
-		"description": "Write a drawn frame (library id) as SVG (print sheet / cut sheet), DXF (cut file), STL (assembly) or HTML (build sheet); the extension of `path` picks the format. layout: assembly (1:1, plates where drawn) or nest (cut sheet grid).",
-		"args": {"path": _a("string", "file to write: .svg .dxf .stl or .html", true), "frame": _a("string", "the drawn frame's library id (list_frames)"),
+		"description": "Write a drawn frame (library id) as SVG (print sheet / cut sheet), DXF (cut file), STL (assembly), STEP (solids) or HTML (build sheet); the extension of `path` picks the format. layout: assembly (1:1, plates where drawn) or nest (cut sheet grid).",
+		"args": {"path": _a("string", "file to write: .svg .dxf .stl .step or .html", true), "frame": _a("string", "the drawn frame's library id (list_frames)"),
 			"layout": {"type": "string", "required": false, "description": "assembly (default) or nest", "enum": ["assembly", "nest"]}},
 		"apply": OpsExport._frame, "parity": {"fixture": "frames", "frame_ui": "live_nosave", "args": {"frame": "parity_frame", "path": "$OUT/frame.svg", "layout": "nest"}}})
 	Ops.register({"name": "export_fitted_frame", "area": "export", "kind": "export", "target": "project",
-		"description": "Write the OPEN project's fitted frame (its own editable drawing, get_frame) as SVG, DXF, STL or HTML like export_frame; the extension of `path` picks the format. Refused for a class whose frame has no drawing.",
-		"args": {"path": _a("string", "file to write: .svg .dxf .stl or .html", true),
+		"description": "Write the OPEN project's fitted frame (its own editable drawing, get_frame) as SVG, DXF, STL, STEP or HTML like export_frame; the extension of `path` picks the format. Refused for a class whose frame has no drawing.",
+		"args": {"path": _a("string", "file to write: .svg .dxf .stl .step or .html", true),
 			"layout": {"type": "string", "required": false, "description": "assembly (default) or nest", "enum": ["assembly", "nest"]}},
 		"apply": OpsExport._fitted_frame, "parity": {"fixture": "five", "args": {"path": "$OUT/fitted.svg", "layout": "nest"}}})
 	Ops.register({"name": "export_frame_parts", "area": "export", "kind": "export", "target": "none",
@@ -202,8 +202,8 @@ static func _frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 ## The build sheet's motor screws, as the Hardware tab reads them: `motor_screw_spec` of the build, null when none is known.
 static func _write_frame(doc: AirframeDocument, args: Dictionary, motor: Variant = null) -> Dictionary:
 	var path := String(args["path"])
-	if not path.get_extension().to_lower() in ["svg", "dxf", "stl", "html"]:
-		return _fail("the path must end in .svg, .dxf, .stl or .html (it picks the format)")
+	if not path.get_extension().to_lower() in ["svg", "dxf", "stl", "step", "stp", "html"]:
+		return _fail("the path must end in .svg, .dxf, .stl, .step or .html (it picks the format)")
 	var bad := _prepare(path)
 	if bad != "":
 		return _fail(bad)
