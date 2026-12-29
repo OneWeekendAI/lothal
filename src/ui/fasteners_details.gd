@@ -155,7 +155,9 @@ func fact(key: String) -> Dictionary:
 		var value := (HardwareStrength.NOT_APPLICABLE_NO_GAP if bool(r.get("not_applicable", false)) else "not calculated") if grey else "%s, %s" % [FrameTestReport.WORDS[str(r["result"])], str(r["value"])]
 		# Not applicable is absent by choice, not unknown: no "not sourced" tag beside it.
 		var tag := SourceTag.ABSENT if bool(r.get("not_applicable", false)) else str(r["source"])
-		return {"label": str(r["title"]), "value": value, "unit": "", "tag": tag, "note": str(r["why"]), "tooltip": str(r["why"]),
+		# No report number on a frame page (9fceb3d): NASA's manual goes by its title here; the check's own source keeps the number.
+		var why := str(r["why"]).replace("NASA RP-1228", "NASA")
+		return {"label": str(r["title"]), "value": value, "unit": "", "tag": tag, "note": why, "tooltip": why,
 			"colour": FrameTestsTab._ink(str(r["result"]))}
 	return super(key)
 
