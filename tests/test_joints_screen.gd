@@ -297,7 +297,7 @@ static func _planted(before: Dictionary, after: Dictionary, wv: PushCasesView, r
 	b.call("arm bolts that lie outside their plate", not positions_ok(out_doc))
 	# 18 a flat-landing figure ten times off
 	var lt2 := tension_of(arm_row(stage(true, PushCases.LANDING)["view"].joints_block.rows()))
-	b.call("a flat-landing figure ten times too low", not (absf(lt2 / 10.0 - 865.0) <= 3.0))
+	b.call("a flat-landing figure ten times too low", not (absf(lt2 / 10.0 - 605.5) <= 2.1))
 	# 19 a cut line with no way to the whole text
 	var cut := JointsBlock.new()
 	var lab := Label.new()
@@ -431,9 +431,11 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 	# own Kt and gross stress are hand-checked in the body plates suite).
 	# Item 8 fix: the standoff tie joins the first break; at full throttle its front-root bending tie holds 16.03x (19.613 N a post: 17.22 MPa
 	# against 276, hand-worked in the frame tests tab suite), below the arm's 25.6, so the standoffs are named; arm and body figures are kept.
-	out.append(_r("standoffs first (full throttle, no arm bolts): 16.03x, below the arm's 25.6 and the body slot's 52.1, named in the line, the 3D sentence, the headline and the marker", str(f0.get("which", "")) == FirstBreak.HARDWARE and absf(float(f0["times"]) - 16.027) < 0.01 and absf(float(f0["body_times"]) - 52.10) < 0.05 and float(f0["arm_times"]) > 25.0 and float(f0["body_times"]) > float(f0["arm_times"]) and first_agrees(bview), str(f0.get("text", "")) + " body " + str(f0.get("body_times"))))
+	# Re-pinned 2026-12-29: 4239d06 / 84a711c rate the 45-degree arm at 137.758 MPa, not 600, so at full throttle it holds
+	# 25.612 x 137.758 / 600 = 5.880x, below the standoffs' unmoved 16.03x: the arm is named again. The body and bolt figures did not move.
+	out.append(_r("arm first (full throttle, no arm bolts): 5.88x, below the standoffs' 16.03 and the body slot's 52.1, named in the line, the 3D sentence, the headline and the marker", str(f0.get("which", "")) == FirstBreak.ARM and absf(float(f0["times"]) - 5.880) < 0.003 and float(f0["times"]) == float(f0["arm_times"]) and absf(float(f0["body_times"]) - 52.10) < 0.05 and first_agrees(bview), str(f0.get("text", "")) + " body " + str(f0.get("body_times"))))
 	var f2 := av.map_block.first_break()
-	out.append(_r("standoffs first (full throttle, stock arm bolts added): 16.03x, below the arm's 25.6, the body's 52.1 and the bolts' 30.65 (kept as body_times and joint_times), everywhere", str(f2.get("which", "")) == FirstBreak.HARDWARE and absf(float(f2["times"]) - 16.027) < 0.01 and absf(float(f2["body_times"]) - 52.10) < 0.05 and absf(float(f2["joint_times"]) - 30.65) < 0.1 and float(f2["arm_times"]) > 25.0 and float(f2["arm_times"]) < float(f2["body_times"]) and first_agrees(av), str(f2.get("text", "")) + " joint " + str(f2.get("joint_times")) + " body " + str(f2.get("body_times"))))
+	out.append(_r("arm first (full throttle, stock arm bolts added): 5.88x, below the standoffs' 16.03, the body's 52.1 and the bolts' 30.65 (kept as body_times and joint_times), everywhere", str(f2.get("which", "")) == FirstBreak.ARM and absf(float(f2["times"]) - 5.880) < 0.003 and absf(float(f2["body_times"]) - 52.10) < 0.05 and absf(float(f2["joint_times"]) - 30.65) < 0.1 and float(f2["times"]) == float(f2["arm_times"]) and first_agrees(av), str(f2.get("text", "")) + " joint " + str(f2.get("joint_times")) + " body " + str(f2.get("body_times"))))
 	# The joint is the weaker: a bolt dragged near the arm's edge (the Shape tab's drag); the first joint named is the weakest row, the marker stands on it.
 	var f1 := wv.map_block.first_break()
 	out.append(_r("joint weaker (a bolt 2.4 mm from the edge): the joint is what breaks first, in the line, the 3D sentence, the headline and the marker", str(f1.get("which", "")) == FirstBreak.JOINT and float(f1["joint_times"]) < float(f1["arm_times"]) and first_agrees(wv), str(f1.get("text", ""))))
@@ -459,15 +461,18 @@ static func _first_break_and_figures(after: Dictionary, wv: PushCasesView) -> Ar
 			out.append(_r("full throttle: each of the motor's 4 screws takes a quarter of the lift (%.3f N of %.3f N)" % [mt, f], absf(mt - f / 4.0) <= 1.0e-3 * f))
 		else:
 			out.append(_r("%s: the motor screws carry no push (the motor sits on the arm and is pressed on)" % case_id, is_inf(float(m["times"]))))
-	# Literal figures for the stock 5in, M2 arm bolts: 54.1 N at full throttle, 865.0 N in a flat landing, 3785.4 N in the one-arm hit (arm bolts' screw tension, M2 breaking 1658.6 N).
+	# Literal figures for the stock 5in, M2 arm bolts: 54.1 N at full throttle, 605.5 N in a flat landing, 3172.4 N in the one-arm hit (arm bolts' screw tension, M2 breaking 1658.6 N).
+	# Re-pinned 2026-12-29 (4239d06: the 45-degree arm bends at 49 GPa, not 70): the landing's push falls x 0.7, 132.66 -> 92.86 N, and
+	# 865.0 x 0.7 = 605.5 N; the one-arm push falls x 0.83806, 579.55 -> 485.7 N (test_hardware_strength), and 3785.4 x 0.83806 = 3172.4 N.
+	# At 70 GPa:
 	# The flat landing lands on the bottom plate (2 mm below the arms; item 7b), so each arm end pushes k x 2 mm = 132.7 N, not the arms-first 289 N:
 	# 1884.5 x 132.66 / 289.0 = 865.0 N. The one-arm hit is unchanged (580 N at the tip), 580 / 132.66 = 4.37 times the landing.
 	var lan := stage(true, PushCases.LANDING)
 	var lt := tension_of(arm_row((lan["view"] as PushCasesView).joints_block.rows()))
-	out.append(_r("flat landing: the arm bolt's tension is about 865 N, under the M2 screw's 1659 N (1.9 times: it holds)", absf(lt - 865.0) <= 3.0, str(lt)))
+	out.append(_r("flat landing: the arm bolt's tension is about 605.5 N, under the M2 screw's 1659 N (2.7 times: it holds)", absf(lt - 605.5) <= 2.1, str(lt)))
 	var one := stage(true, PushCases.ONE_ARM)
 	var ot := tension_of(arm_row((one["view"] as PushCasesView).joints_block.rows()))
-	out.append(_r("one-arm hit: the arm bolt's tension is about 3785 N, 4.37 times the flat landing's (580 N at the tip against 132.7 N)", absf(ot - 3785.4) <= 12.0 and absf(ot / lt - 4.37) <= 0.02, "%s %s" % [ot, lt]))
+	out.append(_r("one-arm hit: the arm bolt's tension is about 3172 N, 5.24 times the flat landing's (485.7 N at the tip against 92.9 N)", absf(ot - 3172.4) <= 10.0 and absf(ot / lt - 5.24) <= 0.02, "%s %s" % [ot, lt]))
 	var land_text := (lan["view"] as PushCasesView).joints_block.rendered_text()
 	out.append(_r("flat landing: a motor screw with nothing pulling on it says 'carries no load in this push' and names no weakest check, not '0.00 times too hard'", land_text.contains("motor front left, 4 x M3: carries no load in this push") and not land_text.contains("no push on it") and not land_text.contains("0.00 times too hard"), land_text.substr(0, 300)))
 	# The Tests tab's row can take the same answer without a screen.

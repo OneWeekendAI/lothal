@@ -742,7 +742,10 @@ const ALLOWED_WARNING_IDS := ["current_limit", "pack_sag", "field_wind", "climb_
 	# Item 10 (vibration): the reference arms' first bending mode sits inside the motor band (frame_mode.gd).
 	"frame_mode_in_motor_band",
 	# Item 13: the reference electronics have bare pads on a carbon plate with no insulator (carbon_contact.gd).
-	"carbon_contact"]
+	"carbon_contact",
+	# The reference arms bend at E(45) = 49 GPa since 4239d06, so their mode fell x sqrt(49 / 70), 207.9 -> 173.9 Hz: within 15 % of the
+	# once-per-turn 152.2 Hz at hover. Raised in calm air too: nothing to do with wind (added 2026-12-29).
+	"hover_on_resonance"]
 
 ## MUTATION THIS CATCHES: `course_wind_too_strong` appended in `warnings()` — the brief's own
 ## example — AND `course_gale_verdict`, and any other grading row under any other spelling.

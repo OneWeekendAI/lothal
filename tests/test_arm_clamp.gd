@@ -219,9 +219,10 @@ static func _one_geometry() -> Array:
 	var doc := FittedFrame.arm_document(frame)
 	var beam := ArmStrength.beam_of(doc, materials)
 	var cap := ArmStrength.capacity(beam, materials)
-	# The 5" the tester derived by hand: 74.64 mm free, 212.6 N at 4.4 mm past the grip (slot plus bolt holes), slots alone 331 N.
-	out.append(TestResult.new("one geometry: the shipped 5\" is 74.64 mm free, breaks at 212.5 N a few mm past the grip, at a slot and bolt holes",
-		_close(beam.length_m * 1000.0, 74.6447, 1.0e-4) and absf(float(cap["break_load_n"]) - 212.54) < 0.1
+	# The 5" the tester derived by hand: 74.64 mm free, 212.54 N at 4.4 mm past the grip (slot plus bolt holes) at 600 MPa along the weave.
+	# Re-pinned 2026-12-29: 4239d06 / 84a711c rate the 45-degree arm at 137.758 MPa (NCAMP p. 35): 212.54 x 137.758 / 600 = 48.80 N.
+	out.append(TestResult.new("one geometry: the shipped 5\" is 74.64 mm free, breaks at 48.8 N a few mm past the grip, at a slot and bolt holes",
+		_close(beam.length_m * 1000.0, 74.6447, 1.0e-4) and absf(float(cap["break_load_n"]) - 48.798) < 0.023
 			and absf(float(cap["weakest_s_m"]) * 1000.0 - 4.38) < 0.05 and bool(cap["weakest_in_cut"]),
 		"%.4f mm, %.2f N at %.2f mm, in cut %s" % [beam.length_m * 1000.0, float(cap["break_load_n"]), float(cap["weakest_s_m"]) * 1000.0, cap["weakest_in_cut"]]))
 	var tip_kg := 0.045
