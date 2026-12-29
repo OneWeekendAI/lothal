@@ -34,8 +34,7 @@ const WIDTH_SCALE_KEY := "width_scale"
 const NAMES_KEY := "hole_names"
 
 ## Shown beside the frame tools: what an edit's numbers do not include.
-const NOT_MODELLED := ["CG/inertia: frame treated as centred", "no stiffness change",
-	"no strength or fatigue", "no tolerance or chamfer"]
+const NOT_MODELLED := ["CG/inertia: frame treated as centred", "strength and stiffness: see the Tests tab", "no fatigue", "no tolerance or chamfer"]
 
 
 static func ok() -> Dictionary:

@@ -86,8 +86,8 @@ static func add_rectangle(
 		centre + Vector2(half_w, half_h),
 		centre + Vector2(-half_w, half_h),
 	])
-	document.plates.append(
-		AirframeDocument.make_plate(outline, [], absf(thickness_mm), z_mm, role))
+	document.plates.append(AirframeDocument.mark_added(
+		AirframeDocument.make_plate(outline, [], absf(thickness_mm), z_mm, role)))
 	return document.plates.size() - 1
 
 
@@ -120,8 +120,8 @@ static func add_arm(
 		tip + across * tip_half,
 		across * root_half,
 	])
-	document.plates.append(AirframeDocument.make_arm_plate(
-		outline, [], absf(thickness_mm), 0.0, Vector2.ZERO, tip))
+	document.plates.append(AirframeDocument.mark_added(AirframeDocument.make_arm_plate(
+		outline, [], absf(thickness_mm), 0.0, Vector2.ZERO, tip)))
 	document.motors.append({
 		"position_mm": [tip.x, tip.y],
 		"z_mm": absf(thickness_mm),
@@ -452,6 +452,33 @@ static func stack_mount_fits(
 	return true
 
 
+## Whether any hole a stack pattern would cut overlaps a hole the plate already has. The 5-inch's centre plate already
+## carries the 30.5 stack as its standoff holes, so cutting the same four again put one circle on another: a plate whose
+## cut edges cross is not a shape the mesh builder can close, and it spun for minutes. Refused before anything is written.
+static func stack_mount_collides(
+	document: AirframeDocument,
+	plate_index: int,
+	centre: Vector2,
+	pattern: String
+) -> bool:
+	if not _has_plate(document, plate_index):
+		return false
+	var existing := AirframeDocument.plate_holes(document.plates[plate_index])
+	for fresh in AirframeDocument.stack_mount_holes(centre, pattern):
+		var box := _bounds(fresh)
+		for old in existing:
+			if box.intersects(_bounds(old)) and not Geometry2D.intersect_polygons(fresh, old).is_empty():
+				return true
+	return false
+
+
+static func _bounds(poly: PackedVector2Array) -> Rect2:
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		box = box.expand(p)
+	return box
+
+
 ## A flight-stack mount by name — "20x20" (M2), "25.5x25.5" (M2, or "25.5x25.5 M3"), "30.5x30.5"
 ## (M3) — cut into one plate as four holes centred on `centre` (airframe gaps G2, §10 q5).
 ##
@@ -470,7 +497,8 @@ static func add_stack_mount(
 	centre: Vector2,
 	pattern: String
 ) -> bool:
-	if not stack_mount_fits(document, plate_index, centre, pattern):
+	if not stack_mount_fits(document, plate_index, centre, pattern) \
+			or stack_mount_collides(document, plate_index, centre, pattern):
 		return false
 	var plate: Dictionary = document.plates[plate_index]
 	var holes: Array = plate.get("holes", [])
@@ -508,7 +536,7 @@ static func add_camera_cage(
 		var plate := AirframeDocument.make_side_plate(outline, holes, thickness_mm, side * x,
 			float(seat["base_z_mm"]))
 		plate[CameraCage.PLATE_CAGE_WIDTH] = camera_width_mm
-		document.plates.append(plate)
+		document.plates.append(AirframeDocument.mark_added(plate))
 		out.append(document.plates.size() - 1)
 	return out
 
@@ -671,7 +699,7 @@ static func replicate_radially(document: AirframeDocument, plate_index: int, cou
 	for step in range(1, count):
 		var angle := TAU * float(step) / float(count)
 		var copy: Dictionary = _rotated_plate(source, angle)
-		document.plates.append(copy)
+		document.plates.append(AirframeDocument.mark_added(copy))
 		if source_motor.is_empty():
 			continue
 		var position := AirframeDocument.point_of(source_motor["position_mm"]).rotated(angle)
@@ -824,32 +852,43 @@ static func set_arm_geometry(
 		return false
 	var plate: Dictionary = document.plates[plate_index]
 	var old_tip := AirframeDocument.point_of(plate.get("tip_point", [0.0, 0.0]))
+	# The arm is rebuilt from where ITS centreline starts (`arm_geometry` reports length and width from there), which for a drawn
+	# arm is under the centre plate and not the craft's centre. Rebuilding from the origin walked a 110 mm arm in to 86 mm the first
+	# time any field was touched.
+	var root := AirframeDocument.point_of(plate.get("root_point", [0.0, 0.0]))
 	var angle := deg_to_rad(angle_deg)
 	var along := Vector2(cos(angle), sin(angle))
-	var tip := along * length_mm
+	var tip := root + along * length_mm
 
 	# A round end on the motor, tip-width across, as the generator cuts it (`FrameLayouts`): a square
 	# end at the motor centre leaves the motor's outer holes off the plate.
-	plate["outline"] = AirframeDocument.flatten(FrameLayouts.arm_outline_with_pad(
-		root_width_mm, tip, absf(tip_width_mm) * 0.5))
-	plate["root_point"] = [0.0, 0.0]
+	var local := FrameLayouts.arm_outline_with_pad(root_width_mm, tip - root, absf(tip_width_mm) * 0.5)
+	plate["outline"] = _translated(AirframeDocument.flatten(local), root)
+	plate["root_point"] = [root.x, root.y]
 	plate["tip_point"] = [tip.x, tip.y]
 
-	# The rigid motion the tip underwent: turn about the origin by the change of angle, then take
-	# up the change of length along the new direction.
+	# The rigid motion the tip underwent: turn about the root by the change of angle, then take up the change of length along the
+	# new direction.
 	var turn := 0.0
-	if old_tip.length() > 0.001:
-		turn = angle - old_tip.angle()
+	if old_tip.distance_to(root) > 0.001:
+		turn = angle - (old_tip - root).angle()
+	var carried_tip := root + (old_tip - root).rotated(turn)
 	var holes: Array = []
 	for hole in plate.get("holes", []):
-		var moved := _rotated_flat(hole, cos(turn), sin(turn))
-		holes.append(_translated(moved, tip - old_tip.rotated(turn)))
+		var moved := _translated(_rotated_flat(_translated(hole, -root), cos(turn), sin(turn)), root)
+		holes.append(_translated(moved, tip - carried_tip))
 	plate["holes"] = holes
 
 	for motor in document.motors:
 		var position := AirframeDocument.point_of(motor.get("position_mm", [0.0, 0.0]))
 		if position.distance_to(old_tip) < 0.001:
 			motor["position_mm"] = [tip.x, tip.y]
+	# The four numbers as typed, beside what the cut measured right after: `arm_geometry` reports the typed ones for as long as
+	# the outline still measures the same (a 7.3 tip under a wider motor pad measures the pad; Vector2 is single precision).
+	plate.erase("arm_typed")
+	var measured := arm_geometry(document, plate_index)
+	plate["arm_typed"] = {"angle_deg": angle_deg, "length_mm": length_mm, "root_width_mm": root_width_mm, "tip_width_mm": tip_width_mm,
+		"measured": [float(measured["angle_deg"]), float(measured["length_mm"]), float(measured["root_width_mm"]), float(measured["tip_width_mm"])]}
 	return true
 
 
@@ -870,13 +909,24 @@ static func arm_geometry(document: AirframeDocument, plate_index: int) -> Dictio
 	# reports what it now is. `ArmProfile` does the same thing for the beam maths; this is the
 	# cheap version of it — the extent across the axis at each end — because a controls field needs
 	# a number to put in a box rather than a profile.
-	return {
+	var out := {
 		"angle_deg": rad_to_deg(axis.angle()),
 		"length_mm": axis.length(),
 		"root_width_mm": _extent_across(points, root, across),
 		"tip_width_mm": _extent_across(points, tip, across),
 		"thickness_mm": AirframeDocument.plate_thickness_mm(plate),
 	}
+	var typed: Dictionary = plate.get("arm_typed", {})
+	var then: Array = typed.get("measured", [])
+	if then.size() == 4:
+		var keys := ["angle_deg", "length_mm", "root_width_mm", "tip_width_mm"]
+		var same := true
+		for i in 4:
+			same = same and absf(float(out[keys[i]]) - float(then[i])) < 1e-4
+		if same:
+			for k in keys:
+				out[k] = float(typed[k])
+	return out
 
 
 ## Scales a plate about its own centroid. The one control that changes a plate's SIZE without
@@ -1058,7 +1108,8 @@ static func _extent_across(points: PackedVector2Array, through: Vector2, across:
 		var b := points[(index + 1) % points.size()]
 		var da := (a - through).dot(axis)
 		var db := (b - through).dot(axis)
-		if absf(da) < 1.0e-9:
+		# On the line to within what a float32 vertex can hold (a root point away from the origin is stored with ~1e-6 mm of noise).
+		if absf(da) < 1.0e-4:
 			var on := (a - through).dot(across)
 			low = minf(low, on)
 			high = maxf(high, on)

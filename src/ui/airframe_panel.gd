@@ -50,6 +50,55 @@ var _footer_rule: HSeparator
 ## replaces this footer's whole-frame warning list and its prose note. The designer's drawer keeps
 ## both.
 var _footer_shown := true
+## The templated body (FactTables under SectionHeadings) when the subclass declares `groups()`; null for a panel that draws its own.
+var _page: FactsPage
+var _pg_cols: BoxContainer
+var _pg_right: VBoxContainer
+var _pg_wide := false
+## True when the document shown is the design's own drawing, whose geometry the user chose, not a catalogue preset's guess.
+var user_drawn := false
+var _arms_memo: Dictionary = {}
+var _beam_memo_valid := false
+static var _catalog_shared: PartsCatalog
+
+
+## The fact groups ({title, keys}) of a panel that presents with the templates; [] keeps the old row grid.
+func groups() -> Array:
+	return []
+
+
+## Keys whose value is a sentence, set on a line of its own rather than in the right-aligned value column.
+func wide_keys() -> Array:
+	return []
+
+
+## One row as cells (label, value, unit, tag, note, tooltip). The default reads the row's own text, so the text seam and the
+## presentation cannot disagree; a panel that knows better (a sourced catalogue figure) overrides it.
+func fact(key: String) -> Dictionary:
+	var out := RowFacts.split(row_text(key), default_tag(key))
+	out["label"] = key
+	for row in spec_rows:
+		if row["key"] == key:
+			out["label"] = str(row["label"])
+	return out
+
+
+## The tag a row gets when its text names none: by default what the frame's geometry is worth. A panel whose rows rest on other
+## inputs (the layout's motor positions, the generated hardware) overrides it.
+func default_tag(_key: String) -> String:
+	return geometry_tag()
+
+
+## Repaints the templated body, when there is one.
+func render_rows(title_text: String) -> void:
+	super(title_text)
+	if _page != null:
+		_page.show_facts(groups(), fact, wide_keys())
+
+
+## The facts as presented, for tests: [{label, value, unit, tag, note, wide}].
+func shown_facts() -> Array:
+	return _page.shown_facts() if _page != null else []
 
 
 func _init(p_spec_rows: Array) -> void:
@@ -73,24 +122,111 @@ static func materials() -> FrameMaterials:
 ## to bite, a layout that cannot be mixed. `FrameWarnings` derives them from the document, so they
 ## survive the removal of the build that used to supply them.
 func _build_footer(root: VBoxContainer) -> void:
+	var host: VBoxContainer = root
+	if not groups().is_empty():
+		_specs_grid.visible = false
+		_title.visible = false
+		var old_rule := root.get_child(1)
+		if old_rule is HSeparator:
+			old_rule.visible = false
+		# Two columns on a wide page (facts left; notes, warnings and the frame's summary right), one when narrow: a BoxContainer
+		# whose `vertical` flag is the whole switch, so nothing is re-parented.
+		_pg_cols = BoxContainer.new()
+		_pg_cols.vertical = true
+		_pg_cols.add_theme_constant_override("separation", LothalTheme.SPACE_6)
+		root.add_child(_pg_cols)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_pg_cols.add_child(left)
+		_pg_right = VBoxContainer.new()
+		_pg_right.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_pg_right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_pg_cols.add_child(_pg_right)
+		_page = FactsPage.new(_pg_right)
+		left.add_child(_page)
+		host = _pg_right
 	var rule := HSeparator.new()
-	root.add_child(rule)
+	host.add_child(rule)
 	_footer_rule = rule
 
-	_warnings = WarningList.new(280)
-	root.add_child(_warnings)
+	_warnings = _make_warning_list()
+	host.add_child(_warnings)
 
 	_footer_note = Label.new()
 	_footer_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer_note.custom_minimum_size = Vector2(280, 0)
 	DsUi.quiet(_footer_note, LothalTheme.FONT_SIZE_BODY)
-	root.add_child(_footer_note)
+	host.add_child(_footer_note)
+
+
+## The panel width from which a templated page uses its right half. In logical pixels (the window scales its canvas).
+const TWO_COLUMN_FROM := 1140.0
+
+
+## Lays a templated page out for a panel of this width. The host calls it on every fit, because a Control's `resized` does not fire
+## outside the tree; the decision is a plain predicate a suite can ask.
+func apply_width(width: float) -> void:
+	_pg_wide = width >= TWO_COLUMN_FROM
+	if _pg_cols != null:
+		_pg_cols.vertical = not _pg_wide
+		_pg_right.custom_minimum_size.x = float(Tpl.TEXT_MAX_W) if _pg_wide else 0.0
+
+
+func is_two_column() -> bool:
+	return _pg_wide
+
+
+## The tag of a figure computed from this frame's geometry: an estimate while any of its inputs is (a preset's guessed arm width or
+## unpublished plate thickness, a record that calls itself representative), derived once the user has drawn the geometry.
+## The weakest input rule (SourceTag.truth), decided here so every row of a panel reads the same answer.
+func geometry_tag() -> String:
+	if _document == null:
+		return SourceTag.DERIVED
+	var inputs: Array = [record_tag()]
+	if not user_drawn:
+		inputs.append(SourceTag.ESTIMATE if _preset_geometry_guessed() else SourceTag.DERIVED)
+	for plate in arm_plates():
+		if bool((plate as Dictionary).get(AirframeDocument.PLATE_WIDTH_ASSUMED, false)):
+			inputs.append(SourceTag.ESTIMATE)
+	return SourceTag.truth(SourceTag.DERIVED, {}, inputs)
+
+
+## The tag of the frame's own catalogue record (its arm length, its published mass): sourced only when the record names a source.
+func record_tag() -> String:
+	var record := _record()
+	if record.is_empty():
+		return SourceTag.SOURCED
+	return SourceTag.truth(SourceTag.SOURCED, record)
+
+
+func _record() -> Dictionary:
+	if _document == null or _document.id == "":
+		return {}
+	if _catalog_shared == null:
+		_catalog_shared = PartsCatalog.load_default()
+	return _catalog_shared.get_part(_document.id)
+
+
+## True when a preset's plate or arm thickness is the generator's scaling, not a published figure.
+func _preset_geometry_guessed() -> bool:
+	var record := _record()
+	if record.is_empty():
+		return false
+	var specs: Dictionary = record.get("specs", {})
+	return not (specs.has("arm_thickness_mm") and specs.has("plate_thickness_mm"))
+
+
+## The warning block. A subclass presented with the Notice template overrides this.
+func _make_warning_list() -> WarningList:
+	# A templated panel shows its warnings as Notices (T6), like the Arms tab.
+	return NoticeList.new(280) if not groups().is_empty() else WarningList.new(280)
 
 
 ## Paints the tab for one frame. A null document is a real state — no frame open yet — and every row
 ## falls through to its own missing-data path rather than the panel inventing a frame to show.
 func render(document: AirframeDocument) -> void:
 	_document = document
+	_beam_memo_valid = false
 	_props = null
 	if document != null:
 		_props = AirframeProperties.compute(document, materials())
@@ -102,16 +238,17 @@ func render(document: AirframeDocument) -> void:
 		_footer_note.text = "No frame open."
 		return
 
-	_warnings.show_warnings(FrameWarnings.of(document, _props))
+	_warnings.show_warnings(FrameWarnings.of(document, _props, arm_set()))
 	_apply_footer()
 	var record := materials().get_material(document.material_id)
 	var material_name := str(record.get("name", document.material_id)) if not record.is_empty() \
 		else document.material_id
+	# A name and a script path are not for a person: ids read as words, and an author that is a file path is left out.
 	_footer_note.text = "%s · %d plates · %s%s" % [
-		document.name if document.name != "" else "Untitled frame",
+		RowFacts.display_name(document.name) if document.name != "" else "Untitled frame",
 		document.plates.size(),
 		material_name,
-		"" if document.author == "" else " · %s" % document.author]
+		"" if document.author == "" or RowFacts.looks_like_path(document.author) else " · %s" % document.author]
 
 
 ## Shows or hides the footer: the warning list, the rule above it and the note under it.
@@ -162,7 +299,17 @@ func arm_plates() -> Array:
 func arm_beam() -> ArmBeam:
 	# ONE definition of "the first arm, as a beam": ArmStrength.beam_of, which the strength rating's
 	# reference table also measures every catalog frame through (airframe gaps G4).
-	return ArmStrength.beam_of(_document, materials())
+	# Measured once per render: a drawn arm with slots is a hundred stations and every row of the tab asks for it, which made each
+	# slider tick cost 160 ms before this.
+	return arm_set()["weakest_beam"]
+
+
+## Every arm measured once per render (`ArmStrength.arm_set`): the weakest arm's beam, the lowest-mode arm's, and their names.
+func arm_set() -> Dictionary:
+	if not _beam_memo_valid:
+		_arms_memo = ArmStrength.arm_set(_document, materials())
+		_beam_memo_valid = true
+	return _arms_memo
 
 
 ## Why a frame has no analysable arm, in the builder's terms.

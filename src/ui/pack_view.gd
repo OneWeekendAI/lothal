@@ -296,12 +296,84 @@ func centre_of_mass_m() -> Vector3:
 ## `mass_parts()` less the frame stand-in — see the header. Everything else goes through: the
 ## motors at the arm tips, the boards on their standoffs, the harness at its real positions, and
 ## the pack wherever it was just slid to.
+##
+## ONE MASS MODEL WITH THE FLIGHT: where the maker's published frame mass (the stand-in the aircraft flies
+## with) exceeds what the drawn plates weigh, the shortfall is carried here too, at the stand-in's own
+## position (the frame centre), so the marker and `MassProperties` weigh the same aircraft. Where that
+## shortfall really sits is unknown; `balance_warning` says so and bounds the error instead of guessing.
 func _extra_parts() -> Array:
 	var out: Array = []
 	for part in _build.mass_parts():
 		if part.label != FRAME_PART_LABEL:
 			out.append(part)
+	var missing := _missing_frame_part()
+	if missing != null:
+		out.append(missing)
 	return out
+
+
+const MISSING_FRAME_LABEL := "Frame mass not in the drawing"
+
+
+## The flight model's frame stand-in, or null.
+func _frame_stand_in() -> PartMass:
+	for part in _build.mass_parts():
+		if part.label == FRAME_PART_LABEL:
+			return part
+	return null
+
+
+## Published frame mass less the drawn plates, in kg (positive: the drawing is lighter than the maker says).
+func missing_frame_mass_kg() -> float:
+	if _build == null or _frame == null:
+		return 0.0
+	var stand_in := _frame_stand_in()
+	if stand_in == null:
+		return 0.0
+	return stand_in.mass_kg - AirframeProperties.compute(_frame, materials(), []).total_mass_kg
+
+
+func _missing_frame_part() -> PartMass:
+	var kg := missing_frame_mass_kg()
+	if kg <= 0.0:
+		return null
+	return PartMass.new(kg, _frame_stand_in().position_m, Vector3.ZERO, MISSING_FRAME_LABEL)
+
+
+## The frame's extreme plan extent from the frame centre, in metres: the farthest drawn plate point.
+func frame_extent_m() -> float:
+	if _frame == null:
+		return 0.0
+	var centre := Vector2.ZERO
+	var stand_in := _frame_stand_in() if _build != null else null
+	if stand_in != null:
+		centre = Vector2(stand_in.position_m.x, stand_in.position_m.z) * 1000.0
+	var far := 0.0
+	for plate in _frame.plates:
+		for point in AirframeDocument.plate_plan_outline(plate):
+			far = maxf(far, (point - centre).length())
+	return far / 1000.0
+
+
+## Worst-case balance-point error in metres: the missing mass moved from the frame centre to its extreme
+## extent shifts the centre of mass by m * r / M.
+func balance_error_bound_m() -> float:
+	var kg := missing_frame_mass_kg()
+	if kg <= 0.0:
+		return 0.0
+	var total := AirframeProperties.compute(_frame, materials(), _extra_parts()).total_mass_kg
+	if total <= 0.0:
+		return 0.0
+	return kg * frame_extent_m() / total
+
+
+## The warning shown beside the readout, or "" when the drawing carries the whole published mass.
+func balance_warning() -> String:
+	var kg := missing_frame_mass_kg()
+	if kg <= 0.0:
+		return ""
+	return "%.1f g of the maker's published mass is not in the drawing; its position is unknown, so the balance point may be off by up to %.1f mm" % [
+		kg * 1000.0, balance_error_bound_m() * 1000.0]
 
 
 ## Where the pack is, taken from the entry that is weighed there rather than re-seated here.

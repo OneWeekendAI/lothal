@@ -134,6 +134,7 @@ static func sync_back(p_session: DesignSession, p_project: Project, p_catalog: P
 	p_project.config = p_session.config()
 	p_project.printing = p_session.printing()
 	p_project.payload = p_session.payload()
+	p_project.mission = p_session.mission_block()   # the goals: left out, they were lost whenever the project was saved
 	p_project.harness = p_session.harness_overrides.duplicate(true)
 	p_project.print_records = p_session.print_records()
 	var doc := p_session.frame_document()

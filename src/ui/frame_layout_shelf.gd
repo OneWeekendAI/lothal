@@ -82,21 +82,18 @@ func refresh_saved() -> void:
 		_saved_box.add_child(button)
 
 
-func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text.to_upper()
-	DsUi.quiet(label)
-	label.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
-	return label
+func _heading(text: String) -> Control:
+	return SectionHeading.new(text, "", false)
 
 
 func _chip(entry: Dictionary) -> Control:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
-	button.tooltip_text = "%d arms, %d motors" % [
+	button.tooltip_text = "%d arms, %d motors. Starts a new drawing from this layout; the frame on your drone is not changed, and Undo brings the previous drawing back." % [
 		(entry["arms"] as Array).size(),
 		(entry["arms"] as Array).size() * int(entry.get("motors_per_arm", 1))]
 	var layout_id := str(entry["id"])
+	button.set_meta("layout_id", layout_id)
 	button.pressed.connect(func() -> void: layout_chosen.emit(layout_id))
 
 	var diagram := LayoutDiagram.new(entry)

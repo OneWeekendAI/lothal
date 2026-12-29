@@ -116,8 +116,7 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", LothalTheme.SPACE_2)
 
-	_title = Label.new()
-	DsUi.title(_title)
+	_title = Tpl.text("", LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
 	add_child(_title)
 
 	_subtitle = Label.new()
@@ -322,9 +321,7 @@ func _build_length_row() -> HBoxContainer:
 
 
 func _default_button(action: Callable) -> Button:
-	var button := Button.new()
-	button.text = "Default"
-	button.flat = true
+	var button := Tpl.link_button("Reset")
 	button.tooltip_text = ("Forget what was typed here and follow the parts again — the value "
 		+ "under the box is what that would be.")
 	button.pressed.connect(action)
@@ -355,7 +352,7 @@ func show_nothing() -> void:
 	_conn_row.visible = false
 	_conn_note.visible = false
 	conn_typed_row.visible = false
-	_title.text = "Harness"
+	_title.text = "Wires"
 	_subtitle.text = ""
 	_prompt.text = ("Click a wire in the schematic to change its gauge or its length. Every "
 		+ "segment is drawn at the gauge and the length this aircraft actually carries.")
@@ -430,7 +427,7 @@ func show_capacitor(build: Build) -> void:
 		float(specs.get("capacitance_uf", 0.0)), float(specs.get("voltage_v", 0.0)),
 		float(specs.get("esr_ohm", 0.0)) * 1000.0, float(row.get("mass_g", 0.0)),
 		float(specs.get("diameter_mm", 0.0)), float(specs.get("height_mm", 0.0)),
-		String(row.get("source", ""))]
+		PartFacts.shown_source(row)]
 
 
 ## The plug the pack connects through. A part, not a segment: no gauge, no length, but choosable --
@@ -460,7 +457,7 @@ func show_connector(build: Build) -> void:
 	_conn_note.visible = true
 	conn_typed_row.visible = true
 	var cs: Dictionary = row.get("specs", {})
-	conn_family_edit.text = String((row.get("catalog", {}) as Dictionary).get("family", HarnessChecks.pack_connector_family(build)))
+	DsUi.set_line_text(conn_family_edit, String((row.get("catalog", {}) as Dictionary).get("family", HarnessChecks.pack_connector_family(build))))
 	conn_a_box.set_value_no_signal(float(cs.get("continuous_a", 0.0)))
 	conn_mohm_box.set_value_no_signal(float(cs.get("contact_resistance_ohm", 0.0)) * 1000.0)
 	conn_g_box.set_value_no_signal(float(row.get("mass_g", 0.0)))
@@ -500,7 +497,7 @@ func show_connector(build: Build) -> void:
 		float(specs.get("contact_resistance_ohm", 0.0)) * 1000.0,
 		float(reading["sustained_a"]), float(reading["peak_a"]),
 		String((row.get("catalog", {}) as Dictionary).get("family", "")),
-		HarnessChecks.pack_connector_family(build), String(row.get("source", ""))]
+		HarnessChecks.pack_connector_family(build), PartFacts.shown_source(row)]
 
 
 ## A wire segment: what it is, what it carries, and the two boxes.

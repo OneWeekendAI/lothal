@@ -1,0 +1,86 @@
+{
+  "_schema": "Frame work item 18 (build guide). Every figure here was read on the page named beside it on the date given (2026-12-25). A joint no row covers gets no torque: the guide says to tighten by feel and that no torque is sourced.",
+  "torque": {
+    "source": "Freefly Systems, Technical Standards, 'Torque Specifications', table 'Joint Torque Specifications > Standard Fasteners'",
+    "source_url": "https://docs.freeflysystems.com/products/products/freefly-techincal-standards/torque-specifications",
+    "opened": "2026-12-25",
+    "covers": "Fastener installation set torque for standard bolts into metallic threads. Clamped Material (Assumes threaded material is metallic). The columns are the CLAMPED material, not the threaded one.",
+    "assumptions": "The table states no friction coefficient, no preload and no screw class.",
+    "_rows_note": "N m by thread, then by clamped material. Freefly leave the M2 and M2.5 carbon cells blank, so they are absent here.",
+    "rows": {
+      "3": {
+        "carbon": 1.0,
+        "plastic": 0.8,
+        "aluminium_socket": 1.5,
+        "aluminium_button": 1.1
+      },
+      "2.5": {
+        "aluminium_button": 0.4,
+        "plastic": 0.2
+      },
+      "2": {
+        "aluminium_button": 0.3,
+        "aluminium_socket": 0.3,
+        "plastic": 0.3
+      }
+    }
+  },
+  "nut_factor": {
+    "k": 0.203,
+    "worked": "K = T / (F d) = 1.37 N m / (2250 N x 0.003 m) = 0.203",
+    "source": "TR Fastenings, 'Steel fasteners - pre-load and tightening torques - coarse metric threads', row M3.0, friction 0.14, class 8.8: maximum pre-load 2250 N, maximum tightening torque 137 Ncm",
+    "source_url": "https://www.trfastenings.com/knowledge-base/metric-screws/Pre-load-and-Tightening-Torques-Coarse-Metric-Threads",
+    "opened": "2026-12-25",
+    "note": "Freefly print no friction, so the preload at their torque is worked with TR Fastenings' own torque-to-preload ratio at friction 0.14 (the highest friction they list, the lowest preload). An estimate: real friction is not measured."
+  },
+  "threadlock": {
+    "product": "Loctite 222",
+    "grade": "low strength; for small-diameter fasteners where easy disassembly is required without shearing the screw",
+    "source": "Henkel, Technical Data Sheet LOCTITE 222, May 2022, page 1: 'Strength Low'; 'designed for the locking and sealing of threaded fasteners which require easy disassembly with standard hand tools'; 'Particularly suitable for ... small diameter or long engagement length fasteners, where easy disassembly is required without shearing the screw'",
+    "source_url": "https://datasheets.tdx.henkel.com/LOCTITE-222-en_GL.pdf",
+    "plastics": "This product is not normally recommended for use on plastics (particularly thermoplastic materials where stress cracking of the plastic could result).",
+    "plastics_page": "page 2, General information",
+    "polycarbonate": "Henkel/Loctite Global Threadlocking Manual (2020), printed p.124, 'Compatibility of commercial plastics with Loctite anaerobic products': Polycarbonate (PC) and Acrylic (PMMA) '-' = 'Often not suitable, sealant adhesive may attack plastic.'",
+    "polycarbonate_url": "https://dm.henkel-dam.com/is/content/henkel/Global_Threadlocking-Manual_LowRes",
+    "where": "Freefly torque standard: 'Thread-locking fluid should be used on metal-metal or composite-metal joints that do not require constant adjustment' (Freefly use Loctite 222 by default) and 'should not be used with plastic joints, or when fastening polycarbonate plastic.'",
+    "motor": "Scorpion Power Systems motor manual (2024, L1d), PDF p.7, 'Mechanical Installation Procedure': 'Be sure to properly tighten all bolts and it is recommended to use thread locking glue.'",
+    "motor_url": "https://scorpionsystem.com/files/Scorpion-2024-Manual-L1d.pdf",
+    "opened": "2026-12-25",
+    "why": "Freefly's standard thread lock (their torque page: Loctite 222 by default), and Henkel make it for small screws that must come out without shearing. Not Loctite 243: medium strength (Henkel TDS LOCTITE 243, April 2025, p.1), more than a small M2-M3 screw needs to undo.",
+    "alt_url": "https://datasheets.tdx.henkel.com/LOCTITE-243-en_GL.pdf",
+    "activator": "Henkel TDS LOCTITE 222 (May 2022), page 2, Directions for use, For Assembly, step 2: \"If the material is an inactive metal or the cure speed is too slow, spray all threads with Activator SF 7471 or SF 7649 and allow to dry.\" The TDS does not name aluminium; that anodised aluminium is inactive is a general rule, not from this page."
+  },
+  "motor_torque": {
+    "status": "not sourced",
+    "tried": "2026-12-25: T-Motor, iFlight, BrotherHobby, EMAX, RCinpower, Pyrodrone, Axisflying: no page or manual opened with a motor-screw torque. Pilotix (1405 manual p.3) says tighten in a cross pattern and gives no figure."
+  },
+  "checks": {
+    "square": {
+      "tolerance_mm": 1.0,
+      "standing": "hobby guidance, not a standard",
+      "source": "UAVModel blog, 'FPV Drone Frame Repair Guide', Frame Alignment Check: 'Measure diagonal motor-to-motor distances - they should be equal (+/-1mm)' (a retailer's hobby guide, not a standard)",
+      "source_url": "https://blog.uavmodel.com/fpv-drone-frame-repair-guide-arm-replacement-carbon-splinter-fix-and-structural-integrity/",
+      "opened": "2026-12-25"
+    },
+    "flat": {
+      "text": "Stand the frame on glass or a stone worktop: if one corner lifts, the frame is twisted; loosen every screw and tighten again. Sight along each plate at eye level: no waves or warps.",
+      "source": "UAVModel blog, Frame Alignment Check: 'Place the frame on a perfectly flat surface (glass or granite)'; 'If one corner lifts, your frame is twisted - loosen all bolts and re-torque'. DragonPlate, 'How to identify quality carbon fiber sheets', Flatness: 'there should not be any sort of waves or warps in the sheet.'",
+      "source_url": "https://blog.uavmodel.com/fpv-drone-frame-repair-guide-arm-replacement-carbon-splinter-fix-and-structural-integrity/",
+      "second_url": "https://dragonplate.com/how-to-identify-quality-carbon-fiber-sheets",
+      "opened": "2026-12-25"
+    },
+    "motor_order": {
+      "text": "Tighten each motor's screws in a cross pattern, then fully in the same order; check no screw reaches the windings.",
+      "source": "Pilotix 1405 3200KV manual, p.3: 'always tighten the mounting screws in a cross-pattern (diagonal order)'; 'Ensure that the mounting screws do not reach or touch the motor windings.'",
+      "source_url": "https://public.hobbydrone.cz/Pilotix/5409/Manual/Pilotix%201405%203200KV%20%28SKU%205409%29%20manual%20EN.pdf",
+      "opened": "2026-12-25"
+    }
+  },
+  "creep": {
+    "step": "After the first flights, re-check the tightness of every screw that clamps carbon, and tighten again any that have eased.",
+    "why": "Clamped carbon relaxes: the resin under the screw head creeps, so the preload drops over time. Freefly's torque table is silent on this.",
+    "source": "Shivakumar, K. N. and Crews, J. H., Jr., 'Bolt clampup relaxation in a graphite/epoxy laminate', NASA (NTRS 19820011446), abstract: a viscoelastic analysis of a steel bolt in a T300/5208 double-lap joint found 'clampup forces relax even for the room-temperature-dry condition. The relaxations were 8, 13, 20, and 30 percent for exposure durations of 1 day, 1 month, 1 year, and 20 years'. A bolted laminate, not this M3 joint: no figure is given for this frame.",
+    "source_url": "https://ntrs.nasa.gov/citations/19820011446",
+    "opened": "2026-12-25"
+  }
+}

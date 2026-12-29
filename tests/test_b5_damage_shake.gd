@@ -30,8 +30,10 @@ static func run() -> Array:
 		bad[0] > 5.0 * clean[0] and other < 2.0 * clean[0], "1x %s -> %s rad, motor 0 %s" % [clean[0], bad[0], other]))
 	r.append(TestResult.new("b5 vib: the damaged prop shakes the camera > 4x harder (TPU and hard mount)",
 		bad[1] > 4.0 * clean[1] and bad[2] > 4.0 * clean[2], "tpu %.2f -> %.2f deg/s, hard %.2f -> %.2f deg/s" % [clean[1], bad[1], clean[2], bad[2]]))
-	r.append(TestResult.new("b5 vib: a clean build shakes the frame ~1-8 deg/s and under a pixel (< 0.03 deg)",
-		clean[2] > 1.0 and clean[2] < 8.0 and clean[3] < 0.03 and clean[1] < clean[2], "hard %.2f deg/s %.4f deg, tpu %.2f deg/s" % [clean[2], clean[3], clean[1]]))
+	# FRAME-100: the reference mode is now COMPUTED (~105 Hz, not the guessed 180), which moves the hover 1x line off the mode's
+	# skirt. The floor is VibrationModel's own stated target for a decently balanced build, "about half a degree per second at hover".
+	r.append(TestResult.new("b5 vib: a clean build shakes the frame ~0.5-8 deg/s and under a pixel (< 0.03 deg)",
+		clean[2] > 0.5 and clean[2] < 8.0 and clean[3] < 0.03 and clean[1] < clean[2], "hard %.2f deg/s %.4f deg, tpu %.2f deg/s" % [clean[2], clean[3], clean[1]]))
 	return r
 
 

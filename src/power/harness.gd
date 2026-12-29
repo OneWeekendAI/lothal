@@ -71,6 +71,10 @@ const ID_KEYS := [CONNECTOR, CAPACITOR, STRAP]
 const CONNECTOR_CUSTOM := "connector_custom"
 const CAPACITOR_CUSTOM := "capacitor_custom"
 const CUSTOM_KEYS := [CONNECTOR_CUSTOM, CAPACITOR_CUSTOM]
+## The builder's scale: measured grams per weigh-sheet line and free adjustment lines (WeighSheet). Not a harness
+## value - it rides in this table only because this table is what a saved project, a twin and an undo step already
+## carry, so old files (no key) load unchanged. Shape: {"measured": {line_id: grams}, "adjustments": [{"grams", "note"}]}.
+const WEIGH_SHEET := "weigh_sheet"
 const NUMBER_KEYS := [MAIN_LEAD_AWG, MAIN_LEAD_LENGTH_MM, MOTOR_LEAD_AWG, MOTOR_LEAD_LENGTH_MM,
 	STRAP_COUNT, SUNDRIES_G]
 
@@ -264,7 +268,33 @@ func clear(key: String) -> void:
 
 
 func reset() -> void:
+	# The scale readings are not harness choices: resetting the leads does not forget what the builder weighed.
+	var kept: Variant = _overrides.get(WEIGH_SHEET)
 	_overrides.clear()
+	if kept != null:
+		_overrides[WEIGH_SHEET] = kept
+
+
+## The builder's weigh-sheet edits (see WEIGH_SHEET), always with both keys present. A copy.
+func weigh_edits() -> Dictionary:
+	var stored: Variant = _overrides.get(WEIGH_SHEET, {})
+	var out := {"measured": {}, "adjustments": []}
+	if stored is Dictionary:
+		var m: Variant = (stored as Dictionary).get("measured", {})
+		if m is Dictionary:
+			out["measured"] = (m as Dictionary).duplicate(true)
+		var a: Variant = (stored as Dictionary).get("adjustments", [])
+		if a is Array:
+			out["adjustments"] = (a as Array).duplicate(true)
+	return out
+
+
+## Stores the edits; an empty table removes the key so an untouched sheet saves exactly as before.
+func set_weigh_edits(edits: Dictionary) -> void:
+	if (edits.get("measured", {}) as Dictionary).is_empty() and (edits.get("adjustments", []) as Array).is_empty():
+		_overrides.erase(WEIGH_SHEET)
+	else:
+		_overrides[WEIGH_SHEET] = edits.duplicate(true)
 
 
 ## The value in force: what was set, or the derived default. THE ONE READER, so a caller cannot
@@ -280,7 +310,8 @@ func value(key: String, build: Build) -> Variant:
 func resolved(build: Build) -> Dictionary:
 	var out := defaults(build)
 	for key in _overrides:
-		out[key] = _overrides[key]
+		if key != WEIGH_SHEET:
+			out[key] = _overrides[key]
 	return out
 
 
@@ -293,7 +324,7 @@ func overrides() -> Dictionary:
 static func from_overrides(stored: Dictionary) -> Harness:
 	var harness := Harness.new()
 	for key in stored:
-		if ID_KEYS.has(key) or NUMBER_KEYS.has(key) or CUSTOM_KEYS.has(key):
+		if ID_KEYS.has(key) or NUMBER_KEYS.has(key) or CUSTOM_KEYS.has(key) or key == WEIGH_SHEET:
 			harness._overrides[key] = stored[key]
 	return harness
 

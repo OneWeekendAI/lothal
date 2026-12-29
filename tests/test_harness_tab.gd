@@ -22,6 +22,23 @@ static func run(tree: SceneTree) -> Array:
 	if tab == null or tab.room.build == null:
 		ds.free()
 		return out
+	# Nothing in the tab is squeezed: the room keeps its full size, the Mass sheet sits wholly below it, and the room's
+	# right-hand column ends inside the room (it used to run past the edge: cut prose, "Defa").
+	await tree.process_frame
+	await tree.process_frame
+	var scroll := tab.get_node_or_null("HarnessScroll") as ScrollContainer
+	var sheet := tab.find_child("WeighSheetPanel", true, false) as Control
+	out.append(TestResult.new("harness tab: the room and the Mass sheet sit in one scrolling page", scroll != null and sheet != null and sheet.get_parent() == tab.room.get_parent(), ""))
+	if scroll != null and sheet != null:
+		out.append(TestResult.new("harness tab: the room has its full height and the Mass sheet starts below it (no overlap)",
+			tab.room.size.y >= HarnessTab.ROOM_MIN_H - 0.5 and sheet.global_position.y >= tab.room.global_position.y + tab.room.size.y - 0.5,
+			"room %s sheet y %.0f room end %.0f" % [tab.room.size, sheet.global_position.y, tab.room.global_position.y + tab.room.size.y]))
+		# The room's three columns at their MINIMUM widths must fit the sheet at the 1280 window (1180 px of it, measured live):
+		# at 420 + 360 + 405 they did not, and the right column ran past the room's edge.
+		var need: float = tab.room.schematic.get_combined_minimum_size().x + tab.room.pack_view.get_combined_minimum_size().x \
+			+ tab.room.straps.get_combined_minimum_size().x + 2.0 * PowerWorkbench.GUTTER
+		out.append(TestResult.new("harness tab: the room's three columns fit the 1280 window's sheet at their minimum widths (%.0f of 1180 px)" % need,
+			need <= 1180.0, "need %.0f" % need))
 	var session := ds.session
 	var before := session.build(catalog).harness.total_mass_g(session.build(catalog))
 	out.append(TestResult.new("a design starts with an as-built harness", session.harness_overrides.is_empty(), ""))

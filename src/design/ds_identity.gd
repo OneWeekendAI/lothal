@@ -41,9 +41,15 @@ static func describe(session: DesignSession, catalog: PartsCatalog, build_name: 
 	var text := "%s  |  %s (%s)  |  %s  |  %.0f g  |  from %s" % [
 		shown_name, class_name_, session.drone_class, " / ".join(PackedStringArray(KEY_PARTS.map(
 			func(c: String) -> String: return String(parts[c]["id"])))), auw, source]
-	return {"ok": true, "reason": "", "name": shown_name, "class_id": session.drone_class, "class_name": class_name_,
+	var goals := session.goals()
+	var goals_text := MissionGoals.text(goals)
+	var chip := "%s  ·  %s  ·  %.0f g" % [shown_name, class_name_, auw]
+	if goals_text != "":
+		chip += "  ·  Goal: %s" % goals_text
+		text += "  |  goals: %s" % goals_text
+	return {"ok": true, "reason": "", "goals": goals, "goals_text": goals_text, "name": shown_name, "class_id": session.drone_class, "class_name": class_name_,
 		"parts": parts, "auw_g": auw, "source": source, "edited": edited, "origin": origin,
-		"chip": "%s  ·  %s  ·  %.0f g" % [shown_name, class_name_, auw], "lines": lines, "text": text}
+		"chip": chip, "lines": lines, "text": text}
 
 
 ## Whether the design differs from its class's own starting build: any part, or a frame edit.
@@ -81,7 +87,9 @@ static func sheet() -> DsDrawer:
 	return d
 
 
-static func fill(d: DsDrawer, info: Dictionary) -> void:
+## `on_goal` (optional, `func(goal_id: String, on: bool)`): when valid, a calm row of toggle chips (one per MissionGoals choice)
+## follows the weight, so the goals can be picked where the chip already names them. Empty = read-only sheet (the sim's).
+static func fill(d: DsDrawer, info: Dictionary, on_goal := Callable()) -> void:
 	for c in d.content.get_children():
 		d.content.remove_child(c)
 		c.queue_free()
@@ -95,5 +103,18 @@ static func fill(d: DsDrawer, info: Dictionary) -> void:
 	for line in info["lines"]:
 		d.content.add_child(DsUi.label(String(line)))
 	d.content.add_child(DsUi.rule())
-	d.content.add_child(DsUi.label("All-up weight  %.0f g" % float(info["auw_g"])))
+	d.content.add_child(DsUi.label("All-up mass  %.0f g" % float(info["auw_g"])))
 	d.content.add_child(DsUi.label(String(info["origin"]), DsUi.INK_FAINT))
+	if on_goal.is_valid():
+		d.content.add_child(DsUi.rule())
+		d.content.add_child(DsUi.label("What it is for: orders the warnings, steers the suggestions", DsUi.INK_FAINT))
+		var row := HFlowContainer.new()
+		row.name = "GoalChips"
+		var chosen: Array = info.get("goals", [])
+		for goal in MissionGoals.ORDER:
+			var chip := DsUi.button(MissionGoals.label(goal), true)
+			chip.name = "Goal_" + String(goal)
+			chip.set_pressed_no_signal(chosen.has(goal))
+			chip.toggled.connect(func(on: bool) -> void: on_goal.call(goal, on))
+			row.add_child(chip)
+		d.content.add_child(row)

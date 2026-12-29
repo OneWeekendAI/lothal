@@ -68,6 +68,296 @@ static func from_project(project: Project) -> DesignSession:
 	return session
 
 
+## The Arms tab's chosen push case and typed numbers (`PushCases.saved`), kept in the mission block beside the goals so they ride the
+## file. Not an undo step and not a rebuild: choosing a case changes no design.
+func push_state() -> Dictionary:
+	return (_project.mission.get("push", {}) as Dictionary).duplicate(true)
+
+
+## The crash block's typed crush distance (`CrashCases.crash_saved`), in the mission block beside the push choice: {} is the default.
+func crash_state() -> Dictionary:
+	return (_project.mission.get("crash", {}) as Dictionary).duplicate(true)
+
+
+func set_crash_state(state: Dictionary) -> void:
+	if state == _project.mission.get("crash", {}):
+		return
+	if state.is_empty():
+		_project.mission.erase("crash")
+	else:
+		_project.mission["crash"] = state.duplicate(true)
+	revision += 1
+
+
+func set_push_state(state: Dictionary) -> void:
+	if state == _project.mission.get("push", {}):
+		return
+	if state.is_empty():
+		_project.mission.erase("push")
+	else:
+		_project.mission["push"] = state.duplicate(true)
+	revision += 1
+
+
+## The Tests tab's own target margin (`FrameTestReport`), kept in the mission block beside the push choice so it rides the file. The
+## user's number: not a design change, so no undo step and no rebuild.
+func target_margin() -> float:
+	return FrameTestReport.normalise_target((_project.mission.get("tests", {}) as Dictionary).get("target_margin", FrameTestReport.DEFAULT_TARGET))
+
+
+## Sets the target margin (made safe by `FrameTestReport.normalise_target`); the default is not stored.
+func set_target_margin(value: float) -> void:
+	var target := FrameTestReport.normalise_target(value)
+	if is_equal_approx(target, target_margin()):
+		return
+	if is_equal_approx(target, FrameTestReport.DEFAULT_TARGET):
+		_project.mission.erase("tests")
+	else:
+		_project.mission["tests"] = {"target_margin": target}
+	revision += 1
+
+
+## The frame goals (frame work item 16, `FrameGoals`): the builder's own targets and the frame's purpose, kept in the mission block
+## beside the target margin so they ride the project file and the design file. Not a design change: no undo step, no rebuild, and
+## nothing the Build reads. `{}` (every file before it) is no goals.
+func frame_targets() -> Dictionary:
+	return FrameGoals.normalise(_project.mission.get("targets", {}))
+
+
+## Sets the goals (made clean by `FrameGoals.normalise`); an empty record is not stored. False when nothing changes.
+func set_frame_targets(record: Dictionary) -> bool:
+	var clean := FrameGoals.normalise(record)
+	if clean == frame_targets():
+		return false
+	if clean.is_empty():
+		_project.mission.erase("targets")
+	else:
+		_project.mission["targets"] = clean
+	revision += 1
+	return true
+
+
+## The real tests (frame item 20, `RealTests`): the builder's bench and flight records, kept in the mission block so they ride the
+## project file and the design file. Nothing the Build reads: a measurement never replaces a prediction. `[]` is no records.
+func real_tests() -> Array:
+	return RealTests.normalise_list(_project.mission.get("real_tests", []))
+
+
+## Sets the records (made clean by `RealTests.normalise_list`); an empty list is not stored. False when nothing changes.
+func set_real_tests(records: Array) -> bool:
+	var clean := RealTests.normalise_list(records)
+	if clean == real_tests():
+		return false
+	if clean.is_empty():
+		_project.mission.erase("real_tests")
+	elif RealTests.plant != "record_not_kept":
+		_project.mission["real_tests"] = clean
+	revision += 1
+	return true
+
+
+## Adds one record (replacing one with the same id). False when it is not a record.
+func add_real_test(record: Dictionary) -> bool:
+	var clean := RealTests.normalise_record(record)
+	if clean.is_empty():
+		return false
+	var list := real_tests().filter(func(r: Dictionary) -> bool: return str(r["id"]) != str(clean["id"]))
+	list.append(clean)
+	return set_real_tests(list)
+
+
+func remove_real_test(id: String) -> bool:
+	return set_real_tests(real_tests().filter(func(r: Dictionary) -> bool: return str(r["id"]) != id))
+
+
+## Care and repair (frame item 21, `CareLog`): the frame's flights, crashes and inspection ticks, kept in the mission block so they
+## ride the project file and the design file. Nothing the Build reads.
+func care() -> Dictionary:
+	return CareLog.normalise(_project.mission.get("care", {}))
+
+
+## Sets the care block (made clean by `CareLog.normalise`); an empty one is not stored. False when nothing changes.
+func set_care(c: Dictionary) -> bool:
+	var clean := CareLog.normalise(c)
+	if CareLog.plant == "crash_not_saved":
+		clean["crashes"] = care()["crashes"]
+	if clean == care():
+		return false
+	if CareLog.is_empty(clean):
+		_project.mission.erase("care")
+	else:
+		_project.mission["care"] = clean
+	revision += 1
+	return true
+
+
+## Adds a flight or crash record to `list` ("flights" or "crashes"), replacing one with the same id.
+func add_care_record(list: String, record: Dictionary) -> bool:
+	var c := care()
+	var kept := (c[list] as Array).filter(func(r: Dictionary) -> bool: return str(r["id"]) != str(record.get("id", "")))
+	kept.append(record)
+	c[list] = kept
+	return set_care(c)
+
+
+func remove_care_record(list: String, id: String) -> bool:
+	var c := care()
+	c[list] = (c[list] as Array).filter(func(r: Dictionary) -> bool: return str(r["id"]) != id)
+	return set_care(c)
+
+
+## The build guide's ticks for a frame with no editable drawing (a catalogue frame such as the X8; frame item 18): step id -> true,
+## kept in the mission block so they ride the project file and the design file. A drawn frame keeps its ticks on its document instead.
+func build_ticks() -> Dictionary:
+	var out := {}
+	var raw: Variant = _project.mission.get("build_ticks", [])
+	if raw is Array:
+		for id in raw:
+			out[str(id)] = true
+	return out
+
+
+func set_build_ticks(ticks: Dictionary) -> void:
+	var ids: Array = []
+	for k in ticks:
+		if bool(ticks[k]):
+			ids.append(str(k))
+	ids.sort()
+	if ids.is_empty():
+		_project.mission.erase("build_ticks")
+	else:
+		_project.mission["build_ticks"] = ids
+	revision += 1
+
+
+## The protection checklist's ticks (frame work item 13): item id -> true, kept in the mission block so they ride the project file and the
+## design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is nothing ticked.
+func protection_ticks() -> Dictionary:
+	var out := {}
+	for id in ((_project.mission.get("protection", {}) as Dictionary).get("ticked", []) as Array):
+		out[str(id)] = true
+	return out
+
+
+## Ticks or unticks checklist item `id`; an empty list is not stored.
+func set_protection_tick(id: String, ticked: bool) -> void:
+	var now := protection_ticks()
+	if bool(now.get(id, false)) == ticked:
+		return
+	if ticked:
+		now[id] = true
+	else:
+		now.erase(id)
+	set_protection_ticks(now)
+
+
+func set_protection_ticks(ticks: Dictionary) -> void:
+	var ids: Array = []
+	for k in ticks:
+		if bool(ticks[k]):
+			ids.append(str(k))
+	ids.sort()
+	_write_protection(ids, protection_offsets())
+
+
+## Where the builder has moved the antenna and the VTX on the layout (frame work item 13): part ("antenna" or "vtx") -> Vector2(aft mm,
+## up mm), aft along the drawing's v (world +Z, the nose is -Z), up in height. Only moved parts are listed; absent is where the class
+## model draws it. Kept in the mission block beside the ticks, so it rides the project file and the design file. Not a design change.
+const PROTECTION_PARTS := ["antenna", "vtx"]
+
+func protection_offsets() -> Dictionary:
+	var out := {}
+	var raw: Variant = (_project.mission.get("protection", {}) as Dictionary).get("offsets", {})
+	if raw is Dictionary:
+		for k in PROTECTION_PARTS:
+			var v: Variant = (raw as Dictionary).get(k, null)
+			if v is Array and (v as Array).size() == 2:
+				var o := Vector2(float(v[0]), float(v[1]))
+				if o != Vector2.ZERO and o.is_finite():
+					out[k] = o
+	return out
+
+
+## Moves `part` to `offset` (aft mm, up mm) from where the class model draws it; Vector2.ZERO puts it back.
+func set_protection_offset(part: String, offset: Vector2) -> void:
+	if not PROTECTION_PARTS.has(part):
+		return
+	var now := protection_offsets()
+	if offset == Vector2.ZERO or not offset.is_finite():
+		now.erase(part)
+	else:
+		now[part] = offset
+	var ids: Array = (protection_ticks().keys() as Array)
+	ids.sort()
+	_write_protection(ids, now)
+
+
+func _write_protection(ids: Array, offsets: Dictionary) -> void:
+	var block := {}
+	if not ids.is_empty():
+		block["ticked"] = ids
+	if not offsets.is_empty():
+		var o := {}
+		for k in offsets:
+			o[k] = [(offsets[k] as Vector2).x, (offsets[k] as Vector2).y]
+		block["offsets"] = o
+	if block.is_empty():
+		_project.mission.erase("protection")
+	else:
+		_project.mission["protection"] = block
+	revision += 1
+
+
+## The Vibration tab's problem band (a fraction), kept in the mission block beside the target margin so it rides the project file and
+## the design file. Not a design change: no undo step, no rebuild. Absent (every file before it) is VibrationMap.BAND_DEFAULT.
+func vibration_band() -> float:
+	if VibrationMap.plant == "band_not_loaded":
+		return VibrationMap.BAND_DEFAULT
+	return VibrationMap.normalise_band((_project.mission.get("vibration", {}) as Dictionary).get("band", VibrationMap.BAND_DEFAULT))
+
+
+## Sets the band (made safe by VibrationMap.normalise_band); the default is not stored.
+func set_vibration_band(value: float) -> void:
+	var b := VibrationMap.normalise_band(value)
+	if VibrationMap.plant == "band_not_saved" or is_equal_approx(b, vibration_band()):
+		return
+	if is_equal_approx(b, VibrationMap.BAND_DEFAULT):
+		_project.mission.erase("vibration")
+	else:
+		_project.mission["vibration"] = {"band": b}
+	revision += 1
+
+
+## The soft mount chosen under the flight controller and the camera (Vibration tab, item 11), kept in the mission block so it rides
+## the project file and the design file: {"fc": id, "camera": id}, sparse. Absent (every file before it), or an id that is not an
+## offered mount, opens as the hard mount (MountIsolation.normalise_mount). Not a design change: no undo step, no rebuild.
+func mount_choice(place: String) -> String:
+	if MountIsolation.plant == "mount_not_loaded":
+		return MountIsolation.HARD
+	return MountIsolation.normalise_mount((_project.mission.get("mounts", {}) as Dictionary).get(place, null))
+
+
+func mount_choices() -> Dictionary:
+	return {MountIsolation.PLACE_FC: mount_choice(MountIsolation.PLACE_FC), MountIsolation.PLACE_CAMERA: mount_choice(MountIsolation.PLACE_CAMERA)}
+
+
+## Sets the mount under `place` (made safe by MountIsolation.normalise_mount); the hard mount is not stored.
+func set_mount_choice(place: String, mount_id: String) -> void:
+	var id := MountIsolation.normalise_mount(mount_id)
+	if MountIsolation.plant == "mount_not_saved" or id == mount_choice(place):
+		return
+	var m: Dictionary = (_project.mission.get("mounts", {}) as Dictionary).duplicate()
+	if id == MountIsolation.HARD:
+		m.erase(place)
+	else:
+		m[place] = id
+	if m.is_empty():
+		_project.mission.erase("mounts")
+	else:
+		_project.mission["mounts"] = m
+	revision += 1
+
+
 ## A project the Design Space saved holds its edited frame document in `Project.airframe` (the shell's
 ## `_sync_design_space`). When that document is the class's own frame (same id) it is the session's
 ## editable document again, with the GLB's baseline; `_project.airframe` is cleared so `build` applies the
@@ -120,6 +410,11 @@ static func frame_document_path(frame_id: String) -> String:
 	return ""
 
 
+## How many plates the drawing had when it opened: what an edit's plates are counted against.
+func frame_baseline_plates() -> int:
+	return int(_frame_baseline.get("plates", 0))
+
+
 ## The baseline a frame's edits are measured against: the drawing the Design Space opens on when one ships
 ## for that frame (`frame_document_path`), else the document generated from its catalogue entry. The
 ## two differ (a shipped drawing is not the generated one), so every reader of a SAVED edit (this session,
@@ -166,6 +461,9 @@ func build(catalog: PartsCatalog) -> Build:
 		var edit := frame_edit(catalog)
 		if not edit.is_empty():
 			b.set_frame_edit(edit)
+		# The drawing the Frame Tests tab reads (`FrameTestReport.inputs_of`): the held one, else the one the catalogue frame generates.
+		var own := frame_document()
+		b.drawn_frame = own if own != null and frame_editable() else (AirframeDocument.from_catalog_frame(b.frame) if not b.frame.is_empty() else null)
 	if b != null:
 		var reweigh := false
 		# The project's own harness already flew in through `Project.to_build`; the session's table wins
@@ -192,6 +490,15 @@ func build(catalog: PartsCatalog) -> Build:
 		# mass (found choosing a capacitor: the part changed, the weight did not).
 		if reweigh:
 			b.set_assembly(b.assembly)
+	# A test seam (tests/test_frame_goals.gd, goals never change physics): a payload goal adding a gram. Never on in the app.
+	if b != null and FrameGoals.plant == "goal_adds_mass" and frame_targets().has(FrameGoals.PAYLOAD):
+		b.payload_mass_g += 1.0
+	# A test seam (tests/test_real_tests.gd, a measurement never replaces a prediction): a frame mass record overwriting the model's.
+	if b != null and RealTests.plant == "measured_overwrites":
+		for r in real_tests():
+			if str(r["kind"]) == RealTests.KIND_FRAME_MASS:
+				b.frame = b.frame.duplicate(true)
+				b.frame["mass_g"] = float(r["inputs"]["mass"]["value"])
 	return b
 
 
@@ -202,6 +509,11 @@ func frame_edit(catalog: PartsCatalog) -> Dictionary:
 	if _frame_doc == null or String(selection.get("frame", "")) != _frame_doc.id:
 		return {}
 	return FittedFrame.edit_of(catalog.get_part(_frame_doc.id), _frame_doc, _frame_baseline)
+
+
+## What `document` would change about the fitted `frame`, measured from the drawing this design opened on.
+func frame_edit_of(frame: Dictionary, document: AirframeDocument) -> Dictionary:
+	return FittedFrame.edit_of(frame, document, _frame_baseline)
 
 
 ## True when the fitted frame is not the class's own and no document draws it: the 3D view then still
@@ -251,7 +563,7 @@ func swap(catalog: PartsCatalog, category: String, part_id: String) -> Dictionar
 		return verdict
 	if String(selection.get(category, "")) == part_id:
 		return verdict
-	_push_undo()
+	_push_undo("swap %s" % category)
 	selection[category] = part_id
 	_changed()
 	return verdict
@@ -271,7 +583,7 @@ func swap_frame(catalog: PartsCatalog, frame_id: String) -> Dictionary:
 	if not verdict["ok"] or String(selection.get("frame", "")) == frame_id:
 		return verdict
 	verdict["dropped_edits"] = not frame_edit(catalog).is_empty()
-	_push_undo()
+	_push_undo("swap the frame")
 	selection["frame"] = frame_id
 	_load_frame_document()
 	_changed()
@@ -295,7 +607,7 @@ func drop(catalog: PartsCatalog, part_id: String, point: Vector3, map: Dictionar
 	if String(selection.get(category, "")) == part_id:
 		return verdict
 	verdict["replaced"] = String(selection.get(category, ""))
-	_push_undo()
+	_push_undo("add a part")
 	selection[category] = part_id
 	_changed()
 	return verdict
@@ -312,7 +624,7 @@ func remove(category: String) -> Dictionary:
 	if ProjectSchema.is_visual(category):
 		if String(selection.get(category, "")) == "" and (selection.has(category) or not SwapLook.class_draws(drone_class, category)):
 			return FrameTools.refuse("Nothing is fitted there.")
-		_push_undo()
+		_push_undo("remove %s" % category)
 		selection[category] = ""   # present and empty: taken off (absent would mean "as the class model draws it")
 		_changed()
 		return {"ok": true, "reason": ""}
@@ -320,7 +632,7 @@ func remove(category: String) -> Dictionary:
 		return FrameTools.refuse("%s is not a part of this drone." % category)
 	if String(selection[category]) == "":
 		return FrameTools.refuse("Nothing is fitted there.")
-	_push_undo()
+	_push_undo("remove %s" % category)
 	if ProjectSchema.is_extra_slot(category):
 		selection.erase(category)
 	else:
@@ -332,14 +644,14 @@ func remove(category: String) -> Dictionary:
 ## Fits `part_id` in a NEW slot (an extra instance "battery#2", or a primary that was removed), one undo step.
 ## No judging here: `PartEdit.add` is the caller that does.
 func add_slot(slot: String, part_id: String) -> void:
-	_push_undo()
+	_push_undo("add a part")
 	selection[slot] = part_id
 	_changed()
 
 
 ## Fills several slots at once (PartEdit.many), as one undo step.
 func set_slots(parts: Dictionary) -> void:
-	_push_undo()
+	_push_undo("change parts")
 	selection.merge(parts, true)
 	_changed()
 
@@ -397,35 +709,43 @@ func hole_of_proxy(proxy_name: String) -> Vector2i:
 ## free. Returns {ok, reason}; a refusal changes nothing, history included.
 func drill(plate_index: int, point_mm: Vector2, d_mm: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.drill(doc, plate_index, point_mm, d_mm))
+		return FrameTools.drill(doc, plate_index, point_mm, d_mm), "drill a hole")
 
 
 ## Cuts a pocket: `shape` is a closed polygon from FrameTools.rect_pocket or FrameTools.slot_pocket.
 func pocket(plate_index: int, shape: PackedVector2Array) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.pocket(doc, plate_index, shape))
+		return FrameTools.pocket(doc, plate_index, shape), "cut a pocket")
 
 
 ## Fills hole (or pocket) `hole_index` of a plate back in.
 func fill(plate_index: int, hole_index: int) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.fill(doc, plate_index, hole_index))
+		return FrameTools.fill(doc, plate_index, hole_index), "fill a hole")
+
+
+## "Add arm bolts" (frame work item 6): draws the bolts `JointStrength.propose_arm_bolts` places, as real matching holes in each arm and the plate
+## that holds it, with a screw each. One undo step; a refusal changes nothing. Only ever on the user's asking.
+func add_arm_bolts() -> Dictionary:
+	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
+		var done := JointStrength.add_arm_bolts(doc)
+		return done if bool(done["ok"]) else FrameTools.refuse(str(done["reason"])), "add arm bolts")
 
 
 func set_plate_thickness(plate_index: int, thickness_mm: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.set_thickness(doc, plate_index, thickness_mm))
+		return FrameTools.set_thickness(doc, plate_index, thickness_mm), "set plate thickness")
 
 
 ## Sets an arm's width, as a multiple of the arm as drawn (FrameTools.ARM_WIDTH_MIN..MAX).
 func set_arm_width(plate_index: int, scale: float) -> Dictionary:
 	return _frame_op(func(doc: AirframeDocument) -> Dictionary:
-		return FrameTools.set_arm_width(doc, plate_index, scale))
+		return FrameTools.set_arm_width(doc, plate_index, scale), "set arm width")
 
 
 ## Runs one op on a COPY of the document, and adopts the copy (with one undo step) only on `ok`, so a
 ## refusal can leave nothing behind even if an op wrote before it refused.
-func _frame_op(op: Callable) -> Dictionary:
+func _frame_op(op: Callable, step_name := "frame edit") -> Dictionary:
 	if _frame_doc == null:
 		return FrameTools.refuse("This frame has no drawing here, so it cannot be edited; the class model stands in for it." if frame_has_no_drawing()
 			else "This class's frame is moulded or ducted and has no editable drawing.")
@@ -437,7 +757,8 @@ func _frame_op(op: Callable) -> Dictionary:
 	var verdict: Dictionary = op.call(trial)
 	if not verdict.get("ok", false):
 		return verdict
-	_push_undo()
+	JointStrength.sync_arm_bolt_screws(trial)
+	_push_undo(step_name)
 	_frame_doc = trial
 	_changed()
 	return verdict
@@ -446,14 +767,14 @@ func _frame_op(op: Callable) -> Dictionary:
 ## Takes a frame document the plan editor has been editing (as a dictionary) as THE frame document:
 ## the room edits a copy, and this is how the copy reaches the design. Refused (false) when the frame
 ## is not editable or the dictionary describes another frame. `push_undo` records one undo step first.
-func adopt_frame_document(frame_dict: Dictionary, push_undo := true) -> bool:
+func adopt_frame_document(frame_dict: Dictionary, push_undo := true, step_name := "frame edit") -> bool:
 	if not frame_editable() or String(frame_dict.get("id", "")) != _frame_doc.id:
 		return false
 	var doc := AirframeDocument.from_dictionary(frame_dict)
 	if doc.plates.is_empty():
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo(step_name)
 	_frame_doc = doc
 	_changed()
 	return true
@@ -461,9 +782,10 @@ func adopt_frame_document(frame_dict: Dictionary, push_undo := true) -> bool:
 
 ## Puts a saved selection and frame document ({} = leave the document as drawn) into this session
 ## and clears the history. DesignFile has already checked both; this does not.
-func restore_state(p_selection: Dictionary, frame_dict: Dictionary, p_harness := {}, p_tweaks := {}, p_config := {}, p_printing := {}, p_records := [], p_payload := {}) -> void:
+func restore_state(p_selection: Dictionary, frame_dict: Dictionary, p_harness := {}, p_tweaks := {}, p_config := {}, p_printing := {}, p_records := [], p_payload := {}, p_goals := []) -> void:
 	selection = p_selection.duplicate(true)
 	_project.payload = (p_payload as Dictionary).duplicate(true)
+	_project.mission = _keep_push(_mission_of(p_goals))
 	_project.config = (p_config as Dictionary).duplicate(true)
 	_project.printing = (p_printing as Dictionary).duplicate(true)
 	_project.print_records = (p_records as Array).duplicate(true)
@@ -490,7 +812,7 @@ func set_config(p_config: Dictionary, push_undo := true) -> bool:
 	if p_config == _project.config:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the config")
 	_project.config = p_config.duplicate(true)
 	_changed()
 	return true
@@ -506,10 +828,54 @@ func set_payload(p_payload: Dictionary, push_undo := true) -> bool:
 	if p_payload == _project.payload:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the payload")
 	_project.payload = p_payload.duplicate(true)
 	_changed()
 	return true
+
+
+## What this design is for (MissionGoals ids, in the table's order), `[]` for none. Goals order the warnings and steer the suggestions
+## (MissionGoals); they change no physics.
+## The project's mission block as the session holds it (goals), a copy; `OpCtx.sync_back` writes it into the saved project.
+func mission_block() -> Dictionary:
+	return _project.mission.duplicate(true)
+
+
+func goals() -> Array:
+	return MissionGoals.normalise(_project.mission.get("goals", []))
+
+
+## Sets the goals as one undo step (unknown ids dropped). False when nothing changes.
+func set_goals(p_goals: Array, push_undo := true) -> bool:
+	var next := _keep_push(_mission_of(p_goals))
+	if next == _project.mission:
+		return false
+	if push_undo:
+		_push_undo("change the goals")
+	_project.mission = next
+	_changed()
+	return true
+
+
+func _keep_push(mission: Dictionary) -> Dictionary:
+	if _project.mission.has("push"):
+		mission["push"] = (_project.mission["push"] as Dictionary).duplicate(true)
+	if _project.mission.has("tests"):
+		mission["tests"] = (_project.mission["tests"] as Dictionary).duplicate(true)
+	if _project.mission.has("crash"):
+		mission["crash"] = (_project.mission["crash"] as Dictionary).duplicate(true)
+	if _project.mission.has("real_tests"):
+		mission["real_tests"] = (_project.mission["real_tests"] as Array).duplicate(true)
+	if _project.mission.has("care"):
+		mission["care"] = (_project.mission["care"] as Dictionary).duplicate(true)
+	if _project.mission.has("targets") and FrameGoals.plant != "goals_wipe_targets":
+		mission["targets"] = (_project.mission["targets"] as Dictionary).duplicate(true)
+	return mission
+
+
+static func _mission_of(p_goals: Variant) -> Dictionary:
+	var clean := MissionGoals.normalise(p_goals)
+	return {} if clean.is_empty() else {"goals": clean}
 
 
 ## The printing decisions of this design (clearance, mounts, the kept findings: `Project.printing`, sparse)
@@ -524,7 +890,7 @@ func set_printing(p_printing: Dictionary, push_undo := true) -> bool:
 	if p_printing == _project.printing:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change print settings")
 	_project.printing = p_printing.duplicate(true)
 	_changed()
 	return true
@@ -551,7 +917,7 @@ func set_harness_overrides(overrides: Dictionary, push_undo := true) -> bool:
 	if overrides == harness_overrides:
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("change the harness")
 	harness_overrides = overrides.duplicate(true)
 	_changed()
 	return true
@@ -562,14 +928,14 @@ func set_tweaks(p_tweaks: AssemblyTweaks, push_undo := true) -> bool:
 	if p_tweaks.to_dict() == tweaks.to_dict():
 		return false
 	if push_undo:
-		_push_undo()
+		_push_undo("move a part")
 	tweaks = AssemblyTweaks.from_dict(p_tweaks.to_dict())
 	_changed()
 	return true
 
 
 func _snapshot() -> Dictionary:
-	return {"payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
+	return {"mission": _project.mission.duplicate(true), "payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
 		"selection": selection.duplicate(true),
 		"document": _frame_doc.to_dictionary() if _frame_doc != null else {}, "baseline": _frame_baseline.duplicate(true)}
 
@@ -580,6 +946,7 @@ func _restore(entry: Dictionary) -> void:
 	_project.config = (entry.get("config", {}) as Dictionary).duplicate(true)
 	_project.printing = (entry.get("printing", {}) as Dictionary).duplicate(true)
 	_project.payload = (entry.get("payload", {}) as Dictionary).duplicate(true)
+	_project.mission = (entry.get("mission", {}) as Dictionary).duplicate(true)
 	tweaks = AssemblyTweaks.from_dict(entry.get("tweaks", {}))
 	var doc: Dictionary = entry["document"]
 	_frame_doc = AirframeDocument.from_dictionary(doc) if not doc.is_empty() else null
@@ -591,34 +958,89 @@ func _changed() -> void:
 	changed.emit()
 
 
-func _push_undo() -> void:
-	_undo.append(_snapshot())
+## `step_name` is what the edit after this snapshot was, in a few plain words ("nudge bolt (Shape)"): Undo and Redo report it
+## (`last_step_name`), so an Undo pressed on one tab that takes back an edit made on another says what it took back.
+func _push_undo(step_name := "edit") -> void:
+	var entry := _snapshot()
+	entry[STEP_KEY] = step_name
+	_undo.append(entry)
 	_redo.clear()
+	last_move = "edit"
 
 
 func can_undo() -> bool:
-	return not _undo.is_empty()
+	return _has_step(_undo)
 
 
 func can_redo() -> bool:
-	return not _redo.is_empty()
+	return _has_step(_redo)
+
+
+## Whether `stack` holds a step that would change the design (see `_drop_unchanging`).
+func _has_step(stack: Array) -> bool:
+	if stack.is_empty():
+		return false
+	var now := _snapshot().hash()
+	for i in range(stack.size() - 1, -1, -1):
+		if _bare(stack[i] as Dictionary).hash() != now:
+			return true
+	return false
 
 
 ## Steps back one swap or frame edit. False if there is nothing to undo.
 func undo() -> bool:
+	_drop_unchanging(_undo)
 	if _undo.is_empty():
 		return false
-	_redo.append(_snapshot())
-	_restore(_undo.pop_back())
+	var entry: Dictionary = _undo.pop_back()
+	last_step_name = String(entry.get(STEP_KEY, "edit"))
+	var now := _snapshot()
+	now[STEP_KEY] = last_step_name
+	_redo.append(now)
+	_restore(entry)
+	last_move = "undo"
 	_changed()
 	return true
 
 
 ## Re-applies the last undone swap or frame edit. False if there is nothing to redo.
 func redo() -> bool:
+	_drop_unchanging(_redo)
 	if _redo.is_empty():
 		return false
-	_undo.append(_snapshot())
-	_restore(_redo.pop_back())
+	var entry: Dictionary = _redo.pop_back()
+	last_step_name = String(entry.get(STEP_KEY, "edit"))
+	var now := _snapshot()
+	now[STEP_KEY] = last_step_name
+	_undo.append(now)
+	_restore(entry)
+	last_move = "redo"
 	_changed()
 	return true
+
+
+## What the history last did: "edit" (a step was recorded), "undo" or "redo". The Shape canvas reads it to know whether what it had undone is still ahead.
+var last_move := ""
+## The name of the step the last Undo or Redo took (see `_push_undo`).
+var last_step_name := ""
+## Where a history entry keeps the name of the edit that followed it. Not part of the design: `_bare` drops it before two states are compared.
+const STEP_KEY := "_step"
+
+
+## A history entry as a design state (its step name dropped), for comparing with `_snapshot()`.
+static func _bare(entry: Dictionary) -> Dictionary:
+	if not entry.has(STEP_KEY):
+		return entry
+	var d := entry.duplicate()
+	d.erase(STEP_KEY)
+	return d
+
+
+## A step that would leave the design exactly as it is, is not a step: it is dropped from the top of `stack` so an Undo or Redo always changes something
+## (the Shape canvas hands its edits over as one step of the design, which the canvas has already undone one by one).
+func _drop_unchanging(stack: Array) -> void:
+	if stack.is_empty():
+		return
+	var now := _snapshot().hash()
+	while not stack.is_empty() and _bare(stack.back() as Dictionary).hash() == now:
+		stack.pop_back()

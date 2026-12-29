@@ -1,0 +1,48 @@
+{
+  "_schema": "Measured values for one build, graded against data/validation/predictions/<build>.json by AccuracyReport. Same keys as the prediction. Each carries value (number, or null when not yet measured), unit, method (how it was taken), instrument, date (YYYY-MM-DD). Any key left out or with a null value reads 'not measured' in the report. This example is EXAMPLE DATA, not a measurement of any real aircraft; copy it to <build>.json and replace.",
+  "build": "example",
+  "measurements": {
+    "total_mass_g": {
+      "value": null,
+      "unit": "g",
+      "method": "weigh the flight-ready aircraft on a 0.01 g scale",
+      "instrument": "0.01 g scale",
+      "date": null
+    },
+    "hover_throttle": {
+      "value": null,
+      "unit": "fraction",
+      "method": "blackbox: median throttle in a steady hover, as 0-1",
+      "instrument": "flight controller blackbox",
+      "date": null
+    },
+    "hover_current_a": {
+      "value": null,
+      "unit": "A",
+      "method": "blackbox or power meter: mean current in a steady hover",
+      "instrument": "current sensor / power meter",
+      "date": null
+    },
+    "flight_time_min": {
+      "value": null,
+      "unit": "min",
+      "method": "timed hover to the low-voltage cut-off at the modelled usable capacity",
+      "instrument": "stopwatch + battery tester",
+      "date": null
+    },
+    "top_speed_kmh": {
+      "value": null,
+      "unit": "km/h",
+      "method": "GPS ground speed, best of two opposite-direction runs, wind averaged out",
+      "instrument": "GPS module",
+      "date": null
+    },
+    "static_thrust_per_motor_g": {
+      "value": null,
+      "unit": "gf",
+      "method": "thrust stand, full throttle, one motor, on the build's own prop and pack",
+      "instrument": "thrust stand (load cell, rpm, power)",
+      "date": null
+    }
+  }
+}

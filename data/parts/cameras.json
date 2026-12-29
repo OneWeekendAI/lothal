@@ -19,6 +19,7 @@
         "size_class": "nano",
         "sensor": "CMOS 1/3\""
       },
+      "source_display": "Representative 14x14 nano analog camera of the class fitted to whoops and toothpicks; class-typical, not a specific product. Mass is the camera with its lens and pigtail, in the 2-3 g band this class is sold in. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative 14x14 nano analog camera of the class fitted to whoops and toothpicks; class-typical, not a specific product. Mass is the camera with its lens and pigtail, in the 2-3 g band this class is sold in. NOT re-sourced from one test regime — see _schema.",
       "lens": {
         "hfov_deg": 128.0,
@@ -57,6 +58,7 @@
         "size_class": "micro",
         "sensor": "CMOS 1/1.8\""
       },
+      "source_display": "Representative 19x19 micro analog camera, the 5-inch freestyle class's default and the reference build's. Mass is the camera with its bracket, in the 8-9 g band this class is sold in, and matches the camera allowance in the reference build's weight. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative 19x19 micro analog camera — the 5\" freestyle class's default, and the reference build's. Mass is the camera with its bracket, in the 8-9 g band this class is sold in, and it is exactly Build.CAMERA_BUDGET_MASS_G so the reference build is unmoved. NOT re-sourced from one test regime — see _schema.",
       "lens": {
         "hfov_deg": 133.0,
@@ -95,6 +97,7 @@
         "size_class": "full-size",
         "sensor": "CMOS 1/1.8\""
       },
+      "source_display": "Representative 26x26 full-size analog camera, the long-range and cinematic class; class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative 26x26 full-size analog camera, the long-range and cinematic class; class-typical, not a specific product. NOT re-sourced from one test regime — see _schema.",
       "lens": {
         "hfov_deg": 108.0,
@@ -135,6 +138,7 @@
         "size_class": "micro",
         "sensor": "CMOS 1/1.8\""
       },
+      "source_display": "Representative camera half of an HD digital FPV system: the camera, its board and the coax to the transmitter, which is a separate entry so it is not counted twice. Class-typical, not a specific product. Figures are typical for the class, not taken from a single product or test.",
       "source": "representative camera half of an HD digital FPV system — the camera, its board and the coax to the transmitter, which is a separate entry in vtxs.json rather than being counted twice here. Class-typical, not a specific product. NOT re-sourced from one test regime — see _schema.",
       "lens": {
         "hfov_deg": 122.0,
@@ -175,6 +179,7 @@
         "size_class": "micro",
         "sensor": "CMOS 1/1.3\""
       },
+      "source_display": "DJI O4 Air Unit Series specifications page (dji.com/o4-air-unit/specs), O4 Air Unit Pro column. The mass is a difference of two published figures, not a published figure: DJI publishes 'Air Unit (camera module included): Approx. 32 g' and 'Air Unit (camera module excluded): Approx. 15.6 g', and 32 - 15.6 = 16.4 g is the camera module with its coaxial cable. The split between this entry and the O4 Pro transmitter entry is derived, while their sum (32 g) is what DJI published, so an aircraft carrying both is right to the gram and either one alone carries the split's uncertainty. Dimensions are the published camera module length x width x height. The antennas are not in the 32 g: DJI lists them separately at 2.1 g each (see the O4 Pro antenna entry). Unlike the class-typical entries, this is a named product.",
       "source": "DJI 'O4 Air Unit Series' specifications page (dji.com/o4-air-unit/specs), O4 Air Unit Pro column. THE MASS IS A DIFFERENCE OF TWO PUBLISHED FIGURES, NOT A FIGURE: DJI publishes 'Air Unit (camera module included): Approx. 32 g' and 'Air Unit (camera module excluded): Approx. 15.6 g', and 32 - 15.6 = 16.4 g is the camera module with its coaxial cable. The subtraction is stated here rather than done silently because the split between this entry and vtx_dji_o4_pro is derived while their SUM (32 g) is what DJI actually published — an aircraft carrying both is right to the gram, and either one alone inherits the split's uncertainty. Dimensions are the published camera module L x W x H. The antennas are NOT in the 32 g: DJI lists them separately at 2.1 g each, and they are antenna_dji_o4_pro. First entry in this file sourced from a named product rather than a class.",
       "lens": {
         "hfov_deg": 137.0,
@@ -215,6 +220,7 @@
         "size_class": "payload",
         "sensor": "5-band multispectral + panchromatic"
       },
+      "source_display": "MicaSense RedEdge-P class multispectral mapping camera. Mass 430 g and 112 x 87 x 74 mm are recalled from the manufacturer's published spec sheet and are unverified against it; treat them as estimates. The sunlight sensor (DLS 2) is not in this mass; it is carried as the class payload.",
       "source": "MicaSense RedEdge-P class multispectral mapping camera. Mass 430 g and 112 x 87 x 74 mm are recalled from the manufacturer's published spec sheet and are UNVERIFIED against it (not re-checked this session); treat as ESTIMATED. The sunlight sensor (DLS 2) is not in this mass; it rides as the class payload (DroneClass.payload_for).",
       "lens": {
         "hfov_deg": 44.5,
@@ -243,6 +249,7 @@
         "size_class": "payload",
         "sensor": "5-band multispectral 1456x1088 + panchromatic 2464x2056"
       },
+      "source_display": "MicaSense 'RedEdge-P and DLS 2 Integration Guide', December 2021 (first-party PDF, mirrored at xcopter.com; micasense.com itself refused the download with error 403). Published: mass 315 g = camera + DLS 2 + WiFi adapter + storage (the guide also gives 245 g camera only; DLS 2 alone 54 g); dimensions 86.8 x 63 x 67.35 mm; bands blue/green/red/red-edge/NIR at 1456 x 1088, 3.45 um, 5.5 mm, 49.6 x 38.3 deg; maximum capture 3 per second with the supplied CFexpress card. Retailer listings disagree on the kit mass (300, 350 and 363 g); the first-party figure is used. The DLS 2 is inside this mass, so a build carrying this part must not add a second sunlight sensor. The camera has no RGB band (panchromatic only).",
       "source": "MicaSense 'RedEdge-P and DLS 2 Integration Guide', December 2021 (first-party PDF, mirrored at https://xcopter.com/download/RedEdge-P-Guide-Dec2021.pdf; micasense.com itself returns 403 to the build machine). PUBLISHED: mass 315 g = camera + DLS 2 + WiFi adapter + storage (the guide also gives 245 g camera only; DLS 2 alone 54 g); dimensions 86.8 x 63 x 67.35 mm; bands blue/green/red/red-edge/NIR at 1456 x 1088, 3.45 um, 5.5 mm, 49.6 x 38.3 deg; max capture 3 per second with the supplied CFexpress card. Retailer listings disagree on the kit mass (300, 350 and 363 g); the first-party figure is used. The DLS 2 is inside this mass, so a build carrying this part must not add a second sunlight sensor. The camera has NO RGB band (panchromatic only).",
       "lens": {
         "hfov_deg": 44.5,
@@ -299,6 +306,7 @@
         "size_class": "payload",
         "sensor": "1.0-type stacked CMOS 15.3 MP RGB"
       },
+      "source_display": "Estimated: Sony's pages (sony.com, electronics.sony.com) could not be fetched. A web-search summary quoting Sony's spec sheet gives 132 g with battery and card (117 g body only) and 59 x 40.5 x 35 mm (B&H listing). Not verified at the source. An example RGB add-on for a camera with no RGB band.",
       "source": "ESTIMATED: Sony's pages (sony.com, electronics.sony.com) could not be fetched from the build machine. A web-search summary quoting Sony's spec sheet gives 132 g with battery and card (117 g body only) and 59 x 40.5 x 35 mm (B&H listing https://www.bhphotovideo.com/c/product/1469682-REG/sony_dscrx0m2_b_rx0_ii_digital_camera.html). Not verified at the source. Example RGB add-on for a camera with no RGB band.",
       "lens": {
         "hfov_deg": 73.0,

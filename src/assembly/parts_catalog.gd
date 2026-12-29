@@ -236,8 +236,28 @@ func _load_category(category: String, path: String) -> void:
 		if entry.get("category", category) != category:
 			load_errors.append("%s: %s declares category %s" % [path, entry["part_id"], entry["category"]])
 			continue
+		if category == "frame":
+			_fly_the_drawing(entry)
 		by_category[category].append(entry)
 		by_id[entry["part_id"]] = entry
+
+
+## A frame that ships a drawing flies the DRAWING's arm length (user decision 2026-12-22). `specs.arm_mm`, which every reader of
+## the frame (mass model, inertia, strength, prop clearance, warnings) takes as the arm, becomes the length measured off the
+## drawing; when that differs from the maker's published figure by more than rounding, the published figure is kept as
+## `specs.arm_published_mm` so it can be shown as a note. Frames with no drawing, or whose drawing agrees, are untouched.
+func _fly_the_drawing(entry: Dictionary) -> void:
+	var specs: Variant = entry.get("specs", null)
+	if not specs is Dictionary or not (specs as Dictionary).has("arm_mm"):
+		return
+	var drawn := FittedFrame.drawing_arm_mm(str(entry["part_id"]))
+	if drawn <= 0.0:
+		return
+	var published := float(specs["arm_mm"])
+	if absf(drawn - published) >= 0.5:
+		specs["arm_published_mm"] = published
+		specs["arm_mm"] = drawn
+
 
 ## The `_schema` prose a category file carries. Nothing in the app reads it — it exists for the
 ## next contributor, which is exactly why a test holds it to what it claims. Read off disk rather

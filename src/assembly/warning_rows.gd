@@ -68,6 +68,9 @@ const TABLE := {
 	&"frame_resonance_range": [ARMS, "frame mode outside model range"],
 	&"frame_resonance": [ARMS, "{resonance}"],
 	&"hover_on_resonance": [ARMS, "{hover_resonance}"],
+	&"frame_mode_not_computed": [ARMS, "arm mode not computed"],
+	&"frame_mode_in_motor_band": [ARMS, "{mode_band}"],
+	&"frame_mode_below_filter": [ARMS, "{mode_filter}"],
 	&"electronics_lump": [LAYOUT, "electronics mass is a lump"],
 	&"screw_bottoms_out": [HARDWARE, "a screw bottoms out"],
 	&"thread_engagement": [HARDWARE, "too little thread engaged"],
@@ -92,6 +95,7 @@ const TABLE := {
 	&"mount_overhang": [LAYOUT, "a part overhangs its mount"],
 	&"mount_pattern_unknown": [LAYOUT, "mount pattern unknown"],
 	&"component_in_prop_disc": [LAYOUT, "a part is in a prop disc"],
+	&"carbon_contact": [LAYOUT, "bare electronics on carbon"],
 	&"pack_in_prop_disc": [LAYOUT, "pack is in a prop disc"],
 	&"component_larger_than_plate": [LAYOUT, "a part is larger than the plate"],
 	&"components_overlap": [LAYOUT, "two parts overlap"],
@@ -100,6 +104,8 @@ const TABLE := {
 	# Propulsion
 	&"prop_clearance": [PROPELLERS, "{prop_clearance}"],
 	&"prop_overlap": [PROPELLERS, "props overlap each other"],
+	&"prop_strikes_frame": [PROPELLERS, "a prop strikes the frame"],
+	&"prop_passes_close": [PROPELLERS, "a prop passes close to a part"],
 	&"prop_unloading": [PROPELLERS, "{prop_unloading}"],
 	&"manoeuvre_headroom": [PROPELLERS, "{headroom}"],
 	&"prop_extrapolation": [PROPELLERS, "~ extrapolated past thrust table"],
@@ -157,6 +163,7 @@ const TABLE := {
 	&"class_missing": [ARMS, "class missing, geometry kept"],
 	&"esc_channels_short": [ESC, "fewer ESC channels than motors"],
 	&"arm_count_odd": [ARMS, "odd arm count spins in yaw"],
+	&"arms_uneven": [ARMS, "arm lengths differ"],
 	&"motor_out_cannot_hold": [ARMS, "a motor out: cannot hold"],
 	&"motor_out_survives": [ARMS, "survives a motor out"],
 	&"motor_out_yaw_degraded": [ARMS, "a motor out: yaw degraded"],
@@ -277,7 +284,20 @@ static func _format(template: String, v: Dictionary) -> String:
 		"{directional}":
 			return "roll and pitch differ %.2f : 1" % float(v.get("ratio", 1.0))
 		"{resonance}":
-			return "~%d Hz mode inside throttle range" % roundi(float(v.get("resonance_hz", 0.0)))
+			# Throttle runs from idle, not from hover: a crossing under hover is passed only on the way up, so say so,
+			# and when it is inside the flying band, show the band.
+			var cross := float(v.get("imbalance_crossing_throttle", 2.0))
+			var mode := roundi(float(v.get("resonance_hz", 0.0)))
+			if cross <= 1.0 and cross < float(v.get("hover_throttle", 0.0)):
+				return "~%d Hz mode, below %d Hz at hover" % [mode, roundi(float(v.get("hover_hz", 0.0)))]
+			if cross <= 1.0 and float(v.get("max_hz", 0.0)) > 0.0:
+				return "~%d Hz mode in %d–%d Hz rotation" % [mode, roundi(float(v.get("hover_hz", 0.0))), roundi(float(v.get("max_hz", 0.0)))]
+			return "~%d Hz mode: blade passage only" % mode if float(v.get("blade_crossing_throttle", 2.0)) <= 1.0 \
+				else "~%d Hz mode above the props' reach" % mode
+		"{mode_band}":
+			return "~%d Hz mode inside the motor band" % roundi(float(v.get("resonance_hz", 0.0)))
+		"{mode_filter}":
+			return "~%d Hz mode passes the filters" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{hover_resonance}":
 			return "hover excites ~%d Hz mode" % roundi(float(v.get("resonance_hz", 0.0)))
 		"{ampacity}":

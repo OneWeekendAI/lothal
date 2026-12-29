@@ -147,8 +147,8 @@ static func run() -> Array:
 		and d.charts.charts.size() == 1 and leg[0].color != leg[1].color, str(leg)))
 	var other_run := MotorBench.sweep_of_record(d.catalog.get_part(other_id), d.bench_parts, {}, d.catalog)
 	out.append(_t("the other line is that motor's own sweep on the same pack and prop, and it differs from this motor's",
-		(two.y2 as PackedFloat64Array) == MotorDesigner._per_motor(other_run, "thrust_g")
-		and absf(float((two.y2 as PackedFloat64Array)[40]) - float((two.y as PackedFloat64Array)[40])) > 50.0, ""))
+		(two.y2 as PackedFloat64Array) == MotorDesigner._thrust_n(other_run)
+		and absf(float((two.y2 as PackedFloat64Array)[40]) - float((two.y as PackedFloat64Array)[40])) > ForceText.to_n(50.0), ""))
 	# Shelf motors use their exact record, not the nearest grid design. Two shelf motors whose grid
 	# neighbour differs (1507 3600 KV: a much hotter record than the grid's 1507; F60 Pro II: 1840 KV
 	# against the grid's 1860) are compared with a Build made straight from the shelf record.
@@ -171,8 +171,8 @@ static func run() -> Array:
 	d.set_pack("custom_weak_pack")
 	var weak_two: Dictionary = d.charts.charts[0]
 	out.append(_t("swapping the pack reruns both lines on the new pack",
-		float((weak_two.y2 as PackedFloat64Array)[40]) < float((two.y2 as PackedFloat64Array)[40]) - 20.0
-		and float((weak_two.y as PackedFloat64Array)[40]) < float((two.y as PackedFloat64Array)[40]) - 20.0, ""))
+		float((weak_two.y2 as PackedFloat64Array)[40]) < float((two.y2 as PackedFloat64Array)[40]) - ForceText.to_n(20.0)
+		and float((weak_two.y as PackedFloat64Array)[40]) < float((two.y as PackedFloat64Array)[40]) - ForceText.to_n(20.0), ""))
 	d.set_pack(MotorDesigner.DRONE_PACK)
 	d.set_bench("punch")
 	out.append(_t("the other tabs stay single-line and hide the compare row (compare is the sweep's)",

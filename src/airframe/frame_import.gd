@@ -168,7 +168,7 @@ static func into_document(
 
 	var first := document.plates.size()
 	for plate in plates:
-		document.plates.append(_shifted_plate(plate, shift))
+		document.plates.append(AirframeDocument.mark_added(_shifted_plate(plate, shift)))
 	return {
 		"first_index": first,
 		"count": plates.size(),

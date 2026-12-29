@@ -18,7 +18,7 @@ static func _a(type: String, description: String, required := false) -> Dictiona
 static func register() -> void:
 	Ops.register({"name": "duplicate_project", "area": "project", "kind": "store", "target": "project",
 		"description": "Duplicate a project into a new file (same decisions, new identity, no versions or print records). Returns the new id.",
-		"args": {}, "apply": OpsLife._duplicate_project, "parity": {"fixture": "quad", "args": {}}})
+		"args": {"name": _a("string", "the copy's name (default: the project's name with \"(copy)\")")}, "apply": OpsLife._duplicate_project, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "list_trash", "area": "project", "kind": "read", "target": "none",
 		"description": "The projects in the app's Recently deleted folder: file, name, deleted_at, size, legacy.",
 		"args": {}, "apply": OpsLife._list_trash, "parity": {"fixture": "trashed", "args": {}}})
@@ -69,10 +69,13 @@ static func _fail(message: String, extra: Dictionary = {}) -> Dictionary:
 	return out
 
 
-static func _duplicate_project(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+static func _duplicate_project(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	if ctx.project == null:
 		return _fail("no project is open")
 	var copy := ProjectLibrary.duplicate_of(ctx.project)
+	# Save-as under a new name (the app's rename of a saved design): named before the path is chosen, as the app did.
+	if String(args.get("name", "")) != "":
+		copy.name = String(args["name"])
 	ProjectLibrary.ensure_dir()
 	var path := ProjectLibrary.path_for(copy)
 	if not ProjectContainer.make(copy).write(path, ctx.parts_path):

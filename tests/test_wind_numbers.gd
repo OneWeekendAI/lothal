@@ -734,11 +734,15 @@ static func _wind_row_characteristic() -> Array:
 ## MEASURED by printing `warnings()`' ids, not derived. Order is irrelevant — this is compared as
 ## a set.
 const ALLOWED_WARNING_IDS := ["current_limit", "pack_sag", "field_wind", "climb_margin",
-	"manoeuvre_headroom", "frame_resonance", "serial_peripherals", "harness_ampacity",
+	"manoeuvre_headroom", "frame_resonance", "frame_mode_below_filter", "serial_peripherals", "harness_ampacity",
 	"harness_voltage_drop", "cannot_hover", "field_air",
 	# A plain quad says "Motor Mx out: cannot hold level flight" for each motor (arm-count verification fix);
 	# the reference build is a plain quad, and the line has nothing to do with wind.
-	"motor_out_cannot_hold"]
+	"motor_out_cannot_hold",
+	# Item 10 (vibration): the reference arms' first bending mode sits inside the motor band (frame_mode.gd).
+	"frame_mode_in_motor_band",
+	# Item 13: the reference electronics have bare pads on a carbon plate with no insulator (carbon_contact.gd).
+	"carbon_contact"]
 
 ## MUTATION THIS CATCHES: `course_wind_too_strong` appended in `warnings()` — the brief's own
 ## example — AND `course_gale_verdict`, and any other grading row under any other spelling.

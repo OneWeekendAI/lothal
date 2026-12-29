@@ -132,6 +132,8 @@ static func address_of(mesh_name: String) -> String:
 		return "frame/plate/" + n.substr(12)
 	if n.begins_with("frame_arm_"):
 		return "frame/arm/" + n.substr(10)
+	if n.begins_with("frame_extra_"):
+		return "frame/extra/" + n.substr(12)
 	if n.begins_with("frame_standoff_"):
 		return "frame/standoff/" + n.substr(15)
 	if n.begins_with("frame_screw_"):
@@ -165,6 +167,7 @@ static func display_name(address: String) -> String:
 		"arms": return "Arms"
 		"plate": return "%s plate" % p[2].capitalize()
 		"arm": return "Arm, %s" % _corner(p[2])
+		"extra": return "Added plate %d" % (int(p[2]) + 1)
 		"pad": return "Motor pad, %s" % _corner(p[2])
 		"joint": return "Arm joint, %s, %s" % [_corner(p[2]), "root" if p.size() < 4 or p[3] == "root" else "mid-arm"]
 		"hub": return "Hub"

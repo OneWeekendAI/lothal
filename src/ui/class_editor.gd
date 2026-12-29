@@ -439,8 +439,8 @@ func _fill_from_prop() -> void:
 	if not _touched.has("arm"):
 		arm_spin.value = float(d["arm_mm"])
 	if not _touched.has("mounts"):
-		motor_mount_edit.text = String(d["motor_mount"])
-		stack_mount_edit.text = String(d["stack_mount"])
+		DsUi.set_line_text(motor_mount_edit, String(d["motor_mount"]))
+		DsUi.set_line_text(stack_mount_edit, String(d["stack_mount"]))
 	if not _touched.has("base"):
 		_select_base(String(d["base_class"]))
 	_syncing = false
@@ -462,8 +462,8 @@ func _on_base_picked() -> void:
 	if not _touched.has("arm"):
 		arm_spin.value = float(d["arm_mm"])
 	if not _touched.has("mounts"):
-		motor_mount_edit.text = String(d["motor_mount"])
-		stack_mount_edit.text = String(d["stack_mount"])
+		DsUi.set_line_text(motor_mount_edit, String(d["motor_mount"]))
+		DsUi.set_line_text(stack_mount_edit, String(d["stack_mount"]))
 	_syncing = false
 
 

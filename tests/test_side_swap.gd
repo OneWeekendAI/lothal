@@ -304,8 +304,33 @@ static func _test_click_path(ds: DesignSpace) -> Array:
 	if not ds.shelf.expanded.get("battery", false):
 		ds.shelf.toggle_category("battery")
 	var held := ds.session.selection.duplicate(true)
-	out.append(TestResult.new("with no part selected a click on a card swaps nothing",
-		ds.click_card("battery", other).is_empty() and ds.session.selection == held, ""))
+	# CHANGED (screen test 2, item 5): the tile used to do nothing unless that part was already selected in 3D. It now selects its
+	# own slot and does what a tile does there; the same click through the tile's real button, not click_card.
+	var tile: Button = null
+	for r in ds.shelf.rows:
+		if String(r["category"]) == "battery" and String(r["id"]) == other:
+			tile = r["button"]
+	if tile != null:
+		tile.pressed.emit()
+	out.append(TestResult.new("with no part selected a click on a battery tile selects the battery and swaps it in",
+		tile != null and String(ds.session.selection["battery"]) == other and ds.selected == "part/battery" and ds.swap_slot == "battery"
+			and ds.session.selection["battery"] != held["battery"], "%s selected=%s" % [ds.session.selection["battery"], ds.selected]))
+	# And a motor tile, with nothing selected again.
+	ds.select("")
+	var motor_before := String(ds.session.selection["motor"])
+	if not ds.shelf.expanded.get("motor", false):
+		ds.shelf.toggle_category("motor")
+	var motor_tile: Button = null
+	var motor_id := ""
+	for r in ds.shelf.rows:
+		if String(r["category"]) == "motor" and String(r["id"]) != motor_before and bool(r["ok"]):
+			motor_tile = r["button"]
+			motor_id = String(r["id"])
+			break
+	if motor_tile != null:
+		motor_tile.pressed.emit()
+	out.append(TestResult.new("with no part selected a click on a motor tile swaps that motor in and opens the motor slot",
+		motor_tile != null and String(ds.session.selection["motor"]) == motor_id and ds.swap_slot == "motor", "%s -> %s" % [motor_before, ds.session.selection["motor"]]))
 	return out
 
 

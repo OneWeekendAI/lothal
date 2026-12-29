@@ -426,7 +426,7 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 			# Geometry times density over the hardware the frame document derives (airframe.md §5)
 			# — the preset's GUESS at the bag, not the bag you own, so it carries its `~`.
 			var document := context.get("frame_document") as AirframeDocument
-			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \
+			var grams := FrameHardware.mass_g(document, AirframePanel.materials(), HardwareStrength.motor_screw_spec(build)) \
 				if document != null else 0.0
 			return "~%d g hardware" % roundi(grams) if grams > 0.0 else ""
 		&"straps":
@@ -448,12 +448,14 @@ static func number_of(id: StringName, build: Build, context: Dictionary = {}) ->
 			var model := VibrationModel.for_build(build)
 			if not model.in_model_range:
 				return "1st mode: outside model range"
+			if not model.mode_computed and model.mode_reason != "":
+				return "1st mode: not computed"
 			return "~%d Hz 1st mode" % roundi(model.resonance_hz) if model.resonance_hz > 0.0 else ""
 		&"motors":
 			# What THIS PACK drives each motor to (sag and the weakest link's ceiling included) —
 			# not the catalogue's test-stand "max thrust", which the sheet beside it quotes. Said
 			# in the row so the two numbers do not read as a contradiction.
-			return "%d g max each on this pack" % roundi(PropulsionFigures.peak_each_g(build))
+			return "%s max each on this pack" % ForceText.newtons(PropulsionFigures.peak_each_g(build))
 		&"propellers":
 			if not build.can_hover():
 				return ""
@@ -560,12 +562,20 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 			var mode_text := "~%d Hz" % roundi(mode) if mode > 0.0 else "—"
 			if not vib.in_model_range:
 				mode_text = "outside model range"
-			return [["1st mode, motors on", mode_text],
+			elif not vib.mode_computed and vib.mode_reason != "":
+				mode_text = FrameMode.not_computed_text(vib.mode_reason)
+			var arm_rows := [["1st mode, motor and prop on", mode_text],
 				["Arm stock", "%.1f mm" % stock if stock > 0.0 else "—"]]
+			# FRAME-100 A1: the numbers behind the mode and the ranking, from the arm's published section.
+			if vib.mode_computed and not vib.mode_numbers.is_empty():
+				arm_rows.append(["Stiffness, uniform arm (mode basis)", "%.0f N/m" % float(vib.mode_numbers["k_tip_n_per_m"])])
+				if float(vib.mode_numbers["break_load_n"]) > 0.0:
+					arm_rows.append(["Arm breaks at motor under", "%.0f N" % float(vib.mode_numbers["break_load_n"])])
+			return arm_rows
 		&"hardware":
-			var grams := FrameHardware.mass_g(document, AirframePanel.materials()) \
+			var grams := FrameHardware.mass_g(document, AirframePanel.materials(), HardwareStrength.motor_screw_spec(build)) \
 				if document != null else 0.0
-			var screws := FrameHardware.screw_summary(document)
+			var screws := FrameHardware.screw_summary(document, HardwareStrength.motor_screw_spec(build))
 			return [["Hardware", "~%d g" % roundi(grams) if grams > 0.0 else "—"],
 				["Screws", screws if screws != "" else "—"]]
 		&"straps":
@@ -581,7 +591,7 @@ static func page_numbers(id: StringName, build: Build, context: Dictionary = {})
 				["Pack, each side", side]]
 		&"motors":
 			var ceiling := PropulsionFigures.throttle_ceiling(build)
-			return [["Max each, this pack", "%d g" % roundi(PropulsionFigures.peak_each_g(build))],
+			return [["Max each, this pack", ForceText.with_gf(PropulsionFigures.peak_each_g(build))],
 				["Throttle ceiling", "%d%% · %s" % [roundi(float(ceiling["fraction"]) * 100.0),
 					str(ceiling["limiter"])]]]
 		&"propellers":

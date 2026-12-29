@@ -91,6 +91,12 @@ func _init(p_spec_rows: Array) -> void:
 	_build_footer(root)
 
 
+## Puts a block (the printed-frame block) at the top of the page, under the rule.
+func insert_block(block: Control) -> void:
+	_content.add_child(block)
+	_content.move_child(block, mini(2, _content.get_child_count() - 1))
+
+
 ## Re-skins this panel in the Design Space language (R1): the drawer's box (or no box at all, `boxed` false, when it
 ## stands inside a drawer), a small-caps quiet title, a hairline rule, quiet captions and full-ink values. Opt-in, so
 ## the Lab's own panels are untouched until their rooms are ported.
@@ -110,6 +116,18 @@ func use_design_space_look(boxed := true) -> void:
 	for pair in _row_labels:
 		(pair[0] as Label).add_theme_color_override("font_color", DsUi.INK_MUTED)
 		(pair[1] as Label).add_theme_color_override("font_color", DsUi.INK)
+
+
+## Gives the vertical scroll a thin visible bar (the theme's own is zero wide), so rows below the fold announce themselves.
+## Scrolls the page so `node` is in view (a Tests tab "Go to" for a place further down the page).
+func scroll_to_control(node: Control) -> void:
+	if _scroll != null and node != null:
+		_scroll.ensure_control_visible(node)
+
+
+func show_scroll_bar(width_px := 8.0) -> void:
+	if _scroll != null:
+		_scroll.get_v_scroll_bar().custom_minimum_size = Vector2(width_px, 0.0)
 
 
 ## What goes below the spec grid. The base panel has nothing there — a subclass that adds no footer

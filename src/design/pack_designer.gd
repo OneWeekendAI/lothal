@@ -252,7 +252,7 @@ func set_pack_name(p_name: String) -> void:
 		return
 	design.name = p_name
 	if name_field != null and name_field.text != p_name:
-		name_field.text = p_name
+		DsUi.set_line_text(name_field, p_name)
 
 
 func set_chemistry_filter(c: String) -> void:
@@ -1105,7 +1105,7 @@ func _on_cell_picked(index: int) -> void:
 ## Puts the widgets where the model is, without echoing back into the setters.
 func _sync_widgets() -> void:
 	_syncing = true
-	name_field.text = design.name
+	DsUi.set_line_text(name_field, design.name)
 	name_field.editable = not read_only
 	for b in chip_row.get_children():
 		(b as Button).button_pressed = chemistry_filter == String((b as Button).text)

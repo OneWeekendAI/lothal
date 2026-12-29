@@ -1,0 +1,35 @@
+{
+  "_schema": "Minimum breaking (ultimate tensile) loads and proof loads of metric screws, keyed by thread and then by ISO 898-1 property class. The app never assumes which class a user's screw is: a thread alone has no answer, and a caller must name the class (or show the whole row). A thread or class with no entry is NOT SOURCED and answers NAN, never a nearby size's number. M2 and M2.5 are not in either source page read (both start at M3), so they are absent. Each source lists its own figures; where two sources print the same figure it is stored once with both URLs. Proof load is given only where a page printed it. Tier is handbook: the figures are the standard's minimums as reproduced by a third-party page, not a test of any screw a user owns, and not a strength to size a joint against without a margin.",
+  "tier": "handbook",
+  "standard": "ISO 898-1 (EN ISO 898-1), coarse thread, as reproduced by the pages below",
+  "sources": [
+    {
+      "source_url": "https://www.engineeringtoolbox.com/metric-bolts-minimum-ultimate-tensile-proof-loads-d_2026.html",
+      "source": "Engineering ToolBox, 'Metric Bolt Strength: Minimum, Ultimate Tensile & Proof Loads', opened 2026-12-19. Prints minimum ultimate tensile and proof loads (N) for coarse threads, citing ISO 898-1; table starts at M3."
+    },
+    {
+      "source_url": "https://optimas.com/technical-resources/iso-metric-thread-minimum-ultimate-tensile-loads/",
+      "source": "Optimas, 'ISO Metric Thread Minimum Ultimate Tensile Loads', opened 2026-12-19. Prints minimum ultimate tensile loads (N) per EN ISO 898-1; table starts at M3 and carries no proof loads."
+    }
+  ],
+  "threads": {
+    "M3": {
+      "pitch_mm": 0.5,
+      "stress_area_mm2": 5.03,
+      "classes": {
+        "8.8": {"min_breaking_n": 4020, "proof_n": 2920},
+        "10.9": {"min_breaking_n": 5230, "proof_n": 4180},
+        "12.9": {"min_breaking_n": 6140, "proof_n": 4880}
+      }
+    },
+    "M4": {
+      "pitch_mm": 0.7,
+      "stress_area_mm2": 8.78,
+      "classes": {
+        "8.8": {"min_breaking_n": 7020, "proof_n": 5100},
+        "10.9": {"min_breaking_n": 9130, "proof_n": 7290},
+        "12.9": {"min_breaking_n": 10700, "proof_n": 8520}
+      }
+    }
+  }
+}

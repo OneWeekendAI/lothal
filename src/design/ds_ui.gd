@@ -10,6 +10,18 @@ const INK_FAINT := Color(0.34, 0.34, 0.34)
 const WARN := LothalTheme.WARNING
 
 
+## THE ONE WAY a refresh writes into a text field. Assigning `LineEdit.text` puts the caret back at the start even when the
+## text is the same, so a refresh that runs while the builder is typing (on every keystroke, or from anything else that
+## redraws the page) sent the next letter to the front and "abc" came out "cba". Written only when it differs, and the
+## caret kept where it was (clamped to the new length). Every LineEdit that a refresh fills goes through here.
+static func set_line_text(edit: LineEdit, text: String) -> void:
+	if edit == null or edit.text == text:
+		return
+	var caret := edit.caret_column
+	edit.text = text
+	edit.caret_column = mini(caret, text.length())
+
+
 static func label(text: String, ink := INK_MUTED, size := LothalTheme.FONT_SIZE_SMALL) -> Label:
 	var l := Label.new()
 	l.text = text

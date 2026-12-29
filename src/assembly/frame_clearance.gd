@@ -58,3 +58,13 @@ static func max_prop_inches(frame: Dictionary) -> float:
 	if spacing <= 0.0:
 		return declared
 	return minf(declared, spacing) if declared > 0.0 else spacing
+
+
+## Gap between the tips of two neighbouring props of `prop_inches`, in mm: the motors' spacing minus the prop's diameter. Negative means
+## the discs overlap. NAN when the spacing cannot be read (no arm length, bad layout) or the prop has no diameter. Computed from the motor
+## positions (`spacing_inches`), so a catalogue frame and a frame the builder drew are measured by the same method.
+static func neighbour_tip_gap_mm(frame: Dictionary, prop_inches: float) -> float:
+	var spacing := spacing_inches(frame)
+	if spacing <= 0.0 or prop_inches <= 0.0:
+		return NAN
+	return (spacing - prop_inches) * 25.4

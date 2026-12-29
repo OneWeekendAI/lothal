@@ -423,6 +423,17 @@ static func apply_to(project: Project, id: String) -> bool:
 		return false
 	if String(project.parts.get("frame", "")) != String(parts["frame"]):
 		project.airframe = {}
+	# A class change is a new design built on the same file: what the previous class seeded or the builder tuned for it
+	# (the heavy-lift harness, a tune, a payload, printing and config choices) must not ride along. A whoop that kept the
+	# X8's 63 V capacitor and AS150 connector weighed 114 g and could not hover; a fresh one is 49 g. The conditions
+	# (`air`), the goals (`mission`) and the notes are the builder's, not the class's, and stay.
+	if project.drone_class != "":
+		project.assembly = {}
+		project.tune = {}
+		project.printing = {}
+		project.config = {}
+		project.payload = {}
+		project.harness = {}
 	for category in parts:
 		project.parts[category] = parts[category]
 	var previous_class := project.drone_class

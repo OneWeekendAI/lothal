@@ -87,8 +87,7 @@ func refresh() -> void:
 	_state_label.text = state_text()
 	_state_label.tooltip_text = (
 		"No drone is open — New or Open one." if project == null else
-		("This drone has a name and an id, and nothing to write them to yet — the project "
-			+ "container is the next slice." if saved_path == "" else saved_path))
+		("This drone has a name and an id, but has not been saved to a file yet." if saved_path == "" else saved_path))
 	_dot.add_theme_color_override("font_color",
 		LothalTheme.TEXT_MUTED if saved_path == "" else LothalTheme.SUCCESS)
 

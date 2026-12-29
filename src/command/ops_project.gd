@@ -76,6 +76,9 @@ static func register() -> void:
 	Ops.register({"name": "get_results", "area": "project", "kind": "read", "target": "project",
 		"description": "AUW, thrust:weight, hover, flight time, top speed, can_hover and the warnings exactly as the app shows them.",
 		"args": {}, "apply": OpsProject._get_results, "parity": {"fixture": "quad", "args": {}}})
+	Ops.register({"name": "predict_snapshot", "area": "project", "kind": "read", "target": "project",
+		"description": "The numbers Lothal predicts for this build before it is flown (mass, hover throttle and current, flight time, top speed, static thrust per motor), with app version and date. Writes nothing; the CLI tools/predict_build.gd saves it to data/validation/predictions.",
+		"args": {}, "apply": OpsProject._predict_snapshot, "parity": {"fixture": "quad", "args": {}}})
 	Ops.register({"name": "run_check", "area": "project", "kind": "read", "target": "project",
 		"description": "Check a copy of the project at a payload mass and/or altitude, optionally with a short hover sim (hover_seconds). Writes nothing.",
 		"args": {"payload_mass_g": _a("number", "payload mass to try"), "altitude_m": _a("number", "elevation to try"),
@@ -115,6 +118,15 @@ static func _get_results(ctx: OpCtx, _args: Dictionary) -> Dictionary:
 	if ctx.project == null:
 		return _fail("no project is open")
 	return {"id": ctx.id, "revision": ctx.revision(), "results": OpCtx.results_for(ctx.project, ctx.get_catalog())}
+
+
+static func _predict_snapshot(ctx: OpCtx, _args: Dictionary) -> Dictionary:
+	if ctx.project == null:
+		return _fail("no project is open")
+	var b := DesignSession.from_project(ctx.project).build(ctx.get_catalog())
+	if b == null:
+		return _fail("the project does not build (missing parts)")
+	return {"id": ctx.id, "revision": ctx.revision(), "snapshot": PredictionSnapshot.snapshot(b, ctx.id)}
 
 
 static func _create_project(ctx: OpCtx, args: Dictionary) -> Dictionary:

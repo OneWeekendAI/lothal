@@ -125,7 +125,7 @@ static func _test_the_build_crosses_into_sim(catalog: PartsCatalog) -> Array:
 	var baked_in := 0.0778 * sqrt(2.0)
 	results.append(TestResult.new(
 		"the handed-over build renders a 7\" airframe with its four propellers",
-		absf(reach - 0.150) < 0.001 and prop_count == 4
+		absf(reach - 0.145) < 0.001 and prop_count == 4
 			and absf(prop_radius - 0.0889) < 0.001 and absf(reach - baked_in) > 0.01,
 		"arm %.3f m (baked was %.3f m), %d props of radius %.4f m" % [
 			reach, baked_in, prop_count, prop_radius]
@@ -474,7 +474,8 @@ static func _test_live_reaction(catalog: PartsCatalog) -> Array:
 		"motor_mount": str(frame["specs"]["motor_mount"]),
 		"material": str(frame.get("catalog", {}).get("material", "")),
 		"frame_type": str(frame.get("catalog", {}).get("frame_type", "")),
-		"size_class": str(frame.get("catalog", {}).get("size_class", "")),
+		# Read as a prop size since bb72338 ("size class reads as prop size"): 7" shows as "7-inch props".
+		"size_class": "%s-inch props" % str(frame.get("catalog", {}).get("size_class", "")).trim_suffix("\""),
 	}
 	var missing: Array = []
 	for key in expectations:
@@ -645,7 +646,8 @@ static func _test_powertrain_rails(catalog: PartsCatalog) -> Array:
 			"kv_class": str(motor["catalog"]["kv_class"]),
 			"intended_use": str(motor["catalog"]["intended_use"]),
 			"kv": "%.0f" % float(motor["specs"]["kv"]),
-			"max_thrust_g": "%.0f" % float(motor["specs"]["max_thrust_g"]),
+			# Shown in newtons with grams-force beside it since 57beb50 ("thrust in newtons"): 1900 g -> "18.6 N (≈ 1,900 gf)".
+			"max_thrust_g": "≈ %s gf" % _grouped(roundi(float(motor["specs"]["max_thrust_g"]))),
 			"max_amps": "%.0f" % float(motor["specs"]["max_amps"]),
 			"poles": "%.0f" % float(motor["specs"]["poles"]),
 			"mount_pattern": str(motor["mount_pattern"]),
@@ -756,3 +758,13 @@ static func _index_of(parts: Array, part_id: String) -> int:
 		if parts[i]["part_id"] == part_id:
 			return i
 	return -1
+
+
+## 1900 -> "1,900": written here rather than borrowed from ForceText, so the panel is checked against the JSON.
+static func _grouped(value: int) -> String:
+	var digits := str(absi(value))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if value < 0 else "") + digits + out

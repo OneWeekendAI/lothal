@@ -12,6 +12,8 @@ extends PanelContainer
 ## the files. What is shown is re-read on the next render, never taken from the slider.
 
 signal clearance_edited(mm: float)
+## The clearance row's Reset link: back to the default (no stored value).
+signal clearance_reset
 signal export_requested(part_id: String)
 ## An arm-guard setting moved under the mouse: `ArmGuard.FITTED` with a bool, or a length key in mm.
 signal arm_guard_edited(key: String, value: Variant)
@@ -27,15 +29,17 @@ signal gps_mast_edited(key: String, value: Variant)
 signal battery_pad_edited(key: String, value: Variant)
 signal divergence_reprint_requested(part_id: String)
 
+## Label column of the rows here: the panel is narrow, so less than the 160 px of a page-wide form.
+const ROW_LABEL_W := 110
+
 var _slider: HSlider
 var _typed: DsStepper                ## typed clearance, may go past the slider's usual top (amber)
 var _gap_typed: Dictionary = {}      ## part id -> DsStepper for the camera-mount plate spacing
 var _value: Label
 var _hint: Label
-var _parts: VBoxContainer
+var _parts: GridContainer
 var _buttons: Dictionary = {}
 var _fit_toggles: Dictionary = {}
-var _gap_sliders: Dictionary = {}
 var _before: VBoxContainer
 var _divergence_buttons: Dictionary = {}
 var _rows: Array = []
@@ -48,12 +52,25 @@ var _root: VBoxContainer
 var _dock_part := ""
 var _title: Label
 var _intro: Label
-var _parts_title: Label
+var _parts_title: Control
 var _before_title: Label
+var _clearance_row: FormRow
 ## part id → its line (VBox) in `_parts`.
 var _lines: Dictionary = {}
 ## part id → [message Label, button row] in `_before`.
 var _before_entries: Dictionary = {}
+
+
+## Lays the page out for a host this wide: the printed parts side by side from the two-column width, one column below it. The
+## host calls it on every resize (a Control's `resized` does not fire outside the tree, so the decision is a plain predicate).
+func apply_width(width: float) -> void:
+	var wide := ArmsDetails.two_columns_for(width)
+	_parts.columns = 2 if wide else 1
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_SHRINK_BEGIN
+
+
+func part_columns() -> int:
+	return _parts.columns
 
 
 ## How tall the panel's rows are, unscrolled.
@@ -78,61 +95,39 @@ func _init() -> void:
 	add_child(scroll)
 	AssemblyPanel._padded(scroll).add_child(root)
 
-	var title := Label.new()
-	title.text = "PRINTED"
-	DsUi.title(title)
-	root.add_child(title)
-	_title = title
+	# T2 heading (sentence case) with the room's one-line lead; T7 row for the one printer setting.
+	var heading := SectionHeading.new("Printed parts",
+		"Parts this drone needs printed, generated from what is fitted. Saved with this drone, not across drones.", false)
+	root.add_child(heading)
+	_title = heading.title_label
+	_intro = heading.lead_label
 
-	var note := Label.new()
-	note.text = "Parts this drone needs printed, generated from what is fitted. Saved with this drone, not across drones."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(note, LothalTheme.FONT_SIZE_BODY)
-	root.add_child(note)
-	_intro = note
-
-	root.add_child(HSeparator.new())
-
-	var header := HBoxContainer.new()
-	var label := Label.new()
-	label.text = "Fit clearance"
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(label)
-	_value = Label.new()
-	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	header.add_child(_value)
-	root.add_child(header)
-
+	# The slider is the range model only (it drew no track and no range; one control per value, T7). `_typed` is the input.
 	_slider = HSlider.new()
 	_slider.min_value = PrintSettings.MIN_CLEARANCE_MM
 	_slider.max_value = PrintSettings.MAX_CLEARANCE_MM
 	_slider.step = PrintSettings.CLEARANCE_STEP_MM
 	_slider.value_changed.connect(_on_slider_moved)
-	root.add_child(_slider)
 	_typed = DsStepper.new(PrintSettings.MIN_CLEARANCE_MM, PrintSettings.MAX_CLEARANCE_MM, PrintSettings.CLEARANCE_STEP_MM)
 	_typed.name = "TypedClearance"
 	_typed.allow_greater = true
 	_typed.value_changed.connect(func(v: float) -> void:
 		if not _updating:
 			clearance_edited.emit(v))
-	root.add_child(_typed)
+	_clearance_row = FormRow.new("Fit clearance", _input_with_unit(_typed, "mm"), PrintSettings.CLEARANCE_HINT, ROW_LABEL_W)
+	_clearance_row.reset_pressed.connect(func() -> void: clearance_reset.emit())
+	root.add_child(_clearance_row)
+	_hint = _clearance_row.help_label
+	_value = Label.new()   # the row's text seam (`clearance_row_text`), never shown
 
-	_hint = Label.new()
-	_hint.text = PrintSettings.CLEARANCE_HINT
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.custom_minimum_size = Vector2(280, 0)
-	DsUi.quiet(_hint, LothalTheme.FONT_SIZE_BODY)
-	root.add_child(_hint)
+	var parts_heading := SectionHeading.new("Parts to print")
+	root.add_child(parts_heading)
+	_parts_title = parts_heading
 
-	root.add_child(HSeparator.new())
-
-	var parts_title := Label.new()
-	parts_title.text = "Parts"
-	root.add_child(parts_title)
-	_parts_title = parts_title
-
-	_parts = VBoxContainer.new()
+	_parts = GridContainer.new()
+	_parts.columns = 1
+	_parts.add_theme_constant_override("h_separation", LothalTheme.SPACE_6)
+	_parts.add_theme_constant_override("v_separation", LothalTheme.SPACE_4)
 	root.add_child(_parts)
 
 	_before = VBoxContainer.new()
@@ -146,38 +141,49 @@ func render(build: Build, printing: Dictionary) -> void:
 	_typed.value = PrintSettings.clearance_mm(printing)
 	_updating = false
 	_value.text = PrintSettings.clearance_row_text(printing)
+	var overridden := PrintSettings.has_clearance_override(printing)
+	_clearance_row.set_state(not overridden, overridden)
 
 	for child in _parts.get_children():
 		_parts.remove_child(child)
 		child.queue_free()
 	_buttons.clear()
 	_fit_toggles.clear()
-	_gap_sliders.clear()
 	_gap_typed.clear()
 	_lines.clear()
 	_rows = PrintedParts.for_build(build)
 
 	if _rows.is_empty():
-		var empty := Label.new()
-		empty.text = "Nothing on this build is printed yet."
-		DsUi.quiet(empty, LothalTheme.FONT_SIZE_BODY)
+		var empty := Tpl.text("Nothing on this build is printed yet.")
 		_parts.add_child(empty)
 		_apply_dock_part()
 		return
 
 	for row in _rows:
 		var line := VBoxContainer.new()
-		var name_label := Label.new()
-		name_label.text = String(row["label"])
+		line.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+		var name_label := Tpl.text(String(row["label"]), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.custom_minimum_size = Vector2(280, 0)
 		line.add_child(name_label)
-		var note_label := Label.new()
-		note_label.text = String(row["note"])
-		note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note_label.custom_minimum_size = Vector2(280, 0)
-		DsUi.quiet(note_label, LothalTheme.FONT_SIZE_BODY)
-		line.add_child(note_label)
+		var row_facts: Array = row.get("facts", [])
+		if row_facts.is_empty():
+			var note_label := Tpl.text(String(row["note"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+			note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note_label.custom_minimum_size = Vector2(280, 0)
+			line.add_child(note_label)
+		else:
+			# The figures are a table with a source tag each (a guess is an estimate), never "(guess)" inside a sentence.
+			var table := FactTable.new()
+			for f in row_facts:
+				table.add_fact(String(f["label"]), String(f["value"]), String(f["unit"]), String(f["tag"]))
+			line.add_child(table)
+			if String(row.get("summary", "")) != "":
+				var summary := Tpl.text(String(row["summary"]), LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+				summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				summary.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+				summary.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				line.add_child(summary)
 		var id := String(row["id"])
 		if bool(row.get("fittable", false)) and id == PrintedParts.ARM_GUARD:
 			var fit := CheckBox.new()
@@ -208,16 +214,6 @@ func render(build: Build, printing: Dictionary) -> void:
 			line.add_child(cheek_fit)
 			_fit_toggles[id] = cheek_fit
 		if id == PrintedParts.CAMERA_MOUNT and row.has("plate_spacing_mm"):
-			var gap := HSlider.new()
-			gap.min_value = CameraMount.MIN_PLATE_SPACING_MM
-			gap.max_value = CameraMount.MAX_PLATE_SPACING_MM
-			gap.step = 0.5
-			gap.value = float(row["plate_spacing_mm"])
-			gap.tooltip_text = CameraMount.PLATE_SPACING_HINT
-			gap.value_changed.connect(func(mm: float) -> void:
-				camera_mount_edited.emit(CameraMount.PLATE_SPACING, mm))
-			line.add_child(gap)
-			_gap_sliders[id] = gap
 			var gap_typed := DsStepper.new(CameraMount.MIN_PLATE_SPACING_MM, CameraMount.MAX_PLATE_SPACING_MM, 0.5)
 			gap_typed.name = "TypedPlateSpacing"
 			gap_typed.allow_greater = true
@@ -225,7 +221,9 @@ func render(build: Build, printing: Dictionary) -> void:
 			gap_typed.tooltip_text = CameraMount.PLATE_SPACING_HINT
 			gap_typed.value_changed.connect(func(mm: float) -> void:
 				camera_mount_edited.emit(CameraMount.PLATE_SPACING, mm))
-			line.add_child(gap_typed)
+			var gap_row := FormRow.new("Plate spacing", _input_with_unit(gap_typed, "mm"), CameraMount.PLATE_SPACING_HINT, ROW_LABEL_W)
+			_tag_setting(gap_row, bool(row.get("plate_spacing_guessed", true)))
+			line.add_child(gap_row)
 			_gap_typed[id] = gap_typed
 		if bool(row.get("fittable", false)) and id == PrintedParts.ANTENNA_MOUNT:
 			var tube_fit := CheckBox.new()
@@ -241,16 +239,17 @@ func render(build: Build, printing: Dictionary) -> void:
 					[AntennaMount.STANDOFF_DIAMETER, AntennaMount.MIN_STANDOFF_DIAMETER_MM,
 						AntennaMount.MAX_STANDOFF_DIAMETER_MM, "standoff_diameter_mm", AntennaMount.STANDOFF_DIAMETER_HINT]]:
 				var key: String = setting[0]
-				var slider := HSlider.new()
-				slider.min_value = float(setting[1])
-				slider.max_value = float(setting[2])
-				slider.step = 0.5
-				slider.value = float(row[setting[3]])
-				slider.tooltip_text = String(setting[4])
-				slider.value_changed.connect(func(mm: float) -> void: antenna_mount_edited.emit(key, mm))
-				line.add_child(slider)
-		var button := Button.new()
-		button.text = "Export STL…"
+				var field := DsStepper.new(float(setting[1]), float(setting[2]), 0.5)
+				field.name = "Typed_" + key
+				field.allow_greater = true
+				field.value = float(row[setting[3]])
+				field.tooltip_text = String(setting[4])
+				field.value_changed.connect(func(mm: float) -> void: antenna_mount_edited.emit(key, mm))
+				var label := "Standoff spacing" if key == AntennaMount.STANDOFF_SPACING else "Standoff diameter"
+				var setting_row := FormRow.new(label, _input_with_unit(field, "mm"), String(setting[4]), ROW_LABEL_W)
+				_tag_setting(setting_row, bool(row.get("standoff_spacing_guessed" if key == AntennaMount.STANDOFF_SPACING else "standoff_diameter_guessed", true)))
+				line.add_child(setting_row)
+		var button := DsUi.button("Export STL…")
 		button.disabled = not bool(row["exportable"])
 		button.pressed.connect(func() -> void: export_requested.emit(id))
 		line.add_child(button)
@@ -273,25 +272,21 @@ func set_divergence(findings: Array) -> void:
 	if findings.is_empty():
 		_apply_dock_part()
 		return
-	var title := Label.new()
-	title.text = "Printed before — differs from today"
+	var title := Tpl.text("Printed before — differs from today", LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
 	_before.add_child(title)
 	_before_title = title
 	for finding in findings:
 		var part := String(finding["part"])
-		var message := Label.new()
-		message.text = String(finding["message"])
+		var message := Tpl.text(String(finding["message"]))
 		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		message.custom_minimum_size = Vector2(280, 0)
-		DsUi.quiet(message, LothalTheme.FONT_SIZE_BODY)
 		_before.add_child(message)
 		var row := HBoxContainer.new()
-		var keep := Button.new()
-		keep.text = "Keep the printed one"
+		row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+		var keep := DsUi.button("Keep the printed one")
 		keep.pressed.connect(func() -> void: divergence_kept.emit(part))
 		row.add_child(keep)
-		var reprint := Button.new()
-		reprint.text = "Reprint"
+		var reprint := DsUi.button("Reprint")
 		reprint.disabled = String(finding["kind"]) == "gone"
 		reprint.pressed.connect(func() -> void: divergence_reprint_requested.emit(part))
 		row.add_child(reprint)
@@ -315,13 +310,13 @@ func _apply_dock_part() -> void:
 	_intro.visible = whole
 	_hint.visible = whole
 	_parts_title.visible = whole
-	_title.text = "PRINTED"
+	_title.text = "Printed parts"
 	for id in _lines:
 		(_lines[id] as Control).visible = whole or id == _dock_part
 		if id == _dock_part:
 			for row in _rows:
 				if String(row["id"]) == id:
-					_title.text = String(row["label"]).split(" — ")[0].to_upper()
+					_title.text = String(row["label"]).split(" — ")[0]
 	var own_finding := false
 	for part in _before_entries:
 		var mine: bool = part == _dock_part
@@ -396,6 +391,21 @@ func row_note(part_id: String) -> String:
 		if String(row["id"]) == part_id:
 			return String(row["note"])
 	return ""
+
+
+## A setting still at its guessed default carries the estimate tag; one the builder has set says "yours".
+static func _tag_setting(row: FormRow, guessed: bool) -> void:
+	row.tag.visible = guessed
+	row.yours_label.visible = not guessed
+
+
+## A stepper with its unit beside it, as one input for a FormRow.
+static func _input_with_unit(stepper: Control, unit: String) -> Control:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	box.add_child(stepper)
+	box.add_child(Tpl.text(unit))
+	return box
 
 
 func _on_slider_moved(mm: float) -> void:

@@ -75,9 +75,36 @@ func show_item(row: Dictionary, numbers: Array) -> void:
 		(entry["box"] as Control).queue_free()
 		_warnings.remove_child(entry["box"])
 	_entries.clear()
-	for w in row.get("warnings", []):
+	for w in merged(row.get("warnings", [])):
 		_add_warning(w as BuildWarning)
 	_clear.visible = _entries.is_empty()
+
+
+## The list with the "motor out: cannot hold" lines folded into ONE that names the motors: a standard quad says it of
+## each of its four, and four identical rows with four identical "Why?" buttons say nothing the first does not. The
+## model still emits one per motor (the pin and the arm-count checks read them); only the page folds them.
+static func merged(warnings: Array) -> Array:
+	var out: Array = []
+	var names: Array[String] = []
+	var first: BuildWarning = null
+	var at := -1
+	for w in warnings:
+		var entry := w as BuildWarning
+		if entry != null and entry.id == &"motor_out_cannot_hold":
+			names.append(str(entry.values.get("name", "?")))
+			if first == null:
+				first = entry
+				at = out.size()
+				out.append(entry)
+		else:
+			out.append(w)
+	if names.size() > 1:
+		var joined := ", ".join(names.slice(0, names.size() - 1)) + " or " + names[names.size() - 1]
+		var one := BuildWarning.new(first.severity, first.id,
+			"With any one motor out (%s), the aircraft cannot hold level flight." % joined, first.values)
+		one.short = "any one motor out (%s): cannot hold" % ", ".join(names)
+		out[at] = one
+	return out
 
 
 func _number_tile(caption_text: String, value_text: String) -> Control:
@@ -89,10 +116,8 @@ func _number_tile(caption_text: String, value_text: String) -> Control:
 	caption.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
 	caption.add_theme_color_override("font_color", LothalTheme.TEXT_MUTED)
 	column.add_child(caption)
-	var value := Label.new()
+	var value := Tpl.text(value_text, LothalTheme.FONT_SIZE_HERO, LothalTheme.TEXT_MAIN)
 	value.name = "Value"
-	value.text = value_text
-	value.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_TITLE + 4)
 	column.add_child(value)
 	return column
 
@@ -104,23 +129,29 @@ func _add_warning(w: BuildWarning) -> void:
 	line.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 	box.add_child(line)
 
-	var colour: Color = {BuildWarning.Severity.IMPOSSIBLE: LothalTheme.DANGER,
-		BuildWarning.Severity.LIMITING: LothalTheme.WARNING}.get(w.severity, LothalTheme.TEXT_MUTED)
-	var short := Label.new()
-	short.text = ("⚠ " if w.severity != BuildWarning.Severity.CHARACTERISTIC else "") + w.short
-	short.add_theme_color_override("font_color", colour)
+	# T6: a severity mark (the only coloured thing), a one-line summary in main ink, a "Why ▸" text button that flips to "Why ▾".
+	var sev := Notice.Severity.INFO
+	if w.severity == BuildWarning.Severity.IMPOSSIBLE:
+		sev = Notice.Severity.DANGER
+	elif w.severity == BuildWarning.Severity.LIMITING:
+		sev = Notice.Severity.WARNING
+	var mark := Tpl.text(Notice.MARKS[sev], LothalTheme.FONT_SIZE_SMALL, Notice.mark_ink(sev))
+	line.add_child(mark)
+	var short := Tpl.text(w.short, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	line.add_child(short)
 
-	var button := DsUi.button("Why?", true)
+	var button := Tpl.link_button("Why ▸")
+	button.toggle_mode = true
 	line.add_child(button)
 
-	var long := Label.new()
-	long.text = w.long()
+	var long := Tpl.text(w.long(), LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED)
 	long.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	long.custom_minimum_size = Vector2(WHY_WIDTH, 0)
-	long.add_theme_color_override("font_color", DsUi.INK_MUTED)
+	long.custom_minimum_size = Vector2(minf(WHY_WIDTH, Tpl.TEXT_MAX_W), 0)
 	long.visible = false
-	box.add_child(long)
+	var indent := MarginContainer.new()
+	indent.add_theme_constant_override("margin_left", LothalTheme.SPACE_4)
+	indent.add_child(long)
+	box.add_child(indent)
 
 	var index := _entries.size()
 	button.toggled.connect(func(_on: bool) -> void: toggle_why(index))
@@ -163,7 +194,7 @@ func toggle_why(index: int) -> void:
 	long.visible = not long.visible
 	var button := _entries[index]["button"] as Button
 	button.set_pressed_no_signal(long.visible)
-	button.text = "Hide" if long.visible else "Why?"
+	button.text = "Why ▾" if long.visible else "Why ▸"
 
 
 func clear_text() -> String:

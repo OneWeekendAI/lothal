@@ -308,8 +308,8 @@ static func _pocket_says_stiffness(ds: DesignSpace) -> TestResult:
 	var it := ds.callouts.item("frame")
 	ds.hovered = ""
 	var text := " ".join(it.get("lines", []))
-	return TestResult.new("hovering a pocket expands the frame callout, which says stiffness is not modelled",
-		not it.is_empty() and it["expanded"] and text.contains("Stiffness is not modelled"), text)
+	return TestResult.new("hovering a pocket expands the frame callout, which points to the Arms tab for bending and breaking",
+		not it.is_empty() and it["expanded"] and text.contains("shown in the Arms tab"), text)
 
 
 static func _pin_px(ds: DesignSpace, address: String) -> Vector2:
@@ -352,8 +352,10 @@ static func _hidden_without_build(ds: DesignSpace) -> TestResult:
 	ds.update_callouts()
 	# The numbered callouts go; the missing frame's warning pin (Section 8 warnings) stays.
 	var left := _callouts_only(ds.callouts.shown).size()
-	return TestResult.new("with no build there are no callouts", before >= MIN_SHOWN and no_build and left == 0,
-		"before %d, build null %s, after %d" % [before, no_build, left])
+	# A null build (no frame, or a part id the catalog lost) draws no hardware instead of dereferencing it.
+	var hardware := HardwareLook.draw(ds._look, null)
+	return TestResult.new("with no build there are no callouts", before >= MIN_SHOWN and no_build and left == 0 and hardware.is_empty(),
+		"before %d, build null %s, after %d, hardware nodes %d" % [before, no_build, left, hardware.size()])
 
 
 ## The numbered callouts among what is shown (warning pins are their own kind, capped separately).

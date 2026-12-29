@@ -56,5 +56,13 @@ static func published(frame: Dictionary, key: String) -> String:
 			if PartsCatalog.is_custom(str(frame.get("part_id", ""))):
 				return "Custom (yours, unchecked)"
 			return "Catalog"
+		"size_class":
+			# The catalogue spells it 5" or 65mm: said as what it is, the prop size the frame is built around.
+			var klass := str(frame.get("catalog", {}).get("size_class", ""))
+			if klass.ends_with("\""):
+				return "%s-inch props" % klass.trim_suffix("\"")
+			if klass.ends_with("mm") and klass.substr(0, klass.length() - 2).is_valid_int():
+				return "%s mm props" % klass.trim_suffix("mm")
+			return _or_dash(klass)
 	# PartDetails' default: the `catalog` block.
 	return _or_dash(str(frame.get("catalog", {}).get(key, "")))

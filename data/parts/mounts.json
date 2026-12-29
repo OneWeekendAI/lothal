@@ -18,6 +18,7 @@
         "shore_class": "60A",
         "material": "silicone"
       },
+      "source_display": "The class-typical default soft mount, made a part rather than a hidden constant. 60A is what the two commodity FPV grommet products in the project's spare parts read on a Shore A gauge; four per motor is the four-M3 motor plate every quad frame in the catalogue uses. The contact area (4 mm2, the crushed patch of a 6 mm outside-diameter grommet), the 1.0 mm compressed thickness and the silicone density are class-typical guesses, not readings.",
       "source": "the class-typical default SoftMount has carried since P8, made a part rather than a hidden constant. 60A is what the two commodity FPV grommet products in this project's spare bin read on a Shore A gauge; four per motor is the four-M3 motor plate every quad frame in the catalog uses. The contact area (4 mm², the crushed patch of a 6 mm OD grommet), the 1.0 mm compressed thickness (pre-P8's MOUNT_REFERENCE_THICKNESS_M) and the silicone density are class-typical guesses, not readings."
     },
     {
@@ -37,6 +38,7 @@
         "shore_class": "50A",
         "material": "silicone"
       },
+      "source_display": "Class-typical softer grommet: the 60A default's geometry with a 50A durometer, the softer end of what is sold as motor soft-mount rubber. No product was measured; every field is a class-typical guess, marked as assumed.",
       "source": "class-typical softer grommet: the 60A default's geometry with a 50A durometer, the softer end of what is sold as motor soft-mount rubber. No product was measured; every field is a class-typical guess, which is what `assumed` says."
     },
     {
@@ -56,6 +58,7 @@
         "shore_class": "70A",
         "material": "silicone"
       },
+      "source_display": "Class-typical firmer grommet: the 60A default's geometry with a 70A durometer, the firm end of what is sold as motor soft-mount rubber. No product was measured; every field is a class-typical guess, marked as assumed.",
       "source": "class-typical firmer grommet: the 60A default's geometry with a 70A durometer, the firm end of what is sold as motor soft-mount rubber. No product was measured; every field is a class-typical guess, which is what `assumed` says."
     }
   ]

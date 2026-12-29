@@ -278,7 +278,7 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("it starts on the default strap, count 1, sundries 2.5 est., and says so",
 		hs._strap_ids[hs._strap_picker.selected] == Harness.DEFAULT_STRAP_ID and hs._count_spin.value == 1.0
 		and absf(hs._sundries_spin.value - 2.5) < EPS and hs._strap_note.text.begins_with("from the parts")
-		and hs._sundries_note.text.contains("estimate") and hs._sundries_spin.suffix.contains("est."),
+		and hs._sundries_note.text.contains("estimate") and hs._sundries_spin.suffix == "g" and hs._form_rows[Harness.SUNDRIES_G].tag.visible,
 		hs._strap_note.text))
 	out.append(TestResult.new("the facts line names the mass, the size and the source",
 		hs._facts.text.contains("2.5 g") and hs._facts.text.contains("20 x 250") and hs._facts.text.contains("Source:"),

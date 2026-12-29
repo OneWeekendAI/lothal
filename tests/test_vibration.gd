@@ -215,11 +215,14 @@ static func run() -> Array:
 		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID,
 		ReferenceBuild.FC_ID)
 	# Same motor and prop on both, so tip mass is held and arm length is the only thing moving.
-	var f_whoop := VibrationModel.for_build(whoop).resonance_hz
-	var f_big := VibrationModel.for_build(big).resonance_hz
+	# FRAME-100: for_build no longer uses this scaling law (it computes the mode from the arm section, see tests/test_frame_mode.gd),
+	# so the law is read where it still lives, on the raw-number bench `resonance_hz_for`.
+	var tip := VibrationModel.tip_mass_kg_for(whoop)
+	var f_whoop := VibrationModel.resonance_hz_for(whoop.arm_m, tip)
+	var f_big := VibrationModel.resonance_hz_for(big.arm_m, tip)
 	var predicted_ratio := pow(big.arm_m / whoop.arm_m, VibrationModel.ARM_LENGTH_EXPONENT)
 	results.append(TestResult.new(
-		"the frame mode follows arm length by the cantilever law, not by an authored constant",
+		"the bench scaling law follows arm length by the cantilever law, not by an authored constant",
 		absf((f_whoop / f_big) / predicted_ratio - 1.0) < 0.001,
 		"%.0f mm arm: %.0f Hz; %.0f mm arm: %.0f Hz; ratio %.2f against L^%.1f = %.2f"
 			% [whoop.arm_m * 1000.0, f_whoop, big.arm_m * 1000.0, f_big,

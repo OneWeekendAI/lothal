@@ -35,13 +35,9 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", LothalTheme.SPACE_3)
 
-	var title := Label.new()
-	title.text = "Harness"
-	DsUi.title(title)
-	add_child(title)
-
-	var door := Button.new()
-	door.text = "Open harness designer…"
+	# No title: the page header already names the part (T1, one title per page).
+	var door := DsUi.button("Open harness designer…")
+	door.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	door.tooltip_text = ("Draw the current path to scale — every wire at its own gauge and its own "
 		+ "length — and change the gauge or the length of any segment.")
 	door.pressed.connect(func() -> void: harness_room_requested.emit())
@@ -52,7 +48,7 @@ func _init() -> void:
 	add_child(_rows)
 
 	_caption = Label.new()
-	DsUi.quiet(_caption)
+	DsUi.quiet(_caption, LothalTheme.FONT_SIZE_SMALL)
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_caption.custom_minimum_size = Vector2(WRAP_WIDTH, 0)
 	_caption.text = ("Lead lengths and gauges are class-typical defaults, not measured figures — "
@@ -98,13 +94,10 @@ func _row(label_text: String, value_text: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
 
-	var label := Label.new()
-	label.text = label_text
-	DsUi.quiet(label, LothalTheme.FONT_SIZE_BODY)
+	var label := Tpl.text(label_text)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 
-	var value := Label.new()
-	value.text = value_text
+	var value := Tpl.text(value_text, LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	row.add_child(value)
 	_rows.add_child(row)

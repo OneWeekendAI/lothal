@@ -70,8 +70,8 @@ static func register() -> void:
 		"description": "Write the motor's mount stack (base, bell, adapter, shaft, nut) as an STL, on the aircraft's own assembly tweaks.",
 		"args": path_arg, "apply": OpsExport._mount_stl, "parity": {"fixture": "quad", "args": {"path": "$OUT/mount.stl"}}})
 	Ops.register({"name": "export_printed_stl", "area": "export", "kind": "export", "target": "project",
-		"description": "Write one printed part's STL to `path` WITHOUT noting a print record (the Printed room's per-part button). part_id prop_guard needs `guard_id`, the guard fitted.",
-		"args": {"part_id": _a("string", "a printed part id (get_decisions / Printed tab: camera_mount, battery_pad, arm_guard, frame, prop_guard ...)", true),
+		"description": "Write one printed part's STL to `path` WITHOUT noting a print record (the Print tab's per-part button). part_id prop_guard needs `guard_id`, the guard fitted.",
+		"args": {"part_id": _a("string", "a printed part id (get_decisions / Print tab: camera_mount, battery_pad, arm_guard, frame, prop_guard ...)", true),
 			"guard_id": _a("string", "the guard part id, for part_id prop_guard"), "path": path_arg["path"]},
 		"apply": OpsExport._printed_stl, "parity": {"fixture": "quad", "args": {"part_id": "$PRINTED_PART", "path": "$OUT/printed.stl"}}})
 	Ops.register({"name": "export_printed_parts", "area": "export", "kind": "project", "target": "project", "syncs": true,
@@ -181,24 +181,33 @@ static func _fitted_frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var doc := session.frame_document() if session != null else null
 	if doc == null:
 		return _fail("this project's frame has no drawing to export (get_frame says why)")
-	return _write_frame(doc, args)
+	var b: Build = ctx.build if ctx.build != null else session.build(ctx.get_catalog())
+	var motor: Variant = null
+	if b != null:
+		motor = HardwareStrength.motor_screw_spec(b)
+	return _write_frame(doc, args, motor)
 
 
 static func _frame(ctx: OpCtx, args: Dictionary) -> Dictionary:
 	var doc: Variant = _frame_document(ctx, args)
 	if doc is Dictionary:
 		return doc
-	return _write_frame(doc, args)
+	# The room's live build (UI) prices the motor's screws like the Hardware tab; a frame exported by id has no build.
+	var motor: Variant = null
+	if ctx.build != null:
+		motor = HardwareStrength.motor_screw_spec(ctx.build)
+	return _write_frame(doc, args, motor)
 
 
-static func _write_frame(doc: AirframeDocument, args: Dictionary) -> Dictionary:
+## The build sheet's motor screws, as the Hardware tab reads them: `motor_screw_spec` of the build, null when none is known.
+static func _write_frame(doc: AirframeDocument, args: Dictionary, motor: Variant = null) -> Dictionary:
 	var path := String(args["path"])
 	if not path.get_extension().to_lower() in ["svg", "dxf", "stl", "html"]:
 		return _fail("the path must end in .svg, .dxf, .stl or .html (it picks the format)")
 	var bad := _prepare(path)
 	if bad != "":
 		return _fail(bad)
-	if not FrameExport.write(doc, path, String(args.get("layout", FrameExport.LAYOUT_ASSEMBLY))):
+	if not FrameExport.write(doc, path, String(args.get("layout", FrameExport.LAYOUT_ASSEMBLY)), motor):
 		return _fail("COULD NOT WRITE %s." % path)
 	return _wrote(path, {"format": path.get_extension().to_lower(), "frame": doc.name})
 

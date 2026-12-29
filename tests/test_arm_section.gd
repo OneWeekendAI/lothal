@@ -162,10 +162,10 @@ static func _inspector(r: Array) -> void:
 	var half := {"specs": {"arm_thickness_mm": 4.0}}
 	var half_text := _rows_text(PartFacts.arm_rows(half))
 	r.append(TestResult.new("a frame with only a thickness never prints a zero width",
-		half_text == "Arm: 4.0 mm thick (width not set)", half_text))
+		half_text == "Arm: 4.0 mm thick (the catalogue's; width not set)", half_text))
 	var plate := {"specs": {"arm_width_mm": 12.0, "arm_thickness_mm": 4.0}}
 	r.append(TestResult.new("a plate arm with both dimensions reads as it always did",
-		_rows_text(PartFacts.arm_rows(plate)) == "Arm: 12 x 4.0 mm (width x thickness)", _rows_text(PartFacts.arm_rows(plate))))
+		_rows_text(PartFacts.arm_rows(plate)) == "Arm: 12 x 4.0 mm (width x thickness, the catalogue's; the drawing may differ)", _rows_text(PartFacts.arm_rows(plate))))
 	var tube := CustomClasses.frame_record(CustomClasses.spec_from({"name": "Tubey", "arm_count": 4, "arm_section":
 		ArmSection.uniform(620.0, ArmSection.round_section(30.0, 1.5), "carbon_pultruded_tube")}), "tubey")
 	var ttext := _rows_text(PartFacts.arm_rows(tube))

@@ -38,8 +38,24 @@ const SPEC_ROWS := [
 ]
 
 
+## Motors standing on each arm tip: 2 on a coaxial frame (one above, one below), else 1. The document draws one point per tip.
+var motors_per_arm := 1
+
+
 func _init() -> void:
 	super(SPEC_ROWS)
+
+
+## Motor positions come from the record's arm length, so a figure here is only as good as that record.
+func default_tag(_key: String) -> String:
+	return SourceTag.truth(SourceTag.DERIVED, {}, [record_tag()])
+
+
+func groups() -> Array:
+	return [
+		{"title": "Motors", "keys": ["motors", "geometry", "controllable"]},
+		{"title": "Control authority", "keys": ["roll_authority", "pitch_authority", "yaw_authority", "balance", "condition", "mixer_check"]},
+	]
 
 
 ## The motors of the generated preset, in ControlEffectiveness' form.
@@ -74,6 +90,11 @@ func row_text(key: String) -> String:
 			for m in motors:
 				if float(m["spin"]) > 0.0:
 					cw += 1
+			if motors_per_arm > 1:
+				# Each tip carries a counter-rotating pair, so the count is the tips times the pair, half turning each way.
+				var total := motors.size() * motors_per_arm
+				var half := total >> 1
+				return "%d  (%d CW, %d CCW)" % [total, total - half, half]
 			return "%d  (%d CW, %d CCW)" % [motors.size(), cw, motors.size() - cw]
 
 		"geometry":
@@ -90,10 +111,10 @@ func row_text(key: String) -> String:
 					symmetric = false
 			var spread: float = radii.max() - radii.min()
 			if spread > 0.002:
-				return "asymmetric  (radii differ by %.0f mm)" % (spread * 1000.0)
+				return "asymmetric  (radii differ by %s mm)" % FittedFrame.round_mm(spread * 1000.0)
 			if symmetric:
-				return "symmetric X  (%.0f mm radius)" % (radii[0] * 1000.0)
-			return "square, arms not at 45°  (%.0f mm radius)" % (radii[0] * 1000.0)
+				return "symmetric X  (%s mm radius)" % FittedFrame.round_mm(radii[0] * 1000.0)
+			return "square, arms not at 45°  (%s mm radius)" % FittedFrame.round_mm(radii[0] * 1000.0)
 
 		"controllable":
 			var verdict := ControlEffectiveness.controllable(b)
@@ -155,6 +176,6 @@ func row_text(key: String) -> String:
 			if not bool(verdict["ok"]):
 				return "n/a — layout is not controllable"
 			return "matches the ±1 table  (rank %d, %d motors)" % [
-				int(verdict["rank"]), motors.size()]
+				int(verdict["rank"]), motors.size() * motors_per_arm]
 
 	return super(key)

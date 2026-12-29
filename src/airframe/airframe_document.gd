@@ -69,7 +69,8 @@ const ROLE_MID := "mid"
 const KNOWN_KEYS := [
 	"schema", "id", "name", "author", "revision", "material_id",
 	"plates", "arms", "motors", "hardware", "straps", "pads", "payload_mounts",
-	"published_mass_g", "cutting_bit_mm",
+	"published_mass_g", "cutting_bit_mm", "cut_supplier_id", "weave_given", "build_ticks",
+	"print_infill_pct",
 ]
 
 ## The plate keys whose VALUE SHAPE this version rewrites on load (mm-doubles ⇄ PackedFloat64Array).
@@ -77,11 +78,28 @@ const KNOWN_KEYS := [
 ## mechanism. Listed as a constant rather than inlined because the save path must convert exactly
 ## the same set the load path did, and two hand-kept lists is one list too many.
 const PLATE_GEOMETRY_KEYS := ["outline", "holes"]
+## Set on a plate the builder drew onto the fitted frame (+ Plate, + Arm, a cage, an import, a duplicate): it is what tells the
+## flown frame which plates are ADDED, by what they are and not by how many plates the drawing has (deleting an original plate and
+## drawing a new one leaves the count where it was).
+const PLATE_ADDED := "added_to_fitted"
+
+
+## `plate`, marked as drawn onto the fitted frame. Returns it, so an adder can wrap its `append`.
+static func mark_added(plate: Dictionary) -> Dictionary:
+	plate[PLATE_ADDED] = true
+	return plate
 
 ## Set on an arm plate whose width came from this file's scaling rather than from a vendor figure.
 ## Read by the Arms tab to caveat every beam number derived from it. Absent means authored, which is
 ## the right default: a plate a builder drew has exactly the width they drew.
 const PLATE_WIDTH_ASSUMED := "width_is_assumed"
+
+## Set on a centre plate whose size is this file's fraction of the arm length rather than a drawing or a published figure.
+## Read by `ArmClamp`: where an arm is held depends on the plate's edge, so a grip found on such a plate is an estimate.
+const PLATE_SIZE_ASSUMED := "size_is_assumed"
+## A generated plate's HEIGHT (z) is the generator's layout (the bottom plate level with the arms, the standoff length scaled from the arm),
+## not a drawn or published figure: what touches first in a flat landing, and the standoff tie, are then not calculated (BodyPlates).
+const PLATE_Z_ASSUMED := "z_is_assumed"
 
 ## `specs.construction` in `frames.json`. Absence means `plate` — see `from_catalog_frame`.
 const CONSTRUCTION_PLATE := "plate"
@@ -147,6 +165,20 @@ var published_mass_g := 0.0
 ## (`ReadyToCut`) and is printed on every exported plate's notes so the shop knows what the file
 ## assumed. Defaults to 1/16" — `DEFAULT_CUTTING_BIT_MM`, a typical shop value, not a measured one.
 var cutting_bit_mm := DEFAULT_CUTTING_BIT_MM
+## Who will cut the plates (frame item 17): an id in `data/cut_suppliers.json` (`CutSuppliers`), or "" for none chosen. A setting
+## for the cut like the bit; saved only when set, so a frame that never chose one saves exactly as before.
+var cut_supplier_id := ""
+## Whether the sheet's 0/90 weave is known to lie along this drawing's x axis. true for a frame drawn here (the Cut tab lays the
+## drawing on the sheet at 0 deg, item 17); false for a maker's frame whose source does not say how its plates were cut (a catalogue
+## frame, a shipped drawing without "weave_given"): its arms are then judged both ways, the worse first (item 22).
+var weave_given := true
+
+## Item 19: the infill a printed frame's plates are printed at, percent (default 100, the infill the makers' test bars were printed
+## at). Saved only when it is not 100. Read only when the frame's material is printed.
+var print_infill_pct := 100.0
+## The build guide's ticks (frame item 18): step id (`BuildGuide.steps`) -> true for each step the builder has ticked. Saved only
+## when something is ticked, so a frame never built saves exactly as before.
+var build_ticks: Dictionary = {}
 
 ## Fields from a file this version does not understand, kept for the save path. See class docs.
 var _unknown_top: Dictionary = {}
@@ -322,6 +354,16 @@ static func plate_plan_outline(plate: Dictionary) -> PackedVector2Array:
 		Vector2(x + half_t, rear), Vector2(x - half_t, rear)])
 
 
+## How a printed plate lay on the bed (item 19), saved on the plate as "print_orientation"; flat when not saved.
+static func plate_print_orientation(plate: Dictionary) -> String:
+	var o := str(plate.get("print_orientation", ArmBeam.ORIENT_FLAT))
+	return o if o in ArmBeam.ORIENTATIONS else ArmBeam.ORIENT_FLAT
+
+## The print settings a plate's beam is rated at: {orientation, infill_pct, shape}.
+func plate_printing(plate: Dictionary) -> Dictionary:
+	return {"orientation": plate_print_orientation(plate), "infill_pct": print_infill_pct,
+		"shape": str(plate.get("print_shape", ArmBeam.SHAPE_PLATE))}
+
 ## The material a plate is cut from: its own override, else the document's. Two levels and no more —
 ## a per-hole material is not a thing that exists.
 func plate_material_id(plate: Dictionary) -> String:
@@ -357,6 +399,14 @@ static func from_dictionary(document: Dictionary) -> AirframeDocument:
 	doc.published_mass_g = float(document.get("published_mass_g", 0.0))
 	var bit := float(document.get("cutting_bit_mm", DEFAULT_CUTTING_BIT_MM))
 	doc.cutting_bit_mm = bit if bit > 0.0 else DEFAULT_CUTTING_BIT_MM
+	doc.cut_supplier_id = str(document.get("cut_supplier_id", ""))
+	doc.weave_given = bool(document.get("weave_given", true))
+	doc.print_infill_pct = float(document.get("print_infill_pct", 100.0))
+	var ticks: Variant = document.get("build_ticks", {})
+	if ticks is Dictionary:
+		for k in ticks:
+			if bool(ticks[k]):
+				doc.build_ticks[str(k)] = true
 
 	for entry in document.get("plates", []):
 		if entry is Dictionary:
@@ -388,6 +438,14 @@ func to_dictionary() -> Dictionary:
 	out["material_id"] = material_id
 	out["published_mass_g"] = published_mass_g
 	out["cutting_bit_mm"] = cutting_bit_mm
+	if not cut_supplier_id.is_empty():
+		out["cut_supplier_id"] = cut_supplier_id
+	if not weave_given:
+		out["weave_given"] = false
+	if absf(print_infill_pct - 100.0) > 1.0e-9:
+		out["print_infill_pct"] = print_infill_pct
+	if not build_ticks.is_empty():
+		out["build_ticks"] = build_ticks.duplicate()
 
 	var plate_json: Array = []
 	for plate in plates:
@@ -568,6 +626,8 @@ static func _add_motors(doc: AirframeDocument, arm_mm: float, z_mm: float) -> vo
 ## and is not read out of it.
 static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var doc := AirframeDocument.new()
+	# A catalogue entry never says which way the maker laid the weave.
+	doc.weave_given = bool(frame.get("weave_given", false))
 	var specs: Dictionary = frame.get("specs", {})
 	var arm_mm := float(specs.get("arm_mm", 0.0))
 	var motor_pitch := _pattern_pitch_mm(str(specs.get("motor_mount", "16x16")))
@@ -628,6 +688,10 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 	var motor_hole_d := 3.2 if motor_pitch >= 16.0 else 2.2
 	var plate_side := maxf(arm_mm * CENTRE_PLATE_PER_ARM_MM, stack_pitch + CENTRE_PLATE_MARGIN_MM)
 	var standoff_len := clampf(arm_mm * STANDOFF_PER_ARM_MM, STANDOFF_MIN_MM, STANDOFF_MAX_MM)
+	if TubeBeam.applies(frame):
+		# A tube-arm frame's arm length is a tube's (600 mm on the X8), not a plate arm's, so the length scaled from it (35 mm) is
+		# not a stack height. The Fit tab flies the one default gap (MountLayout), and the hardware lists the same figure.
+		standoff_len = MountLayout.default_plate_gap_m(frame) * 1000.0
 	# The vertical layout, and it is HardwareMass' sum rather than a second one: bottom plate, then
 	# the standoffs, then the top plate.
 	var top_z := t_plate + standoff_len
@@ -660,29 +724,38 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 		# the two apart: an arm you authored carries no caveat because you really did choose its
 		# width, and a generated preset says out loud that its width is assumed.
 		arm_plate["width_is_assumed"] = not specs.has("arm_width_mm")
+		arm_plate[PLATE_Z_ASSUMED] = true
 		doc.plates.append(arm_plate)
 		for i in 4:
 			doc.hardware.append({
 				"kind": "screw", "material_id": "steel_fastener",
 				"thread_d_mm": 3.0 if motor_pitch >= 16.0 else 2.0,
-				"shank_len_mm": 8.0,
+				"shank_len_mm": 8.0, "shank_len_is_assumed": true,
 				"head_d_mm": (3.0 if motor_pitch >= 16.0 else 2.0) * 1.9,
 				"head_h_mm": (3.0 if motor_pitch >= 16.0 else 2.0) * 0.6,
 				"position_mm": [direction.x * arm_mm, direction.y * arm_mm],
 				"z_mm": t_arm,
+				# Item 8: a motor screw (the motor's listing, where it states them, replaces these in the Hardware mass).
+				"motor_screw": true,
 			})
 
 	# Bottom and top centre plates. The arms are sandwiched between them, which is why the bottom
 	# plate sits at the same z as the arms rather than under them: on a bolted 5" frame the arm and
 	# the bottom plate ARE the same layer of the sandwich, and on a unibody the arms are that plate.
 	var stack_holes := stack_mount_holes(Vector2.ZERO, stack_spec)
-	doc.plates.append(make_plate(_square(plate_side), stack_holes, t_plate, 0.0, ROLE_BOTTOM))
+	var bottom_plate := make_plate(_square(plate_side), stack_holes, t_plate, 0.0, ROLE_BOTTOM)
+	bottom_plate[PLATE_SIZE_ASSUMED] = true
+	bottom_plate[PLATE_Z_ASSUMED] = true
+	doc.plates.append(bottom_plate)
 	# The top plate carries the pack, so it carries the two strap slots a pack is strapped through
 	# (airframe.md §6.4). GUESSED, as the arm width is: the catalog publishes no slot, so these are
 	# StrapSlots' preset 20 mm-strap slots, inside the stack pattern — and without them every preset
 	# would be told it has nowhere to pass a strap, which is true of no frame anyone sells.
-	doc.plates.append(make_plate(_square(plate_side),
-		stack_holes + StrapSlots.preset_slots(plate_side, stack_pitch), t_plate, top_z, ROLE_TOP))
+	var top_plate := make_plate(_square(plate_side),
+		stack_holes + StrapSlots.preset_slots(plate_side, stack_pitch), t_plate, top_z, ROLE_TOP)
+	top_plate[PLATE_SIZE_ASSUMED] = true
+	top_plate[PLATE_Z_ASSUMED] = true
+	doc.plates.append(top_plate)
 
 	for corner in _bolt_pattern(Vector2.ZERO, stack_pitch, 0.0):
 		doc.hardware.append({
@@ -697,7 +770,7 @@ static func from_catalog_frame(frame: Dictionary) -> AirframeDocument:
 		doc.hardware.append({
 			"kind": "screw", "material_id": "steel_fastener",
 			# The screw the stack holes were drilled for: an M2 stack is not held with M3 screws.
-			"thread_d_mm": stack_thread, "shank_len_mm": 8.0,
+			"thread_d_mm": stack_thread, "shank_len_mm": 8.0, "shank_len_is_assumed": true,
 			"head_d_mm": stack_thread * 1.9, "head_h_mm": stack_thread * 0.6,
 			"position_mm": [corner.x, corner.y],
 			"z_mm": 0.0 if i < 4 else top_z,

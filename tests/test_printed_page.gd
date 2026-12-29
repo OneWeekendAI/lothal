@@ -44,7 +44,9 @@ static func run() -> Array:
 
 	# --- the rows, one per part
 	out.append(_row_names_its_part(rows, "arm_guard", "Arm guards"))
-	out.append(_part_row(build, rows, "arm_guard", "~1.5 g each · print 4"))
+	# Hand-checked: since 14fec02 the bore is cut to the DRAWN arm, tip 18.0 mm (not the catalogue's 12 mm root width, which gave 1.48 g).
+	# Bore 18.4 x 5.4 (0.2 mm clearance), outer 21.6 x 8.6 (1.6 mm wall): (185.76 - 99.36) mm^2 x 18 mm = 1555.2 mm^3 x 1.22 g/cm^3 = 1.897 g.
+	out.append(_part_row(build, rows, "arm_guard", "~1.9 g each · print 4"))
 	out.append(_part_row(build, rows, "camera_mount", "~1.1 g each · print 2"))
 	out.append(_part_row(build, rows, "antenna_mount", "~3.3 g"))
 	out.append(_part_row(build, rows, "battery_pad", "~7.2 g"))
@@ -436,8 +438,9 @@ static func _a_real_divergence_carries_its_date() -> TestResult:
 
 static func _arm_guard_page_numbers(build: Build) -> TestResult:
 	var numbers := SectionRows.page_numbers(&"printed:arm_guard", build)
+	# 1.897 g each, hand-checked at the rows test above (drawn 18.0 mm tip since 14fec02).
 	return TestResult.new("printed page: the arm guard's two numbers are its print mass and the arm in its sleeve",
-		numbers == [["Print mass", "~1.5 g each · print 4"], ["Arm in its print", "5.0 in 5.4 mm (guess)"]],
+		numbers == [["Print mass", "~1.9 g each · print 4"], ["Arm in its print", "5.0 in 5.4 mm (guess)"]],
 		str(numbers))
 
 

@@ -61,6 +61,18 @@ static func run() -> Array:
 	out.append(_guard_sheet_is_the_guard_alone(build, catalog))
 	out.append(_guard_sheet_is_titled_for_the_guard(build, catalog))
 	out.append(_full_prop_panel_is_unchanged_off_the_dock(build, catalog))
+	# --- thrust is a force: newtons on the screen, grams-force only as a labelled aside
+	out.append(TestResult.new("force text: 1000 gf is 9.8 N, and the aside is labelled gf, never a bare g",
+		ForceText.newtons(1000.0) == "9.8 N" and ForceText.with_gf(1000.0) == "9.8 N (≈ 1,000 gf)" and ForceText.from_newtons(9.80665) == "9.8 N (≈ 1,000 gf)",
+		"%s | %s" % [ForceText.newtons(1000.0), ForceText.with_gf(1000.0)]))
+	var diagram := _diagram(build, PropulsionDiagram.MODE_THRUST)
+	var steps := diagram.gridline_ys()
+	var top_n := ForceText.to_n(diagram._thrust_top_g())
+	var step_n := ForceText.to_n(diagram._step_g(diagram._thrust_top_g()))
+	var round_n := is_equal_approx(step_n, PropulsionDiagram._round_step(top_n / 5.0))
+	out.append(TestResult.new("thrust plot: the gridlines sit on round NEWTON steps (%.2f N), and the catalogue caption is in N" % step_n,
+		round_n and steps.size() >= 3 and not diagram.catalogue_label().contains(" g ") and diagram.catalogue_label().contains(" N"),
+		"%s | %s" % [step_n, diagram.catalogue_label()]))
 	return out
 
 
@@ -175,7 +187,7 @@ static func _guard_tip_gap_is_prop_guards_own(guarded: Build) -> TestResult:
 ## number is what THIS pack drives.
 static func _motors_row_says_this_pack(build: Build) -> TestResult:
 	var row := _row(SectionRows.rows("Propulsion", build, []), &"motors")
-	var want := "%d g max each on this pack" % roundi(PropulsionFigures.peak_each_g(build))
+	var want := "%s max each on this pack" % ForceText.newtons(PropulsionFigures.peak_each_g(build))
 	return TestResult.new("propulsion rows: Motors reads '<g> max each on this pack'",
 		row.get("number") == want and want.length() <= WarningRows.SHORT_MAX,
 		"'%s' want '%s'" % [row.get("number"), want])
@@ -191,7 +203,7 @@ static func _guards_row_fitted_reads_mass_and_roll(guarded: Build) -> TestResult
 
 static func _motors_page_numbers(build: Build) -> TestResult:
 	var got := SectionRows.page_numbers(&"motors", build)
-	var want := [["Max each, this pack", "%d g" % roundi(PropulsionFigures.peak_each_g(build))],
+	var want := [["Max each, this pack", ForceText.with_gf(PropulsionFigures.peak_each_g(build))],
 		["Throttle ceiling", "%d%% · motors" % roundi(build.max_throttle_fraction() * 100.0)]]
 	return TestResult.new("page numbers: Motors shows this pack's peak and the throttle ceiling",
 		got == want, "%s want %s" % [got, want])
@@ -257,7 +269,7 @@ static func _thrust_chart_shows_the_catalogue_test_as_reference(build: Build) ->
 	var label := d.catalogue_label()
 	d.free()
 	return TestResult.new("propulsion drawing: the catalogue figure is labelled as its test, not this pack",
-		label == "catalogue 1450 g · 5x4.3x3 at 14.8 V test", label)
+		label == "catalogue 14.2 N · 5x4.3x3 at 14.8 V test", label)
 
 
 ## The catalogue caption sat on the 1500 g gridline on the reference build (1450 g is 14 px under

@@ -71,7 +71,7 @@ static func _unflyable_spin_map(build: Build, out: Array[BuildWarning]) -> void:
 
 	out.append(BuildWarning.impossible(&"motor_spin_unflyable",
 		("This motor map cannot fly — %s. %s. Lothal will fly it exactly as configured; "
-		+ "check the direction of each motor in the Motors tab.") % [
+		+ "check the direction of each motor in the Motors tab of your Configurator.") % [
 			", ".join(written), reason],
 		{"net_spin": net, "broken_diagonals": broken_pairs, "spin": spin}))
 

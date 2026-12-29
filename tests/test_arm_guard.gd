@@ -22,6 +22,7 @@ static func run() -> Array:
 	var whoop := catalog.get_part("frame_65mm_whoop")
 
 	results.append_array(_the_solid_is_the_tube(freestyle))
+	results.append(_tube_arms_get_no_guard())
 	results.append(_reversed_is_refused(freestyle))
 	results.append(_clearance_widens_the_bore(freestyle))
 	results.append_array(_a_frame_without_thickness_is_refused(freestyle, whoop))
@@ -103,8 +104,9 @@ static func _tip_width_is_a_labelled_guess(freestyle: Dictionary, race: Dictiona
 	ArmGuard.set_value(edited_printing, ArmGuard.TIP_WIDTH, 14.0)
 	var edited := ArmGuard.dimensions(race, edited_printing)
 	return [
-		TestResult.new("untouched, tip width opens at the frame's published arm width (12 mm) and is marked a guess",
-			is_equal_approx(float(published["tip_width_mm"]), 12.0) and bool(published["tip_width_guessed"]),
+		TestResult.new("untouched, a drawn frame's tip width opens at the DRAWN arm's net width at the motor (not the catalogue's 12 mm root width) and is not a guess",
+			is_equal_approx(float(published["tip_width_mm"]), float(FittedFrame.drawn_arm_section(freestyle)["tip_width_mm"]))
+				and not is_equal_approx(float(published["tip_width_mm"]), 12.0) and not bool(published["tip_width_guessed"]),
 			"%.1f mm, guessed %s" % [published["tip_width_mm"], published["tip_width_guessed"]]),
 		TestResult.new("a frame with no published width opens at 10 mm; a set width is used and not called a guess",
 			is_equal_approx(float(fallback["tip_width_mm"]), 10.0) and bool(fallback["tip_width_guessed"])
@@ -194,3 +196,15 @@ static func _y_span(triangles: Array) -> float:
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
 	return hi - lo
+
+
+## A tube-arm frame carries an "arm_thickness_mm" that is only the stock it was weighed from, so the sleeve used to be cut for a
+## 12.0 x 10.0 mm flat arm that does not exist. It is refused, by name, and the row says so.
+static func _tube_arms_get_no_guard() -> TestResult:
+	var b := TestTubeBeam._tube_build(620.0, [])
+	var d := ArmGuard.dimensions(b.frame, b.printing)
+	var said := String(d["reason"])
+	var panel_row := PrintedParts._arm_guard_row(b)
+	return TestResult.new("arm guard: a tube-arm frame is refused plainly, with no flat-arm bore and no triangles",
+		not bool(d["ok"]) and said.contains("no arm guard is made for tube arms") and ArmGuard.triangles_mm(d).is_empty()
+		and String(panel_row["note"]).contains("no arm guard is made for tube arms"), said)

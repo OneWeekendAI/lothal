@@ -97,6 +97,25 @@ static func run(tree: SceneTree) -> Array:
 	var pay_shift := pay_aft.mass_properties.com_m.z - pay_centred.mass_properties.com_m.z
 	out.append(TestResult.new("sliding it 20 mm aft moves the CG by +m*d/M (%.4f mm)" % (0.200 * 0.020 / pay_aft.mass_properties.total_mass_kg * 1000.0),
 		absf(pay_shift - 0.200 * 0.020 / pay_aft.mass_properties.total_mass_kg) < 5e-8, str(pay_shift)))
+	# a goal (the Mission picker's), which rode the session only and was dropped by every save
+	var goal_set := s1.set_goals([MissionGoals.LONG_FLIGHT])
+	var want_goals := s1.goals()
+	out.append(TestResult.new("a goal was set", goal_set and not want_goals.is_empty(), str(want_goals)))
+	# the Arms tab's chosen push case and a typed number ride the file too; clearing the live choice proves the file is the source
+	PushCases.remember("case", PushCases.LANDING)
+	PushCases.remember("drop_cm", 33.0)
+	out.append(TestResult.new("the chosen push case and drop height reached the session's project", s1.push_state().get("case", "") == PushCases.LANDING and absf(float(s1.push_state().get("drop_cm", 0.0)) - 33.0) < 1e-9, str(s1.push_state())))
+	s1.set_vibration_band(0.25)   # the Vibration tab's problem band rides the file too (it reset to 10 % on reopen)
+	out.append(TestResult.new("the vibration band reached the session's project", absf(s1.vibration_band() - 0.25) < 1e-9 and (s1.mission_block().get("vibration", {}) as Dictionary).has("band"), str(s1.mission_block())))
+	s1.set_mount_choice(MountIsolation.PLACE_FC, "lord_j17736_8")   # the soft mounts (item 11) ride the file too (they reopened hard)
+	s1.set_mount_choice(MountIsolation.PLACE_CAMERA, "lord_j17736_1")
+	out.append(TestResult.new("the FC and camera mounts reached the session's project", s1.mission_block().get("mounts", {}) == {"fc": "lord_j17736_8", "camera": "lord_j17736_1"}, str(s1.mission_block())))
+	s1.set_target_margin(3.5)   # the Tests tab's own target margin rides the file too
+	out.append(TestResult.new("the target margin reached the session's project", absf(s1.target_margin() - 3.5) < 1e-9 and (s1.mission_block().get("tests", {}) as Dictionary).has("target_margin"), str(s1.mission_block())))
+	CrashCases.remember_crush(12.5)   # a crush distance typed in the crash block (bound by the same Design Space)
+	out.append(TestResult.new("the typed crush distance reached the session's project", float(s1.crash_state().get("crush_mm", -1.0)) == 12.5, str(s1.crash_state())))
+	PushCases.forget()
+	CrashCases.forget_crash()
 	var want_payload := JSON.stringify(s1.payload())
 	var path: String = shell.container.path
 	var want_class := s1.drone_class
@@ -130,6 +149,28 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("the reopened GPS sits at the 30 mm mast the builder set, centre of mass bit-identical",
 		b2 != null and var_to_str(b2.mass_properties.com_m) == want_com and absf(b2.component_centre_m("gps").y - want_gps_y) < 1e-9
 		and absf(b2.rise_m_for(b2.components["gps"]) - 0.030) < 1e-9, want_com))
+	out.append(TestResult.new("the chosen push case and its typed drop height survive close and reopen (the live choice was cleared before)",
+		PushCases.remembered()["case"] == PushCases.LANDING and absf(float(PushCases.remembered()["drop_cm"]) - 33.0) < 1e-9 and s2.push_state().get("case", "") == PushCases.LANDING, str(PushCases.remembered())))
+	var crash_after := CrashView.new()
+	out.append(TestResult.new("the typed crush distance survives close and reopen: 12.5 mm in the session, and in a freshly opened crash block (the live value was cleared before)",
+		float(s2.crash_state().get("crush_mm", -1.0)) == 12.5 and CrashCases.saved_crush_mm == 12.5 and crash_after.crush_mm() == 12.5 and crash_after.crush_box.value == 12.5,
+		"%s %s" % [s2.crash_state(), CrashCases.saved_crush_mm]))
+	crash_after.free()
+	out.append(TestResult.new("the Vibration tab's band survives close and reopen (25 %)", absf(s2.vibration_band() - 0.25) < 1e-9, str(s2.vibration_band())))
+	out.append(TestResult.new("the FC mount survives close and reopen (J-17736-8)", s2.mount_choice(MountIsolation.PLACE_FC) == "lord_j17736_8", str(s2.mount_choices())))
+	out.append(TestResult.new("the camera mount survives close and reopen (J-17736-1)", s2.mount_choice(MountIsolation.PLACE_CAMERA) == "lord_j17736_1", str(s2.mount_choices())))
+	var mp := MountIsolationPanel.new()
+	mp.session = s2
+	mp.set_build(s2.build(catalog), {})
+	out.append(TestResult.new("a fresh mount panel on the reopened design shows both choices in its pickers",
+		mp.chosen(MountIsolation.PLACE_FC) == "lord_j17736_8" and mp.chosen(MountIsolation.PLACE_CAMERA) == "lord_j17736_1"
+		and str((mp.pickers[MountIsolation.PLACE_FC] as OptionButton).get_selected_metadata()) == "lord_j17736_8"
+		and str((mp.pickers[MountIsolation.PLACE_CAMERA] as OptionButton).get_selected_metadata()) == "lord_j17736_1", "%s %s" % [mp.chosen("fc"), mp.chosen("camera")]))
+	mp.free()
+	out.append(TestResult.new("the Tests tab's target margin survives close and reopen (3.5 times)", absf(s2.target_margin() - 3.5) < 1e-9, str(s2.target_margin())))
+	out.append(TestResult.new("the goal survives close and reopen", s2.goals() == want_goals and not want_goals.is_empty(), str(s2.goals())))
+	out.append(TestResult.new("the payload is DRAWN on the reopened drone, before any click",
+		ds != null and ds._payload_node != null and is_instance_valid(ds._payload_node) and ds._payload_node.is_inside_tree(), ""))
 	out.append(TestResult.new("the payload and its 20 mm aft seat are identical after reopen",
 		JSON.stringify(s2.payload()) == want_payload and s2.payload().get("fore_mm", null) == -20.0, JSON.stringify(s2.payload())))
 	out.append(TestResult.new("the reopened payload still hangs 20 mm aft of the thrust centroid",
@@ -166,9 +207,20 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("a payload block without the fore key loads at the default seat (centroid, shift 0)",
 		legacy2 != null and not legacy2.payload_part.is_empty() and legacy2.payload_fore_m() == 0.0
 		and legacy2.payload_attach_m().z == legacy2.thrust_centroid_xz_m().y, str(pay_block)))
+	# an older project file with no crash entry opens on the derived default crush distance
+	var od4 := Project.from_dict(boot.container.project.to_dict()).to_dict()
+	var had_crash := ((od4["decisions"] as Dictionary).get("mission", {}) as Dictionary).has("crash")
+	((od4["decisions"] as Dictionary)["mission"] as Dictionary).erase("crash")
+	var legacy4 := DesignSession.from_project(Project.from_dict(od4))
+	out.append(TestResult.new("a project file without the crash entry loads on the default crush distance (21.8 mm)",
+		had_crash and legacy4.crash_state().is_empty() and is_nan(CrashCases.crush_of(legacy4.crash_state())), str(legacy4.crash_state())))
 	boot.get_parent().remove_child(boot)
 	boot.free()
 
+	out.append_array(await _test_cmd_s_saves_in_place(tree))
+
+	CrashCases.store = Callable()
+	CrashCases.forget_crash()
 	held.restore()
 	_clean()
 	ProjectLibrary.root = saved_root
@@ -221,3 +273,69 @@ static func _clean() -> void:
 				DirAccess.remove_absolute(dir + "/" + f)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH + "/trash"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+
+
+## Re-test: Cmd+S on a drone that already has its file opened Save as. A project made, bolts added (Arms tab) and one nudged on the Shape canvas,
+## then Cmd+S as a real key press into the window: no dialog, "Saved", the file on disk holds the moved bolt (the frame op already writes
+## through, so the file alone cannot tell Cmd+S from the op; the dialog and the status can), symmetry is not flipped on the way past the canvas, and a fresh app reopens the same frame.
+static func _test_cmd_s_saves_in_place(tree: SceneTree) -> Array:
+	var out: Array = []
+	var shell := DesignApp.new()
+	tree.root.add_child(shell)
+	await tree.process_frame
+	shell._autosave.stop()
+	shell._on_project_action("new")
+	shell.class_picker.show_class(CLASS_ID)
+	shell.class_picker.choose()
+	var ds := shell.show_design_space()
+	await tree.process_frame
+	var path: String = shell.container.path
+	ds.open_part_sheet("frame", "shape")
+	await tree.process_frame
+	ds.part_sheet.show_tab("arms")
+	((ds.part_sheet.tab("arms") as FrameFiguresTab).panels["arms"] as ArmsDetails).push_view()._on_add_arm_bolts()
+	ds.part_sheet.show_tab("shape")
+	await tree.process_frame
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var editor := shape.workbench.editor
+	editor.size = Vector2(800, 600)
+	editor.fit_to_document()
+	TestFrameUndo._pick_first_bolt(shape.workbench, 0)
+	editor.grab_focus()
+	var bolts_added := JSON.stringify(ds.session.frame_document().to_dictionary())
+	TestFrameUndo._arm_key(editor, KEY_RIGHT)
+	editor.end_nudge_run()
+	shape.flush()
+	var want := JSON.stringify(ds.session.frame_document().to_dictionary())
+	var symmetric := editor.symmetric_arms
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_S
+		e.physical_keycode = KEY_S
+		e.meta_pressed = true
+		e.pressed = pressed
+		tree.root.push_input(e)
+	await tree.process_frame
+	var opened := ProjectContainer.open(path)
+	var disk_doc := JSON.stringify(AirframeDocument.from_dictionary(opened.project.airframe).to_dictionary(), "", true) if opened != null and not opened.project.airframe.is_empty() else ""
+	out.append(_r_cmd("Cmd+S on a drone with a file opens no Save as dialog", not ds.file_bar.dialog_open(), ""))
+	out.append(_r_cmd("after Cmd+S the drone's own file holds the nudged bolt", path != "" and want != bolts_added
+		and disk_doc == JSON.stringify(ds.session.frame_document().to_dictionary(), "", true), path))
+	out.append(_r_cmd("Cmd+S did not flip the canvas's symmetry on its way past", editor.symmetric_arms == symmetric, ""))
+	out.append(_r_cmd("Cmd+S says Saved on the file bar", ds.file_bar.status_label.text == "Saved", ds.file_bar.status_label.text))
+	shell.get_parent().remove_child(shell)
+	shell.free()
+	var boot := DesignApp.new()
+	tree.root.add_child(boot)
+	await tree.process_frame
+	var ds2 := boot.show_design_space()
+	var back := JSON.stringify(ds2.session.frame_document().to_dictionary()) if ds2 != null else ""
+	out.append(_r_cmd("close and reopen: the same project, with the bolt where it was nudged", boot.container != null and boot.container.path == path and back == want, ""))
+	boot.get_parent().remove_child(boot)
+	boot.free()
+	return out
+
+
+static func _r_cmd(name: String, ok: bool, detail: String) -> TestResult:
+	return TestResult.new("save reopen: " + name, ok, detail)
+

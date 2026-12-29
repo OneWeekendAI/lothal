@@ -54,14 +54,121 @@ const MIN_FLOWN_MASS_G := 1.0
 ## the mean motor distance from the centre — the same quantity `specs.arm_mm` is.
 static func drawn(document: AirframeDocument) -> Dictionary:
 	if document == null:
-		return {"mass_g": 0.0, "arm_mm": 0.0, "motors": 0}
+		return {"mass_g": 0.0, "arm_mm": 0.0, "motors": 0, "plates": 0}
 	var props := AirframeProperties.compute(document, AirframePanel.materials())
+	return {"mass_g": props.total_mass_g(), "arm_mm": arm_of(document),
+		"motors": document.motors.size(), "plates": document.plates.size()}
+
+
+## The mean centre-to-motor distance of a drawing, mm. The arm is read off the first four motors (the ones the sim flies): a motor
+## added beyond them is drawn, not flown, so it must not move the arm the other four fly at.
+static func arm_of(document: AirframeDocument) -> float:
+	if document == null:
+		return 0.0
 	var arm := 0.0
-	for motor in document.motors:
-		arm += AirframeDocument.point_of((motor as Dictionary).get("position_mm", [0.0, 0.0])).length()
-	var count := document.motors.size()
-	return {"mass_g": props.total_mass_g(), "arm_mm": arm / count if count > 0 else 0.0,
-		"motors": count}
+	var counted := mini(document.motors.size(), QUAD_MOTORS)
+	for i in counted:
+		arm += AirframeDocument.point_of((document.motors[i] as Dictionary).get("position_mm", [0.0, 0.0])).length()
+	return arm / counted if counted > 0 else 0.0
+
+
+## THE ONE SOURCE OF A SHIPPED FRAME'S FLOWN ARM LENGTH: the arm measured off the frame's own drawing, to the thousandth of a
+## millimetre (the drawing is stored as float32, which leaves ~1e-5 mm of noise on a round figure), or 0.0 when the frame ships
+## no drawing. `PartsCatalog` writes it into `specs.arm_mm` when it loads a frame, so mass, inertia, strength and prop clearance
+## all read the drawing's length and the catalogue's can no longer drift from it. The maker's published figure is kept as
+## `specs.arm_published_mm` (see `published_arm_note`).
+static func drawing_arm_mm(frame_id: String) -> float:
+	var path := DesignSession.frame_document_path(frame_id)
+	if path == "":
+		return 0.0
+	if not _arm_cache.has(path):
+		var shipped := AirframeDocument.load_from(path)
+		_arm_cache[path] = snappedf(arm_of(shipped), 0.001) if not shipped.plates.is_empty() else 0.0
+	return float(_arm_cache[path])
+
+
+static var _arm_cache: Dictionary = {}
+
+
+## The note the catalogue's published figure is kept as when the drawing measures something else, or "" when they agree.
+static func published_arm_note(frame: Dictionary) -> String:
+	var specs: Dictionary = frame.get("specs", {})
+	if not specs.has("arm_published_mm"):
+		return ""
+	return "The maker lists %s mm; the drawing measures %s mm; Lothal flies the drawing." % [
+		_plain_mm(float(specs["arm_published_mm"])), _plain_mm(float(specs["arm_mm"]))]
+
+
+static func _plain_mm(mm: float) -> String:
+	return ("%.1f" % mm).trim_suffix(".0")
+
+
+## The document the ARM figures of a catalogue frame are read from, everywhere: the Arms tab, the Shape drawer, the sim's frame
+## mode, the crash speed, the warnings and the ranking. When the frame ships a drawing (`DesignSession.frame_document_path`)
+## that drawing IS the answer, whole: plates, arms, slots and holes, so an unedited frame and the same frame after a negligible
+## edit measure one geometry. Without one it is `from_catalog_frame` (generated arms and plates), and the plates say they are
+## assumed (`AirframeDocument.PLATE_SIZE_ASSUMED`) so every figure that rests on them says so. Nothing here is ever weighed:
+## the weighed figure the frame flies at is untouched.
+static func arm_document(frame: Dictionary) -> AirframeDocument:
+	var path := DesignSession.frame_document_path(str(frame.get("part_id", "")))
+	if path != "":
+		if not _drawing_cache.has(path):
+			var d := AirframeDocument.load_from(path).to_dictionary()
+			var raw = JSON.parse_string(FileAccess.get_file_as_string(path))
+			d["weave_given"] = raw is Dictionary and bool((raw as Dictionary).get("weave_given", false))
+			_drawing_cache[path] = d
+		var shipped := AirframeDocument.from_dictionary(_drawing_cache[path])
+		if not shipped.plates.is_empty():
+			# A shipped drawing of a maker's frame: the weave is known only if the file says so.
+			return shipped
+	return AirframeDocument.from_catalog_frame(frame)
+
+
+## An edit's carried arm beam, or `{}` when it was rated by an older model (item 19 review): a profile written before the plan angle
+## was carried (no `print_angle_deg`) folded a 90-deg arm onto 0 deg, so it is never trusted; readers then rate the drawing afresh.
+static func carried_profile(specs: Dictionary) -> Dictionary:
+	var p: Variant = specs.get("arm_profile", {})
+	if not (p is Dictionary) or (p as Dictionary).is_empty():
+		return {}
+	if not (p as Dictionary).has("print_angle_deg") and plant != "stale_profile_trusted":
+		return {}
+	return p
+
+
+## Whether the frame ships a drawing of its own (so its arm figures are the drawing's, not a generated estimate).
+static func has_drawing(frame: Dictionary) -> bool:
+	return DesignSession.frame_document_path(str(frame.get("part_id", ""))) != ""
+
+
+static var plant := ""
+static var _drawing_cache: Dictionary = {}
+static var _profile_cache: Dictionary = {}
+
+
+## The free beam of the frame as fitted (`ArmStrength.profile_of` of `arm_document`), computed once per frame.
+static func arm_profile(frame: Dictionary) -> Dictionary:
+	var key := str(frame.get("part_id", ""))
+	if not _profile_cache.has(key):
+		_profile_cache[key] = ArmStrength.profile_of(arm_document(frame), ArmStrength.shared_materials())
+	return _profile_cache[key]
+
+
+## What an edited drawing tells the flown frame about its arm: where it is held, whether that is a guess, and the free beam
+## itself (net widths), so the sim's mode and the crash speed use the drawing and not a stand-in.
+static func arm_edit_specs(document: AirframeDocument) -> Dictionary:
+	var hold := ArmClamp.hold_of(document)
+	if not bool(hold["ok"]):
+		return {}
+	return {"arm_clamp_mm": float(hold["from_centre_mm"]), "arm_clamp_assumed": bool(hold["assumed"]),
+		"arm_profile": ArmStrength.profile_of(document, ArmStrength.shared_materials())}
+
+
+## Where the frame's arm is held, mm from the centre, for a catalogue frame as fitted: `{ok, from_centre_mm, assumed, why}`.
+## An edit carries its own (`specs.arm_clamp_mm`), read by `FrameMode`; this is the unedited answer.
+static func arm_hold(frame: Dictionary) -> Dictionary:
+	var hold := ArmClamp.hold_of(arm_document(frame))
+	return {"ok": bool(hold["ok"]), "from_centre_mm": float(hold["from_centre_mm"]),
+		"assumed": bool(hold["assumed"]), "why": str(hold["why"])}
 
 
 ## The fitted frame's own document, as generated — what `drawn` is measured against.
@@ -76,10 +183,11 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	if frame.is_empty() or document == null or p_baseline.is_empty():
 		return {}
 	var now := drawn(document)
-	if int(now["motors"]) != QUAD_MOTORS:
-		return {}
 	if is_replacement(frame, document):
-		return _replacement_edit(frame, document, now)
+		# A drawing of another frame flies only as a whole four-motor aircraft.
+		return _replacement_edit(frame, document, now) if int(now["motors"]) == QUAD_MOTORS else {}
+	if int(now["motors"]) == 0:
+		return {}
 	var delta_g := float(now["mass_g"]) - float(p_baseline["mass_g"])
 	var delta_arm := float(now["arm_mm"]) - float(p_baseline["arm_mm"])
 	if absf(delta_g) < MASS_EPSILON_G and absf(delta_arm) < ARM_EPSILON_MM:
@@ -95,14 +203,66 @@ static func edit_of(frame: Dictionary, document: AirframeDocument, p_baseline: D
 	var base_t := centre_plate_thickness_mm(AirframeDocument.from_catalog_frame(frame))
 	if drawn_t > 0.0 and absf(drawn_t - base_t) > 1.0e-9:
 		edit_specs["plate_thickness_mm"] = drawn_t
-	return {
+	edit_specs.merge(arm_edit_specs(document))
+	var out := {
 		"part_id": str(frame.get("part_id", "")),
 		"mass_g": maxf(mass, MIN_FLOWN_MASS_G),
 		"arm_mm": float(specs.get("arm_mm", now["arm_mm"])) + delta_arm,
 		"published_mass_g": published,
 		"drawn_delta_g": delta_g,
 		"specs": edit_specs,
+		# Motors drawn beyond (or short of) the four the sim flies: the mass of their arms flies, the motors do not.
+		"motors_drawn": int(now["motors"]),
 	}
+	var added := added_parts(document, int(p_baseline.get("plates", document.plates.size())))
+	if not added.is_empty():
+		out["added_parts"] = added
+	return out
+
+
+## The plates drawn on top of the frame as fitted (every plate past the ones the drawing opened with), as the mass parts
+## they are: `{label, mass_g, position_m [x, y, z], inertia_diag [x, y, z]}` about their own centre of mass, from the plate
+## geometry itself (`AirframeProperties`). Build weighs each where it sits, so an added arm or plate moves the centre of
+## mass and the inertia, not only the total.
+static func added_parts(document: AirframeDocument, base_plates: int) -> Array:
+	if document == null:
+		return []
+	# Added = drawn onto the frame (marked) OR past the drawing's own plate count (a saved document from before plates were marked).
+	# The count alone is wrong once an original plate is deleted: the new plate then lands INSIDE the baseline number.
+	var added_plates: Array = []
+	for i in document.plates.size():
+		if i >= base_plates or (document.plates[i] as Dictionary).has(AirframeDocument.PLATE_ADDED):
+			added_plates.append(document.plates[i])
+	if added_plates.is_empty():
+		return []
+	var only := AirframeDocument.from_dictionary(document.to_dictionary())
+	only.plates = added_plates
+	only.hardware = []
+	only.pads = []
+	only.straps = []
+	only.motors = []
+	var props := AirframeProperties.compute(only, AirframePanel.materials())
+	if props.total_mass_kg <= 0.0:
+		return []
+	return [{
+		"label": "Added to the frame",
+		"mass_g": props.total_mass_g(),
+		"position_m": [props.cg_m.x, props.cg_m.y, props.cg_m.z],
+		"inertia_diag": [props.i_xx, props.i_yy, props.i_zz],
+	}]
+
+
+## What a drawing with a different number of motors than the four the sim flies means for the aircraft, in words: "" when it
+## has four. The weight of everything drawn flies; a motor beyond the four is drawn only.
+static func motor_note(motors: int) -> String:
+	if motors == QUAD_MOTORS or motors <= 0:
+		return ""
+	if motors > QUAD_MOTORS:
+		var extra := motors - QUAD_MOTORS
+		var which := "motor %d" % motors if extra == 1 else "motors %d to %d" % [QUAD_MOTORS + 1, motors]
+		return "The sim flies four motors, so %s %s drawn but not flown. The weight of everything you added does fly." \
+			% [which, "is" if extra == 1 else "are"]
+	return "The sim flies four motors and this drawing has %d, so the aircraft still flies four motors on the arm length shown." % motors
 
 
 ## The stock the drawing's centre plates (bottom and top) are cut from, mm: the thinnest, because the
@@ -146,6 +306,96 @@ static func apply(frame: Dictionary, edit: Dictionary) -> Dictionary:
 	return out
 
 
+## The arm as DRAWN, for anything made to fit it (the printed arm guard): `{thickness_mm, tip_width_mm}` from the drawing's own free
+## beam (an edit's, else the shipped drawing's), or `{}` for a frame nothing draws, whose arm is only the catalogue's figure.
+## The catalogue's `arm_width_mm` is the width at the ROOT and its thickness is the generator's input; the drawing is what is cut.
+static func drawn_arm_section(frame: Dictionary) -> Dictionary:
+	var specs: Dictionary = frame.get("specs", {})
+	var profile: Dictionary = carried_profile(specs)
+	if profile.is_empty() and has_drawing(frame):
+		profile = arm_profile(frame)
+	if profile.is_empty():
+		return {}
+	# The NET width at the motor end, the figure the Arms tab quotes ("24.8 -> 21.5 mm"), so the page and the sleeve agree.
+	var widths: Array = profile.get("b_m", [])
+	if widths.is_empty() or float(profile.get("thickness_m", 0.0)) <= 0.0:
+		return {}
+	return {"thickness_mm": float(profile["thickness_m"]) * 1000.0, "tip_width_mm": float(widths[widths.size() - 1]) * 1000.0}
+
+
+## A length in millimetres as whole millimetres, rounded half up after cutting the float noise (87.5 is 88 whether it arrived as
+## 87.49999 or 87.50001), so every page that quotes the same arm says the same number.
+static func round_mm(mm: float) -> String:
+	return "%d" % int(floorf(mm + 0.5 + 1.0e-4))
+
+
+
+## What a tube-arm frame's arms are, from the frame's own arm model: "round tube 30 mm OD x 1.5 mm wall, 600 mm, 122 g each
+## and an 86 g joint on each". "" for a frame with no tube arm. The plan editor draws and weighs a frame as flat plates, so
+## for a tube frame its plate figures (arms 3377 g on the X8) are not the arms'; this is the arm's own figure.
+static func tube_arm_text(frame: Dictionary) -> String:
+	var model: Dictionary = frame.get("arm_model", {})
+	if not (ArmSection.is_set(model) and ArmSection.problems(model).is_empty()):
+		return ""
+	var first: Dictionary = ArmSection.segments_of(model)[0]["section"]
+	if String(first.get("kind", "")) == ArmSection.KIND_PLATE:
+		return ""
+	var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+	var text := "%s, %.0f mm" % [ArmSection.section_text(first), ArmSection.length_mm(model)]
+	if bool(mat["ok"]):
+		text += ", %.0f g each" % (ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0)
+	var joint_g := ArmJoint.mass_per_arm_kg(model) * 1000.0
+	if joint_g > 0.0:
+		text += " and %.0f g of joint on each" % joint_g
+	return text
+
+
+## What a tube-arm frame's arms weigh, from the frame's own arm model and nowhere else: `{count, each_g, joint_g, total_g}` with
+## `each_g` the tube and `joint_g` the hinge or clamp on each arm, `total_g` all of them; `{}` for a plate frame. The plan editor
+## draws and weighs a tube frame's arms as flat plates (on the X8 four plates of 3377 g against these 832 g), so every place that
+## would quote the arms' mass or call them the largest part of a tube frame asks HERE.
+static func tube_arm_figures(frame: Dictionary) -> Dictionary:
+	if tube_arm_text(frame) == "":
+		return {}
+	var model: Dictionary = frame["arm_model"]
+	var mat := ArmSection.resolve_material(model, FrameMaterials.load_default())
+	if not bool(mat["ok"]):
+		return {}
+	var count := MotorLayout.geometry_from_specs(frame.get("specs", {})).count
+	var each_g := ArmSection.mass_kg(model, float(mat["density_kg_m3"])) * 1000.0
+	var joint_g := ArmJoint.mass_per_arm_kg(model) * 1000.0
+	var hub: Dictionary = ArmHub.mass(model, FrameMaterials.load_default())
+	return {"count": count, "each_g": each_g, "joint_g": joint_g, "mass_tag": tube_mass_tag(model, mat), # Summed from the figures as printed ("122 g each", "86 g on each") so a reader can check the total by hand.
+		"total_g": float(count) * (roundf(each_g) + roundf(joint_g)),
+		"hub_g": float(hub.get("mass_g", 0.0))}
+
+
+## The tag on a tube's mass (item 9c): the weakest of its inputs, never stronger than "derived". Its inputs are the tube's sizes
+## (outside diameter, wall: the model's own tier, "estimated" on a built-in frame whose tube nobody specified) and the material's
+## density (its row's tier). A mass worked out from an assumed tube is an estimate, not a derived figure.
+static func tube_mass_tag(model: Dictionary, mat: Dictionary) -> String:
+	var tags: Array = [SourceTag.DERIVED, _tier_tag(ArmSection.owner_tier(model)), _tier_tag(str(mat.get("provenance", "")))]
+	var weakest := SourceTag.MEASURED
+	for t in tags:
+		if SourceTag.STRENGTH.find(t) < SourceTag.STRENGTH.find(weakest):
+			weakest = t
+	return weakest
+
+
+## A size or material tier as a tag: the builder's own numbers ("yours") are the inputs as given, so they do not weaken the calculation.
+static func _tier_tag(tier: String) -> String:
+	match tier:
+		"measured":
+			return SourceTag.MEASURED
+		"published", "sourced":
+			return SourceTag.SOURCED
+		"yours", "derived":
+			return SourceTag.DERIVED
+		"estimated", "estimate":
+			return SourceTag.ESTIMATE
+	return SourceTag.NOT_SOURCED
+
+
 static func is_edited(frame: Dictionary) -> bool:
 	return frame.has("drawn_edit")
 
@@ -180,8 +430,8 @@ static func unflown_warning(document: AirframeDocument) -> BuildWarning:
 	if document == null or document.motors.size() == QUAD_MOTORS or document.motors.is_empty():
 		return null
 	var w := BuildWarning.limiting(&"drawn_frame_not_flown",
-		"The frame in the designer has %d motors, and the sim flies four-motor frames only, so the aircraft is still flying the fitted frame as published. Save the drawing to keep it; fit a quad to fly your changes."
-			% document.motors.size(), {"motors": document.motors.size()})
+		"The frame in the designer has %d motors. %s" % [document.motors.size(), motor_note(document.motors.size())],
+		{"motors": document.motors.size()})
 	return w
 
 
@@ -225,7 +475,7 @@ static func _replacement_edit(frame: Dictionary, document: AirframeDocument,
 			# 0 when the drawing has no centre plate: stated as "nothing", so the fitted catalogue
 			# frame's thickness is not inherited by a frame it does not describe.
 			"plate_thickness_mm": centre_plate_thickness_mm(document),
-		},
+		}.merged(arm_edit_specs(document)),
 		# And its own browsing block. Left as the fitted frame's, a 3" PA12 drawing was described as
 		# "5\"" and "carbon fibre 3K" by the Frame and Arms rows and drawn in carbon. The material is
 		# the drawing's; the size class is a published label nobody published for a drawing, so it is

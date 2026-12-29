@@ -77,5 +77,24 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("the frame bench is up on this design's frame",
 		ftab != null and ftab.screen is FrameBenchScreen, ""))
 	ds3.free()
+	# The frame bench weighs the design's own aircraft (screen test 2, item 3): the title's all-up weight is the drone
+	# view's, and the motor count is the frame's, not "four".
+	for cid in ["tiny_whoop", "heavy_lift_x8", "five_inch"]:
+		var dsc := DesignSpace.new(DesignSession.default_for_class(cid), catalog)
+		dsc.pack_charge_path = charge_path
+		dsc.size = Vector2(1280, 720)
+		tree.root.add_child(dsc)
+		dsc.open_part_sheet("frame", "bench")
+		var fscreen := (dsc.part_sheet.tab("bench") as BenchTab).screen as FrameBenchScreen
+		var want_g := dsc.session.build(catalog).all_up_weight_g()
+		var title: String = fscreen._title.text if fscreen != null else ""
+		out.append(TestResult.new("%s: the frame bench's all-up weight is the drone view's (%.0f g)" % [cid, want_g],
+			fscreen != null and title.contains("%.0f g all up" % want_g), title))
+		if cid == "heavy_lift_x8":
+			out.append(TestResult.new("the X8's bench says eight motors, not four", title.contains("carrying eight "), title))
+		if cid != "five_inch":
+			out.append(TestResult.new("%s: the bench does not call itself the reference build before a run" % cid,
+				fscreen != null and not String(fscreen.instruments.readout_text()["note_top"]).contains("This is the reference build"), ""))
+		dsc.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(charge_path))
 	return out

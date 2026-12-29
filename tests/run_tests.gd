@@ -7,31 +7,112 @@ extends SceneTree
 ## dumped at the end, so a suite that hangs or crashes names itself instead of leaving
 ## the runner silent.
 
-const SUITES := ["any part core", "top speed", "any part view", "any part mcp", "prop page fit", "prop capability", "prop pin", "prop gap", "twist flies", "prop tunnel", "prop balance", "prop structure", "prop export", "class picker", "realistic parts", "asset ledger", "realistic props", "wire tubes", "bmp classes", "design space", "projects nav", "design picking", "design swap", "limits b1", "limits b2", "limits b3", "limits b4", "limits b5", "limits b5 creators", "side swap", "part colour", "frame edits design", "frame edits ui", "part sheet", "frame shape", "frame sheet io", "frame figures", "blade tab", "bench tab", "harness tab", "config tab", "fit tab", "print tab", "custom tiles", "flights sheet", "open projects", "design shelf", "design shelf ui", "ui overlap", "design buzzer", "design gps", "design guard", "mounts connector", "capacitor choice", "straps harness", "part filter", "frame gen", "frame docs", "frame constants", "frame swap", "frame look", "callouts", "warning pins", "callout look", "label toggle", "design file", "design file ui", "save reopen", "one door", "sim chrome", "sim drone model", "sim visual", "sim perf", "b4 live weather", "b5 camera debris", "sim math", "one build", "watch door", "watch card", "fly feedback", "button states", "identity", "coaxial build", "mass properties", "mass positions", "hover", "torque signs", "torque reference", "hover stability",
+const SUITES := ["trust tools", "material strengths", "any part core", "top speed", "any part view", "any part mcp", "prop page fit", "prop capability", "prop pin", "prop gap", "twist flies", "prop tunnel", "prop balance", "prop structure", "prop export", "class picker", "realistic parts", "asset ledger", "realistic props", "wire tubes", "bmp classes", "design space", "projects nav", "design picking", "design swap", "limits b1", "limits b2", "limits b3", "limits b4", "limits b5", "limits b5 creators", "side swap", "part colour", "frame edits design", "frame edits ui", "frame undo", "sheet fit", "frame added flies", "shape draft", "screen fixes", "part sheet", "frame shape", "frame sheet io", "frame figures", "frame text", "blade tab", "bench tab", "harness tab", "config tab", "fit tab", "print tab", "custom tiles", "flights sheet", "open projects", "design shelf", "design shelf ui", "ui overlap", "design buzzer", "design gps", "design guard", "mounts connector", "capacitor choice", "straps harness", "weigh sheet", "ui templates", "field provenance", "part filter", "frame gen", "frame docs", "frame constants", "frame swap", "frame look", "callouts", "warning pins", "callout look", "label toggle", "design file", "design file ui", "save reopen", "one door", "sim chrome", "sim drone model", "sim visual", "sim perf", "b4 live weather", "b5 camera debris", "sim math", "one build", "watch door", "watch card", "fly feedback", "button states", "identity", "coaxial build", "mass properties", "mass positions", "hover", "torque signs", "torque reference", "hover stability",
 	"rate step response", "rate mode release", "translation", "parts system", "details footers",
 	"gate course", "site", "fingerprint survival", "terrain", "terrain mesh", "obstacles", "collisions", "turtle mode", "ground authority", "real files", "conditions", "field room", "field ds", "studio ds", "no old ui", "course library", "course warnings", "hud", "keyboard throttle", "observables", "rotor synth",
 	"frame model", "mount points", "stack mesh", "battery mount", "motor mesh", "propeller mesh", "airframe", "mounting",
 	"assembly tweaks", "prop rotation", "lab", "powertrain", "bench", "validation", "build validation",
 	"battery rail", "survey kit parts", "survey matrix", "survey bom", "battery model", "preset pack pin", "cell library", "motor dc", "motor configs", "motor designer", "prop designer", "motor detail mesh", "motor bench", "motor pickers", "motor sheet", "designed motors", "motor presets", "motor current", "pack design", "designed packs", "pack bench", "pack designer", "battery audit", "battery density", "drag range", "designed pack flies", "heavy pack", "heavy motor", "heavy audit", "heavy data gaps", "blade torque", "pack sheet", "hover at charge", "pack current limit", "charge readouts", "esc", "esc bench", "frame bench", "pack charge", "battery mesh", "component mesh", "fpv view", "fpv lens",
 	"yaw authority", "gyro", "attitude estimator", "vbat compensation", "wind", "wind numbers", "r16 wind", "r21 field look", "motor mixer", "control path", "stick release", "warnings", "build warnings", "warning rows", "section list",
-	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
+	"flight controller", "rate tune", "catalog tuning", "pid tunes", "vibration", "frame mode", "forward flight", "vrs", "air density", "flight recorder", "studio", "spectrum",
 	"custom frames", "custom motors", "custom propellers", "custom escs", "custom flight controllers", "electronics parts", "electronics ui", "custom parts ui", "update check", "rust constants", "room host", "project", "project menu", "project container", "project wiring", "projects delete", "project trash", "mcp", "mcp e2e", "mcp parity", "mcp coverage", "mcp reads", "mcp gaps", "suggestions",
-	"polygon props", "control effectiveness", "frame materials", "hardware mass",
-	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "arm seat", "heavy tube default", "overlap 3d", "tube facts", "tube ui", "tube arms tab", "tube ui full", "tube hub pins", "design labels", "arm profile", "frame edits", "fitted frame", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "field page",
+	"polygon props", "control effectiveness", "frame materials", "hardware mass", "hardware strength",
+	"airframe document", "airframe properties", "frame layouts", "frame export", "frame import", "airframe room", "arm beam", "arm section", "tube beam", "tube strength", "tube ops", "tube 3d", "arm seat", "heavy tube default", "overlap 3d", "tube facts", "tube ui", "tube arms tab", "tube ui full", "tube hub pins", "design labels", "arm profile", "frame edits", "fitted frame", "flown arm", "drawn frame persists", "frame plan editor", "frame workbench", "plate mesh", "airframe tabs", "frame tests tab", "fit spots view", "fit space", "electronics protection", "frame air", "frame air ui", "frame goals", "frame goals ui", "real tests", "care", "care ui", "real tests ui", "weight saver", "weight saver ui", "mount isolation", "vibration map", "field page",
 	"propeller document", "blade geometry", "blade aero", "blade room", "bemt", "bemt converge", "calibration", "bemt forward", "propulsion panel", "motor spin up", "esc dynamics", "soft mount", "bemt ratios", "prop guard", "guard mesh", "planform edits", "authored blade", "stl writer", "propulsion export", "guard row", "mount row", "camera view",
 	"wire gauge", "power parts", "harness", "harness checks", "class leads", "power room",
 	"control parts", "control components", "component registration", "control persistence", "control warnings", "custom control components", "config motors", "config ports", "config failsafe", "config arming", "config rates", "config sheet",
 	"camera tilt", "video warnings", "video panel",
-	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
-	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks"]
+	"arm guard", "camera mount", "antenna mount", "printed export", "printed divergence", "fabrication", "gps mast", "battery pad", "straps pads", "stack mount", "ready to cut", "arm strength", "arm clamp", "arm all", "push cases", "push more", "crash cases", "crash screen", "joint strength", "joints screen", "body plates", "body screen", "body live", "arm free length", "strength map", "stl bodies", "printed infill", "printed drawn", "camera cage", "build sheet", "design build sheet", "payload", "payload position", "r17 realism", "heavy lift", "heavy lift x4", "arm count pin", "arm count 3d", "arm count hold", "arm count motor out", "coax motor out", "coax motor out sim", "arm count warnings", "arm matrix", "custom class", "custom class ui", "custom class design", "sim parts", "ground contact", "hover start", "any motor count", "feedback fixes",
+	"sim end states", "flight controls", "airframe page", "config page", "control page", "power page", "printed page", "propulsion page", "video page", "b5 damage shake", "video link", "export leaks", "f100 batch a", "f100 b3 camera", "f100 b1 carbon", "f100 b4 placement", "f100 c crash", "f100 d1 goals", "f100 goal picker", "f100 d2 clearance", "f100 d3 tolerances", "cut ready", "cut ready ui", "build guide", "build guide ui", "printed frames", "printed frames ui", "weight rules", "weight rules ui"]
 
+const NO_SUITE_SENTINEL := "__none__"
 const ScriptErrorWatch := preload("res://tests/script_error_watch.gd")
 var _watch := ScriptErrorWatch.new()
 
+## The suites read and write `user://` (custom_parts.json, courses, designs ...), which is the builder's real folder.
+## `user://` is fixed when the engine starts, so isolating means starting the engine again with a scratch HOME. The
+## first run re-launches itself that way, relays the child's output as it grows and exits with its code.
+## LOTHAL_TEST_ISOLATED marks the child (and any wrapper script that already made its own scratch HOME).
+const ISOLATED_ENV := "LOTHAL_TEST_ISOLATED"
+const HOME_PREFIX := "lothal-test-home-"
+
+
+static func _shell_quote(a: String) -> String:
+	return "'" + a.replace("'", "'\\''") + "'"
+
+
+## True when this process was only the parent: the child ran the suites and quit() has been called.
+func _relaunch_isolated() -> bool:
+	if OS.get_environment(ISOLATED_ENV) != "":
+		return false
+	var home := "/tmp/%s%d" % [HOME_PREFIX, OS.get_process_id()]
+	DirAccess.make_dir_recursive_absolute(home + "/xdg")
+	var args: Array[String] = []
+	# get_cmdline_args() drops the engine's own flags: without these the child opened a window (and, being windowed,
+	# never quit) and ran from whatever directory the shell was in.
+	if DisplayServer.get_name() == "headless":
+		args.append("--headless")
+	args.append("--path")
+	args.append(ProjectSettings.globalize_path("res://"))
+	for a in OS.get_cmdline_args():
+		args.append(a)
+	args.append("--")
+	for a in OS.get_cmdline_user_args():
+		args.append(a)
+	var quoted: Array[String] = []
+	for a in args:
+		quoted.append(_shell_quote(a))
+	var log_path := home + "/run.log"
+	var code_path := home + "/code"
+	var cmd := "/usr/bin/env HOME=%s XDG_DATA_HOME=%s %s=1 %s %s > %s 2>&1; echo $? > %s" % [
+		_shell_quote(home), _shell_quote(home + "/xdg"), ISOLATED_ENV, _shell_quote(OS.get_executable_path()),
+		" ".join(quoted), _shell_quote(log_path), _shell_quote(code_path)]
+	var pid := OS.create_process("/bin/sh", ["-c", cmd])
+	if pid <= 0:
+		print("[FAIL] could not start the isolated child run")
+		quit(1)
+		return true
+	var offset := 0
+	var done := false
+	while true:
+		var running := OS.is_process_running(pid)
+		var f := FileAccess.open(log_path, FileAccess.READ)
+		if f != null:
+			var size := f.get_length()
+			if size > offset:
+				f.seek(offset)
+				printraw(f.get_buffer(size - offset).get_string_from_utf8())
+				offset = size
+		if not running:
+			if done:
+				break
+			done = true  # one more pass to drain what was written just before it exited
+			continue
+		OS.delay_msec(200)
+	var code := int(FileAccess.get_file_as_string(code_path).strip_edges())
+	# Scratch folder only (its name carries this prefix and this pid); the builder's real folder is never named here.
+	if home.begins_with("/tmp/" + HOME_PREFIX):
+		OS.execute("/bin/rm", ["-rf", home])
+	print("[runner] ran in an isolated HOME; exit %d" % code)
+	quit(code)
+	return true
+
+
 func _init() -> void:
+	if _relaunch_isolated():
+		return
 	OS.add_logger(_watch)
 	var total := 0
 	var fail_count := 0
+	# The child of _relaunch_isolated must really be on a scratch `user://`: if not, everything below would read the
+	# builder's own custom_parts.json again, and say nothing.
+	if OS.get_environment(ISOLATED_ENV) == "1":
+		var user_dir := ProjectSettings.globalize_path("user://")
+		var isolated := user_dir.contains(HOME_PREFIX) and not FileAccess.file_exists("user://custom_parts.json")
+		total += 1
+		print("[%s] runner: tests run on a scratch user:// (%s)" % ["PASS" if isolated else "FAIL", user_dir])
+		if not isolated:
+			fail_count += 1
 
 	# `-- only=a|b|c` runs just those suites from SUITES (the tail runs below still follow): for bisecting
 	# which earlier suite leaves state behind that stalls a later one.
@@ -43,6 +124,21 @@ func _init() -> void:
 			only = a.substr(5).split("|")
 		elif a == "notail":
 			no_tail = true
+	# A filter that names no suite must FAIL, never print "ALL 0 TESTS PASSED": a typo (`material_strengths` for
+	# `material strengths`) ran nothing and looked green. `__none__` is the one sentinel run_tests_parallel.sh sends to
+	# a worker that owns only the tail; it is accepted only when the tail runs.
+	var unknown: Array[String] = []
+	for wanted in only:
+		if wanted == NO_SUITE_SENTINEL and not no_tail:
+			continue
+		if not (wanted in SUITES):
+			unknown.append(wanted)
+	if not only.is_empty() and (not unknown.is_empty() or (only.size() == 1 and only[0] == NO_SUITE_SENTINEL and no_tail)):
+		var shown := "|".join(only)
+		print("[FAIL] only=%s matches no suite named %s (suite names have spaces, e.g. \"material strengths\")" % [shown, ", ".join(unknown) if not unknown.is_empty() else shown])
+		print("[runner] 1 filter problem; exiting 1")
+		quit(1)
+		return
 	for suite_name in SUITES:
 		if not only.is_empty() and not (suite_name in only):
 			continue
@@ -188,6 +284,13 @@ func _call_disk_changes_run() -> Variant:
 ## obvious tidy-up, and it looks like one — and the same abort takes `_init()` with it, `quit()`
 ## is never reached, and the full suite hangs for ever. Nothing else in this file states that
 ## dependency, which is why it is stated here. Do not inline this dispatch.
+## Frame undo: the headless cases, then the real-key cases in the tree (TestFrameUndoKeys).
+func _frame_undo_all() -> Array:
+	var all: Array = TestFrameUndo.run()
+	all.append_array(await TestFrameUndoKeys.run(self))
+	return all
+
+
 func _run_suite(suite_name: String) -> Array:
 	match suite_name:
 		# F9 — terrain and wind in the lap fingerprint, and the pre-field best laps proved to survive it
@@ -294,10 +397,24 @@ func _run_suite(suite_name: String) -> Array:
 		# Airframe gaps G3: inside corners and gaps against the cutting bit, the fix, countersinks, notes.
 		"ready to cut": return TestReadyToCut.run()
 		"arm strength": return TestArmStrength.run()
+		"arm clamp": return TestArmClamp.run()
+		"arm all": return TestArmAll.run()
+		"push cases": return TestPushCases.run()
+		"push more": return TestPushMore.run()
+		"crash cases": return TestCrashCases.run()
+		"crash screen": return TestCrashScreen.run()
+		"joint strength": return TestJointStrength.run()
+		"joints screen": return TestJointsScreen.run()
+		"body plates": return TestBodyPlates.run()
+		"body screen": return TestBodyScreen.run()
+		"arm free length": return TestArmFreeLength.run()
+		"strength map": return TestStrengthMap.run()
 		# PR13: StlWriter checks each body; touching plates are legal, a mis-wound face inside one is not.
 		"stl bodies": return TestStlBodies.run()
 		# PR15: one infill convention — every weighted printed part reads PrintSettings, and its row says so.
 		"printed infill": return TestPrintedInfill.run()
+		# Frame item 19: printed and moulded frames, strength by print direction, the greys, planted errors.
+		"printed frames": return TestPrintedFrames.run()
 		# PR16-PR18: fitted printed parts drawn from their exported triangles, where they are weighed or held.
 		"printed drawn": return TestPrintedDrawn.run()
 		"camera cage": return TestCameraCage.run()
@@ -345,6 +462,24 @@ func _run_suite(suite_name: String) -> Array:
 		"tube facts": return TestTubeFacts.run()
 		"tube ui": return TestTubeUi.run()
 		"tube arms tab": return TestTubeArmsTab.run()
+		"frame tests tab": return TestFrameTestsTab.run()
+		"fit spots view": return await TestFitSpotsView.run(self)
+		"fit space": return TestFitSpace.run()
+		"electronics protection": return TestElectronicsProtection.run() + await TestElectronicsProtection.fit(self)
+		"frame air": return TestFrameAir.run()
+		"frame air ui": return await TestFrameAirUi.run(self)
+		"frame goals": return TestFrameGoals.run()
+		"frame goals ui": return await TestFrameGoalsUi.run(self)
+		"real tests": return TestRealTests.run()
+		"care": return TestCare.run()
+		"weight rules": return TestWeightRules.run()
+		"weight rules ui": return await TestWeightRulesUi.run(self)
+		"real tests ui": return await TestRealTestsUi.run(self)
+		"care ui": return await TestCareUi.run(self)
+		"weight saver": return TestWeightSaver.run()
+		"weight saver ui": return await TestWeightSaverUi.run(self)
+		"vibration map": return TestVibrationMap.run()
+		"mount isolation": return TestMountIsolation.run()
 		"tube ui full": return TestTubeUiFull.run()
 		"tube hub pins": return TestTubeHubPins.run()
 		"design labels": return TestDesignLabels.run()
@@ -352,12 +487,22 @@ func _run_suite(suite_name: String) -> Array:
 		"frame edits": return TestFrameEdits.run()
 		"frame plan editor": return TestFramePlanEditor.run()
 		"frame workbench": return TestFrameWorkbench.run()
+		"frame undo": return await _frame_undo_all()
+		"body live": return await TestBodyLive.run(self)
+		# The part sheet fits the window at UI zoom 1.0 / 1.25 / 1.5 on 1280x800 and 1024x600 (re-test 4, problem 1). In the tree.
+		"sheet fit": return await TestSheetFit.run(self)
+		"frame added flies": return TestFrameAddedFlies.run()
+		"shape draft": return TestShapeDraft.run()
+		"screen fixes": return TestScreenFixes.run()
 		"plate mesh": return TestPlateMesh.run()
 		"polygon props": return TestPolygonProps.run()
 		"control effectiveness": return TestControlEffectiveness.run()
 		"frame materials": return TestFrameMaterials.run()
+		"material strengths": return await TestMaterialStrengths.run(self)
 		"hardware mass": return TestHardwareMass.run()
+		"hardware strength": return TestHardwareStrength.run()
 		"fitted frame": return TestFittedFrame.run()
+		"flown arm": return TestFlownArm.run()
 		"drawn frame persists": return TestDrawnFramePersists.run()
 		"mass properties": return TestMassProperties.run()
 		"mass positions": return TestMassPositions.run()
@@ -480,6 +625,7 @@ func _run_suite(suite_name: String) -> Array:
 		"r21 field look": return TestR21FieldLook.run()
 		"r17 realism": return TestR17Realism.run()
 		"vibration": return TestVibration.run()
+		"frame mode": return TestFrameMode.run()
 		"forward flight": return TestForwardFlight.run()
 		"vrs": return TestVrs.run()
 		"air density": return TestAirDensity.run()
@@ -519,6 +665,7 @@ func _run_suite(suite_name: String) -> Array:
 		"mcp coverage": return TestMcpCoverage.run()
 		"mcp reads": return TestMcpReads.run()
 		"mcp gaps": return TestMcpGaps.run()
+		"f100 goal picker": return TestF100GoalPicker.run()
 		"suggestions": return await TestSuggestions.run(self)
 		"project trash": return TestProjectTrash.run()
 		"class picker": return TestClassPicker.run()
@@ -549,6 +696,10 @@ func _run_suite(suite_name: String) -> Array:
 		"mounts connector": return await TestMountsConnector.run(self)
 		"capacitor choice": return await TestCapacitorChoice.run(self)
 		"straps harness": return await TestStrapsHarness.run(self)
+		"weigh sheet": return TestWeighSheet.run() + await TestWeighSheet.run_ui(self)
+		"ui templates": return TestUiTemplates.run()
+		"field provenance": return TestFieldProvenance.run()
+		"trust tools": return TestTrustTools.run()
 		"top speed": return TestTopSpeed.run()
 		"part filter": return TestPartFilter.run()
 		"frame gen": return TestFrameGen.run()
@@ -577,13 +728,14 @@ func _run_suite(suite_name: String) -> Array:
 		"callout look": return TestCalloutLook.run()
 		"label toggle": return TestLabelToggle.run()
 		"frame look": return TestFrameLook.run()
-		"frame edits ui": return TestFrameEditsUi.run()
+		"frame edits ui": return await TestFrameEditsUi.run(self)
 		"part sheet": return TestPartSheet.run()
 		"open projects": return await TestOpenProjects.run(self)
 		"flights sheet": return await TestFlightsSheet.run(self)
 		"frame shape": return TestFrameShape.run()
 		"frame sheet io": return TestFrameSheetIo.run()
 		"frame figures": return TestFrameFigures.run()
+		"frame text": return TestFrameText.run()
 		"blade tab": return TestBladeTab.run()
 		"bench tab": return await TestBenchTab.run(self)
 		"harness tab": return await TestHarnessTab.run(self)
@@ -602,6 +754,19 @@ func _run_suite(suite_name: String) -> Array:
 		"propulsion page": return TestPropulsionPage.run()
 		"video page": return TestVideoPage.run()
 		"b5 damage shake": return TestB5DamageShake.run()
+		"f100 batch a": return TestF100BatchA.run()
+		"f100 b3 camera": return TestF100B3Camera.run()
+		"f100 b1 carbon": return TestF100B1Carbon.run()
+		"f100 b4 placement": return TestF100B4Placement.run()
+		"f100 c crash": return TestF100CCrash.run()
+		"f100 d1 goals": return TestF100D1Goals.run()
+		"f100 d2 clearance": return TestF100D2Clearance.run()
+		"f100 d3 tolerances": return TestF100D3Tolerances.run()
+		"cut ready": return TestCutReady.run()
+		"cut ready ui": return await TestCutReadyUi.run(self)
+		"printed frames ui": return await TestPrintedFramesUi.run(self)
+		"build guide": return TestBuildGuide.run()
+		"build guide ui": return await TestBuildGuideUi.run(self)
 		"video link": return TestVideoLink.run()
 		# v0.6.0 hotfix: nothing exported may need a class, path or uid that export_presets.cfg excludes
 		"export leaks": return TestExportLeaks.run()

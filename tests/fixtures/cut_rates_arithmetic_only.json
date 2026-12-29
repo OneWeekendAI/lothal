@@ -1,0 +1,49 @@
+{
+  "_schema": "TEST FIXTURE, ARITHMETIC ONLY. These are NOT prices and were not quoted by anyone: they exist so tests/test_build_sheet.gd can check that CutCost multiplies area, thickness and cut length correctly (rises with thickness, adds a hole's perimeter at the per-metre rate). The shipped data/cut_rates.json holds no rates because none is sourced.",
+  "tier": "placeholder",
+  "tier_label": "placeholder rates (test fixture, not prices)",
+  "currency": "USD",
+  "currency_symbol": "$",
+  "priced_as": "carbon plate",
+  "sheet_price_per_cm2": [
+    {
+      "thickness_mm": 1.5,
+      "low": 0.04,
+      "high": 0.08
+    },
+    {
+      "thickness_mm": 2.0,
+      "low": 0.05,
+      "high": 0.1
+    },
+    {
+      "thickness_mm": 2.5,
+      "low": 0.06,
+      "high": 0.12
+    },
+    {
+      "thickness_mm": 3.0,
+      "low": 0.07,
+      "high": 0.14
+    },
+    {
+      "thickness_mm": 4.0,
+      "low": 0.09,
+      "high": 0.18
+    },
+    {
+      "thickness_mm": 5.0,
+      "low": 0.11,
+      "high": 0.22
+    },
+    {
+      "thickness_mm": 6.0,
+      "low": 0.13,
+      "high": 0.26
+    }
+  ],
+  "cut_price_per_m": {
+    "low": 1.0,
+    "high": 3.0
+  }
+}

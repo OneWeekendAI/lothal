@@ -37,6 +37,13 @@ static func run(tree: SceneTree) -> Array:
 	out.append(TestResult.new("a clearance edit reaches the session and the Build",
 		absf(PrintSettings.clearance_mm(s.printing()) - (before + 0.1)) < 0.001
 		and absf(PrintSettings.clearance_mm(s.build(catalog).printing) - (before + 0.1)) < 0.001, str(s.printing())))
+	out.append(TestResult.new("a changed clearance shows 'yours' and no estimate tag",
+		tab.panel._clearance_row.yours_label.visible and not tab.panel._clearance_row.tag.visible, ""))
+	tab.panel.clearance_reset.emit()
+	out.append(TestResult.new("the Reset link puts the clearance back to its default, tagged an estimate",
+		not PrintSettings.has_clearance_override(s.printing()) and tab.panel._clearance_row.tag.visible
+		and not tab.panel._clearance_row.yours_label.visible, str(s.printing())))
+	tab.panel.clearance_edited.emit(before + 0.1)
 	tab.panel.export_button("camera_mount").pressed.emit()
 	var recs := s.print_records()
 	out.append(TestResult.new("Export notes a print record", recs.size() == 1 and String(recs[0].get("part", "")) == "camera_mount",

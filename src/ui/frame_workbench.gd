@@ -75,6 +75,9 @@ const BIT_MENU_ID := 100
 const ROUND_CORNERS_MENU_ID := 110
 const COUNTERSINK_MENU_ID := 111
 
+## A new frame was made from New (frame work item 16: the room hosting it puts the goals form up).
+signal new_frame_made()
+
 var editor: FramePlanEditor
 ## The same document, extruded. Airframe is a STACK, and a top view cannot show a stack — plate
 ## roles, standoff height and which plate an arm is sandwiched between are numbers in the plan view
@@ -82,6 +85,9 @@ var editor: FramePlanEditor
 var view_3d: Frame3DView
 var shelf: FrameLayoutShelf
 var controls: FrameControls
+## Item 15: the weight saver block under the controls, and the scroll that holds it.
+var weight_saver: WeightSaverBlock
+var weight_saver_scroll: ScrollContainer
 var numbers: FrameNumbersDrawer
 var catalog: PartsCatalog
 
@@ -101,14 +107,37 @@ var stack_picker: OptionButton
 ## The camera class "+ Camera cage" spaces its side plates for: one entry per `CameraCage.SIZES` (G5).
 var cage_picker: OptionButton
 var _status: Label
+## Whether the status line shows a crossing or a refusal that the next edit that is fine should take down.
+var _status_special := false
 var _selected_plate := -1
 ## True while a document is being opened. `FramePlanEditor.open` emits `document_changed` like any
 ## other edit, and without this flag every open would immediately mark the frame it just opened as
 ## hand-drawn — which would hide the layout sliders on a layout the builder had only just chosen.
 var _opening := false
+## True while Undo or Redo puts a recorded document back: that document carries its own revision (a generated layout stays generated),
+## so the step is not a hand edit of the canvas.
+var _stepping := false
+## What Undo / Redo do when the canvas itself has nothing to step: the design's own history (an edit made on another tab, such as
+## "Add arm bolts" on Arms). Each returns whether it did anything. Unset where the room stands alone.
+var outside_undo := Callable()
+var outside_redo := Callable()
+## Called with "undo" / "redo" when the design owns the history and neither it nor the canvas had a step: the owner says "Nothing to ..."
+## on its own lines (the sheet header, the file bar) as well as this one.
+var outside_nothing := Callable()
+## Whether the design has a step to take back / forward (what greys the toolbar buttons out); unset where the room stands alone.
+var outside_can_undo := Callable()
+## True while the design's history IS this room's (the Shape tab on the frame that flies): Undo and Redo then step the design, which the
+## canvas follows. False: the canvas's own steps first, as ever.
+var outside_owns := Callable()
+var outside_can_redo := Callable()
+var _undo_button: Button
+var _redo_button: Button
 ## Whether an export or print hands its file or folder to the desktop. A test turns it off: opening a
 ## Finder window from a headless run can block it.
 var open_in_desktop := true
+## The build the room's frame flies (`func() -> Build`, empty when none): the HTML build sheet prices its motor's screws
+## from it, as the Hardware tab does. The Shape tab sets it; a bare workbench has no build.
+var build_source := Callable()
 
 
 func _init(p_catalog: PartsCatalog = null) -> void:
@@ -132,6 +161,10 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	column.offset_bottom = -LothalTheme.SPACE_2
 	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(column)
+	_column = column
+	# The room is as tall as its column needs (the wrapped toolbar, the canvas's 320, the Details drawer), so a part sheet too short
+	# for it scrolls instead of cutting the drawer off below the window (re-test 4, 1.5x zoom).
+	column.minimum_size_changed.connect(update_minimum_size)
 
 	column.add_child(_build_toolbar())
 
@@ -161,12 +194,15 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	_canvas_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas_host.clip_contents = true
+	# Whatever opens under it (the Details drawer), the drawing keeps a usable height.
+	_canvas_host.custom_minimum_size = Vector2(0, 320)
 	middle.add_child(_canvas_host)
 
 	editor = FramePlanEditor.new()
 	editor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	editor.document_changed.connect(_on_canvas_edited)
 	editor.selection_changed.connect(_on_selection_changed)
+	editor.bolt_selected.connect(_on_bolt_selected)
 	editor.view_changed.connect(_refresh_zoom_label)
 	_canvas_host.add_child(editor)
 
@@ -181,9 +217,35 @@ func _init(p_catalog: PartsCatalog = null) -> void:
 	middle.add_child(numbers)
 
 	controls = FrameControls.new()
+	# Item 14: the air block costs the drawing on the aircraft the room flies (build_source is set after construction).
+	controls.air_build_source = func() -> Build: return build_source.call() if build_source.is_valid() else null
+	controls.air_hold_ms = func() -> int: return editor.nudge_run_left_ms() if editor != null else 0
 	controls.document_changed.connect(_on_document_edited)
-	controls.edit_began.connect(func() -> void: editor.history.record(editor.document))
-	body.add_child(controls)
+	controls.edit_began.connect(func() -> void: editor.history.record(editor.document, "change a dimension"))
+	editor.notice.connect(func(text: String) -> void:
+		_set_status(text.substr(0, 1).to_upper() + text.substr(1) + ".")
+		_status_special = true)
+	editor.undo_hook = undo_edit
+	editor.redo_hook = redo_edit
+	# Item 15: the weight saver sits under the controls, in its own scroll, so neither column squeezes the other out of reach.
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	controls.custom_minimum_size.y = 120
+	side.add_child(controls)
+	weight_saver = WeightSaverBlock.new()
+	weight_saver.document_source = func() -> AirframeDocument: return editor.document
+	weight_saver.build_source = func() -> Build: return build_source.call() if build_source.is_valid() else null
+	weight_saver.preview_changed.connect(editor.set_preview_cuts)
+	weight_saver.apply_requested.connect(apply_weight_saver)
+	weight_saver_scroll = ScrollContainer.new()
+	weight_saver_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	weight_saver_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	weight_saver_scroll.custom_minimum_size = Vector2(FrameControls.COLUMN_WIDTH, 150)
+	weight_saver_scroll.size_flags_stretch_ratio = 2.0
+	weight_saver_scroll.add_child(weight_saver)
+	side.add_child(weight_saver_scroll)
+	body.add_child(side)
 
 
 # ---------------------------------------------------------------------------
@@ -238,6 +300,8 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("+ Arm", _on_add_arm))
 	row.add_child(_button("+ Hardware", _on_add_hardware,
 		"An M3 standoff and its two screws, on the selected plate"))
+	row.add_child(_button("Add arm bolts", add_arm_bolts,
+		"Draw the bolts that hold each arm to the centre plate: a matching hole in both plates and a screw each. Nothing is added until you press this."))
 	row.add_child(_button("+ Motor mount", _on_add_motor_mount,
 		"A motor and its four bolt holes, cut into the selected plate"))
 	# "+ Stack mount" and the pattern it cuts, side by side: the picker is the button's argument, so
@@ -268,7 +332,10 @@ func _build_toolbar() -> Control:
 	row.add_child(_button("Delete", _on_delete))
 	row.add_child(VSeparator.new())
 
-	row.add_child(_button("Undo", func() -> void: editor.undo()))
+	_undo_button = _button("Undo", undo_edit, "Step back one edit  (Ctrl/Cmd-Z)")
+	_redo_button = _button("Redo", redo_edit, "Step forward again  (Ctrl/Cmd-Shift-Z)")
+	row.add_child(_undo_button)
+	row.add_child(_redo_button)
 	row.add_child(VSeparator.new())
 
 	row.add_child(_button("−", func() -> void: _zoom(1.0 / FramePlanEditor.ZOOM_STEP), "Zoom out"))
@@ -309,15 +376,24 @@ func _build_toolbar() -> Control:
 
 	_status = Label.new()
 	DsUi.quiet(_status)
-	# The only thing here whose length is unbounded — it carries sentences about what just happened.
-	# Clipped rather than allowed to push the toolbar wider than the room.
-	_status.clip_text = true
+	# The only thing here whose length is unbounded — it carries sentences about what just happened. It sits on its OWN line
+	# under the tools and wraps: as the last item of the flowing row it was left a few pixels of width and clipped to a
+	# fragment ("A 30.5x30.5 stack pattern does not fi"), so a refusal could not be read.
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_status)
+	# THE MAP MUST NOT MOVE WHEN A MESSAGE ARRIVES: the line always holds room for STATUS_LINES lines, shows no more than that (the whole text is
+	# on hover), so a click aimed at a bolt a moment after "Add arm bolts" still lands on the bolt.
+	_status.max_lines_visible = STATUS_LINES
+	_status.custom_minimum_size.y = STATUS_LINES * (LothalTheme.FONT_SIZE_SMALL + 8)
+	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	_compact(_open_button)
 	_compact(_export_button)
-	return row
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
+	column.add_child(row)
+	column.add_child(_status)
+	return column
 
 
 static func _button(text: String, action: Callable, tooltip: String = "") -> Button:
@@ -388,7 +464,7 @@ func start_from(frame: Dictionary) -> void:
 		return
 	var preset := AirframeDocument.from_catalog_frame(frame)
 	_open(FrameLibrary.duplicate_of(preset, "%s (copy)" % preset.name),
-		"Started from %s — a copy, so the vendor's mass no longer applies." % preset.name)
+		"Started from %s — a copy, so the catalogue's mass figure is not carried over." % preset.name)
 
 
 ## Opens on THE FITTED FRAME'S OWN DOCUMENT — the object Lab holds, not a copy — so an edit here
@@ -403,7 +479,60 @@ func open_fitted(frame: Dictionary, document: AirframeDocument) -> void:
 	if document == null:
 		return
 	_source_frame = frame
-	_open(document, "The fitted %s. Your edits fly." % document.name)
+	_open(document, "The fitted %s." % RowFacts.display_name(document.name))
+
+
+## The design's history is the room's while the Shape tab edits the frame that flies.
+func _design_owns() -> bool:
+	return outside_owns.is_valid() and bool(outside_owns.call())
+
+
+## Greys Undo and Redo out when there is nothing to step: no edit on the canvas and nothing the design holds either.
+func refresh_history_buttons() -> void:
+	if _undo_button == null or editor == null:
+		return
+	var out_undo: bool = outside_can_undo.is_valid() and bool(outside_can_undo.call())
+	var out_redo: bool = outside_can_redo.is_valid() and bool(outside_can_redo.call())
+	_undo_button.disabled = not (editor.history.can_undo() or out_undo)
+	_redo_button.disabled = not (editor.history.can_redo() or out_redo)
+
+
+## THE ONE UNDO. The toolbar's Undo, Ctrl/Cmd-Z on the canvas and the Design Space's own Ctrl/Cmd-Z (while this tab is in front) all
+## land here, so they cannot disagree. On the frame that flies the design's history is the room's history (every canvas step was
+## handed over as one step of it, `FrameShapeTab.flush`) and the canvas follows it; on any other frame the canvas's own steps.
+## True when a step was taken.
+func undo_edit() -> bool:
+	editor.end_nudge_run()   # pressing Undo or Redo (even with nothing to step) ends a run of nudges, as any other key does
+	if _design_owns() and outside_undo.is_valid() and bool(outside_undo.call()):
+		return true
+	if editor.history.can_undo():
+		_stepping = true
+		editor.undo()
+		_stepping = false
+		say("Undid: %s" % editor.history.last_step_name)
+		return true
+	_say_nothing("undo")
+	return false
+
+
+func redo_edit() -> bool:
+	editor.end_nudge_run()
+	if _design_owns() and outside_redo.is_valid() and bool(outside_redo.call()):
+		return true
+	if editor.history.can_redo():
+		_stepping = true
+		editor.redo()
+		_stepping = false
+		say("Redid: %s" % editor.history.last_step_name)
+		return true
+	_say_nothing("redo")
+	return false
+
+
+## Replaces the canvas with a document the design changed from outside (history cleared: the design's history is the one that
+## holds that edit). Same frame, so the zoom stays.
+func reopen_from_design(document: AirframeDocument, status: String) -> void:
+	_open(document, status)
 
 
 ## One frame edit through the command layer (the same ops MCP runs) on the OPEN document, in place; the room keeps its
@@ -412,6 +541,8 @@ func _run_op(op_name: String, args: Dictionary = {}) -> Dictionary:
 	var ctx := OpCtx.for_session(null, catalog)
 	ctx.frame_doc = editor.document
 	ctx.frame_persist = false
+	if build_source.is_valid() and op_name.begins_with("export"):
+		ctx.build = build_source.call()
 	return Ops.run(op_name, ctx, args)
 
 
@@ -424,36 +555,50 @@ func _new_document(args: Dictionary) -> AirframeDocument:
 
 
 func _on_new() -> void:
-	_open(_new_document({}),
-		"New frame. Pick a layout on the left, or add a plate.")
+	_replace_frame(_new_document({}),
+		"New frame. Pick a layout on the left, or add a plate. Undo brings the previous one back.")
+	new_frame_made.emit()
 
 
 func _on_layout_chosen(layout_id: String) -> void:
 	var entry := FrameLayouts.template(layout_id)
-	_open(_new_document({"layout": layout_id}),
-		"%s — %d arms, %d motors. Size it on the right." % [
+	_replace_frame(_new_document({"layout": layout_id}),
+		"%s — %d arms, %d motors. A draft: not flown, the drone keeps its frame. Save here keeps it; Undo brings the previous one back." % [
 			str(entry.get("name", layout_id)), (entry.get("arms", []) as Array).size(),
 			(entry.get("arms", []) as Array).size() * int(entry.get("motors_per_arm", 1))])
 
 
 func _on_saved_frame_chosen(path: String) -> void:
 	var document := FrameLibrary.load_frame(path)
-	_open(document, "Opened %s." % document.name)
+	_replace_frame(document, "Opened %s. Undo brings the previous frame back." % RowFacts.display_name(document.name))
+
+
+## Puts another frame on the canvas as ONE Undo step: the frame being left is recorded first (whole, as a snapshot), so
+## Undo restores it exactly. A layout picture, New and an opened file all land here; they used to clear the history and the
+## old frame was only reachable by leaving the sheet and coming back.
+func _replace_frame(document: AirframeDocument, status: String) -> void:
+	if document == null:
+		return
+	if editor.document != null:
+		editor.history.record(editor.document, "replace the frame")
+	_open(document, status, true)
 
 
 ## Opens a document into every part of the room at once. One function, because a room where the
 ## canvas, the controls and the numbers are pointed at a new frame by three separate call sites is
 ## a room where one of them eventually is not.
-func _open(document: AirframeDocument, status: String) -> void:
+func _open(document: AirframeDocument, status: String, keep_history := false) -> void:
 	_opening = true
-	editor.open(document)
+	editor.open(document, keep_history)
 	_opening = false
 	_selected_plate = -1
 	controls.show_document(document)
 	numbers.show_document(document)
+	numbers.show_catalogue(_source_frame)   # the vendor sheet beside the computed tabs; {} says why there is none
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
 	_set_status(status)
+	refresh_history_buttons()
 
 
 ## The Open menu, rebuilt each time it is shown: the builder's own frames first, then the catalog
@@ -488,7 +633,7 @@ func _on_open_chosen(id: int) -> void:
 		# app's own catalog and vanished on update.
 		var preset := AirframeDocument.from_catalog_frame(metadata as Dictionary)
 		_open(FrameLibrary.duplicate_of(preset, "%s (copy)" % preset.name),
-			"Started from %s. It is a copy — the vendor's mass no longer applies." % preset.name)
+			"Started from %s. It is a copy — the catalogue's mass figure is not carried over." % preset.name)
 
 
 func _on_save() -> void:
@@ -496,11 +641,11 @@ func _on_save() -> void:
 		return
 	if bool(_run_op("frame_save")["ok"]):
 		shelf.refresh_saved()
-		_set_status("Saved %s." % editor.document.name)
+		_set_status("Saved %s on this computer. To open it again: Shape, Open, then Your frames. It is not in the 3D view's Parts list." % RowFacts.display_name(editor.document.name))
 	else:
 		# Said out loud. A save that failed silently would let somebody close the app believing an
 		# evening's drawing was on disk.
-		_set_status("COULD NOT SAVE %s — check disk permissions." % editor.document.name)
+		_set_status("Could not save %s: check disk permissions." % RowFacts.display_name(editor.document.name))
 
 
 func _on_duplicate() -> void:
@@ -573,7 +718,7 @@ func _export_parts() -> void:
 func set_cutting_bit(diameter_mm: float) -> bool:
 	if editor.document == null or diameter_mm <= 0.0:
 		return false
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "set the cutting bit")
 	_run_op("frame_set_cutting_bit", {"diameter_mm": diameter_mm})
 	_on_document_edited(editor.document)
 	_set_status("Cutting bit set to %.2f mm — the corner and gap checks now assume it." % diameter_mm)
@@ -592,11 +737,35 @@ func round_tight_corners() -> int:
 		_set_status(String(done["error"]))
 		return 0
 	var rounded := int(done["rounded"])
-	editor.history.record(AirframeDocument.from_dictionary(before))
+	editor.history.record(AirframeDocument.from_dictionary(before), "round tight corners")
 	_on_document_edited(editor.document)
 	_set_status("Rounded %d inside corner%s to %.2f mm." % [rounded, "" if rounded == 1 else "s",
 		editor.document.cutting_bit_mm * 0.5])
 	return rounded
+
+
+## Writes one weight-saver suggestion into the document, as the editor's own pockets, after the user pressed Apply. One undo step,
+## recorded exactly as `round_tight_corners` records its own. False (and nothing changed) when any plate refused it.
+## The status after Apply: the plates the slot went into, by the arm group's own name (never "every front left arm").
+static func weight_saver_applied_text(sg: Dictionary) -> String:
+	var n := int(sg["count"])
+	return "Cut the same slot into %d arm plate%s (the %s arm and the arms like it), saving %.2f g. Undo takes it back." % [n, "" if n == 1 else "s", str(sg["arm"]), float(sg["grams"])]
+
+
+func apply_weight_saver(sg: Dictionary) -> bool:
+	if editor.document == null:
+		return false
+	var before := editor.document.to_dictionary()
+	if not WeightSaver.apply(editor.document, sg):
+		_set_status("The cutout could not be added; the frame is as it was.")
+		return false
+	if WeightSaverBlock.plant != "apply_no_history":
+		editor.history.record(AirframeDocument.from_dictionary(before), "add a weight-saver cutout")
+	if weight_saver != null:
+		weight_saver.set_preview(0)
+	_on_document_edited(editor.document)
+	_set_status(weight_saver_applied_text(sg))
+	return true
 
 
 ## Countersinks the selected plate's round screw holes, or clears them if any already are. Returns how
@@ -608,7 +777,7 @@ func toggle_countersinks() -> int:
 		return 0
 	var plate: Dictionary = editor.document.plates[_selected_plate]
 	var any := not (plate.get(AirframeDocument.PLATE_COUNTERSUNK_HOLES, []) as Array).is_empty()
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "countersink holes")
 	var changed := int(_run_op("frame_toggle_countersinks", {"plate": _selected_plate})["changed"])
 	_on_document_edited(editor.document)
 	_set_status("%s %d screw hole%s on this plate — marked on the DXF's _COUNTERSINK layer." % [
@@ -675,7 +844,7 @@ func import_file(path: String) -> bool:
 	if not added["ok"]:
 		_set_status(String(added["error"]))
 		return false
-	editor.history.record(AirframeDocument.from_dictionary(before))
+	editor.history.record(AirframeDocument.from_dictionary(before), "import a drawing")
 
 	_select(int(added["first_plate"]))
 	# An imported outline is a drawing, whatever the frame was before it: the layout sliders cannot
@@ -728,7 +897,7 @@ func _on_print() -> void:
 # ---------------------------------------------------------------------------
 
 func _on_add_plate() -> void:
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a plate")
 	var index := int(_run_op("frame_add_plate")["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
@@ -736,13 +905,59 @@ func _on_add_plate() -> void:
 
 
 func _on_add_arm() -> void:
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add an arm")
 	# Added on the 45 degree diagonal, which is where the first arm of an X goes, and then mirrored.
 	# Starting anywhere else would make the common case two steps.
-	var index := int(_run_op("frame_add_arm")["plate"])
+	var done := _run_op("frame_add_arm")
+	var index := int(done["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
-	_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
+	var angle := roundi(float(done.get("angle_deg", 45.0)))
+	if bool(done.get("overlaps", false)):
+		# Warned, not blocked: a second arm on the same bearing is a thing somebody might want to move next.
+		_set_status("Added an arm, but it lies right on top of one that is already at %d°. Drag it aside, or undo." % angle)
+	elif angle != 45:
+		_set_status("Added an arm with a motor at its tip, at %d° where there was room." % angle)
+	else:
+		_set_status("Added an arm with a motor at its tip. Mirror it to make a ring.")
+
+
+## "Add arm bolts": the bolts `JointStrength.propose_arm_bolts` places, drawn as matching holes in each arm and the plate that holds it, and a screw
+## each. Only when pressed. One undo step; the status line says the count and what the mass did. True when it added any.
+func add_arm_bolts() -> bool:
+	if editor.document == null:
+		return false
+	var trial := AirframeDocument.from_dictionary(editor.document.to_dictionary())
+	var probe := JointStrength.add_arm_bolts(trial)
+	if not bool(probe["ok"]):
+		_set_status(str(probe["reason"]))
+		return false
+	var before := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
+	editor.history.record(editor.document, "add arm bolts")
+	var done := JointStrength.add_arm_bolts(editor.document)
+	mark_hand_edited()
+	_on_document_edited(editor.document)
+	var after := AirframeProperties.compute(editor.document, AirframePanel.materials()).total_mass_g()
+	_set_status(mass_words(int(done["bolts"]), before, after, _flown_mass_after()))
+	return true
+
+
+## What the frame that FLIES weighs after the edit (the weighed catalogue mass moved by what was drawn), or -1 where this drawing is not the frame that flies.
+func _flown_mass_after() -> float:
+	if not numbers.flown_frame.is_valid() or editor.document == null:
+		return -1.0
+	var flown: Dictionary = numbers.flown_frame.call(editor.document)
+	return float(flown.get("mass_g", -1.0)) if not flown.is_empty() else -1.0
+
+
+## The status after "Add arm bolts": each mass says what it counts. The drawn figure is the plates as drawn, holes and screws; the flown
+## one is the catalogue's weighed mass moved by the same change.
+static func mass_words(bolts: int, before_g: float, after_g: float, flown_g: float) -> String:
+	var text := "Added %d arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. The drawn plates, holes and screws weigh %.2f g, up %+.2f g from %.2f g: the holes' material taken out, the screws added (derived from steel density and the screw's size: no weighed screw is on file; the nut is not counted)." % [
+		bolts, after_g, after_g - before_g, before_g]
+	if flown_g > 0.0:
+		text += " The frame that flies weighs %.1f g: the weighed catalogue mass plus that change." % flown_g
+	return text
 
 
 ## An M3 standoff and its two screws, on the selected plate.
@@ -755,7 +970,7 @@ func _on_add_arm() -> void:
 func _on_add_hardware() -> void:
 	if editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add hardware")
 	var length := float(FrameLayouts.DEFAULTS["standoff_len_mm"])
 	var args := {}
 	if _selected_plate >= 0:
@@ -765,7 +980,7 @@ func _on_add_hardware() -> void:
 		return
 	_on_document_edited(editor.document)
 	_set_status("Added an M3 standoff, %.0f mm, and its two screws. " % length +
-		"Length and thread are on the Fasteners tab.")
+		"Length and thread are on the Hardware tab.")
 
 
 ## A motor and the four holes it bolts through, cut into the selected plate.
@@ -782,7 +997,7 @@ func _on_add_motor_mount() -> void:
 		# why presses it three more times.
 		_set_status("Select the plate the motor bolts to first.")
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a motor mount")
 	var pitch := float(FrameLayouts.DEFAULTS["motor_pitch_mm"])
 	var done := _run_op("frame_add_motor_mount", {"plate": _selected_plate})
 	if not done["ok"]:
@@ -790,9 +1005,13 @@ func _on_add_motor_mount() -> void:
 		return
 	_on_document_edited(editor.document)
 	var balance := FrameEdits.spin_balance(editor.document)
-	_set_status("Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
+	var text := "Added a motor on a %.0f×%.0f pattern. %s" % [pitch, pitch,
 		"Spins balance." if is_zero_approx(balance) else
-		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)])
+		"Spins are off by %.0f — the count cannot balance until it is even." % absf(balance)]
+	if bool(done.get("stacked", false)):
+		# Warned, not blocked: the motor is added, and the builder is told it is not where it looks.
+		text = "Added a motor, but there was already one in exactly this spot, so the two sit on top of each other. Drag one away, or undo."
+	_set_status(text)
 
 
 ## The stack pattern the picker beside "+ Stack mount" has chosen, by name.
@@ -837,7 +1056,10 @@ func add_stack_mount(pattern: String) -> bool:
 	if not FrameEdits.stack_mount_fits(editor.document, _selected_plate, centre, pattern):
 		_set_status("A %s stack pattern does not fit inside that plate." % label)
 		return false
-	editor.history.record(editor.document)
+	if FrameEdits.stack_mount_collides(editor.document, _selected_plate, centre, pattern):
+		_set_status("That plate already has holes where a %s stack goes (the standoffs). Nothing was cut." % label)
+		return false
+	editor.history.record(editor.document, "add a stack mount")
 	_run_op("frame_add_stack_mount", {"plate": _selected_plate, "pattern": pattern})
 	_on_document_edited(editor.document)
 	var spec := AirframeDocument.stack_mount_spec(pattern)
@@ -864,7 +1086,7 @@ func add_camera_cage(size_id: String) -> bool:
 	if width <= 0.0:
 		_set_status("No camera class called %s." % size_id)
 		return false
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "add a camera cage")
 	var done := _run_op("frame_add_camera_cage", {"size": size_id})
 	if not done["ok"]:
 		return false
@@ -884,7 +1106,7 @@ func add_camera_cage(size_id: String) -> bool:
 func _on_duplicate_plate() -> void:
 	if _selected_plate < 0 or editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "duplicate a plate")
 	var index := int(_run_op("frame_duplicate_plate", {"plate": _selected_plate})["plate"])
 	_select(index)
 	_on_document_edited(editor.document)
@@ -901,7 +1123,7 @@ func _on_replicate() -> void:
 	if _selected_plate < 0:
 		_set_status("Select an arm first, then mirror it.")
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "replicate a plate")
 	var count := int(_run_op("frame_replicate_arm", {"plate": _selected_plate})["count"])
 	_on_document_edited(editor.document)
 	_set_status("Repeated %d ways around the origin." % count)
@@ -912,10 +1134,24 @@ func _on_replicate() -> void:
 ## THE MOTOR GOES WITH THE ARM. Leaving it behind gives a frame with a motor hanging in mid-air at
 ## the end of an arm that no longer exists: `ControlEffectiveness` still counts it, the mixer still
 ## drives it, and the aircraft flies on thrust applied to nothing.
+## A bolt picked on the canvas: said once, with what it can do.
+func _on_bolt_selected(bolt: Dictionary) -> void:
+	if bolt.is_empty() or editor.document == null:
+		return
+	var plate: Dictionary = editor.document.plates[int(bolt["arm"])]
+	_set_status("Bolt M%s on %s picked, with the plate that holds it. Drag it or use the arrow keys (Shift for bigger steps) to move both holes together; Delete removes it." % [
+		FrameHardware._trim(float(bolt["thread_d_mm"])), FrameHardware.arm_name(editor.document, plate)])
+
+
 func _on_delete() -> void:
+	if not editor.selected_bolt.is_empty():
+		var thread := FrameHardware._trim(float(editor.selected_bolt["thread_d_mm"]))
+		if editor.delete_selected_bolt():
+			_set_status("Deleted the M%s bolt: both its holes and its screw. Undo brings it back." % thread)
+		return
 	if _selected_plate < 0 or editor.document == null:
 		return
-	editor.history.record(editor.document)
+	editor.history.record(editor.document, "delete a plate")
 	_run_op("frame_delete_plate", {"plate": _selected_plate})
 	_select(-1)
 	_on_document_edited(editor.document)
@@ -935,6 +1171,16 @@ func _on_delete() -> void:
 ## away. Clearing the tag hides those sliders, which is the honest outcome — the frame stopped
 ## being a layout the moment it became a drawing.
 func _on_document_edited(document: AirframeDocument) -> void:
+	editor.refresh_crossings()
+	var problem := editor.problem_text()
+	if problem != "":
+		_set_status(problem)
+		_status_special = true
+	elif _status_special:
+		_status_special = false
+		_set_status("")
+	# A bolt hole deleted or dragged takes its screw (and its mass) with it.
+	JointStrength.sync_arm_bolt_screws(document)
 	editor.queue_redraw()
 	numbers.show_document(document)
 	controls.show_document(document, _selected_plate, controls.selected_motor)
@@ -943,6 +1189,9 @@ func _on_document_edited(document: AirframeDocument) -> void:
 	# every mouse motion of a drag is a full mesh rebuild per frame for a picture nobody is at.
 	if view_3d.visible:
 		view_3d.show_document(document, _source_frame)
+	refresh_history_buttons()
+	if weight_saver != null:
+		weight_saver.note_document_changed()
 	document_changed.emit(document)
 
 
@@ -957,7 +1206,7 @@ func mark_hand_edited() -> void:
 ## An edit that arrived from the canvas: the same publication as any other, plus the note that this
 ## frame is now a drawing rather than a set of layout parameters.
 func _on_canvas_edited(document: AirframeDocument) -> void:
-	if not _opening:
+	if not _opening and not _stepping:
 		mark_hand_edited()
 	_on_document_edited(document)
 
@@ -1039,5 +1288,36 @@ func _refresh_zoom_label() -> void:
 	_zoom_label.text = "" if view_3d.visible else "%.1f×" % editor.zoom_ratio()
 
 
+## Lines of status text the toolbar always has room for (the longest message, Add arm bolts, runs to about four at the narrowest window).
+const STATUS_LINES := 4
+
+
+## An Undo or Redo with no step: "Nothing to undo" / "Nothing to redo", through the design when it owns the history.
+func _say_nothing(which: String) -> void:
+	if _design_owns() and outside_nothing.is_valid():
+		outside_nothing.call(which)
+	else:
+		say("Nothing to %s" % which)
+
+
+var _column: VBoxContainer
+
+
+func _get_minimum_size() -> Vector2:
+	if _column == null:
+		return Vector2.ZERO
+	return _column.get_combined_minimum_size() + Vector2(2.0 * LothalTheme.SPACE_2, 2.0 * LothalTheme.SPACE_2)
+
+
+## The room's status line, from outside (the Design Space names the step an Undo took there).
+func say(text: String) -> void:
+	_set_status(text)
+
+
+func status_text() -> String:
+	return _status.text
+
+
 func _set_status(text: String) -> void:
 	_status.text = text
+	_status.tooltip_text = text

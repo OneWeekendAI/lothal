@@ -23,26 +23,76 @@ extends AirframePanel
 const SPEC_ROWS := [
 	{"key": "stock", "label": "Plate · arm stock"},
 	{"key": "plates", "label": "Plates modelled"},
-	{"key": "computed_mass", "label": "Mass from geometry"},
+	{"key": "flown_mass", "label": "Frame mass (flies)"},
+	{"key": "computed_mass", "label": "Drawn plates, from geometry"},
 	{"key": "published_mass", "label": "Published by the vendor"},
 	{"key": "mass_gap", "label": "Difference"},
 	# ---- WHERE THE MASS IS (§3.3, §3.4) ----
 	{"key": "cg", "label": "Centre of gravity"},
-	{"key": "roll_inertia", "label": "Roll inertia"},
-	{"key": "pitch_inertia", "label": "Pitch inertia"},
-	{"key": "yaw_inertia", "label": "Yaw inertia"},
+	{"key": "roll_inertia", "label": "Roll inertia, frame only"},
+	{"key": "pitch_inertia", "label": "Pitch inertia, frame only"},
+	{"key": "yaw_inertia", "label": "Yaw inertia, frame only"},
 	{"key": "agility", "label": "Roll : pitch"},
 	{"key": "heaviest", "label": "Largest contributor"},
 ]
+
+
+## The arm tube of the catalogue frame being shown, "30.0 × 1.5 mm" (outer diameter × wall), or "" for a plate arm.
+var tube_arm := ""
+## The mass the aircraft flies for this frame (the build's own), 0 when unknown. Set by the Design Space's tab.
+var flown_mass_g := 0.0
+## The fitted frame's own arm description when its arms are tubes (`FittedFrame.tube_arm_text`), "" for plate arms: the plate mass
+## the plan weighs is then not the arms' and the row says so.
+var tube_arm_note := ""
+## `FittedFrame.tube_arm_figures` of that frame: the arms' own mass, which the "largest contributor" row quotes in place of the plan's flat plates.
+var tube_arms: Dictionary = {}
 
 
 func _init() -> void:
 	super(SPEC_ROWS)
 
 
+static var _catalog: PartsCatalog
+
+
+## A count of plates is read straight off the drawing; every other figure is only as good as the geometry behind it.
+func default_tag(key: String) -> String:
+	return SourceTag.DERIVED if key == "plates" else geometry_tag()
+
+
+func groups() -> Array:
+	return [
+		{"title": "Plates and mass", "keys": ["stock", "plates", "flown_mass", "computed_mass", "published_mass", "mass_gap", "heaviest"]},
+		{"title": "Balance and inertia", "keys": ["cg", "roll_inertia", "pitch_inertia", "yaw_inertia", "agility"]},
+	]
+
+
+## The vendor's figure is as sourced as the part record it came from: a representative frame's mass is an estimate.
+func fact(key: String) -> Dictionary:
+	var out := super(key)
+	if key == "mass_gap" and out["value"] == "—" and _document != null and _document.published_mass_g <= 0.0:
+		# Nothing to compare against: absent by choice (a frame of your own has no vendor), not unknown.
+		return {"label": out["label"], "value": "not applicable", "unit": "", "tag": SourceTag.ABSENT, "note": "", "tooltip": ""}
+	if key == "published_mass" and out["tag"] != SourceTag.ABSENT and out["value"] != "—":
+		if _catalog == null:
+			_catalog = PartsCatalog.load_default()
+		var record: Dictionary = _catalog.get_part(_document.id) if _document != null else {}
+		out["tag"] = SourceTag.truth(SourceTag.SOURCED, record)
+		# "Published by the vendor" is only true of a figure a vendor published. A record whose own source says estimate or
+		# class-typical (the 9700 g X8) is called that here, as its part card calls it, and wears the estimate tag.
+		if not record.is_empty() and PartFacts.part_confidence(record) != "published":
+			out["label"] = "Catalogue figure (not a vendor's)"
+			out["tag"] = SourceTag.ESTIMATE
+	return out
+
+
 func row_text(key: String) -> String:
 	match key:
 		"stock":
+			if tube_arm != "" and _document != null and not _document.plates.is_empty():
+				# A tube-arm frame's arms are tubes: the plates' stock is real, the "arm stock" of its generated plates is not.
+				var plate_stock := _thicknesses(false)
+				return "%s plate · %s tube arm" % [_thickness_list(plate_stock) if not plate_stock.is_empty() else "—", tube_arm]
 			# The two thicknesses are shown SEPARATELY and never averaged into one number. A real
 			# arm is thicker stock than the centre plates, and collapsing them was exactly the
 			# assumption that put the computed resonance a factor of 6.7 off (§9a).
@@ -80,7 +130,13 @@ func row_text(key: String) -> String:
 				parts.append("%d %s" % [int(roles[role]), role])
 			return ", ".join(parts)
 
+		"flown_mass":
+			return "%.0f g" % flown_mass_g if flown_mass_g > 0.0 else "not fitted to a drone"
+
 		"computed_mass":
+			if tube_arm_note != "":
+				# The plates here are the plan editor's flat-plate stand-ins for tube arms; their weight is not the arms'.
+				return "— (not applicable: arms are %s)" % tube_arm_note
 			if _props == null or _props.total_mass_g() <= 0.0:
 				return "—"
 			return "%.0f g" % _props.total_mass_g()
@@ -94,6 +150,8 @@ func row_text(key: String) -> String:
 			return "%.0f g" % published
 
 		"mass_gap":
+			if tube_arm_note != "":
+				return "—"
 			var published := _document.published_mass_g if _document != null else 0.0
 			if _props == null or _props.total_mass_g() <= 0.0 or published <= 0.0:
 				return "—"
@@ -106,8 +164,8 @@ func row_text(key: String) -> String:
 			return "%+.0f%%  (%s)" % [delta, note]
 
 		"cg":
-			if _props == null:
-				return "—"
+			if _props == null or tube_arm_note != "":
+				return _not_for_tube_arms() if tube_arm_note != "" else "—"
 			# Reported as an OFFSET from the geometric origin, because zero is the answer a
 			# symmetric frame should give and a reader can check that at a glance. A raw coordinate
 			# triple would make "is this frame balanced" an arithmetic exercise.
@@ -119,15 +177,23 @@ func row_text(key: String) -> String:
 				offset, cg.x * 1000.0, cg.z * 1000.0]
 
 		"roll_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.roll_inertia_kg_m2() if _props != null else 0.0)
 
 		"pitch_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.pitch_inertia_kg_m2() if _props != null else 0.0)
 
 		"yaw_inertia":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			return _inertia(_props.yaw_inertia_kg_m2() if _props != null else 0.0)
 
 		"agility":
+			if tube_arm_note != "":
+				return _not_for_tube_arms()
 			if _props == null:
 				return "—"
 			var roll := _props.roll_inertia_kg_m2()
@@ -147,6 +213,8 @@ func row_text(key: String) -> String:
 		"heaviest":
 			if _props == null or _props.contributions.is_empty():
 				return "—"
+			if not tube_arms.is_empty():
+				return _tube_heaviest()
 			var best: Dictionary = {}
 			var best_mass := -1.0
 			for item in _props.contributions:
@@ -157,10 +225,41 @@ func row_text(key: String) -> String:
 			if best.is_empty() or _props.total_mass_kg <= 0.0:
 				return "—"
 			return "%s  (%.0f g, %.0f%%)" % [
-				str(best.get("label", "?")), best_mass * 1000.0,
+				_contributor_name(str(best.get("label", "?"))), best_mass * 1000.0,
 				best_mass / _props.total_mass_kg * 100.0]
 
 	return super(key)
+
+
+## The plan draws a tube frame's arms as flat plates (on the X8, 3377 g against the tubes' 832 g), so any figure integrated over them
+## (centre of gravity, the three inertias, their ratio) would describe arms the frame does not have.
+func _not_for_tube_arms() -> String:
+	return "— (not computed for tube arms: the plan draws them as flat plates)"
+
+
+## A tube frame's largest part, from its arm record (`FittedFrame.tube_arm_figures`), never the flat arm plates the plan draws
+## for it: the arms (tubes and joints) against the hub, as a share of the frame's flown mass.
+func _tube_heaviest() -> String:
+	var arms_g := float(tube_arms["total_g"])
+	var hub_g := float(tube_arms.get("hub_g", 0.0))
+	var whole := flown_mass_g if flown_mass_g > 0.0 else maxf(arms_g + hub_g, 1.0)
+	var is_hub := hub_g > arms_g
+	return "%s  (%.0f g, %.0f%%)" % ["hub" if is_hub else "%d tube arms" % int(tube_arms["count"]),
+		hub_g if is_hub else arms_g, (hub_g if is_hub else arms_g) / whole * 100.0]
+
+
+## "4arm" is the mass model's own name for four arm plates: said as a person would, "4 arms", "bottom plate".
+static func _contributor_name(label: String) -> String:
+	var digits := 0
+	while digits < label.length() and label[digits] >= "0" and label[digits] <= "9":
+		digits += 1
+	if digits == 0 or digits == label.length():
+		return label
+	var count := int(label.substr(0, digits))
+	var role := label.substr(digits)
+	if role == "bottom" or role == "top":
+		role += " plate"
+	return "%d %s%s" % [count, role, "s" if count > 1 else ""]
 
 
 ## Every distinct plate thickness in the document, arms or not, in ascending order. Distinct rather

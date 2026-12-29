@@ -34,6 +34,13 @@ static func part_confidence(part: Dictionary) -> String:
 	return confidence(String(part.get("source", "")))
 
 
+## The text a person reads for a part's source: the record's plain `source_display` when it has one, else its `source` with the
+## maintainer references filtered out. The original `source` is never altered (the confidence reading is taken from it).
+static func shown_source(part: Dictionary) -> String:
+	var shown := String(part.get("source_display", "")).strip_edges()
+	return shown if shown != "" else Tpl.user_text(String(part.get("source", "")))
+
+
 static func _short(source: String) -> String:
 	var s := source.strip_edges()
 	var cut := s.find(";")
@@ -54,7 +61,7 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 			var b := session.build(catalog)
 			if b != null:
 				out.append(["Mass", "%.1f g" % b.harness_mass_g()])
-			out.append(["Source", "harness weighed by Build (wire gauge x length)"])
+			out.append(["Source", "harness weight from wire gauge and length"])
 			out.append(["Confidence", "computed"])
 			return out
 		for cat in SLOT_CATEGORIES.get(p[1], []):
@@ -62,6 +69,12 @@ static func rows(address: String, session: DesignSession, catalog: PartsCatalog,
 		return out
 	var frame := catalog.get_part(String(session.selection.get("frame", "")))
 	var specs: Dictionary = frame.get("specs", {})
+	# The mass that flies: the edited frame's when the drawing has been changed (the label on the drone reads the same
+	# build), the catalogue's otherwise. The catalogue record alone read 110 g under a 113 g label after an arm was lengthened.
+	var flying_build := session.build(catalog)
+	if flying_build != null and not flying_build.frame.is_empty():
+		frame = frame.duplicate()
+		frame["mass_g"] = flying_build.frame_mass_g()
 	match p[1]:
 		"plate", "body":
 			out.append(["Thickness", "%.1f mm" % float(specs.get("plate_thickness_mm", 0.0))])
@@ -142,9 +155,9 @@ static func arm_rows(frame: Dictionary) -> Array:
 	var w := float(specs.get("arm_width_mm", 0.0))
 	var t := float(specs.get("arm_thickness_mm", 0.0))
 	if w > 0.0 and t > 0.0:
-		return [["Arm", "%.0f x %.1f mm (width x thickness)" % [w, t]]]
+		return [["Arm", "%.0f x %.1f mm (width x thickness, the catalogue's; the drawing may differ)" % [w, t]]]
 	if t > 0.0:
-		return [["Arm", "%.1f mm thick (width not set)" % t]]
+		return [["Arm", "%.1f mm thick (the catalogue's; width not set)" % t]]
 	return [["Arm section", "not set"]]
 
 
@@ -199,12 +212,31 @@ static func tube_rows(frame: Dictionary, build: Build, only := "") -> Array:
 			var miss := "" if ArmSection.owner_tier(model) == "estimated" or (h["missing"] as Array).is_empty() else " (not counted: %s)" % ", ".join(h["missing"])
 			out.append(["Hub", "%.0f g, %s%s" % [float(h["mass_g"]), basis, miss]])
 	if only == "" and build != null and build.absent.is_empty() and bool(ArmSection.resolve_material(model, mats)["ok"]):
-		var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
-		out.append(["Mode", "%.0f Hz first bending mode, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
-		var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+		var free := ArmSection.free_of_frame(frame)
+		var a := TubeBeam.analyse(free, mats, VibrationModel.tube_tip_mass_kg(build))
+		out.append(["Mode", "%.0f Hz first bending mode, %s%s" % [float(a["resonance_hz"]), a["tier"], " (assumes an ideally clamped root)" if bool(a["root_fixity_guess"]) else ""]])
+		# The load is stated in the row: this drone's own peak thrust shared by its arms, every motor on the arm counted.
+		var per_arm_n := float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1))
+		var srows := TubeBeam.strength(free, mats, per_arm_n)
 		if not srows.is_empty() and bool(srows[0]["strength_known"]):
-			out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+			out.append(["Strength", "at this drone's full throttle, %.0f N per arm: safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [per_arm_n, float(srows[0]["safety_factor"]), srows[0]["tier"]]])
 	return out
+
+
+## The two lines that say where the tube is held: the hub plates' reach and the length the bending figures use. When the hub does not
+## state its radius the present length is kept and the first line says it is not sourced.
+static func held_rows(frame: Dictionary) -> Array:
+	var model: Dictionary = frame.get("arm_model", {})
+	var hold := ArmSection.hold_of_frame(frame)
+	var tier := "estimate" if ArmSection.owner_tier(model) == "estimated" else "yours"
+	if not bool(hold["known"]):
+		return [["Held by the centre plates", "where the arm is held is not sourced"],
+			["Free length used for bending", "%.0f mm (the whole tube, from the centre)" % float(hold["tube_mm"])]]
+	if bool(hold["inside_hub"]):
+		return [["Held by the centre plates", "%.0f mm (%s)" % [float(hold["hub_mm"]), tier]],
+			["Free length used for bending", "none: the hub covers the whole tube"]]
+	return [["Held by the centre plates", "%.0f mm (%s)" % [float(hold["bend_root_mm"]), tier]],
+		["Free length used for bending", "%.0f mm" % float(hold["free_mm"])]]
 
 
 ## The Arms tab's tube block: [label, value] rows for section, segments, joints, hub, first mode and strength, each number with
@@ -236,23 +268,25 @@ static func tube_panel_rows(frame: Dictionary, build: Build) -> Array:
 	out.append(["Joints", "none" if jt.is_empty() else "; ".join(jt)])
 	var hub := tube_rows(frame, null, "hub")
 	out.append(["Hub", String(hub[0][1]) if not hub.is_empty() else "not set"])
+	out.append_array(held_rows(frame))
 	if build == null or not build.absent.is_empty() or not bool(mat["ok"]):
 		out.append(["1st mode", "not computed (no complete build to hang on the arm)"])
 		out.append(["Strength", "not computed (no complete build to load the arm)"])
 		return out
-	var a := TubeBeam.analyse(model, mats, VibrationModel.tube_tip_mass_kg(build))
-	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (root fixity guessed)" if bool(a["root_fixity_guess"]) else ""]])
-	var srows := TubeBeam.strength(model, mats, float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1)))
+	var free := ArmSection.free_of_frame(frame)
+	var a := TubeBeam.analyse(free, mats, VibrationModel.tube_tip_mass_kg(build))
+	out.append(["1st mode", "%.0f Hz, %s%s" % [float(a["resonance_hz"]), a["tier"], " (assumes an ideally clamped root)" if bool(a["root_fixity_guess"]) else ""]])
+	var per_arm_n := float(build.peak_thrust()["thrust_n"]) / float(maxi(build.geometry.count, 1))
+	var srows := TubeBeam.strength(free, mats, per_arm_n)
 	if srows.is_empty() or not bool(srows[0]["strength_known"]):
 		out.append(["Strength", "not checked (this material has no strength figure) (%s)" % String(mat["provenance"])])
 	else:
-		out.append(["Strength", "safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [float(srows[0]["safety_factor"]), srows[0]["tier"]]])
+		out.append(["Strength", "at this drone's full throttle, %.0f N per arm: safety factor %.1f at the root (%s), tensile-based: no flexural data exists" % [per_arm_n, float(srows[0]["safety_factor"]), srows[0]["tier"]]])
 	return out
 
 
 static func _frame_rows(out: Array, frame: Dictionary) -> void:
-	var src := String(frame.get("source", ""))
 	out.append(["Frame", String(frame.get("name", ""))])
 	out.append(["Frame mass", "%.1f g (whole frame)" % float(frame.get("mass_g", 0.0))])
-	out.append(["Source", _short(src)])
+	out.append(["Source", _short(shown_source(frame))])
 	out.append(["Confidence", provenance_label(frame_provenance(frame))])

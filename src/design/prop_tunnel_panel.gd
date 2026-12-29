@@ -6,13 +6,12 @@ extends VBoxContainer
 const SUBTITLE := "Estimated with blade-element theory, not a flow simulation. Good for comparing designs; expect real power to be higher."
 const METRICS := ["thrust", "power", "efficiency"]
 const METRIC_LABELS := ["Thrust", "Power", "Efficiency"]
-const METRIC_UNITS := {"thrust": "thrust, g", "power": "power, W", "efficiency": "efficiency"}
+const METRIC_UNITS := {"thrust": "thrust, N", "power": "power, W", "efficiency": "efficiency"}
 const SHADES := ["alpha", "thrust"]
 const SHADE_LABELS := ["α", "Thrust"]
 const ANGLE_STEP := 15.0
 ## Past 90 the air comes from below. The control goes there on purpose, to show the refusal.
 const ANGLE_MAX := 120.0
-const G_PER_N := 1000.0 / 9.80665
 ## The blade greys. Never black or white, so the blade's edge stays readable either way.
 const SHADE_LOW := 0.22
 const SHADE_HIGH := 0.95
@@ -288,7 +287,7 @@ func _series(pts: Array) -> Array:
 	for p: Dictionary in pts:
 		var y := 0.0
 		match metric:
-			"thrust": y = float(p.thrust_n) * G_PER_N
+			"thrust": y = float(p.thrust_n)
 			"power": y = float(p.power_w)
 			"efficiency":
 				if float(p.power_w) <= 0.0:
@@ -308,7 +307,7 @@ func _dots(doc: PropellerDocument, rpm: float) -> PackedVector2Array:
 	for row: Array in measured.rows:
 		var y := 0.0
 		match metric:
-			"thrust": y = float(row[1]) * rho * n * n * pow(d, 4.0) * G_PER_N
+			"thrust": y = float(row[1]) * rho * n * n * pow(d, 4.0)
 			"power": y = float(row[2]) * rho * pow(n, 3.0) * pow(d, 5.0)
 			"efficiency": y = float(row[3])
 		out.append(Vector2(float(row[0]), y))

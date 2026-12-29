@@ -52,6 +52,7 @@ static func run() -> Array:
 	for cat in CAPTION_CATEGORIES:
 		results.append(_test_caption_distinct(catalog, cat))
 	results.append_array(_test_caption_values())
+	results.append_array(_test_motor_one_kv(catalog))
 	results.append_array(_test_scroll_cue(catalog))
 	return results
 
@@ -206,6 +207,39 @@ static func _test_caption_values() -> Array:
 	var motor := {"mass_g": 30.0, "specs": {"stator_diameter_mm": 22, "stator_height_mm": 7, "kv": 1950}}
 	out.append(TestResult.new("a motor named '2207 1950KV' falls back to its mass, not a repeat of the name",
 		PartCaption.for_card(motor, "motor", "2207 1950KV") == "30 g", "got '%s'" % PartCaption.for_card(motor, "motor", "2207 1950KV")))
+	return out
+
+
+## A motor tile shows one KV. The F60 Pro II is named 1750KV and its record carries the 1840 the bench measured (one product, a
+## nameplate figure and a measured one), the SpeedX GR2306 likewise (2450 named, 2430 carried): the tile and the swap row used to
+## print both.
+static func _test_motor_one_kv(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var f60 := catalog.get_part("motor_f60proii_2207_1750kv")
+	var cap := PartCaption.for_card(f60, "motor", String(f60.get("name", "")))
+	out.append(TestResult.new("F60 Pro II (named 1750KV, carried 1840): the tile caption is its mass, not a second KV", cap == "%.0f g" % float(f60["mass_g"]) and not cap.contains("KV"), "got '%s'" % cap))
+	var rx := RegEx.new()
+	rx.compile("(?i)(?:(\\d+)kv|kv(\\d+))")
+	var doubled: Array[String] = []
+	var mismatched: Array[String] = []
+	for m in catalog.list_category("motor"):
+		var name := String(m.get("name", ""))
+		var c := PartCaption.for_card(m, "motor", name)
+		if PartCaption.name_states_kv(name) and c.to_lower().contains("kv"):
+			doubled.append("%s | %s" % [name, c])
+		var hit := rx.search(name)
+		if hit != null and int(hit.get_string(1) if hit.get_string(1) != "" else hit.get_string(2)) != int(round(float((m["specs"] as Dictionary).get("kv", 0.0)))):
+			mismatched.append("%s (record kv %d)" % [name, int(round(float((m["specs"] as Dictionary).get("kv", 0.0))))])
+	out.append(TestResult.new("no motor tile shows a KV under a name that already states one", doubled.is_empty(), "\n".join(doubled)))
+	out.append(TestResult.new("name and record KV disagree for exactly the two bench-measured motors", mismatched.size() == 2 and str(mismatched).contains("F60") and str(mismatched).contains("GR2306"), str(mismatched)))
+	var rows := PartSwap.options(DesignSession.default_for_class("five_inch"), catalog, "motor")
+	var swap_doubled: Array[String] = []
+	for r in rows:
+		if PartCaption.name_states_kv(String(r["name"])):
+			for n in r["numbers"]:
+				if String(n).ends_with(" KV"):
+					swap_doubled.append("%s | %s" % [r["name"], n])
+	out.append(TestResult.new("the motor swap rows show the KV once (%d rows)" % rows.size(), swap_doubled.is_empty() and rows.size() >= 19, "\n".join(swap_doubled)))
 	return out
 
 

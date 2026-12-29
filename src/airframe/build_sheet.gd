@@ -40,7 +40,8 @@ const KIND_LABELS := {
 ##   mass: {total_g, hardware_g, typed_strap_g},
 ##   assembly: PackedStringArray,
 ##   cost: CutCost.estimate
-static func compose(document: AirframeDocument, rates: Dictionary = {}) -> Dictionary:
+## `motor`: the build's motor screws (`HardwareStrength.motor_screw_spec`), null when no build is known (FrameHardware.mass_g's one path).
+static func compose(document: AirframeDocument, rates: Dictionary = {}, motor: Variant = null) -> Dictionary:
 	var out := {"name": "", "plates": [], "screws": [], "standoffs": [], "strap": {}, "pads": [],
 		"cage": {}, "mass": {"total_g": 0.0, "hardware_g": 0.0, "typed_strap_g": 0.0},
 		"assembly": PackedStringArray(), "cost": CutCost.estimate(document, rates)}
@@ -49,7 +50,7 @@ static func compose(document: AirframeDocument, rates: Dictionary = {}) -> Dicti
 	var materials := FrameMaterials.load_default()
 	out["name"] = document.name
 	out["plates"] = _plate_rows(document)
-	out["screws"] = _screw_rows(document, materials)
+	out["screws"] = _screw_rows(document, materials, motor)
 	out["standoffs"] = _standoff_rows(document, materials)
 	out["strap"] = _strap_section(document)
 	out["pads"] = _pad_rows(document, materials)
@@ -59,7 +60,7 @@ static func compose(document: AirframeDocument, rates: Dictionary = {}) -> Dicti
 		typed_strap += float(strap.get("mass_g", 0.0))
 	out["mass"] = {
 		"total_g": AirframeProperties.compute(document, materials).total_mass_g(),
-		"hardware_g": FrameHardware.mass_g(document, materials),
+		"hardware_g": FrameHardware.mass_g(document, materials, motor),
 		"typed_strap_g": typed_strap,
 	}
 	out["assembly"] = assembly_order(document)
@@ -100,11 +101,16 @@ static func _plate_rows(document: AirframeDocument) -> Array:
 	return rows
 
 
-## Screws grouped by thread, length and material, in the order each group first appears.
-static func _screw_rows(document: AirframeDocument, materials: FrameMaterials) -> Array:
+## Screws grouped by thread, length and material, in the order each group first appears; then the motor's screws as one row, counted
+## by `HardwareStrength.groups` (the Hardware tab's list, `motor` as in `FrameHardware.mass_g`), so the sheet's count is the tab's.
+## With a build known (`motor` a Dictionary) a screw the drawing tags `motor_screw` is not listed: the motor's row replaces it, as on the
+## tab. With none, every drawn screw is listed (the bag as drawn; the mass still prices no drawn motor screw).
+static func _screw_rows(document: AirframeDocument, materials: FrameMaterials, motor: Variant = null) -> Array:
 	var rows: Array = []
 	var row_of: Dictionary = {}
 	for item in FrameHardware.items_of_kind(document, "screw"):
+		if motor is Dictionary and bool(item.get("motor_screw", false)):
+			continue
 		var thread := float(item.get("thread_d_mm", 0.0))
 		var length := float(item.get("shank_len_mm", 0.0))
 		var material := _material_name(materials, str(item.get("material_id", "")))
@@ -114,6 +120,12 @@ static func _screw_rows(document: AirframeDocument, materials: FrameMaterials) -
 			rows.append({"thread_d_mm": thread, "length_mm": length, "material": material,
 				"count": 0})
 		rows[row_of[key]]["count"] = int(rows[row_of[key]]["count"]) + 1
+	if motor is Dictionary:
+		for g in HardwareStrength.groups(document, materials, motor):
+			if bool(g.get("motor", false)) and int(g.get("count", 0)) > 0:
+				var spec: Dictionary = HardwareStrength.for_doc(motor, document)
+				rows.append({"thread_d_mm": float(g.get("thread_d_mm", NAN)), "length_mm": float(spec.get("length_mm", NAN)),
+					"material": "from the motor's listing" if bool(spec.get("listing", false)) else "not sourced", "count": int(g["count"]), "motor": true})
 	return rows
 
 
@@ -206,8 +218,17 @@ static func _cage_section(document: AirframeDocument) -> Dictionary:
 ## arms → standoffs → stack → top plate → camera cage → strap. Empty for a document with nothing in it.
 static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 	var steps := PackedStringArray()
+	for s in assembly_steps(document):
+		steps.append(str(s["text"]))
+	return steps
+
+
+## The same order as `assembly_order`, each step with a stable id (frame item 18's build guide keys its ticks on these):
+## bottom, arms, mid, standoffs, stack, top, camera, strap. `[{id, text}]`.
+static func assembly_steps(document: AirframeDocument) -> Array:
+	var steps := _StepList.new()
 	if document == null:
-		return steps
+		return steps.list
 	var by_role := {}
 	for index in document.plates.size():
 		var plate: Dictionary = document.plates[index]
@@ -217,14 +238,14 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 		by_role[role] = numbers  # A packed array is a value: write it back.
 
 	if by_role.has(AirframeDocument.ROLE_BOTTOM):
-		steps.append("Lay the bottom plate (%s) face down." % _plates_text(by_role[AirframeDocument.ROLE_BOTTOM]))
+		steps.add("bottom", "Lay the bottom plate (%s) face down." % _plates_text(by_role[AirframeDocument.ROLE_BOTTOM]))
 	if by_role.has(AirframeDocument.ROLE_ARM):
 		var arms: PackedStringArray = by_role[AirframeDocument.ROLE_ARM]
-		steps.append("Seat the %d arm%s (%s) on %s." % [arms.size(), "" if arms.size() == 1 else "s",
+		steps.add("arms", "Seat the %d arm%s (%s) on %s." % [arms.size(), "" if arms.size() == 1 else "s",
 			_plates_text(arms), "the bottom plate" if by_role.has(AirframeDocument.ROLE_BOTTOM)
 				else "the frame"])
 	if by_role.has(AirframeDocument.ROLE_MID):
-		steps.append("Fit the mid plate (%s)." % _plates_text(by_role[AirframeDocument.ROLE_MID]))
+		steps.add("mid", "Fit the mid plate (%s)." % _plates_text(by_role[AirframeDocument.ROLE_MID]))
 	var standoffs := FrameHardware.standoffs(document)
 	if not standoffs.is_empty():
 		var lengths := PackedStringArray()
@@ -232,14 +253,14 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 			var text := "%s mm" % _trim(float(item.get("length_mm", 0.0)))
 			if not lengths.has(text):
 				lengths.append(text)
-		steps.append("Screw in the %d standoff%s (%s), clamping the arms." % [standoffs.size(),
+		steps.add("standoffs", "Screw in the %d standoff%s (%s), clamping the arms." % [standoffs.size(),
 			"" if standoffs.size() == 1 else "s", ", ".join(lengths)])
 	if _has_stack(document):
-		steps.append("Mount the flight stack on its holes, soft-mount grommets in.")
+		steps.add("stack", "Mount the flight stack on its holes, soft-mount grommets in.")
 	if by_role.has(AirframeDocument.ROLE_TOP):
-		steps.append("Close with the top plate (%s) and its screws." % _plates_text(by_role[AirframeDocument.ROLE_TOP]))
+		steps.add("top", "Close with the top plate (%s) and its screws." % _plates_text(by_role[AirframeDocument.ROLE_TOP]))
 	if by_role.has("upright"):
-		steps.append("Fit the camera between the side plates (%s): pivot screw first, then the screw in the tilt slot; set the tilt and tighten." % _plates_text(by_role["upright"]))
+		steps.add("camera", "Fit the camera between the side plates (%s): pivot screw first, then the screw in the tilt slot; set the tilt and tighten." % _plates_text(by_role["upright"]))
 	var strap := _strap_section(document)
 	if not strap.is_empty() or not document.pads.is_empty():
 		var what := "Thread the battery strap through the strap slots"
@@ -249,8 +270,15 @@ static func assembly_order(document: AirframeDocument) -> PackedStringArray:
 			what = "Fit the battery strap"
 		if not document.pads.is_empty():
 			what += ", with the pad under the pack"
-		steps.append(what + ".")
-	return steps
+		steps.add("strap", what + ".")
+	return steps.list
+
+
+class _StepList:
+	var list: Array = []
+
+	func add(id: String, text: String) -> void:
+		list.append({"id": id, "text": text})
 
 
 ## Whether the document carries a stack: a "stack" payload mount, or four bolt holes on one flat
@@ -280,8 +308,8 @@ static func _plates_text(numbers: PackedStringArray) -> String:
 # ---------------------------------------------------------------------------
 
 ## The printable page.
-static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> String:
-	var sheet := compose(document, rates)
+static func to_html(document: AirframeDocument, rates: Dictionary = {}, motor: Variant = null) -> String:
+	var sheet := compose(document, rates, motor)
 	var o := PackedStringArray()
 	o.append("<!doctype html>")
 	o.append('<html lang="en"><head><meta charset="utf-8">')
@@ -355,7 +383,8 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> Strin
 	var mass: Dictionary = sheet["mass"]
 	o.append("<h2 id=\"mass\">Mass</h2><table>")
 	o.append("<tr><td>Frame, as drawn</td><td class=\"n\">%.1f g</td></tr>" % float(mass["total_g"]))
-	o.append("<tr><td class=\"muted\">of which hardware (screws, standoffs)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
+	# The frame as drawn never prices motor screws; the hardware figure is the Hardware tab's, adding them only when the motor's listing gives their length.
+	o.append("<tr><td class=\"muted\">hardware (screws, standoffs, and the motor screws where the motor's listing gives their length: the Hardware tab's figure)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["hardware_g"]))
 	if float(mass["typed_strap_g"]) > 0.0:
 		o.append("<tr><td class=\"muted\">of which straps (published figure)</td><td class=\"n\">%.1f g</td></tr>" % float(mass["typed_strap_g"]))
 	o.append("</table>")
@@ -369,7 +398,9 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> Strin
 
 	var cost: Dictionary = sheet["cost"]
 	o.append("<h2 id=\"cost\">Cutting cost estimate</h2>")
-	if not bool(cost["ok"]):
+	if bool(cost.get("not_sourced", false)):
+		o.append('<p class="muted">Not sourced: no public price for carbon-plate cutting or sheet has been read, so no figure is given. Put your shop\'s quote in data/cut_rates.json to price this frame.</p>')
+	elif not bool(cost["ok"]):
 		o.append('<p class="muted">Nothing to price.</p>')
 	else:
 		o.append("<p><strong>%s</strong> <span class=\"tier\">%s</span></p>" % [
@@ -398,6 +429,9 @@ static func to_html(document: AirframeDocument, rates: Dictionary = {}) -> Strin
 
 ## "M3 × 8 mm screw".
 static func screw_label(row: Dictionary) -> String:
+	if bool(row.get("motor", false)):
+		var l := float(row["length_mm"])
+		return "M%s × %s motor screw" % [_trim(float(row["thread_d_mm"])), ("%s mm" % _trim(l)) if is_finite(l) else "(length not sourced)"]
 	return "M%s × %s mm screw" % [_trim(float(row["thread_d_mm"])), _trim(float(row["length_mm"]))]
 
 

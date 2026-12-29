@@ -19,6 +19,10 @@ extends RefCounted
 ## close round it. Widths come from `cameras.json` where a part of that class exists, so a cage and the
 ## camera it is meant for agree to the hundredth of a millimetre.
 ##
+## FRAME-100 B4: the widths are checked against manufacturer pages (SIZES below carries the URL and date, or says not
+## sourced). The PROFILE proportions are NOT SOURCED: no page opened gives which of a camera's three dimensions is its depth and
+## which its height, so a plate height or pivot position cannot be derived from them. They stay as drag-able guesses, labelled.
+##
 ## The PROFILE is proportioned from that width and is a GUESS, named as one: the pivot at mid-height
 ## of the body, the plate as tall as the camera is wide, the slot on a radius of 0.35 × width behind the
 ## pivot. Real cages vary; these are numbers a builder drags, not a claim about any vendor's part.
@@ -26,9 +30,12 @@ extends RefCounted
 ## The three camera classes "+ Camera cage" offers. `width_mm` is the fallback; `part_id` is the
 ## catalog camera whose published width overrides it (cameras.json lists the full-size body at 26 mm).
 const SIZES := [
-	{"id": "nano", "label": "Nano", "part_id": "cam_nano_analog", "width_mm": 14.0},
-	{"id": "micro", "label": "Micro", "part_id": "cam_micro_analog", "width_mm": 19.0},
-	{"id": "full", "label": "Full", "part_id": "cam_fullsize_analog", "width_mm": 22.0},
+	{"id": "nano", "label": "Nano", "part_id": "cam_nano_analog", "width_mm": 14.0,
+		"source": "RunCam Racer Nano 4, Dimensions 14mm*14mm*20mm, https://shop.runcam.com/products/runcam-racer-nano-4 (opened 2026-12-18)"},
+	{"id": "micro", "label": "Micro", "part_id": "cam_micro_analog", "width_mm": 19.0,
+		"source": "RunCam Phoenix 2, Dimensions 19mm*19mm*19mm, https://shop.runcam.com/products/runcam-phoenix-2 (opened 2026-12-18); Phoenix 2 SP V3 is 19mm*19mm*21mm"},
+	{"id": "full", "label": "Full", "part_id": "cam_fullsize_analog", "width_mm": 22.0,
+		"source": "not sourced: no full-size camera page was opened; 22 mm is a class-typical fallback, and cameras.json's 26 mm is class-typical too"},
 ]
 
 ## The tilt range the slot covers, degrees of camera uptilt.
@@ -39,7 +46,7 @@ const TILT_MAX_DEG := 50.0
 const SCREW_D_MM := 2.0
 const DEFAULT_THICKNESS_MM := 2.0
 
-## Proportions of the profile, as fractions of the camera width (guesses — see class docs).
+## Proportions of the profile, as fractions of the camera width. NOT SOURCED: guesses — see class docs.
 const PIVOT_HEIGHT_PER_WIDTH := 0.5
 const PLATE_HEIGHT_PER_WIDTH := 1.0
 const FRONT_PER_WIDTH := 0.3

@@ -104,8 +104,10 @@ var straps: HarnessStraps
 var _undo_button: Button
 var _redo_button: Button
 var _status: Label
+var _column: VBoxContainer
 var _offset_slider: HSlider
 var _offset_value: Label
+var _offset_shown: Label
 var _com_label: Label
 ## Set while the room is writing its own controls from the model, so a programmatic slider move does
 ## not read back as the builder having dragged something. `AssemblyPanel._updating` exactly.
@@ -129,6 +131,10 @@ func _init() -> void:
 	column.offset_bottom = -GUTTER
 	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 	add_child(column)
+	# The room is as tall as its content (the right column's prose can outgrow any fixed height, and the status line under it
+	# was clipped at the room's bottom edge): the column's minimum is the room's minimum.
+	_column = column
+	column.minimum_size_changed.connect(update_minimum_size)
 
 	column.add_child(_build_toolbar())
 
@@ -162,17 +168,28 @@ func _init() -> void:
 	column.add_child(_status)
 
 
+func _get_minimum_size() -> Vector2:
+	if _column == null:
+		return Vector2.ZERO
+	return Vector2(0, _column.get_combined_minimum_size().y + 2.0 * GUTTER)
+
+
+## "Harness 25.5 g - no warnings on the current path" / "... - 1 warning on the current path" / "... - 3 warnings ...".
+static func status_text(mass_g: float, warning_count: int) -> String:
+	var tail := "no warnings on the current path"
+	if warning_count == 1:
+		tail = "1 warning on the current path"
+	elif warning_count > 1:
+		tail = "%d warnings on the current path" % warning_count
+	return "Harness %.1f g — %s" % [mass_g, tail]
+
+
 func _build_toolbar() -> Control:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", LothalTheme.SPACE_2)
 	row.add_theme_constant_override("v_separation", LothalTheme.SPACE_1)
 
-	var title := Label.new()
-	title.text = "Harness"
-	DsUi.title(title)
-	row.add_child(title)
-	row.add_child(VSeparator.new())
-
+	# No title here: the sheet's tab and page header already say Harness (T1, one title per page).
 	# Buttons as well as keys, `PropulsionWorkbench`'s arrangement and its reason: an undo only a
 	# keyboard can find is an undo half the builders never learn is there. Both call the same two
 	# methods.
@@ -194,39 +211,35 @@ func _build_pack_column() -> Control:
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", LothalTheme.SPACE_1)
 
-	var title := Label.new()
-	title.text = "Pack on the frame"
-	DsUi.title(title)
-	column.add_child(title)
+	column.add_child(SectionHeading.new("Pack on the frame", "", false))
 
 	pack_view = PackView.new()
 	column.add_child(pack_view)
 
 	var row := HBoxContainer.new()
-	var caption := Label.new()
-	caption.text = "Fore/aft"
+	var caption := Tpl.text("Fore/aft", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption)
-	_offset_value = Label.new()
-	_offset_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(_offset_value)
+	_offset_shown = Tpl.text("", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
+	_offset_shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_offset_shown)
+	_offset_value = Label.new()   # the row's text seam (`offset_row_text`), never shown
 	column.add_child(row)
 
 	_offset_slider = HSlider.new()
+	DsUi.style_slider(_offset_slider)   # a visible track, so the range reads
 	_offset_slider.step = AssemblyPanel.STEP_MM
 	_offset_slider.value_changed.connect(_on_offset_moved)
 	column.add_child(_offset_slider)
 
-	_com_label = Label.new()
-	DsUi.quiet(_com_label)
+	_com_label = Tpl.text("", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 	_com_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_com_label)
 	return column
 
 
 func _button(text: String, action: Callable, tooltip: String) -> Button:
-	var button := Button.new()
-	button.text = text
+	var button := DsUi.button(text)
 	button.tooltip_text = tooltip
 	button.pressed.connect(action)
 	return button
@@ -273,9 +286,7 @@ func _refresh() -> void:
 	_render_selection()
 	straps.show_build(build)
 	_refresh_toolbar()
-	_status.text = "Harness %.1f g — %s" % [build.harness.total_mass_g(build),
-		"no warnings on the current path" if warnings.is_empty()
-			else "%d thing(s) to say about the current path" % warnings.size()]
+	_status.text = status_text(build.harness.total_mass_g(build), warnings.size())
 	document_changed.emit(build.harness)
 
 
@@ -321,6 +332,7 @@ func refresh_pack() -> void:
 	_updating = false
 	_offset_value.text = "%.1f mm%s" % [current,
 		"" if tweaks.has_override(AssemblyTweaks.BATTERY_OFFSET) else "  (as built)"]
+	_offset_shown.text = "%.1f mm" % current
 
 	pack_view.show_pack(build, frame)
 	var com := pack_view.centre_of_mass_m()
@@ -333,6 +345,9 @@ func refresh_pack() -> void:
 	# draws in the Airframe room.
 	_com_label.text = "Centre of mass %.1f mm %s of the frame datum, %.1f mm above it." % [
 		absf(com.z) * 1000.0, "aft" if com.z > 0.0 else "forward", com.y * 1000.0]
+	var warning := pack_view.balance_warning()
+	if warning != "":
+		_com_label.text += "\n" + warning + "."
 
 
 ## What the room's offset row reads. Named accessor rather than a test reaching into the label, and

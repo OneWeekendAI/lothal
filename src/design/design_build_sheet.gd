@@ -15,7 +15,7 @@ extends RefCounted
 
 const EXTENSION := "md"
 ## The readouts in the panel's order, with the panel's own captions.
-const FIGURES := [["auw_g", "Weight"], ["thrust_to_weight", "Thrust : weight"], ["hover_throttle", "Hover"],
+const FIGURES := [["auw_g", "Mass"], ["thrust_to_weight", "Thrust : weight"], ["hover_throttle", "Hover"],
 	["flight_time_min", "Flight (est.)"], ["top_speed_kmh", "Top speed (est.)"]]
 
 

@@ -89,6 +89,9 @@ const TABLE := {
 	&"no_receiver": {"tag": "No receiver", "readout": ""},
 	&"buzzer_not_self_powered": {"tag": "Buzzer dies with pack", "readout": ""},
 	&"prop_clearance": {"tag": "Props too big", "num": "%.1f\" max", "of": "max_prop_inches", "readout": ""},
+	&"prop_strikes_frame": {"tag": "Prop hits frame", "readout": ""},
+	&"prop_passes_close": {"tag": "Prop passes close", "readout": ""},
+	&"prop_overlap": {"tag": "Props overlap", "readout": ""},
 	&"motor_mount": {"tag": "Motor mount", "num": "%s", "of": "frame_pattern", "readout": ""},
 	&"stack_mount": {"tag": "Stack mount", "num": "%s", "of": "frame_pattern", "readout": ""},
 	&"fc_stack_mount": {"tag": "Stack mount", "num": "%s", "of": "frame_pattern", "readout": ""},
@@ -111,6 +114,7 @@ const TABLE := {
 	&"pad_too_soft": {"tag": "Pad too soft", "num": "%d Hz", "of": "f_n_hz", "readout": ""},
 	&"mount_attachment": {"tag": "Nothing to mount to", "readout": ""},
 	&"component_in_prop_disc": {"tag": "Part in prop disc", "readout": ""},
+	&"carbon_contact": {"tag": "Bare pads on carbon", "readout": ""},
 	&"pack_in_prop_disc": {"tag": "Pack in prop disc", "readout": ""},
 	&"component_larger_than_plate": {"tag": "Part over plate", "readout": ""},
 	&"pack_wider_than_plate": {"tag": "Pack wider than plate", "readout": ""},
@@ -139,6 +143,9 @@ const TABLE := {
 	&"motor_out_yaw_degraded": {"tag": "Yaw degraded", "readout": ""},
 	&"tube_arm_short": {"tag": "Tube too short", "readout": ""},
 	&"implausible_arm": {"tag": "Arm implausible", "readout": ""},
+	&"frame_mode_not_computed": {"tag": "Arm mode not computed", "readout": ""},
+	&"frame_mode_in_motor_band": {"tag": "Mode in motor band", "num": "%d Hz", "of": "resonance_hz", "readout": ""},
+	&"frame_mode_below_filter": {"tag": "Mode passes filters", "num": "%d Hz", "of": "resonance_hz", "readout": ""},
 	&"hover_on_resonance": {"tag": "Hover on resonance", "num": "%d Hz", "of": "resonance_hz", "readout": ""},
 	&"electronics_lump": {"tag": "Electronics as lump", "readout": ""},
 	&"pad_passes_frame_mode": {"tag": "Pad passes ring", "readout": ""},
@@ -195,7 +202,7 @@ static func of_build(b: Build) -> Array:
 	var out: Array = []
 	if b == null:
 		return out
-	for w in BuildWarning.by_severity(b.warnings()):
+	for w in b.ranked_warnings():
 		# An absent required part is already pinned by `of_missing` (the session's flight state): one statement.
 		if String(w.id).begins_with("absent_"):
 			continue

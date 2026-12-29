@@ -52,6 +52,7 @@ static func run() -> Array:
 	results.append(_test_switching_to_3d_swaps_the_whole_canvas())
 	results.append(_test_an_import_lands_in_the_open_frame_and_is_undoable())
 	results.append(_test_a_refused_import_says_why_and_changes_nothing())
+	results.append_array(_test_arms_and_motor_mounts_do_not_stack_silently())
 	return results
 
 
@@ -320,3 +321,46 @@ static func _fixture_frame(catalog: PartsCatalog) -> Dictionary:
 ## implementation detail of the layout everywhere except here.
 static func _canvas_host(workbench: FrameWorkbench) -> Control:
 	return workbench.editor.get_parent() as Control
+
+
+## "+ Arm" put every new arm on the 45 degree diagonal and "+ Motor mount" on an arm put a second motor exactly on the arm's own,
+## each silently. A new arm now takes the next free diagonal; when none is free, or a motor is already there, the status line
+## says so in plain words. Neither is blocked.
+static func _test_arms_and_motor_mounts_do_not_stack_silently() -> Array:
+	var out: Array = []
+	var workbench := FrameWorkbench.new(PartsCatalog.load_default())
+	var doc := AirframeDocument.new()
+	FrameEdits.add_arm(doc, 45.0, 110.0, 16.0, 12.0, 5.0)
+	workbench._open(doc, "")
+	var bearings: Array[float] = []
+	var statuses: Array[String] = []
+	for i in 8:
+		workbench._on_add_arm()
+		statuses.append(workbench._status.text)
+	for b in OpsFrame.arm_bearings(workbench.editor.document):
+		bearings.append(snappedf(b, 0.1))
+	out.append(TestResult.new("+ Arm takes the next free diagonal: 135, 225, 315 after the first at 45",
+		bearings.size() == 9 and bearings.slice(0, 4) == [45.0, 135.0, 225.0, 315.0] and statuses[0].contains("135") and statuses[0].contains("where there was room"),
+		"%s | %s" % [str(bearings), statuses[0]]))
+	out.append(TestResult.new("with all eight compass bearings taken the ninth arm is still added, and the status says it lies on top of another",
+		workbench.editor.document.plates.size() == 9 and statuses[7].contains("on top of one") and not statuses[6].contains("on top"),
+		"%d plates | %s" % [workbench.editor.document.plates.size(), statuses[7]]))
+	workbench.free()
+	# A motor mount on an arm: the arm's own motor is already at the tip.
+	workbench = _workbench()
+	var arm_index := -1
+	for i in workbench.editor.document.plates.size():
+		if is_finite(AirframeDocument.point_of((workbench.editor.document.plates[i] as Dictionary).get("tip_point", [INF, INF])).x):
+			arm_index = i
+			break
+	var motors_before := workbench.editor.document.motors.size()
+	workbench._on_selection_changed(arm_index)
+	workbench._on_add_motor_mount()
+	out.append(TestResult.new("+ Motor mount on an arm adds the motor and warns that it sits on top of the arm's own (arm %d)" % arm_index,
+		arm_index >= 0 and workbench.editor.document.motors.size() == motors_before + 1 and workbench._status.text.contains("on top of each other"), workbench._status.text))
+	workbench._on_add_plate()
+	workbench._on_add_motor_mount()
+	out.append(TestResult.new("+ Motor mount on a fresh plate (nothing there yet) adds no warning",
+		workbench._status.text.begins_with("Added a motor on a") and not workbench._status.text.contains("on top"), workbench._status.text))
+	workbench.free()
+	return out

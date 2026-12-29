@@ -42,7 +42,7 @@ func _init() -> void:
 	root.add_child(title)
 
 	var note := Label.new()
-	note.text = ("Everything this room knows, in one file to work through with a USB cable in your "
+	note.text = ("Everything this tab knows, in one file to work through with a USB cable in your "
 		+ "hand. It is dated and it is never overwritten, so the sheet you built from stays as it "
 		+ "was when you built from it.")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

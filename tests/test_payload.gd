@@ -405,7 +405,7 @@ static func _lift_words(_catalog: PartsCatalog) -> Array:
 	var heavy := ReferenceBuild.build()
 	heavy.set_payload_part({"kind": "payload_custom", "mass_g": 10000.0})
 	var v := LiftVerdict.of(heavy)
-	var want := "Can't lift: needs %.0f g thrust, max %.0f g (T/W %.2f)" % [heavy.weight_n() / 9.80665 * 1000.0, float(heavy.peak_thrust()["thrust_n"]) / 9.80665 * 1000.0, float(heavy.peak_thrust()["thrust_n"]) / heavy.weight_n()]
+	var want := "Can't lift: needs %s thrust, max %s (T/W %.2f)" % [ForceText.newtons(heavy.weight_n() / 9.80665 * 1000.0), ForceText.newtons(float(heavy.peak_thrust()["thrust_n"]) / 9.80665 * 1000.0), float(heavy.peak_thrust()["thrust_n"]) / heavy.weight_n()]
 	out.append(_t("the can't-lift line names the thrust needed, the most it has and T/W", v["state"] == LiftVerdict.CANNOT and v["text"] == want, str(v["text"])))
 	out.append(_t("the hover readout says so instead of printing a throttle it never hovers at",
 		DesignSpace.format_readout("hover_throttle", {"hover_throttle": 1.0, "can_hover": false}) == "no hover"

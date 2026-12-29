@@ -27,6 +27,9 @@ static func run() -> Array:
 	results.append_array(_test_hole_proof(doc))
 	results.append_array(_test_countersink(doc))
 	results.append_array(_test_edited(catalog))
+	results.append_array(_test_overlapping_holes_terminate(doc))
+	results.append_array(_test_crossing_loops_direct())
+	results.append_array(_test_every_segment_pair_crossing())
 	ds.free()
 	return results
 
@@ -281,4 +284,127 @@ static func _test_edited(catalog: PartsCatalog) -> Array:
 		"%s" % [v])]
 	out.append_array(_plate_checks(ds, plate, " (drilled)"))
 	ds.free()
+	return out
+
+
+## Two holes cut on top of each other (the screen test's "+ Stack mount" on the 5-inch centre plate, which already
+## has those four holes as standoffs) never become Delaunay edges, so the splitting loop grew the rings for minutes.
+## It must come back fast, bounded, and say it did not close (ok false) rather than claim a sound plate.
+static func _test_overlapping_holes_terminate(doc: AirframeDocument) -> Array:
+	var plate: Dictionary = (doc.plates[0] as Dictionary).duplicate(true)
+	var holes: Array = plate.get("holes", [])
+	var first := AirframeDocument.plate_holes(plate)[0] as PackedVector2Array
+	var nudged := PackedVector2Array()
+	for p in first:
+		nudged.append(p + Vector2(0.4, 0.2))
+	holes.append(AirframeDocument.flatten(nudged))
+	plate["holes"] = holes
+	var started := Time.get_ticks_msec()
+	var arr := FrameGen.plate_arrays(plate, true)
+	var ms := Time.get_ticks_msec() - started
+	var points := 0
+	for surf in arr["surfaces"]:
+		points += (surf["verts"] as PackedVector3Array).size()
+	return [TestResult.new("a plate with overlapping holes is built in bounded time and reported as not closed",
+		ms < 8000 and not bool(arr["ok"]) and points > 0, "%d ms, ok %s, %d verts" % [ms, arr["ok"], points])]
+
+
+## `FrameGen.crossing_loops` / `crossing_points` told directly (until now only the frame undo suite noticed when the overlapping-holes case stopped
+## being seen). One case each: a sound plate, an outline that crosses itself, a hole over the edge, a hole outside, two overlapping holes, two apart.
+static func _sq(x: float, y: float, w: float, h: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)])
+
+
+static func _test_crossing_loops_direct() -> Array:
+	var out: Array = []
+	var plate := _sq(0, 0, 100, 60)
+	var bow := PackedVector2Array([Vector2(0, 0), Vector2(100, 60), Vector2(100, 0), Vector2(0, 60)])
+	var cases := [
+		["a sound plate with two apart holes", plate, [_sq(10, 10, 10, 10), _sq(40, 10, 10, 10)], false, ""],
+		["an outline that crosses itself (a bow tie)", bow, [], true, "outline"],
+		["a hole whose edge crosses the plate's edge", plate, [_sq(95, 20, 10, 10)], true, "hole_edge"],
+		["a hole wholly outside the plate", plate, [_sq(200, 20, 10, 10)], true, "hole_out"],
+		["two holes that overlap", plate, [_sq(10, 10, 10, 10), _sq(15, 12, 10, 10)], true, "holes"],
+	]
+	for c in cases:
+		var holes: Array = c[2]
+		var found := FrameGen.crossing_loops(c[1], holes)
+		var marks := FrameGen.crossing_points(c[1], holes)
+		out.append(TestResult.new("crossing: %s is %s" % [c[0], "seen" if c[3] else "not flagged"], found == c[3] and (marks.size() > 0) == c[3], "loops %s, %d marks" % [found, marks.size()]))
+		if c[3]:
+			out.append(TestResult.new("crossing: %s is marked as '%s'" % [c[0], c[4]], (str(marks[0]["kind"]) if marks.size() > 0 else "none") == c[4], str(marks)))
+	var holes_overlap: Array = [_sq(10, 10, 10, 10), _sq(15, 12, 10, 10)]
+	var overlap_marks := FrameGen.crossing_points(plate, holes_overlap)
+	var at: Vector2 = overlap_marks[0]["at"] if overlap_marks.size() > 0 else Vector2(-1e9, -1e9)
+	out.append(TestResult.new("crossing: the overlap mark sits inside the overlap (x 15..20, y 12..20)", at.x >= 15.0 and at.x <= 20.0 and at.y >= 12.0 and at.y <= 20.0, str(at)))
+	var bow_marks := FrameGen.crossing_points(bow, [])
+	var bow_at: Vector2 = bow_marks[0]["at"] if bow_marks.size() > 0 else Vector2(-1e9, -1e9)
+	out.append(TestResult.new("crossing: the bow tie's mark is where its two diagonals meet (50, 30)", bow_at.distance_to(Vector2(50, 30)) < 0.01, str(bow_at)))
+	# Edge 0 against edge n-2: a pentagon whose ONLY crossing is its first edge (0,0)-(10,0) against its fourth (6,10)-(4,-5). Every pair
+	# is told, so a check that skips any one non-adjacent pair (including this one) fails here; adjacent pairs must never count.
+	var pent := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(6, 10), Vector2(4, -5)])
+	var pn := pent.size()
+	var pair_bad: Array = []
+	for i in pn:
+		for j in range(i + 1, pn):
+			var adjacent := j == i + 1 or (i == 0 and j == pn - 1)
+			var hit = Geometry2D.segment_intersects_segment(pent[i], pent[(i + 1) % pn], pent[j], pent[(j + 1) % pn])
+			var expect := not adjacent and i == 0 and j == pn - 2
+			if adjacent:
+				continue
+			if (hit != null) != expect:
+				pair_bad.append("%d/%d" % [i, j])
+	out.append(TestResult.new("crossing: the hand-made pentagon crosses only at edge 0 / edge n-2 (fixture check)", pair_bad.is_empty(), str(pair_bad)))
+	var pent_pts := FrameGen.outline_edge_crossings(pent)
+	out.append(TestResult.new("crossing: edge 0 against edge n-2 is tested (one crossing near (4.67, 0))", pent_pts.size() == 1 and (pent_pts[0] as Vector2).distance_to(Vector2(14.0 / 3.0, 0)) < 0.01, str(pent_pts)))
+	var pent_marks := FrameGen.crossing_points(pent, [])
+	out.append(TestResult.new("crossing: the edge 0 / n-2 crossing is marked as 'outline'", FrameGen.crossing_loops(pent, []) and pent_marks.size() > 0 and str(pent_marks[0]["kind"]) == "outline", str(pent_marks)))
+	var sq_pts := FrameGen.outline_edge_crossings(plate)
+	out.append(TestResult.new("crossing: a sound rectangle has no edge crossings (adjacent and closing pairs not counted)", sq_pts.is_empty(), str(sq_pts)))
+	return out
+
+
+## Planted "crossing_points skips the j = i + 2 segment pairs" was missed by every suite: the bow tie only crosses segments 0 and 2. So: for EVERY
+## pair of non-adjacent outline segments of a hexagon (segment k runs from point k to k + 1, the last one closes the loop back to point 0, so the
+## pairs that reach round the end, 0-4, 1-5, 2-5 and 3-5, are in it), a hexagon where that pair and only that pair crosses, found by a seeded
+## search, must be marked "outline" AT the crossing (the fallback mark sits at the middle of the plate, so a skipped pair cannot hide behind it).
+static func _test_every_segment_pair_crossing() -> Array:
+	var out: Array = []
+	var n := 6
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261222
+	var pairs: Array = []
+	for i in n:
+		for j in range(i + 2, n):
+			if not (i == 0 and j == n - 1):
+				pairs.append(Vector2i(i, j))
+	out.append(TestResult.new("crossing: a hexagon has 9 pairs of segments that do not touch, and all 9 are tried", pairs.size() == 9, str(pairs)))
+	for pair in pairs:
+		var found := PackedVector2Array()
+		var at := Vector2.ZERO
+		for attempt in 200000:
+			var poly := PackedVector2Array()
+			for k in n:
+				poly.append(Vector2(rng.randf_range(0.0, 100.0), rng.randf_range(0.0, 100.0)))
+			var crossings: Array = []
+			for i in n:
+				for j in range(i + 2, n):
+					if i == 0 and j == n - 1:
+						continue
+					var x = Geometry2D.segment_intersects_segment(poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n])
+					if x != null:
+						crossings.append([Vector2i(i, j), x])
+			if crossings.size() == 1 and crossings[0][0] == pair:
+				found = poly
+				at = crossings[0][1]
+				break
+		if found.is_empty():
+			out.append(TestResult.new("crossing: segments %d and %d crossing is marked where they cross" % [pair.x, pair.y], false, "no such hexagon found"))
+			continue
+		var marks := FrameGen.crossing_points(found, [])
+		var hit := false
+		for m in marks:
+			if str(m["kind"]) == "outline" and (m["at"] as Vector2).distance_to(at) < 1e-6:
+				hit = true
+		out.append(TestResult.new("crossing: segments %d and %d crossing is marked where they cross" % [pair.x, pair.y], hit, "%s at %s, marks %s" % [found, at, marks]))
 	return out

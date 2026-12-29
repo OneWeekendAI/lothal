@@ -58,11 +58,13 @@ static func run() -> Array:
 	results.append(_test_a_drawn_arm_needs_no_caveat())
 	results.append(_test_moulded_frame_says_why_not(catalog))
 	results.append(_test_fasteners_are_derived_not_zero(catalog))
+	results.append_array(_hardware_tab_8b(catalog))
 	results.append(_test_a_flagged_joint_reads_as_a_short_line())
 	results.append(_test_the_designer_drawer_carries_the_catalogue_sheet(catalog))
 	results.append(_test_layout_is_controllable(catalog))
 	results.append(_test_no_row_needs_a_motor_or_a_thrust(catalog))
 	results.append(_test_every_row_renders_for_every_frame(catalog))
+	results.append_array(_catalogue_arm_rows(catalog))
 	return results
 
 
@@ -157,13 +159,21 @@ static func _test_arms_section_and_mass(catalog: PartsCatalog) -> TestResult:
 	var section := panel.row_text("section")
 	var one := panel.row_text("arm_mass")
 	var all_arms := panel.row_text("arms_mass")
+	var all_arms_label := str(panel.fact("arms_mass")["label"])
 	panel.free()
 	var arm_t := float(frame["specs"]["arm_thickness_mm"])
 	var arm_w := float(frame["specs"]["arm_width_mm"])
 	# The published width, MEASURED back off the outline the generator drew from it. That round trip
 	# is the thing worth asserting: it is the only evidence that what physics reads is what the
 	# picture shows.
-	var shows_both := section.contains("%.1f mm" % arm_t) and section.contains("%.1f mm" % arm_w)
+	# The section row is read where the centre plate HOLDS the arm now (ArmClamp), so the published width is no longer the row's
+	# number: it is the width at the arm's own declared root, found by measuring the outline there, and the row is at least that wide.
+	var arm_plate: Dictionary = AirframeDocument.from_catalog_frame(frame).plates[0]
+	var root_profile := ArmProfile.measure_flat(arm_plate["outline"], 0.0, 0.0, (arm_plate["tip_point"] as Array)[0], (arm_plate["tip_point"] as Array)[1])
+	var root_width_mm := float((root_profile["widths_mm"] as PackedFloat64Array)[0])
+	var shown_width := float(section.get_slice(" ×", 0))
+	var shows_both := section.contains("%.1f" % arm_t) and section.contains("mm") \
+		and absf(root_width_mm - arm_w) < 1.0e-6 and shown_width >= arm_w - 1.0e-9
 	# Four arms weigh four times one arm. Asserted because the row is a multiplication that could
 	# drift from the row above it.
 	# Both rows are printed to the nearest gram, so four of one can differ from the total by up to
@@ -172,7 +182,7 @@ static func _test_arms_section_and_mass(catalog: PartsCatalog) -> TestResult:
 	var four_times := absf(_leading_number(all_arms) - _leading_number(one) * 4.0) <= 2.0
 	return TestResult.new(
 		"Arms prints the arm's own measured section, and four arms weigh four times one",
-		shows_both and four_times and all_arms.contains("4 arms"),
+		shows_both and four_times and all_arms_label.contains("4 arms"),
 		"section %s, one %s, all %s" % [section, one, all_arms])
 
 
@@ -189,9 +199,11 @@ static func _test_assumed_width_is_labelled(catalog: PartsCatalog) -> TestResult
 	var checked := ["section", "k_tip", "mode_bare", "stress_root", "torsion"]
 	var missing: Array[String] = []
 	for key in checked:
-		var text := panel.row_text(key)
-		if not text.contains("assumed"):
-			missing.append("%s=%s" % [key, text])
+		# The five-word tag vocabulary: a width nobody published makes every figure derived from it an estimate, with the
+		# caveat as its footnote.
+		var f := panel.fact(key)
+		if f["tag"] != SourceTag.ESTIMATE or not str(f["note"]).contains("assumed"):
+			missing.append("%s=%s" % [key, panel.row_text(key)])
 	var mode := panel.row_text("mode_bare")
 	panel.free()
 	return TestResult.new(
@@ -211,11 +223,19 @@ static func _test_a_drawn_arm_needs_no_caveat() -> TestResult:
 	var section := panel.row_text("section")
 	var k_tip := panel.row_text("k_tip")
 	var mode := panel.row_text("mode_bare")
+	var panel_tags_clean := true
+	for key in ["section", "k_tip", "mode_bare"]:
+		var f := panel.fact(key)
+		# The width is the builder's, so the section is no estimate. The tip stiffness and the first mode rest on the assumed
+		# root clamp (an upper bound whatever the width), so those two ARE estimates; what they must not carry is the
+		# assumed-WIDTH caveat.
+		var tag_ok: bool = (f["tag"] == SourceTag.ESTIMATE) == (key != "section")
+		if not tag_ok or str(f["note"]).contains("assumed"):
+			panel_tags_clean = false
 	panel.free()
 	return TestResult.new(
 		"a width the builder drew carries no assumed-width caveat",
-		not section.contains("assumed") and not k_tip.contains("assumed")
-			and not mode.contains("assumed") and _leading_number(mode) > 0.0,
+		panel_tags_clean and _leading_number(mode) > 0.0,
 		"section %s / k_tip %s / mode %s" % [section, k_tip, mode])
 
 
@@ -335,6 +355,12 @@ static func _test_no_row_needs_a_motor_or_a_thrust(catalog: PartsCatalog) -> Tes
 			if may_dash.has(key):
 				continue
 			var text := (panel as AirframePanel).row_text(key)
+			# The crash rows are unknown (a dash with its reason) until a fitted build supplies the mass; that reason is
+			# asserted by name, so a crash row going quiet for any other reason still fails.
+			if panel is ArmsDetails and key in ["crash_speed", "breaks_first", "arm_replaceable"] and text.begins_with("—"):
+				if not str((panel as ArmsDetails).fact(key)["note"]).to_lower().contains("fitted build"):
+					dashed.append("%s=%s" % [key, text])
+				continue
 			if text.begins_with("—") or text.contains("inf") or text.contains("nan"):
 				dashed.append("%s=%s" % [key, text])
 	for panel in panels:
@@ -488,3 +514,116 @@ static func flagged_quad_x() -> AirframeDocument:
 			-across * 8.0, tip - across * 6.0, tip + across * 6.0, across * 8.0]))
 		break
 	return document
+
+
+static func _arms_page(frame: Dictionary, document: AirframeDocument, drawn_by_builder := false) -> ArmsDetails:
+	var panel := ArmsDetails.new()
+	panel.user_drawn = drawn_by_builder
+	panel.set_catalogue_frame(frame)
+	panel.render(document)
+	return panel
+
+
+## Arm length on the Arms tab is the DRAWING's centre-to-motor distance; when the catalogue's figure differs by more than
+## rounding it is its own row with its source tag and one plain sentence that the flight uses it. Fails if the row is dropped,
+## shown for a frame whose figures agree, shown unconditionally, or if differing arms are averaged into one figure.
+static func _catalogue_arm_rows(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var four: Dictionary = catalog.get_part("frame_4in_freestyle")
+	var page := _arms_page(four, FittedFrame.arm_document(four))
+	var drawn_row := page.fact("arm_length")
+	var cat_row := page.fact("catalogue_arm")
+	out.append(TestResult.new("arms tab: the 4 inch's Arm length is the drawing's 87.5 mm and the maker's 96 is kept as its own row",
+		page.catalogue_arm_shown() and str(drawn_row["value"]) in ["87", "88"] and str(cat_row["value"]) == "96"
+			and str(cat_row["label"]) == "Catalogue arm length", "%s / %s" % [drawn_row["value"], cat_row["value"]]))
+	out.append(TestResult.new("arms tab: the catalogue row carries a source tag (class-typical record = estimate) and says the flight uses it",
+		str(cat_row["tag"]) == SourceTag.ESTIMATE and str(cat_row["note"]) == "The maker lists 96 mm; the drawing measures 87.5 mm; Lothal flies the drawing.",
+		"%s / %s" % [cat_row["tag"], cat_row["note"]]))
+	out.append(TestResult.new("arms tab: the row is in the page's Arm geometry table, right under Arm length",
+		(ArmsDetails.GROUPS[0]["keys"] as Array).find("catalogue_arm") == (ArmsDetails.GROUPS[0]["keys"] as Array).find("arm_length") + 1, ""))
+	# The claim in the sentence: an unedited frame flies the DRAWING's arm (hand-worked: 87.5 mm), not the maker's 96.
+	var built := Build.from_ids(catalog, "frame_4in_freestyle", ReferenceBuild.MOTOR_ID, ReferenceBuild.PROPELLER_ID,
+		ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID, ReferenceBuild.FC_ID)
+	out.append(TestResult.new("arms tab: the aircraft really flies the drawing's arm length (87.5 mm), as the row says",
+		absf(built.arm_m * 1000.0 - 87.5) < 0.01, "%.4f mm" % (built.arm_m * 1000.0)))
+	var edited := _arms_page(four, FittedFrame.arm_document(four), true)
+	out.append(TestResult.new("arms tab: a frame the builder edited says what they changed moves the flown arm from there",
+		str(edited.fact("catalogue_arm")["note"]).contains("What you changed in the drawing moves it"), str(edited.fact("catalogue_arm")["note"])))
+	edited.free()
+	var flown := four.duplicate(true)
+	flown["drawn_edit"] = {"part_id": "frame_4in_freestyle"}
+	var lab := _arms_page(flown, FittedFrame.arm_document(four))
+	out.append(TestResult.new("arms tab: a Lab frame that already carries its flown arm does not call it the catalogue's",
+		not lab.catalogue_arm_shown(), ""))
+	lab.free()
+	var five: Dictionary = catalog.get_part("frame_5in_freestyle")
+	var agree := _arms_page(five, FittedFrame.arm_document(five))
+	out.append(TestResult.new("arms tab: the 5 inch's drawing and catalogue agree (110 mm): no catalogue row",
+		not agree.catalogue_arm_shown() and str(agree.fact("arm_length")["value"]) == "110", str(agree.fact("arm_length")["value"])))
+	agree.free()
+	# Arms of different length are said, not averaged.
+	var doc := FittedFrame.arm_document(five)
+	var motor: Dictionary = doc.motors[0]
+	var at := AirframeDocument.point_of(motor["position_mm"])
+	motor["position_mm"] = [at.x * 1.1, at.y * 1.1]
+	var uneven := _arms_page(five, doc)
+	var row := uneven.fact("arm_length")
+	out.append(TestResult.new("arms tab: arms of different length show their range and say they are not averaged",
+		str(row["value"]).contains(" to ") and str(row["note"]).contains("not all the same length") and not uneven.catalogue_arm_shown(),
+		"%s / %s" % [row["value"], row["note"]]))
+	uneven.free()
+	page.free()
+	return out
+
+
+## Item 8b, the real Hardware tab of the stock 5" (DesignSpace, the tab's own refresh wiring): the standoffs row counts the hex standoffs
+## (it read "not applicable" over 8 listed ones), the mass row's tag is its parts' weakest and its text says what is left out in full, the
+## motor screws are listed (grey: length not sourced), and the engagement row and the stripping rows read ONE reach figure.
+static func _hardware_tab_8b(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "hardware")
+	var tab := ds.part_sheet.tab("hardware") as FrameFiguresTab
+	var panel: FastenersDetails = null
+	for k in tab.panels:
+		if tab.panels[k] is FastenersDetails:
+			panel = tab.panels[k]
+	if panel == null:
+		ds.free()
+		return [TestResult.new("Hardware tab 8b: the tab has a Fasteners panel", false, "")]
+	var so := panel.row_text("standoffs")
+	out.append(TestResult.new("Hardware tab: 'Standoffs' counts the 8 hex standoffs ('%s'), never 'not applicable'" % so, so.begins_with("8 × 21.5 mm") and so.contains("hex") and not so.begins_with("—"), so))
+	# The weakest tag of the parts with a mass, worked here from the rows (not read back from mass_total): standoffs derived, screws
+	# estimate (their 8 mm length is picked), so estimate.
+	var weakest := SourceTag.MEASURED
+	for g in panel._groups():
+		if is_finite(float(g["g"])) and SourceTag.STRENGTH.find(str(g["tag"])) < SourceTag.STRENGTH.find(weakest):
+			weakest = str(g["tag"])
+	var mf := panel.fact("hardware_mass")
+	out.append(TestResult.new("Hardware tab: the mass row is 15.6 g, its tag the weakest of its parts (%s), not the tab default" % weakest, str(mf.get("value", "")) == "15.6" and str(mf.get("tag", "")) == weakest
+		and weakest == SourceTag.ESTIMATE and str(mf.get("unit", "")) == "g", str(mf)))
+	out.append(TestResult.new("Hardware tab: the mass row's note says in full what is left out (signal wire runs, motor screws), no bracket fragment", str(mf.get("note", "")).begins_with("Left out: signal wire runs, M3 motor screws")
+		and not str(mf.get("value", "")).contains("("), str(mf.get("note", ""))))
+	var motor_row := {}
+	for g in panel.groups():
+		for key in g["keys"]:
+			if str(key).begins_with("hwg:") and str(panel.fact(key).get("label", "")).contains("motor screws"):
+				motor_row = panel.fact(key)
+	out.append(TestResult.new("Hardware tab: the 16 motor screws have a row, grey, '16 listed, mass not calculated', tagged not sourced", str(motor_row.get("value", "")) == "16 listed, mass not calculated"
+		and str(motor_row.get("tag", "")) == SourceTag.NOT_SOURCED and motor_row.get("colour", Color.BLACK) == FrameTestsTab._ink(FrameTestReport.NOT_PREDICTED), str(motor_row)))
+	var ef := panel.fact("engagement")
+	out.append(TestResult.new("Hardware tab: with no motor screw length sourced the engagement row is grey 'not calculated', not '5.0 mm into 5.0 mm arm'", str(ef.get("value", "")) == "not calculated"
+		and str(ef.get("note", "")).contains("length not sourced"), str(ef)))
+	# One source: give the motor a listed 8 mm screw; the row and the stripping reason both read motor_screw_reach_mm (8 - 5 arm - 0 pad = 3).
+	var spec := {"thread_d_mm": 3.0, "length_mm": 8.0, "per_motor": 4, "count": 16, "motors": 4, "listing": true, "length_tag": SourceTag.SOURCED, "source": "test listing"}
+	panel.motor_screws = spec
+	var arm_t := FrameHardware.arm_thickness_mm(panel._document)
+	var reach := HardwareStrength.motor_screw_reach_mm(spec, arm_t, panel.motor_pad_mm)
+	var row_val := str(panel.fact("engagement").get("value", ""))
+	var strip: Array = HardwareStrength.motor_screw_checks(null, {"thread_d_mm": 3.0, "centre": Vector2.ZERO}, arm_t, 10.0, 10.0, {"soft_mount_mm": panel.motor_pad_mm, "motor_screw": spec}, "8.8")
+	var reason := str(strip[strip.size() - 1]["reason"])
+	out.append(TestResult.new("Hardware tab: one engagement figure: the row reads '%s' and the stripping row 'reaches %s mm' (8 - %.1f arm - %.1f pad)" % [row_val, HardwareStrength._n2(reach), arm_t, panel.motor_pad_mm],
+		absf(reach - 3.0) < 1.0e-9 and row_val == "%.1f mm past the arm" % reach and reason.contains("reaches %s mm" % HardwareStrength._n2(reach)), "%s | %s" % [row_val, reason]))
+	ds.free()
+	return out

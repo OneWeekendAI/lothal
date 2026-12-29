@@ -25,6 +25,8 @@ extends RefCounted
 ## end up to whole units, because a cents figure on a guess is a precision claim the guess cannot make.
 
 const RATES_PATH := "res://data/cut_rates.json"
+## `tier` of a rates file that holds no sourced rate (the shipped one): estimate() then prices nothing.
+const NOT_SOURCED := "not sourced"
 
 static var _default_rates: Dictionary = {}
 
@@ -136,6 +138,10 @@ static func estimate(document: AirframeDocument, rates: Dictionary = {}) -> Dict
 		"cut_high": 0.0, "low": 0.0, "high": 0.0}
 	if rates.is_empty() or document == null:
 		return out
+	# FRAME-100 D3: no rate is sourced, so nothing is priced and no figure is made up.
+	if str(rates.get("tier", "")) == NOT_SOURCED:
+		out["not_sourced"] = true
+		return out
 	var sheet_low := 0.0
 	var sheet_high := 0.0
 	var found: Array = []
@@ -176,6 +182,8 @@ static func range_text(estimate_result: Dictionary) -> String:
 
 ## The range with its tier: "$41–$83 (placeholder rates — replace with your shop's quote)".
 static func labelled_text(estimate_result: Dictionary) -> String:
+	if bool(estimate_result.get("not_sourced", false)):
+		return "not sourced"
 	var text := range_text(estimate_result)
 	if text.is_empty():
 		return ""

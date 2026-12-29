@@ -31,6 +31,7 @@ static func run() -> Array:
 	results.append_array(_test_an_authored_map_is_taken_verbatim())
 	results.append_array(_test_the_map_reaches_the_physics_from_the_build())
 	results.append_array(_test_a_wrong_map_flies_badly_and_is_not_blocked())
+	results.append(_test_the_words_do_not_call_props_out_the_default())
 
 	return results
 
@@ -261,3 +262,15 @@ static func _yaw_rate_after_a_second(build: Build) -> float:
 	for i in 500:
 		core.step(cmds, 1.0 / 500.0)
 	return core.rigid_body.angular_velocity_rad_s.y
+
+
+## Betaflight's own default is props IN (its Motors tab: normal = props spin in towards the camera at the front). This app's starting setting is
+## props out, so the chooser must not call props out "(default)" without saying whose; the simulation's starting map is untouched.
+static func _test_the_words_do_not_call_props_out_the_default() -> TestResult:
+	var labels: Array[String] = []
+	for c in ConfigMotorsPanel.SPIN_CHOICES:
+		labels.append(str(c["label"]))
+	var ok := not " ".join(labels).contains("(default)") and labels[0].contains("this app's starting setting") \
+		and ConfigMotorsPanel.BETAFLIGHT_FACT.contains("props in") and ConfigMotorsPanel.BETAFLIGHT_FACT.contains("betaflight.com/docs/wiki/app/motors-tab") \
+		and ConfigMotorsPanel.SPIN_CHOICES[0]["value"] == "props_out" and MotorLayout.spin_map({}).size() > 0
+	return TestResult.new("Motor > Spin: props out is called this app's starting setting (not 'default'), Betaflight's props-in default is stated with its source, and the starting map is unchanged", ok, str(labels))

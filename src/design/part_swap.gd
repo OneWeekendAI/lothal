@@ -32,6 +32,20 @@ const HARD_IDS := [&"motor_mount", &"prop_clearance", &"stack_mount", &"fc_stack
 const READOUT_KEYS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min", "top_speed_kmh"]
 
 
+## The slot whose tiles swap `category` ("mount" -> "motor"), "" for a category with no slot.
+static func slot_of_category(category: String) -> String:
+	for slot in SLOTS:
+		if (SLOTS[slot] as Array).has(category):
+			return String(slot)
+	return ""
+
+
+## The address a click on a tile selects for its slot, "" where the slot has no single drawn part to select (it is then opened,
+## with nothing highlighted).
+static func anchor_of_slot(slot: String) -> String:
+	return String({"battery": "part/battery", "motor": "part/motor/FR", "prop": "part/prop/FL"}.get(slot, ""))
+
+
 ## The pick slot an address belongs to ("part/motor/FL" -> "motor"), or "" if it has no picker.
 static func slot_of(address: String) -> String:
 	var p := address.split("/")
@@ -130,9 +144,14 @@ static func options(session: DesignSession, catalog: PartsCatalog, category: Str
 			m[key] = judge(session, catalog, category, id, false)
 		var v: Dictionary = m[key]
 		var part := catalog.get_part(id) if id != "" else {}
+		var shown_name := String(part.get("name", "Not fitted")) if id != "" else "Not fitted"
+		var numbers := deciding_numbers(part, category)
+		if category == "motor" and PartCaption.name_states_kv(shown_name):
+			# The name already says the KV; a second, measured one beside it reads as two products.
+			numbers = numbers.filter(func(n): return not String(n).ends_with(" KV"))
 		out.append({"category": category, "id": id,
-			"name": String(part.get("name", "Not fitted")) if id != "" else "Not fitted",
-			"numbers": deciding_numbers(part, category), "fitted": id == fitted,
+			"name": shown_name,
+			"numbers": numbers, "fitted": id == fitted,
 			"ok": v["ok"], "reason": v["reason"], "warnings": v["warnings"]})
 	return out
 

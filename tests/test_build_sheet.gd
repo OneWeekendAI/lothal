@@ -32,6 +32,9 @@ static func run() -> Array:
 	sections["assembly"] = _assembly(catalog)
 	sections["mass"] = _mass(catalog)
 	sections["workbench"] = _workbench(catalog)
+	sections["one path"] = _one_path()
+	sections["exported file"] = _exported_file(catalog)
+	sections["callers agree"] = TestHardwareStrength.callers_agree("build sheet")
 	var out: Array = []
 	for name in sections:
 		var list: Array = sections[name]
@@ -58,6 +61,14 @@ static func _mixed_hardware(catalog: PartsCatalog) -> AirframeDocument:
 		"across_flats_mm": 5.0, "bore_d_mm": 3.0, "length_mm": 20.0, "position_mm": [0.0, 0.0],
 		"z_mm": 10.0})
 	return document
+
+
+## Arithmetic-only rates (NOT prices): the shipped data/cut_rates.json holds none because none is sourced (FRAME-100 D3).
+const RATES_FIXTURE := "res://tests/fixtures/cut_rates_arithmetic_only.json"
+
+
+static func _rates() -> Dictionary:
+	return CutCost.load_rates(RATES_FIXTURE)
 
 
 static func _rect(width: float, height: float, thickness: float = 2.0) -> AirframeDocument:
@@ -159,17 +170,17 @@ static func _cut_length() -> Array:
 	var out: Array = []
 	var document := _rect(40.0, 40.0)
 	var before := CutCost.cut_length_m(document)
-	var cost_before := CutCost.estimate(document)
+	var cost_before := CutCost.estimate(document, _rates())
 	# A 4 × 6 mm rectangular hole: 20 mm of cut, whatever the code's perimeter function says.
 	document.plates[0]["holes"] = [AirframeDocument.flatten(PolygonProps.reversed(PackedVector2Array([
 		Vector2(-2, -3), Vector2(2, -3), Vector2(2, 3), Vector2(-2, 3)])))]
 	var after := CutCost.cut_length_m(document)
-	var cost_after := CutCost.estimate(document)
+	var cost_after := CutCost.estimate(document, _rates())
 	out.append(TestResult.new("G6: a 40 × 40 plate is 160 mm of cut", absf(before - 0.160) < 1e-9,
 		"%.6f m" % before))
 	out.append(TestResult.new("G6: adding a 4 × 6 mm hole adds its 20 mm perimeter to the cut length",
 		absf((after - before) - 0.020) < 1e-9, "delta %.6f m" % (after - before)))
-	var rates := CutCost.load_rates()
+	var rates := _rates()
 	var per_m: Dictionary = rates["cut_price_per_m"]
 	out.append(TestResult.new("G6: and the estimate's high end rises by exactly that cut at the high rate",
 		absf((float(cost_after["high"]) - float(cost_before["high"])) - 0.020 * float(per_m["high"])) < 1e-9,
@@ -183,24 +194,24 @@ static func _cut_length() -> Array:
 
 static func _cost() -> Array:
 	var out: Array = []
-	var thin := CutCost.estimate(_rect(40.0, 40.0, 2.0))
-	var mid := CutCost.estimate(_rect(40.0, 40.0, 2.5))
-	var thick := CutCost.estimate(_rect(40.0, 40.0, 3.0))
+	var thin := CutCost.estimate(_rect(40.0, 40.0, 2.0), _rates())
+	var mid := CutCost.estimate(_rect(40.0, 40.0, 2.5), _rates())
+	var thick := CutCost.estimate(_rect(40.0, 40.0, 3.0), _rates())
 	out.append(TestResult.new("G6: the same plate costs more at 2.5 mm than at 2 mm, both ends",
 		float(mid["low"]) > float(thin["low"]) and float(mid["high"]) > float(thin["high"]),
 		"%.3f–%.3f vs %.3f–%.3f" % [thin["low"], thin["high"], mid["low"], mid["high"]]))
 	out.append(TestResult.new("G6: and more at 3 mm than at 2.5 mm, both ends",
 		float(thick["low"]) > float(mid["low"]) and float(thick["high"]) > float(mid["high"]),
 		"%.3f–%.3f vs %.3f–%.3f" % [mid["low"], mid["high"], thick["low"], thick["high"]]))
-	var rates := CutCost.load_rates()
+	var rates := _rates()
 	out.append(TestResult.new("G6: beyond the table, thicker still costs more (8 mm > 6 mm)",
 		float(CutCost.sheet_rate_per_cm2(rates, 8.0)["low"])
 			> float(CutCost.sheet_rate_per_cm2(rates, 6.0)["low"]), ""))
 
 	var long_plate := _rect(10.0, 50.0)
 	var square_plate := _rect(30.0, 30.0)
-	var long_cost := CutCost.estimate(long_plate)
-	var square_cost := CutCost.estimate(square_plate)
+	var long_cost := CutCost.estimate(long_plate, _rates())
+	var square_cost := CutCost.estimate(square_plate, _rates())
 	out.append(TestResult.new("G6: precondition — 10 × 50 and 30 × 30 have the same 120 mm of cut",
 		absf(CutCost.cut_length_m(long_plate) - CutCost.cut_length_m(square_plate)) < 1e-9
 			and absf(CutCost.cut_length_m(long_plate) - 0.120) < 1e-9, ""))
@@ -211,7 +222,7 @@ static func _cost() -> Array:
 			square_cost["high"]]))
 
 	var catalog := PartsCatalog.load_default()
-	var preset := CutCost.estimate(AirframeDocument.from_catalog_frame(catalog.get_part(FRAME_ID)))
+	var preset := CutCost.estimate(AirframeDocument.from_catalog_frame(catalog.get_part(FRAME_ID)), _rates())
 	var text := CutCost.labelled_text(preset)
 	out.append(TestResult.new("G6: the estimate is a range, never one number (low < high, both shown)",
 		float(preset["low"]) < float(preset["high"])
@@ -331,6 +342,8 @@ static func _mass(catalog: PartsCatalog) -> Array:
 static func _workbench(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var workbench := FrameWorkbench.new(catalog)
+	# Headless or not, never open Finder on the builder's screen: the file is checked instead.
+	workbench.open_in_desktop = false
 	workbench.start_from(catalog.get_part(FRAME_ID))
 	var id := -1
 	for index in FrameWorkbench.EXPORTS.size():
@@ -348,8 +361,9 @@ static func _workbench(catalog: PartsCatalog) -> Array:
 		"menu id %d, %d chars at %s" % [id, text.length(), path]))
 	var estimate := CutCost.estimate(workbench.editor.document)
 	var line := workbench.numbers.cost_text()
-	out.append(TestResult.new("G6: the numbers strip shows the same labelled range",
-		line.contains(CutCost.range_text(estimate)) and line.contains("placeholder rates"), line))
+	# FRAME-100 D3: with no sourced rate the strip says so instead of showing a range.
+	out.append(TestResult.new("G6/D3: with no sourced rates the numbers strip says 'not sourced' and shows no price",
+		bool(estimate.get("not_sourced", false)) and line.contains("not sourced") and CutCost.range_text(estimate) == "" and not line.contains("$"), line))
 	workbench.free()
 	return out
 
@@ -357,3 +371,104 @@ static func _workbench(catalog: PartsCatalog) -> Array:
 static func _trim(value: float) -> String:
 	var text := "%.1f" % value
 	return text.trim_suffix(".0")
+
+
+# ---------------------------------------------------------------------------
+# Item 8d: one mass path, one screw count
+# ---------------------------------------------------------------------------
+
+## The screws a "40 × M3, 16 × M2" summary counts.
+static func _summary_count(summary: String) -> int:
+	var n := 0
+	for part in summary.split(","):
+		n += int(part.strip_edges().split(" ")[0]) if part.strip_edges() != "" else 0
+	return n
+
+
+static func _sheet_screw_count(sheet: Dictionary) -> int:
+	var n := 0
+	for row in sheet["screws"]:
+		n += int(row["count"])
+	return n
+
+
+# The sheet's hardware mass and screw count are FrameHardware's (the Hardware tab's one path) on the 5", X8, 3.5" and 5" + XING2.
+static func _one_path() -> Array:
+	var out: Array = []
+	var mats := FrameMaterials.load_default()
+	for b in TestHardwareStrength._builds():
+		var doc: AirframeDocument = b["doc"]
+		var sheet := BuildSheet.compose(doc, {}, b["spec"])
+		var want_g := FrameHardware.mass_g(doc, mats, b["spec"])
+		var want_n := _summary_count(FrameHardware.screw_summary(doc, b["spec"]))
+		var got_g := float(sheet["mass"]["hardware_g"])
+		var got_n := _sheet_screw_count(sheet)
+		out.append(TestResult.new("8d build sheet, %s: hardware %.2f g and %d screws are FrameHardware's" % [str(b["name"]), want_g, want_n],
+			want_n > 0 and absf(got_g - want_g) <= 1.0e-9 * maxf(1.0, want_g) and got_n == want_n, "%s g / %d screws vs %s g / %d" % [got_g, got_n, want_g, want_n]))
+	return out
+
+
+## The figures an exported build sheet prints: its hardware grams and the screw quantities summed.
+static func _html_figures(text: String) -> Dictionary:
+	var re := RegEx.create_from_string("hardware \\(screws[^<]*</td><td class=\"n\">([0-9.]+) g")
+	var m := re.search(text)
+	var n := 0
+	var rows := RegEx.create_from_string("<tr><td>M[0-9.]+ × [^<]*screw</td><td>[^<]*</td><td class=\"n\">([0-9]+)</td></tr>")
+	for r in rows.search_all(text):
+		n += int(r.get_string(1))
+	return {"g": float(m.get_string(1)) if m != null else NAN, "screws": n}
+
+
+# The EXPORTED file (the button's path: the Shape tab's workbench, through the export op) prints the Hardware tab's figures:
+# 28.4 g and 32 screws for the 5" with the XING2, not the frame's 15.6 g and 16. Also the op with a build and export_fitted_frame.
+static func _exported_file(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var session := DesignSession.default_for_class("five_inch")
+	session.selection["motor"] = "motor_xing2_2207_1750kv"
+	var ds := DesignSpace.new(session, catalog)
+	ds.size = Vector2(1280, 720)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	var wb := shape.workbench
+	wb.open_in_desktop = false
+	var build: Build = ds.session.build(catalog)
+	var spec := HardwareStrength.motor_screw_spec(build)
+	var doc: AirframeDocument = wb.editor.document
+	var tab := FastenersDetails.new()
+	tab.render(doc)
+	tab.motor_screws = spec
+	var tab_g := float(tab.mass_total()["g"])
+	var tab_n := _summary_count(tab.row_text("screws").split(" — ")[0])
+	tab.free()
+	var id := -1
+	for index in FrameWorkbench.EXPORTS.size():
+		if str(FrameWorkbench.EXPORTS[index]["extension"]) == "html":
+			id = index
+	var path := "%s/%s-build-sheet.html" % [FrameWorkbench.EXPORT_DIRECTORY, FrameWorkbench._safe_file_name(doc.name)]
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	wb._on_export_chosen(id)
+	var f := _html_figures(FileAccess.get_file_as_string(path))
+	out.append(TestResult.new("8d exported build sheet, 5\" + XING2 (Shape → Export): %.1f g and %d screws, the Hardware tab's" % [tab_g, tab_n],
+		str(spec.get("listing", false)) == "true" and tab_n == 32 and absf(tab_g - 28.3763) < 1.0e-3
+		and is_equal_approx(float(f["g"]), snappedf(tab_g, 0.1)) and int(f["screws"]) == tab_n, "%s vs %.1f g / %d" % [f, tab_g, tab_n]))
+	var op_path := "user://item8d_op.html"
+	var ctx := OpCtx.for_session(null, catalog)
+	ctx.frame_doc = doc
+	ctx.frame_persist = false
+	ctx.build = build
+	var done := Ops.run("export_frame", ctx, {"path": op_path, "layout": FrameExport.LAYOUT_ASSEMBLY})
+	var g := _html_figures(FileAccess.get_file_as_string(op_path))
+	out.append(TestResult.new("8d export_frame with the room's build: the file's figures are the tab's",
+		bool(done["ok"]) and is_equal_approx(float(g["g"]), snappedf(tab_g, 0.1)) and int(g["screws"]) == tab_n, "%s %s" % [done, g]))
+	var fit_path := "user://item8d_fitted.html"
+	var fctx := OpCtx.for_session(session, catalog)
+	var fdone := Ops.run("export_fitted_frame", fctx, {"path": fit_path, "layout": FrameExport.LAYOUT_ASSEMBLY})
+	var h := _html_figures(FileAccess.get_file_as_string(fit_path))
+	out.append(TestResult.new("8d export_fitted_frame: the fitted frame's sheet prices the project's motor screws (the tab's figures)",
+		bool(fdone["ok"]) and is_equal_approx(float(h["g"]), snappedf(tab_g, 0.1)) and int(h["screws"]) == tab_n, "%s %s" % [fdone, h]))
+	for p in [path, op_path, fit_path]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	ds.free()
+	return out

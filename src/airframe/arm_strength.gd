@@ -81,26 +81,343 @@ static func shared_materials() -> FrameMaterials:
 # The arm
 # ---------------------------------------------------------------------------
 
-## The first arm plate of a document as a beam, measured off its own outline, or null. The ONE
-## definition — `AirframePanel.arm_beam` calls this, so the Arms page and the reference table cannot
-## be measuring two different arms.
+## The weakest arm of a document as a beam, measured off its own outline, or null. The ONE definition: `AirframePanel.arm_beam`
+## calls this, so the Arms page and the reference table cannot be measuring two different arms. EVERY arm is measured (`arm_set`)
+## and the one that breaks under the lowest tip load is the answer, so weakening any arm moves the figure; a frame whose arms are
+## all alike gives the first arm's beam, exactly as before.
+##
+## The beam starts where the arm is HELD (`ArmClamp`: the edge of the plate that grips it), not at the arm's declared root, so
+## `length_m` is the FREE length and every figure that follows from the beam (mode, stiffness, break load, crash speed) is
+## about the part of the arm that bends. Null when no arm can be measured or every arm lies wholly inside its plate.
 static func beam_of(document: AirframeDocument, materials: FrameMaterials) -> ArmBeam:
+	return arm_set(document, materials)["weakest_beam"]
+
+
+## Every arm plate of a document measured: `{arms, count, differs, weakest, modal, weakest_beam, modal_beam, weakest_name,
+## modal_name}`. `arms` has one `{index, name, beam, group}` per measurable arm in document order (`index` is the plate's place
+## among the arms). `weakest` / `modal` are positions in `arms` of the arm with the lowest breaking load and the lowest bare
+## first mode (-1 when none can be measured; the FIRST such arm when several are equal). `differs` is true when the measurable
+## arms are not all the same shape up to rotation or mirroring. Arms of one shape are measured once and share their beam.
+static func arm_set(document: AirframeDocument, materials: FrameMaterials) -> Dictionary:
+	var out := {"arms": [], "count": 0, "differs": false, "weakest": -1, "modal": -1,
+		"weakest_beam": null, "modal_beam": null, "weakest_name": "", "modal_name": "", "unmeasured": []}
 	if document == null:
-		return null
-	for plate in document.plates:
-		if str(plate.get("role", "")) != AirframeDocument.ROLE_ARM:
+		return out
+	var plates: Array = []
+	var plate_at: Array = []   # where each arm plate sits in `document.plates` (the arm's ordinal is NOT that: plates come first in a drawn frame)
+	for pi in document.plates.size():
+		var candidate: Dictionary = document.plates[pi]
+		if str(candidate.get("role", "")) == AirframeDocument.ROLE_ARM:
+			plates.append(candidate)
+			plate_at.append(pi)
+	out["count"] = plates.size()
+	var measured: Array = []   # one entry per distinct shape: {shape, beam, break_n, hz}
+	var arms: Array = []
+	var unmeasured: Array = []
+	for k in plates.size():
+		var plate: Dictionary = plates[k]
+		var hold := ArmClamp.hold(document, plate)
+		if not bool(hold["ok"]):
+			unmeasured.append(_unmeasured_name(plate, k))
 			continue
-		if not plate.has("root_point") or not plate.has("tip_point"):
-			return null
-		var root := AirframeDocument.point_of(plate["root_point"])
-		var tip := AirframeDocument.point_of(plate["tip_point"])
-		var outline: PackedFloat64Array = plate.get("outline", PackedFloat64Array())
-		return ArmProfile.beam_flat(
-			outline, root.x, root.y, tip.x, tip.y,
-			AirframeDocument.plate_thickness_mm(plate),
-			document.plate_material_id(plate),
-			materials)
-	return null
+		var shape := shape_of(document, plate, hold)
+		# The arm's angle to the sheet's 0/90 weave (laid along the plan's x axis, as the Cut tab draws it): grip to motor end.
+		var off := weave_off_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)
+		var entry: Dictionary = {}
+		for seen in measured:
+			if same_shape(seen["shape"], shape) and absf(float(seen["off"]) - off) < 0.01 \
+					and absf(float(seen.get("plan", 0.0)) - plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2)) < 0.01 \
+					and seen.get("printing", {}) == document.plate_printing(plate):
+				entry = seen
+				break
+		if entry.is_empty():
+			var grip: Vector2 = hold["clamp"]
+			var tip: Vector2 = hold["tip"]
+			var beam := ArmProfile.beam_flat(
+				plate.get("outline", PackedFloat64Array()), grip.x, grip.y, tip.x, tip.y,
+				AirframeDocument.plate_thickness_mm(plate), document.plate_material_id(plate),
+				materials, 0.0, plate.get("holes", []))
+			if beam != null:
+				beam.cut_angle_deg = off
+				beam.print_angle_deg = plan_deg(grip, tip)
+				beam.weave_known = document.weave_given
+				var printing := document.plate_printing(plate)
+				beam.print_orientation = str(printing["orientation"])
+				beam.print_infill_pct = float(printing["infill_pct"])
+				beam.print_shape = str(printing["shape"])
+			var cap := capacity(beam, materials)
+			entry = {"shape": shape, "beam": beam, "off": off, "plan": plan_deg(hold["clamp"] as Vector2, hold["tip"] as Vector2), "printing": document.plate_printing(plate),
+				"break_n": float(cap["break_load_n"]) if bool(cap["known"]) else INF,
+				"hz": beam.resonance_hz() if beam != null else INF}
+			measured.append(entry)
+		if entry["beam"] == null:
+			unmeasured.append(_unmeasured_name(plate, k))
+			continue
+		arms.append({"index": k, "plate_index": int(plate_at[k]), "name": _arm_name(hold["tip"] as Vector2), "beam": entry["beam"],
+			"group": 0, "break_n": float(entry["break_n"]), "hz": float(entry["hz"])})
+	out["unmeasured"] = unmeasured
+	if arms.is_empty():
+		return out
+	var names := {}
+	for a in arms:
+		names[a["name"]] = int(names.get(a["name"], 0)) + 1
+	for a in arms:
+		if int(names[a["name"]]) > 1:
+			a["name"] = "%s (arm %d)" % [a["name"], int(a["index"]) + 1]
+	# Arms whose breaking load, first mode and free length agree to 0.01% are one arm: a drawing's four arms differ by a hundredth of
+	# a micrometre of CAD rounding, which must not make one of them "the weakest" or put a name on the screen.
+	var first_of: Array = []
+	for i in arms.size():
+		var same := i
+		for j in i:
+			if int(first_of[j]) == j and _alike(arms[i], arms[j]):
+				same = j
+				break
+		first_of.append(same)
+		arms[i]["group"] = same
+	var weakest := 0
+	var modal := 0
+	var groups := {}
+	for i in arms.size():
+		groups[arms[i]["group"]] = true
+		if float(arms[i]["break_n"]) < float(arms[weakest]["break_n"]) * (1.0 - ALIKE_FRACTION):
+			weakest = i
+		if float(arms[i]["hz"]) < float(arms[modal]["hz"]) * (1.0 - ALIKE_FRACTION):
+			modal = i
+	out["arms"] = arms
+	out["differs"] = groups.size() > 1
+	out["weakest"] = weakest
+	out["modal"] = modal
+	out["weakest_beam"] = arms[weakest]["beam"]
+	out["modal_beam"] = arms[modal]["beam"]
+	out["weakest_name"] = arms[weakest]["name"]
+	out["modal_name"] = arms[modal]["name"]
+	# What a page may SAY about which arm: every arm that ties for the lowest (within the same band), and nothing when they all do,
+	# so an arm nobody touched is never named as weakest while the figure is the same on all four.
+	out["weakest_label"] = _tied_names(arms, "break_n")
+	out["modal_label"] = _tied_names(arms, "hz")
+	return out
+
+
+## Degrees, 0..180: the line grip -> tip measured from the plan's x axis (left-right), folded only by half a turn (a line).
+static func plan_deg(grip: Vector2, tip: Vector2) -> float:
+	var d := tip - grip
+	if d.length() < 1.0e-9:
+		return 0.0
+	var a := fposmod(rad_to_deg(atan2(d.y, d.x)), 180.0)
+	return 0.0 if a > 180.0 - 1.0e-6 else a
+
+
+## Degrees (0..45) between the line grip -> tip and the nearest axis of a 0/90 weave laid along the plan's x axis. The cut sheet
+## keeps the drawn rotation (CutSuppliers.weave), so the drawing IS the layout.
+static func weave_off_deg(grip: Vector2, tip: Vector2) -> float:
+	var d := tip - grip
+	if d.length() < 1.0e-9:
+		return 0.0
+	var a := fposmod(rad_to_deg(atan2(d.y, d.x)), 90.0)
+	return minf(a, 90.0 - a)
+
+
+## Where along an arm a place is, in the ONE wording every page uses (the Arms tab's "Breaks first" and the push block's "Where"):
+## "at the grip" or "4 mm beyond the grip", with ", where a slot or hole is cut" when the place is in a cut.
+static func where_text(from_grip_mm: float, in_cut: bool) -> String:
+	var text := "at the grip" if from_grip_mm < 0.5 else "%.0f mm beyond the grip" % from_grip_mm
+	return text + (", where a slot or hole is cut" if in_cut else "")
+
+
+## The names of the arms whose `key` is within the alike band of the lowest, joined; "" when that is every arm.
+static func _tied_names(arms: Array, key: String) -> String:
+	var lowest := INF
+	for a in arms:
+		lowest = minf(lowest, float(a[key]))
+	var names: Array = []
+	for a in arms:
+		if float(a[key]) <= lowest * (1.0 + ALIKE_FRACTION):
+			names.append(str(a["name"]))
+	if names.size() == arms.size():
+		return ""
+	return " and ".join(PackedStringArray(names)) if names.size() <= 2 else ", ".join(PackedStringArray(names))
+
+
+## An arm that cannot be measured, in words: its direction when it has a centreline, else its number.
+static func _unmeasured_name(plate: Dictionary, index: int) -> String:
+	if plate.has("tip_point"):
+		return _arm_name(AirframeDocument.point_of(plate["tip_point"]))
+	return "arm %d" % (index + 1)
+
+
+## Where an arm points, in the words a builder uses for a quad seen from above with the nose up the page: "front right", "back".
+## An arm within about 15 degrees of an axis is named by that axis alone.
+static func _arm_name(tip: Vector2) -> String:
+	var ax := absf(tip.x)
+	var ay := absf(tip.y)
+	var fb := "front" if tip.y < 0.0 else "back"
+	var lr := "right" if tip.x > 0.0 else "left"
+	if ax < ay * 0.27:
+		return fb
+	if ay < ax * 0.27:
+		return lr
+	return "%s %s" % [fb, lr]
+
+
+## Two arms are one arm when their breaking load, bare first mode and free length each agree within this fraction.
+const ALIKE_FRACTION := 1.0e-4
+
+
+static func _alike(a: Dictionary, b: Dictionary) -> bool:
+	for key in ["break_n", "hz"]:
+		var x := float(a[key])
+		var y := float(b[key])
+		if is_finite(x) != is_finite(y) or (is_finite(x) and absf(x - y) > ALIKE_FRACTION * maxf(absf(x), absf(y))):
+			return false
+	var la: float = (a["beam"] as ArmBeam).length_m
+	var lb: float = (b["beam"] as ArmBeam).length_m
+	return absf(la - lb) <= ALIKE_FRACTION * maxf(la, lb)
+
+
+## What makes two arms the same arm: the outline and holes in the arm's own frame (origin at its root, x along it), the same up to
+## rotation of the arm about the centre or its mirror image, with the thickness, material, grip and length. Compared to 1
+## micrometre (a drawn arm's points are only good to that). `shape_of` builds the comparable form once per arm; `same_shape` asks.
+static func shape_of(document: AirframeDocument, plate: Dictionary, hold: Dictionary) -> Dictionary:
+	var root: Vector2 = hold["root"]
+	var along := ((hold["tip"] as Vector2) - root).normalized()
+	var outline: PackedFloat64Array = plate.get("outline", PackedFloat64Array())
+	var holes: Array = plate.get("holes", [])
+	return {
+		"scalars": "%d|%d|%.3f|%.3f|%s|%.3f" % [outline.size(), holes.size(), AirframeDocument.plate_thickness_mm(plate),
+			float(hold["held_mm"]), document.plate_material_id(plate), float(hold["arm_mm"])],
+		"root": root, "along": along, "outline": outline, "holes": holes, "forms": {}}
+
+
+## True when two arms (`shape_of`) are one shape, turned about the centre and/or mirrored.
+static func same_shape(a: Dictionary, b: Dictionary) -> bool:
+	if a["scalars"] != b["scalars"]:
+		return false
+	for mirror in [false, true]:
+		if _rings_match(_forms(a, false), _forms(b, mirror)):
+			return true
+	return false
+
+
+## `[outline_rings, hole_rings]` of a shape as comparable integer rings, plain or mirrored; built once and kept on the shape.
+static func _forms(shape: Dictionary, mirror: bool) -> Array:
+	var key := "m" if mirror else "p"
+	var forms: Dictionary = shape["forms"]
+	if not forms.has(key):
+		var holes: Array = []
+		for hole in shape["holes"]:
+			holes.append(_ring_forms(hole, shape["root"], shape["along"], mirror))
+		forms[key] = [_ring_forms(shape["outline"], shape["root"], shape["along"], mirror), holes]
+	return forms[key]
+
+
+static func _rings_match(a: Array, b: Array) -> bool:
+	if not _ring_equal(a[0], b[0]):
+		return false
+	var spare: Array = (b[1] as Array).duplicate()
+	for ring in a[1]:
+		var found := -1
+		for i in spare.size():
+			if _ring_equal(ring, spare[i]):
+				found = i
+				break
+		if found < 0:
+			return false
+		spare.remove_at(found)
+	return true
+
+
+## Rings are `[forwards, backwards]` read from the lowest vertex; they are equal when either way round of one is the other.
+static func _ring_equal(a: Array, b: Array) -> bool:
+	return a[0] == b[0] or a[0] == b[1]
+
+
+## One ring in the arm's frame (x along the arm, y across; y negated when `mirror`) as integer micrometres, read from its lowest
+## vertex, forwards and backwards.
+static func _ring_forms(pts: PackedFloat64Array, root: Vector2, along: Vector2, mirror: bool) -> Array:
+	var n := int(pts.size() / 2.0)
+	var xs := PackedInt32Array()
+	var ys := PackedInt32Array()
+	xs.resize(n)
+	ys.resize(n)
+	var sign_y := -1.0 if mirror else 1.0
+	var low := 0
+	for i in n:
+		var dx := pts[i * 2] - root.x
+		var dy := pts[i * 2 + 1] - root.y
+		xs[i] = roundi((dx * along.x + dy * along.y) * 1.0e3)
+		ys[i] = roundi(sign_y * (dy * along.x - dx * along.y) * 1.0e3)
+		if xs[i] < xs[low] or (xs[i] == xs[low] and ys[i] < ys[low]):
+			low = i
+	var fwd := PackedInt32Array()
+	var bwd := PackedInt32Array()
+	fwd.resize(n * 2)
+	bwd.resize(n * 2)
+	for i in n:
+		var f := (low + i) % n
+		var g := (low - i + n) % n
+		fwd[i * 2] = xs[f]
+		fwd[i * 2 + 1] = ys[f]
+		bwd[i * 2] = xs[g]
+		bwd[i * 2 + 1] = ys[g]
+	return [fwd, bwd]
+
+
+## The weakest arm's free beam as plain data, so a frame that flies can carry it without carrying the document: `{s_m, b_m,
+## gross_b_m, length_m, thickness_m, material_id, assumed}` (stations and NET widths in metres, as plain Arrays so a saved
+## edit round-trips), or {} when no arm can be measured. `assumed` is `ArmClamp`'s: the centre plate size is a guess. When the
+## arms are not all alike it also carries `name` (the arm this is) and `others`: one profile of the same form, with its `name`, for
+## each other shape of arm, so the sim can take the lowest first mode over all of them.
+static func profile_of(document: AirframeDocument, materials: FrameMaterials) -> Dictionary:
+	var arms := arm_set(document, materials)
+	var beam: ArmBeam = arms["weakest_beam"]
+	if beam == null:
+		return {}
+	var assumed := bool(ArmClamp.hold_of(document)["assumed"])
+	var out := _profile_of_beam(beam, assumed)
+	if bool(arms["differs"]):
+		out["name"] = str(arms["weakest_name"])
+		var others: Array = []
+		var seen := {int(arms["arms"][int(arms["weakest"])]["group"]): true}
+		for a in arms["arms"]:
+			if seen.has(int(a["group"])):
+				continue
+			seen[int(a["group"])] = true
+			var p := _profile_of_beam(a["beam"], assumed)
+			p["name"] = str(a["name"])
+			others.append(p)
+		out["others"] = others
+	return out
+
+
+static func _profile_of_beam(beam: ArmBeam, assumed: bool) -> Dictionary:
+	var s_m: Array = []
+	var b_m: Array = []
+	var gross: Array = []
+	for i in beam.profile_s_m.size():
+		s_m.append(beam.profile_s_m[i])
+		b_m.append(beam.profile_b_m[i])
+		gross.append(beam.profile_gross_b_m[i] if i < beam.profile_gross_b_m.size() else beam.profile_b_m[i])
+	return {"s_m": s_m, "b_m": b_m, "gross_b_m": gross, "length_m": beam.length_m, "thickness_m": beam.thickness_m,
+		"material_id": beam.material_id, "assumed": assumed, "cut_angle_deg": beam.cut_angle_deg, "weave_known": beam.weave_known,
+		"print_orientation": beam.print_orientation, "print_angle_deg": beam.print_angle_deg, "print_infill_pct": beam.print_infill_pct, "print_shape": beam.print_shape}
+
+
+## The beam `profile_of` described, with a motor and prop on its tip. Null when the profile is empty or invalid.
+static func beam_from_profile(profile: Dictionary, materials: FrameMaterials, tip_mass_kg: float = 0.0) -> ArmBeam:
+	if profile.is_empty():
+		return null
+	var beam := ArmBeam.make(float(profile["length_m"]), PackedFloat64Array(profile["s_m"]),
+		PackedFloat64Array(profile["b_m"]), float(profile["thickness_m"]), str(profile["material_id"]), materials, tip_mass_kg)
+	beam.profile_gross_b_m = PackedFloat64Array(profile.get("gross_b_m", []))
+	# A profile that does not say which way its arm lay on the sheet is judged both ways (ArmBeam.weave_known).
+	beam.cut_angle_deg = float(profile.get("cut_angle_deg", 0.0))
+	beam.weave_known = bool(profile.get("weave_known", false)) and profile.has("cut_angle_deg")
+	beam.print_orientation = str(profile.get("print_orientation", ArmBeam.ORIENT_FLAT))
+	beam.print_angle_deg = float(profile.get("print_angle_deg", NAN))
+	beam.print_infill_pct = float(profile.get("print_infill_pct", 100.0))
+	beam.print_shape = str(profile.get("print_shape", ArmBeam.SHAPE_PLATE))
+	return beam if beam.is_valid() else null
 
 
 ## The capacity of one arm. `known` false when the beam is missing or its material quotes no
@@ -109,19 +426,25 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 	var out := {
 		"known": false, "break_load_n": 0.0, "root_moment_nm": 0.0, "weakest_s_m": 0.0,
 		"length_m": 0.0, "strength_mpa": 0.0, "strength_tier": UNSTATED_TIER,
+		"weakest_in_cut": false, "weakest_net_mm": 0.0, "weakest_gross_mm": 0.0,
 	}
 	if beam == null or not beam.is_valid() or materials == null:
 		return out
-	var strength_mpa := materials.strength_mpa(beam.material_id)
+	# The limit for this arm's direction on the sheet (ArmBeam.strength_answer): 45 deg to a 0/90 weave reads the 45-degree record.
+	var answer := beam.strength_answer()
+	var strength_mpa := float(answer["mpa"])
 	out["length_m"] = beam.length_m
 	out["strength_mpa"] = strength_mpa
-	out["strength_tier"] = strength_tier_of(materials, beam.material_id)
+	out["strength_tier"] = beam_strength_tier(beam, materials)
+	out["strength_reason"] = str(answer["reason"])
+	out["weave_direction"] = str(answer["direction"])
 	if strength_mpa <= 0.0:
 		return out
 	var strength_pa := strength_mpa * 1.0e6
 
 	var best := INF
 	var best_s := 0.0
+	var best_i := 0
 	for i in range(beam.profile_s_m.size()):
 		var s: float = beam.profile_s_m[i]
 		if s >= beam.length_m:
@@ -134,6 +457,7 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 		if force < best:
 			best = force
 			best_s = s
+			best_i = i
 	if not is_finite(best):
 		return out
 
@@ -141,8 +465,21 @@ static func capacity(beam: ArmBeam, materials: FrameMaterials) -> Dictionary:
 	out["known"] = true
 	out["break_load_n"] = best
 	out["weakest_s_m"] = best_s
+	# Net width is what the strength rests on; when it is narrower than the outline there, the arm breaks at a slot or hole.
+	out["weakest_net_mm"] = beam.profile_b_m[best_i] * 1000.0
+	if best_i < beam.profile_gross_b_m.size():
+		out["weakest_gross_mm"] = beam.profile_gross_b_m[best_i] * 1000.0
+		out["weakest_in_cut"] = beam.profile_gross_b_m[best_i] - beam.profile_b_m[best_i] > 1.0e-9
 	out["root_moment_nm"] = strength_pa * root_b * beam.thickness_m * beam.thickness_m / 6.0
 	return out
+
+
+## The tier of the strength an arm is rated at: its direction's figure's (ArmBeam.strength_answer), or UNSTATED_TIER.
+static func beam_strength_tier(beam: ArmBeam, materials: FrameMaterials) -> String:
+	if beam == null:
+		return UNSTATED_TIER
+	var t := str(beam.strength_answer()["tier"])
+	return t if t != "" else strength_tier_of(materials, beam.material_id)
 
 
 ## materials.json's `catalog.strength_tier` for a material, or UNSTATED_TIER.
@@ -157,7 +494,7 @@ static func strength_tier_of(materials: FrameMaterials, material_id: String) -> 
 # ---------------------------------------------------------------------------
 
 ## Every plate frame in `catalog` with an analysable arm, weakest first: `{part_id, name,
-## size_class, arm_mm, break_load_n, root_moment_nm, width_assumed}`. The order is stable — ties
+## size_class, arm_mm, break_load_n, root_moment_nm, width_assumed, clamp_assumed}`. The order is stable — ties
 ## are broken by part_id — so a rank is a function of the data and not of dictionary iteration.
 static func references(catalog: PartsCatalog, materials: FrameMaterials) -> Array:
 	return references_of_frames(catalog.list_category("frame"), materials)
@@ -170,12 +507,13 @@ static func references_of_frames(frames: Array, materials: FrameMaterials) -> Ar
 		# A tube frame has no plate arm to rank: its generated plates are not its arms.
 		if TubeBeam.applies(frame):
 			continue
-		var document := AirframeDocument.from_catalog_frame(frame)
+		var document := FittedFrame.arm_document(frame)
 		var beam := beam_of(document, materials)
 		var cap := capacity(beam, materials)
 		if not bool(cap["known"]):
 			continue
 		var assumed := false
+		var clamp_assumed := bool(ArmClamp.hold_of(document)["assumed"])
 		for plate in document.plates:
 			if str(plate.get("role", "")) == AirframeDocument.ROLE_ARM:
 				assumed = bool(plate.get(AirframeDocument.PLATE_WIDTH_ASSUMED, false))
@@ -188,6 +526,8 @@ static func references_of_frames(frames: Array, materials: FrameMaterials) -> Ar
 			"break_load_n": float(cap["break_load_n"]),
 			"root_moment_nm": float(cap["root_moment_nm"]),
 			"width_assumed": assumed,
+			# The grip rests on a centre plate nobody published or drew: the figure is an estimate (ArmClamp.NOT_PUBLISHED).
+			"clamp_assumed": clamp_assumed,
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if float(a["break_load_n"]) != float(b["break_load_n"]):
@@ -243,7 +583,7 @@ static func size_class_of(arm_mm: float, refs: Array) -> Dictionary:
 ## of references with a strictly lower capacity), `total`, `nearest` (Array of names at the nearest
 ## capacity), `nearest_ratio` (this / nearest), `phrase` (the sentence's comparison half),
 ## `size_class`, `class_clean`, `class_count`, `weaker_than_class`, `class_weakest` (name).
-static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array) -> Dictionary:
+static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array, arm_mm: float = -1.0) -> Dictionary:
 	var cap := capacity(beam, materials)
 	var out := cap.duplicate()
 	out["total"] = refs.size()
@@ -281,7 +621,9 @@ static func rate(beam: ArmBeam, materials: FrameMaterials, refs: Array) -> Dicti
 	out["nearest_ratio"] = force / nearest_load
 	out["phrase"] = _phrase(force, refs, nearest)
 
-	var size := size_class_of(beam.length_m * 1000.0, refs)
+	# The class is read off the arm's CENTRE-TO-MOTOR length, which is what the references' arm_mm is; the beam's own length is
+	# only the part beyond the grip.
+	var size := size_class_of(arm_mm if arm_mm > 0.0 else beam.length_m * 1000.0, refs)
 	var members: Array = size["members"]
 	out["size_class"] = size["size_class"]
 	out["class_clean"] = size["clean"]
@@ -338,12 +680,17 @@ static func _names(names: Array) -> String:
 ## of its size class in the catalog — or, when no class can be decided cleanly (`size_class_of`),
 ## than every catalog frame. Null when it does not, or when nothing is answerable.
 static func warning(document: AirframeDocument, materials: FrameMaterials,
-		refs: Array = []) -> BuildWarning:
-	var beam := beam_of(document, materials)
+		refs: Array = [], arms: Dictionary = {}) -> BuildWarning:
+	# `arms` is `arm_set`, when the caller has already measured it: the arms are not measured twice for one refresh.
+	var beam: ArmBeam = (arms if not arms.is_empty() else arm_set(document, materials))["weakest_beam"]
 	if beam == null:
 		return null
 	var used := refs if not refs.is_empty() else default_references(materials)
-	var rating := rate(beam, materials, used)
+	# Centre to motor, off the drawn motors; a drawing with none is measured to the end of its arm's centreline.
+	var arm_mm := float(FittedFrame.drawn(document)["arm_mm"])
+	if arm_mm <= 0.0:
+		arm_mm = (ArmClamp.hold_of(document)["tip"] as Vector2).length()
+	var rating := rate(beam, materials, used, arm_mm)
 	if not bool(rating["known"]) or not bool(rating["weaker_than_class"]):
 		return null
 	var class_name_text := ("%s frame" % str(rating["size_class"])) if bool(rating["class_clean"]) \

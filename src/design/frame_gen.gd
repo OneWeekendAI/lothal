@@ -37,6 +37,13 @@ const CHAMFER_MAX_MM := 0.3
 const COUNTERSINK_HEAD_PER_HOLE := 1.9
 const COUNTERSINK_MAX_DEPTH := 0.6
 const MAX_SPLIT_ROUNDS := 24
+## The most boundary points the splitting may grow a plate's loops to. Two loops that cross (overlapping holes) never
+## become Delaunay edges, so every round splits the same edges again and the count keeps growing: the 24 rounds ran
+## for minutes (rounds past 1500 points cost seconds each). A sound plate settles near 250 points, the catalog 5-inch
+## being the worst measured; past this the plate is returned as it stands with `ok` false.
+const MAX_LOOP_POINTS := 1200
+## Wall-clock cap on the splitting rounds of ONE plate, so a shape nobody foresaw cannot freeze the window.
+const MAX_BUILD_MS := 300
 ## The frame's triangle budget (plates + hardware), checked by tests/test_frame_gen.gd. The catalog
 ## 5" frame uses about 16.5k; the head room is for drilled holes and pockets.
 const TRIANGLE_BUDGET := 25000
@@ -81,7 +88,11 @@ static func plate_arrays(plate: Dictionary, turn: bool, opts: Dictionary = {}) -
 	var tri_top := PackedInt32Array()
 	var tri_bot := PackedInt32Array()
 	var ok := false
-	for _round in MAX_SPLIT_ROUNDS:
+	# Loops that cross each other (a hole over an edge, two holes on top of each other, an outline that crosses itself) never
+	# become Delaunay edges: every round would split the same edges again. One pass is made and the plate said not closed.
+	var rounds := 1 if crossing_loops(outline, holes) else MAX_SPLIT_ROUNDS
+	var started := Time.get_ticks_msec()
+	for _round in rounds:
 		var a := _face_tris(loops, true)
 		var b := _face_tris(loops, false)
 		tri_top = a["tris"]
@@ -91,6 +102,8 @@ static func plate_arrays(plate: Dictionary, turn: bool, opts: Dictionary = {}) -
 			missing[key] = true
 		if missing.is_empty():
 			ok = true
+			break
+		if _point_count(loops) > MAX_LOOP_POINTS or Time.get_ticks_msec() - started > MAX_BUILD_MS:
 			break
 		_split(loops, missing)
 	var faces := {"verts": [], "normals": [], "uvs": []}
@@ -132,6 +145,81 @@ static func plate_mesh(plate: Dictionary, local_xf: Transform3D, face_mat: Mater
 		if mats[s] != null:
 			mesh.surface_set_material(mesh.get_surface_count() - 1, mats[s])
 	return mesh
+
+
+## Whether this plate's loops cross: an outline that crosses itself (Godot cannot triangulate it either), a hole that is not wholly
+## inside the outline, or two holes that overlap. Native polygon operations, so the answer costs well under a millisecond.
+## Where the outline's own edges cross, one point per crossing pair. Every pair of edges that does not share a corner is tested: edge i
+## against edges i+2 .. n-1, except edge 0 against the closing edge n-1 (they share corner 0). Edge 0 against edge n-2 IS tested.
+static func outline_edge_crossings(outline: PackedVector2Array) -> Array:
+	var pts: Array = []
+	var n := outline.size()
+	for i in n:
+		for j in range(i + 2, n):
+			if i == 0 and j == n - 1:
+				continue
+			var at = Geometry2D.segment_intersects_segment(outline[i], outline[(i + 1) % n], outline[j], outline[(j + 1) % n])
+			if at != null:
+				pts.append(at)
+	return pts
+
+
+static func crossing_loops(outline: PackedVector2Array, holes: Array) -> bool:
+	if outline.size() >= 3 and Geometry2D.triangulate_polygon(outline).is_empty():
+		return true
+	# Triangulation does not refuse every outline that crosses itself (a hexagon whose first and third edges cross near a tip came back
+	# triangulated), so the edges are also tested pair by pair: every pair that does not share a corner, the closing edge included.
+	if not outline_edge_crossings(outline).is_empty():
+		return true
+	for i in holes.size():
+		var h := holes[i] as PackedVector2Array
+		if h.size() < 3:
+			continue
+		if not Geometry2D.clip_polygons(h, outline).is_empty():
+			return true
+		for j in range(i + 1, holes.size()):
+			var g := holes[j] as PackedVector2Array
+			if g.size() >= 3 and not Geometry2D.intersect_polygons(h, g).is_empty():
+				return true
+	return false
+
+
+## WHERE the loops cross, so the builder can be told and shown: [{"kind": "outline" | "hole_edge" | "holes" | "hole_out", "at": Vector2}],
+## at most MAX_CROSSING_MARKS, empty exactly when `crossing_loops` is false. "outline": the outline crosses itself; "hole_edge": a hole's
+## edge crosses the outline; "holes": two holes overlap; "hole_out": a hole sits wholly outside the plate (no edge crosses, so the mark
+## is the hole's middle).
+static func crossing_points(outline: PackedVector2Array, holes: Array) -> Array:
+	var marks: Array = []
+	if not crossing_loops(outline, holes):
+		return marks
+	var n := outline.size()
+	for at in outline_edge_crossings(outline):
+		marks.append({"kind": "outline", "at": at})
+	for i in holes.size():
+		var h := holes[i] as PackedVector2Array
+		if h.size() < 3:
+			continue
+		var found := false
+		for a in h.size():
+			for b in n:
+				var at2 = Geometry2D.segment_intersects_segment(h[a], h[(a + 1) % h.size()], outline[b], outline[(b + 1) % n])
+				if at2 != null:
+					marks.append({"kind": "hole_edge", "at": at2})
+					found = true
+		if not found and not Geometry2D.clip_polygons(h, outline).is_empty():
+			marks.append({"kind": "hole_out", "at": PolygonProps.centroid(h)})
+		for j in range(i + 1, holes.size()):
+			var g := holes[j] as PackedVector2Array
+			if g.size() < 3 or Geometry2D.intersect_polygons(h, g).is_empty():
+				continue
+			var polys := Geometry2D.intersect_polygons(h, g)
+			marks.append({"kind": "holes", "at": PolygonProps.centroid(polys[0])})
+	if marks.is_empty():
+		marks.append({"kind": "outline", "at": PolygonProps.centroid(outline)})
+	return marks.slice(0, MAX_CROSSING_MARKS)
+
+
+const MAX_CROSSING_MARKS := 6
 
 
 # --- loops -------------------------------------------------------------------------------------
@@ -207,6 +295,13 @@ static func _inset(lp: Dictionary, top: bool) -> PackedVector2Array:
 
 
 ## Splits every listed edge ("loop:index") at its midpoint, on the true ring and its directions.
+static func _point_count(loops: Array) -> int:
+	var n := 0
+	for lp in loops:
+		n += (lp["pts"] as PackedVector2Array).size()
+	return n
+
+
 static func _split(loops: Array, missing: Dictionary) -> void:
 	for li in loops.size():
 		var lp: Dictionary = loops[li]

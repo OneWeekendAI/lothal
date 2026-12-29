@@ -25,7 +25,7 @@ extends SpecPanel
 ## time. Both families now extend `SpecPanel` and each supplies its own footer.
 
 const STAT_ROWS := [
-	{"key": "weight", "label": "All-up weight"},
+	{"key": "weight", "label": "All-up mass"},
 	{"key": "twr", "label": "Thrust : weight"},
 	{"key": "hover", "label": "Hover throttle"},
 	{"key": "time", "label": "Flight time"},

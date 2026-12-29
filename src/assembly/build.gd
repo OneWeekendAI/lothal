@@ -516,6 +516,9 @@ const USABLE_CAPACITY_FRACTION := 0.80
 var frame: Dictionary
 ## The designer's edit to the fitted frame (FittedFrame.edit_of) — `{}` flies the catalogue frame.
 var _frame_edit: Dictionary = {}
+## The frame drawing the designer holds (DesignSession.build), when there is one: the height rule (PropHeight) reads it so a prop that
+## strikes a plate is a warning here as in the Frame Tests tab. Null for a build made without a session, which flies the catalogue frame.
+var drawn_frame: AirframeDocument = null
 ## throttle_limit_for's memo, amps -> throttle. Cleared wherever what it is solved from changes.
 var _throttle_limits: Dictionary = {}
 var _ceiling_rpm_cache := -1.0
@@ -557,6 +560,8 @@ var extra_components: Dictionary = {}
 ## field the closure the BEMT solve reads through `forward_ratios()` would have nothing to close
 ## against — a duct fitted on paper and forgotten in flight.
 var guard: Dictionary = {}
+## FRAME-100 B1: how the boards are kept off a carbon plate ("standoffs", "grommets" or "tape"; "" = nothing declared). Clears CarbonContact.
+var board_insulator: String = ""
 ## Any-part: the DRAWN-ONLY categories (ProjectSchema.VISUAL_CATEGORIES) the design states, category -> part id
 ## ("" = taken off). Sparse: absent = as the class model draws it. They weigh nothing of their own (their mass is in
 ## the frame's) unless the id is a builder's custom part; this carries them to the 3D views only.
@@ -1443,11 +1448,26 @@ func mass_parts() -> Array:
 						geometry.position_at(ji, float(joint["station_mm"]) * 1.0e-3), Vector3.ZERO,
 						"Arm joint %s %s" % [geometry.names[ji], String(joint["kind"])]))
 					frame_mass_kg = maxf(frame_mass_kg - joint_kg, 0.0)
+	# PLATES AND ARMS DRAWN ON TOP OF THE FITTED FRAME (FittedFrame.added_parts): their mass is in the frame's total, but
+	# they hang where they were drawn, with their own tensor, so they are carved out of the lump exactly as a joint is.
+	var added_frame_parts: Array = []
+	var drawn_edit: Variant = frame.get("drawn_edit", {})
+	if drawn_edit is Dictionary:
+		for item in (drawn_edit as Dictionary).get("added_parts", []):
+			var added_kg := minf(float(item["mass_g"]) / 1000.0, frame_mass_kg)
+			if added_kg <= 0.0:
+				continue
+			var at: Array = item["position_m"]
+			var diag: Array = item["inertia_diag"]
+			added_frame_parts.append(PartMass.new(added_kg, Vector3(float(at[0]), float(at[1]), float(at[2])),
+				Vector3(float(diag[0]), float(diag[1]), float(diag[2])), str(item.get("label", "Added to the frame"))))
+			frame_mass_kg -= added_kg
 	var plate := arm_m * FRAME_PLATE_TO_ARM_RATIO
 	var frame_size := Vector3(plate, FRAME_BODY_HEIGHT_M, plate)
 	parts.append(PartMass.new(frame_mass_kg, Vector3.ZERO,
 		InertiaPrimitives.box(frame_mass_kg, frame_size), "Frame"))
 	parts.append_array(tube_joint_parts)
+	parts.append_array(added_frame_parts)
 
 	# The pack, where the builder actually strapped it. This is the entry the whole slice is for:
 	# it is the one mass the user can move, so it is the one that proves the offset reached the
@@ -1743,6 +1763,19 @@ func mass_parts() -> Array:
 	parts.append_array(GpsMast.part_masses(self, printing))
 	# PR11: the printed battery pad, only when fitted, beneath the pack's own seat.
 	parts.append_array(BatteryPad.part_masses(self, printing))
+
+	# THE WEIGH SHEET'S ADDITIONS (WeighSheet): signal wires and frame hardware, which the model did not count before,
+	# each at its own seat; then the builder's own scale as ONE correction at the origin (measured minus model per
+	# line, plus free adjustments). Zero edits -> no correction part. A single point mass cannot know where a
+	# corrected gram really sits, which is the honest limit of "my pack weighs 6 g more than the catalogue".
+	for d in WeighSheet.derived_lines(self):
+		var d_kg := float(d["mass_g"]) / 1000.0
+		if d_kg > 0.0:
+			parts.append(PartMass.new(d_kg, d["position"], Vector3.ZERO, str(d["name"])))
+	var correction_kg := WeighSheet.correction_g(self) / 1000.0
+	if correction_kg != 0.0:
+		parts.append(PartMass.new(correction_kg, Vector3.ZERO,
+			InertiaPrimitives.box(correction_kg, ELECTRONICS_SIZE_M), "Weigh-sheet correction"))
 
 	return parts
 
@@ -3784,10 +3817,22 @@ func _absent_warnings() -> Array[BuildWarning]:
 	return out
 
 
+## What this build is for (MissionGoals ids, normalised), set by Project.to_build. Empty = no goals. It orders warnings
+## (`ranked_warnings`) and steers Suggestions; it changes no physics and no warning's wording or severity.
+var goals: Array = []
+
+
+## `warnings()` ordered for this build's goals: severity first, then the goals' warnings first within a severity.
+func ranked_warnings() -> Array[BuildWarning]:
+	return MissionGoals.rank(warnings(), goals)
+
+
 ## `serious_only` drops the CHARACTERISTIC rows and skips `_prop_unloading` (which only ever emits one, and pays for
 ## the calibration-cruise and top-speed solves to do it): the same impossible/limiting rows as the full call, for a
 ## caller that reads no other kind (Suggestions ranks thousands of trial builds on exactly these).
-func warnings(serious_only: bool = false) -> Array[BuildWarning]:
+## `frame_only` also skips the sources that raise no frame warning (the flight-quality margins and the harness's wire and plug checks) and the arm-count and
+## class checks the caller asks for directly, for the Tests tab, which reads the frame's ids alone; their rows are absent from the result, every other row is as without it.
+func warnings(serious_only: bool = false, frame_only: bool = false) -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not absent.is_empty():
 		return _absent_warnings()
@@ -3896,7 +3941,8 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# 3500 m has been handed the conclusion before the premise.
 	out.append_array(_field_air())
 	out.append_array(_field_wind())
-	out.append_array(_flight_quality())
+	if not frame_only:
+		out.append_array(_flight_quality())
 	if not serious_only:
 		out.append_array(_prop_unloading())
 	out.append_array(_vibration_character())
@@ -3906,6 +3952,7 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# wrong. Its own file because the bounds each need a paragraph of justification and this
 	# function is already long — see FramePlausibility for every number in it.
 	out.append_array(FramePlausibility.warnings_for(self))
+	out.append_array(CarbonContact.warnings_for(self))
 
 	# And the same for the motor, which needs its own file for a reason the frame's does not: a
 	# frame's surprising numbers are visible on screen, and a motor's are not. A thrust figure
@@ -3952,7 +3999,8 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	# with the one on the pack. Last of the list because it is the only entry that reads a primed
 	# powertrain, and a reader meeting "your leads lose 0.4 V" before they have been told what the
 	# build draws has been handed a consequence with no premise.
-	out.append_array(HarnessChecks.warnings_for(self))
+	if not frame_only:
+		out.append_array(HarnessChecks.warnings_for(self))
 
 	# And what the builder will type into a configurator (config-room design §5, slice C2): today,
 	# a motor map that cannot fly. Registered here exactly as the eleven modules above are, because
@@ -3960,8 +4008,10 @@ func warnings(serious_only: bool = false) -> Array[BuildWarning]:
 	out.append_array(ConfigPlausibility.warnings_for(self))
 
 	# Any number of arms is allowed; what an odd count, a bad layout or a dead motor does is said here.
-	out.append_array(ArmCountPlausibility.warnings_for(self))
-	out.append_array(ClassPlausibility.warnings_for(self))
+	# (`frame_only`: the Tests tab asks these two directly, whole, so they are not worked out twice.)
+	if not frame_only:
+		out.append_array(ArmCountPlausibility.warnings_for(self))
+		out.append_array(ClassPlausibility.warnings_for(self))
 	if serious_only:
 		var serious: Array[BuildWarning] = []
 		for w in out:
@@ -4011,7 +4061,8 @@ func _tube_strength() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not TubeBeam.applies(frame):
 		return out
-	var model: Dictionary = frame["arm_model"]
+	# Bent from where the hub lets go of the tube (ArmSection.free_model), the same length every figure of the arm uses.
+	var model: Dictionary = ArmSection.free_of_frame(frame)
 	var arm_force_n := float(peak_thrust()["thrust_n"]) / float(maxi(geometry.count, 1))
 	var rows := TubeBeam.strength(model, FrameMaterials.load_default(), arm_force_n)
 	var parts: Array[String] = []
@@ -4075,6 +4126,12 @@ func _vibration_character() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	var model := VibrationModel.for_build(self)
 	var full_rpm := rpm_at_throttle(1.0)
+	# FRAME-100 A2: a frame whose arm inputs are not published has NO computed mode. Say so, never show a stand-in.
+	if full_rpm > 0.0 and not model.mode_computed and model.mode_reason != "":
+		out.append(BuildWarning.characteristic(&"frame_mode_not_computed",
+			"%s: the arms' first bending mode is not computed, because %s. No arm ringing is added to the gyro for this frame until it is." % [
+				frame["name"], model.mode_reason],
+			{"reason": model.mode_reason}))
 	if full_rpm <= 0.0 or model.resonance_hz <= 0.0:
 		return out
 	# OUTSIDE THE MODEL: the cantilever scaling law is anchored on a 110 mm plate arm and checked to the 400 mm edge
@@ -4102,19 +4159,36 @@ func _vibration_character() -> Array[BuildWarning]:
 			blade_throttle * 100.0]
 	if blade_throttle > 1.0:
 		where = "Neither harmonic reaches it inside the throttle range — this airframe rings above anything its own props can drive"
+	# The band the props spend flight in, and where the mode sits against it: the throttle scale runs from IDLE (0%), so a
+	# crossing below hover happens only on the way up, and the once-per-turn line then never meets the mode in flight.
+	var hover_rot_hz := rpm_at_throttle(hover) / 60.0
+	var max_rot_hz := full_rpm / 60.0
+	var band := " Rotation runs %.0f to %.0f Hz from hover to full throttle." % [hover_rot_hz, max_rot_hz]
+	if imbalance_throttle <= 1.0 and imbalance_throttle < hover:
+		band = " That is below hover (%.0f%% throttle): rotation runs %.0f to %.0f Hz from hover to full throttle, so it passes the mode only on the way up." % [
+			hover * 100.0, hover_rot_hz, max_rot_hz]
 
 	var tube_note := ""
 	if model.tube_tier != "":
 		tube_note = " Computed from the tube section%s; tier %s." % [
-			" with today's bolted-root fixity guess where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
+			" assuming an ideally clamped root where a joint's compliance is not given" if model.tube_guessed_fixity else " and the joint compliances you gave", model.tube_tier]
 	out.append(BuildWarning.characteristic(&"frame_resonance",
-		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s" % [
-			frame["name"], model.resonance_hz, where, tube_note],
+		"%s arms put the first bending mode near %.0f Hz. %s — that is where the gyro is noisiest and where the D term costs the most.%s%s" % [
+			frame["name"], model.resonance_hz, where, band, tube_note],
 		{"resonance_hz": model.resonance_hz, "tube_tier": model.tube_tier,
+			"hover_hz": hover_rot_hz, "max_hz": max_rot_hz,
 			"imbalance_crossing_throttle": imbalance_throttle,
 			"blade_crossing_throttle": blade_throttle,
 			"hover_throttle": hover,
 			"blades": blades}))
+
+	# FRAME-100 A3: the mode against the whole band the motors drive (hover to full throttle, once per turn and blade
+	# passage) and against the gyro and D-term low-passes this build runs.
+	var gyro_cutoff := float((fc.get("specs", {}) as Dictionary).get("gyro_cutoff_hz", Gyro.DEFAULT_CUTOFF_HZ))
+	out.append_array(FrameMode.overlap_warnings(model.resonance_hz, rpm_at_throttle(hover) / 60.0, full_rpm / 60.0, blades, [
+		{"name": "gyro low-pass", "cutoff_hz": gyro_cutoff},
+		{"name": "D-term low-pass 1", "cutoff_hz": BetaflightPid.DTERM_LPF1_HZ},
+		{"name": "D-term low-pass 2", "cutoff_hz": BetaflightPid.DTERM_LPF2_HZ}]))
 
 	# A separate id rather than a clause on the one above, because it is a separate fact and a
 	# panel or a test must be able to ask about it alone. It is the fact a builder can act on:

@@ -164,15 +164,14 @@ static func _untitled_number(name: String) -> int:
 ## objects. The camera mount on the bench was printed for the original. Copying the record would
 ## claim a part exists for a drone that has never been built.
 static func duplicate_of(source: Project) -> Project:
-	var copy := Project.create(_copy_name(source.name))
-	copy.parts = source.parts.duplicate(true)
-	copy.assembly = source.assembly.duplicate(true)
-	copy.tune = source.tune.duplicate(true)
-	copy.air = source.air.duplicate(true)
-	copy.printing = source.printing.duplicate(true)
-	copy.airframe = source.airframe.duplicate(true)
-	copy.notes = source.notes
-	copy.drone_class = source.drone_class
+	# Every decision the builder made comes across, whatever sections a project has: a hand-written list of fields had
+	# silently dropped the harness, payload, config and mission.
+	var fresh := Project.create(_copy_name(source.name))
+	var data := fresh.to_dict()
+	data["decisions"] = source.to_dict()["decisions"]
+	data["notes"] = source.notes
+	data["drone_class"] = source.drone_class
+	var copy := Project.from_dict(data)
 	return copy
 
 

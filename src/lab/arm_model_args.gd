@@ -98,8 +98,9 @@ static func hub_from(args: Dictionary) -> Dictionary:
 
 
 ## Everything about a class's arm model with each number's tier, for get_arm_model and the inspector.
-## `tip_mass_kg` and `arm_force_n` come from the build (0 = no build: no mode and no strength rows).
-static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float) -> Dictionary:
+## `tip_mass_kg` and `arm_force_n` come from the build (0 = no build: no mode and no strength rows). `arm_mm` is the motor's distance from the
+## centre (0 = the tube's own length): the hub holds the tube's inner end, so the bending figures use the free part (ArmSection.free_model).
+static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float, arm_mm: float = 0.0) -> Dictionary:
 	var mats := FrameMaterials.load_default()
 	if not ArmSection.is_set(model):
 		return {"arm": "plate", "note": "no tube section set: a plate arm"}
@@ -125,7 +126,11 @@ static func describe(model: Dictionary, tip_mass_kg: float, arm_force_n: float) 
 	out["joints"] = joints
 	var hub := ArmHub.mass(model, mats)
 	out["hub"] = {"mass_g": _n(float(hub["mass_g"]), who if who == "estimated" else String(hub["basis"])), "missing": hub["missing"]}
+	var hold := ArmSection.hold_of(model, arm_mm * 1.0e-3)
+	out["held"] = {"hub_radius_mm": _n(float(hold["hub_mm"]), who) if bool(hold["known"]) else {"value": null, "tier": "unknown", "note": "where the arm is held is not sourced"},
+		"held_mm": _n(float(hold["held_mm"]), who), "free_length_mm": _n(float(hold["free_mm"]), who)}
 	if bool(mat["ok"]) and tip_mass_kg > 0.0 and ArmSection.problems(model).is_empty() and ArmJoint.problems(model).is_empty():
+		model = ArmSection.free_model(model, arm_mm * 1.0e-3)
 		var a := TubeBeam.analyse(model, mats, tip_mass_kg)
 		out["mode"] = {"resonance_hz": _n(float(a["resonance_hz"]), String(a["tier"])), "tier": String(a["tier"]), "root_fixity_guess": bool(a["root_fixity_guess"]),
 			"unknown_compliance": a["unknown_compliance"], "tip_mass_g": _n(tip_mass_kg * 1000.0, "published")}

@@ -106,8 +106,10 @@ static func _test_shipped(catalog: PartsCatalog) -> Array:
 
 
 ## The shipped 3.5-inch class swapped to the 4-inch frame: the physics follows the FITTED frame. Figures measured
-## from the real catalog: frame 58 -> 70 g (+12.0), arm 88 -> 96 mm, and the four motor leads grow with the arm
-## (0.7808 -> 0.9109 g each, +0.5205 g in all), so AUW rises by 12.5205 g (241.589 -> 254.110). Centre of mass
+## from the real catalog: frame 58 -> 70 g (+12.0), arm 77.5 -> 87.5 mm (the DRAWINGS' lengths, which the aircraft flies;
+## the catalogue's 88 -> 96 no longer reach the physics), and the four motor leads grow with the arm. A lead is 0.0162625 g
+## per mm of arm less 0.650 g (0.7808 g at 88 mm, 0.9109 g at 96), so 0.6100 -> 0.7727 g each, +0.1626 g each, +0.6505 g in
+## all, and AUW rises by 12.6505 g (the old 12.5205 was for 88 -> 96). Centre of mass
 ## drops 0.227 mm, roll inertia rises (4.22e-4 -> 5.11e-4 kg m2).
 ## RE-DERIVED at item 10 (2026-11-29). On the lumped 10 mm plate the drop was 0.415 mm (8.434 -> 8.019): 12.52 g
 ## added at the plate mid-plane. Now each frame's plates are its own stock, so every face sits (10 - t)/2 nearer
@@ -130,13 +132,13 @@ static func _test_shipped_readouts(catalog: PartsCatalog) -> Array:
 	var r := s.swap_frame(catalog, "frame_4in_freestyle")
 	var b1: Build = s.build(catalog)
 	var ro1 := s.readouts(catalog)
-	out.append(TestResult.new("shipped swap 3.5 -> 4 inch: the Build weighs the swapped frame (58 -> 70 g), arm 88 -> 96 mm",
+	out.append(TestResult.new("shipped swap 3.5 -> 4 inch: the Build weighs the swapped frame (58 -> 70 g), arm 77.5 -> 87.5 mm",
 		r["ok"] and is_equal_approx(b0.frame_mass_g(), 58.0) and is_equal_approx(b1.frame_mass_g(), 70.0)
-		and is_equal_approx(float(b0.frame["specs"]["arm_mm"]), 88.0) and is_equal_approx(float(b1.frame["specs"]["arm_mm"]), 96.0),
+		and absf(float(b0.frame["specs"]["arm_mm"]) - 77.5) < 1.0e-3 and absf(float(b1.frame["specs"]["arm_mm"]) - 87.5) < 1.0e-3,
 		"%s -> %s" % [b0.frame_mass_g(), b1.frame_mass_g()]))
 	var d_auw := float(ro1["auw_g"]) - float(ro0["auw_g"])
-	out.append(TestResult.new("shipped swap: AUW rises by 12.5205 g (12.0 frame + 0.5205 longer motor leads), not zero",
-		absf(d_auw - 12.5205) < 0.001 and ro1 != ro0, "delta %s" % d_auw))
+	out.append(TestResult.new("shipped swap: AUW rises by 12.6505 g (12.0 frame + 0.6505 longer motor leads), not zero",
+		absf(d_auw - 12.6505) < 0.001 and ro1 != ro0, "delta %s" % d_auw))
 	out.append(TestResult.new("shipped swap: the readouts all move (T/W, hover throttle, flight time)",
 		ro1["thrust_to_weight"] != ro0["thrust_to_weight"] and ro1["hover_throttle"] != ro0["hover_throttle"]
 		and ro1["flight_time_min"] != ro0["flight_time_min"], str(ro1)))

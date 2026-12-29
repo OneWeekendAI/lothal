@@ -4,7 +4,15 @@ extends RefCounted
 
 ## RE-PINNED at F10 (2026-12-10): warnings only, for tiny_whoop (new harness_ampacity: 28 AWG motor lead rated 1.4 A now carries
 ## 1.5 A sustained as forward-flight current rose), sub250_35 (cruise 4.7 -> 4.8 A in the text), cinelifter (30.2 -> 30.3 A).
-const FIXTURE := "res://tests/fixtures/any_part_catalogue_pin.json"
+## RE-PINNED 2026-12-27: warnings only (ids + texts), eight classes. (1) Plate frames: 4239d06 (45 deg weave fix, item 22 part 2)
+## gives a stock X frame's arms E(45) = 49 GPa not 70, so the first mode scales by sqrt(49/70) = 0.8367: 5" 208 -> 174 Hz,
+## 2.5" 425 -> 356, 3.5" 356 -> 298, 4" 263 -> 220, 6" 199 -> 167, 7" 141 -> 118; crossings and filter passes follow, and the
+## 4"/7" now sit below hover (in_motor_band -> hover wording) while the 5" gains hover_on_resonance (152 Hz on 174).
+## (2) Heavy Lift X4/X8: 7c06d22 (tube arms bend from where the hub plates let go, free length 468 mm not 600) was never
+## re-pinned: root safety factor x 600/468 = 1.282 (23.7 -> 30.3, 13.8 -> 17.7; the hinge's unchanged), tip-mass-led mode
+## x 1.282^1.5 = 1.45 (24 -> 35, 17 -> 25 Hz); the X4 gains hover_on_resonance (40 Hz hover on 35 Hz). Mass, COM, inertia,
+## hover pins unchanged.
+const FIXTURE :="res://tests/fixtures/any_part_catalogue_pin.json"
 
 
 static func _hex(values: Array) -> String:

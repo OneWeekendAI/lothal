@@ -31,6 +31,7 @@ static func run() -> Array:
 	results.append(_severity_is_carried())
 	results.append(_an_unknown_id_has_no_item())
 	results.append(_a_long_short_is_clipped())
+	results.append_array(_resonance_row_and_folded_motor_out())
 	var catalog := PartsCatalog.load_default()
 	for fixture in [CINELIFTER, CANNOT_FLY, FIELD_VEHICLE]:
 		results.append_array(_every_real_warning_has_a_short_row(catalog, fixture))
@@ -175,4 +176,40 @@ static func _every_real_warning_has_a_short_row(catalog: PartsCatalog, ids: Arra
 				ids[0], w.id, WarningRows.SHORT_MAX],
 			w.item != &"" and w.short != "" and w.short.length() <= WarningRows.SHORT_MAX,
 			"item=%s short='%s' (%d)" % [w.item, w.short, w.short.length()]))
+	return out
+
+
+## The frame-mode row says where the mode sits against THROTTLE FROM IDLE (the 5 inch's 113 Hz is crossed at 24%, below its
+## 33% hover, so "inside throttle range" was true and misleading beside a 152-393 Hz hover-to-max band), and a standard quad's
+## four identical "a motor out: cannot hold" lines fold into one that names the motors.
+static func _resonance_row_and_folded_motor_out() -> Array:
+	var out: Array = []
+	var build := ReferenceBuild.build()
+	var res: BuildWarning = null
+	var held: Array = []
+	for w in build.warnings():
+		if w.id == &"frame_resonance":
+			res = w
+		elif w.id == &"motor_out_cannot_hold":
+			held.append(w)
+	# The reference 5" no longer sits below hover: its arm is held at the plate's edge (ArmClamp), the free beam is shorter and
+	# stiffer, and the mode (~205 Hz) is inside the 152-393 Hz hover-to-full rotation band. Its row must say THAT, from its own numbers.
+	out.append(TestResult.new("frame resonance: the reference build's row says its mode is inside the rotation band, and the band is in the sentence",
+		res != null and float(res.values["resonance_hz"]) >= float(res.values["hover_hz"]) and float(res.values["resonance_hz"]) <= float(res.values["max_hz"])
+		and res.short == "~%d Hz mode in %d–%d Hz rotation" % [roundi(res.values["resonance_hz"]), roundi(res.values["hover_hz"]), roundi(res.values["max_hz"])]
+		and res.long().contains("Rotation runs %.0f to %.0f Hz from hover to full throttle" % [res.values["hover_hz"], res.values["max_hz"]]),
+		"" if res == null else "%s | %s" % [res.short, res.long()]))
+	# The below-hover wording is still the row for a softer arm (the old reference 5" was 113 Hz under a 152 Hz hover rotation:
+	# crossed at 24% throttle, below its 33% hover): checked on those figures as a fixture, no longer on the reference build.
+	var soft := BuildWarning.characteristic(&"frame_resonance",
+		"5\" Freestyle arms put the first bending mode near 113 Hz. Rotation runs 152 to 393 Hz from hover to full throttle.",
+		{"resonance_hz": 113.0, "tube_tier": "", "hover_hz": 152.0, "max_hz": 393.0, "imbalance_crossing_throttle": 0.24,
+			"blade_crossing_throttle": 0.1, "hover_throttle": 0.33, "blades": 3.0})
+	out.append(TestResult.new("frame resonance: a mode below the hover rotation rate says so, with its hover figure",
+		soft.short == "~113 Hz mode, below 152 Hz at hover", soft.short))
+	var folded := ItemPageView.merged(held)
+	out.append(TestResult.new("motor out: four identical rows fold into one that names the motors",
+		held.size() == 4 and folded.size() == 1 and (folded[0] as BuildWarning).short.contains(str(held[3].values["name"]))
+		and (folded[0] as BuildWarning).long().contains(str(held[0].values["name"])),
+		"%d -> %d" % [held.size(), folded.size()]))
 	return out

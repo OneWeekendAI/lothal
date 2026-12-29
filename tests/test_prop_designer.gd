@@ -147,7 +147,7 @@ static func _test_figures_match_their_sources(catalog: PartsCatalog, mats: Frame
 	var at := PropTunnel.point(PropTunnel.geometry_of(doc), d.rpm, 0.0)
 	var mass := BladeGeometry.prop_mass_g(doc, mats, d.hub_g)
 	var want := {
-		"thrust": "%.0f g" % (float(at.thrust_n) * 1000.0 / 9.80665),
+		"thrust": "%.2f N" % float(at.thrust_n),
 		"power": "%.0f W" % float(at.power_w),
 		"mass": "%.2f g" % mass,
 		"cg": "%.1f mm" % BladeGeometry.blade_cg_mm(doc),
@@ -357,7 +357,7 @@ static func _test_twist_drag(catalog: PartsCatalog, mats: FrameMaterials) -> Arr
 	out.append(_t("twist drag moves tunnel J0", absf(_j0(d) - j0) > 1e-3, "%f -> %f" % [j0, _j0(d)]))
 	out.append(_t("twist drag moves the mesh", _blade_vertices(d) != mesh))
 	out.append(_t("twist drag redraws the thrust figure's source", (d._figs["thrust"] as Label).text
-		== "%.0f g" % (float(PropTunnel.point(PropTunnel.geometry_of(d.doc), d.rpm, 0.0).thrust_n) * 1000.0 / 9.80665), thrust))
+		== "%.2f N" % float(PropTunnel.point(PropTunnel.geometry_of(d.doc), d.rpm, 0.0).thrust_n), thrust))
 	var count := d.doc.twist.size()
 	d.set_caret(0.33)
 	d.add_twist_station()
@@ -579,7 +579,7 @@ static func _test_tunnel(catalog: PartsCatalog, mats: FrameMaterials) -> Array:
 	var mid: Dictionary = t.chart.points[4]
 	var direct := PropTunnel.point(g, d.rpm, 0.2 * d.rpm / 60.0 * float(g.diameter_m))
 	out.append(_t("a plotted thrust equals the direct solve in g",
-		absf(float(mid.y) - float(direct.thrust_n) * PropTunnelPanel.G_PER_N) < 1e-9, "%f" % float(mid.y)))
+		absf(float(mid.y) - float(direct.thrust_n)) < 1e-9, "%f" % float(mid.y)))
 	t.set_metric("power")
 	out.append(_t("power tab plots power", absf(float(t.chart.points[4].y) - float(direct.power_w)) < 1e-9))
 	t.set_metric("efficiency")
@@ -592,7 +592,7 @@ static func _test_tunnel(catalog: PartsCatalog, mats: FrameMaterials) -> Array:
 	t.set_metric("thrust")
 	var v: float = 0.2 * d.rpm / 60.0 * float(g.diameter_m)
 	var at45 := PropTunnel.point(g, d.rpm, v * cos(PI / 4.0), v * sin(PI / 4.0))
-	out.append(_t("45 deg point equals the direct solve", absf(float(t.chart.points[4].y) - float(at45.thrust_n) * PropTunnelPanel.G_PER_N) < 1e-6))
+	out.append(_t("45 deg point equals the direct solve", absf(float(t.chart.points[4].y) - float(at45.thrust_n)) < 1e-6))
 	out.append(_t("off axis says thrust and power only", t.note_label.text.contains(PropTunnelPanel.NOTE_OFF_AXIS), t.note_label.text))
 	t.set_angle(90.0)
 	var flagged := t.chart.segment_counts().y
@@ -671,7 +671,7 @@ static func _test_measured_dots(catalog: PartsCatalog, mats: FrameMaterials) -> 
 	out.append(_t("tested rpm: no scaling claimed", not t.dots_label.text.contains("scaled"), t.dots_label.text))
 	t.set_metric("thrust")
 	var n := 8067.0 / 60.0
-	var want := float(table[3][1]) * 1.225 * n * n * pow(d.doc.diameter_mm * 0.001, 4.0) * PropTunnelPanel.G_PER_N
+	var want := float(table[3][1]) * 1.225 * n * n * pow(d.doc.diameter_mm * 0.001, 4.0)
 	out.append(_t("a thrust dot is Ct in grams", absf(t.chart.dots[3].y - want) < 1e-3, "%f vs %f" % [t.chart.dots[3].y, want]))
 	var fence := t.chart.data_range()
 	var lowest := INF
@@ -1163,7 +1163,7 @@ static func _test_compare_tunnel(catalog: PartsCatalog, mats: FrameMaterials) ->
 	var same: bool = line.size() == (alone.points as Array).size() and line.size() > 2
 	if same:
 		for i in line.size():
-			same = same and is_equal_approx(float(line[i].y), float(alone.points[i].thrust_n) * PropTunnelPanel.G_PER_N)
+			same = same and is_equal_approx(float(line[i].y), float(alone.points[i].thrust_n))
 	out.append(_t("the compare line equals that prop's solo sweep", same))
 	var main_same: bool = d.tunnel.chart.points.size() == solo.size()
 	if main_same:
@@ -1180,7 +1180,7 @@ static func _test_compare_tunnel(catalog: PartsCatalog, mats: FrameMaterials) ->
 	d.tunnel.set_metric("thrust")
 	d.tunnel.set_angle(30.0)
 	var tilted := PropTunnel.sweep(PropTunnel.geometry_of(other), d.rpm, 30.0)
-	out.append(_t("the compare line follows the flow angle", is_equal_approx(float(d.tunnel.chart.compare_points[1].y), float(tilted.points[1].thrust_n) * PropTunnelPanel.G_PER_N)))
+	out.append(_t("the compare line follows the flow angle", is_equal_approx(float(d.tunnel.chart.compare_points[1].y), float(tilted.points[1].thrust_n))))
 	d.tunnel.set_angle(0.0)
 	d.show_tab("figures")
 	var ratio := PropStructure.tip_speed_mps(d.doc, d.rpm) / PropStructure.tip_speed_mps(other, d.rpm)
@@ -1336,7 +1336,7 @@ static func _test_tunnel_details(catalog: PartsCatalog, mats: FrameMaterials) ->
 	var v := BladeAero.analyse(d.doc, d.rpm)
 	var cells: Array = t.aero_panel.headline_cells()
 	out.append(_t("details: g/W is BladeAero's", cells[0][1] == "%.1f" % float(v.grams_per_watt), str(cells[0])))
-	out.append(_t("details: thrust is BladeAero's", cells[1][1] == "%.0f g" % (float(v.thrust_n) / BladeAero.NEWTON_PER_GRAM_F)))
+	out.append(_t("details: thrust is BladeAero's", cells[1][1] == ForceText.from_newtons(float(v.thrust_n), false)))
 	out.append(_t("details: FM is BladeAero's", cells[2][1] == "%.2f" % float(v.figure_of_merit)))
 	out.append(_t("details: capped-to is BladeAero's", cells[3][1] == "%.2f R" % float(v.capped_to_r_frac)))
 	t.aero_panel.size = Vector2(400, 190)

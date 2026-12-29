@@ -34,6 +34,8 @@ static func run() -> Array:
 	results.append(_layout_row(build, rows["Airframe"]))
 	results.append(_straps_row_is_live(rows["Airframe"]))
 	results.append(_airframe_has_no_drone_row())
+	results.append_array(_hardware_is_frame_hardwares())
+	results.append_array(TestHardwareStrength.callers_agree("section list"))
 	# --- Propulsion
 	results.append(_motors_row(rows["Propulsion"]))
 	results.append(_propellers_row(build, rows["Propulsion"]))
@@ -217,9 +219,12 @@ static func _airframe_page_numbers(build: Build) -> Array:
 		"pack_side_mm": -12.4}
 	var arms := SectionRows.page_numbers(&"arms", build, context)
 	var mode := VibrationModel.for_build(build).resonance_hz
-	out.append(TestResult.new("page numbers: Arms shows the guessed first mode and the arm stock",
-		arms == [["1st mode, motors on", "~%d Hz" % roundi(mode)],
-			["Arm stock", "%.1f mm" % FrameHardware.arm_thickness_mm(document)]], str(arms)))
+	var numbers := VibrationModel.for_build(build).mode_numbers
+	out.append(TestResult.new("page numbers: Arms shows the computed first mode, the arm stock and the arm's stiffness and breaking load",
+		arms == [["1st mode, motor and prop on", "~%d Hz" % roundi(mode)],
+			["Arm stock", "%.1f mm" % FrameHardware.arm_thickness_mm(document)],
+			["Stiffness, uniform arm (mode basis)", "%.0f N/m" % float(numbers["k_tip_n_per_m"])],
+			["Arm breaks at motor under", "%.0f N" % float(numbers["break_load_n"])]], str(arms)))
 	var hardware := SectionRows.page_numbers(&"hardware", build, context)
 	out.append(TestResult.new("page numbers: Screws & standoffs shows ~mass and the screw count",
 		hardware == [["Hardware", "~%d g" % roundi(FrameHardware.mass_g(document,
@@ -261,8 +266,8 @@ static func _airframe_has_no_drone_row() -> TestResult:
 static func _motors_row(rows: Array) -> TestResult:
 	var row := _row(rows, &"motors")
 	return TestResult.new("section rows: Motors reads '2207 · 1960 KV' and this pack's thrust each",
-		row.get("choice") == "2207 · 1960 KV" and str(row.get("number")).ends_with(" g max each on this pack")
-			and int(str(row.get("number")).split(" ")[0]) > 100, _show(row))
+		row.get("choice") == "2207 · 1960 KV" and str(row.get("number")).ends_with(" N max each on this pack")
+			and float(str(row.get("number")).split(" ")[0]) > ForceText.to_n(100.0), _show(row))
 
 
 static func _propellers_row(build: Build, rows: Array) -> TestResult:
@@ -542,4 +547,24 @@ static func _the_control() -> Array:
 		not list.collapsed and not strip.visible and list.current_width() == SectionList.WIDTH
 			and toggled == [true, false], "collapsed=%s" % list.collapsed))
 	list.free()
+	return out
+
+
+# Item 8d: the hardware row and page read FrameHardware's mass and screw count (the Hardware tab's one path) on the 5", X8, 3.5" and
+# 5" + XING2: the row's "~N g", the page's "~N g" and its Screws line.
+static func _hardware_is_frame_hardwares() -> Array:
+	var out: Array = []
+	var mats := AirframePanel.materials()
+	for b in TestHardwareStrength._builds():
+		var doc: AirframeDocument = b["doc"]
+		var ctx := {"frame_document": doc}
+		var grams := "~%d g" % roundi(FrameHardware.mass_g(doc, mats, b["spec"]))
+		var screws := FrameHardware.screw_summary(doc, b["spec"])
+		var row := SectionRows.number_of(&"hardware", b["build"], ctx)
+		var page := SectionRows.page_numbers(&"hardware", b["build"], ctx)
+		var count := 0
+		for part in screws.split(","):
+			count += int(part.strip_edges().split(" ")[0]) if part.strip_edges() != "" else 0
+		out.append(TestResult.new("8d section list, %s: the hardware row and page read FrameHardware's %s and %s (%d screws)" % [str(b["name"]), grams, screws, count],
+			count > 0 and row == grams + " hardware" and page.size() >= 2 and page[0] == ["Hardware", grams] and page[1] == ["Screws", screws], "%s / %s" % [row, page]))
 	return out

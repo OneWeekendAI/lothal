@@ -186,8 +186,8 @@ func _chart() -> Dictionary:
 			c = {"title": "g per watt", "x": result.gpw_x, "y": (result.gpw as PackedFloat64Array).slice(int(result.gpw_from)),
 				"y_min": 0.0, "y_max": 0.0, "unit": " g/W", "color": ink, "x_max": 100.0, "x_end_text": "100 %"}
 		_:
-			c = {"title": "Thrust per motor", "x": result.x, "y": _per_motor(result, "thrust_g"), "y_min": 0.0,
-				"y_max": float(result.motor_thrust_g), "unit": " g", "color": ink,
+			c = {"title": "Thrust per motor", "x": result.x, "y": _per_motor_n(result), "y_min": 0.0,
+				"y_max": ForceText.to_n(float(result.motor_thrust_g)), "unit": " N", "color": ink,
 				"x_max": 100.0, "x_end_text": "100 %"}
 	if not compare_result.is_empty():
 		c["y2"] = compare_line(compare_result)
@@ -204,7 +204,15 @@ func compare_line(run: Dictionary) -> PackedFloat64Array:
 			return _per_motor(run, "current_a")
 		"efficiency":
 			return (run.gpw as PackedFloat64Array).slice(int(run.gpw_from))
-	return _per_motor(run, "thrust_g")
+	return _per_motor_n(run)
+
+
+## One motor's thrust series in NEWTONS (the sweep holds grams-force; the chart says newtons).
+func _per_motor_n(run: Dictionary) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for v: float in _per_motor(run, "thrust_g"):
+		out.append(ForceText.to_n(v))
+	return out
 
 
 static func _top(values: PackedFloat64Array) -> float:

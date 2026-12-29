@@ -96,6 +96,7 @@ const DEFAULTS := {
 	"plate_thickness_mm": 2.0,
 	"plate_side_mm": 40.0,
 	"standoff_len_mm": 25.0,
+	"standoff_od_mm": 5.5,
 	"motor_pitch_mm": 16.0,
 	"stack_pitch_mm": 30.5,
 	"material_id": "carbon_3k_twill_0_90",
@@ -251,7 +252,7 @@ static func apply_layout(document: AirframeDocument, entry: Dictionary, p: Dicti
 	for corner in bolt_pattern(Vector2.ZERO, stack_pitch, 0.0):
 		document.hardware.append({
 			"kind": "standoff_round", "material_id": "aluminium_6061",
-			"outer_d_mm": 5.5, "bore_d_mm": 3.0, "length_mm": standoff,
+			"outer_d_mm": float(p["standoff_od_mm"]), "bore_d_mm": 3.0, "length_mm": standoff,
 			"position_mm": [corner.x, corner.y], "z_mm": t_plate + standoff * 0.5,
 		})
 		for z in [0.0, top_z]:
@@ -265,6 +266,7 @@ static func apply_layout(document: AirframeDocument, entry: Dictionary, p: Dicti
 		"id": "stack", "position_mm": [0.0, 0.0], "z_mm": t_plate,
 		"span_mm": [plate_side, plate_side],
 	})
+	_record_authored(document, p)
 
 
 ## The generator parameters a document currently EMBODIES, measured off its own geometry.
@@ -281,7 +283,47 @@ static func apply_layout(document: AirframeDocument, entry: Dictionary, p: Dicti
 ## Everything here is read off the FIRST arm and the FIRST bottom plate: a generated layout has
 ## identical arms by construction, and for a frame that no longer does, these controls are hidden
 ## anyway (see `FrameControls`).
+##
+## That argument still holds per key: a remembered value is used only while the geometry measures
+## exactly as it did when generated, so a hand edit falls back to the measurement.
+##
+## The layout parameters of a generated frame: the numbers it was generated FROM wherever the
+## geometry still measures as it did then, and the measurement wherever it has since been changed by
+## hand. Measuring alone was lossy: the outline is float32 (16.0 came back 15.999999 and drifted on
+## every regenerate), and a tip narrower than the motor pad measures as the pad (a typed 8 read 32).
 static func params_of(document: AirframeDocument) -> Dictionary:
+	var out := _measured_params_of(document)
+	if document == null:
+		return out
+	for plate in document.plates:
+		if str(plate.get("role", "")) != ROLE_ARM_KEY:
+			continue
+		var authored: Dictionary = plate.get(LAYOUT_AUTHORED_KEY, {})
+		var measured: Dictionary = plate.get(LAYOUT_MEASURED_KEY, {})
+		for key in authored:
+			if out.has(key) and measured.has(key) and absf(float(measured[key]) - float(out[key])) < 1e-9:
+				out[key] = float(authored[key])
+		break
+	return out
+
+
+## Records what a layout was generated from, and what that measures as, on the first arm plate.
+static func _record_authored(document: AirframeDocument, p: Dictionary) -> void:
+	var measured := _measured_params_of(document)
+	var authored := {}
+	var seen := {}
+	for key in measured:
+		if p.has(key) and (p[key] is float or p[key] is int) and measured[key] is float:
+			authored[key] = float(p[key])
+			seen[key] = float(measured[key])
+	for plate in document.plates:
+		if str(plate.get("role", "")) == ROLE_ARM_KEY:
+			plate[LAYOUT_AUTHORED_KEY] = authored
+			plate[LAYOUT_MEASURED_KEY] = seen
+			break
+
+
+static func _measured_params_of(document: AirframeDocument) -> Dictionary:
 	var out: Dictionary = params()
 	if document == null:
 		return out
@@ -308,6 +350,7 @@ static func params_of(document: AirframeDocument) -> Dictionary:
 	for item in document.hardware:
 		if str(item.get("kind", "")).begins_with("standoff"):
 			out["standoff_len_mm"] = float(item.get("length_mm", out["standoff_len_mm"]))
+			out["standoff_od_mm"] = float(item.get("outer_d_mm", out["standoff_od_mm"]))
 			break
 
 	# The two coaxial motors of a Y6 or an X8, as the vertical gap the controls show.
@@ -381,6 +424,19 @@ static func bolt_pattern(centre: Vector2, pitch_mm: float, angle_rad: float) -> 
 ## The radius of the round motor pad at an arm's tip: the square bolt pattern's corner radius
 ## (pitch/√2) plus `HardwareMass.EDGE_DISTANCE_RATIO` hole diameters of material behind each hole —
 ## or half the authored tip width, when that is wider.
+const LAYOUT_AUTHORED_KEY := "layout_authored"
+const LAYOUT_MEASURED_KEY := "layout_measured"
+
+
+## How wide the round motor pad of a generated arm is, before the tip width is considered: the
+## motor's bolt pattern plus the edge margin behind each hole. A tip narrower than this is covered by
+## the pad, so the arm is this wide at the motor whatever the tip says.
+static func pad_width_mm(p: Dictionary) -> float:
+	var pitch := float(p.get("motor_pitch_mm", 0.0))
+	var hole_d := 3.2 if pitch >= 16.0 else 2.2
+	return 2.0 * motor_pad_radius_mm(pitch, hole_d, 0.0)
+
+
 static func motor_pad_radius_mm(pitch_mm: float, hole_d_mm: float, tip_width_mm: float) -> float:
 	return maxf(tip_width_mm * 0.5,
 		pitch_mm / sqrt(2.0) + HardwareMass.EDGE_DISTANCE_RATIO * hole_d_mm)

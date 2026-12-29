@@ -72,7 +72,7 @@ const DESIGN_KEY := "design"
 const LEGACY_BASIS := "typed figures"
 const DEFAULT_HEAVY_MG := 10.0
 const DRAFTS_DONE_KEY := "blade_drafts_migrated"
-const DRAFT_SOURCE := "drawn in the Propulsion room, as draft %s"
+const DRAFT_SOURCE := "drawn in the blade designer, as draft %s"
 
 ## Records this file holds that were refused on load, written back as found: the shared rule says a
 ## bad line costs the builder that line for this session, not for good.

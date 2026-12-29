@@ -105,9 +105,11 @@ static func _the_item_view(build: Build) -> Array:
 		view.number_text(0) == "Hardware ~21 g" and view.number_text(1) == "Screws 24 × M3",
 		"'%s' / '%s'" % [view.number_text(0), view.number_text(1)]))
 	out.append(TestResult.new("item view: a warning shows its short line, not its sentence",
-		view.warning_count() == 1 and view.short_text(0) == "⚠ hole too close to the edge"
+		view.warning_count() == 1 and view.short_text(0) == "hole too close to the edge"
 			and not view.why_visible(0), "%d, '%s'" % [view.warning_count(), view.short_text(0)]))
 	view.toggle_why(0)
+	out.append(TestResult.new("item view: one verb, the chevron flips (Why ▸ to Why ▾)",
+		(view._entries[0]["button"] as Button).text == "Why ▾", (view._entries[0]["button"] as Button).text))
 	out.append(TestResult.new("item view: Why? reveals the long text, word for word",
 		view.why_visible(0) and view.why_text(0) == edge.long(), view.why_text(0).left(50)))
 	var clean: Dictionary = SectionRows.rows("Airframe", build, [])[2]

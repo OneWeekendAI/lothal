@@ -24,16 +24,217 @@ const ALONG_MM := 91.0
 const ROUND_TRIP_TOL_MM := 0.01
 
 
-static func run() -> Array:
+static func run(tree: SceneTree = null) -> Array:
 	var results: Array = []
+	if tree != null:
+		var typed: Array = await _test_typed_values_are_kept(tree)
+		results.append_array(typed)
+		# The planted snap (the box back on its arrow step) must turn those checks red.
+		FrameControls.plant = "snap_typed"
+		var planted: Array = await _test_typed_values_are_kept(tree)
+		FrameControls.plant = ""
+		var red := 0
+		for r in planted:
+			if not (r as TestResult).passed:
+				red += 1
+		results.append(TestResult.new("planted error 'snap_typed' (box rounds to its arrow step) is caught", red > 0 and planted.size() == typed.size(),
+			"%d of %d checks red" % [red, planted.size()]))
 	var catalog := PartsCatalog.load_default()
 	results.append_array(_test_round_trip(catalog))
+	results.append_array(_test_status_line_keeps_its_room())
 	results.append_array(_test_solid_pieces(catalog))
 	results.append_array(_test_drill_through(catalog))
 	results.append_array(_test_refusal(catalog))
 	results.append_array(_test_tool_row(catalog))
 	results.append_array(_test_sliders_and_pocket(catalog))
+	results.append_array(_test_controls_keep_stored_values())
+	results.append_array(_test_narrow_tip_is_kept_and_explained())
 	return results
+
+
+## Opening the editor, or editing one field, must leave every other stored value bit-identical. A
+## SpinBox snaps to `min + k * step`: with min 0.1 and step 0.5 a stored 5.0 mm stock read back as
+## 5.1, so every layout edit silently thickened the frame (lothal-shots item15-retest2). Compared
+## with `==` on the saved dictionaries, never approximately.
+static func _test_controls_keep_stored_values() -> Array:
+	var out: Array = []
+	var docs := {}
+	# heavy_lift_x8 is a tube frame (frame_document() is null, no plate editor), so the eight-arm case is the generated Oct X.
+	for class_id in ["five_inch", "sub250_35"]:
+		var d := DesignSession.default_for_class(class_id).frame_document()
+		docs[class_id] = AirframeDocument.from_dictionary(d.to_dictionary()) if d != null else null
+	docs["generated quad_x"] = FrameLayouts.build("quad_x")
+	docs["generated X8 (oct_x)"] = FrameLayouts.build("oct_x")
+	for name in docs:
+		var doc: AirframeDocument = docs[name]
+		if doc == null:
+			out.append(TestResult.new("%s: has a frame document to edit" % name, false, "frame_document() is null"))
+			continue
+		var controls := FrameControls.new()
+		var before: Dictionary = doc.to_dictionary()
+		if FrameLayouts.layout_id_of(doc).is_empty():
+			var arm := -1
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_ARM:
+					arm = i
+					break
+			controls.show_document(doc, arm)
+			var opened: Dictionary = doc.to_dictionary()
+			# An unrelated edit: the top plate's height. Everything else must be bit-identical.
+			var top := -1
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_TOP:
+					top = i
+			controls.show_document(doc, top)
+			var z0 := AirframeDocument.plate_z_mm(doc.plates[top])
+			_type(controls, "z", z0 + 1.5)
+			var after: Dictionary = doc.to_dictionary()
+			var diff: Array = []
+			for i in after["plates"].size():
+				if i == top:
+					var a: Dictionary = after["plates"][i].duplicate(true)
+					var b: Dictionary = before["plates"][i].duplicate(true)
+					for k in b:
+						if a.get(k) != b[k] and not str(k).begins_with("z"):
+							diff.append("top.%s" % k)
+				elif after["plates"][i] != before["plates"][i]:
+					diff.append("plate %d" % i)
+			for k in before:
+				if k != "plates" and after.get(k) != before[k]:
+					diff.append(str(k))
+			out.append(TestResult.new("%s: opening the editor on an arm changes nothing; a top plate height edit leaves every other value bit-identical" % name,
+				top >= 0 and opened == before and diff.is_empty() and AirframeDocument.plate_z_mm(doc.plates[top]) != z0,
+				"changed: %s, z %s -> %s" % [", ".join(diff), z0, AirframeDocument.plate_z_mm(doc.plates[top])]))
+		else:
+			controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d))
+			controls.show_document(doc)
+			var opened: Dictionary = doc.to_dictionary()
+			var p0 := FrameLayouts.params_of(doc)
+			_type(controls, "standoff_len_mm", float(p0["standoff_len_mm"]) + 2.0)
+			var p1 := FrameLayouts.params_of(controls.document)
+			var diff: Array = []
+			for key in p0:
+				if key != "standoff_len_mm" and p1.get(key) != p0[key]:
+					diff.append("%s %s->%s" % [key, p0[key], p1.get(key)])
+			out.append(TestResult.new("%s: opening the editor changes nothing; a stack height edit leaves every other layout value bit-identical" % name,
+				opened == before and diff.is_empty() and p1["standoff_len_mm"] != p0["standoff_len_mm"], ", ".join(diff)))
+		controls.free()
+	return out
+
+
+## Every number box in the frame panel keeps a typed value exactly. Typed with real key events into the box's own LineEdit,
+## committed by Enter or by focus leaving, then read back from the saved document (a JSON round trip opened in a fresh panel).
+## The values sit off every plausible grid (0.5, 0.25, 0.1, 0.05): a box stepped at any of them rounds them (item15-retest3).
+const _SKIP_TYPED := ["scale", "rotate"]  # relative actions (resize %, rotate by), not stored values
+
+
+static func _typed_odd(now: float, minimum: float) -> float:
+	var v := floorf(maxf(now, minimum + 1.0)) + 0.37
+	return float(String.num(v, 2))
+
+
+static func _type_keys(tree: SceneTree, box: SpinBox, value: float, by_enter: bool) -> void:
+	var edit := box.get_line_edit()
+	edit.grab_focus()
+	edit.select_all()
+	for ch in String.num(value, 2):
+		var e := InputEventKey.new()
+		e.pressed = true
+		e.unicode = ch.unicode_at(0)
+		e.keycode = (KEY_PERIOD if ch == "." else (KEY_MINUS if ch == "-" else KEY_0 + int(ch))) as Key
+		tree.root.push_input(e)
+		var up := e.duplicate() as InputEventKey
+		up.pressed = false
+		tree.root.push_input(up)
+	if by_enter:
+		var enter := InputEventKey.new()
+		enter.pressed = true
+		enter.keycode = KEY_ENTER
+		tree.root.push_input(enter)
+	else:
+		# Focus leaving the box, as a click on another field does.
+		var other := Button.new()
+		other.focus_mode = Control.FOCUS_ALL
+		tree.root.add_child(other)
+		other.grab_focus()
+		await tree.process_frame
+		other.queue_free()
+	await tree.process_frame
+
+
+static func _test_typed_values_are_kept(tree: SceneTree) -> Array:
+	var out: Array = []
+	var docs := {}
+	for class_id in ["five_inch", "sub250_35"]:
+		var d := DesignSession.default_for_class(class_id).frame_document()
+		docs[class_id] = AirframeDocument.from_dictionary(d.to_dictionary())
+	docs["generated quad_x"] = FrameLayouts.build("quad_x")
+	docs["generated X8 (oct_x)"] = FrameLayouts.build("oct_x")
+	for name in docs:
+		var doc: AirframeDocument = docs[name]
+		var selections: Array = []
+		if FrameLayouts.layout_id_of(doc).is_empty():
+			for i in doc.plates.size():
+				var role := str(doc.plates[i].get("role", ""))
+				if role == AirframeDocument.ROLE_ARM and not selections.has([i, -1]):
+					selections.append([i, -1])
+					break
+			for i in doc.plates.size():
+				if str(doc.plates[i].get("role", "")) == AirframeDocument.ROLE_TOP:
+					selections.append([i, -1])
+					break
+			selections.append([-1, 0])
+		else:
+			selections.append([-1, -1])
+		var typed_count := 0
+		var wrong: Array = []
+		for sel in selections:
+			var controls := FrameControls.new()
+			controls.size = Vector2(FrameControls.COLUMN_WIDTH, 2000)
+			tree.root.add_child(controls)
+			controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d, controls.selected_plate, controls.selected_motor))
+			controls.show_document(doc, int(sel[0]), int(sel[1]))
+			await tree.process_frame
+			var keys: Array = []
+			for key in controls._fields:
+				if controls._fields[key] is SpinBox and not (key in _SKIP_TYPED) and (controls._fields[key] as SpinBox).is_visible_in_tree():
+					keys.append(key)
+			for k in keys.size():
+				var key: String = keys[k]
+				var box := controls.field_box(key)
+				var want := _typed_odd(controls.field_value(key), box.min_value)
+				await _type_keys(tree, box, want, k % 2 == 0)
+				typed_count += 1
+				var reopened := AirframeDocument.from_dictionary(JSON.parse_string(JSON.stringify(controls.document.to_dictionary())))
+				var fresh := FrameControls.new()
+				fresh.show_document(reopened, int(sel[0]), int(sel[1]))
+				var stored := fresh.field_value(key)
+				fresh.free()
+				if stored != want:
+					wrong.append("%s typed %s stored %s" % [key, String.num(want, 2), stored])
+			controls.queue_free()
+			await tree.process_frame
+		out.append(TestResult.new("%s: every number box keeps an odd typed value exactly after save and reopen (%d typed by key, Enter or focus out)" % [name, typed_count],
+			typed_count >= 3 and wrong.is_empty(), "; ".join(PackedStringArray(wrong))))
+	return out
+
+
+## A tip narrower than the motor pad used to snap back to the pad's width with nothing said. The
+## typed number is kept and the reason is shown.
+static func _test_narrow_tip_is_kept_and_explained() -> Array:
+	var controls := FrameControls.new()
+	controls.document_changed.connect(func(d: AirframeDocument) -> void: controls.show_document(d))
+	controls.show_document(FrameLayouts.build("quad_x"))
+	_type(controls, "arm_tip_width_mm", 8.0)
+	var shown := controls.field_value("arm_tip_width_mm")
+	var stored := float(FrameLayouts.params_of(controls.document)["arm_tip_width_mm"])
+	var note := controls._fields["tip_note"] as Label
+	_type(controls, "standoff_len_mm", 15.0)
+	var later := float(FrameLayouts.params_of(controls.document)["arm_tip_width_mm"])
+	var ok := shown == 8.0 and stored == 8.0 and later == 8.0 and note.visible and note.text.contains("motor pad")
+	var detail := "box %s stored %s later %s note %s '%s'" % [shown, stored, later, note.visible, note.text]
+	controls.free()
+	return [TestResult.new("a typed 8 mm tip stays 8 mm (box and document, after another edit) and the motor pad that covers it is named", ok, detail)]
 
 
 static func _ds(catalog: PartsCatalog, class_id: String = CLASS_ID) -> DesignSpace:
@@ -353,3 +554,27 @@ static func _press_opens_shape(ds: DesignSpace) -> bool:
 		ds.part_sheet.free()
 		ds.part_sheet = null
 	return ok
+
+
+## Re-test item 5: "Add arm bolts" wrapped the status line to a second line and the whole map moved ~20 px down, so a click aimed at a bolt dragged a plate.
+## The line now always has room for its longest message, so its height cannot change with what it says.
+static func _test_status_line_keeps_its_room() -> Array:
+	var wb := FrameWorkbench.new(PartsCatalog.load_default())
+	var before := wb._status.get_combined_minimum_size().y
+	wb._set_status("Added 8 arm bolts: a matching hole in each arm and the plate that holds it, and a screw each. " + "The drawn plates, holes and screws weigh 31.20 g, up +0.40 g from 30.80 g: the holes' material taken out, the screws added. ".repeat(3))
+	var after := wb._status.get_combined_minimum_size().y
+	var hover := wb._status.tooltip_text
+	wb._set_status("")
+	var empty := wb._status.get_combined_minimum_size().y
+	var out := [TestResult.new("the status line's height is the same empty, short and a long message (so the map under it never moves)", is_equal_approx(before, after) and is_equal_approx(before, empty) and before >= 4.0 * LothalTheme.FONT_SIZE_SMALL, "%.1f / %.1f / %.1f" % [before, after, empty]),
+		TestResult.new("the whole long message stays on hover", hover.contains("Added 8 arm bolts") and hover.length() > 300, "")]
+	wb.free()
+	return out
+
+
+## Out of the tree a SpinBox does not emit `value_changed` on its own, so the edit is fired by hand.
+static func _type(controls: FrameControls, key: String, value: float) -> void:
+	controls.set_field(key, value)
+	var box := controls.field_box(key)
+	if box != null and not box.is_inside_tree():
+		box.value_changed.emit(box.value)

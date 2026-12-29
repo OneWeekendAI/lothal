@@ -1,0 +1,18 @@
+{
+  "_schema": "Drawn sizes of the small hardware the weigh sheet lists (HardwareLook reads it; the mass model never does). Every number is from an opened page with its URL and access date. A size with no row here is not drawn.",
+  "screw_threads": {
+    "M2": {"d_mm": 2.0, "pitch_mm": 0.4},
+    "M3": {"d_mm": 3.0, "pitch_mm": 0.5}
+  },
+  "screw_threads_source": "https://fasten.it/en/Norms/Norm/DIN%20EN%20ISO%204762 (dimension table: M2 P 0.4, M3 P 0.5; the nominal thread d is the M size). Accessed 2026-12-16.",
+  "iso_4762_heads_reference_only": {
+    "M2": {"dk_max_mm": 3.8, "k_max_mm": 2.0},
+    "M3": {"dk_max_mm": 5.5, "k_max_mm": 3.0},
+    "_note": "Same page and date. NOT DRAWN: no motor listing states the head type (socket, button or flat), so drawing an ISO 4762 head would assume one. Only the shank (thread d x length) is drawn."
+  },
+  "wire_od_mm": {
+    "14": {"od_mm": 3.5, "source": "https://protosupplies.com/product/silicone-wire-14awg-ultra-flexible/ (Technical Specifications: outside diameter 3.5mm +/- 0.1mm; 400 strands of 0.08 mm tinned copper)", "accessed": "2026-12-16"},
+    "20": {"od_mm": 1.8, "source": "https://protosupplies.com/product/silicone-wire-20awg-ultra-flexible-2-conductor/ (Technical Specifications: 1.8 x 3.6mm +/- 0.1mm for the bonded pair, so 1.8 mm per conductor; 100 strands of 0.08 mm per conductor)", "accessed": "2026-12-16"}
+  },
+  "_wire_note": "Gauges with no row are not drawn. WireGauge's class-typical jacket ODs are mass-model figures and are not used for drawing."
+}

@@ -26,6 +26,8 @@ signal mission_requested
 signal flights_opened
 ## The Open dialog's Projects section: open this drone (the shell swaps the whole project) / this drone was deleted.
 signal project_open_requested(path: String)
+## Save as gave the design a name; the shell starts a NEW project of that name (the open one stays, under its own name). `save_as` is false for a plain Save.
+signal project_name_given(new_name: String, save_as: bool)
 signal project_deleted(path: String)
 
 const PANEL_FADE_S := 0.2
@@ -175,7 +177,12 @@ var design_name := ""
 ## The open project's own name, set by the shell. The identity chip and sheet show it until the design has a
 ## SAVED design-file name (`design_name`), so a named drone no longer reads "Untitled · Cinelifter". It is
 ## display only: it is never a save target (the file bar and Save as still start at "Untitled").
-var project_name := ""
+var project_name := "":
+	set(value):
+		project_name = value
+		# The title beside the buttons follows the open project's name until the design has a saved file name of its own.
+		if file_bar != null:
+			file_bar.show_name(shown_title())
 ## Where the design came from (DsIdentity.SOURCES): the class seed until opened from or saved to a design file.
 var design_source := "class seed"
 ## The identity sheet (B5), a left drawer opened by the chip in the top bar.
@@ -197,6 +204,7 @@ var _made_proxies := {}
 ## plates are edited, the cut-edge material (surface 1), and the instanced hardware holder.
 var _gen_meshes := {}
 var _plate_edited := {}
+var _added_nodes: Array = []   ## the MeshInstance3Ds of plates drawn on top of the GLB's frame
 var edge_material: Material
 ## Section 6: the carbon twill on every generated plate face (FrameLook.face_material).
 var face_material: Material
@@ -230,12 +238,17 @@ var _callout_version := 0        ## bumped when the numbers or the drawn meshes 
 func _init(p_session: DesignSession, p_catalog: PartsCatalog = null) -> void:
 	session = p_session
 	session.changed.connect(_sync)
+	session.changed.connect(clear_step_said)
 	_catalog = p_catalog if p_catalog != null else PartsCatalog.load_default()
 	name = "DesignSpace"
 	theme = LothalTheme.get_theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
+	child_entered_tree.connect(func(n: Node) -> void: if _sv != null and not _sv_adding and n != _sv and n is Control: leave_strength_view())
+	visibility_changed.connect(func() -> void: if not visible: leave_strength_view())
+	for sig in [fly_requested, field_requested, mission_requested, dismissed, back_requested, projects_requested]:
+		sig.connect(leave_strength_view)
 	_build_stage()
 	_build_panel()
 	_build_inspector()
@@ -278,22 +291,167 @@ func choose(category: String, part_id: String) -> Dictionary:
 
 
 func undo() -> bool:
-	return bool(Ops.run("undo", op_ctx(), {})["ok"])
+	var shape := _front_shape_tab()
+	if shape != null and bool(shape.undo_edit()):
+		return true
+	if undo_design():
+		return true
+	say_nothing("undo")
+	return false
+
+
+## The design's own step back. The Shape tab's Undo reaches it here (`undo` would hand it straight back).
+func undo_design() -> bool:
+	_hand_over_shape_tab()
+	var ok := bool(Ops.run("undo", op_ctx(), {})["ok"])
+	_follow_in_shape_tab()
+	if ok:
+		say_step("Undid")
+	return ok
 
 
 func redo() -> bool:
-	return bool(Ops.run("redo", op_ctx(), {})["ok"])
+	var shape := _front_shape_tab()
+	if shape != null and bool(shape.redo_edit()):
+		return true
+	if redo_design():
+		return true
+	say_nothing("redo")
+	return false
+
+
+func redo_design() -> bool:
+	_hand_over_shape_tab()
+	var ok := bool(Ops.run("redo", op_ctx(), {})["ok"])
+	_follow_in_shape_tab()
+	if ok:
+		say_step("Redid")
+	return ok
+
+
+## ONE HISTORY, SO SAY WHAT IT TOOK. The design's history is app-wide: Cmd+Z on the Arms tab can take back a bolt nudged on the Shape
+## tab. That is right only if the builder is told, so every Undo and Redo of the design names the step ("Undid: nudge bolt (Shape)")
+## on the sheet's status line (whichever tab is in front), on the Shape canvas's own line, and on the file bar.
+func say_step(verb: String) -> void:
+	var text := "%s: %s" % [verb, session.last_step_name if session.last_step_name != "" else "edit"]
+	_say_everywhere(text)
+
+
+## An Undo or Redo with no step left says so ("Nothing to undo"), on the same three lines, so the last "Undid: ..." does not stay up and read
+## as if it had been taken again. `which` is "undo" or "redo".
+func say_nothing(which: String) -> void:
+	_say_everywhere("Nothing to %s" % which)
+
+
+func _say_everywhere(text: String) -> void:
+	last_step_said = text
+	if part_sheet != null:
+		part_sheet.set_status(text)
+		var shape := part_sheet.tab("shape")
+		if shape != null and shape.get("workbench") != null:
+			var wb := shape.get("workbench") as FrameWorkbench
+			if not wb.document_changed.is_connected(_on_canvas_changed):
+				wb.document_changed.connect(_on_canvas_changed)
+			wb.say(text)
+	if file_bar != null:
+		file_bar.show_status(text)
+
+
+## What the last Undo or Redo of the design said (`say_step`).
+var last_step_said := ""
+
+
+## THE STEP SAID IS NEWS ONLY UNTIL THE NEXT THING HAPPENS. An "Undid: ..." left up after the next edit, tab change or push change
+## reads as if it described that. Each of those calls this: every line still showing what was said goes blank. Lines showing
+## something else (a line said since) are left alone. An Undo or Redo itself changes the design first and says its step after,
+## so its own change never clears what it says.
+func clear_step_said(_arg: Variant = null) -> void:
+	if last_step_said == "":
+		return
+	var said := last_step_said
+	last_step_said = ""
+	if part_sheet != null and is_instance_valid(part_sheet):
+		if part_sheet.header.status_label.text == said:
+			part_sheet.set_status("")
+		var shape := part_sheet.tab("shape")
+		if shape != null and shape.get("workbench") != null:
+			var wb := shape.get("workbench") as FrameWorkbench
+			if wb.status_text() == said:
+				wb.say("")
+	if file_bar != null and file_bar.status_label.text == said:
+		file_bar.show_status("")
+
+
+func _on_canvas_changed(_doc: AirframeDocument) -> void:
+	clear_step_said()
+
+
+## The Shape tab while it is the sheet's front tab: Cmd+Z then belongs to the room's one history, whatever holds the keyboard focus.
+func _front_shape_tab() -> Control:
+	if part_sheet == null or part_sheet.current_tab != "shape":
+		return null
+	var shape := part_sheet.tab("shape")
+	return shape if shape != null and shape.has_method("undo_edit") else null
+
+
+## Edits the Shape canvas holds but has not yet handed over reach the design before a history step is taken, so the step is taken on them.
+func _hand_over_shape_tab() -> void:
+	if part_sheet == null:
+		return
+	var shape := part_sheet.tab("shape")
+	if shape != null and shape.has_method("flush"):
+		shape.flush()
+
+
+## An open Shape tab shows the design's frame: after a history step it takes the design's frame, not its own stale copy.
+func _follow_in_shape_tab() -> void:
+	if part_sheet == null:
+		return
+	var shape := part_sheet.tab("shape")
+	if shape != null and shape.has_method("refresh_from_design"):
+		shape.refresh_from_design()
 
 
 ## Everything a changed selection moves: readouts, the drawn parts, pick shapes, picker, inspector.
 ## The session changed (by any path): re-read everything it feeds. A no-op when `_after_change` already ran
 ## for this revision, so a change through our own methods does not redraw twice.
+## Frame item 22: the last edit that changed the take-off mass or fitted/removed the camera ({before_g, after_g, cam_before, cam_after},
+## {} until one does), read by the Rules tab; and the note it gave for the saved jurisdiction ("" when it crossed no line).
+var weight_last_edit: Dictionary = {}
+var weight_note := ""
+var _weight_seen: Dictionary = {}
+
+
+## Watches every rebuild for an edit that moves the drone across a weight line where the builder flies, and says so on the file bar's
+## toast (warns, never blocks). The first build of a session sets the baseline and says nothing.
+func _watch_weight(b: Build) -> void:
+	if b == null:
+		return
+	var now := {"g": float(WeightRules.take_off(b, _catalog)["mass_g"]), "cam": str(session.selection.get("camera", "")) != ""}
+	if _weight_seen.is_empty():
+		_weight_seen = now
+		return
+	if is_equal_approx(float(now["g"]), float(_weight_seen["g"])) and bool(now["cam"]) == bool(_weight_seen["cam"]):
+		return
+	weight_last_edit = {"before_g": _weight_seen["g"], "after_g": now["g"], "cam_before": _weight_seen["cam"], "cam_after": now["cam"]}
+	_weight_seen = now
+	weight_note = WeightRules.crossing(WeightRules.saved_jurisdiction(), float(weight_last_edit["before_g"]), float(weight_last_edit["after_g"]),
+		bool(weight_last_edit["cam_before"]), bool(weight_last_edit["cam_after"]))
+	if weight_note != "" and file_bar != null and file_bar.toast != null and FrameRulesTab.plant != "toast_not_shown":
+		file_bar.toast.say(WeightRules.short_note(WeightRules.saved_jurisdiction(), float(weight_last_edit["after_g"]), bool(weight_last_edit["cam_after"])), true, 8.0)
+
+
 func _sync() -> void:
 	if session.revision != _synced_revision:
 		_after_change()
 
 
 var _synced_revision := -1
+
+
+## The title beside the file buttons: the saved design's name, else the open project's own name, else "" (the bar then says Untitled).
+func shown_title() -> String:
+	return design_name if design_name != "" else project_name
 
 
 func _after_change() -> void:
@@ -304,8 +462,14 @@ func _after_change() -> void:
 	clear_preview()
 	refresh()
 	_sync_frame_baseline()
-	regenerate_frame()
-	apply_look()
+	# THE 3D FRAME IS HIDDEN BEHIND THE SHAPE TAB, so a bolt nudge or a corner drag does not redraw it (about 170 ms of every edit): the
+	# drawing is brought up to date, whole, the moment the sheet shows another tab or closes. Nothing it shows is different, only when.
+	if part_sheet != null and part_sheet.visible and part_sheet.current_tab == "shape":
+		_frame_stale = true
+	else:
+		_frame_stale = false
+		regenerate_frame()
+		apply_look()
 	refresh_payload_model()
 	if selected != "" and not picks.addresses().has(selected):
 		selected = _plate_address_of(selected)
@@ -313,6 +477,19 @@ func _after_change() -> void:
 	if selected != "" or suggestion_note != "":
 		_fill_inspector()
 	refresh_shelf()
+
+
+## Whether the 3D frame still shows an earlier edit (see `_after_change`).
+var _frame_stale := false
+
+
+## Draws the 3D frame as the design now holds it, if an edit while the Shape tab was in front left it behind.
+func draw_pending_frame() -> void:
+	if not _frame_stale:
+		return
+	_frame_stale = false
+	regenerate_frame()
+	apply_look()
 
 
 ## The identity of what is on the stage (DsIdentity.describe with this design's name and source).
@@ -327,7 +504,20 @@ func refresh_identity() -> void:
 	var info := identity()
 	file_bar.show_identity(String(info["chip"]))
 	file_bar.identity_button.tooltip_text = String(info.get("text", ""))
-	DsIdentity.fill(identity_sheet, info)
+	DsIdentity.fill(identity_sheet, info, toggle_goal)
+
+
+## One goal chip toggled: the goal set changes as one undo step (MissionGoals order); the sheet and chip redraw from the session.
+func toggle_goal(goal_id: String, on: bool) -> bool:
+	var next := session.goals()
+	if on and not next.has(goal_id):
+		next.append(goal_id)
+	elif not on:
+		next.erase(goal_id)
+	if not session.set_goals(next):
+		return false
+	refresh_identity()
+	return true
 
 
 ## The chip: opens the sheet (closing the Parts list and any other left drawer), or closes it.
@@ -349,6 +539,7 @@ func refresh() -> void:
 	var entry := DroneClass.by_id(session.drone_class)
 	title_label.text = String(entry.get("name", "Drone"))
 	var b := session.build(_catalog)
+	_watch_weight(b)
 	# Whether peak thrust beats the weight. hover_throttle() is the peak-thrust throttle when it does not, and a
 	# bare number cannot say which it is; kept out of `readouts()`, whose five keys other callers count.
 	if b != null:
@@ -527,6 +718,10 @@ func model_path() -> String:
 ## Home: the isometric view, with the drone clear of whatever is open beside it (the shelf on the
 ## left, the picker on the right). With neither open it is the plain home view.
 func go_home() -> void:
+	if _sv != null:
+		# The 3D strength view has its own home: the drone framed in the free area beside the panel, not behind it.
+		_frame_strength_view()
+		return
 	rig.go_home()
 	_room_before = {}
 	_room_goal = {}
@@ -568,6 +763,11 @@ func frame_at(ndc: Vector2) -> bool:
 func click_at(ndc: Vector2) -> String:
 	var ray := rig.ray(ndc)
 	var all := picks.hits(ray["origin"], ray["dir"])
+	if _sv != null:
+		# While the strength colours are on, only a coloured arm can be clicked: it is picked and its figures shown, the colours stay,
+		# and nothing hidden (props, motors, battery) or empty space changes the selection or brings the parts shelf back.
+		_strength_click(all)
+		return selected
 	var order: Array = all.map(func(h): return String(h["address"]))
 	var again := ndc.distance_to(_last_click_ndc) < CLICK_AGAIN_NDC and order == _last_click_order
 	_last_click_ndc = ndc
@@ -586,7 +786,7 @@ func hover_at(ndc: Vector2, screen_pos: Vector2 = Vector2.ZERO) -> String:
 	var hit := pick(ndc)
 	hovered = String(hit.get("address", ""))
 	hover_label.text = String(hit.get("name", ""))
-	hover_label.visible = hovered != "" and not labels_hidden
+	hover_label.visible = hovered != "" and not labels_hidden and _sv == null
 	hover_label.position = screen_pos + Vector2(16, 14)
 	callout_focus = callouts.at(screen_pos) if callouts != null and callouts.visible else ""
 	_apply_marks()
@@ -595,6 +795,8 @@ func hover_at(ndc: Vector2, screen_pos: Vector2 = Vector2.ZERO) -> String:
 
 ## Selects `address` ("" clears) and shows its numbers in the inspector.
 func select(address: String) -> void:
+	if address != "" and _sv != null:
+		leave_strength_view()
 	selected = address
 	warning_open = []
 	_fill_inspector()
@@ -829,10 +1031,35 @@ func _ndc_of(pos: Vector2) -> Vector2:
 	return Vector2(pos.x / maxf(size.x, 1.0) * 2.0 - 1.0, 1.0 - pos.y / maxf(size.y, 1.0) * 2.0)
 
 
+## Whether `pos` (this control's own pixels) is over a visible control that takes the mouse: a sheet, the shelf, the HUD, a
+## dialog. The 3D picture and anything ignoring the mouse are not overlays.
+func over_overlay(pos: Vector2) -> bool:
+	return _overlay_at(self, Vector2.ZERO, pos)
+
+
+static func _overlay_at(node: Node, origin: Vector2, pos: Vector2) -> bool:
+	for child in node.get_children():
+		var c := child as Control
+		if c == null or not c.visible:
+			continue
+		var at := origin + c.position
+		if c.mouse_filter != Control.MOUSE_FILTER_IGNORE and Rect2(at, c.size).has_point(pos):
+			return true
+		if _overlay_at(c, at, pos):
+			return true
+	return false
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
+			# A wheel turn over a sheet, the Parts list or any other panel belongs to that panel: a scroll list at its end hands
+			# the event up, and it must not then zoom the picture behind it.
+			if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN
+					or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT or mb.button_index == MOUSE_BUTTON_WHEEL_RIGHT) \
+					and over_overlay(mb.position):
+				return
 			match mb.button_index:
 				MOUSE_BUTTON_WHEEL_UP:
 					rig.zoom_toward(WHEEL_ZOOM, _ndc_of(mb.position))
@@ -918,10 +1145,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif command and key == KEY_Y:
 		redo()
 	elif command and key == KEY_S:
-		if ke.shift_pressed or design_name == "":
-			open_save_as()
-		else:
-			save_design()
+		save_shortcut(ke.shift_pressed)
 	elif command and key == KEY_O:
 		open_open_dialog()
 	elif key == KEY_F and not command and not ke.shift_pressed and not ke.alt_pressed:
@@ -935,7 +1159,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key == KEY_BACKSPACE:
 		back_requested.emit()
 	elif key == KEY_ESCAPE:
-		if file_bar.dialog_open():
+		if _sv != null:
+			end_strength_view(true)
+		elif file_bar.dialog_open():
 			file_bar.close_dialog()
 		elif drag_kind != "":
 			cancel_drag()
@@ -1012,7 +1238,7 @@ func _apply_label_alpha() -> void:
 	if callouts == null:
 		return
 	callouts.modulate.a = label_alpha
-	callouts.visible = label_alpha > 0.0
+	callouts.visible = label_alpha > 0.0 and _sv == null
 	if labels_button != null and not is_equal_approx(label_alpha, _drawn_label_alpha):
 		_drawn_label_alpha = label_alpha
 		redraw_requests += 1
@@ -1024,6 +1250,16 @@ func apply_camera() -> void:
 	camera.near = rig.near()
 	camera.far = rig.far()
 	camera.global_transform = Transform3D(rig.basis(), rig.position())
+	camera.h_offset = protection_view_shift_m()
+
+
+## With the protection checklist docked at the right the picture slides left by half the panel's width (the camera moves right, in metres
+## at the target's distance), so the frame centres in the strip the panel leaves and no ring sits under it. Zero with the panel shut.
+func protection_view_shift_m() -> float:
+	if _prot_ui == null or not is_instance_valid(_prot_ui) or size.y <= 0.0 or prot_plant == "no_shift":
+		return 0.0
+	var shift_px := (ProtectionView.WIDTH + 2.0 * SV_MARGIN) * 0.5
+	return shift_px * 2.0 * rig.distance * tan(deg_to_rad(CameraRig.FOV_DEG) * 0.5) / size.y
 
 
 # ---------------------------------------------------------------------------
@@ -1275,6 +1511,8 @@ func _load_model() -> void:
 		_capture_look(root)
 	_stage.add_child(model)
 	rebuild_picks()
+	# A design opened with a payload (a reopened project) draws it now; it used to appear only after the next edit.
+	refresh_payload_model()
 
 
 ## The fitted frame's id when ClassModel draws it (a custom layout, tube arms), "" when the class GLB does.
@@ -1298,6 +1536,7 @@ func _redraw_swapped_frame() -> void:
 	model.queue_free()
 	_load_model()
 	rig = kept
+	_reapply_strength.call_deferred()
 
 
 ## Records each swappable node as drawn, with the local point it is scaled about (SwapLook).
@@ -1336,6 +1575,8 @@ func apply_look() -> void:
 func _draw_extra_instances() -> void:
 	_clear_drawn_extras()
 	_extra_nodes = DroneLook.draw_extras(_look, _drawn_selection, session.selection, _catalog)
+	_extra_nodes.append_array(HardwareLook.draw(_look, session.build(_catalog)))
+	_extra_nodes.append_array(GuardLook.draw(_look, session.build(_catalog)))
 
 
 func _clear_drawn_extras() -> void:
@@ -1494,7 +1735,7 @@ func _build_panel() -> void:
 
 	# Five stacked units in a two-column grid: the ring with its number inside, the icon beneath,
 	# a short label below that, and the amber mark of any warning that moves it.
-	var rows := [["auw_g", "Weight"], ["thrust_to_weight", "Thrust : weight"],
+	var rows := [["auw_g", "Mass"], ["thrust_to_weight", "Thrust : weight"],
 		["hover_throttle", "Hover"], ["flight_time_min", "Flight (est.)"],
 		["top_speed_kmh", "Top speed (est.)"]]
 	var grid := GridContainer.new()
@@ -1662,7 +1903,7 @@ func _build_file_bar() -> void:
 	file_bar.project_chosen.connect(func(path: String): project_open_requested.emit(path))
 	file_bar.project_delete_confirmed.connect(delete_project)
 	file_bar.open_chosen.connect(func(f: String): open_design(f))
-	file_bar.show_name(design_name)
+	file_bar.show_name(shown_title())
 
 
 ## Save under `p_name` (or the design's own name). With no name at all the Save-as dialog opens.
@@ -1681,10 +1922,36 @@ func save_design(p_name: String = "") -> Dictionary:
 		return r
 	design_name = n
 	design_source = "design file"
+	project_name = n
+	project_name_given.emit(n, p_name != "")
 	file_bar.show_name(n)
+	refresh_identity()   # the middle pill carries the name too
 	file_bar.show_status("Saved")
 	file_bar.close_dialog()
 	return r
+
+
+## Cmd+S (Cmd+Shift+S with `as_new`). A drone the shell already keeps in a file is saved IN PLACE: it was opening Save as for a
+## project that was saved and reopened (such a design has a project but no design-file name), so Cmd+S asked for a name it already
+## had. Save as opens only for Cmd+Shift+S, or when there is nothing to save in place. A design with a design-file name writes that
+## file too. Returns which it did: "saved", "save as".
+func save_shortcut(as_new := false) -> String:
+	if as_new:
+		open_save_as()
+		return "save as"
+	var in_place := save_in_place.is_valid() and bool(save_in_place.call())
+	if design_name != "":
+		save_design()
+		return "saved"
+	if in_place:
+		file_bar.show_status("Saved")
+		return "saved"
+	open_save_as()
+	return "save as"
+
+
+## Set by the shell: writes the open drone to its own file now; false when it has none (`save_shortcut`).
+var save_in_place: Callable
 
 
 func open_save_as() -> void:
@@ -1693,6 +1960,10 @@ func open_save_as() -> void:
 
 func open_open_dialog() -> void:
 	file_bar.open_open(recent_designs(), ProjectRows.list(null), _current_project_path())
+
+
+## Set by the shell: keeps the open build as its own project before a saved design replaces it. Returns {ok, reason}.
+var keep_before_open: Callable
 
 
 ## The path of the drone open in the shell ("" when the shell has none to name); the shell sets `current_project`.
@@ -1735,6 +2006,15 @@ func open_design(file_name: String) -> Dictionary:
 		file_bar.show_reason(String(r["reason"]))
 		file_bar.show_status("")
 		return r
+	# The shell keeps the build being replaced as its own project first; a copy that cannot be written stops the open.
+	if keep_before_open.is_valid():
+		var kept: Dictionary = keep_before_open.call()
+		if not bool(kept.get("ok", true)):
+			if not file_bar.dialog_open():
+				open_open_dialog()
+			file_bar.show_reason(String(kept.get("reason", "Could not keep your current build.")))
+			file_bar.show_status("")
+			return {"ok": false, "reason": String(kept.get("reason", ""))}
 	session.changed.disconnect(_sync)
 	session = r["session"]
 	session.changed.connect(_sync)
@@ -1744,7 +2024,7 @@ func open_design(file_name: String) -> Dictionary:
 	set_frame_tool("")
 	select("")
 	_after_change()
-	file_bar.show_name(design_name)
+	file_bar.show_name(shown_title())
 	file_bar.show_status("Opened")
 	file_bar.close_dialog()
 	return {"ok": true, "reason": ""}
@@ -1849,7 +2129,8 @@ func _update_tool_row() -> void:
 		return
 	var want := selected.begins_with("frame/") and session.frame_editable()
 	tool_row.visible = want
-	if shelf != null:
+	if shelf != null and _sv == null:
+		# (While the 3D strength view is up the shelf stays out of the way: it would come back half under the panel.)
 		# The tool row and the shelf share the left column; frame editing has it while a plate is
 		# selected.
 		shelf.visible = not want
@@ -2068,6 +2349,8 @@ func _stash_frame(root: Node) -> void:
 	_frame_orig = AirframeDocument.from_dictionary(doc.to_dictionary())
 	for plate in doc.plates:
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null:
 			continue
@@ -2092,6 +2375,8 @@ func _generate_frame(root: Node, doc: AirframeDocument) -> void:
 		edge_material = FrameLook.edge_material()
 	for plate in doc.plates:
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null or not _glb_meshes.has(mesh_name):
 			continue
@@ -2130,7 +2415,10 @@ func plate_regenerated(index: int) -> bool:
 	var doc := session.frame_document()
 	if doc == null or _doc_root == null:
 		return false
-	var node := _doc_root.find_child(FrameTools.plate_mesh(doc.plates[index]), true, false) as MeshInstance3D
+	var mesh_name := FrameTools.plate_mesh(doc.plates[index])
+	if mesh_name == "":
+		return false
+	var node := _doc_root.find_child(mesh_name, true, false) as MeshInstance3D
 	return node != null and bool(_plate_edited.get(String(node.name), false))
 
 
@@ -2153,20 +2441,863 @@ func _sync_frame_baseline() -> void:
 		hardware_root.free()
 	hardware_root = null
 	_generate_frame(_doc_root, _frame_orig)
+	_reapply_strength.call_deferred()
 
 
 func regenerate_frame() -> void:
 	var doc := session.frame_document()
 	if doc == null or _frame_orig == null or _doc_root == null:
 		return
+	_draw_added_plates(doc)
 	for i in doc.plates.size():
 		var plate: Dictionary = doc.plates[i]
 		var mesh_name := FrameTools.plate_mesh(plate)
+		if mesh_name == "":
+			continue
 		var node := _doc_root.find_child(mesh_name, true, false) as MeshInstance3D
 		if node == null or not _glb_meshes.has(mesh_name):
 			continue
 		var edited := i >= _frame_orig.plates.size() or not _same_plate(plate, _frame_orig.plates[i])
 		_draw_plate(node, plate, edited)
+	_reapply_strength()
+
+
+# ---------------------------------------------------------------------------
+# The strength map on the 3D frame (frame work item 4): material overrides on the arm meshes, nothing else touched
+# ---------------------------------------------------------------------------
+
+## The spec being shown (`StrengthColours3D.of_block`), {} when the frame has its normal look; the meshes wearing a colour (mesh -> the
+## override it had before), the marker at the first place to break and the small legend.
+var _strength_spec := {}
+var _strength_worn := {}
+var _strength_marker: MeshInstance3D
+var _strength_rings: Array = []   ## the bolted joints' rings on the 3D frame (frame work item 6), one MeshInstance3D each, named strength_joint_<id>
+var _strength_others := {}   ## mesh -> {visible, override}: what was hidden or greyed for the colours, to be given back exactly
+var _sv: StrengthView        ## the panel over the 3D view while the colours are on
+var _sv_hidden: Array = []   ## the controls the 3D view moved out of the way (the page, the readouts, the shelf ...)
+var _sv_camera := {}         ## the camera before the 3D view took it
+var _sv_scroll: ScrollContainer
+var _sv_scroll_y := 0
+var _sv_adding := false
+var _sv_grey: StandardMaterial3D
+var _sv_glass: StandardMaterial3D   ## the grey of the plates over the arms, about a quarter opaque
+const STRENGTH_GLASS_ALPHA := 0.25
+## A plate whose underside is within this of the arms' top surface (metres) rests on them, so it is over them.
+const STRENGTH_TOUCH_M := 0.0005
+
+## Paints the frame's arms from `spec` ({} puts the normal look back). Answers `{ok, reason}`: a frame this view cannot colour says why.
+func set_strength_colours(spec: Dictionary) -> Dictionary:
+	if spec.is_empty():
+		_clear_strength()
+		return {"ok": true, "reason": ""}
+	var root := _colour_root()
+	if root == null or _arm_nodes().is_empty():
+		_clear_strength()
+		return {"ok": false, "reason": "This aircraft's 3D picture is one single model with no separate arms, so there is nothing to colour. Its arms are still worked out: see the Arms tab and the flat map."}
+	_strength_spec = spec
+	var res := _paint_strength()
+	if bool(res["ok"]):
+		if _sv == null:
+			_begin_strength_view()
+		else:
+			_sv.update(spec)
+	return res
+
+
+func strength_colours_on() -> bool:
+	return not _strength_spec.is_empty()
+
+
+func strength_nodes() -> Array:
+	return _strength_worn.keys()
+
+
+func strength_marker() -> MeshInstance3D:
+	return _strength_marker
+
+
+func strength_legend_text() -> String:
+	if _sv == null:
+		return ""
+	return "\n".join(_sv.texts())
+
+
+func _colour_root() -> Node3D:
+	return _doc_root if _doc_root != null else model
+
+
+func _arm_nodes() -> Array:
+	var root := _colour_root()
+	var out: Array = []
+	if root == null:
+		return out
+	for pattern in ["frame_arm_*", "frame_extra_*"]:
+		for n in root.find_children(pattern, "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).mesh != null:
+				out.append(n)
+	return out
+
+
+func _paint_strength() -> Dictionary:
+	_release_strength()
+	var root := _colour_root()
+	var nodes := _arm_nodes()
+	var used := {}
+	var painted := 0
+	for a in _strength_spec["arms"]:
+		var mid: Vector2 = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(a["free_mm"]) * 0.5
+		var best: MeshInstance3D = null
+		var best_d := INF
+		for n in nodes:
+			var mi := n as MeshInstance3D
+			if used.has(mi):
+				continue
+			var c := PickRegistry._xform_to(mi, root) * mi.mesh.get_aabb().get_center()
+			var d := Vector2(c.x, c.z).distance_to(mid * 0.001)
+			if d < best_d:
+				best_d = d
+				best = mi
+		if best == null or best_d > maxf(float(a["free_mm"]) * 0.6, 30.0) * 0.001:
+			continue
+		used[best] = true
+		_strength_worn[best] = best.material_override
+		best.material_override = StrengthColours3D.material(a, PickRegistry._xform_to(best, root).affine_inverse())
+		painted += 1
+	if painted == 0:
+		_clear_strength()
+		return {"ok": false, "reason": "None of this frame's 3D arms line up with the map's arms."}
+	_dim_others(root)
+	_place_strength_marker(root)
+	_place_joint_rings(root)
+	_place_spot_rings(root)
+	_place_standoff_marks(root)
+	return {"ok": true, "reason": ""}
+
+
+func strength_rings() -> Array:
+	return _strength_rings
+
+
+## Radius of a joint's 3D ring in metres: just outside its bolt pattern (the farthest bolt from the joint's middle, plus the screw's hole radius and 1.5 mm).
+static func joint_ring_radius_m(j: Dictionary) -> float:
+	var extent := 0.0
+	for b in j["bolts"]:
+		extent = maxf(extent, (b as Vector2).distance_to(j["at"]))
+	return (extent + float(j.get("hole_r_mm", 1.6)) + 1.5) * 0.001
+
+
+const JOINT_RING_WIDTH_M := 0.0011
+
+
+## A slim ring round each bolted joint, in the colour the flat map's ring has (`spec.joints`, the stored rows: no second calculation), sized to its bolt
+## pattern and drawn over the plates (no depth test), the same way the first-break marker is. Only a thin band is drawn, so what lies inside it (the motor's
+## hole, the bolts' own holes) stays visible; there is no white halo, a thin dark edge keeps the colour readable over a light plate.
+func _place_joint_rings(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	for j in _strength_spec.get("joints", []):
+		var at: Vector2 = j["at"]
+		var r_out := joint_ring_radius_m(j)
+		var ring := MeshInstance3D.new()
+		ring.name = "strength_joint_%s" % str(j["id"])
+		var torus := TorusMesh.new()
+		torus.outer_radius = r_out
+		torus.inner_radius = maxf(r_out - JOINT_RING_WIDTH_M, r_out * 0.5)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = j["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		torus.material = mat
+		ring.mesh = torus
+		ring.set_meta("colour", j["col"])
+		var edge := MeshInstance3D.new()
+		edge.name = "edge"
+		var et := TorusMesh.new()
+		et.outer_radius = r_out + 0.0004
+		et.inner_radius = maxf(r_out - JOINT_RING_WIDTH_M - 0.0004, r_out * 0.45)
+		var emat := StandardMaterial3D.new()
+		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		emat.albedo_color = Color(0.06, 0.07, 0.09, 0.8)
+		emat.no_depth_test = true
+		emat.render_priority = 8
+		et.material = emat
+		edge.mesh = et
+		ring.add_child(edge)
+		root.add_child(ring)
+		ring.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + 0.001, 0.0)
+		_strength_rings.append(ring)
+
+
+const SPOT_RING_R_M := 0.004
+
+# Frame work item 12: the blocked / close / not-calculable spots of FitSpace marked on the 3D frame, with a list that takes the camera to each.
+var _fit_markers: Array = []
+var _fit_spots_ui: FitSpotsView
+var _fit_spots: Array = []
+var _fit_selected := -1
+var _fit_rebuilding := false
+const FIT_RING_R_M := 0.004
+const FIT_FOCUS_DISTANCE_M := 0.18
+const FIT_RING_SHARE := 0.015
+
+
+func fit_spot_markers() -> Array:
+	return _fit_markers
+
+
+func fit_spots_panel() -> FitSpotsView:
+	return _fit_spots_ui
+
+
+## Marks every spot that is not clear on the 3D frame and lists them. Answers `{ok, reason, shown}`.
+func show_fit_spots() -> Dictionary:
+	var root := _colour_root()
+	var rep := FitSpace.report(session, _catalog)
+	if root == null or not bool(rep.get("ok", false)):
+		clear_fit_spots()
+		return {"ok": false, "reason": str(rep.get("reason", "")) if root != null else "There is no 3D picture to mark.", "shown": 0}
+	_free_fit_markers()
+	_fit_spots = FitSpotsView.spots_of(rep)
+	var ring_r := fit_ring_radius()
+	for i in _fit_spots.size():
+		var it: Dictionary = _fit_spots[i]
+		var col := FitSpotsView.colour_of(str(it["state"]))
+		var ats: Array = [it["at_mm"]]
+		for extra in (it.get("values", {}) as Dictionary).get("more_at", []):
+			ats.append(extra)
+		for k in ats.size():
+			var ring := MeshInstance3D.new()
+			ring.name = "fit_spot_%d" % i if k == 0 else "fit_spot_%d_more_%d" % [i, k]
+			var torus := TorusMesh.new()
+			torus.outer_radius = ring_r
+			torus.inner_radius = ring_r * 0.7
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = col
+			mat.no_depth_test = true
+			mat.render_priority = 9
+			torus.material = mat
+			ring.mesh = torus
+			ring.set_meta("colour", col)
+			ring.set_meta("spot", i)
+			root.add_child(ring)
+			var mz: Array = (it.get("values", {}) as Dictionary).get("more_z", [])
+			ring.position = AirframeDocument.world_m(ats[k], float(mz[k - 1]) if k > 0 and k - 1 < mz.size() else float(it.get("z_mm", 0.0)))
+			_fit_markers.append(ring)
+	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
+		_fit_spots_ui = FitSpotsView.new()
+		_fit_spots_ui.spot_picked.connect(focus_fit_spot)
+		_fit_spots_ui.closed.connect(clear_fit_spots)
+		_fit_spots_ui.back_pressed.connect(back_to_fit_sheet)
+		add_child(_fit_spots_ui)
+		if not resized.is_connected(_dock_fit_panel):
+			resized.connect(_dock_fit_panel)
+	_fit_spots_ui.show_report(rep)
+	_dock_fit_panel()
+	_fit_selected = -1
+	if not _fit_rebuilding:
+		_fit_whole_frame()
+	if not session.changed.is_connected(_on_fit_session_changed):
+		session.changed.connect(_on_fit_session_changed)
+	return {"ok": true, "reason": "", "shown": _fit_spots.size()}
+
+
+## The Fit tab's button: the sheet covers the whole window, so it closes and the panel docks at the right with the 3D frame and its rings beside it.
+func show_fit_spots_from_sheet() -> Dictionary:
+	if FitSpotsView.plant != "keep_sheet" and part_sheet != null and is_instance_valid(part_sheet):
+		part_sheet.close()
+	return show_fit_spots()
+
+
+## The panel's own Back: the marks go and the frame sheet opens again on its Fit tab.
+func back_to_fit_sheet() -> void:
+	clear_fit_spots()
+	open_part_sheet("frame", "fit")
+
+
+## The panel sits in the window's top right corner, its height cut to the window; the 3D frame stays in the rest.
+func _dock_fit_panel() -> void:
+	if _fit_spots_ui == null or not is_instance_valid(_fit_spots_ui):
+		return
+	var w := size.x - 2.0 * SV_MARGIN if FitSpotsView.plant == "panel_full_width" else FitSpotsView.WIDTH
+	var h := minf(_fit_spots_ui.get_combined_minimum_size().y, size.y - 2.0 * SV_MARGIN)
+	_fit_spots_ui.size = Vector2(w, h)
+	_fit_spots_ui.position = Vector2(size.x - w - SV_MARGIN, SV_MARGIN)
+
+
+func _on_fit_session_changed() -> void:
+	if _fit_spots_ui != null and not _fit_rebuilding:
+		_fit_rebuilding = true
+		show_fit_spots()
+		_fit_rebuilding = false
+
+
+## The ring's radius, sized on the frame: 4 mm on a 5" (where it sits beside the parts it names), but a fixed 4 mm ring on a 1.5 m X8 seen from
+## 3.5 m was under a pixel. Taken as a share of the frame's diagonal, so the ring is about the same size on screen whatever the build.
+func fit_ring_radius() -> float:
+	if FitSpotsView.plant == "ring_fixed":
+		return FIT_RING_R_M
+	var box := fit_frame_bounds()
+	return maxf(FIT_RING_R_M, box.size.length() * FIT_RING_SHARE)
+
+
+## The camera looks at spot `i` and its ring grows.
+func focus_fit_spot(i: int) -> void:
+	var first: Array = []
+	for m in _fit_markers:
+		if int(m.get_meta("spot")) == i:
+			first.append(m)
+	if first.is_empty():
+		return
+	for m in _fit_markers:
+		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("spot")) == i else 1.0)
+	_fit_selected = i
+	var spot := PickRegistry._xform_to(first[0] as Node3D, _stage) * Vector3.ZERO
+	rig.goal_target = spot
+	rig.goal_distance = FIT_FOCUS_DISTANCE_M
+	if FitSpotsView.plant == "x8_spot_only":
+		return
+	# The spot alone is not enough where the ring floats away from the frame (a tube frame, a coaxial one): keep the frame in view too.
+	var box := fit_frame_bounds()
+	if box.size == Vector3.ZERO or fit_view_holds(rig.goal_target, rig.goal_distance, spot, box):
+		return
+	# Framed on the build's size: the search starts where the frame's own half-diagonal fills the view, not at the 5"-sized 0.18 m, and the aim
+	# slides from the spot toward the frame's centre (then a little left of it, away from the panel) until the spot and every corner show.
+	var limit := rig.max_distance()
+	var start := maxf(FIT_FOCUS_DISTANCE_M, box.size.length() * 0.5)
+	var c := box.get_center()
+	var aims: Array = [(spot + c) * 0.5, c, c + _fit_screen_right() * box.size.length() * 0.15]
+	var best_t: Vector3 = aims[0]
+	var best_d := limit
+	for t in aims:
+		var d := start
+		while d < limit and not fit_view_holds(t, d, spot, box):
+			d *= 1.08
+		if d < best_d and fit_view_holds(t, d, spot, box):
+			best_d = d
+			best_t = t
+	rig.goal_target = best_t
+	rig.goal_distance = minf(best_d, limit)
+
+
+## The default view with the panel open: every frame corner on screen beside the panel (the X8 left one corner under it). Only ever pulls back
+## or re-aims when a corner is out; a frame that already shows whole is left as it is.
+func _fit_whole_frame() -> void:
+	if FitSpotsView.plant == "default_unframed":
+		return
+	var box := fit_frame_bounds()
+	if box.size == Vector3.ZERO:
+		return
+	var c := box.get_center()
+	if fit_view_holds(rig.goal_target, rig.goal_distance, c, box):
+		return
+	var limit := rig.max_distance()
+	var aims: Array = [rig.goal_target, c, c + _fit_screen_right() * box.size.length() * 0.15]
+	var best_t: Vector3 = rig.goal_target
+	var best_d := limit
+	for t in aims:
+		var d := maxf(rig.goal_distance, FIT_FOCUS_DISTANCE_M)
+		while d < limit and not fit_view_holds(t, d, c, box):
+			d *= 1.05
+		if d < best_d and fit_view_holds(t, d, c, box):
+			best_d = d
+			best_t = t
+	rig.goal_target = best_t
+	rig.goal_distance = minf(best_d, limit)
+
+
+## The camera's right in the stage's space at the goal angles (the panel docks on that side).
+func _fit_screen_right() -> Vector3:
+	return rig.right_of(rig.goal_yaw)
+
+
+## The frame's bounds in the stage's space, without the spot rings.
+func fit_frame_bounds() -> AABB:
+	var root := _colour_root()
+	var box := AABB()
+	var first := true
+	if root == null:
+		return box
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or str(mi.name).begins_with("fit_spot"):
+			continue
+		var x := PickRegistry._xform_to(mi, _stage)
+		var a := mi.mesh.get_aabb()
+		for k in 8:
+			var p := x * a.get_endpoint(k)
+			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+			first = false
+	return box
+
+
+## Does a camera aimed at `target` from `dist` (the goal angles) show the spot and every corner of `box`, clear of the panel docked at the right?
+func fit_view_holds(target: Vector3, dist: float, spot: Vector3, box: AABB) -> bool:
+	var cam := CameraRig.new()
+	cam.yaw = rig.goal_yaw
+	cam.pitch = rig.goal_pitch
+	cam.target = target
+	cam.distance = dist
+	cam.aspect = rig.aspect
+	var right := size.x - 8.0
+	if _fit_spots_ui != null and is_instance_valid(_fit_spots_ui):
+		right = _fit_spots_ui.position.x - 8.0
+	var pts: Array = [spot]
+	for k in 8:
+		pts.append(box.get_endpoint(k))
+	for p in pts:
+		var ndc := cam.project(p)
+		var px := Vector2((ndc.x + 1.0) * 0.5 * size.x, (1.0 - ndc.y) * 0.5 * size.y)
+		if px.x < 8.0 or px.x > right or px.y < 8.0 or px.y > size.y - 8.0:
+			return false
+	return true
+
+
+func _free_fit_markers() -> void:
+	for m in _fit_markers:
+		if is_instance_valid(m):
+			if m.get_parent() != null:
+				m.get_parent().remove_child(m)
+			m.free()
+	_fit_markers = []
+
+
+func clear_fit_spots() -> void:
+	if session.changed.is_connected(_on_fit_session_changed):
+		session.changed.disconnect(_on_fit_session_changed)
+	_free_fit_markers()
+	if _fit_spots_ui != null and is_instance_valid(_fit_spots_ui):
+		if _fit_spots_ui.get_parent() != null:
+			_fit_spots_ui.get_parent().remove_child(_fit_spots_ui)
+		_fit_spots_ui.queue_free()   # not free(): this runs from the panel's own button signal
+	_fit_spots_ui = null
+	_fit_spots = []
+	_fit_selected = -1
+
+
+## A small ring on each weak spot of the body plates (item 7): the stored spot rows' colours (`BodyRings`), over the plates like the joint rings. A sharp corner's
+## ring is the violet that is no scale colour, and a little larger.
+func _place_spot_rings(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	for sp in _strength_spec.get("spots", []):
+		var r_out := SPOT_RING_R_M * (1.35 if bool(sp["flagged"]) else 1.0)
+		var ring := MeshInstance3D.new()
+		ring.name = "strength_spot_%s" % str(sp["id"])
+		var torus := TorusMesh.new()
+		torus.outer_radius = r_out
+		torus.inner_radius = r_out - JOINT_RING_WIDTH_M
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = sp["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		torus.material = mat
+		ring.mesh = torus
+		ring.set_meta("colour", sp["col"])
+		var edge := MeshInstance3D.new()
+		edge.name = "edge"
+		var et := TorusMesh.new()
+		et.outer_radius = r_out + 0.0004
+		et.inner_radius = r_out - JOINT_RING_WIDTH_M - 0.0004
+		var emat := StandardMaterial3D.new()
+		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		emat.albedo_color = Color(0.06, 0.07, 0.09, 0.8)
+		emat.no_depth_test = true
+		emat.render_priority = 8
+		et.material = emat
+		edge.mesh = et
+		ring.add_child(edge)
+		root.add_child(ring)
+		ring.position = AirframeDocument.world_m(sp["at"], 0.0) + Vector3(0.0, top + 0.0015, 0.0)
+		_strength_rings.append(ring)
+
+
+const STANDOFF_MARK_M := 0.005
+
+
+## A small square on each standoff (item 8 fix), over the plates like the joint rings, in the colour of its margin from the ONE standoff tie
+## record (`StrengthColours3D.of_block`'s "standoffs", the flat map's own colours); grey where no tie loads it.
+func _place_standoff_marks(root: Node3D) -> void:
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	var i := 0
+	for so in _strength_spec.get("standoffs", []):
+		var mark := MeshInstance3D.new()
+		mark.name = "strength_standoff_%d" % i
+		var box := BoxMesh.new()
+		box.size = Vector3(STANDOFF_MARK_M, 0.0005, STANDOFF_MARK_M)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = so["col"]
+		mat.no_depth_test = true
+		mat.render_priority = 9
+		box.material = mat
+		mark.mesh = box
+		mark.set_meta("colour", so["col"])
+		mark.set_meta("times", so["times"])
+		root.add_child(mark)
+		mark.position = AirframeDocument.world_m(so["at"], 0.0) + Vector3(0.0, top + 0.0015, 0.0)
+		_strength_rings.append(mark)
+		i += 1
+
+
+## The colour a body plate's 3D mesh `nm` wears in `_strength_spec` ({} when it is none of the body plates): matched by the plate's mesh name, or `frame_extra_<index>`.
+func _body_plate_of(nm: String) -> Dictionary:
+	for bp in _strength_spec.get("plates", []):
+		if (str(bp["mesh"]) != "" and str(bp["mesh"]) == nm) or (str(bp["mesh"]) == "" and nm == "frame_extra_%d" % int(bp["index"])):
+			return bp
+	return {}
+
+
+func _place_strength_marker(root: Node3D) -> void:
+	var first: Dictionary = _strength_spec.get("first", {})
+	if first.is_empty():
+		return
+	var at: Vector2 = Vector2.ZERO
+	var free_mm := 80.0
+	if str(first.get("which", "arm")) in ["joint", "body", "hardware"]:
+		# A joint, a body plate place or a standoff (item 8) breaks first: the marker stands on it (the middle of the joint's bolts, the weak spot or the cut), not on an arm.
+		at = first["at"]
+	else:
+		var a: Dictionary = _strength_spec["arms"][_arm_index_of(int(first["inst"]))]
+		at = (a["origin"] as Vector2) + (a["dir"] as Vector2) * float(first["s_mm"])
+		free_mm = float(a["free_mm"])
+	var top := 0.0
+	for n in _strength_worn:
+		top = maxf(top, (PickRegistry._xform_to(n as Node3D, root) * (n as MeshInstance3D).mesh.get_aabb().end).y)
+	# A white ball on a short stalk, standing on the place: big enough to see from the default camera and part of the model, so it turns with it.
+	var r := clampf(free_mm * 0.001 * 0.07, 0.005, 0.014)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color.WHITE
+	mat.no_depth_test = true
+	mat.render_priority = 10
+	_strength_marker = MeshInstance3D.new()
+	_strength_marker.name = "strength_marker"
+	var sphere := SphereMesh.new()
+	sphere.radius = r
+	sphere.height = r * 2.0
+	sphere.material = mat
+	_strength_marker.mesh = sphere
+	var stalk := MeshInstance3D.new()
+	stalk.name = "strength_stalk"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r * 0.18
+	cyl.bottom_radius = r * 0.18
+	cyl.height = r * 3.0
+	cyl.material = mat
+	stalk.mesh = cyl
+	stalk.position = Vector3(0.0, -r * 1.5, 0.0)
+	_strength_marker.add_child(stalk)
+	root.add_child(_strength_marker)
+	_strength_marker.position = AirframeDocument.world_m(at, 0.0) + Vector3(0.0, top + r * 3.0, 0.0)
+
+
+## The arm of the spec a click's ray hit (an arm pick shape), by how near the hit stands to each arm's centre line; -1 when none.
+func _strength_click(hits: Array) -> void:
+	var picked := -1
+	for h in hits:
+		var addr := String(h["address"])
+		# A slot or hole drawn on an arm is part of that arm: a click on it picks the arm.
+		if not (addr.begins_with("frame/arm") or addr.begins_with("frame/extra") or addr.begins_with("frame/pocket/arm") or addr.begins_with("frame/hole/arm")):
+			if _strength_worn.has((h["entry"] as Dictionary).get("node")):
+				pass
+			else:
+				continue
+		var wp: Vector3 = h["position"]
+		var at := Vector2(wp.x, wp.z) * 1000.0
+		var best := INF
+		for a in _strength_spec["arms"]:
+			var o: Vector2 = a["origin"]
+			var d: Vector2 = a["dir"]
+			var t := clampf((at - o).dot(d), 0.0, float(a["free_mm"]) + 40.0)
+			var dist := at.distance_to(o + d * t)
+			if dist < best:
+				best = dist
+				picked = int(a["inst"])
+		break
+	if picked < 0:
+		return   # empty space, or something hidden: nothing happens (the earlier pick and the colours stay)
+	_strength_picked = picked
+	if _sv != null:
+		_sv.update(_strength_spec)
+		_sv.show_arm(_strength_spec, picked)
+
+
+var _strength_picked := -1
+
+
+func strength_picked() -> int:
+	return _strength_picked
+
+
+func _arm_index_of(inst: int) -> int:
+	for i in (_strength_spec["arms"] as Array).size():
+		if int(_strength_spec["arms"][i]["inst"]) == inst:
+			return i
+	return 0
+
+
+## Everything that is not an arm: the frame's own plates and hardware go flat grey (so "not checked" reads as grey, never as the carbon
+## look), and the parts that would hide the arms (props, motors, battery, electronics, payload) are hidden. `_release_strength` gives it back.
+func _dim_others(_root: Node3D) -> void:
+	if _sv_grey == null:
+		_sv_grey = StandardMaterial3D.new()
+		_sv_grey.albedo_color = StrengthMapCanvas.UNCHECKED_FILL
+		_sv_grey.roughness = 0.9
+	if _sv_glass == null:
+		# The same grey, a quarter opaque: the plates over the arms must not hide the roots, which is where arms break.
+		_sv_glass = StandardMaterial3D.new()
+		_sv_glass.albedo_color = Color(StrengthMapCanvas.UNCHECKED_FILL, STRENGTH_GLASS_ALPHA)
+		_sv_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sv_glass.roughness = 0.9
+		_sv_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The top of the arms, in the root the arms are measured in: a plate that starts there or higher is over them.
+	var arm_top := -INF
+	for w in _strength_worn:
+		arm_top = maxf(arm_top, (PickRegistry._xform_to(w as Node3D, _colour_root()) * (w as MeshInstance3D).mesh.get_aabb()).end.y)
+	var scope: Array = [model]
+	if _payload_node != null:
+		scope.append(_payload_node)
+	for top in scope:
+		if top == null:
+			continue
+		for mi in (top as Node).find_children("*", "MeshInstance3D", true, false):
+			var n := mi as MeshInstance3D
+			if _strength_worn.has(n) or n == _strength_marker or n.get_parent() == _strength_marker or String(n.name).begins_with(PickRegistry.PROXY_PREFIX) or not n.visible:
+				continue
+			_strength_others[n] = {"visible": n.visible, "override": n.material_override}
+			var nm := String(n.name)
+			if top == model and (nm.begins_with("frame") or nm.begins_with("Pad_")) and n.mesh != null:
+				var bottom := (PickRegistry._xform_to(n, _colour_root()) * n.mesh.get_aabb()).position.y
+				var over_arms := nm.begins_with("frame") and not nm.begins_with("frame_arm") and not nm.begins_with("frame_extra") and bottom >= arm_top - STRENGTH_TOUCH_M
+				# A clamp, joint or pad that grips an arm is see-through too: the root under it is where an arm breaks first.
+				var grips := nm.begins_with("frame_joint") or nm.begins_with("frame_hub_standoffs") or nm.begins_with("frame_clamp") or nm.begins_with("Pad_")
+				n.material_override = _sv_glass if over_arms or grips else _sv_grey
+				# A body plate wears its own margin's colour (item 7), unshaded so it reaches the screen as the legend shows it; over the arms it stays see-through.
+				var bp := _body_plate_of(nm)
+				if not bp.is_empty():
+					var bm := StandardMaterial3D.new()
+					bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					bm.albedo_color = Color(bp["col"], 0.55) if over_arms else bp["col"]
+					if over_arms:
+						bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bm.set_meta("body_plate", int(bp["index"]))
+					n.material_override = bm
+			else:
+				n.visible = false
+
+
+## The page gets out of the way: the open Part sheet and the panels are hidden, the camera looks at all the arms from above at an angle, and
+## a small panel (the push, the scales, the legend, the first break, the two ways out) takes the left edge.
+func _begin_strength_view() -> void:
+	_sv_hidden = []
+	var block: StrengthMapBlock = _strength_spec.get("block")
+	_sv_scroll = null
+	if block != null:
+		block.hold_3d = true
+		var n: Node = block.get_parent()
+		while n != null:
+			if n is ScrollContainer:
+				_sv_scroll = n
+				_sv_scroll_y = (n as ScrollContainer).scroll_vertical
+				break
+			n = n.get_parent()
+	for c in get_children():
+		if c is Control and (c as Control).visible and c != _tex:
+			_sv_hidden.append(c)
+			(c as Control).visible = false
+	_sv_adding = true
+	_sv = StrengthView.new()
+	_sv.back_pressed.connect(func() -> void: end_strength_view(true))
+	_sv.normal_pressed.connect(func() -> void: end_strength_view(false))
+	_sv.position = Vector2(SV_MARGIN, SV_MARGIN)
+	add_child(_sv)
+	_sv_adding = false
+	_sv.update(_strength_spec)
+	_sv_camera = {"target": rig.goal_target, "yaw": rig.goal_yaw, "pitch": rig.goal_pitch, "distance": rig.goal_distance}
+	_sv_tone = _tone_env()
+	if _sv_tone != null:
+		_sv_tone_old = [_sv_tone.tonemap_mode, _sv_tone.tonemap_exposure]
+		# The studio's film curve bends every colour; the legend's colours must reach the screen as they are drawn in the legend.
+		_sv_tone.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		_sv_tone.tonemap_exposure = 1.0
+	_frame_strength_view()
+
+
+var _sv_tone: Environment
+var _sv_tone_old: Array = []
+
+
+func _tone_env() -> Environment:
+	for w in _stage.find_children("*", "WorldEnvironment", false, false):
+		return (w as WorldEnvironment).environment
+	return null
+
+
+const SV_MARGIN := 16.0
+const SV_PITCH := deg_to_rad(52.0)
+
+
+## The panel's rectangle in this control's pixels (from its offsets and minimum size, so it holds before the first layout).
+func strength_panel_rect() -> Rect2:
+	if _sv == null:
+		return Rect2()
+	return Rect2(_sv.position, _sv.get_combined_minimum_size().max(_sv.size))
+
+
+## The free part of the view: right of the panel, inside the margins.
+func strength_free_rect() -> Rect2:
+	var p := strength_panel_rect()
+	var left := p.end.x + PickerPlace.GAP
+	return Rect2(Vector2(left, PickerPlace.TOP), Vector2(size.x - PickerPlace.GAP - PickerPlace.MARGIN - left, size.y - PickerPlace.TOP - PickerPlace.MARGIN))
+
+
+func _strength_boxes() -> Array:
+	var out: Array = []
+	for e in picks.entries:
+		if not e["proxy"] and (_strength_worn.has(e["node"]) or (_strength_others.has(e["node"]) and ((e["node"] as MeshInstance3D).material_override == _sv_grey or ((e["node"] as MeshInstance3D).material_override != null and (e["node"] as MeshInstance3D).material_override.has_meta("body_plate"))))):
+			out.append(e["box"])
+	return out
+
+
+func _frame_strength_view() -> void:
+	if _sv == null or size.x <= 0.0:
+		return
+	rig.framing = false
+	rig.goal_yaw = CameraRig.HOME_YAW
+	rig.goal_pitch = SV_PITCH
+	var boxes := _strength_boxes()
+	if boxes.is_empty():
+		return
+	var g := PickerPlace.room_goal(rig, boxes, size, 0.0, strength_panel_rect().end.x + PickerPlace.GAP, 0.0, true)
+	rig.goal_target = g["target"]
+	rig.goal_distance = g["distance"]
+
+
+## The 3D view over: the page comes back (`back`, at the same scroll), or the colours go and the 3D view stays as it is (`not back`).
+func end_strength_view(back: bool) -> void:
+	if _sv == null:
+		return
+	var sheet := part_sheet
+	var scroll := _sv_scroll
+	var y := _sv_scroll_y
+	_clear_strength()
+	if back:
+		if scroll != null and is_instance_valid(scroll):
+			scroll.scroll_vertical = y
+			scroll.set_deferred("scroll_vertical", y)
+	elif sheet != null and is_instance_valid(sheet):
+		sheet.close()
+
+
+## Everything off and the sheet closed (another part chosen, another page, the sim): no way back to the page.
+func leave_strength_view() -> void:
+	if _sv == null:
+		return
+	var sheet := part_sheet
+	_clear_strength()
+	if sheet != null and is_instance_valid(sheet):
+		sheet.close()
+
+
+func _end_strength_view(keep_camera := false) -> void:
+	if _sv == null:
+		return
+	_sv.get_parent().remove_child(_sv)
+	_sv.call_deferred("free")   # its own button may be what asked
+	if _sv_tone != null and not _sv_tone_old.is_empty():
+		_sv_tone.tonemap_mode = _sv_tone_old[0]
+		_sv_tone.tonemap_exposure = _sv_tone_old[1]
+	_sv_tone = null
+	_sv_tone_old = []
+	_sv = null
+	_strength_picked = -1
+	for c in _sv_hidden:
+		if is_instance_valid(c):
+			(c as Control).visible = true
+	_sv_hidden = []
+	if not keep_camera and not _sv_camera.is_empty():
+		rig.goal_target = _sv_camera["target"]
+		rig.goal_yaw = _sv_camera["yaw"]
+		rig.goal_pitch = _sv_camera["pitch"]
+		rig.goal_distance = _sv_camera["distance"]
+	_sv_camera = {}
+	_sv_scroll = null
+
+
+## Gives every painted mesh the override it had before, and removes the marker.
+func _release_strength() -> void:
+	for n in _strength_worn:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).material_override = _strength_worn[n]
+	_strength_worn = {}
+	for n in _strength_others:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).visible = _strength_others[n]["visible"]
+			(n as MeshInstance3D).material_override = _strength_others[n]["override"]
+	_strength_others = {}
+	if _strength_marker != null and is_instance_valid(_strength_marker):
+		if _strength_marker.get_parent() != null:
+			_strength_marker.get_parent().remove_child(_strength_marker)
+		_strength_marker.free()
+	_strength_marker = null
+	for ring in _strength_rings:
+		if is_instance_valid(ring):
+			if (ring as Node).get_parent() != null:
+				(ring as Node).get_parent().remove_child(ring)
+			(ring as Node).free()
+	_strength_rings = []
+
+
+## The normal look: overrides back, marker and legend gone, the spec forgotten.
+func _clear_strength(keep_camera := false) -> void:
+	_release_strength()
+	var block: StrengthMapBlock = _strength_spec.get("block")
+	if block != null:
+		block.hold_3d = false
+	var off: Callable = _strength_spec.get("off", Callable())
+	_strength_spec = {}
+	_end_strength_view(keep_camera)
+	if off.is_valid():
+		off.call()
+
+
+## After the meshes were drawn again (an edit, an undo, a frame swap): the same colours on the new meshes.
+func _reapply_strength() -> void:
+	if not _strength_spec.is_empty():
+		_paint_strength()
+
+
+## A plate or arm the builder ADDED has no mesh in the GLB (its `mesh` is ""), so it is drawn here from the document, the
+## same way an edited plate is (FrameGen: split, clip, extrude, same material), as its own node named `frame_extra_<n>`
+## under the model's root. Redrawn whole each time: there are few, and an undo must take them away.
+func _draw_added_plates(doc: AirframeDocument) -> void:
+	for old in _added_nodes:
+		if is_instance_valid(old):
+			if (old as Node).get_parent() != null:
+				(old as Node).get_parent().remove_child(old)
+			(old as Node).free()
+	_added_nodes.clear()
+	if face_material == null:
+		face_material = FrameLook.face_material()
+	if edge_material == null:
+		edge_material = FrameLook.edge_material()
+	for i in doc.plates.size():
+		var plate: Dictionary = doc.plates[i]
+		if FrameTools.plate_mesh(plate) != "":
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "frame_extra_%d" % i
+		_doc_root.add_child(mi)
+		mi.mesh = _plate_gen_mesh(mi, plate)
+		_added_nodes.append(mi)
 
 
 func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:
@@ -2207,7 +3338,29 @@ func _draw_plate(node: MeshInstance3D, plate: Dictionary, edited: bool) -> void:
 	_made_proxies[plate_owner] = made
 
 
+## Test seam for the frame-fix-18d plant: "keep_doubled" skips the fix below.
+static var size_plant := ""
+
+
+## A `size` set before the DesignSpace is in the tree (every caller that sizes it to a window first) is stored, under
+## the full-rect anchors, as right/bottom offsets against a zero parent rect; once parented they ADD to the parent's
+## size, so a 1280 window got a 2560 px DesignSpace and its first sheet laid out at 2460 (frame item 18d). Turn those
+## offsets back into the size that was asked for, clamped to the parent so it can never be wider than its window.
+func _keep_pre_tree_size() -> void:
+	if size_plant == "keep_doubled" or anchor_right != 1.0 or anchor_bottom != 1.0:
+		return
+	if offset_left != 0.0 or offset_top != 0.0 or (offset_right <= 0.0 and offset_bottom <= 0.0):
+		return
+	var parent := get_parent_area_size()
+	offset_right = minf(offset_right, parent.x) - parent.x if offset_right > 0.0 else offset_right
+	offset_bottom = minf(offset_bottom, parent.y) - parent.y if offset_bottom > 0.0 else offset_bottom
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE:
+		_keep_pre_tree_size()
+	if what == NOTIFICATION_EXIT_TREE:
+		_clear_strength()
 	if what == NOTIFICATION_PREDELETE:
 		for plate_owner in _glb_proxies:
 			for proxy in _glb_proxies[plate_owner]:
@@ -2256,7 +3409,13 @@ func click_card(category: String, part_id: String) -> Dictionary:
 		_clicked_battery = part_id
 		refresh_charge_chip()
 	if swap_slot == "" or not (PartSwap.SLOTS[swap_slot] as Array).has(category):
-		return {}
+		# Nothing (or another slot) is selected: the tile opens ITS slot, then does what a tile does there.
+		var slot := PartSwap.slot_of_category(category)
+		if slot == "" or drag_kind != "":
+			return {}
+		select(PartSwap.anchor_of_slot(slot))
+		if swap_slot != slot:
+			open_slot(slot)
 	return choose(category, part_id)
 
 
@@ -2426,6 +3585,7 @@ func open_part_sheet(category: String, tab := "") -> bool:
 	var sheet := PartSheet.new(self, category)
 	part_sheet = sheet
 	sheet.closed.connect(func():
+		draw_pending_frame()
 		if part_sheet == sheet:
 			part_sheet = null
 		sheet.queue_free())
@@ -2434,8 +3594,31 @@ func open_part_sheet(category: String, tab := "") -> bool:
 		sheet.queue_free()
 		part_sheet = null
 		return false
-	sheet.grab_focus()
+	if sheet.is_inside_tree():
+		sheet.grab_focus()
 	return true
+
+
+## The goals form over the Design Space (frame work item 16), while it is open: shown when a new drone starts, skippable.
+var goals_form: GoalsForm
+
+
+func open_goals_form() -> GoalsForm:
+	if goals_form != null and is_instance_valid(goals_form):
+		goals_form.queue_free()
+	var form := GoalsForm.new(session.frame_targets())
+	goals_form = form
+	form.theme = LothalTheme.get_theme()
+	var done := func() -> void:
+		if goals_form == form:
+			goals_form = null
+		form.queue_free()
+	form.saved.connect(func(record: Dictionary) -> void:
+		session.set_frame_targets(record)
+		done.call())
+	form.skipped.connect(done)
+	add_child(form)
+	return form
 
 
 ## The Flights drawer, while it is open (null otherwise): Studio over the Design Space.
@@ -2895,8 +4078,10 @@ func end_drag(screen_pos: Vector2) -> Dictionary:
 	var address := drag_address
 	cancel_drag()
 	_drag = ""
-	# Pressed and released on the same card while a part is selected: a click, which swaps it in.
-	if kind == "shelf" and swap_slot != "" and pointer_on_card(part, screen_pos):
+	# Pressed and released on the same card: a click, which swaps it in. Also with nothing selected (item 8e): this release is
+	# marked handled in `_input`, so the card's own `pressed` never fires, and a single click used to do nothing; `click_card`
+	# then selects the card's slot first, the documented tile behaviour (PartsShelf._add_row).
+	if kind == "shelf" and pointer_on_card(part, screen_pos):
 		return click_card(String(shelf.row_of(part)["category"]), part)
 	if kind == "shelf" and String(v.get("kind", "")) == "snap":
 		var done := PartSnap.resolve(session, _catalog, part, drop_point(screen_pos), _mount_map)
@@ -3146,6 +4331,9 @@ func callout_avoid_rects() -> Array:
 	out.append_array(file_bar.rects(size))
 	if side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible:
 		out.append(side_drawer.avoid_rect())
+	# The Fit and space panel docks over the top right: no callout may sit under it (the X8's "FC / ESC stack" was cut at 1024x600).
+	if FitSpotsView.plant != "callout_under_panel" and _fit_spots_ui != null and is_instance_valid(_fit_spots_ui) and _fit_spots_ui.visible:
+		out.append(Rect2(_fit_spots_ui.position, _fit_spots_ui.size))
 	if tool_row.visible:
 		var tm := tool_row.get_combined_minimum_size()
 		out.append(Rect2(tool_row.offset_left, tool_row.offset_top, maxf(tool_row.offset_right - tool_row.offset_left, tm.x),
@@ -3164,7 +4352,7 @@ func _update_callouts_if_moved() -> void:
 		drag_kind, _callout_version, shelf.visible, side_drawer != null and is_instance_valid(side_drawer) and side_drawer.visible,
 		file_bar.menu.visible,
 		shelf.open, shelf.size, file_bar.dialog_open(), tool_row.visible, tool_row.size, inspector.visible, inspector.size,
-		panel.size]
+		panel.size, _fit_spots_ui != null and is_instance_valid(_fit_spots_ui) and _fit_spots_ui.visible]
 	if inputs == _callout_inputs:
 		return
 	_callout_inputs = inputs
@@ -3269,3 +4457,229 @@ func _on_chip_charged(id: String) -> void:
 	var ctx := OpCtx.for_session(session, _catalog, custom_parts_path)
 	ctx.charge_path = pack_charge_path
 	Ops.run("set_pack_charge", ctx, {"part_id": id, "used_mah": 0.0})
+
+
+# ---- Protecting electronics (frame work item 13): the checklist docked beside the 3D layout --------------------------------------
+
+var _prot_ui: ProtectionView
+var _prot_markers: Array = []
+var _prot_checks: Array = []
+var _prot_rebuilding := false
+var _prot_vtx: MeshInstance3D
+## A test seam (tests/test_electronics_protection.gd): "meshes_stay" leaves the drawn antenna and VTX where the class model put them;
+## "no_shift" drops the docked panel's picture shift. Always "" in the app.
+static var prot_plant := ""
+
+
+func protection_panel() -> ProtectionView:
+	return _prot_ui
+
+
+func protection_markers() -> Array:
+	return _prot_markers
+
+
+## The report the panel shows, the layout read off the 3D model on screen.
+func protection_report() -> Dictionary:
+	return ElectronicsProtection.report(session, _catalog, _colour_root())
+
+
+## Closes the part sheet (it covers the window), docks the checklist at the right and marks every modelled spot on the 3D layout.
+## Answers `{ok, reason, shown}`.
+func show_protection() -> Dictionary:
+	if part_sheet != null and is_instance_valid(part_sheet):
+		part_sheet.close()
+	var root := _colour_root()
+	_mark_antenna_base(root)
+	var rep := protection_report()
+	if root == null or not bool(rep.get("ok", false)):
+		clear_protection()
+		return {"ok": false, "reason": str(rep.get("reason", "")) if root != null else "There is no 3D picture to mark.", "shown": 0}
+	_free_prot_markers()
+	_prot_checks = []
+	for r in rep["rows"]:
+		if str(r["kind"]) == ElectronicsProtection.KIND_CHECK:
+			_prot_checks.append(r)
+	var ring_r := fit_ring_radius()
+	for i in _prot_checks.size():
+		var it: Dictionary = _prot_checks[i]
+		if (it["at_mm"] as Vector2) == Vector2.ZERO and float(it.get("z_mm", 0.0)) == 0.0:
+			continue   # a row with no place on the frame (bare pads, the VTX's heat): no ring
+		var ats: Array = [it["at_mm"]]
+		for extra in (it.get("values", {}) as Dictionary).get("more_at", []):
+			ats.append(extra)
+		for k in ats.size():
+			var ring := MeshInstance3D.new()
+			ring.name = "prot_spot_%d" % i if k == 0 else "prot_spot_%d_more_%d" % [i, k]
+			var torus := TorusMesh.new()
+			torus.outer_radius = ring_r
+			torus.inner_radius = ring_r * 0.7
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = ProtectionView.colour_of(str(it["state"]))
+			mat.no_depth_test = true
+			mat.render_priority = 9
+			torus.material = mat
+			ring.mesh = torus
+			ring.set_meta("colour", mat.albedo_color)
+			ring.set_meta("check", i)
+			root.add_child(ring)
+			ring.position = AirframeDocument.world_m(ats[k], float(it.get("z_mm", 0.0)))
+			_prot_markers.append(ring)
+	_move_protection_meshes(root, rep)
+	if _prot_ui == null or not is_instance_valid(_prot_ui):
+		# The strip left of the panel is narrower than the view: back the camera off by the same ratio so the frame still fits in it.
+		var free_w := size.x - ProtectionView.WIDTH - 2.0 * SV_MARGIN
+		if size.x > 0.0 and free_w > 0.0:
+			rig.goal_distance = minf(rig.goal_distance * size.x / free_w, rig.max_distance())
+		_prot_ui = ProtectionView.new()
+		_prot_ui.check_picked.connect(focus_protection)
+		_prot_ui.tick_changed.connect(_on_protection_tick)
+		_prot_ui.offset_changed.connect(_on_protection_offset)
+		_prot_ui.closed.connect(clear_protection)
+		add_child(_prot_ui)
+		if not resized.is_connected(_dock_protection):
+			resized.connect(_dock_protection)
+	_prot_ui.max_height = size.y - 2.0 * SV_MARGIN if size.y > 0.0 else 600.0
+	_prot_ui.show_report(rep)
+	_dock_protection()
+	if not session.changed.is_connected(_on_protection_session_changed):
+		session.changed.connect(_on_protection_session_changed)
+	return {"ok": true, "reason": "", "shown": _prot_checks.size()}
+
+
+## The modelled row `i`'s spot: its ring grows and the camera looks at it. False when the row has no place on the frame.
+func focus_protection(i: int) -> bool:
+	var first: Array = []
+	for m in _prot_markers:
+		if int(m.get_meta("check")) == i:
+			first.append(m)
+	if first.is_empty():
+		return false
+	for m in _prot_markers:
+		(m as Node3D).scale = Vector3.ONE * (1.6 if int(m.get_meta("check")) == i else 1.0)
+	rig.goal_target = PickRegistry._xform_to(first[0] as Node3D, _stage) * Vector3.ZERO
+	# apply_camera's protection_view_shift_m puts the spot mid-strip left of the panel, at this distance too.
+	rig.goal_distance = maxf(FIT_FOCUS_DISTANCE_M, fit_frame_bounds().size.length() * 0.5)
+	return true
+
+
+## Remembers where the class model draws the antenna, once, so the offset slides it from there (layout_of measures from it too).
+func _mark_antenna_base(root: Node3D) -> void:
+	if root == null:
+		return
+	var ant := root.find_child("antennas", true, false) as Node3D
+	if ant != null and not ant.has_meta(ElectronicsProtection.BASE_META):
+		ant.set_meta(ElectronicsProtection.BASE_META, ant.transform)
+
+
+## The drawn antenna slides by the builder's offset (aft along +z, up along +y, mm), and the VTX's box (where the checks place it) is drawn
+## at its moved place, so the picture agrees with the rows.
+func _move_protection_meshes(root: Node3D, rep: Dictionary) -> void:
+	var offsets: Dictionary = rep.get("offsets", {})
+	var ant := root.find_child("antennas", true, false) as Node3D
+	if ant != null and ant.has_meta(ElectronicsProtection.BASE_META):
+		var a: Vector2 = offsets.get("antenna", Vector2.ZERO)
+		if prot_plant == "meshes_stay":
+			a = Vector2.ZERO
+		var base: Transform3D = ant.get_meta(ElectronicsProtection.BASE_META)
+		var to_parent := PickRegistry._xform_to(ant.get_parent(), root).basis.inverse()
+		ant.transform = Transform3D(base.basis, base.origin + to_parent * (Vector3(0.0, a.y, a.x) / 1000.0))
+	var box: Dictionary = {}
+	for r in rep.get("rows", []):
+		if str(r["id"]) == "o4_props" and (r.get("values", {}) as Dictionary).has("box_size_mm"):
+			box = r["values"]
+	if box.is_empty():
+		_free_prot_vtx()
+		return
+	if _prot_vtx == null or not is_instance_valid(_prot_vtx):
+		_prot_vtx = MeshInstance3D.new()
+		_prot_vtx.name = "prot_vtx"
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.25, 0.27, 0.3)
+		_prot_vtx.material_override = mat
+		root.add_child(_prot_vtx)
+	var sz: Vector3 = box["box_size_mm"]
+	var bm := BoxMesh.new()
+	bm.size = Vector3(sz.x, sz.z, sz.y) / 1000.0
+	_prot_vtx.mesh = bm
+	var c: Vector2 = box["box_centre_mm"]
+	if prot_plant == "meshes_stay":
+		c -= Vector2(0.0, (offsets.get("vtx", Vector2.ZERO) as Vector2).x)
+	var fl := float(box["box_floor_mm"]) - (float((offsets.get("vtx", Vector2.ZERO) as Vector2).y) if prot_plant == "meshes_stay" else 0.0)
+	_prot_vtx.position = AirframeDocument.world_m(c, fl + sz.z * 0.5)
+
+
+## The drawn VTX box, or null when the build has none to place.
+func protection_vtx_mesh() -> MeshInstance3D:
+	return _prot_vtx if _prot_vtx != null and is_instance_valid(_prot_vtx) else null
+
+
+func _free_prot_vtx() -> void:
+	if _prot_vtx != null and is_instance_valid(_prot_vtx):
+		if _prot_vtx.get_parent() != null:
+			_prot_vtx.get_parent().remove_child(_prot_vtx)
+		_prot_vtx.free()
+	_prot_vtx = null
+
+
+## A tick is saved in the session (and so the design file); the counts line follows. The boxes are not rebuilt: this runs in a box's own signal.
+func _on_protection_tick(id: String, ticked: bool) -> void:
+	session.set_protection_tick(id, ticked)
+	if _prot_ui != null and is_instance_valid(_prot_ui) and _prot_ui.counts_label != null:
+		_prot_ui.counts_label.text = ProtectionView.counts_text(protection_report().get("counts", {}))
+
+
+## A part moved in the panel: saved in the session (and so the design file), then the rows and rings follow. Deferred: this runs in a
+## stepper's own signal, and showing the report again rebuilds the panel that holds it.
+func _on_protection_offset(part: String, offset: Vector2) -> void:
+	session.set_protection_offset(part, offset)
+	call_deferred("_reshow_protection")
+
+
+func _reshow_protection() -> void:
+	if _prot_ui != null and is_instance_valid(_prot_ui):
+		show_protection()
+
+
+func _dock_protection() -> void:
+	if _prot_ui == null or not is_instance_valid(_prot_ui):
+		return
+	_prot_ui.fit_to(size.y - 2.0 * SV_MARGIN)
+	var h := minf(_prot_ui.get_combined_minimum_size().y, size.y - 2.0 * SV_MARGIN)
+	_prot_ui.size = Vector2(ProtectionView.WIDTH, h)
+	_prot_ui.position = Vector2(size.x - ProtectionView.WIDTH - SV_MARGIN, SV_MARGIN)
+
+
+func _on_protection_session_changed() -> void:
+	if _prot_ui != null and is_instance_valid(_prot_ui) and not _prot_rebuilding:
+		_prot_rebuilding = true
+		show_protection()
+		_prot_rebuilding = false
+
+
+func clear_protection() -> void:
+	_free_prot_markers()
+	_free_prot_vtx()
+	var root := _colour_root()
+	var ant := root.find_child("antennas", true, false) as Node3D if root != null else null
+	if ant != null and ant.has_meta(ElectronicsProtection.BASE_META):
+		ant.transform = ant.get_meta(ElectronicsProtection.BASE_META)
+		ant.remove_meta(ElectronicsProtection.BASE_META)
+	if _prot_ui != null and is_instance_valid(_prot_ui):
+		if _prot_ui.get_parent() != null:
+			_prot_ui.get_parent().remove_child(_prot_ui)
+		_prot_ui.queue_free()   # not free(): this runs from the panel's own button signal
+	_prot_ui = null
+	_prot_checks = []
+	if session != null and session.changed.is_connected(_on_protection_session_changed):
+		session.changed.disconnect(_on_protection_session_changed)
+
+
+func _free_prot_markers() -> void:
+	for m in _prot_markers:
+		if is_instance_valid(m):
+			if m.get_parent() != null:
+				m.get_parent().remove_child(m)
+			m.free()
+	_prot_markers = []

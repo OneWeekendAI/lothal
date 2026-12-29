@@ -1329,7 +1329,7 @@ func _changed(_p_weather_changed := false) -> void:
 func _render_controls() -> void:
 	if name_field == null:
 		return
-	name_field.text = course().course_name
+	DsUi.set_line_text(name_field, course().course_name)
 	# The last course cannot be deleted — there has to be somewhere to fly — so the button says so
 	# by being unavailable rather than by refusing after the fact.
 	_delete_button.disabled = courses.ids().size() <= 1

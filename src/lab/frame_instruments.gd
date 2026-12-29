@@ -9,15 +9,9 @@ extends InstrumentPanel
 ## rate. So the two headline blocks are the felt quantities, and the three inertias are rows under
 ## them, present because they are the cause and readable because they are next to the effect.
 ##
-## Quoted in g*cm^2 rather than kg*m^2, which is the same decision. Carrying the reference pack and
-## powertrain, the catalog's frames span roughly 0.00023 to 0.0107 kg*m^2 from the 65 mm whoop to
-## the 10" long-range — a column of numbers that all begin "0.00" cannot be compared at a glance.
-## The same span in g*cm^2 is 2257 to 106714, which can. The unit is stated in the caption so
-## nobody has to guess.
-##
-## The span is illustrative of the UNIT choice and is not an oracle; it moved when the mounted parts
-## gained real positions and their m*d^2 terms entered the tensor, which is why it is quoted here on
-## a stated basis rather than as a bare pair of numbers.
+## Quoted in g*m^2, the unit the frame's Numbers tab uses, so the same quantity is not two numbers a thousand-fold apart. The
+## rows say WHICH aircraft they describe: these are the whole aircraft (frame, motors, props, pack and electronics), Numbers' are
+## the frame alone, which is why the two differ.
 ##
 ## THE COMPARISON IS THE TEACHING, and it is in the top note rather than in a second column: the
 ## current build against the 5" reference, with the arm ratio, the leverage ratio and the
@@ -30,41 +24,39 @@ extends InstrumentPanel
 ## strapped, so the row is a measurement and the note explains what the measurement costs.
 
 const ROWS := [
-	{"key": "roll_inertia", "label": "Roll inertia"},
-	{"key": "pitch_inertia", "label": "Pitch inertia"},
-	{"key": "yaw_inertia", "label": "Yaw inertia"},
+	{"key": "roll_inertia", "label": "Roll inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
+	{"key": "pitch_inertia", "label": "Pitch inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
+	{"key": "yaw_inertia", "label": "Yaw inertia, whole aircraft", "tag": SourceTag.ESTIMATE},
 	{"key": "torque", "label": "Peak torque"},
 	{"key": "rate", "label": "Rate now"},
 	{"key": "arm", "label": "Arm (centre to motor)"},
-	{"key": "weight", "label": "All-up weight"},
+	{"key": "weight", "label": "All-up mass", "tag": SourceTag.ESTIMATE},
 	{"key": "clearance", "label": "Prop clearance"},
-	{"key": "com", "label": "Centre of mass"},
+	{"key": "com", "label": "Centre of mass offset", "tag": SourceTag.ESTIMATE},
 ]
 
 const HEADLINES := [
 	{
 		"key": "alpha",
 		"label": "PEAK ANGULAR ACCELERATION",
-		"caption": "rad/s^2 — the four real motors' torque over this airframe's inertia",
-		"colour": InstrumentPanel.EFFICIENCY_COLOUR,
+		"caption": "The real motors' torque over this airframe's inertia.",
 	},
 	{
 		"key": "time_to_rate",
-		"label": "TIME TO %.0f DEG/S" % FrameBench.TARGET_RATE_DEG_S,
-		"caption": "how long full stick needs to get there — the number a pilot feels",
-		"colour": InstrumentPanel.LIMIT_COLOUR,
+		"label": "TIME TO %.0f °/S" % FrameBench.TARGET_RATE_DEG_S,
+		"caption": "How long full stick needs to get there: the number a pilot feels.",
 	},
 ]
 
 
 func _init() -> void:
-	super(HEADLINES, ROWS)
+	super(HEADLINES, ROWS, true)
 
 
 ## Inertia in the unit the whole catalog is legible in. One expression, used by every row and by
 ## the note, so two places on the same panel cannot quote the same quantity differently.
 static func inertia_text(kg_m2: float) -> String:
-	return "%.0f g*cm^2" % (kg_m2 * 1.0e7)
+	return Tpl.unit("%.2f g*m^2" % (kg_m2 * 1000.0))
 
 
 ## The static half: what this airframe IS, and how it compares. Called on a build change rather than
@@ -79,16 +71,18 @@ func render_build(bench: FrameBench, comparison: Dictionary) -> void:
 	set_value("pitch_inertia", inertia_text(reading["inertia_pitch_kg_m2"]))
 	set_value("yaw_inertia", inertia_text(reading["inertia_yaw_kg_m2"]))
 	set_value("arm", "%.0f mm" % reading["arm_mm"])
+	# Provenance comes from the one lookup, judged against the fitted frame's record (the same call the Sheet and Print make).
+	var arm_tag := SourceTag.field("Arm length", SourceTag.DERIVED, bench.build.frame)
+	set_tag("arm", arm_tag)
+	set_tag("clearance", SourceTag.field("Prop clearance", SourceTag.DERIVED, {}, [arm_tag]))
 	set_value("weight", "%.0f g" % reading["all_up_weight_g"])
 
 	var gap_mm: float = reading["prop_gap_mm"]
 	set_value("clearance", "%+.1f mm" % gap_mm)
-	set_value_colour("clearance", SAG_COLOUR if gap_mm < 0.0 else VALUE_COLOUR)
 
 	# Zero for every build in the catalog, and the note underneath says why rather than letting a
 	# reader conclude the aircraft happens to be perfectly balanced.
-	set_value("com", "%.1f mm off centre" % reading["com_offset_mm"])
-	set_value_colour("com", MUTED_COLOUR)
+	set_value("com", "%.1f mm" % reading["com_offset_mm"])
 
 	set_notes(_comparison_text(reading, comparison), com_note(bench.com_offset_m()))
 
@@ -159,10 +153,14 @@ static func com_note(com_m: Vector3) -> String:
 ## The live half, once per substep-batch during a run. Everything comes from the bench's own
 ## readings dictionary; this panel derives nothing.
 func render_live(reading: Dictionary) -> void:
-	set_headline("alpha", "%.0f rad/s^2" % reading["peak_alpha_rad_s2"])
+	# Nothing measured yet is "—", not a real 0 (T3 pending state).
+	var alpha: float = reading["peak_alpha_rad_s2"]
+	set_headline("alpha", "—" if alpha <= 0.0 else Tpl.unit("%.0f rad/s^2" % alpha))
 
 	var time_to_rate: float = reading["time_to_rate_s"]
 	set_headline("time_to_rate", "—" if time_to_rate < 0.0 else "%.0f ms" % (time_to_rate * 1000.0))
 
-	set_value("torque", "%.3f N*m" % reading["peak_torque_n_m"])
-	set_value("rate", "%.0f deg/s" % reading["rate_deg_s"])
+	var torque: float = reading["peak_torque_n_m"]
+	set_value("torque", "—" if torque <= 0.0 else Tpl.unit("%.3f N*m" % torque))
+	# Empty until the bench has run: "—" (with "after a run"), never a made-up zero.
+	set_value("rate", "—" if float(reading["elapsed_s"]) <= 0.0 else Tpl.unit("%.0f deg/s" % reading["rate_deg_s"]))

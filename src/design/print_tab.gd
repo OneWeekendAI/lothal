@@ -29,6 +29,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet, p_category: String) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel = PrintPanel.new()
 	panel.clearance_edited.connect(func(mm: float): _edit(func(p): PrintSettings.set_clearance_mm(p, mm)))
+	panel.clearance_reset.connect(func(): _edit(func(p): PrintSettings.reset_clearance(p)))
 	panel.arm_guard_edited.connect(func(k: String, v: Variant): _edit(func(p): ArmGuard.set_value(p, k, v)))
 	panel.camera_mount_edited.connect(func(k: String, v: Variant): _edit(func(p): CameraMount.set_value(p, k, v)))
 	panel.antenna_mount_edited.connect(func(k: String, v: Variant): _edit(func(p): AntennaMount.set_value(p, k, v)))
@@ -44,6 +45,11 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet, p_category: String) -> void:
 		if ds.session.changed.is_connected(refresh):
 			ds.session.changed.disconnect(refresh))
 	refresh()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and panel != null:
+		panel.apply_width(size.x)
 
 
 func _edit(mutate: Callable) -> void:
