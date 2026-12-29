@@ -1,5 +1,5 @@
 {
-  "_schema": "`mounting` says how a pack is held on: it straps, it does not bolt, so it declares no pattern. That block is geometry-bearing only — it decides what the pack is checked against and where it is drawn, and never reaches the mass model. The biggest single mass in most builds, and the only source of voltage sag. Two tiers, as in frames.json, motors.json and propellers.json: `specs` is physics-bearing and `catalog` is browsing metadata only — a field is admitted to `catalog` only if it is a factual, checkable property of the real product AND is needed to navigate the catalog at scale. Colour, price and vendor links are banned by name, from either block. 'cells' sets pack voltage, which sets the RPM ceiling (max_RPM = KV * live voltage) — this is most of why a 4S->6S swap feels dramatic rather than cosmetic. 'internal_r_ohm' is what makes that voltage live rather than fixed: punch the throttle, current spikes, voltage drops, RPM ceiling drops, thrust drops. 'chemistry' sits in `specs` rather than in `catalog` even though it reads like browsing metadata, because it is physics-bearing: it selects which open-circuit discharge curve BatteryModel runs (physics.md §5), and a LiPo and a Li-ion at the same state of charge do not rest at the same voltage. 'c_rating' MOVED from `catalog` to `specs` for the same reason, and it is the clearest case in the file: capacity in amp-hours multiplied by C is the pack's maximum continuous discharge, which is a hard current limit on the whole build (Build.pack_max_amps). Left in `catalog` and read by nothing, a 300 mAh 30C whoop pack would happily deliver 100 A, and pack choice would come down to capacity and mass alone. It is a NUMBER here rather than the '75C' string it used to be, because it is multiplied rather than displayed; the UI formats the C back on, and the picker filters it through the same seam chemistry uses. The catalog block is therefore connector and cell_class — the two things a builder narrows a shelf of packs by that no model reads. 'nominal_v' is the voltage printed on the wrapper, and in this model it means what it means on the wrapper: the voltage the pack RESTS AT PARTWAY DOWN its discharge, which is the datum the state-of-charge term is displacement from in both directions. A full pack rests ABOVE it (a 14.8 V 4S LiPo comes off the charger at 16.8 V) and a flat one below it. It used to be treated as the full-charge resting voltage instead, which put every pack half a volt per cell too low from the first minute of flight and dropped the aircraft out of the sky on a half-used battery; see physics.md §5 for what changed and why. Note that a 4S LiPo is labelled 14.8 V and a 4S Li-ion 14.4 V for a real reason — their cells' nominal voltages differ — so this field is not cells x 3.7 and must be the figure the actual product states. 'length_mm', 'width_mm' and 'height_mm' are the pack's published outside dimensions, and they sit in `specs` for the same reason a frame's 'arm_mm' does: they are read by a geometry generator (BatteryMesh) AND by the mass model, which used to estimate a box from mass and now does not. Length runs along the aircraft's forward axis, width across it, height vertically — the orientation a pack is actually strapped down in. One set of numbers draws the block on screen, decides whether it overhangs the centre plate, and sets the pack's contribution to the inertia tensor; a second estimate anywhere would be the divergence this catalog exists to prevent. They are MEASURED, never back-computed from mass: a 4S 3000 Li-ion is heavier than a 6S 1300 LiPo and takes up less room, and tests/test_parts_system.gd asserts that a heavier pack is not always a bigger one, which is precisely what the old cube-root-of-mass estimate could never produce. Entries are ordered by cell count and then capacity, which is what gives the cell filter an ascending order without anything sorting it.",
+  "_schema": "`provenance` holds one entry per numeric figure, mass_g included: value (equal to the live figure), tag (SourceTag.VOCAB), url and opened date where a page was opened, and a source (for sourced) or a reason. `mounting` says how a pack is held on: it straps, it does not bolt, so it declares no pattern. That block is geometry-bearing only — it decides what the pack is checked against and where it is drawn, and never reaches the mass model. The biggest single mass in most builds, and the only source of voltage sag. Two tiers, as in frames.json, motors.json and propellers.json: `specs` is physics-bearing and `catalog` is browsing metadata only — a field is admitted to `catalog` only if it is a factual, checkable property of the real product AND is needed to navigate the catalog at scale. Colour, price and vendor links are banned by name, from either block. 'cells' sets pack voltage, which sets the RPM ceiling (max_RPM = KV * live voltage) — this is most of why a 4S->6S swap feels dramatic rather than cosmetic. 'internal_r_ohm' is what makes that voltage live rather than fixed: punch the throttle, current spikes, voltage drops, RPM ceiling drops, thrust drops. 'chemistry' sits in `specs` rather than in `catalog` even though it reads like browsing metadata, because it is physics-bearing: it selects which open-circuit discharge curve BatteryModel runs (physics.md §5), and a LiPo and a Li-ion at the same state of charge do not rest at the same voltage. 'c_rating' MOVED from `catalog` to `specs` for the same reason, and it is the clearest case in the file: capacity in amp-hours multiplied by C is the pack's maximum continuous discharge, which is a hard current limit on the whole build (Build.pack_max_amps). Left in `catalog` and read by nothing, a 300 mAh 30C whoop pack would happily deliver 100 A, and pack choice would come down to capacity and mass alone. It is a NUMBER here rather than the '75C' string it used to be, because it is multiplied rather than displayed; the UI formats the C back on, and the picker filters it through the same seam chemistry uses. The catalog block is therefore connector and cell_class — the two things a builder narrows a shelf of packs by that no model reads. 'nominal_v' is the voltage printed on the wrapper, and in this model it means what it means on the wrapper: the voltage the pack RESTS AT PARTWAY DOWN its discharge, which is the datum the state-of-charge term is displacement from in both directions. A full pack rests ABOVE it (a 14.8 V 4S LiPo comes off the charger at 16.8 V) and a flat one below it. It used to be treated as the full-charge resting voltage instead, which put every pack half a volt per cell too low from the first minute of flight and dropped the aircraft out of the sky on a half-used battery; see physics.md §5 for what changed and why. Note that a 4S LiPo is labelled 14.8 V and a 4S Li-ion 14.4 V for a real reason — their cells' nominal voltages differ — so this field is not cells x 3.7 and must be the figure the actual product states. 'length_mm', 'width_mm' and 'height_mm' are the pack's published outside dimensions, and they sit in `specs` for the same reason a frame's 'arm_mm' does: they are read by a geometry generator (BatteryMesh) AND by the mass model, which used to estimate a box from mass and now does not. Length runs along the aircraft's forward axis, width across it, height vertically — the orientation a pack is actually strapped down in. One set of numbers draws the block on screen, decides whether it overhangs the centre plate, and sets the pack's contribution to the inertia tensor; a second estimate anywhere would be the divergence this catalog exists to prevent. They are MEASURED, never back-computed from mass: a 4S 3000 Li-ion is heavier than a 6S 1300 LiPo and takes up less room, and tests/test_parts_system.gd asserts that a heavier pack is not always a bigger one, which is precisely what the old cube-root-of-mass estimate could never produce. Entries are ordered by cell count and then capacity, which is what gives the cell filter an ascending order without anything sorting it.",
   "parts": [
     {
       "part_id": "battery_1s_300",
@@ -8,6 +8,17 @@
       "mass_g": 8.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 1, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 3.7, "tag": "derived", "reason": "1 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.09, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 30.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 63.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 11.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 6.4, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 8.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
       },
       "specs": {
         "cells": 1,
@@ -34,6 +45,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 1, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 3.7, "tag": "derived", "reason": "1 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 550.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.07, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 40.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 68.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 6.7, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 13.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 1,
         "nominal_v": 3.7,
@@ -58,6 +80,17 @@
       "mass_g": 19.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 2, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 7.4, "tag": "derived", "reason": "2 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.03, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 45.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 16.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 12.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 19.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
       },
       "specs": {
         "cells": 2,
@@ -84,6 +117,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 2, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 7.4, "tag": "derived", "reason": "2 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 450.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 63.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 13.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 28.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 2,
         "nominal_v": 7.4,
@@ -108,6 +152,17 @@
       "mass_g": 62.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 3, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 11.1, "tag": "derived", "reason": "3 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 650.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.02, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 59.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 31.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 18.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 62.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
       },
       "specs": {
         "cells": 3,
@@ -134,6 +189,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 650.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.018, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 61.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 31.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 25.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 78.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 4,
         "nominal_v": 14.8,
@@ -159,6 +225,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.011, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 77.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 38.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 27.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 155.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 4,
         "nominal_v": 14.8,
@@ -183,6 +260,17 @@
       "mass_g": 185.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 1500.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.015, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 37.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 185.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
       },
       "specs": {
         "cells": 4,
@@ -210,6 +298,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 5, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 18.5, "tag": "derived", "reason": "5 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 1200.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 79.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 39.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 26.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 172.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 5,
         "nominal_v": 18.5,
@@ -234,6 +333,17 @@
       "mass_g": 178.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 6, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 22.2, "tag": "derived", "reason": "6 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 1100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.013, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 120.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 39.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 178.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
       },
       "specs": {
         "cells": 6,
@@ -260,6 +370,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 6, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
+        "nominal_v": {"value": 22.2, "tag": "derived", "reason": "6 cells times 3.7 V LiPo nominal."},
+        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
+        "internal_r_ohm": {"value": 0.017, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "width_mm": {"value": 38.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "height_mm": {"value": 38.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
+        "mass_g": {"value": 205.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+      },
       "specs": {
         "cells": 6,
         "nominal_v": 22.2,
@@ -285,6 +406,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "4S1P, as the name says."},
+        "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (Sony sheet nominal).", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 3000.0, "tag": "derived", "reason": "One parallel group of a 3000 mAh VTC6.", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.15, "tag": "derived", "reason": "DC, not AC: 4 x 37 mOhm = 148 mOhm, the VTC6 measured by 4-wire at 5 A and about 22 C (state of charge not stated), against 8 to 18 mOhm AC 1 kHz on the maker's sheet. The remaining 2 mOhm is an estimate for leads and joints.", "url": "https://budgetlightforum.com/t/18650-21700-battery-internal-resistance-cold-testing/55111", "opened": "2026-12-30"},
+        "c_rating": {"value": 10.0, "tag": "estimate", "reason": "10C (30 A) is the VTC6's limit with the 80 C temperature cut; the cell's limit without it is 15 A, 5C. The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429).", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30"},
+        "length_mm": {"value": 74.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
+        "width_mm": {"value": 37.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
+        "height_mm": {"value": 37.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
+        "mass_g": {"value": 320.0, "tag": "estimate", "reason": "NOT SUPPORTED by the cells: 4 VTC6 at 46.5 g are 186 g before leads and wrap. Kept at 320 g because no pack page could be opened. The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429).", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"}
+      },
       "specs": {
         "cells": 4,
         "nominal_v": 14.4,
@@ -306,9 +438,20 @@
       "part_id": "battery_6s_4000_liion",
       "name": "6S 4000mAh Li-ion",
       "category": "battery",
-      "mass_g": 590.0,
+      "mass_g": 434.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 6, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 6S"},
+        "nominal_v": {"value": 21.6, "tag": "derived", "reason": "6 cells times 3.6 V; the listing prints 22.2 V."},
+        "mah": {"value": 4000.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 4000 mAh"},
+        "internal_r_ohm": {"value": 0.2, "tag": "estimate", "reason": "Not published and the cell is not named. Kept at 200 mOhm (33 mOhm per cell, DC). A P42A pack would be about 6 x 16 mOhm DC plus leads, roughly 100 mOhm."},
+        "c_rating": {"value": 10.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints discharge rate 10C"},
+        "length_mm": {"value": 78.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 78 mm (L)"},
+        "width_mm": {"value": 64.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 64 mm (W)"},
+        "height_mm": {"value": 43.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 43 mm (H)"},
+        "mass_g": {"value": 434.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints net weight 434 g (+/-13 g)"}
       },
       "specs": {
         "cells": 6,
@@ -325,7 +468,7 @@
         "cell_class": "6S",
         "connector": "XT60"
       },
-      "source": "representative 6S 21700 Li-ion long-range pack spec sheet; the whole point is capacity at the cost of internal resistance. Dimensions are the GNB Li-Ion 21700 6S1P 4000mAh's published 78 x 64 x 43 mm — a 3x2 brick, and the widest pack in this catalog by some margin"
+      "source": "representative 6S 21700 Li-ion long-range pack spec sheet; the whole point is capacity at the cost of internal resistance. Mass is the GNB pack's published 434 g. Dimensions are the GNB Li-Ion 21700 6S1P 4000mAh's published 78 x 64 x 43 mm — a 3x2 brick, and the widest pack in this catalog by some margin"
     },
     {
       "part_id": "battery_6s_5600",
@@ -334,6 +477,17 @@
       "mass_g": 892.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 6, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "nominal_v": {"value": 22.2, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "mah": {"value": 5600.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "internal_r_ohm": {"value": 0.0065, "tag": "estimate", "reason": "Not published; class-typical figure for a 5000 to 6000 mAh high-C LiPo."},
+        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "length_mm": {"value": 160.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "width_mm": {"value": 50.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "height_mm": {"value": 50.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
+        "mass_g": {"value": 892.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."}
       },
       "specs": {
         "cells": 6,
@@ -356,9 +510,20 @@
       "part_id": "mapper_battery_4s_5000",
       "name": "Mapper 4S 5000mAh LiPo",
       "category": "battery",
-      "mass_g": 335.0,
+      "mass_g": 335.5,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 4, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI Mavic 3M specifications print LiPo 4S"},
+        "nominal_v": {"value": 15.4, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI Mavic 3M specifications print standard voltage 15.4 V"},
+        "mah": {"value": 5000.0, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI Mavic 3M specifications print 5000 mAh"},
+        "internal_r_ohm": {"value": 0.03, "tag": "estimate", "reason": "DJI publishes no figure; estimate."},
+        "c_rating": {"value": 10.0, "tag": "estimate", "reason": "DJI publishes no figure; estimate."},
+        "length_mm": {"value": 100, "tag": "estimate", "reason": "DJI publishes no figure; estimate."},
+        "width_mm": {"value": 50, "tag": "estimate", "reason": "DJI publishes no figure; estimate."},
+        "height_mm": {"value": 44, "tag": "estimate", "reason": "DJI publishes no figure; estimate."},
+        "mass_g": {"value": 335.5, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI Mavic 3M specifications print weight 335.5 g"}
       },
       "specs": {
         "cells": 4,
@@ -375,8 +540,8 @@
         "cell_class": "4S",
         "connector": "XT60"
       },
-      "source_display": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335 g, dimensions 100 x 50 x 44 mm, internal resistance 30 mOhm and the C-rating are estimates. Taken from the DJI reference aircraft list.",
-      "source": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335 g, dimensions (100 x 50 x 44 mm), internal resistance 30 mOhm and c-rating are ESTIMATED. Promoted from the SR0 reference ref_dji_m3_4s_5000."
+      "source_display": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335.5 g (published). Dimensions 100 x 50 x 44 mm, internal resistance 30 mOhm and the C-rating are estimates. Taken from the DJI reference aircraft list.",
+      "source": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335.5 g (published). Dimensions (100 x 50 x 44 mm), internal resistance 30 mOhm and c-rating are ESTIMATED. Promoted from the SR0 reference ref_dji_m3_4s_5000."
     },
     {
       "part_id": "mapper_battery_4s_10000_liion",
@@ -385,6 +550,17 @@
       "mass_g": 580.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "4S2P layout of the estimated pack."},
+        "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 10000.0, "tag": "derived", "reason": "2 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.053, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "2 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 60.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 50.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 580.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
       },
       "specs": {
         "cells": 4,
@@ -412,6 +588,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "4S3P layout of the estimated pack."},
+        "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 15000.0, "tag": "derived", "reason": "3 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.035, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "3 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 75.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 65.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 870.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
+      },
       "specs": {
         "cells": 4,
         "nominal_v": 14.4,
@@ -437,6 +624,17 @@
       "mass_g": 1160.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "4S4P layout of the estimated pack."},
+        "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 20000.0, "tag": "derived", "reason": "4 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.0265, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "4 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 95.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 65.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 1160.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
       },
       "specs": {
         "cells": 4,
@@ -464,6 +662,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 4, "tag": "derived", "reason": "4S5P layout of the estimated pack."},
+        "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 25000.0, "tag": "derived", "reason": "5 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.0212, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "5 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 115.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 65.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 1450.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
+      },
       "specs": {
         "cells": 4,
         "nominal_v": 14.4,
@@ -489,6 +698,17 @@
       "mass_g": 870.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 6, "tag": "derived", "reason": "6S2P layout of the estimated pack."},
+        "nominal_v": {"value": 21.6, "tag": "derived", "reason": "6 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 10000.0, "tag": "derived", "reason": "2 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.0795, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "2 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 75.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 65.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 870.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
       },
       "specs": {
         "cells": 6,
@@ -516,6 +736,17 @@
       "mounting": {
         "attachment": "strap"
       },
+      "provenance": {
+        "cells": {"value": 6, "tag": "derived", "reason": "6S3P layout of the estimated pack."},
+        "nominal_v": {"value": 21.6, "tag": "derived", "reason": "6 cells times 3.6 V (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mah": {"value": 15000.0, "tag": "derived", "reason": "3 parallel x 5000 mAh typical (50S sheet).", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.053, "tag": "estimate", "reason": "Estimated survey pack, no published product: scaled from the 6S 4000 mAh shelf pack (33 mOhm per cell). The 50S sheet prints 16.27 mOhm DC per cell, so this is likely high."},
+        "c_rating": {"value": 5.0, "tag": "derived", "reason": "3 parallel x 25 A (50S, without temperature cut) on the pack's capacity.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 100.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "width_mm": {"value": 95.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "height_mm": {"value": 75.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: box from the cell grid."},
+        "mass_g": {"value": 1305.0, "tag": "estimate", "reason": "Estimated survey pack, no published product: cells of about 69 g plus roughly 5 percent."}
+      },
       "specs": {
         "cells": 6,
         "nominal_v": 21.6,
@@ -541,6 +772,17 @@
       "mass_g": 8500.0,
       "mounting": {
         "attachment": "strap"
+      },
+      "provenance": {
+        "cells": {"value": 12, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints 12S"},
+        "nominal_v": {"value": 44.4, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints 44.4 V"},
+        "mah": {"value": 32000.0, "tag": "derived", "reason": "Two packs of 16000 mAh in parallel.", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.0075, "tag": "estimate", "reason": "No published figure; two packs of about 15 mOhm in parallel."},
+        "c_rating": {"value": 15.0, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints discharge rate 15C (burst 30C)"},
+        "length_mm": {"value": 280.0, "tag": "estimate", "reason": "Assumed box for two packs together; each pack is printed as 217.5 x 150 x 80 mm, and how the pair is mounted is a choice.", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30"},
+        "width_mm": {"value": 190.0, "tag": "estimate", "reason": "Assumed box for two packs together; each pack is printed as 217.5 x 150 x 80 mm, and how the pair is mounted is a choice.", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30"},
+        "height_mm": {"value": 85.0, "tag": "estimate", "reason": "Assumed box for two packs together; each pack is printed as 217.5 x 150 x 80 mm, and how the pair is mounted is a choice.", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30"},
+        "mass_g": {"value": 8500.0, "tag": "derived", "reason": "Two packs of 4250 g (+/-50 g).", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30"}
       },
       "specs": {
         "cells": 12,

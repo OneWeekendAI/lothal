@@ -29,6 +29,9 @@ const REL_TOL := 1e-9
 ## bucket (min near 10-12 m/s), so every freestyle-profile pack flies longer (4S 1500 7.73 -> 9.03 min, +17 %; +4 to +27 % across the
 ## shelf, Li-ion least), and the body Cd*A recalibration (body + rotor drag reproduce the 108.2 km/h calibration) moves top speed by
 ## under 1.5 %. AUW, T:W, hover throttle, R and mass are unchanged to 1e-9: hover physics did not move.
+## battery_6s_4000_liion RE-PINNED at battery item 1a (2026-12-30): mass 590 -> 434 g, the published net weight of the GNB
+## 6S 21700 4000 mAh pack (GNB40006S10L listing, data/parts/batteries.json provenance) whose size the row already used.
+## R and every other pack unchanged.
 const GOLDEN := {
 	"battery_1s_300": [325.530708465516, 0.91703059984253, 1.0, 0.0, 0.0, 0.09, 8.0],
 	"battery_1s_550": [330.530708465516, 0.90315850601954, 1.0, 0.0, 0.0, 0.07, 13.0],
@@ -42,7 +45,7 @@ const GOLDEN := {
 	"battery_5s_1200": [497.480708465516, 12.4184756581285, 0.26100611727416, 9.36351117204516, 155.550108799338, 0.014, 172.0],
 	"battery_6s_1100": [503.480708465516, 16.9718038471897, 0.21865018474373, 10.1641703551758, 165.031492763758, 0.013, 178.0],
 	"battery_6s_1300": [530.480708465516, 16.1079859994123, 0.22481848945113, 11.387859651386, 165.214373110235, 0.017, 205.0],
-	"battery_6s_4000_liion": [915.480708465516, 8.89272368003879, 0.33157018027004, 15.5413962104643, 119.212239646912, 0.2, 590.0],
+	"battery_6s_4000_liion": [759.480708465516, 10.719320298785, 0.29450741390096, 19.7180526747405, 117.106169785559, 0.2, 434.0],
 	"battery_6s_5600": [1224.48070846552, 6.97844871368302, 0.34837539333077, 16.1590314427184, 166.256584154069, 0.0065, 892.0],
 	# Added 2026-12-04 with the heavy-lift catalogue. An 8.5 kg 12S pack on the 5" reference airframe is far outside any real
 	# pairing (flight time reads 0 min, i.e. over its current limit; its top speed is the model's number, not a claim). Pinned as a

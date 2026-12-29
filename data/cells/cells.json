@@ -1,11 +1,27 @@
 {
-  "_schema": "The cell library behind the pack designer. One record per cell: cell_id, name, chemistry (must be one BatteryModel knows), form (cylindrical or pouch), specs and a source plus a basis. `basis` is \"datasheet\" when the figures are the manufacturer's published ones for that exact cell, and \"class-typical\" when no single datasheet stands behind them (generic LiPo pouch classes): those are representative of the size class, chosen to sit in the same range as the shipped pack presets, and are NOT a specific product. Every figure here is an ideal / datasheet figure, never a measurement of a cell on a bench. specs: mah is rated capacity; nominal_v the datasheet nominal per cell; max_cont_a and max_burst_a the published continuous and short-pulse discharge limits (pouch classes: C rating x Ah, burst 1.5x to 2x); r_mohm is the per-cell internal resistance (datasheet AC impedance for cylindrical cells, a class-typical DC figure for pouch); mass_g is the bare cell. `burst_basis` of \"estimate\" marks a max_burst_a the datasheet does not publish (unverified; not a measurement). `r_basis` of \"estimate\" likewise marks an r_mohm the manufacturer does not publish for that cell. Both are shown as (est.) beside the figure in the designer and on the build sheet. Dimensions: cylindrical cells carry diameter_mm and length_mm; pouch cells carry length_mm, width_mm and thickness_mm.",
+  "_specific_heat": {
+    "LiPo": {"value": 900.0, "tag": "estimate", "reason": "Class-typical figure for a lithium cell (J/kg K); no source measured on this chemistry was opened. The pack cross-check applies it to the whole pack mass."},
+    "LiPo HV": {"value": 900.0, "tag": "estimate", "reason": "As LiPo; no high-voltage source opened."},
+    "Li-ion": {"value": 900.0, "tag": "estimate", "reason": "Class-typical figure for cylindrical lithium-ion cells; no source opened."},
+    "LiFePO4": {"value": 900.0, "tag": "estimate", "reason": "As Li-ion; no LiFePO4 source opened."}
+  },
+  "_schema": "`provenance` holds one entry per numeric figure: value (equal to the figure in specs), tag (SourceTag.VOCAB), url and opened date where a page was opened, and a source (for sourced) or a reason (for anything else). `source` and `basis` stay as the record-level summary. The cell library behind the pack designer. One record per cell: cell_id, name, chemistry (must be one BatteryModel knows), form (cylindrical or pouch), specs and a source plus a basis. `basis` is \"datasheet\" when the figures are the manufacturer's published ones for that exact cell, and \"class-typical\" when no single datasheet stands behind them (generic LiPo pouch classes): those are representative of the size class, chosen to sit in the same range as the shipped pack presets, and are NOT a specific product. Every figure here is an ideal / datasheet figure, never a measurement of a cell on a bench. specs: mah is rated capacity; nominal_v the datasheet nominal per cell; max_cont_a and max_burst_a the published continuous and short-pulse discharge limits (pouch classes: C rating x Ah, burst 1.5x to 2x); r_mohm is the per-cell internal resistance (datasheet AC impedance for cylindrical cells, a class-typical DC figure for pouch); mass_g is the bare cell. `burst_basis` of \"estimate\" marks a max_burst_a the datasheet does not publish (unverified; not a measurement). `r_basis` of \"estimate\" likewise marks an r_mohm the manufacturer does not publish for that cell. Both are shown as (est.) beside the figure in the designer and on the build sheet. Dimensions: cylindrical cells carry diameter_mm and length_mm; pouch cells carry length_mm, width_mm and thickness_mm.",
   "cells": [
     {
       "cell_id": "cell_molicel_p42a",
       "name": "Molicel INR-21700-P42A",
       "chemistry": "Li-ion",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 4200.0, "tag": "sourced", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30", "source": "Molicel INR-21700-P42A product data sheet (copy hosted by rcscomponents) prints Typical 4200 mAh (minimum 4000)"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30", "source": "Molicel INR-21700-P42A product data sheet (copy hosted by rcscomponents) prints 3.6 V nominal"},
+        "max_cont_a": {"value": 45.0, "tag": "sourced", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30", "source": "Molicel INR-21700-P42A product data sheet (copy hosted by rcscomponents) prints 45 A continuous"},
+        "max_burst_a": {"value": 100.0, "tag": "estimate", "reason": "The maker's sheet opened publishes no burst or pulse current for this cell; the figure is an unverified guess."},
+        "r_mohm": {"value": 10.0, "tag": "sourced", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30", "source": "Molicel INR-21700-P42A product data sheet (copy hosted by rcscomponents) prints typical AC (1 kHz) 10 mOhm; DC (10 A / 1 s) 16 mOhm. State of charge not printed; 23 C"},
+        "mass_g": {"value": 70.0, "tag": "sourced", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30", "source": "Molicel INR-21700-P42A product data sheet (copy hosted by rcscomponents) prints 70 g (max)"},
+        "diameter_mm": {"value": 21.4, "tag": "estimate", "reason": "Nominal 21.4 mm; the sheet prints only the 21.7 mm maximum.", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 70.0, "tag": "estimate", "reason": "Nominal 70.0 mm; the sheet prints only the 70.2 mm maximum.", "url": "https://www.rcscomponents.kiev.ua/datasheets/INR21700P42A-V4-80092.pdf", "opened": "2026-12-30"}
+      },
       "specs": {"mah": 4200.0, "nominal_v": 3.6, "max_cont_a": 45.0, "max_burst_a": 100.0, "r_mohm": 10.0, "mass_g": 70.0, "diameter_mm": 21.4, "length_mm": 70.0},
       "source": "Molicel INR-21700-P42A product data sheet (molicel.com): 4200 mAh, 3.6 V nominal, 45 A max continuous, 70 g",
       "basis": "datasheet",
@@ -16,6 +32,16 @@
       "name": "Molicel INR-21700-P45B",
       "chemistry": "Li-ion",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 4500.0, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 4.5 Ah typical (minimum 4.35)"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 3.6 V nominal"},
+        "max_cont_a": {"value": 45.0, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 45 A maximum continuous discharge"},
+        "max_burst_a": {"value": 100.0, "tag": "estimate", "reason": "The maker's sheet opened publishes no burst or pulse current for this cell; the figure is an unverified guess."},
+        "r_mohm": {"value": 7.0, "tag": "estimate", "reason": "This specification prints only a limit, AC 1 kHz <= 8 mOhm at 30% charge. 7 mOhm is the typical cited to product data sheet v1.4, which was not opened.", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30"},
+        "mass_g": {"value": 70.0, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 70.0 g (max)"},
+        "diameter_mm": {"value": 21.4, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 21.40 +/-0.15 mm"},
+        "length_mm": {"value": 70.0, "tag": "sourced", "url": "https://www.kronium.cz/uploads/p45b-datasheet.pdf", "opened": "2026-12-30", "source": "E-One Moli cell specification INR21700P45B-01 ver. 0.2 (copy hosted by kronium) prints 70.00 +/-0.15 mm"}
+      },
       "specs": {"mah": 4500.0, "nominal_v": 3.6, "max_cont_a": 45.0, "max_burst_a": 100.0, "r_mohm": 7.0, "mass_g": 70.0, "diameter_mm": 21.4, "length_mm": 70.0},
       "source": "Molicel INR-21700-P45B product data sheet v1.4 (molicel.com, INR21700P45B_1.4_Product-Data-Sheet): 4500 mAh typical, 3.6 V nominal, 45 A continuous (80 C cut-off), 70 g max, discharge -40 to 60 C; resistance is the sheet's typical AC impedance at 30% SOC, 7 mOhm (its DC figure at 50% SOC is 15 mOhm); size kept at the nominal 21.4 x 70 mm (sheet maxima 21.55 x 70.15 mm); the burst figure is not published",
       "basis": "datasheet",
@@ -26,6 +52,16 @@
       "name": "Samsung INR21700-40T",
       "chemistry": "Li-ion",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 4000.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints minimum 4000 mAh standard discharge capacity"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 3.6 V nominal"},
+        "max_cont_a": {"value": 35.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 35 A without temperature cut"},
+        "max_burst_a": {"value": 45.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 45 A with 80 C temperature cut (not a timed burst)"},
+        "r_mohm": {"value": 12.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints initial internal impedance <= 12 mOhm, AC 1 kHz after rated charge (a limit, not a typical)"},
+        "mass_g": {"value": 70.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 70.0 g max"},
+        "diameter_mm": {"value": 21.22, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 21.22 mm max"},
+        "length_mm": {"value": 70.3, "tag": "sourced", "url": "https://piekarz.pl/pdf/50840", "opened": "2026-12-30", "source": "Samsung SDI specification INR21700-40T ver. 0.0 prints 70.30 mm max"}
+      },
       "specs": {"mah": 4000.0, "nominal_v": 3.6, "max_cont_a": 35.0, "max_burst_a": 45.0, "r_mohm": 12.0, "mass_g": 70.0, "diameter_mm": 21.22, "length_mm": 70.3},
       "source": "Samsung SDI INR21700-40T product specification: 4000 mAh, 3.6 V nominal, 35 A max continuous without a temperature cut and 45 A with an 80 C cut (used here as the burst), 70.0 g max, size 21.22 x 70.30 mm max, initial AC 1 kHz impedance 12 mOhm max, discharge -20 to 60 C",
       "basis": "datasheet"
@@ -35,8 +71,18 @@
       "name": "Sony/Murata US18650VTC6",
       "chemistry": "Li-ion",
       "form": "cylindrical",
-      "specs": {"mah": 3000.0, "nominal_v": 3.6, "max_cont_a": 15.0, "max_burst_a": 30.0, "r_mohm": 13.0, "mass_g": 46.6, "diameter_mm": 18.4, "length_mm": 65.0},
-      "source": "Murata (Sony) US18650VTC6 product data sheet (murata.com) and Sony Energy Devices product specification: 3000 mAh rated, 3.6 V nominal, 15 A continuous without the 80 C temperature cut and 30 A with it, 46.6 +/-1.5 g, discharge -20 to 60 C; resistance is the middle of the specification's AC 1 kHz range, 8 to 18 mOhm (it publishes a range, not a typical)",
+      "provenance": {
+        "mah": {"value": 3000.0, "tag": "sourced", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30", "source": "lygte-info.dk review quoting the Sony specification prints minimum capacity 3000 mAh"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30", "source": "lygte-info.dk review quoting the Sony specification prints 3.6 V nominal"},
+        "max_cont_a": {"value": 15.0, "tag": "sourced", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30", "source": "lygte-info.dk review quoting the Sony specification prints 15 A continuous without the 80 C cut"},
+        "max_burst_a": {"value": 30.0, "tag": "sourced", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30", "source": "lygte-info.dk review quoting the Sony specification prints 30 A with the 80 C temperature cut (not a timed burst)"},
+        "r_mohm": {"value": 13.0, "tag": "derived", "reason": "Middle of the printed initial impedance range 8 to 18 mOhm (AC 1 kHz); no typical is printed.", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30"},
+        "mass_g": {"value": 46.5, "tag": "sourced", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC6 specification prints 46.5 g average"},
+        "diameter_mm": {"value": 18.4, "tag": "estimate", "reason": "Nominal 18.4 mm; the Sony specification prints 18.50 mm max.", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"},
+        "length_mm": {"value": 65.0, "tag": "estimate", "reason": "Nominal 65.0 mm; the Sony specification prints 65.20 mm max.", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"}
+      },
+      "specs": {"mah": 3000.0, "nominal_v": 3.6, "max_cont_a": 15.0, "max_burst_a": 30.0, "r_mohm": 13.0, "mass_g": 46.5, "diameter_mm": 18.4, "length_mm": 65.0},
+      "source": "Murata (Sony) US18650VTC6 product data sheet (murata.com) and Sony Energy Devices product specification: 3000 mAh rated, 3.6 V nominal, 15 A continuous without the 80 C temperature cut and 30 A with it, 46.5 g average, discharge -20 to 60 C; resistance is the middle of the specification's AC 1 kHz range, 8 to 18 mOhm (it publishes a range, not a typical)",
       "basis": "datasheet"
     },
     {
@@ -44,6 +90,16 @@
       "name": "Samsung INR21700-50S",
       "chemistry": "Li-ion",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 5000.0, "tag": "sourced", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30", "source": "Samsung SDI INR21700-50S introduction (2021) prints typical 5000 mAh (0.2C)"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30", "source": "Samsung SDI INR21700-50S introduction (2021) prints 3.60 V"},
+        "max_cont_a": {"value": 20.0, "tag": "estimate", "reason": "The 2021 introduction prints 25 A without temperature cut; the lower 20 A, cited to a 2022 revision that was not opened, is kept.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "max_burst_a": {"value": 45.0, "tag": "sourced", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30", "source": "Samsung SDI INR21700-50S introduction (2021) prints 45 A with 80 C temperature cut (not a timed burst)"},
+        "r_mohm": {"value": 14.0, "tag": "estimate", "reason": "Kept from a limit cited to a sheet not opened. The 2021 introduction prints AC 10 +/-2 mOhm and DC 16.27 +/-2 mOhm (1 to 10 A) at full charge.", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30"},
+        "mass_g": {"value": 70.6, "tag": "estimate", "reason": "Cited to Batemo's measured cell mass; that page was not opened on this date."},
+        "diameter_mm": {"value": 21.25, "tag": "sourced", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30", "source": "Samsung SDI INR21700-50S introduction (2021) prints 21.25 mm max"},
+        "length_mm": {"value": 70.62, "tag": "sourced", "url": "https://salespot.com.ua/content/files/introduction-of-inr21700-50s_2021_v220210104-66391931.pdf", "opened": "2026-12-30", "source": "Samsung SDI INR21700-50S introduction (2021) prints 70.62 mm max"}
+      },
       "specs": {"mah": 5000.0, "nominal_v": 3.6, "max_cont_a": 20.0, "max_burst_a": 45.0, "r_mohm": 14.0, "mass_g": 70.6, "diameter_mm": 21.25, "length_mm": 70.62},
       "source": "Samsung SDI INR21700-50S introduction/specification (2022 v1): 5000 mAh typical, 3.6 V nominal, 20 A max discharge without a temperature cut and 45 A with an 80 C cut (used here as the burst), initial AC 1 kHz impedance 14 mOhm max, size 21.25 x 70.62 mm max; the sheet gives no weight, so the 70.6 g is Batemo's measured cell mass (batemo.com cell explorer)",
       "basis": "datasheet"
@@ -53,6 +109,16 @@
       "name": "Molicel INR-18650-P28A",
       "chemistry": "Li-ion",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 2800.0, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints typical 2800 mAh"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints 3.6 V nominal"},
+        "max_cont_a": {"value": 35.0, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints maximum discharge current 35 A"},
+        "max_burst_a": {"value": 70.0, "tag": "estimate", "reason": "The maker's sheet opened publishes no burst or pulse current for this cell; the figure is an unverified guess."},
+        "r_mohm": {"value": 20.0, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints AC (1 kHz) 20 mOhm (max); DC (10 A / 1 s) 20 mOhm"},
+        "mass_g": {"value": 46.0, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints 46 g (typical)"},
+        "diameter_mm": {"value": 18.6, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints 18.6 mm (max)"},
+        "length_mm": {"value": 65.2, "tag": "sourced", "url": "https://www.rosebatteries.com/hubfs/INR18650P28A-V2-80093.pdf", "opened": "2026-12-30", "source": "Molicel INR-18650-P28A product data sheet V2 (copy hosted by Rose Batteries) prints 65.2 mm (max)"}
+      },
       "specs": {"mah": 2800.0, "nominal_v": 3.6, "max_cont_a": 35.0, "max_burst_a": 70.0, "r_mohm": 20.0, "mass_g": 46.0, "diameter_mm": 18.6, "length_mm": 65.2},
       "source": "Molicel INR-18650-P28A product data sheet v1.3 (molicel.com): 2800 mAh typical, 3.6 V nominal, 35 A max discharge, AC 1 kHz impedance 20 mOhm max (DC 10 A/1 s 20 mOhm), 46 g typical, size 18.6 x 65.2 mm max, discharge -40 to 60 C; the burst figure is not published",
       "basis": "datasheet",
@@ -63,17 +129,37 @@
       "name": "Sony/Murata US18650VTC5A",
       "chemistry": "Li-ion",
       "form": "cylindrical",
-      "specs": {"mah": 2600.0, "nominal_v": 3.6, "max_cont_a": 35.0, "max_burst_a": 60.0, "r_mohm": 13.0, "mass_g": 44.9, "diameter_mm": 18.5, "length_mm": 65.2},
-      "source": "Murata US18650VTC5A product data sheet (murata.com): 2600 mAh nominal (2500 rated), 3.6 V nominal, 44.9 g typical, size 18.5 x 65.2 mm max; the 35 A continuous figure is from the Sony/Murata power-cell listing (megacellmonitor.com vendor spec table) and About:Energy's library, not the one-page Murata sheet; the burst figure and the 13 mOhm resistance (a mid-range guess from the sister VTC6 specification, 8 to 18 mOhm) are NOT published for this cell",
+      "provenance": {
+        "mah": {"value": 2600.0, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints nominal 2600 mAh (rated 2500) at 0.2C"},
+        "nominal_v": {"value": 3.6, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints 3.6 V nominal"},
+        "max_cont_a": {"value": 35.0, "tag": "estimate", "reason": "The specification opened prints no discharge current limit; 35 A is the figure retailers and cell libraries quote."},
+        "max_burst_a": {"value": 60.0, "tag": "estimate", "reason": "The maker's sheet opened publishes no burst or pulse current for this cell; the figure is an unverified guess."},
+        "r_mohm": {"value": 10.0, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints 10 mOhm typical, AC 1 kHz"},
+        "mass_g": {"value": 47.1, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints 47.1 g average"},
+        "diameter_mm": {"value": 18.5, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints 18.50 mm max"},
+        "length_mm": {"value": 65.2, "tag": "sourced", "url": "https://mikrocontroller.net/attachment/442228/US18650VTC5A.pdf", "opened": "2026-12-30", "source": "Sony US18650VTC5A specification, 13 May 2015 (copy hosted by mikrocontroller.net) prints 65.20 mm max"}
+      },
+      "specs": {"mah": 2600.0, "nominal_v": 3.6, "max_cont_a": 35.0, "max_burst_a": 60.0, "r_mohm": 10.0, "mass_g": 47.1, "diameter_mm": 18.5, "length_mm": 65.2},
+      "source": "Murata US18650VTC5A product data sheet (murata.com): 2600 mAh nominal (2500 rated), 3.6 V nominal, 47.1 g average, size 18.5 x 65.2 mm max, AC 1 kHz impedance 10 mOhm typical; the 35 A continuous figure is from the Sony/Murata power-cell listing (megacellmonitor.com vendor spec table) and About:Energy's library, not the one-page Murata sheet; the burst figure is NOT published for this cell",
       "basis": "datasheet",
-      "burst_basis": "estimate",
-      "r_basis": "estimate"
+      "burst_basis": "estimate"
     },
     {
       "cell_id": "cell_lipo_450",
       "name": "LiPo pouch 450 mAh (class)",
       "chemistry": "LiPo",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 450.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.7, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 33.75, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 67.5, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 7.0, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 11.5, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 63.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 6.7, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 450.0, "nominal_v": 3.7, "max_cont_a": 33.75, "max_burst_a": 67.5, "r_mohm": 7.0, "mass_g": 11.5, "length_mm": 63.0, "width_mm": 15.5, "thickness_mm": 6.7},
       "source": "class-typical 75C micro LiPo pouch; sized from the shipped 2S 450 mAh preset, not a specific product",
       "basis": "class-typical"
@@ -83,6 +169,17 @@
       "name": "LiPo pouch 850 mAh (class)",
       "chemistry": "LiPo",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 850.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.7, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 63.75, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 127.5, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 5.0, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 20.0, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 62.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 28.0, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 7.0, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 850.0, "nominal_v": 3.7, "max_cont_a": 63.75, "max_burst_a": 127.5, "r_mohm": 5.0, "mass_g": 20.0, "length_mm": 62.0, "width_mm": 28.0, "thickness_mm": 7.0},
       "source": "class-typical 75C small-quad LiPo pouch; interpolated between the shipped 650 and 1300 mAh presets, not a specific product",
       "basis": "class-typical"
@@ -92,6 +189,17 @@
       "name": "LiPo pouch 1300 mAh (class)",
       "chemistry": "LiPo",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.7, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 123.5, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 247.0, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 2.75, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 36.0, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 77.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 38.5, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 6.75, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 1300.0, "nominal_v": 3.7, "max_cont_a": 123.5, "max_burst_a": 247.0, "r_mohm": 2.75, "mass_g": 36.0, "length_mm": 77.0, "width_mm": 38.5, "thickness_mm": 6.75},
       "source": "class-typical 95C freestyle LiPo pouch; sized from the shipped 4S 1300 mAh preset, not a specific product",
       "basis": "class-typical"
@@ -101,6 +209,17 @@
       "name": "LiPo pouch 1500 mAh (class)",
       "chemistry": "LiPo",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 1500.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.7, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 112.5, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 225.0, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 3.75, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 43.0, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 9.25, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 1500.0, "nominal_v": 3.7, "max_cont_a": 112.5, "max_burst_a": 225.0, "r_mohm": 3.75, "mass_g": 43.0, "length_mm": 75.0, "width_mm": 35.0, "thickness_mm": 9.25},
       "source": "class-typical 75C freestyle LiPo pouch; sized from the shipped 4S 1500 mAh preset, not a specific product",
       "basis": "class-typical"
@@ -110,6 +229,17 @@
       "name": "LiPo pouch 2200 mAh (class)",
       "chemistry": "LiPo",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 2200.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.7, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 165.0, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 330.0, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 2.5, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 58.0, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 105.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 10.0, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 2200.0, "nominal_v": 3.7, "max_cont_a": 165.0, "max_burst_a": 330.0, "r_mohm": 2.5, "mass_g": 58.0, "length_mm": 105.0, "width_mm": 35.0, "thickness_mm": 10.0},
       "source": "class-typical 75C long-range LiPo pouch; scaled from the shipped 6S 1300 and 5600 mAh presets, not a specific product",
       "basis": "class-typical"
@@ -119,6 +249,17 @@
       "name": "LiPo HV pouch 1300 mAh (class)",
       "chemistry": "LiPo HV",
       "form": "pouch",
+      "provenance": {
+        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Class-typical capacity for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "nominal_v": {"value": 3.85, "tag": "estimate", "reason": "Class-typical chemistry nominal voltage for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_cont_a": {"value": 104.0, "tag": "estimate", "reason": "Class-typical C rating times capacity (a wrapper rating, not a tested one) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "max_burst_a": {"value": 208.0, "tag": "estimate", "reason": "Class-typical burst (1.5 to 2 times continuous) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "r_mohm": {"value": 3.0, "tag": "estimate", "reason": "Class-typical DC resistance (charge and temperature unspecified) for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "mass_g": {"value": 38.0, "tag": "estimate", "reason": "Class-typical mass for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "length_mm": {"value": 77.0, "tag": "estimate", "reason": "Class-typical length for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "width_mm": {"value": 38.0, "tag": "estimate", "reason": "Class-typical width for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."},
+        "thickness_mm": {"value": 7.0, "tag": "estimate", "reason": "Class-typical thickness for a LiPo pouch of this size, not a specific product, so no page can print it; no matching product or independent measurement was searched out."}
+      },
       "specs": {"mah": 1300.0, "nominal_v": 3.85, "max_cont_a": 104.0, "max_burst_a": 208.0, "r_mohm": 3.0, "mass_g": 38.0, "length_mm": 77.0, "width_mm": 38.0, "thickness_mm": 7.0},
       "source": "class-typical 80C high-voltage (4.35 V) LiPo pouch, not a specific product",
       "basis": "class-typical"
@@ -128,6 +269,16 @@
       "name": "A123 ANR26650M1-B",
       "chemistry": "LiFePO4",
       "form": "cylindrical",
+      "provenance": {
+        "mah": {"value": 2500.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 2.5 Ah nominal (2.4 minimum)"},
+        "nominal_v": {"value": 3.3, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 3.3 V"},
+        "max_cont_a": {"value": 50.0, "tag": "estimate", "reason": "The data sheet opened prints 70 A maximum continuous; the lower 50 A from an earlier correction is kept until the two editions are reconciled.", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30"},
+        "max_burst_a": {"value": 120.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 120 A maximum pulse, 10 s"},
+        "r_mohm": {"value": 6.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints internal impedance 6 mOhm, 1 kHz AC typical"},
+        "mass_g": {"value": 76.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 76 g"},
+        "diameter_mm": {"value": 26.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 26 mm diameter"},
+        "length_mm": {"value": 65.0, "tag": "sourced", "url": "https://piekarz.pl/pdf/49579", "opened": "2026-12-30", "source": "A123 Systems ANR26650M1-B data sheet (copy hosted by piekarz) prints 65 mm length"}
+      },
       "specs": {"mah": 2500.0, "nominal_v": 3.3, "max_cont_a": 50.0, "max_burst_a": 120.0, "r_mohm": 6.0, "mass_g": 76.0, "diameter_mm": 26.0, "length_mm": 65.0},
       "source": "A123 Systems ANR26650M1-B data sheet: 2500 mAh, 3.3 V nominal, 50 A continuous, 120 A 10 s pulse, 76 g",
       "basis": "datasheet"

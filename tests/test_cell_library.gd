@@ -98,7 +98,8 @@ static func run() -> Array:
 	var added := {
 		"cell_samsung_50s": {"mah": 5000.0, "max_cont_a": 20.0, "max_burst_a": 45.0, "r_mohm": 14.0},
 		"cell_molicel_p28a": {"mah": 2800.0, "max_cont_a": 35.0, "r_mohm": 20.0},
-		"cell_murata_vtc5a": {"mah": 2600.0, "max_cont_a": 35.0, "mass_g": 44.9},
+		# Item 1a: the Sony VTC5A specification prints 47.1 g average and 10 mOhm AC 1 kHz (were 44.9 g and a guessed 13).
+		"cell_murata_vtc5a": {"mah": 2600.0, "max_cont_a": 35.0, "mass_g": 47.1, "r_mohm": 10.0},
 		"cell_molicel_p45b": {"r_mohm": 7.0},
 		"cell_murata_vtc6": {"r_mohm": 13.0},
 		"cell_samsung_40t": {"max_burst_a": 45.0, "diameter_mm": 21.22, "length_mm": 70.3},
@@ -121,9 +122,8 @@ static func run() -> Array:
 		est.append("p28a burst")
 	if String(lib.get_cell("cell_murata_vtc5a").get("burst_basis", "")) != "estimate":
 		est.append("vtc5a burst")
-	if String(lib.get_cell("cell_murata_vtc5a").get("r_basis", "")) != "estimate":
-		est.append("vtc5a r")
-	for cid in ["cell_samsung_50s", "cell_samsung_40t", "cell_murata_vtc6", "cell_molicel_p45b"]:
+	# Item 1a: VTC5A's resistance is now the printed typical, so it is no longer flagged.
+	for cid in ["cell_samsung_50s", "cell_samsung_40t", "cell_murata_vtc6", "cell_molicel_p45b", "cell_murata_vtc5a"]:
 		if lib.get_cell(cid).has("r_basis"):
 			est.append("%s r flagged" % cid)
 	for cid in ["cell_samsung_50s", "cell_samsung_40t"]:

@@ -57,7 +57,10 @@ static func run() -> Array:
 		and not bool(f.burst_estimated), "%s %s" % [p42.derive().burst_estimated, dsheet.derive().burst_estimated]))
 
 	var v5 := PackDesign.default_design(lib)
-	v5.cell = lib.get_cell("cell_murata_vtc5a")
+	# Item 1a: VTC5A's resistance is now the Sony sheet's printed 10 mOhm, so no shelf cell carries r_basis; the flag is
+	# exercised on a copy that does.
+	v5.cell = lib.get_cell("cell_murata_vtc5a").duplicate(true)
+	v5.cell["r_basis"] = "estimate"
 	results.append(_t("resistance_estimated follows the cell's r_basis",
 		bool(v5.derive().resistance_estimated) and not bool(p42.derive().resistance_estimated)
 		and not bool(f.resistance_estimated), ""))

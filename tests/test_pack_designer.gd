@@ -332,6 +332,9 @@ static func _test_label(catalog: PartsCatalog) -> Array:
 	out.append(_t("the burst figure is marked (est.) when the datasheet does not publish it",
 		(d._figure_values["current"] as Label).text.contains("burst (est.)"),
 		(d._figure_values["current"] as Label).text))
+	# Item 1a: VTC5A's resistance is now the Sony sheet's printed 10 mOhm, so no shelf cell carries r_basis; the flag is
+	# exercised on a copy that does.
+	d.lib.get_cell("cell_murata_vtc5a")["r_basis"] = "estimate"
 	d.set_cell("cell_murata_vtc5a")
 	out.append(_t("an estimated resistance is marked (est.) too",
 		(d._figure_values["resistance"] as Label).text.contains("(est.)"), (d._figure_values["resistance"] as Label).text))
