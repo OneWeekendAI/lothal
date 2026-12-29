@@ -116,6 +116,26 @@ static func style_button(b: BaseButton, toggle := false, primary := false, tight
 	b.set_meta("ds_disabled_box", off)
 
 
+## The five state boxes of a text button (Tpl.link_button): no box at rest, a faint fill under the pointer, an ink edge while held
+## down, a barely drawn edge when disabled, the ACCENT ring for the keyboard. One padding for all, so nothing moves between states.
+static func style_link(b: Button) -> void:
+	var down := _box(Color(1, 1, 1, 0.02), INK)
+	var boxes := {
+		"normal": _box(Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0)),
+		"hover": _box(Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.0)),
+		"pressed": down,
+		"hover_pressed": down,
+		"disabled": _box(Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05)),
+		"focus": _box(Color(1, 1, 1, 0.0), LothalTheme.ACCENT)}
+	for k in boxes:
+		var sb := boxes[k] as StyleBoxFlat
+		sb.content_margin_left = LothalTheme.SPACE_1
+		sb.content_margin_right = LothalTheme.SPACE_1
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 2
+		b.add_theme_stylebox_override(k, sb)
+
+
 ## A compact toolbar button: the same look, tighter padding.
 static func compact(b: BaseButton) -> void:
 	style_button(b, b.toggle_mode, false, true)
