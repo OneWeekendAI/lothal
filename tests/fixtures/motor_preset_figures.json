@@ -21,11 +21,11 @@
 		"top_speed_kmh": 145.2511282503605
 	},
 	"class/four_inch": {
-		"auw_g": 367.70986750370434,
-		"flight_time_min": 8.583965989453601,
-		"hover_throttle": 0.27557068285171543,
-		"thrust_to_weight": 8.676003602403995,
-		"top_speed_kmh": 125.0469757720828
+		"auw_g": 367.15681084037163,
+		"flight_time_min": 8.695527797527973,
+		"hover_throttle": 0.27535093717226056,
+		"thrust_to_weight": 8.689072464159347,
+		"top_speed_kmh": 125.88343147784472
 	},
 	"class/heavy_lift_x4": {
 		"auw_g": 20252.337316259236,
@@ -49,25 +49,25 @@
 		"top_speed_kmh": 96.66128199398518
 	},
 	"class/seven_lr": {
-		"auw_g": 663.0741463499152,
-		"flight_time_min": 8.616034754466071,
-		"hover_throttle": 0.26839718697952675,
-		"thrust_to_weight": 12.045120314403023,
-		"top_speed_kmh": 123.88227007985115
+		"auw_g": 662.0209917359733,
+		"flight_time_min": 8.666885463345478,
+		"hover_throttle": 0.26817538472397934,
+		"thrust_to_weight": 12.064281903224149,
+		"top_speed_kmh": 124.06643060445786
 	},
 	"class/six_inch": {
-		"auw_g": 585.6615278941487,
-		"flight_time_min": 10.488809659849831,
-		"hover_throttle": 0.22713307530076599,
-		"thrust_to_weight": 14.829639495842908,
-		"top_speed_kmh": 150.5792370826006
+		"auw_g": 584.6083732802068,
+		"flight_time_min": 10.557380288082921,
+		"hover_throttle": 0.2269168164854355,
+		"thrust_to_weight": 14.856354650760224,
+		"top_speed_kmh": 150.95748392790557
 	},
 	"class/sub250_35": {
-		"auw_g": 250.58934358527347,
-		"flight_time_min": 6.31737477181414,
-		"hover_throttle": 0.21966868296682102,
-		"thrust_to_weight": 10.206782159198916,
-		"top_speed_kmh": 133.8081208214164
+		"auw_g": 249.90615594233307,
+		"flight_time_min": 6.473389577218309,
+		"hover_throttle": 0.2193372200774428,
+		"thrust_to_weight": 10.234685223127274,
+		"top_speed_kmh": 135.5744749367237
 	},
 	"class/tiny_whoop": {
 		"auw_g": 61.91984942597654,
@@ -77,11 +77,11 @@
 		"top_speed_kmh": 42.70003731250763
 	},
 	"class/toothpick": {
-		"auw_g": 123.19052840120193,
-		"flight_time_min": 2.982436314069172,
-		"hover_throttle": 0.31908970855254903,
-		"thrust_to_weight": 7.061998368198181,
-		"top_speed_kmh": 81.5992240279913
+		"auw_g": 122.96393046928556,
+		"flight_time_min": 3.044435597779283,
+		"hover_throttle": 0.31875915661022547,
+		"thrust_to_weight": 7.075012218839774,
+		"top_speed_kmh": 82.36012861132622
 	},
 	"class/x_class": {
 		"auw_g": 1251.242691932281,

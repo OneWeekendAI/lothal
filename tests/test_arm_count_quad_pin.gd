@@ -11,6 +11,13 @@ extends RefCounted
 
 ## RE-PINNED at F10 (2026-12-10): the 2 s closed-loop trace hex of all 13 classes (re-recorded by tools/arm_count_pin_record.gd, throwaway custom classes dropped). The motors now
 ## fly airspeed-unloaded prop torque and body drag comes from projected areas, so the stepped trajectory moved. Mixer grid, AUW, COM, inertia and hover throttle are bit-identical.
+## RE-PINNED 2026-12-29, same recorder, mixer grid untouched. Two causes, each found by running this snapshot at the commits either side:
+##  - trace, all 13: the arm's bending mode that rings the gyro (VibrationModel.resonance_hz). a5ef266 dropped the 180 Hz guess: a frame
+##    whose arm width is not published has no mode and adds no ringing (tiny_whoop, cinewhoop_3, cinelifter, mapper, x_class: now 0 Hz);
+##    the five_inch reads its own drawing at 45 degrees to the weave (180 -> 173.9 Hz, last moved by 4239d06); heavy lifters' tubes bend
+##    from the hub's edge (22.3 -> 35.2 and 15.5 -> 24.5 Hz; 2d6bde5, 7c06d22).
+##  - AUW, COM, inertia and hover, only toothpick, sub250_35, four_inch, six_inch, seven_lr: d159c0b flies the drawing's shorter arm.
+## The traces are bit-identical from 4239d06 to the release.
 const FIXTURE := "res://tests/fixtures/arm_count_quad_pin.json"
 const DT := 0.001
 const STEPS := 2000
