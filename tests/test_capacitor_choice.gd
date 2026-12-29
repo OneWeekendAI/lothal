@@ -182,7 +182,7 @@ static func run(tree: SceneTree) -> Array:
 		insp._cap_note.text))
 	out.append(TestResult.new("the facts line carries ESR, size and the source string",
 		insp._facts.text.contains("ESR") and insp._facts.text.contains("Source:")
-		and insp._facts.text.contains("class-typical"), insp._facts.text.left(80)))
+		and insp._facts.text.contains("Class-typical"), insp._facts.text.left(80)))
 
 	var pick := ids.find("cap_680uf_35v") + 1
 	picker.select(pick)

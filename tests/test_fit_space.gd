@@ -9,7 +9,8 @@ extends RefCounted
 ##   flat landing: the bottom plate (z -2) is 2.0 below the arms (z 0), so each arm end bends down through 2.0 mm (k x gap cap); the disc
 ##   tilts by the tip slope 1.5 x 2.0 / 74.6 = 0.040214 rad and the inboard blade tip (63.5 mm in) RISES 2.55362: net +0.55362
 ##   bent gap on landing = 5.46889 + 0.55362 = 6.02251, past PropHeight's allowance 0.25 x 23.96889 = 5.99222 -> clear
-##   full throttle and hard turn: end +0.125, tilt -0.160 at the inboard tip, net -0.035 -> 5.434, close (the unloaded 5.47 is already close)
+##   full throttle and hard turn: end +0.179, tilt -0.228 at the inboard tip, net -0.049 -> 5.420, close (the unloaded 5.47 is already close).
+##   Re-pinned 2026-12-29: 4239d06 bends the 45-degree arm at E(45) = 49 GPa, not 70, so the +0.125, -0.160 and -0.035 before are / 0.7
 ##   battery XT60 (AMASS 15.5 x 8.1 face): flat 21.5 - 8.1 = 13.4, rear standoffs 26.0 - 15.5 = 10.5 -> 10.5 free; run 20.5 + 3 x 4.4 + 4.4
 ##   top screw M3 button head (ISO 7380-1: 2 mm key), ISO 2936 2 mm key short leg l2 = 18 mm; head top 23.5 + 1.815 = 25.315
 ##   micro camera 19 x 19 x 19 at 25 deg: stands 19 (sin 25 + cos 25) = 25.2496 in 21.5 - 0 = 21.5 between the plates -> blocked;
@@ -69,12 +70,12 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var tip_mm := float(fa["arms"][0]["result"]["tip_m"]) * 1000.0
 	var free_mm := float(fa["arms"][0]["result"]["free_length_m"]) * 1000.0
 	var net := tip_mm * (1.0 - 1.5 * 63.5 / free_mm)
-	out.append({"label": "5\": full throttle: end 0.125 mm up, the tilt lowers the inboard tip 0.16 mm, net -0.03 mm: bent gap 5.43 mm, close",
-		"ok": not full.is_empty() and tip_mm > 0.1 and tip_mm < 0.15 and _near(free_mm, 74.6, 0.05) and net < -0.02 and net > -0.05
+	out.append({"label": "5\": full throttle: end 0.179 mm up, the tilt lowers the inboard tip 0.23 mm, net -0.05 mm: bent gap 5.42 mm, close",
+		"ok": not full.is_empty() and tip_mm > 0.1 / 0.7 and tip_mm < 0.15 / 0.7 and _near(free_mm, 74.6, 0.05) and net < -0.02 / 0.7 and net > -0.05 / 0.7
 			and _near(float(full["values"]["bent_mm"]) - float(full["values"]["gap_mm"]), net, 1.0e-6) and str(full["state"]) == FitSpace.STATE_CLOSE,
 		"got": "tip %s free %s net %s, %s" % [tip_mm, free_mm, net, str(full.get("values", {}))]})
 	var turn := _find(items, "bent_pull_m1_top_plate")
-	out.append({"label": "5\": hard turn: the same end movement and tilt as full throttle, bent gap 5.43 mm",
+	out.append({"label": "5\": hard turn: the same end movement and tilt as full throttle, bent gap 5.42 mm",
 		"ok": not turn.is_empty() and _near(float(turn["values"]["bent_mm"]), float(full.get("values", {}).get("bent_mm", -1.0)), 0.005) and float(turn["values"]["tilt_mm"]) < -0.1,
 		"got": str(turn.get("values", {}))})
 	# the row shows its number, verbs agree with "props", and the allowance says whose figure it is

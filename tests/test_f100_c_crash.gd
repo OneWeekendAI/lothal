@@ -47,7 +47,9 @@ static func run() -> Array:
 	var fitted_beam := ArmStrength.beam_of(FittedFrame.arm_document(ref.frame), ArmStrength.shared_materials())
 	var weakest_s := float(ArmStrength.capacity(fitted_beam, ArmStrength.shared_materials())["weakest_s_m"])
 	var free_m := 0.110 - 0.025 * sqrt(2.0)
-	var by_hand_break := 600.0e6 * fitted_beam.width_at(weakest_s) * 0.005 * 0.005 / (6.0 * (free_m - weakest_s))
+	# 137.758 MPa, not 600: 4239d06 / 84a711c rate a 45-degree arm in the 0/90 twill at its 45-degree ultimate (NCAMP NCP-RP-2008-003
+	# p. 35); the shipped drawing does not say how its sheet lay, so the lower of the two directions is read. Re-pinned 2026-12-29.
+	var by_hand_break := 137.758e6 * fitted_beam.width_at(weakest_s) * 0.005 * 0.005 / (6.0 * (free_m - weakest_s))
 	var recomputed := float(res["f_break_n"]) / sqrt(float(res["k_tip_n_per_m"]) * ref.mass_properties.total_mass_kg)
 	r.append(TestResult.new("f100 c1: the reference 5-inch is computed, from its own mass, stiffness and breaking load",
 		bool(res["known"]) and _near(float(res["v_break_whole_ms"]), recomputed, 1.0e-9) \

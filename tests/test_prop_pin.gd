@@ -14,6 +14,9 @@ extends RefCounted
 ## RE-PINNED 2026-12-09 (F10): top_speed_kmh only, every prop (full throttle with the lean free).
 ## RE-PINNED at F10 (2026-12-10): flight_time_min only, all 27 props (figures and bits): the forward-flight current now reads the loaded motor's duty and the
 ## props fly airspeed-unloaded torque. -4.5 % .. +2 %; biggest: prop_16x12x4 2.330 -> 2.225, prop_25x25x4 3.105 -> 2.982, prop_5x5x2 9.387 -> 9.574, prop_tmotor_g40x131 32.383 -> 31.656.
+## RE-PINNED 2026-12-29 (d159c0b, five frames fly their drawing's shorter arm): the seven props pinned on toothpick, sub250_35, four_inch,
+## six_inch and seven_lr. Only auw_g (-0.15 .. -0.27 %), hover_throttle, thrust_to_weight, top_speed_kmh and flight_time_min (+0.55 ..
+## +2.47 %) moved: less arm to carry and to push through the air. d159c0b's parent still gives the old pin, d159c0b gives this one, bit for bit.
 ## RE-PINNED 2026-11-10 (SR1.3): prop_16x12x4 on tiny_whoop top_speed_kmh 111.6456 -> 111.2094 (figures and bits). The tiny whoop is
 ## thrust-limited (reachable T:W 1.2) and top_speed_kmh() now trims the real lean with directional drag; nothing else moved.
 ## RE-PINNED 2026-11-09 (SR1-SR2 forward-flight physics; hover and every static/direct solve are bit-identical, so nothing about

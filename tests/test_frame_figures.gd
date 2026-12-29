@@ -30,6 +30,9 @@ static func run() -> Array:
 				(fresh as StructureDetails).flown_mass_g = (live as StructureDetails).flown_mass_g
 			elif live is FastenersDetails:
 				(fresh as FastenersDetails).flown_mass_g = (live as FastenersDetails).flown_mass_g
+				# And the fitted motor's own screws, which the tab lists beside the frame's (0cb7777, item 8b): the fresh panel is told the
+				# same motor, worked out here from the design, not read off the live panel. Added 2026-12-29.
+				(fresh as FastenersDetails).motor_screws = HardwareStrength.motor_screw_spec(ds.session.build(catalog))
 			if k == "straps":
 				var build := ds.session.build(catalog)
 				fresh.render_straps(doc, StrapsPads.figures(build, doc))

@@ -5,8 +5,9 @@ import os, re, sys
 
 def suites(rt):
     src = open(rt).read()
-    block = src.split("const SUITES := [", 1)[1].split("\n\nfunc ", 1)[0]
-    block = block[: block.rindex("]")]
+    # The array literal only: it ends at the first "]" (no suite name holds one). Reading on to the next function
+    # picked up strings from the code below it as suites.
+    block = src.split("const SUITES := [", 1)[1].split("]", 1)[0]
     seen, out = set(), []
     for s in re.findall(r'"([^"]+)"', block):
         if s not in seen:  # SUITES lists "prop capability" twice; run it once
@@ -45,16 +46,46 @@ RUNNERS = ["tests/run_tests.gd", "tests/sim_reality/run_suites.gd"]
 
 def unwired(root):
     import glob
-    text = "".join(open(os.path.join(root, r)).read() for r in RUNNERS)
-    bad = []
-    for f in sorted(glob.glob(os.path.join(root, "tests", "**", "test_*.gd"), recursive=True)):
-        m = re.search(r"^class_name (\w+)", open(f, errors="replace").read(), re.M)
-        rel = os.path.relpath(f, root)
-        if not m:
-            bad.append("%s (no class_name)" % rel)
-        elif m.group(1) not in NOT_SUITES and not re.search(r"\b%s\b" % m.group(1), text):
-            bad.append("%s (%s is in no runner)" % (rel, m.group(1)))
-    return bad
+    src = {f: open(f, errors="replace").read()
+           for f in sorted(glob.glob(os.path.join(root, "tests", "**", "test_*.gd"), recursive=True))}
+    # A suite may hand part of its checks to another test file (TestStrengthMap runs TestStrengthMapView and
+    # preloads test_weave_45.gd), so follow calls and preloads out from the runners. Comments do not count.
+    code = {f: re.sub(r"(?m)^\s*#.*$", "", t) for f, t in src.items()}
+    cls = {}
+    for f, t in src.items():
+        m = re.search(r"^class_name (\w+)", t, re.M)
+        cls[f] = m.group(1) if m else None
+    wired, todo = set(), ["".join(open(os.path.join(root, r)).read() for r in RUNNERS)]
+    while todo:
+        text = todo.pop()
+        for f in src:
+            if f not in wired and ((cls[f] and re.search(r"\b%s\.(run|sections|cases)" % cls[f], text))
+                                   or re.search(r"res://tests/(\w+/)*%s\"" % re.escape(os.path.basename(f)), text)
+                                   ):
+                wired.add(f)
+                todo.append(code[f])
+    top = "".join(open(os.path.join(root, r)).read() for r in RUNNERS)
+    return ["%s (%s is run by no runner)" % (os.path.relpath(f, root), cls[f] or "no class_name") for f in src
+            if f not in wired and cls[f] not in NOT_SUITES and not (cls[f] and re.search(r"\b%s\b" % cls[f], top))]
+
+
+def ci(rt, timings, k, n):
+    """Shard k (0-based) of n for CI, one machine per shard: prints the runner's user arguments, one per line.
+    Every suite is in exactly one shard; the tail runs are in shard 0. A suite with no timing counts as 60 s."""
+    bad = unwired(os.path.dirname(os.path.dirname(os.path.abspath(rt))))
+    if bad:
+        sys.exit("REFUSING TO RUN: test files no runner calls:\n  " + "\n  ".join(bad))
+    t = load_timings(timings)
+    shards, load = [[] for _ in range(n)], [0.0] * n
+    load[0] = t.get("@tail", 60.0)
+    for s in sorted(suites(rt), key=lambda x: (-t.get(x, 60.0), x)):
+        i = load.index(min(load))
+        shards[i].append(s)
+        load[i] += t.get(s, 60.0)
+    print("[ci] shard %d of %d: %d suites, about %.0f s" % (k, n, len(shards[k]), load[k]), file=sys.stderr)
+    print("only=" + "|".join(shards[k]))
+    if k != 0:
+        print("notail")
 
 
 def pack(rt, timings, jobs, outdir):
@@ -255,5 +286,7 @@ if __name__ == "__main__":
     c = sys.argv[1]
     if c == "pack":
         pack(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5])
+    elif c == "ci":
+        ci(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
     elif c == "summary":
         sys.exit(summary(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), [int(x) for x in sys.argv[6].split(",")]))

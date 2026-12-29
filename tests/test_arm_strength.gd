@@ -26,7 +26,9 @@ const ARM_MM := 110.0
 ## centre: the beam is the FREE part beyond that (ArmClamp), and every hand-derived figure below uses this length.
 const HOLD_MM := 28.284271247461902
 const FREE_MM := ARM_MM - HOLD_MM
-const STRENGTH_3K_PA := 600.0e6
+## The drawn arms lie at 45 degrees to the sheet's 0/90 weave: the 45-degree ultimate, 137.758 MPa (NCAMP NCP-RP-2008-003 Rev D p. 35),
+## not the 600 along the weave. Re-pinned 2026-12-29 for 4239d06 / 84a711c.
+const STRENGTH_3K_PA := 137.758e6
 
 
 static func run() -> Array:
@@ -146,14 +148,16 @@ static func _capacity() -> Array:
 		"narrow %s / wide %s" % [_show(narrow), _show(wide)]))
 
 	var carbon := _rating(_drawn(14.0, 5.0, T3K))
-	# A printed arm (item 19): PLA printed flat reads its X-Y tensile record, 39 MPa (Bambu PLA Basic data sheet).
+	# A printed arm (item 19): PLA printed flat bends at its X-Y flexural record, 76 MPa (ISO 178, Bambu PLA Basic data sheet p. 2):
+	# 2abbb39 moved bending off the 39 MPa tensile bar. The carbon beside it is at 45 degrees, 137.758 MPa (4239d06), and the catalogue's
+	# 45-degree frames fell with it, so the PLA arm no longer ranks below all of them. Re-pinned 2026-12-29.
 	var nylon := _rating(_drawn(14.0, 5.0, "pla_bambu_basic"))
 	# MUTATION: use a fixed 600 MPa instead of the beam material's strength and this fails.
 	out.append(TestResult.new(
 		"arm strength: a weaker material lowers the rating, by the strength ratio and in rank",
-		_close(float(nylon["break_load_n"]) / float(carbon["break_load_n"]), 39.0 / 600.0)
+		_close(float(nylon["break_load_n"]) / float(carbon["break_load_n"]), 76.0 / 137.758)
 			and int(nylon["stronger_than"]) < int(carbon["stronger_than"])
-			and str(nylon["phrase"]).begins_with("weaker than all ("),
+			and str(nylon["phrase"]) == "between the 5\" Freestyle and the 7\" Long Range",
 		"carbon %s / nylon %s" % [_show(carbon), _show(nylon)]))
 
 	# The neck: same 20 mm root as the plain arm, 6 mm across the middle of the free part (from 46% to 54% of it). The weakest

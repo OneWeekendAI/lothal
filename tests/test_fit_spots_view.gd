@@ -134,7 +134,8 @@ const FIGURE_PLANTS := ["tilt_left_out", "tilt_cos_sin_swapped", "grey_counted_a
 ## XT60 a 26.5 mm wide face so its row is on the panel (a clear row is not listed):
 ##   camera, 25 deg: first orientation 19 wide, 16 high, 22 long stands 22 sin 25 + 16 cos 25 = 23.80 mm in 21.5: blocked, "stands 23.8 mm".
 ##   XT60 26.5 x 8.1 past the 26.0 mm between the rear standoffs: laid flat min(21.5 - 8.1, 26.0 - 26.5) = -0.5: "0.5 mm short".
-##   props at full throttle with the disc tilt: 5.43 mm (fit space's own hand case; 5.47 unloaded less 0.035).
+##   props at full throttle with the disc tilt: 5.42 mm (fit space's own hand case; 5.47 unloaded less 0.049). Was 5.43 (less 0.035)
+##   before 4239d06 bent the 45-degree arm at 49 GPa instead of 70. Re-pinned 2026-12-29.
 ##   the counts line's blocked count is the number of red rows on the panel.
 static func panel_figure_cases(catalog: PartsCatalog) -> Array:
 	var cs: Array = []
@@ -162,7 +163,7 @@ static func panel_figure_cases(catalog: PartsCatalog) -> Array:
 			cam_tip = str(tips[k])
 	cs.append({"label": "non-cube micro camera row says it stands 23.8 mm (22 sin 25 + 16 cos 25)", "ok": cam_tip.contains("stands 23.8 mm"), "got": cam_tip.left(160)})
 	cs.append({"label": "XT60 row (26.5 mm face) is on the panel, 0.5 mm short", "ok": titles.has("Battery plug (XT60): 0.5 mm short"), "got": str(titles.filter(func(t): return str(t).begins_with("Battery")))})
-	cs.append({"label": "a prop row carries the full-throttle 5.43 mm", "ok": titles.any(func(t): return str(t).ends_with(": 5.43 mm")), "got": str(titles.filter(func(t): return str(t).begins_with("props")))})
+	cs.append({"label": "a prop row carries the full-throttle 5.42 mm", "ok": titles.any(func(t): return str(t).ends_with(": 5.42 mm")), "got": str(titles.filter(func(t): return str(t).begins_with("props")))})
 	var counts_txt := panel.counts_label.text if panel != null else ""
 	cs.append({"label": "the counts line's blocked number is the panel's red rows", "ok": panel != null and red > 0 and counts_txt.begins_with("%d blocked" % red), "got": "%s / %d red" % [counts_txt, red]})
 	ds.clear_fit_spots()

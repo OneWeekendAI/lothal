@@ -57,7 +57,7 @@ func _init() -> void:
 			print("[build] refusal: ", (warn as Notice).summary, " | row ", (warn.get_parent() as Control).size.x, " text ", (warn as Notice).summary_label.size.x)
 		await _snap(out_dir + "/build_refusal_%s.png" % tag)
 		DirAccess.remove_absolute(out_dir + "/.settle.png")
-	print("[build] %s ticks %s" % [tab.summary.text, ds.session.frame_document().build_ticks if ds.session.frame_document() != null else "(no frame drawing)"])
+	print("[build] %s ticks %s" % [tab.summary.text, str(ds.session.frame_document().build_ticks) if ds.session.frame_document() != null else "(no frame drawing)"])
 	ds.free()
 	DirAccess.remove_absolute(out_dir + "/.capture_charge.json")
 	quit()

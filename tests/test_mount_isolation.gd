@@ -15,7 +15,9 @@ extends RefCounted
 ## THE CAMERA ON TWO J-17736-1, radially (3.0 N/mm): f_n = (1 / 2 pi) sqrt(6000 / 0.008) = 866.025 / 6.28319 = 137.832 Hz.
 ## ON TWO J-3112-1-3, radially (35 lb/in... printed 17.5 N/mm; axial is 8.8): f_n = (1 / 2 pi) sqrt(35 000 / 0.008) = 332.896 Hz.
 ## THE TOP PLATE'S BLADE-PASS CROSSING (614.431 Hz) on the FC mount: r = 3.15216, T = 0.117261, -18.617 dB.
-## THE ARM BEND'S ONCE-PER-TURN CROSSING (207.867 Hz): r = 1.06640, T = 5.7871, +15.249 dB: amplifies.
+## THE ARM BEND'S ONCE-PER-TURN CROSSING (173.914 Hz): r = 0.892215, r^2 = 0.796048; (1 - r^2)^2 = 0.041597; (2 zeta r)^2 = 0.0079605;
+##   T = sqrt(1.0079605 / 0.0495573) = 4.5099, +13.083 dB: amplifies. (Was 207.867 Hz, +15.249 dB: 4239d06 bends the 45-degree arm at
+##   E(45) = 49 GPa, not the 70 GPa along the weave, so the mode is x sqrt(49 / 70) = 0.83666. Re-pinned 2026-12-29.)
 
 const REL := 1.0e-3
 
@@ -147,7 +149,7 @@ static func _crossings(b: Build, m: Dictionary) -> Array:
 	out.append(TestResult.new("top plate x blade pass on the FC mount: -18.617 dB, isolates", _near(float(plate.get("after_db", 0.0)), -18.617) and str(plate.get("verdict", "")) == "isolates",
 		"%.3f %s" % [float(plate.get("after_db", 0.0)), plate.get("verdict", "")]))
 	var bend := _find(a, VibrationMap.ID_BEND, "1x")
-	out.append(TestResult.new("arm bend x once per turn on the FC mount: +15.249 dB, amplifies", _near(float(bend.get("after_db", 0.0)), 15.249) and str(bend.get("verdict", "")) == "amplifies",
+	out.append(TestResult.new("arm bend x once per turn on the FC mount: +13.083 dB, amplifies", _near(float(bend.get("after_db", 0.0)), 13.083) and str(bend.get("verdict", "")) == "amplifies",
 		"%.3f %s" % [float(bend.get("after_db", 0.0)), bend.get("verdict", "")]))
 	return out
 

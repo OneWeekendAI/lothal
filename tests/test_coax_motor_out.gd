@@ -369,5 +369,8 @@ static func _healthy_quad() -> TestResult: return _healthy_case("quad", Referenc
 ## Re-pinned at F10 (2026-12-09): the motors fly the prop's airspeed-unloaded torque, and every rotor of a coaxial pair carries
 ## its own H-force (a lumped pair is charged twice). X8 rpm 1826 -> 1697, current 311.5 -> 286.0 A, x 0.73 -> 0.70 m; quad
 ## rpm 14085 -> 13908, current 14.79 -> 16.40 A, position moved 1.2 m over the 3 s rolling climb.
-const X8_PIN := "[0.69952327, 13.249098, -0.017877534, 1697.1809, 285.97610231937165]"
-const QUAD_PIN := "[-3.5161529, 58.658066, 16.156631, 13907.777, 16.395996274527935]"
+## Re-pinned 2026-12-29: only the arm mode that rings the gyro moved. X8: the plate frame publishes no arm width, so a5ef266 gives it no mode
+## where the 180 Hz guess scaled to 2.73 Hz. Quad: 180 -> 173.9 Hz, its own 45-degree arm (a5ef266, 4239d06). Put 2.73 and 180 Hz back and
+## both fly the old pins to the last digit.
+const X8_PIN := "[0.69529593, 13.197248, -0.01188102, 1724.3064, 284.35387067860563]"
+const QUAD_PIN := "[-3.5157986, 58.658333, 16.156279, 13908.048, 16.391543820843662]"

@@ -145,6 +145,9 @@ static func _plates_unchanged() -> Array:
 		"seven_lr": [49762.212970290, 0.104341360, 278.072155794, 89.299969871],
 		"four_inch": [66981.000856553, 0.054973093, 157.618190194, 18.133187085],
 	}
+	# Those are the figures along the weave. 4239d06 / 84a711c (2026-12-25) rate these 45-degree arms in their own direction: stiffness
+	# x 49 / 70 (E(45) over E(0), GPa), breaking load and root moment x 137.758 / 600 (the ultimates, MPa), free length unmoved.
+	var weave := [49.0 / 70.0, 1.0, 137.758 / 600.0, 137.758 / 600.0]
 	var mats := FrameMaterials.load_default()
 	for cls in pins:
 		var frame := PartsCatalog.load_default().get_part(String(DroneClass.parts_for(cls)["frame"]))
@@ -154,7 +157,7 @@ static func _plates_unchanged() -> Array:
 		var got := [beam.k_tip_n_per_m(), beam.length_m, float(cap["break_load_n"]), float(cap["root_moment_nm"])]
 		var same := true
 		for j in 4:
-			same = same and absf(float(got[j]) - float(want[j])) < 1.0e-8 * maxf(1.0, absf(float(want[j])))
+			same = same and absf(float(got[j]) - float(want[j]) * float(weave[j])) < 1.0e-8 * maxf(1.0, absf(float(want[j])))
 		out.append(_r("%s: the plate frame's stiffness, free length, break load and root moment are as they were" % cls, same, str(got)))
 	return out
 

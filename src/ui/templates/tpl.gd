@@ -38,13 +38,10 @@ static func link_button(label: String) -> Button:
 	b.text = label
 	b.flat = true
 	b.focus_mode = Control.FOCUS_ALL
-	var empty := StyleBoxEmpty.new()
-	empty.content_margin_left = LothalTheme.SPACE_1
-	empty.content_margin_right = LothalTheme.SPACE_1
-	empty.content_margin_top = 2
-	empty.content_margin_bottom = 2
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(state, empty)
+	# No box at rest; under the pointer, held down, disabled and focused it looks different each time, as DsUi.button does (a press must be
+	# seen). Every box has the same padding, so nothing moves between states.
+	DsUi.style_link(b)
+	b.add_theme_color_override("font_disabled_color", LothalTheme.TEXT_MUTED)
 	b.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_BODY)
 	b.add_theme_color_override("font_color", LothalTheme.ACCENT)
 	b.add_theme_color_override("font_hover_color", LothalTheme.TEXT_MAIN)

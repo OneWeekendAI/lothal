@@ -117,7 +117,8 @@ static func run() -> Array:
 	pins_session.set_goals(["freestyle"])
 	var pins_after: Array = WarningPins.of_build(pins_session.build(catalog)).map(func(p): return String(p["id"]))
 	r.append(TestResult.new("f100 d1: the Design Space pins list the goal's warning first within a severity",
-		pins_before == ["w:prop_clearance:propellers", "w:current_limit:motors"] and pins_after == ["w:current_limit:motors", "w:prop_clearance:propellers"],
+		pins_before == ["w:prop_overlap:propellers", "w:prop_clearance:propellers", "w:current_limit:motors"] \
+			and pins_after == ["w:prop_overlap:propellers", "w:current_limit:motors", "w:prop_clearance:propellers"],
 		"%s -> %s" % [pins_before, pins_after]))
 
 	# --- Suggestions.

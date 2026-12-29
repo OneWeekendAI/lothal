@@ -18,7 +18,57 @@ env:
   GODOT_TEMPLATE_DIR: "4.7.1.stable"
 
 jobs:
+  test:
+    # Only the owner may run CI.
+    if: github.actor == 'datasciritwik'
+    runs-on: ubuntu-latest
+    strategy:
+      # The suite takes about 2.5 h in one process, so it runs as ten shards side by side. Every suite is in
+      # exactly one shard (tools/run_tests_parallel.py ci); all ten must pass.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/cargo-cache
+      - name: Build liblothal_core.so
+        working-directory: rust
+        run: |
+          rustup target add x86_64-unknown-linux-gnu
+          cargo build --release --target x86_64-unknown-linux-gnu
+      - name: Stage the .so where the extension expects it
+        run: |
+          mkdir -p build
+          cp rust/target/x86_64-unknown-linux-gnu/release/liblothal_core.so build/
+      - uses: ./.github/actions/setup-godot
+        with:
+          godot-release: ${{ env.GODOT_RELEASE }}
+          template-dir: ${{ env.GODOT_TEMPLATE_DIR }}
+      # Same command as release.yml. Also gated on the runner's sentinel, because
+      # `godot --headless --script` exits 0 on a parse error (see build_macos.sh).
+      - name: Run the test suite
+        timeout-minutes: 60
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python3 tools/run_tests_parallel.py ci tests/run_tests.gd tools/ci_timings.tsv "$SHARD" 10 > "$RUNNER_TEMP/shard.txt"
+          mapfile -t ARGS < "$RUNNER_TEMP/shard.txt"
+          "$GODOT" --headless --script res://tests/run_tests.gd -- "${ARGS[@]}" 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          if grep -A1 '^SCRIPT ERROR:' "$RUNNER_TEMP/suite.log"; then
+            echo "error: a script error cut a test short" >&2
+            exit 1
+          fi
+          grep -Eq '^ALL [0-9]+ TESTS PASSED' "$RUNNER_TEMP/suite.log" || {
+            echo "error: the suite did not report \"ALL n TESTS PASSED\"" >&2
+            exit 1
+          }
+
   build:
+    needs: test
     # Only the owner may run CI; anyone else's dispatch is skipped before a runner starts.
     if: github.actor == 'datasciritwik'
     runs-on: ubuntu-latest
@@ -26,8 +76,8 @@ jobs:
     # this pipeline has a known way to hang: with the GDExtension unloaded the test runner dies
     # inside its own reporting loop without reaching quit(). The "Assert the Rust core loaded"
     # step below catches that specific case in seconds; this is the backstop for the ones nobody
-    # has met yet. A cold cargo build plus a full suite is ~15 min.
-    timeout-minutes: 200
+    # has met yet. A cold cargo build is ~7 min.
+    timeout-minutes: 60
     steps:
       # The class models and their textures are Git LFS objects (.gitattributes). Without lfs:
       # true the runner checks out the pointer files, every .glb fails to parse as glTF, and the
@@ -108,17 +158,6 @@ jobs:
       - name: Assert the Rust core loaded
         timeout-minutes: 5
         run: godot --headless --path . --script res://tools/assert_core_loaded.gd
-
-      - name: Run the test suite on Linux
-        timeout-minutes: 150
-        run: |
-          set -o pipefail
-          godot --headless --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/suite.log"
-          # run_tests.gd fails on these itself; this also catches one raised at parse time or exit.
-          if grep -A1 '^SCRIPT ERROR:' "$RUNNER_TEMP/suite.log"; then
-            echo "error: a script error cut a test short" >&2
-            exit 1
-          fi
 
       - name: Export Linux build
         timeout-minutes: 15

@@ -93,6 +93,8 @@ static func run() -> Array:
 	# growth and gains the translational lift the old thrust-ratio cap discarded. -24 % .. +2.9 % over the 26 builds; the two rises
 	# (class/cinelifter +2.6 %, motor_2808_1300kv +2.9 %) are the lowest-disc-loading builds, where uncapped lift (ratio 1.25-1.38
 	# at 12 m/s) outweighs the added costs. Old -> new table: sim-reality plan, SR-green section.
+	# RE-PINNED 2026-12-29 (d159c0b, five frames fly their drawing's shorter arm): the seed builds four_inch, seven_lr, six_inch, sub250_35
+	# and toothpick only, by the same amounts as the props pinned on them (test_prop_pin.gd); the 19 presets did not move.
 	var expected: Dictionary = JsonStore.read_document(MotorPresetFigures.FIXTURE)
 	var live := MotorPresetFigures.snapshot()
 	results.append(_t("the figures snapshot covers 19 presets and 13 seed builds",

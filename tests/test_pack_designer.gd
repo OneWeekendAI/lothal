@@ -123,6 +123,8 @@ static func _test_tile(catalog: PartsCatalog) -> Array:
 	# (no MisfitToggle_battery any more: other classes' packs are always listed, limits batch 1)
 	expected.append("Plug")  # the selected-battery charge chip's plug button (charge_chip.gd)
 	expected.append("PayloadKind")  # the payload panel's kind picker (payload_panel.gd)
+	# The design header's mission-goal chips, one a goal (ds_identity.gd, 6e31246, D1 2026-12-18). Added here 2026-12-29.
+	expected.append_array(["Goal_light", "Goal_tough", "Goal_long_flight", "Goal_freestyle", "Goal_filming"])
 	expected.sort()
 	out.append(_t("battery shelf ends with an AddPack tile and no other new button exists",
 		named == expected and unnamed == BEFORE_UNNAMED + 2,  # + the payload mass stepper's - and + buttons (the fore-aft stepper became a typed field, fix/payload-panel)

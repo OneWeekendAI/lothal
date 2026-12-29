@@ -463,17 +463,20 @@ static func item7f() -> Array:
 	view.map_block.set_scale_mode(StrengthMap.COMPARE_PLACES)
 	view.flush()
 	var words := shown_words(view)
-	# Item 8 fix: the first break is now the standoffs (0.3254x), so the views name them; the held arm root is still the body's own weakest
-	# place (0.4636x), named as its own place, and nothing says "Body row".
+	# Re-pinned 2026-12-29 for 4239d06 / 84a711c (the 45-degree arm bends at 49 GPa, not 70, and breaks at 137.758 MPa, not 600): the two-arm
+	# push falls x 0.83764, so the held arm root, still the body's own weakest place, reads 0.4636 / 0.83764 = 0.5535x, and the arm itself
+	# (0.1425x) is what breaks first, so the views name the arm. Nothing says "Body row".
 	var bw := BodyPlates.weakest(view.map_block.body())
-	out.append(_r("7f wording: the Arms view and 3D panel name the first break (the standoffs), the body's weakest place is still the held arm root, never 'this Body row'",
-		words.contains("standoffs (standoff bending)") and str(bw.get("name", "")).begins_with("Arm root held between the body plates") and absf(float(bw.get("times", NAN)) - 0.4636) < 0.001
+	out.append(_r("7f wording: the Arms view and 3D panel name the first break (the arm), the body's weakest place is still the held arm root, never 'this Body row'",
+		words.contains(str(view.map_block.first_break()["name"])) and str(view.map_block.first_break()["which"]) == FirstBreak.ARM and str(bw.get("name", "")).begins_with("Arm root held between the body plates") and absf(float(bw.get("times", NAN)) - 0.5535) < 0.001
 		and not words.contains("Body row"), words.substr(0, 400)))
 	var first := view.map_block.first_break()
 	# Item 8 fix: the standoff tie is one figure and joins first break; on two arms its weakest post is the front-root bending tie, 966.09 N a post:
 	# 966.09 x 21.5 / 2 / 12.243 = 848.3 MPa, 276 / 848.3 = 0.3254x (below the root-as-the-tie-lets-go 0.4636x, which the body row still reads).
-	out.append(_r("7f first break on screen: two arms, the standoffs' bending at 0.3254x (front-root bending tie), below the body's 0.4636x", str(first.get("which", "")) == FirstBreak.HARDWARE
-		and absf(float(first.get("times", NAN)) - 0.3254) < 0.0005, str(first.get("times"))))
+	# Re-pinned 2026-12-29 (4239d06 / 84a711c): the tie is now 0.3254 / 0.83764 = 0.3884x and the arm 0.520 x (137.758 / 600) / 0.83764 =
+	# 0.1425x (both hand-worked in test_hardware_strength), so the arm goes first.
+	out.append(_r("7f first break on screen: two arms, the arm at 0.1425x, below the standoffs' bending 0.3884x and the body's 0.5535x", str(first.get("which", "")) == FirstBreak.ARM
+		and absf(float(first.get("times", NAN)) - 0.1425) < 0.0005, str(first.get("times"))))
 	return out
 
 
