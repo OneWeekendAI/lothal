@@ -76,7 +76,8 @@ static func run() -> Array:
 
 	# Datasheet corrections (cell_check 2026-11): figures pinned to the published sheets.
 	var chk := {
-		"cell_a123_anr26650m1b": {"max_cont_a": 50.0},
+		# Item 1a: 52 A is the current Lithium Werks sheet (Aug 2022); the 2011 A123 sheet prints 70 A.
+		"cell_a123_anr26650m1b": {"max_cont_a": 52.0},
 		"cell_molicel_p42a": {"r_mohm": 10.0, "diameter_mm": 21.4, "length_mm": 70.0},
 		"cell_molicel_p45b": {"diameter_mm": 21.4, "length_mm": 70.0},
 		"cell_samsung_40t": {"r_mohm": 12.0},
@@ -96,7 +97,8 @@ static func run() -> Array:
 
 	# Cells added with cited sources (2026-11), and the figures sourced for the gaps.
 	var added := {
-		"cell_samsung_50s": {"mah": 5000.0, "max_cont_a": 20.0, "max_burst_a": 45.0, "r_mohm": 14.0},
+		# Item 1a: the 2021 Samsung introduction prints 25 A without temperature cut (was 20).
+		"cell_samsung_50s": {"mah": 5000.0, "max_cont_a": 25.0, "max_burst_a": 45.0, "r_mohm": 14.0},
 		"cell_molicel_p28a": {"mah": 2800.0, "max_cont_a": 35.0, "r_mohm": 20.0},
 		# Item 1a: the Sony VTC5A specification prints 47.1 g average and 10 mOhm AC 1 kHz (were 44.9 g and a guessed 13).
 		"cell_murata_vtc5a": {"mah": 2600.0, "max_cont_a": 35.0, "mass_g": 47.1, "r_mohm": 10.0},
@@ -114,7 +116,7 @@ static func run() -> Array:
 	var unsourced: Array = []
 	for cid in ["cell_samsung_50s", "cell_molicel_p28a", "cell_murata_vtc5a", "cell_molicel_p45b", "cell_murata_vtc6", "cell_samsung_40t"]:
 		var src := String(lib.get_cell(cid).get("source", ""))
-		if not (src.contains("mOhm") or src.contains("impedance")) or not (src.contains("data sheet") or src.contains("specification")):
+		if not (src.contains("mOhm") or src.contains("impedance")) or not (src.contains("data sheet") or src.contains("specification") or src.contains("introduction")):
 			unsourced.append(cid)
 	results.append(_t("each of them cites what it was read from", unsourced.is_empty(), str(unsourced)))
 	var est: Array = []

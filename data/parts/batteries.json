@@ -12,13 +12,13 @@
       "provenance": {
         "cells": {"value": 1, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 3.7, "tag": "derived", "reason": "1 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.09, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 30.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 63.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 11.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 6.4, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 300mAh 75C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 8.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 300.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "internal_r_ohm": {"value": 0.09, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "c_rating": {"value": 30.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "length_mm": {"value": 63.5, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "width_mm": {"value": 11.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "height_mm": {"value": 6.4, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."},
+        "mass_g": {"value": 8.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."}
       },
       "specs": {
         "cells": 1,
@@ -35,7 +35,7 @@
         "cell_class": "1S",
         "connector": "BT2.0"
       },
-      "source": "representative 1S 300mAh whoop pack spec sheet; class-typical, not a specific product. Dimensions are the BetaFPV LAVA 1S 300mAh 75C's published 63.5 x 11 x 6.4 mm"
+      "source": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C."
     },
     {
       "part_id": "battery_1s_550",
@@ -48,13 +48,13 @@
       "provenance": {
         "cells": {"value": 1, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 3.7, "tag": "derived", "reason": "1 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 550.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.07, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 40.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 68.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 6.7, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 1S 550mAh 75C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 13.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 550.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "internal_r_ohm": {"value": 0.07, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "c_rating": {"value": 40.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "length_mm": {"value": 68.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "height_mm": {"value": 6.7, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."},
+        "mass_g": {"value": 13.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."}
       },
       "specs": {
         "cells": 1,
@@ -71,26 +71,26 @@
         "cell_class": "1S",
         "connector": "BT2.0"
       },
-      "source": "representative 1S 550mAh whoop pack spec sheet; class-typical, not a specific product. Dimensions are the BetaFPV LAVA 1S 550mAh 75C's published 68 x 15.5 x 6.7 mm"
+      "source": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C."
     },
     {
       "part_id": "battery_2s_300",
       "name": "2S 300mAh 75C",
       "category": "battery",
-      "mass_g": 19.0,
+      "mass_g": 18.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 2, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 7.4, "tag": "derived", "reason": "2 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.03, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 45.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 16.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 12.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV 300mAh 2S 45C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 19.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 300.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 300 mAh"},
+        "internal_r_ohm": {"value": 0.03, "tag": "estimate", "reason": "No published or measured resistance for the Lumenier 300mAh 2S 75C (searched: its page and independent tests); a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 75C continuous"},
+        "length_mm": {"value": 48.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 48 mm"},
+        "width_mm": {"value": 17.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 17 mm"},
+        "height_mm": {"value": 13.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 13 mm"},
+        "mass_g": {"value": 18.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier 300mAh 2S 75C: page prints 18 g"}
       },
       "specs": {
         "cells": 2,
@@ -99,15 +99,15 @@
         "internal_r_ohm": 0.030,
         "chemistry": "LiPo",
         "c_rating": 75.0,
-        "length_mm": 45.0,
-        "width_mm": 16.5,
-        "height_mm": 12.0
+        "length_mm": 48.0,
+        "width_mm": 17.0,
+        "height_mm": 13.0
       },
       "catalog": {
         "cell_class": "2S",
         "connector": "PH2.0"
       },
-      "source": "representative 2S 300mAh micro pack spec sheet; class-typical, not a specific product. Dimensions are the BetaFPV 300mAh 2S 45C's published 45 x 16.5 x 12 mm"
+      "source": "Lumenier 300mAh 2S 75C (https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery, opened 2026-12-30). The page calls it a LiPo and prints no cell voltage. The Tattu 300mAh 2S 75C is high-voltage (7.6 V), so it was not used. Resistance is an estimate."
     },
     {
       "part_id": "battery_2s_450",
@@ -120,13 +120,13 @@
       "provenance": {
         "cells": {"value": 2, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 7.4, "tag": "derived", "reason": "2 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 450.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 63.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 13.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the BetaFPV LAVA 2S 450mAh 75C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 28.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 450.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "length_mm": {"value": 63.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "width_mm": {"value": 15.5, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "height_mm": {"value": 13.5, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."},
+        "mass_g": {"value": 28.0, "tag": "estimate", "reason": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."}
       },
       "specs": {
         "cells": 2,
@@ -143,26 +143,26 @@
         "cell_class": "2S",
         "connector": "XT30"
       },
-      "source": "representative 2S 75C pack spec sheet. Dimensions are the BetaFPV LAVA 2S 450mAh 75C's published 63 x 15.5 x 13.5 mm"
+      "source": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C."
     },
     {
       "part_id": "battery_3s_650",
       "name": "3S 650mAh 75C",
       "category": "battery",
-      "mass_g": 62.0,
+      "mass_g": 59.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 3, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 11.1, "tag": "derived", "reason": "3 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 650.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.02, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 59.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 31.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 18.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 3S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 62.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 650.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 650 mAh"},
+        "internal_r_ohm": {"value": 0.02, "tag": "estimate", "reason": "No published or measured resistance for the Tattu 3S 650mAh 75C (searched: retailer pages and independent tests); a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 75.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 75C continuous"},
+        "length_mm": {"value": 58.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 58 mm"},
+        "width_mm": {"value": 31.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 31 mm"},
+        "height_mm": {"value": 16.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 16 mm"},
+        "mass_g": {"value": 59.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "Tattu 3S 650mAh 75C (XT30): page prints 59 g (+/-20)"}
       },
       "specs": {
         "cells": 3,
@@ -171,34 +171,34 @@
         "internal_r_ohm": 0.020,
         "chemistry": "LiPo",
         "c_rating": 75.0,
-        "length_mm": 59.0,
+        "length_mm": 58.0,
         "width_mm": 31.0,
-        "height_mm": 18.0
+        "height_mm": 16.0
       },
       "catalog": {
         "cell_class": "3S",
         "connector": "XT30"
       },
-      "source": "representative 3S 650mAh toothpick pack spec sheet; class-typical, not a specific product. Dimensions are the Tattu R-Line 3S 650mAh 95C's published 59 x 31 x 18 mm"
+      "source": "Tattu 3S 650mAh 75C (XT30) (https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30, opened 2026-12-30). Resistance is an estimate."
     },
     {
       "part_id": "battery_4s_650",
       "name": "4S 650mAh 95C",
       "category": "battery",
-      "mass_g": 78.0,
+      "mass_g": 82.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 650.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.018, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 61.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 31.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 25.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 4S 650mAh 95C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 78.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 650.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 650 mAh"},
+        "internal_r_ohm": {"value": 0.018, "tag": "estimate", "reason": "Tattu R-Line 4S 650mAh 95C: no published or measured resistance for this product (searched: its page, and independent tests of the Tattu R-Line 4S 650mAh 95C); a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 95.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 95C continuous"},
+        "length_mm": {"value": 61.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 61 mm (+/-5)"},
+        "width_mm": {"value": 31.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 31 mm (+/-2)"},
+        "height_mm": {"value": 25.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 25 mm (+/-2)"},
+        "mass_g": {"value": 82.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu R-Line 4S 650mAh 95C: page prints 82 g net (+/-20)"}
       },
       "specs": {
         "cells": 4,
@@ -215,43 +215,43 @@
         "cell_class": "4S",
         "connector": "XT30"
       },
-      "source": "representative 4S 650mAh 3-inch pack spec sheet; class-typical, not a specific product. Dimensions are the Tattu R-Line 4S 650mAh 95C's published 61 x 31 x 25 mm"
+      "source": "Tattu R-Line 4S 650mAh 95C (https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html, opened 2026-12-30). Resistance is an estimate."
     },
     {
       "part_id": "battery_4s_1300",
       "name": "4S 1300mAh 95C",
       "category": "battery",
-      "mass_g": 155.0,
+      "mass_g": 166.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.011, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 77.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 38.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 27.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line Version 3.0 4S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 155.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 1300.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 1300 mAh"},
+        "internal_r_ohm": {"value": 0.0223, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang measured 6.1, 5.8, 5.9, 4.5 mOhm per cell (sum 22.3): a charger reading at full charge, temperature and method (AC or DC) not stated, without pack leads; the reviewer calls it not precise"},
+        "c_rating": {"value": 95.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 95C"},
+        "length_mm": {"value": 79.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 79 mm"},
+        "width_mm": {"value": 33.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 33 mm"},
+        "height_mm": {"value": 32.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 32 mm"},
+        "mass_g": {"value": 166.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 166 g"}
       },
       "specs": {
         "cells": 4,
         "nominal_v": 14.8,
         "mah": 1300.0,
-        "internal_r_ohm": 0.011,
+        "internal_r_ohm": 0.0223,
         "chemistry": "LiPo",
         "c_rating": 95.0,
-        "length_mm": 77.0,
-        "width_mm": 38.5,
-        "height_mm": 27.0
+        "length_mm": 79.0,
+        "width_mm": 33.0,
+        "height_mm": 32.0
       },
       "catalog": {
         "cell_class": "4S",
         "connector": "XT60"
       },
-      "source": "representative 4S 95C pack spec sheet. Dimensions are the Tattu R-Line Version 3.0 4S 1300mAh 120C's published 77 x 38.5 x 27 mm"
+      "source": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/, opened 2026-12-30). An independent review, not a maker's page."
     },
     {
       "part_id": "battery_4s_1500",
@@ -264,13 +264,13 @@
       "provenance": {
         "cells": {"value": 4, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 14.8, "tag": "derived", "reason": "4 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 1500.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.015, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 37.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 4S 1500mAh 100C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 185.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 1500.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "internal_r_ohm": {"value": 0.015, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "c_rating": {"value": 75.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "height_mm": {"value": 37.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."},
+        "mass_g": {"value": 185.0, "tag": "estimate", "reason": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."}
       },
       "specs": {
         "cells": 4,
@@ -288,7 +288,7 @@
         "connector": "XT60"
       },
       "source_display": "Representative 4S 75C pack spec sheet; the pack of the reference build. Dimensions are the CNHL Black Series 4S 1500mAh 100C's published 75 x 35 x 37 mm, whose 183 g is within 2 g of this entry's mass.",
-      "source": "representative 4S 75C pack spec sheet; the reference build's pack. Dimensions are the CNHL Black Series 4S 1500mAh 100C's published 75 x 35 x 37 mm, whose 183 g is within 2 g of this entry's mass"
+      "source": "Representative class pack, not a specific product; all product figures are estimates. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 75C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C."
     },
     {
       "part_id": "battery_5s_1200",
@@ -301,13 +301,13 @@
       "provenance": {
         "cells": {"value": 5, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 18.5, "tag": "derived", "reason": "5 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 1200.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 79.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 39.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 26.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the DOGCOM 1300mAh 5S 150C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 172.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 1200.0, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "internal_r_ohm": {"value": 0.014, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "c_rating": {"value": 100.0, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "length_mm": {"value": 79.0, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "width_mm": {"value": 39.5, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "height_mm": {"value": 26.0, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."},
+        "mass_g": {"value": 172.0, "tag": "estimate", "reason": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."}
       },
       "specs": {
         "cells": 5,
@@ -324,26 +324,26 @@
         "cell_class": "5S",
         "connector": "XT60"
       },
-      "source": "representative 5S 1200mAh freestyle pack spec sheet; class-typical, not a specific product. Dimensions are the DOGCOM 1300mAh 5S 150C's published 79 x 39.5 x 26 mm, the nearest real pack of this class"
+      "source": "Representative class pack, not a specific product; all product figures are estimates. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C."
     },
     {
       "part_id": "battery_6s_1100",
       "name": "6S 1100mAh 120C",
       "category": "battery",
-      "mass_g": 178.0,
+      "mass_g": 190.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 6, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 22.2, "tag": "derived", "reason": "6 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 1100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.013, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 120.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 39.5, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the CNHL Black Series 6S 1100mAh 100C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 178.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 1100.0, "tag": "sourced", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "GNB 6S 1100mAh 120C: page prints 1100 mAh"},
+        "internal_r_ohm": {"value": 0.013, "tag": "estimate", "reason": "No measured resistance for the GNB 6S 1100mAh 120C (searched: retailer pages; Oscar Liang's GNB 6S review covers the 160C LiHV packs and prints none); a class-typical DC figure."},
+        "c_rating": {"value": 120.0, "tag": "sourced", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "GNB 6S 1100mAh 120C: page prints 120C"},
+        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "GNB 6S 1100mAh 120C: rotorama prints 96x38x35 mm, which disagrees with the 76x35x38 mm other listings show in search results (not opened), so neither is taken; size kept from the CNHL Black Series 6S 1100mAh 100C, a different product.", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30"},
+        "width_mm": {"value": 35.0, "tag": "estimate", "reason": "GNB 6S 1100mAh 120C: rotorama prints 96x38x35 mm, which disagrees with the 76x35x38 mm other listings show in search results (not opened), so neither is taken; size kept from the CNHL Black Series 6S 1100mAh 100C, a different product.", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30"},
+        "height_mm": {"value": 39.5, "tag": "estimate", "reason": "GNB 6S 1100mAh 120C: rotorama prints 96x38x35 mm, which disagrees with the 76x35x38 mm other listings show in search results (not opened), so neither is taken; size kept from the CNHL Black Series 6S 1100mAh 100C, a different product.", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30"},
+        "mass_g": {"value": 190.0, "tag": "sourced", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "GNB 6S 1100mAh 120C: page prints 190 g"}
       },
       "specs": {
         "cells": 6,
@@ -360,26 +360,26 @@
         "cell_class": "6S",
         "connector": "XT60"
       },
-      "source": "representative 6S 120C pack spec sheet. Dimensions are the CNHL Black Series 6S 1100mAh 100C's published 75 x 35 x 39.5 mm"
+      "source": "GNB 6S 1100mAh 120C (https://www.rotorama.com/product/gnb-1100mah-6s-120c, opened 2026-12-30) for capacity, C rating and mass. Size and resistance are estimates."
     },
     {
       "part_id": "battery_6s_1300",
       "name": "6S 1300mAh 100C",
       "category": "battery",
-      "mass_g": 205.0,
+      "mass_g": 230.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 6, "tag": "derived", "reason": "The layout that defines the pack, as its name says."},
         "nominal_v": {"value": 22.2, "tag": "derived", "reason": "6 cells times 3.7 V LiPo nominal."},
-        "mah": {"value": 1300.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the capacity is the class size."},
-        "internal_r_ohm": {"value": 0.017, "tag": "estimate", "reason": "Representative class pack, not a specific product: no published or measured resistance; a class-typical DC figure at no stated charge or temperature."},
-        "c_rating": {"value": 100.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: the printed C of the class; a wrapper claim, not a test."},
-        "length_mm": {"value": 75.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "width_mm": {"value": 38.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "height_mm": {"value": 38.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: size copied from the published size of the Tattu R-Line 6S 1300mAh 120C, as this record's note says; that page was not opened on this date."},
-        "mass_g": {"value": 205.0, "tag": "estimate", "reason": "Representative class pack, not a specific product: class-typical mass."}
+        "mah": {"value": 1300.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 1300 mAh"},
+        "internal_r_ohm": {"value": 0.017, "tag": "estimate", "reason": "No published or measured resistance for the CNHL Black Series 6S 1300mAh 100C (searched: retailer pages and independent tests); a class-typical DC figure at no stated charge or temperature."},
+        "c_rating": {"value": 100.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 100C discharge"},
+        "length_mm": {"value": 76.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 47x35x76 mm (76 is the length)"},
+        "width_mm": {"value": 47.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 47x35x76 mm"},
+        "height_mm": {"value": 35.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 47x35x76 mm"},
+        "mass_g": {"value": 230.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "CNHL Black Series 6S 1300mAh 100C: page prints 230 g"}
       },
       "specs": {
         "cells": 6,
@@ -388,34 +388,34 @@
         "internal_r_ohm": 0.017,
         "chemistry": "LiPo",
         "c_rating": 100.0,
-        "length_mm": 75.0,
-        "width_mm": 38.0,
-        "height_mm": 38.0
+        "length_mm": 76.0,
+        "width_mm": 47.0,
+        "height_mm": 35.0
       },
       "catalog": {
         "cell_class": "6S",
         "connector": "XT60"
       },
-      "source": "representative 6S 100C pack spec sheet. Dimensions are the Tattu R-Line 6S 1300mAh 120C's published 75 x 38 x 38 mm, whose 208 g is within 3 g of this entry's mass"
+      "source": "CNHL Black Series 6S 1300mAh 100C (https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2, opened 2026-12-30). rotorriot lists the same box as 76x47x35 mm in a search result (that page refused the fetch). Resistance is an estimate."
     },
     {
       "part_id": "battery_4s_3000_liion",
       "name": "4S 3000mAh Li-ion",
       "category": "battery",
-      "mass_g": 320.0,
+      "mass_g": 201.0,
       "mounting": {
         "attachment": "strap"
       },
       "provenance": {
         "cells": {"value": 4, "tag": "derived", "reason": "4S1P, as the name says."},
         "nominal_v": {"value": 14.4, "tag": "derived", "reason": "4 cells times 3.6 V (Sony sheet nominal).", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"},
-        "mah": {"value": 3000.0, "tag": "derived", "reason": "One parallel group of a 3000 mAh VTC6.", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30"},
+        "mah": {"value": 3000.0, "tag": "sourced", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30", "source": "GEPRC VTC6 4S1P 3000mAh: page prints 3000 mAh, cell Sony VTC6"},
         "internal_r_ohm": {"value": 0.15, "tag": "derived", "reason": "DC, not AC: 4 x 37 mOhm = 148 mOhm, the VTC6 measured by 4-wire at 5 A and about 22 C (state of charge not stated), against 8 to 18 mOhm AC 1 kHz on the maker's sheet. The remaining 2 mOhm is an estimate for leads and joints.", "url": "https://budgetlightforum.com/t/18650-21700-battery-internal-resistance-cold-testing/55111", "opened": "2026-12-30"},
-        "c_rating": {"value": 10.0, "tag": "estimate", "reason": "10C (30 A) is the VTC6's limit with the 80 C temperature cut; the cell's limit without it is 15 A, 5C. The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429).", "url": "https://lygte-info.dk/review/batteries2012/Sony%20US18650VTC6%203000mAh%20%28Green%29%20UK.html", "opened": "2026-12-30"},
-        "length_mm": {"value": 74.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
-        "width_mm": {"value": 37.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
-        "height_mm": {"value": 37.0, "tag": "estimate", "reason": "The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429)."},
-        "mass_g": {"value": 320.0, "tag": "estimate", "reason": "NOT SUPPORTED by the cells: 4 VTC6 at 46.5 g are 186 g before leads and wrap. Kept at 320 g because no pack page could be opened. The GNB VTC6 4S1P listing the size is taken from refused the fetch on this date (HTTP 429).", "url": "https://www.kronium.cz/uploads/SONY_US18650VTC6.pdf", "opened": "2026-12-30"}
+        "c_rating": {"value": 10.0, "tag": "derived", "reason": "The GEPRC page prints 30 A max continuous; 30 A / 3 Ah = 10C. The VTC6 sheet allows 30 A only with its 80 C temperature cut (15 A without).", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30"},
+        "length_mm": {"value": 70.0, "tag": "sourced", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30", "source": "GEPRC VTC6 4S1P 3000mAh: page prints 70 x 38 x 38 mm"},
+        "width_mm": {"value": 38.0, "tag": "sourced", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30", "source": "GEPRC VTC6 4S1P 3000mAh: page prints 70 x 38 x 38 mm"},
+        "height_mm": {"value": 38.0, "tag": "sourced", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30", "source": "GEPRC VTC6 4S1P 3000mAh: page prints 70 x 38 x 38 mm"},
+        "mass_g": {"value": 201.0, "tag": "sourced", "url": "https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/", "opened": "2026-12-30", "source": "GEPRC VTC6 4S1P 3000mAh: page prints 201 g"}
       },
       "specs": {
         "cells": 4,
@@ -424,15 +424,15 @@
         "internal_r_ohm": 0.150,
         "chemistry": "Li-ion",
         "c_rating": 10.0,
-        "length_mm": 74.0,
-        "width_mm": 37.0,
-        "height_mm": 37.0
+        "length_mm": 70.0,
+        "width_mm": 38.0,
+        "height_mm": 38.0
       },
       "catalog": {
         "cell_class": "4S",
         "connector": "XT60"
       },
-      "source": "representative 4S Li-ion 18650 pack spec sheet; 10x the internal resistance of a LiPo, deliberately. Dimensions are the GNB 3000mAh 4S 10C Li-ion (Sony VTC6, 4S1P)'s published 74 x 37 x 37 mm — a 2x2 brick of 18650s"
+      "source": "GEPRC VTC6 18650 4S1P 3000mAh Li-ion (https://geprc.com/product/geprc-vtc6-18650-4s1p-3000mah-batteries/, opened 2026-12-30): 3000 mAh, Sony VTC6, 201 g, 70x38x38 mm, 30 A. Resistance derived: 4 x 37 mOhm DC measured VTC6 plus joints."
     },
     {
       "part_id": "battery_6s_4000_liion",
@@ -446,7 +446,7 @@
         "cells": {"value": 6, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 6S"},
         "nominal_v": {"value": 21.6, "tag": "derived", "reason": "6 cells times 3.6 V; the listing prints 22.2 V."},
         "mah": {"value": 4000.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 4000 mAh"},
-        "internal_r_ohm": {"value": 0.2, "tag": "estimate", "reason": "Not published and the cell is not named. Kept at 200 mOhm (33 mOhm per cell, DC). A P42A pack would be about 6 x 16 mOhm DC plus leads, roughly 100 mOhm."},
+        "internal_r_ohm": {"value": 0.2, "tag": "estimate", "reason": "Kept at 200 mOhm. The GNB pack's cell is not named (rotorama.com/product/gnb-liion-4000mah-6s1p-10c prints 434 g, 43x64x78 mm, 10C, '21700'). Measured DC resistance of named cells exists (Samsung INR21700-40T 12 +/-0.5 mOhm at 4 A, full charge, thunderheartreviews.com; 6 in series plus joints would be about 90 mOhm) but nothing says this pack uses one.", "url": "https://www.thunderheartreviews.com/2018/12/samsung-40t-high-drain-21700-li-ion.html", "opened": "2026-12-30"},
         "c_rating": {"value": 10.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints discharge rate 10C"},
         "length_mm": {"value": 78.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 78 mm (L)"},
         "width_mm": {"value": 64.0, "tag": "sourced", "url": "https://rcbuying.com/?p=43609", "opened": "2026-12-30", "source": "GAONENG GNB40006S10L (6S 21700 Li-ion) listing prints 64 mm (W)"},
@@ -479,15 +479,15 @@
         "attachment": "strap"
       },
       "provenance": {
-        "cells": {"value": 6, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "nominal_v": {"value": 22.2, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "mah": {"value": 5600.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "internal_r_ohm": {"value": 0.0065, "tag": "estimate", "reason": "Not published; class-typical figure for a 5000 to 6000 mAh high-C LiPo."},
-        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "length_mm": {"value": 160.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "width_mm": {"value": 50.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "height_mm": {"value": 50.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."},
-        "mass_g": {"value": 892.0, "tag": "estimate", "reason": "The iFlight pages this record cites could not be opened on this date (HTTP 404 and 429). Figure kept as the record cites it."}
+        "cells": {"value": 6, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "nominal_v": {"value": 22.2, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "mah": {"value": 5600.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "internal_r_ohm": {"value": 0.0065, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "c_rating": {"value": 95.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "length_mm": {"value": 160.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "width_mm": {"value": 50.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "height_mm": {"value": 50.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"},
+        "mass_g": {"value": 892.0, "tag": "estimate", "reason": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30"}
       },
       "specs": {
         "cells": 6,

@@ -182,7 +182,7 @@ static func _test_the_pack_slides_fore_and_aft(_catalog: PartsCatalog) -> TestRe
 			centred_z, forward_z, aft_z])
 
 
-## Limits come from the parts. A 2S 300 is 45 mm long and a 6S 4000 Li-ion is 78 mm, on the same
+## Limits come from the parts. A 2S 300 is 48 mm long (the Lumenier pack, item 1a; was 45) and a 6S 4000 Li-ion is 78 mm, on the same
 ## frame, so the long one has a third less room to move. A range typed into the panel would be the
 ## same for both.
 static func _test_a_longer_pack_has_less_travel(catalog: PartsCatalog) -> TestResult:
@@ -194,15 +194,15 @@ static func _test_a_longer_pack_has_less_travel(catalog: PartsCatalog) -> TestRe
 	var short_max: float = AssemblyTweaks.limits(short_build)[AssemblyTweaks.BATTERY_OFFSET]["max"]
 	var long_max: float = AssemblyTweaks.limits(long_build)[AssemblyTweaks.BATTERY_OFFSET]["max"]
 
-	# The frame reaches 77.8 mm forward; half of a 45 mm pack is 22.5 and half of a 78 mm pack is
+	# The frame reaches 77.8 mm forward; half of a 48 mm pack is 24 and half of a 78 mm pack is
 	# 39. Both worked out on paper from frames.json and batteries.json before this ran.
-	var passed := absf(short_max - 55.3) < 0.5 and absf(long_max - 38.8) < 0.5 \
+	var passed := absf(short_max - 53.8) < 0.5 and absf(long_max - 38.8) < 0.5 \
 		and long_max < short_max
 
 	return TestResult.new(
 		"choosing a longer pack narrows its own fore/aft range",
 		passed,
-		"45 mm pack travels +/-%.1f mm (want 55.3), 78 mm pack +/-%.1f mm (want 38.8)" % [
+		"48 mm pack travels +/-%.1f mm (want 53.8), 78 mm pack +/-%.1f mm (want 38.8)" % [
 			short_max, long_max])
 
 
