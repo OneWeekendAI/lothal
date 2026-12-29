@@ -112,7 +112,13 @@ jobs:
     needs: preflight
     if: github.actor == 'datasciritwik'
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    strategy:
+      # The suite takes about 2.5 h in one process, so it runs as ten shards side by side. Every suite is in
+      # exactly one shard (tools/run_tests_parallel.py ci); all ten must pass.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -135,10 +141,14 @@ jobs:
       # Same command as linux.yml. Also gated on the runner's sentinel, because
       # `godot --headless --script` exits 0 on a parse error (see build_macos.sh).
       - name: Run the test suite
-        timeout-minutes: 150
+        timeout-minutes: 60
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          set -o pipefail
-          "$GODOT" --headless --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          set -euo pipefail
+          python3 tools/run_tests_parallel.py ci tests/run_tests.gd tools/ci_timings.tsv "$SHARD" 10 > "$RUNNER_TEMP/shard.txt"
+          mapfile -t ARGS < "$RUNNER_TEMP/shard.txt"
+          "$GODOT" --headless --script res://tests/run_tests.gd -- "${ARGS[@]}" 2>&1 | tee "$RUNNER_TEMP/suite.log"
           if grep -A1 '^SCRIPT ERROR:' "$RUNNER_TEMP/suite.log"; then
             echo "error: a script error cut a test short" >&2
             exit 1
