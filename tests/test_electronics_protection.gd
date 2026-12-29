@@ -307,8 +307,60 @@ static func run() -> Array:
 			if not bool(c["ok"]):
 				broken.append(str(c["label"]).left(40))
 		results.append(TestResult.new("protection: planted error '%s' is caught (all %d cases ran)" % [p, real.size()], got.size() == real.size() and not broken.is_empty(), "; ".join(PackedStringArray(broken))))
+	results.append_array(cache_cases(catalog))
 	results.append_array(screen(catalog))
 	return results
+
+
+## The cached `ElectronicsProtection.report`: the same design twice gives the identical report, and after each change the report reads
+## (a plate, a part, a builder's move, a tick, the catalogue record of a fitted part edited in place) the report must change AND equal a
+## freshly computed uncached `report_of`. A cache that is never invalidated keeps returning the first report and fails these.
+static func cache_cases(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var root := _root()
+	var s := DesignSession.default_for_class("five_inch")
+	var fresh := func(sess: DesignSession, cat: PartsCatalog) -> Dictionary:
+		return ElectronicsProtection.report_of(FrameTestReport.inputs_of(sess, cat), ElectronicsProtection.layout_of(root),
+			sess.protection_ticks(), sess.protection_offsets())
+	var r1 := ElectronicsProtection.report(s, catalog, root)
+	var r2 := ElectronicsProtection.report(s, catalog, root)
+	out.append(TestResult.new("protection cache: the same design twice gives the identical (cached) report, equal to an uncached one",
+		bool(r1.get("ok", false)) and r1 == r2 and r1 == fresh.call(s, catalog), "rows %d" % (r1.get("rows", []) as Array).size()))
+	r2["rows"] = []
+	out.append(TestResult.new("protection cache: a caller editing its copy does not edit the cache",
+		ElectronicsProtection.report(s, catalog, root) == r1, ""))
+	var prev := r1
+	var edits := [
+		["a plate made 6 mm thick", func() -> void: s.set_plate_thickness(0, 6.0)],
+		["the VTX moved 10 mm up", func() -> void: s.set_protection_offset("vtx", Vector2(0.0, 10.0))],
+		["the antenna moved 30 mm forward", func() -> void: s.set_protection_offset("antenna", Vector2(-30.0, 0.0))],
+		["a checklist item ticked", func() -> void: s.set_protection_tick(str(_first_item(prev)), true)],
+	]
+	for st in edits:
+		var rev := s.revision
+		(st[1] as Callable).call()
+		var now := ElectronicsProtection.report(s, catalog, root)
+		out.append(TestResult.new("protection cache: after %s the report changes and equals an uncached one" % st[0],
+			s.revision != rev and now != prev and now == fresh.call(s, catalog), "revision %d -> %d" % [rev, s.revision]))
+		prev = now
+	# A fitted part's catalogue record edited in place (a bench or custom part re-entered under its id): no session revision moves.
+	var own := PartsCatalog.load_default()
+	var t := DesignSession.default_for_class("five_inch")
+	var before := ElectronicsProtection.report(t, own, root)
+	var motor: Dictionary = own.get_part(str(t.selection.get("motor", "")))
+	var specs: Dictionary = motor.get("specs", {})
+	specs["bell_diameter_ratio"] = float(specs.get("bell_diameter_ratio", 1.27)) * 1.5
+	var after := ElectronicsProtection.report(t, own, root)
+	out.append(TestResult.new("protection cache: the fitted motor's record edited in place changes the report, equal to an uncached one",
+		after != before and after == fresh.call(t, own), str(motor.get("id", ""))))
+	return out
+
+
+static func _first_item(rep: Dictionary) -> String:
+	for r in rep.get("rows", []):
+		if str(r.get("kind", "")) == ElectronicsProtection.KIND_ITEM:
+			return str(r["id"])
+	return ""
 
 
 ## The panel in the Design Space, beside the 3D layout: it reads the layout ON SCREEN, rings every modelled spot, a press looks at that spot,

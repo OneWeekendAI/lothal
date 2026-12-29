@@ -136,7 +136,7 @@ static func layout_of(root: Node) -> Dictionary:
 ## The report for a session, with the layout read off `root` (null: no layout).
 ## Cached per design revision: the Hardware and Cut tabs ask for it on every show (~570 ms uncached). The key is the
 ## session and catalog OBJECTS (held weakly, so a freed one is never mistaken for a new one at the same id), the
-## session's `revision`, and its ticks and offsets. A caller gets its own deep copy, so it cannot edit the cache.
+## session's `revision`, its ticks and offsets, the layout, and the fitted parts' catalogue records. A caller gets its own deep copy, so it cannot edit the cache.
 static var _cache: Array = []
 ## A few entries, not one: the Cut tab asks without a layout and the Design Space with one, alternately.
 const CACHE_SIZE := 8
@@ -150,7 +150,13 @@ static func report(session: DesignSession, catalog: PartsCatalog, root: Node = n
 	var offsets := session.protection_offsets()
 	# The layout is read off the live meshes every call (cheap) and is part of the key: a root redrawn at the same
 	# revision is a different layout.
-	var key := [session.revision, var_to_str(ticks), var_to_str(offsets), var_to_str(layout)]
+	# The fitted parts' catalogue records are in it too: a record edited in place (the motor and prop benches write into
+	# `by_id`) moves no session revision.
+	var parts := {}
+	if catalog != null:
+		for slot in session.selection:
+			parts[slot] = catalog.get_part(str(session.selection[slot]))
+	var key := [session.revision, var_to_str(ticks), var_to_str(offsets), var_to_str(layout), var_to_str(parts)]
 	for entry in _cache:
 		if (entry["session"] as WeakRef).get_ref() == session and _same(entry["catalog"], catalog) and entry["key"] == key:
 			return (entry["report"] as Dictionary).duplicate(true)
