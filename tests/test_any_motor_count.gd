@@ -548,4 +548,6 @@ static func _sheet_spin_x6() -> TestResult:
 
 static func _sheet_quad() -> TestResult:
 	var t := "|".join(_motors_of(_b("quad")))
-	return _r("QUAD sheet motors are word for word what they were", t.md5_text() == "318ee716ac046ae3d4f4a7e7510cf8ce", t)
+	# Re-pinned 2026-12-29: a352f14 reworded the last sentence ("in the Motors tab of your Configurator" -> "in your Configurator's
+	# Motors tab"); with the old words put back the text still hashes to the old pin, 318ee716ac046ae3d4f4a7e7510cf8ce.
+	return _r("QUAD sheet motors are word for word what they were", t.md5_text() == "cfc7d66d8452311b64c7c581fa5c87ca", t)

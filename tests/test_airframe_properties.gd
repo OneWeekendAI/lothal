@@ -810,7 +810,10 @@ static func _test_against_the_existing_mass_model(
 	for plate in doc.plates:
 		if AirframeDocument.is_upright(plate):
 			uprights += 1
-	var expected_items := PlateLayers.flat_groups(doc).size() + uprights + doc.hardware.size() \
+	# A drawn motor screw is the motor's, never priced in the frame (9ee9f22, item 8c), so it is not one of the frame's items: the
+	# shipped 5" draws 16 of them, and 31 - 16 = 15. Re-counted 2026-12-29.
+	var frame_hardware := doc.hardware.filter(func(h: Dictionary) -> bool: return not bool(h.get("motor_screw", false)))
+	var expected_items := PlateLayers.flat_groups(doc).size() + uprights + frame_hardware.size() \
 		+ doc.pads.size() + doc.straps.size()
 	if frame_only.contributions.size() != expected_items:
 		problems.append("%d of %d document items reached the mass sum" % [

@@ -429,16 +429,18 @@ static func _live(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	var opened := ds.open_part_sheet("mount", "sheet")
 	var facts := ds.part_sheet.tab("sheet") if ds.part_sheet != null else null
 	var text := ""
+	# The rows are a FactTable since aeca7e5 (2026-12-18), its tag standing where "(assumed)" was written out: read as "label: value unit [tag]".
 	if facts != null:
-		for c in facts.get_children():
-			if c is Label:
-				text += (c as Label).text + "\n"
+		for t in facts.find_children("*", "", true, false):
+			if t is FactTable:
+				for f in (t as FactTable).facts():
+					text += ("%s: %s %s" % [f["label"], f["value"], f["unit"]]).strip_edges() + " [%s]\n" % f["tag"]
 	out.append(TestResult.new("the Soft mount sheet opens and reads hardness, contact area, grommets, frequency and damping",
 		opened and text.contains("Hardness: Shore 50A") and text.contains("Contact area") and text.contains("Grommets: 4 per motor")
-		and text.contains("Mount frequency") and text.contains("Hz") and text.contains("Damping: ζ 0.05–0.15 (assumed)"), text))
-	out.append(TestResult.new("the sheet's mass is not rounded to nothing (0.0192 g shows as such)", text.contains("0.0192 g"), text))
+		and text.contains("Mount frequency") and text.contains("Hz") and text.contains("Damping: ζ 0.05–0.15 [estimate]"), text))
+	out.append(TestResult.new("the sheet's mass is not rounded to nothing (0.0192 g shows as such)", text.contains("Mass per motor: 0.0192 g"), text))
 	out.append(TestResult.new("the sheet's frequency is the vibration model's own",
-		text.contains("%d Hz" % roundi(_hz(ds.session.build(catalog)))), text))
+		text.contains("Mount frequency: ~%d Hz" % roundi(_hz(ds.session.build(catalog)))), text))
 
 	# --- a drop on a motor mount fits it, on any corner, with a ghost of the four
 	var root: Node = (load(GLB) as PackedScene).instantiate()
