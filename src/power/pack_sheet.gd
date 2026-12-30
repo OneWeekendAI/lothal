@@ -28,7 +28,7 @@ static func compose(design: PackDesign) -> Dictionary:
 	var custom := not legacy and String(cell.get("basis", "")) == "custom"
 	return {
 		"name": design.name,
-		"label": "from your own cell" if custom else String(f.get("basis", PackDesign.BASIS)),
+		"label": String(f.get("basis", PackDesign.BASIS)),
 		"arrangement": "%dS%dP" % [s, p],
 		"cells": {
 			"model": "typed figures (no cell datasheet)" if legacy else String(cell.get("name", "custom cell")),

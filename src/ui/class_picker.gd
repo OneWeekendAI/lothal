@@ -623,10 +623,24 @@ func _refresh_text() -> void:
 				break
 	var lead := ""
 	if bool(entry.get("stand_in", false)) and build != null:
-		lead = "a stand-in build of %s, lighter than the class. " % grams_text(build.all_up_weight_g())
+		lead = "a stand-in build of %s, %s. " % [grams_text(build.all_up_weight_g()),
+			against_class(build.all_up_weight_g(), String(entry["auw"]))]
 	parts_label.text = "Starts from: %s%s" % [lead, ", ".join(PackedStringArray(names))]
 	warning_label.text = blocking
 	warning_label.visible = blocking != ""
+
+
+## Where `grams` sits against a class weight band such as "3–6 kg".
+static func against_class(grams: float, band: String) -> String:
+	var found := RegEx.create_from_string("[0-9.]+").search_all(band)
+	if found.is_empty():
+		return "not compared with the class"
+	var unit := 1000.0 if band.contains("kg") else 1.0
+	var low := found[0].get_string().to_float() * unit if found.size() > 1 else 0.0
+	var high := found[found.size() - 1].get_string().to_float() * unit
+	if roundi(grams) < low:
+		return "lighter than the class"
+	return "heavier than the class" if roundi(grams) > high else "within the class weight"
 
 
 ## "1,116 g".

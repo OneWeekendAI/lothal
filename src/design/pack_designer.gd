@@ -99,6 +99,8 @@ var series_spin: SpinBox
 var parallel_spin: SpinBox
 var layout_note := ""
 var layout_note_label: Label
+## The amber line under a box whose typed value was refused; null when none is showing.
+var input_note: Label
 var awg_spin: SpinBox
 var plug_spins: Dictionary = {}
 var parallel_label: Label
@@ -280,22 +282,12 @@ func set_cell(cell_id: String) -> void:
 		return
 	if cell_id == "custom_cell":
 		if String(design.cell.get("basis", "")) != "custom":
-			var cs: Dictionary = design.cell.get("specs", {})
-			var chem := design.chemistry()
-			var cyl := chem == "Li-ion"
-			var cyl_form := String(design.cell.get("form", "pouch")) == "cylindrical"
-			var dims := Vector3(float(cs.get("length_mm", 60.0)), float(cs.get("width_mm", 28.0)),
-				float(cs.get("thickness_mm", 7.0)))
-			if cyl:
-				dims = Vector3(float(cs.get("diameter_mm", 21.7)), float(cs.get("length_mm", 70.0)), 0.0)
-			elif cyl_form:
-				dims = Vector3(float(cs.get("length_mm", 60.0)), 28.0, 7.0)
 			var from := design.cell
-			design.cell = CellLibrary.custom_cell("Custom cell", chem, float(cs.get("mah", 1500.0)),
-				float(cs.get("max_cont_a", 50.0)), float(cs.get("max_burst_a", 100.0)),
-				float(cs.get("r_mohm", 5.0)), float(cs.get("mass_g", 30.0)), dims,
-				"cylindrical" if cyl else "pouch")
-			_keep_dims(design.cell, cs)
+			design.cell = _custom_from(from, "Custom cell", design.chemistry())
+			# The starting cell's own nominal volts too (the A123 is 3.3 V, its chemistry's table says 3.2 V).
+			var cs: Dictionary = from.get("specs", {})
+			if cs.has("nominal_v"):
+				design.cell["specs"]["nominal_v"] = float(cs["nominal_v"])
 			CellLibrary.mark_start(design.cell, from)
 	else:
 		var cell := lib.get_cell(cell_id)
@@ -310,9 +302,14 @@ func set_cell(cell_id: String) -> void:
 func set_custom_field(field: String, value: float) -> void:
 	if _locked() or String(design.cell.get("basis", "")) != "custom":
 		return
-	if field in ["nominal_v", "full_v", "empty_v"] and (not is_finite(value) or value <= 0.0):
-		layout_note = "A cell voltage must be above 0 V; the pack is unchanged."
+	if not is_finite(value) or value <= 0.0:
+		var voltage := field in ["nominal_v", "full_v", "empty_v"]
+		layout_note = "A cell voltage must be above 0 V; the pack is unchanged." if voltage \
+			else "%s must be above 0; the pack is unchanged." % _field_name(field)
 		_refresh_layout_note()
+		var box: SpinBox = _custom_spins.get(field)
+		if box != null:
+			_refuse(box, float((design.cell["specs"] as Dictionary).get(field, _table_v(field))), layout_note)
 		return
 	var specs: Dictionary = (design.cell["specs"] as Dictionary).duplicate()
 	specs[field] = value
@@ -324,18 +321,9 @@ func set_custom_field(field: String, value: float) -> void:
 
 
 func _retype_custom(chem: String) -> void:
-	var cs: Dictionary = design.cell.get("specs", {})
-	var cyl := chem == "Li-ion"
-	var dims := Vector3(float(cs.get("length_mm", 60.0)), float(cs.get("width_mm", 28.0)),
-		float(cs.get("thickness_mm", 7.0)))
-	if cyl:
-		dims = Vector3(float(cs.get("diameter_mm", 21.7)), float(cs.get("length_mm", 70.0)), 0.0)
 	var from := design.cell
-	design.cell = CellLibrary.custom_cell(String(design.cell.get("name", "Custom cell")), chem,
-		float(cs.get("mah", 1500.0)), float(cs.get("max_cont_a", 50.0)),
-		float(cs.get("max_burst_a", 100.0)), float(cs.get("r_mohm", 5.0)),
-		float(cs.get("mass_g", 30.0)), dims, "cylindrical" if cyl else "pouch")
-	_keep_dims(design.cell, cs)
+	var cs: Dictionary = from.get("specs", {})
+	design.cell = _custom_from(from, String(from.get("name", "Custom cell")), chem)
 	# A typed chemistry keeps its typed full and empty volts when the base curve is changed.
 	for k in ["full_v", "empty_v"]:
 		if float(cs.get(k, 0.0)) > 0.0:
@@ -343,11 +331,18 @@ func _retype_custom(chem: String) -> void:
 	CellLibrary.mark_start(design.cell, from)
 
 
-## The sizes pass through a Vector3, which holds less than the numbers typed (21.4 came back 21.3999996): copy them over.
-static func _keep_dims(cell: Dictionary, from_specs: Dictionary) -> void:
+## A custom cell with the form and the sizes of `from`. A size `from` does not have stays 0: none is made up.
+static func _custom_from(from: Dictionary, cell_name: String, chem: String) -> Dictionary:
+	var cs: Dictionary = from.get("specs", {})
+	var form := String(from.get("form", "pouch"))
+	var out := CellLibrary.custom_cell(cell_name, chem, float(cs.get("mah", 1500.0)),
+		float(cs.get("max_cont_a", 50.0)), float(cs.get("max_burst_a", 100.0)),
+		float(cs.get("r_mohm", 5.0)), float(cs.get("mass_g", 30.0)), Vector3.ZERO, form)
+	# Copied one by one: a Vector3 holds less than the numbers typed (21.4 came back 21.3999996).
 	for k in ["diameter_mm", "length_mm", "width_mm", "thickness_mm"]:
-		if (cell["specs"] as Dictionary).has(k) and from_specs.has(k):
-			cell["specs"][k] = float(from_specs[k])
+		if (out["specs"] as Dictionary).has(k):
+			out["specs"][k] = float(cs.get(k, 0.0))
+	return out
 
 
 func set_series(n: int) -> void:
@@ -357,6 +352,7 @@ func set_series(n: int) -> void:
 		# The one true impossibility: a pack with no cells in a row is not a pack. Say why.
 		layout_note = "A pack needs at least 1 cell in series."
 		_refresh_layout_note()
+		_refuse(series_spin, design.series_count(), layout_note)
 		return
 	design.series = n
 	_sync_layout_widgets()
@@ -369,6 +365,7 @@ func set_parallel(n: int) -> void:
 	if n < 1:
 		layout_note = "A pack needs at least 1 cell in parallel."
 		_refresh_layout_note()
+		_refuse(parallel_spin, design.parallel_count(), layout_note)
 		return
 	design.parallel = n
 	_sync_layout_widgets()
@@ -404,7 +401,10 @@ func set_wiring(connector_family: String, awg: int, length_mm: float) -> void:
 func set_discharge_mode(mode: String, amps: float = NAN) -> void:
 	discharge_mode = mode if mode == "this_drone" and _load_build() != null else "constant"
 	if not is_nan(amps):
-		discharge_amps = maxf(amps, 0.1)
+		if amps <= 0.0:
+			_refuse(amps_spin, discharge_amps, "Current must be above 0; unchanged.")
+			return
+		discharge_amps = amps
 	_rederive()
 
 
@@ -424,13 +424,60 @@ func _load_build() -> Build:
 
 
 func set_charge_c(c: float) -> void:
-	charge_c = maxf(c, 0.1)
+	if c <= 0.0:
+		_refuse(charge_spin, charge_c, "Charge rate must be above 0; unchanged.")
+		return
+	charge_c = c
 	_rederive()
 
 
 func set_tab(which: String) -> void:
 	tab = which if which == "recharge" else "discharge"
 	_rederive()
+
+
+# ---------------------------------------------------------------------------
+# Refused input
+# ---------------------------------------------------------------------------
+
+## Puts `box` back on the value that stands and says why, in amber, under the box's row.
+func _refuse(box: SpinBox, kept: float, why: String) -> void:
+	if box == null:
+		return
+	SoftRange.show_value(box, kept)
+	_clear_input_note()
+	var row: Node = box
+	while row.get_parent() != null and not row.get_parent() is VBoxContainer:
+		row = row.get_parent()
+	if row.get_parent() == null:
+		return
+	input_note = _faint(why)
+	input_note.name = "InputNote"
+	input_note.add_theme_color_override("font_color", SoftRange.AMBER)
+	row.get_parent().add_child(input_note)
+	row.get_parent().move_child(input_note, row.get_index() + 1)
+
+
+func _clear_input_note() -> void:
+	if input_note != null and is_instance_valid(input_note):
+		input_note.get_parent().remove_child(input_note)
+		input_note.queue_free()
+	input_note = null
+
+
+static func _field_name(field: String) -> String:
+	for f in CUSTOM_FIELDS:
+		if String(f[0]) == field:
+			return String(f[1])
+	return field
+
+
+## The chemistry table's volts, what a box shows for a voltage the cell does not type.
+func _table_v(field: String) -> float:
+	match field:
+		"full_v": return BatteryModel.max_cell_v(design.chemistry())
+		"empty_v": return BatteryModel.min_cell_v(design.chemistry())
+	return 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -470,6 +517,7 @@ func typed_fields() -> Array:
 
 func _rederive() -> void:
 	derive_count += 1
+	_clear_input_note()
 	_test_drained = false
 	if not _recharge_pending:
 		_charged_now = false
@@ -797,24 +845,26 @@ func _build_left() -> Control:
 	awg_spin.allow_lesser = true
 	awg_spin.step = 1
 	awg_spin.suffix = "AWG"
-	awg_spin.value_changed.connect(func(v: float): if not _syncing: set_wiring(_current_family(), int(v), SoftRange.typed(length_spin.value)))
+	awg_spin.value_changed.connect(func(v: float): if not _syncing: set_wiring(_current_family(), int(v), maxf(SoftRange.typed(length_spin.value), 0.0)))
 	col.add_child(_labelled("Any gauge", awg_spin))
 	length_spin = SpinBox.new()
 	length_spin.name = "LeadLength"
 	length_spin.min_value = 0.0
+	length_spin.allow_lesser = true
 	SoftRange.soften(length_spin, 400.0, "This lead length")
 	SoftRange.keep_typed(length_spin, 5.0)
 	length_spin.suffix = "mm"
 	length_spin.value_changed.connect(func(_v: float): if not _syncing: _wiring_changed())
 	col.add_child(_labelled("Lead length", length_spin))
 	# A plug of any rating: pick "Custom" and type it.
-	for spec in [["PlugAmps", "Plug rating", "A", 1.0, 1000.0, 1.0], ["PlugMohm", "Plug resistance", "mΩ", 0.0, 50.0, 0.1],
-			["PlugMass", "Plug mass", "g", 0.0, 100.0, 0.1]]:
+	for spec in [["PlugAmps", "Plug rating", "A", 1000.0, 1.0], ["PlugMohm", "Plug resistance", "mΩ", 50.0, 0.1],
+			["PlugMass", "Plug mass", "g", 100.0, 0.1]]:
 		var ps := SpinBox.new()
 		ps.name = String(spec[0])
-		ps.min_value = float(spec[3])
-		SoftRange.soften(ps, float(spec[4]), "This plug figure")
-		SoftRange.keep_typed(ps, float(spec[5]))
+		ps.min_value = 0.0
+		ps.allow_lesser = true
+		SoftRange.soften(ps, float(spec[3]), "This plug figure")
+		SoftRange.keep_typed(ps, float(spec[4]))
 		ps.suffix = String(spec[2])
 		ps.value_changed.connect(func(_v: float): if not _syncing: _plug_changed())
 		plug_spins[String(spec[0])] = ps
@@ -841,7 +891,7 @@ func _build_right() -> Control:
 
 	figures_header = Label.new()
 	figures_header.name = "FiguresHeader"
-	figures_header.text = "Pack figures   ·   %s" % PackDesign.BASIS
+	figures_header.text = "Pack figures   ·   %s" % design.basis_label()
 	figures_header.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_BODY)
 	figures_header.add_theme_color_override("font_color", LothalTheme.TEXT_MAIN)
 	col.add_child(figures_header)
@@ -884,7 +934,8 @@ func _build_right() -> Control:
 	_fill_motor_picker()
 	amps_spin = SpinBox.new()
 	amps_spin.name = "DischargeAmps"
-	amps_spin.min_value = 0.5
+	amps_spin.min_value = 0.0
+	amps_spin.allow_lesser = true
 	SoftRange.soften(amps_spin, 400.0, "This bench current")
 	SoftRange.keep_typed(amps_spin, 0.5)
 	amps_spin.suffix = "A"
@@ -907,7 +958,8 @@ func _build_right() -> Control:
 	recharge_row.add_child(rate)
 	charge_spin = SpinBox.new()
 	charge_spin.name = "ChargeC"
-	charge_spin.min_value = 0.1
+	charge_spin.min_value = 0.0
+	charge_spin.allow_lesser = true
 	SoftRange.soften(charge_spin, 10.0, "This charge rate")
 	SoftRange.keep_typed(charge_spin, 0.1)
 	charge_spin.suffix = "C"
@@ -1137,6 +1189,9 @@ func _current_family() -> String:
 
 
 func _wiring_changed() -> void:
+	if length_spin.value < 0.0:
+		_refuse(length_spin, design.lead_length_mm, "Lead length cannot be below 0; unchanged.")
+		return
 	var awg := awg_option.get_selected_id() if awg_option.selected >= 0 else design.lead_awg
 	if _current_family() == PackDesign.CUSTOM_PLUG:
 		if design.connector_family != PackDesign.CUSTOM_PLUG and design.custom_connector.is_empty():
@@ -1161,6 +1216,15 @@ func _typed_plug() -> Dictionary:
 
 func _plug_changed() -> void:
 	var t := _typed_plug()
+	var kept: Dictionary = design.custom_connector
+	for w in [["PlugAmps", float(t["continuous_a"]) > 0.0, float(kept.get("continuous_a", 0.0)), "Plug rating must be above 0; unchanged."],
+			["PlugMohm", float(t["contact_resistance_ohm"]) >= 0.0, float(kept.get("contact_resistance_ohm", 0.0)) * 1000.0, "Plug resistance cannot be below 0; unchanged."],
+			["PlugMass", float(t["mass_g"]) >= 0.0, float(kept.get("mass_g", 0.0)), "Plug mass cannot be below 0; unchanged."]]:
+		# A rating of 0 that was never typed (a blank plug) is left alone.
+		var box: SpinBox = plug_spins[w[0]]
+		if not bool(w[1]) and SoftRange.typed(box.value) != float(w[2]):
+			_refuse(box, float(w[2]), String(w[3]))
+			return
 	set_custom_plug(float(t["continuous_a"]), float(t["contact_resistance_ohm"]) * 1000.0, float(t["mass_g"]))
 
 
@@ -1168,6 +1232,7 @@ func _count_spin(spin_name: String, usual: int, what: String, on_change: Callabl
 	var sb := SpinBox.new()
 	sb.name = spin_name
 	sb.min_value = 1
+	sb.allow_lesser = true
 	sb.step = 1
 	SoftRange.soften(sb, float(usual), what)
 	sb.value_changed.connect(on_change)
@@ -1220,12 +1285,12 @@ func _sync_widgets() -> void:
 	awg_spin.set_value_no_signal(design.lead_awg)
 	_sync_layout_widgets()
 	var cc: Dictionary = design.custom_connector
-	(plug_spins["PlugAmps"] as SpinBox).set_value_no_signal(float(cc.get("continuous_a", 0.0)))
-	(plug_spins["PlugMohm"] as SpinBox).set_value_no_signal(float(cc.get("contact_resistance_ohm", 0.0)) * 1000.0)
-	(plug_spins["PlugMass"] as SpinBox).set_value_no_signal(float(cc.get("mass_g", 0.0)))
-	length_spin.set_value_no_signal(design.lead_length_mm)
-	amps_spin.set_value_no_signal(discharge_amps)
-	charge_spin.set_value_no_signal(charge_c)
+	SoftRange.show_value(plug_spins["PlugAmps"], float(cc.get("continuous_a", 0.0)))
+	SoftRange.show_value(plug_spins["PlugMohm"], float(cc.get("contact_resistance_ohm", 0.0)) * 1000.0)
+	SoftRange.show_value(plug_spins["PlugMass"], float(cc.get("mass_g", 0.0)))
+	SoftRange.show_value(length_spin, design.lead_length_mm)
+	SoftRange.show_value(amps_spin, discharge_amps)
+	SoftRange.show_value(charge_spin, charge_c)
 	_syncing = false
 
 
@@ -1250,6 +1315,7 @@ func _fill_cell_list() -> void:
 
 
 func _fill_custom_fields() -> void:
+	_clear_input_note()
 	for c in custom_box.get_children():
 		custom_box.remove_child(c)
 		c.queue_free()
@@ -1266,7 +1332,8 @@ func _fill_custom_fields() -> void:
 			continue
 		var sp := SpinBox.new()
 		sp.name = "Custom" + _camel(key)
-		sp.min_value = float(f[3])
+		sp.min_value = 0.0
+		sp.allow_lesser = true
 		SoftRange.soften(sp, float(f[4]), "This cell figure")
 		SoftRange.keep_typed(sp, float(f[5]))
 		sp.suffix = String(f[2])
@@ -1275,7 +1342,7 @@ func _fill_custom_fields() -> void:
 			shown = BatteryModel.max_cell_v(design.chemistry())
 		elif shown <= 0.0 and key == "empty_v":
 			shown = BatteryModel.min_cell_v(design.chemistry())
-		sp.set_value_no_signal(shown)
+		SoftRange.show_value(sp, shown)
 		sp.value_changed.connect(func(v: float): if not _syncing: set_custom_field(key, SoftRange.typed(v)))
 		custom_box.add_child(_labelled(String(f[1]), sp))
 		_custom_spins[key] = sp
@@ -1365,7 +1432,7 @@ func _refresh() -> void:
 	drone_button.disabled = _load_build() == null
 	_sync_motor_picker()
 	# A motor's worked-out current is shown to one decimal; a typed one exactly.
-	amps_spin.set_value_no_signal(_discharge_current() if discharge_mode == "constant" else snappedf(_discharge_current(), 0.1))
+	SoftRange.show_value(amps_spin, _discharge_current() if discharge_mode == "constant" else snappedf(_discharge_current(), 0.1))
 	amps_spin.editable = discharge_mode == "constant"
 	_refresh_bench()
 	_refresh_card()

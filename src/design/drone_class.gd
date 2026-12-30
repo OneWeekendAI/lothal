@@ -202,7 +202,7 @@ const CLASSES: Array[Dictionary] = [
 	{
 		"id": "x_class", "name": "X-Class", "use": "Giant racing",
 		"props": "10–13\"", "wheelbase": "600–800 mm", "battery": "8–12S", "auw": "3–6 kg",
-		# The stock build is far lighter than the class: the marker makes the class screen say so, with its weight.
+		# The stock build is far from the class weight: the marker makes the class screen say so, with its weight.
 		"stand_in": true,
 		"wheelbase_mm": 700.0,
 		"cells": Vector2i(8,12), "prop_in": Vector2(10.0,13.0),

@@ -87,8 +87,8 @@ static func _test_every_line(catalog: PartsCatalog) -> Array:
 			var g := roundi(build.all_up_weight_g())
 			var band := typical_grams(String(entry["auw"]))
 			var grams := "%d,%03d g" % [floori(g / 1000.0), g % 1000] if g >= 1000 else "%d g" % g
-			var than := "lighter" if g < band.x else ("heavier" if g > band.y else "neither lighter nor heavier")
-			lead = "a stand-in build of %s, %s than the class. " % [grams, than]
+			var than := "lighter than the class" if g < band.x else ("heavier than the class" if g > band.y else "within the class weight")
+			lead = "a stand-in build of %s, %s. " % [grams, than]
 		var want: Array = ["Choose your drone class", "‹ Back", "‹", "›", String(entry["name"]), "%d mm" % int(entry["wheelbase_mm"]),
 			"Typical, estimated: %s props · %s wheelbase · %s · %s · %s" % [entry["props"], entry["wheelbase"], entry["battery"],
 				entry["auw"], String(entry["use"]).to_lower()],

@@ -33,6 +33,7 @@ static func run() -> Array:
 	var catalog := PartsCatalog.load_default()
 	var lib := CellLibrary.load_default()
 	out.append_array(_every_line(catalog, lib))
+	out.append_array(_screens(catalog, lib))
 	out.append_array(_links(catalog, lib))
 	out.append_array(_missing_and_long(catalog))
 	out.append_array(_check(catalog, lib))
@@ -733,7 +734,147 @@ static func _line_table(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		table.append(["pack of %s" % spec[0], library_pack, false, _want_card(library_pack, false,
 			_designed_rows(library_pack, source, source, []),
 			"A pack you designed. The app worked its figures out from the cell; only the cell count is yours.")])
+
+	# Every cell, straight from the designer's button: the card it must show is written from the library cell alone, so a
+	# form, size or starting value the button changes is a wrong line.
+	for source in lib.cells():
+		var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+		d.set_cell(String(source["cell_id"]))
+		d.set_cell("custom_cell")
+		var want: Dictionary = {"name": "Custom cell", "chemistry": source["chemistry"], "form": source["form"],
+			"specs": source["specs"].duplicate(), "basis": "custom"}
+		table.append(["untouched custom from %s" % source["cell_id"], d.design.cell.duplicate(true), true,
+			_want_card(want, true, _custom_rows(want, source, []),
+				"A cell made by you, so there is no source. Figures you have not changed are starting values.")])
+		d.free()
 	return table
+
+
+## Custom-cell box name -> the figure it holds.
+const WANT_BOXES := {"CustomMah": "mah", "CustomContA": "max_cont_a", "CustomBurstA": "max_burst_a", "CustomRmohm": "r_mohm",
+	"CustomMass": "mass_g", "CustomLength": "length_mm", "CustomWidth": "width_mm", "CustomThickness": "thickness_mm",
+	"CustomDiameter": "diameter_mm", "Customnominal_v": "nominal_v", "Customfull_v": "full_v", "Customempty_v": "empty_v"}
+## chemistry -> [full, empty] volts per cell, shown where a cell types none.
+const WANT_VOLTS := {"LiPo": [4.2, 3.0], "LiPo HV": [4.35, 3.0], "Li-ion": [4.2, 2.5], "LiFePO4": [3.65, 2.5]}
+## Typed into a box -> [above zero is needed, or zero is fine too]: 0.75 and 0.25 must be kept, less than possible refused.
+const TYPED := [0.75, 0.25, 0.0, -1.0]
+
+
+## The designer's screen (boxes, header, sheet, refused input), the shelf sheet's confidence line and the class wording.
+static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var out: Array = []
+	var bad: Array = []
+	var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+	for source in lib.cells():
+		var id := String(source["cell_id"])
+		d.set_cell(id)
+		d.set_cell("custom_cell")
+		var want := {}
+		for box_name in WANT_BOXES:
+			var key: String = WANT_BOXES[box_name]
+			var volts: Array = WANT_VOLTS[source["chemistry"]]
+			var v: Variant = source["specs"].get(key, volts[0] if key == "full_v" else (volts[1] if key == "empty_v" else null))
+			if v != null:
+				var unit: String = {"mah": "mAh", "cont_a": "A", "burst_a": "A", "mohm": "mΩ"}.get(key.trim_prefix("max_").trim_prefix("r_"),
+					"V" if key.ends_with("_v") else ("A" if key.ends_with("_a") else ("g" if key == "mass_g" else "mm")))
+				want[box_name] = "%s %s" % [_num(float(v), 6), unit]
+		var got := {}
+		for box in d.custom_box.find_children("Custom*", "SpinBox", true, false):
+			got[String(box.name)] = (box as SpinBox).get_line_edit().text
+		if got != want:
+			bad.append("%s boxes %s, want %s" % [id, got, want])
+		var head := (d.find_child("FiguresHeader", true, false) as Label).text
+		if head != "Pack figures   ·   from your own cell":
+			bad.append("%s header: %s" % [id, head])
+		var sheet := PackSheet.to_text(d.design)
+		if not sheet.contains("Figures are from your own cell, not measured.") or sheet.contains("ideal") or sheet.contains("datasheet figures"):
+			bad.append("%s sheet: %s" % [id, sheet.left(120)])
+		if String(d.design.to_record()["source"]) != "pack designer: Custom cell, figures from your own cell":
+			bad.append("%s record source: %s" % [id, d.design.to_record()["source"]])
+		# A chemistry change keeps the form and sizes too.
+		d.set_chemistry_filter("Li-ion" if source["chemistry"] != "Li-ion" else "LiPo")
+		for key in ["diameter_mm", "length_mm", "width_mm", "thickness_mm"]:
+			if d.design.cell["specs"].get(key) != source["specs"].get(key) or d.design.cell["form"] != source["form"]:
+				bad.append("%s after a chemistry change: %s %s" % [id, d.design.cell["form"], d.design.cell["specs"]])
+				break
+		d.set_chemistry_filter("")
+	out.append(_t("a custom cell from each of %d cells shows its own boxes, header and sheet" % lib.cells().size(),
+		bad.is_empty() and lib.cells().size() == 14, "%d wrong: %s" % [bad.size(), bad.slice(0, 3)]))
+
+	# Refused input: [box, what the model holds, zero is possible].
+	bad = []
+	d.set_cell("cell_lipo_1500")
+	d.set_cell("custom_cell")
+	d.set_wiring(PackDesign.CUSTOM_PLUG, 14, 100.0)
+	d.set_custom_plug(60.0, 0.5, 4.0)
+	var boxes: Array = []
+	for box_name in WANT_BOXES:
+		var key: String = WANT_BOXES[box_name]
+		if d.custom_box.find_child(box_name, true, false) != null:
+			boxes.append([box_name, func() -> float: return float(d.design.cell["specs"].get(key, WANT_VOLTS["LiPo"][0 if key == "full_v" else 1])), false])
+	boxes.append_array([
+		["LeadLength", func() -> float: return d.design.lead_length_mm, true],
+		["PlugAmps", func() -> float: return d.design.custom_connector["continuous_a"], false],
+		["PlugMohm", func() -> float: return d.design.custom_connector["contact_resistance_ohm"] * 1000.0, true],
+		["PlugMass", func() -> float: return d.design.custom_connector["mass_g"], true],
+		["DischargeAmps", func() -> float: return d.discharge_amps, false],
+		["ChargeC", func() -> float: return d.charge_c, false],
+		["SeriesInput", func() -> float: return float(d.design.series), false],
+		["ParallelInput", func() -> float: return float(d.design.parallel), false]])
+	for w in boxes:
+		for typed in TYPED:
+			if String(w[0]).ends_with("Input") and typed > 0.0:
+				continue
+			var box := d.find_child(w[0], true, false) as SpinBox
+			var before: float = w[1].call()
+			box.get_line_edit().text = str(typed)
+			box.apply()
+			box.value_changed.emit(box.value)
+			var after: float = w[1].call()
+			var said := ""
+			for l in d.find_children("InputNote", "Label", true, false):
+				said += (l as Label).text
+			if typed > 0.0 or (typed == 0.0 and w[2]):
+				if absf(after - typed) > 1e-9 or said != "":
+					bad.append("%s typed %s kept %s '%s'" % [w[0], typed, after, said])
+			elif after != before or absf(box.value - before) > 1e-9 or not (said.contains("unchanged") or said.contains("at least 1")):
+				bad.append("%s typed %s: now %s, box %s, said '%s'" % [w[0], typed, after, box.value, said])
+	out.append(_t("a small typed figure is kept and an impossible one is refused where it can be seen",
+		bad.is_empty() and boxes.size() >= 19, "%d boxes %s" % [boxes.size(), bad.slice(0, 4)]))
+	d.free()
+
+	# The confidence line of each shelf pack, from the tags in its data (the cell count aside).
+	bad = []
+	var session := DesignSession.default_for_class("five_inch")
+	var packs := 0
+	for p in catalog.list_category("battery"):
+		if PartsCatalog.is_custom(String(p["part_id"])):
+			continue
+		packs += 1
+		var tags: Array = []
+		for key in p["provenance"]:
+			if key != "cells":
+				tags.append(p["provenance"][key]["tag"])
+		var want := "typical (not one product)"
+		if tags.has("sourced"):
+			want = "published, with some estimates" if tags.has("estimate") else "published"
+		session.selection["battery"] = p["part_id"]
+		var lines: Array = PartFacts.rows("part/battery", session, catalog).filter(func(r: Array) -> bool: return r[0] == "Confidence")
+		if lines != [["Confidence", want]]:
+			bad.append("%s: %s, want %s" % [p["part_id"], lines, want])
+	out.append(_t("each shelf pack's confidence line agrees with its card", bad.is_empty() and packs == 22, "%d %s" % [packs, bad.slice(0, 4)]))
+
+	bad = []
+	# [build grams, class band, wording]
+	for w in [[1116.0, "3–6 kg", "lighter than the class"], [3000.0, "3–6 kg", "within the class weight"],
+			[6000.0, "3–6 kg", "within the class weight"], [6400.0, "3–6 kg", "heavier than the class"],
+			[30.0, "20–50 g", "within the class weight"], [60.0, "20–50 g", "heavier than the class"],
+			[200.0, "≤ 249 g", "within the class weight"], [300.0, "≤ 249 g", "heavier than the class"],
+			[900.0, "1.0–1.8 kg", "lighter than the class"]]:
+		if ClassPicker.against_class(w[0], w[1]) != w[2]:
+			bad.append("%s against %s: %s" % [w[0], w[1], ClassPicker.against_class(w[0], w[1])])
+	out.append(_t("a stand-in is called lighter or heavier by its weight and the band", bad.is_empty(), str(bad)))
+	return out
 
 
 static func _every_line(catalog: PartsCatalog, lib: CellLibrary) -> Array:

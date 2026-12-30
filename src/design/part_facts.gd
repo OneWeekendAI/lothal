@@ -143,7 +143,27 @@ static func _part_rows(out: Array, cat: String, session: DesignSession, catalog:
 	out.append(["Part", String(part.get("name", id))])
 	out.append(["Mass", "%.1f g" % float(part.get("mass_g", 0.0))])
 	out.append(["Source", _short(src)])
-	out.append(["Confidence", confidence(src)])
+	out.append(["Confidence", battery_confidence(part) if cat == "battery" else confidence(src)])
+
+
+## A pack's confidence line, read from the tags its own battery card shows, so the two cannot disagree.
+static func battery_confidence(part: Dictionary) -> String:
+	var card := BatteryCard.for_pack(part)
+	var tags: Array = []
+	for f in card.table.facts():
+		if String(f["label"]) != "Cells in series":
+			tags.append(String(f["tag"]))
+	card.free()
+	if tags.has("") or tags.has(SourceTag.UNTAGGED):
+		return "yours"
+	var soft := tags.has(SourceTag.ESTIMATE) or tags.has(SourceTag.NOT_SOURCED)
+	if tags.has(SourceTag.SOURCED) or tags.has(SourceTag.MEASURED):
+		return "published, with some estimates" if soft else "published"
+	if not BatteryCard.is_designed(part):
+		return "typical (not one product)"
+	if not tags.has(SourceTag.DERIVED):
+		return "estimated"
+	return "worked out, with some estimates" if soft else "worked out"
 
 
 ## The arm's rows. A tube model reads "Arm: round tube 30.0 OD x 1.5 wall x 620 mm, <material>"; a plate arm with

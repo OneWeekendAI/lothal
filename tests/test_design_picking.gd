@@ -223,8 +223,8 @@ static func _test_inspector_numbers(ds: DesignSpace) -> Array:
 		lines.has(want) and lines.has("Part: %s" % part["name"]), "%s want %s" % [lines, want]))
 	# Literal verdicts, not PartFacts.confidence() echoed back: the pack's source says
 	# "representative", the motor's is a manufacturer thrust table.
-	results.append(TestResult.new("with its confidence read from its source (a representative pack: typical)",
-		lines.has("Confidence: typical (not one product)"), str(lines)))
+	results.append(TestResult.new("with its confidence read from its card's tags (a named pack with an estimated resistance)",
+		lines.has("Confidence: published, with some estimates"), str(lines)))
 	ds.select("part/motor/FL")
 	results.append(TestResult.new("and a motor with a manufacturer table: published",
 		ds.inspector_lines().has("Confidence: published"), str(ds.inspector_lines())))

@@ -16,6 +16,8 @@ extends RefCounted
 const BASIS := "ideal / datasheet"
 ## A class-typical cell (a generic LiPo pouch class) has no single datasheet behind it.
 const BASIS_TYPICAL := "typical"
+## A custom cell: the figures are the builder's own, not a datasheet's.
+const BASIS_OWN := "from your own cell"
 const LEGACY_BASIS := "legacy (typed figures)"
 
 ## Nickel strip, solder and heat-shrink per cell. A guess, shown to the user as an estimate.
@@ -129,8 +131,11 @@ func rebuild_from_cells() -> PackDesign:
 	return self
 
 
-## What the derived figures are: "typical" for a class-typical cell, else "ideal / datasheet".
+## What the derived figures are: "from your own cell" for a custom one, "typical" for a class-typical cell, else
+## "ideal / datasheet".
 func basis_label() -> String:
+	if String(cell.get("basis", "")) == "custom" and not is_legacy():
+		return BASIS_OWN
 	return BASIS_TYPICAL if String(cell.get("basis", "")) == "class-typical" else BASIS
 
 
@@ -298,7 +303,8 @@ func to_record() -> Dictionary:
 		"mounting": {"attachment": "strap"},
 		"specs": specs,
 		"catalog": cat,
-		"source": "pack designer: %s, %s figures" % [String(cell.get("name", "custom cell")), basis_label()],
+		"source": "pack designer: %s, %s" % [String(cell.get("name", "custom cell")),
+			"figures %s" % BASIS_OWN if basis_label() == BASIS_OWN else "%s figures" % basis_label()],
 		"design": design,
 	}
 

@@ -25,9 +25,32 @@ static func soften(box: SpinBox, usual_max: float, what := "") -> SpinBox:
 static func keep_typed(box: SpinBox, arrow: float) -> SpinBox:
 	box.step = TYPED_STEP
 	box.custom_arrow_step = arrow
+	var edit := box.get_line_edit()
 	# Focus leaving the box keeps what was typed.
-	box.get_line_edit().focus_exited.connect(box.apply)
+	edit.focus_exited.connect(box.apply)
+	# The box writes "1500.0"; the ".0" is taken off each time it does.
+	box.value_changed.connect(func(_v: float) -> void: tidy(box))
+	edit.editing_toggled.connect(func(_on: bool) -> void: tidy(box))
+	edit.draw.connect(func() -> void:
+		if not edit.is_editing():
+			tidy(box))
 	return box
+
+
+## Sets the box from code, showing only the digits the value needs.
+static func show_value(box: SpinBox, value: float) -> void:
+	box.set_value_no_signal(value)
+	var text := String.num(box.value, 6).trim_suffix(".0")
+	box.get_line_edit().text = text if box.suffix == "" else "%s %s" % [text, box.suffix]
+
+
+## Takes the ".0" off a whole number the box has just written.
+static func tidy(box: SpinBox) -> void:
+	var edit := box.get_line_edit()
+	var parts := edit.text.split(" ", true, 1)
+	if parts[0].ends_with(".0"):
+		parts[0] = parts[0].trim_suffix(".0")
+		edit.text = " ".join(parts)
 
 
 ## A value without the box's float noise (70.6 can come back as 70.60000000000001).
