@@ -37,6 +37,8 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(_screens(catalog, lib))
 	out.append_array(_places(lib))
 	out.append_array(_plug_ratings(lib))
+	out.append_array(_warnings_everywhere(lib))
+	out.append_array(_second_pack_on_the_weigh_sheet(lib))
 	out.append_array(_fits_the_screen(tree, catalog, lib))
 	out.append_array(_links(catalog, lib))
 	out.append_array(_missing_and_long(catalog))
@@ -1119,6 +1121,111 @@ static func _plug_on_drone(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 			unrated.map(func(w: BuildWarning) -> String: return w.message) == ([said] if amps == 0.0 else [])
 				and over.size() == (1 if amps == 5.0 else 0), str(unrated.map(func(w: BuildWarning) -> String: return w.message))))
 		d.free()
+	return out
+
+
+## What each wiring or battery warning's short places say: [the lab row's third line begins, the drone pin's tag begins].
+## Written out here, apart from the two tables that hold them, so neither can drift from the check that raised it.
+const SAID_SHORT := {
+	&"connector_unrated": ["plug rating not set", "Plug not rated"],
+	&"connector_rating": ["plug ", "Plug overloaded"],
+	&"connector_mismatch": ["", "Plug does not mate"],
+	&"pack_cells_mismatch": ["packs differ in cell count", "Packs differ"],
+	&"pack_sag": ["sag cuts max thrust", "Sags"],
+	&"harness_ampacity": ["", "Wire overloaded"],
+}
+
+
+## A designed 4S pack whose own plug is rated `amps`, put on the shelf of `catalog`; its id.
+static func _plugged_pack(catalog: PartsCatalog, lib: CellLibrary, amps: float) -> String:
+	var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+	d.open_new()
+	d.design.connector_family = PackDesign.CUSTOM_PLUG
+	d.design.custom_connector = {"family": PackDesign.CUSTOM_PLUG, "continuous_a": amps, "burst_a": amps,
+		"contact_resistance_ohm": 0.0006, "mass_g": 4.0}
+	d.design.name = "Plugged %d" % int(amps)
+	var made := d.design.to_record()
+	d.free()
+	catalog.by_category["battery"].append(made)
+	catalog.by_id[made["part_id"]] = made
+	return String(made["part_id"])
+
+
+## Every place that shows a wiring or battery warning shows what the check that raised it said, with one pack and with two.
+static func _warnings_everywhere(lib: CellLibrary) -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var unrated := _plugged_pack(catalog, lib, 0.0)
+	var small := _plugged_pack(catalog, lib, 5.0)
+	# [case, class, selection changes, wiring-panel changes, the warning it must raise]
+	var cases := [
+		["unrated plug on the pack", "five_inch", {"battery": unrated}, {}, &"connector_unrated"],
+		["unrated plug typed in the wiring panel", "five_inch", {}, {Harness.CONNECTOR_CUSTOM: {"name": "Typed XT60 0 A",
+			"family": "XT60", "continuous_a": 0.0, "burst_a": 0.0, "contact_resistance_ohm": 0.0006, "mass_g": 4.0}}, &"connector_unrated"],
+		["overloaded plug on the pack", "five_inch", {"battery": small}, {}, &"connector_rating"],
+		["a second pack of another cell count", "five_inch", {"battery#2": "battery_2s_450"}, {}, &"pack_cells_mismatch"],
+		["a sagging pack", "cinewhoop_3", {}, {}, &"pack_sag"],
+		["a thin wire", "cinelifter", {}, {}, &"harness_ampacity"],
+	]
+	for case in cases:
+		for second in [false, true]:
+			var session := DesignSession.default_for_class(case[1])
+			for slot in case[2]:
+				session.selection[slot] = case[2][slot]
+			session.harness_overrides = (case[3] as Dictionary).duplicate(true)
+			if second:
+				if session.selection.has("battery#2"):
+					continue
+				session.selection["battery#2"] = session.selection["battery"]
+			var b := session.build(catalog)
+			var all := b.warnings()
+			var raised := all.filter(func(w: BuildWarning) -> bool: return w.id == case[4])
+			var bad: Array = []
+			# A second pack can lift a sag or a thin-wire warning's cause; only the plug and cell-count ones must still be there.
+			if raised.is_empty() and not (second and case[4] in [&"pack_sag", &"harness_ampacity"]):
+				bad.append("%s was not raised" % case[4])
+			var panel := HarnessChecks.warnings_for(b)
+			var pins := WarningPins.of_build(b)
+			var page: Array = []
+			for section in ["Power"]:
+				page.append_array(SectionRows.rows(section, b, all))
+			for w: BuildWarning in all:
+				if not SAID_SHORT.has(w.id):
+					continue
+				var said: Array = SAID_SHORT[w.id]
+				if not w.short.begins_with(said[0]):
+					bad.append("%s row says '%s'" % [w.id, w.short])
+				if not pins.any(func(p: Dictionary) -> bool: return p["warning"] == w.id and String(p["tag"]).begins_with(said[1]) and p["long"] == w.message):
+					bad.append("%s pin says %s" % [w.id, pins.filter(func(p: Dictionary) -> bool: return p["warning"] == w.id).map(func(p: Dictionary) -> String: return p["tag"])])
+				if not page.any(func(r: Dictionary) -> bool: return (r["why"] as Array).has(w.message)):
+					bad.append("%s is not on the Power page" % w.id)
+				if String(w.id).begins_with("connector_") or w.id == &"harness_ampacity":
+					if not panel.any(func(h: BuildWarning) -> bool: return h.id == w.id and h.message == w.message):
+						bad.append("%s differs in the wiring panel" % w.id)
+			for h: BuildWarning in panel:
+				if not all.any(func(w: BuildWarning) -> bool: return w.id == h.id and w.message == h.message):
+					bad.append("the wiring panel's %s is not on the drone" % h.id)
+			out.append(_t("%s, %s: every place says what the check said" % [case[0], "two packs" if second or case[2].has("battery#2") else "one pack"],
+				bad.is_empty(), str(bad)))
+	return out
+
+
+## A pack's mass is sourced the same on the weigh sheet whether it is the first pack or the second.
+static func _second_pack_on_the_weigh_sheet(lib: CellLibrary) -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	for id in ["battery_4s_1500", "battery_4s_1300", _plugged_pack(catalog, lib, 60.0)]:
+		var first := DesignSession.default_for_class("five_inch")
+		first.selection["battery"] = id
+		var second := DesignSession.default_for_class("five_inch")
+		second.selection["battery#2"] = id
+		var a: Array = WeighSheet.model_lines(first.build(catalog)).filter(func(l: Dictionary) -> bool: return l["id"] == "pack")
+		var b: Array = WeighSheet.model_lines(second.build(catalog)).filter(func(l: Dictionary) -> bool: return l["id"] == "pack_2")
+		var ok: bool = a.size() == 1 and b.size() == 1 and b[0]["source"] == a[0]["source"] and b[0]["basis"] == "second/extra pack: " + String(a[0]["basis"])
+		# Shelf packs here are estimates, so "published" would be a false source.
+		ok = ok and (id != "battery_4s_1500" or (b.size() == 1 and b[0]["source"] == "estimate"))
+		out.append(_t("weigh sheet: %s as a second pack keeps its own source" % id, ok,
+			"%s / %s" % [str(a.map(func(l): return [l["source"], l["basis"]])), str(b.map(func(l): return [l["source"], l["basis"]]))]))
 	return out
 
 

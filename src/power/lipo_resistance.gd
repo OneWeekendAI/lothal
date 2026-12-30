@@ -5,6 +5,13 @@ extends RefCounted
 ## every one of them from here. A record with its own published reading (OWN_READING) keeps it.
 
 const R_AH_MOHM := 8.8
+## The 18 charger readings: [capacity of the pack read, mAh; its resistance per cell, mOhm x Ah]. Links in
+## landingpage/docs/lothal/battery-2a-rule-check.md. R_AH_MOHM is their median. A size was "really read" only
+## when its capacity is in this list.
+const READINGS := [
+	[450, 15.75], [550, 9.63], [550, 9.63], [650, 8.73], [850, 10.06], [1300, 7.25], [1300, 8.91], [1300, 9.75],
+	[1300, 8.45], [1350, 7.97], [1350, 5.94], [1500, 9.0], [1500, 7.46], [1500, 10.13], [1500, 8.4], [1550, 10.11],
+	[1550, 7.05], [5100, 7.14]]
 ## Where the readings fell, mOhm x Ah: from 650 mAh, and below SMALL_BELOW_MAH (fewer readings).
 const SPREAD_AH_MOHM := [6.0, 10.0]
 const SMALL_SPREAD_AH_MOHM := [9.0, 16.0]
@@ -32,9 +39,21 @@ static func spread_mohm(mah: float, series := 1) -> Array:
 	return [roundi(per_ah[0] * 1000.0 / mah * series), roundi(per_ah[1] * 1000.0 / mah * series)]
 
 
+static func was_read(mah: float) -> bool:
+	return READINGS.any(func(r: Array) -> bool: return is_equal_approx(float(r[0]), mah))
+
+
+## The sentence giving the range: whose it is, and whether the figure used is probably low.
+static func range_words(mah: float, series := 1) -> String:
+	var spread := spread_mohm(mah, series)
+	if mah >= LARGE_FROM_MAH:
+		return "Very uncertain: published large packs run from %d to %d mΩ." % spread
+	var said := "Real packs of this size" if was_read(mah) else "Range scaled from other sizes"
+	# At or under the low end of its own range, as both are printed.
+	var low := "Probably low. " if mohm(mah, series) <= float(spread[0]) else ""
+	return "%s%s: %d to %d mΩ." % [low, said, spread[0], spread[1]]
+
+
 ## What the card says of the figure.
 static func words(mah: float, series := 1) -> String:
-	var spread := spread_mohm(mah, series)
-	var said := "Very uncertain: published large packs run from %d to %d mΩ." if mah >= LARGE_FROM_MAH \
-		else "Spread for this size: %d to %d mΩ."
-	return "An estimate from chargers reading 18 real packs. %s %s" % [said % [spread[0], spread[1]], FLIGHT]
+	return "An estimate from chargers reading %d real packs. %s %s" % [READINGS.size(), range_words(mah, series), FLIGHT]

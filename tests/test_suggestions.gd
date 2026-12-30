@@ -53,6 +53,37 @@ static func _call(core: McpCore, tool_name: String, args: Dictionary = {}) -> Di
 	return JSON.parse_string(JSON.stringify(core.handle({"id": 1, "tool": tool_name, "args": args})))
 
 
+## Nothing offered puts two chemistries side by side; a whole-pack swap to another chemistry still may be offered.
+static func _one_chemistry(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var chem := func(id: String) -> String: return String(catalog.get_part(id)["specs"].get("chemistry", "LiPo"))
+	# [case, class, a second pack already fitted]
+	for case in [["5 inch", "five_inch", ""], ["mapper", "mapper", ""], ["6 inch with two packs", "six_inch", "same"]]:
+		var s := DesignSession.default_for_class(case[1])
+		if case[2] != "":
+			s.selection["battery#2"] = s.selection["battery"]
+		var mixed: Array = []
+		var offered := 0
+		for opts in [{"limit": 0}, {"limit": 0, "slot": "battery"}]:
+			for item in Suggestions.suggest(s, catalog, opts)["items"]:
+				offered += 1
+				var found := {}
+				for slot in item["after_selection"]:
+					if ProjectSchema.base_category(String(slot)) == "battery":
+						found[chem.call(String(item["after_selection"][slot]))] = true
+				if found.size() > 1:
+					mixed.append(item["id"])
+		out.append(TestResult.new("%s: no suggestion mixes pack chemistries" % case[0], mixed.is_empty(), "%d offered, mixed %s" % [offered, mixed]))
+	var five := DesignSession.default_for_class("five_inch")
+	var note := String(Suggestions.suggest(five, catalog, {"slot": "battery"})["note"])
+	out.append(TestResult.new("the 5 inch with its pack selected is told plainly that nothing helps",
+		note.begins_with("Nothing better found"), note))
+	var mapper: Array = Suggestions.suggest(DesignSession.default_for_class("mapper"), catalog, {"limit": 0, "slot": "battery"})["items"]
+	out.append(TestResult.new("a whole-pack swap to another chemistry is still offered",
+		mapper.any(func(i): return i["kind"] == "swap" and chem.call(String(i["part_id"])) == "LiPo"), str(mapper.map(func(i): return i["id"]))))
+	return out
+
+
 static func run(tree: SceneTree) -> Array:
 	var r: Array = []
 	var catalog := PartsCatalog.load_default()
@@ -61,6 +92,7 @@ static func run(tree: SceneTree) -> Array:
 	r.append_array(_apply_undo(catalog))
 	r.append_array(_mcp_ui(catalog))
 	r.append_array(_bounded(catalog))
+	r.append_array(_one_chemistry(catalog))
 	# One function per case: each returns its own result, so the failure count is the case count.
 	for case in [_pair_only, _pair_last, _pair_words, _pair_numbers, _pair_no_single, _single_no_pair, _slot_no_pair, _pair_undo, _pair_redo,
 			_pair_one_change, _pair_really_clears, _pair_adds_nothing_worse, _pair_worse_refused, _pair_half_bad_refused,

@@ -103,7 +103,31 @@ static func _lipo_rule(cells: Array, packs: Array) -> Array:
 	var hand := is_equal_approx(LipoResistance.mohm(1500, 4), 23.5) and LipoResistance.spread_mohm(450, 2) == [40, 71] \
 		and is_equal_approx(LipoResistance.mohm(32000, 12), 3.3) and LipoResistance.words(32000, 12).contains("Very uncertain") \
 		and LipoResistance.words(32000, 12).contains("3 to 18 mΩ") and LipoResistance.spread_mohm(650, 3) == [28, 46]
-	return [_t("every LiPo pack and pouch cell is 8.8 / Ah, and says so", bad.is_empty() and seen == 19, "%d: %s" % [seen, bad.slice(0, 4)]),
+	# The words, judged from each record's own sentence and the readings, not by calling `words`.
+	var products: Array = LipoResistance.READINGS.map(func(r: Array) -> float: return r[1])
+	products.sort()
+	var median: float = (products[8] + products[9]) / 2.0
+	var wrong: Array = []
+	var low := 0
+	var range_re := RegEx.create_from_string("(Real packs of this size|Range scaled from other sizes): (\\d+) to (\\d+) mΩ")
+	for r in packs + cells:
+		var cell: bool = r.has("cell_id")
+		var reason := String(r["provenance"]["r_mohm" if cell else "internal_r_ohm"].get("reason", ""))
+		var m := range_re.search(reason)
+		if m == null:
+			continue
+		var mah := float(r["provenance"]["mah"]["value"]) if cell else float(r["specs"]["mah"])
+		var value := float(r["specs"]["r_mohm"]) if cell else float(r["specs"]["internal_r_ohm"]) * 1000.0
+		var read := LipoResistance.READINGS.any(func(x: Array) -> bool: return is_equal_approx(float(x[0]), mah))
+		if reason.contains("Probably low") != (value <= float(m.get_string(2))):
+			wrong.append("%s: %s against %s, %s" % [r.get("part_id", r.get("cell_id")), value, m.get_string(2), reason])
+		if (m.get_string(1) == "Real packs of this size") != read:
+			wrong.append("%s: %s mAh read %s, says %s" % [r.get("part_id", r.get("cell_id")), mah, read, m.get_string(1)])
+		low += int(reason.contains("Probably low"))
+	return [_t("18 readings, their median the constant; 'probably low' at or under the range; 'real packs' only for a size read",
+			products.size() == 18 and absf(median - LipoResistance.R_AH_MOHM) < 0.05 and wrong.is_empty() and low == 5,
+			"%d readings, median %.3f, %d low, %s" % [products.size(), median, low, wrong.slice(0, 4)]),
+		_t("every LiPo pack and pouch cell is 8.8 / Ah, and says so", bad.is_empty() and seen == 19, "%d: %s" % [seen, bad.slice(0, 4)]),
 		_t("4S 1300 keeps its own reading", absf(float(own["specs"]["internal_r_ohm"]) - 0.0223) < 1e-12, str(own["specs"])),
 		_t("the rule by hand: figures, spreads and the large-pack words", hand, "")]
 

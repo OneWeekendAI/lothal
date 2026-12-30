@@ -40,6 +40,9 @@ extends RefCounted
 ## clearing the target, half by gain), every two groups crossed on the cheap test, PAIR_CHECKS of them fully checked. Both parts
 ## must be made for the class. A single that clears the opened warning from another slot is listed too, and those that clear it come first.
 ##
+## ONE CHEMISTRY. No suggestion puts packs of two chemistries side by side (`_mixes_chemistry`): they discharge differently.
+## A whole-pack swap to another chemistry is still offered. Advice only; the person can fit anything.
+##
 ## WIRE. Under "Wire overloaded" the gauges that clear it (the warning's own `gauge_that_clears`) are offered as one edit.
 ##
 ## COST IS BOUNDED BY COUNT, NOT BY LUCK. Stage A builds EVERY candidate (about 10 ms each: build, hover check,
@@ -332,16 +335,34 @@ static func _candidates(session: DesignSession, catalog: PartsCatalog, focus: Di
 			var id := String(part.get("part_id", ""))
 			if id == "" or id == fitted:
 				continue
-			out.append({"id": "swap:%s:%s" % [slot, id], "kind": "swap", "slot": String(slot), "category": category,
-				"part_id": id, "group": "swap:%s" % slot})
+			var swap := {"id": "swap:%s:%s" % [slot, id], "kind": "swap", "slot": String(slot), "category": category,
+				"part_id": id, "group": "swap:%s" % slot}
+			if not _mixes_chemistry(session, catalog, [swap]):
+				out.append(swap)
 	if focus["add"] and session.selection.has("battery"):
 		var next := _next_slot(session, "battery")
 		for part in catalog.list_category("battery"):
 			var id := String(part.get("part_id", ""))
-			if id != "":
-				out.append({"id": "add:battery:%s" % id, "kind": "add", "slot": next, "category": "battery",
-					"part_id": id, "group": "add:battery"})
+			if id == "":
+				continue
+			var add := {"id": "add:battery:%s" % id, "kind": "add", "slot": next, "category": "battery",
+				"part_id": id, "group": "add:battery"}
+			if not _mixes_chemistry(session, catalog, [add]):
+				out.append(add)
 	return out
+
+
+## Would these edits leave fitted packs of two chemistries side by side? False when no edit touches a pack.
+static func _mixes_chemistry(session: DesignSession, catalog: PartsCatalog, edits: Array) -> bool:
+	if not edits.any(func(e): return String(e.get("category", "")) == "battery"):
+		return false
+	var found := {}
+	var after := _trial(session, edits).selection
+	for slot in after:
+		if ProjectSchema.base_category(String(slot)) == "battery":
+			var specs: Dictionary = catalog.get_part(String(after[slot])).get("specs", {})
+			found[String(specs.get("chemistry", "LiPo"))] = true
+	return found.size() > 1
 
 
 # ---------------------------------------------------------------------------
@@ -479,7 +500,7 @@ static func _pairs(session: DesignSession, catalog: PartsCatalog, groups: Dictio
 		for j in range(i + 1, keys.size()):
 			for one in short[keys[i]]:
 				for two in short[keys[j]]:
-					if one["slot"] == two["slot"]:
+					if one["slot"] == two["slot"] or _mixes_chemistry(session, catalog, [one, two]):
 						continue
 					var b := _trial(session, [one, two]).build(catalog)
 					if b == null or _margin(b, target) < 0.0:

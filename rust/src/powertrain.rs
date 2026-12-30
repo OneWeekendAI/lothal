@@ -21,6 +21,10 @@ use crate::bemt_ratios::BemtRatios;
 use crate::motor::MotorModel;
 use crate::propeller::PropellerModel;
 
+/// `prime` stops when a step moves the pack voltage less than this, or after PRIME_MAX_STEPS.
+const PRIME_TOLERANCE_V: f64 = 1.0e-9;
+const PRIME_MAX_STEPS: usize = 200;
+
 #[derive(GodotClass)]
 #[class(no_init, base=RefCounted)]
 pub struct Powertrain {
@@ -526,13 +530,17 @@ impl Powertrain {
     #[func]
     fn prime(&mut self, throttle: f64) {
         let t = throttle.clamp(0.0, self.motor_model.bind().max_throttle);
-        // rpm and the sag it causes are mutually dependent; converges quickly because the
-        // current term is self-limiting.
+        // rpm and the sag it causes are mutually dependent. The more resistance the pack has, the more
+        // steps they take to agree, so iterate until the voltage stops moving, with a safe maximum.
         let mut voltage_v = self.battery.bind().nominal_v;
         let mut rpm = 0.0;
-        for _ in 0..12 {
+        for _ in 0..PRIME_MAX_STEPS {
+            let before_v = voltage_v;
             rpm = self.motor_model.bind().target_rpm(t, voltage_v);
             voltage_v = self.battery.bind().voltage_live(self.motor_count as f64 * self.current_at_rpm_on(rpm, voltage_v));
+            if (voltage_v - before_v).abs() < PRIME_TOLERANCE_V {
+                break;
+            }
         }
         self.last_current_total_a = self.motor_count as f64 * self.current_at_rpm_on(rpm, voltage_v);
         self.last_voltage_v = voltage_v;

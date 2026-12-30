@@ -56,7 +56,7 @@ extends RefCounted
 ## tau is linearised at that operating point and comes out 0.0280 s against 0.0299 s: faster motors,
 ## less lag inside a loop whose time constant RateTune holds fixed, a SHALLOWER first swing (pitch
 ## 2.68% vs 3.67%, 27% away; roll 25%, yaw 24%). The opposite sign of the P7 10", same mechanism.
-## It is not left as an assertion: `_x8_distance_is_its_motor_tau` flies the same build with the
+## It is not left as an assertion: `_x8_distance_is_its_motor_tau` flies the same build, on a stiff pack, with the
 ## reference's tau substituted and requires all three axes back inside the OLD 22% band (roll and
 ## pitch land within 2%; yaw 15%, the yaw-plant residual the 10" already shows). So anything else that pushes the X8 out, such as the coaxial pair's yaw torque lumped
 ## wrong (it was: 4.95% vs 11.91% before Build.lumped_k_q), still fails, and the widening is 28%
@@ -97,6 +97,10 @@ static func yaw_step_rad_s(build: Build) -> float:
 const OVERSHOOT_TOLERANCE := 0.30
 ## The band before the X8 widened it. See the note above.
 const PRE_X8_OVERSHOOT_TOLERANCE := 0.22
+## The stiff pack the tau claim flies on, and the limits on what the shipped pack's sag adds (see `_x8_pack_sag`).
+const STIFF_PACK_OHM := 0.005
+const X8_SAG_OVERSHOOT_POINTS := 1.3
+const X8_SAG_SETTLE_MS := 2.0
 ## The X8's YAW at the reference tau, since the 2026-11-03 re-baseline: 36.1% away, so its yaw gap is
 ## not the motor tau (OPEN, owner/tuning; MOTOR_REBASELINE.md). Roll and pitch still carry the
 ## tau claim at 22%. 40% is the smallest round value that admits yaw, and still fails the coaxial
@@ -277,12 +281,10 @@ static func _worst_deviation(derived: bool) -> Array:
 ## whole of its extra distance is the motor's faster spin-up at its higher hover rpm: flown with the
 ## reference build's tau, every axis must land back inside the pre-X8 band.
 static func _x8_distance_is_its_motor_tau() -> TestResult:
-	var ref := ReferenceBuild.fore_aft_symmetric()
+	# A claim about the motor's time constant, so both fly a stiff pack: sag is measured apart, in `_x8_pack_sag`.
+	var ref := _with_pack_r(ReferenceBuild.fore_aft_symmetric(), STIFF_PACK_OHM)
 	var ref_tune := RateTune.derive(ref)
-	var catalog := PartsCatalog.load_default()
-	var x8 := Build.from_ids(catalog, COAXIAL_FRAME, ReferenceBuild.MOTOR_ID,
-		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID,
-		ReferenceBuild.FC_ID, Build.no_components())
+	var x8 := _with_pack_r(_x8(), STIFF_PACK_OHM)
 	var tune := RateTune.derive(x8)
 	var worst := 0.0
 	var worst_yaw := 0.0
@@ -305,6 +307,39 @@ static func _x8_distance_is_its_motor_tau() -> TestResult:
 			and worst < PRE_X8_OVERSHOOT_TOLERANCE and worst_yaw < X8_YAW_AT_REF_TAU_TOLERANCE,
 		"tau %.4f s vs %.4f s; %s roll/pitch worst %.1f%% away, yaw %.1f%% away" % [x8._tau_s(),
 			ref._tau_s(), detail, worst * 100.0, worst_yaw * 100.0])
+
+
+static func _x8() -> Build:
+	return Build.from_ids(PartsCatalog.load_default(), COAXIAL_FRAME, ReferenceBuild.MOTOR_ID,
+		ReferenceBuild.PROPELLER_ID, ReferenceBuild.BATTERY_ID, ReferenceBuild.ESC_ID,
+		ReferenceBuild.FC_ID, Build.no_components())
+
+
+## `build` with its pack's resistance replaced (its own copy of the record; the catalog's is not touched).
+static func _with_pack_r(build: Build, ohm: float) -> Build:
+	build.battery = build.battery.duplicate(true)
+	build.battery["specs"]["internal_r_ohm"] = ohm
+	return build
+
+
+## What pack sag costs the X8 as shipped (4S 1500, 23.5 mOhm), against itself on a stiff pack. Today: roll overshoot 1.53% ->
+## 2.48% (+0.95 points), settle within 1 ms on both axes. Why: eight motors draw from one pack, so its voltage moves about twice as
+## far in a step as on a quad, and roll (the smaller inertia) overshoots. A point of overshoot on a 50 deg/s step is 0.5 deg/s.
+static func _x8_pack_sag() -> TestResult:
+	var shipped := _x8()
+	var stiff := _with_pack_r(_x8(), STIFF_PACK_OHM)
+	var added: Array[float] = []
+	var slower: Array[float] = []
+	for axis in 2:
+		var now := _step_response(shipped, axis, RateTune.derive(shipped))
+		var firm := _step_response(stiff, axis, RateTune.derive(stiff))
+		added.append(now.overshoot_pct - firm.overshoot_pct)
+		slower.append(now.settle_ms - firm.settle_ms)
+	return TestResult.new(
+		"pack sag on the shipped X8: about 1 point more roll overshoot, roll and pitch settle no slower",
+		added[0] > 0.5 and added[0] < X8_SAG_OVERSHOOT_POINTS and absf(added[1]) < X8_SAG_OVERSHOOT_POINTS
+			and slower[0] <= X8_SAG_SETTLE_MS and slower[1] <= X8_SAG_SETTLE_MS,
+		"overshoot added roll %.2f, pitch %.2f points; settle added roll %.0f, pitch %.0f ms" % [added[0], added[1], slower[0], slower[1]])
 
 
 ## The per-class iterm_relax_cutoff (Betaflight guidance, labelled estimates in RateTune).
@@ -388,6 +423,7 @@ static func run() -> Array:
 		"worst %.1f%% away — %s" % [after[1] * 100.0, after[2]]))
 
 	results.append(_x8_distance_is_its_motor_tau())
+	results.append(_x8_pack_sag())
 	results.append(_relax_cutoff_per_class())
 
 	# THE CHECK THAT KEEPS THE TWO ABOVE HONEST. The same comparison on the fixed gains has to come

@@ -471,8 +471,9 @@ static func _obstacle_case(x_offset: float, want: String, what: String) -> TestR
 	var w := WorldPresets.calm_test_field()
 	w.world_id = "obstacle_test"
 	w.obstacles.append(Obstacle.place(Obstacle.POLE, x_offset, -45.0, {"radius": 0.5, "height": 200.0}, w.terrain))
-	# A mechanism test of the obstacle check, so the loop itself must be what is flown: a few laps on a full pack (battery item 2a: on
-	# 30 % the stock 5 inch now turns back at reserve, cuts across the loop and really does pass the far pole).
+	# A mechanism test of the obstacle check, so the loop itself must be what is flown: a few laps on a full pack. On 30 % the stock 5 inch
+	# turns back at reserve and cuts across the loop. It did before battery item 2a too (at 168 s, 147 m from home, no warning); with the
+	# higher pack resistance it turns back at 162 s, 178 m from home, and on that path really does pass within 5 m of the far pole.
 	var r := _fly({"class_id": "five_inch", "mission": Mission.CRUISE_LOOP, "seed": 1, "capacity_scale": 1.0, "world": w, "laps": 3})
 	var hit := false
 	var near := false
