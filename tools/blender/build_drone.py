@@ -906,6 +906,12 @@ BC = CFG["batt"]
 SK = max(0.6, min(2.0, KB))                       # strap / connector scale
 STRAP_T = 0.0015 * SK
 SX_IN = BC["W"] / 2 + 0.0005                      # strap inner half-width
+if CFG["frame"] == "open":
+    # A pack nearly as wide as the plate (6": 47 mm on 54) would push the strap past its slot and into the carbon: the slot
+    # stops at the edge margin below, so the strap sits closer to the pack instead (never inside it).
+    SLOT_OUT = 0.025 * KB - 0.0015875             # the slot's furthest outer side, see build_body_plates
+    SX_IN = max(BC["W"] / 2 + 0.00005, min(SX_IN, SLOT_OUT - STRAP_T - 0.00005))
+    print("STRAP %s clearance to pack %.3f mm" % (CLASS_ID, (SX_IN - BC["W"] / 2) * 1000))
 SX_MID = SX_IN + STRAP_T / 2
 BATT_Z0 = Z_TOP1 + 0.0016 * SK                    # pack bottom (rubber pad underneath)
 if CFG["frame"] == "whoop":

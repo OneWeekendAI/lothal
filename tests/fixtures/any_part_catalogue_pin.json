@@ -245,8 +245,8 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The Mapper 4S 10000mAh Li-ion runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 50 A continuous caps this build at 57% throttle.",
-			"The Mapper 4S 10000mAh Li-ion sags hard under load — only 47% of that 3.4:1 bench figure is reachable, or 1.6:1 in the air.",
+			"The Mapper 4S 10000mAh Li-ion runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 40 A continuous caps this build at 51% throttle.",
+			"The Mapper 4S 10000mAh Li-ion sags hard under load — only 42% of that 3.4:1 bench figure is reachable, or 1.4:1 in the air.",
 			"Thrust-to-weight 3.4:1 — 23.3 m/s² of climb available above hover, about 2.4 g.",
 			"Hover sits at 40% throttle, and holds it through 100% of a full roll-pitch-yaw demand — past that the mixer keeps the attitude and gives up the collective.",
 			"Mapper frame 380 (Mavic 3M-like): the arms' first bending mode is not computed, because its arm width is not published. No arm ringing is added to the gyro for this frame until it is.",
@@ -254,7 +254,7 @@
 			"45A 4-in-1 (30.5x30.5), F405 30.5x30.5, 400 mW analog (20x20), ExpressLRS 2.4 GHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"Mapper prop 9.4x5.3 (9453F-like) on a motor thrust-tested with 7x4x3 puts the reported thrust 2.7x off the manufacturer's own bench — that difference is computed by the blade-element integral on the two props' own geometry (chord assumed), not by a fitted rule of thumb. The chord on a preset is assumed, so an extrapolation this far is worth more scepticism than the number itself carries.",
 			"3 fitted parts need a serial port (ExpressLRS 2.4 GHz, RTK GNSS module, mast-mounted, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 3 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 50 A the pack rests at 16.80 V, sags 2.65 V in its own cells and loses a further 0.12 V in the main lead and its plug — 14.03 V at the ESC's pads. The 0.12 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 40 A the pack rests at 16.80 V, sags 2.12 V in its own cells and loses a further 0.10 V in the main lead and its plug — 14.58 V at the ESC's pads. The 0.10 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",

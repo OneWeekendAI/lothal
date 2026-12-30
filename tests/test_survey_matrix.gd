@@ -45,8 +45,8 @@ static func _electrical(row: Dictionary) -> TestResult:
 	var pk = row["peak_current_a"]
 	var v = row["min_voltage_v"]
 	var ok: bool = typeof(pk) == TYPE_FLOAT and float(pk) > 10.0 and float(pk) < 200.0 and typeof(v) == TYPE_FLOAT and float(v) > 8.0 and float(v) < 17.0 \
-		and float(row["hover_power_w"]) > 50.0 and float(row["cruise_power_w"]) > 50.0 and absf(float(row["pack_limit_a"]) - 75.0) < 0.01
-	return TestResult.new("survey matrix: peak current, minimum pack voltage, hover and cruise power come from the sim, pack limit is the catalog 75 A", ok,
+		and float(row["hover_power_w"]) > 50.0 and float(row["cruise_power_w"]) > 50.0 and absf(float(row["pack_limit_a"]) - 60.0) < 0.01
+	return TestResult.new("survey matrix: peak current, minimum pack voltage, hover and cruise power come from the sim, pack limit is the catalog 60 A", ok,
 		"peak %s A, min %s V, hover %s W, cruise %s W, limit %s" % [str(pk), str(v), str(row["hover_power_w"]), str(row["cruise_power_w"]), str(row["pack_limit_a"])])
 
 

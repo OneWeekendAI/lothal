@@ -5,8 +5,9 @@ extends RefCounted
 ## Two kinds of number live here and they must never be confused:
 ##
 ## - **Typical figures** (prop size, wheelbase, battery, all-up weight, use) are what a class
-##   usually looks like in the hobby. They are DISPLAY TEXT ONLY, always labelled "typical", and
-##   nothing reads them as physics. The aircraft the builder gets is weighed by `Build`, and may
+##   usually looks like in the hobby. They are DISPLAY TEXT ONLY, always labelled "typical, estimated" (no source backs
+##   them), and nothing reads them as physics. Each weight band holds its own stock build
+##   (tests/test_class_picker.gd). The aircraft the builder gets is weighed by `Build`, and may
 ##   sit outside its class's typical range. The gap is shown, not hidden.
 ## - **Seed parts** are catalog ids, the closest sourced preset to each class. Every class has
 ##   one. Where the catalog had no honest part, a class-typical one was added to data/parts with
@@ -33,7 +34,7 @@ static var _custom_cheap := ""
 const CLASSES: Array[Dictionary] = [
 	{
 		"id": "tiny_whoop", "name": "Tiny Whoop", "use": "Indoor",
-		"props": "31–40 mm", "wheelbase": "65–75 mm", "battery": "1S", "auw": "20–35 g",
+		"props": "31–40 mm", "wheelbase": "65–75 mm", "battery": "1S", "auw": "20–50 g",
 		"wheelbase_mm": 65.0,
 		"cells": Vector2i(1,1), "prop_in": Vector2(1.22,1.57),
 		# MAIN LEAD (2026-12-09): 22 AWG, ESTIMATED. 1S whoop packs and their BT2.0 / PH2.0 pigtails are
@@ -49,7 +50,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "toothpick", "name": "Toothpick", "use": "Light outdoor",
-		"props": "2–2.5\"", "wheelbase": "90–120 mm", "battery": "1–2S", "auw": "40–80 g",
+		"props": "2–2.5\"", "wheelbase": "90–120 mm", "battery": "1–2S", "auw": "40–120 g",
 		"wheelbase_mm": 110.0,
 		"cells": Vector2i(1,2), "prop_in": Vector2(2.0,2.5),
 		"seed": {
@@ -120,7 +121,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "five_inch", "name": "5\"", "use": "Freestyle and racing",
-		"props": "5\"", "wheelbase": "210–230 mm", "battery": "4–6S", "auw": "550–750 g",
+		"props": "5\"", "wheelbase": "210–230 mm", "battery": "4–6S", "auw": "500–750 g",
 		"wheelbase_mm": 220.0,
 		"cells": Vector2i(4,6), "prop_in": Vector2(5.0,5.0),
 		# The reference build. Read from ReferenceBuild rather than copied, so the default class
@@ -133,7 +134,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "six_inch", "name": "6\"", "use": "Longer flights",
-		"props": "6\"", "wheelbase": "250 mm", "battery": "6S", "auw": "700–900 g",
+		"props": "6\"", "wheelbase": "250 mm", "battery": "6S", "auw": "600–900 g",
 		"wheelbase_mm": 250.0,
 		"cells": Vector2i(6,6), "prop_in": Vector2(6.0,6.0),
 		"seed": {
@@ -144,7 +145,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "seven_lr", "name": "7\" Long Range", "use": "Long range",
-		"props": "7\"", "wheelbase": "280–300 mm", "battery": "6S", "auw": "0.8–1.2 kg",
+		"props": "7\"", "wheelbase": "280–300 mm", "battery": "6S", "auw": "0.6–1.2 kg",
 		"wheelbase_mm": 290.0,
 		"cells": Vector2i(6,6), "prop_in": Vector2(7.0,7.0),
 		"seed": {
@@ -181,7 +182,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "mapper", "name": "Mapper", "use": "Multispectral survey",
-		"props": "9.4\"", "wheelbase": "380–400 mm", "battery": "4S", "auw": "1.0–1.5 kg",
+		"props": "9.4\"", "wheelbase": "380–400 mm", "battery": "4S", "auw": "1.0–1.8 kg",
 		"wheelbase_mm": 400.0,
 		"cells": Vector2i(4,4), "prop_in": Vector2(9.4,9.4),
 		# MODEL: a labelled STAND-IN. mapper.glb is a byte copy of cinelifter.glb (a 400 mm coaxial-X8 body); a
@@ -200,7 +201,7 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "x_class", "name": "X-Class", "use": "Giant racing",
-		"props": "10–13\"", "wheelbase": "600–800 mm", "battery": "8–12S", "auw": "3–6 kg",
+		"props": "10–13\"", "wheelbase": "600–800 mm", "battery": "8–12S", "auw": "1–6 kg",
 		"wheelbase_mm": 700.0,
 		"cells": Vector2i(8,12), "prop_in": Vector2(10.0,13.0),
 		# No new parts: the catalog has no 8S+ pack and no 13" prop that its BEMT solver converges on
@@ -378,14 +379,14 @@ static func is_available(id: String) -> bool:
 	return not (by_id(id).get("seed", {}) as Dictionary).is_empty()
 
 
-## The one line under a class: its typical figures, labelled as typical.
+## The one line under a class: its typical figures, labelled as typical estimates (no source backs them).
 static func typical_line(id: String) -> String:
 	var c := by_id(id)
 	if c.is_empty():
 		return ""
 	if bool(c.get("custom", false)):
 		return "Yours: %s · %s props · %s wheelbase · %s · %s" % [c["layout"], c["props"], c["wheelbase"], c["auw"], String(c["use"]).to_lower()]
-	return "Typical: %s props · %s wheelbase · %s · %s · %s" % [
+	return "Typical, estimated: %s props · %s wheelbase · %s · %s · %s" % [
 		c["props"], c["wheelbase"], c["battery"], c["auw"], String(c["use"]).to_lower()]
 
 

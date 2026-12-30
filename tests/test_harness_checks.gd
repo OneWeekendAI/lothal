@@ -59,6 +59,8 @@ static func run() -> Array:
 	results.append(_test_wire_x8_thin_lead_warns())
 	results.append(_test_wire_warning_leaves_the_choice_and_the_mass())
 	results.append(_test_wire_both_leads_thin_are_two_pins())
+	results.append(_test_each_gauge_warns_just_past_its_rating())
+	results.append(_test_a_lead_just_under_its_rating_is_silent())
 
 	return results
 
@@ -568,7 +570,7 @@ static func _six_s_cinelifter() -> Build:
 ## _six_s_cinelifter fell to 9.5 A, so these two checks moved to the same 10" long-range frame and 2808 on a 7x4x3 prop with a 6S Li-ion pack.
 ## RE-PINNED 2026-12-30 (battery data): that pack, battery_6s_4000_liion, went from 590 g to the listed 434 g, so this build's sustained draw fell
 ## from 15.8 to 13.7 A (3.43 A a lead, under the rating: rightly silent). The pack is now the 6S2P 10000 Li-ion: 18.5 A sustained, 4.6 A a lead
-## against 3.5 A. It is current-limited to 50 A, so the main lead stays clean and the only ampacity warning is the motor lead's (a 6S 5600 LiPo
+## against 3.5 A. It is current-limited to 40 A (4C), so the main lead stays clean and the only ampacity warning is the motor lead's (a 6S 5600 LiPo
 ## draws 255 A at full throttle and warns on the 12 AWG main lead first).
 static func _six_s_loaded() -> Build:
 	return Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
@@ -580,6 +582,34 @@ static func _two_s_micro() -> Build:
 	return Build.from_ids(PartsCatalog.load_default(), "frame_3in_toothpick",
 		"motor_1103_8000kv", "prop_3x3x3", "battery_2s_450", Build.DEFAULT_ESC_ID,
 		Build.DEFAULT_FC_ID, Build.no_components())
+
+
+## The published chassis-wiring ratings, typed here: the motor lead warns 1 % over its rating and not 1 % under it.
+static func _test_each_gauge_warns_just_past_its_rating() -> TestResult:
+	var build := _six_s_loaded()
+	var share := HarnessChecks.motor_lead_share(build)
+	var bad: Array = []
+	for pair in [[28, 1.4], [26, 2.2], [24, 3.5], [22, 7.0], [20, 11.0], [18, 16.0], [16, 22.0], [14, 32.0]]:
+		build.harness.set_value(Harness.MOTOR_LEAD_AWG, pair[0])
+		build.harness.set_value(Harness.MAIN_LEAD_AWG, 1)
+		for side in [[0.99, false], [1.01, true]]:
+			var amps: float = float(pair[1]) * float(side[0]) / share
+			var warned := HarnessChecks._ampacity(build, {"sustained_a": amps, "peak_a": amps, "throttle": 1.0}).any(
+				func(w: BuildWarning) -> bool: return w.values["segment"] == "motor_lead")
+			if warned != side[1]:
+				bad.append("%d AWG at %s x %s A: warned %s" % [pair[0], side[0], pair[1], warned])
+	return TestResult.new("wire: a motor lead warns just past its gauge's rating and not just under it", bad.is_empty(), str(bad.slice(0, 4)))
+
+
+## The near miss: the same frame and motor on the 6S 4000 Li-ion pack draws about 3.4 A a lead against 24 AWG's 3.5 A.
+static func _test_a_lead_just_under_its_rating_is_silent() -> TestResult:
+	var build := Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
+		"motor_2808_1300kv", "prop_7x4x3", "battery_6s_4000_liion", "esc_4in1_80a_30x30",
+		Build.DEFAULT_FC_ID, Build.no_components())
+	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
+	var amps := build.average_flight_current_a() * HarnessChecks.motor_lead_share(build)
+	var w := _wire(build, "motor_lead")
+	return _wr("24 AWG leads drawing just under 3.5 A are silent", w == null and amps > 3.2 and amps <= 3.5, w)
 
 
 static func _find(entries: Array[BuildWarning], id: StringName) -> BuildWarning:

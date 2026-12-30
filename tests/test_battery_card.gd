@@ -38,6 +38,11 @@ static func run() -> Array:
 	out.append_array(_missing_and_long(catalog))
 	out.append_array(_check(catalog, lib))
 	out.append_array(_doors(catalog, lib))
+	out.append_array(_every_row(catalog, lib))
+	out.append_array(_kind_from_data(catalog, lib))
+	out.append_array(_cautions(catalog, lib))
+	out.append_array(_note_numbers(catalog, lib))
+	out.append_array(_designed(lib))
 	return out
 
 
@@ -87,7 +92,7 @@ static func _values(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		["battery_4s_1300", "Resistance, whole pack", "22.3", "mΩ", "sourced"],
 		["battery_4s_1300", "Mass", "166", "g", "sourced"],
 		["battery_4s_1300", "Nominal voltage", "14.8", "V", "derived"],
-		["battery_4s_3000_liion", "Resistance, whole pack (DC)", "150", "mΩ", "derived"],
+		["battery_4s_3000_liion", "Resistance, whole pack (DC)", "150", "mΩ", "estimate"],
 		["battery_4s_650", "Resistance, whole pack (DC)", "18", "mΩ", "estimate"],
 		["battery_6s_4000_liion", "Resistance, whole pack", "200", "mΩ", "estimate"],
 	]
@@ -167,7 +172,8 @@ static func _own(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 	var typed := _pack(catalog, "battery_4s_1300").duplicate(true)
 	typed.erase("provenance")
 	typed["part_id"] = PartsCatalog.CUSTOM_PREFIX + "typed"
-	for pair in [["custom cell", BatteryCard.for_cell(custom)], ["designed pack", BatteryCard.for_pack(pack)],
+	pack["design"]["legacy"] = true
+	for pair in [["custom cell", BatteryCard.for_cell(custom)], ["typed-figures designer pack", BatteryCard.for_pack(pack)],
 			["typed pack", BatteryCard.for_pack(typed)]]:
 		var card: BatteryCard = pair[1]
 		var facts: Array = card.table.facts()
@@ -286,4 +292,185 @@ static func _doors(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 	out.append(_t("a shelf pack open in the designer shows the pack's own card",
 		shown != null and _fact(shown, "Resistance").get("value") == "22.3", ""))
 	d.free()
+	return out
+
+
+## Every record on the shelf and in the cell library, with its card: [record, is_cell, id].
+static func _records(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var out: Array = []
+	for c in lib.cells():
+		out.append([c, true, String(c["cell_id"])])
+	for p in catalog.list_category("battery"):
+		if not PartsCatalog.is_custom(String(p.get("part_id", ""))):
+			out.append([p, false, String(p["part_id"])])
+	return out
+
+
+static func _card(pair: Array) -> BatteryCard:
+	return BatteryCard.for_cell(pair[0]) if pair[1] else BatteryCard.for_pack(pair[0])
+
+
+## Typed here on purpose: row label -> [record key, unit, stored-to-shown factor].
+const ROWS := {
+	"Cells in series": ["cells", "", 1.0], "Capacity": ["mah", "mAh", 1.0], "Nominal voltage": ["nominal_v", "V", 1.0],
+	"Current rating": ["c_rating", "C", 1.0], "Resistance, whole pack": ["internal_r_ohm", "mΩ", 1000.0],
+	"Steady current": ["max_cont_a", "A", 1.0], "Burst current": ["max_burst_a", "A", 1.0], "Resistance": ["r_mohm", "mΩ", 1.0],
+	"Mass": ["mass_g", "g", 1.0], "Diameter": ["diameter_mm", "mm", 1.0], "Length": ["length_mm", "mm", 1.0],
+	"Width": ["width_mm", "mm", 1.0], "Height": ["height_mm", "mm", 1.0], "Thickness": ["thickness_mm", "mm", 1.0],
+	"Full voltage": ["full_v", "V", 1.0], "Empty voltage": ["empty_v", "V", 1.0],
+}
+
+
+static func _row_key(label: String) -> Array:
+	return ROWS.get(label.trim_suffix(" (AC)").trim_suffix(" (DC)"), [])
+
+
+static func _every_row(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	var rows := 0
+	for pair in _records(catalog, lib):
+		var card := _card(pair)
+		var figures: Dictionary = BatteryProvenance.cell_figures(pair[0]) if pair[1] else BatteryProvenance.pack_figures(pair[0])
+		var seen := {}
+		for f in card.table.facts():
+			rows += 1
+			var w := _row_key(String(f["label"]))
+			if w.is_empty() or not figures.has(w[0]):
+				bad.append("%s: unknown row %s" % [pair[2], f["label"]])
+				continue
+			seen[w[0]] = true
+			if f["unit"] != w[1] or absf(String(f["value"]).to_float() - float(figures[w[0]]) * float(w[2])) > 0.0051:
+				bad.append("%s %s shows %s %s for %s" % [pair[2], f["label"], f["value"], f["unit"], figures[w[0]]])
+		if seen.size() != figures.size():
+			bad.append("%s: %d fields shown of %d" % [pair[2], seen.size(), figures.size()])
+		card.free()
+	return [_t("every row shows its own field's value and unit", bad.is_empty() and rows > 250, "%d rows %s" % [rows, bad.slice(0, 5)])]
+
+
+## The AC or DC on screen is the record's: flip it and the screen flips, take the method away and no word is claimed.
+static func _kind_from_data(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	for pair in _records(catalog, lib):
+		var key := "r_mohm" if pair[1] else "internal_r_ohm"
+		var name_of := "Resistance" if pair[1] else "Resistance, whole pack"
+		for kind in ["AC", "DC", "unknown", ""]:
+			var rec: Dictionary = (pair[0] as Dictionary).duplicate(true)
+			rec["provenance"][key]["kind"] = kind
+			var card := _card([rec, pair[1], pair[2]])
+			var f := _fact(card, name_of)
+			var want: String = name_of + (" (%s)" % kind if kind in ["AC", "DC"] else "")
+			if f.get("label") != want:
+				bad.append("%s '%s' labels it %s" % [pair[2], kind, f.get("label")])
+			if (kind == "unknown") != String(f.get("note", "")).contains("does not say whether this is AC or DC"):
+				bad.append("%s '%s': the unknown-method sentence is wrong" % [pair[2], kind])
+			card.free()
+	var shipped := BatteryCard.for_pack(catalog.get_part("battery_4s_1300"))
+	var said := String(_fact(shipped, "Resistance").get("note", ""))
+	shipped.free()
+	return [_t("the AC or DC word comes from the record", bad.is_empty(), str(bad.slice(0, 5))),
+		_t("4S 1300 says the review does not state AC or DC", said.contains("does not say whether this is AC or DC"), said)]
+
+
+## [a caution as the maintainers' research words it, the word the card must carry on that figure's note]
+const CAUTIONS := [
+	["not precise", "not precise"], ["\\bworn\\b", "worn"], ["\\(AC or DC\\) not stated", "AC or DC"],
+	["maximum discharge current", "maximum"], ["unverified guess", "guess"], ["with (the )?80 C", "80 °C"],
+	["\\(a limit, not a typical|mOhm \\(max\\)", "ceiling"], ["likely high", "high"],
+]
+
+
+static func _cautions(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	var hits := {}
+	for pair in _records(catalog, lib):
+		var card := _card(pair)
+		for f in card.table.facts():
+			var w := _row_key(String(f["label"]))
+			if w.is_empty():
+				continue
+			var research := String(pair[0]["provenance"][w[0]].get("research", ""))
+			for c in CAUTIONS:
+				if RegEx.create_from_string(c[0]).search(research) == null:
+					continue
+				# A temperature cut belongs to the current or C figure that needs it, not to every mention of one.
+				if c[1] == "80 °C" and not w[0] in ["max_cont_a", "max_burst_a", "c_rating"]:
+					continue
+				hits[c[1]] = true
+				if not String(f["note"]).containsn(c[1]):
+					bad.append("%s %s: the record warns '%s', the card does not" % [pair[2], w[0], c[1]])
+				# The part sheet prints the pack's own source line, so a doubt about its resistance is said there too.
+				if not pair[1] and c[1] in ["not precise", "worn"] and not String(pair[0]["source"]).containsn(c[1]):
+					bad.append("%s: the source line leaves out '%s'" % [pair[2], c[1]])
+		card.free()
+	return [_t("a caution in the record always reaches the screen", bad.is_empty() and hits.size() == CAUTIONS.size(),
+		"%s %s" % [hits.keys(), bad.slice(0, 5)])]
+
+
+## Each link wears the number of the note that is about its own document, and each row's marker leads to it.
+static func _note_numbers(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	var links := 0
+	for pair in _records(catalog, lib):
+		var card := _card(pair)
+		var text := _text(card)
+		var number_of := {}
+		for row in card.link_rows:
+			links += 1
+			var address := row.get_child(0) as Label
+			var url := address.tooltip_text
+			var n := 0
+			for i in card.notes.size():
+				if address.text == "%s %s" % [Tpl.superscript(i + 1), url]:
+					n = i + 1
+			if n == 0:
+				bad.append("%s: %s has no note number" % [pair[2], url])
+				continue
+			number_of[url] = n
+			var heads: Array = pair[0]["provenance"].values().filter(func(p: Dictionary) -> bool:
+				return p.get("url", "") == url and String(p.get("source", "")) != "")
+			if not heads.any(func(p: Dictionary) -> bool: return String(card.notes[n - 1]).begins_with(BatteryCard.plain(p["source"]))):
+				bad.append("%s: note %d is not about %s" % [pair[2], n, url])
+			if not text.contains("%s %s" % [Tpl.superscript(n), card.notes[n - 1]]):
+				bad.append("%s: note %d is not printed under its number" % [pair[2], n])
+		for f in card.table.facts():
+			var w := _row_key(String(f["label"]))
+			if w.is_empty():
+				continue
+			var url := String(pair[0]["provenance"][w[0]].get("url", ""))
+			var at := card.notes.find(f["note"]) + 1
+			if url != "" and number_of.get(url, 0) != at:
+				bad.append("%s %s: marker %d, its page's link says %s" % [pair[2], w[0], at, number_of.get(url)])
+			if at > 0 and not text.contains("%s %s\n" % [f["label"], Tpl.superscript(at)]):
+				bad.append("%s %s: the row does not wear marker %d" % [pair[2], w[0], at])
+		card.free()
+	return [_t("each note number leads to its own document's link", bad.is_empty() and links > 25, "%d links %s" % [links, bad.slice(0, 5)])]
+
+
+## A pack built from cells: only the cell count is the builder's; the rest names the cell it was worked out from.
+static func _designed(lib: CellLibrary) -> Array:
+	var out: Array = []
+	for w in [["cell_molicel_p45b", "Molicel INR-21700-P45B", "the chosen cell"], ["", "Mine", "your cell"]]:
+		var design := PackDesign.default_design(lib)
+		design.name = "Built by me"
+		design.cell = lib.get_cell(w[0]) if w[0] != "" else CellLibrary.custom_cell("Mine", "LiPo", 1500, 50, 100, 5, 30, Vector3(60, 28, 7), "pouch")
+		var card := BatteryCard.for_pack(design.to_record())
+		var bad: Array = []
+		var tags := {}
+		for f in card.table.facts():
+			if f["label"] == "Cells in series":
+				if f["tag"] != "" or f["note"] != "":
+					bad.append("cells: %s %s" % [f["tag"], f["note"]])
+				continue
+			tags[_row_key(String(f["label"]))[0]] = f["tag"]
+			if f["note"] != "Worked out by the app from %s, %s." % [w[2], w[1]]:
+				bad.append("%s: %s" % [f["label"], f["note"]])
+		var text := _text(card)
+		if text.count(BatteryCard.OWN) != 1:
+			bad.append("%d rows say your own figure" % text.count(BatteryCard.OWN))
+		# The P45B's resistance is a guess and its capacity is printed; mass and size rest on the app's own allowances.
+		var resistance := "estimate" if w[0] != "" else "derived"
+		if tags.get("internal_r_ohm") != resistance or tags.get("mah") != "derived" or tags.get("mass_g") != "estimate" or tags.get("length_mm") != "estimate":
+			bad.append(str(tags))
+		out.append(_t("a pack designed from %s says what the app worked out" % w[1], bad.is_empty() and tags.size() == 8, str(bad.slice(0, 4))))
+		card.free()
 	return out

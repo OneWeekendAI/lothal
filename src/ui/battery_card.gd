@@ -2,7 +2,8 @@ class_name BatteryCard
 extends VBoxContainer
 ## The battery card: every figure of a cell or a pack with its unit, tag and source or reason, and the rating check as one
 ## plain line. Built from templates, like MaterialCard. It only DISPLAYS: the figures and tags come from the record, the
-## check from PackRatingCheck. A cell or pack the builder made has no source and says "your own figure".
+## check from PackRatingCheck. A cell or pack the builder typed has no source and says "your own figure". A pack built in the
+## pack designer is different: the app worked its figures out from the chosen cell, so those rows name that cell.
 
 const OWN := "your own figure"
 const VALUE_W := 96
@@ -21,6 +22,10 @@ const PACK_FIGURES := [
 	["height_mm", "Height", "mm", 1.0],
 ]
 const NO_SOURCE := "No source is recorded for this figure."
+## A resistance whose source does not give the measuring method carries kind "unknown", and the card says so.
+const KIND_UNKNOWN := "The source does not say whether this is AC or DC."
+## The cell figure each worked-out pack figure comes from. Mass and size also rest on the app's wrap and packing guesses.
+const FROM_CELL := {"mah": "mah", "nominal_v": "nominal_v", "c_rating": "max_cont_a", "internal_r_ohm": "r_mohm"}
 
 var table: FactTable
 var notes: Array = []
@@ -45,6 +50,20 @@ static func for_pack(record: Dictionary, titled := true) -> BatteryCard:
 	return card
 
 
+## True for a pack the pack designer built from cells (not one that is only typed figures).
+static func is_designed(record: Dictionary) -> bool:
+	var design: Variant = record.get("design")
+	return design is Dictionary and not bool((design as Dictionary).get("legacy", false))
+
+
+## The cell a designed pack was built from: the builder's own, kept in the record, or a library cell by id.
+static func design_cell(record: Dictionary) -> Dictionary:
+	var design: Dictionary = record.get("design", {})
+	if design.get("custom_cell") is Dictionary:
+		return design["custom_cell"]
+	return CellLibrary.load_default().get_cell(String(design.get("cell_id", "")))
+
+
 ## True for a cell the builder typed, or a pack the builder made or designed.
 static func is_own(record: Dictionary, is_cell: bool) -> bool:
 	if is_cell:
@@ -66,9 +85,18 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	check_label.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
 	check_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(check_label)
+	var designed := not is_cell and is_designed(record)
+	var cell := design_cell(record) if designed else {}
+	var cell_name := String(cell.get("name", "")).replace(" (class)", "")
 	if own:
-		var said := Tpl.text("%s made by you, so there is no source." % ("A cell" if is_cell else "A pack"),
+		var words := "%s made by you, so there is no source." % ("A cell" if is_cell else "A pack")
+		if designed:
+			words = "A pack you designed. The app worked its figures out from the cell; only the cell count is yours."
+		var said := Tpl.text(words,
 			LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		said.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+		said.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		said.name = "OwnNote"
 		add_child(said)
 	table = FactTable.new(notes, FactTable.LABEL_W, VALUE_W)
@@ -84,6 +112,18 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 		var stored := float(figures[key])
 		var value := number(stored * float(row[3]))
 		var label := String(row[1])
+		if designed and key != "cells":
+			var from := "your cell" if String(cell.get("basis", "")) == "custom" else "the chosen cell"
+			var tag_from := SourceTag.ESTIMATE
+			if FROM_CELL.has(key):
+				var theirs: Variant = (cell.get("provenance", {}) as Dictionary).get(FROM_CELL[key], {})
+				if String((theirs as Dictionary).get("tag", "")) != SourceTag.ESTIMATE:
+					tag_from = SourceTag.DERIVED
+				if key == "internal_r_ohm":
+					label += kind_suffix(theirs)
+			table.add_fact(label, value, String(row[2]), tag_from,
+				"Worked out by the app from %s, %s." % [from, cell_name if cell_name != "" else "which is not named"])
+			continue
 		if own:
 			table.add_fact(label, value, String(row[2]), SourceTag.UNTAGGED, "", false, OWN)
 			continue
@@ -95,9 +135,8 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 			why = String(by_document.get(_document(p), ""))
 			url = String(p.get("url", ""))
 		if key == "r_mohm" or key == "internal_r_ohm":
-			var kind := String(p.get("kind", ""))
-			if kind != "" and tag != SourceTag.NOT_SOURCED:
-				label += " (%s)" % kind
+			if tag != SourceTag.NOT_SOURCED:
+				label += kind_suffix(p)
 		table.add_fact(label, value, String(row[2]), tag, plain(why))
 		if url.begins_with("https://") and not documents.any(func(d: Array) -> bool: return d[0] == url):
 			documents.append([url, String(p.get("opened", "")), notes.find(plain(why)) + 1])
@@ -110,6 +149,12 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 		var link := _link_row(d[0], d[1], d[2])
 		add_child(link)
 		link_rows.append(link)
+
+
+## " (AC)" or " (DC)" as the record says; nothing when the method is not known (the note says so instead).
+static func kind_suffix(p: Dictionary) -> String:
+	var kind := String(p.get("kind", ""))
+	return " (%s)" % kind if kind in ["AC", "DC"] else ""
 
 
 ## Figures that share a page (or, with none, the same words) share one note.
@@ -129,6 +174,8 @@ static func _document_notes(shown: Array, figures: Dictionary, provenance: Dicti
 			continue
 		var at := _document(p)
 		var said := String(p.get("note", p.get("reason", ""))).strip_edges()
+		if String(p.get("kind", "")) == "unknown":
+			said = ("%s %s" % [said, KIND_UNKNOWN]).strip_edges()
 		if not heads.has(at):
 			heads[at] = String(p.get("source", "")).strip_edges()
 			extras[at] = {}

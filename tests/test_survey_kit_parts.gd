@@ -36,12 +36,12 @@ static func _part(cat: PartsCatalog, id: String) -> TestResult:
 static func _pack(cat: PartsCatalog) -> TestResult:
 	var p: Dictionary = cat.get_part("mapper_battery_4s3p_15000_liion")
 	if p.is_empty():
-		return TestResult.new("survey kit parts: the 4S3P 15 Ah pack is 216 Wh, in the Li-ion density band, 75 A", false, "missing")
+		return TestResult.new("survey kit parts: the 4S3P 15 Ah pack is 216 Wh, in the Li-ion density band, 60 A", false, "missing")
 	var s: Dictionary = p["specs"]
 	var wh := float(s["nominal_v"]) * float(s["mah"]) / 1000.0
 	var why := TestBatteryDensity.check(String(s["chemistry"]), float(s["nominal_v"]), float(s["mah"]), float(p["mass_g"]))
-	return TestResult.new("survey kit parts: the 4S3P 15 Ah pack is 216 Wh, in the Li-ion density band, 75 A (5C), 4 series cells",
-		absf(wh - 216.0) < 0.5 and why == "" and absf(float(s["c_rating"]) * float(s["mah"]) / 1000.0 - 75.0) < 0.5 and int(s["cells"]) == 4, "%.0f Wh %s" % [wh, why])
+	return TestResult.new("survey kit parts: the 4S3P 15 Ah pack is 216 Wh, in the Li-ion density band, 60 A (4C), 4 series cells",
+		absf(wh - 216.0) < 0.5 and why == "" and absf(float(s["c_rating"]) * float(s["mah"]) / 1000.0 - 60.0) < 0.5 and int(s["cells"]) == 4, "%.0f Wh %s" % [wh, why])
 
 
 static func _presets() -> TestResult:
@@ -115,10 +115,10 @@ static func _remote_id(cat: PartsCatalog) -> Array:
 	return out
 
 
-## Phase C: larger packs derived like the 4S3P (21700 cells x 69 g + 5 %, 5C of 5 Ah cells). FAIL-PROOF (seen red): with the four
+## Phase C: larger packs derived like the 4S3P (21700 cells x 69 g + 5 %, 4C of 5 Ah cells: 20 A a cell, re-pinned from 5C on 2026-12-30). FAIL-PROOF (seen red): with the four
 ## entries absent every pack case FAILS; before PACKS listed them the build cases FAIL ("unknown sensor or pack").
-const BIG := {"20": ["mapper_battery_4s4p_20000_liion", 1160.0, 288.0, 100.0, 4], "25": ["mapper_battery_4s5p_25000_liion", 1450.0, 360.0, 125.0, 4],
-	"6s10": ["mapper_battery_6s2p_10000_liion", 870.0, 216.0, 50.0, 6], "6s15": ["mapper_battery_6s3p_15000_liion", 1305.0, 324.0, 75.0, 6]}
+const BIG := {"20": ["mapper_battery_4s4p_20000_liion", 1160.0, 288.0, 80.0, 4], "25": ["mapper_battery_4s5p_25000_liion", 1450.0, 360.0, 100.0, 4],
+	"6s10": ["mapper_battery_6s2p_10000_liion", 870.0, 216.0, 40.0, 6], "6s15": ["mapper_battery_6s3p_15000_liion", 1305.0, 324.0, 60.0, 6]}
 
 
 static func _big_packs(cat: PartsCatalog) -> Array:

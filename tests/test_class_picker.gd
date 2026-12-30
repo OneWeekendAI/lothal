@@ -37,8 +37,31 @@ static func run() -> Array:
 	results.append_array(_test_sizes_are_true_and_monotonic(catalog))
 	results.append_array(_test_packs_match_the_catalogue(catalog))
 	results.append_array(_test_seed_label_and_model_agree(catalog))
+	results.append_array(_test_weight_bands(catalog))
 	results.append_array(_test_idle_frames_do_no_work())
 	return results
+
+
+## Every class's typical all-up weight band holds its own stock build, and is shown as an estimate (no source backs it).
+static func _test_weight_bands(catalog: PartsCatalog) -> Array:
+	var results: Array = []
+	for entry in DroneClass.CLASSES:
+		var id := String(entry["id"])
+		var band := typical_grams(String(entry["auw"]))
+		var g := DesignSession.default_for_class(id).build(catalog).all_up_weight_g()
+		results.append(TestResult.new("%s: the stock build sits inside the typical %s" % [id, entry["auw"]],
+			g >= band.x and g <= band.y, "%.1f g against %.0f to %.0f" % [g, band.x, band.y]))
+		results.append(TestResult.new("%s: its typical line is labelled an estimate" % id,
+			DroneClass.typical_line(id).begins_with("Typical, estimated:"), DroneClass.typical_line(id)))
+	return results
+
+
+## "300–450 g", "1.0–1.5 kg" or "≤ 249 g" as (low, high) grams.
+static func typical_grams(text: String) -> Vector2:
+	var numbers := RegEx.create_from_string("\\d+(?:\\.\\d+)?").search_all(text)
+	var scale := 1000.0 if text.ends_with("kg") else 1.0
+	var high := float(numbers[numbers.size() - 1].get_string()) * scale
+	return Vector2(0.0 if numbers.size() < 2 else float(numbers[0].get_string()) * scale, high)
 
 
 ## The shipped GLB's motor meshes (top-level nodes named motor_*), counted.

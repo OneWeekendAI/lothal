@@ -7,7 +7,7 @@
 			"direct_edge_thrust_n": "a9b60a2e14cd4c40",
 			"direct_edge_torque_nm": "2243b64682f9e83f",
 			"figure_of_merit": "e7bb7ce8c5fde03f",
-			"flight_time_min": "6610ef20129b3f40",
+			"flight_time_min": "4e6490c36a404040",
 			"hover_throttle": "247b5f147e15d53f",
 			"k_q": "617bddd62b22883e",
 			"k_t": "c9b5068b83f8e43e",
@@ -25,7 +25,7 @@
 			"thrust_ratio_0.20_0.00": "0000000000000000",
 			"thrust_ratio_0.30_0.00": "0000000000000000",
 			"thrust_to_weight": "d97fcbc4c55b1240",
-			"top_speed_kmh": "6766b671522a5840",
+			"top_speed_kmh": "6766ae0aef455740",
 			"torque_to_thrust_m": "6325edf6bd69923f"
 		},
 		"class": "mapper",
@@ -36,7 +36,7 @@
 			"direct_edge_thrust_n": 57.60217834017869,
 			"direct_edge_torque_nm": 0.7804576283543592,
 			"figure_of_merit": 0.5309781590238999,
-			"flight_time_min": 31.605745371213196,
+			"flight_time_min": 32.50325817633039,
 			"hover_throttle": 0.3294367979960262,
 			"k_q": 1.798084485150237e-07,
 			"k_t": 9.999636262881817e-06,
@@ -54,7 +54,7 @@
 			"thrust_ratio_0.20_0.00": 0.0,
 			"thrust_ratio_0.30_0.00": 0.0,
 			"thrust_to_weight": 4.5896216153341465,
-			"top_speed_kmh": 96.66128199398518,
+			"top_speed_kmh": 93.0927149489522,
 			"torque_to_thrust_m": 0.017981498905361614
 		}
 	},

@@ -63,6 +63,10 @@ static func run() -> Array:
 	results.append(_t("no resistance is 'not calculated', with the reason",
 		none.verdict == PackRatingCheck.NOT_CALCULATED and String(none.reason).contains("resistance"), str(none)))
 	results.append_array(_rules(cells, packs))
+	results.append_array(_thresholds(packs))
+	results.append_array(_named_figures(cells, packs))
+	results.append_array(_one_limit_per_cell(cells, packs))
+	results.append_array(_resistance_kinds(cells, packs))
 	return results
 
 
@@ -122,3 +126,156 @@ static func _rules(cells: Array, packs: Array) -> Array:
 			kinds.append(c["cell_id"])
 	results.append(_t("every cell says whether its resistance is AC or DC", kinds.is_empty(), str(kinds)))
 	return results
+
+
+## Hand-worked threshold of every shelf pack: [mass g, rated A, the pack resistance in mOhm at which heat reaches the limit
+## exactly as the pack empties, whether the record's own resistance is under it]. R = m x 900 x dT / (I^2 x t), t = mAh x 3.6 / I,
+## dT = 60 - 25 = 35 K for every chemistry on the shelf.
+const THRESHOLDS := {
+	"battery_1s_300": [8.0, 9.0, 25.926, false], "battery_1s_550": [13.0, 22.0, 9.401, false],
+	"battery_2s_300": [18.0, 22.5, 23.333, false], "battery_2s_450": [28.0, 33.75, 16.132, true],
+	"battery_3s_650": [59.0, 48.75, 16.292, false], "battery_4s_650": [82.0, 61.75, 17.876, false],
+	"battery_4s_1300": [166.0, 123.5, 9.047, false], "battery_4s_1500": [185.0, 112.5, 9.593, false],
+	"battery_5s_1200": [172.0, 120.0, 10.451, false], "battery_6s_1100": [190.0, 132.0, 11.450, false],
+	"battery_6s_1300": [230.0, 130.0, 11.908, false], "battery_4s_3000_liion": [201.0, 30.0, 19.542, false],
+	"battery_6s_4000_liion": [434.0, 40.0, 23.734, false], "battery_6s_5600": [892.0, 532.0, 2.620, false],
+	"mapper_battery_4s_5000": [335.5, 50.0, 11.743, false], "mapper_battery_4s_10000_liion": [580.0, 40.0, 12.688, false],
+	"mapper_battery_4s3p_15000_liion": [870.0, 60.0, 8.458, false], "mapper_battery_4s4p_20000_liion": [1160.0, 80.0, 6.344, false],
+	"mapper_battery_4s5p_25000_liion": [1450.0, 100.0, 5.075, false], "mapper_battery_6s2p_10000_liion": [870.0, 40.0, 19.031, false],
+	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 12.688, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.842, false],
+}
+
+
+static func _thresholds(packs: Array) -> Array:
+	var bad: Array = []
+	for p in packs:
+		var id := String(p["part_id"])
+		if not THRESHOLDS.has(id):
+			bad.append("%s has no hand-worked case" % id)
+			continue
+		var w: Array = THRESHOLDS[id]
+		var shipped := PackRatingCheck.pack(p)
+		if absf(float(shipped.get("current_a", 0.0)) - float(w[1])) > 1e-6 or absf(float(p["mass_g"]) - float(w[0])) > 1e-6:
+			bad.append("%s: %s g at %s A, worked for %s g at %s A" % [id, p["mass_g"], shipped.get("current_a"), w[0], w[1]])
+		if (shipped["verdict"] == PackRatingCheck.AGREES) != bool(w[3]):
+			bad.append("%s: %s as shipped" % [id, shipped["verdict"]])
+		for side in [[0.99, PackRatingCheck.AGREES], [1.01, PackRatingCheck.DOES_NOT_AGREE]]:
+			var near: Dictionary = p.duplicate(true)
+			near["specs"]["internal_r_ohm"] = float(w[2]) * float(side[0]) / 1000.0
+			if PackRatingCheck.pack(near)["verdict"] != side[1]:
+				bad.append("%s at %s x the threshold does not say '%s'" % [id, side[0], side[1]])
+	return [_t("every pack's verdict flips at its own hand-worked resistance", bad.is_empty() and packs.size() == THRESHOLDS.size(),
+		str(bad.slice(0, 5)))]
+
+
+static func _numbers(text: String) -> Array:
+	var out: Array = []
+	for m in RegEx.create_from_string("\\d+(?:\\.\\d+)?").search_all(text):
+		out.append(m.get_string().to_float())
+	return out
+
+
+## The numbers a sentence gives a unit to, including a list before the unit ("6.1, 5.8 and 4.5 mΩ").
+static func _unit_figures(text: String) -> Array:
+	var out: Array = []
+	var finder := RegEx.create_from_string("(?:\\d+(?:\\.\\d+)?(?:, | and | to ))*\\d+(?:\\.\\d+)? ?(?:mΩ|mOhm|mAh|mm|°C|A\\b|V\\b|g\\b|C\\b)")
+	for m in finder.search_all(text):
+		out.append_array(_numbers(m.get_string()))
+	return out
+
+
+## Every figure a visible sentence names is the record's value, part of its arithmetic, or in the maintainers' research;
+## and "N cells of X" is the N and the X the arithmetic uses.
+static func _named_figures(cells: Array, packs: Array) -> Array:
+	var bad: Array = []
+	var counted := RegEx.create_from_string("(\\d+) cells (?:of|at) (?:about )?(\\d+(?:\\.\\d+)?) ?(mΩ|mAh|V|g|A)\\b")
+	var each := RegEx.create_from_string("[Cc]ells at (\\d+(?:\\.\\d+)?) A each")
+	for r in cells + packs:
+		var id := String(r.get("cell_id", r.get("part_id", "")))
+		var known: Array = _numbers(String(r.get("research", "")))
+		for k in r["provenance"]:
+			var p: Dictionary = r["provenance"][k]
+			var v := float(p["value"])
+			known.append_array([v, v * 1000.0])
+			for n in _numbers(String(p.get("calc", ""))):
+				known.append_array([n, n * 1000.0])
+			known.append_array(_numbers(String(p.get("research", ""))))
+		var texts: Array = [["source", String(r.get("source", ""))]]
+		for k in r["provenance"]:
+			var p: Dictionary = r["provenance"][k]
+			texts.append([k, String(p.get("note", p.get("reason", "")))])
+		for pair in texts:
+			var said := String(pair[1])
+			for n in _unit_figures(said):
+				if not known.any(func(x: float) -> bool: return absf(x - n) < 1e-6):
+					bad.append("%s.%s names %s, which is nowhere in the record" % [id, pair[0], n])
+			if pair[0] == "source" or not r["provenance"][pair[0]].has("calc"):
+				continue
+			var calc := _numbers(String(r["provenance"][pair[0]]["calc"]))
+			var used := func(n: float) -> bool: return calc.any(func(x: float) -> bool: return absf(x - n) < 1e-9)
+			for m in counted.search_all(said):
+				var x := m.get_string(2).to_float()
+				if not (used.call(m.get_string(1).to_float()) and (used.call(x / 1000.0) if m.get_string(3) == "mΩ" else used.call(x))):
+					bad.append("%s.%s says '%s', its arithmetic is %s" % [id, pair[0], m.get_string(), r["provenance"][pair[0]]["calc"]])
+			for m in each.search_all(said):
+				if not used.call(m.get_string(1).to_float()):
+					bad.append("%s.%s says '%s', its arithmetic is %s" % [id, pair[0], m.get_string(), r["provenance"][pair[0]]["calc"]])
+	var two: Array = _unit_figures(String((packs.filter(func(p: Dictionary) -> bool: return p["part_id"] == "battery_4s_1500")[0]) \
+		["provenance"]["internal_r_ohm"]["reason"]))
+	return [_t("every figure a visible sentence names matches the record", bad.is_empty(), str(bad.slice(0, 5))),
+		_t("4S 1500 names the two measured packs: 4.8+4.9+5.1+5.1 and 7.0+6.8+6.9+6.3 mOhm",
+			two.any(func(x: float) -> bool: return absf(x - (4.8 + 4.9 + 5.1 + 5.1)) < 1e-9)
+			and two.any(func(x: float) -> bool: return absf(x - (7.0 + 6.8 + 6.9 + 6.3)) < 1e-9), str(two))]
+
+
+## A pack of a library cell rates each cell at the cell card's own steady current.
+static func _one_limit_per_cell(cells: Array, packs: Array) -> Array:
+	var cell: Dictionary = cells.filter(func(c: Dictionary) -> bool: return c["cell_id"] == "cell_samsung_50s")[0]
+	var limit := float(cell["specs"]["max_cont_a"])
+	var bad: Array = []
+	var seen := 0
+	for p in packs:
+		var id := String(p["part_id"])
+		if not (id.begins_with("mapper_") and id.ends_with("_liion")):
+			continue
+		seen += 1
+		var parallel := float(p["specs"]["mah"]) / float(cell["specs"]["mah"])
+		var per_cell := float(p["specs"]["c_rating"]) * float(p["specs"]["mah"]) / 1000.0 / parallel
+		if absf(per_cell - limit) > 1e-6:
+			bad.append("%s asks %s A of a %s A cell" % [id, per_cell, limit])
+	return [_t("the six 50S survey packs rate a cell at the 50S card's %d A" % limit, bad.is_empty() and seen == 6, str(bad))]
+
+
+## AC or DC is stated only where the record's research says so for that very figure; unstated method is "unknown".
+static func _resistance_kinds(cells: Array, packs: Array) -> Array:
+	var bad: Array = []
+	for r in cells + packs:
+		var is_cell: bool = r.has("cell_id")
+		var key := "r_mohm" if is_cell else "internal_r_ohm"
+		var p: Dictionary = r["provenance"][key]
+		var kind := String(p.get("kind", ""))
+		var research := String(p.get("research", ""))
+		var id := String(r.get("cell_id", r.get("part_id", "")))
+		if String(p["tag"]) != SourceTag.ESTIMATE and research.contains("(AC or DC) not stated") and kind != "unknown":
+			bad.append("%s: the method is not stated but the kind is '%s'" % [id, kind])
+		if String(p["tag"]) == SourceTag.ESTIMATE:
+			continue
+		if not kind in ["AC", "DC", "unknown"]:
+			bad.append("%s: no AC, DC or unknown" % id)
+			continue
+		if kind == "unknown":
+			continue
+		var backed := false
+		if not is_cell:
+			backed = RegEx.create_from_string("\\b%s\\b" % kind).search(research) != null
+		else:
+			# The method named beside this value ("10 mOhm ... AC", "AC (1 kHz) 10 mOhm", "AC 1 kHz <= 14"), or, where the
+			# value was worked out from a printed range, the method named for that range.
+			var v := BatteryCard.number(float(p["value"]))
+			var pattern := "\\b%s\\b[^;]{0,25}?\\b%s mOhm|\\b%s mOhm[^;]{0,20}?\\b%s\\b" % [kind, v, v, kind]
+			if String(p["tag"]) == SourceTag.DERIVED:
+				pattern = "mOhm \\(%s\\b" % kind
+			backed = RegEx.create_from_string(pattern).search(research) != null
+		if not backed:
+			bad.append("%s says %s, its research does not for this figure" % [id, kind])
+	return [_t("every measured or printed resistance carries the method its source gives", bad.is_empty(), str(bad.slice(0, 5)))]
