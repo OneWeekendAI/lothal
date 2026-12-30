@@ -66,7 +66,7 @@ extends RefCounted
 ##   wiring were budgeted against, no longer the mass of any of them — and it is wrong at both ends
 ##   of the catalog's own span:
 ##
-##       frame_65mm_whoop      AUW   79.9 g | TWR  2.56 | hover 66.9%
+##       frame_65mm_whoop      AUW   79.9 g | TWR  2.56 | hover 62.4%
 ##       frame_5in_freestyle   AUW  496.0 g | TWR 11.69 | hover 29.6%   <- exact
 ##       frame_10in_long_range AUW 1095.2 g | TWR 14.36 | hover 19.3%
 ##

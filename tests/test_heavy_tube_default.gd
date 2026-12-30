@@ -3,6 +3,8 @@ extends RefCounted
 ## F5: the built-in heavy-lift classes start on tube arms (round carbon 30 x 1.5 mm, 86 g hinge), all ESTIMATED, and nothing saved
 ## before that changes. fixtures/heavy_lift_before_tube.json was written by main at 28726d8, before the tube frames existed.
 
+## RE-PINNED at battery item 2a (2026-12-30): flight_min in the fixture only (x4 25.90 -> 26.05, x8 17.54 -> 17.82, custom
+## 36.16 -> 36.42 min): the 12S pack is 2.7 mOhm, not 7.5, so it loses less to sag.
 ## RE-PINNED at F10 (2026-12-10): flight_min of all three (x4 22.95 -> 25.90, x8 16.88 -> 17.54, custom 28.32 -> 36.16 min): body drag from projected areas and
 ## unloaded props. The saved project's figures otherwise stand (a saved harness is the user's, mass unchanged). A NEW build of the custom class gets
 ## its own pin, `fresh_figures`: it is fitted a fresh harness from the current, and the sustained draw (42.38 A, a quarter 10.6 A) now sits under 20 AWG's

@@ -49,7 +49,8 @@ const INERTIA_EPS := 1.0e-12
 # already ship with and its plug is a third of a gram of BT2.0 rather than three grams of XT60.
 const REFERENCE_AUW_G := 507.48
 const REFERENCE_TWR := 8.131
-const REFERENCE_HOVER := 0.3303
+## Battery item 2a (2026-12-30): 0.3303 -> 0.3315, the reference 4S 1500 is 26 mOhm, not 15.
+const REFERENCE_HOVER := 0.3315
 ## The old figures, carried so the diff and the failure message both say what moved from what.
 const PREVIOUS_AUW_G := 496.0
 
@@ -373,7 +374,7 @@ static func _test_the_reference_build_matches_its_recorded_figures() -> TestResu
 	passed = passed and build.all_up_weight_g() > PREVIOUS_AUW_G
 
 	return TestResult.new(
-		"the reference build weighs 507.5 g at 8.13 : 1 and hovers at 33.0%, and the harness is why",
+		"the reference build weighs 507.5 g at 8.13 : 1 and hovers at 33.1%, and the harness is why",
 		passed,
 		"%.2f g (was %.1f), %.3f : 1, %.2f%% hover; harness %.2f g against the old 14.0 g lump" % [
 			build.all_up_weight_g(), PREVIOUS_AUW_G, build.thrust_to_weight(),

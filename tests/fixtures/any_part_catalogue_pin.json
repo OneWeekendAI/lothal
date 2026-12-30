@@ -2,7 +2,7 @@
 	"cinelifter": {
 		"auw_g": "d74b058a7bd8a340",
 		"com": "0000000000000000000000608388843f00000080a0d6173f",
-		"hover": "1d808adf046cd13f",
+		"hover": "451aa0adbf73d13f",
 		"inertia_diag": "00000040451e953f00000020d309a33f000000e0eb2b933f",
 		"warning_ids": [
 			"current_limit",
@@ -21,35 +21,34 @@
 			"motor_out_survives"
 		],
 		"warning_texts": [
-			"The 6S 5600mAh 95C runs out of current before the motors or the 2x 80A 4-in-1 (X8, 8 channels) do — 532 A continuous caps this build at 91% throttle.",
-			"The 6S 5600mAh 95C sags hard under load — only 67% of that 10.4:1 bench figure is reachable, or 6.9:1 in the air.",
+			"The 6S 5600mAh 95C runs out of current before the motors or the 2x 80A 4-in-1 (X8, 8 channels) do — 532 A continuous caps this build at 93% throttle.",
+			"The 6S 5600mAh 95C sags hard under load — only 65% of that 10.4:1 bench figure is reachable, or 6.8:1 in the air.",
 			"Thrust-to-weight 10.4:1 — 92.3 m/s² of climb available above hover, about 9.4 g.",
 			"Hover sits at 27% throttle and holds it through any input the mixer can ask for.",
 			"The 8x4.5x3 is steep for these motors — at its own top speed this build's props are down to 11% of the thrust they make on a stand, because the aircraft is flying at 93% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end.",
 			"8\" Cinelifter: the arms' first bending mode is not computed, because its arm width is not published. No arm ringing is added to the gyro for this frame until it is.",
 			"F405 30.5x30.5, ExpressLRS 2.4 GHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz, DJI O4 Air Unit Pro transmission module). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"The main lead is 10 AWG and carries 532.0 A at full throttle; it is good for an estimated 331.6 A for 5 s before its silicone reaches 200 C — 6 AWG clears it. Cruising at 30.3 A it is inside its 55.0 A continuous rating.",
-			"At 532 A the pack rests at 25.20 V, sags 3.46 V in its own cells and loses a further 0.79 V in the main lead and its plug — 20.95 V at the ESC's pads. The 0.79 V is the harness's alone: shorter or thicker leads recover it, a better pack does not. That is 3% of pack voltage thrown away between the pack and the board, which is past the 3% worth naming.",
-			"Motor M1 upper or lower out: survives at 546% of hover thrust.",
-			"Motor M2 upper or lower out: survives at 546% of hover thrust.",
-			"Motor M3 upper or lower out: survives at 546% of hover thrust.",
-			"Motor M4 upper or lower out: survives at 546% of hover thrust."
+			"The main lead is 10 AWG and carries 532.0 A at full throttle; it is good for an estimated 331.6 A for 5 s before its silicone reaches 200 C — 6 AWG clears it. Cruising at 30.4 A it is inside its 55.0 A continuous rating.",
+			"At 532 A the pack rests at 25.20 V, sags 4.47 V in its own cells and loses a further 0.79 V in the main lead and its plug — 19.94 V at the ESC's pads. The 0.79 V is the harness's alone: shorter or thicker leads recover it, a better pack does not. That is 3% of pack voltage thrown away between the pack and the board, which is past the 3% worth naming.",
+			"Motor M1 upper or lower out: survives at 532% of hover thrust.",
+			"Motor M2 upper or lower out: survives at 532% of hover thrust.",
+			"Motor M3 upper or lower out: survives at 532% of hover thrust.",
+			"Motor M4 upper or lower out: survives at 532% of hover thrust."
 		]
 	},
 	"cinewhoop_3": {
 		"auw_g": "d8896e51e9586f40",
 		"com": "000000000000000000000020b0c87b3f000000c02d27393f",
-		"hover": "06f9d12881e8d53f",
+		"hover": "c41e5b90f716d63f",
 		"inertia_diag": "000000e0b097343f000000c06cc4413f00000080effd323f",
 		"warning_ids": [
-			"current_limit",
+			"pack_sag",
 			"climb_margin",
 			"manoeuvre_headroom",
 			"frame_mode_not_computed",
 			"carbon_contact",
 			"serial_peripherals",
-			"harness_ampacity",
 			"harness_voltage_drop",
 			"motor_out_cannot_hold",
 			"motor_out_cannot_hold",
@@ -57,14 +56,13 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"3x3x3 is too much prop for the 1404 3800KV — it hits its 12 A limit at 96% throttle.",
+			"The 4S 650mAh 95C sags hard under load — only 73% of that 7.0:1 bench figure is reachable, or 5.1:1 in the air.",
 			"Thrust-to-weight 7.0:1 — 58.8 m/s² of climb available above hover, about 6.0 g.",
-			"Hover sits at 34% throttle and holds it through any input the mixer can ask for.",
+			"Hover sits at 35% throttle and holds it through any input the mixer can ask for.",
 			"3\" Cinewhoop: the arms' first bending mode is not computed, because its arm width is not published. No arm ringing is added to the gyro for this frame until it is.",
 			"20A 4-in-1 (20x20), F405 20x20, 400 mW analog (20x20), ExpressLRS 2.4 GHz nano has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz nano, 400 mW analog (20x20)). A F405 20x20 board typically has 3–4 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"The main lead is 18 AWG and carries 56.2 A at full throttle; it is good for an estimated 51.9 A for 5 s before its silicone reaches 200 C — 16 AWG clears it. Cruising at 5.8 A it is inside its 16.0 A continuous rating.",
-			"At 56 A the pack rests at 16.80 V, sags 1.01 V in its own cells and loses a further 0.23 V in the main lead and its plug — 15.56 V at the ESC's pads. The 0.23 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 50 A the pack rests at 16.80 V, sags 2.94 V in its own cells and loses a further 0.21 V in the main lead and its plug — 13.66 V at the ESC's pads. The 0.21 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -74,10 +72,9 @@
 	"five_inch": {
 		"auw_g": "d3245cfbb0b77f40",
 		"com": "0000000000000000000000e028a6843f000000005b70273f",
-		"hover": "4b271c05bc23d53f",
+		"hover": "42fe07831237d53f",
 		"inertia_diag": "00000000d661563f0000004027ba633f0000008023cd543f",
 		"warning_ids": [
-			"current_limit",
 			"climb_margin",
 			"manoeuvre_headroom",
 			"frame_resonance",
@@ -92,15 +89,14 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"5x4.3x3 is too much prop for the 2207 1960KV — it hits its 32 A limit at 98% throttle.",
 			"Thrust-to-weight 8.1:1 — 70.0 m/s² of climb available above hover, about 7.1 g.",
 			"Hover sits at 33% throttle and holds it through any input the mixer can ask for.",
-			"5\" Freestyle arms put the first bending mode near 174 Hz. Prop imbalance sweeps through it at 38% throttle and blade passage at 12% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 152 to 393 Hz from hover to full throttle.",
-			"The arms' first bending mode is about 174 Hz, inside the range the motors drive: once-per-turn rotation (152 to 393 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
+			"5\" Freestyle arms put the first bending mode near 174 Hz. Prop imbalance sweeps through it at 38% throttle and blade passage at 12% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 152 to 377 Hz from hover to full throttle.",
+			"The arms' first bending mode is about 174 Hz, inside the range the motors drive: once-per-turn rotation (152 to 377 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
 			"Prop imbalance sits at 152 Hz at hover, right on the 174 Hz frame mode — this one will be shaking the gyro the whole flight rather than only on the way past.",
 			"45A 4-in-1 (30.5x30.5), F405 30.5x30.5, 400 mW analog (20x20), ExpressLRS 2.4 GHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 105 A the pack rests at 16.80 V, sags 1.58 V in its own cells and loses a further 0.26 V in the main lead and its plug — 14.96 V at the ESC's pads. The 0.26 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 98 A the pack rests at 16.80 V, sags 2.56 V in its own cells and loses a further 0.24 V in the main lead and its plug — 14.00 V at the ESC's pads. The 0.24 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -148,7 +144,7 @@
 	"heavy_lift_x4": {
 		"auw_g": "1169d0d109d1d340",
 		"com": "0000000000000000000000e077d9963f000000401f94f93e",
-		"hover": "6d988565529fe23f",
+		"hover": "0c7c200fe286e23f",
 		"inertia_diag": "000000401376f23f000000e0ede7014000000080c8f8f13f",
 		"warning_ids": [
 			"current_limit",
@@ -168,17 +164,17 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"Hobbywing MFP 30x11 is too much prop for the Hobbywing X8 G2 KV100 — it hits its 75 A limit at 96% throttle.",
+			"Hobbywing MFP 30x11 is too much prop for the Hobbywing X8 G2 KV100 — it hits its 75 A limit at 95% throttle.",
 			"Thrust-to-weight 2.8:1 — 17.4 m/s² of climb available above hover, about 1.8 g.",
 			"Hover sits at 58% throttle, and holds it through 70% of a full roll-pitch-yaw demand — past that the mixer keeps the attitude and gives up the collective.",
-			"The Hobbywing MFP 30x11 is steep for these motors — at its own top speed this build's props are down to 34% of the thrust they make on a stand, because the aircraft is flying at 89% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end.",
-			"Heavy Lift X4 1200 mm, tube arms put the first bending mode near 35 Hz. Prop imbalance sweeps through it at 51% throttle and blade passage at 25% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (58% throttle): rotation runs 40 to 63 Hz from hover to full throttle, so it passes the mode only on the way up. Computed from the tube section assuming an ideally clamped root where a joint's compliance is not given; tier characteristic.",
+			"The Hobbywing MFP 30x11 is steep for these motors — at its own top speed this build's props are down to 35% of the thrust they make on a stand, because the aircraft is flying at 89% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end.",
+			"Heavy Lift X4 1200 mm, tube arms put the first bending mode near 35 Hz. Prop imbalance sweeps through it at 50% throttle and blade passage at 25% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (58% throttle): rotation runs 40 to 63 Hz from hover to full throttle, so it passes the mode only on the way up. Computed from the tube section assuming an ideally clamped root where a joint's compliance is not given; tier characteristic.",
 			"The arms' first bending mode (about 35 Hz) is at or under the cutoff of gyro low-pass (150 Hz, passes 97% of it), D-term low-pass 1 (75 Hz, passes 91% of it), D-term low-pass 2 (150 Hz, passes 97% of it). A low-pass lets everything below its cutoff through, so the filter will not remove arm ringing and the D term will amplify it.",
 			"Prop imbalance sits at 40 Hz at hover, right on the 35 Hz frame mode — this one will be shaking the gyro the whole flight rather than only on the way past.",
-			"Tube arm strength at 122 N on one arm (peak thrust): root (tube) safety factor 30.3 (estimated); fold_hinge at 175 mm (fold_hinge) safety factor 33.4 (estimated), joint slip/yield not checked (no rated moment given). TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction.",
+			"Tube arm strength at 123 N on one arm (peak thrust): root (tube) safety factor 30.0 (estimated); fold_hinge at 175 mm (fold_hinge) safety factor 33.0 (estimated), joint slip/yield not checked (no rated moment given). TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction.",
 			"400 mW analog (20x20), Diversity 900 MHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"4 fitted parts need a serial port (Diversity 900 MHz, CAN GNSS + compass, mast-mounted, 400 mW analog (20x20), 4x X8 G2 integrated ESC (4 channels)). A Cube Orange class (30.5x30.5 carrier) board typically has 5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. 4 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 235 A the pack rests at 50.40 V, sags 1.76 V in its own cells and loses a further 0.22 V in the main lead and its plug — 48.41 V at the ESC's pads. The 0.22 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 235 A the pack rests at 50.40 V, sags 0.64 V in its own cells and loses a further 0.22 V in the main lead and its plug — 49.54 V at the ESC's pads. The 0.22 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -188,7 +184,7 @@
 	"heavy_lift_x8": {
 		"auw_g": "618be72bdfdedb40",
 		"com": "000000c02c80223e000000a03a048a3f000000e0d82ff23e",
-		"hover": "952798fc987fdf3f",
+		"hover": "1685b2022f42df3f",
 		"inertia_diag": "000000a0fa940040000000408c3e10400000004037560040",
 		"warning_ids": [
 			"current_limit",
@@ -207,20 +203,20 @@
 			"motor_out_survives"
 		],
 		"warning_texts": [
-			"The 12S 32000mAh (2x16Ah parallel) runs out of current before the motors or the 8x 80A 12S ESC (X8, 8 channels) do — 480 A continuous caps this build at 92% throttle.",
+			"The 12S 32000mAh (2x16Ah parallel) runs out of current before the motors or the 8x 80A 12S ESC (X8, 8 channels) do — 480 A continuous caps this build at 89% throttle.",
 			"Thrust-to-weight 3.9:1 — 28.9 m/s² of climb available above hover, about 2.9 g.",
 			"Hover sits at 49% throttle, and holds it through 85% of a full roll-pitch-yaw demand — past that the mixer keeps the attitude and gives up the collective.",
 			"The 30x10.5x2 is steep for these motors — at its own top speed this build's props are down to 28% of the thrust they make on a stand, because the aircraft is flying at 91% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end.",
-			"Heavy Lift X8 1200 mm, tube arms put the first bending mode near 25 Hz. Prop imbalance sweeps through it at 28% throttle and blade passage at 14% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (49% throttle): rotation runs 42 to 72 Hz from hover to full throttle, so it passes the mode only on the way up. Computed from the tube section assuming an ideally clamped root where a joint's compliance is not given; tier characteristic.",
+			"Heavy Lift X8 1200 mm, tube arms put the first bending mode near 25 Hz. Prop imbalance sweeps through it at 28% throttle and blade passage at 14% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (49% throttle): rotation runs 42 to 73 Hz from hover to full throttle, so it passes the mode only on the way up. Computed from the tube section assuming an ideally clamped root where a joint's compliance is not given; tier characteristic.",
 			"The arms' first bending mode (about 25 Hz) is at or under the cutoff of gyro low-pass (150 Hz, passes 99% of it), D-term low-pass 1 (75 Hz, passes 95% of it), D-term low-pass 2 (150 Hz, passes 99% of it). A low-pass lets everything below its cutoff through, so the filter will not remove arm ringing and the D term will amplify it.",
-			"Tube arm strength at 209 N on one arm (peak thrust): root (tube) safety factor 17.7 (estimated); fold_hinge at 175 mm (fold_hinge) safety factor 19.5 (estimated), joint slip/yield not checked (no rated moment given). TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction.",
+			"Tube arm strength at 214 N on one arm (peak thrust): root (tube) safety factor 17.3 (estimated); fold_hinge at 175 mm (fold_hinge) safety factor 19.0 (estimated), joint slip/yield not checked (no rated moment given). TENSILE-based: the tube's tensile strength stands in for flexural, because no source gives a tube's flexural strength. A static check, not a crash prediction.",
 			"400 mW analog (20x20), Diversity 900 MHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"3 fitted parts need a serial port (Diversity 900 MHz, CAN GNSS + compass, mast-mounted, 400 mW analog (20x20)). A Cube Orange class (30.5x30.5 carrier) board typically has 5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. 3 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 480 A the pack rests at 50.40 V, sags 3.60 V in its own cells and loses a further 0.27 V in the main lead and its plug — 46.53 V at the ESC's pads. The 0.27 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
-			"Motor M1 upper or lower out: survives at 234% of hover thrust.",
-			"Motor M2 upper or lower out: survives at 234% of hover thrust.",
-			"Motor M3 upper or lower out: survives at 234% of hover thrust.",
-			"Motor M4 upper or lower out: survives at 234% of hover thrust."
+			"At 480 A the pack rests at 50.40 V, sags 1.30 V in its own cells and loses a further 0.27 V in the main lead and its plug — 48.83 V at the ESC's pads. The 0.27 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"Motor M1 upper or lower out: survives at 239% of hover thrust.",
+			"Motor M2 upper or lower out: survives at 239% of hover thrust.",
+			"Motor M3 upper or lower out: survives at 239% of hover thrust.",
+			"Motor M4 upper or lower out: survives at 239% of hover thrust."
 		]
 	},
 	"mapper": {
@@ -264,7 +260,7 @@
 	"seven_lr": {
 		"auw_g": "ef1bb7fd2ab88540",
 		"com": "000000000000000000000020cd99823f00000040becc423f",
-		"hover": "03c9ce69719ad13f",
+		"hover": "12ba63db6eafd13f",
 		"inertia_diag": "0000002076b26b3f000000e01dfe793f00000040f1916a3f",
 		"warning_ids": [
 			"current_limit",
@@ -284,17 +280,17 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 90% throttle.",
-			"The 6S 1300mAh 100C sags hard under load — only 71% of that 11.5:1 bench figure is reachable, or 8.2:1 in the air.",
+			"The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 99% throttle.",
+			"The 6S 1300mAh 100C sags hard under load — only 66% of that 11.5:1 bench figure is reachable, or 7.6:1 in the air.",
 			"Thrust-to-weight 11.5:1 — 102.9 m/s² of climb available above hover, about 10.5 g.",
 			"Hover sits at 28% throttle and holds it through any input the mixer can ask for.",
 			"The 7x3.5x2 is steep for these motors — at its own top speed this build's props are down to 15% of the thrust they make on a stand, because the aircraft is flying at 90% of the speed the blade would screw itself forward at. A lower-pitch prop, or more RPM, buys back the top end.",
-			"7\" Long Range arms put the first bending mode near 118 Hz. Prop imbalance sweeps through it at 25% throttle and blade passage at 13% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (28% throttle): rotation runs 127 to 362 Hz from hover to full throttle, so it passes the mode only on the way up.",
+			"7\" Long Range arms put the first bending mode near 118 Hz. Prop imbalance sweeps through it at 26% throttle and blade passage at 13% — that is where the gyro is noisiest and where the D term costs the most. That is below hover (28% throttle): rotation runs 127 to 349 Hz from hover to full throttle, so it passes the mode only on the way up.",
 			"The arms' first bending mode (about 118 Hz) is at or under the cutoff of gyro low-pass (150 Hz, passes 79% of it), D-term low-pass 2 (150 Hz, passes 79% of it). A low-pass lets everything below its cutoff through, so the filter will not remove arm ringing and the D term will amplify it.",
 			"Prop imbalance sits at 127 Hz at hover, right on the 118 Hz frame mode — this one will be shaking the gyro the whole flight rather than only on the way past.",
 			"45A 4-in-1 (30.5x30.5), F405 30.5x30.5, 400 mW analog (20x20), ExpressLRS 900 MHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 900 MHz, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 130 A the pack rests at 25.20 V, sags 2.21 V in its own cells and loses a further 0.39 V in the main lead and its plug — 22.60 V at the ESC's pads. The 0.39 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 130 A the pack rests at 25.20 V, sags 5.20 V in its own cells and loses a further 0.39 V in the main lead and its plug — 19.61 V at the ESC's pads. The 0.39 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -304,7 +300,7 @@
 	"six_inch": {
 		"auw_g": "fe71cff2dd0c8340",
 		"com": "0000000000000000000000a05fab843f00000080442c263f",
-		"hover": "8eb9ad7c5ab2cd3f",
+		"hover": "13ce7453b9cdcd3f",
 		"inertia_diag": "0000008054ad603f00000020264f6e3f0000002020875f3f",
 		"warning_ids": [
 			"current_limit",
@@ -322,15 +318,15 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 85% throttle.",
-			"The 6S 1300mAh 100C sags hard under load — only 65% of that 14.2:1 bench figure is reachable, or 9.2:1 in the air.",
+			"The 6S 1300mAh 100C runs out of current before the motors or the 45A 4-in-1 (30.5x30.5) do — 130 A continuous caps this build at 92% throttle.",
+			"The 6S 1300mAh 100C sags hard under load — only 60% of that 14.2:1 bench figure is reachable, or 8.6:1 in the air.",
 			"Thrust-to-weight 14.2:1 — 130.0 m/s² of climb available above hover, about 13.2 g.",
 			"Hover sits at 23% throttle and holds it through any input the mixer can ask for.",
-			"6\" Long Range arms put the first bending mode near 167 Hz. Prop imbalance sweeps through it at 33% throttle and blade passage at 10% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 121 to 367 Hz from hover to full throttle.",
-			"The arms' first bending mode is about 167 Hz, inside the range the motors drive: once-per-turn rotation (121 to 367 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
+			"6\" Long Range arms put the first bending mode near 167 Hz. Prop imbalance sweeps through it at 33% throttle and blade passage at 10% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 121 to 353 Hz from hover to full throttle.",
+			"The arms' first bending mode is about 167 Hz, inside the range the motors drive: once-per-turn rotation (121 to 353 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
 			"45A 4-in-1 (30.5x30.5), F405 30.5x30.5, 400 mW analog (20x20), ExpressLRS 2.4 GHz has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz, 400 mW analog (20x20)). A F405 30.5x30.5 board typically has 4–5 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 130 A the pack rests at 25.20 V, sags 2.21 V in its own cells and loses a further 0.39 V in the main lead and its plug — 22.60 V at the ESC's pads. The 0.39 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 130 A the pack rests at 25.20 V, sags 5.20 V in its own cells and loses a further 0.39 V in the main lead and its plug — 19.61 V at the ESC's pads. The 0.39 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -340,7 +336,7 @@
 	"sub250_35": {
 		"auw_g": "84b1d70bc8bc6e40",
 		"com": "0000000000000000000000e05a427c3f000000a08a663c3f",
-		"hover": "753900174ed3cb3f",
+		"hover": "53385b3d9303cc3f",
 		"inertia_diag": "00000060a6f5353f000000201112433f00000000aa39343f",
 		"warning_ids": [
 			"current_limit",
@@ -359,16 +355,16 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 70% throttle.",
-			"The 4S 650mAh 95C sags hard under load — only 66% of that 10.4:1 bench figure is reachable, or 6.8:1 in the air.",
+			"The 4S 650mAh 95C runs out of current before the motors or the 20A 4-in-1 (20x20) do — 62 A continuous caps this build at 78% throttle.",
+			"The 4S 650mAh 95C sags hard under load — only 60% of that 10.4:1 bench figure is reachable, or 6.2:1 in the air.",
 			"Thrust-to-weight 10.4:1 — 92.2 m/s² of climb available above hover, about 9.4 g.",
 			"Hover sits at 22% throttle and holds it through any input the mixer can ask for.",
-			"3.5\" Freestyle arms put the first bending mode near 298 Hz. Prop imbalance sweeps through it at 30% throttle and blade passage at 9% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 221 to 577 Hz from hover to full throttle.",
-			"The arms' first bending mode is about 298 Hz, inside the range the motors drive: once-per-turn rotation (221 to 577 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
+			"3.5\" Freestyle arms put the first bending mode near 298 Hz. Prop imbalance sweeps through it at 31% throttle and blade passage at 9% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 221 to 551 Hz from hover to full throttle.",
+			"The arms' first bending mode is about 298 Hz, inside the range the motors drive: once-per-turn rotation (221 to 551 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
 			"20A 4-in-1 (20x20), F405 20x20, 400 mW analog (20x20), ExpressLRS 2.4 GHz nano has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz nano, 400 mW analog (20x20)). A F405 20x20 board typically has 3–4 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. On either figure, 2 fits. The buzzer is not counted: it lands on the beeper pad, not a UART.",
 			"The main lead is 18 AWG and carries 61.7 A at full throttle; it is good for an estimated 51.9 A for 5 s before its silicone reaches 200 C — 16 AWG clears it. Cruising at 4.8 A it is inside its 16.0 A continuous rating.",
-			"At 62 A the pack rests at 16.80 V, sags 1.11 V in its own cells and loses a further 0.31 V in the main lead and its plug — 15.38 V at the ESC's pads. The 0.31 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 62 A the pack rests at 16.80 V, sags 3.64 V in its own cells and loses a further 0.31 V in the main lead and its plug — 12.85 V at the ESC's pads. The 0.31 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -378,7 +374,7 @@
 	"tiny_whoop": {
 		"auw_g": "5199745a1c774840",
 		"com": "00000000000000000000008024396f3f00000000a892173f",
-		"hover": "0ea778f8f7cddd3f",
+		"hover": "4c7223e64504dd3f",
 		"inertia_diag": "000000c066cdf03e000000a038f1f83e000000a0e3e2e93e",
 		"warning_ids": [
 			"current_limit",
@@ -388,7 +384,6 @@
 			"frame_mode_not_computed",
 			"electronics_lump",
 			"serial_peripherals",
-			"harness_ampacity",
 			"harness_voltage_drop",
 			"motor_out_cannot_hold",
 			"motor_out_cannot_hold",
@@ -396,15 +391,14 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The 1S 300mAh 30C runs out of current before the motors or the 5A 1-2S AIO (whoop) do — 9 A continuous caps this build at 76% throttle.",
-			"The 1S 300mAh 30C sags hard under load — only 45% of that 4.2:1 bench figure is reachable, or 1.9:1 in the air.",
+			"The 1S 300mAh 30C runs out of current before the motors or the 5A 1-2S AIO (whoop) do — 9 A continuous caps this build at 72% throttle.",
+			"The 1S 300mAh 30C sags hard under load — only 47% of that 4.2:1 bench figure is reachable, or 2.0:1 in the air.",
 			"Thrust-to-weight 4.2:1 — 31.2 m/s² of climb available above hover, about 3.2 g.",
-			"Hover sits at 47% throttle, and holds it through 89% of a full roll-pitch-yaw demand — past that the mixer keeps the attitude and gives up the collective.",
+			"Hover sits at 45% throttle, and holds it through 91% of a full roll-pitch-yaw demand — past that the mixer keeps the attitude and gives up the collective.",
 			"65mm Whoop (lite): the arms' first bending mode is not computed, because this frame is moulded, not a plate assembly, so there is no plate arm to compute. No arm ringing is added to the gyro for this frame until it is.",
 			"45% of this aircraft's 49 g is its electronics: 22 g of stack, camera, VTX, antenna, receiver and harness, against Lothal's 55 g allowance for all of it. Every one of those is now weighed off the part you fitted — the harness included, down to the gauge and length of each lead — except a flat 5 g of straps, tape, solder and heat-shrink, which is the only constant left in it. So this is your parts rather than a stand-in — but at this all-up weight the catalog is the thing to check next, because a camera, VTX, antenna and receiver chosen for a 5\" are most of a much smaller aircraft, and the ones that class actually flies are lighter or are on the board already. Tracked as LTHL-11.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz nano, 25 mW analog (whoop)). A F411 25.5x25.5 (whoop) board typically has 1–2 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. Whether 2 fits depends on which end of that range your board is — read the real number off its product page and set it here. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"Each motor lead is 28 AWG, rated 1.4 A, and carries 1.5 A of this build's 6 A sustained draw — 26 AWG clears it. It sees 2.2 A on a full-throttle punch. Wire over its rating gets hot and sags voltage; it does not refuse to conduct.",
-			"At 9 A the pack rests at 4.20 V, sags 0.81 V in its own cells and loses a further 0.08 V in the main lead and its plug — 3.31 V at the ESC's pads. The 0.08 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"At 9 A the pack rests at 4.20 V, sags 0.47 V in its own cells and loses a further 0.08 V in the main lead and its plug — 3.64 V at the ESC's pads. The 0.08 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",
@@ -414,7 +408,7 @@
 	"toothpick": {
 		"auw_g": "c34c6c09b15d5b40",
 		"com": "0000000000000000000000406df2763f00000060541c123f",
-		"hover": "dcf2a486c31cd33f",
+		"hover": "368b7b99506cd33f",
 		"inertia_diag": "000000a0e1ca153f00000060fc08223f000000a097ed123f",
 		"warning_ids": [
 			"current_limit",
@@ -425,6 +419,7 @@
 			"frame_mode_in_motor_band",
 			"carbon_contact",
 			"serial_peripherals",
+			"harness_ampacity",
 			"harness_voltage_drop",
 			"motor_out_cannot_hold",
 			"motor_out_cannot_hold",
@@ -432,15 +427,16 @@
 			"motor_out_cannot_hold"
 		],
 		"warning_texts": [
-			"The 5A 1-2S AIO (whoop) runs out of current first — 20 A across 4 channels caps this build at 65% throttle, where the 1103 8000KV would take 98% and the 2S 450mAh 75C would pass 34 A.",
-			"The 2S 450mAh 75C sags hard under load — only 47% of that 7.9:1 bench figure is reachable, or 3.7:1 in the air.",
+			"The 5A 1-2S AIO (whoop) runs out of current first — 20 A across 4 channels caps this build at 71% throttle, where the 1103 8000KV would take 100% and the 2S 450mAh 75C would pass 34 A.",
+			"The 2S 450mAh 75C sags hard under load — only 43% of that 7.9:1 bench figure is reachable, or 3.4:1 in the air.",
 			"Thrust-to-weight 7.9:1 — 68.2 m/s² of climb available above hover, about 6.9 g.",
 			"Hover sits at 30% throttle and holds it through any input the mixer can ask for.",
-			"2.5\" Micro Whoop arms put the first bending mode near 356 Hz. Prop imbalance sweeps through it at 43% throttle and blade passage at 9% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 261 to 503 Hz from hover to full throttle.",
-			"The arms' first bending mode is about 356 Hz, inside the range the motors drive: once-per-turn rotation (261 to 503 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
+			"2.5\" Micro Whoop arms put the first bending mode near 356 Hz. Prop imbalance sweeps through it at 45% throttle and blade passage at 9% — that is where the gyro is noisiest and where the D term costs the most. Rotation runs 261 to 484 Hz from hover to full throttle.",
+			"The arms' first bending mode is about 356 Hz, inside the range the motors drive: once-per-turn rotation (261 to 484 Hz from hover to full throttle). Somewhere between hover and full throttle the props will shake the arms at their own ring, and the gyro will be noisiest there.",
 			"5A 1-2S AIO (whoop), F411 25.5x25.5 (whoop), 25 mW analog (whoop), ExpressLRS 2.4 GHz nano has bare pads or leads and sits on a carbon plate with no insulating layer. Carbon fibre conducts electricity, so the pads can short against the plate: put a layer of insulation (tape, a spacer or a sleeve) between them, then say so under board insulation.",
 			"2 fitted parts need a serial port (ExpressLRS 2.4 GHz nano, 25 mW analog (whoop)). A F411 25.5x25.5 (whoop) board typically has 1–2 — a class-typical figure for boards of its kind, not your board's, and you can set yours here. Whether 2 fits depends on which end of that range your board is — read the real number off its product page and set it here. The buzzer is not counted: it lands on the beeper pad, not a UART.",
-			"At 20 A the pack rests at 8.40 V, sags 0.28 V in its own cells and loses a further 0.17 V in the main lead and its plug — 7.95 V at the ESC's pads. The 0.17 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
+			"The main lead is 22 AWG, rated 7.0 A, and carries 7.2 A of this build's 7 A sustained draw — 20 AWG clears it. It sees 20.0 A on a full-throttle punch, against an estimated 21 A it can take for 5 s. Wire over its rating gets hot and sags voltage; it does not refuse to conduct.",
+			"At 20 A the pack rests at 8.40 V, sags 1.40 V in its own cells and loses a further 0.17 V in the main lead and its plug — 6.83 V at the ESC's pads. The 0.17 V is the harness's alone: shorter or thicker leads recover it, a better pack does not.",
 			"Motor M1 out: cannot hold level flight.",
 			"Motor M2 out: cannot hold level flight.",
 			"Motor M3 out: cannot hold level flight.",

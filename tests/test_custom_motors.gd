@@ -180,7 +180,7 @@ static func _test_a_custom_motor_does_not_move_the_reference_build() -> TestResu
 
 	_restore(CustomMotors.SAVE_PATH, previous)
 	return TestResult.new(
-		"a defined custom motor does not move the reference build's 507.5 g / 8.13 / 33.0%",
+		"a defined custom motor does not move the reference build's 507.5 g / 8.13 / 33.1%",
 		merged_has_it and pinned and merged_pinned and merged_motors == shipped_motors + 1,
 		"merged sees it=%s, %d shipped vs %d merged motors, shipped build %.2f g / %.2f TWR, merged build %.2f g / %.2f TWR" % [
 			merged_has_it, shipped_motors, merged_motors,
@@ -191,7 +191,8 @@ static func _test_a_custom_motor_does_not_move_the_reference_build() -> TestResu
 static func _is_the_oracle(build: Build) -> bool:
 	return absf(build.all_up_weight_g() - 507.48) < EPS \
 		and absf(build.thrust_to_weight() - 8.131) < 0.01 \
-		and absf(build.hover_throttle() - 0.3303) < 0.001
+		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+		and absf(build.hover_throttle() - 0.3315) < 0.001
 
 
 # ---------------------------------------------------------------------------

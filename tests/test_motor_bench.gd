@@ -132,7 +132,11 @@ static func _logic(cfg: MotorConfigs) -> Array:
 	# on the reference 4S ends the 15 s punch at ~130 C and the 5 min hover soak at ~64 C. That is HOTTER
 	# than the 60-100 / 35-55 C the owner expected; the constants were not tuned to fit it. The band
 	# pins the model, so a changed constant must change this deliberately.
-	var hot := MotorBench.run("punch", _design(cfg, "2207", 1960.0), cfg)
+	# Battery item 2a: FIXTURE RESTATED. The band pins the motor thermal model, so the pack is held at the 15 mOhm it was
+	# measured with. On the shipped 26 mOhm pack the same punch ends near 106 C (less current), not 121 C.
+	var old_pack := PartsCatalog.load_default().get_part(ReferenceBuild.BATTERY_ID).duplicate(true)
+	old_pack["specs"]["internal_r_ohm"] = 0.015
+	var hot := MotorBench.run("punch", _design(cfg, "2207", 1960.0), cfg, {}, old_pack)
 	# Since the stator-to-air path (air pulled through the bell, prop-wash driven; 2026-11-04) the
 	# same 2207 reads ~121 C after the punch and ~49 C after the soak (previously 130 and 64): the
 	# path is a cited correlation, not tuned to land anywhere.
@@ -232,10 +236,12 @@ static func _logic(cfg: MotorConfigs) -> Array:
 	var no_wash := MotorBench._punch(rb, f2207, 0.0)
 	var hp := rb.uncapped_point(rb.hover_throttle(), voc)
 	var soak_dry := MotorBench._heat(f2207, float(hp.rpm), float(hp.winding_current_a), MotorBench.SOAK_S, 0.0)
+	# The shipped pack on both sides (`hot` above holds the old one for its band).
+	var hot_shipped := MotorBench.run("punch", _design(cfg, "2207", 1960.0), cfg)
 	out.append(_t("thermal: punch and soak both run cooler than the same runs with no air through the bell",
-		float(no_wash.end_temp_c) > float(hot.end_temp_c) + 3.0
+		float(no_wash.end_temp_c) > float(hot_shipped.end_temp_c) + 3.0
 		and float(soak_dry.y[soak_dry.y.size() - 1]) > float(soak.end_temp_c) + 3.0,
-		"punch %.1f vs %.1f, soak %.1f vs %.1f" % [no_wash.end_temp_c, hot.end_temp_c, soak_dry.y[soak_dry.y.size() - 1], soak.end_temp_c]))
+		"punch %.1f vs %.1f, soak %.1f vs %.1f" % [no_wash.end_temp_c, hot_shipped.end_temp_c, soak_dry.y[soak_dry.y.size() - 1], soak.end_temp_c]))
 
 	# "Limited by" agrees with the run. THE RULE (MotorBench.limited_from): burn-out ends the run so
 	# it is the limit; else, of the pack / motor current / prop load, any over its limit is hit from

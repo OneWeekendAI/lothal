@@ -53,14 +53,16 @@ const DT := 0.001   # 1 kHz, matching physics.md §6
 ## angvel picks up y/z (the H acts at each hub with v + omega x r, and the rotors' spin senses differ). With
 ## rotor_h_force_enabled = false the tumble returns to a pure roll (x, y, z angvel 2.685, 0, 0), the residual difference from
 ## the old literals being the recalibrated body Cd*A and the TPP power path.
-const GOLDEN_POS := Vector3(0.16031514108181000, -27.79319381713867188, -4.84415006637573242)
-const GOLDEN_VEL := Vector3(0.11642217636108398, -17.86164855957031250, -0.66347205638885498)
-const GOLDEN_ANGVEL := Vector3(8.30194473266601562, 0.17848727107048035, -0.81773418188095093)
-const GOLDEN_ORIENT := Quaternion(0.96871638298034668, -0.00178604887332767, -0.01994250714778900,
-	0.24736145138740540)
-const GOLDEN_GFORCE := 0.31586283937506721
-const GOLDEN_CURRENT := 4.27172435606704060
-const GOLDEN_AIRSPEED := 17.87434577941894531
+## Battery item 2a (2026-12-30): re-recorded, the reference 4S 1500 pack is 26 mOhm, not 15, so the tumble starts from a
+## higher hover throttle and sags more. No wind or flight code changed.
+const GOLDEN_POS := Vector3(0.15946072340011597, -27.79709625244140625, -4.84056329727172852)
+const GOLDEN_VEL := Vector3(0.11578299850225449, -17.85510444641113281, -0.66392552852630615)
+const GOLDEN_ANGVEL := Vector3(8.32746696472167969, 0.17729270458221436, -0.81255125999450684)
+const GOLDEN_ORIENT := Quaternion(0.96763265132904053, -0.00210768030956388, -0.01983533985912800,
+	0.25157362222671509)
+const GOLDEN_GFORCE := 0.32191796647906912
+const GOLDEN_CURRENT := 4.35802624085040602
+const GOLDEN_AIRSPEED := 17.86781883239746094
 ## RE-FROZEN at R1.5 (2026-11-16): vortex ring state and windmill braking are modelled. The open-loop 5 s tumble passes
 ## through near-vertical descent at 0.25 to 1.5 hover inflows, where the rotors now carry the mean thrust deficit and the
 ## seeded fluctuation (rust/src/bemt_ratios.rs, R1.5 block; powertrain.rs vrs_fluctuation). CAUSE CONFIRMED, not assumed:

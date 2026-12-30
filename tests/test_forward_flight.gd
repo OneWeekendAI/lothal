@@ -28,7 +28,8 @@ extends RefCounted
 ## zero velocity rather than evaluating to something that rounds to one.
 const REFERENCE_AUW_G := 507.5
 const REFERENCE_TWR := 8.13
-const REFERENCE_HOVER_THROTTLE := 0.330
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const REFERENCE_HOVER_THROTTLE := 0.331
 
 const CRUISE_MPS := 10.0
 
@@ -96,7 +97,7 @@ static func _the_three_oracles_have_not_moved(build: Build) -> Array:
 		TestResult.new("thrust-to-weight is still exactly 8.13:1",
 			is_equal_approx(snappedf(build.thrust_to_weight(), 0.01), REFERENCE_TWR),
 			"%.6f:1" % build.thrust_to_weight()),
-		TestResult.new("hover throttle is still exactly 33.0%",
+		TestResult.new("hover throttle is still exactly 33.1%",
 			is_equal_approx(snappedf(build.hover_throttle(), 0.001), REFERENCE_HOVER_THROTTLE),
 			"%.6f%%" % (build.hover_throttle() * 100.0)),
 	]

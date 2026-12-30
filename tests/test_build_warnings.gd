@@ -125,7 +125,11 @@ static func _test_geometry_that_refuses_is_impossible(catalog: PartsCatalog) -> 
 ## its bench figure. Both are real, both are worth naming the part for, and neither stops it
 ## flying — 496 g at 11.7:1 is the aircraft the whole project is calibrated on.
 static func _test_what_merely_binds_is_limiting() -> TestResult:
-	var entries := ReferenceBuild.build().warnings()
+	var build := ReferenceBuild.build()
+	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
+	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
+	build.battery["specs"]["internal_r_ohm"] = 0.015
+	var entries := build.warnings()
 	var impossible: Array = []
 	var limiting: Array = []
 	for entry in entries:
@@ -265,8 +269,9 @@ static func _test_the_cinelifter_is_described_not_scolded(catalog: PartsCatalog)
 			# Re-pinned 2026-11-03 (DC motor law, k_t fitted at the loaded rated point): 1.504:1 /
 			# 82.2% -> 2.575:1 / 62.5%. The T:W move is the k_t refit on a non-test prop; the parts
 			# and AUW are unchanged, and the tolerances are the same.
-			absf(build.thrust_to_weight() - 2.82) < 0.02
-				and absf(build.hover_throttle() - 0.597) < 0.005
+			# Battery item 2a (2026-12-30): 59.7% -> 61.3%, the 4S 650 pack is 59 mOhm, not 18.
+			absf(build.thrust_to_weight() - 2.80) < 0.02
+				and absf(build.hover_throttle() - 0.613) < 0.005
 				and build.can_hover(),
 			"%.2f:1, hover %.1f%%, can_hover=%s" % [build.thrust_to_weight(),
 				build.hover_throttle() * 100.0, build.can_hover()]
@@ -310,7 +315,8 @@ static func _test_manoeuvre_headroom_comes_from_the_mixer(catalog: PartsCatalog)
 		"manoeuvre headroom is the mixer's own clipping point, not a threshold typed into a branch",
 		entry != null and entry.severity == BuildWarning.Severity.CHARACTERISTIC
 			and absf(float(entry.values.get("attitude_demand_fraction", -1.0)) - expected) < 0.005
-			and absf(expected - 0.672) < 0.02,  # 0.624 before the 2026-11-04 prop chapter, 0.297 before 2026-11-03
+			and absf(expected - 0.645) < 0.02,  # 0.672 before battery item 2a (4S 650 pack 18 -> 59 mOhm)
+			#  # 0.624 before the 2026-11-04 prop chapter, 0.297 before 2026-11-03
 		"expected %.3f of full demand; %s" % [expected, "absent" if entry == null else entry.message]
 	)
 

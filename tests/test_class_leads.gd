@@ -24,6 +24,12 @@ static func run() -> Array:
 		var awg := int(b.harness.value(Harness.MAIN_LEAD_AWG, b))
 		out.append(TestResult.new("class leads: new %s seeds %d AWG" % [id, EXPECTED[id]], awg == int(EXPECTED[id]), "got %d" % awg))
 		var warns := false
+		# Battery item 2a: FIXTURE RESTATED for cinewhoop_3. Its shipped 4S 650 is now 59 mOhm and draws 50 A, under the lead's
+		# 51.9 A burst rating, so the default no longer warns. The gauge is still checked against the draw, on the shelf 4S 1300.
+		if id == "cinewhoop_3":
+			var stiff := DesignSession.from_project(DroneClass.starting_project(id))
+			stiff.selection["battery"] = "battery_4s_1300"
+			b = stiff.build(catalog)
 		for w in HarnessChecks.warnings_for(b):
 			if String(w.id) == "harness_ampacity" and String(w.values.get("segment", "")) == "main_lead":
 				warns = true

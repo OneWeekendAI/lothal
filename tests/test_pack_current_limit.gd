@@ -204,6 +204,12 @@ static func _test_the_limit_actually_costs_thrust(catalog: PartsCatalog) -> Arra
 static func _test_the_bench_figure_is_untouched(_catalog: PartsCatalog) -> Array:
 	var results: Array = []
 	var build := ReferenceBuild.build()
+	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
+	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
+	# The shipped build is checked too: the pack must not be what binds it.
+	results.append(TestResult.new("the shipped reference build is not pack-limited",
+		PowerFigures.worst_draw_a(ReferenceBuild.build()) < ReferenceBuild.build().pack_max_amps(), ""))
+	build.battery["specs"]["internal_r_ohm"] = 0.015
 
 	results.append(TestResult.new(
 		"the reference build is motor-limited by a hair (98%) and its 1500 pack carries it with margin",

@@ -140,13 +140,13 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var names := (drag.get("grey", []) as Array).map(func(e: Dictionary) -> String: return str(e["name"]))
 	out.append({"label": "the sim still flies 0.002648 m2 frontal; standoffs, bells, camera listed grey", "ok": _near(s.build(catalog).drag_cda_m2.z, 0.002648, 1e-6) and _near(float(rep.get("flown_front_m2", 0)), 0.002648, 1e-6) and names.has("8 standoffs") and names.has("motor bells") and names.has("camera"), "got": str(names)})
 	# 15. the cost is quoted against the sim's OWN flown drag (calibrated body Cd·A, full thrust), not against zero drag. Stock 5"
-	#     (probe 2026-12-24): flown 145.25 km/h / 9.116 min; zero drag 171.70 / 11.407; so the zero-drag cost is the larger.
+	#     (probe 2026-12-24): flown 141.59 km/h / 9.040 min (battery item 2a, pack 26 mOhm); zero drag 171.70 / 11.407; so the zero-drag cost is the larger.
 	var flown_b: Build = s.build(catalog)
 	var fl: Dictionary = rep.get("flown", {})
 	var lo: Dictionary = rep.get("low", {})
 	out.append({"label": "5\": cost against the flown model (%.2f km/h, %.3f min), condition named, zero-drag cost labelled and larger" % [float(fl.get("top_kmh", 0)), float(fl.get("flight_min", 0))],
 		"ok": _near(float(fl.get("top_kmh", 0)), flown_b.top_speed_kmh(), 0.01) and _near(float(fl.get("flight_min", 0)), flown_b.flight_time_min(), 0.001)
-			and _near(float(fl.get("flight_min", 0)), 9.116, 0.01) and _near(float(rep["cost_min"].x), float(fl["flight_min"]) - float(lo["flight_min"]), 1e-4)
+			and _near(float(fl.get("flight_min", 0)), 9.040, 0.01) and _near(float(rep["cost_min"].x), float(fl["flight_min"]) - float(lo["flight_min"]), 1e-4)
 			and _near(float(rep["cost_kmh"].x), float(fl["top_kmh"]) - float(lo["top_kmh"]), 1e-3)
 			and float(rep["cost_zero_min"].x) > float(rep["cost_min"].x) + 1.0 and str(rep.get("condition", "")).contains("freestyle")
 			and str(rep.get("flown_note", "")).contains("0.002648"),

@@ -13,7 +13,11 @@ const CLASS_ID := "five_inch"
 
 
 static func _fresh() -> DesignSpace:
-	var ds := DesignSpace.new(DesignSession.default_for_class(CLASS_ID), PartsCatalog.load_default())
+	var catalog := PartsCatalog.load_default()
+	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
+	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
+	catalog.get_part(ReferenceBuild.BATTERY_ID)["specs"]["internal_r_ohm"] = 0.015
+	var ds := DesignSpace.new(DesignSession.default_for_class(CLASS_ID), catalog)
 	ds.size = Vector2(1280, 720)
 	ds.rig.snap()
 	ds.update_callouts()

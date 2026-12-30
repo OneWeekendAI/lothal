@@ -347,7 +347,8 @@ static func _stand_quad() -> TestResult:
 			s.advance(1.0 / 60.0)
 		rs.append(s.readings())
 		s.free()
-	return _r("QUAD thrust stand reads what it did", rs[0] == rs[1] and absf(rs[0]["thrust_g"] - 480.367940500242) < 1.0e-6 and absf(rs[0]["current_a"] - 7.54963804380692) < 1.0e-6, str(rs[0]))
+	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+	return _r("QUAD thrust stand reads what it did", rs[0] == rs[1] and absf(rs[0]["thrust_g"] - 463.670619766282) < 1.0e-6 and absf(rs[0]["current_a"] - 7.29779450013571) < 1.0e-6, str(rs[0]))
 
 
 static func _esc_screen(key: String) -> EscBenchScreen:

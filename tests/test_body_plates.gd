@@ -802,8 +802,9 @@ static func _slot_pocket_kt() -> Array:
 			slot = sp
 	var s600 := float(slot.get("strength_mpa", 0.0))
 	var want := s600 / (5.2426 * float(slot.get("nominal_mpa", NAN)))
-	out.append(TestResult.new("slot: the stock 5in's 4 x 18 slot at full throttle: Kt 5.243 by its 2 mm end radius, margin S / (5.243 x nominal) = %.1fx (about 52x, not 27x)" % want,
-		not slot.is_empty() and _near(float(slot["kt"]), 5.2426, 0.001) and _near(float(slot["times"]), want, 0.001) and absf(float(slot["times"]) - 52.1) < 0.5 and str(slot["formula"]).contains("rho = 2 mm"),
+	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 26 mOhm, not 15, so full-throttle torque is 0.0916 N.m, not 0.0993 (x 0.922); slot margin 52.1 -> 56.5x.
+	out.append(TestResult.new("slot: the stock 5in's 4 x 18 slot at full throttle: Kt 5.243 by its 2 mm end radius, margin S / (5.243 x nominal) = %.1fx (about 56x, not 27x)" % want,
+		not slot.is_empty() and _near(float(slot["kt"]), 5.2426, 0.001) and _near(float(slot["times"]), want, 0.001) and absf(float(slot["times"]) - 56.5) < 0.5 and str(slot["formula"]).contains("rho = 2 mm"),
 		"%s %s %s" % [slot.get("kt"), slot.get("times"), slot.get("formula")]))
 	var cat := AirframeDocument.from_catalog_frame(DesignSession.default_for_class("five_inch").build(PartsCatalog.load_default()).frame)
 	var pocket := {}

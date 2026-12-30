@@ -70,12 +70,12 @@ static func _cinelifter(tree: SceneTree) -> TestResult:
 	return await _still(tree, "coax Cinelifter", "cinelifter", 4, 0.0)
 
 
-## Four motors: the number the four-command solve gave. F10 (2026-12-09): 0.29109031429 -> 0.29109031727 (1e-8 relative), the
+## Four motors: the number the four-command solve gave. Battery 2a (2026-12-30): 0.29109 -> 0.29200, the pack R moved. F10 (2026-12-09): 0.29109031429 -> 0.29109031727 (1e-8 relative), the
 ## damped (Newton) pack-sag update settling to the same fixed point by a different path.
 static func _quad_pin(_tree: SceneTree) -> TestResult:
 	var b := ReferenceBuild.build()
 	var thr: float = load("res://src/scenes/main.gd").dynamic_hover_throttle(b, b.hover_throttle(), PackCharge.new())
-	return TestResult.new("HOVER START a four-motor build's hover throttle is what it was before the per-motor commands", absf(thr - 0.29109031726989870) < 1.0e-12, "%.17f" % thr)
+	return TestResult.new("HOVER START a four-motor build's hover throttle is what it was before the per-motor commands", absf(thr - 0.29200318407907577) < 1.0e-12, "%.17f" % thr)
 
 
 ## A heavy class with `n` arms, its arms long enough for its props to clear.

@@ -23,10 +23,11 @@ const X8 := "heavy_lift_x8"
 ## that: hover current falls 28 percent at 30 kg (105.339 -> 75.358 A) and 29 percent at 40 kg (164.574 -> 116.983 A), the minutes rise
 ## 14.581 -> 20.383 and 9.333 -> 13.130 (both now INSIDE the research's 17.1-23.1 and 11.1-15.0), throttle -2 percent (0.5161 -> 0.5055;
 ## 0.6067 -> 0.5913). History: bemt-converge (5cabb10) had k_t 0.000586845 -> 0.000584666; main 8f8383b before that.
+## Battery item 2a (2026-12-30): re-recorded, the 12S 32000 is 2.7 mOhm, not 7.5 (less sag, longer hover). k_t unchanged.
 const X8_PIN := {
 	"k_t": 0.000586356,
-	"30": {"thr": 0.5055, "amps": 75.358, "min": 20.383},
-	"40": {"thr": 0.5913, "amps": 116.983, "min": 13.130},
+	"30": {"thr": 0.5014, "amps": 74.739, "min": 20.552},
+	"40": {"thr": 0.5837, "amps": 115.483, "min": 13.301},
 }
 ## Freefly Alta X Gen1 (a quad, no coaxial loss): gross kg -> average hover power W (research section 1).
 const ALTA_X := [[28.70, 3875.0], [30.97, 4736.0], [33.24, 6820.0], [35.51, 7930.0]]

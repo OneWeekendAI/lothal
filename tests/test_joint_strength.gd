@@ -322,7 +322,8 @@ static func _cases_and_report() -> Array:
 		if str(r["kind"]) == "motor":
 			shear_n = float(_id(r["checks"], "screw_shear")["force"])
 	# Full throttle: 0.0993 N.m over 4 screws at r = 9.8 mm (the 3 mm screws at 19 mm pitch/sqrt2... measured off the drawing): T x 1000 / (4 r) = 2.53 N.
-	out.append(TestResult.new("full throttle: motor torque 0.0993 N.m becomes 2.53 N of shear on each screw", _near(shear_n, 2.532, 0.01), str(shear_n)))
+	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 26 mOhm, not 15, so full-throttle torque is 0.0916 N.m, not 0.0993 (x 0.922); shear 2.53 -> 2.34 N.
+	out.append(TestResult.new("full throttle: motor torque 0.0916 N.m becomes 2.34 N of shear on each screw", _near(shear_n, 2.336, 0.01), str(shear_n)))
 	var map := JointStrength.map_data(res)
 	out.append(TestResult.new("map data: position, kind, worst check, times and case for every joint; nothing grey", map.size() == 8 and map.all(func(m): return m.has("position_mm") and m.has("worst_check") and str(m["state"]) == "ok"), ""))
 	var own := DesignSession.default_for_class("five_inch")

@@ -372,5 +372,6 @@ static func _healthy_quad() -> TestResult: return _healthy_case("quad", Referenc
 ## Re-pinned 2026-12-29: only the arm mode that rings the gyro moved. X8: the plate frame publishes no arm width, so a5ef266 gives it no mode
 ## where the 180 Hz guess scaled to 2.73 Hz. Quad: 180 -> 173.9 Hz, its own 45-degree arm (a5ef266, 4239d06). Put 2.73 and 180 Hz back and
 ## both fly the old pins to the last digit.
-const X8_PIN := "[0.69529593, 13.197248, -0.01188102, 1724.3064, 284.35387067860563]"
-const QUAD_PIN := "[-3.5157986, 58.658333, 16.156279, 13908.048, 16.391543820843662]"
+## Battery item 2a (2026-12-30): both pins re-recorded, the packs' resistances moved (data/parts/batteries.json).
+const X8_PIN := "[0.7816731, 13.918242, 0.1220456, 1795.4924, 272.44780163691456]"
+const QUAD_PIN := "[-3.3744416, 57.81666, 15.999127, 13776.847, 16.16934548809606]"

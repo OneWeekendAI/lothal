@@ -43,14 +43,16 @@ static func run() -> Array:
 	var by := {}
 	for p in packs:
 		by[String(p.part_id)] = p
+	# Battery item 2a (2026-12-30), by hand: 4S 1500 is 26 mOhm, 112.5^2 x 0.026 = 329 W, 0.185 x 900 x 35 / 329 = 17.7 s;
+	# 2S 450 is 70 mOhm, 33.75^2 x 0.07 = 79.7 W, 0.028 x 900 x 35 / 79.7 = 11.1 s. Both were other verdicts or times before.
 	var a := PackRatingCheck.pack(by.get("battery_4s_1500", {}))
-	results.append(_t("4S 1500: 112.5 A, 190 W, 31 s against 48 s, does not agree",
+	results.append(_t("4S 1500: 112.5 A, 329 W, 18 s against 48 s, does not agree",
 		a.verdict == PackRatingCheck.DOES_NOT_AGREE and absf(float(a.get("current_a", 0)) - 112.5) < 1e-6
-		and roundi(a.get("heat_w", 0)) == 190 and roundi(a.get("time_to_limit_s", 0)) == 31 and roundi(a.get("time_to_empty_s", 0)) == 48
-		and absf(float(a.get("sag_fraction", 0)) - 112.5 * 0.015 / 14.8) < 1e-9, str(a)))
+		and roundi(a.get("heat_w", 0)) == 329 and roundi(a.get("time_to_limit_s", 0)) == 18 and roundi(a.get("time_to_empty_s", 0)) == 48
+		and absf(float(a.get("sag_fraction", 0)) - 112.5 * 0.026 / 14.8) < 1e-9, str(a)))
 	var b := PackRatingCheck.pack(by.get("battery_2s_450", {}))
-	results.append(_t("2S 450: 55 s against 48 s, agrees", b.verdict == PackRatingCheck.AGREES
-		and roundi(b.get("time_to_limit_s", 0)) == 55 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
+	results.append(_t("2S 450: 11 s against 48 s, does not agree", b.verdict == PackRatingCheck.DOES_NOT_AGREE
+		and roundi(b.get("time_to_limit_s", 0)) == 11 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
 	var agree: Array = []
 	for p in packs:
 		if PackRatingCheck.pack(p).verdict == PackRatingCheck.AGREES:
@@ -131,18 +133,20 @@ static func _rules(cells: Array, packs: Array) -> Array:
 ## Hand-worked threshold of every shelf pack: [mass g, rated A, the pack resistance in mOhm at which heat reaches the limit
 ## exactly as the pack empties, whether the record's own resistance is under it]. R = m x 900 x dT / (I^2 x t), t = mAh x 3.6 / I,
 ## dT = 60 - 25 = 35 K for every chemistry on the shelf.
+## Battery item 2a: the hand-worked thresholds are unchanged; three shipped verdicts crossed theirs (2S 450 now does not
+## agree; the mapper 4S 5000 HV and the 12S 32000 now agree).
 const THRESHOLDS := {
 	"battery_1s_300": [8.0, 9.0, 25.926, false], "battery_1s_550": [13.0, 22.0, 9.401, false],
-	"battery_2s_300": [18.0, 22.5, 23.333, false], "battery_2s_450": [28.0, 33.75, 16.132, true],
+	"battery_2s_300": [18.0, 22.5, 23.333, false], "battery_2s_450": [28.0, 33.75, 16.132, false],
 	"battery_3s_650": [59.0, 48.75, 16.292, false], "battery_4s_650": [82.0, 61.75, 17.876, false],
 	"battery_4s_1300": [166.0, 123.5, 9.047, false], "battery_4s_1500": [185.0, 112.5, 9.593, false],
 	"battery_5s_1200": [172.0, 120.0, 10.451, false], "battery_6s_1100": [190.0, 132.0, 11.450, false],
 	"battery_6s_1300": [230.0, 130.0, 11.908, false], "battery_4s_3000_liion": [201.0, 30.0, 19.542, false],
 	"battery_6s_4000_liion": [434.0, 40.0, 23.734, false], "battery_6s_5600": [892.0, 532.0, 2.620, false],
-	"mapper_battery_4s_5000": [335.5, 50.0, 11.743, false], "mapper_battery_4s_10000_liion": [580.0, 40.0, 12.688, false],
+	"mapper_battery_4s_5000": [335.5, 50.0, 11.743, true], "mapper_battery_4s_10000_liion": [580.0, 40.0, 12.688, false],
 	"mapper_battery_4s3p_15000_liion": [870.0, 60.0, 8.458, false], "mapper_battery_4s4p_20000_liion": [1160.0, 80.0, 6.344, false],
 	"mapper_battery_4s5p_25000_liion": [1450.0, 100.0, 5.075, false], "mapper_battery_6s2p_10000_liion": [870.0, 40.0, 19.031, false],
-	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 12.688, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.842, false],
+	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 12.688, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.842, true],
 }
 
 

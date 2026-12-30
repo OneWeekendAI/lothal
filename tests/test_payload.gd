@@ -325,7 +325,9 @@ static func _physics(_catalog: PartsCatalog) -> Array:
 
 	# Marginal: a payload that leaves thrust between 1 and 1.5 hovers but is flagged marginal.
 	var mid := ReferenceBuild.build()
-	var target_g := bare.max_total_thrust_n() / 9.80665 * 1000.0 / 1.3
+	# Battery item 2a: FIXTURE RESTATED. T/W 1.3 is taken against the thrust in the air (the verdict's own figure, pack sag
+	# included), not the bench figure: with a 26 mOhm pack the two are far enough apart that bench 1.3 cannot hover.
+	var target_g := float(bare.peak_thrust()["thrust_n"]) / 9.80665 * 1000.0 / 1.3
 	mid.set_payload_part({"kind": "payload_custom", "mass_g": target_g - bare.all_up_weight_g()})
 	out.append(_t("a payload that leaves T/W near 1.3 hovers and is called marginal, a bare build is not",
 		mid.can_hover() and LiftVerdict.of(mid)["state"] == LiftVerdict.MARGINAL and LiftVerdict.of(bare)["state"] == LiftVerdict.LIFTS,

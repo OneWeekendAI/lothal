@@ -7,8 +7,8 @@ extends RefCounted
 ## Hand figures, stock 5" (the app's own, read off the readouts and the Crash block on 2026-12-24; a goal compares against them, it
 ## computes nothing new):
 ##   Mass readout 507.48 g (no payload). Target 500 g: 7.48 g over, short. Target 510 g: 2.52 g under, meets. Target 507.48...: on target, meets.
-##   Top speed 145.25 km/h. Target 150: 4.75 km/h short.
-##   Flight 9.116 min. Target 5: 4.116 min above, meets.
+##   Top speed 141.59 km/h. Target 150: 8.41 km/h short.
+##   Flight 9.040 min. Target 5: 4.040 min above, meets.
 ##   Crash, every case of the Crash block at the target speed, the default crush: the weakest is "Two arms land first", the standoffs
 ##   bending, at 5 m/s 0.2042x (0.796x short of 1x); at 1 m/s 1.0057x (holds, 0.0057x over 1x); at 1.5 m/s 0.675x.
 ##   Payload: drop hook 35 g fitted. Mass readout 542.48 g (507.48 + 35). Target payload 100 g: 65 g short; with 100 g on instead of the
@@ -28,8 +28,9 @@ const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_
 const WHOOP_CRASH_5 := 0.13649490357757
 const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
-const TOP := 145.25112825036
-const FLIGHT := 9.11599911525748
+# Battery item 2a (2026-12-30): TOP and FLIGHT re-recorded, the reference 4S 1500 is 26 mOhm, not 15.
+const TOP := 141.589385153353
+const FLIGHT := 9.03981371927705
 ## 45 deg weave fix: the stock 5" arms are rated at 45 deg (137.758 MPa, E45), so the weakest crash moves from two arms (standoffs,
 ## 0.2042x / 1.0057x) to one arm landing first, the front left arm, at every speed. By hand on the Arms tab's drop model,
 ## F = m g + sqrt((m g)^2 + k m v^2), m = 0.5075 kg, k = 52102 N/m: F(5) = 818.0 N, F(1) = 167.7 N, a ratio of 4.879; the model's
@@ -71,11 +72,11 @@ static func cases(catalog: PartsCatalog) -> Array:
 
 	# 4-5: speed and flight time.
 	r = _row(FrameGoals.compare(s, catalog, {"top_speed_kmh": 150.0}), FrameGoals.TOP_SPEED)
-	out.append(_c("top speed 150 km/h target: 145.25 now, 4.75 short, estimate",
+	out.append(_c("top speed 150 km/h target: 141.59 now, 8.41 short, estimate",
 		_near(float(r["current"]), TOP) and _near(float(r["distance"]), TOP - 150.0) and not bool(r["meets"]) and str(r["tag"]) == SourceTag.ESTIMATE,
 		"%s %s %s %s" % [r["current"], r["distance"], r["meets"], r["tag"]]))
 	r = _row(FrameGoals.compare(s, catalog, {"flight_time_min": 5.0}), FrameGoals.FLIGHT)
-	out.append(_c("flight 5 min target: 9.116 now, 4.116 above, meets",
+	out.append(_c("flight 5 min target: 9.040 now, 4.040 above, meets",
 		_near(float(r["current"]), FLIGHT) and _near(float(r["distance"]), FLIGHT - 5.0) and bool(r["meets"]), "%s %s %s" % [r["current"], r["distance"], r["meets"]]))
 
 	# 6-8: crash.

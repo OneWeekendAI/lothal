@@ -53,6 +53,9 @@ const CASES := [
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
+	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
+	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
+	catalog.get_part(ReferenceBuild.BATTERY_ID)["specs"]["internal_r_ohm"] = 0.015
 	var ds := DesignSpace.new(DesignSession.default_for_class(CLASS_ID), catalog)
 	var home: Dictionary = ds.session.selection.duplicate(true)
 	_set_size(ds, SIZES[0])

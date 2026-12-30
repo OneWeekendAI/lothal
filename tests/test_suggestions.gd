@@ -189,6 +189,9 @@ static func _class_and_arms(catalog: PartsCatalog) -> Array:
 			"%s vs 8 x %s; %s" % [motor_item["delta"]["auw_g"], new_g - old_g, motor_item["title"]]))
 	# Class tier: misfits rank below fits, and a misfit does appear (so the order is not vacuous).
 	var whoop := DesignSession.default_for_class("tiny_whoop")
+	# Battery item 2a: FIXTURE RESTATED. On its default 1S 300 (now 52.5 mOhm, not 90) nothing is better than what is fitted,
+	# so there is no list to order. The whoop starts on the shelf 2S 450 instead.
+	whoop.selection["battery"] = "battery_2s_450"
 	var wide := Suggestions.suggest(whoop, catalog, {"slot": "battery", "limit": 40})
 	var tiers: Array = wide["items"].map(func(i): return int(i["tier"]))
 	var sorted_tiers := tiers.duplicate()
@@ -578,8 +581,16 @@ static func _wire_item(s: DesignSession, catalog: PartsCatalog) -> Dictionary:
 	return items[0] if not items.is_empty() and items[0]["kind"] == "wire" else {}
 
 
-static func _wire_offered(catalog: PartsCatalog) -> TestResult:
+# Battery item 2a: FIXTURE RESTATED. The cinewhoop's shipped 4S 650 is now 59 mOhm, so it draws too little to overload the
+# 18 AWG lead. These run it on the shelf 4S 1300, which draws the 56 A the default used to.
+static func _cinewhoop() -> DesignSession:
 	var s := DesignSession.default_for_class("cinewhoop_3")
+	s.selection["battery"] = "battery_4s_1300"
+	return s
+
+
+static func _wire_offered(catalog: PartsCatalog) -> TestResult:
+	var s := _cinewhoop()
 	var gauge := 0
 	for w in s.build(catalog).warnings():
 		if String(w.id) == "harness_ampacity":
@@ -590,14 +601,14 @@ static func _wire_offered(catalog: PartsCatalog) -> TestResult:
 
 
 static func _wire_clears(catalog: PartsCatalog) -> TestResult:
-	var s := DesignSession.default_for_class("cinewhoop_3")
+	var s := _cinewhoop()
 	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
 	return TestResult.new("wire: applied, the overload is really gone and the figures are the preview's",
 		done["ok"] and done["matches_preview"] and not _has_warning(s, catalog, "harness_ampacity"), str(done.get("reason", "")))
 
 
 static func _wire_undo(catalog: PartsCatalog) -> TestResult:
-	var s := DesignSession.default_for_class("cinewhoop_3")
+	var s := _cinewhoop()
 	var original := JSON.stringify(s.harness_overrides)
 	var done := Suggestions.apply(s, catalog, _wire_item(s, catalog))
 	return TestResult.new("wire: one undo puts the old gauge back", done["ok"] and JSON.stringify(s.harness_overrides) != original and s.undo()
@@ -605,7 +616,7 @@ static func _wire_undo(catalog: PartsCatalog) -> TestResult:
 
 
 static func _wire_mcp(_catalog: PartsCatalog) -> TestResult:
-	var got := _through_mcp("cinewhoop_3", {}, "harness_ampacity", "wire")
+	var got := _through_mcp("cinewhoop_3", {"battery": "battery_4s_1300"}, "harness_ampacity", "wire")
 	return TestResult.new("wire: MCP suggest lists it and apply_suggestion writes the gauge", got["ok"]
 		and int(got["project"].harness.get("main_lead_awg", 0)) == 16, str(got["item"].get("id", "none")))
 

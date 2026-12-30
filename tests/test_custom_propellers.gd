@@ -145,7 +145,7 @@ static func _test_reference_build_is_untouched_by_any_custom_prop() -> TestResul
 	var counts_agree: bool = int(out["merged_count"]) == int(out["shipped_count"]) + 1
 
 	return TestResult.new(
-		"a defined custom prop does not move the reference build's 507.5 g / 8.13 / 33.0%",
+		"a defined custom prop does not move the reference build's 507.5 g / 8.13 / 33.1%",
 		pinned and counts_agree,
 		"%d shipped vs %d merged props, reference %.2f g / %.2f TWR, merged reference %.2f g / %.2f TWR" % [
 			out["shipped_count"], out["merged_count"],
@@ -156,7 +156,8 @@ static func _test_reference_build_is_untouched_by_any_custom_prop() -> TestResul
 static func _is_the_oracle(build: Build) -> bool:
 	return absf(build.all_up_weight_g() - 507.48) < EPS \
 		and absf(build.thrust_to_weight() - 8.131) < 0.01 \
-		and absf(build.hover_throttle() - 0.3303) < 0.001
+		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+		and absf(build.hover_throttle() - 0.3315) < 0.001
 
 
 # ---------------------------------------------------------------------------

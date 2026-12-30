@@ -33,7 +33,8 @@ const COURSES_PATH := "user://test_conditions_courses.json"
 ## constant read off the file that also computes the build would move with it.
 const INVARIANT_MASS_G := 507.48
 const INVARIANT_TWR := 8.131
-const INVARIANT_HOVER_PCT := 33.03
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const INVARIANT_HOVER_PCT := 33.15
 
 
 static func run() -> Array:
@@ -250,7 +251,7 @@ static func _the_reference_build() -> Array:
 		absf(build.thrust_to_weight() - INVARIANT_TWR) < 0.01,
 		"%.4f:1" % build.thrust_to_weight()))
 	results.append(TestResult.new(
-		"and hover throttle is still 33.0%",
+		"and hover throttle is still 33.1%",
 		absf(build.hover_throttle() * 100.0 - INVARIANT_HOVER_PCT) < 0.05,
 		"%.2f%%" % (build.hover_throttle() * 100.0)))
 

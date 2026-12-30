@@ -77,9 +77,10 @@ static func _test_reference_build_is_out_of_reach() -> TestResult:
 	var auw := build.all_up_weight_g()
 	var twr := build.thrust_to_weight()
 	var hover := build.hover_throttle()
-	var ok := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3303) < 0.001
+	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+	var ok := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3315) < 0.001
 	return TestResult.new(
-		"the reference build is 507.5 g / 8.13 : 1 / 33.0% hover",
+		"the reference build is 507.5 g / 8.13 : 1 / 33.1% hover",
 		ok, "AUW %.2f g, TWR %.2f, hover %.1f%%" % [auw, twr, hover * 100.0])
 
 
@@ -280,7 +281,7 @@ static func _test_a_custom_frame_does_not_move_the_reference_build() -> TestResu
 	var auw := build.all_up_weight_g()
 	var twr := build.thrust_to_weight()
 	var hover := build.hover_throttle()
-	var pinned := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3303) < 0.001
+	var pinned := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3315) < 0.001
 
 	# And the shipped frame count is unchanged in load_default(), so nothing leaked sideways.
 	var shipped_frames: int = PartsCatalog.load_default().list_category("frame").size()
@@ -288,7 +289,7 @@ static func _test_a_custom_frame_does_not_move_the_reference_build() -> TestResu
 
 	_restore(CustomFrames.SAVE_PATH, previous)
 	return TestResult.new(
-		"a defined custom frame does not move the reference build's 507.5 g / 8.13 / 33.0%",
+		"a defined custom frame does not move the reference build's 507.5 g / 8.13 / 33.1%",
 		merged_has_it and pinned and merged_frames == shipped_frames + 1,
 		"merged sees it=%s, %d shipped vs %d merged frames, AUW %.2f g, TWR %.2f, hover %.1f%%" % [
 			merged_has_it, shipped_frames, merged_frames, auw, twr, hover * 100.0])

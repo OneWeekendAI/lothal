@@ -175,13 +175,14 @@ static func _words_and_ops() -> Array:
 	out.append(_r("a tube with no plate radius says 'where the arm is held is not sourced' and keeps its 600 mm", str(bare_rows[0][1]) == "where the arm is held is not sourced" and str(bare_rows[1][1]).begins_with("600 mm"), str(bare_rows)))
 	var b := DesignSession.default_for_class("heavy_lift_x8").build(catalog)
 	var text := str(PartFacts.tube_panel_rows(b.frame, b))
-	out.append(_r("the tube block carries both lines, and its strength row is the 17.7 of the free part (13.8 before)", text.contains("132 mm (estimate)") and text.contains("468 mm") and text.contains("safety factor 17.7 at the root"), text))
+	# Battery item 2a: the 12S 32000 pack is 2.7 mOhm, not 7.5, so peak thrust on an arm is 214 N, not 209: factor 17.7 -> 17.3.
+	out.append(_r("the tube block carries both lines, and its strength row is the 17.3 of the free part (13.8 before)", text.contains("132 mm (estimate)") and text.contains("468 mm") and text.contains("safety factor 17.3 at the root"), text))
 	# The warning the build raises names the same figure.
 	var found := false
 	for w in b.warnings():
 		if w.id == &"tube_arm_strength":
-			found = w.message.contains("root (rigid) safety factor") or w.message.contains("root (tube) safety factor 17.7")
-	out.append(_r("the build's tube strength warning reads the free part: root safety factor 17.7", found, ""))
+			found = w.message.contains("root (rigid) safety factor") or w.message.contains("root (tube) safety factor 17.3")
+	out.append(_r("the build's tube strength warning reads the free part: root safety factor 17.3", found, ""))
 	# The class editor's door (the agent op): a class with a stated hub reports the free part; one without says it is not sourced.
 	var ctx := OpCtx.for_file("", "user://arm_free", "user://arm_free_parts.json", null, false)
 	var made := Ops.run("create_class", ctx, {"name": "Free tube", "arm_count": 4, "base_class": "heavy_lift_x4",
@@ -226,8 +227,8 @@ static func _map_and_marker() -> Array:
 	var plates_before := _plate_looks(ds)
 	block.show3d_button.button_pressed = true
 	var text := ds.strength_legend_text()
-	out.append(_r("the 3D legend says 'Weakest place', 'holds 17.7 times over' and 'all 4 arms alike' for the X8 at full throttle, never 'First to break'",
-		text.contains("Weakest place:") and text.contains("holds 17.7 times over") and text.contains("all 4 arms alike") and not text.contains("First to break"), text))
+	out.append(_r("the 3D legend says 'Weakest place', 'holds 17.3 times over' and 'all 4 arms alike' for the X8 at full throttle, never 'First to break'",
+		text.contains("Weakest place:") and text.contains("holds 17.3 times over") and text.contains("all 4 arms alike") and not text.contains("First to break"), text))
 	var spec := ds._strength_spec
 	var first: Dictionary = spec["first"]
 	var inst: Dictionary = spec["arms"][int(first["inst"])]
