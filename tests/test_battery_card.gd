@@ -34,6 +34,8 @@ static func run() -> Array:
 	var lib := CellLibrary.load_default()
 	out.append_array(_every_line(catalog, lib))
 	out.append_array(_screens(catalog, lib))
+	out.append_array(_places(lib))
+	out.append_array(_plug_ratings(lib))
 	out.append_array(_links(catalog, lib))
 	out.append_array(_missing_and_long(catalog))
 	out.append_array(_check(catalog, lib))
@@ -875,6 +877,198 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		if ClassPicker.against_class(w[0], w[1]) != w[2]:
 			bad.append("%s against %s: %s" % [w[0], w[1], ClassPicker.against_class(w[0], w[1])])
 	out.append(_t("a stand-in is called lighter or heavier by its weight and the band", bad.is_empty(), str(bad)))
+	return out
+
+
+## Every place outside the battery card that shows a battery figure or a claim about its source, listed from the code:
+##   pack designer  header, the six figure rows and their tag column, the layout summary, the bench line
+##   build sheet    (PackSheet) the basis lines, cells to buy, busbar note, expected voltage/capacity/mass/size/current/R
+##   part sheet     the Mass tag        short facts panel  Confidence        3D view  the pack's print and its callout
+## One row per pack; which figures are guesses is read from the data's own tags, and every string is built here.
+static func _cases(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var cases: Array = []
+	var keys := {"nominal": ["nominal_v"], "mah": ["mah"], "cont": ["c_rating", "mah"], "r": ["internal_r_ohm"],
+		"mass": ["mass_g"], "size": ["length_mm", "width_mm", "height_mm"]}
+	for p in catalog.list_category("battery"):
+		var guess := {}
+		var tags: Array = []
+		for k in p["provenance"]:
+			if k != "cells":
+				tags.append(p["provenance"][k]["tag"])
+		for k in keys:
+			guess[k] = keys[k].any(func(n: String) -> bool: return p["provenance"].get(n, {}).get("tag") == "estimate")
+		var conf := "typical (not one product)"
+		if tags.has("sourced"):
+			conf = "published, with some estimates" if tags.has("estimate") else "published"
+		cases.append({"id": String(p["part_id"]), "kind": "shelf", "guess": guess, "conf": conf,
+			"mass_tag": String(p["provenance"]["mass_g"]["tag"])})
+	for c in lib.cells():
+		for typed in [-1, 0, 1]:  # the library cell, a custom copy left alone, a custom copy with every figure typed
+			var guess := {"size": true, "mass": true}
+			for k in [["nominal", "nominal_v", ""], ["mah", "mah", ""], ["cont", "max_cont_a", ""], ["burst", "max_burst_a", "burst_basis"], ["r", "r_mohm", "r_basis"]]:
+				guess[k[0]] = c.get("provenance", {}).get(k[1], {}).get("tag") == "estimate" or c.get(k[2], "") == "estimate"
+				if typed >= 0:
+					guess[k[0]] = typed == 0  # every starting value left alone is a guess; a typed one is the person's
+			var all_guessed: bool = guess["nominal"] and guess["mah"] and guess["cont"] and guess["r"]
+			cases.append({"id": String(c["cell_id"]), "kind": "designed", "typed": typed, "guess": guess,
+				"conf": "estimated" if all_guessed else "worked out, with some estimates", "mass_tag": "estimate"})
+	return cases
+
+
+static func _m(guess: Dictionary, keys: Array) -> String:
+	return " (est.)" if keys.any(func(k: String) -> bool: return bool(guess.get(k, false))) else ""
+
+
+static func _places(lib: CellLibrary) -> Array:
+	var catalog := PartsCatalog.load_default()
+	var cases := _cases(catalog, lib)
+	var bad := {"header": [], "rows": [], "summary": [], "bench": [], "sheet": [], "part sheet": [], "facts": [], "3D": []}
+	var store := DesignedPacks.load_from("user://test_battery_card_places.json")
+	var d := PackDesigner.new(catalog, lib, store, PackCharge.new(), null)
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.size = Vector2(1280, 720)
+	var drawn := String(ds.session.selection.get("battery", ""))
+	var n := 0
+	for c in cases:
+		n += 1
+		var g: Dictionary = c["guess"]
+		var shelf: bool = c["kind"] == "shelf"
+		var name := "%s/%s/%s" % [c["id"], c["kind"], c.get("typed", "")]
+		var id: String = c["id"]
+		if shelf:
+			d.open_pack(id)
+		else:
+			d.open_new()
+			d.set_cell(c["id"])
+			if c["typed"] >= 0:
+				d.set_cell("custom_cell")
+			if c["typed"] == 1:
+				for field in d.design.cell["specs"].keys():
+					d.set_custom_field(field, float(d.design.cell["specs"][field]))
+			d.design.name = "Case %d" % n
+			var made := d.design.to_record()
+			id = String(made["part_id"])
+			catalog.by_category["battery"].append(made)
+			catalog.by_id[id] = made
+		var f: Dictionary = d.figures()
+		var rec: Dictionary = catalog.get_part(id)
+		var dims: Vector3 = f["dims_mm"]
+		var basis := ""
+		if not shelf:
+			basis = "from your own cell" if c["typed"] >= 0 else ("typical" if lib.get_cell(c["id"]).get("basis") == "class-typical" else "ideal / datasheet")
+
+		var head := "Pack figures   ·   %s" % ("as listed on the shelf" if shelf else basis)
+		if d.figures_header.text != head:
+			bad["header"].append("%s: %s" % [name, d.figures_header.text])
+
+		var want := {
+			"voltage": "%.1f V   (%.1f – %.1f)%s" % [f["nominal_v"], f["empty_v"], f["full_v"], _m(g, ["nominal"])],
+			"capacity": "%.0f mAh%s   ·   %.1f Wh%s" % [f["mah"], _m(g, ["mah"]), f["wh"], _m(g, ["nominal", "mah"])],
+			"mass_g": "%.0f g" % f["mass_g"],
+			"mass_g_tag": "estimate" if g["mass"] else "",
+			"size": "%.0f × %.0f × %.0f mm" % [dims.x, dims.y, dims.z],
+			"size_tag": "estimate" if g["size"] else "",
+			"current": "%.0f A steady%s   ·   %.0f A burst%s" % [f["cont_a"], _m(g, ["cont"]), f["burst_a"], _m(g, ["cont" if shelf else "burst"])],
+			"resistance": "%.0f mΩ%s" % [f["internal_r_ohm"] * 1000.0, _m(g, ["r"])]}
+		for key in want:
+			var got: String = (d._figure_values[key] as Label).text
+			if got != want[key]:
+				bad["rows"].append("%s %s: %s, want %s" % [name, key, got, want[key]])
+
+		var summary := "%.1f V%s   ·   %.0f mAh%s" % [f["nominal_v"], _m(g, ["nominal"]), f["mah"], _m(g, ["mah"])]
+		if not d.summary_label.text.ends_with(summary):
+			bad["summary"].append("%s: %s" % [name, d.summary_label.text])
+
+		var run_mark := _m(g, ["nominal", "mah", "r"])
+		if d.result_label.text.ends_with(" (est.)") != (run_mark != ""):
+			bad["bench"].append("%s: %s" % [name, d.result_label.text])
+		d.set_tab("recharge")
+		d.run_recharge()
+		d.run_discharge_test()
+		d.set_tab("recharge")
+		if d.result_label.text.contains(" at ") and d.result_label.text.ends_with(" (est.)") != (_m(g, ["mah", "r"]) != ""):
+			bad["bench"].append("%s recharge: %s" % [name, d.result_label.text])
+		d.set_tab("discharge")
+
+		var sheet := PackSheet.to_text(d.design)
+		var lines: Array = [
+			" mAh%s each)" % _m(g, ["mah"]),
+			"  Voltage: %.1f V nominal%s, " % [f["nominal_v"], _m(g, ["nominal"])],
+			"  Capacity: %.0f mAh%s, %.1f Wh%s\n" % [f["mah"], _m(g, ["mah"]), f["wh"], _m(g, ["nominal", "mah"])],
+			"  Mass: about %.0f g%s\n" % [f["mass_g"], _m(g, ["mass"]) if shelf else " (the wrap and solder allowance is an estimate)"],
+			"  Size: %.0f x %.0f x %.0f mm%s\n" % [dims.x, dims.y, dims.z, " (an estimate)" if g["size"] else ""],
+			"  Current: %.0f A steady%s, %.0f A burst%s\n" % [f["cont_a"], _m(g, ["cont"]), f["burst_a"], _m(g, ["cont" if shelf else "burst"])],
+			"  Internal resistance: %.0f mOhm%s\n" % [f["internal_r_ohm"] * 1000.0, _m(g, ["r"])]]
+		if not shelf:
+			lines.append("Figures are %s, not measured." % basis)
+			lines.append("EXPECTED FIGURES (%s)" % basis)
+		if sheet.contains("nickel strip"):
+			lines.append("for the pack's %.0f A steady current%s," % [f["cont_a"], _m(g, ["cont"])])
+		for line in lines:
+			if not sheet.contains(line):
+				bad["sheet"].append("%s lacks '%s'" % [name, String(line).strip_edges()])
+
+		# The drone's own screens, with this pack swapped on.
+		ds.set_part("battery", id)
+		ds.select("part/battery")
+		var said: Array = Array(ds.inspector_lines()).filter(func(l: String) -> bool: return l.begins_with("Confidence: "))
+		if said != ["Confidence: %s" % c["conf"]]:
+			bad["facts"].append("%s: %s, want %s" % [name, said, c["conf"]])
+		ds.open_part_sheet("battery", "sheet")
+		var table := ds.part_sheet.find_child("SheetMassTable", true, false) as FactTable
+		var tag := String(table.facts()[0]["tag"]) if table != null else "(none)"
+		if tag != c["mass_tag"]:
+			bad["part sheet"].append("%s: mass tagged %s, want %s" % [name, tag, c["mass_tag"]])
+		ds.part_sheet.closed.emit()
+		var s: Dictionary = rec["specs"]
+		var printed := "%dS %d MAH %dC" % [int(s["cells"]), int(s["mah"]), int(s["c_rating"])]
+		var pin: Dictionary = ds._callout_numbers.get("battery", {})
+		if (id != drawn and ds.pack_label_text() != printed) or pin.get("confidence") != c["conf"]:
+			bad["3D"].append("%s: '%s' %s, want '%s' %s" % [name, ds.pack_label_text(), pin.get("confidence"), printed, c["conf"]])
+
+	# A pack typed by hand in the older form: nothing on it is called an estimate or a shelf listing.
+	var file := FileAccess.open("user://test_battery_card_typed.json", FileAccess.WRITE)
+	file.store_string(FileAccess.get_file_as_string(TestDesignedPacks.FIXTURE))
+	file.close()
+	var old := DesignedPacks.load_from("user://test_battery_card_typed.json")
+	var t := PackDesigner.new(catalog, lib, old, PackCharge.new(), null)
+	for record in old.records():
+		t.open_pack(record["part_id"])
+		if t.figures_header.text != "Pack figures   ·   legacy (typed figures)":
+			bad["header"].append("typed: " + t.figures_header.text)
+		for key in t._figure_values:
+			if (t._figure_values[key] as Label).text.contains("est"):
+				bad["rows"].append("typed %s: %s" % [key, (t._figure_values[key] as Label).text])
+		if PackSheet.to_text(t.design).contains("(est.)"):
+			bad["sheet"].append("typed sheet marks a figure")
+	t.free()
+	d.free()
+	ds.free()
+	var out: Array = []
+	for place in bad:
+		out.append(_t("%s: %d packs show their figures and source as the data says" % [place, cases.size()],
+			bad[place].is_empty() and cases.size() == 64, "%d wrong: %s" % [bad[place].size(), bad[place].slice(0, 5)]))
+	return out
+
+
+## A custom plug: rating not set (only its mass or resistance typed), below, equal to and above the current.
+static func _plug_ratings(lib: CellLibrary) -> Array:
+	var out: Array = []
+	var catalog := PartsCatalog.load_default()
+	var unset := "The custom plug's current rating is not set, so it cannot be checked. Type it in Plug rating."
+	for w in [["PlugMass", 3.75, unset], ["PlugMohm", 0.6, unset], ["PlugAmps", 39.0, "The Custom connector is rated 39 A continuous and carries 40 A. Use a larger connector."],
+			["PlugAmps", 40.0, ""], ["PlugAmps", 41.0, ""]]:
+		var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+		d.open_new()
+		d.set_discharge_mode("constant", 40.0)
+		var box := d.find_child(w[0], true, false) as SpinBox
+		box.get_line_edit().text = str(w[1])
+		box.apply()
+		box.value_changed.emit(box.value)
+		var said: Array = d.warnings().filter(func(s: String) -> bool: return s.contains("connector") or s.contains("plug"))
+		out.append(_t("a plug with %s %s at 40 A says what it can" % [w[0], w[1]],
+			said == ([w[2]] if w[2] != "" else []) and (w[0] == "PlugAmps" or d.design.custom_connector["continuous_a"] == 0.0), str(said)))
+		d.free()
 	return out
 
 

@@ -247,6 +247,8 @@ func _estimated() -> Dictionary:
 	var out := {}
 	for figure in INPUTS:
 		out[figure] = worked_out_tag(cell, figure) == SourceTag.ESTIMATE
+	# The pack's size, as the battery card tags it: the stacking is the app's own estimate.
+	out["dims_mm"] = worked_out_tag(cell, "height_mm") == SourceTag.ESTIMATE
 	return out
 
 
@@ -345,7 +347,8 @@ func _derive_legacy() -> Dictionary:
 			return String((legacy_provenance.get(k, {}) as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
 	var estimated := {"nominal_v": guess.call(["nominal_v"]), "mah": guess.call(["mah"]), "wh": guess.call(["nominal_v", "mah"]),
 		"cont_a": guess.call(["c_rating", "mah"]), "burst_a": guess.call(["c_rating", "mah"]),
-		"internal_r_ohm": guess.call(["internal_r_ohm"])}
+		"internal_r_ohm": guess.call(["internal_r_ohm"]), "mass_g": guess.call(["mass_g"]),
+		"dims_mm": guess.call(["length_mm", "width_mm", "height_mm"])}
 	return {
 		"estimated": estimated,
 		"nominal_v": nominal_v,

@@ -158,6 +158,13 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var part_id := String(ds.session.selection.get(category, ""))
 	var part: Dictionary = ds._catalog.get_part(part_id)
 	var tag := SourceTag.truth(SourceTag.SOURCED, part)
+	# A pack's mass wears its battery card's tag, not a reading of the record's source line.
+	if category == "battery" and not part.is_empty():
+		var card := BatteryCard.for_pack(part)
+		for f in card.table.facts():
+			if String(f["label"]) == "Mass":
+				tag = String(f["tag"])
+		card.free()
 	var table := FactTable.new()
 	var mass_table: FactTable = null
 	if category == "frame" and not part.is_empty():

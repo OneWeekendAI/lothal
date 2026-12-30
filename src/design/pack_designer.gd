@@ -1370,7 +1370,7 @@ func _refresh() -> void:
 	_figure_tags = {}
 	for key in ["nominal_v", "full_v", "empty_v", "mah", "wh", "mass_g", "dims_mm", "cont_a", "burst_a", "internal_r_ohm"]:
 		_figure_tags[key] = basis
-	if not legacy:
+	if not legacy or bool((f.get("estimated", {}) as Dictionary).get("mass_g", false)):
 		_figure_tags["mass_g"] = "estimate"
 	var dims: Vector3 = f.get("dims_mm", Vector3.ZERO)
 	var guessed: Dictionary = f.get("estimated", {})
@@ -1388,7 +1388,9 @@ func _refresh() -> void:
 	# The basis is in the header; a row repeats it only where it differs: the mass allowance.
 	for key in FIGURE_ROWS:
 		(_figure_values[key + "_tag"] as Label).text = ""
-	(_figure_values["mass_g_tag"] as Label).text = String(_figure_tags["mass_g"]) if not legacy else ""
+	(_figure_values["mass_g_tag"] as Label).text = String(_figure_tags["mass_g"]) if _figure_tags["mass_g"] == "estimate" else ""
+	# The size is marked the way the mass beside it is.
+	(_figure_values["size_tag"] as Label).text = "estimate" if bool(guessed.get("dims_mm", false)) else ""
 	figures_header.text = "Pack figures   ·   %s" % ("as listed on the shelf" if read_only else basis)
 
 	series_label.text = _layout_text().split("S")[0] + "S"
@@ -1407,8 +1409,8 @@ func _refresh() -> void:
 	for b in chip_row.get_children():
 		(b as Button).disabled = locked
 
-	summary_label.text = "%s   ·   %.1f V   ·   %.0f mAh" % [
-		_layout_text(), float(f.get("nominal_v", 0.0)), float(f.get("mah", 0.0))]
+	summary_label.text = "%s   ·   %.1f V%s   ·   %.0f mAh%s" % [
+		_layout_text(), float(f.get("nominal_v", 0.0)), est.call("nominal_v"), float(f.get("mah", 0.0)), est.call("mah")]
 	pack_view.show_record(design.to_record())
 
 	badge_label.visible = locked
@@ -1471,6 +1473,12 @@ func _layout_text() -> String:
 	return "%dS%dP" % [design.series, design.parallel]
 
 
+## " (est.)" when any figure a bench run rests on is an estimate.
+func _bench_mark(keys: Array) -> String:
+	var guessed: Dictionary = _figs.get("estimated", {})
+	return " (est.)" if keys.any(func(k: String) -> bool: return bool(guessed.get(k, false))) else ""
+
+
 func _refresh_bench() -> void:
 	if tab == "discharge":
 		var t: PackedFloat64Array = _run.get("t", PackedFloat64Array())
@@ -1478,7 +1486,7 @@ func _refresh_bench() -> void:
 		var taxis := PackBench.temp_axis(design, _run)
 		result_label.text = "Runs %s to empty   ·   %.1f Wh   ·   sags %.1f V   ·   %.2f V/cell loaded" % [
 			_duration(float(_run.get("run_time_s", 0.0))), float(_run.get("wh_delivered", 0.0)),
-			float(_run.get("peak_sag_v", 0.0)), float(_run.get("cell_v_load", 0.0))]
+			float(_run.get("peak_sag_v", 0.0)), float(_run.get("cell_v_load", 0.0))] + _bench_mark(["nominal_v", "mah", "internal_r_ohm"])
 		var mah := maxf(float(_figs.get("mah", 1.0)), 1.0)
 		charts.set_charts([
 			{"title": "Pack voltage", "x": t, "y": _run.get("v_live", PackedFloat64Array()),
@@ -1499,7 +1507,7 @@ func _refresh_bench() -> void:
 		elif rt.size() == 0:
 			result_label.text = "Already full."
 		else:
-			result_label.text = "%s in %s at %.1fC" % ["Empty to full" if from_empty else "Full", _duration(full_s), charge_c]
+			result_label.text = "%s in %s at %.1fC" % ["Empty to full" if from_empty else "Full", _duration(full_s), charge_c] + _bench_mark(["mah", "internal_r_ohm"])
 		var vaxis2 := PackBench.voltage_axis(design)
 		var imax := maxf(charge_c * float(_figs.get("mah", 1000.0)) / 1000.0, 0.1)
 		charts.set_charts([

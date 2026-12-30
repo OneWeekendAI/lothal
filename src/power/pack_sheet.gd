@@ -41,7 +41,7 @@ static func compose(design: PackDesign) -> Dictionary:
 			"typed": legacy or String(cell.get("basis", "")) == "custom",
 		},
 		"wiring_order": _wiring_order(s, p),
-		"busbar_note": _busbar_note(cylindrical, float(f.get("cont_a", 0.0))),
+		"busbar_note": _busbar_note(cylindrical, float(f.get("cont_a", 0.0)), bool((f.get("estimated", {}) as Dictionary).get("cont_a", false))),
 		"lead": {
 			"awg": design.lead_awg,
 			"length_mm": design.lead_length_mm,
@@ -75,8 +75,8 @@ static func to_text(design: PackDesign) -> String:
 	lines.append("Figures are %s, not measured." % String(d["label"]))
 	lines.append("")
 	lines.append("CELLS TO BUY")
-	lines.append("  %d x %s (%s, %s, %.0f mAh each)" % [int(c["count"]), String(c["model"]),
-		String(c["chemistry"]), String(c["form"]), float(c["mah_each"])])
+	lines.append("  %d x %s (%s, %s, %.0f mAh%s each)" % [int(c["count"]), String(c["model"]),
+		String(c["chemistry"]), String(c["form"]), float(c["mah_each"]), est.call("mah")])
 	lines.append("  Layout: %s" % String(d["arrangement"]))
 	if String(c["source"]) != "":
 		lines.append("  Source: %s" % String(c["source"]))
@@ -99,8 +99,9 @@ static func to_text(design: PackDesign) -> String:
 	lines.append("  Voltage: %.1f V nominal%s, %.1f V full, %.1f V empty" % [
 		float(f["nominal_v"]), est.call("nominal_v"), float(f["full_v"]), float(f["empty_v"])])
 	lines.append("  Capacity: %.0f mAh%s, %.1f Wh%s" % [float(f["mah"]), est.call("mah"), float(f["wh"]), est.call("wh")])
-	lines.append("  Mass: about %.0f g (the wrap and solder allowance is an estimate)" % float(f["mass_g"]))
-	lines.append("  Size: %.0f x %.0f x %.0f mm" % [dims.x, dims.y, dims.z])
+	lines.append("  Mass: about %.0f g%s" % [float(f["mass_g"]),
+		est.call("mass_g") if design.is_legacy() else " (the wrap and solder allowance is an estimate)"])
+	lines.append("  Size: %.0f x %.0f x %.0f mm%s" % [dims.x, dims.y, dims.z, " (an estimate)" if bool(guessed.get("dims_mm", false)) else ""])
 	lines.append("  Current: %.0f A steady%s, %.0f A burst%s" % [float(f["cont_a"]), est.call("cont_a"),
 		float(f["burst_a"]), est.call("burst_a")])
 	lines.append("  Internal resistance: %.0f mOhm%s" % [float(f["internal_r_ohm"]) * 1000.0, est.call("internal_r_ohm")])
@@ -162,9 +163,9 @@ static func _wiring_order(s: int, p: int) -> Array:
 	return out
 
 
-static func _busbar_note(cylindrical: bool, cont_a: float) -> String:
+static func _busbar_note(cylindrical: bool, cont_a: float, guessed := false) -> String:
 	if cylindrical:
-		return "Busbar: join round cells with pure nickel strip, spot-welded; size and stack the strip for the pack's %.0f A steady current, and use more layers if unsure." % cont_a
+		return "Busbar: join round cells with pure nickel strip, spot-welded; size and stack the strip for the pack's %.0f A steady current%s, and use more layers if unsure." % [cont_a, " (est.)" if guessed else ""]
 	return "Busbar: pouch cells are joined tab to tab with short, thick solder joints or copper strip, kept brief so the tabs do not overheat; most builders buy ready-made pouch packs instead."
 
 

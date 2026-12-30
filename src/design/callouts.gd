@@ -116,6 +116,9 @@ static func confidence_of(e: Dictionary, session: DesignSession, catalog: PartsC
 	if cat == "frame" and not session.frame_edit(catalog).is_empty():
 		return "computed from your edit"
 	var part := catalog.get_part(String(session.selection.get(cat, "")))
+	# The pack's callout on the 3D view says what the part sheet and the short facts say, by the same rule.
+	if cat == "battery" and not part.is_empty():
+		return PartFacts.battery_confidence(part)
 	return PartFacts.part_confidence(part)
 
 

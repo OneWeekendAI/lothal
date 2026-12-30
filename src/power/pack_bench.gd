@@ -208,7 +208,10 @@ static func warnings(design: PackDesign, run: Dictionary, build: Build = null,
 		out.append("The pigtail is %d AWG, rated %.0f A, and carries %.0f A. Use a thicker wire or the lead will run hot and sag." % [
 			design.lead_awg, rating, lead_a])
 	var plug := design.connector_continuous_a()
-	if plug > 0.0 and lead_a > plug:
+	# A custom plug nobody rated cannot be checked: said outright, never passed over in silence.
+	if plug <= 0.0 and design.connector_family == PackDesign.CUSTOM_PLUG:
+		out.append("The custom plug's current rating is not set, so it cannot be checked. Type it in Plug rating.")
+	elif plug > 0.0 and lead_a > plug:
 		out.append("The %s connector is rated %.0f A continuous and carries %.0f A. Use a larger connector." % [
 			design.connector_family, plug, lead_a])
 	if build != null:
