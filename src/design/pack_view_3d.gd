@@ -17,7 +17,7 @@ func _init() -> void:
 	name = "PackView3D"
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(220, 220)
+	custom_minimum_size = Vector2(140, 220)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	viewport = SubViewport.new()

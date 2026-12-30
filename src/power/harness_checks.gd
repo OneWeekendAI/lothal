@@ -316,6 +316,12 @@ static func _connector(build: Build, reading: Dictionary) -> Array[BuildWarning]
 				"sustained_a": sustained_a, "peak_a": peak_a}))
 
 	var rating_a := float((row.get("specs", {}) as Dictionary).get("continuous_a", 0.0))
+	# A plug nobody rated cannot be checked: said on the drone too, once, never passed over in silence.
+	if rating_a <= 0.0 and String(row.get("part_id", "")) == "custom_connector":
+		var where := "in the wiring panel" if build.harness.overrides().has(Harness.CONNECTOR_CUSTOM) else "in the pack designer"
+		out.append(BuildWarning.limiting(&"connector_unrated",
+			"The custom plug's current rating is not set, so it cannot be checked. Type it %s." % where,
+			{"connector": String(row.get("part_id", "")), "sustained_a": sustained_a, "peak_a": peak_a}))
 	if rating_a > 0.0 and sustained_a > rating_a:
 		out.append(BuildWarning.limiting(&"connector_rating",
 			"The %s is rated %.1f A continuous and this build draws %.1f A sustained, peaking at %s A. The plug gets warm and drops voltage across its contacts; it does not refuse." % [

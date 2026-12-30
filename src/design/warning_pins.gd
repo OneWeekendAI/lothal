@@ -85,6 +85,7 @@ const TABLE := {
 	&"connector_rating": {"tag": "Plug overloaded", "num": "%.0f A", "of": "sustained_a", "readout": ""},
 	&"capacitor_voltage": {"tag": "Capacitor under-rated", "num": "%.0f V", "of": "rated_v", "readout": ""},
 	&"connector_mismatch": {"tag": "Plug does not mate", "readout": ""},
+	&"connector_unrated": {"tag": "Plug not rated", "readout": ""},
 	&"harness_ampacity": {"tag": "Wire overloaded", "num": "%.0f A", "of": "over_a", "readout": ""},
 	&"no_receiver": {"tag": "No receiver", "readout": ""},
 	&"buzzer_not_self_powered": {"tag": "Buzzer dies with pack", "readout": ""},

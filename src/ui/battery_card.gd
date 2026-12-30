@@ -58,6 +58,17 @@ static func for_pack(record: Dictionary, titled := true) -> BatteryCard:
 	return card
 
 
+## The tag the card puts on a pack's mass, for every other place that names it: the same rule, no card built.
+## UNTAGGED means the builder typed it.
+static func mass_tag(record: Dictionary) -> String:
+	if is_designed(record):
+		return PackDesign.worked_out_tag(design_cell(record), "mass_g")
+	if is_own(record, false):
+		return SourceTag.UNTAGGED
+	var p: Variant = (record.get("provenance", {}) as Dictionary).get("mass_g", {})
+	return shown_tag(p if p is Dictionary else {}, float(record.get("mass_g", 0.0)))
+
+
 ## True for a pack the pack designer built from cells (not one that is only typed figures).
 static func is_designed(record: Dictionary) -> bool:
 	var design: Variant = record.get("design")

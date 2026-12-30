@@ -47,6 +47,23 @@ static func part_source(record: Dictionary) -> String:
 	return "catalog" if SourceTag.truth("catalog", record) == SourceTag.SOURCED else "estimate"
 
 
+## [source, basis] of a pack's mass, from the tag its battery card shows.
+static func pack_mass_line(record: Dictionary) -> Array:
+	var tag := BatteryCard.mass_tag(record)
+	if tag == SourceTag.UNTAGGED:
+		return ["estimate", "your own figure for the pack mass"]
+	if BatteryCard.is_designed(record):
+		return ["derived" if tag == SourceTag.DERIVED else "estimate",
+			"worked out by the app from the cells, lead and plug; the wrap allowance is an estimate"]
+	if tag == SourceTag.SOURCED:
+		return ["catalog", "published pack mass (lead and plug included by the maker)"]
+	if tag == SourceTag.DERIVED:
+		return ["derived", "pack mass worked out from published figures, lead and plug included"]
+	if tag == SourceTag.MEASURED:
+		return ["measured", "measured pack mass, lead and plug included"]
+	return ["estimate", "estimated pack mass, lead and plug included"]
+
+
 static func _line(id: String, group: String, name: String, mass_g: float, source: String, basis: String) -> Dictionary:
 	return {"id": id, "group": group, "name": name, "mass_g": mass_g, "model_g": mass_g, "source": source, "basis": basis}
 
@@ -82,12 +99,13 @@ static func model_lines(b: Build) -> Array:
 		out.append(_line("printed", "frame", "Printed parts", printed_g, "derived", "fitted on the Print tab, from their geometry"))
 
 	var primary := b._primary_pack()
+	var pack_line := pack_mass_line(primary)
 	out.append(_line("pack", "power", str(primary.get("name", "Battery")), 0.0 if b.absent.has("battery") else float(primary["mass_g"]),
-		part_source(primary), "published pack mass (lead and plug included by the maker)"))
+		pack_line[0], pack_line[1]))
 	for k in b.battery_extras.size():
 		var extra: Dictionary = b.battery_extras[k]
-		out.append(_line("pack_%d" % (k + 2), "power", str(extra.get("name", "Battery %d" % (k + 2))), float(extra["mass_g"]), part_source(extra),
-			"second/extra pack"))
+		out.append(_line("pack_%d" % (k + 2), "power", str(extra.get("name", "Battery %d" % (k + 2))), float(extra["mass_g"]), pack_mass_line(extra)[0],
+			"second/extra pack: " + pack_mass_line(extra)[1]))
 	if not b.absent.has("flight_controller"):
 		out.append(_line("fc", "electronics", str(b.fc.get("name", "Flight controller")), b.fc_mass_g(), part_source(b.fc), "published board mass"))
 	if not b.absent.has("esc"):

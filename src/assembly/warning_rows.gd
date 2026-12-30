@@ -136,6 +136,7 @@ const TABLE := {
 	&"harness_voltage_drop": [HARNESS, "{lead_drop}"],
 	&"connector_rating": [HARNESS, "{connector_rating}"],
 	&"connector_mismatch": [HARNESS, "{connector_mismatch}"],
+	&"connector_unrated": [HARNESS, "plug rating not set"],
 	&"capacitor_rule": [HARNESS, "capacitor advised"],
 	&"capacitor_voltage": [HARNESS, "capacitor under-rated"],
 	# Control

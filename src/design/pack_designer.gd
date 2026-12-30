@@ -122,7 +122,7 @@ var amps_spin: SpinBox
 var run_button: Button
 var charge_spin: SpinBox
 var charge_button: Button
-var discharge_row: HBoxContainer
+var discharge_row: HFlowContainer
 var recharge_row: HBoxContainer
 var charge_line: Label
 var charge_bar: ProgressBar
@@ -879,6 +879,8 @@ func _build_middle() -> Control:
 	summary_label = Label.new()
 	summary_label.name = "Summary"
 	summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Wraps, so a long line never widens the window.
+	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary_label.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SUBTITLE)
 	summary_label.add_theme_color_override("font_color", LothalTheme.TEXT_MAIN)
 	col.add_child(summary_label)
@@ -906,9 +908,11 @@ func _build_right() -> Control:
 	tabs.add_child(tab_recharge)
 	col.add_child(tabs)
 
-	discharge_row = HBoxContainer.new()
+	# Wraps: in one line its five controls are wider than the column and push the window off centre.
+	discharge_row = HFlowContainer.new()
 	discharge_row.name = "DischargeRow"
-	discharge_row.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	discharge_row.add_theme_constant_override("h_separation", LothalTheme.SPACE_2)
+	discharge_row.add_theme_constant_override("v_separation", LothalTheme.SPACE_1)
 	steady_button = Button.new()
 	steady_button.name = "Steady"
 	steady_button.text = "Steady load"

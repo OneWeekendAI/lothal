@@ -581,7 +581,7 @@ func _run_suite(suite_name: String) -> Array:
 		"pack design": return TestPackDesign.run()
 		"designed packs": return TestDesignedPacks.run()
 		"pack bench": return TestPackBench.run()
-		"battery card": return TestBatteryCard.run()
+		"battery card": return await TestBatteryCard.run(self)
 		"pack designer": return TestPackDesigner.run()
 		"battery audit": return TestBatteryAudit.run()
 		"battery density": return TestBatteryDensity.run()

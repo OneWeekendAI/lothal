@@ -28,7 +28,8 @@ static func _pack(catalog: PartsCatalog, id: String) -> Dictionary:
 	return catalog.get_part(id)
 
 
-static func run() -> Array:
+static func run(tree: SceneTree) -> Array:
+	await tree.process_frame  # the root is in the tree from here, for the width check
 	var out: Array = []
 	var catalog := PartsCatalog.load_default()
 	var lib := CellLibrary.load_default()
@@ -36,6 +37,7 @@ static func run() -> Array:
 	out.append_array(_screens(catalog, lib))
 	out.append_array(_places(lib))
 	out.append_array(_plug_ratings(lib))
+	out.append_array(_fits_the_screen(tree, catalog, lib))
 	out.append_array(_links(catalog, lib))
 	out.append_array(_missing_and_long(catalog))
 	out.append_array(_check(catalog, lib))
@@ -922,7 +924,7 @@ static func _m(guess: Dictionary, keys: Array) -> String:
 static func _places(lib: CellLibrary) -> Array:
 	var catalog := PartsCatalog.load_default()
 	var cases := _cases(catalog, lib)
-	var bad := {"header": [], "rows": [], "summary": [], "bench": [], "sheet": [], "part sheet": [], "facts": [], "3D": []}
+	var bad := {"header": [], "rows": [], "summary": [], "bench": [], "sheet": [], "part sheet": [], "facts": [], "3D": [], "weigh sheet": []}
 	var store := DesignedPacks.load_from("user://test_battery_card_places.json")
 	var d := PackDesigner.new(catalog, lib, store, PackCharge.new(), null)
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
@@ -1020,6 +1022,12 @@ static func _places(lib: CellLibrary) -> Array:
 		if tag != c["mass_tag"]:
 			bad["part sheet"].append("%s: mass tagged %s, want %s" % [name, tag, c["mass_tag"]])
 		ds.part_sheet.closed.emit()
+		var weighed: Array = WeighSheet.model_lines(ds.session.build(catalog)).filter(
+			func(l: Dictionary) -> bool: return l["id"] == "pack")
+		var want_source: String = "catalog" if c["mass_tag"] == "sourced" else ("derived" if c["mass_tag"] == "derived" else "estimate")
+		if weighed.size() != 1 or weighed[0]["source"] != want_source \
+				or String(weighed[0]["basis"]).begins_with("published") != (want_source == "catalog"):
+			bad["weigh sheet"].append("%s: %s, want %s" % [name, weighed, want_source])
 		var s: Dictionary = rec["specs"]
 		var printed := "%dS %d MAH %dC" % [int(s["cells"]), int(s["mah"]), int(s["c_rating"])]
 		var pin: Dictionary = ds._callout_numbers.get("battery", {})
@@ -1069,6 +1077,65 @@ static func _plug_ratings(lib: CellLibrary) -> Array:
 		out.append(_t("a plug with %s %s at 40 A says what it can" % [w[0], w[1]],
 			said == ([w[2]] if w[2] != "" else []) and (w[0] == "PlugAmps" or d.design.custom_connector["continuous_a"] == 0.0), str(said)))
 		d.free()
+	# The same with a drone loaded, on a steady load and on the motor load.
+	var drone := DesignSession.default_for_class("five_inch").build(catalog)
+	for w in [["PlugMass", 3.75], ["PlugMohm", 0.6]]:
+		for mode in ["constant", "this_drone"]:
+			var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), drone)
+			d.open_new()
+			d.set_discharge_mode(mode, 40.0)
+			var box := d.find_child(w[0], true, false) as SpinBox
+			box.get_line_edit().text = str(w[1])
+			box.apply()
+			box.value_changed.emit(box.value)
+			out.append(_t("with a drone, %s load: a plug with only %s typed says its rating is not set" % [mode, w[0]],
+				d.warnings().count(unset) == 1 and d.warning_label.text.count(unset) == 1, str(d.warnings())))
+			d.free()
+	out.append_array(_plug_on_drone(catalog, lib))
+	return out
+
+
+## The drone's own wiring warnings, with a designed pack fitted: an unrated custom plug is said once.
+static func _plug_on_drone(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var out: Array = []
+	var said := "The custom plug's current rating is not set, so it cannot be checked. Type it in the pack designer."
+	for amps in [0.0, 5.0, 500.0]:
+		var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+		d.open_new()
+		d.design.connector_family = PackDesign.CUSTOM_PLUG
+		d.design.custom_connector = {"family": PackDesign.CUSTOM_PLUG, "continuous_a": amps, "burst_a": amps,
+			"contact_resistance_ohm": 0.0006, "mass_g": 4.0}
+		d.design.name = "Unrated %d" % int(amps)
+		var made := d.design.to_record()
+		catalog.by_category["battery"].append(made)
+		catalog.by_id[made["part_id"]] = made
+		var session := DesignSession.default_for_class("five_inch")
+		session.selection["battery"] = made["part_id"]
+		var warnings := session.build(catalog).warnings()
+		var unrated := warnings.filter(func(w: BuildWarning) -> bool: return w.id == &"connector_unrated")
+		var over := warnings.filter(func(w: BuildWarning) -> bool: return w.id == &"connector_rating")
+		out.append(_t("on the drone, a custom plug rated %.0f A: unrated said %s, overload said %s" % [amps,
+				"once" if amps == 0.0 else "never", "once" if amps == 5.0 else "never"],
+			unrated.map(func(w: BuildWarning) -> String: return w.message) == ([said] if amps == 0.0 else [])
+				and over.size() == (1 if amps == 5.0 else 0), str(unrated.map(func(w: BuildWarning) -> String: return w.message))))
+		d.free()
+	return out
+
+
+## The designer's window must fit the narrowest screen, or it runs off centre.
+static func _fits_the_screen(tree: SceneTree, catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var out: Array = []
+	# In the tree: a control outside it counts none of its children as shown, so it would always fit.
+	for layout in [[4, 1], [14, 10]]:
+		var wide := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+		tree.root.add_child(wide)
+		wide.open_new()
+		wide.set_series(layout[0])
+		wide.set_parallel(layout[1])
+		var need := wide.window.get_combined_minimum_size().x
+		out.append(_t("the pack designer, %dS%dP, fits a 1024 wide screen with its margins" % layout,
+			need > 700.0 and need <= 1024.0 - 2 * DesignerShell.MARGIN_X, "%.0f" % need))
+		wide.free()
 	return out
 
 
