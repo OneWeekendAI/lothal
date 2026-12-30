@@ -306,7 +306,6 @@ func set_custom_field(field: String, value: float) -> void:
 		var voltage := field in ["nominal_v", "full_v", "empty_v"]
 		layout_note = "A cell voltage must be above 0 V; the pack is unchanged." if voltage \
 			else "%s must be above 0; the pack is unchanged." % _field_name(field)
-		_refresh_layout_note()
 		var box: SpinBox = _custom_spins.get(field)
 		if box != null:
 			_refuse(box, float((design.cell["specs"] as Dictionary).get(field, _table_v(field))), layout_note)
@@ -352,7 +351,7 @@ func set_series(n: int) -> void:
 		# The one true impossibility: a pack with no cells in a row is not a pack. Say why.
 		layout_note = "A pack needs at least 1 cell in series."
 		_refresh_layout_note()
-		_refuse(series_spin, design.series_count(), layout_note)
+		SoftRange.show_value(series_spin, design.series_count())
 		return
 	design.series = n
 	_sync_layout_widgets()
@@ -365,7 +364,7 @@ func set_parallel(n: int) -> void:
 	if n < 1:
 		layout_note = "A pack needs at least 1 cell in parallel."
 		_refresh_layout_note()
-		_refuse(parallel_spin, design.parallel_count(), layout_note)
+		SoftRange.show_value(parallel_spin, design.parallel_count())
 		return
 	design.parallel = n
 	_sync_layout_widgets()

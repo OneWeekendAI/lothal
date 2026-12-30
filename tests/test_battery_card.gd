@@ -832,7 +832,8 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 			box.value_changed.emit(box.value)
 			var after: float = w[1].call()
 			var said := ""
-			for l in d.find_children("InputNote", "Label", true, false):
+			# The counts say it in the layout's own note, right under them; every other box under its own row.
+			for l in d.find_children("LayoutNote" if String(w[0]).ends_with("Input") else "InputNote", "Label", true, false):
 				said += (l as Label).text
 			if typed > 0.0 or (typed == 0.0 and w[2]):
 				if absf(after - typed) > 1e-9 or said != "":

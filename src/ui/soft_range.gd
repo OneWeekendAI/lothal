@@ -31,9 +31,10 @@ static func keep_typed(box: SpinBox, arrow: float) -> SpinBox:
 	# The box writes "1500.0"; the ".0" is taken off each time it does.
 	box.value_changed.connect(func(_v: float) -> void: tidy(box))
 	edit.editing_toggled.connect(func(_on: bool) -> void: tidy(box))
+	# Deferred: a text set while the field is being drawn is stored but not drawn again.
 	edit.draw.connect(func() -> void:
 		if not edit.is_editing():
-			tidy(box))
+			tidy.call_deferred(box))
 	return box
 
 
