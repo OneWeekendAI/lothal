@@ -48,7 +48,7 @@ static func range_words(mah: float, series := 1) -> String:
 	var spread := spread_mohm(mah, series)
 	if mah >= LARGE_FROM_MAH:
 		return "Very uncertain: published large packs run from %d to %d mΩ." % spread
-	var said := "Real packs of this size" if was_read(mah) else "Range scaled from other sizes"
+	var said := "Real packs of about this size" if was_read(mah) else "Range scaled from other sizes"
 	# At or under the low end of its own range, as both are printed.
 	var low := "Probably low. " if mohm(mah, series) <= float(spread[0]) else ""
 	return "%s%s: %d to %d mΩ." % [low, said, spread[0], spread[1]]

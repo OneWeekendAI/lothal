@@ -109,7 +109,7 @@ static func _lipo_rule(cells: Array, packs: Array) -> Array:
 	var median: float = (products[8] + products[9]) / 2.0
 	var wrong: Array = []
 	var low := 0
-	var range_re := RegEx.create_from_string("(Real packs of this size|Range scaled from other sizes): (\\d+) to (\\d+) mΩ")
+	var range_re := RegEx.create_from_string("(Real packs of about this size|Range scaled from other sizes): (\\d+) to (\\d+) mΩ")
 	for r in packs + cells:
 		var cell: bool = r.has("cell_id")
 		var reason := String(r["provenance"]["r_mohm" if cell else "internal_r_ohm"].get("reason", ""))
@@ -121,7 +121,7 @@ static func _lipo_rule(cells: Array, packs: Array) -> Array:
 		var read := LipoResistance.READINGS.any(func(x: Array) -> bool: return is_equal_approx(float(x[0]), mah))
 		if reason.contains("Probably low") != (value <= float(m.get_string(2))):
 			wrong.append("%s: %s against %s, %s" % [r.get("part_id", r.get("cell_id")), value, m.get_string(2), reason])
-		if (m.get_string(1) == "Real packs of this size") != read:
+		if (m.get_string(1) == "Real packs of about this size") != read:
 			wrong.append("%s: %s mAh read %s, says %s" % [r.get("part_id", r.get("cell_id")), mah, read, m.get_string(1)])
 		low += int(reason.contains("Probably low"))
 	return [_t("18 readings, their median the constant; 'probably low' at or under the range; 'real packs' only for a size read",
