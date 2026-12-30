@@ -2,7 +2,8 @@ class_name BatteryProvenance
 extends RefCounted
 ## Checks the per-figure `provenance` block of a cell or pack record: every numeric figure is tagged, says where it came
 ## from or why it is what it is, and still equals the figure the physics reads. A sourced figure also carries `quote`, what the page prints (one number
-## with its unit), and a worked-out figure carries `calc`, the arithmetic behind it; both must still give the figure, so a
+## with its unit), and a worked-out figure carries `calc`, the arithmetic behind it (K in it is
+## LipoResistance.R_AH_MOHM); both must still give the figure, so a
 ## figure and its provenance value edited together are still caught. `research` is for maintainers and no screen shows it.
 ## Returns problems as strings.
 
@@ -61,9 +62,9 @@ static func problems(id: String, figures: Dictionary, provenance: Dictionary) ->
 static func _basis_problem(key: String, tag: String, p: Dictionary, figure: float) -> String:
 	if p.has("calc"):
 		var e := Expression.new()
-		if e.parse(String(p["calc"])) != OK:
+		if e.parse(String(p["calc"]), PackedStringArray(["K"])) != OK:
 			return "has arithmetic that cannot be read"
-		var got: Variant = e.execute()
+		var got: Variant = e.execute([LipoResistance.R_AH_MOHM])
 		var allowed := ROUNDING if tag == SourceTag.ESTIMATE else 1e-6
 		if e.has_execute_failed() or absf(float(got) - figure) > absf(figure) * allowed:
 			return "is %s but its arithmetic %s gives %s" % [figure, p["calc"], got]

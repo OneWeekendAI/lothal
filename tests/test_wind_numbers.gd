@@ -82,9 +82,9 @@ static func run() -> Array:
 ## profile growth, rear-rotor interference all cost power in forward flight; hover unchanged).
 ## RE-FROZEN at F10 (2026-12-09): forward-flight current reads the duty of the LOADED motor (an airspeed-unloaded prop
 ## spins faster at a throttle, so less duty holds the rpm), as DroneCore flies it: 7.9760 -> 7.8982 A (-1.0%), 9.0271 -> 9.1160 min.
-## Battery item 2a (2026-12-30): all figures here re-measured; the reference 4S 1500 pack is 26 mOhm, not 15 (7.898 -> 7.965 A, 9.116 -> 9.040 min).
-const GOLDEN_AVG_CURRENT := 7.96476589406514535   # 17 sig. digits: the 20-digit literal parses one ulp off
-const GOLDEN_FLIGHT_TIME := 9.03981371927704558
+## Battery item 2a (2026-12-30): all figures here re-measured; the reference 4S 1500 pack is 23.5 mOhm, not 15 (7.898 -> 7.949 A, 9.116 -> 9.057 min).
+const GOLDEN_AVG_CURRENT := 7.94936630925263454   # 17 sig. digits: the 20-digit literal parses one ulp off
+const GOLDEN_FLIGHT_TIME := 9.05732572874341813
 
 ## MUTATION THIS CATCHES: the wind term added as `+ wind_mps` with no zero guard, using a non-zero
 ## default. That mutation moves BOTH figures away from the golden literals even at the call sites
@@ -274,10 +274,10 @@ static func _hover_delegates_in_source() -> Array:
 ## Re-measured 2026-11-09 (SR1, see GOLDEN_AVG_CURRENT).
 ## Re-measured 2026-11-17 (B1: rotor H + flapping, TPP power path; the forward-flight bucket deepens, min near 10-12 m/s).
 ## Re-measured 2026-12-09 (F10 loaded-motor duty, see GOLDEN_AVG_CURRENT): +1.0/+1.1/+0.8/+0.8 percent.
-const FT_CALM := 9.03981371927704558
-const FT_3 := 7.66023040469035887
-const FT_7 := 5.67431350611379060
-const FT_12 := 3.55972240148164598
+const FT_CALM := 9.05732572874341813
+const FT_3 := 7.67740054499534175
+const FT_7 := 5.69229794135146872
+const FT_12 := 3.57858602907784151
 
 ## MUTATION THIS CATCHES: the wind term applied to one segment only. With only one of five legs
 ## seeing the wind, the weighted average moves far less per m/s of wind than the pinned literals
@@ -310,13 +310,13 @@ static func _flight_time_falls() -> Array:
 # ---------------------------------------------------------------------------
 
 ## Re-measured 2026-09-27 — see GOLDEN_AVG_CURRENT's note (the ceiling bounds the bisection).
-const HOVER_0 := 4.74462946470300206
+const HOVER_0 := 4.74076869692632030
 ## Re-measured 2026-11-09 (SR1, see GOLDEN_AVG_CURRENT). HOVER_0 is unchanged: still air has no edgewise flow.
 ## Re-measured 2026-11-17 (B1: rotor H + flapping, TPP power path; the forward-flight bucket deepens, min near 10-12 m/s).
 ## Re-measured 2026-12-09 (F10 loaded-motor duty): -0.07/-0.63/-2.1 percent; HOVER_0 unchanged (no airspeed, load 1).
-const HOVER_3 := 4.64608297978770146
-const HOVER_7 := 4.46289842580590257
-const HOVER_12 := 4.30758519155675756
+const HOVER_3 := 4.64238209846175831
+const HOVER_7 := 4.45948563930484010
+const HOVER_12 := 4.30440738916652421
 
 ## MUTATION THIS CATCHES: `hover_current_in_wind_a` ignoring its argument. With the argument
 ## ignored, every one of the four pinned values below collapses to HOVER_0 (or whatever constant

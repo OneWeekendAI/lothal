@@ -17,6 +17,8 @@ extends RefCounted
 ## motor/motor_u12ii_kv120 only (the four builds on a 30 inch prop); auw_g unmoved. Their prop torque fell ~28 percent, so the same pack flies longer
 ## and cooler: flight_time_min 14.789 -> 20.822, 12.421 -> 17.054, 2.096 -> 2.645, 2.569 -> 3.714; hover_throttle 0.634 -> 0.615, 0.501 -> 0.491,
 ## 0.778 -> 0.764, 0.755 -> 0.744; thrust_to_weight 2.334 -> 2.505, 3.763 -> 3.957, 1.677 -> 1.730, 1.794 -> 1.833; top_speed_kmh +2.1, +1.5, +0.9, +0.4 km/h.
+## RE-PINNED 2026-12-30 (battery item 2a): LiPo and LiPo HV pack resistance is now 8.8 mOhm x Ah / capacity (LipoResistance), so hover
+## throttle, flight time and top speed move on every build with such a pack. class/mapper NOT re-pinned: it was already failing before item 2a.
 const FIXTURE := "res://tests/fixtures/motor_preset_figures.json"
 ## RE-PINNED at F10 (2026-12-09): top_speed_kmh every row (full throttle with the lean free, props unloading the motors,
 ## ESC path and avionics in the balance; 5" 108.4 -> 145.3). flight_time_min moved on the classes whose body drag is now

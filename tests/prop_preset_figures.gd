@@ -10,6 +10,8 @@ extends RefCounted
 ## Values are stored twice: readable, and as the hex of the IEEE double. The hex is what a macOS run
 ## compares, because PD2's promise is "bit-identical", and 15 printed digits cannot see one ulp.
 
+## RE-PINNED 2026-12-30 (battery item 2a): LiPo and LiPo HV pack resistance is now 8.8 mOhm x Ah / capacity (LipoResistance), so hover
+## throttle, flight time and top speed move on every build with such a pack.
 const FIXTURE := "res://tests/fixtures/prop_preset_figures.json"
 
 ## Each prop on the drone class it belongs to. A class's own seed prop flies on that seed; the others

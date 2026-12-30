@@ -471,7 +471,9 @@ static func _obstacle_case(x_offset: float, want: String, what: String) -> TestR
 	var w := WorldPresets.calm_test_field()
 	w.world_id = "obstacle_test"
 	w.obstacles.append(Obstacle.place(Obstacle.POLE, x_offset, -45.0, {"radius": 0.5, "height": 200.0}, w.terrain))
-	var r := _fly({"class_id": "five_inch", "mission": Mission.CRUISE_LOOP, "seed": 1, "capacity_scale": 0.3, "world": w})
+	# A mechanism test of the obstacle check, so the loop itself must be what is flown: a few laps on a full pack (battery item 2a: on
+	# 30 % the stock 5 inch now turns back at reserve, cuts across the loop and really does pass the far pole).
+	var r := _fly({"class_id": "five_inch", "mission": Mission.CRUISE_LOOP, "seed": 1, "capacity_scale": 1.0, "world": w, "laps": 3})
 	var hit := false
 	var near := false
 	for m in r["warnings"]:
@@ -485,6 +487,7 @@ static func _obstacle_case(x_offset: float, want: String, what: String) -> TestR
 			ok = near and not hit
 		_:
 			ok = not hit and not near
+	ok = ok and String(r["ended_by"]) == "completed"
 	return TestResult.new("sr3 obstacles in missions: %s" % what, ok, "warnings %s, ended_by %s" % [str(r["warnings"]), r["ended_by"]])
 
 

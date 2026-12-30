@@ -24,8 +24,8 @@ extends RefCounted
 ## Pre-slice oracle, measured 2026-09-01 on the reference build. See the header: these are the
 ## numbers a catalog prop must still produce once the resolver stands between it and the physics.
 ## (hover re-pinned from 0.299194500000 at the DC-law motor re-baseline; chord and tip are unchanged.)
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-const REF_HOVER_THROTTLE := 0.331486347161
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const REF_HOVER_THROTTLE := 0.331216612332
 const REF_CHORD_SUM_MM := 416.467705201470
 const REF_TIP_CHORD_MM := 1.920962440934
 ## 0.837473619 -> 0.832619509 at the prop chapter (2026-11-04): the BEMT thrust ratio moved with the

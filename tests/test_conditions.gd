@@ -33,8 +33,8 @@ const COURSES_PATH := "user://test_conditions_courses.json"
 ## constant read off the file that also computes the build would move with it.
 const INVARIANT_MASS_G := 507.48
 const INVARIANT_TWR := 8.131
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-const INVARIANT_HOVER_PCT := 33.15
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const INVARIANT_HOVER_PCT := 33.12
 
 
 static func run() -> Array:

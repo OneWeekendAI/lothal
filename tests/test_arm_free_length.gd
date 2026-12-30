@@ -175,7 +175,7 @@ static func _words_and_ops() -> Array:
 	out.append(_r("a tube with no plate radius says 'where the arm is held is not sourced' and keeps its 600 mm", str(bare_rows[0][1]) == "where the arm is held is not sourced" and str(bare_rows[1][1]).begins_with("600 mm"), str(bare_rows)))
 	var b := DesignSession.default_for_class("heavy_lift_x8").build(catalog)
 	var text := str(PartFacts.tube_panel_rows(b.frame, b))
-	# Battery item 2a: the 12S 32000 pack is 2.7 mOhm, not 7.5, so peak thrust on an arm is 214 N, not 209: factor 17.7 -> 17.3.
+	# Battery item 2a: the 12S 32000 pack is 3.3 mOhm, not 7.5, so peak thrust on an arm is 214 N, not 209: factor 17.7 -> 17.3.
 	out.append(_r("the tube block carries both lines, and its strength row is the 17.3 of the free part (13.8 before)", text.contains("132 mm (estimate)") and text.contains("468 mm") and text.contains("safety factor 17.3 at the root"), text))
 	# The warning the build raises names the same figure.
 	var found := false

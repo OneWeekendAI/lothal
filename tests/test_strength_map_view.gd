@@ -133,7 +133,9 @@ static func _scales() -> Array:
 	# part against that place, and the legend says so and names it; with the arms first it is the arms' most stressed place, as before.
 	var first0 := block.first_break()
 	var lt := block.legend_text()
-	var legend_places := legend_ok(lt, StrengthMap.COMPARE_PLACES, "%.1f" % peak) if str(first0.get("which", "")) == FirstBreak.ARM else \
+	# The legend writes two decimals under 10 MPa (battery item 2a took this peak to 9.66).
+	var peak_text := ("%.1f" if peak >= 10.0 else "%.2f") % peak
+	var legend_places := legend_ok(lt, StrengthMap.COMPARE_PLACES, peak_text) if str(first0.get("which", "")) == FirstBreak.ARM else \
 		(lt.contains("Compared with the place that goes first") and lt.contains(str(first0.get("name", "?"))) and lt.contains("not checked yet") and not lt.contains("over the limit"))
 	out.append(_r("places: the legend says so and gives its end value (the arms' most stressed place, %.1f MPa, or the place that goes first when it is not an arm: %s)" % [peak, str(first0.get("name", ""))], legend_places, lt))
 	var prof: Dictionary = map["arms"][0]["profile"]

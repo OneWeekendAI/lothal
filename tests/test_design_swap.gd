@@ -24,8 +24,9 @@ const KEYS := ["auw_g", "thrust_to_weight", "hover_throttle", "flight_time_min",
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
-	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
-	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
+	# Battery item 2a: a MECHANISM fixture, not a claim about the shipped 5". It needs a build with one issue (the motor current
+	# cap), which the shipped pack (23.5 mOhm) no longer gives it, so the pack is set to 15 mOhm. test_pack_current_limit holds
+	# the shipped figure.
 	catalog.get_part(ReferenceBuild.BATTERY_ID)["specs"]["internal_r_ohm"] = 0.015
 	var ds := DesignSpace.new(DesignSession.default_for_class(CLASS_ID), catalog)
 	ds.size = Vector2(1280, 720)

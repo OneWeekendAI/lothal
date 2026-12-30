@@ -373,5 +373,5 @@ static func _healthy_quad() -> TestResult: return _healthy_case("quad", Referenc
 ## where the 180 Hz guess scaled to 2.73 Hz. Quad: 180 -> 173.9 Hz, its own 45-degree arm (a5ef266, 4239d06). Put 2.73 and 180 Hz back and
 ## both fly the old pins to the last digit.
 ## Battery item 2a (2026-12-30): both pins re-recorded, the packs' resistances moved (data/parts/batteries.json).
-const X8_PIN := "[0.7816731, 13.918242, 0.1220456, 1795.4924, 272.44780163691456]"
-const QUAD_PIN := "[-3.3744416, 57.81666, 15.999127, 13776.847, 16.16934548809606]"
+const X8_PIN := "[0.8003912, 13.767704, 0.12013162, 1845.7256, 268.18889005203664]"
+const QUAD_PIN := "[-3.4057949, 58.005802, 16.034344, 13807.358, 16.211693883572238]"

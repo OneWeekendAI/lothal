@@ -28,9 +28,9 @@ const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_
 const WHOOP_CRASH_5 := 0.13649490357757
 const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
-# Battery item 2a (2026-12-30): TOP and FLIGHT re-recorded, the reference 4S 1500 is 26 mOhm, not 15.
-const TOP := 141.589385153353
-const FLIGHT := 9.03981371927705
+# Battery item 2a (2026-12-30): TOP and FLIGHT re-recorded, the reference 4S 1500 is 23.5 mOhm, not 15.
+const TOP := 142.765843118727
+const FLIGHT := 9.05732572874342
 ## 45 deg weave fix: the stock 5" arms are rated at 45 deg (137.758 MPa, E45), so the weakest crash moves from two arms (standoffs,
 ## 0.2042x / 1.0057x) to one arm landing first, the front left arm, at every speed. By hand on the Arms tab's drop model,
 ## F = m g + sqrt((m g)^2 + k m v^2), m = 0.5075 kg, k = 52102 N/m: F(5) = 818.0 N, F(1) = 167.7 N, a ratio of 4.879; the model's
@@ -72,11 +72,11 @@ static func cases(catalog: PartsCatalog) -> Array:
 
 	# 4-5: speed and flight time.
 	r = _row(FrameGoals.compare(s, catalog, {"top_speed_kmh": 150.0}), FrameGoals.TOP_SPEED)
-	out.append(_c("top speed 150 km/h target: 141.59 now, 8.41 short, estimate",
+	out.append(_c("top speed 150 km/h target: 142.77 now, 7.23 short, estimate",
 		_near(float(r["current"]), TOP) and _near(float(r["distance"]), TOP - 150.0) and not bool(r["meets"]) and str(r["tag"]) == SourceTag.ESTIMATE,
 		"%s %s %s %s" % [r["current"], r["distance"], r["meets"], r["tag"]]))
 	r = _row(FrameGoals.compare(s, catalog, {"flight_time_min": 5.0}), FrameGoals.FLIGHT)
-	out.append(_c("flight 5 min target: 9.040 now, 4.040 above, meets",
+	out.append(_c("flight 5 min target: 9.057 now, 4.057 above, meets",
 		_near(float(r["current"]), FLIGHT) and _near(float(r["distance"]), FLIGHT - 5.0) and bool(r["meets"]), "%s %s %s" % [r["current"], r["distance"], r["meets"]]))
 
 	# 6-8: crash.

@@ -189,7 +189,7 @@ static func _class_and_arms(catalog: PartsCatalog) -> Array:
 			"%s vs 8 x %s; %s" % [motor_item["delta"]["auw_g"], new_g - old_g, motor_item["title"]]))
 	# Class tier: misfits rank below fits, and a misfit does appear (so the order is not vacuous).
 	var whoop := DesignSession.default_for_class("tiny_whoop")
-	# Battery item 2a: FIXTURE RESTATED. On its default 1S 300 (now 52.5 mOhm, not 90) nothing is better than what is fitted,
+	# Battery item 2a: a MECHANISM fixture for tier order. On its default 1S 300 (now 29.3 mOhm, not 90) nothing is better,
 	# so there is no list to order. The whoop starts on the shelf 2S 450 instead.
 	whoop.selection["battery"] = "battery_2s_450"
 	var wide := Suggestions.suggest(whoop, catalog, {"slot": "battery", "limit": 40})
@@ -203,15 +203,18 @@ static func _class_and_arms(catalog: PartsCatalog) -> Array:
 		if int(it["tier"]) == 1 and not String(it["line"]).contains("not made for this class"):
 			misfit_marked = false
 	r.append(TestResult.new("a part the class is not made for says so in its line", misfit_marked, ""))
-	# The same part is judged per drone: a 4S 650 pack is a misfit on the whoop but not on a 5 inch.
-	var five := Suggestions.suggest(DesignSession.default_for_class("five_inch"), catalog, {"slot": "battery", "limit": 40})
+	# The same part is judged per drone: a 4S pack is a misfit on the whoop but not on a 5 inch.
+	# The 5 inch starts on the 4S 650 here: on its shipped pack no LiPo is better than what is fitted, so none is listed.
+	var small := DesignSession.default_for_class("five_inch")
+	small.selection["battery"] = "battery_4s_650"
+	var five := Suggestions.suggest(small, catalog, {"slot": "battery", "limit": 40})
 	var five_tier: Variant = null
 	for it in five["items"]:
-		if String(it["id"]) == "swap:battery:battery_4s_650" or String(it["id"]) == "add:battery:battery_4s_650":
+		if String(it["id"]) == "swap:battery:battery_4s_1300" or String(it["id"]) == "add:battery:battery_4s_1300":
 			five_tier = it["tier"]
 	var whoop_tier: Variant = null
 	for it in wide["items"]:
-		if String(it["id"]) == "swap:battery:battery_4s_650":
+		if String(it["id"]) == "swap:battery:battery_4s_1300":
 			whoop_tier = it["tier"]
 	r.append(TestResult.new("the same 4S pack is class tier 1 on the whoop and tier 0 on the 5 inch",
 		whoop_tier == 1 and five_tier == 0, "%s / %s" % [whoop_tier, five_tier]))
@@ -581,8 +584,8 @@ static func _wire_item(s: DesignSession, catalog: PartsCatalog) -> Dictionary:
 	return items[0] if not items.is_empty() and items[0]["kind"] == "wire" else {}
 
 
-# Battery item 2a: FIXTURE RESTATED. The cinewhoop's shipped 4S 650 is now 59 mOhm, so it draws too little to overload the
-# 18 AWG lead. These run it on the shelf 4S 1300, which draws the 56 A the default used to.
+# Battery item 2a: a MECHANISM fixture for the wire suggestion. The cinewhoop's shipped 4S 650 is now 54.2 mOhm and no longer
+# overloads its 18 AWG lead (test_class_leads holds that), so these run it on the shelf 4S 1300, which does.
 static func _cinewhoop() -> DesignSession:
 	var s := DesignSession.default_for_class("cinewhoop_3")
 	s.selection["battery"] = "battery_4s_1300"

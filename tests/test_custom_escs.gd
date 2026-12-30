@@ -114,8 +114,8 @@ static func _test_reference_build_is_out_of_reach() -> TestResult:
 	var auw := build.all_up_weight_g()
 	var twr := build.thrust_to_weight()
 	var hover := build.hover_throttle()
-	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-	var pinned := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3315) < 0.001
+	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+	var pinned := absf(auw - 507.48) < EPS and absf(twr - 8.131) < 0.01 and absf(hover - 0.3312) < 0.001
 
 	return TestResult.new(
 		"a defined custom ESC does not move the reference build's 507.5 g / 8.13 / 33.1%",

@@ -28,7 +28,7 @@ extends RefCounted
 ## zero velocity rather than evaluating to something that rounds to one.
 const REFERENCE_AUW_G := 507.5
 const REFERENCE_TWR := 8.13
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
 const REFERENCE_HOVER_THROTTLE := 0.331
 
 const CRUISE_MPS := 10.0

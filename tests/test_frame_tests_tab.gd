@@ -307,10 +307,10 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 	var hand_full := 276.0 / (19.6129 * 21.5 * 0.5 / z_post)
 	# 45 deg weave fix: the stock arms are rated at 45 deg, 137.758 MPa not 600, so the arm falls to 25.61 x 137.758 / 600 = 5.880x; the thrust push and
 	# so the standoffs' 16.03x are unchanged, and the arm is first again: the row's margin is the arm's.
-	# Bolt tear-out too: 30.65 -> 33.23x.
-	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 26 mOhm, not 15, so full-throttle torque is 0.0916 N.m, not 0.0993 (x 0.922); arm 5.880 -> 6.374x. Standoffs' 16.03x does not move.
-	out.append(TestResult.new("the %s row's margin is the arm's 6.374x (hand 25.61 x 137.758 / 600 / 0.922), below the standoffs' hand-worked %.3fx" % [rec_id, hand_full],
-		absf(float(row["margin"]) - float(res["times"])) < 1.0e-9 and absf(float(res["times"]) - 6.374) < 0.005 and float(res["times"]) < hand_full and absf(hand_full - 16.027) < 0.01, "%s vs %s" % [row.get("margin", ""), res["times"]]))
+	# Bolt tear-out too: 30.65 -> 32.48x.
+	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 23.5 mOhm, not 15, so full-throttle torque is 0.0937 N.m, not 0.0993 (x 0.944); arm 5.880 -> 6.230x. Standoffs' 16.03x does not move.
+	out.append(TestResult.new("the %s row's margin is the arm's 6.230x (hand 25.61 x 137.758 / 600 / 0.944), below the standoffs' hand-worked %.3fx" % [rec_id, hand_full],
+		absf(float(row["margin"]) - float(res["times"])) < 1.0e-9 and absf(float(res["times"]) - 6.230) < 0.005 and float(res["times"]) < hand_full and absf(hand_full - 16.027) < 0.01, "%s vs %s" % [row.get("margin", ""), res["times"]]))
 	var rating := arms.strength_rating()
 	# 45 deg weave fix: the break load is now 212.5 x 137.758 / 600 = 48.8 N, below 100, so the row prints one decimal (FrameTestReport._n).
 	var load_n := FrameTestReport._n(float(rating["break_load_n"])) + " N"
@@ -354,10 +354,10 @@ static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 			# bending is small), holds 27.3 times: above the arm's 25.6, so the arm is first again; the body's figure is kept, above the arm's.
 			# Item 8 fix: the standoffs' 16.03x (front-root bending tie, hand-worked above) is below the arm's 25.6, so they are first.
 			# 45 deg weave fix: the arm at 45 deg is 5.880x, below the bolts' 30.65 and the standoffs' 16.03: the arm is first.
-			out.append(TestResult.new("with arm bolts (held 33.23 times over) the arm at 45 deg (6.37x) is first, below the standoffs (16.03x); the body is kept above it", str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - 6.374) < 0.005 and absf(float(fb["joint_times"]) - 33.23) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t, "%s | %s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("text", ""), fb.get("body_times")]))
+			out.append(TestResult.new("with arm bolts (held 32.48 times over) the arm at 45 deg (6.23x) is first, below the standoffs (16.03x); the body is kept above it", str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - 6.230) < 0.005 and absf(float(fb["joint_times"]) - 32.48) < 0.1 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t, "%s | %s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("text", ""), fb.get("body_times")]))
 		else:
 			# 45 deg weave fix: the arm at 45 deg (5.880x) is below the standoffs' 16.03x: the push row names the arm.
-			out.append(TestResult.new("without arm bolts the push row names the arm at 45 deg (6.37x, below the standoffs' 16.03x; the body above it), FirstBreak's figure", str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - 6.374) < 0.005 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t and not str(wrow["value"]).contains("bolt"), "%s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("body_times")]))
+			out.append(TestResult.new("without arm bolts the push row names the arm at 45 deg (6.23x, below the standoffs' 16.03x; the body above it), FirstBreak's figure", str(fb.get("which", "")) == "arm" and absf(float(fb["times"]) - 6.230) < 0.005 and absf(float(wrow["margin"]) - float(fb["times"])) < 1e-9 and absf(float(fb["arm_times"]) - arm_t) < 1e-9 and float(fb["body_times"]) > arm_t and not str(wrow["value"]).contains("bolt"), "%s | %s | body %s" % [wrow["value"], wrow["margin"], fb.get("body_times")]))
 	var pool_ids: Array = []
 	for w in arms.warnings_shown():
 		pool_ids.append(str(w.id))

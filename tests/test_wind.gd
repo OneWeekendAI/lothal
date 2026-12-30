@@ -53,16 +53,16 @@ const DT := 0.001   # 1 kHz, matching physics.md §6
 ## angvel picks up y/z (the H acts at each hub with v + omega x r, and the rotors' spin senses differ). With
 ## rotor_h_force_enabled = false the tumble returns to a pure roll (x, y, z angvel 2.685, 0, 0), the residual difference from
 ## the old literals being the recalibrated body Cd*A and the TPP power path.
-## Battery item 2a (2026-12-30): re-recorded, the reference 4S 1500 pack is 26 mOhm, not 15, so the tumble starts from a
+## Battery item 2a (2026-12-30): re-recorded, the reference 4S 1500 pack is 23.5 mOhm, not 15, so the tumble starts from a
 ## higher hover throttle and sags more. No wind or flight code changed.
-const GOLDEN_POS := Vector3(0.15946072340011597, -27.79709625244140625, -4.84056329727172852)
-const GOLDEN_VEL := Vector3(0.11578299850225449, -17.85510444641113281, -0.66392552852630615)
-const GOLDEN_ANGVEL := Vector3(8.32746696472167969, 0.17729270458221436, -0.81255125999450684)
-const GOLDEN_ORIENT := Quaternion(0.96763265132904053, -0.00210768030956388, -0.01983533985912800,
-	0.25157362222671509)
-const GOLDEN_GFORCE := 0.32191796647906912
-const GOLDEN_CURRENT := 4.35802624085040602
-const GOLDEN_AIRSPEED := 17.86781883239746094
+const GOLDEN_POS := Vector3(0.15964260697364807, -27.79622650146484375, -4.84140539169311523)
+const GOLDEN_VEL := Vector3(0.11591357737779617, -17.85660171508789062, -0.66386622190475464)
+const GOLDEN_ANGVEL := Vector3(8.32177448272705078, 0.17753854393959045, -0.81359362602233887)
+const GOLDEN_ORIENT := Quaternion(0.96788275241851807, -0.00203369022347033, -0.01985658332705498,
+	0.25060847401618958)
+const GOLDEN_GFORCE := 0.32047729608844905
+const GOLDEN_CURRENT := 4.33887317877040957
+const GOLDEN_AIRSPEED := 17.86931228637695312
 ## RE-FROZEN at R1.5 (2026-11-16): vortex ring state and windmill braking are modelled. The open-loop 5 s tumble passes
 ## through near-vertical descent at 0.25 to 1.5 hover inflows, where the rotors now carry the mean thrust deficit and the
 ## seeded fluctuation (rust/src/bemt_ratios.rs, R1.5 block; powertrain.rs vrs_fluctuation). CAUSE CONFIRMED, not assumed:

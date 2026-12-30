@@ -686,9 +686,9 @@ static func _planted_physics() -> Array:
 	var five := DesignSession.default_for_class("five_inch").build(catalog)
 	var fctx := PushCases.context_of_build(five)
 	var each_hand := float(five.peak_thrust()["thrust_n"]) / 4.0 * five.k_q / five.k_t
-	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 26 mOhm, not 15, so full-throttle torque is 0.0916 N.m, not 0.0993 (x 0.922); same hand formula, lower peak thrust.
-	out.append(_r("build torque: a 5\" motor's torque at full throttle is (peak thrust / 4) x k_q / k_t = %.4f N.m on its own arm, about 0.092, not times the arms" % each_hand,
-		_close(float(fctx["torque_nm"]), each_hand, 1.0e-9) and absf(float(fctx["torque_nm"]) - 0.0916) < 0.0005, str(fctx["torque_nm"])))
+	# Battery item 2a (2026-12-30): the 5" reference 4S 1500 is 23.5 mOhm, not 15, so full-throttle torque is 0.0937 N.m, not 0.0993 (x 0.922); same hand formula, lower peak thrust.
+	out.append(_r("build torque: a 5\" motor's torque at full throttle is (peak thrust / 4) x k_q / k_t = %.4f N.m on its own arm, about 0.094, not times the arms" % each_hand,
+		_close(float(fctx["torque_nm"]), each_hand, 1.0e-9) and absf(float(fctx["torque_nm"]) - 0.0937) < 0.0005, str(fctx["torque_nm"])))
 	var coax := DesignSession.default_for_class("cinelifter").build(catalog)
 	var cctx := PushCases.context_of_build(coax)
 	var each_coax := float(coax.peak_thrust()["thrust_n"]) * coax.k_q / (coax.k_t * coax.thrust_rotor_equivalents())

@@ -13,7 +13,7 @@
         "cells": {"value": 1, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 3.7, "tag": "derived", "research": "1 cells times 3.7 V LiPo nominal.", "calc": "1 * 3.7", "reason": "1 cell at 3.7 V each."},
         "mah": {"value": 300.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
-        "internal_r_ohm": {"value": 0.0525, "tag": "estimate", "url": "https://intofpv.com/t-2s-battery-high-ir", "opened": "2026-12-30", "source": "A forum post with charger readings of a Tattu 2S 450 mAh 75C.", "research": "Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir). The method (AC or DC) is not stated on the pages.", "calc": "(30.0 + 40.0) / 2.0 * 450.0 / 300.0 * 1.0 / 1000.0", "reason": "An estimate from a 450 mAh pack read at 30 to 40 mΩ per cell, scaled to 300 mAh.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0293, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 30 to 53 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.3 * 1 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 30 to 53 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 30.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "length_mm": {"value": 63.5, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "width_mm": {"value": 11.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429); no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
@@ -24,7 +24,7 @@
         "cells": 1,
         "nominal_v": 3.7,
         "mah": 300.0,
-        "internal_r_ohm": 0.0525,
+        "internal_r_ohm": 0.0293,
         "chemistry": "LiPo",
         "c_rating": 30.0,
         "length_mm": 63.5,
@@ -36,7 +36,7 @@
         "connector": "BT2.0"
       },
       "source": "A typical pack, not one product: every figure is an estimate.",
-      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429). Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C. Resistance (battery item 2a): Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir)."
+      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 300mAh 30C 3.7 V LiPo: the 30C packs found (BetaFPV BT2.0 and PH2.0) are high-voltage 4.35 V, and BetaFPV's LAVA page refused the fetch (HTTP 429). Size is the figure earlier cited to the BetaFPV LAVA 1S 300mAh 75C. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 30 to 53 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_1s_550",
@@ -50,7 +50,7 @@
         "cells": {"value": 1, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 3.7, "tag": "derived", "research": "1 cells times 3.7 V LiPo nominal.", "calc": "1 * 3.7", "reason": "1 cell at 3.7 V each."},
         "mah": {"value": 550.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
-        "internal_r_ohm": {"value": 0.0175, "tag": "estimate", "research": "Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5. The method (AC or DC) is not stated on the pages.", "calc": "17.5 * 1 / 1000.0", "reason": "An estimate: two 550 mAh packs read 15 to 20 mΩ per cell.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.016, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 16 to 29 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.55 * 1 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 16 to 29 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 40.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "length_mm": {"value": 68.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "width_mm": {"value": 15.5, "tag": "estimate", "research": "No matching real product opened. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
@@ -61,7 +61,7 @@
         "cells": 1,
         "nominal_v": 3.7,
         "mah": 550.0,
-        "internal_r_ohm": 0.0175,
+        "internal_r_ohm": 0.016,
         "chemistry": "LiPo",
         "c_rating": 40.0,
         "length_mm": 68.0,
@@ -73,7 +73,7 @@
         "connector": "BT2.0"
       },
       "source": "A typical pack, not one product: every figure is an estimate.",
-      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C. Resistance (battery item 2a): Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5."
+      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 1S 550mAh 40C 3.7 V LiPo: the only 40C pack found (BetaFPV BT2.0) is high-voltage; the 3.7 V packs found are 70C and 90C. Size is the figure earlier cited to the BetaFPV LAVA 1S 550mAh 75C. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 16 to 29 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_2s_300",
@@ -87,7 +87,7 @@
         "cells": {"value": 2, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 7.4, "tag": "derived", "research": "2 cells times 3.7 V LiPo nominal.", "calc": "2 * 3.7", "reason": "2 cells at 3.7 V each."},
         "mah": {"value": 300.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier's page for its 300 mAh 2S 75C pack.", "quote": "300 mAh", "research": "Lumenier 300mAh 2S 75C: page prints 300 mAh"},
-        "internal_r_ohm": {"value": 0.105, "tag": "estimate", "url": "https://intofpv.com/t-2s-battery-high-ir", "opened": "2026-12-30", "source": "A forum post with charger readings of a Tattu 2S 450 mAh 75C.", "research": "Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir). The method (AC or DC) is not stated on the pages.", "calc": "(30.0 + 40.0) / 2.0 * 450.0 / 300.0 * 2.0 / 1000.0", "reason": "An estimate from a 450 mAh pack read at 30 to 40 mΩ per cell, scaled to 300 mAh. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0587, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 60 to 107 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.3 * 2 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 60 to 107 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 75.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier's page for its 300 mAh 2S 75C pack.", "quote": "75 C", "research": "Lumenier 300mAh 2S 75C: page prints 75C continuous"},
         "length_mm": {"value": 48.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier's page for its 300 mAh 2S 75C pack.", "quote": "48 mm", "research": "Lumenier 300mAh 2S 75C: page prints 48 mm"},
         "width_mm": {"value": 17.0, "tag": "sourced", "url": "https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery", "opened": "2026-12-30", "source": "Lumenier's page for its 300 mAh 2S 75C pack.", "quote": "17 mm", "research": "Lumenier 300mAh 2S 75C: page prints 17 mm"},
@@ -98,7 +98,7 @@
         "cells": 2,
         "nominal_v": 7.4,
         "mah": 300.0,
-        "internal_r_ohm": 0.105,
+        "internal_r_ohm": 0.0587,
         "chemistry": "LiPo",
         "c_rating": 75.0,
         "length_mm": 48.0,
@@ -110,7 +110,7 @@
         "connector": "PH2.0"
       },
       "source": "Lumenier 300 mAh 2S 75C. Its page gives capacity, current rating, size and mass. The resistance is an estimate.",
-      "research": "Lumenier 300mAh 2S 75C (https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery, opened 2026-12-30). The page calls it a LiPo and prints no cell voltage. The Tattu 300mAh 2S 75C is high-voltage (7.6 V), so it was not used. Resistance (battery item 2a): Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir)."
+      "research": "Lumenier 300mAh 2S 75C (https://www.lumenier.com/products/lumenier-300mah-2s-75c-lipo-battery, opened 2026-12-30). The page calls it a LiPo and prints no cell voltage. The Tattu 300mAh 2S 75C is high-voltage (7.6 V), so it was not used. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 60 to 107 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_2s_450",
@@ -124,7 +124,7 @@
         "cells": {"value": 2, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 7.4, "tag": "derived", "research": "2 cells times 3.7 V LiPo nominal.", "calc": "2 * 3.7", "reason": "2 cells at 3.7 V each."},
         "mah": {"value": 450.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
-        "internal_r_ohm": {"value": 0.07, "tag": "estimate", "url": "https://intofpv.com/t-2s-battery-high-ir", "opened": "2026-12-30", "source": "A forum post with charger readings of a Tattu 2S 450 mAh 75C.", "research": "Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir). The method (AC or DC) is not stated on the pages.", "calc": "(30.0 + 40.0) / 2.0 * 2.0 / 1000.0", "reason": "An estimate: a Tattu pack of this size read 30 to 40 mΩ per cell.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0391, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 40 to 71 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.45 * 2 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 40 to 71 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 75.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "length_mm": {"value": 63.0, "tag": "estimate", "research": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "width_mm": {"value": 15.5, "tag": "estimate", "research": "No matching real product opened. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch; no resistance test found. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
@@ -135,7 +135,7 @@
         "cells": 2,
         "nominal_v": 7.4,
         "mah": 450.0,
-        "internal_r_ohm": 0.07,
+        "internal_r_ohm": 0.0391,
         "chemistry": "LiPo",
         "c_rating": 75.0,
         "length_mm": 63.0,
@@ -147,7 +147,7 @@
         "connector": "XT30"
       },
       "source": "A typical pack, not one product: every figure is an estimate.",
-      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C. Resistance (battery item 2a): Tattu 2S 450mAh 75C, lightly used, at storage voltage: about 30 to 40 mOhm per cell, a charger reading (https://intofpv.com/t-2s-battery-high-ir)."
+      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched for a 2S 450mAh 75C: BetaFPV LAVA is high-voltage and its page refused the fetch (HTTP 429); genstattu's Tattu long H-frame pack (37 g +/-20, 61x16x15 mm) is a different shape from a typical pack, so it was not taken; the sellers of the short Tattu pack refused the fetch. Size is the figure earlier cited to the BetaFPV LAVA 2S 450mAh 75C. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 40 to 71 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_3s_650",
@@ -161,7 +161,7 @@
         "cells": {"value": 3, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 11.1, "tag": "derived", "research": "3 cells times 3.7 V LiPo nominal.", "calc": "3 * 3.7", "reason": "3 cells at 3.7 V each."},
         "mah": {"value": 650.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "A retailer's page for the Tattu 650 mAh 3S 75C pack.", "quote": "650 mAh", "research": "Tattu 3S 650mAh 75C (XT30): page prints 650 mAh"},
-        "internal_r_ohm": {"value": 0.044, "tag": "estimate", "research": "Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5. The method (AC or DC) is not stated on the pages.", "calc": "17.5 * 550 / 650 * 3 / 1000.0", "reason": "An estimate from two 550 mAh packs read at 15 to 20 mΩ per cell, scaled to 650 mAh. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0406, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 28 to 46 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.65 * 3 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 28 to 46 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 75.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "A retailer's page for the Tattu 650 mAh 3S 75C pack.", "quote": "75 C", "research": "Tattu 3S 650mAh 75C (XT30): page prints 75C continuous"},
         "length_mm": {"value": 58.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "A retailer's page for the Tattu 650 mAh 3S 75C pack.", "quote": "58 mm", "research": "Tattu 3S 650mAh 75C (XT30): page prints 58 mm"},
         "width_mm": {"value": 31.0, "tag": "sourced", "url": "https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30", "opened": "2026-12-30", "source": "A retailer's page for the Tattu 650 mAh 3S 75C pack.", "quote": "31 mm", "research": "Tattu 3S 650mAh 75C (XT30): page prints 31 mm"},
@@ -172,7 +172,7 @@
         "cells": 3,
         "nominal_v": 11.1,
         "mah": 650.0,
-        "internal_r_ohm": 0.044,
+        "internal_r_ohm": 0.0406,
         "chemistry": "LiPo",
         "c_rating": 75.0,
         "length_mm": 58.0,
@@ -184,7 +184,7 @@
         "connector": "XT30"
       },
       "source": "Tattu 650 mAh 3S 75C. A retailer's page gives capacity, current rating, size and mass. The resistance is an estimate.",
-      "research": "Tattu 3S 650mAh 75C (XT30) (https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30, opened 2026-12-30). Resistance (battery item 2a): Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5."
+      "research": "Tattu 3S 650mAh 75C (XT30) (https://www.readymaderc.com/products/details/tattu-3s1p-75c-650mah-lipo-xt30, opened 2026-12-30). Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 28 to 46 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_4s_650",
@@ -198,7 +198,7 @@
         "cells": {"value": 4, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 14.8, "tag": "derived", "research": "4 cells times 3.7 V LiPo nominal.", "calc": "4 * 3.7", "reason": "4 cells at 3.7 V each."},
         "mah": {"value": 650.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu's page for the R-Line 650 mAh 4S 95C pack.", "quote": "650 mAh", "research": "Tattu R-Line 4S 650mAh 95C: page prints 650 mAh"},
-        "internal_r_ohm": {"value": 0.059, "tag": "estimate", "research": "Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5. The method (AC or DC) is not stated on the pages.", "calc": "17.5 * 550 / 650 * 4 / 1000.0", "reason": "An estimate from two 550 mAh packs read at 15 to 20 mΩ per cell, scaled to 650 mAh. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0542, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 37 to 62 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 0.65 * 4 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 37 to 62 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 95.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu's page for the R-Line 650 mAh 4S 95C pack.", "quote": "95 C", "research": "Tattu R-Line 4S 650mAh 95C: page prints 95C continuous"},
         "length_mm": {"value": 61.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu's page for the R-Line 650 mAh 4S 95C pack.", "quote": "61 mm", "research": "Tattu R-Line 4S 650mAh 95C: page prints 61 mm (+/-5)"},
         "width_mm": {"value": 31.0, "tag": "sourced", "url": "https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html", "opened": "2026-12-30", "source": "Tattu's page for the R-Line 650 mAh 4S 95C pack.", "quote": "31 mm", "research": "Tattu R-Line 4S 650mAh 95C: page prints 31 mm (+/-2)"},
@@ -209,7 +209,7 @@
         "cells": 4,
         "nominal_v": 14.8,
         "mah": 650.0,
-        "internal_r_ohm": 0.059,
+        "internal_r_ohm": 0.0542,
         "chemistry": "LiPo",
         "c_rating": 95.0,
         "length_mm": 61.0,
@@ -221,7 +221,7 @@
         "connector": "XT30"
       },
       "source": "Tattu R-Line 650 mAh 4S 95C. Tattu's page gives capacity, current rating, size and mass. The resistance is an estimate.",
-      "research": "Tattu R-Line 4S 650mAh 95C (https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html, opened 2026-12-30). Resistance (battery item 2a): Tattu R-Line 3S 550mAh 95C: 15 to 20 mOhm per cell (https://intofpv.com/t-2s-battery-high-ir). GNB 6S 550mAh, new, second charge: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Median 17.5."
+      "research": "Tattu R-Line 4S 650mAh 95C (https://www.genstattu.com/tattu-r-line-95c-650mah-4s1p-xt30-plug-lipo-battery.html, opened 2026-12-30). Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 37 to 62 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_4s_1300",
@@ -235,7 +235,7 @@
         "cells": {"value": 4, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 14.8, "tag": "derived", "research": "4 cells times 3.7 V LiPo nominal.", "calc": "4 * 3.7", "reason": "4 cells at 3.7 V each."},
         "mah": {"value": 1300.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "quote": "1300 mAh", "research": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 1300 mAh"},
-        "internal_r_ohm": {"value": 0.0223, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "research": "Oscar Liang measured 6.1, 5.8, 5.9, 4.5 mOhm per cell (sum 22.3): a charger reading at full charge, temperature and method (AC or DC) not stated, without pack leads; the reviewer calls it not precise", "calc": "(6.1 + 5.8 + 5.9 + 4.5) / 1000.0", "note": "The four cells read 6.1, 5.8, 5.9 and 4.5 mΩ on a charger at full charge.", "kind": "unknown", "cautions": ["not_precise"]},
+        "internal_r_ohm": {"value": 0.0223, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "research": "Oscar Liang measured 6.1, 5.8, 5.9, 4.5 mOhm per cell (sum 22.3): a charger reading at full charge, temperature and method (AC or DC) not stated, without pack leads; the reviewer calls it not precise", "calc": "(6.1 + 5.8 + 5.9 + 4.5) / 1000.0", "note": "The four cells read 6.1, 5.8, 5.9 and 4.5 mΩ on a charger at full charge. A charger reading may differ from what the pack does in flight.", "kind": "unknown", "cautions": ["not_precise"]},
         "c_rating": {"value": 95.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "quote": "95 C", "research": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 95C"},
         "length_mm": {"value": 79.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "quote": "79 mm", "research": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 79 mm"},
         "width_mm": {"value": 33.0, "tag": "sourced", "url": "https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/", "opened": "2026-12-30", "source": "Oscar Liang's review of the Acehe Formula 1300 mAh 4S 95C pack.", "quote": "33 mm", "research": "Acehe Formula 4S 95C 1300mAh (Oscar Liang review): page prints 33 mm"},
@@ -272,7 +272,7 @@
         "cells": {"value": 4, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 14.8, "tag": "derived", "research": "4 cells times 3.7 V LiPo nominal.", "calc": "4 * 3.7", "reason": "4 cells at 3.7 V each."},
         "mah": {"value": 1500.0, "tag": "estimate", "research": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C.", "reason": "An estimate for a typical pack of this size."},
-        "internal_r_ohm": {"value": 0.026, "tag": "estimate", "research": "Per cell, 1275 to 1725mAh: the four 1300mAh readings 5.575, 6.85, 7.5, 6.5; CNHL 4S 1500 about 6 (https://intofpv.com/t-resistance?pid=106956); Acehe Formula 4S 95C 1500 (4.8, 4.9, 5.1, 5.1), DroneLab 4S 50C 1500 (7.0, 6.8, 6.9, 6.3), Tattu 4S 45C 1550 (6.7, 6.5, 6.6, 6.3) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); DemonRC Fusion 4S 1500 (5.5, 5.7, 5.5, 5.7) (https://oscarliang.com/demonrc-fusion-4s-1500mah-lipo-battery/). Median of the nine is 6.5 mOhm. Pack sums: 19.9 and 27 mOhm. The Acehe page's reviewer calls its readings not precise. The method (AC or DC) is not stated on the pages.", "calc": "6.5 * 4 / 1000.0", "reason": "An estimate: the middle of nine readings of 1300 to 1550 mAh packs, 6.5 mΩ per cell. Two of them: Acehe Formula 19.9 mΩ and DroneLab 27 mΩ for four cells.", "kind": "unknown", "cautions": ["not_precise"]},
+        "internal_r_ohm": {"value": 0.0235, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 16 to 27 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 1.5 * 4 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 16 to 27 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 75.0, "tag": "estimate", "research": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C.", "reason": "An estimate for a typical pack of this size."},
         "length_mm": {"value": 75.0, "tag": "estimate", "research": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C.", "reason": "The size of the CNHL Black Series 1500 mAh 4S 100C pack."},
         "width_mm": {"value": 35.0, "tag": "estimate", "research": "No matching real product opened. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C.", "reason": "The size of the CNHL Black Series 1500 mAh 4S 100C pack."},
@@ -283,7 +283,7 @@
         "cells": 4,
         "nominal_v": 14.8,
         "mah": 1500.0,
-        "internal_r_ohm": 0.026,
+        "internal_r_ohm": 0.0235,
         "chemistry": "LiPo",
         "c_rating": 75.0,
         "length_mm": 75.0,
@@ -294,8 +294,8 @@
         "cell_class": "4S",
         "connector": "XT60"
       },
-      "source": "A typical 1500 mAh 4S pack, not one product: every figure is an estimate. The size is that of the CNHL Black Series 100C. The reviewer calls some of these readings not precise.",
-      "research": "Representative class pack, not a specific product; all product figures are estimates. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C. Resistance (battery item 2a): Per cell, 1275 to 1725mAh: the four 1300mAh readings 5.575, 6.85, 7.5, 6.5; CNHL 4S 1500 about 6 (https://intofpv.com/t-resistance?pid=106956); Acehe Formula 4S 95C 1500 (4.8, 4.9, 5.1, 5.1), DroneLab 4S 50C 1500 (7.0, 6.8, 6.9, 6.3), Tattu 4S 45C 1550 (6.7, 6.5, 6.6, 6.3) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); DemonRC Fusion 4S 1500 (5.5, 5.7, 5.5, 5.7) (https://oscarliang.com/demonrc-fusion-4s-1500mah-lipo-battery/). Median of the nine is 6.5 mOhm. Pack sums: 19.9 and 27 mOhm."
+      "source": "A typical 1500 mAh 4S pack, not one product: every figure is an estimate. The size is that of the CNHL Black Series 100C.",
+      "research": "Representative class pack, not a specific product; all product figures are estimates. The Lumenier 1500mAh 4S 75C matches in capacity and C rating and prints 169 g, 75x34x34 mm (lumenier.com, opened 2026-12-30), but this is the reference build's pack and moving it re-bases every reference figure, so it was not adopted here. Independent test of a near product: Tattu 1550mAh 4S 45C read 6.3 to 6.7 mOhm per cell (oscarliang.com), against 3.75 here; a different capacity, so not taken. Size is the figure earlier cited to the CNHL Black Series 4S 1500mAh 100C. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 16 to 27 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_5s_1200",
@@ -309,7 +309,7 @@
         "cells": {"value": 5, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 18.5, "tag": "derived", "research": "5 cells times 3.7 V LiPo nominal.", "calc": "5 * 3.7", "reason": "5 cells at 3.7 V each."},
         "mah": {"value": 1200.0, "tag": "estimate", "research": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
-        "internal_r_ohm": {"value": 0.033, "tag": "estimate", "research": "Per cell at 1300mAh: Acehe Formula 95C 5.575 (6.1, 5.8, 5.9, 4.5) and DroneLab Chaos 75C 6.85 (6.6, 6.6, 6.8, 7.4) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); Tattu R-Line 6S 120C 5 to 10, midpoint 7.5 (https://intofpv.com/t-2s-battery-high-ir); Tattu R-Line 6 to 7, midpoint 6.5 (https://intofpv.com/t-resistance?pid=106956). Median of 5.575, 6.5, 6.85, 7.5 is 6.675 mOhm (about 6.7 mOhm). The method (AC or DC) is not stated on the pages.", "calc": "(6.5 + 6.85) / 2 * 5 / 1000.0", "reason": "An estimate from four 1300 mAh packs read at about 6.7 mΩ per cell. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0367, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 25 to 42 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 1.2 * 5 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 25 to 42 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 100.0, "tag": "estimate", "research": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "length_mm": {"value": 79.0, "tag": "estimate", "research": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
         "width_mm": {"value": 39.5, "tag": "estimate", "research": "No matching real product opened. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C.", "reason": "An estimate for a typical pack of this size; no matching product was found."},
@@ -320,7 +320,7 @@
         "cells": 5,
         "nominal_v": 18.5,
         "mah": 1200.0,
-        "internal_r_ohm": 0.033,
+        "internal_r_ohm": 0.0367,
         "chemistry": "LiPo",
         "c_rating": 100.0,
         "length_mm": 79.0,
@@ -332,7 +332,7 @@
         "connector": "XT60"
       },
       "source": "A typical pack, not one product: every figure is an estimate.",
-      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C. Resistance (battery item 2a): Per cell at 1300mAh: Acehe Formula 95C 5.575 (6.1, 5.8, 5.9, 4.5) and DroneLab Chaos 75C 6.85 (6.6, 6.6, 6.8, 7.4) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); Tattu R-Line 6S 120C 5 to 10, midpoint 7.5 (https://intofpv.com/t-2s-battery-high-ir); Tattu R-Line 6 to 7, midpoint 6.5 (https://intofpv.com/t-resistance?pid=106956). Median of 5.575, 6.5, 6.85, 7.5 is 6.675 mOhm (about 6.7 mOhm)."
+      "research": "Representative class pack, not a specific product; all product figures are estimates. Searched Tattu, CNHL and retailers for a 5S 1200mAh 100C: only 1300mAh 100C and 6S 1200mAh 150C packs found; no resistance test. Size is the figure earlier cited to the DOGCOM 1300mAh 5S 150C. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 25 to 42 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_6s_1100",
@@ -346,7 +346,7 @@
         "cells": {"value": 6, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 22.2, "tag": "derived", "research": "6 cells times 3.7 V LiPo nominal.", "calc": "6 * 3.7", "reason": "6 cells at 3.7 V each."},
         "mah": {"value": 1100.0, "tag": "sourced", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "Rotorama's page for the GNB 1100 mAh 6S 120C pack.", "quote": "1100 mAh", "research": "GNB 6S 1100mAh 120C: page prints 1100 mAh"},
-        "internal_r_ohm": {"value": 0.105, "tag": "estimate", "url": "https://intofpv.com/t-resistance?pid=106956", "opened": "2026-12-30", "source": "A forum thread with charger readings of an Ovonic 6S 1000 mAh.", "research": "Ovonic 6S 1000mAh, new: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Midpoint 17.5. The method (AC or DC) is not stated on the pages.", "calc": "(15.0 + 20.0) / 2.0 * 6.0 / 1000.0", "reason": "An estimate from a 1000 mAh pack read at 15 to 20 mΩ per cell. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.048, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 33 to 55 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 1.1 * 6 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 33 to 55 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 120.0, "tag": "sourced", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "Rotorama's page for the GNB 1100 mAh 6S 120C pack.", "quote": "120 C", "research": "GNB 6S 1100mAh 120C: page prints 120C"},
         "length_mm": {"value": 75.0, "tag": "estimate", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "Rotorama's page for the GNB 1100 mAh 6S 120C pack.", "research": "GNB 6S 1100mAh 120C: rotorama prints 96x38x35 mm, which disagrees with the 76x35x38 mm other listings show in search results (not opened), so neither is taken; size kept from the CNHL Black Series 6S 1100mAh 100C, a different product.", "reason": "The shop's size looks wrong, so this is the size of the CNHL Black 6S 1100 mAh pack."},
         "width_mm": {"value": 35.0, "tag": "estimate", "url": "https://www.rotorama.com/product/gnb-1100mah-6s-120c", "opened": "2026-12-30", "source": "Rotorama's page for the GNB 1100 mAh 6S 120C pack.", "research": "GNB 6S 1100mAh 120C: rotorama prints 96x38x35 mm, which disagrees with the 76x35x38 mm other listings show in search results (not opened), so neither is taken; size kept from the CNHL Black Series 6S 1100mAh 100C, a different product.", "reason": "The shop's size looks wrong, so this is the size of the CNHL Black 6S 1100 mAh pack."},
@@ -357,7 +357,7 @@
         "cells": 6,
         "nominal_v": 22.2,
         "mah": 1100.0,
-        "internal_r_ohm": 0.105,
+        "internal_r_ohm": 0.048,
         "chemistry": "LiPo",
         "c_rating": 120.0,
         "length_mm": 75.0,
@@ -369,7 +369,7 @@
         "connector": "XT60"
       },
       "source": "GNB 1100 mAh 6S 120C. A shop page gives capacity, current rating and mass. Size and resistance are estimates.",
-      "research": "GNB 6S 1100mAh 120C (https://www.rotorama.com/product/gnb-1100mah-6s-120c, opened 2026-12-30) for capacity, C rating and mass. Size and resistance are estimates. Resistance (battery item 2a): Ovonic 6S 1000mAh, new: 15 to 20 mOhm per cell (https://intofpv.com/t-resistance?pid=106956). Midpoint 17.5."
+      "research": "GNB 6S 1100mAh 120C (https://www.rotorama.com/product/gnb-1100mah-6s-120c, opened 2026-12-30) for capacity, C rating and mass. Size and resistance are estimates. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 33 to 55 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_6s_1300",
@@ -383,7 +383,7 @@
         "cells": {"value": 6, "tag": "derived", "research": "The layout that defines the pack, as its name says.", "reason": "The layout named by the pack."},
         "nominal_v": {"value": 22.2, "tag": "derived", "research": "6 cells times 3.7 V LiPo nominal.", "calc": "6 * 3.7", "reason": "6 cells at 3.7 V each."},
         "mah": {"value": 1300.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "Rotorama's page for the CNHL Black 1300 mAh 6S 100C pack.", "quote": "1300 mAh", "research": "CNHL Black Series 6S 1300mAh 100C: page prints 1300 mAh"},
-        "internal_r_ohm": {"value": 0.04, "tag": "estimate", "research": "Per cell at 1300mAh: Acehe Formula 95C 5.575 (6.1, 5.8, 5.9, 4.5) and DroneLab Chaos 75C 6.85 (6.6, 6.6, 6.8, 7.4) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); Tattu R-Line 6S 120C 5 to 10, midpoint 7.5 (https://intofpv.com/t-2s-battery-high-ir); Tattu R-Line 6 to 7, midpoint 6.5 (https://intofpv.com/t-resistance?pid=106956). Median of 5.575, 6.5, 6.85, 7.5 is 6.675 mOhm (about 6.7 mOhm). The method (AC or DC) is not stated on the pages.", "calc": "(6.5 + 6.85) / 2 * 6 / 1000.0", "reason": "An estimate from four 1300 mAh packs read at about 6.7 mΩ per cell. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0406, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 28 to 46 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 1.3 * 6 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 28 to 46 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 100.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "Rotorama's page for the CNHL Black 1300 mAh 6S 100C pack.", "quote": "100 C", "research": "CNHL Black Series 6S 1300mAh 100C: page prints 100C discharge"},
         "length_mm": {"value": 76.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "Rotorama's page for the CNHL Black 1300 mAh 6S 100C pack.", "quote": "76 mm", "research": "CNHL Black Series 6S 1300mAh 100C: page prints 47x35x76 mm (76 is the length)"},
         "width_mm": {"value": 47.0, "tag": "sourced", "url": "https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2", "opened": "2026-12-30", "source": "Rotorama's page for the CNHL Black 1300 mAh 6S 100C pack.", "quote": "47 mm", "research": "CNHL Black Series 6S 1300mAh 100C: page prints 47x35x76 mm"},
@@ -394,7 +394,7 @@
         "cells": 6,
         "nominal_v": 22.2,
         "mah": 1300.0,
-        "internal_r_ohm": 0.04,
+        "internal_r_ohm": 0.0406,
         "chemistry": "LiPo",
         "c_rating": 100.0,
         "length_mm": 76.0,
@@ -406,7 +406,7 @@
         "connector": "XT60"
       },
       "source": "CNHL Black 1300 mAh 6S 100C. A shop page gives capacity, current rating, size and mass. The resistance is an estimate.",
-      "research": "CNHL Black Series 6S 1300mAh 100C (https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2, opened 2026-12-30). rotorriot lists the same box as 76x47x35 mm in a search result (that page refused the fetch). Resistance (battery item 2a): Per cell at 1300mAh: Acehe Formula 95C 5.575 (6.1, 5.8, 5.9, 4.5) and DroneLab Chaos 75C 6.85 (6.6, 6.6, 6.8, 7.4) (https://oscarliang.com/acehe-formula-4s-95c-lipo-batteries/); Tattu R-Line 6S 120C 5 to 10, midpoint 7.5 (https://intofpv.com/t-2s-battery-high-ir); Tattu R-Line 6 to 7, midpoint 6.5 (https://intofpv.com/t-resistance?pid=106956). Median of 5.575, 6.5, 6.85, 7.5 is 6.675 mOhm (about 6.7 mOhm)."
+      "research": "CNHL Black Series 6S 1300mAh 100C (https://www.rotorama.com/product/cnhl-black-series-1300mah-6s-100c-2, opened 2026-12-30). rotorriot lists the same box as 76x47x35 mm in a search result (that page refused the fetch). Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 28 to 46 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "battery_4s_3000_liion",
@@ -494,7 +494,7 @@
         "cells": {"value": 6, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
         "nominal_v": {"value": 22.2, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
         "mah": {"value": 5600.0, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
-        "internal_r_ohm": {"value": 0.0084, "tag": "estimate", "url": "https://www.rchelicopterfun.com/lipo-internal-resistance.html", "opened": "2026-12-30", "source": "A review page with charger readings of a Gens Ace 6S 5100 mAh.", "research": "Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html). The method (AC or DC) is not stated on the pages.", "calc": "1.4 * 6 / 1000.0", "reason": "An estimate from a 5100 mAh pack whose highest cells read 1.4 mΩ. This pack was not measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0094, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 6 to 11 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 5.6 * 6 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 6 to 11 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 95.0, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
         "length_mm": {"value": 160.0, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
         "width_mm": {"value": 50.0, "tag": "estimate", "url": "https://shop.iflight.com/Fullsend-X-6S-5600mAh-95C-Pro1994", "opened": "2026-12-30", "source": "iFlight's page for the Fullsend X, a differently named pack.", "research": "iFlight's page today is for the Fullsend X 6S 5600mAh 95C (855/858 g, 160x50x50 mm), a differently named product from the Fullsend (XT90) pack recorded here; the Fullsend's retailer pages were refused earlier. No measured resistance found.", "reason": "An estimate for a typical pack of this size; iFlight now lists only a differently named one."},
@@ -505,7 +505,7 @@
         "cells": 6,
         "nominal_v": 22.2,
         "mah": 5600.0,
-        "internal_r_ohm": 0.0084,
+        "internal_r_ohm": 0.0094,
         "chemistry": "LiPo",
         "c_rating": 95.0,
         "length_mm": 160.0,
@@ -517,7 +517,7 @@
         "connector": "XT90"
       },
       "source": "A typical 6S 5600 mAh cinelifter pack, not one product: every figure is an estimate.",
-      "research": "iFlight Fullsend 6S 5600mAh 95C (XT90), the pack iFlight ships with the Taurus X8 V3 cinelifter. Dimensions 160 x 50 x 50 mm as published by RobotShop (uk.robotshop.com/products/iflight-fullsend-fpv-5600mah-95c-6s-xt90); mass 892 g as published by Unmanned Tech Shop (unmannedtechshop.co.uk/products/iflight-fullsend-6s-5600mah-battery-xt90). Resistance (battery item 2a): Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html)."
+      "research": "iFlight Fullsend 6S 5600mAh 95C (XT90), the pack iFlight ships with the Taurus X8 V3 cinelifter. Dimensions 160 x 50 x 50 mm as published by RobotShop (uk.robotshop.com/products/iflight-fullsend-fpv-5600mah-95c-6s-xt90); mass 892 g as published by Unmanned Tech Shop (unmannedtechshop.co.uk/products/iflight-fullsend-6s-5600mah-battery-xt90). Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 6 to 11 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "mapper_battery_4s_5000",
@@ -531,7 +531,7 @@
         "cells": {"value": 4, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI's specification page for the Mavic 3M.", "quote": "4S", "research": "DJI Mavic 3M specifications print LiPo 4S"},
         "nominal_v": {"value": 15.4, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI's specification page for the Mavic 3M.", "quote": "15.4 V", "research": "DJI Mavic 3M specifications print standard voltage 15.4 V"},
         "mah": {"value": 5000.0, "tag": "sourced", "url": "https://ag.dji.com/mavic-3-m/specs", "opened": "2026-12-30", "source": "DJI's specification page for the Mavic 3M.", "quote": "5000 mAh", "research": "DJI Mavic 3M specifications print 5000 mAh"},
-        "internal_r_ohm": {"value": 0.0056, "tag": "estimate", "url": "https://www.rchelicopterfun.com/lipo-internal-resistance.html", "opened": "2026-12-30", "source": "A review page with charger readings of a Gens Ace 6S 5100 mAh.", "research": "Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html). The method (AC or DC) is not stated on the pages.", "calc": "1.4 * 4 / 1000.0", "reason": "An estimate from a 5100 mAh high-C pack read at 1.4 mΩ per cell. DJI publishes no figure, and its pack may be higher.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.007, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 5 to 8 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 5.0 * 4 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Spread for this size: 5 to 8 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 10.0, "tag": "estimate", "research": "DJI publishes no figure; estimate.", "reason": "An estimate; DJI publishes no figure."},
         "length_mm": {"value": 100, "tag": "estimate", "research": "DJI publishes no figure; estimate.", "reason": "An estimate; DJI publishes no figure."},
         "width_mm": {"value": 50, "tag": "estimate", "research": "DJI publishes no figure; estimate.", "reason": "An estimate; DJI publishes no figure."},
@@ -542,7 +542,7 @@
         "cells": 4,
         "nominal_v": 15.4,
         "mah": 5000.0,
-        "internal_r_ohm": 0.0056,
+        "internal_r_ohm": 0.007,
         "chemistry": "LiPo HV",
         "c_rating": 10.0,
         "length_mm": 100,
@@ -554,7 +554,7 @@
         "connector": "XT60"
       },
       "source": "DJI Mavic 3M battery. Layout, voltage, capacity and mass are as published by DJI. Size, resistance and current rating are estimates.",
-      "research": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335.5 g (published). Dimensions (100 x 50 x 44 mm), c-rating are ESTIMATED. Promoted from the SR0 reference ref_dji_m3_4s_5000. Resistance (battery item 2a): Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html)."
+      "research": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335.5 g (published). Dimensions (100 x 50 x 44 mm), c-rating are ESTIMATED. Promoted from the SR0 reference ref_dji_m3_4s_5000. Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Spread of the readings at this size: 5 to 8 mOhm. The method (AC or DC) is not stated on the pages."
     },
     {
       "part_id": "mapper_battery_4s_10000_liion",
@@ -790,7 +790,7 @@
         "cells": {"value": 12, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "quote": "12S", "research": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints 12S"},
         "nominal_v": {"value": 44.4, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "quote": "44.4 V", "research": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints 44.4 V"},
         "mah": {"value": 32000.0, "tag": "derived", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "research": "Two packs of 16000 mAh in parallel.", "calc": "2 * 16000", "reason": "Two 16000 mAh packs in parallel."},
-        "internal_r_ohm": {"value": 0.0027, "tag": "estimate", "url": "https://www.rchelicopterfun.com/lipo-internal-resistance.html", "opened": "2026-12-30", "source": "A review page with charger readings of a Gens Ace 6S 5100 mAh.", "research": "Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html). The method (AC or DC) is not stated on the pages.", "calc": "1.4 * 5100 / 16000 * 12 / 2 / 1000.0", "reason": "An estimate scaled from a 5100 mAh pack read at 1.4 mΩ per cell, for two 16000 mAh packs side by side. Nothing this large was measured.", "kind": "unknown"},
+        "internal_r_ohm": {"value": 0.0033, "tag": "estimate", "research": "8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Published large packs: 3 to 18 mOhm. The method (AC or DC) is not stated on the pages.", "calc": "K / 32.0 * 12 / 1000.0", "reason": "An estimate from chargers reading 18 real packs. Very uncertain: published large packs run from 3 to 18 mΩ. A charger reading may differ from what the pack does in flight.", "kind": "unknown"},
         "c_rating": {"value": 15.0, "tag": "sourced", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "quote": "15 C", "research": "Grepow's Tattu Plus 1.0 16000 mAh 12S compact page prints discharge rate 15C (burst 30C)"},
         "length_mm": {"value": 280.0, "tag": "estimate", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "research": "Assumed box for two packs together; each pack is printed as 217.5 x 150 x 80 mm, and how the pair is mounted is a choice.", "reason": "An assumed box for the pair; one pack is 217.5 x 150 x 80 mm."},
         "width_mm": {"value": 190.0, "tag": "estimate", "url": "https://www.grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html", "opened": "2026-12-30", "source": "Grepow's page for the Tattu Plus 1.0 16000 mAh 12S pack.", "research": "Assumed box for two packs together; each pack is printed as 217.5 x 150 x 80 mm, and how the pair is mounted is a choice.", "reason": "An assumed box for the pair; one pack is 217.5 x 150 x 80 mm."},
@@ -801,7 +801,7 @@
         "cells": 12,
         "nominal_v": 44.4,
         "mah": 32000.0,
-        "internal_r_ohm": 0.0027,
+        "internal_r_ohm": 0.0033,
         "chemistry": "LiPo",
         "c_rating": 15.0,
         "length_mm": 280.0,
@@ -813,7 +813,7 @@
         "connector": "AS150"
       },
       "source": "Two Tattu Plus 1.0 16000 mAh 12S packs in parallel. Voltage, capacity, mass and current rating come from Grepow's page. Resistance and the size of the pair are estimates.",
-      "research": "Two Tattu Plus 1.0 12S 16000 mAh smart batteries (compact version) in parallel, modelled as ONE 12S 32000 mAh pack because the catalog has no packs in parallel. PUBLISHED per pack: 12S, 44.4 V, 16 Ah = 710.4 Wh, 4250 g (+/-20) (grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html, manual cdn.shopify.com/s/files/1/0836/7770/8622/files/6_Tattu_Plus_1.0_Manual.pdf); pair = 8500 g, 1421 Wh (research the heavy-lift research notes (2026-12-01) section 3 and 5; the Freefly Alta X 12S 16Ah pair is the same size). ESTIMATED: c_rating 15 (conservative; 15C x 32 Ah = 480 A against about 8 x 83 A = 664 A absolute motor ceiling, a flat-out burst the pack would sag under, hover draw is about 100 A), and the 280 x 190 x 85 mm box (two packs side by side, about 1.9 kg/L, no dimensions found). Resistance (battery item 2a): Gens Ace 80C 6S 5100mAh, new, 23 C: the page prints only the highest cells, 1.4 mOhm (https://www.rchelicopterfun.com/lipo-internal-resistance.html)."
+      "research": "Two Tattu Plus 1.0 12S 16000 mAh smart batteries (compact version) in parallel, modelled as ONE 12S 32000 mAh pack because the catalog has no packs in parallel. PUBLISHED per pack: 12S, 44.4 V, 16 Ah = 710.4 Wh, 4250 g (+/-20) (grepow.com/product-news/tattu-16000mah-12s-smart-battery-compact-version.html, manual cdn.shopify.com/s/files/1/0836/7770/8622/files/6_Tattu_Plus_1.0_Manual.pdf); pair = 8500 g, 1421 Wh (research the heavy-lift research notes (2026-12-01) section 3 and 5; the Freefly Alta X 12S 16Ah pair is the same size). ESTIMATED: c_rating 15 (conservative; 15C x 32 Ah = 480 A against about 8 x 83 A = 664 A absolute motor ceiling, a flat-out burst the pack would sag under, hover draw is about 100 A), and the 280 x 190 x 85 mm box (two packs side by side, about 1.9 kg/L, no dimensions found). Resistance (battery item 2a): 8.8 mOhm x Ah / capacity (LipoResistance), the median of 18 charger readings of real packs. Published large packs: 3 to 18 mOhm. The method (AC or DC) is not stated on the pages."
     }
   ]
 }

@@ -605,11 +605,11 @@ static func _the_reference_build_fits_no_guard() -> Array:
 				plain.mass_properties.total_mass_kg, explicit.mass_properties.total_mass_kg,
 				plain.k_t, explicit.k_t]),
 		TestResult.new(
-			## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+			## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
 			"[P10b] and the 507.5 g / 8.13:1 / 33.1% oracles are where they were",
 			absf(explicit.mass_properties.total_mass_kg - 0.5074807) < 1.0e-6
 				and absf(explicit.thrust_to_weight() - 8.1310) < 1.0e-3
-				and absf(explicit.hover_throttle() - 0.33149) < 1.0e-4
+				and absf(explicit.hover_throttle() - 0.33122) < 1.0e-4
 				and explicit.guard_closure == 0.0,
 			"%.1f g, %.4f:1, %.5f hover, closure %.1f" % [
 				explicit.mass_properties.total_mass_kg * 1000.0, explicit.thrust_to_weight(),

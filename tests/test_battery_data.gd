@@ -43,16 +43,16 @@ static func run() -> Array:
 	var by := {}
 	for p in packs:
 		by[String(p.part_id)] = p
-	# Battery item 2a (2026-12-30), by hand: 4S 1500 is 26 mOhm, 112.5^2 x 0.026 = 329 W, 0.185 x 900 x 35 / 329 = 17.7 s;
-	# 2S 450 is 70 mOhm, 33.75^2 x 0.07 = 79.7 W, 0.028 x 900 x 35 / 79.7 = 11.1 s. Both were other verdicts or times before.
+	# Battery item 2a (2026-12-30), by hand: 4S 1500 is 23.5 mOhm, 112.5^2 x 0.0235 = 297 W, 0.185 x 900 x 35 / 297 = 19.6 s;
+	# 2S 450 is 39.1 mOhm, 33.75^2 x 0.0391 = 44.5 W, 0.028 x 900 x 35 / 44.5 = 19.8 s.
 	var a := PackRatingCheck.pack(by.get("battery_4s_1500", {}))
-	results.append(_t("4S 1500: 112.5 A, 329 W, 18 s against 48 s, does not agree",
+	results.append(_t("4S 1500: 112.5 A, 297 W, 20 s against 48 s, does not agree",
 		a.verdict == PackRatingCheck.DOES_NOT_AGREE and absf(float(a.get("current_a", 0)) - 112.5) < 1e-6
-		and roundi(a.get("heat_w", 0)) == 329 and roundi(a.get("time_to_limit_s", 0)) == 18 and roundi(a.get("time_to_empty_s", 0)) == 48
-		and absf(float(a.get("sag_fraction", 0)) - 112.5 * 0.026 / 14.8) < 1e-9, str(a)))
+		and roundi(a.get("heat_w", 0)) == 297 and roundi(a.get("time_to_limit_s", 0)) == 20 and roundi(a.get("time_to_empty_s", 0)) == 48
+		and absf(float(a.get("sag_fraction", 0)) - 112.5 * 0.0235 / 14.8) < 1e-9, str(a)))
 	var b := PackRatingCheck.pack(by.get("battery_2s_450", {}))
-	results.append(_t("2S 450: 11 s against 48 s, does not agree", b.verdict == PackRatingCheck.DOES_NOT_AGREE
-		and roundi(b.get("time_to_limit_s", 0)) == 11 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
+	results.append(_t("2S 450: 20 s against 48 s, does not agree", b.verdict == PackRatingCheck.DOES_NOT_AGREE
+		and roundi(b.get("time_to_limit_s", 0)) == 20 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
 	var agree: Array = []
 	for p in packs:
 		if PackRatingCheck.pack(p).verdict == PackRatingCheck.AGREES:
@@ -69,7 +69,43 @@ static func run() -> Array:
 	results.append_array(_named_figures(cells, packs))
 	results.append_array(_one_limit_per_cell(cells, packs))
 	results.append_array(_resistance_kinds(cells, packs))
+	results.append_array(_lipo_rule(cells, packs))
 	return results
+
+
+static func _says_not_stated(research: String) -> bool:
+	return research.contains("(AC or DC) is not stated") or research.contains("(AC or DC) not stated")
+
+
+## Every LiPo and LiPo HV pack and pouch cell, recomputed from LipoResistance: the figure, its tag and the card's words.
+static func _lipo_rule(cells: Array, packs: Array) -> Array:
+	var bad: Array = []
+	var seen := 0
+	for r in cells + packs:
+		var is_cell: bool = r.has("cell_id")
+		var id := String(r.get("cell_id", r.get("part_id", "")))
+		if not LipoResistance.covers(String(r["chemistry"] if is_cell else r["specs"]["chemistry"])) or id in LipoResistance.OWN_READING:
+			continue
+		seen += 1
+		var mah := float(r["specs"]["mah"])
+		var series := 1 if is_cell else int(r["specs"]["cells"])
+		var want := LipoResistance.mohm(mah, series)
+		var got := float(r["specs"]["r_mohm"]) if is_cell else float(r["specs"]["internal_r_ohm"]) * 1000.0
+		var p: Dictionary = r["provenance"]["r_mohm" if is_cell else "internal_r_ohm"]
+		if absf(got - want) > 1e-6:
+			bad.append("%s: %s mOhm, the rule gives %s" % [id, got, want])
+		if String(p["tag"]) != SourceTag.ESTIMATE or String(p["kind"]) != "unknown" or p.has("url") or p.has("cautions"):
+			bad.append("%s is not a plain estimate" % id)
+		if String(p["reason"]) != LipoResistance.words(mah, series):
+			bad.append("%s says '%s'" % [id, p["reason"]])
+	var own: Dictionary = packs.filter(func(p: Dictionary) -> bool: return p["part_id"] == "battery_4s_1300")[0]
+	# By hand, so the rule itself cannot drift: 8.8 / 1.5 x 4 = 23.47; 9 and 16 / 0.45 x 2 = 40 and 71; 8.8 / 32 x 12 = 3.3.
+	var hand := is_equal_approx(LipoResistance.mohm(1500, 4), 23.5) and LipoResistance.spread_mohm(450, 2) == [40, 71] \
+		and is_equal_approx(LipoResistance.mohm(32000, 12), 3.3) and LipoResistance.words(32000, 12).contains("Very uncertain") \
+		and LipoResistance.words(32000, 12).contains("3 to 18 mΩ") and LipoResistance.spread_mohm(650, 3) == [28, 46]
+	return [_t("every LiPo pack and pouch cell is 8.8 / Ah, and says so", bad.is_empty() and seen == 19, "%d: %s" % [seen, bad.slice(0, 4)]),
+		_t("4S 1300 keeps its own reading", absf(float(own["specs"]["internal_r_ohm"]) - 0.0223) < 1e-12, str(own["specs"])),
+		_t("the rule by hand: figures, spreads and the large-pack words", hand, "")]
 
 
 ## The rules behind the figures, checked against the chemistry, the names and each other, not against today's numbers.
@@ -122,11 +158,14 @@ static func _rules(cells: Array, packs: Array) -> Array:
 			heat.append("%s: %s W, want %s" % [c["cell_id"], r.get("heat_w"), want])
 	results.append(_t("every cell's heat is I x I x its milliohms in ohms", heat.is_empty(), str(heat.slice(0, 3))))
 
+	# "Not stated" only where the record says its page does not state the method.
 	var kinds: Array = []
 	for c in cells:
-		if not String(c["provenance"]["r_mohm"].get("kind", "")) in ["AC", "DC"]:
+		var r: Dictionary = c["provenance"]["r_mohm"]
+		var kind := String(r.get("kind", ""))
+		if not (kind in ["AC", "DC"] or (kind == "unknown" and _says_not_stated(String(r.get("research", ""))))):
 			kinds.append(c["cell_id"])
-	results.append(_t("every cell says whether its resistance is AC or DC", kinds.is_empty(), str(kinds)))
+	results.append(_t("every cell says AC, DC, or that its page does not state it", kinds.is_empty(), str(kinds)))
 	return results
 
 
@@ -230,12 +269,7 @@ static func _named_figures(cells: Array, packs: Array) -> Array:
 			for m in each.search_all(said):
 				if not used.call(m.get_string(1).to_float()):
 					bad.append("%s.%s says '%s', its arithmetic is %s" % [id, pair[0], m.get_string(), r["provenance"][pair[0]]["calc"]])
-	var two: Array = _unit_figures(String((packs.filter(func(p: Dictionary) -> bool: return p["part_id"] == "battery_4s_1500")[0]) \
-		["provenance"]["internal_r_ohm"]["reason"]))
-	return [_t("every figure a visible sentence names matches the record", bad.is_empty(), str(bad.slice(0, 5))),
-		_t("4S 1500 names the two measured packs: 4.8+4.9+5.1+5.1 and 7.0+6.8+6.9+6.3 mOhm",
-			two.any(func(x: float) -> bool: return absf(x - (4.8 + 4.9 + 5.1 + 5.1)) < 1e-9)
-			and two.any(func(x: float) -> bool: return absf(x - (7.0 + 6.8 + 6.9 + 6.3)) < 1e-9), str(two))]
+	return [_t("every figure a visible sentence names matches the record", bad.is_empty(), str(bad.slice(0, 5)))]
 
 
 ## A pack of a library cell rates each cell at the cell card's own steady current.
@@ -266,7 +300,7 @@ static func _resistance_kinds(cells: Array, packs: Array) -> Array:
 		var kind := String(p.get("kind", ""))
 		var research := String(p.get("research", ""))
 		var id := String(r.get("cell_id", r.get("part_id", "")))
-		if String(p["tag"]) != SourceTag.ESTIMATE and research.contains("(AC or DC) not stated") and kind != "unknown":
+		if String(p["tag"]) != SourceTag.ESTIMATE and _says_not_stated(research) and kind != "unknown":
 			bad.append("%s: the method is not stated but the kind is '%s'" % [id, kind])
 		if String(p["tag"]) == SourceTag.ESTIMATE:
 			continue

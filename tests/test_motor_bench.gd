@@ -133,7 +133,8 @@ static func _logic(cfg: MotorConfigs) -> Array:
 	# than the 60-100 / 35-55 C the owner expected; the constants were not tuned to fit it. The band
 	# pins the model, so a changed constant must change this deliberately.
 	# Battery item 2a: FIXTURE RESTATED. The band pins the motor thermal model, so the pack is held at the 15 mOhm it was
-	# measured with. On the shipped 26 mOhm pack the same punch ends near 106 C (less current), not 121 C.
+	# measured with. It tests the motor model, not the
+	# shipped drone: on the shipped 23.5 mOhm pack the same punch ends near 109 C (less current), not 121 C.
 	var old_pack := PartsCatalog.load_default().get_part(ReferenceBuild.BATTERY_ID).duplicate(true)
 	old_pack["specs"]["internal_r_ohm"] = 0.015
 	var hot := MotorBench.run("punch", _design(cfg, "2207", 1960.0), cfg, {}, old_pack)

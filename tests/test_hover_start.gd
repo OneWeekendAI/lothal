@@ -75,7 +75,7 @@ static func _cinelifter(tree: SceneTree) -> TestResult:
 static func _quad_pin(_tree: SceneTree) -> TestResult:
 	var b := ReferenceBuild.build()
 	var thr: float = load("res://src/scenes/main.gd").dynamic_hover_throttle(b, b.hover_throttle(), PackCharge.new())
-	return TestResult.new("HOVER START a four-motor build's hover throttle is what it was before the per-motor commands", absf(thr - 0.29200318407907577) < 1.0e-12, "%.17f" % thr)
+	return TestResult.new("HOVER START a four-motor build's hover throttle is what it was before the per-motor commands", absf(thr - 0.29179469997369623) < 1.0e-12, "%.17f" % thr)
 
 
 ## A heavy class with `n` arms, its arms long enough for its props to clear.

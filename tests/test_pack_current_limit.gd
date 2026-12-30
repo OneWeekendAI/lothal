@@ -204,21 +204,15 @@ static func _test_the_limit_actually_costs_thrust(catalog: PartsCatalog) -> Arra
 static func _test_the_bench_figure_is_untouched(_catalog: PartsCatalog) -> Array:
 	var results: Array = []
 	var build := ReferenceBuild.build()
-	# Battery item 2a: FIXTURE RESTATED. This check needs a 5" with its one motor current-cap issue, which the shipped pack
-	# (26 mOhm) no longer has: full throttle stops short of the motor limit. The pack is set to its old 15 mOhm here.
-	# The shipped build is checked too: the pack must not be what binds it.
-	results.append(TestResult.new("the shipped reference build is not pack-limited",
-		PowerFigures.worst_draw_a(ReferenceBuild.build()) < ReferenceBuild.build().pack_max_amps(), ""))
-	build.battery["specs"]["internal_r_ohm"] = 0.015
-
+	# Battery item 2a: the shipped 1500 pack is 23.5 mOhm, so it sags enough that the 5" no longer reaches its motors' current
+	# limit at all (it did, at 98 %, on 15 mOhm). Shipped figures, no fixture.
 	results.append(TestResult.new(
-		"the reference build is motor-limited by a hair (98%) and its 1500 pack carries it with margin",
+		"the reference build reaches full throttle with no current cap, and its 1500 pack carries it",
 		absf(build.pack_max_amps() - REFERENCE_PACK_AMPS) < 0.1
-			and build.limiting_component()["name"] == "motors"
-			and build.max_throttle_fraction() < 0.99
+			and build.max_throttle_fraction() > 0.999
 			and PowerFigures.worst_draw_a(build) < build.pack_max_amps(),
-		"%.1f A pack, limited by %s to %.1f%% throttle" % [
-			build.pack_max_amps(), build.limiting_component()["name"],
+		"%.1f A pack, %.1f A drawn, limited by %s to %.1f%% throttle" % [
+			build.pack_max_amps(), PowerFigures.worst_draw_a(build), build.limiting_component()["name"],
 			build.max_throttle_fraction() * 100.0]
 	))
 

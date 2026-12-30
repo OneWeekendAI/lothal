@@ -98,9 +98,9 @@ static func _the_reference_build_is_unmoved() -> Array:
 		"got %.4f" % build.thrust_to_weight()
 	))
 	out.append(TestResult.new(
-		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
 		"and it still hovers at 33.1%",
-		absf(build.hover_throttle() * 100.0 - 33.15) < 0.05,
+		absf(build.hover_throttle() * 100.0 - 33.12) < 0.05,
 		"got %.4f%%" % (build.hover_throttle() * 100.0)
 	))
 

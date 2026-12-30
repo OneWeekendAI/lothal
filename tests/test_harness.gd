@@ -49,8 +49,8 @@ const INERTIA_EPS := 1.0e-12
 # already ship with and its plug is a third of a gram of BT2.0 rather than three grams of XT60.
 const REFERENCE_AUW_G := 507.48
 const REFERENCE_TWR := 8.131
-## Battery item 2a (2026-12-30): 0.3303 -> 0.3315, the reference 4S 1500 is 26 mOhm, not 15.
-const REFERENCE_HOVER := 0.3315
+## Battery item 2a (2026-12-30): 0.3303 -> 0.3312, the reference 4S 1500 is 23.5 mOhm, not 15.
+const REFERENCE_HOVER := 0.3312
 ## The old figures, carried so the diff and the failure message both say what moved from what.
 const PREVIOUS_AUW_G := 496.0
 

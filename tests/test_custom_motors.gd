@@ -191,8 +191,8 @@ static func _test_a_custom_motor_does_not_move_the_reference_build() -> TestResu
 static func _is_the_oracle(build: Build) -> bool:
 	return absf(build.all_up_weight_g() - 507.48) < EPS \
 		and absf(build.thrust_to_weight() - 8.131) < 0.01 \
-		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-		and absf(build.hover_throttle() - 0.3315) < 0.001
+		## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+		and absf(build.hover_throttle() - 0.3312) < 0.001
 
 
 # ---------------------------------------------------------------------------

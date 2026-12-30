@@ -206,7 +206,7 @@ static func run() -> Array:
 	d.set_stator("2207")
 	d.set_kv(1960.0)
 	# Heat: a 6 inch prop on the 4S pack takes the 2207's winding to the enamel limit within the punch.
-	# Battery item 2a: FIXTURE RESTATED for the heat case only. On the shipped 26 mOhm pack the winding no longer burns out
+	# Battery item 2a: a MECHANISM fixture for the heat branch only. On the shipped 23.5 mOhm pack the winding no longer burns out
 	# (less current), so the pack is what limits; it is set to its old 15 mOhm to ask the heat question, then put back.
 	var drone_pack: Dictionary = d.catalog.get_part(ReferenceBuild.BATTERY_ID)["specs"]
 	var pack_r: float = drone_pack["internal_r_ohm"]

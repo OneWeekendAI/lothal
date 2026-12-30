@@ -161,6 +161,7 @@ static func _test_the_catalog_spans_what_the_frames_need(catalog: PartsCatalog) 
 		var cells := int(pack["specs"]["cells"])
 		var worst_peer_r := 0.0
 		var biggest_peer_mah := 0.0
+		var worst_peer_r_mah := 0.0
 		for peer in packs:
 			if int(peer["specs"]["cells"]) != cells or str(peer["specs"]["chemistry"]) == "Li-ion":
 				continue
@@ -170,11 +171,14 @@ static func _test_the_catalog_spans_what_the_frames_need(catalog: PartsCatalog) 
 				continue
 			worst_peer_r = maxf(worst_peer_r, float(peer["specs"]["internal_r_ohm"]))
 			biggest_peer_mah = maxf(biggest_peer_mah, float(peer["specs"]["mah"]))
+			worst_peer_r_mah = maxf(worst_peer_r_mah, float(peer["specs"]["internal_r_ohm"]) * float(peer["specs"]["mah"]))
 
 		var r := float(pack["specs"]["internal_r_ohm"])
 		var mah := float(pack["specs"]["mah"])
 		var r_exempt: bool = str(pack["part_id"]) in parallel_pack_ids
-		if worst_peer_r <= 0.0 or (r < worst_peer_r * 5.0 and not r_exempt) or mah < biggest_peer_mah * 2.0:
+		# Battery item 2a: measured LiPos are far higher than the old guesses (8.8 mOhm x Ah per cell), so a whole Li-ion pack
+		# is no longer 5x a LiPo's. It is still higher, and still over 5x for its size (mOhm x Ah).
+		if worst_peer_r <= 0.0 or (r <= worst_peer_r and not r_exempt) or r * mah < worst_peer_r_mah * 5.0 or mah < biggest_peer_mah * 2.0:
 			trade_holds = false
 		comparisons.append("%s: %.0f mΩ vs %.0f mΩ and %.0f mAh vs %.0f mAh at %dS" % [
 			pack["name"], r * 1000.0, worst_peer_r * 1000.0, mah, biggest_peer_mah, cells])

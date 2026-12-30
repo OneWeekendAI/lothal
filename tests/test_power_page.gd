@@ -82,10 +82,10 @@ static func _harness_warning_quotes_the_same_draw_as_the_page(build: Build) -> T
 	var w := _warning(build, &"harness_voltage_drop")
 	var long := w.long() if w != null else ""
 	var want := "At %s A " % PowerFigures.amps_text(PowerFigures.worst_draw_a(build))
-	# Battery item 2a (2026-12-30): every "105 A" on this page is now 98 A. The reference 4S 1500 is 26 mOhm, not 15, so it sags
+	# Battery item 2a (2026-12-30): every "105 A" on this page is now 101 A. The reference 4S 1500 is 23.5 mOhm, not 15, so it sags
 	# more and the motors no longer reach their current limit: the draw at full throttle is 98.4 A.
-	return TestResult.new("harness warning: quotes the page's full-throttle draw (98 A on the reference build)",
-		want == "At 98 A " and long.begins_with(want)
+	return TestResult.new("harness warning: quotes the page's full-throttle draw (101 A on the reference build)",
+		want == "At 101 A " and long.begins_with(want)
 			and float(w.values["peak_a"]) == PowerFigures.worst_draw_a(build),
 		"'%s' want prefix '%s'" % [long.substr(0, 40), want])
 
@@ -165,7 +165,7 @@ static func _harness_row_reads_the_lead_drop(build: Build) -> TestResult:
 	# "at 105 A", literally. Was 112 A (2026-09-27) while the reference was pack-limited and the draw IS the
 	# 112.5 A rating; since the prop chapter the motors limit first (98 %) and the draw is 105 A, so
 	# the rounding trap (112.5 printed "113") no longer shows here but the one formatter is kept.
-	var want := "~%.2f V lost in leads at 98 A" % PowerFigures.harness_drop_v(build)
+	var want := "~%.2f V lost in leads at 101 A" % PowerFigures.harness_drop_v(build)
 	return TestResult.new("power rows: Harness reads the worst lead drop, marked ~",
 		row.get("number") == want, "'%s' want '%s'" % [row.get("number"), want])
 
@@ -182,7 +182,7 @@ static func _battery_page_numbers(build: Build) -> TestResult:
 	# "of 112 A": the rating as the Pack sheet prints it ("75C (112 A)"), not rounded up to 113.
 	# The draw is printed the same way (2026-09-27): at a binding pack limit it IS the rating, and
 	# "%d" rounded 112.5 up to 113 beside its own rating's 112.
-	var want := [["Full-throttle draw", "98 A of 112 A"],
+	var want := [["Full-throttle draw", "101 A of 112 A"],
 		["Sag at full throttle", "−%.1f V" % PowerFigures.worst_sag_v(build)]]
 	return TestResult.new("page numbers: Battery shows the worst draw against its rating, and the sag",
 		got == want, "%s want %s" % [got, want])
@@ -204,7 +204,7 @@ static func _esc_page_numbers(build: Build) -> TestResult:
 static func _harness_page_numbers(build: Build) -> TestResult:
 	var got := SectionRows.page_numbers(&"harness", build)
 	# "at 112 A", literally — see _harness_row_reads_the_lead_drop.
-	var want := [["Lead drop, full throttle", "~%.2f V at 98 A" % PowerFigures.harness_drop_v(build)],
+	var want := [["Lead drop, full throttle", "~%.2f V at 101 A" % PowerFigures.harness_drop_v(build)],
 		["Harness mass", "~%.1f g" % PowerFigures.harness_mass_g(build)]]
 	return TestResult.new("page numbers: Harness shows the lead drop and the harness mass, both ~",
 		got == want, "%s want %s" % [got, want])
@@ -260,8 +260,8 @@ static func _pack_chart_worst_draw_label_matches_the_page(build: Build) -> TestR
 	var p := _point(d, "full throttle, fresh")
 	var label := str(p.get("label", ""))
 	d.free()
-	return TestResult.new("power drawing: the fresh full-throttle label reads the page's 98 A",
-		label == "full throttle, fresh 98 A", label)
+	return TestResult.new("power drawing: the fresh full-throttle label reads the page's 101 A",
+		label == "full throttle, fresh 101 A", label)
 
 
 static func _pack_chart_flight_point_carries_flight_time(build: Build) -> TestResult:

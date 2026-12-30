@@ -52,8 +52,8 @@ const ALPHA_EPS := 1.0e-3
 ## among them and `plant_alpha` is.
 const REFERENCE_AUW_G := 507.480708
 const REFERENCE_TWR := 8.131013
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-const REFERENCE_HOVER := 0.331486
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const REFERENCE_HOVER := 0.331217
 ## RE-DERIVED at item 10 (2026-11-29), from 0.01183166: the plates are now the frame's 2.5 mm stock, not
 ## a lumped 10 mm, while the standoff (plate mid-planes 15 mm apart) is unchanged. Every face therefore
 ## moves (10 - 2.5) / 2 = 3.75 mm toward its mid-plane: the parts seated on an UPPER face drop 3.75 mm
@@ -70,8 +70,8 @@ const REFERENCE_COM_Z_M := 0.00017882
 ## moved laterally), and I_yy (yaw) not at all. Torque is unchanged (thrust and arms did not move), so
 ## alpha scales as I / (I + dI): roll 343.530640 x 1.291793e-3 / 1.269612e-3 = 349.532277;
 ## pitch 320.493042 x 1.388280e-3 / 1.366099e-3 = 325.696734; yaw 28.341549 unchanged.
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-const REFERENCE_PLANT_ALPHA := Vector3(346.268280, 322.656738, 28.076889)
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const REFERENCE_PLANT_ALPHA := Vector3(347.005035, 323.342926, 28.136627)
 
 ## The equal-mass pair. The shipped catalog HAS NO SUCH PAIR — C1 authored flats at 4.0/6.5/9.0 g
 ## and masts at 11.0/14.0 g, and no flat and masted entry share a mass — so "a masted GPS raises the
@@ -130,7 +130,7 @@ static func _the_reference_build_is_bit_identical() -> Array:
 	))
 
 	out.append(TestResult.new(
-		"and therefore still weighs 507.480708 g at 8.131 : 1, hovering at 33.15%",
+		"and therefore still weighs 507.480708 g at 8.131 : 1, hovering at 33.12%",
 		absf(build.all_up_weight_g() - REFERENCE_AUW_G) < MASS_EPS_G
 			and absf(build.thrust_to_weight() - REFERENCE_TWR) < TWR_EPS
 			and absf(build.hover_throttle() - REFERENCE_HOVER) < THROTTLE_EPS,

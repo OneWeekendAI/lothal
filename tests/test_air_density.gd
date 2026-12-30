@@ -30,8 +30,8 @@ const PUBLISHED_ISA_TOL_FRACTION := 0.002
 ## The three fixed points, at standard air, to the tolerances the rest of the suite uses.
 const INVARIANT_MASS_G := 507.48
 const INVARIANT_TWR := 8.131
-## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
-const INVARIANT_HOVER_PCT := 33.15
+## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+const INVARIANT_HOVER_PCT := 33.12
 
 ## The default circuit's fingerprint BEFORE air existed. Captured by running fingerprint() against
 ## the shipped code with this slice's changes stashed, not by pasting whatever the new code prints

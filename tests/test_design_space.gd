@@ -99,10 +99,10 @@ static func _test_readouts_equal_the_engine(catalog: PartsCatalog) -> Array:
 		ds.free()
 	var ref := DesignSession.default_for_class("five_inch")
 	var rr := ref.readouts(catalog)
-	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 26 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
+	## Battery item 2a (2026-12-30): the reference 4S 1500 pack is 23.5 mOhm, not 15 (measured readings, data/parts/batteries.json), so more sag and more throttle to hover.
 	results.append(TestResult.new("the 5\" seed reads the oracle: 507.5 g, 8.13:1, 33.1 %",
 		absf(float(rr["auw_g"]) - 507.5) < 0.05 and absf(float(rr["thrust_to_weight"]) - 8.131) < 0.005
-			and absf(float(rr["hover_throttle"]) * 100.0 - 33.15) < 0.05, str(rr)))
+			and absf(float(rr["hover_throttle"]) * 100.0 - 33.12) < 0.05, str(rr)))
 	return results
 
 
