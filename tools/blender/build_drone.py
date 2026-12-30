@@ -970,7 +970,9 @@ def build_body_plates(b, C, root=None):
     With root given (open frame) every piece gets its own Bld, returned as [(name, Bld)], and the
     empty cuts get pick proxies; otherwise everything goes into b."""
     bx = BC["W"] / 2 + STRAP_T * 0.5 + 0.0005
-    slx = SX_MID / KB
+    # The strap slot (4 mm wide, unscaled) stays one cutting-bit width inside the plate's edge (25 mm half width, unscaled): a pack
+    # nearly as wide as the plate (6": 47 mm on 54) would otherwise leave a 0.03 mm sliver of carbon that cannot be cut.
+    slx = min(SX_MID / KB, 0.025 - 0.002 - 0.0015875 / KB)
     pieces = []
     def part(name):
         if root is None:

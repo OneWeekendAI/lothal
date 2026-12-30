@@ -27,10 +27,12 @@ const GOLD_AUW := 507.480708465516
 const GOLD_COM := Vector3(0, 0.01183166, 0.00017882453)
 const GOLD_INERTIA := Basis(Vector3(0.0013882801, 0, 0), Vector3(0, 0.0024081008, -1.0602207e-07),
 	Vector3(0, -1.0602207e-07, 0.0012917928))
-const GOLD_CINE_AUW := 845.242691932282
-const GOLD_CINE_COM := Vector3(0, 0.0077158203, 0)
-const GOLD_CINE_INERTIA := Basis(Vector3(0.009611295, 0, 0), Vector3(0, 0.018732522, 0),
-	Vector3(0, 0, 0.009492555))
+# RE-PINNED 2026-12-30 (battery data): this build's 6S 1300 pack went 205 g, 75x38x38 mm -> 230 g, 76x47x35 mm (the maker's figures).
+# Was 845.242691932282 g, com y 0.0077158203, inertia 0.009611295 / 0.018732522 / 0.009492555, which the old pack figures still reproduce.
+const GOLD_CINE_AUW := 870.242691932282
+const GOLD_CINE_COM := Vector3(0, 0.007997470908, 0)
+const GOLD_CINE_INERTIA := Basis(Vector3(0.009622687474, 0, 0), Vector3(0, 0.018764805049, 0),
+	Vector3(0, 0, 0.009507005103))
 
 
 static func _with(overrides: Dictionary) -> DesignSession:

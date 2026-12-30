@@ -23,7 +23,9 @@ const PLANTS := ["distance_flipped", "auw_more_is_better", "strict_meets", "auw_
 ## 45 deg weave fix: its arms are now rated at 45 deg (weave not given: the worse), break load x 137.758 / 600 = 0.2296 and the crash push
 ## x sqrt(49 / 70) = 0.8367 (softer arm), so 0.50166 x 0.2296 / 0.8367 = 0.1377 by hand; the model's 0.13760 is within 0.05 % (the arm's
 ## stiffness sits in series with the rest, as the push cases' 0.8376 shows). Still one arm first.
-const WHOOP_CRASH_5 := 0.13759988536817
+# RE-PINNED 2026-12-30 (battery data): 0.13759988536817 before. The 3" cinewhoop's 4S 650 pack went 78 -> 82 g, so a 5 m/s crash loads the arm harder.
+# By hand: the push goes as sqrt(mass), so 0.13760 x sqrt(246.78 / 250.78) = 0.13650.
+const WHOOP_CRASH_5 := 0.13649490357757
 const SCRATCH := "user://test_frame_goals"
 const AUW := 507.480708465516
 const TOP := 145.25112825036
@@ -186,7 +188,7 @@ static func cases(catalog: PartsCatalog) -> Array:
 			wlow = t
 			wid = id
 	r = _row(FrameGoals.compare(w, catalog, {"crash_speed_ms": 5.0}), FrameGoals.CRASH)
-	out.append(_c("cinewhoop 3 crash at 5 m/s: the weakest of all six is one arm, 0.1376x (not the two-arm case)",
+	out.append(_c("cinewhoop 3 crash at 5 m/s: the weakest of all six is one arm, 0.1365x (not the two-arm case)",
 		wid == PushCases.ONE_ARM and _near(wlow, WHOOP_CRASH_5) and _near(float(r.get("current", NAN)), wlow) and str(r.get("crash_id", "")) == wid,
 		"%s %s vs %s %s" % [r.get("crash_id", ""), r.get("current", NAN), wid, wlow]))
 	# 22: no payload fitted is said plainly: neither met nor short.

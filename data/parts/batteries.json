@@ -553,7 +553,7 @@
         "cell_class": "4S",
         "connector": "XT60"
       },
-      "source": "DJI Mavic 3M battery. DJI publishes the layout, voltage, capacity and mass. Size, resistance and current rating are estimates.",
+      "source": "DJI Mavic 3M battery. Layout, voltage, capacity and mass are as published by DJI. Size, resistance and current rating are estimates.",
       "research": "DJI Mavic 3M spec page: LiPo 4S, 15.4 V standard voltage, 5000 mAh, 77 Wh (published). Mass 335.5 g (published). Dimensions (100 x 50 x 44 mm), internal resistance 30 mOhm and c-rating are ESTIMATED. Promoted from the SR0 reference ref_dji_m3_4s_5000."
     },
     {

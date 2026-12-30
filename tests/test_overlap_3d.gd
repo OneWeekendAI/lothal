@@ -43,7 +43,8 @@ const KNOWN := {
 	"sub250_35": {"camera|plate": [1.68, 8], "camera|prop": [2.30, 2]},
 	"cinewhoop_3": {"camera|plate": [2.46, 12]},
 	# The discs overlap the top plate's and the pack's plan, at the plate's height.
-	"four_inch": {"battery|prop": [1.03, 4], "camera|plate": [1.76, 8], "camera|prop": [3.20, 2], "loose|prop": [1.31, 6], "plate|prop": [0.58, 4]},
+	# battery|prop (1.03 mm, x4) left the list 2026-12-30: the 4S 1300 pack is now 33 mm wide, not 38.5, and clears the discs.
+	"four_inch": {"camera|plate": [1.76, 8], "camera|prop": [3.20, 2], "loose|prop": [1.31, 6], "plate|prop": [0.58, 4]},
 	"five_inch": {"camera|plate": [2.00, 8]},
 	"six_inch": {"camera|plate": [2.16, 9], "camera|prop": [1.51, 2]},
 	"seven_lr": {"arm|post": [0.52, 4], "camera|plate": [2.30, 10]},

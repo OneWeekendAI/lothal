@@ -18,6 +18,8 @@ extends RefCounted
 ##    from the hub's edge (22.3 -> 35.2 and 15.5 -> 24.5 Hz; 2d6bde5, 7c06d22).
 ##  - AUW, COM, inertia and hover, only toothpick, sub250_35, four_inch, six_inch, seven_lr: d159c0b flies the drawing's shorter arm.
 ## The traces are bit-identical from 4239d06 to the release.
+## RE-PINNED 2026-12-30 (battery data), same recorder, mixer grid untouched: AUW, COM, inertia, hover and trace of the six classes whose pack mass or
+## size changed (cinewhoop_3 +4 g, sub250_35 +4, four_inch +11, six_inch +25, seven_lr +25, x_class -156). The other seven are bit-identical.
 const FIXTURE := "res://tests/fixtures/arm_count_quad_pin.json"
 const DT := 0.001
 const STEPS := 2000
