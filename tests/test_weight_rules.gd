@@ -53,12 +53,15 @@ static func cases(catalog: PartsCatalog) -> Array:
 	var m249 := _with_payload(sub, catalog, 249.0 - base)
 	var m251 := _with_payload(sub, catalog, 251.0 - base)
 	out.append({"label": "a 249 g build (3.5\" sub-250 + payload) made 251 g: the masses are real, and India's note names Micro", "ok": _near(m249, 249.0, 0.01) and _near(m251, 251.0, 0.01) and WeightRules.crossing("IN", m249, m251, true, true).contains("now Micro"), "got": "%.3f -> %.3f" % [m249, m251]})
-	# A bad frame for the 250 g line: the 3" cinewhoop (246.78 g) with the 8 g micro camera in place of the 3 g nano one.
-	var cw := DesignSession.default_for_class("cinewhoop_3")
+	# A stock build just under the line, crossed by one part swap: the 3.5" sub-250 (245.90 g) with the 8 g micro camera in place of the 3 g nano one.
+	# This was the 3" cinewhoop until 2026-12-30: its 4S 650 pack went from 78 g to the maker's 82 g, so its stock build is 250.78 g and already
+	# over the line (asserted below, so the figure stays pinned).
+	var cw := DesignSession.default_for_class("sub250_35")
 	var before := float(WeightRules.take_off(cw.build(catalog), catalog)["mass_g"])
 	cw.set_part("camera", "cam_micro_analog")
 	var after := float(WeightRules.take_off(cw.build(catalog), catalog)["mass_g"])
-	out.append({"label": "3\" cinewhoop 246.78 g; swapping in the 8 g camera makes 251.78 g, over 250 g: Nano -> Micro", "ok": _near(before, 246.78) and _near(after, 251.78) and WeightRules.crossing("IN", before, after, true, true).contains("now Micro"), "got": "%.2f -> %.2f" % [before, after]})
+	var whoop := float(WeightRules.take_off(DesignSession.default_for_class("cinewhoop_3").build(catalog), catalog)["mass_g"])
+	out.append({"label": "3.5\" sub-250 245.90 g; swapping in the 8 g camera makes 250.90 g, over 250 g: Nano -> Micro; the stock 3\" cinewhoop, at 250.78 g, is already Micro", "ok": _near(before, 245.90) and _near(after, 250.90) and WeightRules.crossing("IN", before, after, true, true).contains("now Micro") and _near(whoop, 250.78) and str(WeightRules.classify("IN", whoop)["id"]) == "micro", "got": "%.2f -> %.2f, cinewhoop %.2f" % [before, after, whoop]})
 	var nb := DesignSession.default_for_class("five_inch")
 	nb.set_part("battery", "")
 	var st := WeightRules.status("IN", nb.build(catalog), catalog, true)

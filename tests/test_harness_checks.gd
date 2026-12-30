@@ -565,12 +565,14 @@ static func _six_s_cinelifter() -> Build:
 
 
 ## The 24 AWG motor-lead checks need a 6S build whose sustained draw is over four times 24 AWG's 3.5 A rating (14 A). RE-PINNED at F10 (2026-12-10):
-## _six_s_cinelifter now averages 9.5 A (a lead carries 2.4 A, under the rating) because unloaded props and the loaded-motor duty reprice its flight, so
-## these two checks fly the same 10" long-range frame and 2808 on a 7x4x3 prop and a 6S 4000 Li-ion pack instead: 15.8 A sustained, 3.95 A per lead against 3.5 A (the Li-ion pack is current-limited to 40 A, so the main lead stays clean and the only ampacity warning is the motor lead's; a 6S 5600 pack draws 255 A at full throttle and
-## warns on the 12 AWG main lead first).
+## _six_s_cinelifter fell to 9.5 A, so these two checks moved to the same 10" long-range frame and 2808 on a 7x4x3 prop with a 6S Li-ion pack.
+## RE-PINNED 2026-12-30 (battery data): that pack, battery_6s_4000_liion, went from 590 g to the listed 434 g, so this build's sustained draw fell
+## from 15.8 to 13.7 A (3.43 A a lead, under the rating: rightly silent). The pack is now the 6S2P 10000 Li-ion: 18.5 A sustained, 4.6 A a lead
+## against 3.5 A. It is current-limited to 50 A, so the main lead stays clean and the only ampacity warning is the motor lead's (a 6S 5600 LiPo
+## draws 255 A at full throttle and warns on the 12 AWG main lead first).
 static func _six_s_loaded() -> Build:
 	return Build.from_ids(PartsCatalog.load_default(), "frame_10in_long_range",
-		"motor_2808_1300kv", "prop_7x4x3", "battery_6s_4000_liion", "esc_4in1_80a_30x30",
+		"motor_2808_1300kv", "prop_7x4x3", "mapper_battery_6s2p_10000_liion", "esc_4in1_80a_30x30",
 		Build.DEFAULT_FC_ID, Build.no_components())
 
 

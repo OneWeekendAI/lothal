@@ -1,7 +1,7 @@
 extends SceneTree
 const CaptureScale := preload("res://tests/capture_scale.gd")
 ## Dev tool, not a test: photographs the frame sheet's Rules tab (item 22) in the REAL app window at 1024x600: the stock 5" in India,
-## its page list, the UK, and the 3" cinewhoop crossing 250 g when the 8 g camera is fitted (the tab's note and the file bar's).
+## its page list, the UK, and the 3.5" sub-250 crossing 250 g when the 8 g camera is fitted (the tab's note and the file bar's).
 ##   HOME=<scratch> XDG_DATA_HOME=<scratch> godot --path . --script res://tests/capture_weight_rules.gd -- <dir> [WxH, default 1024x600]
 ## Needs a real window, never --headless. Choices are the tab's own setters; no link is opened, no export or file dialog is touched.
 
@@ -53,11 +53,11 @@ func _init() -> void:
 	await _scroll_to(tab, tab.class_label)
 	await _shot(out + "/rules_5in_uk.png")
 	tab.choose("IN")
-	var cw: FrameRulesTab = await _open(shell, "cinewhoop_3")
+	var cw: FrameRulesTab = await _open(shell, "sub250_35")
 	shell.design_space.session.set_part("camera", "cam_micro_analog")
 	for i in 4:
 		await process_frame
-	await _shot(out + "/rules_cinewhoop_crossing.png")
+	await _shot(out + "/rules_sub250_crossing.png")
 	print("note ", shell.design_space.weight_note.left(120))
 	print("class ", cw.class_label.text, " mass ", cw.mass_label.text.left(40))
 	quit()

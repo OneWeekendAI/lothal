@@ -285,7 +285,8 @@ static func _test_climb_margin_is_the_acceleration_it_actually_has(catalog: Part
 		"climb margin is g(TWR - 1), reported as an acceleration and not as a verdict",
 		entry != null and entry.severity == BuildWarning.Severity.CHARACTERISTIC
 			and absf(float(entry.values.get("climb_accel_mps2", -1.0)) - expected) < 1e-6
-			and absf(expected - 17.86) < 0.05  # 15.45 before the 2026-11-04 prop chapter, 4.94 before 2026-11-03
+			and absf(expected - 17.68) < 0.05  # 17.86 before 2026-12-30 (battery data: the 4S 650 pack went 78 -> 82 g, so T:W fell 2.82 -> 2.80),
+			# 15.45 before the 2026-11-04 prop chapter, 4.94 before 2026-11-03
 			and entry.message.contains("m/s"),
 		"expected %.2f m/s^2; %s" % [expected, "absent" if entry == null else entry.message]
 	)

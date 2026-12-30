@@ -78,9 +78,11 @@ const CLASSES: Array[Dictionary] = [
 	},
 	{
 		"id": "cinewhoop_3", "name": "3\" Cinewhoop", "use": "Smooth video",
-		"props": "3\"", "wheelbase": "130–160 mm", "battery": "4S", "auw": "150–250 g",
+		"props": "3\"", "wheelbase": "130–160 mm", "battery": "4S", "auw": "150–260 g",
 		"wheelbase_mm": 160.0,
 		"cells": Vector2i(4,4), "prop_in": Vector2(3.0,3.0),
+		# AUW band 150–250 -> 150–260 g on 2026-12-30: the stock build is 250.8 g since the 4S 650 pack took the maker's 82 g,
+		# so it is over the 250 g line and the band must not read as under it.
 		# Sources are on each catalog part (data/parts/*.json "source"). The frame is the new
 		# class-typical 3" cinewhoop (70 mm arm, 20x20 stack for the 4S 4-in-1); the 1404 3800KV
 		# and 3x3x3 are the catalog's own 3" pair; 4S 650 is the pack the catalog sources to a 3"
@@ -103,7 +105,7 @@ const CLASSES: Array[Dictionary] = [
 		"wheelbase_mm": 175.0,
 		"cells": Vector2i(4,6), "prop_in": Vector2(4.0,4.0),
 		# New class-typical 4" frame and 4x2.5x3 prop (sources on the parts). 1507 3600KV is the
-		# catalog's 4S freestyle motor; 4S 1300 is its 4S pack (155 g); 20 A 4-in-1 and F405 20x20
+		# catalog's 4S freestyle motor; 4S 1300 is its 4S pack (166 g); 20 A 4-in-1 and F405 20x20
 		# match the frame's 20x20 stack.
 		# MAIN LEAD (2026-12-09): 14 AWG, ESTIMATED. The 4S 1300 pack is XT60, and an XT60 pigtail is
 		# 14 AWG by convention (the same lead as the 5" reference class).

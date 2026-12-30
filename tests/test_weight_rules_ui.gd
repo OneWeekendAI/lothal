@@ -2,7 +2,7 @@ class_name TestWeightRulesUi
 extends RefCounted
 ## Frame item 22 on screen (the frame sheet's Rules tab, and the file bar's note): the saved jurisdiction, the stock 5"'s take-off
 ## mass and class with the grams over and to go, the requirements with their pages, the dated page list, and the note when an edit
-## crosses a line (the 3" cinewhoop given the 8 g camera; a 249 g build made 251 g). Figures are WeightRules' (tests/test_weight_rules.gd
+## crosses a line (the 3.5" sub-250 given the 8 g camera; a 249 g build made 251 g). Figures are WeightRules' (tests/test_weight_rules.gd
 ## hand-checks them). One case per claim; planted errors must each break one; the count is asserted.
 
 const CASES := 14
@@ -138,16 +138,17 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	reopened.queue_free()
 	ds.queue_free()
 	WeightRules.save_jurisdiction("IN")
-	# The cinewhoop crossing: 246.78 g with the 3 g camera, the 8 g one fitted makes 251.78 g.
-	var cw: DesignSpace = await _space(tree, catalog, "cinewhoop_3")
+	# The camera-swap crossing: the 3.5" sub-250 is 245.90 g with the 3 g camera, the 8 g one fitted makes 250.90 g. It was the 3" cinewhoop
+	# until 2026-12-30, whose stock build is now 250.78 g (the 4S 650 pack at 82 g), already over the line.
+	var cw: DesignSpace = await _space(tree, catalog, "sub250_35")
 	var ctab: FrameRulesTab = await _open(tree, cw)
 	var before_note := _note(ctab)
 	cw.session.set_part("camera", "cam_micro_analog")
 	await tree.process_frame
 	var after_note := _note(ctab)
-	out.append({"label": "3\" cinewhoop: no note at first; fitting the 8 g camera (246.8 g -> 251.8 g) shows 'now Micro' on the Rules tab", "ok": before_note == "" and after_note.contains("246.8 g -> 251.8 g") and after_note.contains("now Micro"), "got": after_note.left(90)})
+	out.append({"label": "3.5\" sub-250: no note at first; fitting the 8 g camera (245.9 g -> 250.9 g) shows 'now Micro' on the Rules tab", "ok": before_note == "" and after_note.contains("245.9 g -> 250.9 g") and after_note.contains("now Micro"), "got": after_note.left(90)})
 	var toast := cw.file_bar.toast if cw.file_bar != null else null
-	out.append({"label": "the same edit puts a one-line note on the file bar: 'now Micro at 251.8 g'", "ok": toast != null and toast.visible and toast.message.contains("now Micro at 251.8 g"), "got": toast.message if toast != null else "no file bar"})
+	out.append({"label": "the same edit puts a one-line note on the file bar: 'now Micro at 250.9 g'", "ok": toast != null and toast.visible and toast.message.contains("now Micro at 250.9 g"), "got": toast.message if toast != null else "no file bar"})
 	cw.queue_free()
 	var sub: DesignSpace = await _space(tree, catalog, "sub250_35")
 	var stab: FrameRulesTab = await _open(tree, sub)
@@ -163,7 +164,7 @@ static func cases(tree: SceneTree, catalog: PartsCatalog) -> Array:
 	await tree.process_frame
 	var fit_bad: Array = []
 	for win in [Vector2(1280, 800), Vector2(1024, 600)]:
-		var d: DesignSpace = await _space(tree, catalog, "cinewhoop_3", win)
+		var d: DesignSpace = await _space(tree, catalog, "sub250_35", win)
 		var ft: FrameRulesTab = await _open(tree, d)
 		d.session.set_part("camera", "cam_micro_analog")
 		for i in 3:

@@ -68,7 +68,7 @@ extends RefCounted
 ##
 ##       frame_65mm_whoop      AUW   79.9 g | TWR  2.56 | hover 66.9%
 ##       frame_5in_freestyle   AUW  496.0 g | TWR 11.69 | hover 29.6%   <- exact
-##       frame_10in_long_range AUW 1251.2 g | TWR 12.57 | hover 21.0%
+##       frame_10in_long_range AUW 1095.2 g | TWR 14.36 | hover 19.3%
 ##
 ##   (Re-measured 2026-09-27. Both "hover" figures were, and the whoop's still is, the PACK'S
 ##   ceiling — neither build could hover inside it. The ceiling is now solved on a fresh pack's
@@ -83,6 +83,9 @@ extends RefCounted
 ##   (Re-measured at the prop chapter, 2026-11-04, k_t and k_q from the blade-element integral of each
 ##   build's own prop: the whoop reads 2.56:1 and hovers at 66.9%, the 10" long-range 12.57:1 and 21.0%.
 ##   AUW is unchanged. Plain number moves, MOTOR_REBASELINE.md.)
+##
+##   (10" row re-measured 2026-12-30, battery data: its 6S 4000 Li-ion pack went from 590 g to the listed 434 g,
+##   so AUW 1251.2 -> 1095.2 g, TWR 12.57 -> 14.36 and hover 21.0 -> 19.3%. The whoop and 5" rows did not move.)
 ##
 ##   A real 65 mm whoop is 20-25 g all-up and hovers near 35%. Lothal is about 3.5x heavy there
 ##   because the lump alone outweighs the aircraft. It is wrong the other way at the top: a
