@@ -200,6 +200,12 @@ static func _named_figures(cells: Array, packs: Array) -> Array:
 			for n in _numbers(String(p.get("calc", ""))):
 				known.append_array([n, n * 1000.0])
 			known.append_array(_numbers(String(p.get("research", ""))))
+			# What a sourced figure quotes is also in the note of what was read on that page: a figure and its quote
+			# edited together still disagree with it.
+			if String(p["tag"]) == SourceTag.SOURCED:
+				for n in _numbers(String(p.get("quote", ""))):
+					if not _numbers(String(p.get("research", ""))).any(func(x: float) -> bool: return absf(x - n) < 1e-9 or (k == "mah" and absf(x * 1000.0 - n) < 1e-6)):
+						bad.append("%s.%s quotes %s, which its research does not have" % [id, k, n])
 		var texts: Array = [["source", String(r.get("source", ""))]]
 		for k in r["provenance"]:
 			var p: Dictionary = r["provenance"][k]
