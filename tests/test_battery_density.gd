@@ -48,5 +48,5 @@ static func _mapper_ok(catalog: PartsCatalog) -> bool:
 	var p: Dictionary = catalog.get_part("mapper_battery_4s_10000_liion")
 	var s: Dictionary = p["specs"]
 	var d := float(s["nominal_v"]) * float(s["mah"]) / 1000.0 / (float(p["mass_g"]) / 1000.0)
-	var src := str(p.get("source", ""))
+	var src := str("%s %s" % [p.get("source", ""), p.get("research", "")])
 	return d >= 200.0 and d <= 280.0 and src.contains("ESTIMATED") and src.contains("range")

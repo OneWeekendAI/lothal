@@ -159,6 +159,7 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var part: Dictionary = ds._catalog.get_part(part_id)
 	var tag := SourceTag.truth(SourceTag.SOURCED, part)
 	var table := FactTable.new()
+	var mass_table: FactTable = null
 	if category == "frame" and not part.is_empty():
 		box.add_child(_frame_strip(part, tag, ds))
 	if not part.is_empty():
@@ -170,6 +171,11 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 		if category == "mount":
 			# A grommet set weighs milligrams, so a one-decimal mass would read 0.0 g.
 			table.add_fact("Mass per motor", "%.4f" % float(part.get("mass_g", 0.0)), "g", tag)
+		elif category == "battery":
+			# Its own table: the battery card states the mass too, so this row leaves while the card is open.
+			mass_table = FactTable.new()
+			mass_table.name = "SheetMassTable"
+			mass_table.add_fact("Mass", "%.1f" % float(part.get("mass_g", 0.0)), "g", tag)
 		else:
 			table.add_fact("Mass", "%.1f" % float(part.get("mass_g", 0.0)), "g", tag)
 	if category == "mount":
@@ -181,6 +187,8 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 			var f := RowFacts.split(MotorDetails.mount_row_text(String(r["key"]), part, b))
 			table.add_fact(String(r["label"]), str(f["value"]), str(f["unit"]), str(f["tag"]), str(f["note"]), str(f["value"]).length() > 11)
 	box.add_child(table)
+	if mass_table != null:
+		box.add_child(mass_table)
 	if category == "frame" and not part.is_empty():
 		box.add_child(_material_card_row(part))
 	if category == "battery" and not part.is_empty():
@@ -189,9 +197,10 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	var source := PartFacts.shown_source(part)
 	if source != "":
 		var doc := DocSection.new("Where this comes from")
-		var links: Array = []
+		var split := split_links(source)
+		var links: Array = split["links"]
 		var sentences: Array[String] = []
-		for sentence in source.split(". "):
+		for sentence in String(split["text"]).split(". "):
 			var text := sentence.strip_edges()
 			if text == "":
 				continue
@@ -234,6 +243,18 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	return flow
 
 
+## A source text's addresses, taken out of its sentences. A bracket holding an address, "(URL, opened 2026-12-30)", goes
+## whole, so nothing is left hanging from it. Returns {text, links}.
+static var _linked_bracket := _compile("\\s*\\([^()]*?((?:https?://|www\\.)[^\\s,;()]+|[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}/[^\\s,;()]*)[^()]*\\)")
+
+
+static func split_links(source: String) -> Dictionary:
+	var links: Array = []
+	for m in _linked_bracket.search_all(source):
+		links.append(m.get_string(1))
+	return {"text": _linked_bracket.sub(source, "", true), "links": links}
+
+
 ## The Material row's door: a link under the table that opens the material card (every strength, where it came from, and what
 ## is not sourced) in place and closes it again. The card is built on first open.
 const MATERIAL_CARD_W := 620
@@ -267,6 +288,9 @@ static func _card_row(prefix: String, title: String, make: Callable, link_name :
 	# The Sheet tab does not scroll and the card is longer than the room under the table, so the card scrolls inside its own window.
 	var state := {"window": null}
 	link.pressed.connect(func() -> void:
+		var mass := holder.get_parent().get_node_or_null("SheetMassTable") as Control if alone else null
+		if mass != null:
+			mass.visible = state["window"] != null
 		var right: Control = holder.get_parent().get_parent().find_child("FactsRightScroll", false, false) if alone else null
 		if right != null:
 			right.visible = state["window"] != null
@@ -365,6 +389,9 @@ static func _lay_out(w: ScrollContainer) -> void:
 	# The battery card's notes are long, so its window may end after any one paragraph, not only after the whole block.
 	for doc in card.find_children("CardNotes", "", true, false):
 		for l in (doc as DocSection).paragraphs:
+			bottoms.append(l.global_position.y + l.size.y - w.global_position.y)
+	if card is BatteryCard:
+		for l in (card as BatteryCard).link_rows:
 			bottoms.append(l.global_position.y + l.size.y - w.global_position.y)
 	# Headings stand between tables: a row edge is also the bottom of each heading.
 	for c in card.get_children():

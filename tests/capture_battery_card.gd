@@ -60,6 +60,20 @@ func _init() -> void:
 	for i in 6:
 		await process_frame
 
+	# A pack that is a named product.
+	ds.session.selection["battery"] = "battery_4s_1300"
+	ds.open_part_sheet("battery", "sheet")
+	await _shot("named_closed")
+	(ds.part_sheet.find_child("BatteryCardLink", true, false) as Button).pressed.emit()
+	await _shot("named_card")
+	var named := ds.part_sheet.find_child("BatteryWindow", true, false) as ScrollContainer
+	_fit("named", named)
+	named.scroll_vertical = 100000
+	await _shot("named_card_end")
+	ds.part_sheet.close()
+	for i in 6:
+		await process_frame
+
 	ds.open_pack_designer()
 	for i in 200:
 		await process_frame

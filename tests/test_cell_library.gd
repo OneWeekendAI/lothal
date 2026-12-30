@@ -97,8 +97,8 @@ static func run() -> Array:
 
 	# Cells added with cited sources (2026-11), and the figures sourced for the gaps.
 	var added := {
-		# Item 1a: the 2021 Samsung introduction prints 25 A without temperature cut (was 20).
-		"cell_samsung_50s": {"mah": 5000.0, "max_cont_a": 25.0, "max_burst_a": 45.0, "r_mohm": 14.0},
+		# Item 1a: two Samsung documents differ (25 A in 2021, 20 A in the 2022 sheet, not opened), so the lower is used.
+		"cell_samsung_50s": {"mah": 5000.0, "max_cont_a": 20.0, "max_burst_a": 45.0, "r_mohm": 14.0},
 		"cell_molicel_p28a": {"mah": 2800.0, "max_cont_a": 35.0, "r_mohm": 20.0},
 		# Item 1a: the Sony VTC5A specification prints 47.1 g average and 10 mOhm AC 1 kHz (were 44.9 g and a guessed 13).
 		"cell_murata_vtc5a": {"mah": 2600.0, "max_cont_a": 35.0, "mass_g": 47.1, "r_mohm": 10.0},
@@ -115,7 +115,8 @@ static func run() -> Array:
 	results.append(_t("added and newly sourced cell figures match their cited sheets", off.is_empty(), str(off)))
 	var unsourced: Array = []
 	for cid in ["cell_samsung_50s", "cell_molicel_p28a", "cell_murata_vtc5a", "cell_molicel_p45b", "cell_murata_vtc6", "cell_samsung_40t"]:
-		var src := String(lib.get_cell(cid).get("source", ""))
+		# The screen text is short; the maintainer's `research` field keeps what was read.
+		var src := String(lib.get_cell(cid).get("research", ""))
 		if not (src.contains("mOhm") or src.contains("impedance")) or not (src.contains("data sheet") or src.contains("specification") or src.contains("introduction")):
 			unsourced.append(cid)
 	results.append(_t("each of them cites what it was read from", unsourced.is_empty(), str(unsourced)))

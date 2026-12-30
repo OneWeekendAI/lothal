@@ -402,7 +402,10 @@ static func _test_the_data_is_genuinely_held_out() -> Array:
 
 ## The pack is a stand-in, and BuildValidation's header claims it cancels out of the reported
 ## quantity. That is a claim about arithmetic, so it is checked rather than asserted: assemble
-## the same aircraft on a 320 g Li-ion instead of the 205 g LiPo and the dry mass must not move.
+## the same aircraft on the 201 g Li-ion instead of the 230 g stand-in LiPo and the dry mass must not move.
+## RE-PINNED at battery item 1a: the Li-ion was a 320 g class guess and is now the GEPRC VTC6 4S pack's published 201 g, so
+## the two packs are 29 g apart, not 90 g. Both are 4S/6S packs of real products; the all-up change must still be exactly
+## the packs' own mass difference plus the harness's, which is a sharper rule than "more than 100 g".
 ##
 ## PW2 PUT ONE HOLE IN THAT, AND IT IS NAMED HERE RATHER THAN WEAKENED AWAY. The harness derives
 ## its plug from the pack's own connector family and its capacitor from the pack's cell count, so
@@ -424,10 +427,15 @@ static func _test_the_pack_cancels(catalog: PartsCatalog) -> Array:
 	# The only pack-dependent term left in dry mass, computed from the two harnesses themselves.
 	var harness_delta := with_lipo.harness_mass_g() - with_liion.harness_mass_g()
 
+	var pack_delta := float(catalog.get_part(BuildValidation.PACK_ID)["mass_g"]) \
+		- float(catalog.get_part("battery_4s_3000_liion")["mass_g"])
+	var all_up_delta := with_lipo.all_up_weight_g() - with_liion.all_up_weight_g()
+
 	return [TestResult.new(
 		"the stand-in pack cancels out of the validated quantity but for the harness it implies",
 		absf((a - b) - harness_delta) < 1e-6
-			and absf(with_lipo.all_up_weight_g() - with_liion.all_up_weight_g()) > 100.0
+			and absf(all_up_delta - pack_delta - harness_delta) < 1e-6
+			and absf(pack_delta) > 20.0
 			and absf(harness_delta) < 10.0,
 		"dry %.3f g vs %.3f g — a %.3f g difference, all of it the harness (%.3f g), while all-up differs by %.0f g" % [
 			a, b, a - b, harness_delta,

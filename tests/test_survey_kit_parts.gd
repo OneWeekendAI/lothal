@@ -26,7 +26,8 @@ static func run() -> Array:
 static func _part(cat: PartsCatalog, id: String) -> TestResult:
 	var p: Dictionary = cat.get_part(id)
 	var want: Array = PARTS[id]
-	var src := String(p.get("source", ""))
+	# The screen line is short; the address and the working are in the maintainer's `research` field.
+	var src := "%s %s" % [p.get("source", ""), p.get("research", "")]
 	var ok := not p.is_empty() and absf(float(p.get("mass_g", 0.0)) - float(want[0])) < 1e-6 and String(p.get("category", "")) == String(want[1])
 	ok = ok and src.contains("https://") and (src.contains("PUBLISHED") or src.contains("ESTIMATED")) and not src.to_lower().contains("price")
 	return TestResult.new("survey kit parts: %s is in the catalog at %s g with a URL and a PUBLISHED/ESTIMATED tag in its source" % [id, str(want[0])], ok, "mass %s" % str(p.get("mass_g")))
@@ -133,7 +134,7 @@ static func _big_packs(cat: PartsCatalog) -> Array:
 			var wh := float(s["nominal_v"]) * float(s["mah"]) / 1000.0
 			var why := TestBatteryDensity.check(String(s["chemistry"]), float(s["nominal_v"]), float(s["mah"]), float(p["mass_g"]))
 			ok = absf(float(p["mass_g"]) - float(want[1])) < 1e-6 and absf(wh - float(want[2])) < 0.5 and why == "" and int(s["cells"]) == int(want[4]) \
-				and absf(float(s["c_rating"]) * float(s["mah"]) / 1000.0 - float(want[3])) < 0.5 and String(p["source"]).contains("ESTIMATED") and String(p["source"]).contains("https://")
+				and absf(float(s["c_rating"]) * float(s["mah"]) / 1000.0 - float(want[3])) < 0.5 and String(p["source"]).contains("ESTIMATED") and String(p.get("research", "")).contains("https://")
 			detail = "%.0f g %.0f Wh %s" % [float(p["mass_g"]), wh, why]
 		out.append(TestResult.new("survey kit parts: pack %s is %s g, %s Wh, %s A, %dS, tagged ESTIMATED with the cell source" % [key, str(want[1]), str(want[2]), str(want[3]), int(want[4])], ok, detail))
 		var m := SurveyKitBuilds.make({"sensor": "rededge_p", "pack": key}, cat)

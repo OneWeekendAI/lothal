@@ -31,6 +31,13 @@ static func confidence(source: String) -> String:
 static func part_confidence(part: Dictionary) -> String:
 	if String(part.get("category", "")) == "frame":
 		return provenance_label(frame_provenance(part))
+	# A battery answers from its per-figure tags too: a named product with an estimated resistance is still that product.
+	if String(part.get("category", "")) == "battery" and part.has("provenance"):
+		for key in ["mah", "c_rating", "mass_g"]:
+			var p: Variant = (part["provenance"] as Dictionary).get(key)
+			if p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.SOURCED:
+				return "published"
+		return "typical (not one product)"
 	return confidence(String(part.get("source", "")))
 
 

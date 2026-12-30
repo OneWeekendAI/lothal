@@ -26,6 +26,11 @@ var table: FactTable
 var notes: Array = []
 var check_label: Label
 var own := false
+## One row per document: its address, the date it was opened, "Open page" and "Copy link".
+var link_rows: Array[Control] = []
+## How an address is opened and copied. Tests replace both, so no browser is ever started by one.
+static var opener := func(url: String) -> void: OS.shell_open(url)
+static var copier := func(url: String) -> void: DisplayServer.clipboard_set(url)
 
 
 static func for_cell(record: Dictionary) -> BatteryCard:
@@ -71,11 +76,11 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	add_child(table)
 	var figures: Dictionary = BatteryProvenance.cell_figures(record) if is_cell else BatteryProvenance.pack_figures(record)
 	var provenance: Dictionary = record.get("provenance", {})
-	var links: Array = []
-	for row in (CELL_FIGURES if is_cell else PACK_FIGURES):
+	var shown: Array = (CELL_FIGURES if is_cell else PACK_FIGURES).filter(func(r: Array) -> bool: return figures.has(r[0]))
+	var by_document := _document_notes(shown, figures, provenance)
+	var documents: Array = []
+	for row in shown:
 		var key := String(row[0])
-		if not figures.has(key):
-			continue
 		var stored := float(figures[key])
 		var value := number(stored * float(row[3]))
 		var label := String(row[1])
@@ -84,25 +89,103 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 			continue
 		var p: Dictionary = provenance.get(key, {}) if provenance.get(key) is Dictionary else {}
 		var tag := shown_tag(p, stored)
-		var why := String(p.get("source", p.get("reason", ""))).strip_edges()
-		if tag == SourceTag.NOT_SOURCED:
-			why = NO_SOURCE
+		var why := NO_SOURCE
+		var url := ""
+		if tag != SourceTag.NOT_SOURCED:
+			why = String(by_document.get(_document(p), ""))
+			url = String(p.get("url", ""))
 		if key == "r_mohm" or key == "internal_r_ohm":
-			var kind := resistance_kind(why, is_cell)
-			if kind != "":
+			var kind := String(p.get("kind", ""))
+			if kind != "" and tag != SourceTag.NOT_SOURCED:
 				label += " (%s)" % kind
 		table.add_fact(label, value, String(row[2]), tag, plain(why))
-		var url := String(p.get("url", ""))
-		if tag != SourceTag.NOT_SOURCED and url.begins_with("https://"):
-			var line := "%s  (opened %s)" % [url, String(p.get("opened", ""))]
-			if not links.has(line):
-				links.append(line)
+		if url.begins_with("https://") and not documents.any(func(d: Array) -> bool: return d[0] == url):
+			documents.append([url, String(p.get("opened", "")), notes.find(plain(why)) + 1])
 	var doc := DocSection.new("", "", Tpl.TEXT_MAX_W, false)
 	doc.name = "CardNotes"
 	for line in FactTable.footnote_paragraphs(notes):
 		doc.add_paragraph(line, LothalTheme.TEXT_MUTED, LothalTheme.FONT_SIZE_SMALL)
-	doc.add_sources(links)
 	add_child(doc)
+	for d in documents:
+		var link := _link_row(d[0], d[1], d[2])
+		add_child(link)
+		link_rows.append(link)
+
+
+## Figures that share a page (or, with none, the same words) share one note.
+static func _document(p: Dictionary) -> String:
+	var url := String(p.get("url", ""))
+	return url if url != "" else String(p.get("reason", p.get("source", "")))
+
+
+## One note per document: what the document is, then what is particular to each of its figures.
+static func _document_notes(shown: Array, figures: Dictionary, provenance: Dictionary) -> Dictionary:
+	var heads := {}
+	var extras := {}
+	for row in shown:
+		var key := String(row[0])
+		var p: Dictionary = provenance.get(key, {}) if provenance.get(key) is Dictionary else {}
+		if shown_tag(p, float(figures[key])) == SourceTag.NOT_SOURCED:
+			continue
+		var at := _document(p)
+		var said := String(p.get("note", p.get("reason", ""))).strip_edges()
+		if not heads.has(at):
+			heads[at] = String(p.get("source", "")).strip_edges()
+			extras[at] = {}
+		elif String(heads[at]) == "":
+			heads[at] = String(p.get("source", "")).strip_edges()
+		if said != "":
+			if not (extras[at] as Dictionary).has(said):
+				extras[at][said] = []
+			extras[at][said].append(String(row[1]))
+	var out := {}
+	for at in heads:
+		var parts: Array = []
+		if String(heads[at]) != "":
+			parts.append(String(heads[at]))
+		var each: Dictionary = extras[at]
+		for said in each:
+			# A sentence that covers the whole note needs no figure names in front of it.
+			if parts.is_empty() and each.size() == 1:
+				parts.append(said)
+			else:
+				parts.append("%s: %s" % [", ".join(PackedStringArray(each[said])), said])
+		out[at] = " ".join(PackedStringArray(parts))
+	return out
+
+
+func _link_row(url: String, opened: String, note_number: int) -> Control:
+	var row := VBoxContainer.new()
+	row.name = "SourceLink%d" % note_number
+	row.add_theme_constant_override("separation", 0)
+	var address := Label.new()
+	address.text = "%s %s" % [Tpl.superscript(note_number), url]
+	address.tooltip_text = url
+	address.mouse_filter = Control.MOUSE_FILTER_PASS
+	address.clip_text = true
+	address.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	address.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	address.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	address.add_theme_font_size_override("font_size", LothalTheme.FONT_SIZE_SMALL)
+	address.add_theme_color_override("font_color", LothalTheme.TEXT_FAINT)
+	row.add_child(address)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	var open_button := Tpl.link_button("Open page")
+	open_button.name = "OpenPage"
+	open_button.pressed.connect(func() -> void: opener.call(url))
+	actions.add_child(open_button)
+	var copy_button := Tpl.link_button("Copy link")
+	copy_button.name = "CopyLink"
+	copy_button.pressed.connect(func() -> void:
+		copier.call(url)
+		copy_button.text = "Copied")
+	actions.add_child(copy_button)
+	var date := Tpl.text("opened %s" % opened, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_FAINT)
+	date.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	actions.add_child(date)
+	row.add_child(actions)
+	return row
 
 
 ## The record's tag, or "not sourced" when there is none, when it no longer matches the figure, or when a "sourced" figure
@@ -114,21 +197,9 @@ static func shown_tag(p: Dictionary, figure: float) -> String:
 	if tag == SourceTag.SOURCED or tag == SourceTag.MEASURED:
 		if not String(p.get("url", "")).begins_with("https://") or String(p.get("source", "")).strip_edges() == "":
 			return SourceTag.NOT_SOURCED
-	elif String(p.get("source", p.get("reason", ""))).strip_edges() == "":
+	elif String(p.get("reason", p.get("source", ""))).strip_edges() == "":
 		return SourceTag.NOT_SOURCED
 	return tag
-
-
-## "AC", "DC" or "" when the text about this figure does not settle it. A pack's text often quotes some other cell's AC or
-## DC figure, so only the two forms that describe the pack's own figure count there.
-static func resistance_kind(text: String, is_cell: bool) -> String:
-	if text.begins_with("DC, not AC") or text.contains("class-typical DC figure"):
-		return "DC"
-	if not is_cell or text.contains("AC or DC"):
-		return ""
-	var ac := RegEx.new()
-	ac.compile("\\bAC\\b")
-	return "AC" if ac.search(text) != null else ""
 
 
 ## The record's words as a person reads them.
@@ -152,7 +223,7 @@ static func check_line(result: Dictionary, is_cell: bool) -> String:
 	var what := "cell" if is_cell else "pack"
 	if String(result.get("verdict", "")) == PackRatingCheck.NOT_CALCULATED:
 		return "Heat at full current not calculated: %s." % String(result.get("reason", ""))
-	var start := "At its printed %s A this %s" % [number(snappedf(float(result["current_a"]), 0.1)), what]
+	var start := "At its rated %s A this %s" % [number(snappedf(float(result["current_a"]), 0.1)), what]
 	var hot := float(result["time_to_limit_s"])
 	var empty := float(result["time_to_empty_s"])
 	if String(result["verdict"]) == PackRatingCheck.DOES_NOT_AGREE:
