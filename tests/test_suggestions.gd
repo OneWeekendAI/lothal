@@ -53,12 +53,32 @@ static func _call(core: McpCore, tool_name: String, args: Dictionary = {}) -> Di
 	return JSON.parse_string(JSON.stringify(core.handle({"id": 1, "tool": tool_name, "args": args})))
 
 
-## Nothing offered puts two chemistries side by side; a whole-pack swap to another chemistry still may be offered.
+## How many single edits there should be, counted here from the parts list: every other part for each fitted slot of the kinds
+## suggested, plus one more pack of each kind that matches the fitted one. For a drone with one pack.
+static func _expected_singles(s: DesignSession, catalog: PartsCatalog) -> int:
+	var n := 0
+	for slot in s.selection:
+		var category := ProjectSchema.base_category(String(slot))
+		if not Suggestions.DEFAULT_CATEGORIES.has(category):
+			continue
+		for part in catalog.list_category(category):
+			if String(part["part_id"]) != String(s.selection[slot]):
+				n += 1
+	var fitted: Dictionary = catalog.get_part(String(s.selection["battery"]))["specs"]
+	for part in catalog.list_category("battery"):
+		var specs: Dictionary = part["specs"]
+		if String(specs.get("chemistry", "LiPo")) == String(fitted.get("chemistry", "LiPo")) and int(specs["cells"]) == int(fitted["cells"]):
+			n += 1
+	return n
+
+
+## Nothing offered puts two chemistries or two cell counts side by side; a whole-pack swap to another chemistry still may be offered.
 static func _one_chemistry(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var chem := func(id: String) -> String: return String(catalog.get_part(id)["specs"].get("chemistry", "LiPo"))
 	# [case, class, a second pack already fitted]
-	for case in [["5 inch", "five_inch", ""], ["mapper", "mapper", ""], ["6 inch with two packs", "six_inch", "same"]]:
+	for case in [["5 inch", "five_inch", ""], ["mapper", "mapper", ""], ["6 inch with two packs", "six_inch", "same"], ["sub 250", "sub250_35", ""],
+			["toothpick", "toothpick", ""]]:
 		var s := DesignSession.default_for_class(case[1])
 		if case[2] != "":
 			s.selection["battery#2"] = s.selection["battery"]
@@ -70,10 +90,11 @@ static func _one_chemistry(catalog: PartsCatalog) -> Array:
 				var found := {}
 				for slot in item["after_selection"]:
 					if ProjectSchema.base_category(String(slot)) == "battery":
-						found[chem.call(String(item["after_selection"][slot]))] = true
+						var id := String(item["after_selection"][slot])
+						found["%s %d" % [chem.call(id), int(catalog.get_part(id)["specs"]["cells"])]] = true
 				if found.size() > 1:
 					mixed.append(item["id"])
-		out.append(TestResult.new("%s: no suggestion mixes pack chemistries" % case[0], mixed.is_empty(), "%d offered, mixed %s" % [offered, mixed]))
+		out.append(TestResult.new("%s: no suggestion mixes pack chemistries or cell counts" % case[0], mixed.is_empty(), "%d offered, mixed %s" % [offered, mixed]))
 	var five := DesignSession.default_for_class("five_inch")
 	var note := String(Suggestions.suggest(five, catalog, {"slot": "battery"})["note"])
 	out.append(TestResult.new("the 5 inch with its pack selected is told plainly that nothing helps",
@@ -373,9 +394,9 @@ static func _bounded(catalog: PartsCatalog) -> Array:
 	var focus_ms := Time.get_ticks_msec() - t0
 	print("  [suggest time] X8 unfocused %d ms (%d candidates, %d warning checks), focused %d ms (%d, %d)" % [
 		wide_ms, wide["stats"]["candidates"], wide["stats"]["checked"], focus_ms, focus["stats"]["candidates"], focus["stats"]["checked"]])
-	r.append(TestResult.new("every candidate is built (101 on the X8) and no more than 16 get the warning check",
-		int(wide["stats"]["built"]) == int(wide["stats"]["candidates"]) and int(wide["stats"]["candidates"]) > 90
-		and int(wide["stats"]["checked"]) <= 16, str(wide["stats"])))
+	r.append(TestResult.new("every candidate is built, none left out, and no more than 16 get the warning check",
+		int(wide["stats"]["built"]) == int(wide["stats"]["candidates"]) and int(wide["stats"]["candidates"]) == _expected_singles(s, catalog)
+		and int(wide["stats"]["checked"]) <= 16, "%s, expected %d" % [wide["stats"], _expected_singles(s, catalog)]))
 	r.append(TestResult.new("focused on one slot: warning checks stay at 8 or fewer",
 		int(focus["stats"]["checked"]) <= 8, str(focus["stats"])))
 	r.append(TestResult.new("unfocused suggest finishes within %d ms (measured %d)" % [UNFOCUSED_MS, wide_ms], wide_ms <= UNFOCUSED_MS, "%d ms" % wide_ms))
@@ -454,7 +475,8 @@ static func _pair_no_single(catalog: PartsCatalog) -> TestResult:
 				and one["adds"].filter(func(c): return c["id"] == "current_limit").is_empty():
 			by.append(one["id"])
 	return TestResult.new("pair: brute force agrees no offerable single clears that warning, and a pair was offered",
-		tried > 90 and by.is_empty() and not _pair_item(s, catalog).is_empty(), "%d tried, %s" % [tried, by])
+		tried == _expected_singles(s, catalog) and by.is_empty() and not _pair_item(s, catalog).is_empty(),
+		"%d tried, expected %d, %s" % [tried, _expected_singles(s, catalog), by])
 
 
 static func _single_no_pair(catalog: PartsCatalog) -> TestResult:
