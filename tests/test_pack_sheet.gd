@@ -115,6 +115,34 @@ static func run() -> Array:
 		String(lsheet["label"]) == PackDesign.LEGACY_BASIS and ltext.contains("typed figures")
 		and not ltext.contains("ideal / datasheet"), String(lsheet["label"])))
 
+	# A custom cell's sheet says where its values came from and what the builder changed.
+	var maker := PackDesigner.new(PartsCatalog.load_default(), lib, DesignedPacks.new(), PackCharge.new(), null)
+	maker.set_cell("cell_lipo_1500")
+	maker.set_cell("custom_cell")
+	var untouched := PackSheet.to_text(maker.design)
+	results.append(_t("an untouched custom cell is not called typed by the builder",
+		untouched.contains("Source: your own cell, started from LiPo pouch 1500 mAh; you changed nothing\n")
+		and not untouched.contains("typed") and untouched.contains("Figures are from your own cell, not measured."), untouched))
+	maker.set_custom_field("max_cont_a", 100.0)
+	var changed := PackSheet.to_text(maker.design)
+	results.append(_t("the sheet names the changed figure",
+		changed.contains("started from LiPo pouch 1500 mAh; you changed steady current\n"), changed))
+	# Only the steady current typed: the capacity is still an estimate, so is everything worked out from it.
+	results.append(_t("a figure worked out from any estimate says (est.)",
+		changed.contains("Capacity: 1500 mAh (est.), ") and changed.contains("Wh (est.)") and changed.contains("V nominal (est.)")
+		and changed.contains("A burst (est.)") and changed.contains("mOhm (est.)") and changed.contains("A steady, ")
+		and PackDesign.worked_out_tag(maker.design.cell, "c_rating") == SourceTag.ESTIMATE
+		and PackDesign.worked_out_tag(maker.design.cell, "cont_a") == SourceTag.DERIVED, changed))
+	(maker.design.cell as Dictionary).erase("start")
+	var old_text := PackSheet.to_text(maker.design)
+	results.append(_t("a custom cell saved without marks says so",
+		old_text.contains("Source: your own cell, saved without a source\n"), old_text))
+	maker.free()
+	var single := PackSheet.to_text(_design(lib, "cell_lipo_1500", 1, 1)) + PackSheet.to_text(_design(lib, "cell_lipo_1500", 1, 2))
+	results.append(_t("one cell is \"1 cell\", with no joints or junctions to count",
+		single.contains("1S1P: 1 cell in series") and single.contains("1S2P: 1 cell in series") and not single.contains("1 cells")
+		and not single.contains("0 joints") and not single.contains("junctions") and not single.contains("1 steps"), single))
+
 	# The designer's actions: Copy returns (and clipboards) the same text; Save writes it to a file.
 	var designer := PackDesigner.new(PartsCatalog.load_default(), lib, DesignedPacks.new(), PackCharge.new(), null)
 	designer.open_new()

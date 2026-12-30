@@ -6,6 +6,8 @@ extends VBoxContainer
 ## pack designer is different: the app worked its figures out from the chosen cell, so those rows name that cell.
 
 const OWN := "your own figure"
+## Said of a custom cell saved before starting values were marked: the file cannot tell what was typed.
+const UNSOURCED := "saved without a source"
 const VALUE_W := 96
 ## [key, label, unit, factor from the stored figure to the shown unit], in the order shown.
 const CELL_FIGURES := [
@@ -96,6 +98,8 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	var cell_name := String(cell.get("name", "")).replace(" (class)", "")
 	if own:
 		var words := "%s made by you, so there is no source." % ("A cell" if is_cell else "A pack")
+		if is_cell and PackDesign.saved_without_source(record):
+			words = "A custom cell saved without a source. Which figures you typed is not known."
 		if designed and String(cell.get("basis", "")) == "custom":
 			words = "A pack you designed from your own cell. The app worked its figures out from that cell."
 		elif designed:
@@ -120,25 +124,29 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	for row in shown:
 		var key := String(row[0])
 		var stored := float(figures[key])
-		var value := number(stored * float(row[3]))
+		var value := exact(stored) if is_cell else number(stored * float(row[3]))
 		var label := String(row[1])
 		if designed and key != "cells":
 			var from := "your cell" if String(cell.get("basis", "")) == "custom" else "the chosen cell"
 			var why_from := "Worked out by the app from %s, %s." % [from, cell_name if cell_name != "" else "which is not named"]
-			var tag_from := SourceTag.ESTIMATE
+			var tag_from := PackDesign.worked_out_tag(cell, key)
 			if FROM_CELL.has(key):
-				var was_start := CellLibrary.start_of(cell, FROM_CELL[key])
-				var theirs: Dictionary = was_start if not was_start.is_empty() else (cell.get("provenance", {}) as Dictionary).get(FROM_CELL[key], {})
-				# The weaker tag carries through: a guess, or a starting value nobody changed, is never "derived".
-				if was_start.is_empty() and String(theirs.get("tag", "")) != SourceTag.ESTIMATE:
-					tag_from = SourceTag.DERIVED
-				if not was_start.is_empty():
-					why_from += " That figure is a starting value you have not changed."
-				why_from = " ".join(PackedStringArray([why_from] + caution_words(theirs)))
-				if key == "internal_r_ohm":
-					label += kind_suffix(theirs)
-					if kind_suffix(theirs) == "":
-						why_from += " " + KIND_UNKNOWN
+				var more: Array = []
+				var inputs: Array = PackDesign.INPUTS[key]
+				if PackDesign.saved_without_source(cell):
+					more.append("Your cell was saved without a source.")
+				for i in inputs.size():
+					var was_start := CellLibrary.start_of(cell, inputs[i])
+					var theirs: Dictionary = was_start if not was_start.is_empty() else (cell.get("provenance", {}) as Dictionary).get(inputs[i], {})
+					if not was_start.is_empty():
+						more.append("That figure is a starting value you have not changed." if i == 0
+							else "Its capacity is a starting value you have not changed.")
+					more.append_array(caution_words(theirs))
+					if key == "internal_r_ohm":
+						label += kind_suffix(theirs)
+						if kind_suffix(theirs) == "":
+							more.append(KIND_UNKNOWN)
+				why_from = " ".join(PackedStringArray([why_from] + more))
 			table.add_fact(label, value, String(row[2]), tag_from, why_from)
 			continue
 		var start := CellLibrary.start_of(record, key) if is_cell and own else {}
@@ -148,7 +156,8 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 			table.add_fact(label, value, String(row[2]), SourceTag.ESTIMATE, start_words(start, key))
 			continue
 		if own:
-			table.add_fact(label, value, String(row[2]), SourceTag.UNTAGGED, "", false, OWN)
+			table.add_fact(label, value, String(row[2]), SourceTag.UNTAGGED, "", false,
+				UNSOURCED if is_cell and PackDesign.saved_without_source(record) else OWN)
 			continue
 		var p: Dictionary = provenance.get(key, {}) if provenance.get(key) is Dictionary else {}
 		var tag := shown_tag(p, stored)
@@ -299,6 +308,15 @@ static func number(v: float) -> String:
 	var s := "%.2f" % v
 	while s.ends_with("0"):
 		s = s.left(-1)
+	return s.trim_suffix(".")
+
+
+## A cell's own figure, never rounded: what was typed is what shows.
+static func exact(v: float) -> String:
+	var s := String.num(v, 6)
+	if s.contains("."):
+		while s.ends_with("0"):
+			s = s.left(-1)
 	return s.trim_suffix(".")
 
 

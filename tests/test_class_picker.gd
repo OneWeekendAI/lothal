@@ -38,6 +38,7 @@ static func run() -> Array:
 	results.append_array(_test_packs_match_the_catalogue(catalog))
 	results.append_array(_test_seed_label_and_model_agree(catalog))
 	results.append_array(_test_weight_bands(catalog))
+	results.append_array(_test_every_line(catalog))
 	results.append_array(_test_idle_frames_do_no_work())
 	return results
 
@@ -56,17 +57,6 @@ static func _test_weight_bands(catalog: PartsCatalog) -> Array:
 		if limit != null:
 			results.append(TestResult.new("%s: the typical band does not go above %s g" % [id, limit.get_string(1)],
 				band.y <= limit.get_string(1).to_float(), str(entry["auw"])))
-		if bool(entry.get("stand_in", false)):
-			var picker := ClassPicker.new(catalog)
-			picker.show_class(id)
-			var said := picker.parts_label.text
-			var weight := String.num_int64(roundi(g))
-			results.append(TestResult.new("%s: the screen says it starts from a stand-in, with its weight" % id,
-				g < band.x and said.contains("stand-in") and said.replace(",", "").contains(weight + " g"), said))
-			picker.free()
-		results.append(TestResult.new("%s: its typical line is labelled an estimate" % id,
-			DroneClass.typical_line(id).begins_with("Typical, estimated:"), DroneClass.typical_line(id)))
-	# Only the marker exempts: the same out-of-band build fails without it, whatever the class is called.
 	results.append(TestResult.new("a build outside the band passes only with the stand-in marker",
 		not band_holds({"id": "x_class", "auw": "3–6 kg"}, 1116.0) and band_holds({"id": "any", "auw": "3–6 kg", "stand_in": true}, 1116.0),
 		""))
@@ -74,6 +64,46 @@ static func _test_weight_bands(catalog: PartsCatalog) -> Array:
 	results.append(TestResult.new("x_class: the band describes the class, 3–6 kg",
 		typical_grams(String(x["auw"])) == Vector2(3000.0, 6000.0), String(x["auw"])))
 	return results
+
+
+## Every visible line of the picker, for every class, against what the class table, the catalogue and the build say.
+static func _test_every_line(catalog: PartsCatalog) -> Array:
+	var picker := ClassPicker.new(catalog)
+	var bad: Array = []
+	var stand_ins := 0
+	for id in DroneClass.ids():
+		var entry := DroneClass.by_id(id)
+		picker.show_class(id)
+		var parts := DroneClass.parts_for(id)
+		var names: Array = []
+		for category in ["frame", "motor", "propeller", "battery", "guard"]:
+			var part := catalog.get_part(String(parts.get(category, "")))
+			if not part.is_empty():
+				names.append(String(part["name"]))
+		var build := DesignSession.default_for_class(id).build(catalog)
+		var lead := ""
+		if bool(entry.get("stand_in", false)):
+			stand_ins += 1
+			var g := roundi(build.all_up_weight_g())
+			var band := typical_grams(String(entry["auw"]))
+			var grams := "%d,%03d g" % [floori(g / 1000.0), g % 1000] if g >= 1000 else "%d g" % g
+			var than := "lighter" if g < band.x else ("heavier" if g > band.y else "neither lighter nor heavier")
+			lead = "a stand-in build of %s, %s than the class. " % [grams, than]
+		var want: Array = ["Choose your drone class", "‹ Back", "‹", "›", String(entry["name"]), "%d mm" % int(entry["wheelbase_mm"]),
+			"Typical, estimated: %s props · %s wheelbase · %s · %s · %s" % [entry["props"], entry["wheelbase"], entry["battery"],
+				entry["auw"], String(entry["use"]).to_lower()],
+			"Starts from: %s%s" % [lead, ", ".join(PackedStringArray(names))]]
+		for warning in build.warnings():
+			if warning.severity == BuildWarning.Severity.IMPOSSIBLE:
+				want.append(warning.message)
+				break
+		want.append_array(["Choose", "+ Custom class"])
+		var wrong := TestBatteryCard._diff(TestBatteryCard.visible_lines(picker), want)
+		if wrong != "":
+			bad.append("%s: %s" % [id, wrong])
+	picker.free()
+	return [TestResult.new("every visible line of the class picker is what the class's data says",
+		bad.is_empty() and stand_ins > 0, str(bad.slice(0, 3)))]
 
 
 static func band_holds(entry: Dictionary, grams: float) -> bool:

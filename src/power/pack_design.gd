@@ -48,6 +48,14 @@ var lead_length_mm: float = 100.0
 ## Non-empty only for a migrated pack: the typed specs it keeps exactly, and its typed mass.
 var legacy_specs: Dictionary = {}
 var legacy_mass_g: float = 0.0
+## The per-figure sources of a shelf pack held as typed figures; empty for one the builder typed.
+var legacy_provenance: Dictionary = {}
+
+## The cell figures each worked-out figure rests on. A figure not listed (mass, size) also rests on the app's own allowances.
+const INPUTS := {
+	"nominal_v": ["nominal_v"], "mah": ["mah"], "wh": ["nominal_v", "mah"], "cont_a": ["max_cont_a"],
+	"burst_a": ["max_burst_a"], "c_rating": ["max_cont_a", "mah"], "internal_r_ohm": ["r_mohm"],
+}
 
 
 static func default_design(lib: CellLibrary) -> PackDesign:
@@ -117,6 +125,7 @@ func is_legacy() -> bool:
 func rebuild_from_cells() -> PackDesign:
 	legacy_specs = {}
 	legacy_mass_g = 0.0
+	legacy_provenance = {}
 	return self
 
 
@@ -199,16 +208,41 @@ func derive() -> Dictionary:
 		"r_parts": r_parts,
 		"connector_contact_r_ohm_info": _connector_contact_ohm(),
 		"basis": basis_label(),
-		"burst_estimated": _is_estimate("burst_basis", "max_burst_a"),
-		"resistance_estimated": _is_estimate("r_basis", "r_mohm"),
+		"estimated": _estimated(),
+		"burst_estimated": worked_out_tag(cell, "burst_a") == SourceTag.ESTIMATE,
+		"resistance_estimated": worked_out_tag(cell, "internal_r_ohm") == SourceTag.ESTIMATE,
 	}
 
 
-## A cell figure the record itself calls a guess, by its basis word or its per-figure tag. A typed cell has neither, but a starting value
-## nobody changed is a guess too.
-func _is_estimate(basis_key: String, figure: String) -> bool:
-	var p: Variant = (cell.get("provenance", {}) as Dictionary).get(figure)
-	return not CellLibrary.start_of(cell, figure).is_empty() or String(cell.get(basis_key, "")) == "estimate" or (p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
+## THE rule for every worked-out figure: from any estimate, it is an estimate. Else it is derived.
+static func worked_out_tag(from: Dictionary, figure: String) -> String:
+	if not INPUTS.has(figure):
+		return SourceTag.ESTIMATE
+	for key in INPUTS[figure]:
+		if is_guess(from, key):
+			return SourceTag.ESTIMATE
+	return SourceTag.DERIVED
+
+
+## A cell figure that cannot be relied on as more than a guess: tagged or based on an estimate, a starting value nobody
+## changed, or any figure of a custom cell saved before its starting values were marked.
+static func is_guess(from: Dictionary, key: String) -> bool:
+	if saved_without_source(from) or not CellLibrary.start_of(from, key).is_empty():
+		return true
+	var basis := String(from.get({"r_mohm": "r_basis", "max_burst_a": "burst_basis"}.get(key, ""), ""))
+	var p: Variant = (from.get("provenance", {}) as Dictionary).get(key)
+	return basis == "estimate" or (p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
+
+
+static func saved_without_source(from: Dictionary) -> bool:
+	return String(from.get("basis", "")) == "custom" and not from.has("start")
+
+
+func _estimated() -> Dictionary:
+	var out := {}
+	for figure in INPUTS:
+		out[figure] = worked_out_tag(cell, figure) == SourceTag.ESTIMATE
+	return out
 
 
 ## Catalog-shaped record. Legacy designs hand back exactly the typed figures they were loaded with.
@@ -288,6 +322,8 @@ static func from_record(rec: Dictionary, lib: CellLibrary) -> PackDesign:
 	if bool(block.get("legacy", false)):
 		d.legacy_specs = (rec.get("specs", {}) as Dictionary).duplicate(true)
 		d.legacy_mass_g = float(rec.get("mass_g", 0.0))
+		if rec.get("provenance") is Dictionary:
+			d.legacy_provenance = (rec["provenance"] as Dictionary).duplicate(true)
 	return d
 
 
@@ -297,7 +333,15 @@ func _derive_legacy() -> Dictionary:
 	var mah := float(legacy_specs.get("mah", 0.0))
 	var nominal_v := float(legacy_specs.get("nominal_v", 0.0))
 	var cont := float(legacy_specs.get("c_rating", 0.0)) * mah / 1000.0
+	# A shelf pack's figures are listed, not worked out, except the current (C x capacity) and the energy.
+	var guess := func(keys: Array) -> bool:
+		return keys.any(func(k: String) -> bool:
+			return String((legacy_provenance.get(k, {}) as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
+	var estimated := {"nominal_v": guess.call(["nominal_v"]), "mah": guess.call(["mah"]), "wh": guess.call(["nominal_v", "mah"]),
+		"cont_a": guess.call(["c_rating", "mah"]), "burst_a": guess.call(["c_rating", "mah"]),
+		"internal_r_ohm": guess.call(["internal_r_ohm"])}
 	return {
+		"estimated": estimated,
 		"nominal_v": nominal_v,
 		"full_v": float(s) * BatteryModel.max_cell_v(chem),
 		"empty_v": float(s) * BatteryModel.min_cell_v(chem),
@@ -313,8 +357,8 @@ func _derive_legacy() -> Dictionary:
 		"r_parts": {"pack": float(legacy_specs.get("internal_r_ohm", 0.0))},
 		"connector_contact_r_ohm_info": _connector_contact_ohm(),
 		"basis": LEGACY_BASIS,
-		"burst_estimated": false,
-		"resistance_estimated": false,
+		"burst_estimated": estimated["burst_a"],
+		"resistance_estimated": estimated["internal_r_ohm"],
 	}
 
 

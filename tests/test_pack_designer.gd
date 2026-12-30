@@ -74,6 +74,53 @@ static func _walk(n: Node, out: Array, cls: String) -> void:
 		_walk(c, out, cls)
 
 
+## What a person typing into a box does. Outside the tree apply() parses the text but emits nothing, so the signal is sent here.
+static func _type(box: SpinBox, v: float) -> void:
+	box.get_line_edit().text = str(v)
+	box.apply()
+	box.value_changed.emit(box.value)
+
+
+## Every number box shows and keeps the exact value: what the cell holds, and what a person types.
+static func _exact_boxes() -> Array:
+	var lib := CellLibrary.load_default()
+	var d := PackDesigner.new(PartsCatalog.load_default(), lib, DesignedPacks.new(), PackCharge.new(), null)
+	var bad: Array = []
+	var boxes := 0
+	for cell in lib.cells():
+		d.set_cell(String(cell["cell_id"]))
+		d.set_cell("custom_cell")
+		for box in d.custom_box.find_children("Custom*", "SpinBox", true, false):
+			boxes += 1
+			var key := String({"CustomMah": "mah", "CustomContA": "max_cont_a", "CustomBurstA": "max_burst_a",
+				"CustomRmohm": "r_mohm", "CustomMass": "mass_g", "CustomLength": "length_mm", "CustomWidth": "width_mm",
+				"CustomThickness": "thickness_mm", "CustomDiameter": "diameter_mm"}.get(String(box.name), ""))
+			if key == "":
+				continue
+			if absf((box as SpinBox).value - float(d.design.cell["specs"][key])) > 1e-9:
+				bad.append("%s %s: box %s, card %s" % [cell["cell_id"], key, (box as SpinBox).value, d.design.cell["specs"][key]])
+	d.set_cell("cell_lipo_1500")
+	d.set_cell("custom_cell")
+	for w in [["CustomRmohm", "r_mohm", 3.75], ["CustomContA", "max_cont_a", 112.5], ["CustomMass", "mass_g", 70.6],
+			["CustomThickness", "thickness_mm", 21.25], ["CustomMah", "mah", 1503.0], ["CustomBurstA", "max_burst_a", 201.5]]:
+		var box := d.custom_box.find_child(w[0], true, false) as SpinBox
+		_type(box, w[2])
+		if absf(float(d.design.cell["specs"][w[1]]) - float(w[2])) > 1e-9 or box.custom_arrow_step < 0.1:
+			bad.append("%s typed %s, kept %s" % [w[0], w[2], d.design.cell["specs"][w[1]]])
+	d.set_wiring(PackDesign.CUSTOM_PLUG, 14, 100.0)
+	for w in [[d.length_spin, 103.5], [d.plug_spins["PlugAmps"], 70.6], [d.plug_spins["PlugMohm"], 0.75],
+			[d.plug_spins["PlugMass"], 3.75], [d.amps_spin, 21.25], [d.charge_spin, 1.25]]:
+		var box: SpinBox = w[0]
+		_type(box, w[1])
+		if absf(box.value - float(w[1])) > 1e-9:
+			bad.append("%s typed %s, shows %s" % [box.name, w[1], box.value])
+	var kept: Array = [d.design.lead_length_mm, d.design.custom_connector.get("continuous_a"),
+		d.design.custom_connector.get("mass_g"), d.discharge_amps, d.charge_c]
+	d.free()
+	return [_t("every custom cell box holds the card's value, all cells", bad.is_empty() and boxes >= 100, "%d boxes %s" % [boxes, bad.slice(0, 5)]),
+		_t("typed wiring, plug and bench figures are kept exactly", kept == [103.5, 70.6, 3.75, 21.25, 1.25], str(kept))]
+
+
 static func run() -> Array:
 	var results: Array = []
 	var catalog := PartsCatalog.load_default()
@@ -91,6 +138,7 @@ static func run() -> Array:
 	results.append_array(_test_cell_voltage_and_knee(catalog))
 	results.append_array(_test_delete(catalog))
 	results.append_array(_test_modal(catalog))
+	results.append_array(_exact_boxes())
 	_wipe(SCRATCH)
 	_wipe(CHARGE)
 	return results

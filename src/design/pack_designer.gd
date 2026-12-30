@@ -295,6 +295,7 @@ func set_cell(cell_id: String) -> void:
 				float(cs.get("max_cont_a", 50.0)), float(cs.get("max_burst_a", 100.0)),
 				float(cs.get("r_mohm", 5.0)), float(cs.get("mass_g", 30.0)), dims,
 				"cylindrical" if cyl else "pouch")
+			_keep_dims(design.cell, cs)
 			CellLibrary.mark_start(design.cell, from)
 	else:
 		var cell := lib.get_cell(cell_id)
@@ -334,11 +335,19 @@ func _retype_custom(chem: String) -> void:
 		float(cs.get("mah", 1500.0)), float(cs.get("max_cont_a", 50.0)),
 		float(cs.get("max_burst_a", 100.0)), float(cs.get("r_mohm", 5.0)),
 		float(cs.get("mass_g", 30.0)), dims, "cylindrical" if cyl else "pouch")
+	_keep_dims(design.cell, cs)
 	# A typed chemistry keeps its typed full and empty volts when the base curve is changed.
 	for k in ["full_v", "empty_v"]:
 		if float(cs.get(k, 0.0)) > 0.0:
 			(design.cell["specs"] as Dictionary)[k] = float(cs[k])
 	CellLibrary.mark_start(design.cell, from)
+
+
+## The sizes pass through a Vector3, which holds less than the numbers typed (21.4 came back 21.3999996): copy them over.
+static func _keep_dims(cell: Dictionary, from_specs: Dictionary) -> void:
+	for k in ["diameter_mm", "length_mm", "width_mm", "thickness_mm"]:
+		if (cell["specs"] as Dictionary).has(k) and from_specs.has(k):
+			cell["specs"][k] = float(from_specs[k])
 
 
 func set_series(n: int) -> void:
@@ -788,13 +797,13 @@ func _build_left() -> Control:
 	awg_spin.allow_lesser = true
 	awg_spin.step = 1
 	awg_spin.suffix = "AWG"
-	awg_spin.value_changed.connect(func(v: float): if not _syncing: set_wiring(_current_family(), int(v), length_spin.value))
+	awg_spin.value_changed.connect(func(v: float): if not _syncing: set_wiring(_current_family(), int(v), SoftRange.typed(length_spin.value)))
 	col.add_child(_labelled("Any gauge", awg_spin))
 	length_spin = SpinBox.new()
 	length_spin.name = "LeadLength"
 	length_spin.min_value = 0.0
 	SoftRange.soften(length_spin, 400.0, "This lead length")
-	length_spin.step = 5.0
+	SoftRange.keep_typed(length_spin, 5.0)
 	length_spin.suffix = "mm"
 	length_spin.value_changed.connect(func(_v: float): if not _syncing: _wiring_changed())
 	col.add_child(_labelled("Lead length", length_spin))
@@ -805,7 +814,7 @@ func _build_left() -> Control:
 		ps.name = String(spec[0])
 		ps.min_value = float(spec[3])
 		SoftRange.soften(ps, float(spec[4]), "This plug figure")
-		ps.step = float(spec[5])
+		SoftRange.keep_typed(ps, float(spec[5]))
 		ps.suffix = String(spec[2])
 		ps.value_changed.connect(func(_v: float): if not _syncing: _plug_changed())
 		plug_spins[String(spec[0])] = ps
@@ -877,9 +886,9 @@ func _build_right() -> Control:
 	amps_spin.name = "DischargeAmps"
 	amps_spin.min_value = 0.5
 	SoftRange.soften(amps_spin, 400.0, "This bench current")
-	amps_spin.step = 0.5
+	SoftRange.keep_typed(amps_spin, 0.5)
 	amps_spin.suffix = "A"
-	amps_spin.value_changed.connect(func(v: float): if not _syncing: set_discharge_mode("constant", v))
+	amps_spin.value_changed.connect(func(v: float): if not _syncing: set_discharge_mode("constant", SoftRange.typed(v)))
 	discharge_row.add_child(amps_spin)
 	run_button = Button.new()
 	run_button.name = "RunAgain"
@@ -900,9 +909,9 @@ func _build_right() -> Control:
 	charge_spin.name = "ChargeC"
 	charge_spin.min_value = 0.1
 	SoftRange.soften(charge_spin, 10.0, "This charge rate")
-	charge_spin.step = 0.1
+	SoftRange.keep_typed(charge_spin, 0.1)
 	charge_spin.suffix = "C"
-	charge_spin.value_changed.connect(func(v: float): if not _syncing: set_charge_c(v))
+	charge_spin.value_changed.connect(func(v: float): if not _syncing: set_charge_c(SoftRange.typed(v)))
 	recharge_row.add_child(charge_spin)
 	charge_button = Button.new()
 	charge_button.name = "ChargeNow"
@@ -1140,14 +1149,14 @@ func _wiring_changed() -> void:
 				"mass_g": float(row.get("mass_g", 0.0)), "family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
 		elif design.connector_family == PackDesign.CUSTOM_PLUG:
 			design.custom_connector = _typed_plug()
-	set_wiring(_current_family(), awg, length_spin.value)
+	set_wiring(_current_family(), awg, SoftRange.typed(length_spin.value))
 
 
 func _typed_plug() -> Dictionary:
-	var amps := (plug_spins["PlugAmps"] as SpinBox).value
+	var amps := SoftRange.typed((plug_spins["PlugAmps"] as SpinBox).value)
 	return {"continuous_a": amps, "burst_a": amps,
-		"contact_resistance_ohm": (plug_spins["PlugMohm"] as SpinBox).value / 1000.0,
-		"mass_g": (plug_spins["PlugMass"] as SpinBox).value, "family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
+		"contact_resistance_ohm": SoftRange.typed((plug_spins["PlugMohm"] as SpinBox).value) / 1000.0,
+		"mass_g": SoftRange.typed((plug_spins["PlugMass"] as SpinBox).value), "family": PackDesign.CUSTOM_PLUG, "name": "Custom plug"}
 
 
 func _plug_changed() -> void:
@@ -1259,7 +1268,7 @@ func _fill_custom_fields() -> void:
 		sp.name = "Custom" + _camel(key)
 		sp.min_value = float(f[3])
 		SoftRange.soften(sp, float(f[4]), "This cell figure")
-		sp.step = float(f[5])
+		SoftRange.keep_typed(sp, float(f[5]))
 		sp.suffix = String(f[2])
 		var shown := float(cs.get(key, 0.0))
 		if shown <= 0.0 and key == "full_v":
@@ -1267,7 +1276,7 @@ func _fill_custom_fields() -> void:
 		elif shown <= 0.0 and key == "empty_v":
 			shown = BatteryModel.min_cell_v(design.chemistry())
 		sp.set_value_no_signal(shown)
-		sp.value_changed.connect(func(v: float): if not _syncing: set_custom_field(key, v))
+		sp.value_changed.connect(func(v: float): if not _syncing: set_custom_field(key, SoftRange.typed(v)))
 		custom_box.add_child(_labelled(String(f[1]), sp))
 		_custom_spins[key] = sp
 	custom_box.add_child(_faint("Figures you change are yours. The rest are starting values."))
@@ -1298,15 +1307,18 @@ func _refresh() -> void:
 	if not legacy:
 		_figure_tags["mass_g"] = "estimate"
 	var dims: Vector3 = f.get("dims_mm", Vector3.ZERO)
-	(_figure_values["voltage"] as Label).text = "%.1f V   (%.1f – %.1f)" % [
-		float(f.get("nominal_v", 0.0)), float(f.get("empty_v", 0.0)), float(f.get("full_v", 0.0))]
-	(_figure_values["capacity"] as Label).text = "%.0f mAh   ·   %.1f Wh" % [float(f.get("mah", 0.0)), float(f.get("wh", 0.0))]
+	var guessed: Dictionary = f.get("estimated", {})
+	var est := func(key: String) -> String: return " (est.)" if bool(guessed.get(key, false)) else ""
+	(_figure_values["voltage"] as Label).text = "%.1f V   (%.1f – %.1f)%s" % [
+		float(f.get("nominal_v", 0.0)), float(f.get("empty_v", 0.0)), float(f.get("full_v", 0.0)), est.call("nominal_v")]
+	(_figure_values["capacity"] as Label).text = "%.0f mAh%s   ·   %.1f Wh%s" % [float(f.get("mah", 0.0)), est.call("mah"),
+		float(f.get("wh", 0.0)), est.call("wh")]
 	(_figure_values["mass_g"] as Label).text = "%.0f g" % float(f.get("mass_g", 0.0))
 	(_figure_values["size"] as Label).text = "%.0f × %.0f × %.0f mm" % [dims.x, dims.y, dims.z]
-	(_figure_values["current"] as Label).text = "%.0f A steady   ·   %.0f A burst%s" % [float(f.get("cont_a", 0.0)), float(f.get("burst_a", 0.0)),
-		" (est.)" if bool(f.get("burst_estimated", false)) else ""]
+	(_figure_values["current"] as Label).text = "%.0f A steady%s   ·   %.0f A burst%s" % [float(f.get("cont_a", 0.0)), est.call("cont_a"),
+		float(f.get("burst_a", 0.0)), est.call("burst_a")]
 	(_figure_values["resistance"] as Label).text = "%.0f mΩ%s" % [float(f.get("internal_r_ohm", 0.0)) * 1000.0,
-		" (est.)" if bool(f.get("resistance_estimated", false)) else ""]
+		est.call("internal_r_ohm")]
 	# The basis is in the header; a row repeats it only where it differs: the mass allowance.
 	for key in FIGURE_ROWS:
 		(_figure_values[key + "_tag"] as Label).text = ""
@@ -1352,7 +1364,8 @@ func _refresh() -> void:
 	drone_button.button_pressed = discharge_mode == "this_drone"
 	drone_button.disabled = _load_build() == null
 	_sync_motor_picker()
-	amps_spin.set_value_no_signal(_discharge_current())
+	# A motor's worked-out current is shown to one decimal; a typed one exactly.
+	amps_spin.set_value_no_signal(_discharge_current() if discharge_mode == "constant" else snappedf(_discharge_current(), 0.1))
 	amps_spin.editable = discharge_mode == "constant"
 	_refresh_bench()
 	_refresh_card()

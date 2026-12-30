@@ -4,6 +4,8 @@ extends RefCounted
 ## value is KEPT and the box turns amber with a tooltip saying so. Only a true impossibility (the box's min) still stops a value.
 
 const AMBER := Color(1.0, 0.72, 0.25)
+## The finest a typed number is held to; far below anything a person types.
+const TYPED_STEP := 0.000001
 
 
 ## Opens a SpinBox upward (allow_greater) and arms the amber "outside the usual range" cue past `usual_max`.
@@ -16,6 +18,21 @@ static func soften(box: SpinBox, usual_max: float, what := "") -> SpinBox:
 	box.changed.connect(func() -> void: refresh(box))
 	refresh(box)
 	return box
+
+
+## A box that keeps the exact number it is given or typed: it resolves to TYPED_STEP and only the arrows move by `arrow`.
+## A box stepped at `arrow` showed 112.5 A as 113 and snapped a typed 3.75 to 4. Read it through `typed()`.
+static func keep_typed(box: SpinBox, arrow: float) -> SpinBox:
+	box.step = TYPED_STEP
+	box.custom_arrow_step = arrow
+	# Focus leaving the box keeps what was typed.
+	box.get_line_edit().focus_exited.connect(box.apply)
+	return box
+
+
+## A value without the box's float noise (70.6 can come back as 70.60000000000001).
+static func typed(value: float) -> float:
+	return String.num(value, 6).to_float()
 
 
 static func is_unusual(box: SpinBox) -> bool:
