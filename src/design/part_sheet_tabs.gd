@@ -183,6 +183,8 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	box.add_child(table)
 	if category == "frame" and not part.is_empty():
 		box.add_child(_material_card_row(part))
+	if category == "battery" and not part.is_empty():
+		box.add_child(_battery_card_row(part))
 	# The plain source text when the record has one; else the original filtered of maintainer notes (PartFacts.shown_source).
 	var source := PartFacts.shown_source(part)
 	if source != "":
@@ -242,35 +244,50 @@ const MATERIAL_CARD_BOTTOM := 56
 const MATERIAL_CARD_PAD := 8
 
 static func _material_card_row(part: Dictionary) -> Control:
+	var material_id := FittedFrame.arm_document(part).material_id
+	return _card_row("Material", "Material card", func() -> Control: return MaterialCard.new(material_id, null, part))
+
+
+static func _battery_card_row(part: Dictionary) -> Control:
+	# No name on the card: the sheet's own title already says it.
+	return _card_row("Battery", "Battery card", func() -> Control: return BatteryCard.for_pack(part, false), "BatteryCard", true)
+
+
+## A link that opens a card in its own scrolling window under the table, and closes it again.
+## `alone` hides the sheet's right column while the card is open: the battery card carries its own sources, and the column
+## wrapped under the card made the page taller than the window.
+static func _card_row(prefix: String, title: String, make: Callable, link_name := "", alone := false) -> Control:
 	var holder := VBoxContainer.new()
-	holder.name = "MaterialRow"
+	holder.name = prefix + "Row"
 	holder.add_theme_constant_override("separation", LothalTheme.SPACE_2)
-	var link := Tpl.link_button("Material card ▸")
-	link.name = "MaterialCardLink"
+	var link := Tpl.link_button(title + " ▸")
+	link.name = (link_name if link_name != "" else prefix + "Card") + "Link"
 	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	holder.add_child(link)
-	var material_id := FittedFrame.arm_document(part).material_id
 	# The Sheet tab does not scroll and the card is longer than the room under the table, so the card scrolls inside its own window.
 	var state := {"window": null}
 	link.pressed.connect(func() -> void:
+		var right: Control = holder.get_parent().get_parent().find_child("FactsRightScroll", false, false) if alone else null
+		if right != null:
+			right.visible = state["window"] != null
 		if state["window"] == null:
 			var window := ScrollContainer.new()
-			window.name = "MaterialWindow"
+			window.name = prefix + "Window"
 			window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			window.custom_minimum_size = Vector2(MATERIAL_CARD_W, MATERIAL_CARD_H)
-			var card := MaterialCard.new(material_id, null, part)
+			var card: Control = make.call()
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			window.add_child(card)
 			holder.add_child(window)
 			# The card takes the rest of the page's height, from where it starts to the bottom of the panel, and scrolls inside that.
 			_fit_card_height.call_deferred(window)
 			state["window"] = window
-			link.text = "Material card ▾"
+			link.text = title + " ▾"
 		else:
 			(state["window"] as Node).queue_free()
 			holder.remove_child(state["window"])
 			state["window"] = null
-			link.text = "Material card ▸")
+			link.text = title + " ▸")
 	return holder
 
 
@@ -340,13 +357,18 @@ static func _lay_out(w: ScrollContainer) -> void:
 	var card := w.get_child(0) as Control
 	var room := card_height(_limit_y(w), w.global_position.y, MATERIAL_CARD_PAD)
 	var bottoms: Array = []
-	for holder in card.find_children("MaterialTable", "", true, false) + card.find_children("MaterialNotes", "", true, false):
+	for holder in card.find_children("MaterialTable", "", true, false) + card.find_children("MaterialNotes", "", true, false) \
+			+ card.find_children("CardTable", "", true, false):
 		for row in holder.get_children():
 			if row is Control and (row as Control).visible:
 				bottoms.append((row as Control).global_position.y + (row as Control).size.y - w.global_position.y)
+	# The battery card's notes are long, so its window may end after any one paragraph, not only after the whole block.
+	for doc in card.find_children("CardNotes", "", true, false):
+		for l in (doc as DocSection).paragraphs:
+			bottoms.append(l.global_position.y + l.size.y - w.global_position.y)
 	# Headings stand between tables: a row edge is also the bottom of each heading.
 	for c in card.get_children():
-		if c is SectionHeading:
+		if c is SectionHeading or (c is Label and card is BatteryCard):
 			bottoms.append((c as Control).global_position.y + (c as Control).size.y - w.global_position.y)
 	w.custom_minimum_size = Vector2(MATERIAL_CARD_W, snap_height(bottoms, room, card.size.y))
 	await w.get_tree().process_frame

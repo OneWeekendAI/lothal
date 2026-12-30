@@ -99,9 +99,10 @@ static func run() -> Array:
 
 	var typ := PackSheet.compose(_design(lib, "cell_lipo_1500", 4, 1))
 	var typ_text := PackSheet.to_text(_design(lib, "cell_lipo_1500", 4, 1))
+	# Item 1b: the class cell's burst is tagged "estimate" in its record, so its sheet marks it (est.).
 	results.append(_t("a class-typical pack's sheet says typical",
 		String(typ["label"]) == "typical" and typ_text.contains("Figures are typical") and not typ_text.contains("ideal / datasheet")
-		and not typ_text.contains("est.)  burst") and not typ_text.contains("burst (est.)"), String(typ["label"])))
+		and typ_text.contains("A burst (est.)"), String(typ["label"])))
 	results.append(_t("a pack whose cell burst is only an estimate says (est.) beside the burst figure",
 		text.contains(" A burst (est.)") and not PackSheet.to_text(_design(lib, "cell_samsung_40t", 4, 1)).contains("(est.)"),
 		text))

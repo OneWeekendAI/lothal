@@ -52,18 +52,19 @@ static func run() -> Array:
 		and String(d.to_record().source).contains("typical") and not String(d.to_record().source).contains("datasheet")
 		and String(dsheet.derive().basis) == "ideal / datasheet" and String(p42.derive().basis) == "ideal / datasheet",
 		"%s %s %s" % [f.basis, dsheet.derive().basis, p42.derive().basis]))
-	results.append(_t("burst_estimated follows the cell's burst_basis",
+	# Item 1b: a figure the record tags "estimate" now says (est.) too, so the class LiPo cell does (its burst is a guess).
+	results.append(_t("burst_estimated follows the cell's burst_basis and figure tag",
 		bool(p42.derive().burst_estimated) and not bool(dsheet.derive().burst_estimated)
-		and not bool(f.burst_estimated), "%s %s" % [p42.derive().burst_estimated, dsheet.derive().burst_estimated]))
+		and bool(f.burst_estimated), "%s %s" % [p42.derive().burst_estimated, dsheet.derive().burst_estimated]))
 
 	var v5 := PackDesign.default_design(lib)
 	# Item 1a: VTC5A's resistance is now the Sony sheet's printed 10 mOhm, so no shelf cell carries r_basis; the flag is
 	# exercised on a copy that does.
 	v5.cell = lib.get_cell("cell_murata_vtc5a").duplicate(true)
 	v5.cell["r_basis"] = "estimate"
-	results.append(_t("resistance_estimated follows the cell's r_basis",
+	results.append(_t("resistance_estimated follows the cell's r_basis and figure tag",
 		bool(v5.derive().resistance_estimated) and not bool(p42.derive().resistance_estimated)
-		and not bool(f.resistance_estimated), ""))
+		and bool(f.resistance_estimated), ""))
 
 	var d2 := PackDesign.default_design(lib)
 	d2.parallel = 2

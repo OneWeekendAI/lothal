@@ -199,9 +199,15 @@ func derive() -> Dictionary:
 		"r_parts": r_parts,
 		"connector_contact_r_ohm_info": _connector_contact_ohm(),
 		"basis": basis_label(),
-		"burst_estimated": String(cell.get("burst_basis", "")) == "estimate",
-		"resistance_estimated": String(cell.get("r_basis", "")) == "estimate",
+		"burst_estimated": _is_estimate("burst_basis", "max_burst_a"),
+		"resistance_estimated": _is_estimate("r_basis", "r_mohm"),
 	}
+
+
+## A cell figure the record itself calls a guess, by its basis word or its per-figure tag. A typed cell has neither.
+func _is_estimate(basis_key: String, figure: String) -> bool:
+	var p: Variant = (cell.get("provenance", {}) as Dictionary).get(figure)
+	return String(cell.get(basis_key, "")) == "estimate" or (p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
 
 
 ## Catalog-shaped record. Legacy designs hand back exactly the typed figures they were loaded with.

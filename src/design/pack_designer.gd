@@ -129,6 +129,11 @@ var warning_label: Label
 ## "This test used the pack's charge": shown after a Discharge run drained a stored pack.
 var test_note: Label
 var charts: PackCharts
+var card_button: Button
+var card_panel: PanelContainer
+var _card_scroll: ScrollContainer
+## What the open card shows, so a re-derive that leaves the cell alone keeps the reader's place.
+var _card_key := 0
 var _custom_spins := {}
 var _cell_ids: Array = []
 
@@ -642,6 +647,7 @@ func _before_close() -> void:
 func _build_ui() -> void:
 	_build_shell(_build_top_bar(), _build_left(), _build_middle(), _build_right())
 	_build_my_packs_panel()
+	_build_card_panel()
 
 
 func _build_top_bar() -> Control:
@@ -719,6 +725,11 @@ func _build_left() -> Control:
 	cell_list.select_mode = ItemList.SELECT_SINGLE
 	cell_list.item_selected.connect(_on_cell_picked)
 	col.add_child(cell_list)
+	card_button = Tpl.link_button("Cell card ▸")
+	card_button.name = "CellCardLink"
+	card_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	card_button.pressed.connect(toggle_card)
+	col.add_child(card_button)
 	custom_button = Button.new()
 	custom_button.name = "CustomCell"
 	custom_button.text = "Custom cell…"
@@ -975,7 +986,79 @@ func _build_my_packs_panel() -> void:
 	add_child(my_packs_panel)
 
 
+## The card sits over the middle and right columns, so the cell list stays usable beside it.
+func _build_card_panel() -> void:
+	card_panel = PanelContainer.new()
+	card_panel.name = "CardPanel"
+	card_panel.visible = false
+	card_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card_panel.offset_left = MARGIN_X + LothalTheme.SPACE_4 * 2 + LEFT_W
+	card_panel.offset_right = -(MARGIN_X + LothalTheme.SPACE_4)
+	card_panel.offset_top = MARGIN_Y + 56
+	card_panel.offset_bottom = -(MARGIN_Y + LothalTheme.SPACE_4)
+	var panel_box := LothalTheme.plate(Color(0.105, 0.115, 0.14, 1.0))
+	panel_box.set_content_margin_all(LothalTheme.SPACE_4)
+	card_panel.add_theme_stylebox_override("panel", panel_box)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	card_panel.add_child(col)
+	var close_card := Tpl.link_button("Close ✕")
+	close_card.name = "CardClose"
+	close_card.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close_card.pressed.connect(toggle_card)
+	col.add_child(close_card)
+	_card_scroll = ScrollContainer.new()
+	_card_scroll.name = "CardScroll"
+	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_card_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_card_scroll)
+	add_child(card_panel)
+
+
+func toggle_card() -> void:
+	card_panel.visible = not card_panel.visible
+	my_packs_panel.visible = false
+	_card_key = 0
+	_refresh_card()
+
+
+## The shelf or saved record behind a pack that is only typed figures; {} for a pack built from cells.
+func _typed_pack_record() -> Dictionary:
+	if not design.is_legacy() or part_id == "":
+		return {}
+	var rec := store.get_record(part_id)
+	return rec if not rec.is_empty() else catalog.get_part(part_id)
+
+
+func _refresh_card() -> void:
+	var pack := _typed_pack_record()
+	var title := "Cell card" if pack.is_empty() else "Battery card"
+	card_button.text = title + (" ▾" if card_panel.visible else " ▸")
+	if not card_panel.visible:
+		return
+	var key := (pack if not pack.is_empty() else design.cell).hash()
+	if key == _card_key:
+		return
+	_card_key = key
+	for c in _card_scroll.get_children():
+		_card_scroll.remove_child(c)
+		c.queue_free()
+	var card := BatteryCard.for_pack(pack) if not pack.is_empty() else BatteryCard.for_cell(design.cell)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_scroll.add_child(card)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if card_panel != null and card_panel.visible and event is InputEventKey and (event as InputEventKey).pressed \
+			and (event as InputEventKey).keycode == KEY_ESCAPE:
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		toggle_card()
+
+
 func _toggle_my_packs() -> void:
+	card_panel.visible = false
+	_refresh_card()
 	my_packs_panel.visible = not my_packs_panel.visible
 	if my_packs_panel.visible:
 		_fill_my_packs()
@@ -1267,6 +1350,7 @@ func _refresh() -> void:
 	amps_spin.set_value_no_signal(_discharge_current())
 	amps_spin.editable = discharge_mode == "constant"
 	_refresh_bench()
+	_refresh_card()
 	warning_label.text = "\n".join(_warns)
 	warning_label.visible = not _warns.is_empty()
 	test_note.visible = _test_drained and tab == "discharge"
