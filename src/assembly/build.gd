@@ -3789,6 +3789,32 @@ const ABSENT_TEXT := {
 ## What an aircraft with a required part taken off can honestly say: the absent parts (IMPOSSIBLE, like
 ## `cannot_hover`) and the structural checks of the parts that ARE there. Everything that reads the powertrain is
 ## skipped, because it would be computed on a zero-mass stand-in and describe an aircraft that does not exist.
+## Hover or cruise draws more than the pack can hold (PackCanHold): it would overheat or run low in normal flight. Full
+## throttle above it is ordinary for a freestyle drone and is shown with its time on the battery sheet, not warned.
+func _pack_cant_hold() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	if not absent.is_empty() or not can_hover():
+		return out
+	var result := PackCanHold.pack(battery)
+	if not result["ok"]:
+		return out
+	var over: Array = []
+	for row in [["Hover", PowerFigures.hover_draw_a(self)], ["Cruise", PackCanHold.cruise_a(self)]]:
+		if float(row[1]) > float(result["steady_a"]) + 1e-9:
+			over.append(row)
+	if over.is_empty():
+		return out
+	var worst: Array = over[over.size() - 1] if float(over[over.size() - 1][1]) >= float(over[0][1]) else over[0]
+	var held := PackCanHold.hold(result, float(worst[1]))
+	var what := " and ".join(PackedStringArray(over.map(func(r: Array) -> String: return String(r[0]).to_lower())))
+	out.append(BuildWarning.limiting(&"pack_cant_hold",
+		"%s draws about %s A, more than the %s A the %s can hold: %s. No cooling air counted." % [
+			String(worst[0]), PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["steady_a"])),
+			battery["name"], PackCanHold.time_words(result, held)],
+		{"flight": what, "amps": float(worst[1]), "steady_a": float(result["steady_a"]), "by": String(held["by"])}))
+	return out
+
+
 func _absent_warnings() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	for category in ABSENT_ORDER:
@@ -3935,6 +3961,8 @@ func warnings(serious_only: bool = false, frame_only: bool = false) -> Array[Bui
 				reachable_thrust_n / weight_n()],
 			{"usable_fraction": usable_fraction, "bench_twr": thrust_to_weight(),
 				"reachable_twr": reachable_thrust_n / weight_n()}))
+
+	out.append_array(_pack_cant_hold())
 
 	# The field comes FIRST of the three, deliberately. It is the frame every number below it is
 	# quoted in, and a reader who meets "cannot hover" before they have been told they are at

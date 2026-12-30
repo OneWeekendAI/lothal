@@ -10,6 +10,7 @@ extends RefCounted
 ## the frame also has "shape" (the plan editor, layouts, SVG/DXF import and the exports).
 
 const SHEET := {"id": "sheet", "label": "Sheet"}
+const POWER := {"id": "power", "label": "Power"}
 const SHAPE := {"id": "shape", "label": "Shape"}
 const NUMBERS := {"id": "numbers", "label": "Numbers"}
 const ARMS := {"id": "arms", "label": "Arms"}
@@ -39,7 +40,7 @@ const RULES := {"id": "rules", "label": "Rules"}
 ## Category -> tab list, in tab order. Frame is a category of the sheet though not of the shelf.
 const TABS := {
 	"frame": [SHEET, SHAPE, NUMBERS, ARMS, TESTS, VIBRATION, HARDWARE, LAYOUT, FIT, PRINT, CUT, BUILD, RULES, BENCH],
-	"battery": [SHEET, PRINT],
+	"battery": [SHEET, POWER, PRINT],
 	"motor": [SHEET, BENCH, SPIN],
 	"propeller": [SHEET, BLADE],
 	"guard": [SHEET, PRINT],
@@ -94,6 +95,8 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 	match tab_id:
 		"sheet":
 			return _facts_tab(category, ds)
+		"power":
+			return PackPowerView.new(ds)
 		"shape":
 			return FrameShapeTab.new(ds, sheet)
 		"blade":

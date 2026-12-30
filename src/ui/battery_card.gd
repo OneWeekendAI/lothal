@@ -38,6 +38,7 @@ const FROM_CELL := {"mah": "mah", "nominal_v": "nominal_v", "c_rating": "max_con
 var table: FactTable
 var notes: Array = []
 var check_label: Label
+var rating_strip: FigureStrip
 var own := false
 ## One row per document: its address, the date it was opened, "Open page" and "Copy link".
 var link_rows: Array[Control] = []
@@ -97,7 +98,12 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	var title := String(record.get("name", "")).replace(" (class)", "")
 	if titled:
 		add_child(SectionHeading.new(title if title != "" else ("Cell" if is_cell else "Battery"), "", false))
-	check_label = Tpl.text(check_line(PackRatingCheck.cell(record) if is_cell else PackRatingCheck.pack(record), is_cell),
+	var holds := PackCanHold.cell(record) if is_cell else PackCanHold.pack(record)
+	rating_strip = FigureStrip.new(true)
+	rating_strip.name = "RatingStrip"
+	rating_strip.set_figures(rating_figures(holds, record, is_cell))
+	add_child(rating_strip)
+	check_label = Tpl.text(can_hold_line(holds, is_cell),
 		LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MAIN)
 	check_label.name = "RatingCheck"
 	check_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -335,6 +341,46 @@ static func duration(s: float) -> String:
 	return "%.0f\u00a0s" % s if s < 120.0 else "%.0f\u00a0min" % (s / 60.0)
 
 
+## "Printed rating" beside "Can hold", each in amps and C with its tag (PackCanHold's own result).
+static func rating_figures(holds: Dictionary, record: Dictionary, is_cell: bool) -> Array:
+	var key := "max_cont_a" if is_cell else "c_rating"
+	var stored := float((record.get("specs", {}) as Dictionary).get(key, 0.0))
+	var tag := ""
+	if (record.get("specs", {}) as Dictionary).has("pack_instances"):
+		tag = SourceTag.DERIVED   # the app's own sum over the packs fitted
+	elif is_designed(record):
+		tag = PackDesign.worked_out_tag(design_cell(record), key)
+	elif not is_own(record, is_cell):
+		var p: Variant = (record.get("provenance", {}) as Dictionary).get(key, {})
+		tag = shown_tag(p if p is Dictionary else {}, stored)
+	elif is_cell and not CellLibrary.start_of(record, key).is_empty():
+		tag = SourceTag.ESTIMATE   # a starting value nobody changed, as its row says
+	if not holds["ok"]:
+		return [{"label": "Printed rating", "value": "—", "unit": "", "tag": ""},
+			{"label": "Can hold", "value": "not calculated", "unit": "", "tag": ""}]
+	return [_rating_figure("Printed rating", float(holds["printed_a"]), float(holds["printed_c"]), tag),
+		_rating_figure("Can hold", float(holds["steady_a"]), float(holds["steady_c"]), String(holds["tag"]))]
+
+
+static func _rating_figure(label: String, amps: float, c: float, tag: String) -> Dictionary:
+	return {"label": label, "value": number(snappedf(amps, 0.1)), "unit": "A, %s C" % number(snappedf(c, 0.1)), "tag": tag}
+
+
+## The card's one sentence. Heat is PackRatingCheck's line; where a cell's low voltage is the tighter limit and the printed
+## rating is over it, the sentence says that instead.
+static func can_hold_line(holds: Dictionary, is_cell: bool) -> String:
+	var rating: Dictionary = holds["rating"]
+	if not holds["ok"]:
+		if String(rating.get("verdict", "")) == PackRatingCheck.NOT_CALCULATED:
+			return check_line(rating, is_cell)
+		return "What it can hold is not calculated: no usable %s." % ", ".join(PackedStringArray(holds["missing"]))
+	if String(holds["limited_by"]) == PackCanHold.VOLTAGE and float(holds["printed_a"]) > float(holds["steady_a"]) + 1e-9:
+		return "At its rated %s A %s would fall under %.1f V before %.0f%% of the %s is used. Estimate, no cooling air counted." % [
+			number(snappedf(float(holds["printed_a"]), 0.1)), "this cell" if is_cell else "a cell in this pack",
+			float(holds["inputs"]["floor_v"]), Build.USABLE_CAPACITY_FRACTION * 100.0, "charge" if is_cell else "pack"]
+	return check_line(rating, is_cell)
+
+
 ## The one line, from PackRatingCheck's own result.
 static func check_line(result: Dictionary, is_cell: bool) -> String:
 	var what := "cell" if is_cell else "pack"
@@ -344,7 +390,7 @@ static func check_line(result: Dictionary, is_cell: bool) -> String:
 	var hot := float(result["time_to_limit_s"])
 	var empty := float(result["time_to_empty_s"])
 	if String(result["verdict"]) == PackRatingCheck.DOES_NOT_AGREE:
-		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling." % [
+		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling air counted." % [
 			start, float(result["limit_c"]), duration(hot), duration(empty)]
-	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling." % [
+	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling air counted." % [
 		start, duration(empty), float(result["limit_c"]), duration(hot)]

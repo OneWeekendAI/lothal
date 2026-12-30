@@ -541,8 +541,8 @@ static func _want_check(rec: Dictionary, is_cell: bool) -> String:
 	var empty := mah * 3.6 / amps
 	var start := "At its rated %s A this %s" % [_num(snappedf(amps, 0.1), 2), "cell" if is_cell else "pack"]
 	if hot < empty:
-		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling." % [start, limit, _time(hot), _time(empty)]
-	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling." % [start, _time(empty), limit, _time(hot)]
+		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling air counted." % [start, limit, _time(hot), _time(empty)]
+	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling air counted." % [start, _time(empty), limit, _time(hot)]
 
 
 ## One table row: {key, label, value, unit, tag ("" for none), note, own (the words beside an untagged figure)}.
@@ -650,7 +650,9 @@ static func _designed_rows(rec: Dictionary, cell: Dictionary, source: Dictionary
 
 ## The whole card as lines.
 static func _want_card(rec: Dictionary, is_cell: bool, rows: Array, own_note: String) -> Array:
-	var out: Array = [String(rec["name"]).replace(" (class)", ""), _want_check(rec, is_cell)]
+	var out: Array = [String(rec["name"]).replace(" (class)", "")]
+	out.append_array(_want_strip(rec, is_cell, rows))
+	out.append(_want_check(rec, is_cell))
 	if own_note != "":
 		out.append(own_note)
 	var notes: Array = []
@@ -673,6 +675,28 @@ static func _want_card(rec: Dictionary, is_cell: bool, rows: Array, own_note: St
 		out.append("%s %s" % [Tpl.superscript(i + 1), notes[i]])
 	for l in links:
 		out.append_array(["%s %s" % [Tpl.superscript(l[2]), l[0]], "Open page", "Copy link", "opened %s" % l[1]])
+	return out
+
+
+## "Printed rating" beside "Can hold": the printed figure wears its row's tag; what it can hold is this suite's own sum.
+static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
+	var s: Dictionary = rec["specs"]
+	var mah := float(s["mah"])
+	var amps := float(s["max_cont_a"]) if is_cell else mah / 1000.0 * float(s["c_rating"])
+	var o := TestPackCanHold._own(float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"]), mah, amps,
+		float(s["mass_g"]) if is_cell else float(rec["mass_g"]), 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
+		String(rec["chemistry"]) if is_cell else String(s["chemistry"]))
+	var tag := ""
+	for row in rows:
+		if row["key"] == ("max_cont_a" if is_cell else "c_rating"):
+			tag = row["tag"]
+	var out: Array = []
+	for word in TestPackCanHold._strip_words(o, tag):
+		if word == "estimate" or word == tag:
+			if word != "":
+				out.append("●")
+		if word != "":
+			out.append(word)
 	return out
 
 

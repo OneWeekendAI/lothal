@@ -125,6 +125,7 @@ const TABLE := {
 	&"current_limit": [MOTORS, "{current_limit}"],
 	# Power
 	&"pack_sag": [BATTERY, "{pack_sag}"],
+	&"pack_cant_hold": [BATTERY, "{pack_cant_hold}"],
 	&"custom_battery": [BATTERY, "custom pack — unchecked"],
 	&"implausible_li_ion_c_rating": [BATTERY, "Li-ion C rating implausible"],
 	&"implausible_pack_mass_per_energy": [BATTERY, "pack mass per Wh implausible"],
@@ -256,6 +257,8 @@ static func _format(template: String, v: Dictionary) -> String:
 		"{current_limit}":
 			var who: String = {"battery": "pack", "esc": "ESC"}.get(str(v.get("limited_by", "")), "motor")
 			return "%s limits you to %d%% throttle" % [who, _pct(v.get("throttle_cap", 1.0))]
+		"{pack_cant_hold}":
+			return "pack cannot hold %s" % str(v.get("flight", "this flight"))
 		"{pack_sag}":
 			# The share of the nominal-volts (bench) thrust the sagging pack can still reach.
 			return "sag cuts max thrust to %d%%" % _pct(v.get("usable_fraction", 1.0))

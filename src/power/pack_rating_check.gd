@@ -25,7 +25,7 @@ static func check(r_ohm: float, mah: float, amps: float, nominal_v: float, chemi
 		return {"verdict": NOT_CALCULATED, "reason": "no usable %s" % ", ".join(missing)}
 	var limit_c := BatteryModel.max_temp_c(chemistry)
 	var heat_w := amps * amps * r_ohm
-	var to_limit_s := mass_g / 1000.0 * cp * (limit_c - START_C) / heat_w
+	var to_limit_s := heat_budget_j(mass_g, chemistry, cp) / heat_w
 	var to_empty_s := mah * 3.6 / amps
 	var ok := to_limit_s >= to_empty_s
 	return {
@@ -40,6 +40,11 @@ static func check(r_ohm: float, mah: float, amps: float, nominal_v: float, chemi
 		"limit_c": limit_c,
 		"sag_fraction": amps * r_ohm / nominal_v,
 	}
+
+
+## The heat the whole mass takes from 25 C to the chemistry's temperature limit, joules. No cooling.
+static func heat_budget_j(mass_g: float, chemistry: String, cp := SPECIFIC_HEAT_J_PER_KG_K) -> float:
+	return mass_g / 1000.0 * cp * (BatteryModel.max_temp_c(chemistry) - START_C)
 
 
 ## A catalogue pack record, at mAh x C.
