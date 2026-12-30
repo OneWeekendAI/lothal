@@ -22,8 +22,14 @@ const PACK_FIGURES := [
 	["height_mm", "Height", "mm", 1.0],
 ]
 const NO_SOURCE := "No source is recorded for this figure."
-## A resistance whose source does not give the measuring method carries kind "unknown", and the card says so.
-const KIND_UNKNOWN := "The source does not say whether this is AC or DC."
+## Said on every resistance that does not give its measuring method.
+const KIND_UNKNOWN := "Whether this is AC or DC is not stated."
+## The words for each entry a figure's "cautions" list may hold.
+const CAUTIONS := {
+	"worn_cells": "The tester calls the measured cells worn, so a new pack likely reads lower.",
+	"not_precise": "The reviewer calls these readings not precise.",
+	"temp_cut": "Needs an 80 °C temperature cut-off.",
+}
 ## The cell figure each worked-out pack figure comes from. Mass and size also rest on the app's wrap and packing guesses.
 const FROM_CELL := {"mah": "mah", "nominal_v": "nominal_v", "c_rating": "max_cont_a", "internal_r_ohm": "r_mohm"}
 
@@ -90,8 +96,12 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	var cell_name := String(cell.get("name", "")).replace(" (class)", "")
 	if own:
 		var words := "%s made by you, so there is no source." % ("A cell" if is_cell else "A pack")
-		if designed:
+		if designed and String(cell.get("basis", "")) == "custom":
+			words = "A pack you designed from your own cell. The app worked its figures out from that cell."
+		elif designed:
 			words = "A pack you designed. The app worked its figures out from the cell; only the cell count is yours."
+		elif is_cell and not (record.get("start", {}) as Dictionary).is_empty():
+			words += " Figures you have not changed are starting values."
 		var said := Tpl.text(words,
 			LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -114,15 +124,28 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 		var label := String(row[1])
 		if designed and key != "cells":
 			var from := "your cell" if String(cell.get("basis", "")) == "custom" else "the chosen cell"
+			var why_from := "Worked out by the app from %s, %s." % [from, cell_name if cell_name != "" else "which is not named"]
 			var tag_from := SourceTag.ESTIMATE
 			if FROM_CELL.has(key):
-				var theirs: Variant = (cell.get("provenance", {}) as Dictionary).get(FROM_CELL[key], {})
-				if String((theirs as Dictionary).get("tag", "")) != SourceTag.ESTIMATE:
+				var was_start := CellLibrary.start_of(cell, FROM_CELL[key])
+				var theirs: Dictionary = was_start if not was_start.is_empty() else (cell.get("provenance", {}) as Dictionary).get(FROM_CELL[key], {})
+				# The weaker tag carries through: a guess, or a starting value nobody changed, is never "derived".
+				if was_start.is_empty() and String(theirs.get("tag", "")) != SourceTag.ESTIMATE:
 					tag_from = SourceTag.DERIVED
+				if not was_start.is_empty():
+					why_from += " That figure is a starting value you have not changed."
+				why_from = " ".join(PackedStringArray([why_from] + caution_words(theirs)))
 				if key == "internal_r_ohm":
 					label += kind_suffix(theirs)
-			table.add_fact(label, value, String(row[2]), tag_from,
-				"Worked out by the app from %s, %s." % [from, cell_name if cell_name != "" else "which is not named"])
+					if kind_suffix(theirs) == "":
+						why_from += " " + KIND_UNKNOWN
+			table.add_fact(label, value, String(row[2]), tag_from, why_from)
+			continue
+		var start := CellLibrary.start_of(record, key) if is_cell and own else {}
+		if not start.is_empty():
+			if key == "r_mohm":
+				label += kind_suffix(start)
+			table.add_fact(label, value, String(row[2]), SourceTag.ESTIMATE, start_words(start, key))
 			continue
 		if own:
 			table.add_fact(label, value, String(row[2]), SourceTag.UNTAGGED, "", false, OWN)
@@ -151,6 +174,23 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 		link_rows.append(link)
 
 
+## The note on a custom cell's figure that nobody changed.
+static func start_words(start: Dictionary, key: String) -> String:
+	var from := String(start.get("from", ""))
+	var words: Array = ["The app's starting value. You have not changed it." if from == ""
+		else "Starting value, copied from %s. You have not changed it." % from]
+	if String(start.get("tag", "")) == SourceTag.ESTIMATE:
+		words.append("It is an estimate there too.")
+	words.append_array(caution_words(start))
+	if key == "r_mohm" and kind_suffix(start) == "":
+		words.append(KIND_UNKNOWN)
+	return " ".join(PackedStringArray(words))
+
+
+static func caution_words(p: Dictionary) -> Array:
+	return (p.get("cautions", []) as Array).map(func(c: String) -> String: return CAUTIONS[c])
+
+
 ## " (AC)" or " (DC)" as the record says; nothing when the method is not known (the note says so instead).
 static func kind_suffix(p: Dictionary) -> String:
 	var kind := String(p.get("kind", ""))
@@ -173,9 +213,10 @@ static func _document_notes(shown: Array, figures: Dictionary, provenance: Dicti
 		if shown_tag(p, float(figures[key])) == SourceTag.NOT_SOURCED:
 			continue
 		var at := _document(p)
-		var said := String(p.get("note", p.get("reason", ""))).strip_edges()
-		if String(p.get("kind", "")) == "unknown":
-			said = ("%s %s" % [said, KIND_UNKNOWN]).strip_edges()
+		var sentences: Array = [String(p.get("note", p.get("reason", ""))).strip_edges()] + caution_words(p)
+		if (key == "r_mohm" or key == "internal_r_ohm") and kind_suffix(p) == "":
+			sentences.append(KIND_UNKNOWN)
+		var said := " ".join(PackedStringArray(sentences.filter(func(s: String) -> bool: return s != "")))
 		if not heads.has(at):
 			heads[at] = String(p.get("source", "")).strip_edges()
 			extras[at] = {}

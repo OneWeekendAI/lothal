@@ -204,10 +204,11 @@ func derive() -> Dictionary:
 	}
 
 
-## A cell figure the record itself calls a guess, by its basis word or its per-figure tag. A typed cell has neither.
+## A cell figure the record itself calls a guess, by its basis word or its per-figure tag. A typed cell has neither, but a starting value
+## nobody changed is a guess too.
 func _is_estimate(basis_key: String, figure: String) -> bool:
 	var p: Variant = (cell.get("provenance", {}) as Dictionary).get(figure)
-	return String(cell.get(basis_key, "")) == "estimate" or (p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
+	return not CellLibrary.start_of(cell, figure).is_empty() or String(cell.get(basis_key, "")) == "estimate" or (p is Dictionary and String((p as Dictionary).get("tag", "")) == SourceTag.ESTIMATE)
 
 
 ## Catalog-shaped record. Legacy designs hand back exactly the typed figures they were loaded with.

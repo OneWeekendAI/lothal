@@ -75,6 +75,41 @@ static func custom_cell(name: String, chemistry: String, mah: float, max_cont_a:
 	}
 
 
+## Marks on `cell` every figure nobody typed: cell["start"][key] says which cell the value was copied from ("" for the app's
+## own starting value) and what was known about it there. Typing a figure removes its mark. A custom `from` keeps its own
+## marks; its unmarked figures were typed and stay the person's.
+static func mark_start(cell: Dictionary, from: Dictionary) -> void:
+	var specs: Dictionary = cell.get("specs", {})
+	var theirs: Dictionary = from.get("specs", {})
+	var custom := String(from.get("basis", "")) == "custom"
+	var marks := {}
+	for key in specs:
+		var same := theirs.has(key) and is_equal_approx(float(theirs[key]), float(specs[key]))
+		if custom and same:
+			var kept := start_of(from, key)
+			if not kept.is_empty():
+				marks[key] = kept
+			continue
+		var p: Variant = (from.get("provenance", {}) as Dictionary).get(key)
+		var mark := {"value": float(specs[key]), "from": ""}
+		if same:
+			mark["from"] = String(from.get("name", "")).replace(" (class)", "")
+			if p is Dictionary:
+				for k in ["tag", "kind", "cautions"]:
+					if (p as Dictionary).has(k):
+						mark[k] = p[k]
+		marks[key] = mark
+	cell["start"] = marks
+
+
+## The mark on a figure that still holds its starting value; empty once it was typed.
+static func start_of(cell: Dictionary, key: String) -> Dictionary:
+	var mark: Variant = (cell.get("start", {}) as Dictionary).get(key)
+	if mark is Dictionary and is_equal_approx(float(mark.get("value", NAN)), float((cell.get("specs", {}) as Dictionary).get(key, NAN))):
+		return mark
+	return {}
+
+
 ## Per-cell resistance in ohms estimated from mAh and C: r = K / (Ah * C). Estimated, not measured.
 static func custom_cell_r_ohm(chemistry: String, mah: float, c_rating: float) -> float:
 	if mah <= 0.0 or c_rating <= 0.0:

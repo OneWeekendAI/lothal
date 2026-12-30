@@ -290,10 +290,12 @@ func set_cell(cell_id: String) -> void:
 				dims = Vector3(float(cs.get("diameter_mm", 21.7)), float(cs.get("length_mm", 70.0)), 0.0)
 			elif cyl_form:
 				dims = Vector3(float(cs.get("length_mm", 60.0)), 28.0, 7.0)
+			var from := design.cell
 			design.cell = CellLibrary.custom_cell("Custom cell", chem, float(cs.get("mah", 1500.0)),
 				float(cs.get("max_cont_a", 50.0)), float(cs.get("max_burst_a", 100.0)),
 				float(cs.get("r_mohm", 5.0)), float(cs.get("mass_g", 30.0)), dims,
 				"cylindrical" if cyl else "pouch")
+			CellLibrary.mark_start(design.cell, from)
 	else:
 		var cell := lib.get_cell(cell_id)
 		if cell.is_empty():
@@ -315,6 +317,7 @@ func set_custom_field(field: String, value: float) -> void:
 	specs[field] = value
 	var cell := design.cell.duplicate(true)
 	cell["specs"] = specs
+	(cell.get("start", {}) as Dictionary).erase(field)
 	design.cell = cell
 	_rederive()
 
@@ -326,6 +329,7 @@ func _retype_custom(chem: String) -> void:
 		float(cs.get("thickness_mm", 7.0)))
 	if cyl:
 		dims = Vector3(float(cs.get("diameter_mm", 21.7)), float(cs.get("length_mm", 70.0)), 0.0)
+	var from := design.cell
 	design.cell = CellLibrary.custom_cell(String(design.cell.get("name", "Custom cell")), chem,
 		float(cs.get("mah", 1500.0)), float(cs.get("max_cont_a", 50.0)),
 		float(cs.get("max_burst_a", 100.0)), float(cs.get("r_mohm", 5.0)),
@@ -334,6 +338,7 @@ func _retype_custom(chem: String) -> void:
 	for k in ["full_v", "empty_v"]:
 		if float(cs.get(k, 0.0)) > 0.0:
 			(design.cell["specs"] as Dictionary)[k] = float(cs[k])
+	CellLibrary.mark_start(design.cell, from)
 
 
 func set_series(n: int) -> void:
@@ -1265,7 +1270,7 @@ func _fill_custom_fields() -> void:
 		sp.value_changed.connect(func(v: float): if not _syncing: set_custom_field(key, v))
 		custom_box.add_child(_labelled(String(f[1]), sp))
 		_custom_spins[key] = sp
-	custom_box.add_child(_faint("Typed by you: your figures, not a datasheet's."))
+	custom_box.add_child(_faint("Figures you change are yours. The rest are starting values."))
 	custom_box.add_child(_faint("Typed volts offset the %s discharge curve (its shape is the nearest built-in chemistry's; pick the chip closest to yours)." % design.chemistry()))
 
 

@@ -612,7 +612,6 @@ func _refresh_text() -> void:
 		var part := catalog.get_part(String(parts.get(category, "")))
 		if not part.is_empty():
 			names.append(String(part["name"]))
-	parts_label.text = "Starts from: %s" % ", ".join(PackedStringArray(names))
 	# A seed that cannot be a working aircraft says so, in the screen's one accent colour.
 	var blocking := ""
 	var session := DesignSession.default_for_class(current_id)
@@ -622,8 +621,18 @@ func _refresh_text() -> void:
 			if warning.severity == BuildWarning.Severity.IMPOSSIBLE:
 				blocking = warning.message
 				break
+	var lead := ""
+	if bool(entry.get("stand_in", false)) and build != null:
+		lead = "a stand-in build of %s, lighter than the class. " % grams_text(build.all_up_weight_g())
+	parts_label.text = "Starts from: %s%s" % [lead, ", ".join(PackedStringArray(names))]
 	warning_label.text = blocking
 	warning_label.visible = blocking != ""
+
+
+## "1,116 g".
+static func grams_text(g: float) -> String:
+	var n := roundi(g)
+	return "%d,%03d g" % [floori(n / 1000.0), n % 1000] if n >= 1000 else "%d g" % n
 
 
 ## Ten discs on one baseline at true relative wheelbase; the current class is lit.

@@ -49,11 +49,36 @@ static func _test_weight_bands(catalog: PartsCatalog) -> Array:
 		var id := String(entry["id"])
 		var band := typical_grams(String(entry["auw"]))
 		var g := DesignSession.default_for_class(id).build(catalog).all_up_weight_g()
-		results.append(TestResult.new("%s: the stock build sits inside the typical %s" % [id, entry["auw"]],
-			g >= band.x and g <= band.y, "%.1f g against %.0f to %.0f" % [g, band.x, band.y]))
+		results.append(TestResult.new("%s: the stock build sits inside the typical %s, or is marked a stand-in" % [id, entry["auw"]],
+			band_holds(entry, g), "%.1f g against %.0f to %.0f" % [g, band.x, band.y]))
+		# A class named for a weight limit may not have a band that goes over it.
+		var limit := RegEx.create_from_string("Under (\\d+) g").search(String(entry["use"]))
+		if limit != null:
+			results.append(TestResult.new("%s: the typical band does not go above %s g" % [id, limit.get_string(1)],
+				band.y <= limit.get_string(1).to_float(), str(entry["auw"])))
+		if bool(entry.get("stand_in", false)):
+			var picker := ClassPicker.new(catalog)
+			picker.show_class(id)
+			var said := picker.parts_label.text
+			var weight := String.num_int64(roundi(g))
+			results.append(TestResult.new("%s: the screen says it starts from a stand-in, with its weight" % id,
+				g < band.x and said.contains("stand-in") and said.replace(",", "").contains(weight + " g"), said))
+			picker.free()
 		results.append(TestResult.new("%s: its typical line is labelled an estimate" % id,
 			DroneClass.typical_line(id).begins_with("Typical, estimated:"), DroneClass.typical_line(id)))
+	# Only the marker exempts: the same out-of-band build fails without it, whatever the class is called.
+	results.append(TestResult.new("a build outside the band passes only with the stand-in marker",
+		not band_holds({"id": "x_class", "auw": "3–6 kg"}, 1116.0) and band_holds({"id": "any", "auw": "3–6 kg", "stand_in": true}, 1116.0),
+		""))
+	var x := DroneClass.by_id("x_class")
+	results.append(TestResult.new("x_class: the band describes the class, 3–6 kg",
+		typical_grams(String(x["auw"])) == Vector2(3000.0, 6000.0), String(x["auw"])))
 	return results
+
+
+static func band_holds(entry: Dictionary, grams: float) -> bool:
+	var band := typical_grams(String(entry["auw"]))
+	return bool(entry.get("stand_in", false)) or (grams >= band.x and grams <= band.y)
 
 
 ## "300–450 g", "1.0–1.5 kg" or "≤ 249 g" as (low, high) grams.

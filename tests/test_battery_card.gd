@@ -43,6 +43,10 @@ static func run() -> Array:
 	out.append_array(_cautions(catalog, lib))
 	out.append_array(_note_numbers(catalog, lib))
 	out.append_array(_designed(lib))
+	out.append_array(_caution_rules(catalog, lib))
+	out.append_array(_starting_values(catalog, lib))
+	out.append_array(_method_stated(catalog, lib))
+	out.append_array(_line_times(catalog, lib))
 	return out
 
 
@@ -361,14 +365,14 @@ static func _kind_from_data(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 			var want: String = name_of + (" (%s)" % kind if kind in ["AC", "DC"] else "")
 			if f.get("label") != want:
 				bad.append("%s '%s' labels it %s" % [pair[2], kind, f.get("label")])
-			if (kind == "unknown") != String(f.get("note", "")).contains("does not say whether this is AC or DC"):
-				bad.append("%s '%s': the unknown-method sentence is wrong" % [pair[2], kind])
+			if (not kind in ["AC", "DC"]) != String(f.get("note", "")).contains("AC or DC is not stated"):
+				bad.append("%s '%s': the not-stated sentence is wrong" % [pair[2], kind])
 			card.free()
 	var shipped := BatteryCard.for_pack(catalog.get_part("battery_4s_1300"))
 	var said := String(_fact(shipped, "Resistance").get("note", ""))
 	shipped.free()
 	return [_t("the AC or DC word comes from the record", bad.is_empty(), str(bad.slice(0, 5))),
-		_t("4S 1300 says the review does not state AC or DC", said.contains("does not say whether this is AC or DC"), said)]
+		_t("4S 1300 says the review does not state AC or DC", said.contains("AC or DC is not stated"), said)]
 
 
 ## [a caution as the maintainers' research words it, the word the card must carry on that figure's note]
@@ -462,7 +466,13 @@ static func _designed(lib: CellLibrary) -> Array:
 					bad.append("cells: %s %s" % [f["tag"], f["note"]])
 				continue
 			tags[_row_key(String(f["label"]))[0]] = f["tag"]
-			if f["note"] != "Worked out by the app from %s, %s." % [w[2], w[1]]:
+			# The cell's own caution and method go with the figure worked out from it.
+			var more := ""
+			if w[0] != "" and f["label"] == "Current rating":
+				more = " Needs an 80 °C temperature cut-off."
+			if w[0] == "" and String(f["label"]).begins_with("Resistance"):
+				more = " Whether this is AC or DC is not stated."
+			if f["note"] != "Worked out by the app from %s, %s.%s" % [w[2], w[1], more]:
 				bad.append("%s: %s" % [f["label"], f["note"]])
 		var text := _text(card)
 		if text.count(BatteryCard.OWN) != 1:
@@ -474,3 +484,174 @@ static func _designed(lib: CellLibrary) -> Array:
 		out.append(_t("a pack designed from %s says what the app worked out" % w[1], bad.is_empty() and tags.size() == 8, str(bad.slice(0, 4))))
 		card.free()
 	return out
+
+
+## Each caution is a field on the figure. What must carry one is read from the maintainers' research, and the words on
+## screen must come from the field: take the field away and the words go with it.
+static func _caution_rules(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var missing: Array = []
+	var unsaid: Array = []
+	var seen := {}
+	var records := _records(catalog, lib)
+	# Pages whose readings are called not precise: every resistance citing one carries the same caution.
+	var doubted := {}
+	for pair in records:
+		for p in (pair[0]["provenance"] as Dictionary).values():
+			if "not_precise" in p.get("cautions", []) and String(p.get("url", "")) != "":
+				doubted[p["url"]] = true
+	var amps_cut := RegEx.create_from_string("([0-9.]+) ?A (?:continuous |burst )?(?:\\(|with (?:the |an |a )?)80 C")
+	for pair in records:
+		var rec: Dictionary = pair[0]
+		var record_cut: Array = []
+		for m in amps_cut.search_all(String(rec.get("research", ""))):
+			record_cut.append(m.get_string(1).to_float())
+		for key in rec["provenance"]:
+			var p: Dictionary = rec["provenance"][key]
+			var research := String(p.get("research", ""))
+			var want: Array = []
+			if RegEx.create_from_string("\\bworn\\b").search(research) != null:
+				want.append("worn_cells")
+			if research.contains("not precise") or (key in ["r_mohm", "internal_r_ohm"] and doubted.has(p.get("url", ""))):
+				want.append("not_precise")
+			if key in ["max_cont_a", "max_burst_a", "c_rating"] and (float(p["value"]) in record_cut
+					or (RegEx.create_from_string("temp(erature)? cut").search(research) != null and not research.contains("without"))):
+				want.append("temp_cut")
+			var have: Array = p.get("cautions", [])
+			for c in want:
+				if not c in have:
+					missing.append("%s.%s lacks %s" % [pair[2], key, c])
+			if have.is_empty():
+				continue
+			var card := _card(pair)
+			var bare: Dictionary = rec.duplicate(true)
+			for figure in (bare["provenance"] as Dictionary).values():
+				(figure as Dictionary).erase("cautions")
+			var without := _card([bare, pair[1], pair[2]])
+			for c in have:
+				seen[c] = true
+				var words := String(BatteryCard.CAUTIONS.get(c, ""))
+				var at := _note_of(card, key)
+				if words == "" or not at.contains(words):
+					unsaid.append("%s.%s: %s is not on screen" % [pair[2], key, c])
+				elif _note_of(without, key).contains(words):
+					unsaid.append("%s.%s: the %s words are typed outside the field" % [pair[2], key, c])
+				# A worn cell has more resistance than a new one, so a new pack can only read lower.
+				if c == "worn_cells" and not (at.contains("new pack") and at.contains("lower") and not at.containsn("higher")):
+					unsaid.append("%s.%s: worn cells, but the note does not say a new pack reads lower: %s" % [pair[2], key, at])
+				if c == "not_precise" and not at.contains("not precise"):
+					unsaid.append("%s.%s: does not say not precise" % [pair[2], key])
+				if c == "temp_cut" and not (at.contains("Needs") and at.contains("80 °C temperature cut")):
+					unsaid.append("%s.%s: does not say a temperature cut is needed" % [pair[2], key])
+			card.free()
+			without.free()
+	return [_t("every caution the research calls for is marked on its figure", missing.is_empty(), str(missing.slice(0, 5))),
+		_t("every marked caution reaches the screen from its field", unsaid.is_empty() and seen.size() == 3,
+			"%s %s" % [seen.keys(), unsaid.slice(0, 4)])]
+
+
+static func _note_of(card: BatteryCard, key: String) -> String:
+	for f in card.table.facts():
+		var w := _row_key(String(f["label"]))
+		if not w.is_empty() and w[0] == key:
+			return String(f["note"])
+	return ""
+
+
+## A custom cell made by the designer's own button: what nobody typed is never "your own figure", and never becomes
+## "derived" in a pack.
+static func _starting_values(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var out: Array = []
+	for source in ["cell_molicel_p45b", "cell_lipo_1300"]:
+		var d := PackDesigner.new(catalog, lib, DesignedPacks.new(), PackCharge.new(), null)
+		d.set_cell(source)
+		d.set_cell("custom_cell")
+		var from := String(lib.get_cell(source)["name"]).replace(" (class)", "")
+		var card := BatteryCard.for_cell(d.design.cell)
+		var bad: Array = []
+		for f in card.table.facts():
+			var key: String = _row_key(String(f["label"]))[0]
+			var note := String(f["note"])
+			var copied: bool = lib.get_cell(source)["specs"].has(key) and is_equal_approx(
+				float(lib.get_cell(source)["specs"][key]), float(d.design.cell["specs"][key]))
+			if f["tag"] != SourceTag.ESTIMATE or note.contains(BatteryCard.OWN) \
+					or not (note.contains("copied from %s" % from) if copied else note.begins_with("The app's starting value")):
+				bad.append("%s: '%s' %s" % [key, f["tag"], note])
+		if _text(card).contains(BatteryCard.OWN):
+			bad.append("says your own figure with nothing typed")
+		out.append(_t("custom cell from %s: no untouched figure is called your own" % from, bad.is_empty(), str(bad.slice(0, 4))))
+		card.free()
+
+		var pack := BatteryCard.for_pack(d.design.to_record())
+		bad = []
+		for f in pack.table.facts():
+			if f["label"] != "Cells in series" and f["tag"] != SourceTag.ESTIMATE:
+				bad.append("%s is %s" % [f["label"], f["tag"]])
+		var said := _text(pack)
+		if said.contains("only the cell count is yours") or not said.contains("your own cell"):
+			bad.append("the pack's note is wrong")
+		out.append(_t("a pack of untouched %s figures derives nothing" % from,
+			bad.is_empty() and d.design.derive()["resistance_estimated"], str(bad.slice(0, 4))))
+		pack.free()
+
+		d.set_custom_field("r_mohm", 9.0)
+		d.set_custom_field("mah", 3333.0)
+		d.set_chemistry_filter("LiFePO4")
+		var after := BatteryCard.for_cell(d.design.cell)
+		var typed := _fact(after, "Resistance")
+		var mine := _fact(after, "Capacity")
+		out.append(_t("typed figures of a custom cell from %s are your own, also after a chemistry change" % from,
+			typed.get("tag") == "" and mine.get("tag") == "" and _text(after).count(BatteryCard.OWN) == 2
+			and _fact(after, "Mass").get("tag") == SourceTag.ESTIMATE, "%s %s %d" % [typed, mine, _text(after).count(BatteryCard.OWN)]))
+		after.free()
+		var mixed := BatteryCard.for_pack(d.design.to_record())
+		out.append(_t("a pack's figures from typed ones are derived, from untouched ones estimates (%s)" % from,
+			_fact(mixed, "Capacity").get("tag") == SourceTag.DERIVED and _fact(mixed, "Nominal voltage").get("tag") == SourceTag.ESTIMATE,
+			"%s %s" % [_fact(mixed, "Capacity"), _fact(mixed, "Nominal voltage")]))
+		mixed.free()
+		d.free()
+	return out
+
+
+## Every resistance the app has from a record says AC or DC, or that it is not stated.
+static func _method_stated(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	var cards: Array = []
+	for pair in _records(catalog, lib):
+		cards.append([pair[2], _card(pair)])
+	for cell in lib.cells():
+		var d := PackDesign.default_design(lib)
+		d.cell = cell
+		cards.append(["pack of %s" % cell["cell_id"], BatteryCard.for_pack(d.to_record())])
+	for pair in cards:
+		for f in pair[1].table.facts():
+			var label := String(f["label"])
+			if label.begins_with("Resistance") and not (label.ends_with("(AC)") or label.ends_with("(DC)")) \
+					and not String(f["note"]).contains("AC or DC is not stated"):
+				bad.append("%s: %s" % [pair[0], f["note"]])
+		pair[1].free()
+	return [_t("every resistance says AC, DC or not stated", bad.is_empty(), str(bad.slice(0, 4)))]
+
+
+## The times in the plain line are the rating check's own, converted here and not by the card.
+static func _line_times(catalog: PartsCatalog, lib: CellLibrary) -> Array:
+	var bad: Array = []
+	var minutes := 0
+	var time := RegEx.create_from_string("([0-9]+)\u00a0(s|min)\\b")
+	for pair in _records(catalog, lib):
+		var result := PackRatingCheck.cell(pair[0]) if pair[1] else PackRatingCheck.pack(pair[0])
+		if result["verdict"] == PackRatingCheck.NOT_CALCULATED:
+			continue
+		var card := _card(pair)
+		var order := ["time_to_limit_s", "time_to_empty_s"] if result["verdict"] == PackRatingCheck.DOES_NOT_AGREE \
+			else ["time_to_empty_s", "time_to_limit_s"]
+		var shown := time.search_all(card.check_label.text)
+		if shown.size() != 2:
+			bad.append("%s: %s" % [pair[2], card.check_label.text])
+		else:
+			for i in 2:
+				var unit := 60.0 if shown[i].get_string(2) == "min" else 1.0
+				minutes += 1 if unit > 1.0 else 0
+				if absf(shown[i].get_string(1).to_float() * unit - float(result[order[i]])) > unit / 2.0 + 0.001:
+					bad.append("%s shows %s for %.1f s" % [pair[2], shown[i].get_string(), float(result[order[i]])])
+		card.free()
+	return [_t("the plain line shows the check's own times", bad.is_empty() and minutes > 0, "%d in minutes %s" % [minutes, bad.slice(0, 4)])]
