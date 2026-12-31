@@ -207,4 +207,129 @@ static func _redo_past_a_swap(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("a hidden Shape tab writes nothing in the header", ds.part_sheet.status_label.text == "mine",
 		ds.part_sheet.status_label.text))
 	ds.free()
+
+	# Undone on Shape after the frame changed on another tab.
+	ds = DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.session.swap_frame(catalog, x4)
+	ds.open_part_sheet("frame", "shape")
+	shape = ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_add_plate()
+	drawn = _canvas(ds)
+	ds.part_sheet.show_tab("sheet")
+	ds.session.undo()
+	ds.part_sheet.show_tab("shape")
+	var five_name := String(catalog.get_part(five)["name"])
+	out.append(TestResult.new("the X4 copy with a plate stays, and the header says the 5 inch flies", _canvas(ds) == drawn
+		and ds.part_sheet.status_label.text == FrameShapeTab.draft_status(_drawn(ds), five_name), ds.part_sheet.status_label.text))
+	ds.undo()
+	ds.part_sheet.show_tab("sheet")
+	ds.session.redo()
+	ds.part_sheet.show_tab("shape")
+	ds.redo()
+	out.append(TestResult.new("plate undone while the 5 inch was fitted: Redo brings it back with the X4", _canvas(ds) == drawn
+		and ds.session.selection["frame"] == x4, ""))
+	# A newer edit ends what was undone before it, whatever frames came between.
+	ds.undo()
+	shape.workbench._on_layout_chosen("quad_plus")
+	var newer := _canvas(ds)
+	ds.session.swap_frame(catalog, five)
+	ds.undo()
+	ds.undo()
+	ds.redo()
+	out.append(TestResult.new("Redo brings back the newer drawing, never the plate it replaced", _canvas(ds) == newer, _drawn(ds)))
+	ds.free()
+
+	# A layout undone on the 5 inch, then another frame and back: the step that moved the design says what is not flying.
+	ds = DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.session.swap_frame(catalog, x4)
+	ds.session.swap_frame(catalog, five)
+	ds.open_part_sheet("frame", "shape")
+	shape = ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_layout_chosen("hex_v")
+	ds.undo()
+	var flies := shape.seam_live
+	ds.undo()
+	var x4_name := String(catalog.get_part(x4)["name"])
+	out.append(TestResult.new("the undo that fits the X4 again says the canvas is not what flies", flies and not shape.seam_live
+		and ds.part_sheet.status_label.text.begins_with("Undid: ")
+		and ds.part_sheet.status_label.text.ends_with(FrameShapeTab.draft_status(_drawn(ds), x4_name)), ds.part_sheet.status_label.text))
+	ds.session.redo()
+	out.append(TestResult.new("back on the 5 inch the canvas flies again", shape.seam_live, ds.part_sheet.status_label.text))
+	shape.workbench._on_add_plate()
+	out.append(TestResult.new("and an edit reaches the design", shape.flush(), ""))
+	ds.free()
+
+	# A plate that is not on the fitted frame, undone and redone on the canvas, does not get onto the frame that flies.
+	ds = DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.open_part_sheet("frame", "shape")
+	shape = ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_add_plate()
+	shape.workbench._on_layout_chosen("hex_v")
+	ds.session.swap_frame(catalog, x4)
+	ds.session.swap_frame(catalog, five)
+	var flown := _walk_state(ds)[2] as String
+	ds.undo()
+	ds.undo()
+	ds.redo()
+	shape.flush()
+	out.append(TestResult.new("the canvas's own Redo never changes the frame that flies", _walk_state(ds)[2] == flown and not shape.seam_live,
+		ds.part_sheet.status_label.text))
+	ds.free()
 	return out
+
+
+## Seeded walks of edits, layouts, frame swaps, undos and redos with Shape in front. Whatever is undone at the end of one, redoing
+## everything must end on the same drawing, the same fitted frame and the same frame drawing in the design: nothing is lost. (The
+## canvas and the design each keep their own steps, so the order they come back in is not checked.)
+static func random_walks(catalog: PartsCatalog, first_seed: int, walks: int) -> TestResult:
+	var frames := ["frame_5in_freestyle", "heavy_lift_frame_x4_1200_tube"]
+	var wrong: Array = []
+	var undone := 0
+	for w in walks:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = first_seed + w
+		var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+		ds.open_part_sheet("frame", "shape")
+		var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+		var did: Array = []
+		for step in 8:
+			var pick := rng.randi_range(0, 6)
+			did.append(["plate", "plate", "layout", "swap", "swap", "undo", "redo"][pick])
+			match pick:
+				0, 1:
+					shape.workbench._on_add_plate()
+				2:
+					shape.workbench._on_layout_chosen(["hex_v", "quad_plus"][rng.randi_range(0, 1)])
+				3, 4:
+					ds.session.swap_frame(catalog, frames[0] if String(ds.session.selection["frame"]) == frames[1] else frames[1])
+				5:
+					ds.undo()
+				6:
+					ds.redo()
+			shape.flush()
+		_redo_all(ds)
+		var end := _walk_state(ds)
+		for again in 2:
+			var n := 0
+			for i in rng.randi_range(1, 7):
+				if ds.undo():
+					n += 1
+			undone += n
+			_redo_all(ds)
+			if _walk_state(ds) != end:
+				wrong.append("seed %d, %s, then %d undone" % [rng.seed, " ".join(PackedStringArray(did)), n])
+				break
+		ds.free()
+	return TestResult.new("random walks: %d steps undone, all came back" % undone, wrong.is_empty() and undone >= walks * 3,
+		"%d of %d walks: %s" % [wrong.size(), walks, str(wrong.slice(0, 5))])
+
+
+static func _redo_all(ds: DesignSpace) -> void:
+	for i in 40:
+		if not ds.redo():
+			return
+
+
+static func _walk_state(ds: DesignSpace) -> Array:
+	var d := ds.session.frame_document()
+	return [_canvas(ds), ds.session.selection["frame"], JSON.stringify(d.to_dictionary()) if d != null else ""]

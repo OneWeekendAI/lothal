@@ -515,6 +515,11 @@ func undo_edit() -> bool:
 	return false
 
 
+## True while the canvas takes one of its OWN steps back or forward (not one of the design's).
+func is_stepping() -> bool:
+	return _stepping
+
+
 func redo_edit() -> bool:
 	editor.end_nudge_run()
 	if _design_owns() and outside_redo.is_valid() and bool(outside_redo.call()):

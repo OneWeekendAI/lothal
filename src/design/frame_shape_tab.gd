@@ -21,6 +21,7 @@ extends Control
 
 ## How long after the last change the design is told, seconds.
 const SETTLE_S := 0.25
+const COPY_STATUS := "A copy to draw and export. It does not replace this class's fitted frame."
 
 var ds: DesignSpace
 var sheet: PartSheet
@@ -28,20 +29,14 @@ var workbench: FrameWorkbench
 var seam_live := false
 var adopted := 0
 var _opening := false
-## Whether the sheet opened on the frame that flies, so an Undo back to it can put the seam live again.
-var _fitted_at_open := false
 var _dirty := false
 ## Whether the canvas step in progress already has its own step in the design's history (its first adoption pushes it).
 var _undo_pushed := false
 var _timer: Timer
 ## The design's revision as of the last time the canvas and the design were known to agree.
 var _seen_revision := -1
-## The frame the canvas was last opened for, and the drawing as it was put there: a canvas that still reads so holds no work.
+## The fitted frame the canvas last answered to.
 var _frame_id := ""
-var _opened := ""
-## What was undone on the canvas and not redone when another frame took its place, by frame id: Redo still reaches it when that
-## frame is back. {"text": the canvas then, "live": bool, "steps": [], "names": []}
-var _undone := {}
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -104,42 +99,48 @@ func _open_fitted() -> void:
 		_status(fly_status(doc))
 	else:
 		workbench.start_from(frame)
-		_status("A copy to draw and export. It does not replace this class's fitted frame.")
+		_status(COPY_STATUS)
 	_opening = false
-	_fitted_at_open = seam_live
-	_opened = _canvas_text()
 	_seen_revision = ds.session.revision
 
 
-func _canvas_text() -> String:
-	var d := workbench.editor.document
-	return JSON.stringify(d.to_dictionary()) if d != null else ""
+## Whether the canvas reads exactly as the frame that flies.
+func _canvas_is_fitted() -> bool:
+	var fitted := ds.session.frame_document()
+	var canvas := workbench.editor.document
+	return ds.session.frame_editable() and fitted != null and canvas != null \
+		and JSON.stringify(fitted.to_dictionary()) == JSON.stringify(canvas.to_dictionary())
 
 
-## Another frame was fitted (an undo, a swap): the canvas opens on it, unless it holds a drawing of its own (a layout, a new frame,
-## an edited copy). That drawing stays, and the header says it is not the frame that flies.
+## Another frame was fitted (an undo, a swap). The canvas opens on it only when that loses nothing: steps that live on the canvas
+## alone (a layout, an edited copy, and what was undone and can still be redone) keep the canvas as it is, and the header says it is
+## not the frame that flies. The steps of a frame that flies are in the design's own history, so only its redo counts.
 func follow_fitted() -> void:
-	if _frame_id == String(ds.session.selection.get("frame", "")):
+	var id := String(ds.session.selection.get("frame", ""))
+	if _frame_id == id:
 		return
-	if not seam_live and _canvas_text() != _opened:
-		_frame_id = String(ds.session.selection.get("frame", ""))
-		_status(draft_status(workbench.editor.document.name, str(ds._catalog.get_part(_frame_id).get("name", "its fitted frame"))))
-		return
+	_frame_id = id
 	# An edit of the old frame still waiting to be handed over must never land on the new one.
 	_timer.stop()
 	_dirty = false
 	_undo_pushed = false
 	var history := workbench.editor.history
-	if history.can_redo():
-		_undone[_frame_id] = {"text": _canvas_text(), "live": seam_live, "steps": history.redo_snapshots(), "names": history.redo_names()}
+	if history.can_redo() or (not seam_live and history.can_undo()):
+		seam_live = _canvas_is_fitted()   # back on the frame it was drawn from: its edits fly again
+		_seen_revision = ds.session.revision
+		_status(fly_status(workbench.editor.document) if seam_live else not_flown_note())
 	else:
-		_undone.erase(_frame_id)
-	_open_fitted()
-	# Steps undone on the frame that flies follow from one exact drawing; a copy is made anew from the catalogue each time.
-	var kept: Dictionary = _undone.get(_frame_id, {})
-	if not kept.is_empty() and kept["live"] == seam_live and (not seam_live or kept["text"] == _opened):
-		history.set_redo(kept["steps"], kept["names"])
+		_open_fitted()
 	workbench.refresh_history_buttons()
+
+
+## What the header says while the canvas is not the frame that flies ("" when it is).
+func not_flown_note() -> String:
+	var canvas := workbench.editor.document
+	if seam_live or canvas == null:
+		return ""
+	var flown := str(ds._catalog.get_part(String(ds.session.selection.get("frame", ""))).get("name", "its fitted frame"))
+	return COPY_STATUS if canvas.name.begins_with(flown) else draft_status(canvas.name, flown)
 
 
 ## The arm the drawer describes: the catalogue frame's while the canvas still holds the fitted frame as it was loaded (that is
@@ -205,13 +206,18 @@ func _on_changed(document: AirframeDocument) -> void:
 		seam_live = false
 		_dirty = false
 		_status(draft_status(document.name, str(ds._catalog.get_part(String(ds.session.selection.get("frame", ""))).get("name", "its fitted frame"))))
-	if not seam_live and _fitted_at_open and fitted != null and document.id == fitted.id and ds.session.frame_editable():
-		# Undo took the canvas back to the fitted frame (after a layout, New or Open replaced it): the design already holds
-		# exactly that frame, so there is nothing to hand over, and the next edit flies again.
+	if not seam_live and _canvas_is_fitted():
+		# Undo took the canvas back to the fitted frame (after a layout, New or Open replaced it): the design holds exactly that
+		# frame, so there is nothing to hand over, and the next edit flies again.
 		seam_live = true
 		_dirty = false
 		_status(fly_status(document))
 		return
+	if seam_live and workbench.is_stepping() and not _canvas_is_fitted():
+		# The canvas's own Undo or Redo reached a drawing the design never held: stepping through it must not make it fly.
+		seam_live = false
+		_dirty = false
+		_status(not_flown_note())
 	if not seam_live:
 		return
 	_dirty = true
@@ -278,6 +284,11 @@ func on_shown() -> void:
 ## Takes the design's frame onto the canvas when something other than this canvas changed it (Add arm bolts on the Arms tab, an
 ## undo from the keyboard). A no-op while the canvas holds edits not yet handed over, and when the two already agree.
 func refresh_from_design() -> bool:
+	if not seam_live and _canvas_is_fitted():
+		seam_live = true   # the design stepped back to exactly this drawing
+		_seen_revision = ds.session.revision
+		_status(fly_status(workbench.editor.document))
+		return false
 	if not seam_live or _dirty or ds.session.revision == _seen_revision:
 		return false
 	_seen_revision = ds.session.revision
@@ -287,7 +298,12 @@ func refresh_from_design() -> bool:
 	if JSON.stringify(fitted.to_dictionary()) == JSON.stringify(workbench.editor.document.to_dictionary()):
 		return false
 	_opening = true
+	# What was undone on the canvas before the design's own step (a layout) comes after it again in Redo; a new edit ends it.
+	var history := workbench.editor.history
+	var steps := history.redo_snapshots() if ds.session.last_move != "edit" else []
+	var names := history.redo_names() if ds.session.last_move != "edit" else []
 	workbench.reopen_from_design(AirframeDocument.from_dictionary(fitted.to_dictionary()), fly_status(fitted))
+	history.set_redo(steps, names)
 	_opening = false
 	_undo_pushed = false
 	workbench.refresh_history_buttons()

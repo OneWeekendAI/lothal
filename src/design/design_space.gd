@@ -334,6 +334,10 @@ func redo_design() -> bool:
 ## on the sheet's status line (whichever tab is in front), on the Shape canvas's own line, and on the file bar.
 func say_step(verb: String) -> void:
 	var text := "%s: %s" % [verb, session.last_step_name if session.last_step_name != "" else "edit"]
+	# With the Shape canvas in front holding a drawing of its own, the step moved the design and not what is on show: said with it.
+	var shape := _front_shape_tab()
+	if shape != null and shape.not_flown_note() != "":
+		text += ". " + shape.not_flown_note()
 	_say_everywhere(text)
 
 
