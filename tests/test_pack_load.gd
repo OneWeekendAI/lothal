@@ -52,6 +52,7 @@ static func run(tree: SceneTree) -> Array:
 		out.append_array(_sag(id, build, ideal))
 		out.append_array(_cases(id, build, ideal))
 		out.append_array(_flight(id, build))
+		out.append_array(_flown(id, build))
 	out.append_array(_temperature(catalog))
 	out.append_array(_weak_packs(catalog))
 	out.append_array(_weaker_never_longer(catalog, ids))
@@ -307,6 +308,25 @@ static func _flight(id: String, build: Build) -> Array:
 	return out
 
 
+## What the drone really draws: never more than what its legs need, never more than flat out, and the wire check reads
+## that. The stock tiny whoop draws 5.44 A over legs that need 8.89, so neither of its leads is over its rating.
+static func _flown(id: String, build: Build) -> Array:
+	var flown := build.flown_flight_current_a()
+	var needed := build.average_flight_current_a()
+	var total := 0.0
+	for seg in Build.FREESTYLE_FLIGHT_PROFILE:
+		total += float(seg["fraction"]) * build.flight_current_at_a(seg["airspeed_mps"], seg["load_factor"],
+			build.peak_thrust()["throttle"])
+	var ok := absf(flown - total) < 1e-6 and flown <= needed * 1.001 and flown <= build.fresh_draw_at_a(1.0) + 1e-6
+	var out: Array = [_t("%s: the current it really draws is its legs' as flown" % id, ok, [flown, total, needed])]
+	if id == "tiny_whoop":
+		var over: Array = build.warnings().filter(func(w: BuildWarning) -> bool: return w.id == &"harness_ampacity")
+		out.append(_t("tiny whoop: 5.44 A flown against 8.89 needed, and no false wire warning",
+			absf(flown - 5.44) < 0.05 and absf(needed - 8.89) < 0.05 and over.is_empty(),
+			[flown, needed, over.map(func(w: BuildWarning) -> String: return w.message)]))
+	return out
+
+
 ## The profile's average, worked on copies of the build. A leg this pack reaches counts at its current. One it cannot reach
 ## counts at its current with no rating; if sag alone still stops it, at the most resistance that does reach it; and where
 ## the motors or ESC cannot give it on any pack, at a perfect pack's flat out.
@@ -417,6 +437,26 @@ static func _typed(catalog: PartsCatalog) -> Array:
 		and absf(float(one["end_v"]) - own["end_v"] / 4.0) < 0.006 and float(one["amps"]) == 60.0,
 		[one["start_v"], one["end_v"], own["end_v"] / 4.0]))
 	var huge := PackLoadCases.answer(build, 5000.0, 10.0, PackLoadCases.starts(build)[0])
+	out.append(_t("5000 A says the pack cannot give it, with no volts or watts",
+		PackLoadView.answer_text(huge, true) == "No: this pack cannot give that current", PackLoadView.answer_text(huge, true)))
+	var shown := PackCaseBlock.new(build, 25.0, PackLoadCases.rows(build), {}, {"id": "own", "amps": "1000000", "seconds": "10"})
+	var words := _labels(shown, [])
+	out.append(_t("on screen 1000000 A is that sentence twice and no chart",
+		words.count("No: this pack cannot give that current") == 2 and shown.find_child("CaseChart", true, false) == null, words))
+	shown.free()
+	# One case, both columns: each is its own starting state, stepped here.
+	var two := PackCaseBlock.new(build, 25.0, PackLoadCases.rows(build), {}, {"id": "own", "amps": "60", "seconds": "10"})
+	var figures := two.find_child("CaseFigures", true, false)
+	var two_from := _starts(build, ideal, 25.0)
+	var columns: Array = []
+	var both := true
+	for i in 2:
+		var mine := _own(build, ideal, two_from[i]["soc"], 10.0, 0.0, 60.0, two_from[i]["slow"], 0.1, 25.0, two_from[i]["rise"])
+		var text: String = (figures.get_child(2 + i) as Label).text
+		columns.append(text)
+		both = both and text.contains("%.2f to %.2f V" % [mine["start_v"] / 4.0, mine["end_v"] / 4.0])
+	out.append(_t("One case: the two columns are full and 20% left, not one answer twice", both and columns[0] != columns[1], columns))
+	two.free()
 	out.append(_t("5000 A is worked out, not clamped", float(huge["amps"]) == 5000.0 and "printed rating" in huge["stops"]
 		and "low voltage" in huge["stops"], huge["stops"]))
 	# The Power tab, the load cases and the warnings give one verdict on heat, on every stock drone.
@@ -466,6 +506,16 @@ static func _weak_packs(catalog: PartsCatalog) -> Array:
 	out.append(_t("and its 3 g punches and 2 g turns are named",
 		"3 g punches" in Array(FlightLegs.unflown(weak)) and "2 g turns" in Array(FlightLegs.unflown(weak)),
 		FlightLegs.unflown(weak)))
+	# In 15 m/s of wind the cruise is what dips: the warning must look at it, not at the hover alone.
+	weak.field_wind_mps = 15.0
+	var named: Array = PackUnderLoad.reserve_problems(weak).filter(func(x: Dictionary) -> bool: return x["name"] == "Cruise")
+	var cruise := PackCanHold.cruise_a(weak)
+	var from: Dictionary = _starts(weak, _with_r(catalog, "five_inch", 1.0e-9), 25.0)[1]
+	var heat: float = 25.0 + float(from["rise"])
+	var dip := 3.63 - 0.35 - cruise * 0.5 * (_fast(0.2, heat) + _slowf(0.2, heat) * SHARE) / 4.0
+	out.append(_t("a weak pack in wind: cruise at 20%% left is %.2f V, and is named" % dip,
+		dip < 3.0 and named.size() == 1 and absf(named[0]["volts"] - dip) < 0.006, [named, cruise]))
+	weak.field_wind_mps = 0.0
 	weak.flight_time_min()
 	out.append(_t("asking about a perfect pack puts the real one back",
 		is_equal_approx(float(weak.battery["specs"]["internal_r_ohm"]), 0.5)

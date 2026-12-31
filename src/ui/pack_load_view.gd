@@ -101,6 +101,8 @@ func show_build(build: Build) -> void:
 
 ## One answer of a load case, on two lines: current, power and volts per cell start to end, then whether the pack can.
 static func answer_text(one: Dictionary, known: bool) -> String:
+	if one.get("cannot", false):
+		return "No: this pack cannot give that current"
 	var verdict := "Yes"
 	if not (one["stops"] as Array).is_empty():
 		verdict = "No: %s" % ", ".join(PackedStringArray(one["stops"]))

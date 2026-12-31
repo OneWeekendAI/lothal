@@ -98,6 +98,8 @@ static func answer(build: Build, amps: float, seconds: float, start: Dictionary,
 		"power_w": float(run["start_v"]) * float(run["start_a"]), "stops": [], "empty_s": run["empty_s"], "run": run}
 	if float(run["start_a"]) <= 0.0:
 		return out
+	# Volts at or under nothing: no pack gives this current. The verdict says so and no volts or watts are shown.
+	out["cannot"] = float(run["min_v"]) <= 0.0
 	if float(run["empty_s"]) >= 0.0 and float(run["empty_s"]) < seconds - 1e-6:
 		out["stops"].append(EMPTY)
 	if float(run["min_v"]) / n < float(p["floor_v"]):

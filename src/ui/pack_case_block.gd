@@ -144,7 +144,8 @@ func _draw_result(title: String, full: Dictionary, low: Dictionary, seconds: flo
 		label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		grid.add_child(label)
 	side.add_child(grid)
-	side.add_child(_chart(title, full, seconds))
+	if not full.get("cannot", false):
+		side.add_child(_chart(title, full, seconds))
 	_result.add_child(side)
 
 
