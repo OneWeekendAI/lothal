@@ -143,4 +143,68 @@ static func _shape_canvas(catalog: PartsCatalog) -> Array:
 	out.append(TestResult.new("and the header says it does not fly, naming the frame that does",
 		ds.part_sheet.status_label.text == FrameShapeTab.draft_status(_drawn(ds), String(catalog.get_part(ds.session.selection["frame"])["name"])), ds.part_sheet.status_label.text))
 	ds.free()
+	out.append_array(_redo_past_a_swap(catalog))
+	return out
+
+
+static func _canvas(ds: DesignSpace) -> String:
+	var d := (ds.part_sheet.tab("shape") as FrameShapeTab).workbench.editor.document.to_dictionary()
+	d.erase("id")   # a copy gets a new id each time it is made
+	return JSON.stringify(d)
+
+
+## What was undone on the canvas comes back with Redo, also when the undo went on past a swap of the frame. Undo and Redo here are
+## the Design Space's own, as the keys call them.
+static func _redo_past_a_swap(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var x4 := "heavy_lift_frame_x4_1200_tube"
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	var five := String(ds.session.selection["frame"])
+	ds.session.swap_frame(catalog, x4)
+	ds.open_part_sheet("frame", "shape")
+	var shape := ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_add_plate()
+	shape.workbench._on_add_plate()
+	var drawn := _canvas(ds)
+	for i in 3:
+		ds.undo()
+	var back := String(ds.session.selection["frame"])
+	for i in 3:
+		ds.redo()
+	out.append(TestResult.new("two plates on the X4 copy, undone past the swap and redone: both are back",
+		back == five and ds.session.selection["frame"] == x4 and _canvas(ds) == drawn, back))
+	# Undone on the canvas, then the swap undone and redone on another tab.
+	ds.undo()
+	ds.part_sheet.show_tab("sheet")
+	ds.session.undo()
+	ds.part_sheet.show_tab("shape")
+	ds.part_sheet.show_tab("sheet")
+	ds.session.redo()
+	ds.part_sheet.show_tab("shape")
+	ds.redo()
+	out.append(TestResult.new("swap undone and redone on the Sheet tab: the canvas's own redo is still there", _canvas(ds) == drawn, ""))
+	ds.free()
+
+	ds = DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.session.swap_frame(catalog, x4)
+	ds.session.swap_frame(catalog, five)
+	ds.open_part_sheet("frame", "shape")
+	shape = ds.part_sheet.tab("shape") as FrameShapeTab
+	shape.workbench._on_layout_chosen("hex_v")
+	shape.workbench._on_add_plate()
+	drawn = _canvas(ds)
+	for i in 3:
+		ds.undo()
+	back = String(ds.session.selection["frame"])
+	for i in 3:
+		ds.redo()
+	out.append(TestResult.new("a layout and its plate, undone past a swap and redone: both are back",
+		back == x4 and ds.session.selection["frame"] == five and _canvas(ds) == drawn and not shape.seam_live, back))
+	# While another tab is in front the header is that tab's, and the canvas waits.
+	ds.part_sheet.show_tab("sheet")
+	ds.part_sheet.set_status("mine")
+	ds.session.swap_frame(catalog, x4)
+	out.append(TestResult.new("a hidden Shape tab writes nothing in the header", ds.part_sheet.status_label.text == "mine",
+		ds.part_sheet.status_label.text))
+	ds.free()
 	return out

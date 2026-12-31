@@ -39,6 +39,9 @@ var _seen_revision := -1
 ## The frame the canvas was last opened for, and the drawing as it was put there: a canvas that still reads so holds no work.
 var _frame_id := ""
 var _opened := ""
+## What was undone on the canvas and not redone when another frame took its place, by frame id: Redo still reaches it when that
+## frame is back. {"text": the canvas then, "live": bool, "steps": [], "names": []}
+var _undone := {}
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -126,7 +129,16 @@ func follow_fitted() -> void:
 	_timer.stop()
 	_dirty = false
 	_undo_pushed = false
+	var history := workbench.editor.history
+	if history.can_redo():
+		_undone[_frame_id] = {"text": _canvas_text(), "live": seam_live, "steps": history.redo_snapshots(), "names": history.redo_names()}
+	else:
+		_undone.erase(_frame_id)
 	_open_fitted()
+	# Steps undone on the frame that flies follow from one exact drawing; a copy is made anew from the catalogue each time.
+	var kept: Dictionary = _undone.get(_frame_id, {})
+	if not kept.is_empty() and kept["live"] == seam_live and (not seam_live or kept["text"] == _opened):
+		history.set_redo(kept["steps"], kept["names"])
 	workbench.refresh_history_buttons()
 
 

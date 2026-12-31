@@ -45,6 +45,7 @@ static func run(tree: SceneTree) -> Array:
 	tab.room._on_value_edited(Harness.MAIN_LEAD_LENGTH_MM, 400.0)
 	out.append(TestResult.new("a lead edit reaches the session", session.harness_overrides.get(Harness.MAIN_LEAD_LENGTH_MM, 0.0) == 400.0,
 		str(session.harness_overrides)))
+	out.append(TestResult.new("and the room keeps its own undo step (it does not reload after its own edit)", tab.room.history.can_undo(), ""))
 	var b := session.build(catalog)
 	var after := b.harness.total_mass_g(b)
 	out.append(TestResult.new("and the aircraft the design builds is heavier", after > before + 1.0, "%.1f -> %.1f g" % [before, after]))
