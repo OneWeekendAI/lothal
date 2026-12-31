@@ -61,6 +61,14 @@ func refresh() -> void:
 		var doc := DocSection.new()
 		doc.name = "ColdSources"
 		doc.add_sources([PackCold.WARN_URL, PackCold.STRONG_URL])
+		doc.visible = false
+		var link := Tpl.link_button("Sources ▸")
+		link.name = "ColdSourcesLink"
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		link.pressed.connect(func() -> void:
+			doc.visible = not doc.visible
+			link.text = "Sources ▾" if doc.visible else "Sources ▸")
+		add_child(link)
 		add_child(doc)
 
 

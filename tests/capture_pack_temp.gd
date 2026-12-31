@@ -48,6 +48,12 @@ func _init() -> void:
 		for i in 40:
 			await process_frame
 		var ds: DesignSpace = shell.design_space
+		# A new drone asks for its goals over the sheet: skipped.
+		for b in shell.find_children("*", "Button", true, false):
+			if (b as Button).text == "Skip" and (b as Button).is_visible_in_tree():
+				(b as Button).pressed.emit()
+		for i in 6:
+			await process_frame
 		for temp in [25.0, 0.0]:
 			ds.session.set_pack_temp_c(temp)
 			var tail := "%s_%.0fC" % [id, temp]

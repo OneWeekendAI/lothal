@@ -837,6 +837,8 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label:
 	else:
 		want.append("Reaches its 60 °C limit after about %s of a %.1f min flight, then peaks near %.0f °C." % [
 			_dur(flight[2]), flight[1] / 60.0, flight[0]])
+	if not FlightLegs.unflown(b).is_empty():
+		want.append("Some legs of this flight ask more than the pack can give. They are counted as asked, so it reads hotter.")
 	want.append("Probably on the hot side: one Samsung 40T test read 39 °C where this sum gives 48.")
 	want.append("Air: the flight mix's own airspeeds past the pack; %s while hovering (the propellers' air at the pack is not worked out)." % (
 		"%.0f m/s of wind" % b.field_wind_mps if b.field_wind_mps > 0.0 else "still"))
