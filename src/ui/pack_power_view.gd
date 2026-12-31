@@ -4,6 +4,10 @@ extends VBoxContainer
 ## against what it can hold, and which one limits it. Templates only; every figure is PackCanHold's.
 
 const ROWS := [["hover", "Hover"], ["cruise", "Cruise"], ["full", "Full throttle"]]
+## A landing temperature this close under the pack's limit is called close. A resistance 15% out (the shelf readings lie
+## further than that either side of the 8.8 used) moves a 30 K rise by about 5 °C, so a smaller gap cannot be relied on.
+const CLOSE_MARGIN_C := 5.0
+const ABSENT_NAMES := {"motor": "motors", "propeller": "propellers", "esc": "ESC", "flight_controller": "flight controller"}
 const STOPS := {
 	"battery": "The printed rating limits full throttle.",
 	"motors": "The motors limit full throttle.",
@@ -19,7 +23,14 @@ func _init(p_ds: DesignSpace) -> void:
 	ds = p_ds
 	name = "PowerTab"
 	add_theme_constant_override("separation", LothalTheme.SPACE_3)
-	var build := ds.session.build(ds._catalog) if ds != null else null
+	if ds != null and ds.session != null:
+		ds.session.changed.connect(refresh)
+		refresh()
+
+
+## The sheet stays built while the design changes under it (undo, a swapped pack).
+func refresh() -> void:
+	var build := ds.session.build(ds._catalog)
 	if build != null:
 		show_build(build)
 
@@ -28,17 +39,29 @@ func show_build(build: Build) -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
+	# A stand-in pack has no figure worth showing.
+	if build.absent.has("battery"):
+		data = {}
+		add_child(_line("Missing", "No battery is fitted.", LothalTheme.TEXT_MAIN))
+		return
 	data = PackCanHold.drone(build)
 	var pack: Dictionary = data["pack"]
 	var strip := FigureStrip.new()
 	strip.name = "RatingStrip"
 	strip.set_figures(BatteryCard.rating_figures(pack, build.battery, false))
 	add_child(strip)
-	add_child(_line("Limit", limit_line(data), LothalTheme.TEXT_MAIN))
+	# With a part off there is no drone to fly: only the pack's own figures are shown.
+	var whole := build.absent.is_empty()
+	if whole:
+		add_child(_line("Limit", limit_line(data), LothalTheme.TEXT_MAIN))
+	else:
+		var off: Array = build.absent.keys().map(func(c: String) -> String: return ABSENT_NAMES.get(c, c))
+		add_child(_line("NotFitted", "No %s fitted, so there is no hover, cruise or full throttle current." % \
+			" or ".join(PackedStringArray(off)), LothalTheme.TEXT_MAIN))
 	if not pack["ok"]:
 		add_child(_line("Missing", BatteryCard.can_hold_line(pack, false), LothalTheme.TEXT_MUTED))
 		return
-	for row in ROWS:
+	for row in (ROWS if whole else []):
 		var state: Dictionary = data["states"][row[0]]
 		var group := VBoxContainer.new()
 		group.name = String(row[0]).capitalize()
@@ -62,7 +85,7 @@ func show_build(build: Build) -> void:
 	var capped := short_note(pack)
 	if capped != "":
 		add_child(_line("ShortNote", capped, LothalTheme.TEXT_MAIN))
-	add_child(_line("Basis", "Counted from %.0f °C in still air, no prop wind counted. Heat capacity, cooling and the voltage curve are estimates." % [
+	add_child(_line("Basis", "Counted from %.0f °C in still air, no prop wind counted; the temperature is the pack's average. Resistance, heat capacity, cooling and the voltage curve are estimates." % [
 		PackRatingCheck.START_C], LothalTheme.TEXT_MUTED))
 
 
@@ -75,28 +98,60 @@ func _line(line_name: String, words: String, colour: Color) -> Label:
 	return label
 
 
-## Which of the short figures is the printed rating itself, said plainly.
+## Which of the short figures is the printed rating itself, said plainly, and whether that holds over the resistance range.
 static func short_note(pack: Dictionary) -> String:
-	var at: Array = []
-	for one in pack["short"]:
-		if String(one["by"]) == PackCanHold.PRINTED:
-			at.append("%.0f s" % float(one["seconds"]))
-	if at.is_empty():
-		return ""
-	return "For %s the most is its printed %s A; heat is not the limit." % [
-		" and ".join(PackedStringArray(at)), BatteryCard.number(snappedf(float(pack["printed_a"]), 0.1))]
+	var high := PackCanHold.at_high(pack)
+	var firm: Array = []
+	var may: Array = []
+	var instead: Array = []
+	var words: Array = []
+	for i in (pack["short"] as Array).size():
+		var one: Dictionary = pack["short"][i]
+		if String(one["by"]) != PackCanHold.PRINTED:
+			continue
+		var at := "%.0f s" % float(one["seconds"])
+		if high.is_empty() or String(high["short"][i]["by"]) == PackCanHold.PRINTED:
+			firm.append(at)
+			continue
+		var top: Dictionary = high["short"][i]
+		may.append(at)
+		instead.append("%s A for %s" % [PowerFigures.amps_text(float(top["amps"])), at])
+		var word := "Heat" if String(top["by"]) == PackCanHold.HEAT else "Low voltage"
+		if not word in words:
+			words.append(word if words.is_empty() else word.to_lower())
+	var print_a := BatteryCard.number(snappedf(float(pack["printed_a"]), 0.1))
+	var out: Array = []
+	if not firm.is_empty():
+		out.append("For %s the most is its printed %s A; %sheat is not the limit." % [
+			" and ".join(PackedStringArray(firm)), print_a, "" if PackCanHold.has_range(pack) else "by estimate, "])
+	if not may.is_empty():
+		out.append("For %s the most is its printed %s A. %s may be the limit: at %s it would hold %s." % [
+			" and ".join(PackedStringArray(may)), print_a, " or ".join(PackedStringArray(words)), PackCanHold.ohm_words(high),
+			" and ".join(PackedStringArray(instead))])
+	return " ".join(PackedStringArray(out))
 
 
 ## "25% of the printed rating, 60% of what it can hold. The pack can hold this."
 static func against_line(pack: Dictionary, state: Dictionary) -> String:
 	var amps := float(state["amps"])
 	var held: Dictionary = state["hold"]
-	var verdict := "The pack can hold this."
+	var high := PackCanHold.at_high(pack)
+	var flips: bool = not high.is_empty() and not PackCanHold.hold(high, amps)["within"]
+	var verdict := "The pack can hold this." if PackCanHold.has_range(pack) else "The pack can hold this (estimate)."
 	if held.get("lands", false):
-		verdict = "Warm but in time: about %.0f °C when you land with %.0f%% left." % [
-			float(held["land_c"]), 100.0 * (1.0 - Build.USABLE_CAPACITY_FRACTION)]
+		var limit_c := BatteryModel.max_temp_c(String(pack["inputs"]["chemistry"]))
+		var land_c := float(held["land_c"])
+		var left := 100.0 * (1.0 - Build.USABLE_CAPACITY_FRACTION)
+		if limit_c - land_c <= CLOSE_MARGIN_C:
+			verdict = "Close to its %.0f °C limit: about %.0f °C when you land with %.0f%% left." % [limit_c, land_c, left]
+		else:
+			verdict = "Warm: about %.0f °C when you land with %.0f%% left, under its %.0f °C limit." % [land_c, left, limit_c]
+		if flips and not PackCanHold.hold(high, amps).get("lands", false):
+			verdict += " " + PackCanHold.may_words(high)
 	elif not held["within"]:
 		verdict = "More than it can hold: %s." % PackCanHold.time_words(pack, held)
+	elif flips:
+		verdict = PackCanHold.may_words(high)
 	return "%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [
 		100.0 * amps / float(pack["printed_a"]), 100.0 * amps / float(pack["steady_a"]), verdict]
 
@@ -119,6 +174,12 @@ static func limit_line(d: Dictionary) -> String:
 		return "%s %s limits how long full throttle lasts." % [out, _limit_word(full["by"])]
 	if float(states["hover"]["amps"]) <= 0.0:
 		return out
+	var high := PackCanHold.at_high(pack)
+	if high.is_empty():
+		return "%s The pack can hold all three%s." % [out, "" if PackCanHold.has_range(pack) else " (estimate)"]
+	for key in states:
+		if float(states[key]["amps"]) > 0.0 and not PackCanHold.hold(high, float(states[key]["amps"]))["within"]:
+			return "%s %s" % [out, PackCanHold.may_words(high)]
 	return "%s The pack can hold all three." % out
 
 

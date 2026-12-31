@@ -158,7 +158,7 @@ static func pack(record: Dictionary) -> Dictionary:
 		"nominal_v": float(s.get("nominal_v", 0.0)), "chemistry": String(s.get("chemistry", "")),
 		"mass_g": float(record.get("mass_g", 0.0)), "area_m2": PackRatingCheck.outer_area_m2(s),
 		"cells": int(s.get("cells", 0)), "floor_v": floor_v,
-		"tags": _tags(record, false)})
+		"tags": _tags(record, false), "r_high": float(s.get("internal_r_ohm", 0.0)) * _high_ratio(record, false)})
 
 
 ## A cell library record.
@@ -168,7 +168,58 @@ static func cell(record: Dictionary) -> Dictionary:
 		"amps": float(s.get("max_cont_a", 0.0)), "nominal_v": float(s.get("nominal_v", 0.0)),
 		"chemistry": String(record.get("chemistry", "")), "mass_g": float(s.get("mass_g", 0.0)),
 		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1,
-		"floor_v": float(s.get("empty_v", 0.0)), "tags": _tags(record, true)})
+		"floor_v": float(s.get("empty_v", 0.0)), "tags": _tags(record, true),
+		"r_high": float(s.get("r_mohm", 0.0)) / 1000.0 * _high_ratio(record, true)})
+
+
+## The top of a record's printed resistance range (LipoResistance's) over the figure used; 0 = no range is printed for it.
+## A designed pack takes its cell's; a custom cell takes it while its resistance is still the shelf rule's starting value.
+static func _high_ratio(record: Dictionary, is_cell: bool) -> float:
+	if not is_cell and BatteryCard.is_designed(record):
+		return _high_ratio(BatteryCard.design_cell(record), true)
+	var s: Dictionary = record.get("specs", {})
+	var key := "r_mohm" if is_cell else "internal_r_ohm"
+	var r := float(s.get(key, 0.0))
+	var mah := float(s.get("mah", 0.0))
+	var series := 1 if is_cell else int(s.get("cells", 0))
+	if not (r > 0.0 and mah > 0.0 and series > 0):
+		return 0.0
+	var ranged := false
+	if is_cell and not CellLibrary.start_of(record, key).is_empty():
+		ranged = LipoResistance.covers(String(record.get("chemistry", ""))) and is_equal_approx(r, LipoResistance.mohm(mah))
+	else:
+		var p: Variant = (record.get("provenance", {}) as Dictionary).get(key, {})
+		ranged = p is Dictionary and String((p as Dictionary).get("reason", "")) == LipoResistance.words(mah, series) \
+			and is_equal_approx(float((p as Dictionary).get("value", 0.0)), r)
+	if not ranged:
+		return 0.0
+	# A cell is stored in mOhm, a pack in ohms.
+	return float(LipoResistance.spread_mohm(mah, series)[1]) / (r if is_cell else r * 1000.0)
+
+
+static func has_range(result: Dictionary) -> bool:
+	var q: Dictionary = result.get("inputs", {})
+	return float(q.get("r_high", 0.0)) > float(q.get("r", 0.0))
+
+
+## The same sums with the resistance at the top of its printed range; empty when there is no range.
+static func at_high(result: Dictionary) -> Dictionary:
+	if not result.get("ok", false) or not has_range(result):
+		return {}
+	var q: Dictionary = (result["inputs"] as Dictionary).duplicate()
+	q["r"] = q["r_high"]
+	return calculate(q)
+
+
+## "Heat may be the limit: at 18 mΩ it would hold 129 A." `high` is at_high's result, whose limit is not the print.
+static func may_words(high: Dictionary) -> String:
+	return "%s may be the limit: at %s it would hold %s A." % [
+		"Heat" if String(high["limited_by"]) == HEAT else "Low voltage", ohm_words(high),
+		PowerFigures.amps_text(float(high["steady_a"]))]
+
+
+static func ohm_words(result: Dictionary) -> String:
+	return "%s mΩ" % BatteryCard.number(snappedf(float(result["inputs"]["r"]) * 1000.0, 0.1))
 
 
 ## The source tags of the figures used. A figure the builder typed carries none.
@@ -203,6 +254,11 @@ static func drone(build: Build) -> Dictionary:
 		for one in [build.battery_primary] + build.battery_extras:
 			tags += _tags(one, false)
 		result["tag"] = SourceTag.truth(SourceTag.DERIVED, {}, tags)
+		# Nor does the combined record carry a range: the widest of the packs' own is used.
+		var ratio := 0.0
+		for one in [build.battery_primary] + build.battery_extras:
+			ratio = maxf(ratio, _high_ratio(one, false))
+		result["inputs"]["r_high"] = float(result["inputs"]["r"]) * ratio
 	var amps := {"hover": 0.0, "cruise": 0.0, "full": 0.0}
 	if build.absent.is_empty():
 		amps["full"] = PowerFigures.worst_draw_a(build)

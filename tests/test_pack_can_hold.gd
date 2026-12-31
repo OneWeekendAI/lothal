@@ -358,15 +358,57 @@ static func _dur(s: float) -> String:
 	return "%.0f\u00a0s" % s if s < 120.0 else "%.0f\u00a0min" % (s / 60.0)
 
 
-static func _sentence(o: Dictionary, what: String) -> String:
+## The top of the printed resistance range of a shelf record, whole pack mOhm, from the typed spreads; 0 = none is printed.
+## LiPo and LiPo HV only, and not the one pack with its own reading.
+static func _own_top_mohm(rec: Dictionary, is_cell: bool) -> float:
+	var s: Dictionary = rec["specs"]
+	var chem := String(rec["chemistry"]) if is_cell else String(s["chemistry"])
+	if not chem.begins_with("LiPo") or String(rec.get("part_id", "")) == "battery_4s_1300":
+		return 0.0
+	var mah := float(s["mah"])
+	if mah >= 16000.0:
+		return 18.0
+	return float(roundi((16.0 if mah < 600.0 else 10.0) * 1000.0 / mah * (1 if is_cell else int(s["cells"]))))
+
+
+## This file's figures again with the resistance at the top of the range; empty when there is none.
+static func _own_top(rec: Dictionary, is_cell: bool) -> Dictionary:
+	var top := _own_top_mohm(rec, is_cell)
+	if top == 0.0:
+		return {}
+	var copy := rec.duplicate(true)
+	if is_cell:
+		copy["specs"]["r_mohm"] = top
+		return _own_cell(copy)
+	copy["specs"]["internal_r_ohm"] = top / 1000.0
+	return _own_pack(copy)
+
+
+static func _mohm(ohm: float) -> String:
+	return String.num(snappedf(ohm * 1000.0, 0.1), 1).trim_suffix(".0")
+
+
+static func _may(top: Dictionary) -> String:
+	return "%s may be the limit: at %s mΩ it would hold %d A." % [
+		"Heat" if top["by"] == "heat" else "Low voltage", _mohm(top["r"]), roundi(top["steady_a"])]
+
+
+## The card's sentence for a record whose heat or printed rating is the question.
+static func _sentence(rec: Dictionary, is_cell: bool) -> String:
+	var o := _own_cell(rec) if is_cell else _own_pack(rec)
+	var top := _own_top(rec, is_cell)
+	var what := "cell" if is_cell else "pack"
+	var limit := 25.0 + float(o["rise"])
 	var hot: float = _own_heat_s(o, o["printed_a"])
 	var empty: float = float(o["charge"]) / float(o["printed_a"])
 	var start := "At its printed %s A this %s" % [_one(o["printed_a"]), what]
+	var still := "Estimate: still air, no prop wind counted."
 	if hot < empty:
-		return "%s reaches 60 °C in about %s, before it is empty (%s). Estimate: still air, no prop wind counted." % [
-			start, _dur(hot), _dur(empty)]
-	return "%s is empty (%s) before it reaches 60 °C. Heat is not the limit. Estimate: still air, no prop wind counted." % [
-		start, _dur(empty)]
+		return "%s reaches %.0f °C in about %s, before it is empty (%s). %s" % [start, limit, _dur(hot), _dur(empty), still]
+	if not top.is_empty() and o["by"] == "printed rating" and top["by"] != "printed rating":
+		return "%s is empty (%s) before it reaches %.0f °C at %s mΩ. %s %s" % [
+			start, _dur(empty), limit, _mohm(o["r"]), _may(top), still]
+	return "%s is empty (%s) before it reaches %.0f °C. Heat is not the limit. %s" % [start, _dur(empty), limit, still]
 
 
 static func _strip_words(o: Dictionary, printed_tag: String) -> Array:
@@ -390,7 +432,7 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		var strip := _labels(card.rating_strip, [])
 		var tag: String = (p["provenance"]["c_rating"] as Dictionary)["tag"]
 		out.append(_same_words("%s card: the two figures, with units, C and labels" % row[0], strip, _strip_words(o, tag)))
-		out.append(_t("%s card: the one sentence" % row[0], card.check_label.text == _sentence(o, "pack"), card.check_label.text))
+		out.append(_t("%s card: the one sentence" % row[0], card.check_label.text == _sentence(p, false), card.check_label.text))
 		var flagged := card.check_label.text.contains("before it is empty (")
 		out.append(_t("%s card: flagged exactly when over" % row[0], flagged == (o["printed_a"] > o["heat_a"])))
 		out.append(_t("%s card: no current above the printed rating" % row[0],
@@ -401,51 +443,208 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 	var cc := BatteryCard.for_cell(c)
 	out.append(_same_words("cell card: the two figures", _labels(cc.rating_strip, []),
 		_strip_words(co, (c["provenance"]["max_cont_a"] as Dictionary)["tag"])))
-	out.append(_t("cell card: the one sentence", cc.check_label.text == _sentence(co, "cell"), cc.check_label.text))
+	out.append(_t("cell card: the one sentence", cc.check_label.text == _sentence(c, true), cc.check_label.text))
 	cc.free()
 	# Low voltage as the tighter limit: its own sentence.
 	var lv := BatteryCard.can_hold_line(PackCanHold.calculate(_input(500.0)), false)
 	out.append(_t("card: low voltage is named when it is the limit under the printed rating", lv ==
 		"At its printed 30 A a cell in this pack falls under 3.0 V before 80% of the pack is used. Estimate: still air, no prop wind counted.", lv))
 
-	# The Power tab, every visible line, on drones that differ in what limits them.
-	for class_id in ["five_inch", "mapper", "six_inch", "heavy_lift_x4", "toothpick"]:
-		var b := DesignSession.default_for_class(class_id).build(catalog)
-		out.append(_power_tab(catalog, class_id, b))
+	# Every shelf pack's sentence, and which of them say "may".
+	var may: Array = []
+	var tops: Array = []
+	for p in catalog.list_category("battery"):
+		if PartsCatalog.is_custom(String(p["part_id"])):
+			continue
+		var card := BatteryCard.for_pack(p)
+		out.append(_t("%s card: sentence" % p["part_id"], card.check_label.text == _sentence(p, false), card.check_label.text))
+		if card.check_label.text.contains("may be"):
+			may.append(p["part_id"])
+		card.free()
+		var got: float = PackCanHold.pack(p)["inputs"]["r_high"] * 1000.0
+		if absf(got - _own_top_mohm(p, false)) > 1e-6:
+			tops.append([p["part_id"], got, _own_top_mohm(p, false)])
+	out.append(_t("the top of each pack's range is the typed spread", tops.is_empty(), tops))
+	out.append(_t("the 1S 300 and the 12S cards say may", may == ["battery_1s_300", "battery_12s_32000_heavy"], may))
+
+	# The Power tab, every visible line, on every stock drone, and on one flying in wind.
+	var seen := 0
+	for class_id in DroneClass.ids():
+		if PartsCatalog.is_custom(class_id):
+			continue
+		seen += 1
+		out.append(_power_tab(catalog, class_id, DesignSession.default_for_class(class_id).build(catalog), class_id))
+	out.append(_t("thirteen stock drones were read", seen == 13, seen))
+	var windy := DesignSession.default_for_class("mapper").build(catalog)
+	windy.field_wind_mps = 15.0
+	out.append(_power_tab(catalog, "mapper", windy, "mapper in wind"))
+	out.append_array(_tab_changes(catalog))
+	out.append_array(_parts_off(catalog))
+	out.append_array(_landing_words(catalog))
+	out.append_array(_typed_empty(lib))
 	return out
 
 
-static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build) -> TestResult:
-	var p := catalog.get_part(String(b.battery["part_id"]))
-	var o := _own_pack(p)
+static func _view_lines(b: Build) -> Array:
 	var view := PackPowerView.new(null)
 	view.show_build(b)
 	var got := _labels(view, [])
 	view.free()
+	return got
+
+
+## Shown again, on screen or after the design changes under the open sheet, the tab reads as the new drone's does.
+static func _tab_changes(catalog: PartsCatalog) -> Array:
+	var view := PackPowerView.new(null)
+	view.show_build(DesignSession.default_for_class("five_inch").build(catalog))
+	var mapper := DesignSession.default_for_class("mapper").build(catalog)
+	view.show_build(mapper)
+	var again := _labels(view, [])
+	view.free()
+	var out: Array = [_same_words("Power tab shown twice keeps nothing of the first drone", again, _view_lines(mapper))]
+	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)
+	ds.open_part_sheet("battery", "power")
+	var before := _labels(ds.part_sheet.tab("power"), [])
+	ds.session.swap(catalog, "battery", "battery_4s_650")
+	var after := _labels(ds.part_sheet.tab("power"), [])
+	out.append(_t("open Power tab: the lines change with the pack", after != before, after))
+	out.append(_same_words("open Power tab: it shows the swapped pack's lines", after, _view_lines(ds.session.build(catalog))))
+	ds.free()
+	return out
+
+
+static func _parts_off(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for row in [["battery", ""], ["motor", "motors"], ["esc", "ESC"], ["propeller", "propellers"],
+			["flight_controller", "flight controller"]]:
+		var s := DesignSession.default_for_class("five_inch")
+		s.selection[row[0]] = ""
+		var b := s.build(catalog)
+		var got := _view_lines(b)
+		if row[0] == "battery":
+			out.append(_t("no battery: the Power tab says only that", got == ["No battery is fitted."], got))
+			continue
+		var whole := _view_lines(DesignSession.default_for_class("five_inch").build(catalog))
+		# The pack's own lines stay: the two figures, then everything from the first short figure on.
+		var want: Array = whole.slice(0, 8)
+		want.append("No %s fitted, so there is no hover, cruise or full throttle current." % row[1])
+		want.append_array(whole.slice(whole.find("Most for 10 s")))
+		out.append(_same_words("no %s: only the pack's own lines" % row[0], got, want))
+	return out
+
+
+## The landing temperature is called close within 5 °C of the pack's own limit, and not beyond it.
+static func _landing_words(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var li := PackCanHold.pack(catalog.get_part("mapper_battery_4s_10000_liion"))
+	var fe := PackCanHold.calculate(_input(100.0, {"chemistry": "LiFePO4", "nominal_v": 13.2}))
+	for row in [[li, 54.9, "Warm: about 55 °C when you land with 20% left, under its 60 °C limit."],
+			[li, 55.1, "Close to its 60 °C limit: about 55 °C when you land with 20% left."],
+			[fe, 49.9, "Warm: about 50 °C when you land with 20% left, under its 55 °C limit."],
+			[fe, 52.0, "Close to its 55 °C limit: about 52 °C when you land with 20% left."]]:
+		var line := PackPowerView.against_line(row[0], {"amps": 3.0,
+			"hold": {"within": false, "lands": true, "by": "heat", "land_c": row[1]}})
+		out.append(_t("landing at %.1f" % row[1], line.ends_with(" of what it can hold. " + row[2]), line))
+	# Lands at our resistance, not at the top of the range: both are said.
+	var p := catalog.get_part("battery_4s_1500")
+	var o := _own_pack(p)
+	var r := PackCanHold.pack(p)
+	# The highest current that still lands in time at our figure: at the higher resistance it cannot.
+	var amps := float(o["heat_a"])
+	while _own_state(o, amps + 0.05)[0] != "over":
+		amps += 0.05
+	var said := PackPowerView.against_line(r, {"amps": amps, "hold": PackCanHold.hold(r, amps)})
+	out.append(_t("lands at our figure only: the landing, then may", said.contains("when you land with 20% left")
+		and said.ends_with(" " + _may(_own_top(p, false))), said))
+	return out
+
+
+## A designed pack from a cell whose low limit was typed: that limit, not the chemistry's, and the cell's range.
+static func _typed_empty(lib: CellLibrary) -> Array:
+	var design := PackDesign.new()
+	design.cell = lib.get_cell("cell_lipo_1500").duplicate(true)
+	design.series = 4
+	design.parallel = 1
+	var shelf := PackCanHold.pack(design.to_record())
+	var out: Array = [_t("designed pack takes its cell's range, 4 to 7 mOhm round 5.9",
+		_near(shelf["inputs"]["r_high"], float(shelf["inputs"]["r"]) * 7.0 / 5.9), shelf["inputs"])]
+	design.cell["basis"] = "custom"
+	design.cell["specs"]["empty_v"] = 3.6
+	var rec := design.to_record()
+	var r := PackCanHold.pack(rec)
+	var want_a: float = 4.0 * (3.63 - 3.6) / float(rec["specs"]["internal_r_ohm"])
+	out.append(_t("typed 3.6 V: that is the low limit, and the current follows", _near(r["voltage_a"], want_a)
+		and _near(r["steady_a"], want_a), [r["voltage_a"], want_a]))
+	var card := BatteryCard.for_pack(rec)
+	var line := "At its printed %s A a cell in this pack falls under 3.6 V before 80%% of the pack is used. Estimate: still air, no prop wind counted." % _one(r["printed_a"])
+	out.append(_t("typed 3.6 V: the card says it", card.check_label.text == line, card.check_label.text))
+	card.free()
+	return out
+
+
+const STOP_WORDS := {"printed": "The printed rating limits full throttle.", "motors": "The motors limit full throttle.",
+	"esc": "The ESC limits full throttle."}
+const STOPS := {"tiny_whoop": "printed", "toothpick": "esc", "sub250_35": "printed", "cinewhoop_3": "motors",
+	"four_inch": "esc", "five_inch": "motors", "six_inch": "printed", "seven_lr": "printed", "cinelifter": "printed",
+	"mapper": "printed", "x_class": "printed", "heavy_lift_x4": "motors", "heavy_lift_x8": "printed"}
+
+
+## "ok", "lands" or "over", and the word for what ends it.
+static func _own_state(o: Dictionary, a: float) -> Array:
+	if a > float(o["heat_a"]) or a > float(o["voltage_a"]):
+		var heat_s: float = _own_heat_s(o, a) if a > float(o["heat_a"]) else INF
+		var volt_s: float = _own_volt_s(o, a) if a > float(o["voltage_a"]) else INF
+		if heat_s <= volt_s:
+			return ["lands" if heat_s >= 0.8 * float(o["charge"]) / a else "over", "Heat", "about %s to 60 °C" % _dur(heat_s)]
+		return ["over", "Low voltage", "a cell reaches %.1f V in about %s" % [FLOOR[o["chem"]], _dur(volt_s)]]
+	if a > float(o["printed_a"]) * 1.005:
+		return ["over", "The printed rating", "over its printed %s A" % _one(o["printed_a"])]
+	return ["ok", "", ""]
+
+
+static func _own_short(o: Dictionary, seconds: float) -> float:
+	var low := 0.0
+	var high := float(o["full_a"])
+	for _i in 60:
+		var mid := (low + high) * 0.5
+		if _own_hold_s(o, mid) >= seconds:
+			low = mid
+		else:
+			high = mid
+	return low
+
+
+static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label: String) -> TestResult:
+	var p := catalog.get_part(String(b.battery["part_id"]))
+	var o := _own_pack(p)
+	var top := _own_top(p, false)
+	var est := " (estimate)" if top.is_empty() else ""
 	var want: Array = _strip_words(o, (p["provenance"]["c_rating"] as Dictionary)["tag"])
 	# What each row draws, from the drone's own calls.
-	var cruise := b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"]))
+	var cruise := b.flight_current_at_a(12.0 + b.field_wind_mps, 1.0, float(b.peak_thrust()["throttle"]))
 	var amps := [["Hover", b.hover_current_a(b.hover_throttle())], ["Cruise", cruise],
 		["Full throttle", b.fresh_draw_at_a(b.max_throttle_fraction())]]
 	var flight_tail := ""
 	var full_tail := ""
+	var flips_any := false
 	for row in amps:
 		var a: float = row[1]
-		var verdict := "The pack can hold this."
+		var mine := _own_state(o, a)
+		var flips: bool = not top.is_empty() and _own_state(top, a)[0] != "ok"
+		flips_any = flips_any or flips
+		var verdict := "The pack can hold this%s." % est
 		var word := ""
-		var heat_s: float = _own_heat_s(o, a) if a > float(o["heat_a"]) else INF
-		var volt_s: float = _own_volt_s(o, a) if a > float(o["voltage_a"]) else INF
-		if a > float(o["heat_a"]) or a > float(o["voltage_a"]):
-			word = "Heat" if heat_s <= volt_s else "Low voltage"
-			var words := "about %s to 60 °C" % _dur(heat_s) if heat_s <= volt_s else "a cell reaches %.1f V in about %s" % [FLOOR[o["chem"]], _dur(volt_s)]
-			verdict = "More than it can hold: %s." % words
-			var land_s: float = 0.8 * float(o["charge"]) / a
-			if word == "Heat" and heat_s >= land_s:
-				word = ""
-				verdict = "Warm but in time: about %.0f °C when you land with 20%% left." % (25.0 + _own_rise(o, a, land_s))
-		elif a > float(o["printed_a"]) * 1.005:
-			word = "The printed rating"
-			verdict = "More than it can hold: over its printed %s A." % _one(o["printed_a"])
+		if mine[0] == "lands":
+			var land_c: float = 25.0 + _own_rise(o, a, 0.8 * float(o["charge"]) / a)
+			verdict = "Close to its 60 °C limit: about %.0f °C when you land with 20%% left." % land_c if 60.0 - land_c <= 5.0 \
+				else "Warm: about %.0f °C when you land with 20%% left, under its 60 °C limit." % land_c
+			if flips and _own_state(top, a)[0] != "lands":
+				verdict += " " + _may(top)
+		elif mine[0] == "over":
+			word = mine[1]
+			verdict = "More than it can hold: %s." % mine[2]
+		elif flips:
+			verdict = _may(top)
 		if word != "":
 			if row[0] == "Full throttle":
 				full_tail = " %s limits how long full throttle lasts." % word
@@ -453,31 +652,42 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build) -> Tes
 				flight_tail = " %s limits normal flight." % word
 		want.append_array([row[0], "%d" % roundi(a), "A", "estimate",
 			"%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [100.0 * a / o["printed_a"], 100.0 * a / o["steady_a"], verdict]])
-	var capped: Array = []
+	var firm: Array = []
+	var may: Array = []
+	var instead: Array = []
+	var words: Array = []
 	for t in [10, 30]:
-		var low := 0.0
-		var high := float(o["full_a"])
-		for _i in 60:
-			var mid := (low + high) * 0.5
-			if _own_hold_s(o, mid) >= float(t):
-				low = mid
-			else:
-				high = mid
-		if low >= float(o["printed_a"]):
-			capped.append("%d s" % t)
+		var most := _own_short(o, t)
+		var at_print: bool = most >= float(o["printed_a"])
 		# A figure that is the printed rating reads as the rating does; the rest are whole amps.
-		var shown: String = _one(o["printed_a"]) if low >= float(o["printed_a"]) else "%d" % roundi(low)
-		want.append_array(["Most for %d s" % t, shown, "A", "estimate"])
-	if not capped.is_empty():
-		want.append("For %s the most is its printed %s A; heat is not the limit." % [" and ".join(PackedStringArray(capped)), _one(o["printed_a"])])
-	var stop := {"five_inch": "The motors limit full throttle.",
-		"mapper": "The printed rating limits full throttle.", "six_inch": "The printed rating limits full throttle.",
-		"heavy_lift_x4": "The motors limit full throttle.",
-		"toothpick": "The ESC limits full throttle."}[class_id] as String
-	var tail := flight_tail if flight_tail != "" else (full_tail if full_tail != "" else " The pack can hold all three.")
-	want.append(stop + tail)
-	want.append("Counted from 25 °C in still air, no prop wind counted. Heat capacity, cooling and the voltage curve are estimates.")
-	return _same_words("%s Power tab: every visible line" % class_id, got, want)
+		want.append_array(["Most for %d s" % t, _one(o["printed_a"]) if at_print else "%d" % roundi(most), "A", "estimate"])
+		if not at_print:
+			continue
+		if top.is_empty() or _own_short(top, t) >= float(top["printed_a"]):
+			firm.append("%d s" % t)
+			continue
+		may.append("%d s" % t)
+		instead.append("%d A for %d s" % [roundi(_own_short(top, t)), t])
+		var by_heat: bool = _own_heat_s(top, _own_short(top, t) * 1.01) < _own_volt_s(top, _own_short(top, t) * 1.01)
+		var word := "Heat" if by_heat else ("Low voltage" if words.is_empty() else "low voltage")
+		if not word in words:
+			words.append(word)
+	var notes: Array = []
+	if not firm.is_empty():
+		notes.append("For %s the most is its printed %s A; %sheat is not the limit." % [
+			" and ".join(PackedStringArray(firm)), _one(o["printed_a"]), "by estimate, " if top.is_empty() else ""])
+	if not may.is_empty():
+		notes.append("For %s the most is its printed %s A. %s may be the limit: at %s mΩ it would hold %s." % [
+			" and ".join(PackedStringArray(may)), _one(o["printed_a"]), " or ".join(PackedStringArray(words)), _mohm(top["r"]),
+			" and ".join(PackedStringArray(instead))])
+	if not notes.is_empty():
+		want.append(" ".join(PackedStringArray(notes)))
+	var tail := flight_tail if flight_tail != "" else full_tail
+	if tail == "":
+		tail = " " + _may(top) if flips_any else " The pack can hold all three%s." % est
+	want.append(STOP_WORDS[STOPS[class_id]] + tail)
+	want.append("Counted from 25 °C in still air, no prop wind counted; the temperature is the pack's average. Resistance, heat capacity, cooling and the voltage curve are estimates.")
+	return _same_words("%s Power tab: every visible line" % label, _view_lines(b), want)
 
 
 ## The warning's words, on a drone built to be far over: the X-Class on its own pack at three times the resistance.
@@ -500,6 +710,29 @@ static func _warned_drone(catalog: PartsCatalog) -> Array:
 	out.append(_t("test drone: the warning's words", w.message == want, [w.message, want]))
 	out.append(_t("test drone: it warns, on the battery, and does not block", w.severity == BuildWarning.Severity.LIMITING
 		and WarningRows.item_of(w.id, w.values) == &"battery" and b.can_hover()))
+	return out
+
+
+## Only cruise is over, and only because of the wind: calm, nothing is warned.
+static func _cruise_warned(catalog: PartsCatalog) -> Array:
+	var b := DesignSession.default_for_class("mapper").build(catalog)
+	var calm: int = b.warnings().filter(func(w: BuildWarning) -> bool: return w.id == &"pack_cant_hold").size()
+	b.field_wind_mps = 15.0
+	var o := _own_pack(b.battery)
+	var hover := b.hover_current_a(b.hover_throttle())
+	var cruise := b.flight_current_at_a(27.0, 1.0, float(b.peak_thrust()["throttle"]))
+	var mine: Array = b.warnings().filter(func(w: BuildWarning) -> bool: return w.id == &"pack_cant_hold")
+	var out: Array = [_t("mapper: nothing warned calm; in 15 m/s wind cruise is over and hover lands",
+		calm == 0 and _own_state(o, cruise)[0] == "over" and _own_state(o, hover)[0] == "lands", [calm, hover, cruise]),
+		_t("mapper in wind: one warning", mine.size() == 1, mine.size())]
+	if mine.size() != 1:
+		return out
+	var want := "Cruise draws about %d A, more than the %d A the %s can hold: %s. Still air, no prop wind counted." % [
+		roundi(cruise), roundi(o["steady_a"]), b.battery["name"], _own_state(o, cruise)[2]]
+	out.append(_t("mapper in wind: the cruise warning's words", mine[0].message == want, [mine[0].message, want]))
+	var tag := String(WarningPins.of_warning(mine[0], b)["tag"])
+	out.append(_t("mapper in wind: the pin shows what is drawn, not the limit", tag == "Pack over its limit%s%d A" % [
+		WarningPins.SEP, roundi(cruise)], tag))
 	return out
 
 
@@ -550,6 +783,7 @@ static func _warnings(catalog: PartsCatalog) -> Array:
 	out.append(_t("no stock drone overheats its pack before landing", warned.is_empty(), warned))
 	out.append_array(_landing_edge(catalog))
 	out.append_array(_warned_drone(catalog))
+	out.append_array(_cruise_warned(catalog))
 	# Full throttle far over the steady figure is not a warning.
 	var five := DesignSession.default_for_class("five_inch").build(catalog)
 	var d := PackCanHold.drone(five)

@@ -531,21 +531,7 @@ static func _time(s: float) -> String:
 
 
 static func _want_check(rec: Dictionary, is_cell: bool) -> String:
-	var s: Dictionary = rec["specs"]
-	var mah := float(s["mah"])
-	var amps := float(s["max_cont_a"]) if is_cell else mah / 1000.0 * float(s["c_rating"])
-	var ohm := float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"])
-	var grams := float(s["mass_g"]) if is_cell else float(rec["mass_g"])
-	var limit: float = HOT_C[String(rec["chemistry"]) if is_cell else String(s["chemistry"])]
-	# One lump losing heat to still air from the outer surface; this file's side does the sum (TestPackCanHold's own).
-	var o := TestPackCanHold._own(ohm, mah, amps, grams, 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
-		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s))
-	var hot := TestPackCanHold._own_heat_s(o, amps)
-	var empty := mah * 3.6 / amps
-	var start := "At its printed %s A this %s" % [_num(snappedf(amps, 0.1), 2), "cell" if is_cell else "pack"]
-	if hot < empty:
-		return "%s reaches %.0f °C in about %s, before it is empty (%s). Estimate: still air, no prop wind counted." % [start, limit, _time(hot), _time(empty)]
-	return "%s is empty (%s) before it reaches %.0f °C. Heat is not the limit. Estimate: still air, no prop wind counted." % [start, _time(empty), limit]
+	return TestPackCanHold._sentence(rec, is_cell)
 
 
 ## One table row: {key, label, value, unit, tag ("" for none), note, own (the words beside an untagged figure)}.

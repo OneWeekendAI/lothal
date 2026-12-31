@@ -381,6 +381,13 @@ static func can_hold_line(holds: Dictionary, is_cell: bool) -> String:
 		return "At its printed %s A %s falls under %.1f V before %.0f%% of the %s is used. %s" % [
 			number(snappedf(float(holds["printed_a"]), 0.1)), "this cell" if is_cell else "a cell in this pack",
 			float(holds["inputs"]["floor_v"]), Build.USABLE_CAPACITY_FRACTION * 100.0, "charge" if is_cell else "pack", STILL_AIR]
+	var high := PackCanHold.at_high(holds)
+	# Nothing limits it at the figure used, but something does at the top of the resistance range.
+	if String(holds["limited_by"]) == PackCanHold.PRINTED and not high.is_empty() and String(high["limited_by"]) != PackCanHold.PRINTED:
+		return "At its printed %s A this %s is empty (%s) before it reaches %.0f °C at %s. %s %s" % [
+			number(snappedf(float(holds["printed_a"]), 0.1)), "cell" if is_cell else "pack",
+			duration(float(rating["time_to_empty_s"])), float(rating["limit_c"]), PackCanHold.ohm_words(holds),
+			PackCanHold.may_words(high), STILL_AIR]
 	return check_line(rating, is_cell)
 
 
