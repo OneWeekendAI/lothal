@@ -37,6 +37,8 @@ var goal_strip: GoalStrip
 var goals_button: Button
 var goals_form: GoalsForm
 var _goals_queued := false
+## The part id the title and the tabs were last drawn for.
+var _drawn_id := ""
 
 
 func _init(p_ds: DesignSpace, p_category: String) -> void:
@@ -93,7 +95,8 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	header.add_child(goals_button)
 	if ds != null and ds.session != null:
 		ds.session.changed.connect(_queue_goals)
-		ds.session.changed.connect(_retitle)
+		_drawn_id = _fitted_id()
+		ds.session.changed.connect(_follow_part)
 	# FIT AT ANY ZOOM. At 1.5x UI zoom a 1280x800 window is 853x533 points, and the sheet used to be as wide as its widest row (the bar
 	# with ten tabs, 1013) and its body a bare Control that ignored its tab's size, so the tabs, the canvas and the Arms columns ran off
 	# the window. The body is now a scroll (up and down) around a stack that takes the shown tab's minimum size: a tab taller than the
@@ -188,17 +191,38 @@ func _notification(what: int) -> void:
 		_fit_margins.call_deferred()
 
 
-## The part can change under the open sheet (undo, a swap): the title names the one fitted now.
-func _retitle() -> void:
-	if title_label.text == _title():
+func _fitted_id() -> String:
+	return String(ds.session.selection.get(category, ""))
+
+
+## The part can change under the open sheet (undo, a swap): the title and the tabs that do not listen to the design themselves
+## then show the one fitted now. Sheet and Bench are built again (a bench saves its pack's charge as it goes); Build and Cut
+## refresh in place, which keeps the cutter picked on the tab. Hidden Sheet and Bench tabs are built again when next shown.
+func _follow_part() -> void:
+	if _drawn_id == _fitted_id():
 		return
+	_drawn_id = _fitted_id()
 	title_label.text = _title()
+	if current_tab in ["sheet", "bench"] and _built.has(current_tab):
+		var stale: Control = _built[current_tab]
+		body.remove_child(stale)
+		stale.queue_free()
+		_place(current_tab, PartSheetTabs.build(category, current_tab, ds, self))
+	for id in ["build", "cut"]:
+		if _built.has(id):
+			_built[id].refresh()
 	if is_inside_tree():
 		_reflow.call_deferred()
 
 
+func _place(tab_id: String, c: Control) -> void:
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	body.add_child(c)
+	_built[tab_id] = c
+
+
 func _title() -> String:
-	var id := String(ds.session.selection.get(category, ""))
+	var id := _fitted_id()
 	var part: Dictionary = ds._catalog.get_part(id)
 	var label := String(part.get("name", id))
 	return label if label != "" else category.capitalize()
@@ -226,9 +250,7 @@ func show_tab(tab_id: String) -> bool:
 		var c := PartSheetTabs.build(category, tab_id, ds, self)
 		if c == null:
 			return false
-		c.set_anchors_preset(Control.PRESET_FULL_RECT)
-		body.add_child(c)
-		_built[tab_id] = c
+		_place(tab_id, c)
 	for id in _built:
 		(_built[id] as Control).visible = id == tab_id
 	for id in tab_buttons:

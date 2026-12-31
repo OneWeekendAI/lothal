@@ -673,13 +673,16 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label:
 			verdict = "More than it can hold: %s." % mine[2]
 		elif flips:
 			verdict = _may(top)
+		var share := "%.0f" % (100.0 * a / o["steady_a"])
+		if not top.is_empty() and o["by"] == "printed rating" and top["by"] != "printed rating":
+			share += " to %.0f" % (100.0 * a / top["steady_a"])
 		if word != "":
 			if row[0] == "Full throttle":
 				full_tail = " %s limits how long full throttle lasts." % word
 			elif flight_tail == "":
 				flight_tail = " %s limits normal flight." % word
 		want.append_array([row[0], "%d" % roundi(a), "A", "estimate",
-			"%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [100.0 * a / o["printed_a"], 100.0 * a / o["steady_a"], verdict]])
+			"%.0f%% of the printed rating, %s%% of what it can hold. %s" % [100.0 * a / o["printed_a"], share, verdict]])
 	var firm: Array = []
 	var may: Array = []
 	var instead: Array = []

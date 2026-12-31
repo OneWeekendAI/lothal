@@ -152,8 +152,11 @@ static func against_line(pack: Dictionary, state: Dictionary) -> String:
 		verdict = "More than it can hold: %s." % PackCanHold.time_words(pack, held)
 	elif flips:
 		verdict = PackCanHold.may_words(high)
-	return "%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [
-		100.0 * amps / float(pack["printed_a"]), 100.0 * amps / float(pack["steady_a"]), verdict]
+	var share := "%.0f" % (100.0 * amps / float(pack["steady_a"]))
+	var low := PackCanHold.low_end(pack)
+	if not low.is_empty():
+		share += " to %.0f" % (100.0 * amps / float(low["steady_a"]))   # the figure above is a range, so its share is one
+	return "%.0f%% of the printed rating, %s%% of what it can hold. %s" % [100.0 * amps / float(pack["printed_a"]), share, verdict]
 
 
 ## What limits full throttle, then what the pack itself limits.

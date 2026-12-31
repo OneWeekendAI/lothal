@@ -211,6 +211,15 @@ static func at_high(result: Dictionary) -> Dictionary:
 	return calculate(q)
 
 
+## The low end of "can hold" where it is shown as a range: nothing limits the pack at the resistance used, but something does at
+## the top of its range (that result is returned). Empty where one figure stands.
+static func low_end(result: Dictionary) -> Dictionary:
+	var high := at_high(result)
+	if high.is_empty() or String(result["limited_by"]) != PRINTED or String(high["limited_by"]) == PRINTED:
+		return {}
+	return high
+
+
 ## "Heat may be the limit: at 18 mΩ it would hold 129 A." `high` is at_high's result, whose limit is not the print.
 static func may_words(high: Dictionary) -> String:
 	return "%s may be the limit: at %s it would hold %s A." % [
