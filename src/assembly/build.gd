@@ -3789,7 +3789,8 @@ const ABSENT_TEXT := {
 ## What an aircraft with a required part taken off can honestly say: the absent parts (IMPOSSIBLE, like
 ## `cannot_hover`) and the structural checks of the parts that ARE there. Everything that reads the powertrain is
 ## skipped, because it would be computed on a zero-mass stand-in and describe an aircraft that does not exist.
-## Hover or cruise draws more than the pack can hold (PackCanHold): it would overheat or run low in normal flight. Full
+## Hover or cruise draws more than the pack can hold (PackCanHold) and it would overheat or run low before landing with the
+## usual charge left. One that lands in time is shown on the battery sheet, not warned. Full
 ## throttle above it is ordinary for a freestyle drone and is shown with its time on the battery sheet, not warned.
 func _pack_cant_hold() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
@@ -3800,7 +3801,8 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 		return out
 	var over: Array = []
 	for row in [["Hover", PowerFigures.hover_draw_a(self)], ["Cruise", PackCanHold.cruise_a(self)]]:
-		if float(row[1]) > float(result["steady_a"]) + 1e-9:
+		var held_for := PackCanHold.hold(result, float(row[1]))
+		if not held_for["within"] and not held_for.get("lands", false):
 			over.append(row)
 	if over.is_empty():
 		return out

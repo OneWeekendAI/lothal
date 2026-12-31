@@ -439,6 +439,10 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build) -> Tes
 			word = "Heat" if heat_s <= volt_s else "Low voltage"
 			var words := "about %s to 60 °C" % _dur(heat_s) if heat_s <= volt_s else "a cell reaches %.1f V in about %s" % [FLOOR[o["chem"]], _dur(volt_s)]
 			verdict = "More than it can hold: %s." % words
+			var land_s: float = 0.8 * float(o["charge"]) / a
+			if word == "Heat" and heat_s >= land_s:
+				word = ""
+				verdict = "Warm but in time: about %.0f °C when you land with 20%% left." % (25.0 + _own_rise(o, a, land_s))
 		elif a > float(o["printed_a"]) * 1.005:
 			word = "The printed rating"
 			verdict = "More than it can hold: over its printed %s A." % _one(o["printed_a"])
@@ -499,6 +503,28 @@ static func _warned_drone(catalog: PartsCatalog) -> Array:
 	return out
 
 
+## Either side of the landing: a draw that is on 60 °C just before, and just after, 80% of the charge is flown.
+static func _landing_edge(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var p := catalog.get_part("mapper_battery_4s_10000_liion")
+	var o := _own_pack(p)
+	var low := float(o["heat_a"])
+	var high := low * 2.0
+	for _i in 60:
+		var mid := (low + high) * 0.5
+		if _own_heat_s(o, mid) >= 0.8 * float(o["charge"]) / mid:
+			low = mid
+		else:
+			high = mid
+	var r := PackCanHold.pack(p)
+	var under := PackCanHold.hold(r, low * 0.999)
+	var over := PackCanHold.hold(r, low * 1.001)
+	out.append(_t("landing edge: just under it, the pack lands in time, close to 60 °C", not under["within"] and under["lands"]
+		and float(under["land_c"]) < 60.0 and float(under["land_c"]) > 59.5, under))
+	out.append(_t("landing edge: just over it, it does not", not over["within"] and not over["lands"] and float(over["land_c"]) > 60.0, over))
+	return out
+
+
 static func _warnings(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var warned: Array = []
@@ -510,13 +536,19 @@ static func _warnings(catalog: PartsCatalog) -> Array:
 		var o := _own_pack(b.battery)
 		var hover := b.hover_current_a(b.hover_throttle())
 		var cruise := b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"]))
-		var over: bool = maxf(hover, cruise) > o["steady_a"]
+		# Over = heat or a cell's low voltage arrives before 80% of the charge is flown.
+		var over := false
+		for a in [hover, cruise]:
+			if a > float(o["heat_a"]) and _own_heat_s(o, a) < 0.8 * float(o["charge"]) / a or a > float(o["voltage_a"]) \
+					or a > float(o["printed_a"]) * 1.005:
+				over = true
 		out.append(_t("%s: warned exactly when hover or cruise is over" % class_id, (mine.size() == 1) == over and mine.size() <= 1,
 			[mine.size(), hover, cruise, o["steady_a"]]))
 		if mine.size() == 1:
 			warned.append(class_id)
-	# Its 4S 10000 Li-ion holds 16.3 A in still air and it hovers on 17 A.
-	out.append(_t("only the mapper's hover or cruise is over what its pack holds in still air", warned == ["mapper"], warned))
+	# The mapper hovers on 17 A and its pack holds 16.3 A to empty, but it lands at 80% used, at about 59 °C.
+	out.append(_t("no stock drone overheats its pack before landing", warned.is_empty(), warned))
+	out.append_array(_landing_edge(catalog))
 	out.append_array(_warned_drone(catalog))
 	# Full throttle far over the steady figure is not a warning.
 	var five := DesignSession.default_for_class("five_inch").build(catalog)

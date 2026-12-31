@@ -92,7 +92,8 @@ static func _used_at_floor(q: Dictionary, amps: float) -> float:
 
 ## How long `amps` can be held: {within (at or under the steady figure), seconds, by}. Within, `seconds` is the time to empty
 ## and `by` is "". Over heat or voltage, it is the earlier of the temperature limit and a cell reaching its low limit. Over
-## the printed rating alone there is no time to give: `by` is PRINTED.
+## the printed rating alone there is no time to give: `by` is PRINTED. `lands` is true when the only limit is heat and it comes
+## after the usable share of the charge is flown, so a flight that lands on plan stays under it, at `land_c`.
 static func hold(result: Dictionary, amps: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
 	var charge := float(q["mah"]) * 3.6
@@ -109,7 +110,10 @@ static func hold(result: Dictionary, amps: float) -> Dictionary:
 			seconds = t
 			by = VOLTAGE
 	if by != "":
-		return {"within": false, "seconds": seconds, "by": by}
+		var land_s := Build.USABLE_CAPACITY_FRACTION * empty_s
+		return {"within": false, "seconds": seconds, "by": by, "lands": by == HEAT and seconds >= land_s,
+			"land_c": PackRatingCheck.START_C + PackRatingCheck.rise_c(amps, float(q["r"]), float(q["mass_g"]),
+				float(q["area_m2"]), land_s, float(q["cp"]))}
 	if amps > float(result["printed_a"]) * CAP_SLACK:
 		return {"within": false, "seconds": INF, "by": PRINTED}
 	return {"within": true, "seconds": empty_s, "by": ""}

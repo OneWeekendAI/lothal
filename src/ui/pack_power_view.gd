@@ -92,7 +92,10 @@ static func against_line(pack: Dictionary, state: Dictionary) -> String:
 	var amps := float(state["amps"])
 	var held: Dictionary = state["hold"]
 	var verdict := "The pack can hold this."
-	if not held["within"]:
+	if held.get("lands", false):
+		verdict = "Warm but in time: about %.0f °C when you land with %.0f%% left." % [
+			float(held["land_c"]), 100.0 * (1.0 - Build.USABLE_CAPACITY_FRACTION)]
+	elif not held["within"]:
 		verdict = "More than it can hold: %s." % PackCanHold.time_words(pack, held)
 	return "%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [
 		100.0 * amps / float(pack["printed_a"]), 100.0 * amps / float(pack["steady_a"]), verdict]
@@ -109,7 +112,7 @@ static func limit_line(d: Dictionary) -> String:
 		return out
 	for key in ["hover", "cruise"]:
 		var held: Dictionary = states[key]["hold"]
-		if not held.is_empty() and not held["within"]:
+		if not held.is_empty() and not held["within"] and not held.get("lands", false):
 			return "%s %s limits normal flight." % [out, _limit_word(held["by"])]
 	var full: Dictionary = states["full"]["hold"]
 	if not full["within"]:
