@@ -3,7 +3,7 @@ extends VBoxContainer
 ## The pack's temperature over one flight (PackHeat.flight), as a small chart, and when it reaches its limit.
 
 const CHART_SIZE := Vector2(520, 190)
-const UNFLOWN := "Some legs of this flight ask more than the pack can give. They are counted as asked, so it reads hotter."
+const UNFLOWN := "Some legs of this flight ask more than the pack can give. The heat is worked from what it can give."
 const HOT_SIDE := "Probably on the hot side: one Samsung 40T test read 39 °C where this sum gives 48."
 
 var trace := {}

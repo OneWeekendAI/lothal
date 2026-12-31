@@ -114,7 +114,8 @@ static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) ->
 
 
 ## The temperature over one flight: the flight profile's legs taken in turn, CYCLE_S a round, each cooled by its own
-## airspeed (hover by the wind alone), until the usable charge is gone. {} when it cannot be worked out.
+## airspeed (hover by the wind alone). The heat and the charge come from the current that really flows ("flown"); the flight
+## lasts as long as flight time says, which counts a leg out of reach at the current it needs. {} when it cannot be worked out.
 ## {t, average, hottest (PackedFloat64Array), peak, limit, to_limit_s (INF), seconds, air_c}.
 static func flight(build: Build) -> Dictionary:
 	var held := PackCanHold.fitted(build)
@@ -134,24 +135,27 @@ static func flight(build: Build) -> Dictionary:
 	var hot := PackedFloat64Array([hottest_c(air, air, side)])
 	var temp := air
 	var used := 0.0
+	var counted := 0.0
 	var clock := 0.0
 	var slow := 0.0
 	var to_limit := INF
 	var limit := float(q["limit_c"])
-	while used < usable and clock < 6.0 * 3600.0:
+	while counted < usable and clock < 6.0 * 3600.0:
 		var at := fmod(clock, CYCLE_S) / CYCLE_S
 		var amps := 0.0
+		var needed := 0.0
 		var speed := 0.0
 		var upto := 0.0
 		for i in legs.size():
 			upto += float(legs[i]["fraction"])
-			amps = float(legs[i]["amps"])
+			amps = float(legs[i]["flown"])
+			needed = float(legs[i]["amps"])
 			speed = float(Build.FREESTYLE_FLIGHT_PROFILE[i]["airspeed_mps"]) + build.field_wind_mps
 			if at < upto - 1e-9:
 				break
-		if amps <= 0.0:
+		if needed <= 0.0:
 			return {}
-		var dt := minf(FLIGHT_STEP_S, (usable - used) / amps)
+		var dt := minf(FLIGHT_STEP_S, (usable - counted) / needed)
 		var soc := maxf(1.0 - (used + amps * dt * 0.5) / charge, 0.0)
 		var slow_r := r * PackSag.slow_factor(soc, temp, chem)
 		var next_slow := PackSag.step_v(slow, amps, slow_r, dt, float(q["slow_share"]))
@@ -159,6 +163,7 @@ static func flight(build: Build) -> Dictionary:
 			conductance_w_per_k(float(q["area_m2"]), speed), capacity, dt)
 		slow = next_slow
 		used += amps * dt
+		counted += needed * dt
 		clock += dt
 		var h := hottest_c(temp, air, side)
 		if h > limit and is_inf(to_limit):

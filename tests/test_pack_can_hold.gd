@@ -838,7 +838,7 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label:
 		want.append("Reaches its 60 °C limit after about %s of a %.1f min flight, then peaks near %.0f °C." % [
 			_dur(flight[2]), flight[1] / 60.0, flight[0]])
 	if not FlightLegs.unflown(b).is_empty():
-		want.append("Some legs of this flight ask more than the pack can give. They are counted as asked, so it reads hotter.")
+		want.append("Some legs of this flight ask more than the pack can give. The heat is worked from what it can give.")
 	want.append("Probably on the hot side: one Samsung 40T test read 39 °C where this sum gives 48.")
 	want.append("Air: the flight mix's own airspeeds past the pack; %s while hovering (the propellers' air at the pack is not worked out)." % (
 		"%.0f m/s of wind" % b.field_wind_mps if b.field_wind_mps > 0.0 else "still"))
@@ -861,21 +861,23 @@ static func _own_flight(o: Dictionary, b: Build) -> Array:
 	var area := float(o["area"])
 	var r := float(o["r"])
 	var used := 0.0
+	var counted := 0.0
 	var clock := 0.0
 	var t := 25.0
 	var slow := 0.0
 	var peak := 25.0
 	var reached := INF
 	var rose := 0.0
-	while used < 0.8 * charge - 1e-6:
+	while counted < 0.8 * charge - 1e-6:
 		var at := fmod(clock, 60.0) / 60.0
 		var k := 0
 		var upto: float = fractions[0]
 		while at >= upto - 1e-9 and k < 4:
 			k += 1
 			upto += fractions[k]
-		var amps := float(legs[k]["amps"])
-		var dt := minf(0.25, (0.8 * charge - used) / amps)
+		var amps := float(legs[k]["flown"])
+		var needed := float(legs[k]["amps"])
+		var dt := minf(0.25, (0.8 * charge - counted) / needed)
 		var soc := 1.0 - (used + amps * dt / 2.0) / charge
 		var middle := t + rose * 0.5
 		var arr := TestPackLoad._arr(middle)
@@ -887,6 +889,7 @@ static func _own_flight(o: Dictionary, b: Build) -> Array:
 		t += rose
 		slow = next
 		used += amps * dt
+		counted += needed * dt
 		clock += dt
 		var hot := t + (0.8 * clampf((t - 25.0) / 20.0, 0.0, 1.0) if int(o["cells"]) >= 3 else 0.0)
 		peak = maxf(peak, hot)
