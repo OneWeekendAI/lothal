@@ -526,7 +526,7 @@ static func _test_the_current_is_the_powertrains_own_published_figure() -> TestR
 	passed = passed and absf(float(reading["peak_a"]) - published) < 1.0e-5
 	passed = passed and absf(float(reading["terminal_v"]) - published_v) < 1.0e-5
 	# And the sustained figure is Build's own flight-profile average, likewise not re-derived.
-	passed = passed and reading["sustained_a"] == build.average_flight_current_a()
+	passed = passed and reading["sustained_a"] == build.flown_flight_current_a()
 
 	return TestResult.new(
 		"the checks read the draw the ceilings are solved on, which the powertrain agrees with",
@@ -607,7 +607,7 @@ static func _test_a_lead_just_under_its_rating_is_silent() -> TestResult:
 		"motor_2808_1300kv", "prop_7x4x3", "battery_6s_4000_liion", "esc_4in1_80a_30x30",
 		Build.DEFAULT_FC_ID, Build.no_components())
 	build.harness.set_value(Harness.MOTOR_LEAD_AWG, 24)
-	var amps := build.average_flight_current_a() * HarnessChecks.motor_lead_share(build)
+	var amps := build.flown_flight_current_a() * HarnessChecks.motor_lead_share(build)
 	var w := _wire(build, "motor_lead")
 	return _wr("24 AWG leads drawing just under 3.5 A are silent", w == null and amps > 3.2 and amps <= 3.5, w)
 

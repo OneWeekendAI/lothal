@@ -163,7 +163,7 @@ static func draw(build: Build) -> Dictionary:
 	var peak_a := build.fresh_draw_at_a(throttle)
 	return {
 		"peak_a": peak_a,
-		"sustained_a": build.average_flight_current_a(),
+		"sustained_a": build.flown_flight_current_a(),
 		"terminal_v": pack.resting_voltage_v() - peak_a * pack.internal_r_ohm,
 		"open_circuit_v": pack.resting_voltage_v(),
 		"throttle": throttle,

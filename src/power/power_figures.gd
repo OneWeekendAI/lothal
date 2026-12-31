@@ -70,11 +70,11 @@ static func hover_draw_a(build: Build) -> float:
 	return build.hover_current_a(build.hover_throttle())
 
 
-## The flight-profile average draw — the current flight time is computed from. 0 if it cannot hover.
+## The flight-profile average draw as the drone really draws it. 0 if it cannot hover.
 static func flight_draw_a(build: Build) -> float:
 	if not build.can_hover():
 		return 0.0
-	return build.average_flight_current_a()
+	return build.flown_flight_current_a()
 
 
 ## Pack voltage against current from `rest_v`: `samples + 1` points `Vector2(amps, volts)`, 0 to

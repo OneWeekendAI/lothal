@@ -13,7 +13,7 @@ const DEAD_PATHS := [
 
 ## audit row -> [suite, name of the passing test that covers it]
 const COVERAGE := {
-	"A1 real build load": ["bench", "this drone current equals Build.average_flight_current_a"],
+	"A1 real build load": ["bench", "this drone current equals Build.flown_flight_current_a"],
 	"A2 peak-current warning": ["bench", "warning: pack cannot supply the drone's peak current"],
 	"A3 sag readout": ["bench", "peak sag is the largest rest minus live gap"],
 	"A4 run time to cutoff": ["bench", "1C discharge of a 1500 mAh pack runs ~60 min to cutoff"],

@@ -3543,6 +3543,12 @@ func average_flight_current_a(open_circuit_v: float = AT_NOMINAL,
 	return FlightLegs.average_a(self, open_circuit_v, leg_wind)
 
 
+## What the drone really draws over the same legs: a leg out of reach counts at what the pack, ESC and motors give.
+## The wires carry this; flight time uses `average_flight_current_a`.
+func flown_flight_current_a(open_circuit_v: float = AT_NOMINAL, wind_mps: float = WIND_FROM_FIELD) -> float:
+	return FlightLegs.average_a(self, open_circuit_v, field_wind_mps if wind_mps < 0.0 else wind_mps, "flown")
+
+
 ## Zero for a build that cannot hover — there is no flight to put a time on.
 ##
 ## `wind_mps` reaches `average_flight_current_a` unchanged (F8) — a headwind on every leg of the

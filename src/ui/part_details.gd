@@ -118,7 +118,7 @@ func render(part: Dictionary, build: Build) -> void:
 		_stat_values["time"].text = "%.1f min (%s)" % [
 			build.flight_time_min(), build.field_conditions_name]
 		_stat_values["current"].text = "%.1f A (%s)" % [
-			build.average_flight_current_a(), build.field_conditions_name]
+			build.flown_flight_current_a(), build.field_conditions_name]
 	else:
 		_stat_values["hover"].text = "won't hover"
 		_stat_values["time"].text = "—"

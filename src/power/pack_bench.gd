@@ -171,7 +171,7 @@ static func build_with_motor(catalog: PartsCatalog, build: Build, motor_id: Stri
 
 
 static func this_drone_current_a(build: Build) -> float:
-	return build.average_flight_current_a()
+	return build.flown_flight_current_a()
 
 
 static func peak_drone_current_a(build: Build) -> float:

@@ -30,9 +30,10 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 				build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v, false, ideal)
 				return ideal["reached"]):
 			why = PACK
+		var flown := amps
 		if not reach["reached"]:
 			amps = _needed_a(build, airspeed, g, open_circuit_v)
-		out.append({"name": segment["name"], "fraction": float(segment["fraction"]), "amps": amps,
+		out.append({"name": segment["name"], "fraction": float(segment["fraction"]), "amps": amps, "flown": flown,
 			"reached": reach["reached"], "why": why})
 	return out
 
@@ -77,9 +78,10 @@ static func unflown(build: Build, wind_mps := Build.WIND_FROM_FIELD) -> PackedSt
 	return out
 
 
-## The time-weighted current of the whole profile.
-static func average_a(build: Build, open_circuit_v: float, wind_mps: float) -> float:
+## The time-weighted current of the whole profile: "amps", what the legs' thrust needs (flight time), or "flown", what
+## the drone really draws over them (the wires, and what a screen calls its current).
+static func average_a(build: Build, open_circuit_v: float, wind_mps: float, key := "amps") -> float:
 	var total := 0.0
 	for leg in legs(build, open_circuit_v, wind_mps):
-		total += float(leg["fraction"]) * float(leg["amps"])
+		total += float(leg["fraction"]) * float(leg[key])
 	return total

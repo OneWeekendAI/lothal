@@ -92,8 +92,8 @@ static func _warnings(lib: CellLibrary, d: PackDesign) -> Array:
 	var out: Array = []
 	var build := ReferenceBuild.build()
 	var drone_a := PackBench.this_drone_current_a(build)
-	out.append(_t("this drone current equals Build.average_flight_current_a",
-		drone_a == build.average_flight_current_a() and drone_a > 0.0, str(drone_a)))
+	out.append(_t("this drone current equals Build.flown_flight_current_a",
+		drone_a == build.flown_flight_current_a() and drone_a > 0.0, str(drone_a)))
 	var peak := PackBench.peak_drone_current_a(build)
 	out.append(_t("peak drone current is the full-throttle draw",
 		peak == build.fresh_draw_at_a(build.max_throttle_fraction()) and peak > drone_a, str(peak)))
