@@ -2,9 +2,9 @@ class_name PackCold
 extends RefCounted
 ## A pack against temperature, the one place: resistance, capacity, and the take-off warning levels. Pure.
 ##
-## Resistance: R(T) = R(25) x exp(R_BETA_K x (1/T - 1/298.15)), the app's law, about 3 x at 0 C. Li-ion:
-## SOURCED at about 1C (a fit on five cells; Molicel's P42B chart agrees). LiPo and the rest borrow it and are ESTIMATES
-## (at 0 C between 1.2 x and 3.0 x).
+## Resistance below 25 C: R(T) = R(25) x exp(beta x (1/T - 1/298.15)). Li-ion: 3.0 x at 0 C, SOURCED at about 1C (a fit on
+## five cells; Molicel's P42B chart agrees; a pack working hard warms and sits nearer 2 x). LiPo and the rest keep
+## R_BETA_K, about 3 x at 0 C, and are ESTIMATES (between 1.2 x and 3.0 x). rust/src/battery.rs holds the same law.
 ##
 ## Above 25 C only half of the resistance follows that law: 0.78 x at 40 C, 0.70 x at 50 C, 0.64 x at 60 C. ESTIMATE from
 ## three Li-ion cell models (Molicel P45B pulses to 55 C, P42B and Samsung 40T charts; 0.45 to 0.74 x at 60 C), borrowed for
@@ -18,6 +18,8 @@ extends RefCounted
 ## a ceiling on the charge, and whichever comes first ends it. The share never speeds up the drain or lowers the volts.
 
 const R_BETA_K := 3545.0
+## ln 3 / (1/273.15 - 1/298.15): 3.0 x at 0 C.
+const LIION_COLD_BETA_K := 3578.9
 const WARM_SHARE := 0.5
 const CAPACITY_AT_0C := {"LiPo": 0.85, "LiPo HV": 0.85, "Li-ion": 0.95, "LiFePO4": 0.96}
 const REFERENCE_C := 25.0
@@ -27,11 +29,27 @@ const WARN_URL := "https://www.dji.com/media-center/announcements/safety-tips-fo
 const STRONG_URL := "https://heliguy.com/blogs/knowledge-base/can-tb30-intelligent-flight-batteries-be-used-in-low-temperature-environments/"
 
 
-static func r_factor(temp_c: float) -> float:
+static func beta_k(chemistry: String) -> float:
+	return LIION_COLD_BETA_K if chemistry == "Li-ion" else R_BETA_K
+
+
+static func r_factor(temp_c: float, chemistry := "") -> float:
 	if temp_c == REFERENCE_C:
 		return 1.0
-	var law := exp(R_BETA_K * (1.0 / (temp_c + 273.15) - 1.0 / 298.15))
-	return law if temp_c < REFERENCE_C else 1.0 - WARM_SHARE + WARM_SHARE * law
+	var inverse := 1.0 / (temp_c + 273.15) - 1.0 / 298.15
+	if temp_c < REFERENCE_C:
+		return exp(beta_k(chemistry) * inverse)
+	return 1.0 - WARM_SHARE + WARM_SHARE * exp(R_BETA_K * inverse)
+
+
+## What a cold take-off is warned: "" at WARN_BELOW_C and over.
+static func warning_words(temp_c: float) -> String:
+	if temp_c < STRONG_BELOW_C:
+		return "Battery at %.0f °C: do not take off this cold. DJI's TB30 pack limits take-off below %.0f °C. Warm the pack first." % [
+			temp_c, STRONG_BELOW_C]
+	if temp_c < WARN_BELOW_C:
+		return "Battery at %.0f °C: warm it before take-off. DJI says packs lose output below %.0f °C." % [temp_c, WARN_BELOW_C]
+	return ""
 
 
 ## The share of the rated charge there is at 0 C: a pack's (or cell's) own sheet, else its chemistry's.

@@ -395,6 +395,8 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 	# `from_ids`, because nothing in this block is a part and none of it moves a mass.
 	if build != null:
 		build.class_id = drone_class
+		if pack_temp_c() != PackCold.REFERENCE_C:
+			build.set_pack_temp_c(pack_temp_c())
 		build.set_config(config.duplicate(true))
 		build.goals = MissionGoals.normalise(mission.get("goals", []))
 		for category in ProjectSchema.VISUAL_CATEGORIES:
@@ -422,6 +424,20 @@ func airframe_document() -> AirframeDocument:
 
 ## Sea-level standard when the block is absent — Build's own default, so a project written before
 ## air existed means exactly what it meant.
+## The air and pack temperature the builder chose, C (`air.pack_temp_c`); 25 when unsaid. Does not move air density.
+func pack_temp_c() -> float:
+	var t: Variant = air.get("pack_temp_c", PackCold.REFERENCE_C)
+	return float(t) if (t is float or t is int) and is_finite(float(t)) else PackCold.REFERENCE_C
+
+
+## 25 is not stored, so a design that never chose reads as before.
+func set_pack_temp_c(temp_c: float) -> void:
+	if temp_c == PackCold.REFERENCE_C:
+		air.erase("pack_temp_c")
+	else:
+		air["pack_temp_c"] = temp_c
+
+
 func to_air() -> AirDensity:
 	if air.is_empty():
 		return AirDensity.standard()

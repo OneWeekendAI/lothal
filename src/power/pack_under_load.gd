@@ -53,7 +53,8 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var temp := air + rise
 	var peak := PackHeat.hottest_c(temp, air, side)
 	var rest := resting_v(build, soc)
-	var fast_r := r * PackSag.fast_factor(soc, temp)
+	var chem := String(q.get("chemistry", ""))
+	var fast_r := r * PackSag.fast_factor(soc, temp, chem)
 	var amps: float = draw.call(rest - slow_v, fast_r)
 	var start_v := rest - slow_v - amps * fast_r
 	var trace := PackedVector2Array([Vector2(0.0, start_v)])
@@ -63,7 +64,7 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var end_v := start_v
 	var empty_s := -1.0
 	for i in steps:
-		var next_slow := PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp), dt, float(q["slow_share"]))
+		var next_slow := PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp, chem), dt, float(q["slow_share"]))
 		if thermal and left > locked:
 			temp = PackHeat.step_c(temp, air, PackHeat.watts(amps, fast_r, (slow_v + next_slow) * 0.5), ha, capacity, dt)
 			peak = maxf(peak, PackHeat.hottest_c(temp, air, side))
@@ -73,7 +74,7 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 			empty_s = float(i + 1) * dt
 		slow_v = next_slow
 		rest = resting_v(build, left)
-		fast_r = r * PackSag.fast_factor(left, temp)
+		fast_r = r * PackSag.fast_factor(left, temp, chem)
 		amps = draw.call(rest - slow_v, fast_r)
 		end_v = rest - slow_v - amps * fast_r
 		trace.append(Vector2(float(i + 1) * dt, end_v))
@@ -147,8 +148,9 @@ static func reserve_problems(build: Build) -> Array:
 	var temp := build.pack_temp_c + float(from["rise"])
 	var rest := resting_v(build, soc)
 	var share := float(PackCanHold.fitted(build)["inputs"]["slow_share"])
-	var fast_r := float(p["r"]) * PackSag.fast_factor(soc, temp)
-	var slow_r := float(p["r"]) * PackSag.slow_factor(soc, temp)
+	var chem := String(PackCanHold.fitted(build)["inputs"]["chemistry"])
+	var fast_r := float(p["r"]) * PackSag.fast_factor(soc, temp, chem)
+	var slow_r := float(p["r"]) * PackSag.slow_factor(soc, temp, chem)
 	for row in [["Hover", PowerFigures.hover_draw_a(build)], ["Cruise", PackCanHold.cruise_a(build)]]:
 		var amps := float(row[1])
 		var volts := (rest - PackSag.settled_v(amps, slow_r, share) - amps * fast_r) / float(p["cells"])

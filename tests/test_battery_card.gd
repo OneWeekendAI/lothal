@@ -640,10 +640,25 @@ static func _designed_rows(rec: Dictionary, cell: Dictionary, source: Dictionary
 
 
 ## The whole card as lines.
+## A cell (or a pack designed from one) whose resistance, as it stands, was read at 1 kHz.
+static func _want_1khz(rec: Dictionary, is_cell: bool) -> bool:
+	if not is_cell:
+		if not rec.has("design") or bool(rec["design"].get("legacy", false)):
+			return false
+		var own: Variant = rec["design"].get("custom_cell")
+		return _want_1khz(own if own is Dictionary else CellLibrary.load_default().get_cell(String(rec["design"].get("cell_id", ""))), true)
+	for from in [rec.get("start", {}).get("r_mohm", {}), rec.get("provenance", {}).get("r_mohm", {})]:
+		if from is Dictionary and is_equal_approx(float(from.get("value", -1.0)), float(rec["specs"].get("r_mohm", 0.0))):
+			return String(from.get("kind", "")) == "AC"
+	return false
+
+
 static func _want_card(rec: Dictionary, is_cell: bool, rows: Array, own_note: String) -> Array:
 	var out: Array = [String(rec["name"]).replace(" (class)", "")]
 	out.append_array(_want_strip(rec, is_cell, rows))
 	out.append(_want_check(rec, is_cell))
+	if _want_1khz(rec, is_cell):
+		out.append("Its resistance is a 1 kHz AC reading, so the real drop is probably larger.")
 	if own_note != "":
 		out.append(own_note)
 	var notes: Array = []
@@ -683,7 +698,8 @@ static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
 	var amps := float(s["max_cont_a"]) if is_cell else mah / 1000.0 * float(s["c_rating"])
 	var o := TestPackCanHold._own(float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"]), mah, amps,
 		float(s["mass_g"]) if is_cell else float(rec["mass_g"]), 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
-		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s), _limit(rec, s))
+		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s), _limit(rec, s),
+		0.63 if is_cell else TestPackCanHold._own_share(rec))
 	var tag := ""
 	for row in rows:
 		if row["key"] == ("max_cont_a" if is_cell else "c_rating"):
@@ -774,6 +790,9 @@ static func _line_table(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		# A sheet's temperature limit and cold capacity are not copied into a cell of your own.
 		want["specs"].erase("limit_c")
 		want["specs"].erase("cold_capacity_pct")
+		# How the source's resistance was read travels with the starting value.
+		var read: Dictionary = source.get("provenance", {}).get("r_mohm", {})
+		want["start"] = {"r_mohm": {"value": want["specs"]["r_mohm"], "kind": read.get("kind", "")}}
 		table.append(["untouched custom from %s" % source["cell_id"], d.design.cell.duplicate(true), true,
 			_want_card(want, true, _custom_rows(want, source, []),
 				"A cell made by you, so there is no source. Figures you have not changed are starting values.")])

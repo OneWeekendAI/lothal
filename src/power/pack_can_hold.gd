@@ -119,7 +119,7 @@ static func _resting_v(q: Dictionary, soc: float) -> float:
 
 ## The current that puts a cell exactly on its low limit at state of charge `soc`.
 static func _amps_to_floor(q: Dictionary, soc: float) -> float:
-	return maxf(_resting_v(q, soc) - float(q["cells"]) * float(q["floor_v"]), 0.0) / (float(q["r"]) * PackCold.r_factor(float(q["air_c"])))
+	return maxf(_resting_v(q, soc) - float(q["cells"]) * float(q["floor_v"]), 0.0) / (float(q["r"]) * PackCold.r_factor(float(q["air_c"]), String(q["chemistry"])))
 
 
 ## The share of the charge used when a cell reaches its low limit at `amps` (1 = the pack is empty first).

@@ -6,11 +6,8 @@ extends VBoxContainer
 const SAG_ROWS := [["rest_v", "At rest"], ["start_v", "Full throttle starts"], ["v10", "After 10 s"], ["v30", "After 30 s"],
 	["off0", "Throttle cut at 30 s"], ["off10", "10 s after the cut"], ["off60", "1 min after"], ["rest_after_v", "Fully recovered"]]
 const CHARGE_NAMES := ["Full", "Half used", "20% left"]
-const TEMPS_C := [-10, 0, 10, 25, 40]
 
 var ds: DesignSpace
-## The pack temperature everything on the tab is worked at.
-var temp_c := 25
 var _choice := {"id": "punch"}
 var _build: Build
 
@@ -40,7 +37,9 @@ func show_build(build: Build) -> void:
 			LothalTheme.TEXT_MAIN))
 		return
 	var p := PackUnderLoad.pack_of(build)
-	add_child(_temp_row())
+	var temp_c := build.pack_temp_c
+	if ds != null and ds.session != null:
+		add_child(PackTempBlock.new(ds))
 	add_child(_heading("Sag and recovery"))
 	add_child(_line("SagLead", "Volts per cell, full throttle from a rested pack. Low limit %.1f V." % float(p["floor_v"]),
 		LothalTheme.TEXT_MUTED))
@@ -117,22 +116,6 @@ static func answer_text(one: Dictionary, known: bool) -> String:
 	var end := "flat" if float(one["empty_s"]) >= 0.0 else "%.2f V" % float(one["end_v"])
 	return "%s A, %.0f W, %.2f to %s\n%s" % [PowerFigures.amps_text(float(one["amps"])), float(one["power_w"]),
 		float(one["start_v"]), end, verdict]
-
-
-func _temp_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", LothalTheme.SPACE_3)
-	row.add_child(Tpl.text("Pack temperature", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED))
-	var pick := OptionButton.new()
-	pick.name = "Temperature"
-	for t in TEMPS_C:
-		pick.add_item("%d °C" % t)
-	pick.select(TEMPS_C.find(temp_c))
-	pick.item_selected.connect(func(i: int) -> void:
-		temp_c = TEMPS_C[i]
-		show_build.call_deferred(_build))
-	row.add_child(pick)
-	return row
 
 
 ## The flight time, and the legs of it the pack cannot fly.

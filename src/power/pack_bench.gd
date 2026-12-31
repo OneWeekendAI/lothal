@@ -50,7 +50,7 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		{"length_mm": dims.x, "width_mm": dims.y, "height_mm": dims.z}))
 	var side := int(lay.s) * int(lay.p)
 	var capacity := float(lay.m_cell) * float(side) / 1000.0 * PackHeat.cp(chem)
-	pack.r_beta_k = PackCold.R_BETA_K if thermal else 0.0
+	pack.r_beta_k = PackCold.beta_k(chem) if thermal else 0.0
 	var steps := 0
 	while steps < MAX_STEPS:
 		steps += 1
@@ -74,8 +74,8 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		if thermal and ha > 0.0 and capacity > 0.0:
 			var soc := pack.remaining_fraction()
 			var r := float(f.internal_r_ohm)
-			var next_slow := PackSag.step_v(slow, current_a, r * PackSag.slow_factor(soc, temp_c), dt_s, share)
-			temp_c = PackHeat.step_c(temp_c, AMBIENT_C, PackHeat.watts(current_a, r * PackSag.fast_factor(soc, temp_c),
+			var next_slow := PackSag.step_v(slow, current_a, r * PackSag.slow_factor(soc, temp_c, chem), dt_s, share)
+			temp_c = PackHeat.step_c(temp_c, AMBIENT_C, PackHeat.watts(current_a, r * PackSag.fast_factor(soc, temp_c, chem),
 				(slow + next_slow) * 0.5), ha, capacity, dt_s)
 			slow = next_slow
 		pack.drain(current_a, dt_s)

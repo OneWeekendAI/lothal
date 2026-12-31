@@ -605,6 +605,8 @@ static func _tab_changes(catalog: PartsCatalog) -> Array:
 	ds.open_part_sheet("battery", "power")
 	var before := _labels(ds.part_sheet.tab("power"), [])
 	ds.session.swap(catalog, "battery", "battery_4s_650")
+	# The temperature control is the sheet's own, tested in test_pack_temp.gd: taken out before the lines are compared.
+	ds.part_sheet.tab("power").find_child("PackTemp", true, false).free()
 	var after := _labels(ds.part_sheet.tab("power"), [])
 	out.append(_t("open Power tab: the lines change with the pack", after != before, after))
 	out.append(_same_words("open Power tab: it shows the swapped pack's lines", after, _view_lines(ds.session.build(catalog))))

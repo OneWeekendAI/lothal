@@ -630,8 +630,8 @@ static func _screen(tree: SceneTree) -> Array:
 	said = _labels(tab.find_child("CaseResult", true, false), [])
 	out.append(_t("a current below zero is refused in words", said == ["Current cannot be below zero."], said))
 	var pick := ds.part_sheet.tab("load").find_child("Temperature", true, false) as OptionButton
-	pick.select(1)
-	pick.item_selected.emit(1)
+	pick.select(3)
+	pick.item_selected.emit(3)
 	for i in 4:
 		await tree.process_frame
 	said = _labels(ds.part_sheet.tab("load"), [])

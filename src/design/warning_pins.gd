@@ -79,6 +79,7 @@ const TABLE := {
 	&"absent_flight_controller": {"tag": "No flight controller", "readout": ""},
 	&"pack_cells_mismatch": {"tag": "Packs differ", "readout": ""},
 	&"pack_cant_hold": {"tag": "Pack over its limit", "num": "%.0f A", "of": "amps", "readout": ""},
+	&"pack_cold": {"tag": "Battery cold", "num": "%.0f °C", "of": "temp_c", "readout": ""},
 	&"pack_sag": {"tag": "Sags", "num": "%.1f:1 in air", "of": "reachable_twr",
 		"readout": "thrust_to_weight", "mark_of": "reachable_twr", "mark": "%.1f in air"},
 	&"cannot_hover": {"tag": "Cannot hover", "num": "%.1f:1 in air", "of": "reachable_twr",

@@ -25,7 +25,7 @@ static func check(q: Dictionary) -> Dictionary:
 	var to_empty_s := float(q["mah"]) * 3.6 * float(q.get("cold_share", 1.0)) / amps
 	var run := PackHeat.march(q, amps, to_empty_s)
 	var to_limit_s := float(run["to_limit_s"])
-	var heat_w := amps * amps * float(q["r"]) * PackCold.r_factor(float(q["air_c"]))
+	var heat_w := amps * amps * float(q["r"]) * PackCold.r_factor(float(q["air_c"]), String(q.get("chemistry", "")))
 	var ok := is_inf(to_limit_s)
 	var reaches := "never reaches %.0f C" % limit_c if ok else "reaches %.0f C at %.0f s" % [limit_c, to_limit_s]
 	return {

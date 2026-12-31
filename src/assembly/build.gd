@@ -2306,9 +2306,16 @@ static func _spin_up_materials() -> FrameMaterials:
 var pack_temp_c := PackCold.REFERENCE_C
 
 
+## Sets the temperature and forgets every figure worked out at the old one.
+func set_pack_temp_c(temp_c: float) -> void:
+	pack_temp_c = temp_c
+	_recompute()
+
+
 ## The pack's resistance at the design's temperature, ohm: what every motor solve sags through.
 func pack_r_ohm() -> float:
-	return float(battery["specs"]["internal_r_ohm"]) * PackCold.r_factor(pack_temp_c)
+	return float(battery["specs"]["internal_r_ohm"]) * PackCold.r_factor(pack_temp_c,
+		String(battery["specs"].get("chemistry", BATTERY_DEFAULT_CHEMISTRY)))
 
 
 func battery_model() -> BatteryModel:
@@ -2320,7 +2327,7 @@ func battery_model() -> BatteryModel:
 		str(battery["specs"].get("chemistry", BATTERY_DEFAULT_CHEMISTRY))
 	)
 	if pack_temp_c != PackCold.REFERENCE_C:
-		model.r_beta_k = PackCold.R_BETA_K
+		model.r_beta_k = PackCold.beta_k(model.chemistry)
 		model.temp_c = pack_temp_c
 	return model
 
@@ -3864,6 +3871,18 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 	return out
 
 
+## Take-off with a cold pack. Warns, never blocks.
+func _pack_cold() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	var words := PackCold.warning_words(pack_temp_c)
+	if words == "" or absent.has("battery"):
+		return out
+	var values := {"temp_c": pack_temp_c}
+	out.append(BuildWarning.limiting(&"pack_cold", words, values) if pack_temp_c < PackCold.STRONG_BELOW_C
+		else BuildWarning.characteristic(&"pack_cold", words, values))
+	return out
+
+
 ## Hover or cruise that would take a cell under its low limit, or a drone that can no longer hover, before the usual
 ## landing (PackUnderLoad, an estimate). Only asked when `_pack_cant_hold` has nothing to say.
 func _pack_low_at_reserve() -> Array[BuildWarning]:
@@ -4029,6 +4048,7 @@ func warnings(serious_only: bool = false, frame_only: bool = false) -> Array[Bui
 				"reachable_twr": reachable_thrust_n / weight_n()}))
 
 	out.append_array(_pack_cant_hold())
+	out.append_array(_pack_cold())
 
 	# The field comes FIRST of the three, deliberately. It is the frame every number below it is
 	# quoted in, and a reader who meets "cannot hover" before they have been told they are at

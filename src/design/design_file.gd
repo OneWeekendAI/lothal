@@ -45,6 +45,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["config"] = session.config()
 	if not session.printing().is_empty():
 		out["printing"] = session.printing()
+	if session.pack_temp_c() != PackCold.REFERENCE_C:
+		out["pack_temp_c"] = session.pack_temp_c()
 	if not session.payload().is_empty():
 		out["payload"] = session.payload()
 	if not session.goals().is_empty():
@@ -229,6 +231,8 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 		(d.get("payload", {}) as Dictionary) if d.get("payload", {}) is Dictionary else {},
 		(d.get("goals", []) as Array) if d.get("goals", []) is Array else [])
 	# The frame goals (item 16): absent, from any file written before them, is no goals; a bad entry is dropped, never guessed.
+	var temp_c: Variant = d.get("pack_temp_c", PackCold.REFERENCE_C)
+	session.set_pack_temp_c(float(temp_c) if temp_c is float or temp_c is int else PackCold.REFERENCE_C, false)
 	session.set_frame_targets(FrameGoals.normalise(d.get("targets", {})))
 	# The real tests (item 20): absent is no records; an unknown kind or malformed entry is dropped, a wrong unit is kept and warned about.
 	session.set_real_tests(RealTests.normalise_list(d.get("real_tests", [])))

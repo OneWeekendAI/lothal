@@ -127,18 +127,41 @@ fn max_cell_v(chemistry: &str) -> f64 {
 /// - beta = 3545 K, MEASURED FIT: mean of ln(R_cold/R_warm) / (1/T_cold - 1/T_warm) over five cells'
 ///   5 A DC resistance at ~22 C and ~0 C (budgetlightforum, maukka). The cell-to-cell spread is
 ///   2700 to 5500 K, so a pack's cold resistance is good to about +-40 percent. Resistance only.
-/// - capacity loss per C below 25: ESTIMATED 0.006 (about 15 percent at 0 C). No measured
-///   capacity-vs-temperature source was found; datasheet temperature curves are charts.
+/// - cold resistance used: 3.0 x at 0 C for Li-ion (beta 3578.9), matching src/power/pack_cold.gd. Above 25 C only half of
+///   the resistance follows the 3545 law (ESTIMATE, three Li-ion cell models).
+/// - capacity loss per C below 25, ESTIMATED: LiPo 0.006 (85 percent at 0 C), Li-ion 0.002 (95), LiFePO4 0.0016 (96).
 /// LiPo and the rest: NO measured data. Every figure is ESTIMATED: k = 1.05, beta borrowed from
-/// Li-ion, cold capacity loss as Li-ion. Replace with a measurement when one exists.
+/// Li-ion, cold capacity loss as Li-ion was. Replace with a measurement when one exists.
 /// Li-ion delivered/rated capacity at 1C, mean of the three FIT cells (0.951, 0.977, 0.932), tests/sim_reality/measured.
 const LIION_DELIVERED_1C: f64 = 0.953;
+const LIION_COLD_BETA_K: f64 = 3578.9;
+const WARM_BETA_K: f64 = 3545.0;
+const WARM_SHARE: f64 = 0.5;
 
 fn field_constants(chemistry: &str) -> (f64, f64, f64) {
     match chemistry {
-        "Li-ion" => (1.0166, 3545.0, 0.006),
-        _ => (1.05, 3545.0, 0.006),
+        "Li-ion" => (1.0166, LIION_COLD_BETA_K, 0.002),
+        "LiFePO4" => (1.05, WARM_BETA_K, 0.0016),
+        _ => (1.05, WARM_BETA_K, 0.006),
     }
+}
+
+/// Resistance against temperature, 1 at 25 C. `beta` is the cold law's (0 = none); warm follows half the 3545 law.
+fn resistance_factor(beta: f64, temp_c: f64) -> f64 {
+    if beta == 0.0 {
+        return 1.0;
+    }
+    let inverse = 1.0 / (temp_c + 273.15) - 1.0 / 298.15;
+    if temp_c <= 25.0 {
+        (beta * inverse).exp()
+    } else {
+        1.0 - WARM_SHARE + WARM_SHARE * (WARM_BETA_K * inverse).exp()
+    }
+}
+
+/// The share of the charge there is at this temperature (1 at 25 C and above).
+fn cold_share(loss_per_c: f64, temp_c: f64) -> f64 {
+    (1.0 - loss_per_c * (25.0 - temp_c).max(0.0)).max(0.2)
 }
 
 /// Class-typical maximum charge rate, in C. Conservative, label as ideal.
@@ -404,38 +427,38 @@ impl BatteryModel {
     /// Resistance multiplier from pack temperature (1.0 at 25 C or with beta 0).
     #[func]
     pub fn r_temp_factor(&self) -> f64 {
-        if self.r_beta_k == 0.0 {
-            return 1.0;
-        }
-        let inverse = 1.0 / (self.temp_c + 273.15) - 1.0 / 298.15;
-        if self.temp_c <= 25.0 {
-            (self.r_beta_k * inverse).exp()
-        } else {
-            // Warm: only half of the resistance follows the law (src/power/pack_cold.gd).
-            0.5 + 0.5 * (self.r_beta_k * inverse).exp()
-        }
+        resistance_factor(self.r_beta_k, self.temp_c)
     }
 
     /// Fraction of rated capacity available at this pack temperature and cycle age (1.0 = full).
     #[func]
     pub fn capacity_factor(&self) -> f64 {
-        let cold = (25.0 - self.temp_c).max(0.0);
-        ((1.0 - self.cap_loss_per_c_cold * cold).max(0.2)) * (1.0 - self.fade_fraction).clamp(0.05, 1.0)
-            * self.delivered_1c_factor.clamp(0.5, 1.0)
+        self.cold_factor() * self.wear_factor()
+    }
+
+    /// The share of the charge there is at this temperature: a ceiling on the charge (`below_cutoff`). It never speeds
+    /// up the drain or lowers the volts, so the cold is counted once.
+    #[func]
+    pub fn cold_factor(&self) -> f64 {
+        cold_share(self.cap_loss_per_c_cold, self.temp_c)
+    }
+
+    fn wear_factor(&self) -> f64 {
+        (1.0 - self.fade_fraction).clamp(0.05, 1.0) * self.delivered_1c_factor.clamp(0.5, 1.0)
     }
 
     /// How much faster than coulomb counting the pack empties at this current: the Peukert factor
-    /// (c / 1C)^(k - 1) for c above 1C, never below 1, divided by the temperature and age capacity.
+    /// (c / 1C)^(k - 1) for c above 1C, never below 1, divided by the age capacity. Temperature is not here.
     #[func]
     pub fn drain_multiplier(&self, current_total_a: f64) -> f64 {
         let ah = (self.capacity_mah / 1000.0).max(1e-9);
         let c = current_total_a.abs() / ah;
         let peukert = if self.peukert_k > 1.0 && c > 1.0 { c.powf(self.peukert_k - 1.0) } else { 1.0 };
-        peukert / self.capacity_factor()
+        peukert / self.wear_factor()
     }
 
     /// True once the LOADED per-cell voltage at this current is at or below the cutoff, or the pack
-    /// is empty. This is what ends a flight: sag can end it before the capacity does.
+    /// is empty, or the charge there is in the cold is used. This is what ends a flight: sag can end it before the capacity does.
     #[func]
     pub fn below_cutoff(&self, current_total_a: f64) -> bool {
         let cutoff = if self.cutoff_cell_v > 0.0 {
@@ -444,7 +467,8 @@ impl BatteryModel {
             min_cell_v(&self.chemistry.to_string())
         };
         let cells = self.cells.max(1) as f64;
-        self.voltage_live(current_total_a) / cells <= cutoff || self.remaining_fraction() <= 0.0
+        self.voltage_live(current_total_a) / cells <= cutoff
+            || self.used_mah >= self.capacity_mah * self.cold_factor()
     }
 
     /// Turns on the SR1 rate, temperature and cutoff behaviour with the per-chemistry constants
@@ -523,6 +547,29 @@ mod tests {
         assert_eq!(max_temp_c("LiPo HV"), 60.0);
         assert_eq!(max_temp_c("Li-ion"), 60.0);
         assert_eq!(max_temp_c("LiFePO4"), 55.0, "A123 publishes -30 to 55 C");
+    }
+
+    #[test]
+    fn resistance_against_temperature() {
+        let at = |chemistry: &str, temp: f64| resistance_factor(field_constants(chemistry).1, temp);
+        assert_eq!(at("LiPo", 25.0), 1.0);
+        assert!((at("Li-ion", 0.0) - 3.0).abs() < 0.001);
+        assert!((at("LiPo", 0.0) - 2.969).abs() < 0.002);
+        for (temp, want) in [(40.0, 0.78), (50.0, 0.70), (60.0, 0.64)] {
+            assert!((at("LiPo", temp) - want).abs() < 0.006, "{temp}");
+            assert!((at("Li-ion", temp) - want).abs() < 0.006, "{temp}");
+        }
+        assert_eq!(resistance_factor(0.0, -10.0), 1.0);
+    }
+
+    #[test]
+    fn the_cold_share_follows_the_chemistry() {
+        let at = |chemistry: &str, temp: f64| cold_share(field_constants(chemistry).2, temp);
+        assert!((at("LiPo", 0.0) - 0.85).abs() < 1e-9);
+        assert!((at("Li-ion", 0.0) - 0.95).abs() < 1e-9);
+        assert!((at("LiFePO4", 0.0) - 0.96).abs() < 1e-9);
+        assert_eq!(at("LiPo", 25.0), 1.0);
+        assert_eq!(at("LiPo", 40.0), 1.0);
     }
 
     #[test]

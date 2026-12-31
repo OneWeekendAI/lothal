@@ -56,9 +56,9 @@ static func for_cell(record: Dictionary) -> BatteryCard:
 	return card
 
 
-static func for_pack(record: Dictionary, titled := true) -> BatteryCard:
+static func for_pack(record: Dictionary, titled := true, temp_c := PackCold.REFERENCE_C) -> BatteryCard:
 	var card := BatteryCard.new()
-	card._build(record, false, titled)
+	card._build(record, false, titled, temp_c)
 	return card
 
 
@@ -94,14 +94,14 @@ static func is_own(record: Dictionary, is_cell: bool) -> bool:
 	return PartsCatalog.is_custom(String(record.get("part_id", ""))) or record.has("design")
 
 
-func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
+func _build(record: Dictionary, is_cell: bool, titled := true, temp_c := PackCold.REFERENCE_C) -> void:
 	name = "BatteryCard"
 	add_theme_constant_override("separation", LothalTheme.SPACE_3)
 	own = is_own(record, is_cell)
 	var title := String(record.get("name", "")).replace(" (class)", "")
 	if titled:
 		add_child(SectionHeading.new(title if title != "" else ("Cell" if is_cell else "Battery"), "", false))
-	var holds := PackCanHold.cell(record) if is_cell else PackCanHold.pack(record)
+	var holds := PackCanHold.cell(record, temp_c) if is_cell else PackCanHold.pack(record, temp_c)
 	rating_strip = FigureStrip.new(true)
 	rating_strip.name = "RatingStrip"
 	rating_strip.set_figures(rating_figures(holds, record, is_cell))
@@ -113,6 +113,14 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	check_label.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
 	check_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(check_label)
+	if temp_c != PackCold.REFERENCE_C:
+		var at := Tpl.text("Can hold and this line are worked at %.0f °C, the drone's temperature." % temp_c,
+			LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+		at.name = "TempNote"
+		at.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		at.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+		at.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		add_child(at)
 	if PackSag.reading_of(record, is_cell) == "AC":
 		var read := Tpl.text(AC_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
 		read.name = "AcNote"

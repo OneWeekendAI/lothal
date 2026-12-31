@@ -205,7 +205,16 @@ static func _facts_tab(category: String, ds: DesignSpace) -> Control:
 	if category == "frame" and not part.is_empty():
 		box.add_child(_material_card_row(part))
 	if category == "battery" and not part.is_empty():
-		box.add_child(_battery_card_row(part))
+		var card_row := _battery_card_row(part, ds)
+		var temp := PackTempBlock.new(ds)
+		# An open card is closed and opened again, so it is worked at the temperature just picked.
+		temp.picked.connect(func() -> void:
+			var link := card_row.get_node("BatteryCardLink") as Button
+			if card_row.get_node_or_null("BatteryWindow") != null:
+				link.pressed.emit()
+				link.pressed.emit())
+		box.add_child(temp)
+		box.add_child(card_row)
 	# The plain source text when the record has one; else the original filtered of maintainer notes (PartFacts.shown_source).
 	var source := PartFacts.shown_source(part)
 	if source != "":
@@ -282,9 +291,10 @@ static func _material_card_row(part: Dictionary) -> Control:
 	return _card_row("Material", "Material card", func() -> Control: return MaterialCard.new(material_id, null, part))
 
 
-static func _battery_card_row(part: Dictionary) -> Control:
+static func _battery_card_row(part: Dictionary, ds: DesignSpace) -> Control:
 	# No name on the card: the sheet's own title already says it.
-	return _card_row("Battery", "Battery card", func() -> Control: return BatteryCard.for_pack(part, false), "BatteryCard", true)
+	return _card_row("Battery", "Battery card", func() -> Control: return BatteryCard.for_pack(part, false, ds.session.pack_temp_c()),
+		"BatteryCard", true)
 
 
 ## A link that opens a card in its own scrolling window under the table, and closes it again.
@@ -321,8 +331,9 @@ static func _card_row(prefix: String, title: String, make: Callable, link_name :
 			state["window"] = window
 			link.text = title + " ▾"
 		else:
-			(state["window"] as Node).queue_free()
-			holder.remove_child(state["window"])
+			var old := state["window"] as Node
+			holder.remove_child(old)
+			old.queue_free()
 			state["window"] = null
 			link.text = title + " ▸")
 	return holder

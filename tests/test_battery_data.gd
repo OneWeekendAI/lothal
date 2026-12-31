@@ -256,6 +256,8 @@ static func _thresholds(packs: Array) -> Array:
 		for side in [[0.98, PackRatingCheck.AGREES], [1.02, PackRatingCheck.DOES_NOT_AGREE]]:
 			var near: Dictionary = p.duplicate(true)
 			near["specs"]["internal_r_ohm"] = edge * float(side[0])
+			# The same kind of reading, another value: the record's share of the slow drop stays.
+			near["provenance"]["internal_r_ohm"]["value"] = near["specs"]["internal_r_ohm"]
 			if PackRatingCheck.pack(near)["verdict"] != side[1]:
 				bad.append("%s at %s x the threshold does not say '%s'" % [id, side[0], side[1]])
 	return [_t("every pack's verdict flips at the resistance this file's stepping finds", bad.is_empty()

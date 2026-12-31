@@ -29,16 +29,16 @@ const SOURCE_URL := "https://rincon-mora.gatech.edu/publicat/jrnls/tec05_batt_md
 
 
 ## The instant part's multiplier at `soc` (0 to 1) and `temp_c`; 1 for a full pack at 25 °C, as the app's resistance is.
-static func fast_factor(soc: float, temp_c := 25.0) -> float:
-	return _charge(FAST_FIT, soc) * temp_factor(temp_c)
+static func fast_factor(soc: float, temp_c := 25.0, chemistry := "") -> float:
+	return _charge(FAST_FIT, soc) * temp_factor(temp_c, chemistry)
 
 
-static func slow_factor(soc: float, temp_c := 25.0) -> float:
-	return _charge(SLOW_FIT, soc) * temp_factor(temp_c)
+static func slow_factor(soc: float, temp_c := 25.0, chemistry := "") -> float:
+	return _charge(SLOW_FIT, soc) * temp_factor(temp_c, chemistry)
 
 
-static func temp_factor(temp_c: float) -> float:
-	return PackCold.r_factor(temp_c)
+static func temp_factor(temp_c: float, chemistry := "") -> float:
+	return PackCold.r_factor(temp_c, chemistry)
 
 
 static func _charge(fit: Array, soc: float) -> float:
