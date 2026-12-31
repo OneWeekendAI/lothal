@@ -61,7 +61,7 @@ static func run() -> Array:
 		return PackRatingCheck.pack(p).verdict != PackRatingCheck.NOT_CALCULATED), str(agree)))
 	results.append(_t("every cell is calculated", cells.all(func(c: Dictionary) -> bool:
 		return PackRatingCheck.cell(c).verdict != PackRatingCheck.NOT_CALCULATED), ""))
-	var none := PackRatingCheck.check(0.0, 1500.0, 100.0, 14.8, "LiPo", 185.0)
+	var none := PackRatingCheck.check(0.0, 1500.0, 100.0, 14.8, "LiPo", 185.0, 0.014)
 	results.append(_t("no resistance is 'not calculated', with the reason",
 		none.verdict == PackRatingCheck.NOT_CALCULATED and String(none.reason).contains("resistance"), str(none)))
 	results.append_array(_rules(cells, packs))
@@ -165,10 +165,10 @@ static func _rules(cells: Array, packs: Array) -> Array:
 	# Each chemistry's limit is the flight model's, and no higher than the 60 C the cylindrical cell sheets print.
 	var limits: Array = []
 	for chem in ["LiPo", "Li-ion", "LiFePO4"]:
-		var r := PackRatingCheck.check(0.02, 2000.0, 20.0, 14.8, chem, 200.0)
+		var r := PackRatingCheck.check(0.02, 2000.0, 20.0, 14.8, chem, 200.0, 0.02)
 		var want := BatteryModel.max_temp_c(chem)
-		# 20 A through 20 mOhm is 8 W into 0.2 kg x 900 = 180 J/K, so (limit - 25) x 22.5 s.
-		if absf(float(r["limit_c"]) - want) > 1e-9 or absf(float(r["time_to_limit_s"]) - (want - 25.0) * 22.5) > 1e-6 or want > 60.0:
+		# 20 A through 20 mOhm is 8 W into 0.2 kg x 900 = 180 J/K with hA 0.2 W/K, so -900 x ln(1 - (limit - 25) / 40) s.
+		if absf(float(r["limit_c"]) - want) > 1e-9 or absf(float(r["time_to_limit_s"]) + 900.0 * log(1.0 - (want - 25.0) / 40.0)) > 1e-6 or want > 60.0:
 			limits.append("%s: %s" % [chem, r])
 	results.append(_t("Li-ion, LiFePO4 and LiPo are each checked against their own limit", limits.is_empty(), str(limits)))
 
@@ -194,22 +194,21 @@ static func _rules(cells: Array, packs: Array) -> Array:
 
 
 ## Hand-worked threshold of every shelf pack: [mass g, rated A, the pack resistance in mOhm at which heat reaches the limit
-## exactly as the pack empties, whether the record's own resistance is under it]. R = m x 900 x dT / (I^2 x t), t = mAh x 3.6 / I,
-## dT = 60 - 25 = 35 K for every chemistry on the shelf.
-## Battery item 2a: the hand-worked thresholds are unchanged; three shipped verdicts crossed theirs (2S 450 now does not
-## agree; the mapper 4S 5000 HV and the 12S 32000 now agree).
+## exactly as the pack empties, whether the record's own resistance is under it]. With still-air cooling:
+## R = 35 x hA / (I^2 x (1 - exp(-hA t / (m x 900)))), hA = 10 x the box's surface, t = mAh x 3.6 / I, dT = 35 K for every
+## chemistry on the shelf. Worked outside the app; only the 1S 300, the mapper 4S 5000 HV and the 12S agree.
 const THRESHOLDS := {
-	"battery_1s_300": [8.0, 9.0, 25.926, false], "battery_1s_550": [13.0, 22.0, 9.401, false],
-	"battery_2s_300": [18.0, 22.5, 23.333, false], "battery_2s_450": [28.0, 33.75, 16.132, false],
-	"battery_3s_650": [59.0, 48.75, 16.292, false], "battery_4s_650": [82.0, 61.75, 17.876, false],
-	"battery_4s_1300": [166.0, 123.5, 9.047, false], "battery_4s_1500": [185.0, 112.5, 9.593, false],
-	"battery_5s_1200": [172.0, 120.0, 10.451, false], "battery_6s_1100": [190.0, 132.0, 11.450, false],
-	"battery_6s_1300": [230.0, 130.0, 11.908, false], "battery_4s_3000_liion": [201.0, 30.0, 19.542, false],
-	"battery_6s_4000_liion": [434.0, 40.0, 23.734, false], "battery_6s_5600": [892.0, 532.0, 2.620, false],
-	"mapper_battery_4s_5000": [335.5, 50.0, 11.743, true], "mapper_battery_4s_10000_liion": [580.0, 40.0, 12.688, false],
-	"mapper_battery_4s3p_15000_liion": [870.0, 60.0, 8.458, false], "mapper_battery_4s4p_20000_liion": [1160.0, 80.0, 6.344, false],
-	"mapper_battery_4s5p_25000_liion": [1450.0, 100.0, 5.075, false], "mapper_battery_6s2p_10000_liion": [870.0, 40.0, 19.031, false],
-	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 12.688, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.842, true],
+	"battery_1s_300": [8.0, 9.0, 31.335, true], "battery_1s_550": [13.0, 22.0, 10.616, false],
+	"battery_2s_300": [18.0, 22.5, 24.501, false], "battery_2s_450": [28.0, 33.75, 16.765, false],
+	"battery_3s_650": [59.0, 48.75, 16.771, false], "battery_4s_650": [82.0, 61.75, 18.264, false],
+	"battery_4s_1300": [166.0, 123.5, 9.19, false], "battery_4s_1500": [185.0, 112.5, 9.779, false],
+	"battery_5s_1200": [172.0, 120.0, 10.603, false], "battery_6s_1100": [190.0, 132.0, 11.59, false],
+	"battery_6s_1300": [230.0, 130.0, 12.072, false], "battery_4s_3000_liion": [201.0, 30.0, 22.29, false],
+	"battery_6s_4000_liion": [434.0, 40.0, 26.245, false], "battery_6s_5600": [892.0, 532.0, 2.643, false],
+	"mapper_battery_4s_5000": [335.5, 50.0, 13.441, true], "mapper_battery_4s_10000_liion": [580.0, 40.0, 15.995, false],
+	"mapper_battery_4s3p_15000_liion": [870.0, 60.0, 10.426, false], "mapper_battery_4s4p_20000_liion": [1160.0, 80.0, 7.634, false],
+	"mapper_battery_4s5p_25000_liion": [1450.0, 100.0, 6.019, false], "mapper_battery_6s2p_10000_liion": [870.0, 40.0, 23.458, false],
+	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 15.177, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.985, true],
 }
 
 

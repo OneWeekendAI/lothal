@@ -32,6 +32,8 @@ static func combine(instances: Array, wiring: String) -> Dictionary:
 	var pack: Dictionary = first.duplicate(true)
 	var specs: Dictionary = pack["specs"]
 	var mass := 0.0
+	var area := 0.0
+	var sized := true
 	var mah_sum := 0.0
 	var mah_min := INF
 	var amps_sum := 0.0
@@ -46,6 +48,9 @@ static func combine(instances: Array, wiring: String) -> Dictionary:
 		var mah := float(s["mah"])
 		var amps := mah / 1000.0 * float(s.get("c_rating", 0.0))
 		mass += float((inst as Dictionary).get("mass_g", 0.0))
+		var one_area := PackRatingCheck.outer_area_m2(s)
+		area += one_area
+		sized = sized and one_area > 0.0
 		mah_sum += mah
 		mah_min = minf(mah_min, mah)
 		amps_sum += amps
@@ -69,6 +74,7 @@ static func combine(instances: Array, wiring: String) -> Dictionary:
 		specs["mah"] = mah_sum
 		specs["internal_r_ohm"] = 1.0 / conductance
 		specs["c_rating"] = amps_sum / (mah_sum / 1000.0)
+	specs["outer_area_m2"] = area if sized else 0.0
 	specs["pack_instances"] = instances.size()
 	specs["pack_wiring"] = wiring
 	return {"pack": pack, "mismatch": mismatch}

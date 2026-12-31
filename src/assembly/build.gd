@@ -3807,10 +3807,13 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 	var worst: Array = over[over.size() - 1] if float(over[over.size() - 1][1]) >= float(over[0][1]) else over[0]
 	var held := PackCanHold.hold(result, float(worst[1]))
 	var what := " and ".join(PackedStringArray(over.map(func(r: Array) -> String: return String(r[0]).to_lower())))
-	out.append(BuildWarning.limiting(&"pack_cant_hold",
-		"%s draws about %s A, more than the %s A the %s can hold: %s. No cooling air counted." % [
-			String(worst[0]), PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["steady_a"])),
-			battery["name"], PackCanHold.time_words(result, held)],
+	var words := "%s draws about %s A, more than the %s A the %s can hold: %s. Still air, no prop wind counted." % [
+		String(worst[0]), PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["steady_a"])),
+		battery["name"], PackCanHold.time_words(result, held)]
+	if String(held["by"]) == PackCanHold.PRINTED:
+		words = "%s draws about %s A, more than the %s A printed on the %s." % [String(worst[0]),
+			PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["printed_a"])), battery["name"]]
+	out.append(BuildWarning.limiting(&"pack_cant_hold", words,
 		{"flight": what, "amps": float(worst[1]), "steady_a": float(result["steady_a"]), "by": String(held["by"])}))
 	return out
 

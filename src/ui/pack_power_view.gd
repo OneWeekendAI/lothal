@@ -5,10 +5,10 @@ extends VBoxContainer
 
 const ROWS := [["hover", "Hover"], ["cruise", "Cruise"], ["full", "Full throttle"]]
 const STOPS := {
-	"battery": "The printed rating caps full throttle.",
-	"motors": "The motors limit full throttle before the printed rating does.",
-	"esc": "The ESC limits full throttle before the printed rating does.",
-	"": "Nothing caps full throttle: the motors take all they can.",
+	"battery": "The printed rating limits full throttle.",
+	"motors": "The motors limit full throttle.",
+	"esc": "The ESC limits full throttle.",
+	"": "The motors limit full throttle.",
 }
 
 var ds: DesignSpace
@@ -54,9 +54,15 @@ func show_build(build: Build) -> void:
 	var short := FactTable.new()
 	short.name = "Short"
 	for s in pack["short"]:
-		short.add_fact("Most for %.0f s" % float(s["seconds"]), PowerFigures.amps_text(float(s["amps"])), "A", String(pack["tag"]))
+		# Where it is the printed rating, it reads as that rating does: rounding to whole amps could pass it.
+		var most := BatteryCard.number(snappedf(float(s["amps"]), 0.1)) if String(s["by"]) == PackCanHold.PRINTED \
+			else PowerFigures.amps_text(float(s["amps"]))
+		short.add_fact("Most for %.0f s" % float(s["seconds"]), most, "A", String(pack["tag"]))
 	add_child(short)
-	add_child(_line("Basis", "Counted from %.0f °C with no cooling air. Heat capacity and the voltage curve are estimates." % [
+	var capped := short_note(pack)
+	if capped != "":
+		add_child(_line("ShortNote", capped, LothalTheme.TEXT_MAIN))
+	add_child(_line("Basis", "Counted from %.0f °C in still air, no prop wind counted. Heat capacity, cooling and the voltage curve are estimates." % [
 		PackRatingCheck.START_C], LothalTheme.TEXT_MUTED))
 
 
@@ -69,31 +75,49 @@ func _line(line_name: String, words: String, colour: Color) -> Label:
 	return label
 
 
-## "25% of the printed rating, 60% of what it can hold. Within what the pack can hold."
+## Which of the short figures is the printed rating itself, said plainly.
+static func short_note(pack: Dictionary) -> String:
+	var at: Array = []
+	for one in pack["short"]:
+		if String(one["by"]) == PackCanHold.PRINTED:
+			at.append("%.0f s" % float(one["seconds"]))
+	if at.is_empty():
+		return ""
+	return "For %s the most is its printed %s A; heat is not the limit." % [
+		" and ".join(PackedStringArray(at)), BatteryCard.number(snappedf(float(pack["printed_a"]), 0.1))]
+
+
+## "25% of the printed rating, 60% of what it can hold. The pack can hold this."
 static func against_line(pack: Dictionary, state: Dictionary) -> String:
 	var amps := float(state["amps"])
 	var held: Dictionary = state["hold"]
 	var verdict := "The pack can hold this."
 	if not held["within"]:
-		var words := PackCanHold.time_words(pack, held)
-		verdict = "More than it can hold: %s." % words
+		verdict = "More than it can hold: %s." % PackCanHold.time_words(pack, held)
 	return "%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [
 		100.0 * amps / float(pack["printed_a"]), 100.0 * amps / float(pack["steady_a"]), verdict]
 
 
-## What caps full throttle, then what the pack itself limits.
+## What limits full throttle, then what the pack itself limits.
 static func limit_line(d: Dictionary) -> String:
 	var out: String = STOPS[d["stop"]]
 	var pack: Dictionary = d["pack"]
 	if not pack["ok"]:
 		return out
 	var states: Dictionary = d["states"]
-	var by := "Heat" if String(pack["limited_by"]) == PackCanHold.HEAT else "Low voltage"
 	if float(states["full"]["amps"]) <= 0.0:
 		return out
 	for key in ["hover", "cruise"]:
-		if not (states[key]["hold"] as Dictionary).is_empty() and not states[key]["hold"]["within"]:
-			return "%s %s limits normal flight." % [out, by]
-	if not states["full"]["hold"]["within"]:
-		return "%s %s limits how long full throttle lasts." % [out, by]
+		var held: Dictionary = states[key]["hold"]
+		if not held.is_empty() and not held["within"]:
+			return "%s %s limits normal flight." % [out, _limit_word(held["by"])]
+	var full: Dictionary = states["full"]["hold"]
+	if not full["within"]:
+		return "%s %s limits how long full throttle lasts." % [out, _limit_word(full["by"])]
+	if float(states["hover"]["amps"]) <= 0.0:
+		return out
 	return "%s The pack can hold all three." % out
+
+
+static func _limit_word(by: String) -> String:
+	return {PackCanHold.HEAT: "Heat", PackCanHold.VOLTAGE: "Low voltage", PackCanHold.PRINTED: "The printed rating"}[by]

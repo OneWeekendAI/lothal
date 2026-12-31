@@ -1,7 +1,8 @@
 class_name PackBench
 extends RefCounted
 ## The bench behind the pack designer: pure, headless time series on BatteryModel and its
-## display-only thermal step. Every figure is ideal / datasheet.
+## display-only thermal step. Every figure is ideal / datasheet. Cooling is PackRatingCheck's still-air figure over the
+## pack's outer surface, shared evenly between its cells.
 ##
 ## THERMAL IS DISPLAY-ONLY. cell_temp_c is computed beside the electrical run and never read back
 ## into resistance or voltage (tests rerun with the heat switched off and compare v_live exactly).
@@ -15,6 +16,8 @@ extends RefCounted
 const AMBIENT_C := 25.0
 const TAPER_END_C := 1.0 / 20.0
 const MAX_STEPS := 400000
+## battery.rs COOLING_W_PER_K_PER_G, its step's own per-gram figure; a test holds the two together.
+const STEP_W_PER_K_PER_G := 0.002
 ## Room above the limit (or the peak) on the temperature chart.
 const TEMP_AXIS_MARGIN_C := 5.0
 
@@ -45,6 +48,9 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 	var sag := 0.0
 	var stopped := "empty"
 	var cell_a := current_a / float(lay.p)
+	var dims: Vector3 = f.dims_mm
+	var ha_cell := PackRatingCheck.cooling_w_per_k(PackRatingCheck.outer_area_m2(
+		{"length_mm": dims.x, "width_mm": dims.y, "height_mm": dims.z})) / float(int(lay.s) * int(lay.p))
 	var steps := 0
 	while steps < MAX_STEPS:
 		steps += 1
@@ -65,7 +71,7 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		wh += live * current_a * dt_s / 3600.0
 		pack.drain(current_a, dt_s)
 		if thermal:
-			temp_c = BatteryModel.cell_temp_step(temp_c, cell_a, float(lay.r_cell), float(lay.m_cell), dt_s)
+			temp_c = cell_step(temp_c, cell_a, float(lay.r_cell), float(lay.m_cell), ha_cell, dt_s)
 		else:
 			temp_c = AMBIENT_C
 		clock += dt_s
@@ -76,6 +82,17 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		# A7: the voltage one series cell sits at under the load, at the start of the run.
 		"cell_v_load": (v_live[0] / float(lay.s)) if v_live.size() > 0 else 0.0,
 	}
+
+
+## The Rust step cools a cell by its own per-gram figure. To cool it by `ha_w_per_k` instead, without touching the physics
+## library, give it the mass that has that conductance and scale the time by the same ratio: the sum is then exactly
+## (I^2 R - hA dT) / (m cp) * dt for the real mass.
+## A pack with no sizes has no surface and so does not cool; one with no mass does not warm.
+static func cell_step(temp_c: float, amps: float, r_cell: float, mass_g: float, ha_w_per_k: float, dt_s: float) -> float:
+	if not mass_g > 0.0:
+		return temp_c
+	var as_if_g := maxf(ha_w_per_k / STEP_W_PER_K_PER_G, mass_g * 1e-9)
+	return BatteryModel.cell_temp_step(temp_c, amps, r_cell, as_if_g, dt_s * as_if_g / mass_g)
 
 
 ## The pack chart's two runs, as the designer draws them: the step is sized so a run is about 600 points.

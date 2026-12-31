@@ -453,12 +453,12 @@ static func _line_times(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 			continue
 		var card := _card(pair)
 		var order := ["time_to_limit_s", "time_to_empty_s"] if result["verdict"] == PackRatingCheck.DOES_NOT_AGREE \
-			else ["time_to_empty_s", "time_to_limit_s"]
+			else ["time_to_empty_s"]
 		var shown := time.search_all(card.check_label.text)
-		if shown.size() != 2:
+		if shown.size() != order.size():
 			bad.append("%s: %s" % [pair[2], card.check_label.text])
 		else:
-			for i in 2:
+			for i in order.size():
 				var unit := 60.0 if shown[i].get_string(2) == "min" else 1.0
 				minutes += 1 if unit > 1.0 else 0
 				if absf(shown[i].get_string(1).to_float() * unit - float(result[order[i]])) > unit / 2.0 + 0.001:
@@ -537,12 +537,15 @@ static func _want_check(rec: Dictionary, is_cell: bool) -> String:
 	var ohm := float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"])
 	var grams := float(s["mass_g"]) if is_cell else float(rec["mass_g"])
 	var limit: float = HOT_C[String(rec["chemistry"]) if is_cell else String(s["chemistry"])]
-	var hot := grams / 1000.0 * 900.0 * (limit - 25.0) / (amps * amps * ohm)
+	# One lump losing heat to still air from the outer surface; this file's side does the sum (TestPackCanHold's own).
+	var o := TestPackCanHold._own(ohm, mah, amps, grams, 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
+		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s))
+	var hot := TestPackCanHold._own_heat_s(o, amps)
 	var empty := mah * 3.6 / amps
-	var start := "At its rated %s A this %s" % [_num(snappedf(amps, 0.1), 2), "cell" if is_cell else "pack"]
+	var start := "At its printed %s A this %s" % [_num(snappedf(amps, 0.1), 2), "cell" if is_cell else "pack"]
 	if hot < empty:
-		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling air counted." % [start, limit, _time(hot), _time(empty)]
-	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling air counted." % [start, _time(empty), limit, _time(hot)]
+		return "%s reaches %.0f °C in about %s, before it is empty (%s). Estimate: still air, no prop wind counted." % [start, limit, _time(hot), _time(empty)]
+	return "%s is empty (%s) before it reaches %.0f °C. Heat is not the limit. Estimate: still air, no prop wind counted." % [start, _time(empty), limit]
 
 
 ## One table row: {key, label, value, unit, tag ("" for none), note, own (the words beside an untagged figure)}.
@@ -685,7 +688,7 @@ static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
 	var amps := float(s["max_cont_a"]) if is_cell else mah / 1000.0 * float(s["c_rating"])
 	var o := TestPackCanHold._own(float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"]), mah, amps,
 		float(s["mass_g"]) if is_cell else float(rec["mass_g"]), 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
-		String(rec["chemistry"]) if is_cell else String(s["chemistry"]))
+		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s))
 	var tag := ""
 	for row in rows:
 		if row["key"] == ("max_cont_a" if is_cell else "c_rating"):

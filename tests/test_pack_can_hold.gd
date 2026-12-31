@@ -5,11 +5,14 @@ extends RefCounted
 
 const CP := 900.0
 const RISE_C := 35.0   # 25 C to 60 C; LiFePO4 stops at 55 C
+const H := 10.0        # still air, W/(m2 K)
 ## Resting volts per cell at 20 % and at full, and the nominal and low-limit volts, per chemistry.
 const V20 := {"LiPo": 3.63, "LiPo HV": 3.68, "Li-ion": 3.4, "LiFePO4": 3.22}
 const VFULL := {"LiPo": 4.2, "LiPo HV": 4.35, "Li-ion": 4.2, "LiFePO4": 3.65}
 const NOMINAL := {"LiPo": 3.7, "LiPo HV": 3.85, "Li-ion": 3.6, "LiFePO4": 3.2}
 const FLOOR := {"LiPo": 3.0, "LiPo HV": 3.0, "Li-ion": 2.5, "LiFePO4": 2.5}
+const NAMED := [["battery_4s_1500", 48.03], ["battery_6s_1300", 39.86], ["mapper_battery_4s_10000_liion", 16.33],
+	["battery_12s_32000_heavy", 480.0]]
 
 
 static func _t(name: String, ok: bool, detail: Variant = "") -> TestResult:
@@ -28,6 +31,8 @@ static func run() -> Array:
 	out.append_array(_shelf(catalog))
 	out.append_array(_cells(lib))
 	out.append_array(_hand_cases())
+	out.append_array(_simulation(catalog))
+	out.append_array(_bench())
 	out.append_array(_missing())
 	out.append_array(_two_packs(catalog))
 	out.append_array(_screens(catalog, lib))
@@ -43,24 +48,63 @@ static func _curve_points() -> Array:
 	return out
 
 
+## The outer surface from three sizes, or a cylinder's two, in m2.
+static func _own_area(s: Dictionary) -> float:
+	var l := float(s["length_mm"]) / 1000.0
+	if s.has("diameter_mm"):
+		var d := float(s["diameter_mm"]) / 1000.0
+		return PI * d * l + 2.0 * PI * d * d / 4.0
+	var w := float(s["width_mm"]) / 1000.0
+	var h := float(s.get("height_mm", s.get("thickness_mm", 0.0))) / 1000.0
+	return 2.0 * l * w + 2.0 * l * h + 2.0 * w * h
+
+
+static func _own_rise(o: Dictionary, amps: float, seconds: float) -> float:
+	return amps * amps * float(o["r"]) / float(o["ha"]) * (1.0 - exp(-seconds * float(o["ha"]) / float(o["cap"])))
+
+
 ## This file's own figures from plain numbers.
-static func _own(r: float, mah: float, amps: float, mass_g: float, cells: int, nominal_v: float, chem: String) -> Dictionary:
+static func _own(r: float, mah: float, amps: float, mass_g: float, cells: int, nominal_v: float, chem: String,
+		area: float) -> Dictionary:
 	var rise := 30.0 if chem == "LiFePO4" else RISE_C
-	var heat_j := mass_g / 1000.0 * CP * rise
 	var charge := mah * 3.6
-	var base := nominal_v - cells * float(NOMINAL[chem]) - cells * float(FLOOR[chem])
-	var heat_a := heat_j / (r * charge)
-	var voltage_a := (base + cells * float(V20[chem])) / r
-	return {"heat_a": heat_a, "voltage_a": voltage_a, "steady_a": minf(heat_a, voltage_a),
-		"by": "heat" if heat_a <= voltage_a else "low voltage", "printed_a": amps, "ah": mah / 1000.0,
-		"heat_j": heat_j, "r": r, "charge": charge, "cells": cells, "base": base, "chem": chem,
-		"full_a": (base + cells * float(VFULL[chem])) / r}
+	var o := {"r": r, "ha": H * area, "cap": mass_g / 1000.0 * CP, "rise": rise, "charge": charge, "cells": cells,
+		"base": nominal_v - cells * float(NOMINAL[chem]) - cells * float(FLOOR[chem]), "chem": chem,
+		"printed_a": amps, "ah": mah / 1000.0}
+	# The steady heat current: the one whose rise, when the pack is empty, is exactly the limit.
+	var low := 0.0
+	var high := 100000.0
+	for _i in 100:
+		var mid := (low + high) * 0.5
+		if _own_rise(o, mid, charge / mid) < rise:
+			low = mid
+		else:
+			high = mid
+	var voltage_a: float = (o["base"] + cells * float(V20[chem])) / r
+	o["heat_a"] = low
+	o["voltage_a"] = voltage_a
+	o["steady_a"] = minf(amps, minf(low, voltage_a))
+	o["by"] = "printed rating" if amps <= minf(low, voltage_a) else ("heat" if low <= voltage_a else "low voltage")
+	o["full_a"] = (o["base"] + cells * float(VFULL[chem])) / r
+	return o
 
 
 static func _own_pack(p: Dictionary) -> Dictionary:
 	var s: Dictionary = p["specs"]
 	return _own(float(s["internal_r_ohm"]), float(s["mah"]), float(s["mah"]) / 1000.0 * float(s["c_rating"]),
-		float(p["mass_g"]), int(s["cells"]), float(s["nominal_v"]), String(s["chemistry"]))
+		float(p["mass_g"]), int(s["cells"]), float(s["nominal_v"]), String(s["chemistry"]), _own_area(s))
+
+
+static func _own_cell(c: Dictionary) -> Dictionary:
+	var s: Dictionary = c["specs"]
+	return _own(float(s["r_mohm"]) / 1000.0, float(s["mah"]), float(s["max_cont_a"]), float(s["mass_g"]), 1,
+		float(s["nominal_v"]), String(c["chemistry"]), _own_area(s))
+
+
+## Seconds until the limit; INF when the rise never gets there.
+static func _own_heat_s(o: Dictionary, amps: float) -> float:
+	var share: float = float(o["rise"]) * float(o["ha"]) / (amps * amps * float(o["r"]))
+	return INF if share >= 1.0 else -float(o["cap"]) / float(o["ha"]) * log(1.0 - share)
 
 
 ## Seconds until a cell is on its low limit at `amps`, by this file's own bisection of the charge used.
@@ -79,19 +123,23 @@ static func _own_volt_s(o: Dictionary, amps: float) -> float:
 
 ## The longest `amps` can be held: heat, or a cell on its limit (which covers running empty).
 static func _own_hold_s(o: Dictionary, amps: float) -> float:
-	return minf(float(o["heat_j"]) / (amps * amps * float(o["r"])), _own_volt_s(o, amps))
+	return minf(_own_heat_s(o, amps), _own_volt_s(o, amps))
 
 
 static func _check_figures(label: String, r: Dictionary, o: Dictionary) -> TestResult:
 	var ok: bool = r["ok"] and _near(r["heat_a"], o["heat_a"]) and _near(r["voltage_a"], o["voltage_a"]) \
 		and _near(r["steady_a"], o["steady_a"]) and r["limited_by"] == o["by"] and _near(r["printed_a"], o["printed_a"]) \
 		and _near(r["printed_c"], o["printed_a"] / o["ah"]) and _near(r["steady_c"], o["steady_a"] / o["ah"]) \
+		and r["steady_a"] <= r["printed_a"] \
 		and r["tag"] == SourceTag.ESTIMATE
 	for i in 2:
 		var t: float = [10.0, 30.0][i]
 		var amps: float = r["short"][i]["amps"]
 		# The most for t seconds: it lasts t, and a hair more current does not.
-		ok = ok and _own_hold_s(o, amps * 0.999) >= t * 0.999 and _own_hold_s(o, amps * 1.01) < t \
+		var capped: bool = r["short"][i]["by"] == "printed rating"
+		# At the printed rating it lasts at least t; otherwise a hair more current does not last t.
+		ok = ok and amps <= o["printed_a"] + 1e-9 and _own_hold_s(o, amps * 0.999) >= t * 0.999 \
+			and (_near(amps, o["printed_a"]) if capped else _own_hold_s(o, amps * 1.01) < t) \
 			and r["short"][i]["seconds"] == t
 	return _t(label, ok, [r["heat_a"], o["heat_a"], r["voltage_a"], o["voltage_a"], r["short"]])
 
@@ -105,59 +153,68 @@ static func _shelf(catalog: PartsCatalog) -> Array:
 			continue
 		seen += 1
 		var r := PackCanHold.pack(p)
-		out.append(_check_figures("%s: every figure matches this file's arithmetic" % p["part_id"], r, _own_pack(p)))
-		if r["printed_a"] > r["steady_a"]:
+		var o := _own_pack(p)
+		out.append(_check_figures("%s: every figure matches this file's arithmetic" % p["part_id"], r, o))
+		if o["printed_a"] > o["heat_a"]:
 			over.append(p["part_id"])
 		out.append(_t("%s: the card's heat verdict and the steady heat figure agree" % p["part_id"],
 			(r["rating"]["verdict"] == PackRatingCheck.AGREES) == (r["printed_a"] <= r["heat_a"])))
 	out.append(_t("all 22 shelf packs were worked", seen == 22, seen))
-	out.append(_t("only the two packs with honest printed ratings are not over what they hold",
-		seen - over.size() == 2 and not over.has("mapper_battery_4s_5000") and not over.has("battery_12s_32000_heavy"), over))
-	# Typed figures for the named packs, worked by hand: A = kg x 900 x 35 / (ohm x Ah x 3600).
-	for row in [["battery_4s_1500", 45.95], ["battery_6s_1300", 38.11], ["mapper_battery_4s_10000_liion", 9.575],
-			["battery_12s_32000_heavy", 704.3]]:
+	out.append(_t("two packs' printed ratings pass heat, the HV mapper pack and the 12S",
+		not over.has("mapper_battery_4s_5000") and not over.has("battery_12s_32000_heavy"), over))
+	# Typed figures for the named packs, worked outside the app (python, h = 10).
+	for row in NAMED:
 		var got: float = PackCanHold.pack(catalog.get_part(row[0]))["steady_a"]
-		out.append(_t("%s can hold %.1f A" % row, absf(got - float(row[1])) < 0.05, got))
+		out.append(_t("%s can hold %.2f A" % row, absf(got - float(row[1])) < 0.05, got))
 	return out
 
 
 static func _cells(lib: CellLibrary) -> Array:
 	var out: Array = []
 	for c in lib.cells():
-		var s: Dictionary = c["specs"]
-		var o := _own(float(s["r_mohm"]) / 1000.0, float(s["mah"]), float(s["max_cont_a"]), float(s["mass_g"]), 1,
-			float(s["nominal_v"]), String(c["chemistry"]))
-		out.append(_check_figures("%s: every figure matches this file's arithmetic" % c["cell_id"], PackCanHold.cell(c), o))
+		out.append(_check_figures("%s: every figure matches this file's arithmetic" % c["cell_id"], PackCanHold.cell(c), _own_cell(c)))
 	out.append(_t("all 14 cells were worked", lib.cells().size() == 14, lib.cells().size()))
 	return out
 
 
 static func _input(mass_g: float, extra := {}) -> Dictionary:
-	var p := {"r": 0.2, "mah": 1000.0, "amps": 30.0, "nominal_v": 14.8, "chemistry": "LiPo", "mass_g": mass_g, "cells": 4}
+	var p := {"r": 0.2, "mah": 1000.0, "amps": 30.0, "nominal_v": 14.8, "chemistry": "LiPo", "mass_g": mass_g, "cells": 4,
+		"area_m2": 0.02}
 	p.merge(extra, true)
 	return p
 
 
 static func _hand_cases() -> Array:
 	var out: Array = []
-	# 4S 1000 mAh 0.2 ohm. Heat: 0.2 kg x 900 x 35 / (0.2 x 3600) = 8.75 A. Volts: 4 x (3.63 - 3.0) / 0.2 = 12.6 A.
-	var hot := PackCanHold.calculate(_input(200.0))
-	out.append(_t("hand case, light pack: heat limits at 8.75 A", _near(hot["steady_a"], 8.75) and hot["limited_by"] == "heat"
-		and _near(hot["voltage_a"], 12.6), hot["steady_a"]))
-	# The same at 500 g: heat 21.875 A, so the volts limit at 12.6 A.
+	# 4S 1000 mAh 0.2 ohm, 0.02 m2 (hA 0.2 W/K). At 100 g (C 90 J/K) the heat figure solves
+	# I^2 x 0.2 / 0.2 x (1 - exp(-0.2 x 3600 / I / 90)) = 35, which is I = 7.23 A. Volts: 4 x (3.63 - 3.0) / 0.2 = 12.6 A.
+	var hot := PackCanHold.calculate(_input(100.0))
+	var a: float = hot["steady_a"]
+	out.append(_t("hand case, light pack: heat limits", hot["limited_by"] == "heat" and _near(hot["voltage_a"], 12.6)
+		and absf(a * a * (1.0 - exp(-8.0 / a)) - 35.0) < 1e-4 and absf(a - 7.2321) < 1e-3, a))
+	# The same at 500 g: heat is far above, so the volts limit at 12.6 A.
 	var low := PackCanHold.calculate(_input(500.0))
 	out.append(_t("hand case, heavy pack: low voltage limits at 12.6 A", _near(low["steady_a"], 12.6)
-		and low["limited_by"] == "low voltage" and _near(low["heat_a"], 21.875), low["steady_a"]))
-	for row in [[hot, 8.75, "heat"], [low, 12.6, "low voltage"]]:
+		and low["limited_by"] == "low voltage", low["steady_a"]))
+	# A 6 A print on the heavy pack: the print limits, and nothing shows more.
+	var capped := PackCanHold.calculate(_input(500.0, {"amps": 6.0}))
+	out.append(_t("hand case: a 6 A print is the ceiling, steady and short", _near(capped["steady_a"], 6.0)
+		and capped["limited_by"] == "printed rating" and _near(capped["short"][0]["amps"], 6.0)
+		and _near(capped["short"][1]["amps"], 6.0), capped["steady_a"]))
+	var past := PackCanHold.hold(capped, 7.0)
+	out.append(_t("over the print alone: not within, no time claimed", not past["within"] and past["by"] == "printed rating"
+		and is_inf(past["seconds"]), past))
+	out.append(_t("the print itself, as the throttle cap holds it, is within", PackCanHold.hold(capped, 6.01)["within"]))
+	for row in [[hot, a, "heat"], [low, 12.6, "low voltage"]]:
 		var under := PackCanHold.hold(row[0], float(row[1]) - 0.01)
 		var at := PackCanHold.hold(row[0], float(row[1]))
 		var over := PackCanHold.hold(row[0], float(row[1]) + 0.01)
 		out.append(_t("%s limit: under and on it holds to empty, over it does not" % row[2],
 			under["within"] and at["within"] and not over["within"] and over["by"] == row[2]
 			and _near(at["seconds"], 3600.0 / float(row[1])), [under, at, over]))
-	# 12 A on the light pack (under the 12.6 A volts figure): 0.2 kg x 900 x 35 / (12^2 x 0.2) = 218.75 s to 60 C.
+	# 12 A on the light pack (under the 12.6 A volts figure): -90/0.2 x ln(1 - 35 x 0.2 / (144 x 0.2)) = 125.31 s.
 	var h := PackCanHold.hold(hot, 12.0)
-	out.append(_t("hand case: 12 A reaches 60 C in 218.75 s", h["by"] == "heat" and absf(h["seconds"] - 218.75) < 0.01, h))
+	out.append(_t("hand case: 12 A reaches 60 C in 125.31 s", h["by"] == "heat" and absf(h["seconds"] - 125.31) < 0.01, h))
 	# 16 A on the heavy pack: a cell is at 3.0 V when it rests at 3.0 + 16 x 0.05 = 3.8 V.
 	var v := PackCanHold.hold(low, 16.0)
 	var soc_left: float = 1.0 - float(v["seconds"]) * 16.0 / 3600.0
@@ -168,9 +225,9 @@ static func _hand_cases() -> Array:
 	# The cell's own low limit, when typed, replaces the chemistry's: 4 x (3.63 - 3.3) / 0.2 = 6.6 A.
 	var typed := PackCanHold.calculate(_input(500.0, {"floor_v": 3.3}))
 	out.append(_t("a typed low limit is used", _near(typed["steady_a"], 6.6), typed["steady_a"]))
-	# LiFePO4 stops at 55 C: 0.2 x 900 x 30 / 720 = 7.5 A.
-	var fe := PackCanHold.calculate(_input(200.0, {"chemistry": "LiFePO4", "nominal_v": 13.2}))
-	out.append(_t("LiFePO4 heat stops at 55 C", _near(fe["heat_a"], 7.5), fe["heat_a"]))
+	# LiFePO4 stops at 55 C, a 30 K rise.
+	var fe: float = PackCanHold.calculate(_input(100.0, {"chemistry": "LiFePO4", "nominal_v": 13.2}))["heat_a"]
+	out.append(_t("LiFePO4 heat stops at 55 C", absf(fe * fe * (1.0 - exp(-8.0 / fe)) - 30.0) < 1e-4, fe))
 	out.append(_t("an estimate among the inputs stays an estimate, and so does a sourced-only set",
 		PackCanHold.calculate(_input(200.0, {"tags": ["sourced", "sourced"]}))["tag"] == "estimate"))
 	out.append(_t("an unsourced input weakens the result to not sourced",
@@ -178,10 +235,54 @@ static func _hand_cases() -> Array:
 	return out
 
 
+## A step-by-step run of the same one lump, with its own heat and its own loss each step.
+static func _walk(o: Dictionary, amps: float, seconds: float) -> Dictionary:
+	var dt := seconds / 200000.0
+	var rise := 0.0
+	var crossed := INF
+	for i in 200000:
+		rise += (amps * amps * float(o["r"]) - float(o["ha"]) * rise) / float(o["cap"]) * dt
+		if rise >= float(o["rise"]) and is_inf(crossed):
+			crossed = (i + 1) * dt
+	return {"rise": rise, "crossed": crossed}
+
+
+static func _simulation(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for id in ["battery_4s_1500", "mapper_battery_4s_10000_liion"]:
+		var p := catalog.get_part(id)
+		var o := _own_pack(p)
+		var r := PackCanHold.pack(p)
+		var heat: float = r["heat_a"]
+		var end := _walk(o, heat, float(o["charge"]) / heat)
+		out.append(_t("%s: step by step, the steady heat current ends exactly on the limit" % id,
+			absf(end["rise"] - float(o["rise"])) < 0.01, [heat, end["rise"]]))
+		var hard := heat * 1.6
+		var t: float = PackCanHold.hold(r, hard)["seconds"]
+		var walked: float = _walk(o, hard, t * 1.2)["crossed"]
+		out.append(_t("%s: step by step, the time to the limit matches" % id, absf(walked - t) < 0.05, [t, walked]))
+	return out
+
+
+## The pack designer's bench cools its cells with the same surface figure, shared between the cells.
+static func _bench() -> Array:
+	var out: Array = []
+	# 1 W into 0.04 kg x 900 = 36 J/K, hA 0.05 W/K, over 600 s: 20 x (1 - exp(-600 x 0.05 / 36)) = 11.3081 C.
+	var temp := 25.0
+	for i in 6000:
+		temp = PackBench.cell_step(temp, 10.0, 0.01, 40.0, 0.05, 0.1)
+	out.append(_t("the bench's cell step cools by the conductance it is given",
+		absf(temp - 25.0 - 20.0 * (1.0 - exp(-600.0 * 0.05 / 36.0))) < 0.01, temp))
+	out.append(_t("with no surface the bench does not cool",
+		absf(PackBench.cell_step(25.0, 10.0, 0.01, 40.0, 0.0, 36.0) - 26.0) < 1e-3))
+	out.append(_t("with no mass the bench leaves the temperature alone", PackBench.cell_step(25.0, 10.0, 0.01, 0.0, 0.05, 1.0) == 25.0))
+	return out
+
+
 static func _missing() -> Array:
 	var out: Array = []
 	for row in [["r", "resistance"], ["mah", "capacity"], ["amps", "current rating"], ["nominal_v", "nominal voltage"],
-			["mass_g", "mass"], ["cells", "cell count"]]:
+			["mass_g", "mass"], ["area_m2", "size"], ["cells", "cell count"]]:
 		var r := PackCanHold.calculate(_input(200.0, {row[0]: 0}))
 		out.append(_t("no %s: not calculated, no figure" % row[1], not r["ok"] and r["missing"] == [row[1]]
 			and not r.has("steady_a") and not r.has("short"), r["missing"]))
@@ -215,6 +316,9 @@ static func _two_packs(catalog: PartsCatalog) -> Array:
 		var d := PackCanHold.drone(b)
 		out.append(_t("two packs in %s hold %.0f x one pack's current" % row,
 			b.battery_extras.size() == 1 and _near(d["pack"]["steady_a"], one * float(row[1])), d["pack"].get("steady_a")))
+		out.append(_t("two packs in %s cool from both surfaces" % row[0],
+			_near(d["pack"]["inputs"]["area_m2"], 2.0 * _own_area(catalog.get_part("battery_4s_1500")["specs"])),
+			d["pack"]["inputs"]["area_m2"]))
 		out.append(_t("two packs in %s: tag stays an estimate" % row[0], d["pack"]["tag"] == "estimate", d["pack"]["tag"]))
 		out.append(_t("two packs in %s: the printed rating's tag is the app's own sum" % row[0],
 			BatteryCard.rating_figures(d["pack"], b.battery, false)[0]["tag"] == "derived"))
@@ -239,12 +343,14 @@ static func _dur(s: float) -> String:
 
 
 static func _sentence(o: Dictionary, what: String) -> String:
-	var hot: float = float(o["heat_j"]) / (float(o["printed_a"]) * float(o["printed_a"]) * float(o["r"]))
+	var hot: float = _own_heat_s(o, o["printed_a"])
 	var empty: float = float(o["charge"]) / float(o["printed_a"])
-	var start := "At its rated %s A this %s" % [_one(o["printed_a"]), what]
+	var start := "At its printed %s A this %s" % [_one(o["printed_a"]), what]
 	if hot < empty:
-		return "%s would reach 60 °C in about %s, before it is empty (%s). Estimate, no cooling air counted." % [start, _dur(hot), _dur(empty)]
-	return "%s would be empty (%s) before it reached 60 °C (about %s). Estimate, no cooling air counted." % [start, _dur(empty), _dur(hot)]
+		return "%s reaches 60 °C in about %s, before it is empty (%s). Estimate: still air, no prop wind counted." % [
+			start, _dur(hot), _dur(empty)]
+	return "%s is empty (%s) before it reaches 60 °C. Heat is not the limit. Estimate: still air, no prop wind counted." % [
+		start, _dur(empty)]
 
 
 static func _strip_words(o: Dictionary, printed_tag: String) -> Array:
@@ -271,10 +377,11 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		out.append(_t("%s card: the one sentence" % row[0], card.check_label.text == _sentence(o, "pack"), card.check_label.text))
 		var flagged := card.check_label.text.contains("before it is empty (")
 		out.append(_t("%s card: flagged exactly when over" % row[0], flagged == (o["printed_a"] > o["heat_a"])))
+		out.append(_t("%s card: no current above the printed rating" % row[0],
+			float(strip[strip.find("Can hold") + 1]) <= float(strip[strip.find("Printed rating") + 1]), strip))
 		card.free()
 	var c := lib.get_cell("cell_lipo_1500")
-	var s: Dictionary = c["specs"]
-	var co := _own(float(s["r_mohm"]) / 1000.0, float(s["mah"]), float(s["max_cont_a"]), float(s["mass_g"]), 1, 3.7, "LiPo")
+	var co := _own_cell(c)
 	var cc := BatteryCard.for_cell(c)
 	out.append(_same_words("cell card: the two figures", _labels(cc.rating_strip, []),
 		_strip_words(co, (c["provenance"]["max_cont_a"] as Dictionary)["tag"])))
@@ -283,7 +390,7 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 	# Low voltage as the tighter limit: its own sentence.
 	var lv := BatteryCard.can_hold_line(PackCanHold.calculate(_input(500.0)), false)
 	out.append(_t("card: low voltage is named when it is the limit under the printed rating", lv ==
-		"At its rated 30 A a cell in this pack would fall under 3.0 V before 80% of the pack is used. Estimate, no cooling air counted.", lv))
+		"At its printed 30 A a cell in this pack falls under 3.0 V before 80% of the pack is used. Estimate: still air, no prop wind counted.", lv))
 
 	# The Power tab, every visible line, on drones that differ in what limits them.
 	for class_id in ["five_inch", "mapper", "six_inch", "heavy_lift_x4", "toothpick"]:
@@ -304,22 +411,29 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build) -> Tes
 	var cruise := b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"]))
 	var amps := [["Hover", b.hover_current_a(b.hover_throttle())], ["Cruise", cruise],
 		["Full throttle", b.fresh_draw_at_a(b.max_throttle_fraction())]]
-	var over_flight := false
-	var over_full := false
+	var flight_tail := ""
+	var full_tail := ""
 	for row in amps:
 		var a: float = row[1]
 		var verdict := "The pack can hold this."
-		if a > float(o["steady_a"]):
-			var heat_s: float = float(o["heat_j"]) / (a * a * float(o["r"])) if a > float(o["heat_a"]) else INF
-			var volt_s: float = _own_volt_s(o, a) if a > float(o["voltage_a"]) else INF
+		var word := ""
+		var heat_s: float = _own_heat_s(o, a) if a > float(o["heat_a"]) else INF
+		var volt_s: float = _own_volt_s(o, a) if a > float(o["voltage_a"]) else INF
+		if a > float(o["heat_a"]) or a > float(o["voltage_a"]):
+			word = "Heat" if heat_s <= volt_s else "Low voltage"
 			var words := "about %s to 60 °C" % _dur(heat_s) if heat_s <= volt_s else "a cell reaches %.1f V in about %s" % [FLOOR[o["chem"]], _dur(volt_s)]
 			verdict = "More than it can hold: %s." % words
+		elif a > float(o["printed_a"]) * 1.005:
+			word = "The printed rating"
+			verdict = "More than it can hold: over its printed %s A." % _one(o["printed_a"])
+		if word != "":
 			if row[0] == "Full throttle":
-				over_full = true
-			else:
-				over_flight = true
+				full_tail = " %s limits how long full throttle lasts." % word
+			elif flight_tail == "":
+				flight_tail = " %s limits normal flight." % word
 		want.append_array([row[0], "%d" % roundi(a), "A", "estimate",
 			"%.0f%% of the printed rating, %.0f%% of what it can hold. %s" % [100.0 * a / o["printed_a"], 100.0 * a / o["steady_a"], verdict]])
+	var capped: Array = []
 	for t in [10, 30]:
 		var low := 0.0
 		var high := float(o["full_a"])
@@ -329,19 +443,44 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build) -> Tes
 				low = mid
 			else:
 				high = mid
-		want.append_array(["Most for %d s" % t, "%d" % roundi(low), "A", "estimate"])
-	var stop := {"five_inch": "Nothing caps full throttle: the motors take all they can.",
-		"mapper": "The printed rating caps full throttle.", "six_inch": "The printed rating caps full throttle.",
-		"heavy_lift_x4": "The motors limit full throttle before the printed rating does.",
-		"toothpick": "The ESC limits full throttle before the printed rating does."}[class_id] as String
-	var tail := " The pack can hold all three."
-	if over_flight:
-		tail = " Heat limits normal flight."
-	elif over_full:
-		tail = " Heat limits how long full throttle lasts."
+		if low >= float(o["printed_a"]):
+			capped.append("%d s" % t)
+		# A figure that is the printed rating reads as the rating does; the rest are whole amps.
+		var shown: String = _one(o["printed_a"]) if low >= float(o["printed_a"]) else "%d" % roundi(low)
+		want.append_array(["Most for %d s" % t, shown, "A", "estimate"])
+	if not capped.is_empty():
+		want.append("For %s the most is its printed %s A; heat is not the limit." % [" and ".join(PackedStringArray(capped)), _one(o["printed_a"])])
+	var stop := {"five_inch": "The motors limit full throttle.",
+		"mapper": "The printed rating limits full throttle.", "six_inch": "The printed rating limits full throttle.",
+		"heavy_lift_x4": "The motors limit full throttle.",
+		"toothpick": "The ESC limits full throttle."}[class_id] as String
+	var tail := flight_tail if flight_tail != "" else (full_tail if full_tail != "" else " The pack can hold all three.")
 	want.append(stop + tail)
-	want.append("Counted from 25 °C with no cooling air. Heat capacity and the voltage curve are estimates.")
+	want.append("Counted from 25 °C in still air, no prop wind counted. Heat capacity, cooling and the voltage curve are estimates.")
 	return _same_words("%s Power tab: every visible line" % class_id, got, want)
+
+
+## The warning's words, on a drone built to be far over: the X-Class on its own pack at three times the resistance.
+static func _warned_drone(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var b := DesignSession.default_for_class("x_class").build(catalog)
+	b.battery = b.battery.duplicate(true)
+	b.battery["specs"]["internal_r_ohm"] = float(b.battery["specs"]["internal_r_ohm"]) * 3.0
+	var o := _own_pack(b.battery)
+	var hover := b.hover_current_a(b.hover_throttle())
+	var cruise := b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"]))
+	var mine: Array = b.warnings().filter(func(one: BuildWarning) -> bool: return one.id == &"pack_cant_hold")
+	out.append(_t("test drone: hover is over the steady figure", hover > o["steady_a"] and hover >= cruise, [hover, cruise, o["steady_a"]]))
+	out.append(_t("test drone: one warning", mine.size() == 1, mine.size()))
+	if mine.size() != 1:
+		return out
+	var w: BuildWarning = mine[0]
+	var want := "Hover draws about %d A, more than the %d A the %s can hold: about %s to 60 °C. Still air, no prop wind counted." % [
+		roundi(hover), roundi(o["steady_a"]), b.battery["name"], _dur(_own_heat_s(o, hover))]
+	out.append(_t("test drone: the warning's words", w.message == want, [w.message, want]))
+	out.append(_t("test drone: it warns, on the battery, and does not block", w.severity == BuildWarning.Severity.LIMITING
+		and WarningRows.item_of(w.id, w.values) == &"battery" and b.can_hover()))
+	return out
 
 
 static func _warnings(catalog: PartsCatalog) -> Array:
@@ -353,20 +492,16 @@ static func _warnings(catalog: PartsCatalog) -> Array:
 		var b := DesignSession.default_for_class(class_id).build(catalog)
 		var mine: Array = b.warnings().filter(func(w: BuildWarning) -> bool: return w.id == &"pack_cant_hold")
 		var o := _own_pack(b.battery)
-		var over: bool = b.hover_current_a(b.hover_throttle()) > o["steady_a"] \
-			or b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"])) > o["steady_a"]
-		out.append(_t("%s: warned exactly when hover or cruise is over" % class_id, (mine.size() == 1) == over and mine.size() <= 1, mine.size()))
+		var hover := b.hover_current_a(b.hover_throttle())
+		var cruise := b.flight_current_at_a(12.0, 1.0, float(b.peak_thrust()["throttle"]))
+		var over: bool = maxf(hover, cruise) > o["steady_a"]
+		out.append(_t("%s: warned exactly when hover or cruise is over" % class_id, (mine.size() == 1) == over and mine.size() <= 1,
+			[mine.size(), hover, cruise, o["steady_a"]]))
 		if mine.size() == 1:
 			warned.append(class_id)
-			var w: BuildWarning = mine[0]
-			var hover := b.hover_current_a(b.hover_throttle())
-			var hot: float = float(o["heat_j"]) / (hover * hover * float(o["r"]))
-			var want := "Hover draws about %d A, more than the %d A the %s can hold: about %s to 60 °C. No cooling air counted." % [
-				roundi(hover), roundi(o["steady_a"]), b.battery["name"], _dur(hot)]
-			out.append(_t("%s: the warning's words" % class_id, w.message == want, w.message))
-			out.append(_t("%s: it warns, on the battery, and does not block" % class_id, w.severity == BuildWarning.Severity.LIMITING
-				and WarningRows.item_of(w.id, w.values) == &"battery" and b.can_hover()))
-	out.append(_t("only the two long-range Li-ion stock drones get the new warning", warned == ["mapper", "x_class"], warned))
+	# Its 4S 10000 Li-ion holds 16.3 A in still air and it hovers on 17 A.
+	out.append(_t("only the mapper's hover or cruise is over what its pack holds in still air", warned == ["mapper"], warned))
+	out.append_array(_warned_drone(catalog))
 	# Full throttle far over the steady figure is not a warning.
 	var five := DesignSession.default_for_class("five_inch").build(catalog)
 	var d := PackCanHold.drone(five)

@@ -3,43 +3,47 @@ extends RefCounted
 ## The current a pack (or cell) can really hold, beside the rating printed on it. INFORMATION and warnings only: the throttle
 ## cap still comes from the printed rating (Build.pack_max_amps) and no flight figure reads this. Pure: no files, no state.
 ##
-## Two things end a steady current: heat (the whole resistance heats the whole mass, no cooling air, 25 C to the chemistry's
-## limit, from full to empty) and low voltage (the app's own resting curve minus I x R, no cell under its low limit until the
-## usable share of the charge is used). The steady figure is the lower of the two. Heat sums come from PackRatingCheck, so the
-## card's sentence and these figures cannot disagree. A missing input is "not calculated", never a guess.
+## Three things end a steady current: the printed rating (never presented as passable), heat (PackRatingCheck: still air,
+## no prop wind, under the limit from full to empty) and low voltage (the app's own resting curve minus I x R, no cell
+## under its low limit until the usable share of the charge is used). The steady figure is the lowest of the three, and so
+## is the figure for a short time. A missing input is "not calculated", never a guess.
 
 const HEAT := "heat"
 const VOLTAGE := "low voltage"
+const PRINTED := "printed rating"
+## A draw this close over the printed rating is the throttle cap itself, not an excess.
+const CAP_SLACK := 1.005
 const SHORT_TIMES_S := [10.0, 30.0]
 
 
 ## `p`: {r (ohm, whole pack), mah, amps (printed continuous), nominal_v, chemistry, mass_g, cells, floor_v (per cell, 0 = the
-## chemistry's), tags (the inputs' source tags), cp (J/kg K, optional)}.
+## chemistry's), area_m2 (outer surface), tags (the inputs' source tags), cp (J/kg K, optional)}.
 static func calculate(p: Dictionary) -> Dictionary:
 	var q := p.duplicate()
 	q["cp"] = float(p.get("cp", PackRatingCheck.SPECIFIC_HEAT_J_PER_KG_K))
 	var chem := String(p.get("chemistry", ""))
 	var missing: Array = []
 	for f in [["resistance", "r"], ["capacity", "mah"], ["current rating", "amps"], ["nominal voltage", "nominal_v"],
-			["mass", "mass_g"], ["cell count", "cells"]]:
+			["mass", "mass_g"], ["size", "area_m2"], ["cell count", "cells"]]:
 		if not (float(p.get(f[1], 0.0)) > 0.0):
 			missing.append(f[0])
 	if not BatteryModel.is_known_chemistry(chem):
 		missing.append("chemistry")
 	var out := {"ok": missing.is_empty(), "missing": missing, "inputs": q,
 		"rating": PackRatingCheck.check(float(p.get("r", 0.0)), float(p.get("mah", 0.0)), float(p.get("amps", 0.0)),
-			float(p.get("nominal_v", 0.0)), chem, float(p.get("mass_g", 0.0)), float(q["cp"]))}
+			float(p.get("nominal_v", 0.0)), chem, float(p.get("mass_g", 0.0)), float(p.get("area_m2", 0.0)), float(q["cp"]))}
 	if not missing.is_empty():
 		return out
 	if not (float(q.get("floor_v", 0.0)) > 0.0):
 		q["floor_v"] = BatteryModel.min_cell_v(chem)
 	var ah := float(q["mah"]) / 1000.0
-	var heat_a := PackRatingCheck.heat_budget_j(float(q["mass_g"]), chem, float(q["cp"])) / (float(q["r"]) * ah * 3600.0)
+	var heat_a := PackRatingCheck.amps_until_empty(float(q["r"]), float(q["mah"]), float(q["mass_g"]), float(q["area_m2"]),
+		chem, float(q["cp"]))
 	var voltage_a := _amps_to_floor(q, 1.0 - Build.USABLE_CAPACITY_FRACTION)
 	out["heat_a"] = heat_a
 	out["voltage_a"] = voltage_a
-	out["steady_a"] = minf(heat_a, voltage_a)
-	out["limited_by"] = HEAT if heat_a <= voltage_a else VOLTAGE
+	out["steady_a"] = minf(float(q["amps"]), minf(heat_a, voltage_a))
+	out["limited_by"] = _limit(float(q["amps"]), heat_a, voltage_a)
 	out["steady_c"] = float(out["steady_a"]) / ah
 	out["printed_a"] = float(q["amps"])
 	out["printed_c"] = float(q["amps"]) / ah
@@ -50,6 +54,12 @@ static func calculate(p: Dictionary) -> Dictionary:
 		short.append(current_for(out, float(t)))
 	out["short"] = short
 	return out
+
+
+static func _limit(printed: float, heat: float, voltage: float) -> String:
+	if printed <= minf(heat, voltage):
+		return PRINTED
+	return HEAT if heat <= voltage else VOLTAGE
 
 
 static func _resting_v(q: Dictionary, soc: float) -> float:
@@ -81,32 +91,35 @@ static func _used_at_floor(q: Dictionary, amps: float) -> float:
 
 
 ## How long `amps` can be held: {within (at or under the steady figure), seconds, by}. Within, `seconds` is the time to empty
-## and `by` is ""; above, it is the earlier of the temperature limit and a cell reaching its low limit.
+## and `by` is "". Over heat or voltage, it is the earlier of the temperature limit and a cell reaching its low limit. Over
+## the printed rating alone there is no time to give: `by` is PRINTED.
 static func hold(result: Dictionary, amps: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
 	var charge := float(q["mah"]) * 3.6
 	var empty_s := charge / amps if amps > 0.0 else INF
-	if amps <= float(result["steady_a"]) + 1e-9:
-		return {"within": true, "seconds": empty_s, "by": ""}
 	var seconds := INF
 	var by := ""
 	if amps > float(result["heat_a"]) + 1e-9:
-		seconds = float(PackRatingCheck.check(float(q["r"]), float(q["mah"]), amps, float(q["nominal_v"]),
-			String(q["chemistry"]), float(q["mass_g"]), float(q["cp"]))["time_to_limit_s"])
+		seconds = PackRatingCheck.time_to_limit_s(amps, float(q["r"]), float(q["mass_g"]), float(q["area_m2"]),
+			String(q["chemistry"]), float(q["cp"]))
 		by = HEAT
 	if amps > float(result["voltage_a"]) + 1e-9:
 		var t := _used_at_floor(q, amps) * empty_s
 		if t < seconds:
 			seconds = t
 			by = VOLTAGE
-	return {"within": false, "seconds": seconds, "by": by}
+	if by != "":
+		return {"within": false, "seconds": seconds, "by": by}
+	if amps > float(result["printed_a"]) * CAP_SLACK:
+		return {"within": false, "seconds": INF, "by": PRINTED}
+	return {"within": true, "seconds": empty_s, "by": ""}
 
 
-## The most that can be held for `seconds`: {seconds, amps, by}.
+## The most that can be held for `seconds`: {seconds, amps, by}. Never above the printed rating.
 static func current_for(result: Dictionary, seconds: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
-	var heat := sqrt(PackRatingCheck.heat_budget_j(float(q["mass_g"]), String(q["chemistry"]), float(q["cp"]))
-		/ (float(q["r"]) * seconds))
+	var heat := PackRatingCheck.amps_for_seconds(seconds, float(q["r"]), float(q["mass_g"]), float(q["area_m2"]),
+		String(q["chemistry"]), float(q["cp"]))
 	var charge := float(q["mah"]) * 3.6
 	var low := 0.0
 	var high := _amps_to_floor(q, 1.0)
@@ -116,12 +129,15 @@ static func current_for(result: Dictionary, seconds: float) -> Dictionary:
 			low = mid
 		else:
 			high = mid
-	return {"seconds": seconds, "amps": minf(heat, low), "by": HEAT if heat <= low else VOLTAGE}
+	var printed := float(q["amps"])
+	return {"seconds": seconds, "amps": minf(printed, minf(heat, low)), "by": _limit(printed, heat, low)}
 
 
 ## "about 40 s to 60 °C" / "a cell reaches 3.0 V in about 40 s", for a hold that is not within the steady figure.
 static func time_words(result: Dictionary, held: Dictionary) -> String:
 	var q: Dictionary = result["inputs"]
+	if String(held["by"]) == PRINTED:
+		return "over its printed %s A" % BatteryCard.number(snappedf(float(result["printed_a"]), 0.1))
 	if String(held["by"]) == HEAT:
 		return "about %s to %.0f °C" % [BatteryCard.duration(float(held["seconds"])), BatteryModel.max_temp_c(String(q["chemistry"]))]
 	return "a cell reaches %.1f V in about %s" % [float(q["floor_v"]), BatteryCard.duration(float(held["seconds"]))]
@@ -136,7 +152,8 @@ static func pack(record: Dictionary) -> Dictionary:
 		floor_v = float((BatteryCard.design_cell(record).get("specs", {}) as Dictionary).get("empty_v", 0.0))
 	return calculate({"r": float(s.get("internal_r_ohm", 0.0)), "mah": mah, "amps": mah / 1000.0 * float(s.get("c_rating", 0.0)),
 		"nominal_v": float(s.get("nominal_v", 0.0)), "chemistry": String(s.get("chemistry", "")),
-		"mass_g": float(record.get("mass_g", 0.0)), "cells": int(s.get("cells", 0)), "floor_v": floor_v,
+		"mass_g": float(record.get("mass_g", 0.0)), "area_m2": PackRatingCheck.outer_area_m2(s),
+		"cells": int(s.get("cells", 0)), "floor_v": floor_v,
 		"tags": _tags(record, false)})
 
 
@@ -145,7 +162,8 @@ static func cell(record: Dictionary) -> Dictionary:
 	var s: Dictionary = record.get("specs", {})
 	return calculate({"r": float(s.get("r_mohm", 0.0)) / 1000.0, "mah": float(s.get("mah", 0.0)),
 		"amps": float(s.get("max_cont_a", 0.0)), "nominal_v": float(s.get("nominal_v", 0.0)),
-		"chemistry": String(record.get("chemistry", "")), "mass_g": float(s.get("mass_g", 0.0)), "cells": 1,
+		"chemistry": String(record.get("chemistry", "")), "mass_g": float(s.get("mass_g", 0.0)),
+		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1,
 		"floor_v": float(s.get("empty_v", 0.0)), "tags": _tags(record, true)})
 
 

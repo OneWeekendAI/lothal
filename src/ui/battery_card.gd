@@ -368,6 +368,9 @@ static func _rating_figure(label: String, amps: float, c: float, tag: String) ->
 
 ## The card's one sentence. Heat is PackRatingCheck's line; where a cell's low voltage is the tighter limit and the printed
 ## rating is over it, the sentence says that instead.
+const STILL_AIR := "Estimate: still air, no prop wind counted."
+
+
 static func can_hold_line(holds: Dictionary, is_cell: bool) -> String:
 	var rating: Dictionary = holds["rating"]
 	if not holds["ok"]:
@@ -375,9 +378,9 @@ static func can_hold_line(holds: Dictionary, is_cell: bool) -> String:
 			return check_line(rating, is_cell)
 		return "What it can hold is not calculated: no usable %s." % ", ".join(PackedStringArray(holds["missing"]))
 	if String(holds["limited_by"]) == PackCanHold.VOLTAGE and float(holds["printed_a"]) > float(holds["steady_a"]) + 1e-9:
-		return "At its rated %s A %s would fall under %.1f V before %.0f%% of the %s is used. Estimate, no cooling air counted." % [
+		return "At its printed %s A %s falls under %.1f V before %.0f%% of the %s is used. %s" % [
 			number(snappedf(float(holds["printed_a"]), 0.1)), "this cell" if is_cell else "a cell in this pack",
-			float(holds["inputs"]["floor_v"]), Build.USABLE_CAPACITY_FRACTION * 100.0, "charge" if is_cell else "pack"]
+			float(holds["inputs"]["floor_v"]), Build.USABLE_CAPACITY_FRACTION * 100.0, "charge" if is_cell else "pack", STILL_AIR]
 	return check_line(rating, is_cell)
 
 
@@ -386,11 +389,10 @@ static func check_line(result: Dictionary, is_cell: bool) -> String:
 	var what := "cell" if is_cell else "pack"
 	if String(result.get("verdict", "")) == PackRatingCheck.NOT_CALCULATED:
 		return "Heat at full current not calculated: %s." % String(result.get("reason", ""))
-	var start := "At its rated %s A this %s" % [number(snappedf(float(result["current_a"]), 0.1)), what]
-	var hot := float(result["time_to_limit_s"])
-	var empty := float(result["time_to_empty_s"])
+	var start := "At its printed %s A this %s" % [number(snappedf(float(result["current_a"]), 0.1)), what]
+	var empty := duration(float(result["time_to_empty_s"]))
 	if String(result["verdict"]) == PackRatingCheck.DOES_NOT_AGREE:
-		return "%s would reach %.0f °C in about %s, before it is empty (%s). Estimate, no cooling air counted." % [
-			start, float(result["limit_c"]), duration(hot), duration(empty)]
-	return "%s would be empty (%s) before it reached %.0f °C (about %s). Estimate, no cooling air counted." % [
-		start, duration(empty), float(result["limit_c"]), duration(hot)]
+		return "%s reaches %.0f °C in about %s, before it is empty (%s). %s" % [
+			start, float(result["limit_c"]), duration(float(result["time_to_limit_s"])), empty, STILL_AIR]
+	return "%s is empty (%s) before it reaches %.0f °C. Heat is not the limit. %s" % [
+		start, empty, float(result["limit_c"]), STILL_AIR]
