@@ -276,6 +276,22 @@ static func _bench() -> Array:
 	out.append(_t("with no surface the bench does not cool",
 		absf(PackBench.cell_step(25.0, 10.0, 0.01, 40.0, 0.0, 36.0) - 26.0) < 1e-3))
 	out.append(_t("with no mass the bench leaves the temperature alone", PackBench.cell_step(25.0, 10.0, 0.01, 0.0, 0.05, 1.0) == 25.0))
+	# A whole run of a 4S2P pack: each of the 8 cells has an eighth of the pack's surface, summed here step by step.
+	var design := PackDesign.new()
+	design.cell = CellLibrary.load_default().get_cell("cell_molicel_p45b").duplicate(true)
+	design.series = 4
+	design.parallel = 2
+	var f := design.derive()
+	var size: Vector3 = f["dims_mm"]
+	var ha := H * 2.0 * (size.x * size.y + size.x * size.z + size.y * size.z) / 1000000.0 / 8.0
+	var bench := PackBench.discharge(design, 60.0, 1.0)
+	var temps: PackedFloat64Array = bench["cell_temp_c"]
+	var specs: Dictionary = design.cell["specs"]
+	var rise := 0.0
+	for i in temps.size() - 1:
+		rise += (900.0 * float(specs["r_mohm"]) / 1000.0 - ha * rise) / (float(specs["mass_g"]) / 1000.0 * CP)
+	out.append(_t("a whole bench run is the plain sum, step by step, with the pack's surface shared between its cells",
+		temps.size() > 100 and ha > 0.0 and absf(temps[temps.size() - 1] - 25.0 - rise) < 0.05, [temps[temps.size() - 1], 25.0 + rise]))
 	return out
 
 
