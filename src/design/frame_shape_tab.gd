@@ -36,6 +36,9 @@ var _undo_pushed := false
 var _timer: Timer
 ## The design's revision as of the last time the canvas and the design were known to agree.
 var _seen_revision := -1
+## The frame the canvas was last opened for, and the drawing as it was put there: a canvas that still reads so holds no work.
+var _frame_id := ""
+var _opened := ""
 
 
 func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
@@ -73,18 +76,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	_timer.wait_time = SETTLE_S
 	_timer.timeout.connect(_on_settled)
 	add_child(_timer)
-	var frame: Dictionary = ds._catalog.get_part(String(ds.session.selection.get("frame", "")))
-	var doc := ds.session.frame_document()
-	_opening = true
-	if ds.session.frame_editable():
-		seam_live = true
-		workbench.open_fitted(frame, AirframeDocument.from_dictionary(doc.to_dictionary()))
-		_status(fly_status(doc))
-	else:
-		workbench.start_from(frame)
-		_status("A copy to draw and export. It does not replace this class's fitted frame.")
-	_opening = false
-	_fitted_at_open = seam_live
+	_open_fitted()
 	workbench.document_changed.connect(_on_changed)
 	workbench.editor.history.about_to_record.connect(_on_step_begins)
 	workbench.outside_owns = func() -> bool: return seam_live
@@ -95,7 +87,47 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	workbench.outside_can_redo = func() -> bool: return seam_live and ds.session.can_redo()
 	ds.session.changed.connect(workbench.refresh_history_buttons)
 	workbench.refresh_history_buttons()
+
+
+## Puts the design's fitted frame on the canvas: the frame itself where edits can fly, else a copy to draw on.
+func _open_fitted() -> void:
+	_frame_id = String(ds.session.selection.get("frame", ""))
+	var frame: Dictionary = ds._catalog.get_part(_frame_id)
+	var doc := ds.session.frame_document()
+	_opening = true
+	seam_live = ds.session.frame_editable()
+	if seam_live:
+		workbench.open_fitted(frame, AirframeDocument.from_dictionary(doc.to_dictionary()))
+		_status(fly_status(doc))
+	else:
+		workbench.start_from(frame)
+		_status("A copy to draw and export. It does not replace this class's fitted frame.")
+	_opening = false
+	_fitted_at_open = seam_live
+	_opened = _canvas_text()
 	_seen_revision = ds.session.revision
+
+
+func _canvas_text() -> String:
+	var d := workbench.editor.document
+	return JSON.stringify(d.to_dictionary()) if d != null else ""
+
+
+## Another frame was fitted (an undo, a swap): the canvas opens on it, unless it holds a drawing of its own (a layout, a new frame,
+## an edited copy). That drawing stays, and the header says it is not the frame that flies.
+func follow_fitted() -> void:
+	if _frame_id == String(ds.session.selection.get("frame", "")):
+		return
+	if not seam_live and _canvas_text() != _opened:
+		_frame_id = String(ds.session.selection.get("frame", ""))
+		_status(draft_status(workbench.editor.document.name, str(ds._catalog.get_part(_frame_id).get("name", "its fitted frame"))))
+		return
+	# An edit of the old frame still waiting to be handed over must never land on the new one.
+	_timer.stop()
+	_dirty = false
+	_undo_pushed = false
+	_open_fitted()
+	workbench.refresh_history_buttons()
 
 
 ## The arm the drawer describes: the catalogue frame's while the canvas still holds the fitted frame as it was loaded (that is
@@ -226,6 +258,7 @@ func redo_edit() -> bool:
 
 ## The sheet brought this tab to the front.
 func on_shown() -> void:
+	follow_fitted()
 	refresh_from_design()
 	workbench.refresh_history_buttons()
 

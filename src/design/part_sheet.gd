@@ -197,7 +197,8 @@ func _fitted_id() -> String:
 
 ## The part can change under the open sheet (undo, a swap): the title and the tabs that do not listen to the design themselves
 ## then show the one fitted now. Sheet and Bench are built again (a bench saves its pack's charge as it goes); Build and Cut
-## refresh in place, which keeps the cutter picked on the tab. Hidden Sheet and Bench tabs are built again when next shown.
+## refresh in place, which keeps the cutter picked on the tab; Shape opens the new frame unless its canvas holds a drawing of its
+## own. Hidden Sheet, Bench and Shape tabs catch up when next shown.
 func _follow_part() -> void:
 	if _drawn_id == _fitted_id():
 		return
@@ -211,6 +212,8 @@ func _follow_part() -> void:
 	for id in ["build", "cut"]:
 		if _built.has(id):
 			_built[id].refresh()
+	if current_tab == "shape" and _built.has("shape"):
+		_built["shape"].follow_fitted()
 	if is_inside_tree():
 		_reflow.call_deferred()
 

@@ -17,6 +17,8 @@ const PACK_MIN_W := 300.0
 var ds: DesignSpace
 var room: PowerWorkbench
 var _tweaks: AssemblyTweaks
+## The parts the room was last loaded with.
+var _parts := {}
 
 
 func _init(p_ds: DesignSpace) -> void:
@@ -73,6 +75,7 @@ func _init(p_ds: DesignSpace) -> void:
 ## Puts the design's aircraft on the room's bench.
 func _load() -> void:
 	_tweaks = AssemblyTweaks.from_dict(ds.session.tweaks.to_dict())
+	_parts = ds.session.selection.duplicate()
 	var build := ds.session.build(ds._catalog)
 	if build == null:
 		return
@@ -90,7 +93,7 @@ func _on_offset(millimetres: float) -> void:
 
 ## Something else changed the design (an undo, a swap): re-read it unless the room already shows it.
 func _on_session_changed() -> void:
-	if room.build != null and room.build.harness.overrides() == ds.session.harness_overrides \
+	if room.build != null and _parts == ds.session.selection and room.build.harness.overrides() == ds.session.harness_overrides \
 			and _tweaks.to_dict() == ds.session.tweaks.to_dict():
 		return
 	_load()
