@@ -39,7 +39,8 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 
 ## The current an out-of-reach leg's thrust needs, with the pack's rating set aside: on this pack's own resistance if that
 ## gets there; if not, at the highest resistance that still does (so it never falls as resistance rises). A thrust the
-## motors or ESC cannot give on any pack is their flat-out current on a perfect one.
+## motors or ESC cannot give on any pack is their flat-out current on a perfect
+## one: the flat-out current on a real pack rises and falls with its resistance.
 static func _needed_a(build: Build, airspeed: float, g: float, open_circuit_v: float) -> float:
 	var at := func(r: float) -> Dictionary:
 		return build.with_unrated_pack(func() -> Dictionary:

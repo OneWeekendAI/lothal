@@ -28,8 +28,8 @@ extends RefCounted
 ##    term (translational lift) now shows.
 ##  - flight_time_min: the freestyle profile is forward flight, so it pays the interference and profile terms and the directional drag
 ##    and gains the translational lift. -24 % .. +2.6 %; the table is in the sim-reality plan (SR-green section).
-## RE-PINNED 2026-12-31 (battery items 3 and 4): flight_time_min only, prop_16x12x4 (tiny_whoop), prop_10x5x2 (x_class) and
-## mapper_prop_94x53 (mapper): flight time no longer averages in the legs the pack cannot fly.
+## RE-PINNED 2026-12-31 (battery item 4): flight_time_min only, where a leg of the flight profile is out of reach on the
+## reference class (FlightLegs counts it at the current the thrust needs).
 ## TO MAKE THIS FAIL: change POLAR_C_D0 in rust/src/bemt.rs by 1 %. Every prop goes red.
 
 const OTHER_OS_RELATIVE := 1e-9
