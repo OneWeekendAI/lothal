@@ -850,6 +850,22 @@ func set_pack_temp_c(temp_c: float, push_undo := true) -> bool:
 	return true
 
 
+## The builder's own figures for single cells (`PackCells`).
+func cell_entries() -> Dictionary:
+	return _project.cells.duplicate(true)
+
+
+## Sets them as one undo step. False when nothing changes.
+func set_cell_entries(block: Dictionary, push_undo := true) -> bool:
+	if block == _project.cells:
+		return false
+	if push_undo:
+		_push_undo("change a cell")
+	_project.cells = block.duplicate(true)
+	_changed()
+	return true
+
+
 ## What this design is for (MissionGoals ids, in the table's order), `[]` for none. Goals order the warnings and steer the suggestions
 ## (MissionGoals); they change no physics.
 ## The project's mission block as the session holds it (goals), a copy; `OpCtx.sync_back` writes it into the saved project.
@@ -951,7 +967,7 @@ func set_tweaks(p_tweaks: AssemblyTweaks, push_undo := true) -> bool:
 
 
 func _snapshot() -> Dictionary:
-	return {"pack_temp_c": pack_temp_c(), "mission": _project.mission.duplicate(true), "payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
+	return {"pack_temp_c": pack_temp_c(), "cells": _project.cells.duplicate(true), "mission": _project.mission.duplicate(true), "payload": _project.payload.duplicate(true), "printing": _project.printing.duplicate(true), "config": _project.config.duplicate(true), "harness": harness_overrides.duplicate(true), "tweaks": tweaks.to_dict(),
 		"selection": selection.duplicate(true),
 		"document": _frame_doc.to_dictionary() if _frame_doc != null else {}, "baseline": _frame_baseline.duplicate(true)}
 
@@ -964,6 +980,7 @@ func _restore(entry: Dictionary) -> void:
 	_project.payload = (entry.get("payload", {}) as Dictionary).duplicate(true)
 	_project.mission = (entry.get("mission", {}) as Dictionary).duplicate(true)
 	_project.set_pack_temp_c(float(entry.get("pack_temp_c", pack_temp_c())))
+	_project.cells = (entry.get("cells", {}) as Dictionary).duplicate(true)
 	tweaks = AssemblyTweaks.from_dict(entry.get("tweaks", {}))
 	var doc: Dictionary = entry["document"]
 	_frame_doc = AirframeDocument.from_dictionary(doc) if not doc.is_empty() else null

@@ -986,6 +986,7 @@ func at_air(p_air: AirDensity) -> Build:
 	twin.set_frame_edit(_frame_edit)
 	twin.set_assembly(assembly)
 	twin.pack_temp_c = pack_temp_c
+	twin.cell_entries = cell_entries.duplicate(true)
 	# The payload part, for the twin's own reason: "would it lift at sea level" is about THIS aircraft,
 	# and one without its payload would say yes to a drone that cannot.
 	if not payload_part.is_empty():
@@ -2306,6 +2307,10 @@ static func _spin_up_materials() -> FrameMaterials:
 var pack_temp_c := PackCold.REFERENCE_C
 
 
+## The builder's own figures for single cells ({pack, cells}, `PackCells`); {} = all alike.
+var cell_entries := {}
+
+
 ## Sets the temperature and forgets every figure worked out at the old one.
 func set_pack_temp_c(temp_c: float) -> void:
 	pack_temp_c = temp_c
@@ -3570,7 +3575,7 @@ func flight_time_min(wind_mps: float = WIND_FROM_FIELD) -> float:
 		return 0.0
 	var usable_mah: float = float(battery["specs"]["mah"]) * USABLE_CAPACITY_FRACTION \
 		* PackCold.capacity_factor(battery, pack_temp_c)
-	return (usable_mah / (average_current_a * 1000.0)) * 60.0
+	return (usable_mah / (average_current_a * 1000.0)) * 60.0 * PackCells.flight_share(self)
 
 
 ## A hover held against a headwind — the same claim `flight_current_at_a` already answers for any
@@ -3874,6 +3879,7 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 ## Take-off with a cold pack. Warns, never blocks.
 func _pack_cold() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
+	out.append_array(PackCells.warnings(self))
 	var words := PackCold.warning_words(pack_temp_c)
 	if words == "" or absent.has("battery"):
 		return out

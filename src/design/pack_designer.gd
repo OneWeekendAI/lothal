@@ -99,6 +99,7 @@ var series_spin: SpinBox
 var parallel_spin: SpinBox
 var layout_note := ""
 var layout_note_label: Label
+var match_label: Label
 ## The amber line under a box whose typed value was refused; null when none is showing.
 var input_note: Label
 var awg_spin: SpinBox
@@ -817,6 +818,9 @@ func _build_left() -> Control:
 	layout_note_label = _faint("")
 	layout_note_label.name = "LayoutNote"
 	col.add_child(layout_note_label)
+	match_label = _faint("")
+	match_label.name = "MatchAdvice"
+	col.add_child(match_label)
 
 	col.add_child(_spacer(LothalTheme.SPACE_1))
 	col.add_child(_section("3 · Wiring"))
@@ -1255,6 +1259,8 @@ func _sync_layout_widgets() -> void:
 
 
 func _refresh_layout_note() -> void:
+	if match_label != null:
+		match_label.text = PackCells.match_advice(design.parallel_count())
 	if layout_note_label == null:
 		return
 	layout_note_label.text = layout_note

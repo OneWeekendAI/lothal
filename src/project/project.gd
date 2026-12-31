@@ -65,6 +65,8 @@ var assembly: Dictionary = {}
 var tune: Dictionary = {}
 ## Sparse. Absent means sea-level standard.
 var air: Dictionary = {}
+## The builder's own figures for single cells of a pack (`PackCells`), sparse.
+var cells: Dictionary = {}
 ## Sparse. Absent means the app's defaults — including a fit clearance that is a labelled guess.
 var printing: Dictionary = {}
 ## Sparse. The Config room's decisions — motor map, ports, failsafe, rates (C1). Absent means the
@@ -163,6 +165,7 @@ static func from_dict(document: Dictionary, ladder: Array = ProjectSchema.MIGRAT
 	project.assembly = project._read_block(decisions as Dictionary, "assembly")
 	project.tune = project._read_block(decisions as Dictionary, "tune")
 	project.air = project._read_block(decisions as Dictionary, "air")
+	project.cells = project._read_block(decisions as Dictionary, "cells")
 	project.printing = project._read_block(decisions as Dictionary, "printing")
 	project.config = project._read_block(decisions as Dictionary, "config")
 	project.airframe = project._read_block(decisions as Dictionary, "airframe")
@@ -242,6 +245,8 @@ func to_dict() -> Dictionary:
 	decisions["assembly"] = assembly.duplicate(true)
 	decisions["tune"] = tune.duplicate(true)
 	decisions["air"] = air.duplicate(true)
+	if not cells.is_empty():
+		decisions["cells"] = cells.duplicate(true)
 	decisions["printing"] = printing.duplicate(true)
 	decisions["config"] = config.duplicate(true)
 	decisions["airframe"] = airframe.duplicate(true)
@@ -314,6 +319,7 @@ func restore_version(version_id: String) -> bool:
 		assembly = _read_block(decisions as Dictionary, "assembly")
 		tune = _read_block(decisions as Dictionary, "tune")
 		air = _read_block(decisions as Dictionary, "air")
+		cells = _read_block(decisions as Dictionary, "cells")
 		printing = _read_block(decisions as Dictionary, "printing")
 		config = _read_block(decisions as Dictionary, "config")
 		airframe = _read_block(decisions as Dictionary, "airframe")
@@ -397,6 +403,7 @@ func to_build(catalog: PartsCatalog, missing: Array = []) -> Build:
 		build.class_id = drone_class
 		if pack_temp_c() != PackCold.REFERENCE_C:
 			build.set_pack_temp_c(pack_temp_c())
+		build.cell_entries = cells.duplicate(true)
 		build.set_config(config.duplicate(true))
 		build.goals = MissionGoals.normalise(mission.get("goals", []))
 		for category in ProjectSchema.VISUAL_CATEGORIES:
