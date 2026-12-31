@@ -19,10 +19,11 @@ const L := "low voltage"
 const H := "heat"
 const STOPS := {
 	"tiny_whoop": {"climb": [[], [L]]}, "toothpick": {"climb": [[], [E, L]]},
-	"sub250_35": {"punch": [[], [L]], "climb": [[H], [E, L]]}, "cinewhoop_3": {"punch": [[], [L]], "climb": [[], [E, L]]},
+	"sub250_35": {"punch": [[], [L]], "climb": [[H], [E, L]]}, "cinewhoop_3": {"punch": [[], [L]], "climb": [[H], [E, L]]},
 	"four_inch": {"climb": [[], [E, L]]}, "five_inch": {"punch": [[], [L]], "climb": [[], [E, L]]},
-	"six_inch": {"punch": [[], [E, L]], "climb": [[H], [E, L]]}, "seven_lr": {"punch": [[], [E, L]], "climb": [[H], [E, L]]},
-	"cinelifter": {"punch": [[], [L]], "climb": [[H], [E, L]]}}
+	"six_inch": {"punch": [[], [L]], "climb": [[H], [E, L]]}, "seven_lr": {"punch": [[], [L]], "climb": [[H], [E, L]]},
+	"cinelifter": {"punch": [[], [L]], "climb": [[H], [E, L]]}, "mapper": {"climb": [[], [H]]},
+	"x_class": {"climb": [[], [L]]}}
 const UNFLOWN := {"tiny_whoop": ["2 g turns", "3 g punches"], "mapper": ["2 g turns", "3 g punches"],
 	"x_class": ["3 g punches"]}
 ## Flight minutes. Three differ from the figures before item 4 (tiny whoop 2.65, mapper 24.50, X-Class 14.28): their legs
@@ -92,13 +93,19 @@ static func _solve(ideal: Build, throttle: float, open_v: float, r: float) -> fl
 	return low
 
 
+## Resistance against temperature, 1 at 25 °C: the cold law below it, half of it above (0.64 at 60 °C). Typed here.
+static func _arr(t: float) -> float:
+	var law := exp(3545.0 * (1.0 / (t + 273.15) - 1.0 / 298.15))
+	return law if t < 25.0 else 0.5 + 0.5 * law
+
+
 ## Resistance against charge (the source's two curves, 1 at full) and temperature (3545 K Arrhenius), typed here.
 static func _fast(soc: float, t: float) -> float:
-	return (0.1562 * exp(-24.37 * soc) + 0.07446) / (0.1562 * exp(-24.37) + 0.07446) * exp(3545.0 * (1.0 / (t + 273.15) - 1.0 / 298.15))
+	return (0.1562 * exp(-24.37 * soc) + 0.07446) / (0.1562 * exp(-24.37) + 0.07446) * _arr(t)
 
 
 static func _slowf(soc: float, t: float) -> float:
-	return (0.3208 * exp(-29.14 * soc) + 0.04669) / (0.3208 * exp(-29.14) + 0.04669) * exp(3545.0 * (1.0 / (t + 273.15) - 1.0 / 298.15))
+	return (0.3208 * exp(-29.14 * soc) + 0.04669) / (0.3208 * exp(-29.14) + 0.04669) * _arr(t)
 
 
 ## The middle cell's extra, for three or more cells side by side.
@@ -117,6 +124,8 @@ static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttl
 	var s: Dictionary = build.battery["specs"]
 	var r := float(s["internal_r_ohm"])
 	var chem := String(s["chemistry"])
+	# The stock drones' Li-ion packs are DC readings: 0.35 of the slow drop on top. LiPo charger readings: SHARE.
+	var share := 0.35 if chem == "Li-ion" else SHARE
 	var cells := int(s["cells"])
 	var mah := float(s["mah"])
 	var used := 0.0
@@ -140,7 +149,7 @@ static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttl
 			empty = true
 		used += i_a * dt / 3.6
 		var left := maxf(soc - used / mah, 0.0)
-		slow += (i_a * r * _slowf(left, temp + rise) * SHARE - slow) * (1.0 - exp(-dt / TAU))
+		slow += (i_a * r * _slowf(left, temp + rise) * share - slow) * (1.0 - exp(-dt / TAU))
 		var rest := _rest(chem, s["nominal_v"], cells, maxf(soc - used / mah, 0.0))
 		if amps <= 0.0:
 			i_a = _solve(ideal, throttle, rest - slow, r * _fast(left, temp + rise))
@@ -573,8 +582,8 @@ static func _screen(tree: SceneTree) -> Array:
 		await tree.process_frame
 	var said := _labels(ds.part_sheet.tab("load"), [])
 	for words in ["At rest", "Full throttle starts", "After 10 s", "After 30 s", "Fully recovered", "4.20 V", "3.61 V", "3.29 V",
-			"3.16 V", "3.44 V", "10 s punch", "30 s full climb", "From full", "From 20% left", "4.17 to 3.59 V",
-			"3.18 to flat", "No payload fitted.", "estimate"]:
+			"3.16 V", "3.45 V", "10 s punch", "30 s full climb", "From full", "From 20% left", "4.17 to 3.59 V",
+			"3.16 to flat", "No payload fitted.", "estimate"]:
 		out.append(_t("the Under load tab says '%s'" % words, _has(said, words), said))
 	out.append(_t("and links the source", said.has(PackSag.SOURCE_URL)))
 	out.append(_t("30 s from 20% empties the 5 inch's pack and says flat, not a voltage", "flat" in said and "79 A to flat" in said, said))

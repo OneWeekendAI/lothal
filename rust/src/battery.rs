@@ -407,7 +407,13 @@ impl BatteryModel {
         if self.r_beta_k == 0.0 {
             return 1.0;
         }
-        (self.r_beta_k * (1.0 / (self.temp_c + 273.15) - 1.0 / 298.15)).exp()
+        let inverse = 1.0 / (self.temp_c + 273.15) - 1.0 / 298.15;
+        if self.temp_c <= 25.0 {
+            (self.r_beta_k * inverse).exp()
+        } else {
+            // Warm: only half of the resistance follows the law (src/power/pack_cold.gd).
+            0.5 + 0.5 * (self.r_beta_k * inverse).exp()
+        }
     }
 
     /// Fraction of rated capacity available at this pack temperature and cycle age (1.0 = full).

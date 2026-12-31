@@ -18,7 +18,7 @@ const SHORT_TIMES_S := [10.0, 30.0]
 
 ## `p`: {r (ohm, whole pack), mah, amps (printed continuous), nominal_v, chemistry, mass_g, cells, floor_v (per cell, 0 = the
 ## chemistry's), area_m2 (outer surface), tags (the inputs' source tags), air_c, limit_c, cold_share, side (cells side by
-## side), cp (J/kg K)}; the last five have the chemistry's and 25 C defaults.
+## side), cp (J/kg K), slow_share}; the last six have the chemistry's, 25 C and charger-reading defaults.
 static func calculate(p: Dictionary) -> Dictionary:
 	var key := var_to_str(p)
 	if _cache.has(key):
@@ -30,6 +30,7 @@ static func calculate(p: Dictionary) -> Dictionary:
 	q["limit_c"] = float(p.get("limit_c", BatteryModel.max_temp_c(chem)))
 	q["cold_share"] = float(p.get("cold_share", PackCold.share(float(PackCold.CAPACITY_AT_0C.get(chem, 0.85)), float(q["air_c"]))))
 	q["side"] = int(p.get("side", p.get("cells", 1)))
+	q["slow_share"] = float(p.get("slow_share", PackSag.SLOW_SHARE))
 	var missing: Array = []
 	for f in [["resistance", "r"], ["capacity", "mah"], ["current rating", "amps"], ["nominal voltage", "nominal_v"],
 			["mass", "mass_g"], ["size", "area_m2"], ["cell count", "cells"]]:
@@ -211,6 +212,7 @@ static func _pack_inputs(record: Dictionary, temp_c: float) -> Dictionary:
 		"nominal_v": float(s.get("nominal_v", 0.0)), "chemistry": String(s.get("chemistry", "")),
 		"mass_g": float(record.get("mass_g", 0.0)), "area_m2": PackRatingCheck.outer_area_m2(s),
 		"cells": int(s.get("cells", 0)), "floor_v": floor_v, "side": PackHeat.side_by_side(record),
+		"slow_share": PackSag.share_of(record),
 		"air_c": temp_c, "limit_c": PackHeat.limit_c(record), "cold_share": PackCold.capacity_factor(record, temp_c),
 		"tags": _tags(record, false), "r_high": float(s.get("internal_r_ohm", 0.0)) * _high_ratio(record, false)}
 
@@ -221,7 +223,7 @@ static func cell(record: Dictionary, temp_c := PackCold.REFERENCE_C) -> Dictiona
 	return calculate({"r": float(s.get("r_mohm", 0.0)) / 1000.0, "mah": float(s.get("mah", 0.0)),
 		"amps": float(s.get("max_cont_a", 0.0)), "nominal_v": float(s.get("nominal_v", 0.0)),
 		"chemistry": String(record.get("chemistry", "")), "mass_g": float(s.get("mass_g", 0.0)),
-		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1, "side": 1,
+		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1, "side": 1, "slow_share": PackSag.share_of(record, true),
 		"floor_v": float(s.get("empty_v", 0.0)), "air_c": temp_c, "limit_c": PackHeat.limit_c(record),
 		"cold_share": PackCold.capacity_factor(record, temp_c), "tags": _tags(record, true),
 		"r_high": float(s.get("r_mohm", 0.0)) / 1000.0 * _high_ratio(record, true)})
@@ -315,11 +317,14 @@ static func fitted(build: Build) -> Dictionary:
 		var tags: Array = [SourceTag.ESTIMATE]
 		# The combined record carries no range and no cell: the widest range and the lowest limit of the packs' own.
 		var ratio := 0.0
+		var share := 0.0
 		for one in [build.battery_primary] + build.battery_extras:
 			tags += _tags(one, false)
 			ratio = maxf(ratio, _high_ratio(one, false))
+			share = maxf(share, PackSag.share_of(one))
 			inputs["limit_c"] = minf(float(inputs["limit_c"]), PackHeat.limit_c(one))
 		inputs["r_high"] = float(inputs["r"]) * ratio
+		inputs["slow_share"] = share
 		var result := calculate(inputs)
 		if result["ok"]:
 			result["tag"] = SourceTag.truth(SourceTag.DERIVED, {}, tags)

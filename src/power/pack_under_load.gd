@@ -63,7 +63,7 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var end_v := start_v
 	var empty_s := -1.0
 	for i in steps:
-		var next_slow := PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp), dt)
+		var next_slow := PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp), dt, float(q["slow_share"]))
 		if thermal and left > locked:
 			temp = PackHeat.step_c(temp, air, PackHeat.watts(amps, fast_r, (slow_v + next_slow) * 0.5), ha, capacity, dt)
 			peak = maxf(peak, PackHeat.hottest_c(temp, air, side))
@@ -146,14 +146,15 @@ static func reserve_problems(build: Build) -> Array:
 	var soc: float = from["soc"]
 	var temp := build.pack_temp_c + float(from["rise"])
 	var rest := resting_v(build, soc)
+	var share := float(PackCanHold.fitted(build)["inputs"]["slow_share"])
 	var fast_r := float(p["r"]) * PackSag.fast_factor(soc, temp)
 	var slow_r := float(p["r"]) * PackSag.slow_factor(soc, temp)
 	for row in [["Hover", PowerFigures.hover_draw_a(build)], ["Cruise", PackCanHold.cruise_a(build)]]:
 		var amps := float(row[1])
-		var volts := (rest - PackSag.settled_v(amps, slow_r) - amps * fast_r) / float(p["cells"])
+		var volts := (rest - PackSag.settled_v(amps, slow_r, share) - amps * fast_r) / float(p["cells"])
 		if volts < float(p["floor_v"]):
 			out.append({"name": row[0], "volts": volts, "floor_v": p["floor_v"]})
-	var open_v := rest - PackSag.settled_v(PowerFigures.hover_draw_a(build), slow_r)
+	var open_v := rest - PackSag.settled_v(PowerFigures.hover_draw_a(build), slow_r, share)
 	if build.thrust_at_throttle_n(build.max_throttle_fraction(), open_v) <= build.weight_n() and not build.can_hover(open_v):
 		out.append({"name": "Hover", "cannot": true})
 	return out

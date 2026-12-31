@@ -88,13 +88,15 @@ func show_build(build: Build) -> void:
 
 	var doc := DocSection.new()
 	doc.name = "Basis"
+	var share := float(PackCanHold.fitted(build)["inputs"]["slow_share"])
+	var dc := share == PackSag.DC_SHARE
+	var span: Array = PackSag.DC_SHARE_RANGE if dc else PackSag.SHARE_RANGE
 	doc.add_prose("Estimates from one small cell's tests; no drone pack test was found. Expect the real pack to differ. " \
-		+ ("A second, slower drop of %.2f × the resistance builds and clears in about %.0f s (range %.1f to %.1f ×, %.0f to %.0f s). " % [
-			PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
-			PackSag.TAU_RANGE_S[1]]) \
+		+ ("A second, slower drop of %.2f × the resistance builds and clears in about %.0f s (range %.2f to %.2f ×, %.0f to %.0f s). " % [
+			share, PackSag.SLOW_TAU_S, span[0], span[1], PackSag.TAU_RANGE_S[0], PackSag.TAU_RANGE_S[1]]) \
+		+ ("It is smaller here because this pack's resistance was read over some seconds, which already holds part of it. " if dc else "") \
 		+ "Resistance also rises when cold (a Li-ion fit, borrowed) and below a fifth of the charge (the same small cell). " \
-		+ "The pack warms as it works and its resistance falls with it. Heat is current times the whole drop; still air, except cruise, which is cooled by its airspeed. " \
-		+ "If your pack's resistance was read over many seconds, these volts read low.", 2)
+		+ "The pack warms as it works; its resistance falls with it, to about 0.64 × at 60 °C (from three Li-ion cells, borrowed for LiPo). Heat is current times the whole drop; still air, except cruise, which is cooled by its airspeed.", 2)
 	doc.add_sources([PackSag.SOURCE_URL])
 	add_child(doc)
 

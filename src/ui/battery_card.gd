@@ -9,6 +9,8 @@ const OWN := "your own figure"
 ## Said of a custom cell saved before starting values were marked: the file cannot tell what was typed.
 const UNSOURCED := "saved without a source"
 const VALUE_W := 96
+## Said of a resistance read at 1 kHz: it misses the slower parts of the drop.
+const AC_NOTE := "Its resistance is a 1 kHz AC reading, so the real drop is probably larger."
 ## [key, label, unit, factor from the stored figure to the shown unit], in the order shown.
 const CELL_FIGURES := [
 	["mah", "Capacity", "mAh", 1.0], ["nominal_v", "Nominal voltage", "V", 1.0],
@@ -111,6 +113,13 @@ func _build(record: Dictionary, is_cell: bool, titled := true) -> void:
 	check_label.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
 	check_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(check_label)
+	if PackSag.reading_of(record, is_cell) == "AC":
+		var read := Tpl.text(AC_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+		read.name = "AcNote"
+		read.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		read.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+		read.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		add_child(read)
 	var designed := not is_cell and is_designed(record)
 	var cell := design_cell(record) if designed else {}
 	var cell_name := String(cell.get("name", "")).replace(" (class)", "")

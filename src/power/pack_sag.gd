@@ -12,10 +12,15 @@ extends RefCounted
 ## 850 mAh polymer Li-ion cell at 0.1C to 1C (R 0.047 ohm over 0.075 ohm instant, C 704 F, above 20% charge). No
 ## published fit of a high-rate drone pack was found. Their slower branch (0.050 ohm, about 220 s) is the reason the range
 ## reaches as far as it does. A charger's resistance reading is a short test, so it holds little or none of this term.
+##
+## A DC reading of some seconds already holds part of it, so only DC_SHARE is added on top (the full drop is then 1.35 x
+## the reading, range 1.25 to 1.55). `share_of` is the one place that decides, from the record's provenance.
 
 const SLOW_SHARE := 0.63
 const SLOW_TAU_S := 31.0
+const DC_SHARE := 0.35
 const SHARE_RANGE := [0.3, 1.3]
+const DC_SHARE_RANGE := [0.25, 0.55]
 const TAU_RANGE_S := [10.0, 220.0]
 ## [a, b, c] of R(charge) = a e^(-b charge) + c, ohm: the instant and the faster slow branch of the source.
 const FAST_FIT := [0.1562, 24.37, 0.07446]
@@ -40,12 +45,32 @@ static func _charge(fit: Array, soc: float) -> float:
 	return (float(fit[0]) * exp(-float(fit[1]) * soc) + float(fit[2])) / (float(fit[0]) * exp(-float(fit[1])) + float(fit[2]))
 
 
+## How a record's resistance figure was read: "AC" (1 kHz), "DC" (some seconds), else "". A designed pack's is its cell's.
+## A figure the builder has changed no longer has the record's reading.
+static func reading_of(record: Dictionary, is_cell := false) -> String:
+	if not is_cell and BatteryCard.is_designed(record):
+		return reading_of(BatteryCard.design_cell(record), true)
+	var key := "r_mohm" if is_cell else "internal_r_ohm"
+	var figure := float((record.get("specs", {}) as Dictionary).get(key, 0.0))
+	var p: Variant = CellLibrary.start_of(record, key) if is_cell else {}
+	if (p as Dictionary).is_empty():
+		p = (record.get("provenance", {}) as Dictionary).get(key, {})
+	if not p is Dictionary or not is_equal_approx(float((p as Dictionary).get("value", NAN)), figure):
+		return ""
+	return String(p.get("counts_as", p.get("kind", "")))
+
+
+## The share of current x resistance the slow drop settles at, for this record's reading.
+static func share_of(record: Dictionary, is_cell := false) -> float:
+	return DC_SHARE if reading_of(record, is_cell) == "DC" else SLOW_SHARE
+
+
 ## Where the slow drop settles at a steady current, volts (whole pack).
-static func settled_v(amps: float, r_ohm: float) -> float:
-	return amps * r_ohm * SLOW_SHARE
+static func settled_v(amps: float, r_ohm: float, share := SLOW_SHARE) -> float:
+	return amps * r_ohm * share
 
 
 ## The slow drop `dt` seconds on, from `start_v`, with `amps` flowing (0 = recovering). Exact for a steady current.
-static func step_v(start_v: float, amps: float, r_ohm: float, dt: float) -> float:
-	var target := settled_v(amps, r_ohm)
+static func step_v(start_v: float, amps: float, r_ohm: float, dt: float, share := SLOW_SHARE) -> float:
+	var target := settled_v(amps, r_ohm, share)
 	return target + (start_v - target) * exp(-dt / SLOW_TAU_S)

@@ -79,6 +79,7 @@ static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) ->
 	var air := float(q.get("air_c", 25.0))
 	var limit := float(q["limit_c"])
 	var side := int(q.get("side", 1))
+	var share := float(q.get("slow_share", PackSag.SLOW_SHARE))
 	var ha := conductance_w_per_k(float(q["area_m2"]), air_mps)
 	var capacity := float(q["mass_g"]) / 1000.0 * float(q["cp"])
 	var total := seconds
@@ -97,11 +98,11 @@ static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) ->
 		# The resistance is read at the temperature half a step on, as the last step was heading.
 		var middle := temp + rose * 0.5
 		var slow_r := r * PackSag.slow_factor(soc, middle)
-		var target := PackSag.settled_v(amps, slow_r)
+		var target := PackSag.settled_v(amps, slow_r, share)
 		var mean_slow := target + (slow - target) * decay
 		var next := step_c(temp, air, watts(amps, r * PackSag.fast_factor(soc, middle), mean_slow), ha, capacity, dt)
 		rose = next - temp
-		slow = PackSag.step_v(slow, amps, slow_r, dt)
+		slow = PackSag.step_v(slow, amps, slow_r, dt, share)
 		var next_hot := hottest_c(next, air, side)
 		if next_hot > limit and is_inf(to_limit):
 			to_limit = (float(i) + clampf((limit - hot) / maxf(next_hot - hot, 1e-12), 0.0, 1.0)) * dt
@@ -151,7 +152,7 @@ static func flight(build: Build) -> Dictionary:
 		var dt := minf(FLIGHT_STEP_S, (usable - used) / amps)
 		var soc := maxf(1.0 - (used + amps * dt * 0.5) / charge, 0.0)
 		var slow_r := r * PackSag.slow_factor(soc, temp)
-		var next_slow := PackSag.step_v(slow, amps, slow_r, dt)
+		var next_slow := PackSag.step_v(slow, amps, slow_r, dt, float(q["slow_share"]))
 		temp = step_c(temp, air, watts(amps, r * PackSag.fast_factor(soc, temp), (slow + next_slow) * 0.5),
 			conductance_w_per_k(float(q["area_m2"]), speed), capacity, dt)
 		slow = next_slow

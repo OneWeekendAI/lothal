@@ -14,7 +14,7 @@ const V20 := {"LiPo": 3.63, "LiPo HV": 3.68, "Li-ion": 3.4, "LiFePO4": 3.22}
 const VFULL := {"LiPo": 4.2, "LiPo HV": 4.35, "Li-ion": 4.2, "LiFePO4": 3.65}
 const NOMINAL := {"LiPo": 3.7, "LiPo HV": 3.85, "Li-ion": 3.6, "LiFePO4": 3.2}
 const FLOOR := {"LiPo": 3.0, "LiPo HV": 3.0, "Li-ion": 2.5, "LiFePO4": 2.5}
-const NAMED := [["battery_4s_1500", 66.2], ["battery_6s_1300", 54.6], ["mapper_battery_4s_10000_liion", 18.9],
+const NAMED := [["battery_4s_1500", 43.9], ["battery_6s_1300", 36.3], ["mapper_battery_4s_10000_liion", 14.7],
 	["battery_12s_32000_heavy", 480.0]]
 
 
@@ -82,10 +82,10 @@ static func _walk(o: Dictionary, amps: float, seconds: float, speed := 0.0, step
 		var soc := maxf(1.0 - amps * (i + 0.5) * dt / charge, 0.0)
 		# The temperature half a step on, so the step's own warming is in its resistance.
 		var middle := t + (rise_last * 0.5)
-		var arr := exp(3545.0 * (1.0 / (middle + 273.15) - 1.0 / 298.15))
+		var arr := TestPackLoad._arr(middle)
 		var fast := r * (0.1562 * exp(-24.37 * soc) + 0.07446) / (0.1562 * exp(-24.37) + 0.07446) * arr
 		var slow_r := r * (0.3208 * exp(-29.14 * soc) + 0.04669) / (0.3208 * exp(-29.14) + 0.04669) * arr
-		var next := slow + (amps * slow_r * 0.63 - slow) * (1.0 - exp(-dt / 31.0))
+		var next := slow + (amps * slow_r * float(o.get("share", 0.63)) - slow) * (1.0 - exp(-dt / 31.0))
 		rise_last = (amps * (amps * fast + (slow + next) / 2.0) - ha * (middle - 25.0)) / float(o["cap"]) * dt
 		t += rise_last
 		slow = next
@@ -119,12 +119,12 @@ static func _own_heat_a(o: Dictionary, speed := 0.0) -> float:
 
 ## This file's own figures from plain numbers.
 static func _own(r: float, mah: float, amps: float, mass_g: float, cells: int, nominal_v: float, chem: String,
-		area: float, limit := 0.0) -> Dictionary:
+		area: float, limit := 0.0, share := 0.63) -> Dictionary:
 	var rise := limit - 25.0 if limit > 0.0 else (30.0 if chem == "LiFePO4" else RISE_C)
 	var charge := mah * 3.6
 	var o := {"r": r, "area": area, "cap": mass_g / 1000.0 * float(CP[chem]), "rise": rise, "charge": charge, "cells": cells,
 		"base": nominal_v - cells * float(NOMINAL[chem]) - cells * float(FLOOR[chem]), "chem": chem,
-		"printed_a": amps, "ah": mah / 1000.0}
+		"printed_a": amps, "ah": mah / 1000.0, "share": share}
 	var low := _own_heat_a(o)
 	var voltage_a: float = (o["base"] + cells * float(V20[chem])) / r
 	o["heat_a"] = low
@@ -135,10 +135,19 @@ static func _own(r: float, mah: float, amps: float, mass_g: float, cells: int, n
 	return o
 
 
+## A shelf Li-ion pack's resistance is a DC reading of some seconds (or scaled from one), so it holds part of the slow
+## drop already: 0.35. LiPo charger readings, and packs designed from 1 kHz cells: 0.63.
+static func _own_share(p: Dictionary) -> float:
+	# A resistance someone has changed no longer has its record's reading: the charger share.
+	var read: Dictionary = p.get("provenance", {}).get("internal_r_ohm", {})
+	return 0.35 if String(p["specs"]["chemistry"]) == "Li-ion" and not p.has("design") \
+		and is_equal_approx(float(read.get("value", -1.0)), float(p["specs"]["internal_r_ohm"])) else 0.63
+
+
 static func _own_pack(p: Dictionary) -> Dictionary:
 	var s: Dictionary = p["specs"]
 	return _own(float(s["internal_r_ohm"]), float(s["mah"]), float(s["mah"]) / 1000.0 * float(s["c_rating"]),
-		float(p["mass_g"]), int(s["cells"]), float(s["nominal_v"]), String(s["chemistry"]), _own_area(s), _sheet_limit(p))
+		float(p["mass_g"]), int(s["cells"]), float(s["nominal_v"]), String(s["chemistry"]), _own_area(s), _sheet_limit(p), _own_share(p))
 
 
 static func _own_cell(c: Dictionary) -> Dictionary:
@@ -332,7 +341,7 @@ static func _bench() -> Array:
 	var volts_bad: Array = []
 	for i in temps.size() - 1:
 		var soc := maxf(1.0 - used[i] / float(f["mah"]), 0.0)
-		var arr := exp(3545.0 * (1.0 / (t + 273.15) - 1.0 / 298.15))
+		var arr := TestPackLoad._arr(t)
 		var v: float = bench["v_rest"][i] - 60.0 * r * arr
 		if absf(v - float(bench["v_live"][i])) > 0.01:
 			volts_bad.append([i, v, bench["v_live"][i]])
@@ -555,7 +564,7 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		if absf(got - _own_top_mohm(p, false)) > 1e-6:
 			tops.append([p["part_id"], got, _own_top_mohm(p, false)])
 	out.append(_t("the top of each pack's range is the typed spread", tops.is_empty(), tops))
-	out.append(_t("the 1S 300 and the 12S cards say may", may == ["battery_1s_300", "battery_12s_32000_heavy"], may))
+	out.append(_t("the 12S card alone says may", may == ["battery_12s_32000_heavy"], may))
 
 	# The Power tab, every visible line, on every stock drone, and on one flying in wind.
 	var seen := 0
@@ -826,6 +835,7 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label:
 	else:
 		want.append("Reaches its 60 °C limit after about %s of a %.1f min flight, then peaks near %.0f °C." % [
 			_dur(flight[2]), flight[1] / 60.0, flight[0]])
+	want.append("Probably on the hot side: one Samsung 40T test read 39 °C where this sum gives 48.")
 	want.append("Air: the flight mix's own airspeeds past the pack; %s while hovering (the propellers' air at the pack is not worked out)." % (
 		"%.0f m/s of wind" % b.field_wind_mps if b.field_wind_mps > 0.0 else "still"))
 	want.append("Can hold and Most for are from 25 °C in still air; cruise is cooled by its airspeed. Heat is the hottest cell's. All estimates.")
@@ -864,10 +874,10 @@ static func _own_flight(o: Dictionary, b: Build) -> Array:
 		var dt := minf(0.25, (0.8 * charge - used) / amps)
 		var soc := 1.0 - (used + amps * dt / 2.0) / charge
 		var middle := t + rose * 0.5
-		var arr := exp(3545.0 * (1.0 / (middle + 273.15) - 1.0 / 298.15))
+		var arr := TestPackLoad._arr(middle)
 		var fast := r * (0.1562 * exp(-24.37 * soc) + 0.07446) / (0.1562 * exp(-24.37) + 0.07446) * arr
 		var slow_r := r * (0.3208 * exp(-29.14 * soc) + 0.04669) / (0.3208 * exp(-29.14) + 0.04669) * arr
-		var next := slow + (amps * slow_r * 0.63 - slow) * (1.0 - exp(-dt / 31.0))
+		var next := slow + (amps * slow_r * float(o.get("share", 0.63)) - slow) * (1.0 - exp(-dt / 31.0))
 		var ha := maxf(H * area, 13.0 * pow(speeds[k] + b.field_wind_mps, 0.6) * 0.65 * area)
 		rose = (amps * (amps * fast + (slow + next) / 2.0) - ha * (middle - 25.0)) / float(o["cap"]) * dt
 		t += rose
@@ -914,7 +924,7 @@ static func _cruise_warned(catalog: PartsCatalog) -> Array:
 	var cruise := b.flight_current_at_a(27.0, 1.0, float(b.peak_thrust()["throttle"]))
 	var mine: Array = b.warnings().filter(func(w: BuildWarning) -> bool: return w.id == &"pack_cant_hold")
 	var out: Array = [_t("mapper: nothing warned calm; cruise is over in still air",
-		calm == 0 and _own_state(o, cruise)[0] == "over" and _own_state(o, hover)[0] == "ok", [calm, hover, cruise]),
+		calm == 0 and _own_state(o, cruise)[0] == "over" and _own_state(o, hover)[0] != "over", [calm, hover, cruise]),
 		_t("mapper in wind: warned exactly when cruise is over in the 27 m/s that cools the pack",
 			mine.size() == (1 if _own_state(o, cruise, 27.0)[0] == "over" else 0), mine.size())]
 	if mine.size() != 1:

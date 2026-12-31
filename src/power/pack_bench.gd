@@ -32,6 +32,8 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 	var pack := BatteryModel.create(float(f.nominal_v), float(f.internal_r_ohm), float(f.mah),
 		int(lay.s), chem)
 	var floor_v := design.empty_cell_v()
+	var share := PackSag.share_of({"specs": design.legacy_specs, "provenance": design.legacy_provenance}) if design.is_legacy() \
+		else PackSag.share_of(design.cell, true)
 	var t := PackedFloat64Array()
 	var v_live := PackedFloat64Array()
 	var v_rest := PackedFloat64Array()
@@ -72,7 +74,7 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		if thermal and ha > 0.0 and capacity > 0.0:
 			var soc := pack.remaining_fraction()
 			var r := float(f.internal_r_ohm)
-			var next_slow := PackSag.step_v(slow, current_a, r * PackSag.slow_factor(soc, temp_c), dt_s)
+			var next_slow := PackSag.step_v(slow, current_a, r * PackSag.slow_factor(soc, temp_c), dt_s, share)
 			temp_c = PackHeat.step_c(temp_c, AMBIENT_C, PackHeat.watts(current_a, r * PackSag.fast_factor(soc, temp_c),
 				(slow + next_slow) * 0.5), ha, capacity, dt_s)
 			slow = next_slow
