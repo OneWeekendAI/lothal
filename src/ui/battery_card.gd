@@ -359,7 +359,19 @@ static func rating_figures(holds: Dictionary, record: Dictionary, is_cell: bool)
 		return [{"label": "Printed rating", "value": "—", "unit": "", "tag": ""},
 			{"label": "Can hold", "value": "not calculated", "unit": "", "tag": ""}]
 	return [_rating_figure("Printed rating", float(holds["printed_a"]), float(holds["printed_c"]), tag),
-		_rating_figure("Can hold", float(holds["steady_a"]), float(holds["steady_c"]), String(holds["tag"]))]
+		_can_hold_figure(holds)]
+
+
+## One figure, or a range where nothing limits the pack at the resistance used but something does at the top of its range: a
+## single large figure there would read as firmer than it is.
+static func _can_hold_figure(holds: Dictionary) -> Dictionary:
+	var out := _rating_figure("Can hold", float(holds["steady_a"]), float(holds["steady_c"]), String(holds["tag"]))
+	var high := PackCanHold.at_high(holds)
+	if String(holds["limited_by"]) == PackCanHold.PRINTED and not high.is_empty() and String(high["limited_by"]) != PackCanHold.PRINTED:
+		var low := _rating_figure("", float(high["steady_a"]), float(high["steady_c"]), "")
+		out["value"] = "%s to %s" % [PowerFigures.amps_text(float(high["steady_a"])), out["value"]]
+		out["unit"] = "A, %s to %s" % [String(low["unit"]).trim_prefix("A, ").trim_suffix(" C"), String(out["unit"]).trim_prefix("A, ")]
+	return out
 
 
 static func _rating_figure(label: String, amps: float, c: float, tag: String) -> Dictionary:

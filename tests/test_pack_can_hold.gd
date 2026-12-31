@@ -338,6 +338,9 @@ static func _two_packs(catalog: PartsCatalog) -> Array:
 		out.append(_t("two packs in %s: tag stays an estimate" % row[0], d["pack"]["tag"] == "estimate", d["pack"]["tag"]))
 		out.append(_t("two packs in %s: the printed rating's tag is the app's own sum" % row[0],
 			BatteryCard.rating_figures(d["pack"], b.battery, false)[0]["tag"] == "derived"))
+		# 23.5 mOhm each, range to 27: the pair keeps the same share above its own figure.
+		out.append(_t("two packs in %s keep the resistance range" % row[0],
+			_near(d["pack"]["inputs"]["r_high"], float(d["pack"]["inputs"]["r"]) * 27.0 / 23.5), d["pack"]["inputs"]))
 	return out
 
 
@@ -411,7 +414,12 @@ static func _sentence(rec: Dictionary, is_cell: bool) -> String:
 	return "%s is empty (%s) before it reaches %.0f °C. Heat is not the limit. %s" % [start, _dur(empty), limit, still]
 
 
-static func _strip_words(o: Dictionary, printed_tag: String) -> Array:
+## `top`: the figures at the top of the resistance range. Where only they are limited, "can hold" is a range.
+static func _strip_words(o: Dictionary, printed_tag: String, top := {}) -> Array:
+	if not top.is_empty() and o["by"] == "printed rating" and top["by"] != "printed rating":
+		return ["Printed rating", _one(o["printed_a"]), "A, %s C" % _one(o["printed_a"] / o["ah"]), printed_tag,
+			"Can hold", "%d to %s" % [roundi(top["steady_a"]), _one(o["printed_a"])],
+			"A, %s to %s C" % [_one(top["steady_a"] / o["ah"]), _one(o["printed_a"] / o["ah"])], "estimate"]
 	return ["Printed rating", _one(o["printed_a"]), "A, %s C" % _one(o["printed_a"] / o["ah"]), printed_tag,
 		"Can hold", _one(o["steady_a"]), "A, %s C" % _one(o["steady_a"] / o["ah"]), "estimate"]
 
@@ -431,7 +439,7 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		var card := BatteryCard.for_pack(p)
 		var strip := _labels(card.rating_strip, [])
 		var tag: String = (p["provenance"]["c_rating"] as Dictionary)["tag"]
-		out.append(_same_words("%s card: the two figures, with units, C and labels" % row[0], strip, _strip_words(o, tag)))
+		out.append(_same_words("%s card: the two figures, with units, C and labels" % row[0], strip, _strip_words(o, tag, _own_top(p, false))))
 		out.append(_t("%s card: the one sentence" % row[0], card.check_label.text == _sentence(p, false), card.check_label.text))
 		var flagged := card.check_label.text.contains("before it is empty (")
 		out.append(_t("%s card: flagged exactly when over" % row[0], flagged == (o["printed_a"] > o["heat_a"])))
@@ -442,7 +450,7 @@ static func _screens(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 	var co := _own_cell(c)
 	var cc := BatteryCard.for_cell(c)
 	out.append(_same_words("cell card: the two figures", _labels(cc.rating_strip, []),
-		_strip_words(co, (c["provenance"]["max_cont_a"] as Dictionary)["tag"])))
+		_strip_words(co, (c["provenance"]["max_cont_a"] as Dictionary)["tag"], _own_top(c, true))))
 	out.append(_t("cell card: the one sentence", cc.check_label.text == _sentence(c, true), cc.check_label.text))
 	cc.free()
 	# Low voltage as the tighter limit: its own sentence.
@@ -509,6 +517,12 @@ static func _tab_changes(catalog: PartsCatalog) -> Array:
 	var after := _labels(ds.part_sheet.tab("power"), [])
 	out.append(_t("open Power tab: the lines change with the pack", after != before, after))
 	out.append(_same_words("open Power tab: it shows the swapped pack's lines", after, _view_lines(ds.session.build(catalog))))
+	var named := func() -> bool: return ds.part_sheet.title_label.text == String(catalog.get_part(ds.session.selection["battery"])["name"])
+	out.append(_t("open sheet: the title names the swapped pack", named.call(), ds.part_sheet.title_label.text))
+	ds.session.undo()
+	out.append(_t("open sheet: after Undo the title and the figures are the first pack's again", named.call()
+		and ds.session.selection["battery"] == "battery_4s_1500" and _labels(ds.part_sheet.tab("power"), []) == before,
+		ds.part_sheet.title_label.text))
 	ds.free()
 	return out
 
@@ -530,6 +544,11 @@ static func _parts_off(catalog: PartsCatalog) -> Array:
 		want.append("No %s fitted, so there is no hover, cruise or full throttle current." % row[1])
 		want.append_array(whole.slice(whole.find("Most for 10 s")))
 		out.append(_same_words("no %s: only the pack's own lines" % row[0], got, want))
+	var two := DesignSession.default_for_class("five_inch")
+	two.selection["motor"] = ""
+	two.selection["esc"] = ""
+	var line: Array = _view_lines(two.build(catalog)).filter(func(l: String) -> bool: return l.contains("fitted, so there is"))
+	out.append(_t("two parts off: both are named", line.size() == 1 and line[0].contains("motors") and line[0].contains("ESC"), line))
 	return out
 
 
@@ -568,6 +587,15 @@ static func _typed_empty(lib: CellLibrary) -> Array:
 	var shelf := PackCanHold.pack(design.to_record())
 	var out: Array = [_t("designed pack takes its cell's range, 4 to 7 mOhm round 5.9",
 		_near(shelf["inputs"]["r_high"], float(shelf["inputs"]["r"]) * 7.0 / 5.9), shelf["inputs"])]
+	# A custom cell: the shelf's range holds only while its resistance is the starting value nobody changed.
+	var own: Dictionary = lib.get_cell("cell_lipo_1500").duplicate(true)
+	own["basis"] = "custom"
+	own.erase("provenance")
+	own["start"] = {"r_mohm": {"value": 5.9, "tag": "estimate"}}
+	out.append(_t("custom cell, resistance untouched: the range is kept", _near(PackCanHold.cell(own)["inputs"]["r_high"], 0.007), ""))
+	own["specs"]["r_mohm"] = 5.0
+	out.append(_t("custom cell, resistance typed: no range is put on it", PackCanHold.cell(own)["inputs"]["r_high"] == 0.0,
+		PackCanHold.cell(own)["inputs"]["r_high"]))
 	design.cell["basis"] = "custom"
 	design.cell["specs"]["empty_v"] = 3.6
 	var rec := design.to_record()
@@ -619,7 +647,7 @@ static func _power_tab(catalog: PartsCatalog, class_id: String, b: Build, label:
 	var o := _own_pack(p)
 	var top := _own_top(p, false)
 	var est := " (estimate)" if top.is_empty() else ""
-	var want: Array = _strip_words(o, (p["provenance"]["c_rating"] as Dictionary)["tag"])
+	var want: Array = _strip_words(o, (p["provenance"]["c_rating"] as Dictionary)["tag"], top)
 	# What each row draws, from the drone's own calls.
 	var cruise := b.flight_current_at_a(12.0 + b.field_wind_mps, 1.0, float(b.peak_thrust()["throttle"]))
 	var amps := [["Hover", b.hover_current_a(b.hover_throttle())], ["Cruise", cruise],

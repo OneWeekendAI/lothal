@@ -680,7 +680,7 @@ static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
 		if row["key"] == ("max_cont_a" if is_cell else "c_rating"):
 			tag = row["tag"]
 	var out: Array = []
-	for word in TestPackCanHold._strip_words(o, tag):
+	for word in TestPackCanHold._strip_words(o, tag, TestPackCanHold._own_top(rec, is_cell) if rec.has("provenance") else {}):
 		if word == "estimate" or word == tag:
 			if word != "":
 				out.append("●")

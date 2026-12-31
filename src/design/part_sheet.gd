@@ -93,6 +93,7 @@ func _init(p_ds: DesignSpace, p_category: String) -> void:
 	header.add_child(goals_button)
 	if ds != null and ds.session != null:
 		ds.session.changed.connect(_queue_goals)
+		ds.session.changed.connect(_retitle)
 	# FIT AT ANY ZOOM. At 1.5x UI zoom a 1280x800 window is 853x533 points, and the sheet used to be as wide as its widest row (the bar
 	# with ten tabs, 1013) and its body a bare Control that ignored its tab's size, so the tabs, the canvas and the Arms columns ran off
 	# the window. The body is now a scroll (up and down) around a stack that takes the shown tab's minimum size: a tab taller than the
@@ -185,6 +186,15 @@ func tabs_on_own_row() -> bool:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_READY or what == NOTIFICATION_THEME_CHANGED:
 		_fit_margins.call_deferred()
+
+
+## The part can change under the open sheet (undo, a swap): the title names the one fitted now.
+func _retitle() -> void:
+	if title_label.text == _title():
+		return
+	title_label.text = _title()
+	if is_inside_tree():
+		_reflow.call_deferred()
 
 
 func _title() -> String:
