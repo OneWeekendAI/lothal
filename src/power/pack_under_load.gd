@@ -123,21 +123,6 @@ static func sag(build: Build, temp_c := 25.0) -> Array:
 	return out
 
 
-## One punch from charge `soc` and the RECOVERY_S after it, as (seconds, volts per cell).
-static func punch_trace(build: Build, soc: float, temp_c := 25.0) -> PackedVector2Array:
-	var p := pack_of(build)
-	var n := float(p["cells"])
-	var punch := run(build, soc, PUNCH_S, at_throttle(build, build.max_throttle_fraction()), 0.0, [], temp_c)
-	var out := PackedVector2Array([Vector2(0.0, resting_v(build, soc) / n)])
-	for point in (punch["trace"] as PackedVector2Array):
-		out.append(Vector2(point.x, point.y / n))
-	var rest := resting_v(build, float(punch["soc"]))
-	var slow := float(punch["slow_v"])
-	for i in int(RECOVERY_S) + 1:
-		out.append(Vector2(PUNCH_S + float(i), (rest - PackSag.step_v(slow, 0.0, float(p["r"]), float(i))) / n))
-	return out
-
-
 ## Hover and cruise as they are with only the landing reserve left: [{name, volts (per cell), floor_v}] for each that
 ## takes a cell under its low limit, and {name: "Hover", cannot: true} when the drone can no longer hold itself up.
 static func reserve_problems(build: Build) -> Array:
