@@ -42,7 +42,7 @@ static func rows(build: Build) -> Array:
 			out.append(row)
 			continue
 		var soc := reserve if row["id"] == "landing" else 1.0
-		var slow := PackSag.settled_v(float(row["amps"]), float(p["r"])) if row["id"] == "landing" else 0.0
+		var slow := PackSag.settled_v(float(row["amps"]), float(p["r"]) * PackSag.slow_factor(soc)) if row["id"] == "landing" else 0.0
 		var draw := full if at_full_throttle else PackUnderLoad.steady(float(row["amps"]))
 		var run := PackUnderLoad.run(build, soc, float(row["seconds"]), draw, slow)
 		if at_full_throttle:

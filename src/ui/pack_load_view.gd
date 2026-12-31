@@ -6,8 +6,13 @@ extends VBoxContainer
 const SAG_ROWS := [["rest_v", "At rest"], ["start_v", "Full throttle starts"], ["v10", "After 10 s"], ["v30", "After 30 s"],
 	["off0", "Throttle cut at 30 s"], ["off10", "10 s after the cut"], ["off60", "1 min after"], ["rest_after_v", "Fully recovered"]]
 const CHARGE_NAMES := ["Full", "Half used", "20% left"]
+const TEMPS_C := [-10, 0, 10, 25, 40]
+const CHART_SIZE := Vector2(340, 200)
 
 var ds: DesignSpace
+## The pack temperature the sag figures and chart are worked at. The load cases stay at 25 °C.
+var temp_c := 25
+var _build: Build
 
 
 func _init(p_ds: DesignSpace) -> void:
@@ -26,6 +31,7 @@ func refresh() -> void:
 
 
 func show_build(build: Build) -> void:
+	_build = build
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -37,9 +43,15 @@ func show_build(build: Build) -> void:
 	add_child(_heading("Sag and recovery"))
 	add_child(_line("SagLead", "Volts per cell, full throttle from a rested pack. Low limit %.1f V." % float(p["floor_v"]),
 		LothalTheme.TEXT_MUTED))
-	var sag := PackUnderLoad.sag(build)
+	add_child(_temp_row())
+	var sag := PackUnderLoad.sag(build, temp_c)
+	var side := HFlowContainer.new()
+	side.name = "SagSide"
+	side.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
+	side.add_theme_constant_override("v_separation", LothalTheme.SPACE_3)
+	add_child(side)
 	var grid := _grid("SagTable", 4)
-	_cells(grid, [""] + CHARGE_NAMES, LothalTheme.TEXT_MUTED, [190, 100, 100, 100])
+	_cells(grid, [""] + CHARGE_NAMES, LothalTheme.TEXT_MUTED, [180, 90, 90, 90])
 	for row in SAG_ROWS:
 		var cells: Array = [row[1]]
 		for one in sag:
@@ -52,7 +64,8 @@ func show_build(build: Build) -> void:
 		over.append("%.0f%%" % (100.0 * float(one["throttle_ok"])))
 	_cells(grid, amps, LothalTheme.TEXT_MAIN)
 	_cells(grid, over, LothalTheme.TEXT_MAIN)
-	add_child(grid)
+	side.add_child(grid)
+	side.add_child(_chart(build, float(p["floor_v"])))
 	var cap := PackLoadCases.cap_words(build)
 	if cap != "":
 		add_child(_line("Cap", cap, LothalTheme.TEXT_MUTED))
@@ -78,11 +91,46 @@ func show_build(build: Build) -> void:
 
 	var doc := DocSection.new()
 	doc.name = "Basis"
-	doc.add_paragraph("Estimates. A second, slower drop of %.2f × the resistance, about %.0f s to build and to clear (range %.1f to %.1f ×, %.0f to %.0f s), is taken from one small cell tested gently. No test of a drone pack was found. The resistance itself is a short reading, so little of this is in it twice." % [
+	doc.add_paragraph("Estimates. A second, slower drop of %.2f × the resistance, about %.0f s to build and to clear (range %.1f to %.1f ×, %.0f to %.0f s), is taken from one small cell tested gently. No test of a drone pack was found. Resistance also rises when cold (a Li-ion fit, borrowed) and under 20% charge (the same small cell). The app's resistance is taken as a short reading; where one was read over many seconds these volts read low. Load cases are at 25 °C." % [
 		PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
 		PackSag.TAU_RANGE_S[1]])
 	doc.add_sources([PackSag.SOURCE_URL])
 	add_child(doc)
+
+
+func _temp_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	row.add_child(Tpl.text("Pack temperature", LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED))
+	var pick := OptionButton.new()
+	pick.name = "Temperature"
+	for t in TEMPS_C:
+		pick.add_item("%d °C" % t)
+	pick.select(TEMPS_C.find(temp_c))
+	pick.item_selected.connect(func(i: int) -> void:
+		temp_c = TEMPS_C[i]
+		show_build.call_deferred(_build))
+	row.add_child(pick)
+	return row
+
+
+func _chart(build: Build, floor_v: float) -> Control:
+	var trace := PackUnderLoad.punch_trace(build, 1.0, temp_c)
+	var x := PackedFloat64Array()
+	var y := PackedFloat64Array()
+	var low := floor_v
+	for point in trace:
+		x.append(point.x)
+		y.append(point.y)
+		low = minf(low, point.y)
+	var chart := PackCharts.new()
+	chart.name = "PunchChart"
+	chart.custom_minimum_size = CHART_SIZE
+	chart.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	chart.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	chart.set_charts([{"title": "10 s punch from full, then 1 min", "x": x, "y": y, "y_min": floorf(low * 2.0) / 2.0,
+		"y_max": ceilf(trace[0].y * 2.0) / 2.0, "unit": "V", "color": LothalTheme.ACCENT}])
+	return chart
 
 
 ## The flight time, and the legs of it the pack cannot fly.

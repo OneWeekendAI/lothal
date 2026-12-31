@@ -2075,12 +2075,13 @@ func fresh_draw_at_a(throttle: float) -> float:
 
 
 ## `fresh_draw_at_a` on a pack sitting at `open_circuit_v` with nothing drawn: what PackUnderLoad steps as it empties.
-func draw_at_a(throttle: float, open_circuit_v: float) -> float:
+## `r_ohm` under 0 = the fitted pack's own resistance (a cold or nearly empty pack's is higher).
+func draw_at_a(throttle: float, open_circuit_v: float, r_ohm := -1.0) -> float:
 	var a := _dc_args()
 	if a.is_empty() or throttle <= 0.0:
 		return 0.0
 	return Fitting.dc_pack_draw_a(throttle, a[0], a[1], a[2], a[3], a[4],
-		open_circuit_v, float(battery["specs"]["internal_r_ohm"]),
+		open_circuit_v, r_ohm if r_ohm >= 0.0 else float(battery["specs"]["internal_r_ohm"]),
 		float(motor_count()))
 
 
