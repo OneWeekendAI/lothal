@@ -2085,12 +2085,12 @@ func draw_at_a(throttle: float, open_circuit_v: float, r_ohm := -1.0) -> float:
 		float(motor_count()))
 
 
-## `work`'s answer with the pack's resistance and rating taken away, then both put back: FlightLegs asks it whether a
-## thrust out of reach is out of reach because of the pack.
-func with_ideal_pack(work: Callable) -> Variant:
+## `work`'s answer with the pack's rating taken away and its resistance set to `r_ohm` (next to nothing by default), then
+## both put back: FlightLegs asks it whether a thrust out of reach is out of reach because of the pack, and what it needs.
+func with_unrated_pack(work: Callable, r_ohm := 1.0e-6) -> Variant:
 	var fitted := battery
 	battery = fitted.duplicate(true)
-	battery["specs"]["internal_r_ohm"] = 1.0e-6
+	battery["specs"]["internal_r_ohm"] = r_ohm
 	battery["specs"]["c_rating"] = 0.0
 	_throttle_limits.clear()
 	_ceiling_rpm_cache = -1.0
@@ -3524,7 +3524,7 @@ func rpm_for_rotor_thrust(thrust_n: float, v_axial: float, v_edge: float) -> flo
 func average_flight_current_a(open_circuit_v: float = AT_NOMINAL,
 		wind_mps: float = WIND_FROM_FIELD) -> float:
 	var leg_wind := field_wind_mps if wind_mps < 0.0 else wind_mps
-	# Legs the pack cannot fly are left out and named (FlightLegs), not flown at whatever it can give.
+	# Legs the pack cannot fly still count, at the current their thrust needs (FlightLegs).
 	return FlightLegs.average_a(self, open_circuit_v, leg_wind)
 
 

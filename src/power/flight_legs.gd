@@ -1,15 +1,16 @@
 class_name FlightLegs
 extends RefCounted
 ## The legs of Build's flight profile, and which of them the pack cannot fly: the leg's current takes a cell under its low
-## limit, or the thrust is out of reach with this pack and would not be with a perfect one. A leg only the motors or the
-## ESC cannot give is flown flat out, as before. Flight time averages the legs the pack can fly, and the others are named.
+## limit, or the thrust is out of reach with this pack and would not be with a perfect one. Every leg counts in the flight
+## time. Where the thrust is out of reach, the leg counts at the current that thrust needs (`_needed_a`), never at the
+## ceiling of a weak pack, so a weaker pack cannot read as flying longer.
 
 const PACK := "pack"
 const NAMES := {"hover / slow": "hover", "cruise": "cruise", "fast": "fast flight", "manoeuvre": "2 g turns",
 	"punch": "3 g punches"}
 
 
-## Each leg as {name, fraction, amps, reached (the thrust is there), why ("" or PACK)}.
+## Each leg as {name, fraction, amps (what flight time counts), reached (the thrust is there), why ("" or PACK)}.
 static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 	var p := PackUnderLoad.pack_of(build)
 	var volts := build.resolve_open_circuit_v(open_circuit_v)
@@ -24,14 +25,46 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 		var why := ""
 		if volts - amps * float(p["r"]) < float(p["floor_v"]) * float(p["cells"]):
 			why = PACK
-		elif not reach["reached"] and build.with_ideal_pack(func() -> bool:
+		elif not reach["reached"] and build.with_unrated_pack(func() -> bool:
 				var ideal := {}
 				build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v, false, ideal)
 				return ideal["reached"]):
 			why = PACK
+		if not reach["reached"]:
+			amps = _needed_a(build, airspeed, g, open_circuit_v)
 		out.append({"name": segment["name"], "fraction": float(segment["fraction"]), "amps": amps,
 			"reached": reach["reached"], "why": why})
 	return out
+
+
+## The current an out-of-reach leg's thrust needs, with the pack's rating set aside: on this pack's own resistance if that
+## gets there; if not, at the highest resistance that still does (so it never falls as resistance rises). A thrust the
+## motors or ESC cannot give on any pack is their flat-out current on a perfect one.
+static func _needed_a(build: Build, airspeed: float, g: float, open_circuit_v: float) -> float:
+	var at := func(r: float) -> Dictionary:
+		return build.with_unrated_pack(func() -> Dictionary:
+			var reach := {}
+			var amps := build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v,
+				false, reach)
+			return {"amps": amps, "reached": reach["reached"]}, r)
+	var own := float(build.battery["specs"]["internal_r_ohm"])
+	var here: Dictionary = at.call(own)
+	if here["reached"]:
+		return here["amps"]
+	var low := 1.0e-6
+	var best: Dictionary = at.call(low)
+	if not best["reached"]:
+		return best["amps"]
+	var high := own
+	for _i in 16:
+		var mid := (low + high) * 0.5
+		var trial: Dictionary = at.call(mid)
+		if trial["reached"]:
+			low = mid
+			best = trial
+		else:
+			high = mid
+	return best["amps"]
 
 
 ## The names of the legs the pack cannot fly, at the voltage flight time is quoted at.
@@ -43,15 +76,9 @@ static func unflown(build: Build, wind_mps := Build.WIND_FROM_FIELD) -> PackedSt
 	return out
 
 
-## The time-weighted current of the legs the pack can fly (0 if it can fly none). Which legs those are is always decided
-## at the nominal voltage, so a countdown on an emptying pack does not jump as legs drop out.
+## The time-weighted current of the whole profile.
 static func average_a(build: Build, open_circuit_v: float, wind_mps: float) -> float:
-	var at_nominal := legs(build, Build.AT_NOMINAL, wind_mps)
-	var now := at_nominal if open_circuit_v < 0.0 else legs(build, open_circuit_v, wind_mps)
 	var total := 0.0
-	var share := 0.0
-	for i in now.size():
-		if at_nominal[i]["why"] == "":
-			total += float(now[i]["fraction"]) * float(now[i]["amps"])
-			share += float(now[i]["fraction"])
-	return total / share if share > 0.0 else 0.0
+	for leg in legs(build, open_circuit_v, wind_mps):
+		total += float(leg["fraction"]) * float(leg["amps"])
+	return total

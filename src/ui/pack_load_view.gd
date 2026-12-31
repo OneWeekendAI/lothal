@@ -1,17 +1,17 @@
 class_name PackLoadView
 extends VBoxContainer
-## The battery sheet's "Under load" tab: the voltage through full throttle and after it (PackUnderLoad), and the load cases
-## (PackLoadCases). Every figure on it is an estimate and the tags say so.
+## The battery sheet's "Under load" tab: the voltage through full throttle and after it (PackUnderLoad), the load cases
+## (PackLoadCases) and one picked or typed case (PackCaseBlock). Every figure on it is an estimate and the tags say so.
 
 const SAG_ROWS := [["rest_v", "At rest"], ["start_v", "Full throttle starts"], ["v10", "After 10 s"], ["v30", "After 30 s"],
 	["off0", "Throttle cut at 30 s"], ["off10", "10 s after the cut"], ["off60", "1 min after"], ["rest_after_v", "Fully recovered"]]
 const CHARGE_NAMES := ["Full", "Half used", "20% left"]
 const TEMPS_C := [-10, 0, 10, 25, 40]
-const CHART_SIZE := Vector2(340, 200)
 
 var ds: DesignSpace
-## The pack temperature the sag figures and chart are worked at. The load cases stay at 25 °C.
+## The pack temperature everything on the tab is worked at.
 var temp_c := 25
+var _choice := {"id": "punch"}
 var _build: Build
 
 
@@ -40,16 +40,11 @@ func show_build(build: Build) -> void:
 			LothalTheme.TEXT_MAIN))
 		return
 	var p := PackUnderLoad.pack_of(build)
+	add_child(_temp_row())
 	add_child(_heading("Sag and recovery"))
 	add_child(_line("SagLead", "Volts per cell, full throttle from a rested pack. Low limit %.1f V." % float(p["floor_v"]),
 		LothalTheme.TEXT_MUTED))
-	add_child(_temp_row())
 	var sag := PackUnderLoad.sag(build, temp_c)
-	var side := HFlowContainer.new()
-	side.name = "SagSide"
-	side.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
-	side.add_theme_constant_override("v_separation", LothalTheme.SPACE_3)
-	add_child(side)
 	var grid := _grid("SagTable", 4)
 	_cells(grid, [""] + CHARGE_NAMES, LothalTheme.TEXT_MUTED, [180, 90, 90, 90])
 	for row in SAG_ROWS:
@@ -67,38 +62,60 @@ func show_build(build: Build) -> void:
 		over.append("%.0f%%" % (100.0 * float(one["throttle_ok"])))
 	_cells(grid, amps, LothalTheme.TEXT_MAIN)
 	_cells(grid, over, LothalTheme.TEXT_MAIN)
-	side.add_child(grid)
-	side.add_child(_chart(build, float(p["floor_v"])))
+	add_child(grid)
 	var cap := PackLoadCases.cap_words(build)
 	if cap != "":
 		add_child(_line("Cap", cap, LothalTheme.TEXT_MUTED))
 
 	add_child(_heading("Load cases"))
-	var cases := _grid("CaseTable", 5)
-	_cells(cases, ["Case", "Current", "V per cell", "Power", "Can the pack do it?"], LothalTheme.TEXT_MUTED,
-		[140, 70, 130, 80, 220])
-	for row in PackLoadCases.rows(build):
-		var flies := float(row["amps"]) > 0.0
-		var verdict := "Yes"
-		if not (row["stops"] as Array).is_empty():
-			verdict = "No: %s" % ", ".join(PackedStringArray(row["stops"]))
-		elif not row["known"]:
-			verdict = "Not calculated"
-		_cells(cases, [row["name"], "%s A" % PowerFigures.amps_text(float(row["amps"])) if flies else "—",
-			"%.2f to %.2f V" % [float(row["start_v"]), float(row["end_v"])] if flies else "—",
-			"%.0f W" % float(row["power_w"]) if flies else "—", verdict], LothalTheme.TEXT_MAIN)
+	var payload := DroneClass.payload_for(ds.session.drone_class) if ds != null and ds.session != null else {}
+	var rows := PackLoadCases.rows(build, temp_c, payload)
+	var cases := _grid("CaseTable", 3)
+	cases.add_theme_constant_override("v_separation", LothalTheme.SPACE_3)
+	_cells(cases, ["Case", "From full", "From 20% left"], LothalTheme.TEXT_MUTED, [170, 260, 260])
+	for row in rows:
+		if row.has("none"):
+			_cells(cases, [row["name"], row["none"], ""], LothalTheme.TEXT_MAIN)
+		else:
+			_cells(cases, [row["name"], answer_text(row["full"], row["known"]), answer_text(row["low"], row["known"])],
+				LothalTheme.TEXT_MAIN)
 	add_child(cases)
-	add_child(_line("CaseNote", "Hover and cruise run from full to %.0f%% left; punch and climb start full. Power is at the start." % [
-		100.0 * (1.0 - Build.USABLE_CAPACITY_FRACTION)], LothalTheme.TEXT_MUTED))
+	add_child(_line("CaseNote", "Volts are per cell. Hover and cruise run from full to 20% left. From 20%, after a hover: 30 s of each (the landing), or the same punch or climb.",
+		LothalTheme.TEXT_MUTED))
+	var apart := PackLoadCases.power_tab_note(build, rows, temp_c)
+	if apart != "":
+		add_child(_line("PowerTabNote", apart, LothalTheme.TEXT_MUTED))
 	add_child(_line("FlightTime", flight_time_line(build), LothalTheme.TEXT_MAIN))
+	add_child(_heading("One case"))
+	add_child(PackCaseBlock.new(build, temp_c, rows, payload, _choice))
 
 	var doc := DocSection.new()
 	doc.name = "Basis"
-	doc.add_paragraph("Estimates. A second, slower drop of %.2f × the resistance, about %.0f s to build and to clear (range %.1f to %.1f ×, %.0f to %.0f s), is taken from one small cell tested gently. No test of a drone pack was found. Resistance also rises when cold (a Li-ion fit, borrowed) and under 20%% charge (the same small cell). The app's resistance is taken as a short reading; where one was read over many seconds these volts read low. Load cases are at 25 °C." % [
-		PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
-		PackSag.TAU_RANGE_S[1]])
+	doc.add_prose("Estimates from one small cell's tests; no drone pack test was found. Expect the real pack to differ. " \
+		+ ("A second, slower drop of %.2f × the resistance builds and clears in about %.0f s (range %.1f to %.1f ×, %.0f to %.0f s). " % [
+			PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
+			PackSag.TAU_RANGE_S[1]]) \
+		+ "Resistance also rises when cold (a Li-ion fit, borrowed) and below a fifth of the charge (the same small cell). " \
+		+ "Heat is current times the whole drop, in still air. " \
+		+ "If your pack's resistance was read over many seconds, these volts read low.", 2)
 	doc.add_sources([PackSag.SOURCE_URL])
 	add_child(doc)
+
+
+## One answer of a load case, on two lines: current, power and volts per cell start to end, then whether the pack can.
+static func answer_text(one: Dictionary, known: bool) -> String:
+	var verdict := "Yes"
+	if not (one["stops"] as Array).is_empty():
+		verdict = "No: %s" % ", ".join(PackedStringArray(one["stops"]))
+	elif not known:
+		verdict = "Not calculated"
+	if one.has("lift"):
+		verdict += ". Thrust %.1f × weight" % float(one["lift"])
+	if float(one["amps"]) <= 0.0:
+		return verdict if one.has("run") == false else "No load\n%.2f V" % float(one["start_v"])
+	var end := "flat" if float(one["empty_s"]) >= 0.0 else "%.2f V" % float(one["end_v"])
+	return "%s A, %.0f W, %.2f to %s\n%s" % [PowerFigures.amps_text(float(one["amps"])), float(one["power_w"]),
+		float(one["start_v"]), end, verdict]
 
 
 func _temp_row() -> Control:
@@ -117,25 +134,6 @@ func _temp_row() -> Control:
 	return row
 
 
-func _chart(build: Build, floor_v: float) -> Control:
-	var trace := PackUnderLoad.punch_trace(build, 1.0, temp_c)
-	var x := PackedFloat64Array()
-	var y := PackedFloat64Array()
-	var low := floor_v
-	for point in trace:
-		x.append(point.x)
-		y.append(point.y)
-		low = minf(low, point.y)
-	var chart := PackCharts.new()
-	chart.name = "PunchChart"
-	chart.custom_minimum_size = CHART_SIZE
-	chart.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	chart.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	chart.set_charts([{"title": "10 s punch from full, then 1 min", "x": x, "y": y, "y_min": floorf(low * 2.0) / 2.0,
-		"y_max": ceilf(trace[0].y * 2.0) / 2.0, "unit": "V", "color": LothalTheme.ACCENT}])
-	return chart
-
-
 ## The flight time, and the legs of it the pack cannot fly.
 static func flight_time_line(build: Build) -> String:
 	if not build.can_hover():
@@ -144,10 +142,8 @@ static func flight_time_line(build: Build) -> String:
 	var minutes := build.flight_time_min()
 	if out.is_empty():
 		return "Flight time %.1f min (estimate): the pack can fly every leg of it." % minutes
-	if minutes <= 0.0:
-		return "Flight time: none. The pack cannot fly any leg of the flight it is worked out on."
-	return "Flight time %.1f min (estimate) leaves out %s: this pack cannot fly %s." % [minutes, " and ".join(out),
-		"it" if out.size() == 1 else "them"]
+	return "Flight time %.1f min (estimate). This pack cannot fly %s; %s still counted, at the current the thrust needs." % [
+		minutes, " and ".join(out), "it is" if out.size() == 1 else "they are"]
 
 
 func _heading(words: String) -> Control:

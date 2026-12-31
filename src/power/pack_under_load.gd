@@ -30,9 +30,11 @@ static func resting_v(build: Build, soc: float) -> float:
 ## `seconds` of load from charge `soc`, the slow drop starting at `slow_v`. `draw` maps the voltage the drone sees with
 ## no current (resting less the slow drop) and the instant resistance to amps. Returns pack volts and amps: start/end, the
 ## lowest volts, the charge and slow drop left behind, the mean current, the volts at each time in `marks`, and `trace`,
-## (seconds, volts) at every step. Resistance follows the charge left and `temp_c` (PackSag).
+## (seconds, volts) at every step. Resistance follows the charge left and `temp_c` (PackSag). `empty_s` is when the charge
+## ran out (-1 if it did not). With `thermal` {ha (W/K), capacity (J/K), rise (K over the start)} it also gives `rise` and
+## `peak_rise`: the heat is current x the whole drop, slow part included, until the pack is empty.
 static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v := 0.0, marks: Array = [],
-		temp_c := 25.0) -> Dictionary:
+		temp_c := 25.0, thermal: Dictionary = {}) -> Dictionary:
 	var p := pack_of(build)
 	var r := float(p["r"])
 	var charge_as := float(p["mah"]) * 3.6
@@ -47,9 +49,18 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var left := soc
 	var used_as := 0.0
 	var end_v := start_v
+	var rise := float(thermal.get("rise", 0.0))
+	var peak_rise := rise
+	var empty_s := -1.0
 	for i in steps:
+		if not thermal.is_empty() and left > 0.0:
+			var settled := amps * (slow_v + amps * fast_r) / float(thermal["ha"])
+			rise = settled + (rise - settled) * exp(-dt * float(thermal["ha"]) / float(thermal["capacity"]))
+			peak_rise = maxf(peak_rise, rise)
 		used_as += amps * dt
 		left = maxf(soc - used_as / charge_as, 0.0)
+		if left <= 0.0 and empty_s < 0.0 and amps > 0.0:
+			empty_s = float(i + 1) * dt
 		slow_v = PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp_c), dt)
 		rest = resting_v(build, left)
 		fast_r = r * PackSag.fast_factor(left, temp_c)
@@ -61,6 +72,7 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 			if not out["marks"].has(t) and float(i + 1) * dt >= float(t) - 1e-9:
 				out["marks"][t] = end_v
 	out.merge({"end_a": amps, "end_v": end_v, "soc": left, "slow_v": slow_v,
+		"rise": rise, "peak_rise": peak_rise, "empty_s": empty_s,
 		"mean_a": used_as / seconds if seconds > 0.0 else amps, "trace": trace})
 	return out
 
