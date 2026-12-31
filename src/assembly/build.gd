@@ -2071,12 +2071,33 @@ func supply_limit_for(total_amps: float) -> float:
 ## fixed-point loop in `rpm_at_throttle` oscillates on a high-resistance pack — the Li-ion reads
 ## anywhere in its cycle after twelve steps, which is the divergence `thrust_at_throttle_n` warns of.
 func fresh_draw_at_a(throttle: float) -> float:
+	return draw_at_a(throttle, battery_model().resting_voltage_v()) if not _dc_args().is_empty() else 0.0
+
+
+## `fresh_draw_at_a` on a pack sitting at `open_circuit_v` with nothing drawn: what PackUnderLoad steps as it empties.
+func draw_at_a(throttle: float, open_circuit_v: float) -> float:
 	var a := _dc_args()
 	if a.is_empty() or throttle <= 0.0:
 		return 0.0
 	return Fitting.dc_pack_draw_a(throttle, a[0], a[1], a[2], a[3], a[4],
-		battery_model().resting_voltage_v(), float(battery["specs"]["internal_r_ohm"]),
+		open_circuit_v, float(battery["specs"]["internal_r_ohm"]),
 		float(motor_count()))
+
+
+## `work`'s answer with the pack's resistance and rating taken away, then both put back: FlightLegs asks it whether a
+## thrust out of reach is out of reach because of the pack.
+func with_ideal_pack(work: Callable) -> Variant:
+	var fitted := battery
+	battery = fitted.duplicate(true)
+	battery["specs"]["internal_r_ohm"] = 1.0e-6
+	battery["specs"]["c_rating"] = 0.0
+	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	var answer: Variant = work.call()
+	battery = fitted
+	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	return answer
 
 
 ## WHICH component is holding this build back, by name, with the ceiling it imposes.
@@ -3239,7 +3260,7 @@ func hover_power_w(pack: BatteryModel) -> float:
 ## the airspeed unloads the prop and how much of it is the edgewise flow that makes the rotor
 ## cheaper. Both come out of the one angle; neither is a separate assumption.
 func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceiling: float,
-		open_circuit_v: float = AT_NOMINAL, side_on: bool = false) -> float:
+		open_circuit_v: float = AT_NOMINAL, side_on: bool = false, reach: Dictionary = {}) -> float:
 	var ratios := forward_ratios()
 
 	var lift_n := load_factor * weight_n()
@@ -3280,6 +3301,10 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	# prop spins faster at a given throttle: the throttle, and so the ESC duty, that holds the needed rpm is LOWER than
 	# the static law's. Reading the duty off the static rpm curve overstated forward-flight current by ~3.5% at 15 m/s
 	# on the reference build against the settled DroneCore; Io is not scaled (the sim scales only the prop's k_q).
+	# `reach["reached"]`: whether the thrust is there at all (FlightLegs reads it).
+	var top_rpm := _loaded_rpm_fast(lp, throttle_ceiling, throttle_ceiling, ratios, v_axial, v_edge)
+	reach["reached"] = rotors * PropellerModel.thrust_n(k_t, top_rpm) \
+		* ratios.thrust_ratio(top_rpm, v_axial, v_edge) >= target_n * (1.0 - 1.0e-9)
 	var a := _dc_args()
 	if a.is_empty():
 		var rpm0 := rpm_at_throttle(high, open_circuit_v)
@@ -3498,16 +3523,8 @@ func rpm_for_rotor_thrust(thrust_n: float, v_axial: float, v_edge: float) -> flo
 func average_flight_current_a(open_circuit_v: float = AT_NOMINAL,
 		wind_mps: float = WIND_FROM_FIELD) -> float:
 	var leg_wind := field_wind_mps if wind_mps < 0.0 else wind_mps
-	# One peak solve for all five segments. It is 400 thrust evaluations and it does not depend on
-	# airspeed, so paying for it per segment would quintuple the cost of every stats-panel refresh
-	# for an identical answer.
-	var ceiling: float = peak_thrust(open_circuit_v)["throttle"]
-	var total := 0.0
-	for segment in FREESTYLE_FLIGHT_PROFILE:
-		total += float(segment["fraction"]) * flight_current_at_a(
-			float(segment["airspeed_mps"]) + leg_wind, float(segment["load_factor"]), ceiling,
-			open_circuit_v)
-	return total
+	# Legs the pack cannot fly are left out and named (FlightLegs), not flown at whatever it can give.
+	return FlightLegs.average_a(self, open_circuit_v, leg_wind)
 
 
 ## Zero for a build that cannot hover — there is no flight to put a time on.
@@ -3805,7 +3822,7 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 		if not held_for["within"] and not held_for.get("lands", false):
 			over.append(row)
 	if over.is_empty():
-		return out
+		return _pack_low_at_reserve()
 	var worst: Array = over[over.size() - 1] if float(over[over.size() - 1][1]) >= float(over[0][1]) else over[0]
 	var held := PackCanHold.hold(result, float(worst[1]))
 	var what := " and ".join(PackedStringArray(over.map(func(r: Array) -> String: return String(r[0]).to_lower())))
@@ -3817,6 +3834,23 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 			PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["printed_a"])), battery["name"]]
 	out.append(BuildWarning.limiting(&"pack_cant_hold", words,
 		{"flight": what, "amps": float(worst[1]), "steady_a": float(result["steady_a"]), "by": String(held["by"])}))
+	return out
+
+
+## Hover or cruise that would take a cell under its low limit, or a drone that can no longer hover, before the usual
+## landing (PackUnderLoad, an estimate). Only asked when `_pack_cant_hold` has nothing to say.
+func _pack_low_at_reserve() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	var problems := PackUnderLoad.reserve_problems(self)
+	if problems.is_empty():
+		return out
+	var left := 100.0 * (1.0 - USABLE_CAPACITY_FRACTION)
+	var worst: Dictionary = problems[problems.size() - 1]
+	var words := "With %.0f%% left, %s takes the %s to about %.1f V per cell, under its %.1f V limit (estimate)." % [left,
+		String(worst.get("name", "")).to_lower(), battery["name"], float(worst.get("volts", 0.0)), float(worst.get("floor_v", 0.0))]
+	if worst.get("cannot", false):
+		words = "With %.0f%% left the %s sags too far to hold a hover (estimate)." % [left, battery["name"]]
+	out.append(BuildWarning.limiting(&"pack_low_at_reserve", words, {}))
 	return out
 
 
