@@ -55,12 +55,15 @@ func show_build(build: Build) -> void:
 	for row in SAG_ROWS:
 		var cells: Array = [row[1]]
 		for one in sag:
-			cells.append("%.2f V" % float(one[row[0]]))
+			# A pack run flat has no voltage worth quoting at 30 s or after.
+			var flat: bool = float(one["soc_after"]) <= 0.0 and not row[0] in ["rest_v", "start_v", "v10"]
+			cells.append("flat" if flat else "%.2f V" % float(one[row[0]]))
 		_cells(grid, cells, LothalTheme.TEXT_MAIN)
 	var amps: Array = ["Current, start to 30 s"]
 	var over: Array = ["Most throttle over %.1f V" % float(p["floor_v"])]
 	for one in sag:
-		amps.append("%s to %s A" % [PowerFigures.amps_text(float(one["start_a"])), PowerFigures.amps_text(float(one["end_a"]))])
+		var to := "flat" if float(one["soc_after"]) <= 0.0 else "%s A" % PowerFigures.amps_text(float(one["end_a"]))
+		amps.append("%s to %s" % [PowerFigures.amps_text(float(one["start_a"])) + (" A" if to == "flat" else ""), to])
 		over.append("%.0f%%" % (100.0 * float(one["throttle_ok"])))
 	_cells(grid, amps, LothalTheme.TEXT_MAIN)
 	_cells(grid, over, LothalTheme.TEXT_MAIN)
@@ -91,7 +94,7 @@ func show_build(build: Build) -> void:
 
 	var doc := DocSection.new()
 	doc.name = "Basis"
-	doc.add_paragraph("Estimates. A second, slower drop of %.2f × the resistance, about %.0f s to build and to clear (range %.1f to %.1f ×, %.0f to %.0f s), is taken from one small cell tested gently. No test of a drone pack was found. Resistance also rises when cold (a Li-ion fit, borrowed) and under 20% charge (the same small cell). The app's resistance is taken as a short reading; where one was read over many seconds these volts read low. Load cases are at 25 °C." % [
+	doc.add_paragraph("Estimates. A second, slower drop of %.2f × the resistance, about %.0f s to build and to clear (range %.1f to %.1f ×, %.0f to %.0f s), is taken from one small cell tested gently. No test of a drone pack was found. Resistance also rises when cold (a Li-ion fit, borrowed) and under 20%% charge (the same small cell). The app's resistance is taken as a short reading; where one was read over many seconds these volts read low. Load cases are at 25 °C." % [
 		PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
 		PackSag.TAU_RANGE_S[1]])
 	doc.add_sources([PackSag.SOURCE_URL])

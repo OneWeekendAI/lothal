@@ -345,6 +345,10 @@ static func _screen(tree: SceneTree) -> Array:
 			"3.14 V", "3.80 V", "10 s punch", "30 s full climb", "Land at 20% left", "4.17 to 3.58 V", "estimate"]:
 		out.append(_t("the Under load tab says '%s'" % words, words in said, said))
 	out.append(_t("and links the source", said.has(PackSag.SOURCE_URL)))
+	out.append(_t("30 s from 20% empties the 5 inch's pack and says flat, not a voltage", "flat" in said and "79 A to flat" in said, said))
+	out.append(_t("no sentence is left with its number unfilled", not said.any(func(w: String) -> bool:
+		return w.contains("%.") or w.contains("%s") or w.contains("%d"))
+		and said.any(func(w: String) -> bool: return w.contains("of 0.63 × the resistance, about 31 s")), said))
 	var chart := ds.part_sheet.tab("load").find_child("PunchChart", true, false) as PackCharts
 	out.append(_t("the punch chart stands on the tab", chart != null and chart.charts.size() == 1
 		and (chart.charts[0]["y"] as PackedFloat64Array).size() > 100))
