@@ -13,7 +13,7 @@ const JOINTS_WHY := "not calculated (the joints inside the pack are not modelled
 ## the ones not calculated last.
 static func parts(build: Build, case_id: String) -> Array:
 	var out: Array = []
-	if not build.absent.is_empty() or not build.can_hover():
+	if not build.absent.is_empty() or not build.can_hover() or not build.battery_extras.is_empty():
 		return out
 	var ctx := PackCells.context(build)
 	var lay: Dictionary = ctx["lay"]
@@ -22,42 +22,44 @@ static func parts(build: Build, case_id: String) -> Array:
 	var r: Dictionary
 	if long:
 		var amps := PowerFigures.hover_draw_a(build) if case_id == "hover" else PackCanHold.cruise_a(build)
-		r = PackCells.steady(ctx, packs, amps, PackCanHold.air_mps(build, case_id), true)
+		r = PackCells.steady(ctx, packs, amps, PackCanHold.air_mps(build, case_id), true, true)
 	else:
 		r = PackCells.run(ctx, packs, PackUnderLoad.at_throttle(build, build.max_throttle_fraction()),
-			PackLoadCases.PUNCH_S if case_id == "punch" else PackLoadCases.CLIMB_S, 0.0, build.field_wind_mps)
+			PackLoadCases.PUNCH_S if case_id == "punch" else PackLoadCases.CLIMB_S, 0.0, build.field_wind_mps, false, true)
 	var held := PackCanHold.fitted(build)
-	var cell_a := float(held["printed_a"]) / int(lay["parallel"]) if held["ok"] else 0.0
+	# A rating is so many amps for each Ah (its C figure), so a cell short of capacity is due less current than the others.
+	var printed_c := float(held["printed_a"]) / (float(lay["mah"]) / 1000.0 * int(lay["parallel"])) if held["ok"] else 0.0
 	var worst_a := 0.0
 	for g in r["groups"]:
 		worst_a = maxf(worst_a, g["draw_a"])
 		var shares := {"voltage": float(g["share_v"])}
 		if ctx["thermal"]:
 			shares["heat"] = float(g["share_h"])
-		if cell_a > 0.0:
-			shares["current"] = float(g["peak_a"]) / cell_a
+		if printed_c > 0.0:
+			shares["current"] = float(g["peak_c"]) / printed_c
 		var top := "voltage"
 		for k in shares:
 			if float(shares[k]) > float(shares[top]):
 				top = k
 		var words := {"voltage": "voltage drop takes %s of the room to the %.1f V low limit" % [percent(shares[top]), lay["floor_v"]],
 			"heat": "temperature rise takes %s of the room to %.0f °C" % [percent(shares[top]), ctx["limit"]],
-			"current": "a cell gives %s of its printed current" % percent(shares[top])}
+			"current": "a cell gives %s of the printed current for its capacity" % percent(shares[top])}
 		out.append({"id": "group%d" % int(g["members"][0]), "name": group_name(g["members"]), "group": g["members"],
 			"share": float(shares[top]), "reason": words[top]})
+	# A short case is held against the all-the-time rating too, unless it is as short as the wire's own punch figure.
+	var held_s := INF if long else PackLoadCases.PUNCH_S if case_id == "punch" else PackLoadCases.CLIMB_S
+	if BatteryCard.is_designed(build.battery):
+		out.append(_wire("pack_lead", "Pack's own leads", int(build.battery["design"].get("lead_awg", 0)), worst_a, held_s))
+	else:
+		out.append(_part("pack_lead", "Pack's own leads", worst_a, 0.0, "", "not calculated (their wire size is not known)"))
 	for segment in HarnessChecks.segments(build):
-		var amps := worst_a * float(segment["current_share"])
-		var awg := int(segment["awg"])
-		var burst: bool = case_id == "punch" and PackLoadCases.PUNCH_S <= WireGauge.BURST_S
-		var rating := WireGauge.burst_a(awg) if burst else WireGauge.ampacity_a(awg)
-		out.append(_part(String(segment["id"]), "%s, %d AWG" % [segment["label"], awg], amps, rating,
-			"carries %s A of the %s A it is rated for (estimate)" % [PowerFigures.amps_text(amps), PowerFigures.amps_text(rating)],
-			"not calculated (no rating for this wire)"))
+		var label := String(segment["label"]).trim_prefix("The ")
+		out.append(_wire(String(segment["id"]), label.left(1).to_upper() + label.substr(1), int(segment["awg"]),
+			worst_a * float(segment["current_share"]), held_s))
 	var row := HarnessChecks.connector_row(build)
 	var rating_a := float((row.get("specs", {}) as Dictionary).get("continuous_a", 0.0))
-	var plug := "Plug" if row.is_empty() else "%s plug" % String(row.get("name", "Battery")).replace(" plug", "")
-	out.append(_part("plug", plug, worst_a, rating_a,
-		"carries %s A of its %s A continuous rating" % [PowerFigures.amps_text(worst_a), PowerFigures.amps_text(rating_a)],
+	var plug := "Plug" if row.is_empty() else "%s plug" % String(row.get("name", "Battery")).get_slice(" pair", 0)
+	out.append(_part("plug", plug, worst_a, rating_a, _carries(worst_a, rating_a, held_s),
 		"not calculated (no plug, or no current rating for it)"))
 	out.append({"id": "joints", "name": "Joints inside the pack", "group": [], "share": NAN, "reason": JOINTS_WHY})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -67,9 +69,26 @@ static func parts(build: Build, case_id: String) -> Array:
 	return out
 
 
+static func _wire(id: String, label: String, awg: int, amps: float, held_s: float) -> Dictionary:
+	var burst := held_s <= WireGauge.BURST_S
+	var rating := WireGauge.burst_a(awg) if burst else WireGauge.ampacity_a(awg)
+	return _part(id, "%s, %d AWG" % [label, awg], amps, rating, _carries(amps, rating, INF if burst else held_s),
+		"not calculated (no rating for this wire)")
+
+
+static func _carries(amps: float, rating: float, held_s: float) -> String:
+	return "carries %s A of the %s A it can take all the time%s" % [PowerFigures.amps_text(amps), PowerFigures.amps_text(rating),
+		"" if is_inf(held_s) else "; no figure for %.0f s" % held_s]
+
+
 static func _part(id: String, name: String, amps: float, rating: float, why: String, unknown: String) -> Dictionary:
 	var known := rating > 0.0
 	return {"id": id, "name": name, "group": [], "share": amps / rating if known else NAN, "reason": why if known else unknown}
+
+
+## Past its limit. The app's own current cap may hold a part exactly at it, which is not past it.
+static func is_over(share: float) -> bool:
+	return share > PackCanHold.CAP_SLACK
 
 
 static func percent(share: float) -> String:

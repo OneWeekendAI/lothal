@@ -163,7 +163,10 @@ static func _ocv(table: PackedFloat64Array, soc: float) -> float:
 ## a group stops at its landing reserve, else when it is empty. Stops once every group has reached a limit or one is flat.
 ## {first_s (INF), first (group index), why, pack_v (a cell, at that moment), group_v, groups: [{members, limit_s, why, min_v
 ## (up to the first limit), temp_c (same), amps (most any one cell gave, same)}], amps (at the start)}.
-static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, used := 0.0, air_mps := 0.0, flight := false) -> Dictionary:
+## `whole`: play the case to its end instead of stopping once every group is past a limit (a flight's end is the first group
+## at its reserve), so share_v, share_h, peak_a and peak_c (amps for each Ah of the cell's own capacity) are the whole case's worst.
+static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, used := 0.0, air_mps := 0.0, flight := false,
+		whole := false) -> Dictionary:
 	var lay: Dictionary = ctx["lay"]
 	var air: float = ctx["air"]
 	var locked: float = ctx["locked"]
@@ -177,7 +180,7 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 			cells.append({"as": float(c["mah"]) * 3.6, "r": c["r"], "soc": soc, "slow": 0.0, "temp": air, "n": c["n"],
 				"i": 0.0, "now_r": 0.0, "e": 0.0})
 		state.append({"cells": cells, "members": g["members"], "limit_s": INF, "why": "", "min_v": INF, "temp_c": air, "amps": 0.0,
-			"v": 0.0, "g": 0.0, "eg": 0.0, "was": {}, "share_v": 0.0, "share_h": 0.0, "peak_a": 0.0, "draw_a": 0.0})
+			"v": 0.0, "g": 0.0, "eg": 0.0, "was": {}, "share_v": 0.0, "share_h": 0.0, "peak_a": 0.0, "peak_c": 0.0, "draw_a": 0.0})
 	var out := {"first_s": INF, "first": -1, "why": "", "pack_v": 0.0, "group_v": 0.0, "groups": state, "amps": 0.0}
 	var dt := seconds / STEPS
 	var t := 0.0
@@ -202,6 +205,7 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 			out["amps"] = amps
 		var pack_v := open_v - amps * r_eq
 		var all_done := true
+		var landed := false
 		var flat := false
 		for gi in state.size():
 			var g: Dictionary = state[gi]
@@ -223,6 +227,7 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 				rest += c["n"] * _ocv(ctx["ocv"], c["soc"])
 				cells_n += c["n"]
 				g["peak_a"] = maxf(g["peak_a"], c["i"])
+				g["peak_c"] = maxf(g["peak_c"], float(c["i"]) * 3600.0 / float(c["as"]))
 			rest /= cells_n
 			g["share_v"] = maxf(g["share_v"], maxf(rest - v, 0.0) / maxf(rest - float(lay["floor_v"]), 1e-3))
 			g["share_h"] = maxf(g["share_h"], maxf(hot - air, 0.0) / maxf(float(ctx["limit"]) - air, 1e-3))
@@ -248,11 +253,12 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 						g["limit_s"] = at
 						g["why"] = why
 			g["was"] = margins
+			landed = landed or (flight and float(margins[RESERVE]) <= 1e-12)
 			all_done = all_done and not is_inf(float(g["limit_s"]))
 			if float(g["limit_s"]) < float(out["first_s"]):
 				out.merge({"first_s": g["limit_s"], "first": gi, "why": g["why"], "pack_v": pack_v / float(lay["series"]),
 					"group_v": v}, true)
-		if all_done or flat or t >= seconds * 4.0 - 1e-9 or (step >= STEPS and not flight):
+		if (landed if whole else all_done) or flat or t >= seconds * 4.0 - 1e-9 or (step >= STEPS and not flight):
 			break
 		for g in state:
 			for c in g["cells"]:
@@ -269,10 +275,10 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 
 
 ## A steady current run long enough to reach a limit.
-static func steady(ctx: Dictionary, packs: Array, amps: float, air_mps: float, flight: bool) -> Dictionary:
+static func steady(ctx: Dictionary, packs: Array, amps: float, air_mps: float, flight: bool, whole := false) -> Dictionary:
 	var lay: Dictionary = ctx["lay"]
 	var seconds := float(lay["mah"]) * int(lay["parallel"]) * 3.6 / maxf(amps, 1e-3)
-	return run(ctx, packs, PackUnderLoad.steady(amps), seconds, 0.0, air_mps, flight)
+	return run(ctx, packs, PackUnderLoad.steady(amps), seconds, 0.0, air_mps, flight, whole)
 
 
 ## The load picked on screen, from a full pack.

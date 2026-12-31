@@ -1,0 +1,160 @@
+class_name PackMapView
+extends VBoxContainer
+## The battery sheet's "Battery map" tab (battery item 8): how close each part of the pack is to its limit in one load case,
+## as a coloured 3D pack and as a list saying the same in words. The sums are PackMap, the drawing PackMap3D.
+
+const COLS := [["", 16], ["Part", 230], ["Share of its limit", 150], ["Why", 360]]
+const SHELF_NOTE := "Layout assumed: a plain row of series groups."
+
+var ds: DesignSpace
+var case_id := "climb"
+var _build: Build
+
+
+func _init(p_ds: DesignSpace) -> void:
+	ds = p_ds
+	name = "MapTab"
+	add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	if ds != null and ds.session != null:
+		ds.session.changed.connect(refresh)
+		refresh()
+
+
+func refresh() -> void:
+	var build := ds.session.build(ds._catalog)
+	if build != null:
+		show_build(build)
+
+
+func show_build(build: Build) -> void:
+	_build = build
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", LothalTheme.SPACE_3)
+	head.add_child(SectionHeading.new("Battery map"))
+	var tag := SourceTag.new(SourceTag.ESTIMATE)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(tag)
+	add_child(head)
+	var rows := PackMap.parts(build, case_id)
+	if rows.is_empty():
+		add_child(_line("Missing", "Not calculated for more than one pack." if not build.battery_extras.is_empty()
+			else "Nothing to work out until the drone has its parts and can hover.", LothalTheme.TEXT_MAIN))
+		return
+	add_child(_line("Lead", "How close each part comes to its limit, from a full pack.", LothalTheme.TEXT_MUTED))
+	var pick := OptionButton.new()
+	pick.name = "Case"
+	pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	for id in PackMap.CASES:
+		pick.add_item(PackMap.CASE_NAMES[id])
+	pick.select(PackMap.CASES.find(case_id))
+	pick.item_selected.connect(func(i: int) -> void:
+		case_id = PackMap.CASES[i]
+		show_build.call_deferred(_build))
+	add_child(pick)
+	add_child(_line("First", first_words(rows), LothalTheme.TEXT_MAIN))
+	var map := PackMap3D.new()
+	add_child(map)
+	map.show_map(build, rows)
+	add_child(_legend())
+	var note := "The white dot marks the first to give up. Leads and plug are not to scale."
+	if not BatteryCard.is_designed(build.battery):
+		note = SHELF_NOTE + " " + note
+	add_child(_line("Layout", note, LothalTheme.TEXT_MUTED))
+	add_child(_list(rows))
+	var doc := DocSection.new()
+	doc.name = "Basis"
+	doc.add_prose("The first to give up is the part with the highest share of its limit, not the first in seconds. A cell group shows the worst of three: "
+		+ "voltage drop against the low limit, temperature rise against the heat limit, and current against the printed rating. "
+		+ "Wires are held against the usual chassis-wiring current table, the plug against its maker's or class's all-the-time rating. "
+		+ "Both can take more for a few seconds, but no figure for 10 or 30 s is known, so a punch or a climb may read worse here than it is. "
+		+ "Hover and cruise run until the first group is down to its 20% reserve. The joints between cells are not modelled yet.", 2)
+	add_child(doc)
+
+
+## The part closest to its limit, how close, and why.
+static func first_words(rows: Array) -> String:
+	var first: Dictionary = rows[0]
+	if is_nan(first["share"]):
+		return "Not calculated: no part has a figure."
+	return "First to give up: %s, at %s of its limit. %s. %s" % [first["name"], PackMap.percent(first["share"]), _sentence(first["reason"]),
+		"That is over the limit." if PackMap.is_over(first["share"]) else "Nothing goes over its limit in this case."]
+
+
+static func share_words(share: float) -> String:
+	if is_nan(share):
+		return "not calculated"
+	return PackMap.percent(share) + (", over its limit" if PackMap.is_over(share) else "")
+
+
+static func _sentence(words: String) -> String:
+	return words.left(1).to_upper() + words.substr(1)
+
+
+func _legend() -> Control:
+	var out := HFlowContainer.new()
+	out.name = "Legend"
+	out.add_theme_constant_override("h_separation", LothalTheme.SPACE_4)
+	var strip := TextureRect.new()
+	var tex := GradientTexture1D.new()
+	tex.gradient = Gradient.new()
+	tex.gradient.colors = PackedColorArray(StrengthMapCanvas.STOPS)
+	tex.gradient.offsets = PackedFloat32Array([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0])
+	strip.texture = tex
+	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	strip.custom_minimum_size = Vector2(140, 12)
+	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	out.add_child(_row([Tpl.text("0%", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED), strip,
+		Tpl.text("100% of its limit", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)]))
+	for one in [[StrengthMapBlock._Swatch.OVER, "over its limit"], [StrengthMapBlock._Swatch.UNCHECKED, "not calculated"]]:
+		out.add_child(_row([StrengthMapBlock._Swatch.new(one[0]), Tpl.text(one[1], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)]))
+	return out
+
+
+static func _row(items: Array) -> HBoxContainer:
+	var out := HBoxContainer.new()
+	out.add_theme_constant_override("separation", LothalTheme.SPACE_2)
+	for item in items:
+		out.add_child(item)
+	return out
+
+
+func _list(rows: Array) -> Control:
+	var grid := GridContainer.new()
+	grid.name = "Parts"
+	grid.columns = COLS.size()
+	grid.add_theme_constant_override("h_separation", LothalTheme.SPACE_3)
+	grid.add_theme_constant_override("v_separation", LothalTheme.SPACE_1)
+	for col in COLS:
+		var h := Tpl.text(col[0], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)
+		h.custom_minimum_size = Vector2(col[1], 0)
+		grid.add_child(h)
+	for row in rows:
+		var share: float = row["share"]
+		if is_nan(share) or PackMap.is_over(share):
+			grid.add_child(StrengthMapBlock._Swatch.new(StrengthMapBlock._Swatch.UNCHECKED if is_nan(share) else StrengthMapBlock._Swatch.OVER))
+		else:
+			var dot := ColorRect.new()
+			dot.color = PackMap3D.colour_of(share)
+			dot.custom_minimum_size = Vector2(16, 12)
+			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			grid.add_child(dot)
+		var why := String(row["reason"]).trim_prefix("not calculated (").trim_suffix(")") if is_nan(share) else String(row["reason"])
+		var words := [row["name"], share_words(share), _sentence(why)]
+		for i in words.size():
+			var label := Tpl.text(words[i], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED if is_nan(share) else LothalTheme.TEXT_MAIN)
+			label.custom_minimum_size = Vector2(COLS[i + 1][1], 0)
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			grid.add_child(label)
+	return grid
+
+
+func _line(line_name: String, words: String, colour: Color) -> Label:
+	var label := Tpl.text(words, LothalTheme.FONT_SIZE_BODY, colour)
+	label.name = line_name
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 0)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return label

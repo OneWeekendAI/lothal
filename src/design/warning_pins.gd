@@ -77,6 +77,7 @@ const TABLE := {
 	&"absent_battery": {"tag": "No battery", "readout": ""},
 	&"absent_esc": {"tag": "No ESC", "readout": ""},
 	&"absent_flight_controller": {"tag": "No flight controller", "readout": ""},
+	&"pack_cells": {"tag": "Weak cell", "readout": ""},
 	&"pack_cells_mismatch": {"tag": "Packs differ", "readout": ""},
 	&"pack_cant_hold": {"tag": "Pack over its limit", "num": "%.0f A", "of": "amps", "readout": ""},
 	&"pack_cold": {"tag": "Battery cold", "num": "%.0f °C", "of": "temp_c", "readout": ""},

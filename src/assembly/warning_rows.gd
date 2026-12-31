@@ -126,6 +126,7 @@ const TABLE := {
 	# Power
 	&"pack_sag": [BATTERY, "{pack_sag}"],
 	&"pack_cant_hold": [BATTERY, "{pack_cant_hold}"],
+	&"pack_cells": [BATTERY, "one weak cell sets the limit"],
 	&"pack_cold": [BATTERY, "battery cold, warm it first"],
 	&"custom_battery": [BATTERY, "custom pack — unchecked"],
 	&"implausible_li_ion_c_rating": [BATTERY, "Li-ion C rating implausible"],
