@@ -50,6 +50,9 @@ func show_build(build: Build) -> void:
 	strip.name = "RatingStrip"
 	strip.set_figures(BatteryCard.rating_figures(pack, build.battery, false))
 	add_child(strip)
+	var flying := in_flight_line(build, pack) if build.absent.is_empty() else ""
+	if flying != "":
+		add_child(_line("InFlight", flying, LothalTheme.TEXT_MAIN))
 	# With a part off there is no drone to fly: only the pack's own figures are shown.
 	var whole := build.absent.is_empty()
 	if whole:
@@ -85,8 +88,29 @@ func show_build(build: Build) -> void:
 	var capped := short_note(pack)
 	if capped != "":
 		add_child(_line("ShortNote", capped, LothalTheme.TEXT_MAIN))
-	add_child(_line("Basis", "Counted from %.0f °C in still air, no prop wind counted; the temperature is the pack's average. Resistance, heat capacity, cooling and the voltage curve are estimates." % [
-		PackRatingCheck.START_C], LothalTheme.TEXT_MUTED))
+	if whole:
+		add_child(PackFlightBlock.new(build))
+	add_child(_line("Basis", "Can hold and Most for are from %.0f °C in still air; cruise is cooled by its airspeed. Heat is the hottest cell's. All estimates." % [
+		build.pack_temp_c], LothalTheme.TEXT_MUTED))
+	var doc := DocSection.new()
+	doc.name = "HeatBasis"
+	doc.add_prose("Heat made is current times the whole voltage drop, the slow part included, and resistance falls as the pack warms. " \
+		+ "Heat stored: LiPo 1050 J/(kg K) (880 to 1200), Li-ion 910. Lost: 10 W/(m² K) standing; in moving air 13 × speed^0.6 " \
+		+ "over 0.65 of the surface (0.4 to 0.85). With three or more cells side by side the middle one is up to 0.8 °C hotter. " \
+		+ "The limit is the cell's own data sheet where the app has it, else 60 °C (LiFePO4 55 °C).", 2)
+	add_child(doc)
+
+
+## The same "can hold" with the cruise's air past the pack; "" when it is within 5% of the still-air figure.
+static func in_flight_line(build: Build, pack: Dictionary) -> String:
+	if not pack["ok"]:
+		return ""
+	var air := PackCanHold.air_mps(build, "cruise")
+	var moving := PackCanHold.in_air(pack, air)
+	if float(moving["amps"]) <= 1.05 * float(pack["steady_a"]):
+		return ""
+	return "That is in still air. In cruise, with %.0f m/s past the pack, it can hold %s A." % [air,
+		PowerFigures.amps_text(float(moving["amps"]))]
 
 
 func _line(line_name: String, words: String, colour: Color) -> Label:
@@ -135,27 +159,29 @@ static func short_note(pack: Dictionary) -> String:
 static func against_line(pack: Dictionary, state: Dictionary) -> String:
 	var amps := float(state["amps"])
 	var held: Dictionary = state["hold"]
+	var air := float(state.get("air_mps", 0.0))
 	var high := PackCanHold.at_high(pack)
-	var flips: bool = not high.is_empty() and not PackCanHold.hold(high, amps)["within"]
+	var flips: bool = not high.is_empty() and not PackCanHold.hold(high, amps, air)["within"]
 	var verdict := "The pack can hold this." if PackCanHold.has_range(pack) else "The pack can hold this (estimate)."
 	if held.get("lands", false):
-		var limit_c := BatteryModel.max_temp_c(String(pack["inputs"]["chemistry"]))
+		var limit_c := float(pack["inputs"]["limit_c"])
 		var land_c := float(held["land_c"])
 		var left := 100.0 * (1.0 - Build.USABLE_CAPACITY_FRACTION)
 		if limit_c - land_c <= CLOSE_MARGIN_C:
 			verdict = "Close to its %.0f °C limit: about %.0f °C when you land with %.0f%% left." % [limit_c, land_c, left]
 		else:
 			verdict = "Warm: about %.0f °C when you land with %.0f%% left, under its %.0f °C limit." % [land_c, left, limit_c]
-		if flips and not PackCanHold.hold(high, amps).get("lands", false):
-			verdict += " " + PackCanHold.may_words(high)
+		if flips and not PackCanHold.hold(high, amps, air).get("lands", false):
+			verdict += " " + PackCanHold.may_words(high, air)
 	elif not held["within"]:
 		verdict = "More than it can hold: %s." % PackCanHold.time_words(pack, held)
 	elif flips:
-		verdict = PackCanHold.may_words(high)
-	var share := "%.0f" % (100.0 * amps / float(pack["steady_a"]))
+		verdict = PackCanHold.may_words(high, air)
+	# Against what it can hold in the air this state flies in.
+	var share := "%.0f" % (100.0 * amps / float(PackCanHold.in_air(pack, air)["amps"]))
 	var low := PackCanHold.low_end(pack)
 	if not low.is_empty():
-		share += " to %.0f" % (100.0 * amps / float(low["steady_a"]))   # the figure above is a range, so its share is one
+		share += " to %.0f" % (100.0 * amps / float(PackCanHold.in_air(low, air)["amps"]))   # the figure above is a range, so its share is one
 	return "%.0f%% of the printed rating, %s%% of what it can hold. %s" % [100.0 * amps / float(pack["printed_a"]), share, verdict]
 
 
@@ -181,8 +207,9 @@ static func limit_line(d: Dictionary) -> String:
 	if high.is_empty():
 		return "%s The pack can hold all three%s." % [out, "" if PackCanHold.has_range(pack) else " (estimate)"]
 	for key in states:
-		if float(states[key]["amps"]) > 0.0 and not PackCanHold.hold(high, float(states[key]["amps"]))["within"]:
-			return "%s %s" % [out, PackCanHold.may_words(high)]
+		var air := float(states[key].get("air_mps", 0.0))
+		if float(states[key]["amps"]) > 0.0 and not PackCanHold.hold(high, float(states[key]["amps"]), air)["within"]:
+			return "%s %s" % [out, PackCanHold.may_words(high, air)]
 	return "%s The pack can hold all three." % out
 
 

@@ -3,8 +3,8 @@ extends RefCounted
 ## The current a pack (or cell) can really hold, beside the rating printed on it. INFORMATION and warnings only: the throttle
 ## cap still comes from the printed rating (Build.pack_max_amps) and no flight figure reads this. Pure: no files, no state.
 ##
-## Three things end a steady current: the printed rating (never presented as passable), heat (PackRatingCheck: still air,
-## no prop wind, under the limit from full to empty) and low voltage (the app's own resting curve minus I x R, no cell
+## Three things end a steady current: the printed rating (never presented as passable), heat (PackHeat, under the limit from
+## full to empty, in still air unless an air speed is given) and low voltage (the app's own resting curve minus I x R, no cell
 ## under its low limit until the usable share of the charge is used). The steady figure is the lowest of the three, and so
 ## is the figure for a short time. A missing input is "not calculated", never a guess.
 
@@ -17,11 +17,19 @@ const SHORT_TIMES_S := [10.0, 30.0]
 
 
 ## `p`: {r (ohm, whole pack), mah, amps (printed continuous), nominal_v, chemistry, mass_g, cells, floor_v (per cell, 0 = the
-## chemistry's), area_m2 (outer surface), tags (the inputs' source tags), cp (J/kg K, optional)}.
+## chemistry's), area_m2 (outer surface), tags (the inputs' source tags), air_c, limit_c, cold_share, side (cells side by
+## side), cp (J/kg K)}; the last five have the chemistry's and 25 C defaults.
 static func calculate(p: Dictionary) -> Dictionary:
+	var key := var_to_str(p)
+	if _cache.has(key):
+		return (_cache[key] as Dictionary).duplicate(true)
 	var q := p.duplicate()
-	q["cp"] = float(p.get("cp", PackRatingCheck.SPECIFIC_HEAT_J_PER_KG_K))
 	var chem := String(p.get("chemistry", ""))
+	q["cp"] = float(p.get("cp", PackHeat.cp(chem)))
+	q["air_c"] = float(p.get("air_c", PackCold.REFERENCE_C))
+	q["limit_c"] = float(p.get("limit_c", BatteryModel.max_temp_c(chem)))
+	q["cold_share"] = float(p.get("cold_share", PackCold.share(float(PackCold.CAPACITY_AT_0C.get(chem, 0.85)), float(q["air_c"]))))
+	q["side"] = int(p.get("side", p.get("cells", 1)))
 	var missing: Array = []
 	for f in [["resistance", "r"], ["capacity", "mah"], ["current rating", "amps"], ["nominal voltage", "nominal_v"],
 			["mass", "mass_g"], ["size", "area_m2"], ["cell count", "cells"]]:
@@ -29,17 +37,14 @@ static func calculate(p: Dictionary) -> Dictionary:
 			missing.append(f[0])
 	if not BatteryModel.is_known_chemistry(chem):
 		missing.append("chemistry")
-	var out := {"ok": missing.is_empty(), "missing": missing, "inputs": q,
-		"rating": PackRatingCheck.check(float(p.get("r", 0.0)), float(p.get("mah", 0.0)), float(p.get("amps", 0.0)),
-			float(p.get("nominal_v", 0.0)), chem, float(p.get("mass_g", 0.0)), float(p.get("area_m2", 0.0)), float(q["cp"]))}
+	var out := {"ok": missing.is_empty(), "missing": missing, "inputs": q, "rating": PackRatingCheck.check(q)}
 	if not missing.is_empty():
 		return out
 	if not (float(q.get("floor_v", 0.0)) > 0.0):
 		q["floor_v"] = BatteryModel.min_cell_v(chem)
 	var ah := float(q["mah"]) / 1000.0
-	var heat_a := PackRatingCheck.amps_until_empty(float(q["r"]), float(q["mah"]), float(q["mass_g"]), float(q["area_m2"]),
-		chem, float(q["cp"]))
-	var voltage_a := _amps_to_floor(q, 1.0 - Build.USABLE_CAPACITY_FRACTION)
+	var heat_a := _heat_amps(q, 0.0)
+	var voltage_a := _amps_to_floor(q, _reserve_soc(q))
 	out["heat_a"] = heat_a
 	out["voltage_a"] = voltage_a
 	out["steady_a"] = minf(float(q["amps"]), minf(heat_a, voltage_a))
@@ -53,7 +58,50 @@ static func calculate(p: Dictionary) -> Dictionary:
 	for t in SHORT_TIMES_S:
 		short.append(current_for(out, float(t)))
 	out["short"] = short
+	if _cache.size() > 200:
+		_cache.clear()
+	_cache[key] = out.duplicate(true)
 	return out
+
+
+static var _cache := {}
+
+
+## The state of charge when the usable share of what there is at this temperature is used.
+static func _reserve_soc(q: Dictionary) -> float:
+	return 1.0 - Build.USABLE_CAPACITY_FRACTION * float(q["cold_share"])
+
+
+## The highest steady current still under the limit when the pack is empty.
+static func _heat_amps(q: Dictionary, speed: float) -> float:
+	var limit := float(q["limit_c"])
+	var peak := func(amps: float) -> float:
+		return float(PackHeat.march(q, amps, float(q["mah"]) * 3.6 * float(q["cold_share"]) / amps, speed)["peak"])
+	return _highest_under(limit, peak)
+
+
+## The largest current whose `temperature` is still under `limit`, by doubling then halving.
+static func _highest_under(limit: float, temperature: Callable) -> float:
+	var high := 1.0
+	while high < 1.0e5 and float(temperature.call(high)) < limit:
+		high *= 2.0
+	var low := 0.0
+	for _i in 30:
+		var mid := (low + high) * 0.5
+		if float(temperature.call(mid)) < limit:
+			low = mid
+		else:
+			high = mid
+	return low
+
+
+## What the pack can hold steady in air moving past it at `air_mps`: {amps, by}. Never above the printed rating.
+static func in_air(result: Dictionary, speed: float) -> Dictionary:
+	var q: Dictionary = result["inputs"]
+	var heat := _heat_amps(q, speed)
+	var voltage := float(result["voltage_a"])
+	var printed := float(q["amps"])
+	return {"amps": minf(printed, minf(heat, voltage)), "by": _limit(printed, heat, voltage), "air_mps": speed}
 
 
 static func _limit(printed: float, heat: float, voltage: float) -> String:
@@ -70,7 +118,7 @@ static func _resting_v(q: Dictionary, soc: float) -> float:
 
 ## The current that puts a cell exactly on its low limit at state of charge `soc`.
 static func _amps_to_floor(q: Dictionary, soc: float) -> float:
-	return maxf(_resting_v(q, soc) - float(q["cells"]) * float(q["floor_v"]), 0.0) / float(q["r"])
+	return maxf(_resting_v(q, soc) - float(q["cells"]) * float(q["floor_v"]), 0.0) / (float(q["r"]) * PackCold.r_factor(float(q["air_c"])))
 
 
 ## The share of the charge used when a cell reaches its low limit at `amps` (1 = the pack is empty first).
@@ -90,30 +138,31 @@ static func _used_at_floor(q: Dictionary, amps: float) -> float:
 	return 1.0 - high
 
 
-## How long `amps` can be held: {within (at or under the steady figure), seconds, by}. Within, `seconds` is the time to empty
-## and `by` is "". Over heat or voltage, it is the earlier of the temperature limit and a cell reaching its low limit. Over
-## the printed rating alone there is no time to give: `by` is PRINTED. `lands` is true when the only limit is heat and it comes
-## after the usable share of the charge is flown, so a flight that lands on plan stays under it, at `land_c`.
-static func hold(result: Dictionary, amps: float) -> Dictionary:
+## How long `amps` can be held, cooled by air at `air_mps`: {within (at or under what it can hold), seconds, by}. Within,
+## `seconds` is the time to empty and `by` is "". Over heat or voltage, it is the earlier of the temperature limit and a cell
+## reaching its low limit. Over the printed rating alone there is no time to give: `by` is PRINTED. `lands` is true when the
+## only limit is heat and it comes after the usable share of the charge is flown, so a flight that lands on plan stays under
+## it, at `land_c`.
+static func hold(result: Dictionary, amps: float, speed := 0.0) -> Dictionary:
 	var q: Dictionary = result["inputs"]
 	var charge := float(q["mah"]) * 3.6
-	var empty_s := charge / amps if amps > 0.0 else INF
+	var there := charge * float(q["cold_share"])
+	var empty_s := there / amps if amps > 0.0 else INF
 	var seconds := INF
 	var by := ""
-	if amps > float(result["heat_a"]) + 1e-9:
-		seconds = PackRatingCheck.time_to_limit_s(amps, float(q["r"]), float(q["mass_g"]), float(q["area_m2"]),
-			String(q["chemistry"]), float(q["cp"]))
-		by = HEAT
+	if amps > 0.0:
+		seconds = float(PackHeat.march(q, amps, empty_s, speed)["to_limit_s"])
+		if not is_inf(seconds):
+			by = HEAT
 	if amps > float(result["voltage_a"]) + 1e-9:
-		var t := _used_at_floor(q, amps) * empty_s
+		var t := minf(_used_at_floor(q, amps), float(q["cold_share"])) * charge / amps
 		if t < seconds:
 			seconds = t
 			by = VOLTAGE
 	if by != "":
 		var land_s := Build.USABLE_CAPACITY_FRACTION * empty_s
 		return {"within": false, "seconds": seconds, "by": by, "lands": by == HEAT and seconds >= land_s,
-			"land_c": PackRatingCheck.START_C + PackRatingCheck.rise_c(amps, float(q["r"]), float(q["mass_g"]),
-				float(q["area_m2"]), land_s, float(q["cp"]))}
+			"land_c": float(PackHeat.march(q, amps, land_s, speed)["end"])}
 	if amps > float(result["printed_a"]) * CAP_SLACK:
 		return {"within": false, "seconds": INF, "by": PRINTED}
 	return {"within": true, "seconds": empty_s, "by": ""}
@@ -122,14 +171,14 @@ static func hold(result: Dictionary, amps: float) -> Dictionary:
 ## The most that can be held for `seconds`: {seconds, amps, by}. Never above the printed rating.
 static func current_for(result: Dictionary, seconds: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
-	var heat := PackRatingCheck.amps_for_seconds(seconds, float(q["r"]), float(q["mass_g"]), float(q["area_m2"]),
-		String(q["chemistry"]), float(q["cp"]))
+	var heat := _highest_under(float(q["limit_c"]), func(amps: float) -> float:
+		return float(PackHeat.march(q, amps, seconds)["peak"]))
 	var charge := float(q["mah"]) * 3.6
 	var low := 0.0
 	var high := _amps_to_floor(q, 1.0)
 	for _i in 50:
 		var mid := (low + high) * 0.5
-		if _used_at_floor(q, mid) * charge / mid >= seconds:
+		if minf(_used_at_floor(q, mid), float(q["cold_share"])) * charge / mid >= seconds:
 			low = mid
 		else:
 			high = mid
@@ -143,32 +192,38 @@ static func time_words(result: Dictionary, held: Dictionary) -> String:
 	if String(held["by"]) == PRINTED:
 		return "over its printed %s A" % BatteryCard.number(snappedf(float(result["printed_a"]), 0.1))
 	if String(held["by"]) == HEAT:
-		return "about %s to %.0f °C" % [BatteryCard.duration(float(held["seconds"])), BatteryModel.max_temp_c(String(q["chemistry"]))]
+		return "about %s to %.0f °C" % [BatteryCard.duration(float(held["seconds"])), float(q["limit_c"])]
 	return "a cell reaches %.1f V in about %s" % [float(q["floor_v"]), BatteryCard.duration(float(held["seconds"]))]
 
 
-## A catalogue, designed or typed pack record.
-static func pack(record: Dictionary) -> Dictionary:
+## A catalogue, designed or typed pack record, its air and the pack itself starting at `temp_c`.
+static func pack(record: Dictionary, temp_c := PackCold.REFERENCE_C) -> Dictionary:
+	return calculate(_pack_inputs(record, temp_c))
+
+
+static func _pack_inputs(record: Dictionary, temp_c: float) -> Dictionary:
 	var s: Dictionary = record.get("specs", {})
 	var mah := float(s.get("mah", 0.0))
 	var floor_v := 0.0
 	if BatteryCard.is_designed(record):
 		floor_v = float((BatteryCard.design_cell(record).get("specs", {}) as Dictionary).get("empty_v", 0.0))
-	return calculate({"r": float(s.get("internal_r_ohm", 0.0)), "mah": mah, "amps": mah / 1000.0 * float(s.get("c_rating", 0.0)),
+	return {"r": float(s.get("internal_r_ohm", 0.0)), "mah": mah, "amps": mah / 1000.0 * float(s.get("c_rating", 0.0)),
 		"nominal_v": float(s.get("nominal_v", 0.0)), "chemistry": String(s.get("chemistry", "")),
 		"mass_g": float(record.get("mass_g", 0.0)), "area_m2": PackRatingCheck.outer_area_m2(s),
-		"cells": int(s.get("cells", 0)), "floor_v": floor_v,
-		"tags": _tags(record, false), "r_high": float(s.get("internal_r_ohm", 0.0)) * _high_ratio(record, false)})
+		"cells": int(s.get("cells", 0)), "floor_v": floor_v, "side": PackHeat.side_by_side(record),
+		"air_c": temp_c, "limit_c": PackHeat.limit_c(record), "cold_share": PackCold.capacity_factor(record, temp_c),
+		"tags": _tags(record, false), "r_high": float(s.get("internal_r_ohm", 0.0)) * _high_ratio(record, false)}
 
 
 ## A cell library record.
-static func cell(record: Dictionary) -> Dictionary:
+static func cell(record: Dictionary, temp_c := PackCold.REFERENCE_C) -> Dictionary:
 	var s: Dictionary = record.get("specs", {})
 	return calculate({"r": float(s.get("r_mohm", 0.0)) / 1000.0, "mah": float(s.get("mah", 0.0)),
 		"amps": float(s.get("max_cont_a", 0.0)), "nominal_v": float(s.get("nominal_v", 0.0)),
 		"chemistry": String(record.get("chemistry", "")), "mass_g": float(s.get("mass_g", 0.0)),
-		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1,
-		"floor_v": float(s.get("empty_v", 0.0)), "tags": _tags(record, true),
+		"area_m2": PackRatingCheck.outer_area_m2(s), "cells": 1, "side": 1,
+		"floor_v": float(s.get("empty_v", 0.0)), "air_c": temp_c, "limit_c": PackHeat.limit_c(record),
+		"cold_share": PackCold.capacity_factor(record, temp_c), "tags": _tags(record, true),
 		"r_high": float(s.get("r_mohm", 0.0)) / 1000.0 * _high_ratio(record, true)})
 
 
@@ -221,10 +276,11 @@ static func low_end(result: Dictionary) -> Dictionary:
 
 
 ## "Heat may be the limit: at 18 mΩ it would hold 129 A." `high` is at_high's result, whose limit is not the print.
-static func may_words(high: Dictionary) -> String:
+static func may_words(high: Dictionary, air := 0.0) -> String:
+	var held := in_air(high, air)
 	return "%s may be the limit: at %s it would hold %s A." % [
-		"Heat" if String(high["limited_by"]) == HEAT else "Low voltage", ohm_words(high),
-		PowerFigures.amps_text(float(high["steady_a"]))]
+		"Heat" if String(held["by"]) == HEAT else "Low voltage", ohm_words(high),
+		PowerFigures.amps_text(float(held["amps"]))]
 
 
 static func ohm_words(result: Dictionary) -> String:
@@ -252,22 +308,30 @@ static func _tags(record: Dictionary, is_cell: bool) -> Array:
 	return out
 
 
-## The fitted drone: the pack it flies (several packs already combined, as the app flies them) against its own hover, cruise
-## and full-throttle currents. `stop` is what caps full throttle below 100%: "battery" (the printed rating), "motors", "esc"
-## or "". A current of 0 means the drone has none to give (it cannot hover, or a part is missing).
-static func drone(build: Build) -> Dictionary:
-	var result := pack(build.battery)
-	# The combined record carries the first pack's provenance, so the tags come from each pack fitted.
-	if not build.battery_extras.is_empty() and result["ok"]:
+## The pack a drone flies (several packs already combined, as the app flies them), at the design's temperature.
+static func fitted(build: Build) -> Dictionary:
+	var inputs := _pack_inputs(build.battery, build.pack_temp_c)
+	if not build.battery_extras.is_empty():
 		var tags: Array = [SourceTag.ESTIMATE]
-		for one in [build.battery_primary] + build.battery_extras:
-			tags += _tags(one, false)
-		result["tag"] = SourceTag.truth(SourceTag.DERIVED, {}, tags)
-		# Nor does the combined record carry a range: the widest of the packs' own is used.
+		# The combined record carries no range and no cell: the widest range and the lowest limit of the packs' own.
 		var ratio := 0.0
 		for one in [build.battery_primary] + build.battery_extras:
+			tags += _tags(one, false)
 			ratio = maxf(ratio, _high_ratio(one, false))
-		result["inputs"]["r_high"] = float(result["inputs"]["r"]) * ratio
+			inputs["limit_c"] = minf(float(inputs["limit_c"]), PackHeat.limit_c(one))
+		inputs["r_high"] = float(inputs["r"]) * ratio
+		var result := calculate(inputs)
+		if result["ok"]:
+			result["tag"] = SourceTag.truth(SourceTag.DERIVED, {}, tags)
+		return result
+	return calculate(inputs)
+
+
+## The fitted drone's pack against its own hover, cruise and full-throttle currents, each cooled by the air it flies in
+## (`air_mps`: the wind, and the cruise leg's own speed). `stop` is what caps full throttle below 100%: "battery" (the
+## printed rating), "motors", "esc" or "". A current of 0 means the drone has none to give.
+static func drone(build: Build) -> Dictionary:
+	var result := fitted(build)
 	var amps := {"hover": 0.0, "cruise": 0.0, "full": 0.0}
 	if build.absent.is_empty():
 		amps["full"] = PowerFigures.worst_draw_a(build)
@@ -276,17 +340,32 @@ static func drone(build: Build) -> Dictionary:
 			amps["cruise"] = cruise_a(build)
 	var states := {}
 	for key in amps:
-		states[key] = {"amps": amps[key], "hold": hold(result, amps[key]) if result["ok"] and float(amps[key]) > 0.0 else {}}
+		var speed := air_mps(build, key)
+		states[key] = {"amps": amps[key], "air_mps": speed,
+			"hold": hold(result, amps[key], speed) if result["ok"] and float(amps[key]) > 0.0 else {}}
 	var stop := ""
 	if build.absent.is_empty() and build.max_throttle_fraction() < 0.99:
 		stop = String(build.limiting_component()["name"])
 	return {"pack": result, "states": states, "stop": stop}
 
 
-## The draw at the flight profile's "cruise" row, in the conditions' wind, as flight time counts it.
-static func cruise_a(build: Build) -> float:
+## The air past the pack in a state: the cruise leg's airspeed for "cruise", else the wind alone (a hover's propeller air
+## and a climb's speed are not worked out).
+static func air_mps(build: Build, state: String) -> float:
+	if state == "cruise":
+		return float(_cruise_leg()["airspeed_mps"]) + build.field_wind_mps
+	return build.field_wind_mps
+
+
+static func _cruise_leg() -> Dictionary:
 	for segment in Build.FREESTYLE_FLIGHT_PROFILE:
 		if String(segment["name"]) == "cruise":
-			return build.flight_current_at_a(float(segment["airspeed_mps"]) + build.field_wind_mps,
-				float(segment["load_factor"]), float(build.peak_thrust()["throttle"]))
-	return 0.0
+			return segment
+	return {"airspeed_mps": 0.0, "load_factor": 1.0}
+
+
+## The draw at the flight profile's "cruise" row, in the conditions' wind, as flight time counts it.
+static func cruise_a(build: Build) -> float:
+	var leg := _cruise_leg()
+	return build.flight_current_at_a(float(leg["airspeed_mps"]) + build.field_wind_mps, float(leg["load_factor"]),
+		float(build.peak_thrust()["throttle"]))

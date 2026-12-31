@@ -23,7 +23,7 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 		var reach := {}
 		var amps := build.flight_current_at_a(airspeed, g, ceiling, open_circuit_v, false, reach)
 		var why := ""
-		if volts - amps * float(p["r"]) < float(p["floor_v"]) * float(p["cells"]):
+		if volts - amps * build.pack_r_ohm() < float(p["floor_v"]) * float(p["cells"]):
 			why = PACK
 		elif not reach["reached"] and build.with_unrated_pack(func() -> bool:
 				var ideal := {}

@@ -1,11 +1,8 @@
 class_name PackBench
 extends RefCounted
-## The bench behind the pack designer: pure, headless time series on BatteryModel and its
-## display-only thermal step. Every figure is ideal / datasheet. Cooling is PackRatingCheck's still-air figure over the
-## pack's outer surface, shared evenly between its cells.
-##
-## THERMAL IS DISPLAY-ONLY. cell_temp_c is computed beside the electrical run and never read back
-## into resistance or voltage (tests rerun with the heat switched off and compare v_live exactly).
+## The bench behind the pack designer: pure, headless time series on BatteryModel. Every figure is ideal / datasheet. Heat
+## is PackHeat's, in still air from 25 C, and the resistance falls as the pack warms (PackCold), so the voltage does too.
+## `cell_temp_c` is the hottest cell's.
 ##
 ## RECHARGE is a standard CC/CV profile. During constant current the terminal voltage is the
 ## resting voltage plus I x (pack R + a charge polarisation term); when it reaches the chemistry's
@@ -16,8 +13,6 @@ extends RefCounted
 const AMBIENT_C := 25.0
 const TAPER_END_C := 1.0 / 20.0
 const MAX_STEPS := 400000
-## battery.rs COOLING_W_PER_K_PER_G, its step's own per-gram figure; a test holds the two together.
-const STEP_W_PER_K_PER_G := 0.002
 ## Room above the limit (or the peak) on the temperature chart.
 const TEMP_AXIS_MARGIN_C := 5.0
 
@@ -43,23 +38,28 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 	var temp := PackedFloat64Array()
 	var used := PackedFloat64Array()
 	var temp_c := AMBIENT_C
+	var slow := 0.0
 	var clock := 0.0
 	var wh := 0.0
 	var sag := 0.0
 	var stopped := "empty"
-	var cell_a := current_a / float(lay.p)
 	var dims: Vector3 = f.dims_mm
-	var ha_cell := PackRatingCheck.cooling_w_per_k(PackRatingCheck.outer_area_m2(
-		{"length_mm": dims.x, "width_mm": dims.y, "height_mm": dims.z})) / float(int(lay.s) * int(lay.p))
+	var ha := PackHeat.conductance_w_per_k(PackRatingCheck.outer_area_m2(
+		{"length_mm": dims.x, "width_mm": dims.y, "height_mm": dims.z}))
+	var side := int(lay.s) * int(lay.p)
+	var capacity := float(lay.m_cell) * float(side) / 1000.0 * PackHeat.cp(chem)
+	pack.r_beta_k = PackCold.R_BETA_K if thermal else 0.0
 	var steps := 0
 	while steps < MAX_STEPS:
 		steps += 1
 		var rest := pack.resting_voltage_v()
+		pack.temp_c = temp_c
 		var live := pack.voltage_live(current_a)
 		t.append(clock)
 		v_rest.append(rest)
 		v_live.append(live)
-		temp.append(temp_c)
+		# A pack with no sizes has no surface and one with no mass no heat store: neither is warmed.
+		temp.append(PackHeat.hottest_c(temp_c, AMBIENT_C, side))
 		# The last step can overshoot the capacity by up to one step's charge; the chart never shows that.
 		used.append(minf(pack.used_mah, float(f.mah)))
 		sag = maxf(sag, rest - live)
@@ -69,11 +69,14 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		if pack.used_mah >= pack.capacity_mah:
 			break
 		wh += live * current_a * dt_s / 3600.0
+		if thermal and ha > 0.0 and capacity > 0.0:
+			var soc := pack.remaining_fraction()
+			var r := float(f.internal_r_ohm)
+			var next_slow := PackSag.step_v(slow, current_a, r * PackSag.slow_factor(soc, temp_c), dt_s)
+			temp_c = PackHeat.step_c(temp_c, AMBIENT_C, PackHeat.watts(current_a, r * PackSag.fast_factor(soc, temp_c),
+				(slow + next_slow) * 0.5), ha, capacity, dt_s)
+			slow = next_slow
 		pack.drain(current_a, dt_s)
-		if thermal:
-			temp_c = cell_step(temp_c, cell_a, float(lay.r_cell), float(lay.m_cell), ha_cell, dt_s)
-		else:
-			temp_c = AMBIENT_C
 		clock += dt_s
 	return {
 		"t": t, "v_live": v_live, "v_rest": v_rest, "cell_temp_c": temp, "used_mah": used,
@@ -82,17 +85,6 @@ static func _run_discharge(design: PackDesign, current_a: float, dt_s: float, th
 		# A7: the voltage one series cell sits at under the load, at the start of the run.
 		"cell_v_load": (v_live[0] / float(lay.s)) if v_live.size() > 0 else 0.0,
 	}
-
-
-## The Rust step cools a cell by its own per-gram figure. To cool it by `ha_w_per_k` instead, without touching the physics
-## library, give it the mass that has that conductance and scale the time by the same ratio: the sum is then exactly
-## (I^2 R - hA dT) / (m cp) * dt for the real mass.
-## A pack with no sizes has no surface and so does not cool; one with no mass does not warm.
-static func cell_step(temp_c: float, amps: float, r_cell: float, mass_g: float, ha_w_per_k: float, dt_s: float) -> float:
-	if not mass_g > 0.0:
-		return temp_c
-	var as_if_g := maxf(ha_w_per_k / STEP_W_PER_K_PER_G, mass_g * 1e-9)
-	return BatteryModel.cell_temp_step(temp_c, amps, r_cell, as_if_g, dt_s * as_if_g / mass_g)
 
 
 ## The pack chart's two runs, as the designer draws them: the step is sized so a run is about 600 points.
@@ -208,9 +200,9 @@ static func warnings(design: PackDesign, run: Dictionary, build: Build = null,
 	var peak_t := -1e30
 	for x in temps:
 		peak_t = maxf(peak_t, x)
-	if peak_t > BatteryModel.max_temp_c(chem):
-		out.append("Cell temperature reaches %.0f C, over the %.0f C limit for %s." % [
-			peak_t, BatteryModel.max_temp_c(chem), chem])
+	var limit_c := PackHeat.limit_c(design.cell)
+	if peak_t > limit_c:
+		out.append("Cell temperature reaches %.0f C, over the %.0f C limit of this cell (still air)." % [peak_t, limit_c])
 	if not is_nan(charge_c) and charge_c > BatteryModel.max_charge_c(chem):
 		out.append("A charge rate of %.1fC is over the %.1fC maximum for %s." % [
 			charge_c, BatteryModel.max_charge_c(chem), chem])
@@ -253,7 +245,7 @@ static func temp_axis(design: PackDesign, run: Dictionary) -> Vector2:
 	var peak_t := AMBIENT_C
 	for x in run.get("cell_temp_c", PackedFloat64Array()):
 		peak_t = maxf(peak_t, x)
-	var top := maxf(BatteryModel.max_temp_c(design.chemistry()), peak_t) + TEMP_AXIS_MARGIN_C
+	var top := maxf(PackHeat.limit_c(design.cell), peak_t) + TEMP_AXIS_MARGIN_C
 	return Vector2(20.0, ceilf(top / 10.0) * 10.0)
 
 

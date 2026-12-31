@@ -51,13 +51,13 @@ func show_build(build: Build) -> void:
 		var cells: Array = [row[1]]
 		for one in sag:
 			# A pack run flat has no voltage worth quoting at 30 s or after.
-			var flat: bool = float(one["soc_after"]) <= 0.0 and not row[0] in ["rest_v", "start_v", "v10"]
+			var flat: bool = one["flat"] and not row[0] in ["rest_v", "start_v", "v10"]
 			cells.append("flat" if flat else "%.2f V" % float(one[row[0]]))
 		_cells(grid, cells, LothalTheme.TEXT_MAIN)
 	var amps: Array = ["Current, start to 30 s"]
 	var over: Array = ["Most throttle over %.1f V" % float(p["floor_v"])]
 	for one in sag:
-		var to := "flat" if float(one["soc_after"]) <= 0.0 else "%s A" % PowerFigures.amps_text(float(one["end_a"]))
+		var to := "flat" if one["flat"] else "%s A" % PowerFigures.amps_text(float(one["end_a"]))
 		amps.append("%s to %s" % [PowerFigures.amps_text(float(one["start_a"])) + (" A" if to == "flat" else ""), to])
 		over.append("%.0f%%" % (100.0 * float(one["throttle_ok"])))
 	_cells(grid, amps, LothalTheme.TEXT_MAIN)
@@ -82,9 +82,6 @@ func show_build(build: Build) -> void:
 	add_child(cases)
 	add_child(_line("CaseNote", "Volts are per cell. Hover and cruise run from full to 20% left. From 20%, after a hover: 30 s of each (the landing), or the same punch or climb.",
 		LothalTheme.TEXT_MUTED))
-	var apart := PackLoadCases.power_tab_note(build, rows, temp_c)
-	if apart != "":
-		add_child(_line("PowerTabNote", apart, LothalTheme.TEXT_MUTED))
 	add_child(_line("FlightTime", flight_time_line(build), LothalTheme.TEXT_MAIN))
 	add_child(_heading("One case"))
 	add_child(PackCaseBlock.new(build, temp_c, rows, payload, _choice))
@@ -96,7 +93,7 @@ func show_build(build: Build) -> void:
 			PackSag.SLOW_SHARE, PackSag.SLOW_TAU_S, PackSag.SHARE_RANGE[0], PackSag.SHARE_RANGE[1], PackSag.TAU_RANGE_S[0],
 			PackSag.TAU_RANGE_S[1]]) \
 		+ "Resistance also rises when cold (a Li-ion fit, borrowed) and below a fifth of the charge (the same small cell). " \
-		+ "Heat is current times the whole drop, in still air. " \
+		+ "The pack warms as it works and its resistance falls with it. Heat is current times the whole drop; still air, except cruise, which is cooled by its airspeed. " \
 		+ "If your pack's resistance was read over many seconds, these volts read low.", 2)
 	doc.add_sources([PackSag.SOURCE_URL])
 	add_child(doc)

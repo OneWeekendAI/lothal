@@ -5,8 +5,7 @@ extends RefCounted
 ## SLOW_SHARE with a time constant of SLOW_TAU_S, and fades the same way when the current stops.
 ##
 ## Charge level: both parts follow Chen and Rincon-Mora's fitted curves against charge (flat above 20%, climbing below).
-## Temperature: both parts follow BatteryModel's own cold law at R_BETA_K, which was fitted on Li-ion cells and is
-## borrowed for LiPo; the time constant is left alone, no source gives it. The Sensors 2023 LiPo pack tests (PMC10422487)
+## Temperature: both parts follow PackCold's resistance law, fitted on Li-ion cells and borrowed for LiPo; the time constant is left alone, no source gives it. The Sensors 2023 LiPo pack tests (PMC10422487)
 ## were at room temperature with no recovery data, so nothing here is fitted to them.
 ##
 ## Both numbers are ESTIMATES. They are the faster of the two polarisation branches Chen and Rincon-Mora measured on an
@@ -18,7 +17,6 @@ const SLOW_SHARE := 0.63
 const SLOW_TAU_S := 31.0
 const SHARE_RANGE := [0.3, 1.3]
 const TAU_RANGE_S := [10.0, 220.0]
-const R_BETA_K := 3545.0
 ## [a, b, c] of R(charge) = a e^(-b charge) + c, ohm: the instant and the faster slow branch of the source.
 const FAST_FIT := [0.1562, 24.37, 0.07446]
 const SLOW_FIT := [0.3208, 29.14, 0.04669]
@@ -35,10 +33,7 @@ static func slow_factor(soc: float, temp_c := 25.0) -> float:
 
 
 static func temp_factor(temp_c: float) -> float:
-	var model := BatteryModel.create(3.7, 0.01, 1000.0, 1, "LiPo")
-	model.r_beta_k = R_BETA_K
-	model.temp_c = temp_c
-	return model.r_temp_factor()
+	return PackCold.r_factor(temp_c)
 
 
 static func _charge(fit: Array, soc: float) -> float:

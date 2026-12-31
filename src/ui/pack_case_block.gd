@@ -134,7 +134,7 @@ func _draw_result(title: String, full: Dictionary, low: Dictionary, seconds: flo
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", LothalTheme.SPACE_3)
 	grid.add_theme_constant_override("v_separation", LothalTheme.SPACE_1)
-	var known: bool = PackCanHold.pack(_build.battery)["ok"]
+	var known: bool = PackCanHold.fitted(_build)["ok"]
 	for words in ["From full", "From 20% left"]:
 		grid.add_child(Tpl.text(words))
 	for one in [full, low]:

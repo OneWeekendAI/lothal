@@ -31,28 +31,34 @@ static func run() -> Array:
 	var doc := JsonStore.read_document(CellLibrary.DEFAULT_PATH)
 	var heat: Dictionary = doc.get("_specific_heat", {})
 	var heat_ok := true
+	var want_cp := {"LiPo": 1050.0, "LiPo HV": 1050.0, "Li-ion": 910.0, "LiFePO4": 900.0}
 	for chem in BatteryModel.known_chemistries():
 		var h: Dictionary = heat.get(chem, {})
-		heat_ok = heat_ok and float(h.get("value", 0.0)) == PackRatingCheck.SPECIFIC_HEAT_J_PER_KG_K \
+		heat_ok = heat_ok and float(h.get("value", 0.0)) == want_cp[chem] and PackHeat.cp(chem) == want_cp[chem] \
 			and String(h.get("tag", "")) in SourceTag.VOCAB and String(h.get("reason", "")) != ""
-	results.append(_t("specific heat is tagged per chemistry", heat_ok, ""))
-	# One second at 10 A into 100 g through 10 mOhm from ambient: 1 J into 90 J/K, if the Rust model also uses 900.
-	var step := BatteryModel.cell_temp_step(25.0, 10.0, 0.01, 100.0, 1.0) - 25.0
-	results.append(_t("the thermal model uses the same specific heat", absf(step - 1.0 / 90.0) < 1e-6, "%.8f" % step))
+	results.append(_t("specific heat is tagged per chemistry and is the one the heat model uses", heat_ok, ""))
+	var limits := {}
+	for c in cells:
+		if (c["specs"] as Dictionary).has("limit_c"):
+			limits[String(c["cell_id"])] = [PackHeat.limit_c(c), String(c["provenance"]["limit_c"]["tag"])]
+	results.append(_t("the four cells whose sheet states an 80 °C cut-off carry it, the rest do not",
+		limits == {"cell_molicel_p45b": [80.0, "sourced"], "cell_samsung_40t": [80.0, "sourced"],
+			"cell_samsung_50s": [80.0, "sourced"], "cell_murata_vtc6": [80.0, "sourced"]}, str(limits)))
 
 	var by := {}
 	for p in packs:
 		by[String(p.part_id)] = p
-	# Battery item 2a (2026-12-30), by hand: 4S 1500 is 23.5 mOhm, 112.5^2 x 0.0235 = 297 W, 0.185 x 900 x 35 / 297 = 19.6 s;
-	# 2S 450 is 39.1 mOhm, 33.75^2 x 0.0391 = 44.5 W, 0.028 x 900 x 35 / 44.5 = 19.8 s.
+	# 4S 1500 is 23.5 mOhm, 112.5^2 x 0.0235 = 297 W at the start; 2S 450 is 39.1 mOhm. Times stepped by the pack can
+	# hold suite's own arithmetic.
 	var a := PackRatingCheck.pack(by.get("battery_4s_1500", {}))
-	results.append(_t("4S 1500: 112.5 A, 297 W, 20 s against 48 s, does not agree",
+	results.append(_t("4S 1500: 112.5 A, 297 W, over the limit before the 48 s it lasts, does not agree",
 		a.verdict == PackRatingCheck.DOES_NOT_AGREE and absf(float(a.get("current_a", 0)) - 112.5) < 1e-6
-		and roundi(a.get("heat_w", 0)) == 297 and roundi(a.get("time_to_limit_s", 0)) == 20 and roundi(a.get("time_to_empty_s", 0)) == 48
+		and roundi(a.get("heat_w", 0)) == 297 and absf(float(a.get("time_to_limit_s", 0)) - _own_limit_s(by["battery_4s_1500"])) < 0.3 \
+		and roundi(a.get("time_to_empty_s", 0)) == 48
 		and absf(float(a.get("sag_fraction", 0)) - 112.5 * 0.0235 / 14.8) < 1e-9, str(a)))
 	var b := PackRatingCheck.pack(by.get("battery_2s_450", {}))
-	results.append(_t("2S 450: 20 s against 48 s, does not agree", b.verdict == PackRatingCheck.DOES_NOT_AGREE
-		and roundi(b.get("time_to_limit_s", 0)) == 20 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
+	results.append(_t("2S 450: over the limit before the 48 s it lasts, does not agree", b.verdict == PackRatingCheck.DOES_NOT_AGREE
+		and absf(float(b.get("time_to_limit_s", 0)) - _own_limit_s(by["battery_2s_450"])) < 0.3 and roundi(b.get("time_to_empty_s", 0)) == 48, str(b)))
 	var agree: Array = []
 	for p in packs:
 		if PackRatingCheck.pack(p).verdict == PackRatingCheck.AGREES:
@@ -61,7 +67,8 @@ static func run() -> Array:
 		return PackRatingCheck.pack(p).verdict != PackRatingCheck.NOT_CALCULATED), str(agree)))
 	results.append(_t("every cell is calculated", cells.all(func(c: Dictionary) -> bool:
 		return PackRatingCheck.cell(c).verdict != PackRatingCheck.NOT_CALCULATED), ""))
-	var none := PackRatingCheck.check(0.0, 1500.0, 100.0, 14.8, "LiPo", 185.0, 0.014)
+	var none := PackRatingCheck.check({"r": 0.0, "mah": 1500.0, "amps": 100.0, "nominal_v": 14.8, "chemistry": "LiPo",
+		"mass_g": 185.0, "area_m2": 0.014, "air_c": 25.0, "limit_c": 60.0, "cp": 1050.0})
 	results.append(_t("no resistance is 'not calculated', with the reason",
 		none.verdict == PackRatingCheck.NOT_CALCULATED and String(none.reason).contains("resistance"), str(none)))
 	results.append_array(_rules(cells, packs))
@@ -164,12 +171,15 @@ static func _rules(cells: Array, packs: Array) -> Array:
 
 	# Each chemistry's limit is the flight model's, and no higher than the 60 C the cylindrical cell sheets print.
 	var limits: Array = []
-	for chem in ["LiPo", "Li-ion", "LiFePO4"]:
-		var r := PackRatingCheck.check(0.02, 2000.0, 20.0, 14.8, chem, 200.0, 0.02)
-		var want := BatteryModel.max_temp_c(chem)
-		# 20 A through 20 mOhm is 8 W into 0.2 kg x 900 = 180 J/K with hA 0.2 W/K, so -900 x ln(1 - (limit - 25) / 40) s.
-		if absf(float(r["limit_c"]) - want) > 1e-9 or absf(float(r["time_to_limit_s"]) + 900.0 * log(1.0 - (want - 25.0) / 40.0)) > 1e-6 or want > 60.0:
-			limits.append("%s: %s" % [chem, r])
+	for row in [["LiPo", 1050.0, 60.0], ["Li-ion", 910.0, 60.0], ["LiFePO4", 900.0, 55.0]]:
+		var r: Dictionary = PackCanHold.calculate({"r": 0.02, "mah": 2000.0, "amps": 40.0, "nominal_v": 14.8, "chemistry": row[0],
+			"mass_g": 200.0, "area_m2": 0.02, "cells": 4})["rating"]
+		var lump := {"r": 0.02, "area": 0.02, "cap": 0.2 * float(row[1]), "rise": float(row[2]) - 25.0, "charge": 7200.0, "cells": 4}
+		var mine := float(TestPackCanHold._walk(lump, 40.0, 180.0, 0.0, 6000)["crossed"])
+		var got := float(r["time_to_limit_s"])
+		if absf(float(r["limit_c"]) - float(row[2])) > 1e-9 or is_inf(got) != is_inf(mine) \
+				or (not is_inf(mine) and absf(got - mine) > 0.5):
+			limits.append("%s: %s against %s" % [row[0], got, mine])
 	results.append(_t("Li-ion, LiFePO4 and LiPo are each checked against their own limit", limits.is_empty(), str(limits)))
 
 	var heat: Array = []
@@ -193,23 +203,40 @@ static func _rules(cells: Array, packs: Array) -> Array:
 	return results
 
 
-## Hand-worked threshold of every shelf pack: [mass g, rated A, the pack resistance in mOhm at which heat reaches the limit
-## exactly as the pack empties, whether the record's own resistance is under it]. With still-air cooling:
-## R = 35 x hA / (I^2 x (1 - exp(-hA t / (m x 900)))), hA = 10 x the box's surface, t = mAh x 3.6 / I, dT = 35 K for every
-## chemistry on the shelf. Worked outside the app; only the 1S 300, the mapper 4S 5000 HV and the 12S agree.
+## [mass g, rated A] of every shelf pack. The resistance at which heat reaches the limit exactly as the pack empties is
+## found here by stepping (the pack can hold suite's own arithmetic), and the app's verdict must flip there.
 const THRESHOLDS := {
-	"battery_1s_300": [8.0, 9.0, 31.335, true], "battery_1s_550": [13.0, 22.0, 10.616, false],
-	"battery_2s_300": [18.0, 22.5, 24.501, false], "battery_2s_450": [28.0, 33.75, 16.765, false],
-	"battery_3s_650": [59.0, 48.75, 16.771, false], "battery_4s_650": [82.0, 61.75, 18.264, false],
-	"battery_4s_1300": [166.0, 123.5, 9.19, false], "battery_4s_1500": [185.0, 112.5, 9.779, false],
-	"battery_5s_1200": [172.0, 120.0, 10.603, false], "battery_6s_1100": [190.0, 132.0, 11.59, false],
-	"battery_6s_1300": [230.0, 130.0, 12.072, false], "battery_4s_3000_liion": [201.0, 30.0, 22.29, false],
-	"battery_6s_4000_liion": [434.0, 40.0, 26.245, false], "battery_6s_5600": [892.0, 532.0, 2.643, false],
-	"mapper_battery_4s_5000": [335.5, 50.0, 13.441, true], "mapper_battery_4s_10000_liion": [580.0, 40.0, 15.995, false],
-	"mapper_battery_4s3p_15000_liion": [870.0, 60.0, 10.426, false], "mapper_battery_4s4p_20000_liion": [1160.0, 80.0, 7.634, false],
-	"mapper_battery_4s5p_25000_liion": [1450.0, 100.0, 6.019, false], "mapper_battery_6s2p_10000_liion": [870.0, 40.0, 23.458, false],
-	"mapper_battery_6s3p_15000_liion": [1305.0, 60.0, 15.177, false], "battery_12s_32000_heavy": [8500.0, 480.0, 4.985, true],
+	"battery_1s_300": [8.0, 9.0], "battery_1s_550": [13.0, 22.0], "battery_2s_300": [18.0, 22.5],
+	"battery_2s_450": [28.0, 33.75], "battery_3s_650": [59.0, 48.75], "battery_4s_650": [82.0, 61.75],
+	"battery_4s_1300": [166.0, 123.5], "battery_4s_1500": [185.0, 112.5], "battery_5s_1200": [172.0, 120.0],
+	"battery_6s_1100": [190.0, 132.0], "battery_6s_1300": [230.0, 130.0], "battery_4s_3000_liion": [201.0, 30.0],
+	"battery_6s_4000_liion": [434.0, 40.0], "battery_6s_5600": [892.0, 532.0], "mapper_battery_4s_5000": [335.5, 50.0],
+	"mapper_battery_4s_10000_liion": [580.0, 40.0], "mapper_battery_4s3p_15000_liion": [870.0, 60.0],
+	"mapper_battery_4s4p_20000_liion": [1160.0, 80.0], "mapper_battery_4s5p_25000_liion": [1450.0, 100.0],
+	"mapper_battery_6s2p_10000_liion": [870.0, 40.0], "mapper_battery_6s3p_15000_liion": [1305.0, 60.0],
+	"battery_12s_32000_heavy": [8500.0, 480.0],
 }
+
+
+## Seconds to the limit at the printed rating, stepped finely.
+static func _own_limit_s(p: Dictionary) -> float:
+	var o := TestPackCanHold._own_pack(p)
+	return TestPackCanHold._walk(o, o["printed_a"], float(o["charge"]) / float(o["printed_a"]), 0.0, 20000)["crossed"]
+
+
+## The resistance, ohm, at which the printed rating is just on the limit when the pack empties.
+static func _own_threshold_r(p: Dictionary) -> float:
+	var o := TestPackCanHold._own_pack(p)
+	var low := 1e-5
+	var high := 2.0
+	for _i in 30:
+		var mid := (low + high) * 0.5
+		o["r"] = mid
+		if TestPackCanHold._walk(o, o["printed_a"], float(o["charge"]) / float(o["printed_a"]))["peak"] < float(o["rise"]):
+			low = mid
+		else:
+			high = mid
+	return low
 
 
 static func _thresholds(packs: Array) -> Array:
@@ -223,15 +250,16 @@ static func _thresholds(packs: Array) -> Array:
 		var shipped := PackRatingCheck.pack(p)
 		if absf(float(shipped.get("current_a", 0.0)) - float(w[1])) > 1e-6 or absf(float(p["mass_g"]) - float(w[0])) > 1e-6:
 			bad.append("%s: %s g at %s A, worked for %s g at %s A" % [id, p["mass_g"], shipped.get("current_a"), w[0], w[1]])
-		if (shipped["verdict"] == PackRatingCheck.AGREES) != bool(w[3]):
+		var edge := _own_threshold_r(p)
+		if (shipped["verdict"] == PackRatingCheck.AGREES) != (float(p["specs"]["internal_r_ohm"]) < edge):
 			bad.append("%s: %s as shipped" % [id, shipped["verdict"]])
-		for side in [[0.99, PackRatingCheck.AGREES], [1.01, PackRatingCheck.DOES_NOT_AGREE]]:
+		for side in [[0.98, PackRatingCheck.AGREES], [1.02, PackRatingCheck.DOES_NOT_AGREE]]:
 			var near: Dictionary = p.duplicate(true)
-			near["specs"]["internal_r_ohm"] = float(w[2]) * float(side[0]) / 1000.0
+			near["specs"]["internal_r_ohm"] = edge * float(side[0])
 			if PackRatingCheck.pack(near)["verdict"] != side[1]:
 				bad.append("%s at %s x the threshold does not say '%s'" % [id, side[0], side[1]])
-	return [_t("every pack's verdict flips at its own hand-worked resistance", bad.is_empty() and packs.size() == THRESHOLDS.size(),
-		str(bad.slice(0, 5)))]
+	return [_t("every pack's verdict flips at the resistance this file's stepping finds", bad.is_empty()
+		and packs.size() == THRESHOLDS.size(), str(bad.slice(0, 5)))]
 
 
 static func _numbers(text: String) -> Array:

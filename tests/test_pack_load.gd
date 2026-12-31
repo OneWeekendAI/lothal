@@ -19,12 +19,10 @@ const L := "low voltage"
 const H := "heat"
 const STOPS := {
 	"tiny_whoop": {"climb": [[], [L]]}, "toothpick": {"climb": [[], [E, L]]},
-	"sub250_35": {"punch": [[], [L]], "climb": [[L, H], [E, L]]}, "cinewhoop_3": {"punch": [[], [L]], "climb": [[H], [E, L]]},
-	"four_inch": {"punch": [[], [L]], "climb": [[], [E, L]]}, "five_inch": {"punch": [[], [L]], "climb": [[H], [E, L]]},
-	"six_inch": {"punch": [[], [L]], "climb": [[L, H], [E, L]]}, "seven_lr": {"punch": [[], [L]], "climb": [[L, H], [E, L]]},
-	"cinelifter": {"punch": [[], [L]], "climb": [[L, H], [E, L]]},
-	"mapper": {"hover": [[H], [H]], "cruise": [[H], [H]], "punch": [[], [H]], "climb": [[], [H]]},
-	"x_class": {"punch": [[], [L, H]], "climb": [[], [L, H]]}}
+	"sub250_35": {"punch": [[], [L]], "climb": [[H], [E, L]]}, "cinewhoop_3": {"punch": [[], [L]], "climb": [[], [E, L]]},
+	"four_inch": {"climb": [[], [E, L]]}, "five_inch": {"punch": [[], [L]], "climb": [[], [E, L]]},
+	"six_inch": {"punch": [[], [E, L]], "climb": [[H], [E, L]]}, "seven_lr": {"punch": [[], [E, L]], "climb": [[H], [E, L]]},
+	"cinelifter": {"punch": [[], [L]], "climb": [[H], [E, L]]}}
 const UNFLOWN := {"tiny_whoop": ["2 g turns", "3 g punches"], "mapper": ["2 g turns", "3 g punches"],
 	"x_class": ["3 g punches"]}
 ## Flight minutes. Three differ from the figures before item 4 (tiny whoop 2.65, mapper 24.50, X-Class 14.28): their legs
@@ -102,9 +100,19 @@ static func _slowf(soc: float, t: float) -> float:
 	return (0.3208 * exp(-29.14 * soc) + 0.04669) / (0.3208 * exp(-29.14) + 0.04669) * exp(3545.0 * (1.0 / (t + 273.15) - 1.0 / 298.15))
 
 
+## The middle cell's extra, for three or more cells side by side.
+static func _middle(s: Dictionary, rise: float) -> float:
+	return 0.8 * clampf(rise / 20.0, 0.0, 1.0) if int(s["cells"]) >= 3 else 0.0
+
+
 ## This file's own stepping of the pack. `amps` <= 0 means full throttle at `throttle`.
+## The share of the rated charge there is at `temp`: LiPo 85%, Li-ion 95% at 0 °C, a straight line from all of it at 25.
+static func _cold(chem: String, temp: float) -> float:
+	return clampf(1.0 - (0.15 if chem == "LiPo" else 0.05) * maxf(25.0 - temp, 0.0) / 25.0, 0.2, 1.0)
+
+
 static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttle: float, amps: float, slow: float,
-		dt: float, temp := 25.0, rise := 0.0) -> Dictionary:
+		dt: float, temp := 25.0, rise := 0.0, speed := 0.0) -> Dictionary:
 	var s: Dictionary = build.battery["specs"]
 	var r := float(s["internal_r_ohm"])
 	var chem := String(s["chemistry"])
@@ -112,35 +120,35 @@ static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttl
 	var mah := float(s["mah"])
 	var used := 0.0
 	var steps := int(round(seconds / dt))
-	var fr := r * _fast(soc, temp)
+	var fr := r * _fast(soc, temp + rise)
 	var i_a := amps if amps > 0.0 else _solve(ideal, throttle, _rest(chem, s["nominal_v"], cells, soc) - slow, fr)
 	var start := _rest(chem, s["nominal_v"], cells, soc) - slow - i_a * fr
 	var out := {"start_v": start, "start_a": i_a, "min_v": start, "marks": {}}
 	var v := start
-	var ha := 10.0 * _area(s)
-	var cap := float(build.battery["mass_g"]) / 1000.0 * 900.0
-	var peak := rise
+	var ha := maxf(10.0 * _area(s), 13.0 * pow(speed, 0.6) * 0.65 * _area(s))
+	var cap := float(build.battery["mass_g"]) / 1000.0 * (1050.0 if chem == "LiPo" else 910.0)
+	var peak := rise + _middle(s, rise)
 	var empty := false
 	for k in steps:
 		# Heat is current x the whole drop, instant and slow, while there is charge to give.
-		if soc - used / mah > 0.0:
-			var settled := i_a * (slow + i_a * r * _fast(maxf(soc - used / mah, 0.0), temp)) / ha
+		if soc - used / mah > 1.0 - _cold(chem, temp):
+			var settled := i_a * (slow + i_a * r * _fast(maxf(soc - used / mah, 0.0), temp + rise)) / ha
 			rise = settled + (rise - settled) * exp(-dt * ha / cap)
-			peak = maxf(peak, rise)
+			peak = maxf(peak, rise + _middle(s, rise))
 		else:
 			empty = true
 		used += i_a * dt / 3.6
 		var left := maxf(soc - used / mah, 0.0)
-		slow += (i_a * r * _slowf(left, temp) * SHARE - slow) * (1.0 - exp(-dt / TAU))
+		slow += (i_a * r * _slowf(left, temp + rise) * SHARE - slow) * (1.0 - exp(-dt / TAU))
 		var rest := _rest(chem, s["nominal_v"], cells, maxf(soc - used / mah, 0.0))
 		if amps <= 0.0:
-			i_a = _solve(ideal, throttle, rest - slow, r * _fast(left, temp))
-		v = rest - slow - i_a * r * _fast(left, temp)
+			i_a = _solve(ideal, throttle, rest - slow, r * _fast(left, temp + rise))
+		v = rest - slow - i_a * r * _fast(left, temp + rise)
 		out["min_v"] = minf(out["min_v"], v)
 		if is_equal_approx((k + 1) * dt, 10.0):
 			out["marks"][10] = v
 	out.merge({"end_v": v, "end_a": i_a, "soc": maxf(soc - used / mah, 0.0), "slow": slow,
-		"rise": rise, "peak": peak, "empty": empty or soc - used / mah <= 0.0})
+		"rise": rise, "peak": peak, "empty": empty or soc - used / mah <= 1.0 - _cold(chem, temp)})
 	return out
 
 
@@ -217,9 +225,10 @@ static func _area(s: Dictionary) -> float:
 static func _starts(build: Build, ideal: Build, temp: float) -> Array:
 	var s: Dictionary = build.battery["specs"]
 	var amps := PowerFigures.hover_draw_a(build)
-	var seconds := 0.8 * float(s["mah"]) * 3.6 / amps
-	var hover := _own(build, ideal, 1.0, seconds, 0.0, amps, 0.0, seconds / 4000.0, temp)
-	return [{"soc": 1.0, "slow": 0.0, "rise": 0.0}, {"soc": 0.2, "slow": hover["slow"], "rise": hover["rise"]}]
+	var use := 0.8 * _cold(String(s["chemistry"]), temp)
+	var seconds := use * float(s["mah"]) * 3.6 / amps
+	var hover := _own(build, ideal, 1.0, seconds, 0.0, amps, 0.0, seconds / 4000.0, temp, 0.0, build.field_wind_mps)
+	return [{"soc": 1.0, "slow": 0.0, "rise": 0.0}, {"soc": 1.0 - use, "slow": hover["slow"], "rise": hover["rise"]}]
 
 
 ## One answer of a row against this file's own stepping: current, volts, power and what stops it. [] when they agree.
@@ -232,9 +241,10 @@ static func _against(build: Build, ideal: Build, row: Dictionary, i: int, from: 
 	var amps: float = {"hover": PowerFigures.hover_draw_a(build), "cruise": PackCanHold.cruise_a(build)}.get(case, 0.0)
 	var seconds: float = {"punch": 10.0, "climb": 30.0}.get(case, 30.0)
 	if not full and i == 0:
-		seconds = 0.8 * float(s["mah"]) * 3.6 / amps
+		seconds = 0.8 * _cold(chem, temp) * float(s["mah"]) * 3.6 / amps
 	var own := _own(build, ideal, from["soc"], seconds, build.max_throttle_fraction(), amps, from["slow"],
-		0.1 if seconds <= 60.0 else seconds / 4000.0, temp, from["rise"])
+		0.1 if seconds <= 60.0 else seconds / 4000.0, temp, from["rise"],
+		(12.0 if case == "cruise" else 0.0) + build.field_wind_mps)
 	var got: Dictionary = row[["full", "low"][i]]
 	var i_a: float = own["start_a"]
 	var bad: Array = []
@@ -409,12 +419,22 @@ static func _typed(catalog: PartsCatalog) -> Array:
 	var huge := PackLoadCases.answer(build, 5000.0, 10.0, PackLoadCases.starts(build)[0])
 	out.append(_t("5000 A is worked out, not clamped", float(huge["amps"]) == 5000.0 and "printed rating" in huge["stops"]
 		and "low voltage" in huge["stops"], huge["stops"]))
-	out.append(_t("the 5 inch and the Power tab agree, so no line about it",
-		PackLoadCases.power_tab_note(build, PackLoadCases.rows(build)) == ""))
-	var mapper: Build = DesignSession.default_for_class("mapper").build(catalog)
-	var note := PackLoadCases.power_tab_note(mapper, PackLoadCases.rows(mapper))
-	out.append(_t("the mapper's differ on hover and cruise, and the line says why",
-		note == "Hotter here than on the Power tab (hover, cruise): the slow drop's heat is counted.", note))
+	# The Power tab, the load cases and the warnings give one verdict on heat, on every stock drone.
+	var split: Array = []
+	for id in DroneClass.CLASSES.map(func(e: Dictionary) -> String: return e["id"]):
+		var b: Build = DesignSession.default_for_class(id).build(catalog)
+		var states: Dictionary = PackCanHold.drone(b)["states"]
+		var rows := PackLoadCases.rows(b)
+		var said := " ".join(b._pack_cant_hold().map(func(w: BuildWarning) -> String: return String(w.message)))
+		for i in 2:
+			var tab: Dictionary = states[["hover", "cruise"][i]]["hold"]
+			var tab_hot: bool = not tab["within"] and tab["by"] == "heat" and float(tab["seconds"]) < 0.8 \
+				* float(b.battery["specs"]["mah"]) * 3.6 / float(states[["hover", "cruise"][i]]["amps"])
+			var case_hot: bool = "heat" in rows[i]["full"]["stops"]
+			var warned: bool = said.contains(["Hover draws", "Cruise draws"][i]) and said.contains("to %.0f °C" % PackHeat.limit_c({}))
+			if tab_hot != case_hot or (warned and not case_hot):
+				split.append([id, ["hover", "cruise"][i], tab_hot, case_hot, warned])
+	out.append(_t("every stock drone: the Power tab, the load cases and the warnings agree on heat", split.is_empty(), split))
 	return out
 
 
@@ -429,21 +449,26 @@ static func _with_r(catalog: PartsCatalog, class_id: String, r: float) -> Build:
 static func _weak_packs(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	# 4.7 A through 0.34 ohm: 3.63 - 4.7 x 0.34 x 1.65 / 4 = 2.97 V at 20%, under 3.0; at the nominal datum it flies.
-	var weak := _with_r(catalog, "five_inch", 0.34)
+	# The pack sits 0.35 V a cell low as well, since a resistance alone warms the pack until it no longer dips.
+	var weak := _with_r(catalog, "five_inch", 0.5)
+	weak.battery["specs"]["nominal_v"] = 13.4
+	weak._recompute()
 	var problems := PackUnderLoad.reserve_problems(weak)
 	var amps := PowerFigures.hover_draw_a(weak)
-	var volts := 3.63 - amps * 0.34 * (_fast(0.2, 25.0) + _slowf(0.2, 25.0) * SHARE) / 4.0
+	# The pack is as warm there as the hover from full left it, and its resistance that much lower.
+	var warm: float = 25.0 + float(_starts(weak, _with_r(catalog, "five_inch", 1.0e-9), 25.0)[1]["rise"])
+	var volts := 3.63 - 0.35 - amps * 0.5 * (_fast(0.2, warm) + _slowf(0.2, warm) * SHARE) / 4.0
 	out.append(_t("a weak pack on the 5 inch: hover at 20%% left is %.2f V, under 3.0" % volts,
 		not problems.is_empty() and problems[0]["name"] == "Hover" and absf(problems[0]["volts"] - volts) < 0.006, problems))
 	var words: Array = weak._pack_cant_hold().map(func(w: BuildWarning) -> String: return String(w.message))
-	out.append(_t("and the drone warns of it once, as an estimate",
-		words.size() == 1 and words[0].begins_with("With 20% left") and words[0].contains("estimate"), words))
+	out.append(_t("and the drone says one thing about the hover, not two",
+		words.size() == 1 and words[0].begins_with("Hover draws"), words))
 	out.append(_t("and its 3 g punches and 2 g turns are named",
 		"3 g punches" in Array(FlightLegs.unflown(weak)) and "2 g turns" in Array(FlightLegs.unflown(weak)),
 		FlightLegs.unflown(weak)))
 	weak.flight_time_min()
 	out.append(_t("asking about a perfect pack puts the real one back",
-		is_equal_approx(float(weak.battery["specs"]["internal_r_ohm"]), 0.34)
+		is_equal_approx(float(weak.battery["specs"]["internal_r_ohm"]), 0.5)
 		and float(weak.battery["specs"]["c_rating"]) == 75.0))
 	return out
 
@@ -494,9 +519,9 @@ static func _screen(tree: SceneTree) -> Array:
 	for i in 4:
 		await tree.process_frame
 	var said := _labels(ds.part_sheet.tab("load"), [])
-	for words in ["At rest", "Full throttle starts", "After 10 s", "After 30 s", "Fully recovered", "4.20 V", "3.61 V", "3.37 V",
-			"3.14 V", "3.80 V", "10 s punch", "30 s full climb", "From full", "From 20% left", "4.17 to 3.58 V",
-			"3.14 to flat", "No payload fitted.", "estimate"]:
+	for words in ["At rest", "Full throttle starts", "After 10 s", "After 30 s", "Fully recovered", "4.20 V", "3.61 V", "3.29 V",
+			"3.16 V", "3.44 V", "10 s punch", "30 s full climb", "From full", "From 20% left", "4.17 to 3.59 V",
+			"3.18 to flat", "No payload fitted.", "estimate"]:
 		out.append(_t("the Under load tab says '%s'" % words, _has(said, words), said))
 	out.append(_t("and links the source", said.has(PackSag.SOURCE_URL)))
 	out.append(_t("30 s from 20% empties the 5 inch's pack and says flat, not a voltage", "flat" in said and "79 A to flat" in said, said))

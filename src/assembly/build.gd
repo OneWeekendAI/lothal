@@ -985,6 +985,7 @@ func at_air(p_air: AirDensity) -> Build:
 	# And the designer's edit to the frame: a twin at another field is the same drawn frame.
 	twin.set_frame_edit(_frame_edit)
 	twin.set_assembly(assembly)
+	twin.pack_temp_c = pack_temp_c
 	# The payload part, for the twin's own reason: "would it lift at sea level" is about THIS aircraft,
 	# and one without its payload would say yes to a drone that cannot.
 	if not payload_part.is_empty():
@@ -2081,7 +2082,7 @@ func draw_at_a(throttle: float, open_circuit_v: float, r_ohm := -1.0) -> float:
 	if a.is_empty() or throttle <= 0.0:
 		return 0.0
 	return Fitting.dc_pack_draw_a(throttle, a[0], a[1], a[2], a[3], a[4],
-		open_circuit_v, r_ohm if r_ohm >= 0.0 else float(battery["specs"]["internal_r_ohm"]),
+		open_circuit_v, r_ohm if r_ohm >= 0.0 else pack_r_ohm(),
 		float(motor_count()))
 
 
@@ -2301,14 +2302,27 @@ static func _spin_up_materials() -> FrameMaterials:
 		_spin_up_materials_cached = FrameMaterials.load_default()
 	return _spin_up_materials_cached
 
+## The design's air and pack temperature, C (`Project.air.pack_temp_c`, DesignSession.set_pack_temp_c).
+var pack_temp_c := PackCold.REFERENCE_C
+
+
+## The pack's resistance at the design's temperature, ohm: what every motor solve sags through.
+func pack_r_ohm() -> float:
+	return float(battery["specs"]["internal_r_ohm"]) * PackCold.r_factor(pack_temp_c)
+
+
 func battery_model() -> BatteryModel:
-	return BatteryModel.create(
+	var model := BatteryModel.create(
 		float(battery["specs"]["nominal_v"]),
 		float(battery["specs"]["internal_r_ohm"]),
 		float(battery["specs"]["mah"]),
 		int(battery["specs"].get("cells", 0)),
 		str(battery["specs"].get("chemistry", BATTERY_DEFAULT_CHEMISTRY))
 	)
+	if pack_temp_c != PackCold.REFERENCE_C:
+		model.r_beta_k = PackCold.R_BETA_K
+		model.temp_c = pack_temp_c
+	return model
 
 ## The three powertrain constants of ONE plan-position thruster, with a coaxial pair lumped into
 ## it: thrust is the pair's rotor-equivalents, reaction torque and current are each rotor's, summed
@@ -2639,7 +2653,8 @@ func apply_field_physics(core: DroneCore, opts: Dictionary = {}) -> void:
 		mm.esc_r_ohm = esc_r_ohm()
 		mm.esc_sw_frac = esc_sw_loss_frac()
 	if opts.get("battery", true):
-		pt.battery.enable_field_realism(float(opts.get("pack_temp_c", 25.0)))
+		pt.battery.enable_field_realism(float(opts.get("pack_temp_c", pack_temp_c)))
+		pt.battery.cap_loss_per_c_cold = (1.0 - PackCold.at_zero(battery)) / PackCold.REFERENCE_C
 		pt.battery.fade_fraction = clampf(pack_fade_fraction, 0.0, 0.95)
 		# A pack part may publish its own delivered/rated capacity at 1C (SR1.7); it replaces the chemistry constant.
 		if battery["specs"].has("delivered_1c_factor"):
@@ -3000,7 +3015,7 @@ func uncapped_point(throttle: float, open_circuit_v: float = AT_NOMINAL) -> Dict
 	var pack_a := 0.0
 	if t > 0.0:
 		pack_a = Fitting.dc_pack_draw_a(t, a[0], a[1], a[2], a[3], a[4], v,
-			float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
+			pack_r_ohm(), float(motor_count()))
 	return {"rpm": rpm, "pack_current_a": pack_a,
 		"thrust_n": thrust_rotor_equivalents() * PropellerModel.thrust_n(k_t, rpm),
 		"winding_current_a": Fitting.dc_current_at_rpm(rpm, a[0], a[2], a[3], a[4])}
@@ -3012,7 +3027,7 @@ func _rpm_at_throttle_capped(throttle: float, cap: float, open_circuit_v: float)
 		return 0.0
 	return Fitting.dc_rpm_at_throttle(throttle, cap, a[0], a[1], a[2], a[3],
 		a[4], resolve_open_circuit_v(open_circuit_v),
-		float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
+		pack_r_ohm(), float(motor_count()))
 
 ## PACK current drawn by one motor at a given RPM on a supply of `supply_v` volts (default: the
 ## pack's nominal) — see DroneCore.current_at_rpm, which this must agree with exactly at the same
@@ -3218,7 +3233,7 @@ func hover_current_a(throttle: float, open_circuit_v: float = AT_NOMINAL) -> flo
 		return 0.0
 	return Fitting.dc_pack_draw_a(clampf(throttle, 0.0, max_throttle_fraction()), a[0], a[1], a[2],
 		a[3], a[4], resolve_open_circuit_v(open_circuit_v),
-		float(battery["specs"]["internal_r_ohm"]), float(motor_count()))
+		pack_r_ohm(), float(motor_count()))
 
 
 ## The hover throttle for a pack in the state it is ACTUALLY in, rather than at the nominal datum.
@@ -3327,7 +3342,7 @@ func _loaded_rpm_at_throttle(throttle: float, ceiling: float, open_circuit_v: fl
 		return static_rpm
 	var t := minf(throttle, ceiling)
 	var v := resolve_open_circuit_v(open_circuit_v)
-	var r_int := float(battery["specs"]["internal_r_ohm"])
+	var r_int := pack_r_ohm()
 	var lo := static_rpm * 0.5
 	var hi := static_rpm * 3.0
 	for _q in 30:
@@ -3346,7 +3361,7 @@ func _loaded_rpm_at_throttle(throttle: float, ceiling: float, open_circuit_v: fl
 func _loaded_rpm_params(open_circuit_v: float) -> Array:
 	var a := _dc_args()
 	return [a, max_throttle_fraction(), resolve_open_circuit_v(open_circuit_v),
-		float(battery["specs"]["internal_r_ohm"]) if not a.is_empty() else 0.0, float(motor_count())]
+		pack_r_ohm() if not a.is_empty() else 0.0, float(motor_count())]
 
 
 func _loaded_rpm_fast(lp: Array, throttle: float, ceiling: float, ratios: BemtRatios, v_axial: float,
@@ -3540,7 +3555,8 @@ func flight_time_min(wind_mps: float = WIND_FROM_FIELD) -> float:
 	var average_current_a := average_flight_current_a(AT_NOMINAL, wind_mps)
 	if average_current_a <= 0.0:
 		return 0.0
-	var usable_mah: float = float(battery["specs"]["mah"]) * USABLE_CAPACITY_FRACTION
+	var usable_mah: float = float(battery["specs"]["mah"]) * USABLE_CAPACITY_FRACTION \
+		* PackCold.capacity_factor(battery, pack_temp_c)
 	return (usable_mah / (average_current_a * 1000.0)) * 60.0
 
 
@@ -3593,7 +3609,8 @@ func remaining_flight_time_min(pack: BatteryModel) -> float:
 	var average_current_a := average_flight_current_a(rest_v)
 	if average_current_a <= 0.0:
 		return 0.0
-	var usable_mah := pack.capacity_mah * USABLE_CAPACITY_FRACTION - pack.used_mah
+	var usable_mah := pack.capacity_mah * USABLE_CAPACITY_FRACTION * PackCold.capacity_factor(battery, pack_temp_c) \
+		- pack.used_mah
 	if usable_mah <= 0.0:
 		return 0.0
 	return (usable_mah / (average_current_a * 1000.0)) * 60.0
@@ -3687,7 +3704,7 @@ func top_speed_context(rpm: float, pinned: bool) -> Dictionary:
 		ctx["dc"] = a
 		ctx["throttle"] = float(peak_thrust()["throttle"])
 		ctx["cap"] = max_throttle_fraction()
-		var r_int := float(battery["specs"]["internal_r_ohm"])
+		var r_int := pack_r_ohm()
 		var rest := resolve_open_circuit_v(AT_NOMINAL)
 		ctx["rest_v"] = rest - r_int * non_motor_load_w() / maxf(rest, 1.0)
 		ctx["r_int"] = r_int * (1.0 + esc_sw_loss_frac())
@@ -3814,27 +3831,30 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 	var out: Array[BuildWarning] = []
 	if not absent.is_empty() or not can_hover():
 		return out
-	var result := PackCanHold.pack(battery)
+	var result := PackCanHold.fitted(self)
 	if not result["ok"]:
 		return out
 	var over: Array = []
-	for row in [["Hover", PowerFigures.hover_draw_a(self)], ["Cruise", PackCanHold.cruise_a(self)]]:
-		var held_for := PackCanHold.hold(result, float(row[1]))
+	for row in [["Hover", PowerFigures.hover_draw_a(self), PackCanHold.air_mps(self, "hover")],
+			["Cruise", PackCanHold.cruise_a(self), PackCanHold.air_mps(self, "cruise")]]:
+		var held_for := PackCanHold.hold(result, float(row[1]), float(row[2]))
 		if not held_for["within"] and not held_for.get("lands", false):
 			over.append(row)
 	if over.is_empty():
 		return _pack_low_at_reserve()
 	var worst: Array = over[over.size() - 1] if float(over[over.size() - 1][1]) >= float(over[0][1]) else over[0]
-	var held := PackCanHold.hold(result, float(worst[1]))
+	var held := PackCanHold.hold(result, float(worst[1]), float(worst[2]))
 	var what := " and ".join(PackedStringArray(over.map(func(r: Array) -> String: return String(r[0]).to_lower())))
-	var words := "%s draws about %s A, more than the %s A the %s can hold: %s. Still air, no prop wind counted." % [
-		String(worst[0]), PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["steady_a"])),
-		battery["name"], PackCanHold.time_words(result, held)]
+	var steady := PackCanHold.in_air(result, float(worst[2]))
+	var cooled := "%.0f m/s of air past it" % float(worst[2]) if float(worst[2]) > 0.0 else "still air"
+	var words := "%s draws about %s A, more than the %s A the %s can hold in %s: %s." % [
+		String(worst[0]), PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(steady["amps"])),
+		battery["name"], cooled, PackCanHold.time_words(result, held)]
 	if String(held["by"]) == PackCanHold.PRINTED:
 		words = "%s draws about %s A, more than the %s A printed on the %s." % [String(worst[0]),
 			PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["printed_a"])), battery["name"]]
 	out.append(BuildWarning.limiting(&"pack_cant_hold", words,
-		{"flight": what, "amps": float(worst[1]), "steady_a": float(result["steady_a"]), "by": String(held["by"])}))
+		{"flight": what, "amps": float(worst[1]), "steady_a": float(steady["amps"]), "by": String(held["by"])}))
 	return out
 
 

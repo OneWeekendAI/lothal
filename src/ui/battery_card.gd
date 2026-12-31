@@ -16,6 +16,7 @@ const CELL_FIGURES := [
 	["r_mohm", "Resistance", "mΩ", 1.0], ["mass_g", "Mass", "g", 1.0], ["diameter_mm", "Diameter", "mm", 1.0],
 	["length_mm", "Length", "mm", 1.0], ["width_mm", "Width", "mm", 1.0], ["thickness_mm", "Thickness", "mm", 1.0],
 	["full_v", "Full voltage", "V", 1.0], ["empty_v", "Empty voltage", "V", 1.0],
+	["limit_c", "Temperature limit", "°C", 1.0], ["cold_capacity_pct", "Capacity at 0 °C", "%", 1.0],
 ]
 const PACK_FIGURES := [
 	["cells", "Cells in series", "", 1.0], ["mah", "Capacity", "mAh", 1.0], ["nominal_v", "Nominal voltage", "V", 1.0],

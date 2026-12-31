@@ -37,7 +37,7 @@ static func nominal_v(build: Build) -> float:
 
 
 static func internal_r_ohm(build: Build) -> float:
-	return float(build.battery["specs"]["internal_r_ohm"])
+	return build.pack_r_ohm()
 
 
 ## The pack's rated continuous current, amps (mAh × C) — `Build.pack_max_amps`.

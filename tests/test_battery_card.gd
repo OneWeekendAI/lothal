@@ -209,6 +209,7 @@ const ROWS := {
 	"Mass": ["mass_g", "g", 1.0], "Diameter": ["diameter_mm", "mm", 1.0], "Length": ["length_mm", "mm", 1.0],
 	"Width": ["width_mm", "mm", 1.0], "Height": ["height_mm", "mm", 1.0], "Thickness": ["thickness_mm", "mm", 1.0],
 	"Full voltage": ["full_v", "V", 1.0], "Empty voltage": ["empty_v", "V", 1.0],
+	"Temperature limit": ["limit_c", "°C", 1.0], "Capacity at 0 °C": ["cold_capacity_pct", "%", 1.0],
 }
 
 
@@ -477,6 +478,7 @@ const WANT_CELL := [
 	["max_burst_a", "Burst current", "A", 1.0], ["r_mohm", "Resistance", "mΩ", 1.0], ["mass_g", "Mass", "g", 1.0],
 	["diameter_mm", "Diameter", "mm", 1.0], ["length_mm", "Length", "mm", 1.0], ["width_mm", "Width", "mm", 1.0],
 	["thickness_mm", "Thickness", "mm", 1.0], ["full_v", "Full voltage", "V", 1.0], ["empty_v", "Empty voltage", "V", 1.0],
+	["limit_c", "Temperature limit", "°C", 1.0], ["cold_capacity_pct", "Capacity at 0 °C", "%", 1.0],
 ]
 const WANT_PACK := [
 	["cells", "Cells in series", "", 1.0], ["mah", "Capacity", "mAh", 1.0], ["nominal_v", "Nominal voltage", "V", 1.0],
@@ -667,6 +669,13 @@ static func _want_card(rec: Dictionary, is_cell: bool, rows: Array, own_note: St
 	return out
 
 
+## The cell's own sheet's limit: a cell's, or a designed pack's cell's; 0 for the chemistry's.
+static func _limit(rec: Dictionary, s: Dictionary) -> float:
+	if not s.has("limit_c") and BatteryCard.is_designed(rec):
+		return float(BatteryCard.design_cell(rec).get("specs", {}).get("limit_c", 0.0))
+	return float(s.get("limit_c", 0.0))
+
+
 ## "Printed rating" beside "Can hold": the printed figure wears its row's tag; what it can hold is this suite's own sum.
 static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
 	var s: Dictionary = rec["specs"]
@@ -674,7 +683,7 @@ static func _want_strip(rec: Dictionary, is_cell: bool, rows: Array) -> Array:
 	var amps := float(s["max_cont_a"]) if is_cell else mah / 1000.0 * float(s["c_rating"])
 	var o := TestPackCanHold._own(float(s["r_mohm"]) / 1000.0 if is_cell else float(s["internal_r_ohm"]), mah, amps,
 		float(s["mass_g"]) if is_cell else float(rec["mass_g"]), 1 if is_cell else int(s["cells"]), float(s["nominal_v"]),
-		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s))
+		String(rec["chemistry"]) if is_cell else String(s["chemistry"]), TestPackCanHold._own_area(s), _limit(rec, s))
 	var tag := ""
 	for row in rows:
 		if row["key"] == ("max_cont_a" if is_cell else "c_rating"):
@@ -762,6 +771,9 @@ static func _line_table(catalog: PartsCatalog, lib: CellLibrary) -> Array:
 		d.set_cell("custom_cell")
 		var want: Dictionary = {"name": "Custom cell", "chemistry": source["chemistry"], "form": source["form"],
 			"specs": source["specs"].duplicate(), "basis": "custom"}
+		# A sheet's temperature limit and cold capacity are not copied into a cell of your own.
+		want["specs"].erase("limit_c")
+		want["specs"].erase("cold_capacity_pct")
 		table.append(["untouched custom from %s" % source["cell_id"], d.design.cell.duplicate(true), true,
 			_want_card(want, true, _custom_rows(want, source, []),
 				"A cell made by you, so there is no source. Figures you have not changed are starting values.")])

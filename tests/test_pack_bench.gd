@@ -42,10 +42,10 @@ static func run() -> Array:
 	var peak_hot := _max(hot.cell_temp_c)
 	var peak_cool := _max(cool.cell_temp_c)
 	var no_thermal := PackBench._run_discharge(d, 60.0, 1.0, false)
-	results.append(_t("temp rises with current and never feeds back into V",
+	results.append(_t("temp rises with current, and the warm pack's voltage sits above the same run held at 25 °C",
 		peak_hot > peak_cool and peak_cool >= 25.0 and peak_hot > 26.0
-		and JSON.stringify(no_thermal.v_live) == JSON.stringify(hot.v_live)
-		and JSON.stringify(no_thermal.v_rest) == JSON.stringify(hot.v_rest),
+		and hot.v_live[hot.v_live.size() / 2] > no_thermal.v_live[hot.v_live.size() / 2]
+		and hot.v_rest[hot.v_live.size() / 2] == no_thermal.v_rest[hot.v_live.size() / 2],
 		"hot %.1f cool %.1f" % [peak_hot, peak_cool]))
 
 	var over_ok := true

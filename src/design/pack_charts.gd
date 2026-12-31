@@ -18,7 +18,8 @@ const KNEE_LEFT := 0.2
 ## unit, color, x_max (optional, seconds), x_end_text (optional: the axis-end label when x is not
 ## time, e.g. "100 %" for the motor bench's throttle sweep), y2 (optional: a second line on the
 ## same x and scale, drawn in color2 (muted by default), for the motor bench's two-motor compare),
-## legend (optional: [{name, color}, ...] drawn on the chart's title row)}.
+## legend (optional: [{name, color}, ...] drawn on the chart's title row), limit (optional: a level drawn as a faint
+## warning line)}.
 var charts: Array = []
 var reveal := 1.0:
 	set(v):
@@ -79,6 +80,12 @@ func _draw_chart(c: Dictionary, area: Rect2) -> void:
 	# The time axis end, so "how long" is readable without a legend.
 	draw_string(font, Vector2(plot.end.x - 60.0, area.position.y + 12.0), String(c.get("x_end_text", _time(x_max))),
 		HORIZONTAL_ALIGNMENT_RIGHT, 64.0, small, LothalTheme.TEXT_FAINT)
+
+	if c.has("limit"):
+		var ly := _to_plot(plot, 0.0, float(c["limit"]), x_max, y_min, span_y).y
+		draw_line(Vector2(plot.position.x, ly), Vector2(plot.end.x, ly), LothalTheme.WARNING.darkened(0.4), 1.0)
+		draw_string(font, Vector2(plot.end.x + 6.0, ly + 4.0), "%s%s" % [_num(float(c["limit"])), unit],
+			HORIZONTAL_ALIGNMENT_LEFT, PAD_R - 6.0, small, LothalTheme.WARNING)
 
 	var stride := maxi(1, int(ceil(float(xs.size()) / float(MAX_POINTS))))
 	var upto := int(floor(reveal * float(xs.size() - 1)))

@@ -14,8 +14,9 @@ const MAX_STEPS := 2000
 ## {r (ohm, whole pack), mah, cells, floor_v (per cell)}.
 static func pack_of(build: Build) -> Dictionary:
 	var s: Dictionary = build.battery.get("specs", {})
-	var held: Dictionary = PackCanHold.pack(build.battery)
-	var floor_v := float(held["inputs"].get("floor_v", 0.0))
+	var floor_v := 0.0
+	if BatteryCard.is_designed(build.battery):
+		floor_v = float((BatteryCard.design_cell(build.battery).get("specs", {}) as Dictionary).get("empty_v", 0.0))
 	if not floor_v > 0.0:
 		floor_v = BatteryModel.min_cell_v(String(s.get("chemistry", "")))
 	return {"r": float(s["internal_r_ohm"]), "mah": float(s["mah"]), "cells": maxi(int(s.get("cells", 1)), 1), "floor_v": floor_v}
@@ -30,18 +31,29 @@ static func resting_v(build: Build, soc: float) -> float:
 ## `seconds` of load from charge `soc`, the slow drop starting at `slow_v`. `draw` maps the voltage the drone sees with
 ## no current (resting less the slow drop) and the instant resistance to amps. Returns pack volts and amps: start/end, the
 ## lowest volts, the charge and slow drop left behind, the mean current, the volts at each time in `marks`, and `trace`,
-## (seconds, volts) at every step. Resistance follows the charge left and `temp_c` (PackSag). `empty_s` is when the charge
-## ran out (-1 if it did not). With `thermal` {ha (W/K), capacity (J/K), rise (K over the start)} it also gives `rise` and
-## `peak_rise`: the heat is current x the whole drop, slow part included, until the pack is empty.
+## (seconds, volts) at every step. The air is at `temp_c` (NAN = the design's), the pack starts `rise` over it and is cooled
+## by air at `air_mps`; resistance follows the charge left and the pack's own temperature as PackHeat warms it. `rise` is
+## the average at the end over the air, `peak_rise` the hottest. `empty_s` is when the charge there is at `temp_c` ran out
+## (-1 if it did not).
 static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v := 0.0, marks: Array = [],
-		temp_c := 25.0, thermal: Dictionary = {}) -> Dictionary:
+		temp_c := NAN, rise := 0.0, air_mps := 0.0) -> Dictionary:
+	var air := build.pack_temp_c if is_nan(temp_c) else temp_c
 	var p := pack_of(build)
 	var r := float(p["r"])
 	var charge_as := float(p["mah"]) * 3.6
+	var locked := 1.0 - PackCold.capacity_factor(build.battery, air)
 	var steps := clampi(ceili(seconds / STEP_S), 1, MAX_STEPS)
 	var dt := seconds / float(steps)
+	var held := PackCanHold.fitted(build)
+	var q: Dictionary = held["inputs"]
+	var thermal: bool = held["ok"]
+	var ha := PackHeat.conductance_w_per_k(float(q["area_m2"]), air_mps) if thermal else 0.0
+	var capacity := float(q["mass_g"]) / 1000.0 * float(q["cp"]) if thermal else 0.0
+	var side := int(q["side"])
+	var temp := air + rise
+	var peak := PackHeat.hottest_c(temp, air, side)
 	var rest := resting_v(build, soc)
-	var fast_r := r * PackSag.fast_factor(soc, temp_c)
+	var fast_r := r * PackSag.fast_factor(soc, temp)
 	var amps: float = draw.call(rest - slow_v, fast_r)
 	var start_v := rest - slow_v - amps * fast_r
 	var trace := PackedVector2Array([Vector2(0.0, start_v)])
@@ -49,21 +61,19 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var left := soc
 	var used_as := 0.0
 	var end_v := start_v
-	var rise := float(thermal.get("rise", 0.0))
-	var peak_rise := rise
 	var empty_s := -1.0
 	for i in steps:
-		if not thermal.is_empty() and left > 0.0:
-			var settled := amps * (slow_v + amps * fast_r) / float(thermal["ha"])
-			rise = settled + (rise - settled) * exp(-dt * float(thermal["ha"]) / float(thermal["capacity"]))
-			peak_rise = maxf(peak_rise, rise)
+		var next_slow := PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp), dt)
+		if thermal and left > locked:
+			temp = PackHeat.step_c(temp, air, PackHeat.watts(amps, fast_r, (slow_v + next_slow) * 0.5), ha, capacity, dt)
+			peak = maxf(peak, PackHeat.hottest_c(temp, air, side))
 		used_as += amps * dt
 		left = maxf(soc - used_as / charge_as, 0.0)
-		if left <= 0.0 and empty_s < 0.0 and amps > 0.0:
+		if left <= locked and empty_s < 0.0 and amps > 0.0:
 			empty_s = float(i + 1) * dt
-		slow_v = PackSag.step_v(slow_v, amps, r * PackSag.slow_factor(left, temp_c), dt)
+		slow_v = next_slow
 		rest = resting_v(build, left)
-		fast_r = r * PackSag.fast_factor(left, temp_c)
+		fast_r = r * PackSag.fast_factor(left, temp)
 		amps = draw.call(rest - slow_v, fast_r)
 		end_v = rest - slow_v - amps * fast_r
 		trace.append(Vector2(float(i + 1) * dt, end_v))
@@ -71,8 +81,8 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 		for t in marks:
 			if not out["marks"].has(t) and float(i + 1) * dt >= float(t) - 1e-9:
 				out["marks"][t] = end_v
-	out.merge({"end_a": amps, "end_v": end_v, "soc": left, "slow_v": slow_v,
-		"rise": rise, "peak_rise": peak_rise, "empty_s": empty_s,
+	out.merge({"end_a": amps, "end_v": end_v, "soc": left, "slow_v": slow_v, "temp_c": temp,
+		"rise": temp - air, "peak_rise": peak - air, "empty_s": empty_s,
 		"mean_a": used_as / seconds if seconds > 0.0 else amps, "trace": trace})
 	return out
 
@@ -86,7 +96,7 @@ static func at_throttle(build: Build, throttle: float) -> Callable:
 
 
 ## The most throttle that keeps every cell at or over its low limit through a punch from charge `soc`.
-static func throttle_over_floor(build: Build, soc: float, temp_c := 25.0) -> float:
+static func throttle_over_floor(build: Build, soc: float, temp_c := NAN) -> float:
 	var p := pack_of(build)
 	var floor_pack := float(p["floor_v"]) * float(p["cells"])
 	var top := build.max_throttle_fraction()
@@ -104,7 +114,7 @@ static func throttle_over_floor(build: Build, soc: float, temp_c := 25.0) -> flo
 
 
 ## Full throttle from rest at each charge in CHARGES, then the throttle shut. Volts are per cell.
-static func sag(build: Build, temp_c := 25.0) -> Array:
+static func sag(build: Build, temp_c := NAN) -> Array:
 	var p := pack_of(build)
 	var n := float(p["cells"])
 	var out: Array = []
@@ -115,7 +125,8 @@ static func sag(build: Build, temp_c := 25.0) -> Array:
 		var slow := float(drop["slow_v"])
 		var row := {"soc": soc, "rest_v": resting_v(build, soc) / n, "start_v": float(drop["start_v"]) / n,
 			"v10": float(drop["marks"][10.0]) / n, "v30": float(drop["end_v"]) / n, "start_a": drop["start_a"],
-			"end_a": drop["end_a"], "soc_after": drop["soc"], "rest_after_v": rest_after / n}
+			"end_a": drop["end_a"], "soc_after": drop["soc"], "rest_after_v": rest_after / n,
+			"flat": float(drop["empty_s"]) >= 0.0}
 		for t in [0.0, 10.0, 60.0]:
 			row["off%d" % int(t)] = (rest_after - PackSag.step_v(slow, 0.0, float(p["r"]), t)) / n
 		row["throttle_ok"] = throttle_over_floor(build, soc, temp_c)
@@ -123,17 +134,20 @@ static func sag(build: Build, temp_c := 25.0) -> Array:
 	return out
 
 
-## Hover and cruise as they are with only the landing reserve left: [{name, volts (per cell), floor_v}] for each that
-## takes a cell under its low limit, and {name: "Hover", cannot: true} when the drone can no longer hold itself up.
+## Hover and cruise as they are with only the landing reserve left, the pack as warm as a hover from full leaves it:
+## [{name, volts (per cell), floor_v}] for each that takes a cell under its low limit, and {name: "Hover", cannot: true}
+## when the drone can no longer hold itself up.
 static func reserve_problems(build: Build) -> Array:
 	var out: Array = []
-	if not build.absent.is_empty() or not build.can_hover() or not PackCanHold.pack(build.battery)["ok"]:
+	if not build.absent.is_empty() or not build.can_hover() or not PackCanHold.fitted(build)["ok"]:
 		return out
 	var p := pack_of(build)
-	var soc := 1.0 - Build.USABLE_CAPACITY_FRACTION
+	var from: Dictionary = PackLoadCases.starts(build, build.pack_temp_c)[1]
+	var soc: float = from["soc"]
+	var temp := build.pack_temp_c + float(from["rise"])
 	var rest := resting_v(build, soc)
-	var fast_r := float(p["r"]) * PackSag.fast_factor(soc)
-	var slow_r := float(p["r"]) * PackSag.slow_factor(soc)
+	var fast_r := float(p["r"]) * PackSag.fast_factor(soc, temp)
+	var slow_r := float(p["r"]) * PackSag.slow_factor(soc, temp)
 	for row in [["Hover", PowerFigures.hover_draw_a(build)], ["Cruise", PackCanHold.cruise_a(build)]]:
 		var amps := float(row[1])
 		var volts := (rest - PackSag.settled_v(amps, slow_r) - amps * fast_r) / float(p["cells"])
