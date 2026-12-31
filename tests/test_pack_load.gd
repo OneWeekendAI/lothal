@@ -249,6 +249,9 @@ static func _against(build: Build, ideal: Build, row: Dictionary, i: int, from: 
 	var got: Dictionary = row[["full", "low"][i]]
 	var i_a: float = own["start_a"]
 	var bad: Array = []
+	# The hottest cell's rise, the middle one's extra in it.
+	if not own["empty"] and absf(float(got["run"]["peak_rise"]) - float(own["peak"])) > 0.3:
+		bad.append("hottest rise %.2f want %.2f" % [got["run"]["peak_rise"], own["peak"]])
 	if absf(float(got["amps"]) - i_a) > 0.01 * i_a:
 		bad.append("amps %s want %s" % [got["amps"], i_a])
 	for key in ["start_v", "end_v"]:
