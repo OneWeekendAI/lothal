@@ -144,9 +144,9 @@ static func _cells(catalog: PartsCatalog) -> Array:
 		# The X8's main lead carries over four times its rating in a climb, so there the lead stays first.
 		var first := "Main lead" if cls == "heavy_lift_x8" else "Cell group 2"
 		out.append(_t("%s: a cell of ten times the resistance is over its limit" % cls, bad["group"] == [1] and bad["share"] > 1.01
-			and PackMapView.share_words(bad["share"]).ends_with("over its limit"), bad))
+			and PackMapView.share_words(bad).ends_with("over its limit"), bad))
 		out.append(_t("%s: the first to give up is %s" % [cls, first], said.begins_with("First to give up: %s" % first)
-			and said.contains("over the limit"), said))
+			and said.contains("over the rating" if cls == "heavy_lift_x8" else "over the limit"), said))
 	# A 1500 mAh cell printed 100C is due 150 A; the same print on a cell 10% short is 135 A: the share grows by 1/0.9.
 	var five := _build(catalog, "five_inch")
 	var base: float = _row(PackMap.parts(five, "punch"), "group0")["share"]
@@ -235,10 +235,11 @@ static func _screen(tree: SceneTree) -> Array:
 	var rows := PackMap.parts(build, "climb")
 	var words: Array = said.call()
 	out.append(_t("the first to give up is named", words.has(PackMapView.first_words(rows)), words))
-	var listed := rows.all(func(r: Dictionary) -> bool: return words.has(r["name"]) and words.has(PackMapView.share_words(r["share"])))
+	var listed := rows.all(func(r: Dictionary) -> bool: return words.has(r["name"]) and words.has(PackMapView.share_words(r)))
 	out.append(_t("the list says every part in words", listed and words.has("not calculated")))
 	out.append(_t("a shelf pack's layout is said to be assumed", words.any(func(w: String) -> bool: return w.begins_with(PackMapView.SHELF_NOTE))))
 	out.append(_t("tagged an estimate", words.has("estimate"), words))
+	out.append(_t("a lead over its rating does not hide the cells", words.any(func(w: String) -> bool: return w.begins_with("Of the cells: Cell group")), words))
 	pick.select(0)
 	pick.item_selected.emit(0)
 	for i in 4:

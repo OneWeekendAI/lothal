@@ -3,7 +3,7 @@ extends VBoxContainer
 ## The battery sheet's "Battery map" tab (battery item 8): how close each part of the pack is to its limit in one load case,
 ## as a coloured 3D pack and as a list saying the same in words. The sums are PackMap, the drawing PackMap3D.
 
-const COLS := [["", 16], ["Part", 230], ["Share of its limit", 150], ["Why", 360]]
+const COLS := [["", 16], ["Part", 230], ["Share of its limit", 190], ["Why", 500]]
 const SHELF_NOTE := "Layout assumed: a plain row of series groups."
 
 var ds: DesignSpace
@@ -55,6 +55,9 @@ func show_build(build: Build) -> void:
 		show_build.call_deferred(_build))
 	add_child(pick)
 	add_child(_line("First", first_words(rows), LothalTheme.TEXT_MAIN))
+	var cells := cells_words(rows)
+	if cells != "":
+		add_child(_line("Cells", cells, LothalTheme.TEXT_MAIN))
 	var map := PackMap3D.new()
 	add_child(map)
 	map.show_map(build, rows)
@@ -69,7 +72,7 @@ func show_build(build: Build) -> void:
 	doc.add_prose("The first to give up is the part with the highest share of its limit, not the first in seconds. A cell group shows the worst of three: "
 		+ "voltage drop against the low limit, temperature rise against the heat limit, and current against the printed rating. "
 		+ "Wires are held against the usual chassis-wiring current table, the plug against its maker's or class's all-the-time rating. "
-		+ "Both can take more for a few seconds, but no figure for 10 or 30 s is known, so a punch or a climb may read worse here than it is. "
+		+ "Both can take more for a few seconds, but no figure for 10 or 30 s is known, so in a punch or a climb a lead over its rating may still hold. "
 		+ "Hover and cruise run until the first group is down to its 20% reserve. The joints between cells are not modelled yet.", 2)
 	add_child(doc)
 
@@ -79,14 +82,28 @@ static func first_words(rows: Array) -> String:
 	var first: Dictionary = rows[0]
 	if is_nan(first["share"]):
 		return "Not calculated: no part has a figure."
-	return "First to give up: %s, at %s of its limit. %s. %s" % [first["name"], PackMap.percent(first["share"]), _sentence(first["reason"]),
-		"That is over the limit." if PackMap.is_over(first["share"]) else "Nothing goes over its limit in this case."]
+	var end := "Nothing goes over its limit in this case."
+	if PackMap.is_over(first["share"]):
+		end = "That is over the limit." if not first["all_time"] else "That is over the rating, so it is the first to look at."
+	return "First to give up: %s, at %s of the %s. %s. %s" % [first["name"], PackMap.percent(first["share"]),
+		"rating" if first["all_time"] else "limit", _sentence(first["reason"]), end]
 
 
-static func share_words(share: float) -> String:
+## The same for the cells alone, when a lead or the plug is first ("" when a group already is).
+static func cells_words(rows: Array) -> String:
+	if not rows[0]["group"].is_empty():
+		return ""
+	for row in rows:
+		if not row["group"].is_empty():
+			return "Of the cells: %s, at %s of the limit. %s." % [row["name"], PackMap.percent(row["share"]), _sentence(row["reason"])]
+	return ""
+
+
+static func share_words(row: Dictionary) -> String:
+	var share: float = row["share"]
 	if is_nan(share):
 		return "not calculated"
-	return PackMap.percent(share) + (", over its limit" if PackMap.is_over(share) else "")
+	return PackMap.percent(share) + ("" if not PackMap.is_over(share) else ", over its rating" if row["all_time"] else ", over its limit")
 
 
 static func _sentence(words: String) -> String:
@@ -108,7 +125,7 @@ func _legend() -> Control:
 	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	out.add_child(_row([Tpl.text("0%", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED), strip,
 		Tpl.text("100% of its limit", LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)]))
-	for one in [[StrengthMapBlock._Swatch.OVER, "over its limit"], [StrengthMapBlock._Swatch.UNCHECKED, "not calculated"]]:
+	for one in [[StrengthMapBlock._Swatch.OVER, "over its limit or rating"], [StrengthMapBlock._Swatch.UNCHECKED, "not calculated"]]:
 		out.add_child(_row([StrengthMapBlock._Swatch.new(one[0]), Tpl.text(one[1], LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED)]))
 	return out
 
@@ -142,7 +159,7 @@ func _list(rows: Array) -> Control:
 			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(dot)
 		var why := String(row["reason"]).trim_prefix("not calculated (").trim_suffix(")") if is_nan(share) else String(row["reason"])
-		var words := [row["name"], share_words(share), _sentence(why)]
+		var words := [row["name"], share_words(row), _sentence(why)]
 		for i in words.size():
 			var label := Tpl.text(words[i], LothalTheme.FONT_SIZE_BODY, LothalTheme.TEXT_MUTED if is_nan(share) else LothalTheme.TEXT_MAIN)
 			label.custom_minimum_size = Vector2(COLS[i + 1][1], 0)

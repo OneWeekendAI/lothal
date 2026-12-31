@@ -147,6 +147,10 @@ static func _screen(tree: SceneTree) -> Array:
 	var tab: PackCellsView = ds.part_sheet.tab("cells")
 	var rows := func() -> int: return tab.find_child("Groups", true, false).get_child_count()
 	out.append(_t("a row for each of 4 groups", rows.call() == 25, rows.call()))
+	var equal_words := (tab.find_child("Verdict", true, false) as Label).text
+	out.append(_t("alike groups: none is marked first", equal_words.begins_with("All groups alike: they reach a limit (down to its reserve) after ")
+		and not tab.find_child("Groups", true, false).find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("first")),
+		equal_words))
 	tab.type_figure("mah", "0")
 	var refused := tab.find_child("Refused", true, false) as Label
 	out.append(_t("0 mAh is refused on screen", refused != null and ds.session.cell_entries().is_empty()))

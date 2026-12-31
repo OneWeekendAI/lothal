@@ -7,9 +7,8 @@ extends Control
 ## A designed pack is drawn cell by cell in its own wiring. How a shelf pack is laid out is not published: its groups stand in
 ## a plain row. Leads and plug are not to scale.
 
-const FOV := 26.0
-const LOOK := Vector3(-24.0, -20.0, 0.0)
-const PAD_PX := 26.0
+const LOOK := Vector3(-24.0, 15.0, 0.0)
+const PAD_PX := 28.0
 const MOTORS_DRAWN := 4
 const EDGE := Color(0.05, 0.06, 0.08)
 
@@ -28,7 +27,7 @@ var _box := AABB()
 func _init() -> void:
 	name = "PackMap3D"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 250)
+	custom_minimum_size = Vector2(Tpl.TEXT_MAX_W, 280)
 	clip_contents = true
 	var holder := SubViewportContainer.new()
 	holder.stretch = true
@@ -43,7 +42,7 @@ func _init() -> void:
 	_root = Node3D.new()
 	viewport.add_child(_root)
 	camera = Camera3D.new()
-	camera.fov = FOV
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	viewport.add_child(camera)
 	_names = Control.new()
@@ -101,12 +100,15 @@ func show_map(build: Build, rows: Array) -> void:
 		var half: Vector3 = piece["size"] * 0.5 if piece["kind"] != "wire" else (piece["to"] as Vector3).abs() * 0.5
 		_box = _box.merge(AABB(piece["at"] - half, half * 2.0))
 		var top: Vector3 = piece["at"] + Vector3(0.0, half.y, 0.0)
+		if piece["kind"] in ["box", "cell"] and piece["part"] == "group":
+			top = piece["at"] + Vector3(0.0, 0.0, half.z)   # a group's number stands on its front, clear of the joints
+		var under: Vector3 = piece["at"] + Vector3(0.0, -half.y, half.z)
 		var key := "%s%d" % [piece["part"], piece.get("s", -1)]
-		if not tops.has(key) or top.y > tops[key]["at"].y:
-			tops[key] = {"at": top, "text": piece.get("label", ""), "low": piece.get("low", false),
-				"under": piece["at"] - Vector3(0.0, half.y, 0.0)}
+		if not tops.has(key) or (under.z > tops[key]["under"].z if piece.get("low", false) else top.y > tops[key]["at"].y):
+			tops[key] = {"at": top, "under": under, "text": piece.get("label", ""), "low": piece.get("low", false),
+				"on": piece["part"] == "group"}
 		if row["id"] == first and _dot == null and not is_nan(row["share"]):
-			_dot = piece["at"] + Vector3(0.0, 0.0, half.z if piece["kind"] != "wire" else 0.0)
+			_dot = piece["at"] + (Vector3(0.0, -half.y * 0.55, half.z) if piece["kind"] != "wire" else Vector3.ZERO)
 	_marks = tops.values().filter(func(m: Dictionary) -> bool: return m["text"] != "")
 	_aim()
 
@@ -152,13 +154,15 @@ static func layout(build: Build) -> Array:
 			"size": Vector3(pitch * 0.5, tall * 0.06, deep * 0.3)})
 	var length := pitch * series
 	var x := pitch * (series - 0.5)
-	var thick := length * 0.018
-	var gap := minf(deep * 0.25, length * 0.05)
-	var reach := length * 0.2
+	# A short, tall pack still gets leads long enough to name one by one.
+	var unit := maxf(length, 1.6 * maxf(tall, deep))
+	var thick := unit * 0.014
+	var gap := unit * 0.045
+	var reach := unit * 0.34
 	for z in [-gap, gap]:
 		out.append(_wire("pack_lead", Vector3(x, 0.0, z), Vector3(reach, 0.0, 0.0), thick, "Pack leads", false))
 	x += reach
-	var plug := Vector3(length * 0.09, length * 0.07, gap * 2.0 + thick * 4.0)
+	var plug := Vector3(unit * 0.1, unit * 0.07, gap * 2.0 + thick * 4.0)
 	out.append({"part": "plug", "kind": "box", "at": Vector3(x + plug.x * 0.5, 0.0, 0.0), "size": plug, "label": "Plug", "low": true})
 	x += plug.x
 	for z in [-gap, gap]:
@@ -166,7 +170,7 @@ static func layout(build: Build) -> Array:
 	x += reach
 	for i in MOTORS_DRAWN:
 		out.append(_wire("motor_lead", Vector3(x, 0.0, 0.0),
-			Vector3(reach, 0.0, (i - (MOTORS_DRAWN - 1) * 0.5) * maxf(gap, length * 0.05) * 1.5), thick * 0.55, "Motor leads", true))
+			Vector3(reach, 0.0, (i - (MOTORS_DRAWN - 1) * 0.5) * gap * 1.5), thick * 0.55, "Motor leads", true))
 	return out
 
 
@@ -225,23 +229,22 @@ func _aim() -> void:
 	if pieces.is_empty() or size.x < 1.0 or size.y < 1.0:
 		return
 	var turn := Basis.from_euler(Vector3(deg_to_rad(LOOK.x), deg_to_rad(LOOK.y), 0.0))
-	var tan_v := tan(deg_to_rad(FOV) * 0.5)
-	var room := Vector2(maxf(size.x - 2.0 * PAD_PX, 20.0) / size.y, maxf(size.y - 2.0 * PAD_PX, 20.0) / size.y) * tan_v
 	var centre := _box.get_center()
-	var dist := 0.0
+	var half := Vector3.ZERO
 	for i in 8:
-		var p := (_box.get_endpoint(i) - centre) * turn
-		dist = maxf(dist, p.z + maxf(absf(p.x) / room.x, absf(p.y) / room.y))
-	camera.transform = Transform3D(turn, centre + turn.z * dist)
-	camera.near = dist * 0.05
-	camera.far = dist * 4.0
+		half = half.max(((_box.get_endpoint(i) - centre) * turn).abs())
+	# Metres from top to bottom of the picture (the camera's size); the width follows.
+	camera.size = 2.0 * maxf(half.y * size.y / maxf(size.y - 2.0 * PAD_PX, 20.0), half.x * size.y / maxf(size.x - 2.0 * PAD_PX, 20.0))
+	camera.transform = Transform3D(turn, centre + turn.z * half.z * 2.0)
+	camera.near = half.z * 0.5
+	camera.far = half.z * 4.0
 	_names.queue_redraw()
 
 
 ## Where a point of the pack is in this control.
 func screen_of(at: Vector3) -> Vector2:
 	var p := camera.transform.affine_inverse() * at
-	return size * 0.5 + Vector2(p.x, -p.y) / -p.z / tan(deg_to_rad(FOV) * 0.5) * size.y * 0.5
+	return size * 0.5 + Vector2(p.x, -p.y) * size.y / camera.size
 
 
 func _draw_names() -> void:
@@ -251,8 +254,10 @@ func _draw_names() -> void:
 	var px := LothalTheme.FONT_SIZE_SMALL
 	for m in _marks:
 		var wide := font.get_string_size(m["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		var at := screen_of(m["under"] if m["low"] else m["at"]) + Vector2(-wide * 0.5, px + 10.0 if m["low"] else -10.0)
+		var at := screen_of(m["under"] if m["low"] else m["at"]) \
+			+ Vector2(-wide * 0.5, px * 0.4 if m["on"] else px + 6.0 if m["low"] else -10.0)
 		at.x = clampf(at.x, 2.0, maxf(size.x - wide - 2.0, 2.0))
+		_names.draw_string_outline(font, at, m["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, EDGE)
 		_names.draw_string(font, at, m["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px, LothalTheme.TEXT_MAIN)
 	if _dot != null:
 		_names.draw_circle(screen_of(_dot), 6.0, EDGE)

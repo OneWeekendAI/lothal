@@ -144,7 +144,7 @@ func _results(build: Build, lay: Dictionary) -> void:
 		grid.add_child(h)
 	for s in rows.size():
 		var g: Dictionary = rows[s][0]
-		var first: bool = rows[s][1] == r["first"]
+		var first: bool = rows[s][1] == r["first"] and r["groups"].size() > 1
 		var limit := "not before another group is flat"
 		if not is_inf(float(g["limit_s"])):
 			limit = "%s, %s" % [BatteryCard.duration(float(g["limit_s"])), g["why"]]
@@ -169,7 +169,7 @@ func _results(build: Build, lay: Dictionary) -> void:
 	add_child(_line("FarR", "Resistance: " + far_words(far["r"], "more", PackCells.R_MAX_PCT), LothalTheme.TEXT_MAIN))
 	var doc := DocSection.new()
 	doc.name = "Basis"
-	doc.add_prose("Typical spread. " + PackCells.TYPICAL_WHY, 2)
+	doc.add_prose("Typical spread (estimate). " + PackCells.TYPICAL_WHY.trim_prefix("Estimate. "), 2)
 	doc.add_prose("Each cell takes an even share of the pack's mass and surface; no heat passes between cells. Cells side by side share the current by their resistance and voltage.", 2)
 	doc.add_sources([PackCells.SPREAD_URL])
 	add_child(doc)
@@ -195,9 +195,10 @@ static func verdict(r: Dictionary) -> String:
 	if int(r["first"]) < 0:
 		return "No group reaches a limit."
 	var g: Dictionary = r["groups"][r["first"]]
-	var who := PackMap.group_name(g["members"])
+	if r["groups"].size() == 1:
+		return "All groups alike: they reach a limit (%s) after %s, at %.2f V a cell." % [r["why"], BatteryCard.duration(float(r["first_s"])), float(r["group_v"])]
 	return "First: %s, %s after %s. The pack's total then reads %.2f V a cell; this group reads %.2f V." % [
-		who.to_lower() if g["members"].size() > 1 else who.to_lower(), r["why"], BatteryCard.duration(float(r["first_s"])),
+		PackMap.group_name(g["members"]).to_lower(), r["why"], BatteryCard.duration(float(r["first_s"])),
 		float(r["pack_v"]), float(r["group_v"])]
 
 
