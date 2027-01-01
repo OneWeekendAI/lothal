@@ -33,6 +33,19 @@ static func run() -> Array:
 			out.append(_t("full throttle is held, " + tag, _held(build)))
 			out.append(_t("warnings, " + tag, _warnings(build)))
 			out.append(_t("flight time and percent left, " + tag, _flight(build)))
+	# No stock pack's volts end a long run warm, where the slow drop matters most: a heavy, weak 5 inch pack does.
+	for temp in TEMPS:
+		var weak: Build = DesignSession.default_for_class("five_inch").build(catalog)
+		weak.battery = weak.battery.duplicate(true)
+		weak.battery["specs"]["internal_r_ohm"] = float(weak.battery["specs"]["internal_r_ohm"]) * 2.5
+		weak.battery["mass_g"] = float(weak.battery["mass_g"]) * 4.0
+		weak._recompute()
+		weak.set_pack_temp_c(temp)
+		var tag := "a weak heavy 5 inch pack at %.0f C" % temp
+		out.append(_t("can hold, " + tag, _can_hold(weak)))
+		out.append(_t("how long, " + tag, _how_long(weak)))
+		out.append(_t("the map, " + tag, _map(weak)))
+		out.append(_t("warnings, " + tag, _warnings(weak)))
 	return out
 
 
