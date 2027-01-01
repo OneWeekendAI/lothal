@@ -87,6 +87,8 @@ func show_build(build: Build) -> void:
 	add_child(_line("CaseNote", "Volts are per cell. Hover and cruise run from full to 20% left. From 20%, after a hover: 30 s of each (the landing), or the same punch or climb.",
 		LothalTheme.TEXT_MUTED))
 	add_child(_line("FlightTime", flight_time_line(build), LothalTheme.TEXT_MAIN))
+	if build.pack_temp_c < PackCold.REFERENCE_C and build.can_hover():
+		add_child(_line("Warming", "This flight time counts the pack warming as it flies.", LothalTheme.TEXT_MUTED))
 	if not PackCells.entries(build).is_empty():
 		add_child(_line("CellsNote", "You have entered figures for single cells. The flight time counts the weakest one (%.0f%% of cells all alike); the sag and cases above treat cells as alike. See the Cells tab." % (100.0 * PackCells.flight_share(build)), LothalTheme.TEXT_MAIN))
 	add_child(_heading("One case"))
