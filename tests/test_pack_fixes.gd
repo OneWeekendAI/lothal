@@ -31,6 +31,199 @@ static func run() -> Array:
 	out.append_array(_weather())
 	out.append_array(_kept_legs(catalog))
 	out.append_array(_uneven(catalog))
+	out.append_array(_evened(catalog))
+	out.append_array(_cannot_words(catalog))
+	out.append_array(_finite(catalog))
+	out.append_array(_altitude(catalog))
+	out.append_array(_map_tie())
+	out.append_array(_two_times(catalog))
+	out.append_array(_mismatched(catalog))
+	return out
+
+
+## Cells side by side start evened out: 14S6P, one cell low, the group holds (5 + x) / 6 of its charge and lands with a fifth
+## left, so the flight is ((5 + x) / 6 - 0.2) / 0.8 of the whole.
+static func _evened(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var times: Array = []
+	var alike := _big(catalog).flight_time_min()
+	for pct in [0.0, 0.1, 1.0, 5.0]:
+		var big := _big(catalog)
+		_type(big, 0, 0, "soc", pct)
+		var want: float = ((5.0 + float(pct) / 100.0) / 6.0 - 0.2) / 0.8
+		var share := PackCells.flight_share(big)
+		times.append(big.flight_time_min())
+		out.append(_t("a cell at %s%% of six: %.3f of the flight" % [pct, want], absf(share - want) < 0.004, share))
+		var r := PackCells.picked(big, "flight", PackCells.entries(big))
+		out.append(_t("and it ends on the reserve, not on heat (%s%%)" % pct, r["why"] == PackCells.RESERVE, r["why"]))
+	var sorted := times.duplicate()
+	sorted.sort()
+	out.append(_t("an emptier cell never flies longer", times == sorted and float(times[3]) < alike
+		and absf(float(times[0]) - alike * (5.0 / 6.0 - 0.2) / 0.8) < 0.15, [times, alike]))
+	print("14S6P one cell at 0/0.1/1/5%%: %s min, alike %.2f" % [times, alike])
+	var one := _big(catalog)
+	var lay := PackCells.layout(one)
+	var said := func(soc: float) -> String:
+		one.cell_entries = {}
+		_type(one, 0, 0, "soc", soc)
+		return PackCellsView.even_words(PackCells.layout(one), PackCells.entries(one), 0)
+	var empty: String = said.call(0.0)
+	out.append(_t("the tab says where the group starts", empty.contains(
+		"Cells side by side even out before the flight: this group starts at 83%."), empty))
+	var warn := "Joining a cell this empty makes the others charge it in a rush, which can damage it. Charge them to match first."
+	out.append(_t("and warns of an empty cell", empty.ends_with(warn), empty))
+	out.append(_t("19 and 20 points below: no warning; 21: warned", not String(said.call(81.0)).contains(warn)
+		and not String(said.call(80.0)).contains(warn) and String(said.call(79.0)).contains(warn),
+		[said.call(80.0), said.call(79.0)]))
+	one.cell_entries = {}
+	_type(one, 0, 0, "mah", float(lay["mah"]) * 0.5)
+	out.append(_t("cells at one charge are not said to even out", PackCellsView.even_words(lay, PackCells.entries(one), 0) == ""))
+	# 1000 mAh at 100% beside 500 mAh at 40%: 1200 of 1500 mAh.
+	var pair := {"series": 1, "parallel": 2, "mah": 1000.0, "r": 0.01}
+	var start := PackCells.group_start(pair, {"1/2": {"mah": 500.0, "soc": 40.0}}, 0)
+	out.append(_t("the group's total is kept, by capacity", absf(float(start["share"]) - 0.8) < 1e-9
+		and start["cells"].all(func(c: Dictionary) -> bool: return absf(float(c["soc"]) - 0.8) < 1e-9), start))
+	return out
+
+
+## A case the pack cannot give is named; "cannot fly" is kept for a flight that cannot be.
+static func _cannot_words(catalog: PartsCatalog) -> Array:
+	var build := _build(catalog, "five_inch")
+	_type(build, 1, 0, "r_mohm", 66.0)
+	var typed := PackCells.entries(build)
+	var full := PackCellsView.verdict(PackCells.picked(build, "full", typed), "full")
+	var out: Array = [_t("66 mOhm: cannot give full throttle, and no word of not flying", full.begins_with(
+		"Cell group 2 cannot give full throttle") and not full.contains("cannot fly") and build.flight_time_min() > 5.0, full)]
+	var view := PackCellsView.new(null)
+	view.choice["load"] = "full"
+	view.show_build(build)
+	var shown := _texts(view)
+	out.append(_t("so says the tab", shown.contains("cannot give full throttle") and not shown.contains("cannot fly"), shown))
+	view.free()
+	_type(build, 1, 0, "r_mohm", 1.0e9)
+	var never := PackCellsView.verdict(PackCells.picked(build, "flight", PackCells.entries(build)), "flight")
+	out.append(_t("a flight that cannot start still says cannot fly", never.contains("cannot fly"), never))
+	return out
+
+
+static func _texts(node: Node) -> String:
+	var out := PackedStringArray()
+	for label in node.find_children("*", "Label", true, false):
+		out.append((label as Label).text)
+	return "\n".join(out)
+
+
+## No "inf" or "nan" on any battery tab, whatever is typed for a cell.
+static func _finite(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var bad_word := RegEx.create_from_string("(?i)(?<![a-z])(inf|nan)(?![a-z])")
+	var cases := [[["soc", 0.0]], [["r_mohm", 30.0]], [["r_mohm", 1.0e9]], [["r_mohm", 1.0e300]], [["r_mohm", 1.0e-300]],
+		[["mah", 1.0e-300]], [["mah", 1.0e300]], [["soc", 0.0], ["r_mohm", 1.0e300]], [["mah", 1.0e-300], ["r_mohm", 1.0e-300]]]
+	for figures in cases:
+		var session := DesignSession.default_for_class("five_inch")
+		var build := session.build(catalog)
+		for f in figures:
+			_type(build, 0, 0, f[0], f[1])
+		session.set_cell_entries(build.cell_entries)
+		var found := PackedStringArray()
+		var views: Array = []
+		for load_id in PackCells.CASES:
+			var view := PackCellsView.new(null)
+			view.choice["load"] = load_id
+			views.append(view)
+		for case_id in PackMap.CASES:
+			var view := PackMapView.new(null)
+			view.case_id = case_id
+			views.append(view)
+		views.append(PackPowerView.new(null))
+		views.append(PackLoadView.new(null))
+		for view in views:
+			view.show_build(build)
+			for line in _texts(view).split("\n"):
+				if bad_word.search(line) != null:
+					found.append("%s: %s" % [view.name, line.left(80)])
+			view.free()
+		for row in PackTestReport.collect(session, catalog):
+			var words := "%s %s %s" % [row["title"], row["value"], row["why"]]
+			if bad_word.search(words) != null:
+				found.append("Tests: %s" % words.left(100))
+		out.append(_t("no inf or nan with %s" % str(figures), not session.cell_entries().is_empty() and found.is_empty(),
+			"; ".join(found.slice(0, 4))))
+	# Group 1 empty: its time limit comes at once, and the other groups still have their volts.
+	var empty := _build(catalog, "five_inch")
+	_type(empty, 0, 0, "soc", 0.0)
+	var r := PackCells.picked(empty, "flight", PackCells.entries(empty))
+	var volts: Array = r["groups"].map(func(g: Dictionary) -> float: return g["min_v"])
+	out.append(_t("group 1 empty: every group's volts are a cell's", volts.all(func(v: float) -> bool: return v > 2.0 and v < 4.3), volts))
+	return out
+
+
+## The kept peak thrust is not another drone's: the same one at 2500 m, asked after it was asked at sea level.
+static func _altitude(catalog: PartsCatalog) -> Array:
+	var low := _build(catalog, "five_inch")
+	var high := low.at_air(AirDensity.new(2500.0, 15.0))
+	var scan := func(b: Build) -> float:
+		var most := 0.0
+		for i in 401:
+			most = maxf(most, b.thrust_at_throttle_n(b.max_throttle_fraction() * i / 400.0))
+		return most
+	Build._peaks.clear()
+	var at_sea := float(low.peak_thrust()["thrust_n"])
+	var aloft := float(high.peak_thrust()["thrust_n"])
+	var want: float = scan.call(high)
+	return [_t("peak thrust at 2500 m is its own, not the sea level one", absf(aloft - want) < 1e-6 and aloft < at_sea * 0.9
+		and absf(at_sea - float(scan.call(low))) < 1e-6, "%.2f at sea, %.2f aloft, %.2f by scan" % [at_sea, aloft, want])]
+
+
+## Parts within 0.5% of each other reach their limit together on the map.
+static func _map_tie() -> Array:
+	var rows := func(second: float) -> Array:
+		var make := func(id: String, name: String, share: float, group: Array) -> Dictionary:
+			return {"id": id, "name": name, "share": share, "group": group, "all_time": false, "reason": "r", "seconds": 30.0}
+		return [make.call("group0", "Cell group 1", 0.8, [0]), make.call("group1", "Cell group 2", 0.8 * second, [1]),
+			make.call("plug", "XT60 plug", 0.3, [])]
+	var together: String = PackMapView.first_words(rows.call(0.996))
+	var apart: String = PackMapView.first_words(rows.call(0.99))
+	var out: Array = [_t("0.4% apart: none is first", together.begins_with(
+		"None is first to give up: Cell group 1 and Cell group 2 reach 80%"), together),
+		_t("1% apart: the highest is", apart.begins_with("First to give up: Cell group 1,"), apart)]
+	var lead: Array = rows.call(0.996)
+	lead.push_front({"id": "pack_lead", "name": "Pack's own leads", "share": 0.9, "group": [], "all_time": false, "reason": "r", "seconds": 30.0})
+	var cells := PackMapView.cells_words(lead)
+	out.append(_t("and the cells line says the same of the cells", cells.begins_with("Of the cells: none is first, Cell group 1 and Cell group 2"), cells))
+	return out
+
+
+## The mapper's legs out of reach count at a current it does not draw; the Cells tab says why its two times differ.
+static func _two_times(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for case in [["mapper", true], ["five_inch", false]]:
+		var build := _build(catalog, case[0])
+		_type(build, 0, 0, "mah", float(PackCells.layout(build)["mah"]) * 0.99)
+		var view := PackCellsView.new(null)
+		view.show_build(build)
+		var said := view.find_child("TwoTimes", true, false) != null
+		out.append(_t("%s: why the two times differ is said only where they can" % case[0], said == case[1], _texts(view).right(600)))
+		view.free()
+	return out
+
+
+## A 4S pack beside a 6S: the four tabs say so and show no figure of the pack that does not exist.
+static func _mismatched(catalog: PartsCatalog) -> Array:
+	var session := DesignSession.default_for_class("five_inch")
+	for part in catalog.list_category("battery"):
+		if int((part["specs"] as Dictionary).get("cells", 0)) == 6:
+			session.add_slot("battery#2", String(part["part_id"]))
+			break
+	var build := session.build(catalog)
+	var figure := RegEx.create_from_string("[0-9](\\.[0-9]+)? ?(V|A|W|C|min|%|°C|mΩ)(?![a-zA-Z])")
+	var out: Array = [_t("the fixture's packs do not match", build.pack_cells_mismatch)]
+	for view in [PackPowerView.new(null), PackLoadView.new(null), PackCellsView.new(null), PackMapView.new(null)]:
+		view.show_build(build)
+		var shown := _texts(view)
+		out.append(_t("mismatched packs: %s says so and gives no figure" % view.name, shown.contains("packs do not match")
+			and figure.search(shown) == null, shown.left(300)))
+		view.free()
 	return out
 
 

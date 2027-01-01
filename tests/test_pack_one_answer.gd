@@ -46,7 +46,34 @@ static func run() -> Array:
 		out.append(_t("how long, " + tag, _how_long(weak)))
 		out.append(_t("the map, " + tag, _map(weak)))
 		out.append(_t("warnings, " + tag, _warnings(weak)))
+		if temp == 25.0:
+			out.append(_t("the Power tab's low-voltage time, " + tag, _volts_time(weak)))
 	return out
+
+
+## Over what the volts let it hold, the Power tab says how long until a cell is low: the Under load tab's run at that current
+## agrees, a margin before and after.
+static func _volts_time(build: Build) -> PackedStringArray:
+	var bad := PackedStringArray()
+	var pack: Dictionary = PackCanHold.drone(build)["pack"]
+	var tried := 0
+	for times in [1.05, 1.1, 1.25, 1.5]:
+		var amps: float = float(pack["steady_a"]) * times
+		var held := PackCanHold.hold(pack, amps)
+		if held["within"] or String(held["by"]) != PackCanHold.VOLTAGE:
+			continue
+		var seconds := float(held["seconds"])
+		var slack := maxf(seconds * TIME_MARGIN, TIME_SLACK_S)
+		if seconds <= slack:
+			continue
+		tried += 1
+		if PackLoadCases.LOW_V in _typed(build, amps, seconds - slack):
+			bad.append("%.1f A: low before %.0f s" % [amps, seconds])
+		if not PackLoadCases.LOW_V in _typed(build, amps, seconds + slack):
+			bad.append("%.1f A: not low by %.0f s" % [amps, seconds + slack])
+	if tried == 0:
+		bad.append("no volts-limited time to ask about (%s)" % pack["limited_by"])
+	return bad
 
 
 ## The stops of the Under load tab's run at a typed current for a time, from a full pack, in still air.

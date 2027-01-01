@@ -23,6 +23,25 @@ static func _row(rows: Array, id: String) -> Dictionary:
 	return {}
 
 
+## The plug is held against the highest current of the case, which in a cold climb is not the first: the pack warms.
+static func _plug_current(catalog: PartsCatalog) -> Array:
+	var build := _build(catalog, "five_inch")
+	build.set_pack_temp_c(0.0)
+	var ctx := PackCells.context(build)
+	var seen: Array = []
+	var motors := PackUnderLoad.at_throttle(build, build.max_throttle_fraction())
+	var draw := func(v: float, r: float) -> float:
+		var amps: float = motors.call(v, r)
+		seen.append(amps)
+		return amps
+	PackCells.run(ctx, PackCells.groups(ctx["lay"], {}), draw, PackLoadCases.CLIMB_S, 0.0, build.field_wind_mps, false, true)
+	var most: float = seen.max()
+	var rating := float((HarnessChecks.connector_row(build)["specs"] as Dictionary)["continuous_a"])
+	var share := float(_row(PackMap.parts(build, "climb"), "plug").get("share", NAN))
+	return [_t("the plug's share is of the climb's highest current", most > float(seen[0]) * 1.01
+		and absf(share * rating - most) < 1e-6 * most, "%.2f A at most, %.2f first, plug %.2f" % [most, seen[0], share * rating])]
+
+
 static func _weak(build: Build, s: int, field: String, times: float) -> void:
 	var lay := PackCells.layout(build)
 	var whole: float = lay["mah"] if field == "mah" else float(lay["r"]) * 1000.0
@@ -36,6 +55,7 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(_wires(catalog))
 	out.append_array(_cells(catalog))
 	out.append_array(_whole_case(catalog))
+	out.append_array(_plug_current(catalog))
 	out.append_array(_drawing(catalog))
 	out.append_array(await _screen(tree))
 	return out

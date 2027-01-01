@@ -29,8 +29,32 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(_equal(catalog))
 	out.append_array(_sums(catalog))
 	out.append_array(_saved(catalog))
+	out.append_array(_low_start(catalog))
+	out.append_array(_cold_reserve(catalog))
 	out.append_array(await _screen(tree))
 	return out
+
+
+## A load case "from 20% left" has 80% of the pack's charge gone: a group with 90% of the capacity has about a tenth of its charge left there (too little for a punch), and
+## over four tenths from half (enough).
+static func _low_start(catalog: PartsCatalog) -> Array:
+	var build := _build(catalog, "five_inch")
+	var lay := _with(build, 0, 0, {"mah": float(PackCells.layout(build)["mah"]) * 0.9})
+	var ctx := PackCells.context(build)
+	var got := PackCells.cases(build, ctx, PackCells.groups(lay, PackCells.entries(build)))
+	return [_t("a punch from 20% left starts from 20%", got.get("punch low") != "" and got.get("punch full") == "", got)]
+
+
+## At 0 °C 15% of a LiPo's charge is locked, and the reserve is a fifth of what is left: 0.8 x 0.85 of the rating is flown.
+static func _cold_reserve(catalog: PartsCatalog) -> Array:
+	var build := _build(catalog, "five_inch")
+	build.set_pack_temp_c(0.0)
+	var ctx := PackCells.context(build)
+	var lay: Dictionary = ctx["lay"]
+	var r := PackCells.steady(ctx, PackCells.groups(lay, {}), 5.0, 0.0, true)
+	var want := 0.8 * 0.85 * float(lay["mah"]) * 3.6 / 5.0
+	return [_t("the cells' reserve counts the cold charge", r["why"] == PackCells.RESERVE and absf(float(r["first_s"]) - want) < 0.005 * want,
+		[r["first_s"], want, r["why"]])]
 
 
 ## Every cell typed as the pack has it: no figure moves, on every stock drone.
