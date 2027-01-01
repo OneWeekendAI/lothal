@@ -76,15 +76,7 @@ static func _planted(catalog: PartsCatalog) -> Array:
 		and "limit after" in flight["value"], flight["value"]))
 	out.append(_t("a good pack passes the heat row", PackTestReport.judge(PackTestReport._flight_row(good), 1.2) == PackTestReport.PASS))
 
-	# The margin on volts, by this test's own arithmetic: room to the low limit over the drop.
-	var stock5 := _pack(catalog)
-	var hover: Dictionary = PackLoadCases.rows(stock5)[0]["full"]
-	var under := PackUnderLoad.pack_of(stock5)
-	var rest := PackUnderLoad.resting_v(stock5, 1.0) / float(under["cells"])
-	var lowest := float(hover["run"]["min_v"]) / float(under["cells"])
-	var want := (rest - float(under["floor_v"])) / (rest - lowest)
-	var got := float(_by_id(PackTestReport._load_rows(stock5, {}), "load_hover_full")["margin"])
-	out.append(_t("the 5 inch hover's margin is its volts' room over its drop", absf(got - want) < 1e-9, "%f %f" % [got, want]))
+	out.append_array(_volts_margin(catalog))
 
 	var brag := PackTestReport._rating_row(_pack(catalog, 1.0, 3.0))
 	out.append(_t("a printed rating the resistance cannot carry is looked at, not failed",
@@ -117,6 +109,34 @@ static func _planted(catalog: PartsCatalog) -> Array:
 			share = part["share"]
 	out.append(_t("the stock lead, over only in a short case, is looked at and never failed", share > 2.0
 		and PackTestReport.judge(stock, 1.0) == PackTestReport.LOOK, stock["value"]))
+	return out
+
+
+## The volts margin, by this test's own arithmetic, on a short and a long case of three drones: at every step of the run,
+## the drop under resting over the room from resting to the low limit; and a long case from full is not made to look tighter
+## by the resting volts' own fall.
+static func _volts_margin(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["five_inch", "mapper", "tiny_whoop"]:
+		var build: Build = DesignSession.default_for_class(cls).build(catalog)
+		build.set_pack_temp_c(25.0)
+		var under := PackUnderLoad.pack_of(build)
+		var n := float(under["cells"])
+		var floor_v := float(under["floor_v"])
+		var hover: Dictionary = PackLoadCases.rows(build)[0]
+		var margins: Array = []
+		for key in ["full", "low"]:
+			var ran: Dictionary = hover[key]["run"]
+			# A hover draws a steady current, so the tightest moment is the last one: the least room and the most drop.
+			var rest := PackUnderLoad.resting_v(build, float(ran["soc"])) / n
+			var want := (rest - floor_v) / (rest - float(ran["end_v"]) / n)
+			var volts: Dictionary = PackTestReport.shares(build, hover[key])[0]
+			var got := 1.0 / float(volts["share"])
+			margins.append(got)
+			out.append(_t("%s hover %s: the volts margin is the room over the drop at the tightest moment" % [cls, key],
+				absf(got - want) < 0.02 * want, "%.3f %.3f" % [got, want]))
+		out.append(_t("%s: hover from full and from 20%% left are alike, and the nearly empty start never looks safer" % cls,
+			margins[1] <= margins[0] * 1.02 and margins[1] >= margins[0] * 0.75, margins))
 	return out
 
 

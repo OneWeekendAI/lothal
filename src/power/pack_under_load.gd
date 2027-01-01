@@ -34,7 +34,9 @@ static func resting_v(build: Build, soc: float) -> float:
 ## (seconds, volts) at every step. The air is at `temp_c` (NAN = the design's), the pack starts `rise` over it and is cooled
 ## by air at `air_mps`; resistance follows the charge left and the pack's own temperature as PackHeat warms it. `rise` is
 ## the average at the end over the air, `peak_rise` the hottest. `empty_s` is when the charge there is at `temp_c` ran out
-## (-1 if it did not).
+## (-1 if it did not). `sag_share`: at the tightest moment, the drop under the load (resting volts at the charge then left, less
+## the volts) over the room there is (those resting volts less the low limit); 1 = at the limit. The resting volts' own fall
+## as the pack empties is not counted as drop.
 static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v := 0.0, marks: Array = [],
 		temp_c := NAN, rise := 0.0, air_mps := 0.0) -> Dictionary:
 	var air := build.pack_temp_c if is_nan(temp_c) else temp_c
@@ -58,6 +60,8 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 	var amps: float = draw.call(rest - slow_v, fast_r)
 	var start_v := rest - slow_v - amps * fast_r
 	var trace := PackedVector2Array([Vector2(0.0, start_v)])
+	var floor_pack := float(p["floor_v"]) * float(p["cells"])
+	var tight := maxf(rest - start_v, 0.0) / maxf(rest - floor_pack, 1e-3)
 	var out := {"start_a": amps, "start_v": start_v, "min_v": start_v, "marks": {}}
 	var left := soc
 	var used_as := 0.0
@@ -79,12 +83,13 @@ static func run(build: Build, soc: float, seconds: float, draw: Callable, slow_v
 		end_v = rest - slow_v - amps * fast_r
 		trace.append(Vector2(float(i + 1) * dt, end_v))
 		out["min_v"] = minf(float(out["min_v"]), end_v)
+		tight = maxf(tight, maxf(rest - end_v, 0.0) / maxf(rest - floor_pack, 1e-3))
 		for t in marks:
 			if not out["marks"].has(t) and float(i + 1) * dt >= float(t) - 1e-9:
 				out["marks"][t] = end_v
 	out.merge({"end_a": amps, "end_v": end_v, "soc": left, "slow_v": slow_v, "temp_c": temp,
 		"rise": temp - air, "peak_rise": peak - air, "empty_s": empty_s,
-		"mean_a": used_as / seconds if seconds > 0.0 else amps, "trace": trace})
+		"sag_share": tight, "mean_a": used_as / seconds if seconds > 0.0 else amps, "trace": trace})
 	return out
 
 

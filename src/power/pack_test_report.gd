@@ -29,6 +29,8 @@ const TARGET_LABEL := "Your target margin (your own number, not a standard)"
 const TARGET_NOTE := "Margin is the limit divided by what the case asks. The default, 1.2, is our choice, not a standard. ASTM F3005 covers such batteries; its text is paid and unread."
 const RULES := [
 	"Margin is how many times over the pack, wire or plug holds: its limit divided by what the case asks of it.",
+	"Volts: at each moment, the room is the pack's resting volts at the charge then left, less the low limit; the drop is how far the load pulls the volts under resting. The margin is room divided by drop at the tightest moment. The fall of resting volts as the pack empties is not counted as drop.",
+	"A case row's margin is the smallest of its volts, heat and printed-current margins.",
 	"Pass: the margin is at or above your target. Look at this: under your target, and no limit reached by the sums.",
 	"Fail: the sums really reach a limit, estimate or not (the row then says \"estimate\").",
 	"A wire or plug over its all-the-time rating in a punch or a climb is Look at this, never Fail: what it takes for 10 to 30 s is not known.",
@@ -181,7 +183,7 @@ static func _rating_row(build: Build) -> Dictionary:
 # ---- load cases ---------------------------------------------------------------
 
 ## What one answer of a load case asks of each limit, as shares (1 = at it), and the words for each.
-static func shares(build: Build, one: Dictionary, soc: float) -> Array:
+static func shares(build: Build, one: Dictionary) -> Array:
 	var out: Array = []
 	if not one.has("run"):
 		return out
@@ -189,10 +191,10 @@ static func shares(build: Build, one: Dictionary, soc: float) -> Array:
 	var p := PackUnderLoad.pack_of(build)
 	var n := float(p["cells"])
 	var floor_v := float(p["floor_v"])
-	var rest := PackUnderLoad.resting_v(build, soc) / n
 	var low := float(run["min_v"]) / n
-	out.append({"stop": PackLoadCases.LOW_V, "share": maxf(rest - low, 0.0) / maxf(rest - floor_v, 1e-3),
-		"words": "%.2f V a cell at the lowest; the limit is %.1f V" % [low, floor_v]})
+	var sag := float(run["sag_share"])
+	out.append({"stop": PackLoadCases.LOW_V, "share": sag,
+		"words": "the load takes %.0f%% of the room to the %.1f V low limit; lowest %.2f V a cell" % [100.0 * sag, floor_v, low]})
 	var held := PackCanHold.fitted(build)
 	if held["ok"]:
 		var limit := float(held["inputs"]["limit_c"])
@@ -210,10 +212,10 @@ static func shares(build: Build, one: Dictionary, soc: float) -> Array:
 
 
 ## {margin (NAN unknown), reached, watch, words} for one answer.
-static func _judged(build: Build, one: Dictionary, soc: float) -> Dictionary:
+static func _judged(build: Build, one: Dictionary) -> Dictionary:
 	var stops: Array = one["stops"]
 	var mine: Array = stops.filter(func(s: String) -> bool: return s in BATTERY_STOPS)
-	var all := shares(build, one, soc)
+	var all := shares(build, one)
 	var worst := {"share": NAN, "words": ""}
 	for x in all:
 		if is_nan(float(worst["share"])) or float(x["share"]) > float(worst["share"]):
@@ -252,13 +254,12 @@ static func _worse(a: Dictionary, b: Dictionary) -> bool:
 ## One row per case and starting charge, from PackLoadCases: the Under load tab's own answers.
 static func _load_answers(build: Build, payload: Dictionary) -> Array:
 	var out: Array = []
-	var from := PackLoadCases.starts(build, build.pack_temp_c)
 	for row in PackLoadCases.rows(build, build.pack_temp_c, payload):
 		for i in 2:
 			var key: String = ["full", "low"][i]
 			var made := {"case": row["id"], "from": key, "name": row["name"], "none": row.get("none", "")}
 			if not row.has("none"):
-				made.merge(_judged(build, row[key], float(from[i]["soc"])))
+				made.merge(_judged(build, row[key]))
 			out.append(made)
 	return out
 
