@@ -173,7 +173,9 @@ func _open_head(build: Build, has_pack: bool) -> void:
 		_rules.visible = false
 		return
 	var words := "Worked at %.0f °C, the design's temperature." % build.pack_temp_c
-	if not build.battery_extras.is_empty():
+	if build.pack_cells_mismatch:
+		words += " The packs do not match, so the load cases are not worked out."
+	elif not build.battery_extras.is_empty():
 		words += " %d packs are fitted: they are read as one combined pack." % (build.battery_extras.size() + 1)
 	_lead.text = words
 

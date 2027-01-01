@@ -71,6 +71,10 @@ const NOT_PREDICTED_ROWS := [
 ]
 const NP_SHELF_LEADS := {"id": "np_shelf_leads", "title": "The pack's own leads", "reason": "Their wire size is not known for a shelf pack. Comes with: joints, leads and plugs."}
 
+const MISMATCH := "The packs do not match."
+## The only warnings still said when the packs do not match: the rest are worked from a pack that does not exist.
+const MISMATCH_WARNINGS := ["pack_cells_mismatch", "connector_mismatch", "connector_unrated"]
+
 ## Which row a battery or harness warning belongs to. One not named here gets its own row.
 const WARNING_HOMES := {"pack_hot_in_flight": "flight_heat", "pack_cant_hold": "rating", "pack_cells": "weak_cell",
 	"connector_mismatch": "wire_plug", "connector_rating": "wire_plug", "connector_unrated": "wire_plug",
@@ -96,6 +100,9 @@ static func stages(session: DesignSession, catalog: PartsCatalog) -> Array:
 	var build := session.build(catalog)
 	if build == null or build.absent.has("battery"):
 		return []
+	if build.pack_cells_mismatch:
+		return [{"titles": ["The load cases"], "run": func() -> Array: return _mismatch_rows(build)},
+			{"titles": ["The pack fits the frame and clears the props"], "run": func() -> Array: return _fit_rows(build, session)}]
 	var payload := DroneClass.payload_for(session.drone_class)
 	var out: Array = [
 		{"titles": ["Printed rating against the pack's resistance"], "run": func() -> Array: return [_rating_row(build)]},
@@ -120,7 +127,10 @@ static func finish(rows: Array, session: DesignSession, catalog: PartsCatalog, t
 	if build == null or build.absent.has("battery"):
 		return []
 	var out := rows.duplicate(true)
-	_add_warnings(out, build.warnings(true))
+	var warnings: Array = build.warnings(true)
+	if build.pack_cells_mismatch:
+		warnings = warnings.filter(func(w: BuildWarning) -> bool: return String(w.id) in MISMATCH_WARNINGS)
+	_add_warnings(out, warnings)
 	var np: Array = NOT_PREDICTED_ROWS.duplicate()
 	if not BatteryCard.is_designed(build.battery):
 		np.insert(1, NP_SHELF_LEADS)
@@ -184,6 +194,25 @@ static func _missing(id: String, title: String, reason: String, fix: Dictionary)
 	var r := _row(id, title, "not predicted", reason, fix, SourceTag.NOT_SOURCED)
 	r.merge({"result": NOT_PREDICTED, "reason": reason, "estimate": false}, true)
 	return r
+
+
+# ---- packs that do not match ------------------------------------------------
+
+## Packs of different cell counts: no case is worked out, since the one combined pack they would be read as is not real.
+## The mismatch itself is the Fail (from the drone's own warning).
+static func _mismatch_rows(build: Build) -> Array:
+	var out: Array = [_missing("rating", "Printed rating against the pack's resistance", MISMATCH, FIX_SHEET)]
+	for id in LOAD_IDS:
+		for key in FROM:
+			out.append(_missing("load_%s_%s" % [id, key], "%s, %s" % [LOAD_NAMES[id], FROM[key]], MISMATCH, FIX_SHEET))
+	out.append(_missing("flight_heat", "Heat over the flight", MISMATCH, FIX_SHEET))
+	if build.pack_temp_c > COLD_C:
+		for id in LOAD_IDS:
+			out.append(_missing("cold_%s" % id, "Cold day (0 °C): %s" % String(LOAD_NAMES[id]).to_lower(), MISMATCH, FIX_SHEET))
+	out.append(_missing("weak_cell", "The weakest cell", MISMATCH, FIX_SHEET))
+	for pair in [["main_lead", "Main lead"], ["motor_lead", "Motor leads"], ["plug", "Plug"]]:
+		out.append(_missing("wire_%s" % pair[0], pair[1], MISMATCH, FIX_SHEET))
+	return out
 
 
 # ---- the printed rating ------------------------------------------------------
@@ -520,7 +549,7 @@ static func _add_warnings(rows: Array, warnings: Array) -> void:
 		if not (item == WarningRows.BATTERY or WARNING_HOMES.has(id)) or id.begins_with("capacitor"):
 			continue
 		var home: String = WARNING_HOMES.get(id, "")
-		var fails: bool = w.severity == BuildWarning.Severity.IMPOSSIBLE
+		var fails: bool = w.severity == BuildWarning.Severity.IMPOSSIBLE or id == "pack_cells_mismatch"
 		if at.has(home):
 			var row: Dictionary = at[home]
 			if row["result"] == NOT_PREDICTED:
@@ -533,7 +562,11 @@ static func _add_warnings(rows: Array, warnings: Array) -> void:
 			var row := _row("warn_" + id, _sentence(WarningRows.short_of(w.id, w.values)).trim_suffix("."),
 				Tpl.user_text(w.message), "One of the drone's own warnings.", FIX_LOAD if id in ["pack_sag", "pack_cold"] else FIX_SHEET,
 				SourceTag.ESTIMATE, NAN, fails, true)
-			rows.append(row)
+			# Packs that do not match go above everything else.
+			if id == "pack_cells_mismatch":
+				rows.push_front(row)
+			else:
+				rows.append(row)
 			at[row["id"]] = row
 
 

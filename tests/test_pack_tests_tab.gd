@@ -319,6 +319,25 @@ static func _special(catalog: PartsCatalog) -> Array:
 	out.append(_t("two packs: wires and the weakest cell are not predicted", two.build(catalog).battery_extras.size() == 1
 		and _by_id(both, "wire_plug").get("result") == PackTestReport.NOT_PREDICTED
 		and _by_id(both, "weak_cell").get("result") == PackTestReport.NOT_PREDICTED, str(two.selection.keys())))
+	# A 6S pack beside the 5 inch's 4S: nothing is worked out on the pretend pack, and the mismatch is the Fail on top.
+	var mixed := DesignSession.default_for_class("five_inch")
+	var six := ""
+	for part in catalog.list_category("battery"):
+		if int((part["specs"] as Dictionary).get("cells", 0)) == 6:
+			six = String(part["part_id"])
+			break
+	mixed.add_slot("battery#2", six)
+	var bad := PackTestReport.collect(mixed, catalog)
+	var passed: Array = []
+	for r in bad:
+		var id := String(r["id"])
+		var case_row := id.begins_with("load_") or id.begins_with("cold_") or id in ["flight_heat", "rating", "weak_cell"]
+		if case_row and r["result"] != PackTestReport.NOT_PREDICTED:
+			passed.append(id)
+	out.append(_t("mismatched packs: no case is predicted", six != "" and mixed.build(catalog).pack_cells_mismatch and passed.is_empty()
+		and _by_id(bad, "load_hover_full").get("reason", "") == PackTestReport.MISMATCH, passed))
+	out.append(_t("mismatched packs: the mismatch is a Fail on top", bad[0]["id"] == "warn_pack_cells_mismatch"
+		and bad[0]["result"] == PackTestReport.FAIL, bad[0]))
 	var np: Array = (PackTestReport.collect(DesignSession.default_for_class("five_inch"), catalog).filter(
 		func(r: Dictionary) -> bool: return r["result"] == PackTestReport.NOT_PREDICTED).map(
 		func(r: Dictionary) -> String: return r["id"]))
