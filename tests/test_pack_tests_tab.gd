@@ -15,6 +15,7 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(_planted(catalog))
 	out.append_array(_rules())
 	out.append_array(_props(catalog))
+	out.append_array(_real_margins(catalog))
 	for temp_c in [25.0, 0.0]:
 		for cls in TestPackCells.STOCK:
 			out.append_array(_agrees(catalog, cls, temp_c))
@@ -207,10 +208,14 @@ static func _agrees(catalog: PartsCatalog, cls: String, temp_c: float) -> Array:
 		wrong.append("rating")
 	# Battery map: each wire and plug's worst share.
 	var worst := {}
+	var lasting := {}
 	for case_id in PackMap.CASES:
 		for part in PackMap.parts(build, case_id):
 			if not is_nan(float(part["share"])):
 				worst[part["id"]] = maxf(float(part["share"]), float(worst.get(part["id"], 0.0)))
+				if case_id in ["hover", "cruise"] and PackMap.is_over(part["share"]):
+					lasting[part["id"]] = maxf(float(part["share"]), float(lasting.get(part["id"], 0.0)))
+	worst.merge(lasting, true)
 	for id in ["main_lead", "motor_lead", "plug"]:
 		var row := _by_id(rows, "wire_%s" % id)
 		if not worst.has(id) or not row["has_margin"] or absf(float(row["margin"]) - 1.0 / float(worst[id])) > 1e-9:
@@ -222,6 +227,57 @@ static func _agrees(catalog: PartsCatalog, cls: String, temp_c: float) -> Array:
 				func(t: Dictionary) -> bool: return t["id"] == fix["tab"])):
 			wrong.append("row %s" % r["id"])
 	var out: Array = [_t("%s at %.0f °C agrees with the other battery tabs" % [cls, temp_c], wrong.is_empty(), "; ".join(wrong))]
+	return out
+
+
+## The margin of the worse of two load rows: a failed one first, then the smaller.
+static func _tighter(a: Dictionary, b: Dictionary) -> float:
+	if (a["result"] == PackTestReport.FAIL) != (b["result"] == PackTestReport.FAIL):
+		return a["margin"] if a["result"] == PackTestReport.FAIL else b["margin"]
+	return minf(a["margin"], b["margin"])
+
+
+## A stopped case shows the real figure: how much of its time the charge lasted, or the thrust over the weight, never a cap.
+## The figures are this test's own, from the load cases' run.
+static func _real_margins(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var build: Build = DesignSession.default_for_class("tiny_whoop").build(catalog)
+	build.set_pack_temp_c(0.0)
+	var climb: Dictionary = PackLoadCases.rows(build, 0.0)[3]
+	var low: Dictionary = climb["low"]
+	var want := float(low["empty_s"]) / 30.0
+	var volts := 1.0 / float(low["run"]["sag_share"])
+	if volts < 1.0:
+		want = minf(want, volts)
+	var row := PackTestReport._judged(build, low, 30.0)
+	out.append(_t("a case that runs empty shows the share of its time, or a tighter real limit", row["reached"]
+		and float(low["empty_s"]) < 30.0 and absf(float(row["margin"]) - want) < 1e-9, "%s %s %s" % [row, want, low["empty_s"]]))
+	var bare := PackTestReport._judged(build, {"stops": [PackLoadCases.EMPTY], "empty_s": 22.8}, 30.0)
+	out.append(_t("22.8 s of 30 is 0.76", absf(float(bare["margin"]) - 0.76) < 1e-9 and "runs empty after" in bare["words"], bare))
+	var heavy := PackTestReport._judged(build, {"stops": [PackLoadCases.NO_LIFT], "lift": 0.8}, 30.0)
+	out.append(_t("cannot lift shows the thrust over the weight", absf(float(heavy["margin"]) - 0.8) < 1e-9, heavy))
+	var held := PackTestReport._judged(build, {"stops": [PackLoadCases.LOW_V]}, 30.0)
+	out.append(_t("a stop with no figure shows no margin", held["reached"] and is_nan(float(held["margin"])), held))
+	# Every failed load row of the tiny whoop in the cold: no invented 0.999.
+	var session := DesignSession.default_for_class("tiny_whoop")
+	session.set_pack_temp_c(0.0, false)
+	var rows := PackTestReport.collect(session, catalog)
+	var made_up: Array = rows.filter(func(r: Dictionary) -> bool: return r["has_margin"] and absf(float(r["margin"]) - 0.999) < 1e-9)
+	out.append(_t("no made-up margin", made_up.is_empty(), made_up))
+	# The motor lead's words and margin: the cruise's share, not the punch's.
+	var lead := _by_id(rows, "wire_motor_lead")
+	var cruise := 0.0
+	var punch := 0.0
+	var cold: Build = session.build(catalog)
+	for part in PackMap.parts(cold, "cruise"):
+		if part["id"] == "motor_lead":
+			cruise = part["share"]
+	for part in PackMap.parts(cold, "punch"):
+		if part["id"] == "motor_lead":
+			punch = part["share"]
+	out.append(_t("a wire failed in the cruise shows the cruise's margin", lead.get("result") == PackTestReport.FAIL
+		and punch > cruise and cruise > 1.0 and "Cruise" in lead["value"] and absf(float(lead["margin"]) - 1.0 / cruise) < 1e-9,
+		"%s %s cruise %f punch %f" % [lead.get("value"), lead.get("margin"), cruise, punch]))
 	return out
 
 
@@ -240,7 +296,7 @@ static func _cold_day(catalog: PartsCatalog) -> Array:
 			var low := _by_id(cold, "load_%s_low" % id)
 			var fails: bool = full["result"] == PackTestReport.FAIL or low["result"] == PackTestReport.FAIL
 			if row.is_empty() or (row["result"] == PackTestReport.FAIL) != fails \
-					or absf(float(row["margin"]) - minf(full["margin"], low["margin"])) > 1e-9:
+					or absf(float(row["margin"]) - _tighter(full, low)) > 1e-9:
 				wrong.append("%s: %s" % [id, row.get("value", "missing")])
 		out.append(_t("%s: the cold day rows are the 0 °C design's" % cls, wrong.is_empty(), "; ".join(wrong)))
 		out.append(_t("%s at 0 °C lists no second cold day" % cls, _by_id(cold, "cold_climb").is_empty()))

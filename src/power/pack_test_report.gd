@@ -234,44 +234,62 @@ static func shares(build: Build, one: Dictionary) -> Array:
 	return out
 
 
-## {margin (NAN unknown), reached, watch, words} for one answer.
-static func _judged(build: Build, one: Dictionary) -> Dictionary:
+## {margin (NAN none), reached, watch, words} for one answer over `seconds`. The margin and the words are of the same limit.
+## A case that is stopped gets the smallest real figure of what stops it: a share past its limit, the share of the time the
+## charge lasted, or the thrust over the weight. With no such figure there is no margin; none is made up.
+static func _judged(build: Build, one: Dictionary, seconds: float) -> Dictionary:
 	var stops: Array = one["stops"]
 	var mine: Array = stops.filter(func(s: String) -> bool: return s in BATTERY_STOPS)
 	var all := shares(build, one)
+	if one.get("cannot", false):
+		return {"margin": NAN, "reached": true, "watch": false, "words": "this pack cannot give that current"}
+	if not mine.is_empty():
+		var found := NAN
+		var why := ""
+		for stop in mine:
+			var at := NAN
+			var said := ""
+			if stop == PackLoadCases.EMPTY:
+				at = float(one["empty_s"]) / seconds
+				said = "the pack runs empty after %s of %s" % [BatteryCard.duration(float(one["empty_s"])), BatteryCard.duration(seconds)]
+			elif stop == PackLoadCases.NO_LIFT:
+				at = float(one.get("lift", NAN))
+				said = "cannot lift it: the thrust at the end is %.2f times the weight" % at
+			else:
+				for x in all:
+					if x["stop"] == stop and float(x["share"]) > 1.0:
+						at = 1.0 / float(x["share"])
+						said = "stops on %s: %s" % [stop, x["words"]]
+			if not is_nan(at) and at <= 1.0 and (is_nan(found) or at < found):
+				found = at
+				why = said
+		if why == "":
+			why = "the pack runs empty before the time is up" if PackLoadCases.EMPTY in mine \
+				else ("cannot lift it" if PackLoadCases.NO_LIFT in mine else "stops on %s: it cannot hold itself up on the charge left" % mine[0])
+		return {"margin": found, "reached": true, "watch": false, "words": why}
 	var worst := {"share": NAN, "words": ""}
 	for x in all:
 		if is_nan(float(worst["share"])) or float(x["share"]) > float(worst["share"]):
 			worst = x
 	var share := float(worst["share"])
 	var margin := NAN if is_nan(share) else (INF if share <= 0.0 else 1.0 / share)
-	var words: String = worst["words"]
-	if one.get("cannot", false):
-		return {"margin": 0.0, "reached": true, "watch": false, "words": "this pack cannot give that current"}
-	if not mine.is_empty():
-		# The one reason: of the limits it stops on, the one furthest past.
-		words = ""
-		var top := 0.0
-		for x in all:
-			if x["stop"] in mine and float(x["share"]) > top:
-				top = float(x["share"])
-				words = "stops on %s: %s" % [x["stop"], x["words"]]
-		if words == "":
-			words = "the pack runs empty before the time is up" if PackLoadCases.EMPTY in mine else "cannot lift it"
-		margin = minf(margin, 0.999) if not is_nan(margin) else NAN
-	elif not is_nan(margin):
-		# The app's own cap holds the current at the printed figure; that is at the limit, not past it.
+	# The app's own cap holds the current at the printed figure; that is at the limit, not past it.
+	if not is_nan(margin):
 		margin = maxf(margin, 1.0)
-	var other := mine.is_empty() and not stops.is_empty()
-	if other:
+	var words: String = worst["words"]
+	if not stops.is_empty():
 		words = "the %s cannot reach it (not a battery limit)%s" % [stops[0], "" if words == "" else ": " + words]
-	return {"margin": margin, "reached": not mine.is_empty(), "watch": other, "words": words}
+	return {"margin": margin, "reached": false, "watch": not stops.is_empty(), "words": words}
 
 
+## A limit reached is worse than none; of two alike the smaller margin, and a reached one with no figure is the worst.
 static func _worse(a: Dictionary, b: Dictionary) -> bool:
 	if a["reached"] != b["reached"]:
 		return a["reached"]
-	return float(a["margin"]) < float(b["margin"])
+	var none := -1.0 if a["reached"] else INF
+	var ma := float(a["margin"])
+	var mb := float(b["margin"])
+	return (none if is_nan(ma) else ma) < (none if is_nan(mb) else mb)
 
 
 ## One row per case and starting charge, from PackLoadCases: the Under load tab's own answers.
@@ -282,7 +300,7 @@ static func _load_answers(build: Build, payload: Dictionary) -> Array:
 			var key: String = ["full", "low"][i]
 			var made := {"case": row["id"], "from": key, "name": row["name"], "none": row.get("none", "")}
 			if not row.has("none"):
-				made.merge(_judged(build, row[key]))
+				made.merge(_judged(build, row[key], float(row["seconds"][i])))
 			out.append(made)
 	return out
 
@@ -424,6 +442,7 @@ static func _wire_rows(build: Build) -> Array:
 		var worst := {}
 		var worst_case := ""
 		var long_over := ""
+		var long_worst := {}
 		for case_id in PackMap.CASES:
 			for part in by_case[case_id]:
 				if part["id"] != pair[0] or is_nan(float(part["share"])):
@@ -431,19 +450,26 @@ static func _wire_rows(build: Build) -> Array:
 				if worst.is_empty() or float(part["share"]) > float(worst["share"]):
 					worst = part
 					worst_case = case_id
-				if case_id in ["hover", "cruise"] and PackMap.is_over(part["share"]) and long_over == "":
+				if case_id in ["hover", "cruise"] and PackMap.is_over(part["share"]) \
+						and (long_worst.is_empty() or float(part["share"]) > float(long_worst["share"])):
+					long_worst = part
 					long_over = case_id
 		if worst.is_empty():
 			var reason := String((by_case["climb"] as Array).filter(func(p: Dictionary) -> bool: return p["id"] == pair[0])[0]["reason"])
 			out.append(_missing(id, pair[1], _sentence(reason), FIX_MAP))
 			continue
+		# Over a rating for all the time in hover or cruise: that case is what fails, so its share is the margin too.
+		if long_over != "":
+			worst = long_worst
+			worst_case = long_over
 		var share := float(worst["share"])
 		var value := "%s: %s of its rating" % [PackMap.CASE_NAMES[worst_case], PackMap.percent(share)]
 		if long_over != "":
 			value = "%s: over its rating, which is for all the time" % PackMap.CASE_NAMES[long_over]
 		elif PackMap.is_over(share):
 			value += "; what it takes for that long is not known"
-		out.append(_row(id, String(worst["name"]), value + ".", "Worst of hover, cruise, punch and climb on the Battery map. In the %s it %s." % [
+		out.append(_row(id, String(worst["name"]), value + ".", "%s on the Battery map. In the %s it %s." % [
+			"The worst case that lasts, where the all-the-time rating applies," if long_over != "" else "Worst of hover, cruise, punch and climb",
 			String(PackMap.CASE_NAMES[worst_case]).to_lower(), worst["reason"]], FIX_MAP, SourceTag.ESTIMATE,
 			INF if share <= 0.0 else 1.0 / share, long_over != "", PackMap.is_over(share)))
 	return out
