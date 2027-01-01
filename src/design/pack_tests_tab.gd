@@ -201,20 +201,35 @@ func _show_rows() -> void:
 	if not rows.is_empty():
 		summary_label.text = PackTestReport.summary_text(rows)
 	_clear()
-	var counts := FrameTestReport.counts(rows)
+	var group := "-"
 	var current := ""
 	for r in rows:
-		if r["result"] != current:
+		if r["group"] != group:
+			group = str(r["group"])
+			current = ""
+			_add_group(group)
+		if group != "" and r["result"] != current:
 			current = str(r["result"])
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_3)
-			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_list.add_child(gap)
-			var heading := Tpl.text("%s  ·  %d" % [FrameTestReport.WORDS[current], counts[current]], LothalTheme.FONT_SIZE_BODY,
-				FrameTestsTab._ink(current))
-			heading.name = "Group_" + current
+			var heading := Tpl.text("%s  ·  %d" % [FrameTestReport.WORDS[current], rows.filter(func(o: Dictionary) -> bool:
+				return o["group"] == group and o["result"] == current).size()], LothalTheme.FONT_SIZE_BODY, FrameTestsTab._ink(current))
+			heading.name = "Result_%s_%s" % [group, current]
 			_list.add_child(heading)
 		_add_row(r)
+
+
+## A group's heading: its name and counts, and for the hard cases one line on what they are.
+func _add_group(group: String) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, LothalTheme.SPACE_3)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list.add_child(gap)
+	var words := "%s  ·  %d" % [FrameTestReport.WORDS[PackTestReport.NOT_PREDICTED], FrameTestReport.counts(rows)[PackTestReport.NOT_PREDICTED]] \
+		if group == "" else "%s  ·  %s" % [PackTestReport.GROUP_NAMES[group], PackTestReport.group_counts(rows, group)]
+	var heading := Tpl.text(words, LothalTheme.FONT_SIZE_SUBTITLE, LothalTheme.TEXT_MAIN)
+	heading.name = "Group_" + ("not_predicted" if group == "" else group)
+	_list.add_child(heading)
+	if group == PackTestReport.PUSHED:
+		_list.add_child(_wrapped("PushedNote", PackTestReport.PUSHED_NOTE, LothalTheme.FONT_SIZE_SMALL, LothalTheme.TEXT_MUTED))
 
 
 func _add_row(r: Dictionary) -> void:

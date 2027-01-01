@@ -293,13 +293,32 @@ static func _screen(tree: SceneTree) -> Array:
 	if tab == null:
 		shell.queue_free()
 		return out
-	var counts := FrameTestReport.counts(tab.rows)
-	out.append(_t("the count is on top, worst first", tab.summary_label.text == "%d fail, %d to look at, %d pass, %d not predicted" % [
-		counts["fail"], counts["look"], counts["pass"], counts["not_predicted"]], tab.summary_label.text))
-	var order: Array = tab.rows.map(func(r: Dictionary) -> int: return FrameTestReport.ORDER.find(r["result"]))
+	var tally := {}
+	for r in tab.rows:
+		var key := "%s/%s" % [r["group"], r["result"]]
+		tally[key] = int(tally.get(key, 0)) + 1
+	var want := "In normal flight: %d fail, %d to look at, %d pass\nPushed hard: %d fail, %d to look at, %d pass\nNot predicted: %d" % [
+		tally.get("normal/fail", 0), tally.get("normal/look", 0), tally.get("normal/pass", 0), tally.get("pushed/fail", 0),
+		tally.get("pushed/look", 0), tally.get("pushed/pass", 0), tally.get("/not_predicted", 0)]
+	out.append(_t("each group has its own counts on top", tab.summary_label.text == want, tab.summary_label.text))
+	var order: Array = []
+	for r in tab.rows:
+		order.append(["normal", "pushed", ""].find(r["group"]) * 10 + FrameTestReport.ORDER.find(r["result"]))
 	var sorted := order.duplicate()
 	sorted.sort()
-	out.append(_t("the rows are worst first", order == sorted, order))
+	out.append(_t("normal flight first, then pushed hard, then not predicted; worst first in each", order == sorted, order))
+	var pushed := ["load_climb_full", "load_climb_low", "load_punch_low", "cold_hover", "cold_cruise", "cold_punch", "cold_climb"]
+	var normal := ["load_hover_full", "load_hover_low", "load_cruise_full", "load_cruise_low", "load_punch_full", "flight_heat",
+		"weak_cell", "wire_main_lead", "wire_motor_lead", "wire_plug", "fit_frame", "fit_props", "rating"]
+	var wrong: Array = []
+	var found := 0
+	for r in tab.rows:
+		if r["id"] in pushed + normal:
+			found += 1
+			if r["group"] != ("pushed" if r["id"] in pushed else "normal"):
+				wrong.append("%s in %s" % [r["id"], r["group"]])
+	out.append(_t("the hard cases are in Pushed hard and the rest in normal flight", wrong.is_empty() and found == pushed.size() + normal.size(), wrong))
+	out.append(_t("the second group says what it is", "harder than most flying" in tab.rendered_text()))
 	out.append(_t("ASTM is named and said unread", "ASTM F3005 covers such batteries; its text is paid and unread." in tab.rendered_text()))
 	var was := tab.computes
 	tab.type_target("1,05")

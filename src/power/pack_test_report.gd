@@ -22,6 +22,15 @@ const FAIL := FrameTestReport.FAIL
 const NOT_PREDICTED := FrameTestReport.NOT_PREDICTED
 
 ## Our choice, not a standard: about a sixth of each limit kept in hand, since nearly every figure here is an estimate.
+const NORMAL := "normal"
+const PUSHED := "pushed"
+const GROUPS := [NORMAL, PUSHED]
+const GROUP_NAMES := {NORMAL: "In normal flight", PUSHED: "Pushed hard"}
+const PUSHED_NOTE := "Long full throttle, hard use on a nearly empty pack, and a cold day: harder than most flying. A Fail here is still a limit reached."
+## The cases that push hard. Every other row that has a check is normal flight; one with none is in neither.
+const PUSHED_IDS := ["load_climb_full", "load_climb_low", "load_payload_full", "load_payload_low", "load_punch_low",
+	"cold_hover", "cold_cruise", "cold_punch", "cold_climb", "cold_payload"]
+
 const DEFAULT_TARGET := 1.2
 const MIN_TARGET := 1.0
 const MAX_TARGET := 10.0
@@ -120,18 +129,24 @@ static func finish(rows: Array, session: DesignSession, catalog: PartsCatalog, t
 	return rerate(out, target)
 
 
-## The results again for another target: nothing is worked out again. Worst first.
+## The results again for another target: nothing is worked out again. Normal flight first, then pushed hard, then what is
+## not predicted; worst first inside each.
 static func rerate(rows: Array, target: float) -> Array:
 	target = normalise_target(target)
-	var out: Array = []
+	var judged: Array = []
 	for r in rows:
 		var row: Dictionary = (r as Dictionary).duplicate()
+		row["group"] = ""
 		if row["result"] != NOT_PREDICTED:
+			row["group"] = PUSHED if row["id"] in PUSHED_IDS else NORMAL
 			row["result"] = judge(row, target)
 			if row["has_margin"]:
 				row["target"] = target
-		out.append(row)
-	return FrameTestReport.sorted(out)
+		judged.append(row)
+	var out: Array = []
+	for group in GROUPS + [""]:
+		out.append_array(FrameTestReport.sorted(judged.filter(func(r: Dictionary) -> bool: return r["group"] == group)))
+	return out
 
 
 ## THE rule, said once.
@@ -143,10 +158,18 @@ static func judge(row: Dictionary, target: float) -> String:
 	return PASS
 
 
-## "1 fail, 3 to look at, 12 pass, 8 not predicted": worst first.
+## The counts of each group, worst first, and of what is not predicted: one line each.
 static func summary_text(rows: Array) -> String:
-	var c := FrameTestReport.counts(rows)
-	return "%d fail, %d to look at, %d pass, %d not predicted" % [c[FAIL], c[LOOK], c[PASS], c[NOT_PREDICTED]]
+	var lines := PackedStringArray()
+	for group in GROUPS:
+		lines.append("%s: %s" % [GROUP_NAMES[group], group_counts(rows, group)])
+	lines.append("Not predicted: %d" % FrameTestReport.counts(rows)[NOT_PREDICTED])
+	return "\n".join(lines)
+
+
+static func group_counts(rows: Array, group: String) -> String:
+	var c := FrameTestReport.counts(rows.filter(func(r: Dictionary) -> bool: return r["group"] == group))
+	return "%d fail, %d to look at, %d pass" % [c[FAIL], c[LOOK], c[PASS]]
 
 
 static func _row(id: String, title: String, value: String, why: String, fix: Dictionary, tag: String, margin := NAN,
