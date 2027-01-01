@@ -321,7 +321,10 @@ static func margin_text(row: Dictionary) -> String:
 	var m := float(row["margin"])
 	if str(row.get("id", "")) == "hole_edge":
 		return "%s of needed" % PushCases.times_number(m)
-	return "no push" if is_inf(m) else "%s times" % margin_number(row)
+	if is_inf(m):
+		return "no push"
+	var cap := float(row.get("margin_cap", INF))
+	return "over %.0f times" % cap if m > cap else "%s times" % margin_number(row)
 
 
 ## The margin's number, with enough digits to explain the result: 1.96 against a target of 2 reads "1.96" (look at this), never "2.0".

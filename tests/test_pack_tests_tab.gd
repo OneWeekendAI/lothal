@@ -21,6 +21,8 @@ static func run(tree: SceneTree) -> Array:
 		for cls in TestPackCells.STOCK:
 			out.append_array(_agrees(catalog, cls, temp_c))
 	out.append_array(_cold_day(catalog))
+	out.append_array(_cannot_hover(catalog))
+	out.append_array(_tight_moment(catalog))
 	out.append_array(_special(catalog))
 	out.append_array(_target(catalog))
 	out.append_array(await _screen(tree))
@@ -158,6 +160,60 @@ static func _props(catalog: PartsCatalog) -> Array:
 	var mm := String(row.get("value", "")).get_slice(" ", 0).to_float()
 	out.append(_t("a pack under the frame, well below the blades, is clear of the props", row.get("result") == PackTestReport.PASS
 		and mm > 27.0 and mm < 33.0, row.get("value", "")))
+	# Slid 40 mm forward the 5 inch's pack is about 3 mm inside a front disc.
+	var slid := DesignSession.default_for_class("five_inch")
+	slid.tweaks.set_mm(AssemblyTweaks.BATTERY_OFFSET, 40.0)
+	var ahead := _by_id(PackTestReport.collect(slid, catalog), "fit_props")
+	out.append(_t("the 5 inch with its pack 40 mm forward fails by about 3 mm", ahead.get("result") == PackTestReport.FAIL
+		and "3 mm" in ahead.get("value", ""), ahead.get("value", "")))
+	return out
+
+
+## A punch from full at 0 °C is tightest at its start (the cold pack warms): the volts margin is that moment's, not the last's.
+static func _tight_moment(catalog: PartsCatalog) -> Array:
+	var build: Build = DesignSession.default_for_class("five_inch").build(catalog)
+	build.set_pack_temp_c(0.0)
+	var one: Dictionary = PackLoadCases.rows(build, 0.0)[2]["full"]
+	var trace: PackedVector2Array = one["run"]["trace"]
+	var p := PackUnderLoad.pack_of(build)
+	var room := PackUnderLoad.resting_v(build, 1.0) - float(p["floor_v"]) * float(p["cells"])
+	var at_start := (PackUnderLoad.resting_v(build, 1.0) - trace[0].y) / room
+	var share := float(one["run"]["sag_share"])
+	var at_end := (PackUnderLoad.resting_v(build, float(one["run"]["soc"])) - trace[-1].y) \
+		/ (PackUnderLoad.resting_v(build, float(one["run"]["soc"])) - float(p["floor_v"]) * float(p["cells"]))
+	return [_t("the volts margin is the tightest moment's", share >= at_start - 1e-6 and share > at_end * 1.02, [share, at_start, at_end])]
+
+
+## A drone that cannot hover fails in normal flight, whether the weight or a weak motor is the reason.
+static func _cannot_hover(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var heavy: Build = DesignSession.default_for_class("five_inch").build(catalog)
+	heavy.apply_class_payload({"mass_g": 3000.0})
+	var small := DesignSession.default_for_class("five_inch")
+	small.set_part("motor", "motor_1404_3800kv")
+	var weak: Build = small.build(catalog)
+	# The small motor alone still lifts a bare 5 inch; with the weight on top it does not.
+	weak.apply_class_payload({"mass_g": 1400.0})
+	weak.set_pack_temp_c(25.0)
+	for pair in [["a 3 kg payload", heavy], ["a weak motor", weak]]:
+		var build: Build = pair[1]
+		var rows := PackTestReport.rerate(PackTestReport._load_rows(build, {}), 1.2)
+		var need := build.weight_n() / 9.81 * 1000.0
+		var has := float(build.peak_thrust()["thrust_n"]) / 9.81 * 1000.0
+		out.append(_t("%s: it cannot hover" % pair[0], has < need, [has, need]))
+		out.append(_t("%s: the top row says it cannot lift its own weight" % pair[0], rows[0]["title"] == "Cannot lift its own weight"
+			and rows[0]["result"] == PackTestReport.FAIL and ("%.0f g of thrust" % has) in rows[0]["value"]
+			and ("needs %.0f g" % need) in rows[0]["value"], rows[0]))
+		out.append(_t("%s: normal flight counts the fail" % pair[0], not PackTestReport.group_counts(rows, PackTestReport.NORMAL).begins_with("0 fail")))
+		for id in ["load_hover_low", "load_cruise_full", "load_cruise_low", "load_punch_low", "load_climb_low"]:
+			out.append(_t("%s: %s is not predicted" % [pair[0], id], _by_id(rows, id).get("result") == PackTestReport.NOT_PREDICTED,
+				_by_id(rows, id).get("value", "")))
+	out.append(_t("a margin over 5 reads so", FrameTestReport.margin_text({"has_margin": true, "margin": 11.7, "margin_cap": 5.0}) == "over 5 times"))
+	out.append(_t("a margin of 4 reads as it is", FrameTestReport.margin_text({"has_margin": true, "margin": 4.0, "margin_cap": 5.0}) != "over 5 times"))
+	var five := PackTestReport.collect(DesignSession.default_for_class("five_inch"), catalog)
+	out.append(_t("the row keeps the exact figure", float(_by_id(five, "load_hover_full")["margin"]) > 5.0, _by_id(five, "load_hover_full")))
+	out.append(_t("the rules say how the heat margin is worked", PackTestReport.RULES.any(func(s: String) -> bool:
+		return "room from the air to the heat limit" in s)))
 	return out
 
 

@@ -40,12 +40,18 @@ const RULES := [
 	"Margin is how many times over the pack, wire or plug holds: its limit divided by what the case asks of it.",
 	"Volts: at each moment, the room is the pack's resting volts at the charge then left, less the low limit; the drop is how far the load pulls the volts under resting. The margin is room divided by drop at the tightest moment. The fall of resting volts as the pack empties is not counted as drop.",
 	"A case row's margin is the smallest of its volts, heat and printed-current margins.",
+	"Heat: the margin is the room from the air to the heat limit, divided by the temperature rise the sums give. A margin over 5 reads \"over 5 times\".",
 	"Pass: the margin is at or above your target. Look at this: under your target, and no limit reached by the sums.",
 	"Fail: the sums really reach a limit, estimate or not (the row then says \"estimate\").",
 	"A wire or plug over its all-the-time rating in a punch or a climb is Look at this, never Fail: what it takes for 10 to 30 s is not known.",
 	"Not predicted means there is no check for it yet. It is never a pass.",
 ]
 const COLD_C := 0.0
+## The margin a row shows at most; the exact figure still sorts and judges it.
+const MARGIN_CAP := 5.0
+## The cases that start from a hover or are one. None is predicted for a drone that cannot hover.
+const HOVER_CASES := [["hover", "full"], ["hover", "low"], ["cruise", "full"], ["cruise", "low"], ["punch", "low"], ["climb", "low"], ["payload", "low"]]
+const NEEDS_HOVER := "It starts from a hover, and this drone cannot hover."
 const LOAD_IDS := ["hover", "cruise", "punch", "climb", "payload"]
 const LOAD_NAMES := {"hover": "Hover", "cruise": "Cruise", "punch": "10 s punch", "climb": "30 s full climb", "payload": "30 s climb with payload"}
 const FROM := {"full": "from full", "low": "from 20% left"}
@@ -188,7 +194,9 @@ static func rerate(rows: Array, target: float) -> Array:
 		judged.append(row)
 	var out: Array = []
 	for group in GROUPS + [""]:
-		out.append_array(FrameTestReport.sorted(judged.filter(func(r: Dictionary) -> bool: return r["group"] == group)))
+		var sorted := FrameTestReport.sorted(judged.filter(func(r: Dictionary) -> bool: return r["group"] == group))
+		out.append_array(sorted.filter(func(r: Dictionary) -> bool: return r.get("first", false)))
+		out.append_array(sorted.filter(func(r: Dictionary) -> bool: return not r.get("first", false)))
 	return out
 
 
@@ -220,7 +228,7 @@ static func _row(id: String, title: String, value: String, why: String, fix: Dic
 	var has := not is_nan(margin)
 	return {"id": id, "group": "", "title": title, "result": PASS, "value": value, "limit": "", "margin": margin if has else 0.0,
 		"has_margin": has, "source": tag, "estimate": tag == SourceTag.ESTIMATE, "why": why, "fix": fix, "reason": "",
-		"basis": FrameTestReport.BASIS_CALCULATED, "more": 0, "others": [], "reached": reached, "watch": watch}
+		"basis": FrameTestReport.BASIS_CALCULATED, "margin_cap": MARGIN_CAP, "more": 0, "others": [], "reached": reached, "watch": watch}
 
 
 static func _missing(id: String, title: String, reason: String, fix: Dictionary) -> Dictionary:
@@ -381,6 +389,7 @@ static func _load_rows(build: Build, payload: Dictionary) -> Array:
 				out.append(_missing("load_%s_%s" % [id, key], "%s, %s" % [LOAD_NAMES[id], FROM[key]], _no_load_reason(build), FIX_LOAD))
 		return out
 	var known: bool = PackCanHold.fitted(build)["ok"]
+	var grounded := not build.can_hover()
 	# With no payload there is one row to say so, not one for each starting charge.
 	answers = answers.filter(func(a: Dictionary) -> bool: return a["none"] == "" or a["from"] == "full")
 	for one in answers:
@@ -391,6 +400,10 @@ static func _load_rows(build: Build, payload: Dictionary) -> Array:
 			title = one["name"]
 		if one["none"] != "":
 			out.append(_missing(id, title, one["none"], FIX_LOAD))
+		elif grounded and id == "load_hover_full":
+			out.append(_cannot_hover_row(build, id, ""))
+		elif grounded and [one["case"], one["from"]] in HOVER_CASES:
+			out.append(_missing(id, title, NEEDS_HOVER, FIX_LOAD))
 		elif not known and not one["reached"]:
 			out.append(_missing(id, title, "The pack's own figures are not complete.", FIX_SHEET))
 		else:
@@ -411,6 +424,7 @@ static func _cold_rows(cold: Build, payload: Dictionary) -> Array:
 	var out: Array = []
 	var answers := _load_answers(cold, payload)
 	var known: bool = PackCanHold.fitted(cold)["ok"]
+	var grounded := not answers.is_empty() and not cold.can_hover()
 	for id in LOAD_IDS:
 		var rid := "cold_%s" % id
 		var title := "Cold day (0 °C): %s" % String(LOAD_NAMES[id]).to_lower()
@@ -420,7 +434,15 @@ static func _cold_rows(cold: Build, payload: Dictionary) -> Array:
 			continue
 		if pair[0]["none"] != "":
 			continue
-		var worst: Dictionary = pair[1] if _worse(pair[1], pair[0]) else pair[0]
+		if grounded:
+			if id == "hover":
+				out.append(_cannot_hover_row(cold, rid, "Cold day (0 °C): "))
+				continue
+			if id == "cruise":
+				out.append(_missing(rid, title, NEEDS_HOVER, FIX_LOAD))
+				continue
+			pair = pair.filter(func(a: Dictionary) -> bool: return a["from"] == "full")
+		var worst: Dictionary = pair[-1] if _worse(pair[-1], pair[0]) else pair[0]
 		if not known and not worst["reached"]:
 			out.append(_missing(rid, title, "The pack's own figures are not complete.", FIX_SHEET))
 			continue
@@ -428,6 +450,17 @@ static func _cold_rows(cold: Build, payload: Dictionary) -> Array:
 			_case_why(id) + " Pack and air at 0 °C: the worse of the two starting charges. To see the figures, set the temperature to 0 on the Under load tab.",
 			FIX_LOAD, SourceTag.ESTIMATE, worst["margin"], worst["reached"], worst["watch"]))
 	return out
+
+
+## The drone is too heavy for its motors (or its motors too weak): the thrust it has at full throttle and the thrust it needs.
+static func _cannot_hover_row(build: Build, id: String, prefix: String) -> Dictionary:
+	var has_g := float(build.peak_thrust()["thrust_n"]) / Build.GRAVITY_MPS2 * 1000.0
+	var needs_g := build.weight_n() / Build.GRAVITY_MPS2 * 1000.0
+	var row := _row(id, prefix + "Cannot lift its own weight", "Full throttle gives %.0f g of thrust; it needs %.0f g to hover." % [has_g, needs_g],
+		"Worked from the drone's weight and its thrust at full throttle. The cases that start from a hover are not predicted.",
+		FIX_LOAD, SourceTag.ESTIMATE, has_g / maxf(needs_g, 1e-9), true)
+	row["first"] = true
+	return row
 
 
 # ---- heat over the flight -------------------------------------------------------
