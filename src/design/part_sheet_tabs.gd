@@ -43,7 +43,7 @@ const RULES := {"id": "rules", "label": "Rules"}
 ## Category -> tab list, in tab order. Frame is a category of the sheet though not of the shelf.
 const TABS := {
 	"frame": [SHEET, SHAPE, NUMBERS, ARMS, TESTS, VIBRATION, HARDWARE, LAYOUT, FIT, PRINT, CUT, BUILD, RULES, BENCH],
-	"battery": [SHEET, POWER, LOAD, CELLS, MAP, PRINT],
+	"battery": [SHEET, POWER, LOAD, CELLS, MAP, TESTS, PRINT],
 	"motor": [SHEET, BENCH, SPIN],
 	"propeller": [SHEET, BLADE],
 	"guard": [SHEET, PRINT],
@@ -123,6 +123,8 @@ static func build(category: String, tab_id: String, ds: DesignSpace, sheet: Part
 		"numbers", "arms", "hardware", "layout":
 			return FrameFiguresTab.new(ds, tab_id)
 		"tests":
+			if category == "battery":
+				return PackTestsTab.new(ds, sheet)
 			return FrameTestsTab.new(ds, sheet)
 		"vibration":
 			return FrameVibrationTab.new(ds, sheet)

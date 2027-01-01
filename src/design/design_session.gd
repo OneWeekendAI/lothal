@@ -117,6 +117,26 @@ func set_target_margin(value: float) -> void:
 	revision += 1
 
 
+## The battery Tests tab's target margin (`PackTestReport`), in the mission block so it rides the file. The user's number.
+func battery_target() -> float:
+	return PackTestReport.normalise_target((_project.mission.get("battery_tests", {}) as Dictionary).get("target_margin", PackTestReport.DEFAULT_TARGET))
+
+
+## Sets it (made safe) as one undo step; the default is not stored. False when nothing changes.
+func set_battery_target(value: float, push_undo := true) -> bool:
+	var target := PackTestReport.normalise_target(value)
+	if is_equal_approx(target, battery_target()):
+		return false
+	if push_undo:
+		_push_undo("change the battery target")
+	if is_equal_approx(target, PackTestReport.DEFAULT_TARGET):
+		_project.mission.erase("battery_tests")
+	else:
+		_project.mission["battery_tests"] = {"target_margin": target}
+	_changed()
+	return true
+
+
 ## The frame goals (frame work item 16, `FrameGoals`): the builder's own targets and the frame's purpose, kept in the mission block
 ## beside the target margin so they ride the project file and the design file. Not a design change: no undo step, no rebuild, and
 ## nothing the Build reads. `{}` (every file before it) is no goals.

@@ -49,6 +49,8 @@ static func to_dict(session: DesignSession, design_name: String = "") -> Diction
 		out["pack_temp_c"] = session.pack_temp_c()
 	if not session.cell_entries().is_empty():
 		out["cells"] = session.cell_entries()
+	if session.battery_target() != PackTestReport.DEFAULT_TARGET:
+		out["battery_target"] = session.battery_target()
 	if not session.payload().is_empty():
 		out["payload"] = session.payload()
 	if not session.goals().is_empty():
@@ -237,6 +239,7 @@ static func from_dict(d: Dictionary, catalog: PartsCatalog) -> Dictionary:
 	session.set_pack_temp_c(float(temp_c) if temp_c is float or temp_c is int else PackCold.REFERENCE_C, false)
 	var cells: Variant = d.get("cells", {})
 	session.set_cell_entries(cells if cells is Dictionary else {}, false)
+	session.set_battery_target(PackTestReport.normalise_target(d.get("battery_target", PackTestReport.DEFAULT_TARGET)), false)
 	session.set_frame_targets(FrameGoals.normalise(d.get("targets", {})))
 	# The real tests (item 20): absent is no records; an unknown kind or malformed entry is dropped, a wrong unit is kept and warned about.
 	session.set_real_tests(RealTests.normalise_list(d.get("real_tests", [])))
