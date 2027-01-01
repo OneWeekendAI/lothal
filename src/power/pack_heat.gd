@@ -158,19 +158,31 @@ static func flight_r_temp(build: Build, wind_mps: float) -> float:
 	var held := PackCanHold.fitted(build)
 	if build.absent.is_empty() and held["ok"]:
 		for _i in 3:
-			var legs: Array = build.at_r_temp(out, func() -> Array:
-				return FlightLegs.legs(build, Build.AT_NOMINAL, wind_mps))
-			var trace := _trace(held["inputs"], legs, wind_mps, NAN)
-			if trace.is_empty():
+			var next := r_temp_pass(build, wind_mps, out)
+			if is_nan(next):
 				break
-			var t: PackedFloat64Array = trace["t"]
-			var average: PackedFloat64Array = trace["average"]
-			var area := 0.0
-			for i in range(1, t.size()):
-				area += (average[i - 1] + average[i]) * 0.5 * (t[i] - t[i - 1])
-			out = clampf(area / maxf(float(trace["seconds"]), 1e-9), build.pack_temp_c, PackCold.REFERENCE_C)
+			out = next
 	build.flight_temps[key] = out
 	return out
+
+
+## One pass of `flight_r_temp`: the average temperature of a flight whose legs take the resistance at `temp_c` (NAN: no
+## flight). The legs stay kept on the build, so a screen can work the passes one to a frame before it asks for the answer.
+static func r_temp_pass(build: Build, wind_mps: float, temp_c: float) -> float:
+	var held := PackCanHold.fitted(build)
+	if not build.absent.is_empty() or not held["ok"]:
+		return NAN
+	var legs: Array = build.at_r_temp(temp_c, func() -> Array:
+		return FlightLegs.legs(build, Build.AT_NOMINAL, wind_mps))
+	var trace := _trace(held["inputs"], legs, wind_mps, NAN)
+	if trace.is_empty():
+		return NAN
+	var t: PackedFloat64Array = trace["t"]
+	var average: PackedFloat64Array = trace["average"]
+	var area := 0.0
+	for i in range(1, t.size()):
+		area += (average[i - 1] + average[i]) * 0.5 * (t[i] - t[i - 1])
+	return clampf(area / maxf(float(trace["seconds"]), 1e-9), build.pack_temp_c, PackCold.REFERENCE_C)
 
 
 ## `legs` flown from a full pack for `seconds` (NAN: until the usable charge is counted).

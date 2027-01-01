@@ -104,20 +104,53 @@ static func stages(session: DesignSession, catalog: PartsCatalog) -> Array:
 		return [{"titles": ["The load cases"], "run": func() -> Array: return _mismatch_rows(build)},
 			{"titles": ["The pack fits the frame and clears the props"], "run": func() -> Array: return _fit_rows(build, session)}]
 	var payload := DroneClass.payload_for(session.drone_class)
+	var warm := {"build": build}
 	var out: Array = [
 		{"titles": ["Printed rating against the pack's resistance"], "run": func() -> Array: return [_rating_row(build)]},
+	]
+	out.append_array(_priming(warm))
+	out.append_array([
 		{"titles": LOAD_IDS.map(func(id: String) -> String: return LOAD_NAMES[id] + ", full and 20% left"),
 			"run": func() -> Array: return _load_rows(build, payload)},
 		{"titles": ["Heat over the flight"], "run": func() -> Array: return [_flight_row(build)]},
-	]
+	])
 	if build.pack_temp_c > COLD_C:
+		var cold := {}
+		out.append({"titles": [], "run": func() -> Array:
+			cold["build"] = session.build(catalog)
+			(cold["build"] as Build).set_pack_temp_c(COLD_C)
+			return []})
+		out.append_array(_priming(cold))
 		out.append({"titles": ["A cold day, the same cases at 0 °C"], "run": func() -> Array:
-			var cold := session.build(catalog)
-			cold.set_pack_temp_c(COLD_C)
-			return _cold_rows(cold, payload)})
+			return _cold_rows(cold["build"], payload)})
 	out.append({"titles": ["The weakest cell"], "run": func() -> Array: return [_cell_row(build)]})
 	out.append({"titles": ["Main lead, motor leads and plug"], "run": func() -> Array: return _wire_rows(build)})
 	out.append({"titles": ["The pack fits the frame and clears the props"], "run": func() -> Array: return _fit_rows(build, session)})
+	return out
+
+
+## The slow sums the load cases start from, one to a piece so no frame is held long: the motors at the cruise, then (under
+## 25 °C) each pass of the flight's own temperature, then the flight's legs. They are kept, so the cases that follow only read
+## them. No rows come of these pieces.
+static func _priming(holder: Dictionary) -> Array:
+	var pieces: Array[Callable] = [func(b: Build) -> void:
+		if b.can_hover():
+			PackCanHold.cruise_a(b)]
+	var pass_temp := {}
+	for i in 3:
+		pieces.append(func(b: Build) -> void:
+			if b.pack_temp_c < PackCold.REFERENCE_C and b.can_hover():
+				var next := PackHeat.r_temp_pass(b, b.field_wind_mps, pass_temp.get("c", b.pack_temp_c))
+				if not is_nan(next):
+					pass_temp["c"] = next)
+	pieces.append(func(b: Build) -> void:
+		if b.can_hover():
+			FlightLegs.legs(b, Build.AT_NOMINAL, b.field_wind_mps))
+	var out: Array = []
+	for piece in pieces:
+		out.append({"titles": [], "run": func() -> Array:
+			piece.call(holder["build"])
+			return []})
 	return out
 
 
