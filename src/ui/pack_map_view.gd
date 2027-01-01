@@ -38,6 +38,9 @@ func show_build(build: Build) -> void:
 	tag.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(tag)
 	add_child(head)
+	if build.pack_cells_mismatch:
+		add_child(_line("Missing", PackCells.MISMATCH_LINE, LothalTheme.TEXT_MAIN))
+		return
 	var rows := PackMap.parts(build, case_id)
 	if rows.is_empty():
 		add_child(_line("Missing", "Not calculated for more than one pack." if not build.battery_extras.is_empty()
@@ -62,7 +65,8 @@ func show_build(build: Build) -> void:
 	add_child(map)
 	map.show_map(build, rows)
 	add_child(_legend())
-	var note := "The white dot marks the first to give up. Leads and plug are not to scale."
+	var note := ("No white dot: none is first to give up." if PackMap.tied_first(rows).size() > 1
+		else "The white dot marks the first to give up.") + " Leads and plug are not to scale."
 	if not BatteryCard.is_designed(build.battery):
 		note = SHELF_NOTE + " " + note
 	add_child(_line("Layout", note, LothalTheme.TEXT_MUTED))
@@ -95,18 +99,30 @@ static func first_words(rows: Array) -> String:
 		else "Nothing goes over its limit in this case."
 	if PackMap.is_over(first["share"]):
 		end = "That is over the limit."
+	var tied := PackMap.tied_first(rows)
+	if tied.size() > 1:
+		return out + "None is first to give up: %s reach %s of the limit together. %s" % [_names(tied),
+			PackMap.percent(first["share"]), end]
 	return out + "First to give up: %s, at %s of the limit. %s. %s" % [first["name"], PackMap.percent(first["share"]),
 		_sentence(first["reason"]), end]
 
 
+static func _names(rows: Array) -> String:
+	var names := PackedStringArray(rows.map(func(r: Dictionary) -> String: return r["name"]))
+	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
 ## The same for the cells alone, when a lead or the plug is first to give up ("" when a group already is).
 static func cells_words(rows: Array) -> String:
-	if not PackMap.first_of(rows).get("group", []).is_empty():
+	if PackMap.tied_first(rows).any(func(r: Dictionary) -> bool: return not r["group"].is_empty()):
 		return ""
-	for row in rows:
-		if not row["group"].is_empty():
-			return "Of the cells: %s, at %s of the limit. %s." % [row["name"], PackMap.percent(row["share"]), _sentence(row["reason"])]
-	return ""
+	var cells := rows.filter(func(r: Dictionary) -> bool: return not r["group"].is_empty())
+	if cells.is_empty():
+		return ""
+	var tied := PackMap.tied_first(cells)
+	if tied.size() > 1:
+		return "Of the cells: none is first, %s reach %s of the limit together." % [_names(tied), PackMap.percent(cells[0]["share"])]
+	return "Of the cells: %s, at %s of the limit. %s." % [cells[0]["name"], PackMap.percent(cells[0]["share"]), _sentence(cells[0]["reason"])]
 
 
 static func share_words(row: Dictionary) -> String:

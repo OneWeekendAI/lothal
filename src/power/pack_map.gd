@@ -88,6 +88,16 @@ static func first_of(rows: Array) -> Dictionary:
 	return {}
 
 
+## The parts that reach their limit with the first, as on the Cells tab: within PackCells.TIE_SHARE of its share. More than
+## one, and none is first.
+static func tied_first(rows: Array) -> Array:
+	var first := first_of(rows)
+	if first.is_empty():
+		return []
+	var least := float(first["share"]) * (1.0 - PackCells.TIE_SHARE) - 1e-9
+	return rows.filter(func(r: Dictionary) -> bool: return not r["all_time"] and not is_nan(r["share"]) and float(r["share"]) >= least)
+
+
 static func _wire(id: String, label: String, awg: int, amps: float, held_s: float) -> Dictionary:
 	var burst := held_s <= WireGauge.BURST_S
 	var rating := WireGauge.burst_a(awg) if burst else WireGauge.ampacity_a(awg)

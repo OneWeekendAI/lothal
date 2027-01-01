@@ -76,7 +76,8 @@ func show_map(build: Build, rows: Array) -> void:
 	_marks = []
 	_dot = null
 	_box = AABB(pieces[0]["at"], Vector3.ZERO)
-	var first := String(PackMap.first_of(rows).get("id", ""))
+	# No dot when several reach their limit together.
+	var first := String(PackMap.first_of(rows).get("id", "")) if PackMap.tied_first(rows).size() == 1 else ""
 	var tops := {}
 	for piece in pieces:
 		var row := part_of(rows, piece["part"], piece.get("s", -1))
