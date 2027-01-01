@@ -79,7 +79,9 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	add_child(_list)
 	if ds != null and ds.session != null:
 		ds.session.changed.connect(_on_design_changed)
-		refresh()
+		# On a sheet the work starts when the tab is shown, in the tree, so that the list can go up first.
+		if sheet == null:
+			refresh()
 
 
 func _exit_tree() -> void:
