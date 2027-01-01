@@ -698,7 +698,7 @@ static func _review_tab(catalog: PartsCatalog) -> Array:
 	tab.set_target(3.0)
 	out.append(TestResult.new("an open row stays open after the target redraws the list", (tab.row_node("crash_speed").get_node("Open") as Control).visible, ""))
 	# go buttons
-	out.append(TestResult.new("a not-predicted row has no go button", tab.row_node("np_nose_hit").find_child("Go", true, false) == null, ""))
+	out.append(TestResult.new("a not-predicted row has no go button", tab.row_node("np_pull_through").find_child("Go", true, false) == null, ""))
 	var hw: Dictionary = tab.rows.filter(func(r): return str(r["id"]) == "screws_long_enough")[0]
 	out.append(TestResult.new("the screws row sends you to the Hardware tab", (hw["fix"] as Dictionary)["tab"] == "hardware" and tab.go_to_fix("screws_long_enough") and sheet.current_tab == "hardware", sheet.current_tab))
 	sheet.show_tab("tests")

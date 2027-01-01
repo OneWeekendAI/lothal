@@ -224,12 +224,13 @@ static func _judged(build: Build, one: Dictionary, soc: float) -> Dictionary:
 	if one.get("cannot", false):
 		return {"margin": 0.0, "reached": true, "watch": false, "words": "this pack cannot give that current"}
 	if not mine.is_empty():
-		# The one reason: the stop that has its own figures, heat and volts first.
+		# The one reason: of the limits it stops on, the one furthest past.
 		words = ""
-		for stop in [PackLoadCases.HEAT, PackLoadCases.LOW_V, PackLoadCases.PRINTED]:
-			for x in all:
-				if words == "" and stop in mine and x["stop"] == stop:
-					words = "stops on %s: %s" % [stop, x["words"]]
+		var top := 0.0
+		for x in all:
+			if x["stop"] in mine and float(x["share"]) > top:
+				top = float(x["share"])
+				words = "stops on %s: %s" % [x["stop"], x["words"]]
 		if words == "":
 			words = "the pack runs empty before the time is up" if PackLoadCases.EMPTY in mine else "cannot lift it"
 		margin = minf(margin, 0.999) if not is_nan(margin) else NAN
