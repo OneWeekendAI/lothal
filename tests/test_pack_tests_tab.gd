@@ -14,6 +14,7 @@ static func run(tree: SceneTree) -> Array:
 	var catalog := PartsCatalog.load_default()
 	out.append_array(_planted(catalog))
 	out.append_array(_rules())
+	out.append_array(_props(catalog))
 	for temp_c in [25.0, 0.0]:
 		for cls in TestPackCells.STOCK:
 			out.append_array(_agrees(catalog, cls, temp_c))
@@ -137,6 +138,24 @@ static func _volts_margin(catalog: PartsCatalog) -> Array:
 				absf(got - want) < 0.02 * want, "%.3f %.3f" % [got, want]))
 		out.append(_t("%s: hover from full and from 20%% left are alike, and the nearly empty start never looks safer" % cls,
 			margins[1] <= margins[0] * 1.02 and margins[1] >= margins[0] * 0.75, margins))
+	return out
+
+
+## The pack against the prop discs, heights included. The 4 inch's pack on top reaches 0.21 mm into a disc (its 87.5 mm arm:
+## motor 61.87 mm from the centre each way, pack half width 16.5 mm, half length 39.5 mm: 50.59 mm to the pack, prop 50.8);
+## under the bottom plate its top is about 30 mm below the blades.
+static func _props(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	for cls in ["four_inch", "tiny_whoop"]:
+		var top := _by_id(PackTestReport.collect(DesignSession.default_for_class(cls), catalog), "fit_props")
+		out.append(_t("%s: the stock pack on top is in a prop disc and fails" % cls, top.get("result") == PackTestReport.FAIL
+			and ("0.2 mm" if cls == "four_inch" else "3 mm") in top.get("value", ""), top.get("value", "")))
+	var under := DesignSession.default_for_class("four_inch")
+	under.tweaks.set_choice("battery_mount", "strap_bottom")
+	var row := _by_id(PackTestReport.collect(under, catalog), "fit_props")
+	var mm := String(row.get("value", "")).get_slice(" ", 0).to_float()
+	out.append(_t("a pack under the frame, well below the blades, is clear of the props", row.get("result") == PackTestReport.PASS
+		and mm > 27.0 and mm < 33.0, row.get("value", "")))
 	return out
 
 

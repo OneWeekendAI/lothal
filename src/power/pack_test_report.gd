@@ -471,7 +471,7 @@ static func _fit_rows(build: Build, session: DesignSession) -> Array:
 		out.append(_missing("fit_props", prop_title, "Needs the pack and the props on the drone.", FIX_FIT))
 	else:
 		var mm := model.battery_prop_clearance_m() * 1000.0
-		var why := "Closest distance from the pack to a prop disc, seen from above." + note
+		var why := "Closest distance from the pack to a prop disc, height included." + note
 		if found.has("pack_in_prop_disc"):
 			out.append(_row("fit_props", prop_title, found["pack_in_prop_disc"].message, why, FIX_FIT, SourceTag.DERIVED, NAN, true))
 		else:

@@ -89,6 +89,8 @@ var stack_height_m := 0.0
 ## nut has to clear.
 var underside_m := 0.0
 var topside_m := 0.0
+## How far below and above this node's origin the blades themselves reach, m.
+var blade_span_m := Vector2.ZERO
 
 ## Which way this propeller turns, as a sign on rotation about +Y. Set by whoever assembles the
 ## aircraft, from MotorLayout.SPIN — the same table the yaw torque is computed from, so the picture
@@ -175,6 +177,7 @@ func rebuild(prop: Dictionary, doc: PropellerDocument = null) -> void:
 	# honest source for how deep that is is the geometry itself.
 	var blade_mesh := _build_blade_mesh(hub_radius)
 	var blade_aabb := blade_mesh.get_aabb()
+	blade_span_m = Vector2(blade_aabb.position.y, blade_aabb.end.y)
 	var blade_reach: float = maxf(absf(blade_aabb.position.y), blade_aabb.end.y)
 
 	stack_height_m = maxf(radius_m * HUB_HEIGHT_TO_RADIUS, blade_reach * 2.0)

@@ -601,30 +601,44 @@ func battery_overhang_m() -> Dictionary:
 	}
 
 
-## The narrowest gap in PLAN VIEW between the pack's footprint and any propeller's swept disc, in
-## metres. Negative means the pack is inside the disc: the props would strike it.
-##
-## Plan view, deliberately, and it is the honest reading rather than a simplification. The pack sits
-## on the top plate and the props turn above the motors, so they are at different heights and a
-## three-dimensional test would report a comfortable gap for a build that is obviously absurd on
-## screen. But a propeller is a rotor, not a fixed object: it is what gets pitched into and struck
-## by anything the airframe hits, its disc is where nothing may be, and a pack occupying that
-## airspace is a build with no room for the props whatever the current standoff height happens to
-## put between them.
-##
-## Each prop's radius is the one it drew, and the hub positions are MotorLayout's — the same table
-## the physics reads, so the discs measured here are the discs on screen.
+## The shortest distance in three dimensions from the pack (a box, where it is seated) to any propeller's swept disc (as
+## thick as the blades drawn), metres. Where the two overlap both from above AND in height the pack is in the disc: the
+## answer is then negative, by how far it reaches in from the disc's edge, seen from above. A pack under the props' height
+## is clear by the gap, however much of it lies under the disc.
 func battery_prop_clearance_m() -> float:
 	if battery_mesh == null or propeller_meshes.is_empty():
 		return 0.0
 
-	var half_x: float = battery_mesh.size_m.x * 0.5
-	var half_z: float = battery_mesh.size_m.z * 0.5
+	var half := battery_mesh.size_m * 0.5
 	# Where the pack's centre actually is along the aircraft, which is what makes this measurement
 	# follow the pack rather than describe where it used to live. Forward is -Z.
 	var centre_z := -battery_offset_m
-	return footprint_prop_clearance_m(Rect2(
-		-half_x, centre_z - half_z, half_x * 2.0, half_z * 2.0))
+	var low: float = battery_mesh.position.y - half.y
+	var high: float = battery_mesh.position.y + half.y
+	var narrowest := INF
+	for meshes in [propeller_meshes, lower_propeller_meshes]:
+		for motor_name in meshes:
+			var propeller: PropellerMesh = meshes[motor_name]
+			var hub := _hub(motor_name)
+			var plan := Vector2(maxf(absf(hub.x) - half.x, 0.0), maxf(absf(hub.z - centre_z) - half.z, 0.0)).length() \
+				- propeller.radius_m
+			var xf := _in_frame(propeller)
+			var a: float = (xf * Vector3(0, propeller.blade_span_m.x, 0)).y
+			var b: float = (xf * Vector3(0, propeller.blade_span_m.y, 0)).y
+			var above := maxf(minf(a, b) - high, low - maxf(a, b))
+			var gap := plan if plan < 0.0 and above < 0.0 else Vector2(maxf(plan, 0.0), maxf(above, 0.0)).length()
+			narrowest = minf(narrowest, gap)
+	return narrowest
+
+
+## `node`'s transform in the frame model's own coordinates, where the pack sits.
+func _in_frame(node: Node3D) -> Transform3D:
+	var xf := node.transform
+	var parent := node.get_parent()
+	while parent != null and parent != frame_model:
+		xf = (parent as Node3D).transform * xf
+		parent = parent.get_parent()
+	return xf
 
 
 ## Every fitted guard's ring silhouette in plan view, motor name -> 32-vertex polygon, in the
@@ -829,8 +843,8 @@ func battery_fit_warnings() -> Array[BuildWarning]:
 	var clearance := battery_prop_clearance_m()
 	if clearance < 0.0:
 		out.append(BuildWarning.impossible(&"pack_in_prop_disc",
-			"The pack reaches %.0f mm into the propeller discs — there is no room on this airframe for it." % [
-				-clearance * 1000.0],
+			"The pack reaches %s mm into the propeller discs — there is no room on this airframe for it." % [
+				("%.1f" if -clearance < 0.001 else "%.0f") % (-clearance * 1000.0)],
 			{"intrusion_mm": -clearance * 1000.0}))
 
 	return out
