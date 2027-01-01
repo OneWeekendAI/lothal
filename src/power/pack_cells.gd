@@ -22,6 +22,13 @@ const TYPICAL_MAH_RANGE := [0.3, 3.0]
 const TYPICAL_R_RANGE := [1.0, 30.0]
 const SPREAD_URL := "https://portal.fis.tum.de/en/publications/experimental-investigation-of-parametric-cell-to-cell-variation-a/"
 const TYPICAL_WHY := "Estimate. Capacity 1% low (0.3 to 3%): 1100 new cells of one maker varied 0.3% (standard deviation). Resistance 9% high (1 to 30%): one 4S 1300 pack read 6.1, 5.8, 5.9 and 4.5 mΩ, its highest 9% over the average."
+## Capacity (mAh) and resistance (mΩ) are held inside this for the sums.
+const FIGURE_RANGE := [1.0e-6, 1.0e12]
+## A cell starting this many points of charge below a cell beside it is warned about (a choice, not a sourced figure).
+const LOW_CELL_POINTS := 20.0
+const EVEN_WORDS := "Cells side by side even out before the flight: this group starts at %.0f%%."
+const LOW_CELL_WORDS := "Joining a cell this empty makes the others charge it in a rush, which can damage it. Charge them to match first."
+const MISMATCH_LINE := "The packs do not match, so nothing is worked out here. Fit packs with the same cell count."
 const RULE := "Rule: the difference in one cell at which the flight is 5% shorter, or a load case that passed now fails."
 const FLIGHT_LOSS := 0.05
 const MAH_MAX_PCT := 60.0
@@ -72,7 +79,9 @@ static func entries(build: Build) -> Dictionary:
 ## One cell as it is: {mah, r (ohm), soc (0 to 1)}.
 static func cell(lay: Dictionary, typed: Dictionary, s: int, c: int) -> Dictionary:
 	var e: Dictionary = typed.get(key_of(s, c), {})
-	return {"mah": float(e.get("mah", lay["mah"])), "r": float(e.get("r_mohm", float(lay["r"]) * 1000.0)) / 1000.0,
+	# The ends of FIGURE_RANGE only keep the sums finite for a figure no cell has (1e300 mAh); nothing real is near them.
+	return {"mah": clampf(float(e.get("mah", lay["mah"])), FIGURE_RANGE[0], FIGURE_RANGE[1]),
+		"r": clampf(float(e.get("r_mohm", float(lay["r"]) * 1000.0)), FIGURE_RANGE[0], FIGURE_RANGE[1]) / 1000.0,
 		"soc": float(e.get("soc", 100.0)) / 100.0}
 
 
@@ -116,14 +125,37 @@ static func typical_block(lay: Dictionary) -> Dictionary:
 		"r_mohm": float(lay["r"]) * 1000.0 * (1.0 + TYPICAL_R_PCT / 100.0)}}}
 
 
-## The series groups, alike ones counted together: [{cells: [{mah, r, soc, n}], n, members [s]}].
+## Series group `s` as it is when a run starts. Cells side by side are joined for good and even out long before take-off,
+## so each starts at the share of charge that keeps the group's total (capacity x charge, summed). The rush of current while
+## they even out is not part of the flight and adds no heat to it. {cells, share (0 to 1), uneven, points (highest less
+## lowest charge entered, %)}.
+static func group_start(lay: Dictionary, typed: Dictionary, s: int) -> Dictionary:
+	var cells: Array = []
+	var charge := 0.0
+	var full := 0.0
+	var low := INF
+	var high := -INF
+	for c in int(lay["parallel"]):
+		var one := cell(lay, typed, s, c)
+		charge += float(one["mah"]) * float(one["soc"])
+		full += float(one["mah"])
+		low = minf(low, one["soc"])
+		high = maxf(high, one["soc"])
+		cells.append(one)
+	var uneven := high - low > 1e-9
+	var share := charge / full if uneven else low
+	for one in cells:
+		one["soc"] = share
+	return {"cells": cells, "share": share, "uneven": uneven, "points": 100.0 * (high - low)}
+
+
+## The series groups, alike ones counted together, evened out: [{cells: [{mah, r, soc, n}], n, members [s]}].
 static func groups(lay: Dictionary, typed: Dictionary) -> Array:
 	var out: Array = []
 	var at := {}
 	for s in int(lay["series"]):
 		var kinds := {}
-		for c in int(lay["parallel"]):
-			var one := cell(lay, typed, s, c)
+		for one in group_start(lay, typed, s)["cells"]:
 			var k := "%f/%f/%f" % [one["mah"], one["r"], one["soc"]]
 			if not kinds.has(k):
 				one["n"] = 0
@@ -216,6 +248,8 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 		var all_done := true
 		var landed := false
 		var flat := false
+		# Read once a step: a group whose limit comes at time 0 must not leave the groups after it with no figures.
+		var before := is_inf(float(out["first_s"]))
 		for gi in state.size():
 			var g: Dictionary = state[gi]
 			var v: float = (float(g["eg"]) - amps) / float(g["g"])
@@ -242,7 +276,7 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 			g["share_h"] = maxf(g["share_h"], maxf(hot - air, 0.0) / maxf(float(ctx["limit"]) - air, 1e-3))
 			g["draw_a"] = maxf(g["draw_a"], amps)
 			# Before the first limit: the lowest volts, the warmest and the hardest worked.
-			if is_inf(float(out["first_s"])):
+			if before:
 				g["min_v"] = minf(g["min_v"], v)
 				g["temp_c"] = maxf(g["temp_c"], hot)
 				for c in g["cells"]:

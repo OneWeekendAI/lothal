@@ -6,6 +6,8 @@ extends VBoxContainer
 const COLS := [["Group", 90], ["Entered", 300], ["Lowest", 90], ["Temp", 70], ["Time to its limit", 230]]
 
 var ds: DesignSpace
+const TWO_TIMES := "Why two times differ: the table uses the current really drawn; the flight time counts the current the legs out of reach would need."
+
 ## The group, cell and load picked on screen; not part of the design.
 var choice := {"s": 0, "c": 0, "load": "flight"}
 ## Why the last figure typed was turned down ("" when it was not).
@@ -40,8 +42,11 @@ func show_build(build: Build) -> void:
 	tag.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(tag)
 	add_child(head)
-	if not build.absent.is_empty() or not build.can_hover():
+	if not build.pack_cells_mismatch and (not build.absent.is_empty() or not build.can_hover()):
 		add_child(_line("Missing", "Nothing to work out until the drone has its parts and can hover.", LothalTheme.TEXT_MAIN))
+		return
+	if build.pack_cells_mismatch:
+		add_child(_line("Missing", PackCells.MISMATCH_LINE, LothalTheme.TEXT_MAIN))
 		return
 	if not build.battery_extras.is_empty():
 		add_child(_line("Missing", "Not calculated for more than one pack.", LothalTheme.TEXT_MAIN))
@@ -158,11 +163,17 @@ func _results(build: Build, lay: Dictionary) -> void:
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			grid.add_child(label)
 	add_child(grid)
-	add_child(_line("Verdict", verdict(r), LothalTheme.TEXT_MAIN))
+	add_child(_line("Verdict", verdict(r, choice["load"]), LothalTheme.TEXT_MAIN))
+	for s in int(lay["series"]):
+		var even := even_words(lay, typed, s)
+		if even != "":
+			add_child(_line("Even%d" % (s + 1), even, LothalTheme.TEXT_MAIN))
 	add_child(_line("RowNote", "Volts and temperature are the worst before the first group reaches its limit, from a full pack. A flight's limit is the 20% reserve of a group's own charge.",
 		LothalTheme.TEXT_MUTED))
 	if not typed.is_empty():
 		add_child(_line("Effect", effect_words(build, typed), LothalTheme.TEXT_MAIN))
+		if choice["load"] == "flight" and not FlightLegs.unflown(build).is_empty():
+			add_child(_line("TwoTimes", TWO_TIMES, LothalTheme.TEXT_MUTED))
 
 	add_child(SectionHeading.new("How far apart before it matters"))
 	add_child(_line("Rule", PackCells.RULE, LothalTheme.TEXT_MUTED))
@@ -197,13 +208,31 @@ static func volts_words(volts: float) -> String:
 	return "%.2f V" % volts if volts > 0.0 else "no volts"
 
 
-static func verdict(r: Dictionary) -> String:
+## For a group entered with different charges: where it starts, and the warning for a cell far below the rest. Else "".
+static func even_words(lay: Dictionary, typed: Dictionary, s: int) -> String:
+	var start := PackCells.group_start(lay, typed, s)
+	if not start["uneven"]:
+		return ""
+	var out := "Group %d. %s" % [s + 1, PackCells.EVEN_WORDS % (100.0 * float(start["share"]))]
+	if float(start["points"]) > PackCells.LOW_CELL_POINTS + 1e-6:
+		out += " " + PackCells.LOW_CELL_WORDS
+	return out
+
+
+## `load_id` names the case: one the pack cannot give is not a drone that cannot fly, unless the flight is impossible at once.
+static func verdict(r: Dictionary, load_id := "flight") -> String:
 	if int(r["first"]) < 0:
 		return "No group reaches a limit."
 	var g: Dictionary = r["groups"][r["first"]]
 	var when := "%s after %s" % [r["why"], BatteryCard.duration(float(r["first_s"]))]
 	if r["why"] == PackCells.CANNOT:
-		return "%s %s. The drone cannot fly on this pack." % [PackMap.group_name(g["members"]), PackCells.CANNOT]
+		var who := PackMap.group_name(g["members"])
+		var after := "" if float(r["first_s"]) <= 0.0 else " after %s" % BatteryCard.duration(float(r["first_s"]))
+		if load_id == "full":
+			return "%s cannot give full throttle%s." % [who, after]
+		if after == "":
+			return "%s %s. The drone cannot fly on this pack." % [who, PackCells.CANNOT]
+		return "%s cannot give the %s's current%s." % [who, "hover" if load_id == "hover" else "flight", after]
 	if r["why"] == PackCells.RESERVE and float(r["first_s"]) <= 0.0:
 		return "%s has no charge to fly on. The drone cannot fly on this pack." % PackMap.group_name(g["members"])
 	if r["groups"].size() == 1:
