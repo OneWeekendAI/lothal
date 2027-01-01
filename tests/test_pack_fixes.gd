@@ -123,6 +123,12 @@ static func _uneven(catalog: PartsCatalog) -> Array:
 	out.append(_t("fourteen groups landing together: none is first", PackCells.sole_first(r) < 0
 		and said.begins_with("None is first: 14 groups"), said))
 	out.append(_t("and the lowest volts are named: group 2", said.contains("Lowest volts: cell group 2,"), said))
+	# One group better than the rest: the thirteen alike are one line of figures, and still thirteen groups.
+	var better := _big(catalog)
+	_type(better, 1, 0, "mah", float(PackCells.layout(better)["mah"]) * 1.2)
+	var rest := PackCells.picked(better, "flight", PackCells.entries(better))
+	out.append(_t("thirteen alike groups first together: none is first", PackCells.sole_first(rest) < 0
+		and PackCellsView.verdict(rest).begins_with("None is first: 13 groups"), PackCellsView.verdict(rest)))
 	var weak := _build(catalog, "five_inch")
 	_type(weak, 2, 0, "mah", float(PackCells.layout(weak)["mah"]) * 0.9)
 	var one := PackCells.picked(weak, "flight", PackCells.entries(weak))
