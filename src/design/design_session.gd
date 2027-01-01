@@ -19,6 +19,8 @@ extends RefCounted
 ## shows the design (stats, chip, identity sheet, shelf) listens to this one signal, so none of them can show a
 ## build the session no longer holds. `revision` counts the changes.
 signal changed
+## A target margin moved, and nothing else: no figure of the design changes, so only verdicts are read again.
+signal rejudged
 var revision := 0
 
 var drone_class: String = ""
@@ -133,7 +135,8 @@ func set_battery_target(value: float, push_undo := true) -> bool:
 		_project.mission.erase("battery_tests")
 	else:
 		_project.mission["battery_tests"] = {"target_margin": target}
-	_changed()
+	revision += 1
+	rejudged.emit()
 	return true
 
 
@@ -1007,6 +1010,21 @@ func _restore(entry: Dictionary) -> void:
 	_frame_baseline = (entry.get("baseline", _frame_baseline) as Dictionary).duplicate(true)
 
 
+## Puts an undo or redo step back. One that only moves the battery target touches nothing else, so nothing is rebuilt.
+func _take(entry: Dictionary, now: Dictionary) -> void:
+	var a := _bare(entry).duplicate(true)
+	var b := _bare(now).duplicate(true)
+	(a.get("mission", {}) as Dictionary).erase("battery_tests")
+	(b.get("mission", {}) as Dictionary).erase("battery_tests")
+	if a == b:
+		_project.mission = (entry.get("mission", {}) as Dictionary).duplicate(true)
+		revision += 1
+		rejudged.emit()
+		return
+	_restore(entry)
+	_changed()
+
+
 func _changed() -> void:
 	revision += 1
 	changed.emit()
@@ -1051,9 +1069,8 @@ func undo() -> bool:
 	var now := _snapshot()
 	now[STEP_KEY] = last_step_name
 	_redo.append(now)
-	_restore(entry)
 	last_move = "undo"
-	_changed()
+	_take(entry, now)
 	return true
 
 
@@ -1067,9 +1084,8 @@ func redo() -> bool:
 	var now := _snapshot()
 	now[STEP_KEY] = last_step_name
 	_undo.append(now)
-	_restore(entry)
 	last_move = "redo"
-	_changed()
+	_take(entry, now)
 	return true
 
 

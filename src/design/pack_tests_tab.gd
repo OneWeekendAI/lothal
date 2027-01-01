@@ -79,6 +79,7 @@ func _init(p_ds: DesignSpace, p_sheet: PartSheet = null) -> void:
 	add_child(_list)
 	if ds != null and ds.session != null:
 		ds.session.changed.connect(_on_design_changed)
+		ds.session.rejudged.connect(_on_rejudged)
 		# On a sheet the work starts when the tab is shown, in the tree, so that the list can go up first.
 		if sheet == null:
 			refresh()
@@ -90,11 +91,23 @@ func _exit_tree() -> void:
 	_key = ""
 	if ds != null and ds.session != null and ds.session.changed.is_connected(_on_design_changed):
 		ds.session.changed.disconnect(_on_design_changed)
+	if ds != null and ds.session != null and ds.session.rejudged.is_connected(_on_rejudged):
+		ds.session.rejudged.disconnect(_on_rejudged)
 
 
 func _enter_tree() -> void:
 	if ds != null and ds.session != null and not ds.session.changed.is_connected(_on_design_changed):
 		ds.session.changed.connect(_on_design_changed)
+	if ds != null and ds.session != null and not ds.session.rejudged.is_connected(_on_rejudged):
+		ds.session.rejudged.connect(_on_rejudged)
+
+
+## The target moved: judge the rows again, work nothing out. While the sums are still going they pick it up themselves.
+func _on_rejudged() -> void:
+	target = ds.session.battery_target()
+	target_input.text = FrameTestsTab._target_text(target)
+	if not working and not _base.is_empty() and (not is_inside_tree() or is_visible_in_tree()):
+		_show_rows()
 
 
 func on_shown() -> void:

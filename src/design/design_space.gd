@@ -239,6 +239,8 @@ func _init(p_session: DesignSession, p_catalog: PartsCatalog = null) -> void:
 	session = p_session
 	session.changed.connect(_sync)
 	session.changed.connect(clear_step_said)
+	session.rejudged.connect(_on_rejudged)
+	session.rejudged.connect(clear_step_said)
 	_catalog = p_catalog if p_catalog != null else PartsCatalog.load_default()
 	name = "DesignSpace"
 	theme = LothalTheme.get_theme()
@@ -451,6 +453,12 @@ func _sync() -> void:
 
 
 var _synced_revision := -1
+
+
+## A target margin moved: the design is as drawn, so only the saved-or-not chip is read again.
+func _on_rejudged() -> void:
+	_synced_revision = session.revision
+	refresh_identity()
 
 
 ## The title beside the file buttons: the saved design's name, else the open project's own name, else "" (the bar then says Untitled).
@@ -2021,8 +2029,10 @@ func open_design(file_name: String) -> Dictionary:
 			file_bar.show_status("")
 			return {"ok": false, "reason": String(kept.get("reason", ""))}
 	session.changed.disconnect(_sync)
+	session.rejudged.disconnect(_on_rejudged)
 	session = r["session"]
 	session.changed.connect(_sync)
+	session.rejudged.connect(_on_rejudged)
 	design_source = "design file"
 	design_name = String(r["name"]) if String(r["name"]) != "" else file_name.get_basename()
 	close_slot()

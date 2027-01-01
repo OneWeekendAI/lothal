@@ -414,6 +414,9 @@ static func _screen(tree: SceneTree) -> Array:
 	out.append(_t("the hard cases are in Pushed hard and the rest in normal flight", wrong.is_empty() and found == pushed.size() + normal.size(), wrong))
 	out.append(_t("the second group says what it is", "harder than most flying" in tab.rendered_text()))
 	out.append(_t("ASTM is named and said unread", "ASTM F3005 covers such batteries; its text is paid and unread." in tab.rendered_text()))
+	var rebuilt := [0]
+	var count := func() -> void: rebuilt[0] += 1
+	ds.session.changed.connect(count)
 	var was := tab.computes
 	tab.type_target("1,05")
 	out.append(_t("a typed target re-judges without working the sums again", tab.computes == was and tab.target == 1.05
@@ -423,6 +426,12 @@ static func _screen(tree: SceneTree) -> Array:
 	await tree.process_frame
 	out.append(_t("undo puts the shown target and result back", tab.target_input.text == "1.2"
 		and _by_id(tab.rows, "load_punch_full")["result"] == PackTestReport.LOOK, tab.target_input.text))
+	ds.session.redo()
+	await tree.process_frame
+	out.append(_t("changing the target, undoing and redoing it change no design", rebuilt[0] == 0 and tab.computes == was
+		and tab.target_input.text == "1.05", "%d %d %s" % [rebuilt[0], tab.computes - was, tab.target_input.text]))
+	ds.session.undo()
+	ds.session.changed.disconnect(count)
 	ds.session.set_pack_temp_c(0.0)
 	for i in 20:
 		await tree.process_frame
