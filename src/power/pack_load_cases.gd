@@ -44,7 +44,7 @@ static func rows(build: Build, temp_c := NAN, class_payload: Dictionary = {}) ->
 			var stops: Array = one["stops"]
 			if row["id"] == "cruise" and not legs.is_empty() and not legs[1]["reached"] and legs[1]["why"] == "":
 				stops.append(_stopper(build))
-			if row["id"] == "hover" and key == "low" and _hover_lost(build, float(from[i]["slow_v"])):
+			if row["id"] == "hover" and key == "low" and hover_lost(build, float(from[i]["slow_v"])):
 				stops.append(LOW_V if not LOW_V in stops else _stopper(build))
 			row[key] = one
 		out.append(row)
@@ -90,7 +90,7 @@ static func answer(build: Build, amps: float, seconds: float, start: Dictionary,
 		var motors := PackUnderLoad.at_throttle(build, build.max_throttle_fraction())
 		draw = motors if extra_w <= 0.0 else func(v: float, r: float) -> float:
 			var i: float = motors.call(v, r)
-			return i + extra_w / maxf(v - i * r, 1.0)
+			return PackUnderLoad.held_a(build, i + extra_w / maxf(v - i * r, 1.0))
 	var run := PackUnderLoad.run(build, start["soc"], seconds, draw, start["slow_v"], [], temp_c, start["rise"],
 		build.field_wind_mps if is_nan(air_mps) else air_mps)
 	var n := float(p["cells"])
@@ -131,8 +131,7 @@ static func payload_row(build: Build, temp_c: float, class_payload: Dictionary, 
 	for i in 2:
 		var one := answer(build, NAN, CLIMB_S, from[i], temp_c, build.payload_load_w())
 		var run: Dictionary = one["run"]
-		var open_v := float(run["end_v"]) + float(run["end_a"]) * build.pack_r_ohm()
-		one["lift"] = build.thrust_at_throttle_n(build.max_throttle_fraction(), open_v) / build.weight_n()
+		one["lift"] = _thrust_n(build, float(run["end_v"]), float(run["end_a"]), build.payload_load_w()) / build.weight_n()
 		if float(one["lift"]) <= 1.0:
 			one["stops"].append(NO_LIFT)
 		row[["full", "low"][i]] = one
@@ -141,12 +140,34 @@ static func payload_row(build: Build, temp_c: float, class_payload: Dictionary, 
 	return row
 
 
+## The thrust at the end of a full-throttle load: pack volts `volts` and current `amps`, `extra_w` of it not the motors'.
+## Where the printed current holds the motors back, their thrust is what that current gives, not full throttle's.
+static func _thrust_n(build: Build, volts: float, amps: float, extra_w: float) -> float:
+	var top := build.max_throttle_fraction()
+	var printed := build.pack_max_amps()
+	if not (printed > 0.0 and amps >= printed * (1.0 - 1e-9)):
+		return build.thrust_at_throttle_n(top, volts + amps * build.pack_r_ohm())
+	var motor_a := amps - extra_w / maxf(volts, 1.0)
+	var low := 0.0
+	var high := top
+	if build.draw_at_a(top, volts, 0.0) <= motor_a:
+		low = top
+	else:
+		for _i in 40:
+			var mid := (low + high) * 0.5
+			if build.draw_at_a(mid, volts, 0.0) > motor_a:
+				high = mid
+			else:
+				low = mid
+	return build.with_unrated_pack(func() -> float: return build.thrust_at_throttle_n(low, volts))
+
+
 static func _mass_words(g: float) -> String:
 	return "%.1f kg" % (g / 1000.0) if g >= 1000.0 else "%.0f g" % g
 
 
 ## A hover that cannot be held with the reserve left.
-static func _hover_lost(build: Build, slow_v: float) -> bool:
+static func hover_lost(build: Build, slow_v: float) -> bool:
 	var open_v := PackUnderLoad.resting_v(build,
 		1.0 - Build.USABLE_CAPACITY_FRACTION * PackCold.capacity_factor(build.battery, build.pack_temp_c)) - slow_v
 	return build.thrust_at_throttle_n(build.max_throttle_fraction(), open_v) <= build.weight_n() and not build.can_hover(open_v)

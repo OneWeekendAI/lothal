@@ -92,8 +92,15 @@ static func steady(amps: float) -> Callable:
 	return func(_v: float, _r: float) -> float: return amps
 
 
+## The motors at `throttle`, held back so the pack never gives more than its printed current: a warming pack would pass it.
 static func at_throttle(build: Build, throttle: float) -> Callable:
-	return func(v: float, r: float) -> float: return build.draw_at_a(throttle, v, r)
+	return func(v: float, r: float) -> float: return held_a(build, build.draw_at_a(throttle, v, r))
+
+
+## `amps`, no higher than the fitted pack's printed current (0 = none printed).
+static func held_a(build: Build, amps: float) -> float:
+	var printed := build.pack_max_amps()
+	return minf(amps, printed) if printed > 0.0 else amps
 
 
 ## The most throttle that keeps every cell at or over its low limit through a punch from charge `soc`.
@@ -114,17 +121,20 @@ static func throttle_over_floor(build: Build, soc: float, temp_c := NAN) -> floa
 	return low
 
 
-## Full throttle from rest at each charge in CHARGES, then the throttle shut. Volts are per cell.
+## Full throttle from rest at each charge in CHARGES (shares of what there is at this temperature), then the throttle shut. Volts are per cell.
 static func sag(build: Build, temp_c := NAN) -> Array:
 	var p := pack_of(build)
 	var n := float(p["cells"])
 	var out: Array = []
 	var top := build.max_throttle_fraction()
-	for soc in CHARGES:
+	var locked := 1.0 - PackCold.capacity_factor(build.battery, build.pack_temp_c if is_nan(temp_c) else temp_c)
+	for share_left in CHARGES:
+		# A share of the charge there is at this temperature, as "From 20% left" is in the load cases.
+		var soc: float = locked + float(share_left) * (1.0 - locked)
 		var drop := run(build, soc, 30.0, at_throttle(build, top), 0.0, [10.0, 30.0], temp_c)
 		var rest_after := resting_v(build, float(drop["soc"]))
 		var slow := float(drop["slow_v"])
-		var row := {"soc": soc, "rest_v": resting_v(build, soc) / n, "start_v": float(drop["start_v"]) / n,
+		var row := {"soc": share_left, "start_soc": soc, "rest_v": resting_v(build, soc) / n, "start_v": float(drop["start_v"]) / n,
 			"v10": float(drop["marks"][10.0]) / n, "v30": float(drop["end_v"]) / n, "start_a": drop["start_a"],
 			"end_a": drop["end_a"], "soc_after": drop["soc"], "rest_after_v": rest_after / n,
 			"flat": float(drop["empty_s"]) >= 0.0}
@@ -135,28 +145,21 @@ static func sag(build: Build, temp_c := NAN) -> Array:
 	return out
 
 
-## Hover and cruise as they are with only the landing reserve left, the pack as warm as a hover from full leaves it:
-## [{name, volts (per cell), floor_v}] for each that takes a cell under its low limit, and {name: "Hover", cannot: true}
-## when the drone can no longer hold itself up.
+## Hover and cruise with only the landing reserve left, the same runs as the load cases' "From 20% left":
+## [{name, volts (the lowest, per cell), floor_v}] for each that takes a cell under its low limit, and
+## {name: "Hover", cannot: true} when the drone can no longer hold itself up.
 static func reserve_problems(build: Build) -> Array:
 	var out: Array = []
 	if not build.absent.is_empty() or not build.can_hover() or not PackCanHold.fitted(build)["ok"]:
 		return out
 	var p := pack_of(build)
 	var from: Dictionary = PackLoadCases.starts(build, build.pack_temp_c)[1]
-	var soc: float = from["soc"]
-	var temp := build.pack_temp_c + float(from["rise"])
-	var rest := resting_v(build, soc)
-	var share := float(PackCanHold.fitted(build)["inputs"]["slow_share"])
-	var chem := String(PackCanHold.fitted(build)["inputs"]["chemistry"])
-	var fast_r := float(p["r"]) * PackSag.fast_factor(soc, temp, chem)
-	var slow_r := float(p["r"]) * PackSag.slow_factor(soc, temp, chem)
-	for row in [["Hover", PowerFigures.hover_draw_a(build)], ["Cruise", PackCanHold.cruise_a(build)]]:
-		var amps := float(row[1])
-		var volts := (rest - PackSag.settled_v(amps, slow_r, share) - amps * fast_r) / float(p["cells"])
+	for row in [["Hover", PowerFigures.hover_draw_a(build), "hover"], ["Cruise", PackCanHold.cruise_a(build), "cruise"]]:
+		var one := PackLoadCases.answer(build, float(row[1]), PackLoadCases.LANDING_S, from, build.pack_temp_c, 0.0,
+			PackCanHold.air_mps(build, row[2]))
+		var volts := float(one["run"]["min_v"]) / float(p["cells"])
 		if volts < float(p["floor_v"]):
 			out.append({"name": row[0], "volts": volts, "floor_v": p["floor_v"]})
-	var open_v := rest - PackSag.settled_v(PowerFigures.hover_draw_a(build), slow_r, share)
-	if build.thrust_at_throttle_n(build.max_throttle_fraction(), open_v) <= build.weight_n() and not build.can_hover(open_v):
+	if PackLoadCases.hover_lost(build, float(from["slow_v"])):
 		out.append({"name": "Hover", "cannot": true})
 	return out

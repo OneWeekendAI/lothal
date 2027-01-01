@@ -11,7 +11,11 @@ const NAMES := {"hover / slow": "hover", "cruise": "cruise", "fast": "fast fligh
 
 
 ## Each leg as {name, fraction, amps (what flight time counts), reached (the thrust is there), why ("" or PACK)}.
+## Under 25 C the pack's resistance is taken at its average temperature over the flight (PackHeat.flight_r_temp).
 static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
+	if build.pack_temp_c < PackCold.REFERENCE_C and is_nan(build.r_temp_c):
+		return build.at_r_temp(PackHeat.flight_r_temp(build, wind_mps), func() -> Array:
+			return legs(build, open_circuit_v, wind_mps))
 	var p := PackUnderLoad.pack_of(build)
 	var volts := build.resolve_open_circuit_v(open_circuit_v)
 	# One peak solve for all the legs: it is 400 thrust evaluations and does not depend on airspeed.

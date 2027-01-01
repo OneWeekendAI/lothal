@@ -1095,6 +1095,7 @@ func mount_points() -> Array[MountPoint]:
 
 func _recompute() -> void:
 	_throttle_limits.clear()
+	flight_temps.clear()
 	_ceiling_rpm_cache = -1.0
 	_bench_limits.clear()
 	arm_m = float(frame["specs"]["arm_mm"]) / 1000.0
@@ -2103,6 +2104,19 @@ func with_unrated_pack(work: Callable, r_ohm := 1.0e-6) -> Variant:
 	return answer
 
 
+## `work`'s answer with the pack's resistance taken at `temp_c`; air, charge and heat stay the design's.
+func at_r_temp(temp_c: float, work: Callable) -> Variant:
+	var was := r_temp_c
+	r_temp_c = temp_c
+	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	var answer: Variant = work.call()
+	r_temp_c = was
+	_throttle_limits.clear()
+	_ceiling_rpm_cache = -1.0
+	return answer
+
+
 ## WHICH component is holding this build back, by name, with the ceiling it imposes.
 ##
 ## The point of modelling two limits is not that a build is limited — it is that a builder can see
@@ -2305,6 +2319,10 @@ static func _spin_up_materials() -> FrameMaterials:
 
 ## The design's air and pack temperature, C (`Project.air.pack_temp_c`, DesignSession.set_pack_temp_c).
 var pack_temp_c := PackCold.REFERENCE_C
+## Set only inside `at_r_temp`: the temperature the resistance is taken at in place of the design's.
+var r_temp_c := NAN
+## PackHeat.flight_r_temp's answers for this build.
+var flight_temps := {}
 
 
 ## The builder's own figures for single cells ({pack, cells}, `PackCells`); {} = all alike.
@@ -2319,7 +2337,7 @@ func set_pack_temp_c(temp_c: float) -> void:
 
 ## The pack's resistance at the design's temperature, ohm: what every motor solve sags through.
 func pack_r_ohm() -> float:
-	return float(battery["specs"]["internal_r_ohm"]) * PackCold.r_factor(pack_temp_c,
+	return float(battery["specs"]["internal_r_ohm"]) * PackCold.r_factor(pack_temp_c if is_nan(r_temp_c) else r_temp_c,
 		String(battery["specs"].get("chemistry", BATTERY_DEFAULT_CHEMISTRY)))
 
 
@@ -3859,7 +3877,9 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 		if not held_for["within"] and not held_for.get("lands", false):
 			over.append(row)
 	if over.is_empty():
-		return _pack_low_at_reserve()
+		out = _pack_low_at_reserve()
+		out.append_array(_pack_hot_in_flight())
+		return out
 	var worst: Array = over[over.size() - 1] if float(over[over.size() - 1][1]) >= float(over[0][1]) else over[0]
 	var held := PackCanHold.hold(result, float(worst[1]), float(worst[2]))
 	var what := " and ".join(PackedStringArray(over.map(func(r: Array) -> String: return String(r[0]).to_lower())))
@@ -3873,6 +3893,20 @@ func _pack_cant_hold() -> Array[BuildWarning]:
 			PowerFigures.amps_text(float(worst[1])), PowerFigures.amps_text(float(result["printed_a"])), battery["name"]]
 	out.append(BuildWarning.limiting(&"pack_cant_hold", words,
 		{"flight": what, "amps": float(worst[1]), "steady_a": float(steady["amps"]), "by": String(held["by"])}))
+	return out
+
+
+## The drone's own flight mix (the Power tab's chart) takes the pack to its heat limit, though neither a hover nor a cruise
+## held from full would (`_pack_cant_hold` says so when one would).
+func _pack_hot_in_flight() -> Array[BuildWarning]:
+	var out: Array[BuildWarning] = []
+	var trace := PackHeat.flight(self)
+	if trace.is_empty() or is_inf(float(trace["to_limit_s"])):
+		return out
+	var words := "In its own flight mix the %s reaches its %.0f °C limit after about %s, and peaks near %.0f °C (estimate)." % [
+		battery["name"], float(trace["limit"]), BatteryCard.duration(float(trace["to_limit_s"])), float(trace["peak"])]
+	out.append(BuildWarning.limiting(&"pack_hot_in_flight", words,
+		{"seconds": float(trace["to_limit_s"]), "peak_c": float(trace["peak"])}))
 	return out
 
 

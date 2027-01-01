@@ -71,8 +71,11 @@ static func limit_c(record: Dictionary) -> float:
 
 
 ## One steady current drawn from a full pack starting at the air's temperature, for `seconds` or until it is empty.
-## `q`: {r (ohm at 25 C, full), mah, mass_g, area_m2, air_c, cp, limit_c, cold_share, side}.
-## {peak (hottest), end (hottest at the end), average (at the end), slow_v (at the end), to_limit_s (INF if not reached)}.
+## This is the run that answers volts, heat and time at a steady current: the pack warms and the slow drop builds in it.
+## `q`: {r (ohm at 25 C, full), mah, mass_g, area_m2, air_c, cp, limit_c, cold_share, side}, and for volts nominal_v, cells
+## and floor_v (per cell).
+## {peak (hottest), end (hottest at the end), average (at the end), slow_v (at the end), to_limit_s (INF if not reached),
+## floor_s (when a cell is first under floor_v; INF if not, or with no floor_v)}.
 static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) -> Dictionary:
 	var r := float(q["r"])
 	var charge := float(q["mah"]) * 3.6
@@ -94,6 +97,15 @@ static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) ->
 	var slow := 0.0
 	var rose := 0.0
 	var decay := (1.0 - exp(-dt / PackSag.SLOW_TAU_S)) * PackSag.SLOW_TAU_S / maxf(dt, 1e-12)
+	var floor_pack := float(q.get("floor_v", 0.0)) * float(q.get("cells", 0))
+	var model: BatteryModel = null
+	var floor_s := INF
+	var over := INF   # volts above the floor at the last step
+	if floor_pack > 0.0 and amps > 0.0:
+		model = BatteryModel.create(float(q["nominal_v"]), r, float(q["mah"]), int(q["cells"]), chem)
+		over = model.resting_voltage_v() - amps * r * PackSag.fast_factor(1.0, air, chem) - floor_pack
+		if over < 0.0:
+			floor_s = 0.0
 	for i in MARCH_STEPS:
 		var soc := maxf(1.0 - amps * (float(i) + 0.5) * dt / charge, 0.0)
 		# The resistance is read at the temperature half a step on, as the last step was heading.
@@ -110,22 +122,64 @@ static func march(q: Dictionary, amps: float, seconds: float, air_mps := 0.0) ->
 		temp = next
 		hot = next_hot
 		peak = maxf(peak, hot)
-	return {"peak": peak, "end": hot, "average": temp, "slow_v": slow, "to_limit_s": to_limit}
+		if model != null and is_inf(floor_s):
+			var left := maxf(1.0 - amps * float(i + 1) * dt / charge, 0.0)
+			model.used_mah = model.capacity_mah * (1.0 - left)
+			var now := model.resting_voltage_v() - slow - amps * r * PackSag.fast_factor(left, temp, chem) - floor_pack
+			if now < 0.0:
+				floor_s = (float(i) + clampf(over / maxf(over - now, 1e-12), 0.0, 1.0)) * dt
+			over = now
+	return {"peak": peak, "end": hot, "average": temp, "slow_v": slow, "to_limit_s": to_limit, "floor_s": floor_s}
 
 
-## The temperature over one flight: the flight profile's legs taken in turn, CYCLE_S a round, each cooled by its own
-## airspeed (hover by the wind alone). The heat and the charge come from the current that really flows ("flown"); the flight
-## lasts as long as flight time says, which counts a leg out of reach at the current it needs. {} when it cannot be worked out.
+## The temperature over one flight: the flight profile's legs taken in turn, each cooled by its own airspeed (hover by the
+## wind alone). The heat and the charge come from the current that really flows ("flown"). It lasts exactly as long as flight
+## time says, in a whole number of rounds of about CYCLE_S. {} when it cannot be worked out.
 ## {t, average, hottest (PackedFloat64Array), peak, limit, to_limit_s (INF), seconds, air_c}.
 static func flight(build: Build) -> Dictionary:
 	var held := PackCanHold.fitted(build)
 	if not build.absent.is_empty() or not build.can_hover() or not held["ok"]:
 		return {}
-	var q: Dictionary = held["inputs"]
-	var legs := FlightLegs.legs(build, Build.AT_NOMINAL, build.field_wind_mps)
+	var seconds := build.flight_time_min() * 60.0
+	if not seconds > 0.0:
+		return {}
+	var wind := build.field_wind_mps
+	return _trace(held["inputs"], FlightLegs.legs(build, Build.AT_NOMINAL, wind), wind, seconds)
+
+
+## The temperature the flight's motor sums take the pack's resistance at, when the air is under 25 C: the average of the
+## pack's own temperature over that flight, never over 25 C. It and the flight depend on each other, so three passes.
+static func flight_r_temp(build: Build, wind_mps: float) -> float:
+	var s: Dictionary = build.battery.get("specs", {})
+	var key := [wind_mps, build.pack_temp_c, s.get("internal_r_ohm"), s.get("mah"), s.get("c_rating"), build.weight_n()]
+	if build.flight_temps.has(key):
+		return build.flight_temps[key]
+	var out := build.pack_temp_c
+	var held := PackCanHold.fitted(build)
+	if build.absent.is_empty() and held["ok"]:
+		for _i in 3:
+			var legs: Array = build.at_r_temp(out, func() -> Array:
+				return FlightLegs.legs(build, Build.AT_NOMINAL, wind_mps))
+			var trace := _trace(held["inputs"], legs, wind_mps, NAN)
+			if trace.is_empty():
+				break
+			var t: PackedFloat64Array = trace["t"]
+			var average: PackedFloat64Array = trace["average"]
+			var area := 0.0
+			for i in range(1, t.size()):
+				area += (average[i - 1] + average[i]) * 0.5 * (t[i] - t[i - 1])
+			out = clampf(area / maxf(float(trace["seconds"]), 1e-9), build.pack_temp_c, PackCold.REFERENCE_C)
+	build.flight_temps[key] = out
+	return out
+
+
+## `legs` flown from a full pack for `seconds` (NAN: until the usable charge is counted).
+static func _trace(q: Dictionary, legs: Array, wind_mps: float, seconds: float) -> Dictionary:
 	var r := float(q["r"])
 	var charge := float(q["mah"]) * 3.6
 	var usable := charge * Build.USABLE_CAPACITY_FRACTION * float(q.get("cold_share", 1.0))
+	var timed := not is_nan(seconds)
+	var cycle := seconds / maxf(roundf(seconds / CYCLE_S), 1.0) if timed else CYCLE_S
 	var air := float(q["air_c"])
 	var side := int(q["side"])
 	var chem := String(q.get("chemistry", ""))
@@ -140,22 +194,24 @@ static func flight(build: Build) -> Dictionary:
 	var slow := 0.0
 	var to_limit := INF
 	var limit := float(q["limit_c"])
-	while counted < usable and clock < 6.0 * 3600.0:
-		var at := fmod(clock, CYCLE_S) / CYCLE_S
-		var amps := 0.0
-		var needed := 0.0
-		var speed := 0.0
-		var upto := 0.0
-		for i in legs.size():
-			upto += float(legs[i]["fraction"])
-			amps = float(legs[i]["flown"])
-			needed = float(legs[i]["amps"])
-			speed = float(Build.FREESTYLE_FLIGHT_PROFILE[i]["airspeed_mps"]) + build.field_wind_mps
-			if at < upto - 1e-9:
-				break
+	var leg := 0
+	var into := 0.0   # seconds into this round
+	var upto := float(legs[0]["fraction"]) * cycle
+	while (clock < seconds - 1e-6 if timed else counted < usable) and clock < 6.0 * 3600.0:
+		while into >= upto - 1e-9:
+			leg += 1
+			if leg >= legs.size():
+				leg = 0
+				into = 0.0
+				upto = 0.0
+			upto += float(legs[leg]["fraction"]) * cycle
+		var amps := float(legs[leg]["flown"])
+		var needed := float(legs[leg]["amps"])
+		var speed := float(Build.FREESTYLE_FLIGHT_PROFILE[leg]["airspeed_mps"]) + wind_mps
 		if needed <= 0.0:
 			return {}
-		var dt := minf(FLIGHT_STEP_S, (usable - counted) / needed)
+		var dt := minf(FLIGHT_STEP_S, upto - into)
+		dt = minf(dt, seconds - clock if timed else (usable - counted) / needed)
 		var soc := maxf(1.0 - (used + amps * dt * 0.5) / charge, 0.0)
 		var slow_r := r * PackSag.slow_factor(soc, temp, chem)
 		var next_slow := PackSag.step_v(slow, amps, slow_r, dt, float(q["slow_share"]))
@@ -165,6 +221,7 @@ static func flight(build: Build) -> Dictionary:
 		used += amps * dt
 		counted += needed * dt
 		clock += dt
+		into += dt
 		var h := hottest_c(temp, air, side)
 		if h > limit and is_inf(to_limit):
 			to_limit = clock

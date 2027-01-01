@@ -45,7 +45,7 @@ static func calculate(p: Dictionary) -> Dictionary:
 		q["floor_v"] = BatteryModel.min_cell_v(chem)
 	var ah := float(q["mah"]) / 1000.0
 	var heat_a := _heat_amps(q, 0.0)
-	var voltage_a := _amps_to_floor(q, _reserve_soc(q))
+	var voltage_a := _volt_amps(q, 0.0)
 	out["heat_a"] = heat_a
 	out["voltage_a"] = voltage_a
 	out["steady_a"] = minf(float(q["amps"]), minf(heat_a, voltage_a))
@@ -68,28 +68,32 @@ static func calculate(p: Dictionary) -> Dictionary:
 static var _cache := {}
 
 
-## The state of charge when the usable share of what there is at this temperature is used.
-static func _reserve_soc(q: Dictionary) -> float:
-	return 1.0 - Build.USABLE_CAPACITY_FRACTION * float(q["cold_share"])
-
-
 ## The highest steady current still under the limit when the pack is empty.
 static func _heat_amps(q: Dictionary, speed: float) -> float:
-	var limit := float(q["limit_c"])
-	var peak := func(amps: float) -> float:
-		return float(PackHeat.march(q, amps, float(q["mah"]) * 3.6 * float(q["cold_share"]) / amps, speed)["peak"])
-	return _highest_under(limit, peak)
+	return _highest(func(amps: float) -> bool:
+		return float(PackHeat.march(q, amps, _empty_s(q, amps), speed)["peak"]) < float(q["limit_c"]))
 
 
-## The largest current whose `temperature` is still under `limit`, by doubling then halving.
-static func _highest_under(limit: float, temperature: Callable) -> float:
+## The highest steady current with no cell under its low limit until the usable share of the charge is used.
+static func _volt_amps(q: Dictionary, speed: float) -> float:
+	return _highest(func(amps: float) -> bool:
+		var empty_s := _empty_s(q, amps)
+		return float(PackHeat.march(q, amps, empty_s, speed)["floor_s"]) >= Build.USABLE_CAPACITY_FRACTION * empty_s)
+
+
+static func _empty_s(q: Dictionary, amps: float) -> float:
+	return float(q["mah"]) * 3.6 * float(q["cold_share"]) / maxf(amps, 1e-9)
+
+
+## The largest current `ok` still says yes to, by doubling then halving.
+static func _highest(ok: Callable) -> float:
 	var high := 1.0
-	while high < 1.0e5 and float(temperature.call(high)) < limit:
+	while high < 1.0e5 and ok.call(high):
 		high *= 2.0
 	var low := 0.0
-	for _i in 30:
+	for _i in 24:
 		var mid := (low + high) * 0.5
-		if float(temperature.call(mid)) < limit:
+		if ok.call(mid):
 			low = mid
 		else:
 			high = mid
@@ -100,7 +104,7 @@ static func _highest_under(limit: float, temperature: Callable) -> float:
 static func in_air(result: Dictionary, speed: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
 	var heat := _heat_amps(q, speed)
-	var voltage := float(result["voltage_a"])
+	var voltage := _volt_amps(q, speed)
 	var printed := float(q["amps"])
 	return {"amps": minf(printed, minf(heat, voltage)), "by": _limit(printed, heat, voltage), "air_mps": speed}
 
@@ -111,57 +115,27 @@ static func _limit(printed: float, heat: float, voltage: float) -> String:
 	return HEAT if heat <= voltage else VOLTAGE
 
 
-static func _resting_v(q: Dictionary, soc: float) -> float:
-	var model := BatteryModel.create(float(q["nominal_v"]), float(q["r"]), float(q["mah"]), int(q["cells"]), String(q["chemistry"]))
-	model.used_mah = model.capacity_mah * (1.0 - soc)
-	return model.resting_voltage_v()
-
-
-## The current that puts a cell exactly on its low limit at state of charge `soc`.
-static func _amps_to_floor(q: Dictionary, soc: float) -> float:
-	return maxf(_resting_v(q, soc) - float(q["cells"]) * float(q["floor_v"]), 0.0) / (float(q["r"]) * PackCold.r_factor(float(q["air_c"]), String(q["chemistry"])))
-
-
-## The share of the charge used when a cell reaches its low limit at `amps` (1 = the pack is empty first).
-static func _used_at_floor(q: Dictionary, amps: float) -> float:
-	if _amps_to_floor(q, 1.0) <= amps:
-		return 0.0
-	if _amps_to_floor(q, 0.0) > amps:
-		return 1.0
-	var low := 0.0
-	var high := 1.0
-	for _i in 50:
-		var mid := (low + high) * 0.5
-		if _amps_to_floor(q, mid) > amps:
-			high = mid
-		else:
-			low = mid
-	return 1.0 - high
-
-
 ## How long `amps` can be held, cooled by air at `air_mps`: {within (at or under what it can hold), seconds, by}. Within,
 ## `seconds` is the time to empty and `by` is "". Over heat or voltage, it is the earlier of the temperature limit and a cell
-## reaching its low limit. Over the printed rating alone there is no time to give: `by` is PRINTED. `lands` is true when the
-## only limit is heat and it comes after the usable share of the charge is flown, so a flight that lands on plan stays under
-## it, at `land_c`.
+## reaching its low limit (one that does so only in the reserve is within). Over the printed rating alone there is no time
+## to give: `by` is PRINTED. `lands` is true when the only limit is heat and it comes after the usable share of the charge is
+## flown, so a flight that lands on plan stays under it, at `land_c`.
 static func hold(result: Dictionary, amps: float, speed := 0.0) -> Dictionary:
 	var q: Dictionary = result["inputs"]
-	var charge := float(q["mah"]) * 3.6
-	var there := charge * float(q["cold_share"])
-	var empty_s := there / amps if amps > 0.0 else INF
+	var empty_s := _empty_s(q, amps) if amps > 0.0 else INF
+	var land_s := Build.USABLE_CAPACITY_FRACTION * empty_s
 	var seconds := INF
 	var by := ""
 	if amps > 0.0:
-		seconds = float(PackHeat.march(q, amps, empty_s, speed)["to_limit_s"])
+		var run := PackHeat.march(q, amps, empty_s, speed)
+		seconds = float(run["to_limit_s"])
 		if not is_inf(seconds):
 			by = HEAT
-	if amps > float(result["voltage_a"]) + 1e-9:
-		var t := minf(_used_at_floor(q, amps), float(q["cold_share"])) * charge / amps
-		if t < seconds:
-			seconds = t
+		var floor_s := float(run["floor_s"])
+		if floor_s < land_s and floor_s < seconds:
+			seconds = floor_s
 			by = VOLTAGE
 	if by != "":
-		var land_s := Build.USABLE_CAPACITY_FRACTION * empty_s
 		return {"within": false, "seconds": seconds, "by": by, "lands": by == HEAT and seconds >= land_s,
 			"land_c": float(PackHeat.march(q, amps, land_s, speed)["end"])}
 	if amps > float(result["printed_a"]) * CAP_SLACK:
@@ -172,19 +146,12 @@ static func hold(result: Dictionary, amps: float, speed := 0.0) -> Dictionary:
 ## The most that can be held for `seconds`: {seconds, amps, by}. Never above the printed rating.
 static func current_for(result: Dictionary, seconds: float) -> Dictionary:
 	var q: Dictionary = result["inputs"]
-	var heat := _highest_under(float(q["limit_c"]), func(amps: float) -> float:
-		return float(PackHeat.march(q, amps, seconds)["peak"]))
-	var charge := float(q["mah"]) * 3.6
-	var low := 0.0
-	var high := _amps_to_floor(q, 1.0)
-	for _i in 50:
-		var mid := (low + high) * 0.5
-		if minf(_used_at_floor(q, mid), float(q["cold_share"])) * charge / mid >= seconds:
-			low = mid
-		else:
-			high = mid
+	var heat := _highest(func(amps: float) -> bool:
+		return float(PackHeat.march(q, amps, seconds)["peak"]) < float(q["limit_c"]))
+	var volts := _highest(func(amps: float) -> bool:
+		return _empty_s(q, amps) >= seconds and is_inf(float(PackHeat.march(q, amps, seconds)["floor_s"])))
 	var printed := float(q["amps"])
-	return {"seconds": seconds, "amps": minf(printed, minf(heat, low)), "by": _limit(printed, heat, low)}
+	return {"seconds": seconds, "amps": minf(printed, minf(heat, volts)), "by": _limit(printed, heat, volts)}
 
 
 ## "about 40 s to 60 °C" / "a cell reaches 3.0 V in about 40 s", for a hold that is not within the steady figure.
@@ -193,7 +160,11 @@ static func time_words(result: Dictionary, held: Dictionary) -> String:
 	if String(held["by"]) == PRINTED:
 		return "over its printed %s A" % BatteryCard.number(snappedf(float(result["printed_a"]), 0.1))
 	if String(held["by"]) == HEAT:
+		if float(held["seconds"]) < 0.5:
+			return "at %.0f °C at once" % float(q["limit_c"])
 		return "about %s to %.0f °C" % [BatteryCard.duration(float(held["seconds"])), float(q["limit_c"])]
+	if float(held["seconds"]) < 0.5:
+		return "a cell reaches %.1f V at once" % float(q["floor_v"])
 	return "a cell reaches %.1f V in about %s" % [float(q["floor_v"]), BatteryCard.duration(float(held["seconds"]))]
 
 

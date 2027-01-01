@@ -128,6 +128,7 @@ const TABLE := {
 	&"pack_cant_hold": [BATTERY, "{pack_cant_hold}"],
 	&"pack_cells": [BATTERY, "one weak cell sets the limit"],
 	&"pack_cold": [BATTERY, "battery cold, warm it first"],
+	&"pack_hot_in_flight": [BATTERY, "pack overheats in its own flight"],
 	&"custom_battery": [BATTERY, "custom pack — unchecked"],
 	&"implausible_li_ion_c_rating": [BATTERY, "Li-ion C rating implausible"],
 	&"implausible_pack_mass_per_energy": [BATTERY, "pack mass per Wh implausible"],

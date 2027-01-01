@@ -62,6 +62,11 @@ func show_build(build: Build) -> void:
 	_cells(grid, amps, LothalTheme.TEXT_MAIN)
 	_cells(grid, over, LothalTheme.TEXT_MAIN)
 	add_child(grid)
+	var printed := build.pack_max_amps()
+	if printed > 0.0 and String(build.limiting_component()["name"]) != "battery" \
+			and sag.any(func(one: Dictionary) -> bool: return float(one["end_a"]) >= printed * (1.0 - 1e-9)):
+		add_child(_line("Held", "Full throttle is held at the pack's printed %s A: as it warms, the motors are held back." % \
+			PowerFigures.amps_text(printed), LothalTheme.TEXT_MUTED))
 	var cap := PackLoadCases.cap_words(build)
 	if cap != "":
 		add_child(_line("Cap", cap, LothalTheme.TEXT_MUTED))
@@ -129,7 +134,7 @@ static func flight_time_line(build: Build) -> String:
 	if out.is_empty():
 		return "Flight time %.1f min (estimate): the pack can fly every leg of it." % minutes
 	return "Flight time %.1f min (estimate). This pack cannot fly %s; %s still counted, at the current the thrust needs." % [
-		minutes, " and ".join(out), "it is" if out.size() == 1 else "they are"]
+		minutes, out[0] if out.size() == 1 else "%s and %s" % [", ".join(out.slice(0, -1)), out[-1]], "it is" if out.size() == 1 else "they are"]
 
 
 func _heading(words: String) -> Control:
