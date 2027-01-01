@@ -32,6 +32,9 @@ func show_build(build: Build) -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
+	if build.pack_cells_mismatch:
+		add_child(_line("Missing", PackCells.MISMATCH_LINE, LothalTheme.TEXT_MAIN))
+		return
 	if not build.absent.is_empty():
 		add_child(_line("Missing", "A motor, propeller, ESC, flight controller or battery is missing, so there is no load to work out.",
 			LothalTheme.TEXT_MAIN))

@@ -44,6 +44,10 @@ func show_build(build: Build) -> void:
 		data = {}
 		add_child(_line("Missing", "No battery is fitted.", LothalTheme.TEXT_MAIN))
 		return
+	if build.pack_cells_mismatch:
+		data = {}
+		add_child(_line("Missing", PackCells.MISMATCH_LINE, LothalTheme.TEXT_MAIN))
+		return
 	if ds != null and ds.session != null:
 		add_child(PackTempBlock.new(ds))
 	data = PackCanHold.drone(build)
