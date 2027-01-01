@@ -11,6 +11,10 @@ const LOW_V := "low voltage"
 const EMPTY := "empty"
 const RESERVE := "down to its reserve"
 const HEAT := "heat"
+## The load drops all of a cell's volts: it has none left to give.
+const CANNOT := "cannot give the current"
+## Groups this close in time to the first reach their limit with it: none of them is "first".
+const TIE_SHARE := 0.005
 ## A matched pack, "typical spread": one cell this much short in capacity and this much high in resistance (estimates).
 const TYPICAL_MAH_PCT := 1.0
 const TYPICAL_R_PCT := 9.0
@@ -190,18 +194,18 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 		for g in state:
 			var cond := 0.0
 			var eg := 0.0
+			# An empty cell gives nothing and the cells beside it carry its current; only a whole empty group ends the run.
+			var charged: bool = g["cells"].any(func(c: Dictionary) -> bool: return float(c["soc"]) > 0.0)
 			for c in g["cells"]:
 				c["now_r"] = float(c["r"]) * PackSag.fast_factor(c["soc"], c["temp"], ctx["chem"])
 				c["e"] = _ocv(ctx["ocv"], c["soc"]) - float(c["slow"])
-				cond += c["n"] / float(c["now_r"])
-			# An empty cell gives nothing and the cells beside it carry its current; only a whole empty group ends the run.
-			var charged: bool = g["cells"].any(func(c: Dictionary) -> bool: return float(c["soc"]) > 0.0)
-				eg += c["n"] * float(c["e"]) / float(c["now_r"])
-			g["g"] = cond
-			g["eg"] = eg
 				c["out"] = charged and float(c["soc"]) <= 0.0
 				if c["out"]:
 					continue
+				cond += c["n"] / float(c["now_r"])
+				eg += c["n"] * float(c["e"]) / float(c["now_r"])
+			g["g"] = cond
+			g["eg"] = eg
 			var count: int = g["members"].size()
 			open_v += count * eg / cond
 			r_eq += count / cond
@@ -243,7 +247,7 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 				g["temp_c"] = maxf(g["temp_c"], hot)
 				for c in g["cells"]:
 					g["amps"] = maxf(g["amps"], c["i"])
-			var margins := {LOW_V: v - float(lay["floor_v"]), (RESERVE if flight else EMPTY): left / full - stop_at,
+			var margins := {CANNOT: v, LOW_V: v - float(lay["floor_v"]), (RESERVE if flight else EMPTY): left / full - stop_at,
 				HEAT: (float(ctx["limit"]) - hot) if ctx["thermal"] else 1.0}
 			if is_inf(float(g["limit_s"])):
 				for why in margins:
@@ -263,7 +267,9 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 			if float(g["limit_s"]) < float(out["first_s"]):
 				out.merge({"first_s": g["limit_s"], "first": gi, "why": g["why"], "pack_v": pack_v / float(lay["series"]),
 					"group_v": v}, true)
-		if (landed if whole else all_done) or flat or t >= seconds * 4.0 - 1e-9 or (step >= STEPS and not flight):
+		# A group with no volts left ends it: the drone cannot fly on, and nothing after it means anything.
+		var dead := state.any(func(g: Dictionary) -> bool: return float(g["v"]) <= 0.0)
+		if (landed if whole else all_done) or flat or dead or t >= seconds * 4.0 - 1e-9 or (step >= STEPS and not flight):
 			break
 		for g in state:
 			for c in g["cells"]:
@@ -277,6 +283,24 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 				c["soc"] = maxf(float(c["soc"]) - i * dt / float(c["as"]), 0.0)
 		t += dt
 	return out
+
+
+## The groups (indices into `groups`) that reach a limit within TIE_SHARE of the first's time.
+static func tied(r: Dictionary) -> Array:
+	var out: Array = []
+	if int(r["first"]) < 0:
+		return out
+	var latest := float(r["first_s"]) * (1.0 + TIE_SHARE) + 1e-6
+	for gi in r["groups"].size():
+		if float(r["groups"][gi]["limit_s"]) <= latest:
+			out.append(gi)
+	return out
+
+
+## The one series group that is first, or -1: none, or several reach a limit together.
+static func sole_first(r: Dictionary) -> int:
+	var t := tied(r)
+	return t[0] if t.size() == 1 and r["groups"][t[0]]["members"].size() == 1 else -1
 
 
 ## A steady current run long enough to reach a limit.
@@ -338,7 +362,7 @@ static func punch_s(build: Build, typed: Dictionary) -> float:
 	var ctx := context(build)
 	var r := run(ctx, groups(ctx["lay"], typed), PackUnderLoad.at_throttle(build, build.max_throttle_fraction()),
 		PackLoadCases.PUNCH_S, 0.0, build.field_wind_mps)
-	return float(r["first_s"]) if r["why"] == LOW_V and float(r["first_s"]) <= PackLoadCases.PUNCH_S else INF
+	return float(r["first_s"]) if r["why"] in [LOW_V, CANNOT] and float(r["first_s"]) <= PackLoadCases.PUNCH_S else INF
 
 
 ## How far one cell may be from the rest before it matters (RULE). {mah: {pct (INF past the most tried), why}, r: {...}}.
@@ -401,7 +425,8 @@ static func warnings(build: Build) -> Array[BuildWarning]:
 		return out
 	var words := PackedStringArray()
 	if share < 0.995:
-		words.append("The weakest cell group ends the flight about %.0f%% sooner than cells all alike." % (100.0 * (1.0 - share)))
+		words.append("The drone cannot fly on this pack: a cell group has nothing to give." if share <= 0.0
+			else "The weakest cell group ends the flight about %.0f%% sooner than cells all alike." % (100.0 * (1.0 - share)))
 	if low:
 		words.append("At full throttle a cell is under its low limit after %.1f s, though the pack's total may look fine." % punch)
 	out.append(BuildWarning.limiting(&"pack_cells", " ".join(words), {"flight_share": share, "punch_s": punch}))

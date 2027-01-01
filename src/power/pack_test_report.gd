@@ -368,11 +368,13 @@ static func _cell_row(build: Build) -> Dictionary:
 	var newly: Array = []
 	for id in now:
 		if base[id] == "" and now[id] != "":
-			newly.append("the %s%s stops on %s" % [{"hover": "hover", "cruise": "cruise", "punch": "10 s punch",
+			newly.append(("the %s%s stops: a cell %s" if now[id] == PackCells.CANNOT else "the %s%s stops on %s") % [{"hover": "hover", "cruise": "cruise", "punch": "10 s punch",
 				"climb": "30 s climb"}[String(id).get_slice(" ", 0)], " from 20% left" if String(id).ends_with("low") else "", now[id]])
 	var who := "Your cell figures" if mine else "A typical spread"
 	var words := "%s: flight %.0f%% shorter" % [who, 100.0 * lost]
-	if not newly.is_empty():
+	if lost >= 1.0:
+		words = "%s: the drone cannot fly on this pack" % who
+	elif not newly.is_empty():
 		words += ", and " + ", ".join(PackedStringArray(newly))
 	var bad := not newly.is_empty() or lost >= PackCells.FLIGHT_LOSS
 	return _row("weak_cell", title, words + ".", ("From the Cells tab's own entries." if mine else "No cell figures typed, so one cell is taken 1% low in capacity and 9% high in resistance. " + PackCells.TYPICAL_WHY)

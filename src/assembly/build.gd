@@ -3607,7 +3607,8 @@ func flown_flight_current_a(open_circuit_v: float = AT_NOMINAL, wind_mps: float 
 ## mission profile, at the nominal voltage the stats panel always quotes at. Defaults to
 ## `WIND_FROM_FIELD` (this Build's own `field_wind_mps`, 0.0 unless somebody set it), which is
 ## bit-identical calm-day behaviour for every pre-F8 caller (check 1).
-func flight_time_min(wind_mps: float = WIND_FROM_FIELD) -> float:
+## `weakest_cell` false: as if every cell were alike (the Cells tab's own comparison).
+func flight_time_min(wind_mps: float = WIND_FROM_FIELD, weakest_cell := true) -> float:
 	if not can_hover():
 		return 0.0
 	var average_current_a := average_flight_current_a(AT_NOMINAL, wind_mps)
@@ -3615,7 +3616,7 @@ func flight_time_min(wind_mps: float = WIND_FROM_FIELD) -> float:
 		return 0.0
 	var usable_mah: float = float(battery["specs"]["mah"]) * USABLE_CAPACITY_FRACTION \
 		* PackCold.capacity_factor(battery, pack_temp_c)
-	return (usable_mah / (average_current_a * 1000.0)) * 60.0 * PackCells.flight_share(self)
+	return (usable_mah / (average_current_a * 1000.0)) * 60.0 * (PackCells.flight_share(self) if weakest_cell else 1.0)
 
 
 ## A hover held against a headwind — the same claim `flight_current_at_a` already answers for any

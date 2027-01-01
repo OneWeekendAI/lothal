@@ -30,6 +30,7 @@ static func run() -> Array:
 	out.append_array(_words(catalog))
 	out.append_array(_weather())
 	out.append_array(_kept_legs(catalog))
+	out.append_array(_uneven(catalog))
 	return out
 
 
@@ -83,6 +84,64 @@ static func _kept_legs(catalog: PartsCatalog) -> Array:
 	return out
 
 
+static func _big(catalog: PartsCatalog) -> Build:
+	var d := PackDesign.new()
+	d.cell = CellLibrary.load_default().cells()[0]
+	d.series = 14
+	d.parallel = 6
+	d.lead_awg = 8
+	var build := _build(catalog, "heavy_lift_x4")
+	build.battery = d.to_record()
+	build._recompute()
+	return build
+
+
+static func _type(build: Build, s: int, c: int, field: String, value: float) -> void:
+	build.cell_entries = PackCells.with_entry(build.cell_entries, PackCells.layout(build), s, c, field, value)
+
+
+## Ties, one empty cell among six, and cells that can give nothing.
+static func _uneven(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	# One of six cells empty: its group holds 5/6 of its charge and lands with 1/5 of a full group's left, so the flight is
+	# (5/6 - 1/5) / (4/5) = 19/24 of the whole.
+	var big := _big(catalog)
+	var alike := big.flight_time_min()
+	_type(big, 0, 0, "soc", 0.0)
+	var share := PackCells.flight_share(big)
+	out.append(_t("one empty cell of six leaves 19/24 of the flight", absf(share - 19.0 / 24.0) < 0.004, share))
+	out.append(_t("and the flight time says so", absf(big.flight_time_min() - alike * 19.0 / 24.0) < 0.15,
+		[big.flight_time_min(), alike]))
+	var group: Dictionary = PackMap.parts(big, "hover").filter(func(row: Dictionary) -> bool: return row["id"] == "group0")[0]
+	var other: Dictionary = PackMap.parts(big, "hover").filter(func(row: Dictionary) -> bool: return row["id"] == "group1")[0]
+	out.append(_t("the map shows that group worked harder", float(group["share"]) > float(other["share"]),
+		[group["share"], other["share"]]))
+	var tie := _big(catalog)
+	_type(tie, 1, 0, "r_mohm", float(PackCells.layout(tie)["r"]) * 1300.0)
+	var r := PackCells.picked(tie, "flight", PackCells.entries(tie))
+	var said := PackCellsView.verdict(r)
+	out.append(_t("fourteen groups landing together: none is first", PackCells.sole_first(r) < 0
+		and said.begins_with("None is first: 14 groups"), said))
+	out.append(_t("and the lowest volts are named: group 2", said.contains("Lowest volts: cell group 2,"), said))
+	var weak := _build(catalog, "five_inch")
+	_type(weak, 2, 0, "mah", float(PackCells.layout(weak)["mah"]) * 0.9)
+	var one := PackCells.picked(weak, "flight", PackCells.entries(weak))
+	out.append(_t("a group 10% short is first, alone", PackCells.sole_first(one) >= 0
+		and PackCellsView.verdict(one).begins_with("First: cell group 3,"), PackCellsView.verdict(one)))
+	var usual := _build(catalog, "five_inch").flight_time_min()
+	for dead in [["soc", 0.0], ["r_mohm", 1.0e9]]:
+		var build := _build(catalog, "five_inch")
+		_type(build, 1, 0, dead[0], dead[1])
+		var typed := PackCells.entries(build)
+		var verdict := PackCellsView.verdict(PackCells.picked(build, "flight", typed))
+		var effect := PackCellsView.effect_words(build, typed)
+		out.append(_t("a dead cell (%s %s): the drone cannot fly" % dead, verdict.contains("cannot fly")
+			and effect.contains("cannot fly") and PackCells.flight_share(build) == 0.0, [verdict, effect]))
+		out.append(_t("with its time for cells all alike (%s)" % dead[0], effect.contains("%.1f min" % usual), effect))
+		var negative := RegEx.create_from_string("-[0-9]")
+		out.append(_t("and no negative volts (%s)" % dead[0], negative.search(verdict + effect) == null
+			and PackCellsView.volts_words(-3.0) == "no volts", verdict))
+	return out
 
 
 ## Full throttle in the cold: the draw rises to the printed current as the pack warms, and stays there.

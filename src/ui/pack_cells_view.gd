@@ -144,12 +144,14 @@ func _results(build: Build, lay: Dictionary) -> void:
 		grid.add_child(h)
 	for s in rows.size():
 		var g: Dictionary = rows[s][0]
-		var first: bool = rows[s][1] == r["first"] and r["groups"].size() > 1
+		var first: bool = rows[s][1] == PackCells.sole_first(r)
 		var limit := "not before another group is flat"
 		if not is_inf(float(g["limit_s"])):
 			limit = "%s, %s" % [BatteryCard.duration(float(g["limit_s"])), g["why"]]
+		if g["why"] == PackCells.CANNOT:
+			limit = PackCells.CANNOT
 		var words := ["%d%s" % [s + 1, "  ◆ first" if first else ""], entered_words(lay, typed, s),
-			"%.2f V" % float(g["min_v"]), "%.0f °C" % float(g["temp_c"]), limit]
+			volts_words(float(g["min_v"])), "%.0f °C" % float(g["temp_c"]), limit]
 		for i in words.size():
 			var label := Tpl.text(words[i], LothalTheme.FONT_SIZE_BODY, LothalTheme.ACCENT if first else LothalTheme.TEXT_MAIN)
 			label.custom_minimum_size = Vector2(COLS[i][1], 0)
@@ -191,21 +193,43 @@ static func entered_words(lay: Dictionary, typed: Dictionary, s: int) -> String:
 	return "; ".join(out) if not out.is_empty() else "as the pack"
 
 
+static func volts_words(volts: float) -> String:
+	return "%.2f V" % volts if volts > 0.0 else "no volts"
+
+
 static func verdict(r: Dictionary) -> String:
 	if int(r["first"]) < 0:
 		return "No group reaches a limit."
 	var g: Dictionary = r["groups"][r["first"]]
+	var when := "%s after %s" % [r["why"], BatteryCard.duration(float(r["first_s"]))]
+	if r["why"] == PackCells.CANNOT:
+		return "%s %s. The drone cannot fly on this pack." % [PackMap.group_name(g["members"]), PackCells.CANNOT]
+	if r["why"] == PackCells.RESERVE and float(r["first_s"]) <= 0.0:
+		return "%s has no charge to fly on. The drone cannot fly on this pack." % PackMap.group_name(g["members"])
 	if r["groups"].size() == 1:
-		return "All groups alike: they reach a limit (%s) after %s, at %.2f V a cell." % [r["why"], BatteryCard.duration(float(r["first_s"])), float(r["group_v"])]
-	return "First: %s, %s after %s. The pack's total then reads %.2f V a cell; this group reads %.2f V." % [
-		PackMap.group_name(g["members"]).to_lower(), r["why"], BatteryCard.duration(float(r["first_s"])),
-		float(r["pack_v"]), float(r["group_v"])]
+		return "All groups alike: they reach a limit (%s) after %s, at %s a cell." % [r["why"],
+			BatteryCard.duration(float(r["first_s"])), volts_words(float(r["group_v"]))]
+	if PackCells.sole_first(r) >= 0:
+		return "First: %s, %s. The pack's total then reads %s a cell; this group reads %s." % [
+			PackMap.group_name(g["members"]).to_lower(), when, volts_words(float(r["pack_v"])),
+			volts_words(float(r["group_v"]))]
+	var together := 0
+	for gi in PackCells.tied(r):
+		together += r["groups"][gi]["members"].size()
+	var lowest: Dictionary = g
+	for other in r["groups"]:
+		if float(other["min_v"]) < float(lowest["min_v"]):
+			lowest = other
+	return "None is first: %d groups reach a limit together (%s). Lowest volts: %s, %s." % [together, when,
+		PackMap.group_name(lowest["members"]).to_lower(), volts_words(float(lowest["min_v"]))]
 
 
 static func effect_words(build: Build, typed: Dictionary) -> String:
 	var share := PackCells.flight_share(build)
-	var now := build.flight_time_min()
-	var words := "Flight time %.1f min; with cells all alike %.1f min." % [now, now / maxf(share, 1e-9)]
+	var alike := build.flight_time_min(Build.WIND_FROM_FIELD, false)
+	var words := "Flight time %.1f min; with cells all alike %.1f min." % [build.flight_time_min(), alike]
+	if share <= 0.0:
+		return "The drone cannot fly on this pack. With cells all alike it flies %.1f min." % alike
 	var punch := PackCells.punch_s(build, typed)
 	if not is_inf(punch):
 		words += " Full throttle takes a cell under its low limit after %.1f s." % punch
