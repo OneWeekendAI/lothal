@@ -16,6 +16,9 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 	if build.pack_temp_c < PackCold.REFERENCE_C and is_nan(build.r_temp_c):
 		return build.at_r_temp(PackHeat.flight_r_temp(build, wind_mps), func() -> Array:
 			return legs(build, open_circuit_v, wind_mps))
+	var known := signature(build, build.resolve_open_circuit_v(open_circuit_v), wind_mps)
+	if build.flight_legs.has(known):
+		return (build.flight_legs[known] as Array).duplicate(true)
 	var p := PackUnderLoad.pack_of(build)
 	var volts := build.resolve_open_circuit_v(open_circuit_v)
 	# One peak solve for all the legs: it is 400 thrust evaluations and does not depend on airspeed.
@@ -31,7 +34,8 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 			why = PACK
 		elif not reach["reached"] and build.with_unrated_pack(func() -> bool:
 				var ideal := {}
-				build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v, false, ideal)
+				build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v, false, ideal,
+					true)
 				return ideal["reached"]):
 			why = PACK
 		var flown := amps
@@ -39,7 +43,16 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 			amps = _needed_a(build, airspeed, g, open_circuit_v)
 		out.append({"name": segment["name"], "fraction": float(segment["fraction"]), "amps": amps, "flown": flown,
 			"reached": reach["reached"], "why": why})
+	build.flight_legs[known] = out.duplicate(true)
 	return out
+
+
+## Everything a leg is worked from, as it stands now. `_recompute` empties the kept legs besides; this also catches a figure
+## set on the build without one (the pack's own record, the temperature, k_t behind a lower deck).
+static func signature(build: Build, volts: float, wind_mps: float) -> Array:
+	return [volts, wind_mps, build.pack_temp_c, build.pack_r_ohm(), build.battery.hash(), build.motor.hash(),
+		build.propeller.hash(), build.esc.hash(), build.k_t, build.k_q, build.drag_axes, build.weight_n(),
+		build.air.kgm3(), build.absent.size()]
 
 
 ## The current an out-of-reach leg's thrust needs, with the pack's rating set aside: on this pack's own resistance if that
@@ -47,30 +60,27 @@ static func legs(build: Build, open_circuit_v: float, wind_mps: float) -> Array:
 ## motors or ESC cannot give on any pack is their flat-out current on a perfect
 ## one: the flat-out current on a real pack rises and falls with its resistance.
 static func _needed_a(build: Build, airspeed: float, g: float, open_circuit_v: float) -> float:
-	var at := func(r: float) -> Dictionary:
+	# The search asks only whether the thrust is there; the current is solved once, for the answer.
+	var at := func(r: float, reach_only: bool) -> Dictionary:
 		return build.with_unrated_pack(func() -> Dictionary:
 			var reach := {}
 			var amps := build.flight_current_at_a(airspeed, g, build.peak_thrust(open_circuit_v)["throttle"], open_circuit_v,
-				false, reach)
+				false, reach, reach_only)
 			return {"amps": amps, "reached": reach["reached"]}, r)
 	var own := float(build.battery["specs"]["internal_r_ohm"])
-	var here: Dictionary = at.call(own)
-	if here["reached"]:
-		return here["amps"]
+	if at.call(own, true)["reached"]:
+		return at.call(own, false)["amps"]
 	var low := 1.0e-6
-	var best: Dictionary = at.call(low)
-	if not best["reached"]:
-		return best["amps"]
+	if not at.call(low, true)["reached"]:
+		return at.call(low, false)["amps"]
 	var high := own
 	for _i in 16:
 		var mid := (low + high) * 0.5
-		var trial: Dictionary = at.call(mid)
-		if trial["reached"]:
+		if at.call(mid, true)["reached"]:
 			low = mid
-			best = trial
 		else:
 			high = mid
-	return best["amps"]
+	return at.call(low, false)["amps"]
 
 
 ## The names of the legs the pack cannot fly, at the voltage flight time is quoted at.

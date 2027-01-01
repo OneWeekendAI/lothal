@@ -539,10 +539,11 @@ func toggle_identity() -> void:
 
 ## Re-reads the session's build into the panel.
 func refresh() -> void:
-	var r := session.readouts(_catalog)
+	# One build for the readouts and the warnings, so its flight legs are solved once.
+	var b := session.build(_catalog)
+	var r := DesignSession.readouts_of(b)
 	var entry := DroneClass.by_id(session.drone_class)
 	title_label.text = String(entry.get("name", "Drone"))
-	var b := session.build(_catalog)
 	_watch_weight(b)
 	# Whether peak thrust beats the weight. hover_throttle() is the peak-thrust throttle when it does not, and a
 	# bare number cannot say which it is; kept out of `readouts()`, whose five keys other callers count.

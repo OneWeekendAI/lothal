@@ -150,8 +150,8 @@ static func flight(build: Build) -> Dictionary:
 ## The temperature the flight's motor sums take the pack's resistance at, when the air is under 25 C: the average of the
 ## pack's own temperature over that flight, never over 25 C. It and the flight depend on each other, so three passes.
 static func flight_r_temp(build: Build, wind_mps: float) -> float:
-	var s: Dictionary = build.battery.get("specs", {})
-	var key := [wind_mps, build.pack_temp_c, s.get("internal_r_ohm"), s.get("mah"), s.get("c_rating"), build.weight_n()]
+	# Asked outside `at_r_temp`, so the resistance in the key is the design's own.
+	var key := FlightLegs.signature(build, float(build.battery["specs"]["nominal_v"]), wind_mps)
 	if build.flight_temps.has(key):
 		return build.flight_temps[key]
 	var out := build.pack_temp_c

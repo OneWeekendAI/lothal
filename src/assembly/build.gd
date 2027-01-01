@@ -1096,6 +1096,7 @@ func mount_points() -> Array[MountPoint]:
 func _recompute() -> void:
 	_throttle_limits.clear()
 	flight_temps.clear()
+	flight_legs.clear()
 	_ceiling_rpm_cache = -1.0
 	_bench_limits.clear()
 	arm_m = float(frame["specs"]["arm_mm"]) / 1000.0
@@ -2095,12 +2096,8 @@ func with_unrated_pack(work: Callable, r_ohm := 1.0e-6) -> Variant:
 	battery = fitted.duplicate(true)
 	battery["specs"]["internal_r_ohm"] = r_ohm
 	battery["specs"]["c_rating"] = 0.0
-	_throttle_limits.clear()
-	_ceiling_rpm_cache = -1.0
-	var answer: Variant = work.call()
+	var answer: Variant = _with_own_limits(work)
 	battery = fitted
-	_throttle_limits.clear()
-	_ceiling_rpm_cache = -1.0
 	return answer
 
 
@@ -2108,12 +2105,20 @@ func with_unrated_pack(work: Callable, r_ohm := 1.0e-6) -> Variant:
 func at_r_temp(temp_c: float, work: Callable) -> Variant:
 	var was := r_temp_c
 	r_temp_c = temp_c
-	_throttle_limits.clear()
+	var answer: Variant = _with_own_limits(work)
+	r_temp_c = was
+	return answer
+
+
+## `work`'s answer with throttle limits of its own (it changes what they are solved against), and this build's own kept.
+func _with_own_limits(work: Callable) -> Variant:
+	var limits := _throttle_limits
+	var ceiling := _ceiling_rpm_cache
+	_throttle_limits = {}
 	_ceiling_rpm_cache = -1.0
 	var answer: Variant = work.call()
-	r_temp_c = was
-	_throttle_limits.clear()
-	_ceiling_rpm_cache = -1.0
+	_throttle_limits = limits
+	_ceiling_rpm_cache = ceiling
 	return answer
 
 
@@ -2323,6 +2328,8 @@ var pack_temp_c := PackCold.REFERENCE_C
 var r_temp_c := NAN
 ## PackHeat.flight_r_temp's answers for this build.
 var flight_temps := {}
+## FlightLegs.legs' answers for this build, by everything they are worked from (FlightLegs.key). Emptied by `_recompute`.
+var flight_legs := {}
 
 
 ## The builder's own figures for single cells ({pack, cells}, `PackCells`); {} = all alike.
@@ -3089,9 +3096,14 @@ func rated_rpm() -> float:
 func peak_thrust(open_circuit_v: float = AT_NOMINAL) -> Dictionary:
 	if not absent.is_empty():
 		return {"throttle": 0.0, "thrust_n": 0.0}
+	var cap := max_throttle_fraction()
+	# Every input of the 401 solves below, so the same question is answered once and never from another drone's figures.
+	var key := [cap, resolve_open_circuit_v(open_circuit_v), pack_r_ohm(), k_t, _dc_args(), motor_count(),
+		thrust_rotor_equivalents()]
+	if _peaks.has(key):
+		return (_peaks[key] as Dictionary).duplicate()
 	var best_throttle := 0.0
 	var best_thrust := 0.0
-	var cap := max_throttle_fraction()
 	var samples := 400
 	for i in range(samples + 1):
 		var t := cap * float(i) / float(samples)
@@ -3099,7 +3111,13 @@ func peak_thrust(open_circuit_v: float = AT_NOMINAL) -> Dictionary:
 		if thrust > best_thrust:
 			best_thrust = thrust
 			best_throttle = t
-	return {"throttle": best_throttle, "thrust_n": best_thrust}
+	if _peaks.size() > 500:
+		_peaks.clear()
+	_peaks[key] = {"throttle": best_throttle, "thrust_n": best_thrust}
+	return (_peaks[key] as Dictionary).duplicate()
+
+
+static var _peaks := {}
 
 ## True when the build can actually generate its own weight in thrust, sag included.
 func can_hover(open_circuit_v: float = AT_NOMINAL) -> bool:
@@ -3306,7 +3324,8 @@ func hover_power_w(pack: BatteryModel) -> float:
 ## the airspeed unloads the prop and how much of it is the edgewise flow that makes the rotor
 ## cheaper. Both come out of the one angle; neither is a separate assumption.
 func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceiling: float,
-		open_circuit_v: float = AT_NOMINAL, side_on: bool = false, reach: Dictionary = {}) -> float:
+		open_circuit_v: float = AT_NOMINAL, side_on: bool = false, reach: Dictionary = {},
+		reach_only: bool = false) -> float:
 	var ratios := forward_ratios()
 
 	var lift_n := load_factor * weight_n()
@@ -3322,12 +3341,19 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	var v_edge := flow.y
 	var target_n: float = trim["thrust_n"]
 
-	var low := 0.0
-	var high := throttle_ceiling
 	# Loop invariants, read once: the ceilings, DC figures and pack figures do not move inside this solve, and
 	# re-reading them per step (3 ceilings x 1240 steps a segment) was most of the F10 cost. Same values, same order.
 	var lp := _loaded_rpm_params(open_circuit_v)
 	var rotors := thrust_rotor_equivalents()
+	# `reach["reached"]`: whether the thrust is there at all (FlightLegs reads it). `reach_only` stops here: it needs no
+	# throttle and no current, and the 40 steps below are nearly all of this function's time.
+	var top_rpm := _loaded_rpm_fast(lp, throttle_ceiling, throttle_ceiling, ratios, v_axial, v_edge)
+	reach["reached"] = rotors * PropellerModel.thrust_n(k_t, top_rpm) \
+		* ratios.thrust_ratio(top_rpm, v_axial, v_edge) >= target_n * (1.0 - 1.0e-9)
+	if reach_only:
+		return 0.0
+	var low := 0.0
+	var high := throttle_ceiling
 	for _i in 40:
 		var mid := (low + high) * 0.5
 		var mid_rpm := _loaded_rpm_fast(lp, mid, throttle_ceiling, ratios, v_axial, v_edge)
@@ -3347,10 +3373,6 @@ func flight_current_at_a(airspeed_mps: float, load_factor: float, throttle_ceili
 	# prop spins faster at a given throttle: the throttle, and so the ESC duty, that holds the needed rpm is LOWER than
 	# the static law's. Reading the duty off the static rpm curve overstated forward-flight current by ~3.5% at 15 m/s
 	# on the reference build against the settled DroneCore; Io is not scaled (the sim scales only the prop's k_q).
-	# `reach["reached"]`: whether the thrust is there at all (FlightLegs reads it).
-	var top_rpm := _loaded_rpm_fast(lp, throttle_ceiling, throttle_ceiling, ratios, v_axial, v_edge)
-	reach["reached"] = rotors * PropellerModel.thrust_n(k_t, top_rpm) \
-		* ratios.thrust_ratio(top_rpm, v_axial, v_edge) >= target_n * (1.0 - 1.0e-9)
 	var a := _dc_args()
 	if a.is_empty():
 		var rpm0 := rpm_at_throttle(high, open_circuit_v)

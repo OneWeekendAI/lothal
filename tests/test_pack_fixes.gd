@@ -29,7 +29,60 @@ static func run() -> Array:
 	out.append_array(_time_left(catalog))
 	out.append_array(_words(catalog))
 	out.append_array(_weather())
+	out.append_array(_kept_legs(catalog))
 	return out
+
+
+## The flight legs are solved once and kept on the build. After each kind of edit they must be what a build that was never
+## asked before says, and not what was kept.
+static func _kept_legs(catalog: PartsCatalog) -> Array:
+	var edits := {
+		"the temperature": func(b: Build) -> void: b.set_pack_temp_c(-5.0),
+		"a payload": func(b: Build) -> void:
+			b.payload_mass_g += 120.0
+			b._recompute(),
+		"the pack's resistance, no recompute": func(b: Build) -> void:
+			b.battery = b.battery.duplicate(true)
+			b.battery["specs"]["internal_r_ohm"] = float(b.battery["specs"]["internal_r_ohm"]) * 1.6,
+		"the pack's rating": func(b: Build) -> void:
+			b.battery = b.battery.duplicate(true)
+			b.battery["specs"]["c_rating"] = 12.0
+			b._recompute(),
+		"the thrust, no recompute": func(b: Build) -> void: b.k_t *= 0.93,
+		"the drag": func(b: Build) -> void:
+			b.drag_field_m2 = Vector3(0.05, 0.05, 0.05)
+			b._recompute(),
+		"the motor": func(b: Build) -> void:
+			b.motor = b.motor.duplicate(true)
+			b.motor["specs"]["kv"] = float(b.motor["specs"]["kv"]) * 0.9
+			b._recompute(),
+	}
+	var out: Array = []
+	for temp in [25.0, 0.0]:
+		for name in edits:
+			var asked := _build(catalog, "five_inch", temp)
+			var before := var_to_str(FlightLegs.legs(asked, Build.AT_NOMINAL, 2.0))
+			edits[name].call(asked)
+			# The throttle limits are the build's own older cache, emptied here for the edits made without a recompute.
+			asked._throttle_limits.clear()
+			asked._ceiling_rpm_cache = -1.0
+			var fresh := _build(catalog, "five_inch", temp)
+			edits[name].call(fresh)
+			var now := var_to_str(FlightLegs.legs(asked, Build.AT_NOMINAL, 2.0))
+			var want := var_to_str(FlightLegs.legs(fresh, Build.AT_NOMINAL, 2.0))
+			out.append(_t("kept legs are dropped by %s at %.0f C" % [name, temp], now == want and now != before,
+				"same as before" if now == before else now.left(160)))
+	var build := _build(catalog, "five_inch", 0.0)
+	build.flight_time_min()
+	var held := not build.flight_legs.is_empty() and not build.flight_temps.is_empty()
+	build._recompute()
+	out.append(_t("a recompute empties the kept legs and temperatures",
+		held and build.flight_legs.is_empty() and build.flight_temps.is_empty(), held))
+	var wind := _build(catalog, "five_inch")
+	out.append(_t("another wind is another flight", wind.flight_time_min(0.0) != wind.flight_time_min(8.0)))
+	return out
+
+
 
 
 ## Full throttle in the cold: the draw rises to the printed current as the pack warms, and stays there.
