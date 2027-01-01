@@ -163,7 +163,8 @@ func _results(build: Build, lay: Dictionary) -> void:
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			grid.add_child(label)
 	add_child(grid)
-	add_child(_line("Verdict", verdict(r, choice["load"]), LothalTheme.TEXT_MAIN))
+	var stuck: bool = choice["load"] == "flight" and not typed.is_empty() and PackCells.flight_share(build) <= 0.0
+	add_child(_line("Verdict", verdict(r, choice["load"], PackCells.no_flight_words(build, typed) if stuck else ""), LothalTheme.TEXT_MAIN))
 	for s in int(lay["series"]):
 		var even := even_words(lay, typed, s)
 		if even != "":
@@ -220,7 +221,10 @@ static func even_words(lay: Dictionary, typed: Dictionary, s: int) -> String:
 
 
 ## `load_id` names the case: one the pack cannot give is not a drone that cannot fly, unless the flight is impossible at once.
-static func verdict(r: Dictionary, load_id := "flight") -> String:
+## `no_flight` is PackCells.no_flight_words where the flight mix cannot start: it says whether the hover still can.
+static func verdict(r: Dictionary, load_id := "flight", no_flight := "") -> String:
+	if no_flight != "":
+		return no_flight
 	if int(r["first"]) < 0:
 		return "No group reaches a limit."
 	var g: Dictionary = r["groups"][r["first"]]
@@ -258,7 +262,7 @@ static func effect_words(build: Build, typed: Dictionary) -> String:
 	var alike := build.flight_time_min(Build.WIND_FROM_FIELD, false)
 	var words := "Flight time %.1f min; with cells all alike %.1f min." % [build.flight_time_min(), alike]
 	if share <= 0.0:
-		return "The drone cannot fly on this pack. With cells all alike it flies %.1f min." % alike
+		return "%s With cells all alike it flies %.1f min." % [PackCells.no_flight_words(build, typed), alike]
 	var punch := PackCells.punch_s(build, typed)
 	if not is_inf(punch):
 		words += " Full throttle takes a cell under its low limit after %.1f s." % punch

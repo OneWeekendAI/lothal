@@ -459,12 +459,36 @@ static func warnings(build: Build) -> Array[BuildWarning]:
 		return out
 	var words := PackedStringArray()
 	if share < 0.995:
-		words.append("The drone cannot fly on this pack: a cell group has nothing to give." if share <= 0.0
+		words.append(no_flight_words(build, typed) if share <= 0.0
 			else "The weakest cell group ends the flight about %.0f%% sooner than cells all alike." % (100.0 * (1.0 - share)))
 	if low:
 		words.append("At full throttle a cell is under its low limit after %.1f s, though the pack's total may look fine." % punch)
 	out.append(BuildWarning.limiting(&"pack_cells", " ".join(words), {"flight_share": share, "punch_s": punch}))
 	return out
+
+
+## Why the flight mix cannot start on these cells (`flight_share` 0), and what the pack can still do. The Cells tab, the drone's
+## warning and the Tests tab all say this. "Cannot fly" only when the pack cannot carry the hover either.
+static func no_flight_words(build: Build, typed: Dictionary) -> String:
+	var ctx := context(build)
+	var packs := groups(ctx["lay"], typed)
+	var hover := steady(ctx, packs, PowerFigures.hover_draw_a(build), PackCanHold.air_mps(build, "hover"), true)
+	var grounded := float(hover["first_s"]) <= 0.0
+	var worst := hover if grounded else steady(ctx, packs, build.flown_flight_current_a(), PackCanHold.air_mps(build, "cruise"), true)
+	var why: String = worst["why"]
+	var members: Array = []
+	for g in worst["groups"]:
+		if g["why"] == why and float(g["limit_s"]) <= 0.0:
+			members.append_array(g["members"])
+	members.sort()
+	var one := members.size() == 1
+	var who := PackMap.group_name(members) if members.size() <= 4 else "%d cell groups" % members.size()
+	var what: String = {LOW_V: "%s under %s low-voltage limit from take-off" % ["is" if one else "are", "its" if one else "their"],
+		RESERVE: "%s no charge to fly on" % ("has" if one else "have"),
+		CANNOT: "cannot give the current"}.get(why, "%s at a limit (%s) from take-off" % ["is" if one else "are", why])
+	if grounded:
+		return "The drone cannot fly on this pack, not even hover: %s %s." % [who.left(1).to_lower() + who.substr(1), what]
+	return "%s %s in the flight mix. The drone can still hover, for about %s." % [who, what, BatteryCard.duration(float(hover["first_s"]))]
 
 
 ## The pack designer's line: what series groups and side-by-side cells make of the same rule (capacity is a sum).

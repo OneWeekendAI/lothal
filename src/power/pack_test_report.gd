@@ -510,7 +510,7 @@ static func _cell_row(build: Build) -> Dictionary:
 	var who := "Your cell figures" if mine else "A typical spread"
 	var words := "%s: flight %.0f%% shorter" % [who, 100.0 * lost]
 	if lost >= 1.0:
-		words = "%s: the drone cannot fly on this pack" % who
+		words = "%s: %s" % [who, PackCells.no_flight_words(build, typed).trim_suffix(".")]
 	elif not newly.is_empty():
 		words += ", and " + ", ".join(PackedStringArray(newly))
 	var bad := not newly.is_empty() or lost >= PackCells.FLIGHT_LOSS

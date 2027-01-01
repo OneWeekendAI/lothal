@@ -51,10 +51,18 @@ func refresh() -> void:
 	var build := ds.session.build(ds._catalog)
 	if build == null or not build.absent.is_empty():
 		return
+	if build.pack_cells_mismatch:
+		add_child(_line("TempMismatch", PackCells.MISMATCH_LINE, LothalTheme.TEXT_MAIN))
+		_cold_warning(temp)
+		return
 	add_child(_line("TempNow", words(build), LothalTheme.TEXT_MAIN))
 	if temp != PackCold.REFERENCE_C:
 		build.set_pack_temp_c(PackCold.REFERENCE_C)
 		add_child(_line("TempReference", words(build), LothalTheme.TEXT_MUTED))
+	_cold_warning(temp)
+
+
+func _cold_warning(temp: float) -> void:
 	var warning := PackCold.warning_words(temp)
 	if warning != "":
 		add_child(_line("ColdWarning", warning, LothalTheme.TEXT_MAIN))

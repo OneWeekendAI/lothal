@@ -38,6 +38,8 @@ static func run() -> Array:
 	out.append_array(_map_tie())
 	out.append_array(_two_times(catalog))
 	out.append_array(_mismatched(catalog))
+	out.append_array(_low_from_takeoff(catalog))
+	out.append_array(_tie_dot(catalog))
 	return out
 
 
@@ -224,6 +226,74 @@ static func _mismatched(catalog: PartsCatalog) -> Array:
 		out.append(_t("mismatched packs: %s says so and gives no figure" % view.name, shown.contains("packs do not match")
 			and figure.search(shown) == null, shown.left(300)))
 		view.free()
+	# The temperature line (Sheet, Power and Under load tabs), warm and cold.
+	for temp_c in [25.0, 0.0]:
+		session.set_pack_temp_c(temp_c)
+		var ds := DesignSpace.new(session, catalog)
+		ds.session = session
+		ds._catalog = catalog
+		var block := PackTempBlock.new(ds)
+		var mine := ""
+		for label in block.find_children("*", "Label", true, false):
+			mine += (label as Label).text + "\n"
+		out.append(_t("mismatched packs: the temperature line at %.0f C says so and gives no flight figure" % temp_c,
+			mine.contains("packs do not match") and not mine.contains("flight ") and not mine.contains("thrust") and not mine.contains("V a cell"), mine))
+		block.free()
+		ds.free()
+	return out
+
+
+## X-Class at 0 C with one cell at 44 mOhm: the flight mix's 13 A takes it under its low voltage at once, the hover's 7 A does
+## not. The tab, the warning and the Tests row say that and not that the drone cannot fly.
+static func _low_from_takeoff(catalog: PartsCatalog) -> Array:
+	var build := _build(catalog, "x_class")
+	build.set_pack_temp_c(0.0)
+	_type(build, 0, 0, "r_mohm", 44.0)
+	var specs: Dictionary = build.battery["specs"]
+	# The hover lasts the usable charge over its current.
+	var minutes := 0.8 * PackCold.capacity_factor(build.battery, 0.0) * float(specs["mah"]) * 0.06 / PowerFigures.hover_draw_a(build)
+	var warning := ""
+	for w in PackCells.warnings(build):
+		warning += w.message
+	var view := PackCellsView.new(null)
+	view.show_build(build)
+	var places := {"the Cells tab": _texts(view), "the warning": warning,
+		"the Tests tab": String(PackTestReport._cell_row(build)["value"])}
+	view.free()
+	var words := "Cell group 1 is under its low-voltage limit from take-off in the flight mix. The drone can still hover, for about "
+	var out: Array = [_t("the X-Class fixture: no flight, a hover of over 20 min", PackCells.flight_share(build) == 0.0 and minutes > 20.0, minutes)]
+	for place in places:
+		var said: String = places[place]
+		out.append(_t("%s says what is true of a cell low from take-off" % place, said.contains(words) and not said.contains("cannot fly")
+			and not said.contains("nothing to give"), said))
+		var got := said.get_slice("for about ", 1).to_float()
+		out.append(_t("%s: and how long the hover lasts" % place, absf(got - minutes) <= 1.0, "%s, %s" % [got, minutes]))
+	var dead := _build(catalog, "five_inch")
+	_type(dead, 1, 0, "soc", 0.0)
+	out.append(_t("a pack that cannot carry the hover still cannot fly, in the warning and the Tests tab",
+		PackCells.warnings(dead)[0].message.contains("cannot fly on this pack, not even hover: cell group 2 has no charge")
+		and String(PackTestReport._cell_row(dead)["value"]).contains("cannot fly on this pack, not even hover"), PackCells.warnings(dead)[0].message))
+	return out
+
+
+## The white dot marks the first part to give up, and is not drawn when two reach their limit together.
+static func _tie_dot(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var build := _build(catalog, "five_inch")
+	_type(build, 1, 0, "r_mohm", float(PackCells.layout(build)["r"]) * 1300.0)
+	for case in [[0.797, false], [0.7, true]]:
+		var rows := PackMap.parts(build, "hover")
+		var cells := rows.filter(func(r: Dictionary) -> bool: return not r["group"].is_empty())
+		for r in rows:
+			if not is_nan(r["share"]):
+				r["share"] = 0.1
+		cells[0]["share"] = 0.8
+		cells[1]["share"] = case[0]
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return not is_nan(a["share"]) and (is_nan(b["share"]) or a["share"] > b["share"]))
+		var map := PackMap3D.new()
+		map.show_map(build, rows)
+		out.append(_t("shares 0.8 and %.3f: a white dot %s" % [case[0], "is drawn" if case[1] else "is not drawn"], (map._dot != null) == case[1], map._dot))
+		map.free()
 	return out
 
 
