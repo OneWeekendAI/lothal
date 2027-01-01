@@ -30,7 +30,7 @@ var _ctx_fn := Callable()
 var _arms_fn := Callable()
 var _geometry_fn := Callable()
 var _id: String = CrashCases.NOSE
-var _speed := 5.0
+var _speed := CrashCases.START_MS
 ## NAN: the derived default (`CrashCases.default_crush_mm`).
 var _crush_mm := NAN
 var _answer := {}

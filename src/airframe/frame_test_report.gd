@@ -212,11 +212,6 @@ const NOT_PREDICTED_ROWS := [
 		"reason": "The cage's width is checked; its strength is not."},
 	{"id": "np_battery_strap", "title": "Battery breaking its strap", "fix": FIX_NONE,
 		"reason": "The slots are checked; the strap's strength under a crash load is not."},
-	{"id": "np_nose_hit", "title": "Nose hit", "fix": FIX_NONE, "reason": "Only an arm hit and a flat landing are worked out."},
-	{"id": "np_side_hit", "title": "Side hit", "fix": FIX_NONE, "reason": "Only a sideways push on an arm is worked out."},
-	{"id": "np_prop_hit", "title": "Prop hit", "fix": FIX_NONE, "reason": "No model of a prop striking an object."},
-	{"id": "np_body_vibration", "title": "Body and plate vibration", "fix": FIX_NONE,
-		"reason": "Only the arms' first bend is worked out, not the plates'."},
 	{"id": "np_arm_twist_split", "title": "Arm splitting in twist", "fix": FIX_NONE, "kept_for_good": true,
 		"reason": "The twisting stress is worked out from the prop's height above the arm and checked on the Arms tab; splitting between the layers along the arm needs a layer-to-layer test of the real laminate, which this app does not predict."},
 	{"id": "np_delamination", "title": "Carbon layers peeling apart", "fix": FIX_NONE, "kept_for_good": true,
@@ -507,6 +502,8 @@ static func collect(session: DesignSession, catalog: PartsCatalog, target: float
 	pool.append_array(extra_warnings)
 	rows.append_array(_vibration_and_checks(pool, inp))
 	rows.append_array(_hole_rows(inp, pool))
+	rows.append_array(_hit_rows(session, inp, target))
+	rows.append(_body_vibration_row(session, inp))
 	var known := covered_ids()
 	for w in pool:
 		if not known.has(str(w.id)) and frame_warning_ids().has(str(w.id)):
@@ -572,6 +569,70 @@ static func _strength_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 	rows.append(_break_load_row(inp, arm_set, arms, ctx, state))
 	rows.append(_crash_row(inp, arm_set, target, state))
 	return rows
+
+
+## The nose, side and prop hits, from the Arms tab's Crashes block (`CrashCases` and `CrashReport`) at its starting speed and the
+## design's crush distance: the weakest part of each. Their ids keep the "np_" of the days they were not predicted.
+const HIT_ROWS := [["np_nose_hit", "Nose hit", CrashCases.NOSE], ["np_side_hit", "Side hit", CrashCases.SIDE_HIT],
+	["np_prop_hit", "Prop or arm-end hit (the prop itself is not calculated)", CrashCases.PROP_HIT]]
+const FIX_CRASHES := {"category": "frame", "tab": "arms", "label": "Arms tab, Crashes"}
+const FIX_VIBRATION := {"category": "frame", "tab": "vibration", "label": "Vibration tab"}
+
+
+static func _hit_rows(session: DesignSession, inp: Dictionary, target: float) -> Array:
+	var rows: Array = []
+	var build: Build = inp["build"]
+	var doc: AirframeDocument = inp["arms_doc"]
+	var why_not := needs_text(inp, ["motor", "propeller", "battery"])
+	if bool(inp["tube"]) or bool(inp["moulded"]) or doc == null:
+		why_not = "This frame has no drawn arms for the crash model."
+	var arms: Array = push_arms(inp, {}) if why_not == "" else []
+	if why_not == "" and (build == null or arms.is_empty()):
+		why_not = "The arms of this frame cannot be modelled."
+	var ctx: Dictionary = CrashCases.context(build) if why_not == "" else {}
+	for hit in HIT_ROWS:
+		if why_not != "":
+			rows.append(_missing(str(hit[0]), GROUP_STRENGTH, str(hit[1]), why_not, FIX_CRASHES))
+			continue
+		var answer := CrashCases.evaluate(str(hit[2]), ctx, arms, doc, CrashCases.START_MS, "front", CrashCases.crush_of(session.crash_state()))
+		var rep := CrashReport.of(doc, inp["materials"], ctx, answer)
+		var found: Array = rep.get("rows", [])
+		if not bool(rep.get("known", false)) or found.is_empty() or str(found[0]["state"]) != "ok":
+			rows.append(_missing(str(hit[0]), GROUP_STRENGTH, str(hit[1]), _sentence(str(rep.get("reason", "")) if not bool(rep.get("known", false)) else str(rep.get("after_text", ""))), FIX_CRASHES))
+			continue
+		var t := float(found[0]["times"])
+		var why := "At %s m/s, the speed the Crashes block starts on. %s Props, the strap and other parts it cannot work out are listed there." % [
+			_n(CrashCases.START_MS), str(rep["after_text"])]
+		rows.append(_rated(_row(str(hit[0]), GROUP_STRENGTH, str(hit[1]), result_of_margin(t, target, true),
+			"At %s m/s the weakest part is %s" % [_n(CrashCases.START_MS), str(found[0]["part"])], "breaks at 1 times over", why,
+			FIX_CRASHES, SourceTag.ESTIMATE, t), true, false))
+	return rows
+
+
+## The body plates' shake speeds against the motor and prop speeds, from the Vibration tab's own map and band.
+static func _body_vibration_row(session: DesignSession, inp: Dictionary) -> Dictionary:
+	var id := "np_body_vibration"
+	var title := "Body and plate vibration"
+	var build: Build = inp["build"]
+	var lack := needs_text(inp, ["motor", "propeller", "battery"])
+	if build == null or lack != "":
+		return _missing(id, GROUP_VIBRATION, title, lack if lack != "" else "Needs a complete build to know the speeds.", FIX_VIBRATION)
+	var map := VibrationMap.for_build(build, session.frame_document(), session.vibration_band())
+	if not bool(map.get("known", false)):
+		return _missing(id, GROUP_VIBRATION, title, _sentence(str(map.get("reason", ""))), FIX_VIBRATION)
+	var plates: Array = (map["modes"] as Array).filter(func(m: Dictionary) -> bool: return str(m["id"]).begins_with("plate"))
+	var done: Array = plates.filter(func(m: Dictionary) -> bool: return bool(m.get("computed", false)))
+	if done.is_empty():
+		var reason := str(plates[0]["reason"]) if not plates.is_empty() else "the frame has no body plates"
+		return _missing(id, GROUP_VIBRATION, title, _sentence(reason), FIX_VIBRATION)
+	var lines: Array = FrameVibrationTab.crossing_lines(map).filter(func(l: String) -> bool: return l.contains("plate"))
+	var why := "The Vibration tab's plate modes, plates bare and held at their standoffs, against motor and prop speeds from hover to full throttle."
+	if done.size() < plates.size():
+		why += " %d of %d plates could not be worked out." % [plates.size() - done.size(), plates.size()]
+	if lines.is_empty():
+		return _row(id, GROUP_VIBRATION, title, PASS, "no motor or prop speed comes near a plate's", "", why, FIX_VIBRATION, SourceTag.ESTIMATE)
+	return _row(id, GROUP_VIBRATION, title, LOOK, _sentence(str(lines[0])) + (" And %d more." % (lines.size() - 1) if lines.size() > 1 else ""),
+		"", why + " " + " ".join(lines.map(func(l: String) -> String: return _sentence(l))), FIX_VIBRATION, SourceTag.ESTIMATE)
 
 
 ## The two joint rows (item 6): the motor screws and the arm bolts, each the weakest check of the weakest joint over every push case (not your

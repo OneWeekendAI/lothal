@@ -63,6 +63,8 @@ extends RefCounted
 ## Arms tab, on that tab's rigid-contact model (the crush distance is NOT applied to landings: open, see the handover). Gravity's work while the arm bends is kept there (F = m g + sqrt((m g)^2 + k m v^2)), so a landing load is NOT exactly proportional
 ## to speed; the horizontal hits are.
 
+## The speed the Crashes block starts on, m/s, and the one the Tests tab reads its crash rows at.
+const START_MS := 5.0
 const NOSE := "crash_nose"
 const SIDE_HIT := "crash_side"
 const PROP_HIT := "crash_prop"
