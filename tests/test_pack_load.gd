@@ -131,7 +131,9 @@ static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttl
 	var used := 0.0
 	var steps := int(round(seconds / dt))
 	var fr := r * _fast(soc, temp + rise)
-	var i_a := amps if amps > 0.0 else _solve(ideal, throttle, _rest(chem, s["nominal_v"], cells, soc) - slow, fr)
+	# At full throttle the motors are held back so the pack never gives more than its printed mAh x C.
+	var printed := mah / 1000.0 * float(s["c_rating"])
+	var i_a := amps if amps > 0.0 else minf(printed, _solve(ideal, throttle, _rest(chem, s["nominal_v"], cells, soc) - slow, fr))
 	var start := _rest(chem, s["nominal_v"], cells, soc) - slow - i_a * fr
 	var out := {"start_v": start, "start_a": i_a, "min_v": start, "marks": {}}
 	var v := start
@@ -152,7 +154,7 @@ static func _own(build: Build, ideal: Build, soc: float, seconds: float, throttl
 		slow += (i_a * r * _slowf(left, temp + rise) * share - slow) * (1.0 - exp(-dt / TAU))
 		var rest := _rest(chem, s["nominal_v"], cells, maxf(soc - used / mah, 0.0))
 		if amps <= 0.0:
-			i_a = _solve(ideal, throttle, rest - slow, r * _fast(left, temp + rise))
+			i_a = minf(printed, _solve(ideal, throttle, rest - slow, r * _fast(left, temp + rise)))
 		v = rest - slow - i_a * r * _fast(left, temp + rise)
 		out["min_v"] = minf(out["min_v"], v)
 		if is_equal_approx((k + 1) * dt, 10.0):
@@ -204,7 +206,9 @@ static func _temperature(catalog: PartsCatalog) -> Array:
 	for temp in [-10.0, 0.0, 40.0]:
 		var rows := PackUnderLoad.sag(build, temp)
 		for row in rows:
-			var mine := _own(build, ideal, row["soc"], 30.0, build.max_throttle_fraction(), 0.0, 0.0, 0.1, temp)
+			# "20% left" is a share of the charge there is at this temperature.
+			var there := _cold("LiPo", temp)
+			var mine := _own(build, ideal, 1.0 - there + float(row["soc"]) * there, 30.0, build.max_throttle_fraction(), 0.0, 0.0, 0.1, temp)
 			out.append(_t("5 inch at %.0f °C and %.0f%%: start and 30 s volts" % [temp, row["soc"] * 100.0],
 				absf(row["start_v"] - mine["start_v"] / n) < 0.006 and absf(row["v30"] - mine["end_v"] / n) < 0.006,
 				"%.3f %.3f want %.3f %.3f" % [row["start_v"], row["v30"], mine["start_v"] / n, mine["end_v"] / n]))
@@ -508,8 +512,9 @@ static func _weak_packs(catalog: PartsCatalog) -> Array:
 	var problems := PackUnderLoad.reserve_problems(weak)
 	var amps := PowerFigures.hover_draw_a(weak)
 	# The pack is as warm there as the hover from full left it, and its resistance that much lower.
-	var warm: float = 25.0 + float(_starts(weak, _with_r(catalog, "five_inch", 1.0e-9), 25.0)[1]["rise"])
-	var volts := 3.63 - 0.35 - amps * 0.5 * (_fast(0.2, warm) + _slowf(0.2, warm) * SHARE) / 4.0
+	var none := _with_r(catalog, "five_inch", 1.0e-9)
+	var hovered: Dictionary = _starts(weak, none, 25.0)[1]
+	var volts: float = _own(weak, none, 0.2, 30.0, 0.0, amps, hovered["slow"], 0.1, 25.0, hovered["rise"])["min_v"] / 4.0
 	out.append(_t("a weak pack on the 5 inch: hover at 20%% left is %.2f V, under 3.0" % volts,
 		not problems.is_empty() and problems[0]["name"] == "Hover" and absf(problems[0]["volts"] - volts) < 0.006, problems))
 	var words: Array = weak._pack_cant_hold().map(func(w: BuildWarning) -> String: return String(w.message))
@@ -523,8 +528,8 @@ static func _weak_packs(catalog: PartsCatalog) -> Array:
 	var named: Array = PackUnderLoad.reserve_problems(weak).filter(func(x: Dictionary) -> bool: return x["name"] == "Cruise")
 	var cruise := PackCanHold.cruise_a(weak)
 	var from: Dictionary = _starts(weak, _with_r(catalog, "five_inch", 1.0e-9), 25.0)[1]
-	var heat: float = 25.0 + float(from["rise"])
-	var dip := 3.63 - 0.35 - cruise * 0.5 * (_fast(0.2, heat) + _slowf(0.2, heat) * SHARE) / 4.0
+	var dip: float = _own(weak, _with_r(catalog, "five_inch", 1.0e-9), 0.2, 30.0, 0.0, cruise, from["slow"], 0.1, 25.0,
+		from["rise"], 27.0)["min_v"] / 4.0
 	out.append(_t("a weak pack in wind: cruise at 20%% left is %.2f V, and is named" % dip,
 		dip < 3.0 and named.size() == 1 and absf(named[0]["volts"] - dip) < 0.006, [named, cruise]))
 	weak.field_wind_mps = 0.0
@@ -629,13 +634,16 @@ static func _screen(tree: SceneTree) -> Array:
 		await tree.process_frame
 	said = _labels(tab.find_child("CaseResult", true, false), [])
 	out.append(_t("a current below zero is refused in words", said == ["Current cannot be below zero."], said))
+	var five: Build = ds.session.build(ds._catalog)
+	var perfect := _with_r(PartsCatalog.load_default(), "five_inch", 1.0e-9)
+	var cold_start: float = _own(five, perfect, 1.0, 1.0, five.max_throttle_fraction(), 0.0, 0.0, 0.1, 0.0)["start_v"] / 4.0
 	var pick := ds.part_sheet.tab("load").find_child("Temperature", true, false) as OptionButton
 	pick.select(3)
 	pick.item_selected.emit(3)
 	for i in 4:
 		await tree.process_frame
 	said = _labels(ds.part_sheet.tab("load"), [])
-	out.append(_t("picking 0 °C lowers the volts under load", not "3.61 V" in said and "4.20 V" in said, said))
+	out.append(_t("picking 0 °C lowers the volts under load", "%.2f V" % cold_start in said and "4.20 V" in said, [cold_start, said]))
 	out.append(_t("and the load cases follow it", not _has(said, "4.17 to 3.58 V") and _has(said, "101 A") == false
 		and _has(said, "No: "), said))
 	ds.session.swap(ds._catalog, "battery", "battery_4s_650")
@@ -643,7 +651,7 @@ static func _screen(tree: SceneTree) -> Array:
 		await tree.process_frame
 	said = _labels(ds.part_sheet.tab("load"), [])
 	out.append(_t("a swapped pack redraws the open tab, and a failing case says why",
-		_has(said, "No: ") and not "3.61 V" in said, said))
+		_has(said, "No: ") and _has(said, "printed 62 A"), said))
 	var mapper: Build = DesignSession.default_for_class("mapper").build(PartsCatalog.load_default())
 	var line := PackLoadView.flight_time_line(mapper)
 	out.append(_t("the mapper's flight time names what it leaves out",
