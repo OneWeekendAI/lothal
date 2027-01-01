@@ -194,9 +194,14 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 				c["now_r"] = float(c["r"]) * PackSag.fast_factor(c["soc"], c["temp"], ctx["chem"])
 				c["e"] = _ocv(ctx["ocv"], c["soc"]) - float(c["slow"])
 				cond += c["n"] / float(c["now_r"])
+			# An empty cell gives nothing and the cells beside it carry its current; only a whole empty group ends the run.
+			var charged: bool = g["cells"].any(func(c: Dictionary) -> bool: return float(c["soc"]) > 0.0)
 				eg += c["n"] * float(c["e"]) / float(c["now_r"])
 			g["g"] = cond
 			g["eg"] = eg
+				c["out"] = charged and float(c["soc"]) <= 0.0
+				if c["out"]:
+					continue
 			var count: int = g["members"].size()
 			open_v += count * eg / cond
 			r_eq += count / cond
@@ -215,11 +220,10 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 			var full := 0.0
 			var hot := -INF
 			for c in g["cells"]:
-				c["i"] = (float(c["e"]) - v) / float(c["now_r"])
+				c["i"] = 0.0 if c["out"] else (float(c["e"]) - v) / float(c["now_r"])
 				left += c["n"] * float(c["soc"]) * float(c["as"])
 				full += c["n"] * float(c["as"])
 				hot = maxf(hot, PackHeat.hottest_c(c["temp"], air, ctx["side"]))
-				flat = flat or float(c["soc"]) <= 0.0
 			# The whole run's worst, as shares of each limit (the battery map).
 			var rest := 0.0
 			var cells_n := 0.0
@@ -229,7 +233,8 @@ static func run(ctx: Dictionary, packs: Array, draw: Callable, seconds: float, u
 				g["peak_a"] = maxf(g["peak_a"], c["i"])
 				g["peak_c"] = maxf(g["peak_c"], float(c["i"]) * 3600.0 / float(c["as"]))
 			rest /= cells_n
-			g["share_v"] = maxf(g["share_v"], maxf(rest - v, 0.0) / maxf(rest - float(lay["floor_v"]), 1e-3))
+			flat = flat or left <= 0.0
+			g["share_v"] = maxf(g["share_v"], maxf(rest - maxf(v, 0.0), 0.0) / maxf(rest - float(lay["floor_v"]), 1e-3))
 			g["share_h"] = maxf(g["share_h"], maxf(hot - air, 0.0) / maxf(float(ctx["limit"]) - air, 1e-3))
 			g["draw_a"] = maxf(g["draw_a"], amps)
 			# Before the first limit: the lowest volts, the warmest and the hardest worked.
