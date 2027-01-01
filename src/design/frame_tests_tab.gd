@@ -265,7 +265,7 @@ func _show_rows() -> void:
 		if r["result"] != current:
 			current = str(r["result"])
 			_list.add_child(_group_heading(current))
-		var node := _make_row(r)
+		var node := make_row(r, _set_open, go_to_fix)
 		_row_nodes[str(r["id"])] = node
 		_list.add_child(node)
 		_set_open(str(r["id"]), _open.get(str(r["id"]), false))
@@ -300,7 +300,9 @@ static func title_x() -> int:
 	return ARROW_W + LothalTheme.SPACE_3 + RESULT_W + LothalTheme.SPACE_3
 
 
-func _make_row(r: Dictionary) -> Control:
+## One row of a test report, as a node (the battery's Tests tab draws its rows here too). `on_toggle(id, on)` opens or closes
+## it (`set_row_open`), `on_go(id)` goes to the place that explains it.
+static func make_row(r: Dictionary, on_toggle: Callable, on_go: Callable) -> Control:
 	var id := str(r["id"])
 	var box := VBoxContainer.new()
 	box.name = "Row_" + id
@@ -375,7 +377,7 @@ func _make_row(r: Dictionary) -> Control:
 	line.add_child(tag)
 	panel.add_child(head)
 	box.add_child(panel)
-	head.toggled.connect(func(on: bool) -> void: _set_open(id, on))
+	head.toggled.connect(func(on: bool) -> void: on_toggle.call(id, on))
 	var body := VBoxContainer.new()
 	body.name = "Body"
 	body.add_theme_constant_override("separation", LothalTheme.SPACE_1)
@@ -403,7 +405,7 @@ func _make_row(r: Dictionary) -> Control:
 		var go := Tpl.link_button("Go to the %s" % str((r["fix"] as Dictionary)["label"]).to_lower())
 		go.name = "Go"
 		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		go.pressed.connect(func() -> void: go_to_fix(id))
+		go.pressed.connect(func() -> void: on_go.call(id))
 		body.add_child(go)
 	indent.name = "Open"
 	indent.visible = false
@@ -433,8 +435,11 @@ static func _why_text(r: Dictionary) -> String:
 func _set_open(id: String, on: bool) -> void:
 	_open[id] = on
 	var node: Control = _row_nodes.get(id)
-	if node == null:
-		return
+	if node != null:
+		set_row_open(node, on)
+
+
+static func set_row_open(node: Control, on: bool) -> void:
 	(node.get_node("Open") as Control).visible = on
 	var arrow := node.find_child("Arrow", true, false) as Label
 	if arrow != null:
