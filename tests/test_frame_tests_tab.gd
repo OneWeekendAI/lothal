@@ -47,6 +47,7 @@ static func run() -> Array:
 	out.append_array(_per_check(catalog))
 	out.append_array(_planted(catalog))
 	out.append_array(_equal_to_other_tabs(catalog))
+	out.append_array(_hits(catalog))
 	out.append_array(_catalogue(catalog))
 	out.append_array(_tab(catalog))
 	out.append_array(_review_numbers(catalog))
@@ -287,6 +288,24 @@ static func _planted(catalog: PartsCatalog) -> Array:
 
 
 ## The rows are the other tabs' figures: the Arms tab's push answer, break load and crash speed.
+## The nose, side and prop hits are the crash model's own answers at 5 m/s, the speed typed here.
+static func _hits(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var session := DesignSession.default_for_class("five_inch")
+	var rows := FrameTestReport.collect(session, catalog, 2.0)
+	var inp := FrameTestReport.inputs_of(session, catalog)
+	var doc: AirframeDocument = inp["arms_doc"]
+	var ctx := CrashCases.context(inp["build"])
+	for hit in [["np_nose_hit", CrashCases.NOSE], ["np_side_hit", CrashCases.SIDE_HIT], ["np_prop_hit", CrashCases.PROP_HIT]]:
+		var answer := CrashCases.evaluate(hit[1], ctx, FrameTestReport.push_arms(inp, {}), doc, 5.0, "front",
+			CrashCases.crush_of(session.crash_state()))
+		var want := float(CrashReport.of(doc, inp["materials"], ctx, answer)["rows"][0]["times"])
+		var row := _row(rows, hit[0])
+		out.append(TestResult.new("frame tests tab: %s is the crash model's answer at 5 m/s" % hit[0],
+			absf(float(row.get("margin", 0.0)) - want) < 1e-9 and "At 5" in str(row.get("value", "")), "%s %f" % [row.get("margin"), want]))
+	return out
+
+
 static func _equal_to_other_tabs(catalog: PartsCatalog) -> Array:
 	var out: Array = []
 	var ds := DesignSpace.new(DesignSession.default_for_class("five_inch"), catalog)

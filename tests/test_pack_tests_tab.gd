@@ -16,6 +16,7 @@ static func run(tree: SceneTree) -> Array:
 	out.append_array(_rules())
 	out.append_array(_props(catalog))
 	out.append_array(_real_margins(catalog))
+	out.append_array(_heat_margins(catalog))
 	for temp_c in [25.0, 0.0]:
 		for cls in TestPackCells.STOCK:
 			out.append_array(_agrees(catalog, cls, temp_c))
@@ -157,6 +158,32 @@ static func _props(catalog: PartsCatalog) -> Array:
 	var mm := String(row.get("value", "")).get_slice(" ", 0).to_float()
 	out.append(_t("a pack under the frame, well below the blades, is clear of the props", row.get("result") == PackTestReport.PASS
 		and mm > 27.0 and mm < 33.0, row.get("value", "")))
+	return out
+
+
+## The heat margins, by this test's own arithmetic: the room from the air to the pack's 60 °C limit over the rise. The air is
+## the design's temperature, not 25 °C and not 0 °C. And the typical cell spread, which nobody typed, never fails a row.
+static func _heat_margins(catalog: PartsCatalog) -> Array:
+	var out: Array = []
+	var cold: Build = DesignSession.default_for_class("five_inch").build(catalog)
+	cold.set_pack_temp_c(0.0)
+	var hover: Dictionary = PackLoadCases.rows(cold, 0.0)[0]["full"]
+	var want := float(hover["run"]["peak_rise"]) / (60.0 - 0.0)
+	var got := NAN
+	for x in PackTestReport.shares(cold, hover):
+		if x["stop"] == PackLoadCases.HEAT:
+			got = x["share"]
+	out.append(_t("at 0 °C a case's heat margin is measured from 0 °C", want > 0.0 and absf(got - want) < 1e-9, "%f %f" % [got, want]))
+	var warm: Build = DesignSession.default_for_class("five_inch").build(catalog)
+	warm.set_pack_temp_c(25.0)
+	var trace := PackHeat.flight(warm)
+	var margin := (60.0 - 25.0) / (float(trace["peak"]) - 25.0)
+	var flight := PackTestReport._flight_row(warm)
+	out.append(_t("the flight's heat margin is measured from the air", absf(float(flight["margin"]) - margin) < 1e-9,
+		"%f %f" % [flight["margin"], margin]))
+	var spread := _by_id(PackTestReport.collect(DesignSession.default_for_class("mapper"), catalog), "weak_cell")
+	out.append(_t("the typical spread, which stops the mapper's hover on heat, is looked at and never failed",
+		spread.get("result") == PackTestReport.LOOK and "stops on heat" in spread.get("value", ""), spread.get("value", "")))
 	return out
 
 
