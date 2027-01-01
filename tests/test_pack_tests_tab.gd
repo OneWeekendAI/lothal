@@ -76,6 +76,16 @@ static func _planted(catalog: PartsCatalog) -> Array:
 		and "limit after" in flight["value"], flight["value"]))
 	out.append(_t("a good pack passes the heat row", PackTestReport.judge(PackTestReport._flight_row(good), 1.2) == PackTestReport.PASS))
 
+	# The margin on volts, by this test's own arithmetic: room to the low limit over the drop.
+	var stock5 := _pack(catalog)
+	var hover: Dictionary = PackLoadCases.rows(stock5)[0]["full"]
+	var under := PackUnderLoad.pack_of(stock5)
+	var rest := PackUnderLoad.resting_v(stock5, 1.0) / float(under["cells"])
+	var lowest := float(hover["run"]["min_v"]) / float(under["cells"])
+	var want := (rest - float(under["floor_v"])) / (rest - lowest)
+	var got := float(_by_id(PackTestReport._load_rows(stock5, {}), "load_hover_full")["margin"])
+	out.append(_t("the 5 inch hover's margin is its volts' room over its drop", absf(got - want) < 1e-9, "%f %f" % [got, want]))
+
 	var brag := PackTestReport._rating_row(_pack(catalog, 1.0, 3.0))
 	out.append(_t("a printed rating the resistance cannot carry is looked at, not failed",
 		PackTestReport.judge(brag, 1.2) == PackTestReport.LOOK and "reaches" in brag["value"], brag["value"]))
