@@ -81,6 +81,23 @@ static func _sums(catalog: PartsCatalog) -> Array:
 	var one := PackCells.run(ctx, pair, PackUnderLoad.steady(30.0), 0.001)
 	out.append(_t("parallel cells share by resistance", absf(one["groups"][0]["peak_a"] - 20.0) < 0.05,
 		one["groups"][0]["peak_a"]))
+	# 1000 mAh at 10 A: 80% of it is gone after 288 s.
+	ctx["lay"] = {"series": 1, "parallel": 1, "mah": 1000.0, "r": 0.001, "lead": 0.0, "floor_v": 2.0, "id": "x"}
+	var plain := PackCells.steady(ctx, PackCells.groups(ctx["lay"], {}), 10.0, 0.0, true)
+	out.append(_t("1000 mAh at 10 A is at its reserve after 288 s", absf(float(plain["first_s"]) - 288.0) < 0.5, plain["first_s"]))
+	# A designed pack: its own leads are not part of any cell's resistance. 4S2P: four cells' worth, halved.
+	var made := TestPackMap._designed(catalog)
+	var made_lay := PackCells.layout(made)
+	var cell_r: float = BatteryCard.design_cell(made.battery)["specs"]["r_mohm"]
+	out.append(_t("a designed pack's leads are kept apart from its cells", absf(float(made_lay["r"]) * 1000.0 - cell_r) < 1e-6
+		and made_lay["lead"] > 0.0 and absf(float(made_lay["lead"]) + cell_r / 1000.0 * 4.0 / 2.0 - float(made.battery["specs"]["internal_r_ohm"])) < 1e-9,
+		[made_lay, cell_r]))
+	# Only the resistance is off, so only the full-throttle warning can speak.
+	var sagging := _build(catalog, "five_inch")
+	_with(sagging, 0, 0, {"r_mohm": float(lay["r"]) * 5000.0})
+	var said := PackCells.warnings(sagging)
+	out.append(_t("a cell under its low limit at full throttle is warned about", said.size() == 1
+		and said[0].message.contains("under its low limit after"), said.map(func(w: BuildWarning) -> String: return w.message)))
 	out.append(_t("alike groups are worked once", PackCells.groups({"series": 14, "parallel": 6, "mah": 1.0, "r": 1.0}, {}).size() == 1))
 	var bad := [PackCells.refusal("mah", 0.0), PackCells.refusal("r_mohm", -1.0), PackCells.refusal("soc", 101.0)]
 	out.append(_t("impossible figures are refused in words", bad.all(func(w: String) -> bool: return w.ends_with("."))
@@ -172,6 +189,16 @@ static func _screen(tree: SceneTree) -> Array:
 	for i in 4:
 		await tree.process_frame
 	out.append(_t("Typical spread fills one cell", ds.session.cell_entries().get("cells", {}).size() == 1))
+	ds.open_part_sheet("battery", "power")
+	for i in 4:
+		await tree.process_frame
+	var note := ds.part_sheet.tab("power").find_child("CellsNote", true, false) as Label
+	out.append(_t("the Power tab says it treats cells alike", note != null and note.text.contains("all cells alike")))
+	ds.session.set_cell_entries({})
+	ds.open_part_sheet("battery", "power")
+	for i in 4:
+		await tree.process_frame
+	out.append(_t("and says nothing with no entries", ds.part_sheet.tab("power").find_child("CellsNote", true, false) == null))
 	shell.queue_free()
 	await tree.process_frame
 	return out

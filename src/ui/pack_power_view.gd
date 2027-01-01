@@ -56,6 +56,8 @@ func show_build(build: Build) -> void:
 	if flying != "":
 		add_child(_line("InFlight", flying, LothalTheme.TEXT_MAIN))
 	# With a part off there is no drone to fly: only the pack's own figures are shown.
+	if not PackCells.entries(build).is_empty():
+		add_child(_line("CellsNote", "These figures treat all cells alike. Your single-cell entries are on the Cells tab.", LothalTheme.TEXT_MAIN))
 	var whole := build.absent.is_empty()
 	if whole:
 		add_child(_line("Limit", limit_line(data), LothalTheme.TEXT_MAIN))
