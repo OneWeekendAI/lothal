@@ -141,12 +141,11 @@ static func _cells(catalog: PartsCatalog) -> Array:
 		var rows := PackMap.parts(build, "climb")
 		var bad := _row(rows, "group1")
 		var said := PackMapView.first_words(rows)
-		# The X8's main lead carries over four times its rating in a climb, so there the lead stays first.
-		var first := "Main lead" if cls == "heavy_lift_x8" else "Cell group 2"
 		out.append(_t("%s: a cell of ten times the resistance is over its limit" % cls, bad["group"] == [1] and bad["share"] > 1.01
 			and PackMapView.share_words(bad).ends_with("over its limit"), bad))
-		out.append(_t("%s: the first to give up is %s" % [cls, first], said.begins_with("First to give up: %s" % first)
-			and said.contains("over the rating" if cls == "heavy_lift_x8" else "over the limit"), said))
+		# A lead over its all-the-time rating is listed to look at, and the cells are still the first to give up.
+		out.append(_t("%s: the first to give up is Cell group 2" % cls, said.contains("First to give up: Cell group 2,")
+			and said.ends_with("That is over the limit."), said))
 	# A 1500 mAh cell printed 100C is due 150 A; the same print on a cell 10% short is 135 A: the share grows by 1/0.9.
 	var five := _build(catalog, "five_inch")
 	var base: float = _row(PackMap.parts(five, "punch"), "group0")["share"]
@@ -250,7 +249,7 @@ static func _screen(tree: SceneTree) -> Array:
 	ds.session.set_cell_entries(block)
 	for i in 4:
 		await tree.process_frame
-	out.append(_t("a bad cell reaches the map", (tab.find_child("First", true, false) as Label).text.begins_with("First to give up: Cell group 1,"),
+	out.append(_t("a bad cell reaches the map", (tab.find_child("First", true, false) as Label).text.contains("First to give up: Cell group 1,"),
 		(tab.find_child("First", true, false) as Label).text))
 	shell.queue_free()
 	await tree.process_frame

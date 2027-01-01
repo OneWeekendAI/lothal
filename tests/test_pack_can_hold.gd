@@ -78,6 +78,12 @@ static func _walk(o: Dictionary, amps: float, seconds: float, speed := 0.0, step
 	var peak := 0.0
 	var crossed := INF
 	var r := float(o["r"])
+	var floor_s := INF
+	var margin := INF
+	if o.has("base"):
+		margin = float(o["base"]) + o["cells"] * BatteryModel.cell_open_circuit_v(1.0, o["chem"]) - amps * r
+		if margin < 0.0:
+			floor_s = 0.0
 	for i in steps:
 		var soc := maxf(1.0 - amps * (i + 0.5) * dt / charge, 0.0)
 		# The temperature half a step on, so the step's own warming is in its resistance.
@@ -95,7 +101,14 @@ static func _walk(o: Dictionary, amps: float, seconds: float, speed := 0.0, step
 		peak = maxf(peak, rise)
 		if rise >= float(o["rise"]) and is_inf(crossed):
 			crossed = (i + clampf((float(o["rise"]) - before) / maxf(rise - before, 1e-12), 0.0, 1.0)) * dt
-	return {"rise": rise, "peak": peak, "crossed": crossed}
+		if o.has("base") and is_inf(floor_s):
+			var left := maxf(1.0 - amps * (i + 1) * dt / charge, 0.0)
+			var now_r := r * (0.1562 * exp(-24.37 * left) + 0.07446) / (0.1562 * exp(-24.37) + 0.07446) * TestPackLoad._arr(t)
+			var now: float = o["base"] + o["cells"] * BatteryModel.cell_open_circuit_v(left, o["chem"]) - slow - amps * now_r
+			if now < 0.0:
+				floor_s = (i + clampf(margin / maxf(margin - now, 1e-12), 0.0, 1.0)) * dt
+			margin = now
+	return {"rise": rise, "peak": peak, "crossed": crossed, "floor_s": floor_s}
 
 
 static func _own_rise(o: Dictionary, amps: float, seconds: float, speed := 0.0) -> float:
@@ -126,7 +139,7 @@ static func _own(r: float, mah: float, amps: float, mass_g: float, cells: int, n
 		"base": nominal_v - cells * float(NOMINAL[chem]) - cells * float(FLOOR[chem]), "chem": chem,
 		"printed_a": amps, "ah": mah / 1000.0, "share": share}
 	var low := _own_heat_a(o)
-	var voltage_a: float = (o["base"] + cells * float(V20[chem])) / r
+	var voltage_a := _own_volt_a(o)
 	o["heat_a"] = low
 	o["voltage_a"] = voltage_a
 	o["steady_a"] = minf(amps, minf(low, voltage_a))
@@ -169,18 +182,27 @@ static func _own_heat_s(o: Dictionary, amps: float, speed := 0.0) -> float:
 	return _walk(o, amps, float(o["charge"]) / amps, speed)["crossed"]
 
 
-## Seconds until a cell is on its low limit at `amps`, by this file's own bisection of the charge used.
-static func _own_volt_s(o: Dictionary, amps: float) -> float:
+## The highest steady current with no cell under its limit until 20% of the charge is left, by this file's own run.
+static func _own_volt_a(o: Dictionary) -> float:
+	var ok := func(amps: float) -> bool:
+		return _walk(o, amps, float(o["charge"]) / amps)["floor_s"] >= 0.8 * float(o["charge"]) / amps
 	var low := 0.0
 	var high := 1.0
-	for _i in 60:
-		var used := (low + high) * 0.5
-		var v: float = o["base"] + o["cells"] * BatteryModel.cell_open_circuit_v(1.0 - used, o["chem"]) - amps * o["r"]
-		if v > 0.0:
-			low = used
+	while high < 1.0e5 and ok.call(high):
+		low = high
+		high *= 2.0
+	for _i in 22:
+		var mid := (low + high) * 0.5
+		if ok.call(mid):
+			low = mid
 		else:
-			high = used
-	return low * float(o["charge"]) / amps
+			high = mid
+	return low
+
+
+## Seconds until a cell is on its low limit at `amps`, or the pack is empty first.
+static func _own_volt_s(o: Dictionary, amps: float) -> float:
+	return minf(_walk(o, amps, float(o["charge"]) / amps)["floor_s"], float(o["charge"]) / amps)
 
 
 ## The longest `amps` can be held: heat, or a cell on its limit (which covers running empty).
@@ -189,7 +211,7 @@ static func _own_hold_s(o: Dictionary, amps: float) -> float:
 
 
 static func _check_figures(label: String, r: Dictionary, o: Dictionary) -> TestResult:
-	var ok: bool = r["ok"] and _near(r["heat_a"], o["heat_a"], 5e-3) and _near(r["voltage_a"], o["voltage_a"]) \
+	var ok: bool = r["ok"] and _near(r["heat_a"], o["heat_a"], 5e-3) and _near(r["voltage_a"], o["voltage_a"], 1e-2) \
 		and _near(r["steady_a"], o["steady_a"], 5e-3) and r["limited_by"] == o["by"] and _near(r["printed_a"], o["printed_a"]) \
 		and _near(r["printed_c"], o["printed_a"] / o["ah"]) and _near(r["steady_c"], o["steady_a"] / o["ah"], 5e-3) \
 		and r["steady_a"] <= r["printed_a"] \
@@ -250,14 +272,19 @@ static func _hand_cases() -> Array:
 	var out: Array = []
 	# 4S 1000 mAh 0.2 ohm, 0.02 m2. At 100 g heat limits; volts give 4 x (3.63 - 3.0) / 0.2 = 12.6 A.
 	var lump := {"r": 0.2, "area": 0.02, "cap": 0.1 * 1050.0, "rise": 35.0, "charge": 3600.0, "cells": 4}
+	# The same pack at 500 g, with what its volts need: 14.8 V nominal, 4 cells resting at 3.7, a 3.0 V low limit.
+	var heavy := {"r": 0.2, "area": 0.02, "cap": 0.5 * 1050.0, "rise": 35.0, "charge": 3600.0, "cells": 4, "base": -12.0,
+		"chem": "LiPo"}
+	var volts := _own_volt_a(heavy)
 	var hot := PackCanHold.calculate(_input(100.0))
 	var a: float = hot["steady_a"]
-	out.append(_t("hand case, light pack: heat limits", hot["limited_by"] == "heat" and _near(hot["voltage_a"], 12.6)
+	out.append(_t("hand case, light pack: heat limits", hot["limited_by"] == "heat"
 		and _near(a, _own_heat_a(lump), 5e-3), [a, _own_heat_a(lump)]))
 	# The same at 500 g: heat is far above, so the volts limit at 12.6 A.
 	var low := PackCanHold.calculate(_input(500.0))
-	out.append(_t("hand case, heavy pack: low voltage limits at 12.6 A", _near(low["steady_a"], 12.6)
-		and low["limited_by"] == "low voltage", low["steady_a"]))
+	# Under the 12.6 A that 4 x (3.63 - 3.0) / 0.2 gives with no slow drop and no warming.
+	out.append(_t("hand case, heavy pack: low voltage limits", _near(low["steady_a"], volts, 1e-2)
+		and low["limited_by"] == "low voltage" and volts < 12.6, [low["steady_a"], volts]))
 	# A 6 A print on the heavy pack: the print limits, and nothing shows more.
 	var capped := PackCanHold.calculate(_input(500.0, {"amps": 6.0}))
 	out.append(_t("hand case: a 6 A print is the ceiling, steady and short", _near(capped["steady_a"], 6.0)
@@ -267,7 +294,7 @@ static func _hand_cases() -> Array:
 	out.append(_t("over the print alone: not within, no time claimed", not past["within"] and past["by"] == "printed rating"
 		and is_inf(past["seconds"]), past))
 	out.append(_t("the print itself, as the throttle cap holds it, is within", PackCanHold.hold(capped, 6.01)["within"]))
-	for row in [[hot, a, "heat"], [low, 12.6, "low voltage"]]:
+	for row in [[hot, a, "heat"], [low, float(low["voltage_a"]), "low voltage"]]:
 		var under := PackCanHold.hold(row[0], float(row[1]) - 0.02)
 		var at := PackCanHold.hold(row[0], float(row[1]))
 		var over := PackCanHold.hold(row[0], float(row[1]) + 0.02)
@@ -278,16 +305,18 @@ static func _hand_cases() -> Array:
 	var mine := float(_walk(lump, 12.0, 300.0, 0.0, 6000)["crossed"])
 	out.append(_t("hand case: 12 A reaches 60 C when this file's stepping does", h["by"] == "heat"
 		and _near(h["seconds"], mine, 5e-3), [h, mine]))
-	# 16 A on the heavy pack: a cell is at 3.0 V when it rests at 3.0 + 16 x 0.05 = 3.8 V.
+	# 16 A on the heavy pack: when this file's own run puts a cell at 3.0 V.
 	var v := PackCanHold.hold(low, 16.0)
-	var soc_left: float = 1.0 - float(v["seconds"]) * 16.0 / 3600.0
-	out.append(_t("hand case: 16 A stops where the cell rests at 3.8 V", v["by"] == "low voltage"
-		and absf(BatteryModel.cell_open_circuit_v(soc_left, "LiPo") - 3.8) < 1e-4, v))
+	var floor_s := float(_walk(heavy, 16.0, 225.0, 0.0, 6000)["floor_s"])
+	out.append(_t("hand case: 16 A stops when this file's stepping does", v["by"] == "low voltage"
+		and _near(v["seconds"], floor_s, 1e-2), [v, floor_s]))
 	# Above what a full pack can give at all (4 x 1.2 / 0.2 = 24 A): no time.
 	out.append(_t("a current no full pack can give lasts 0 s", PackCanHold.hold(low, 25.0)["seconds"] == 0.0))
-	# The cell's own low limit, when typed, replaces the chemistry's: 4 x (3.63 - 3.3) / 0.2 = 6.6 A.
+	# The cell's own low limit, when typed, replaces the chemistry's: 3.3 V.
 	var typed := PackCanHold.calculate(_input(500.0, {"floor_v": 3.3}))
-	out.append(_t("a typed low limit is used", _near(typed["steady_a"], 6.6), typed["steady_a"]))
+	var raised := heavy.duplicate()
+	raised["base"] = -13.2
+	out.append(_t("a typed low limit is used", _near(typed["steady_a"], _own_volt_a(raised), 1e-2), typed["steady_a"]))
 	# LiFePO4 stops at 55 C, a 30 K rise, and stores 900 J/(kg K).
 	var fe: float = PackCanHold.calculate(_input(100.0, {"chemistry": "LiFePO4", "nominal_v": 13.2}))["heat_a"]
 	var fe_lump := {"r": 0.2, "area": 0.02, "cap": 0.1 * 900.0, "rise": 30.0, "charge": 3600.0, "cells": 4}
@@ -699,9 +728,11 @@ static func _typed_empty(lib: CellLibrary) -> Array:
 	design.cell["specs"]["empty_v"] = 3.6
 	var rec := design.to_record()
 	var r := PackCanHold.pack(rec)
-	var want_a: float = 4.0 * (3.63 - 3.6) / float(rec["specs"]["internal_r_ohm"])
-	out.append(_t("typed 3.6 V: that is the low limit, and the current follows", _near(r["voltage_a"], want_a)
-		and _near(r["steady_a"], want_a), [r["voltage_a"], want_a]))
+	var o := _own_pack(rec)
+	o["base"] = float(rec["specs"]["nominal_v"]) - 4.0 * 3.7 - 4.0 * 3.6
+	var want_a := _own_volt_a(o)
+	out.append(_t("typed 3.6 V: that is the low limit, and the current follows", _near(r["voltage_a"], want_a, 1e-2)
+		and _near(r["steady_a"], want_a, 1e-2), [r["voltage_a"], want_a]))
 	var card := BatteryCard.for_pack(rec)
 	var line := "At its printed %s A a cell in this pack falls under 3.6 V before 80%% of the pack is used. Estimate: still air, no prop wind counted." % _one(r["printed_a"])
 	out.append(_t("typed 3.6 V: the card says it", card.check_label.text == line, card.check_label.text))
@@ -861,23 +892,26 @@ static func _own_flight(o: Dictionary, b: Build) -> Array:
 	var area := float(o["area"])
 	var r := float(o["r"])
 	var used := 0.0
-	var counted := 0.0
 	var clock := 0.0
+	var mean_a := 0.0
+	for i in 5:
+		mean_a += float(fractions[i]) * float(legs[i]["amps"])
+	var seconds := 0.8 * charge / mean_a
+	var cycle := seconds / maxf(roundf(seconds / 60.0), 1.0)
 	var t := 25.0
 	var slow := 0.0
 	var peak := 25.0
 	var reached := INF
 	var rose := 0.0
-	while counted < 0.8 * charge - 1e-6:
-		var at := fmod(clock, 60.0) / 60.0
+	while clock < seconds - 1e-6:
+		var at := fmod(clock, cycle) / cycle
 		var k := 0
 		var upto: float = fractions[0]
 		while at >= upto - 1e-9 and k < 4:
 			k += 1
 			upto += fractions[k]
 		var amps := float(legs[k]["flown"])
-		var needed := float(legs[k]["amps"])
-		var dt := minf(0.25, (0.8 * charge - counted) / needed)
+		var dt := minf(0.25, seconds - clock)
 		var soc := 1.0 - (used + amps * dt / 2.0) / charge
 		var middle := t + rose * 0.5
 		var arr := TestPackLoad._arr(middle)
@@ -889,7 +923,6 @@ static func _own_flight(o: Dictionary, b: Build) -> Array:
 		t += rose
 		slow = next
 		used += amps * dt
-		counted += needed * dt
 		clock += dt
 		var hot := t + (0.8 * clampf((t - 25.0) / 20.0, 0.0, 1.0) if int(o["cells"]) >= 3 else 0.0)
 		peak = maxf(peak, hot)
