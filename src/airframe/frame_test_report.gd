@@ -576,6 +576,7 @@ static func _strength_rows(inp: Dictionary, arm_set: Dictionary, target: float) 
 const HIT_ROWS := [["np_nose_hit", "Nose hit", CrashCases.NOSE], ["np_side_hit", "Side hit", CrashCases.SIDE_HIT],
 	["np_prop_hit", "Prop or arm-end hit (the prop itself is not calculated)", CrashCases.PROP_HIT]]
 const FIX_CRASHES := {"category": "frame", "tab": "arms", "label": "Arms tab, Crashes"}
+const BODY_VIB_LIMIT := "clear of the speeds the motors drive"
 const FIX_VIBRATION := {"category": "frame", "tab": "vibration", "label": "Vibration tab"}
 
 
@@ -630,9 +631,9 @@ static func _body_vibration_row(session: DesignSession, inp: Dictionary) -> Dict
 	if done.size() < plates.size():
 		why += " %d of %d plates could not be worked out." % [plates.size() - done.size(), plates.size()]
 	if lines.is_empty():
-		return _row(id, GROUP_VIBRATION, title, PASS, "no motor or prop speed comes near a plate's", "", why, FIX_VIBRATION, SourceTag.ESTIMATE)
+		return _row(id, GROUP_VIBRATION, title, PASS, "no motor or prop speed comes near a plate's", BODY_VIB_LIMIT, why, FIX_VIBRATION, SourceTag.ESTIMATE)
 	return _row(id, GROUP_VIBRATION, title, LOOK, _sentence(str(lines[0])) + (" And %d more." % (lines.size() - 1) if lines.size() > 1 else ""),
-		"", why + " " + " ".join(lines.map(func(l: String) -> String: return _sentence(l))), FIX_VIBRATION, SourceTag.ESTIMATE)
+		BODY_VIB_LIMIT, why + " " + " ".join(lines.map(func(l: String) -> String: return _sentence(l))), FIX_VIBRATION, SourceTag.ESTIMATE)
 
 
 ## The two joint rows (item 6): the motor screws and the arm bolts, each the weakest check of the weakest joint over every push case (not your
