@@ -74,10 +74,10 @@ static func _sums(catalog: PartsCatalog) -> Array:
 		[r["why"], r["group_v"], r["pack_v"]]))
 	out.append(_t("and the screen says both volts", PackCellsView.verdict(r).contains("%.2f V a cell" % r["pack_v"])
 		and PackCellsView.verdict(r).contains("%.2f V" % r["group_v"]), PackCellsView.verdict(r)))
-	# Two cells side by side, 10 and 20 mOhm, 30 A: they share it 20 A and 10 A.
+	# Two cells side by side, 10 and 5 mOhm, 30 A: they share it 10 A and 20 A.
 	var ctx := PackCells.context(_build(catalog, "five_inch"))
 	ctx["lay"] = {"series": 1, "parallel": 2, "mah": 1000.0, "r": 0.01, "lead": 0.0, "floor_v": 2.0, "id": "x"}
-	var pair := PackCells.groups(ctx["lay"], {"1/2": {"r_mohm": 20.0}})
+	var pair := PackCells.groups(ctx["lay"], {"1/2": {"r_mohm": 5.0}})
 	var one := PackCells.run(ctx, pair, PackUnderLoad.steady(30.0), 0.001)
 	out.append(_t("parallel cells share by resistance", absf(one["groups"][0]["peak_a"] - 20.0) < 0.05,
 		one["groups"][0]["peak_a"]))
