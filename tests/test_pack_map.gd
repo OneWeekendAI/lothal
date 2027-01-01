@@ -238,7 +238,7 @@ static func _screen(tree: SceneTree) -> Array:
 	out.append(_t("the list says every part in words", listed and words.has("not calculated")))
 	out.append(_t("a shelf pack's layout is said to be assumed", words.any(func(w: String) -> bool: return w.begins_with(PackMapView.SHELF_NOTE))))
 	out.append(_t("tagged an estimate", words.has("estimate"), words))
-	out.append(_t("a lead over its rating does not hide the cells", words.any(func(w: String) -> bool: return w.begins_with("Of the cells: Cell group")), words))
+	out.append(_t("a lead over its rating does not hide the cells", words.any(func(w: String) -> bool: return w.contains("First to give up: Cell group")), words))
 	pick.select(0)
 	pick.item_selected.emit(0)
 	for i in 4:

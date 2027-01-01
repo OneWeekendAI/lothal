@@ -99,9 +99,9 @@ static func first_words(rows: Array) -> String:
 		_sentence(first["reason"]), end]
 
 
-## The same for the cells alone, when a lead or the plug is first ("" when a group already is).
+## The same for the cells alone, when a lead or the plug is first to give up ("" when a group already is).
 static func cells_words(rows: Array) -> String:
-	if not rows[0]["group"].is_empty():
+	if not PackMap.first_of(rows).get("group", []).is_empty():
 		return ""
 	for row in rows:
 		if not row["group"].is_empty():
