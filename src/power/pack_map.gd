@@ -9,8 +9,10 @@ const CASE_NAMES := {"hover": "Hover", "cruise": "Cruise", "punch": "10 s punch"
 const JOINTS_WHY := "not calculated (the joints inside the pack are not modelled yet)"
 
 
-## [{id, name, group ([series indices] or []), share (NAN = not calculated), reason, all_time}], the closest to its limit first,
-## the ones not calculated last. `all_time`: a short case held against a rating for all the time, the only one there is.
+## [{id, name, group ([series indices] or []), share (NAN = not calculated), reason, all_time, seconds}]. `all_time`: a short
+## case (`seconds` long) held against a rating for all the time, the only one there is; that limit does not apply to the case,
+## so such a part is never "first to give up" (`first_of`). Order: those over that rating first, as the thing to look at,
+## then the closest to its limit, the ones not calculated last.
 static func parts(build: Build, case_id: String) -> Array:
 	var out: Array = []
 	if not build.absent.is_empty() or not build.can_hover() or not build.battery_extras.is_empty():
@@ -62,11 +64,28 @@ static func parts(build: Build, case_id: String) -> Array:
 	out.append(_part("plug", plug, worst_a, rating_a, _carries(worst_a, rating_a, held_s),
 		"not calculated (no plug, or no current rating for it)", not long))
 	out.append({"id": "joints", "name": "Joints inside the pack", "group": [], "all_time": false, "share": NAN, "reason": JOINTS_WHY})
+	for part in out:
+		part["seconds"] = held_s
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if is_look(a) != is_look(b):
+			return is_look(a)
 		if is_nan(a["share"]) or is_nan(b["share"]):
 			return not is_nan(a["share"])
 		return a["share"] > b["share"])
 	return out
+
+
+## Over a rating for all the time in a case shorter than that.
+static func is_look(row: Dictionary) -> bool:
+	return row["all_time"] and is_over(row["share"])
+
+
+## The first to give up: the highest share of a limit that applies to this case. {} when none is known.
+static func first_of(rows: Array) -> Dictionary:
+	for row in rows:
+		if not row["all_time"] and not is_nan(row["share"]):
+			return row
+	return {}
 
 
 static func _wire(id: String, label: String, awg: int, amps: float, held_s: float) -> Dictionary:

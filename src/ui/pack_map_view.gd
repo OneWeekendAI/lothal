@@ -73,20 +73,30 @@ func show_build(build: Build) -> void:
 		+ "voltage drop against the low limit, temperature rise against the heat limit, and current against the printed rating. "
 		+ "Wires are held against the usual chassis-wiring current table, the plug against its maker's or class's all-the-time rating. "
 		+ "Both can take more for a few seconds, but no figure for 10 or 30 s is known, so in a punch or a climb a lead over its rating may still hold. "
+		+ "Such a part is listed first, to look at, and is not called the first to give up. "
 		+ "Hover and cruise run until the first group is down to its 20% reserve. The joints between cells are not modelled yet.", 2)
 	add_child(doc)
 
 
 ## The part closest to its limit, how close, and why.
 static func first_words(rows: Array) -> String:
-	var first: Dictionary = rows[0]
-	if is_nan(first["share"]):
-		return "Not calculated: no part has a figure."
-	var end := "Nothing goes over its limit in this case."
+	var out := ""
+	var look := rows.filter(PackMap.is_look)
+	if not look.is_empty():
+		var names := PackedStringArray(look.map(func(r: Dictionary) -> String:
+			return "%s (%s)" % [r["name"], PackMap.percent(r["share"])]))
+		out = "Look at first, over %s all-the-time rating: %s. What %s for %.0f s is not known. " % [
+			"its" if look.size() == 1 else "their", ", ".join(names), "it takes" if look.size() == 1 else "they take",
+			float(look[0]["seconds"])]
+	var first := PackMap.first_of(rows)
+	if first.is_empty():
+		return out + "First to give up: not calculated."
+	var end := "Nothing with a known limit for this time goes over it." if not look.is_empty() \
+		else "Nothing goes over its limit in this case."
 	if PackMap.is_over(first["share"]):
-		end = "That is over the limit." if not first["all_time"] else "That is over the rating, so it is the first to look at."
-	return "First to give up: %s, at %s of the %s. %s. %s" % [first["name"], PackMap.percent(first["share"]),
-		"rating" if first["all_time"] else "limit", _sentence(first["reason"]), end]
+		end = "That is over the limit."
+	return out + "First to give up: %s, at %s of the limit. %s. %s" % [first["name"], PackMap.percent(first["share"]),
+		_sentence(first["reason"]), end]
 
 
 ## The same for the cells alone, when a lead or the plug is first ("" when a group already is).
@@ -103,7 +113,7 @@ static func share_words(row: Dictionary) -> String:
 	var share: float = row["share"]
 	if is_nan(share):
 		return "not calculated"
-	return PackMap.percent(share) + ("" if not PackMap.is_over(share) else ", over its rating" if row["all_time"] else ", over its limit")
+	return PackMap.percent(share) + ("" if not PackMap.is_over(share) else ", over its all-the-time rating" if row["all_time"] else ", over its limit")
 
 
 static func _sentence(words: String) -> String:

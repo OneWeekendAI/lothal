@@ -76,7 +76,7 @@ func show_map(build: Build, rows: Array) -> void:
 	_marks = []
 	_dot = null
 	_box = AABB(pieces[0]["at"], Vector3.ZERO)
-	var first := String(rows[0]["id"])
+	var first := String(PackMap.first_of(rows).get("id", ""))
 	var tops := {}
 	for piece in pieces:
 		var row := part_of(rows, piece["part"], piece.get("s", -1))
